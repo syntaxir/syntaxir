@@ -1,8 +1,8 @@
 # 166. Placeholder Expectation Advance
 
-- **Status**: Adopted
+- **Status**: Removed: superseded by [record 210](210-inline-farthest-register.md), after which a parse without expectations keeps no entry to advance
 - **Date**: 2026-11-30
-- **Mechanisms**: [M170](../mechanisms/M170-placeholder-expectation-advance.md)
+- **Mechanisms**: M170 (retired; superseded by [M210](../mechanisms/M210-inline-farthest-register.md))
 - **Reference control**: `sxir_reference_expect_advance`
 
 ## Problem and Mechanism

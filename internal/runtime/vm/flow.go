@@ -500,8 +500,12 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			*at(w, r[0]) = b2i(atAnchor(p, in.k))
 		case bytecode.FlowMatchLit:
 			*at(w, r[1]) = b2i(vm.flowMatchLit(p, in.x[0], in.x[1], in.flag))
+		case bytecode.FlowSilence:
+			*at(w, r[0]) = p.Silence()
+		case bytecode.FlowUnsilence:
+			p.Unsilence(*at(w, r[0]))
 		case bytecode.FlowIsolate:
-			*at(xm, r[0]) = p.Isolate(p.Pos)
+			*at(xm, r[0]) = p.Isolate()
 		case bytecode.FlowUnisolate:
 			*at(w, r[0]), *at(e, r[1]) = p.Unisolate(*at(xm, r[2]))
 		case bytecode.FlowMergeExpected:

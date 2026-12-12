@@ -403,8 +403,6 @@ class ExpM extends Exec {
     switch (op) {
       case "test.exp":
         return [a[0]];
-      case "test.placeholder":
-        return [p.expFar];
     }
     return super.call(op, a);
   }

@@ -42,6 +42,10 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 			return fmt.Sprintf("p.LookEnd(%t)\np.Silent--", s.Ok)
 		}
 		return "p.Silent--"
+	case prim.OpSilence:
+		return "p.Silence()"
+	case prim.OpUnsilence:
+		return "p.Unsilence(" + args[0] + ")"
 	case prim.OpAdvance:
 		// The character is 1 unit wide in code points and its size in bytes (Parser.WideMask).
 		if n, ok := c.Args[0].(*code.Const); ok {
@@ -216,7 +220,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		x := c.Imm.(prim.RuleCall)
 		return g.ruleCallAt(g.RuleOf(x.Rule), x.Level, x.Left)
 	case prim.OpIsolate:
-		return "p.Isolate(p.Pos)"
+		return "p.Isolate()"
 	case prim.OpUnisolate:
 		return fmt.Sprintf("p.Unisolate(%s)", args[0])
 	case prim.OpText:

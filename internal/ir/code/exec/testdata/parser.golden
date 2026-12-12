@@ -815,13 +815,16 @@ op rule.run(inv Body) (Value, bool)
     // position is unspecified. The evaluation does not count in the statistics of a Document parse, which
     // the caller counts with doc.evaluated.
 
-op exp.isolate(pos int) ExpMark
+op exp.isolate() ExpMark
   component expected
   reads expected
   writes expected
   cost <= 0
   contract:
-    // Sets the record aside and starts an empty one at pos.
+    // Sets the record aside and starts an empty one with no failure: its farthest position is -1.
+    // Inside a lookahead the new record is not silenced: its farthest position is its own, expect records
+    // no expectation in it while the silent depth is positive, and exp.unisolate gives the silenced record
+    // back.
 
 op exp.unisolate(m ExpMark) (int, ExpSet)
   component expected
@@ -830,25 +833,45 @@ op exp.unisolate(m ExpMark) (int, ExpSet)
   cost <= 0
   contract:
     // Ends the record that the isolation m started and restores the one set aside; returns the
-    // farthest position of the ended record and its expectations.
+    // farthest position of the ended record, -1 when it recorded no failure, and its expectations.
   requires:
     // m is the innermost isolation that has not ended.
+
+op exp.silence() int
+  component expected
+  reads expected
+  writes expected
+  cost <= 0
+  contract:
+    // Silences the current record for a lookahead or a skip, which record no failure: returns its
+    // farthest position and makes it a position past every position of the input, so that no failure is at
+    // or past it. exp.unsilence gives the position back.
+
+op exp.unsilence(far int)
+  component expected
+  writes expected
+  cost <= 0
+  contract:
+    // Ends the silence that exp.silence began: the farthest position of the current record becomes far.
+  requires:
+    // far is what the innermost exp.silence that has not ended returned, and no isolation that began
+    // after it is still open.
 
 op exp.farthest() int
   component expected
   reads expected
   cost <= 0
   contract:
-    // Returns the farthest position of the current record.
+    // Returns the farthest position of the current record: -1 when it holds no failure, and a
+    // position past every position of the input while it is silenced (exp.silence).
 
 op exp.recording() bool
   component expected
   reads expected
   cost <= 0
   contract:
-    // Reports whether the parse records expectations. A parse that does not keeps one placeholder
-    // entry in the record of a failure, which stands for the failure at the farthest position and is not an
-    // expectation.
+    // Reports whether the parse records expectations. A parse that does not keeps only the farthest
+    // position of each record, and no entry.
 
 op exp.reset(pos int)
   component expected
@@ -868,38 +891,12 @@ op exp.advance(pos int)
   requires:
     // pos is not before the farthest position.
 
-op exp.advances() bool
-  component expected
-  reads expected
-  cost <= 0
-  contract:
-    // Reports whether a failure at or past the farthest position may only move the position: the parse
-    // does not record expectations and the current record holds the placeholder. False is always allowed: it
-    // sends the failure through the full record path, which reaches the same record.
-
-op exp.fresh() bool
-  component expected
-  reads expected
-  cost <= 0
-  contract:
-    // Reports whether the current record has no entry.
-
-op exp.placeholder()
-  component expected
-  reads expected
-  writes expected
-  cost <= 0
-  contract:
-    // Adds the placeholder entry to the current record.
-
 op exp.maybe(id ExpID) bool
   component expected
   reads expected
   cost <= 0
   contract:
     // Reports whether id may be in the current record: false means it is not; true means it may be.
-  requires:
-    // id is an expectation, not the placeholder.
 
 op exp.count() int
   component expected
@@ -1667,8 +1664,8 @@ host op memo.advance(e Entry, from int, examined int, shift int, applied int, va
   cost <= 0
   contract:
     // Records that entry e accounts for the first applied edits: its examined input is [from, examined),
-    // its position, its end and the far position of its expectations move by shift offsets, and the shift of
-    // its value grows by valueShift positions.
+    // its position, its end and the farthest failure position of its expectations, unless it recorded no
+    // failure (-1), move by shift offsets, and the shift of its value grows by valueShift positions.
 
 host op edit.count(log EditLog) int
   component memo

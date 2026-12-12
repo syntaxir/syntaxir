@@ -105,7 +105,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
-	m := p.Isolate(start)
+	m := p.Isolate()
 	if r.Leader {
 		v, ok = p.grow(r, min)
 	} else {
@@ -270,13 +270,21 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 }
 
 // Expect records that id was expected at pos: an expectation before the farthest failure or in a
-// lookahead is dropped, one past it starts the record anew, and one at it joins the entries. It records no
-// examined input: the read that failed at pos recorded what it examined. It is for parser code and not a
-// stable API.
+// lookahead is dropped, one past it starts the record anew, and one at it joins the entries. A parse
+// that does not record expectations only moves the farthest position. It records no examined input: the
+// read that failed at pos recorded what it examined. It is for parser code and not a stable API.
 //
 // Printed from Exec IR function expect of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) Expect(pos int, id ExpID) {
-	if p.Silent > 0 || pos < p.farthest {
+	if pos < p.farthest {
+		return
+	}
+	if !p.recording() {
+		p.farthest = pos
+		return
+	}
+	if p.Silent > 0 {
+		p.farthest = pos
 		return
 	}
 	p.expectSlow(pos, id)
@@ -290,20 +298,10 @@ func (p *Parser) Expect(pos int, id ExpID) {
 //go:noinline
 func (p *Parser) expectSlow(pos int, id ExpID) {
 	var i int
-	if expectAdvance && !p.Expectations && len(p.exp) != p.expBase {
-		p.farthest = pos
-		return
-	}
 	if pos > p.farthest {
 		p.farthest = pos
 		p.exp = p.exp[:p.expBase]
 		p.expBits = 0
-	}
-	if !p.Expectations {
-		if len(p.exp) == p.expBase {
-			p.exp = append(p.exp, ExpFar)
-		}
-		return
 	}
 	if !expectationFilter || p.expBits&(uint64(1)<<(uint32(id)*0x9e3779b1>>26)) != 0 {
 		for i = 0; i < (len(p.exp) - p.expBase); i++ {
@@ -318,29 +316,37 @@ func (p *Parser) expectSlow(pos int, id ExpID) {
 
 // MergeExpected records the expectations of s at far, as expect does for each of them, so that the
 // expectations of a call that a memo entry or a finished isolation kept become those of the enclosing
-// record. s may alias the stack above the current record: writes only happen below the read position. It
+// record; a parse that does not record expectations keeps none and only moves the farthest position to
+// far. s may alias the stack above the current record: writes only happen below the read position. It
 // is for parser code and not a stable API.
 //
 // Printed from Exec IR function mergeExpected of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) MergeExpected(far int, s []ExpID) {
+	if far < p.farthest {
+		return
+	}
+	if !p.recording() {
+		p.farthest = far
+		return
+	}
+	p.mergeExpectedSlow(far, s)
+}
+
+// mergeExpectedSlow runs what mergeExpected does once its guards have not returned. The Go target splits it from mergeExpected
+// (the pass go-cold-path) so that the guards inline into the generated code.
+//
+// Printed from the part that the pass go-cold-path splits off Exec IR function mergeExpected of internal/ir/code/exec/compose, specialized for units.
+//
+//go:noinline
+func (p *Parser) mergeExpectedSlow(far int, s []ExpID) {
 	var i int
-	if p.Expectations {
-		for i = 0; i < len(s); i++ {
-			p.Expect(far, s[i])
-		}
-	} else {
-		for i = 0; i < len(s); i++ {
-			if !(p.Silent > 0 || far < p.farthest) {
-				if far > p.farthest {
-					p.farthest = far
-					p.exp = p.exp[:p.expBase]
-					p.expBits = 0
-				}
-				if len(p.exp) == p.expBase {
-					p.exp = append(p.exp, ExpFar)
-				}
-			}
-		}
+	if far > p.farthest {
+		p.farthest = far
+		p.exp = p.exp[:p.expBase]
+		p.expBits = 0
+	}
+	for i = 0; i < len(s); i++ {
+		p.Expect(far, s[i])
 	}
 }
 
@@ -482,7 +488,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
-	m := p.Isolate(start)
+	m := p.Isolate()
 	if r.Leader {
 		v, ok = p.grow(r, min)
 	} else {
@@ -610,7 +616,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
-	m := p.Isolate(start)
+	m := p.Isolate()
 	if r.Leader {
 		v, ok = p.grow(r, 0)
 	} else {
@@ -943,7 +949,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
-	m := p.Isolate(start)
+	m := p.Isolate()
 	if r.Leader {
 		v, ok = p.grow(r, min)
 	} else {
@@ -1164,7 +1170,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
-	m := p.Isolate(start)
+	m := p.Isolate()
 	if r.Leader {
 		v, ok = p.grow(r, min)
 	} else {
@@ -1270,7 +1276,9 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
-	e.far += int32(shift)
+	if e.far >= 0 {
+		e.far += int32(shift)
+	}
 	e.ext(nil).shift += int32(vshift)
 	e.x.vgen = uint32(len(log))
 	return true
@@ -1318,7 +1326,9 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
-	e.far += int32(shift)
+	if e.far >= 0 {
+		e.far += int32(shift)
+	}
 	e.ext(nil).shift += int32(vshift)
 	e.x.vgen = uint32(len(log))
 	return true
@@ -1366,7 +1376,9 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
-	e.far += int32(shift)
+	if e.far >= 0 {
+		e.far += int32(shift)
+	}
 	e.ext(nil).shift += int32(vshift)
 	e.x.vgen = uint32(len(log))
 	return true
@@ -1414,7 +1426,9 @@ func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
-	e.far += int32(shift)
+	if e.far >= 0 {
+		e.far += int32(shift)
+	}
 	e.ext(nil).shift += int32(vshift)
 	e.x.vgen = uint32(len(log))
 	return true
@@ -1478,7 +1492,7 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int
 	p.documentTouchFrom(r.old[i].from)
 	k := r.old[i].exp
 	far := r.old[i].far
-	if len(k) > 0 && far >= p.farthest {
+	if far >= 0 && far >= p.farthest {
 		p.MergeExpected(far, k)
 	}
 	p.Pos = r.old[i].end
@@ -1600,7 +1614,7 @@ func (p *Parser) ResumeBegin(r *RunState) {
 	p.docExamined, p.docLow = p.Pos, p.Pos
 	r.OuterExamined = oe
 	r.OuterLow = ol
-	m := p.Isolate(p.Pos)
+	m := p.Isolate()
 	r.Mark = m
 }
 
@@ -1700,7 +1714,7 @@ func (p *TParser) runReuse(r *TRunState, i int, shift int, valueShift int, gen i
 	p.documentTouchFrom(r.old[i].from)
 	k := r.old[i].exp
 	far := r.old[i].far
-	if len(k) > 0 && far >= p.farthest {
+	if far >= 0 && far >= p.farthest {
 		p.MergeExpected(far, k)
 	}
 	p.Pos = r.old[i].end
@@ -1822,7 +1836,7 @@ func (p *TParser) ResumeBegin(r *TRunState) {
 	p.docExamined, p.docLow = p.Pos, p.Pos
 	r.OuterExamined = oe
 	r.OuterLow = ol
-	m := p.Isolate(p.Pos)
+	m := p.Isolate()
 	r.Mark = m
 }
 

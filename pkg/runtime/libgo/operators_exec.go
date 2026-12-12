@@ -272,7 +272,9 @@ func (p *Parser) skipTrivia(r *Rule) {
 	}
 	m := p.Mark()
 	p.Silent = p.Silent + 1
+	far := p.Silence()
 	_, ok := r.OperatorsRule.Skip(p)
+	p.Unsilence(far)
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)
@@ -565,7 +567,9 @@ func (p *TParser) skipTrivia(r *TRule) {
 	}
 	m := p.Mark()
 	p.Silent = p.Silent + 1
+	far := p.Silence()
 	_, ok := r.OperatorsRule.Skip(p)
+	p.Unsilence(far)
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)

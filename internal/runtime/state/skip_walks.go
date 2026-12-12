@@ -289,7 +289,7 @@ func (p *Parser) SkipVisit() {
 	w.open = true
 	w.savedFrom, w.savedExamined = p.examinedRange()
 	p.isolateRange(p.Pos)
-	w.mk = p.Isolate(p.Pos)
+	w.mk = p.Isolate()
 }
 
 // skipClose ends the running iteration, if any: it keeps its expectations and examined range and

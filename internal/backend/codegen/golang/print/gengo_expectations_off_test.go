@@ -16,7 +16,7 @@ import (
 // A parser generated without expectations, and one generated with them that a parse does not ask
 // to record, return the trees of a parse that records and fail at the same positions, with no
 // expectations and no messages. It covers the plain, typed and Document forms, with and without
-// budget controls.
+// budget controls, and a grammar with a label and a recovery inside lookaheads.
 func TestGeneratedWithoutExpectations(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGeneratedWithoutExpectations)
@@ -35,15 +35,19 @@ func testGeneratedWithoutExpectations(t *testing.T) {
 rule item = "x" @error(message="expected an x") / "y" / "(" ^ [a-z]+ ")"`
 	const recover = `rule main = stmt* $$
 rule stmt = ([a-z]+ #atomic ";") #recover(skip=[^;]+ ";")`
+	const lookahead = `rule main = (&(w @error(message="word")) w " " / !(s) "#" [0-9]+ / s)* $$
+rule w = [a-z]+ ";"
+rule s = ("x" [0-9]+ ";") #recover(skip=[^;]* ";")`
 	const typed = `type N = node[string]
 rule main N = ("a" "b" "c") #atomic`
 	forms := []form{
 		{"plain", plain, common.GenOptions{}, "Parse(in)"},
 		{"recover", recover, common.GenOptions{}, "Parse(in)"},
+		{"lookahead", lookahead, common.GenOptions{}, "Parse(in)"},
 		{"typed", typed, common.GenOptions{Types: true}, "ParseValue(in)"},
 		{"document", plain, common.GenOptions{Document: true}, "docParse(in)"},
 	}
-	inputs := []string{"xy", "xz", "z", "(ab)", "(a", "ab;1x;cd;", "abc", "ab", "abd", "ab;cd;", ""}
+	inputs := []string{"xy", "xz", "z", "(ab)", "(a", "ab;1x;cd;", "abc", "ab", "abd", "ab;cd;", "", "ab; #1", "ab; c", "x1;xa;#2", "#", "x;"}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoMod("codegentest")), 0o644); err != nil {
 		t.Fatal(err)

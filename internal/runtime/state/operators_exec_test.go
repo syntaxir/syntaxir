@@ -49,9 +49,9 @@ func splitTrivia(p *Parser, r *Rule) {
 	if r.OperatorsRule.Skip == nil {
 		return
 	}
-	m := p.TriviaBegin()
+	m, far := p.TriviaBegin()
 	_, ok := r.OperatorsRule.Skip(p)
-	p.TriviaEnd(m, ok)
+	p.TriviaEnd(m, far, ok)
 }
 
 func splitNud(p *Parser, r *Rule) (*valueimpl.Node, bool) {

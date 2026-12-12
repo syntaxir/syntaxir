@@ -1,6 +1,6 @@
 # Errors
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-24
 
 This proof shows that the errors of a parse are a function of the grammar, the
 start rule, the position unit, the input, whether the parse records
@@ -327,6 +327,33 @@ evaluates the three alternatives or skips them: the class of the run and the
 items of each terminal are expected where the run stops, not where the
 alternative began.
 
+## Lemma 4 (Projection)
+
+*Let $\pi(f, X) = f$ be the farthest failure of a record. For any records $c$
+and $d$, $\pi(c \cdot d) = \max(\pi(c), \pi(d))$: $\pi$ is a homomorphism
+from the records under $\cdot$ to the positions under $\max$. With $-1$ for
+the farthest failure of a record in which nothing failed, $(-1, \varnothing)$
+is an identity of $\cdot$ on all records, and $\pi$ maps it to $-1$, the
+identity of $\max$ on the positions at or after $-1$.*
+
+*Proof.* Let $c = (f, X)$ and $d = (g, Y)$. If $f > g$, $c \cdot d = (f, X)$
+and $\max(f, g) = f$; if $f < g$, $c \cdot d = (g, Y)$ and $\max(f, g) = g$;
+if $f = g$, $c \cdot d = (f, X \mathbin{\Vert} Y)$ and $\max(f, g) = f$. The
+three cases of the definition in [Skip Runs](skip-runs.md#setting) are the
+three cases of the order of $f$ and $g$, so $\pi(c \cdot d) = \max(f, g)$.
+Every position is at least $0$, so $-1 < g$ for every record $(g, Y)$ in which
+something failed, and the first two cases give $(-1, \varnothing) \cdot d = d$
+and $c \cdot (-1, \varnothing) = c$; for $d = (-1, \varnothing)$ the third
+gives it again. $\square$
+
+So the farthest failure of every outcome of $\mathcal{R}$ is the maximum of
+the farthest failures of the records that Lemma 1 combines into it, whatever
+their items: it is computed from those positions alone, in either recording
+mode. Recording an outcome into an enclosing result moves its farthest failure
+to that of the outcome when that is past it and leaves it otherwise; an outcome
+recorded inside a lookahead or the `skip` of an Operators Rule leaves it, since
+recording there is the identity (A1).
+
 ## Theorem (Errors Do Not Depend on How a Parse Is Run)
 
 Every parse of the grammar from the start rule on the input, in a recording
@@ -432,7 +459,8 @@ and the error of the nesting limit is that of Lemma 6.
 position, the same line and column, and succeeds or fails exactly when the
 parse that records them does: recording changes $X$ and nothing that an
 evaluation reads, since no operation reads the expectations, and the
-farthest failure is tracked in both. Its recovered errors have the same
+farthest failure is the same in both, since by Lemma 4 it is the maximum of
+the farthest failures recorded, which do not depend on $X$. Its recovered errors have the same
 positions and ranges.
 
 **Recognition and default values.** A [recognition](../runtime/parsing.md)

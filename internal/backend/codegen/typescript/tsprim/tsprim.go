@@ -33,7 +33,7 @@ func TwoResults(name string) bool {
 // this set in both directions.
 var printed = map[string]bool{
 	// Effects.
-	prim.OpStep: true, prim.OpSilent: true, prim.OpAdvance: true, prim.OpExpect: true, prim.OpRestore: true,
+	prim.OpStep: true, prim.OpSilent: true, prim.OpSilence: true, prim.OpUnsilence: true, prim.OpAdvance: true, prim.OpExpect: true, prim.OpRestore: true,
 	prim.OpMergeExpected: true, prim.OpMergeRenamed: true, prim.OpAppendError: true, prim.OpPushKid: true,
 	prim.OpDropKids: true, prim.OpAppend: true, prim.OpSetCapture: true, prim.OpClearVals: true,
 	prim.OpFreeFrame: true, prim.OpDeclareNames: true, prim.OpReset: true, prim.OpDropTrail: true,

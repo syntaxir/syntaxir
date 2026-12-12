@@ -120,16 +120,15 @@ The operations of the component `expected`.
 
 | Declaration | State | Cost | Contract |
 |:--|:--|:--|:--|
-| `op exp.isolate(pos int) ExpMark` | reads expected; writes expected | `0` | Sets the record aside and starts an empty one at pos. |
-| `op exp.unisolate(m ExpMark) (int, ExpSet)` | reads expected; writes expected | `0` | Ends the record that the isolation m started and restores the one set aside; returns the farthest position of the ended record and its expectations. Requires: m is the innermost isolation that has not ended. |
-| `op exp.farthest() int` | reads expected | `0` | Returns the farthest position of the current record. |
-| `op exp.recording() bool` | reads expected | `0` | Reports whether the parse records expectations. A parse that does not keeps one placeholder entry in the record of a failure, which stands for the failure at the farthest position and is not an expectation. |
+| `op exp.isolate() ExpMark` | reads expected; writes expected | `0` | Sets the record aside and starts an empty one with no failure: its farthest position is -1. Inside a lookahead the new record is not silenced: its farthest position is its own, expect records no expectation in it while the silent depth is positive, and exp.unisolate gives the silenced record back. |
+| `op exp.unisolate(m ExpMark) (int, ExpSet)` | reads expected; writes expected | `0` | Ends the record that the isolation m started and restores the one set aside; returns the farthest position of the ended record, -1 when it recorded no failure, and its expectations. Requires: m is the innermost isolation that has not ended. |
+| `op exp.silence() int` | reads expected; writes expected | `0` | Silences the current record for a lookahead or a skip, which record no failure: returns its farthest position and makes it a position past every position of the input, so that no failure is at or past it. exp.unsilence gives the position back. |
+| `op exp.unsilence(far int)` | writes expected | `0` | Ends the silence that exp.silence began: the farthest position of the current record becomes far. Requires: far is what the innermost exp.silence that has not ended returned, and no isolation that began after it is still open. |
+| `op exp.farthest() int` | reads expected | `0` | Returns the farthest position of the current record: -1 when it holds no failure, and a position past every position of the input while it is silenced (exp.silence). |
+| `op exp.recording() bool` | reads expected | `0` | Reports whether the parse records expectations. A parse that does not keeps only the farthest position of each record, and no entry. |
 | `op exp.reset(pos int)` | writes expected | `0` | Starts the current record anew at pos: the farthest position becomes pos and the entries are dropped. |
 | `op exp.advance(pos int)` | reads expected; writes expected | `0` | Moves the farthest position of the current record to pos and keeps its entries. Requires: pos is not before the farthest position. |
-| `op exp.advances() bool` | reads expected | `0` | Reports whether a failure at or past the farthest position may only move the position: the parse does not record expectations and the current record holds the placeholder. False is always allowed: it sends the failure through the full record path, which reaches the same record. |
-| `op exp.fresh() bool` | reads expected | `0` | Reports whether the current record has no entry. |
-| `op exp.placeholder()` | reads expected; writes expected | `0` | Adds the placeholder entry to the current record. |
-| `op exp.maybe(id ExpID) bool` | reads expected | `0` | Reports whether id may be in the current record: false means it is not; true means it may be. Requires: id is an expectation, not the placeholder. |
+| `op exp.maybe(id ExpID) bool` | reads expected | `0` | Reports whether id may be in the current record: false means it is not; true means it may be. |
 | `op exp.count() int` | reads expected | `0` | Returns the number of entries of the current record. |
 | `op exp.at(i int) ExpID` | reads expected | `0` | Returns entry i of the current record, in the order they were added. Requires: 0 <= i < exp.count. |
 | `op exp.add(id ExpID)` | reads expected; writes expected | `0` | Adds id to the current record, after its other entries. |

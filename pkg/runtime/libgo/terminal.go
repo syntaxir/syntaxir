@@ -166,7 +166,9 @@ func (p *TParser) skipTerminal(t *TerminalProgram, pc int) bool {
 	case TerminalNot:
 		start := p.Pos
 		p.Silent++
+		far := p.Silence()
 		ok := p.skipTerminal(t, pc+2)
+		p.Unsilence(far)
 		p.Silent--
 		p.Pos = start
 		return !ok

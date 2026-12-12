@@ -232,7 +232,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 	}
 	oldExamined, oldLow := p.Hw, p.lw
 	p.Hw, p.lw = start, start
-	m := p.Isolate(start)
+	m := p.Isolate()
 	st.start, st.min, st.key, st.ctx, st.rec, st.exp = start, min, env, c, rec, m
 	st.examined, st.low = oldExamined, oldLow
 	st.missing = p.missingMark()
@@ -393,30 +393,38 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 }
 
 // Expect records that id was expected at pos: an expectation before the farthest failure or in a
-// lookahead is dropped, one past it starts the record anew, and one at it joins the entries. It records no
-// examined input: the read that failed at pos recorded what it examined. It is for parser code and not a
-// stable API.
+// lookahead is dropped, one past it starts the record anew, and one at it joins the entries. A parse
+// that does not record expectations only moves the farthest position. It records no examined input: the
+// read that failed at pos recorded what it examined. It is for parser code and not a stable API.
 //
 // Printed from Exec IR function expect of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) Expect(pos int, id ExpID) {
-	var i int
-	if p.Silent > 0 || pos < p.Farthest {
+	if pos < p.Farthest {
 		return
 	}
-	if ExpectAdvance && !p.Expectations && len(p.Exp) != p.ExpBase {
+	if !p.Recording() {
 		p.Farthest = pos
 		return
 	}
+	if p.Silent > 0 {
+		p.Farthest = pos
+		return
+	}
+	p.expectSlow(pos, id)
+}
+
+// expectSlow runs what expect does once its guards have not returned. The Go target splits it from expect
+// (the pass go-cold-path) so that the guards inline into the generated code.
+//
+// Printed from the part that the pass go-cold-path splits off Exec IR function expect of internal/ir/code/exec/compose, specialized for units.
+//
+//go:noinline
+func (p *Parser) expectSlow(pos int, id ExpID) {
+	var i int
 	if pos > p.Farthest {
 		p.Farthest = pos
 		p.Exp = p.Exp[:p.ExpBase]
 		p.ExpBits = 0
-	}
-	if !p.Expectations {
-		if len(p.Exp) == p.ExpBase {
-			p.Exp = append(p.Exp, ExpFar)
-		}
-		return
 	}
 	if !ExpectationFilter || p.ExpBits&expBit(id) != 0 {
 		for i = 0; i < (len(p.Exp) - p.ExpBase); i++ {
@@ -431,29 +439,37 @@ func (p *Parser) Expect(pos int, id ExpID) {
 
 // MergeExpected records the expectations of s at far, as expect does for each of them, so that the
 // expectations of a call that a memo entry or a finished isolation kept become those of the enclosing
-// record. s may alias the stack above the current record: writes only happen below the read position. It
+// record; a parse that does not record expectations keeps none and only moves the farthest position to
+// far. s may alias the stack above the current record: writes only happen below the read position. It
 // is for parser code and not a stable API.
 //
 // Printed from Exec IR function mergeExpected of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) MergeExpected(far int, s []ExpID) {
+	if far < p.Farthest {
+		return
+	}
+	if !p.Recording() {
+		p.Farthest = far
+		return
+	}
+	p.mergeExpectedSlow(far, s)
+}
+
+// mergeExpectedSlow runs what mergeExpected does once its guards have not returned. The Go target splits it from mergeExpected
+// (the pass go-cold-path) so that the guards inline into the generated code.
+//
+// Printed from the part that the pass go-cold-path splits off Exec IR function mergeExpected of internal/ir/code/exec/compose, specialized for units.
+//
+//go:noinline
+func (p *Parser) mergeExpectedSlow(far int, s []ExpID) {
 	var i int
-	if p.Expectations {
-		for i = 0; i < len(s); i++ {
-			p.Expect(far, s[i])
-		}
-	} else {
-		for i = 0; i < len(s); i++ {
-			if !(p.Silent > 0 || far < p.Farthest) {
-				if far > p.Farthest {
-					p.Farthest = far
-					p.Exp = p.Exp[:p.ExpBase]
-					p.ExpBits = 0
-				}
-				if len(p.Exp) == p.ExpBase {
-					p.Exp = append(p.Exp, ExpFar)
-				}
-			}
-		}
+	if far > p.Farthest {
+		p.Farthest = far
+		p.Exp = p.Exp[:p.ExpBase]
+		p.ExpBits = 0
+	}
+	for i = 0; i < len(s); i++ {
+		p.Expect(far, s[i])
 	}
 }
 

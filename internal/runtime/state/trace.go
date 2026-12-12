@@ -111,7 +111,9 @@ func (t *Tracer) Text(start, end int) string {
 
 // Failure returns the farthest failure of the exit being reported.
 func (t *Tracer) Failure() *value.SyntaxError {
-	if len(t.exp) == 0 {
+	// A call failed when its record holds a failure outside a lookahead, where a parse that records
+	// expectations records one; a parse that does not records only the position.
+	if t.far < 0 || t.p.Silent > 0 {
 		return nil
 	}
 	return t.p.MakeError(t.far, t.exp)
@@ -227,7 +229,7 @@ func (p *Parser) TraceEnter(r *Rule, min int) {
 	selected := t.selects(r.Name, len(t.stack) > 0 && t.stack[len(t.stack)-1].selected)
 	t.stack = append(t.stack, tracedCallState{r: r, min: min, start: p.Pos, evals: p.Stats.Evaluated, resumed: p.Resumed, hw: p.Hw, rec: len(p.Recovered), selected: selected})
 	p.Hw = p.Pos
-	t.stack[len(t.stack)-1].exp = p.Isolate(p.Pos)
+	t.stack[len(t.stack)-1].exp = p.Isolate()
 	t.emit(TraceEvent{Kind: TraceEnter, Rule: r.Name, Level: min, Depth: len(t.stack), Pos: p.Pos, Lookahead: p.Silent > 0}.WithSource(t), selected)
 }
 

@@ -91,7 +91,8 @@ fewer than its maximum.`
 		b.Do("doc.touchFrom", C("run.oldFrom", r, i))
 		k := b.Let("k", C("run.oldKept", r, i))
 		far := b.Let("far", C("run.oldFar", r, i))
-		b.If(And(Bin(">", C("exp.keptCount", k), Int(0)), Bin(">=", far, C("exp.farthest"))), func(b *Builder) {
+		// A record of no failure (-1) and one before the farthest failure leave the record as it is.
+		b.If(And(Bin(">=", far, Int(0)), Bin(">=", far, C("exp.farthest"))), func(b *Builder) {
 			free(b, func(b *Builder) { b.Do("mergeKept", far, k) })
 		})
 		b.SetReg(exec.Pos, C("run.oldEnd", r, i))
@@ -199,7 +200,7 @@ repetition evaluates its next element instead.`
 		set(b, "outerLow", L("ol"))
 		// The mark is bound before it is stored, as the memoized call binds its own, for the targets that
 		// hold a mark as its parts.
-		m := b.Let("m", C("exp.isolate", R(exec.Pos)))
+		m := b.Let("m", C("exp.isolate"))
 		set(b, "mark", m)
 	})
 	begin.Doc = `runBegin starts evaluating an element of the run r: its examined input and its expectations are recorded

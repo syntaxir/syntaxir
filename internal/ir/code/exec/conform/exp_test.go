@@ -10,8 +10,6 @@ import (
 
 func (m modelImpl) Exp(id int64) any { return ref.ExpID{ID: id} }
 
-func (m modelImpl) Placeholder() any { return ref.Placeholder }
-
 // expConfig returns the configuration of the randomized case with the seed: every third parse
 // records no expectations.
 func expConfig(seed uint64) ref.Config { return ref.Config{NoExpectations: seed%3 == 2} }
@@ -92,24 +90,28 @@ func expMutants() map[string]mutant {
 			return expCall(m, "exp.reset", a...)
 		}},
 		"advance keeps the position": {op: "exp.advance", edit: func(m *ref.Model, a []any) []any { return nil }},
-		"advances while recording": {op: "exp.advances", edit: func(m *ref.Model, a []any) []any {
-			_, ids := m.ExpRecord()
-			return []any{len(ids) != 0}
-		}},
-		"recording is always on": {op: "exp.recording", edit: func(m *ref.Model, a []any) []any { return []any{true} }},
-		"fresh leaves out the placeholder": {op: "exp.fresh", edit: func(m *ref.Model, a []any) []any {
-			_, ids := m.ExpRecord()
-			for _, id := range ids {
-				if id != ref.Placeholder {
-					return []any{false}
-				}
-			}
-			return []any{true}
-		}},
+		"recording is always on":     {op: "exp.recording", edit: func(m *ref.Model, a []any) []any { return []any{true} }},
 		"isolate keeps the farthest position": {op: "exp.isolate", edit: func(m *ref.Model, a []any) []any {
 			far, _ := m.ExpRecord()
-			return expCall(m, "exp.isolate", far)
+			r := expCall(m, "exp.isolate")
+			if far >= 0 && far != ref.Silenced {
+				expCall(m, "exp.reset", far)
+			}
+			return r
 		}},
+		"isolate in a silenced record stays silenced": {op: "exp.isolate", edit: func(m *ref.Model, a []any) []any {
+			far, _ := m.ExpRecord()
+			r := expCall(m, "exp.isolate")
+			if far == ref.Silenced {
+				expCall(m, "exp.unsilence", far)
+			}
+			return r
+		}},
+		"silence keeps the position": {op: "exp.silence", edit: func(m *ref.Model, a []any) []any {
+			far, _ := m.ExpRecord()
+			return []any{far}
+		}},
+		"unsilence keeps the silenced position": {op: "exp.unsilence", edit: func(m *ref.Model, a []any) []any { return nil }},
 		"unisolate returns the restored farthest position": {op: "exp.unisolate", edit: func(m *ref.Model, a []any) []any {
 			r := expCall(m, "exp.unisolate", a...)
 			far, _ := m.ExpRecord()

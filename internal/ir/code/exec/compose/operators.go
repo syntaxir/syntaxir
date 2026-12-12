@@ -239,8 +239,10 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 	skipEnter := func(b *Builder) {
 		b.Let("m", C("frame.mark"))
 		b.SetReg(exec.Silent, Add(R(exec.Silent), Int(1)))
+		b.Let("far", C("exp.silence"))
 	}
 	skipLeave := func(b *Builder) {
+		b.Do("exp.unsilence", L("far"))
 		b.SetReg(exec.Silent, Bin("-", R(exec.Silent), Int(1)))
 		b.IfElse(Not(L("ok")), func(b *Builder) { b.Do("reset", L("m")) }, func(b *Builder) { drop(b, L("m")) })
 	}
@@ -622,12 +624,12 @@ span of its own.`
 	nd := func(field string) Expr { return C("oprNud."+field, st) }
 	ex := func(field string) Expr { return C("oprExpr."+field, st) }
 
-	split("triviaBegin", nil, []Type{THandle(exec.Backtrack)}, `triviaBegin begins the trivia of an Operators Rule: the
-caller runs the trivia expression and passes the mark to triviaEnd.`, func(b *Builder) {
+	split("triviaBegin", nil, []Type{THandle(exec.Backtrack), TInt}, `triviaBegin begins the trivia of an Operators Rule: the
+caller runs the trivia expression and passes the mark and the farthest position set aside to triviaEnd.`, func(b *Builder) {
 		skipEnter(b)
-		b.Return(L("m"))
+		b.Return(L("m"), L("far"))
 	})
-	split("triviaEnd", []Param{P("m", THandle(exec.Backtrack)), P("ok", TBool)}, nil, `triviaEnd ends the trivia that triviaBegin
+	split("triviaEnd", []Param{P("m", THandle(exec.Backtrack)), P("far", TInt), P("ok", TBool)}, nil, `triviaEnd ends the trivia that triviaBegin
 began, whose expression reported ok, as skipTrivia does.`, skipLeave)
 
 	split("longestBegin", []Param{longestSt, P("l", list)}, nil, `longestBegin begins the longest match of the

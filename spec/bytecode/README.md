@@ -110,7 +110,7 @@ A walk of the site keeps a record of a position for the values that the variable
 | Environment | The values of the declared variables, as a persistent vector indexed by variable slot (the position in the variable table). Saved environments are never modified: rebinding a variable copies only the path to its slot. A parse starts from the environment built from the variable table, so every declared variable is bound before the start rule runs. |
 | Recovered errors | Syntax errors recovered by `#recover` |
 | `silent` | While positive, expectations are not recorded |
-| Farthest failure | A position and the set of expectations recorded there. A parse that does not [record expectations](../runtime/parsing.md#recording-expectations) tracks the position only: the set holds at most a placeholder that stands for a failure at the position and describes nothing |
+| Farthest failure | A position and the set of expectations recorded there: -1 in an isolated record that holds no failure, and a position past every position of the input while a lookahead silences the record (`SILENCE`). A parse that does not [record expectations](../runtime/parsing.md#recording-expectations) tracks the position only, and the set stays empty |
 | Memo | (rule, position, level) → result |
 
 A Flow body saves and restores the state as its function does, with `MARK` and `RESET` (`flow.markState` and
@@ -412,8 +412,8 @@ other instructions does, a test of the input that leaves the block when it fails
 | 24 | `INCLASS` | bool | rune | `flow.inClass` of the class of the immediate, an index of the character class table, for the character argument. |
 | 25 | `ATANCHOR` | bool | – | `flow.atAnchor` and `flow.atEnd` of the anchor of the immediate: 0 the beginning of the input, 1 its end, 2 the beginning of a line, 3 the end of a line. |
 | 26 | `MATCHLIT` | null, bool | – | `flow.matchLit` of the literal of the immediate: the null value and whether it matched. |
-| 27 | `ISOLATE` | expmark | – | `flow.isolate`. |
-| 28 | `UNISOLATE` | int, expids | expmark | `flow.unisolate`: the farthest failure and the expectations. |
+| 27 | `ISOLATE` | expmark | – | `flow.isolate`: a record with no failure. |
+| 28 | `UNISOLATE` | int, expids | expmark | `flow.unisolate`: the farthest failure, -1 for none, and the expectations. |
 | 29 | `MERGEEXPECTED` | – | int, expids | `flow.mergeExpected` of the expectations of the second argument at the position of the first. |
 | 30 | `NEWTERMINAL` | node | int, text | `flow.newTerminalNode` from the integer first argument to the position, with the text of the second. |
 | 31 | `NEWSEQ` | node | int, vals | `flow.newBranchNode` of a sequence from the integer first argument to the position, with the list of values of the second as its children. |
@@ -510,6 +510,8 @@ other instructions does, a test of the input that leaves the block when it fails
 | 122 | `CALLJUMPIF` | node, bool | bool | `CALLIF` into the destinations; continue at the target if the call failed. In the iterative model it suspends the body as `CALL` does. |
 | 123 | `SCANCLASSCOMMIT` | rune, int, bool, int | int, int, int, int | A scan that is a commit site: `SCANCLASSAT` of the count in the first argument for a walk of the scan site of the immediate that began at the integer third argument, or `SCANCLASSCOUNT` of it if the site is 0, and after each `ADD` and the `SCANREACHAT` of the site, `MINREACHED` of the count and the minimum of the immediate, `MINREACHEDAND` of the count and the integer fourth argument, the threshold that a `SCANHOT` wrote, if the site is not 0, and `MINREACHEDAND` of the count and the integer second argument, the count at which the chunk ends, into a register of its own, then `COMMITIF` of it and, if it holds, `ADD` of the span of the immediate and the count into the second argument. The second argument and the register of the guard are read nowhere else; the third and fourth are read only if the site is not 0. The immediate is the class test, as for `MATCHCLASS`, then the site (0 for none), the minimum (not negative) and the span (at least 1) (signed integers). |
 | 124 | `SCANCLASSCOMMITIF` | rune, int, bool, int | int, int, int, int, bool | `SCANCLASSCOMMIT` whose comparisons begin with the boolean fifth argument, the guard of the repetitions around the scan, which a `MINREACHED` or `MINREACHEDAND` wrote: a `MINREACHEDAND` of it, the count and the minimum in place of the `MINREACHED`. |
+| 125 | `SILENCE` | int | – | `flow.silence`, after the `SILENT` that enters a lookahead: the farthest failure position of the record, which becomes a position past every position of the input. |
+| 126 | `UNSILENCE` | – | int | `flow.unsilence`, before the `SILENT` that leaves the lookahead: the farthest failure position of the record becomes the integer argument. |
 
 A destination of -1 discards the value. The other destinations of an instruction are distinct registers.
 
@@ -570,7 +572,7 @@ A compiled grammar uses container version 10. It stores one execution-only compi
 | Magic | `SXC\x00` (4 bytes) |
 | Version | 1 byte: 10. A loader refuses any other value. |
 | Mode | 1 byte: 0 parse, 1 recognize, 2 document. The module serves the operations of this mode only. A parse-mode module is the module of the grammar for the parses of its mode, which may leave out the operations that only Documents and traced or profiled parses run, such as `RESUMEON` and the other operations of resumed runs; a document-mode module is the module of the grammar for the parses of its mode and is marked as lowered for them (Documents, module item 4); a recognize-mode module is the module of its recognizer. A loader refuses any other value. |
-| Instruction-set version | Unsigned integer for this module: 51. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
+| Instruction-set version | Unsigned integer for this module: 52. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
 | String table | Count, then each string (byte length and UTF-8 bytes), all unsigned. The module's string table is a prefix of this table. |
 | Start rule | String index, unsigned: the start rule the saved parser uses. It is a start rule of the module, or the empty string for the module's default start rule. |
 | Module | See below |

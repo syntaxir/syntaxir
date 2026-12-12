@@ -537,10 +537,10 @@ fail:
 }
 
 func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x3, x5 int
+	var x1, x3, x5, x6 int
 	var x2 []*rt.StoredNode
 	var ok bool
-	var v4, v8 *rt.StoredNode
+	var v4, v9 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Nodes(1)[:0]
 	x3 = p.Pos
@@ -558,21 +558,24 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x5 = p.Pos
 	p.Silent++
 	p.LookBegin(1)
+	x6 = p.Silence()
 	if _, ok = p.Call(rules[9], 0); !ok {
-		goto L6
+		goto L7
 	}
+	p.Unsilence(x6)
 	p.LookEnd(true)
 	p.Silent--
 	p.Pos = x5
-	goto L7
-L6:
+	goto L8
+L7:
+	p.Unsilence(x6)
 	p.LookEnd(false)
 	p.Silent--
 	p.Pos = x5
 	goto fail
-L7:
-	v8 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
-	return v8, true
+L8:
+	v9 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
+	return v9, true
 fail:
 	return nil, false
 }
@@ -955,8 +958,8 @@ func u4(p *rt.TParser) (any, bool) {
 }
 
 func v4(p *rt.TParser) (any, bool) {
-	var start, x1, x3, x5 int
-	var v, v4, v8 any
+	var start, x1, x3, x5, x6 int
+	var v, v4, v9 any
 	var x2 []any
 	var ok bool
 	start = p.Pos
@@ -977,21 +980,24 @@ func v4(p *rt.TParser) (any, bool) {
 	x5 = p.Pos
 	p.Silent++
 	p.LookBegin(1)
+	x6 = p.Silence()
 	if _, ok = u9(p); !ok {
-		goto L6
+		goto L7
 	}
+	p.Unsilence(x6)
 	p.LookEnd(true)
 	p.Silent--
 	p.Pos = x5
-	goto L7
-L6:
+	goto L8
+L7:
+	p.Unsilence(x6)
 	p.LookEnd(false)
 	p.Silent--
 	p.Pos = x5
 	goto fail
-L7:
-	v8 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2)
-	v = p.ScopeValue(sh21, v8, start)
+L8:
+	v9 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2)
+	v = p.ScopeValue(sh21, v9, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -1279,4 +1285,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

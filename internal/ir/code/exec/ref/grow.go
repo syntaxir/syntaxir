@@ -91,7 +91,7 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 		g := args[0].(*GrowState)
 		// The step has its own frame and expectation record.
 		s.frames = append(s.frames, ctxFrame{pos: g.start, gp: g.gp, depth: len(s.growths)})
-		res, _ := m.callExp(&code.Op{Name: "exp.isolate"}, []any{g.start})
+		res, _ := m.callExp(&code.Op{Name: "exp.isolate"}, nil)
 		g.evaluating, g.missed, g.frame, g.exp = true, false, len(s.frames), res[0].(*ExpMark)
 		return nil, true
 	case "grow.keepStep":
@@ -198,24 +198,27 @@ func keptOf(ids []ExpID) *ExpKept {
 }
 
 // mergeKeptExpectations records the expectations ids at far in the current record, as expect does for each: one
-// past the farthest position starts the record anew, one at it joins the entries, and one in a lookahead
-// or before it is dropped.
+// past the farthest position starts the record anew, one at it joins the entries, and one before it, or
+// in a silenced record, is dropped. A parse without expectations, and an isolation in a lookahead, only
+// move the farthest position to far.
 func (m *Model) mergeKeptExpectations(far int64, k *ExpKept) {
 	s := &m.exp
+	if far < s.cur.far {
+		return
+	}
+	if m.cfg.NoExpectations {
+		s.cur.far = far
+		return
+	}
+	// A farther position starts the record anew even with no expectation, so that the position is
+	// the same with expectations and without.
+	if far > s.cur.far {
+		s.cur = expRecord{far: far}
+	}
+	if m.silent() {
+		return
+	}
 	for _, id := range k.ids {
-		if m.silent() || far < s.cur.far {
-			continue
-		}
-		if far > s.cur.far {
-			s.cur = expRecord{far: far}
-		}
-		if m.cfg.NoExpectations {
-			if len(s.cur.ids) == 0 {
-				s.write(0)
-				s.cur.ids = append(s.cur.ids, Placeholder)
-			}
-			continue
-		}
 		if !slices.Contains(s.cur.ids, id) {
 			s.write(len(s.cur.ids))
 			s.cur.ids = append(slices.Clip(s.cur.ids), id)

@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"math"
 	"math/rand"
 	"slices"
 	"testing"
@@ -11,21 +12,21 @@ import (
 // The hand-written forms of the expectation record that the compositions of internal/ir/code/exec/compose
 // replaced, kept as the reference model of TestExpectRecordMatchesReference.
 
-// refExpect records no examined input, in a Document parse too: the read that failed at pos did.
+// refExpect records no examined input, in a Document parse too: the read that failed at pos did. A
+// parse that does not record expectations, and an isolation inside a lookahead, only move the
+// farthest position (inlineFarthest).
 func (p *Parser) refExpect(pos int, id ExpID) {
-	if p.Silent > 0 || pos < p.farthest {
+	if pos < p.farthest {
+		return
+	}
+	if !p.recording() || p.Silent > 0 {
+		p.farthest = pos
 		return
 	}
 	if pos > p.farthest {
 		p.farthest = pos
 		p.exp = p.exp[:p.expBase]
 		p.expBits = 0
-	}
-	if !p.Expectations {
-		if len(p.exp) == p.expBase {
-			p.exp = append(p.exp, ExpFar)
-		}
-		return
 	}
 	bit := uint64(1) << (uint32(id) * 0x9e3779b1 >> 26)
 	if p.expBits&bit != 0 {
@@ -40,16 +41,17 @@ func (p *Parser) refExpect(pos int, id ExpID) {
 }
 
 func (p *Parser) refExpectOrdinary(pos int, id ExpID) {
-	if p.Silent > 0 || pos < p.farthest {
+	if pos < p.farthest {
+		return
+	}
+	if !p.recording() || p.Silent > 0 {
+		p.farthest = pos
 		return
 	}
 	p.refExpectOrdinarySlow(pos, id)
 }
 
 func (p *Parser) refExpectOrdinarySlow(pos int, id ExpID) {
-	if !p.Expectations {
-		id = ExpFar
-	}
 	if pos > p.farthest {
 		p.farthest = pos
 		p.exp = p.exp[:p.expBase]
@@ -67,8 +69,21 @@ func (p *Parser) refExpectOrdinarySlow(pos int, id ExpID) {
 	p.exp = append(p.exp, id)
 }
 
-// refMergeExpected is MergeExpected over refExpect.
+// refMergeExpected is MergeExpected over refExpect: the farthest position becomes the maximum of
+// both, even for no expectation.
 func (p *Parser) refMergeExpected(far int, ids []ExpID) {
+	if far < p.farthest {
+		return
+	}
+	if !p.recording() {
+		p.farthest = far
+		return
+	}
+	if far > p.farthest {
+		p.farthest = far
+		p.exp = p.exp[:p.expBase]
+		p.expBits = 0
+	}
 	for _, x := range ids {
 		p.refExpect(far, x)
 	}
@@ -166,10 +181,11 @@ func TestKeepMatchesReference(t *testing.T) {
 }
 
 // TestExpectRecordMatchesReference runs random sequences of the operations on an expectation record
-// through the printed compositions and through the hand-written forms they replaced, in parses that
-// record expectations and parses that do not, with and without a memory limit, and checks that the
-// record (the farthest position, the entries and, where it is consulted, the filter of the entries)
-// and the examined end of a Document parse are the same after every operation.
+// through the printed compositions and through hand-written forms of them, in parses that record
+// expectations and parses that do not, with and without a memory limit, and checks that the record
+// (the farthest position, the entries and, where it is consulted, the filter of the entries) and the
+// examined end of a Document parse are the same after every operation. Isolations and the silences
+// of lookaheads nest, and a positive silent depth stands for an isolation inside a lookahead.
 func TestExpectRecordMatchesReference(t *testing.T) {
 	for _, recording := range []bool{false, true} {
 		for _, controlled := range []bool{false, true} {
@@ -187,24 +203,24 @@ func TestExpectRecordMatchesReference(t *testing.T) {
 						return p
 					}
 					a, b := newP(), newP()
-					// In a parse that does not record, the hand-written Ordinary form added a second
-					// placeholder to a record that another form had given one; the error of a parse leaves
-					// the placeholder out, and the compositions keep one. A parse that does not record
-					// therefore uses the forms of one family.
+					// The two families of hand-written forms record alike; a parse that does not record
+					// uses the forms of one family, as it did when they differed.
 					ordinary := rng.Intn(2) == 0
+					// A frame is an isolation, or the silence of a lookahead (silenced).
 					type frame struct {
-						ma, mb ExpMark
+						ma, mb          ExpMark
+						silenced        bool
+						farA, farB      int
+						silentAtSilence int
 					}
 					var stack []frame
 					check := func(step int, what string) {
 						t.Helper()
-						same := a.farthest == b.farthest && a.Silent == b.Silent && a.docExamined == b.docExamined
-						if recording {
-							same = same && a.expBase == b.expBase && slices.Equal(a.exp, b.exp) && a.expBits == b.expBits
-						} else {
-							// The current record has the same entries but for repeats of the placeholder.
-							ra, rb := slices.Compact(slices.Clone(a.exp[a.expBase:])), slices.Compact(slices.Clone(b.exp[b.expBase:]))
-							same = same && slices.Equal(ra, rb)
+						same := a.farthest == b.farthest && a.Silent == b.Silent && a.docExamined == b.docExamined &&
+							a.expBase == b.expBase && slices.Equal(a.exp, b.exp) && a.expBits == b.expBits
+						if !recording && inlineFarthest {
+							// A parse that does not record keeps no entry.
+							same = same && len(a.exp) == 0
 						}
 						if !same {
 							t.Fatalf("recording %v controlled %v document %v round %d step %d after %s: far %d/%d base %d/%d exp %v/%v silent %d/%d docExamined %d/%d",
@@ -214,10 +230,7 @@ func TestExpectRecordMatchesReference(t *testing.T) {
 					for step := 0; step < 60; step++ {
 						pos := rng.Intn(6)
 						id := ExpID(1 + rng.Intn(90))
-						if rng.Intn(5) == 0 {
-							id = ExpFar
-						}
-						switch op := rng.Intn(9); op {
+						switch op := rng.Intn(11); op {
 						case 0, 1:
 							if !recording && ordinary {
 								continue
@@ -241,27 +254,21 @@ func TestExpectRecordMatchesReference(t *testing.T) {
 							b.refExpectOrdinary(pos, id)
 							check(step, "Expect against the Ordinary form")
 						case 5:
-							if len(stack) < 4 {
-								stack = append(stack, frame{a.Isolate(pos), b.Isolate(pos)})
+							if len(stack) < 6 {
+								stack = append(stack, frame{ma: a.Isolate(), mb: b.Isolate()})
 							}
 							check(step, "Isolate")
 						case 6:
-							if len(stack) > 0 {
+							if len(stack) > 0 && !stack[len(stack)-1].silenced {
 								f := stack[len(stack)-1]
 								stack = stack[:len(stack)-1]
 								fa, ia := a.Unisolate(f.ma)
 								fb, ib := b.Unisolate(f.mb)
-								norm := func(ids []ExpID) []ExpID {
-									if recording {
-										return ids
-									}
-									return slices.Compact(slices.Clone(ids))
-								}
-								if fa != fb || !slices.Equal(norm(ia), norm(ib)) {
+								if fa != fb || !slices.Equal(ia, ib) {
 									t.Fatalf("Unisolate differs: %d %v / %d %v", fa, ia, fb, ib)
 								}
 								ka, kb := a.Keep(ia), b.refKeep(ib)
-								if !slices.Equal(norm(ka), norm(kb)) {
+								if !slices.Equal(ka, kb) {
 									t.Fatalf("Keep differs")
 								}
 								a.MergeExpected(fa, ia)
@@ -269,14 +276,37 @@ func TestExpectRecordMatchesReference(t *testing.T) {
 							}
 							check(step, "Unisolate and MergeExpected")
 						case 7:
-							a.Silent = rng.Intn(2)
-							b.Silent = a.Silent
+							if len(stack) == 0 || !stack[len(stack)-1].silenced {
+								// The silent depth changes only between the silences of lookaheads.
+								a.Silent = rng.Intn(2)
+								b.Silent = a.Silent
+							}
 							check(step, "Silent")
 						case 8:
-							ids := []ExpID{id, ExpID(1 + rng.Intn(90)), ExpFar}[:rng.Intn(4)]
+							ids := []ExpID{id, ExpID(1 + rng.Intn(90)), id}[:rng.Intn(4)]
 							a.MergeExpected(pos, ids)
 							b.refMergeExpected(pos, ids)
 							check(step, "MergeExpected")
+						case 9:
+							// A lookahead enters the silent depth and silences the record.
+							if len(stack) < 6 {
+								f := frame{silenced: true, silentAtSilence: a.Silent}
+								a.Silent++
+								b.Silent++
+								f.farA = a.Silence()
+								f.farB, b.farthest = b.farthest, math.MaxInt
+								stack = append(stack, f)
+							}
+							check(step, "Silence")
+						case 10:
+							if len(stack) > 0 && stack[len(stack)-1].silenced {
+								f := stack[len(stack)-1]
+								stack = stack[:len(stack)-1]
+								a.Unsilence(f.farA)
+								b.farthest = f.farB
+								a.Silent, b.Silent = f.silentAtSilence, f.silentAtSilence
+							}
+							check(step, "Unsilence")
 						}
 					}
 				}
@@ -285,11 +315,10 @@ func TestExpectRecordMatchesReference(t *testing.T) {
 	}
 }
 
-// TestNonRecordingRecordHoldsOnePlaceholder mixes every form of the record in parses that do not
-// record expectations, with isolations and merges, and checks the invariant that the current record
-// holds at most one placeholder and no other entry. The error of such a parse needs only the
-// farthest position.
-func TestNonRecordingRecordHoldsOnePlaceholder(t *testing.T) {
+// TestNonRecordingRecordHoldsNoEntry mixes every form of the record in parses that do not record
+// expectations, with isolations and merges, and checks the invariant that the record holds no entry:
+// the error of such a parse needs only the farthest position.
+func TestNonRecordingRecordHoldsNoEntry(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
 		rng := rand.New(rand.NewSource(2))
 		for round := 0; round < 400; round++ {
@@ -309,10 +338,10 @@ func TestNonRecordingRecordHoldsOnePlaceholder(t *testing.T) {
 				case 2:
 					p.Expect(pos, id)
 				case 3:
-					p.MergeExpected(pos, []ExpID{id, ExpFar})
+					p.MergeExpected(pos, []ExpID{id, id + 1})
 				case 4:
 					if len(marks) < 4 {
-						marks = append(marks, p.Isolate(pos))
+						marks = append(marks, p.Isolate())
 					}
 				case 5:
 					if len(marks) > 0 {
@@ -323,9 +352,11 @@ func TestNonRecordingRecordHoldsOnePlaceholder(t *testing.T) {
 				case 6:
 					p.Silent = rng.Intn(2)
 				}
-				cur := p.exp[p.expBase:]
-				if len(cur) > 1 || len(cur) == 1 && cur[0] != ExpFar {
-					t.Fatalf("controlled %v round %d step %d: the record holds %v", controlled, round, step, cur)
+				if !inlineFarthest {
+					continue // the reference build records them
+				}
+				if len(p.exp) != 0 {
+					t.Fatalf("controlled %v round %d step %d: the records hold %v", controlled, round, step, p.exp)
 				}
 			}
 		}

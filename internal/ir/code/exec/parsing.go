@@ -193,38 +193,40 @@ the rule's node type if it has one. Making the value charges what its action cha
 position is unspecified. The evaluation does not count in the statistics of a Document parse, which
 the caller counts with doc.evaluated.`})
 
-	m.AddOp(&code.Op{Name: "exp.isolate", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Results: []code.Type{mark},
+	m.AddOp(&code.Op{Name: "exp.isolate", Component: Exp, Results: []code.Type{mark},
 		Reads: []string{Exp}, Writes: []string{Exp},
-		Contract: `Sets the record aside and starts an empty one at pos.`})
+		Contract: `Sets the record aside and starts an empty one with no failure: its farthest position is -1.
+Inside a lookahead the new record is not silenced: its farthest position is its own, expect records
+no expectation in it while the silent depth is positive, and exp.unisolate gives the silenced record
+back.`})
 	m.AddOp(&code.Op{Name: "exp.unisolate", Component: Exp, Params: []code.Param{code.P("m", mark)}, Results: []code.Type{code.TInt, set},
 		Reads: []string{Exp}, Writes: []string{Exp}, Requires: `m is the innermost isolation that has not ended.`,
 		Contract: `Ends the record that the isolation m started and restores the one set aside; returns the
-farthest position of the ended record and its expectations.`})
+farthest position of the ended record, -1 when it recorded no failure, and its expectations.`})
+	m.AddOp(&code.Op{Name: "exp.silence", Component: Exp, Results: []code.Type{code.TInt}, Reads: []string{Exp}, Writes: []string{Exp},
+		Contract: `Silences the current record for a lookahead or a skip, which record no failure: returns its
+farthest position and makes it a position past every position of the input, so that no failure is at
+or past it. exp.unsilence gives the position back.`})
+	m.AddOp(&code.Op{Name: "exp.unsilence", Component: Exp, Params: []code.Param{code.P("far", code.TInt)}, Writes: []string{Exp},
+		Requires: `far is what the innermost exp.silence that has not ended returned, and no isolation that began
+after it is still open.`,
+		Contract: `Ends the silence that exp.silence began: the farthest position of the current record becomes far.`})
 
 	// The operations of recording one expectation.
 	expArg := []code.Param{code.P("id", expID)}
 	m.AddOp(&code.Op{Name: "exp.farthest", Component: Exp, Results: []code.Type{code.TInt}, Reads: []string{Exp},
-		Contract: `Returns the farthest position of the current record.`})
+		Contract: `Returns the farthest position of the current record: -1 when it holds no failure, and a
+position past every position of the input while it is silenced (exp.silence).`})
 	m.AddOp(&code.Op{Name: "exp.recording", Component: Exp, Results: []code.Type{code.TBool}, Reads: []string{Exp},
-		Contract: `Reports whether the parse records expectations. A parse that does not keeps one placeholder
-entry in the record of a failure, which stands for the failure at the farthest position and is not an
-expectation.`})
+		Contract: `Reports whether the parse records expectations. A parse that does not keeps only the farthest
+position of each record, and no entry.`})
 	m.AddOp(&code.Op{Name: "exp.reset", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Writes: []string{Exp},
 		Contract: `Starts the current record anew at pos: the farthest position becomes pos and the entries are
 dropped.`})
 	m.AddOp(&code.Op{Name: "exp.advance", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Reads: []string{Exp}, Writes: []string{Exp},
 		Requires: `pos is not before the farthest position.`,
 		Contract: `Moves the farthest position of the current record to pos and keeps its entries.`})
-	m.AddOp(&code.Op{Name: "exp.advances", Component: Exp, Results: []code.Type{code.TBool}, Reads: []string{Exp},
-		Contract: `Reports whether a failure at or past the farthest position may only move the position: the parse
-does not record expectations and the current record holds the placeholder. False is always allowed: it
-sends the failure through the full record path, which reaches the same record.`})
-	m.AddOp(&code.Op{Name: "exp.fresh", Component: Exp, Results: []code.Type{code.TBool}, Reads: []string{Exp},
-		Contract: `Reports whether the current record has no entry.`})
-	m.AddOp(&code.Op{Name: "exp.placeholder", Component: Exp, Reads: []string{Exp}, Writes: []string{Exp},
-		Contract: `Adds the placeholder entry to the current record.`})
 	m.AddOp(&code.Op{Name: "exp.maybe", Component: Exp, Params: expArg, Results: []code.Type{code.TBool}, Reads: []string{Exp},
-		Requires: `id is an expectation, not the placeholder.`,
 		Contract: `Reports whether id may be in the current record: false means it is not; true means it may be.`})
 	m.AddOp(&code.Op{Name: "exp.count", Component: Exp, Results: []code.Type{code.TInt}, Reads: []string{Exp},
 		Contract: `Returns the number of entries of the current record.`})

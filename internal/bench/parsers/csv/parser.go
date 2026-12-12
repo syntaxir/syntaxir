@@ -457,66 +457,69 @@ fail:
 }
 
 func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x10 rt.Mark
-	var x5, x6 int
+	var x1, x11 rt.Mark
+	var x2, x6, x7 int
 	var ok bool
-	var v4, v13, v14 *rt.StoredNode
-	var x7, x8 *rt.CaptureFrame
+	var v5, v14, v15 *rt.StoredNode
+	var x8, x9 *rt.CaptureFrame
 	x1 = p.Mark()
 	p.Silent++
 	p.LookBegin(1)
+	x2 = p.Silence()
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
-		goto L2
+		goto L3
 	}
+	p.Unsilence(x2)
 	p.LookEnd(true)
 	p.Silent--
 	p.Reset(x1)
 	goto fail
-L2:
+L3:
+	p.Unsilence(x2)
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x1)
-	if v4, ok = r2(p); !ok {
+	if v5, ok = r2(p); !ok {
 		goto fail
 	}
-	p.SetCapture(0, v4)
-	x5, x6 = p.Pos, len(p.KidStack)
-	x7 = p.NewFrame(len(scope4))
+	p.SetCapture(0, v5)
+	x6, x7 = p.Pos, len(p.KidStack)
+	x8 = p.NewFrame(len(scope4))
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		clear(x7.Vals)
-		x10 = p.Mark()
-		x8 = p.Frame
-		p.Frame = x7
+		clear(x8.Vals)
+		x11 = p.Mark()
+		x9 = p.Frame
+		p.Frame = x8
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 6)
-			goto L11
+			goto L12
 		} else if _, ok = p.MatchLiteralLogical(lit5, ",", 6, false); !ok {
-			goto L11
+			goto L12
 		}
-		if v13, ok = r2(p); !ok {
-			goto L11
+		if v14, ok = r2(p); !ok {
+			goto L12
 		}
-		p.SetCapture(0, v13)
-		p.Frame = x8
-		p.KidStack = append(p.KidStack, x7.Vals[0])
-		if p.Pos == x10.Pos {
+		p.SetCapture(0, v14)
+		p.Frame = x9
+		p.KidStack = append(p.KidStack, x8.Vals[0])
+		if p.Pos == x11.Pos {
 			break
 		}
 		continue
-	L11:
-		p.Frame = x8
-		p.Reset(x10)
+	L12:
+		p.Frame = x9
+		p.Reset(x11)
 		break
 	}
-	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6))
-	p.SetCapture(1, v14)
+	v15 = p.NewBranchOrdinary(rt.ListKind, p.At(x6), p.At(p.Pos), p.Kids(x7))
+	p.SetCapture(1, v15)
 	if _, ok = r4(p); !ok {
 		goto fail
 	}
@@ -526,11 +529,11 @@ fail:
 }
 
 func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, size, x6, x7, x9, x13, x14, x16, x17, x19, x23, x26, x27 int
+	var x1, size, x6, x7, x9, x13, x14, x16, x17, x19, x23, x24, x27, x28 int
 	var x2, x11, x21 rt.Mark
 	var ok, x8, x18 bool
 	var ch rune
-	var v28 *rt.StoredNode
+	var v29 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Mark()
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
@@ -702,6 +705,7 @@ L4:
 		x23 = p.Pos
 		p.Silent++
 		p.LookBegin(2)
+		x24 = p.Silence()
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -709,22 +713,24 @@ L4:
 		}
 		if !ok || (ch == 10) {
 			p.Expect(p.Pos, 12)
-			goto L24
+			goto L25
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Unsilence(x24)
 		p.LookEnd(true)
 		p.Silent--
 		p.Pos = x23
-		goto L25
-	L24:
+		goto L26
+	L25:
+		p.Unsilence(x24)
 		p.LookEnd(false)
 		p.Silent--
 		p.Pos = x23
 		goto L22
-	L25:
-		x26 = p.Pos
-		x27 = 0
+	L26:
+		x27 = p.Pos
+		x28 = 0
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
@@ -740,13 +746,13 @@ L4:
 			}
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x27++
-			if x27 == 16 {
-				x27 = p.ScanReach(10, x26, x27)
+			x28++
+			if x28 == 16 {
+				x28 = p.ScanReach(10, x27, x28)
 			}
 		}
-		if 15 < x27 {
-			p.ScanEnd(10, x26, x27)
+		if 15 < x28 {
+			p.ScanEnd(10, x27, x28)
 		}
 		if p.Pos == x21.Pos {
 			break
@@ -765,8 +771,8 @@ L4:
 	}
 	goto L3
 L3:
-	v28 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v28, true
+	v29 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v29, true
 }
 
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
@@ -904,35 +910,38 @@ fail:
 
 func q1(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	var start, x1, x4, x6 int
+	var start, x1, x2, x5, x7 int
 	var v *rt.StoredNode
-	var ok, x3 bool
+	var ok, x4 bool
 	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
 	p.LookBegin(1)
+	x2 = p.Silence()
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
-		goto L2
+		goto L3
 	}
+	p.Unsilence(x2)
 	p.LookEnd(true)
 	p.Silent--
 	p.Pos = x1
 	goto fail
-L2:
+L3:
+	p.Unsilence(x2)
 	p.LookEnd(false)
 	p.Silent--
 	p.Pos = x1
 	if _, ok = q2(p); !ok {
 		goto fail
 	}
-	x4 = p.Pos
-	x3 = p.RunHot(1)
-	if x3 {
+	x5 = p.Pos
+	x4 = p.RunHot(1)
+	if x4 {
 		p.RunBegin(1, false, false)
 	}
 	for {
-		if x3 {
+		if x4 {
 			if p.SkipHit() {
 				break
 			}
@@ -941,32 +950,32 @@ L2:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x6 = p.Pos
+		x7 = p.Pos
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 6)
-			goto L7
+			goto L8
 		} else if _, ok = p.MatchLiteralLogical(lit5, ",", 6, false); !ok {
-			goto L7
+			goto L8
 		}
 		if _, ok = q2(p); !ok {
-			goto L7
+			goto L8
 		}
-		if p.Pos == x6 {
+		if p.Pos == x7 {
 			break
 		}
 		continue
-	L7:
-		p.Pos = x6
+	L8:
+		p.Pos = x7
 		break
 	}
-	if x3 {
+	if x4 {
 		p.SkipEnd()
 	} else {
-		if p.Pos-x4 >= rt.RunHotSpan {
-			p.RunWalked(1, x4)
+		if p.Pos-x5 >= rt.RunHotSpan {
+			p.RunWalked(1, x5)
 		}
 	}
 	if _, ok = q3(p); !ok {
@@ -982,7 +991,7 @@ fail:
 func q2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	var v *rt.StoredNode
-	var x1, size, x5, x6, x8, x10, x12, x13, x15, x16, x18, x20, x22, x25, x26 int
+	var x1, size, x5, x6, x8, x10, x12, x13, x15, x16, x18, x20, x22, x23, x26, x27 int
 	var ok, x7, x17 bool
 	var ch rune
 	x1 = p.Pos
@@ -1155,6 +1164,7 @@ L3:
 		x22 = p.Pos
 		p.Silent++
 		p.LookBegin(2)
+		x23 = p.Silence()
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -1162,22 +1172,24 @@ L3:
 		}
 		if !ok || (ch == 10) {
 			p.Expect(p.Pos, 12)
-			goto L23
+			goto L24
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Unsilence(x23)
 		p.LookEnd(true)
 		p.Silent--
 		p.Pos = x22
-		goto L24
-	L23:
+		goto L25
+	L24:
+		p.Unsilence(x23)
 		p.LookEnd(false)
 		p.Silent--
 		p.Pos = x22
 		goto L21
-	L24:
-		x25 = p.Pos
-		x26 = 0
+	L25:
+		x26 = p.Pos
+		x27 = 0
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
@@ -1193,13 +1205,13 @@ L3:
 			}
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x26++
-			if x26 == 16 {
-				x26 = p.ScanReach(10, x25, x26)
+			x27++
+			if x27 == 16 {
+				x27 = p.ScanReach(10, x26, x27)
 			}
 		}
-		if 15 < x26 {
-			p.ScanEnd(10, x25, x26)
+		if 15 < x27 {
+			p.ScanEnd(10, x26, x27)
 		}
 		if p.Pos == x20 {
 			break
@@ -1387,61 +1399,64 @@ func u1(p *rt.TParser) (any, bool) {
 }
 
 func i1(p *rt.TParser) (any, bool) {
-	var start, x1, x7, x8, x10 int
-	var v, k3, v5, k6, k11, v14, v15 any
+	var start, x1, x2, x8, x9, x11 int
+	var v, k4, v6, k7, k12, v15, v16 any
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
 	p.LookBegin(1)
+	x2 = p.Silence()
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
-		goto L2
+		goto L3
 	}
+	p.Unsilence(x2)
 	p.LookEnd(true)
 	p.Silent--
 	p.Pos = x1
 	goto fail
-L2:
+L3:
+	p.Unsilence(x2)
 	p.LookEnd(false)
 	p.Silent--
 	p.Pos = x1
-	if v5, ok = s2(p); !ok {
+	if v6, ok = s2(p); !ok {
 		goto fail
 	}
-	k3 = v5
-	x7, x8, _ = p.Pos, len(p.KidStack), 0
+	k4 = v6
+	x8, x9, _ = p.Pos, len(p.KidStack), 0
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x10 = p.Pos
-		k11 = nil
+		x11 = p.Pos
+		k12 = nil
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 6)
-			goto L12
+			goto L13
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit5, ",", 6, false); !ok {
-			goto L12
+			goto L13
 		}
-		if v14, ok = s2(p); !ok {
-			goto L12
+		if v15, ok = s2(p); !ok {
+			goto L13
 		}
-		k11 = v14
-		p.PushKid(k11)
-		if p.Pos == x10 {
+		k12 = v15
+		p.PushKid(k12)
+		if p.Pos == x11 {
 			break
 		}
 		continue
-	L12:
-		p.Pos = x10
+	L13:
+		p.Pos = x11
 		break
 	}
-	v15 = p.NewNodeOrdinary("list", x7, p.Pos, p.Kids(x8))
-	k6 = v15
+	v16 = p.NewNodeOrdinary("list", x8, p.Pos, p.Kids(x9))
+	k7 = v16
 	if _, ok = s4(p); !ok {
 		goto fail
 	}
@@ -1452,12 +1467,12 @@ L2:
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(1)
-			tf2 := c.P.ActionPush(c, "list", k3)
+			tf2 := c.P.ActionPush(c, "list", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			c.P.UnitsOfItems(k6, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k6)
+			c.P.UnitsOfItems(k7, 2)
+			tf3 := c.P.ActionPushItems(c, "concat", k7)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -1475,8 +1490,8 @@ fail:
 
 func s2(p *rt.TParser) (any, bool) {
 	p.Units++
-	var start, x1, x2, size, x6, x7, x9, x11, x13, x14, x16, x17, x19, x21, x23, x26, x27 int
-	var v, v28, bv any
+	var start, x1, x2, size, x6, x7, x9, x11, x13, x14, x16, x17, x19, x21, x23, x24, x27, x28 int
+	var v, v29, bv any
 	var ok, x8, x18 bool
 	var ch rune
 	start = p.Pos
@@ -1651,6 +1666,7 @@ L4:
 		x23 = p.Pos
 		p.Silent++
 		p.LookBegin(2)
+		x24 = p.Silence()
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -1658,22 +1674,24 @@ L4:
 		}
 		if !ok || (ch == 10) {
 			p.Expect(p.Pos, 12)
-			goto L24
+			goto L25
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Unsilence(x24)
 		p.LookEnd(true)
 		p.Silent--
 		p.Pos = x23
-		goto L25
-	L24:
+		goto L26
+	L25:
+		p.Unsilence(x24)
 		p.LookEnd(false)
 		p.Silent--
 		p.Pos = x23
 		goto L22
-	L25:
-		x26 = p.Pos
-		x27 = 0
+	L26:
+		x27 = p.Pos
+		x28 = 0
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
@@ -1689,13 +1707,13 @@ L4:
 			}
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x27++
-			if x27 == 16 {
-				x27 = p.ScanReach(10, x26, x27)
+			x28++
+			if x28 == 16 {
+				x28 = p.ScanReach(10, x27, x28)
 			}
 		}
-		if 15 < x27 {
-			p.ScanEnd(10, x26, x27)
+		if 15 < x28 {
+			p.ScanEnd(10, x27, x28)
 		}
 		if p.Pos == x21 {
 			break
@@ -1714,9 +1732,9 @@ L4:
 	}
 	goto L3
 L3:
-	v28 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v28)
-	v = p.ScopeValue(sh2, v28, start)
+	v29 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v29)
+	v = p.ScopeValue(sh2, v29, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -1797,4 +1815,4 @@ fail:
 
 const _ = types.SXIRSchema_e196bb263166aa3c
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

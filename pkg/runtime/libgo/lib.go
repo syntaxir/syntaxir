@@ -983,10 +983,6 @@ type ExpID int32
 // MsgBit is for generated parsers; not a stable API.
 const MsgBit ExpID = 1 << 30
 
-// ExpFar is the only entry of an expectation record in a parse that does not record expectations.
-// It stands for a failure at the position of the record and describes nothing.
-const ExpFar ExpID = 1 << 29
-
 // Expectations at the start of every descs table. They are for generated parsers; not a
 // stable API.
 const (
@@ -1104,10 +1100,12 @@ type Parser struct {
 	memo  memoTable
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
-	Silent   int
+	Silent int
+	// farthest is the farthest failure position of the current record: -1 for none in an isolated
+	// record, and past every position while a lookahead silences the record (silence).
 	farthest int
 	// Expectations makes Expect record expectations (grammar.Expectations). Without it a record
-	// holds at most the placeholder ExpFar, which stands for a failure at its position.
+	// keeps only its farthest position (inlineFarthest).
 	Expectations bool
 	// exp is the stack of expectations; the current record is exp[expBase:], all expected at
 	// farthest.
@@ -2988,22 +2986,44 @@ type ExpMark struct {
 	bits      uint64
 }
 
-// Isolate starts a separate expectation record whose farthest position is pos.
-func (p *Parser) Isolate(pos int) ExpMark {
+// Isolate starts a separate expectation record, with no failure (farthest position -1), even inside
+// a lookahead: the slow path of Expect tests the silent depth.
+func (p *Parser) Isolate() ExpMark {
 	m := ExpMark{p.farthest, p.expBase, p.expBits}
-	p.expBase, p.farthest, p.expBits = len(p.exp), pos, 0
+	p.expBase, p.farthest, p.expBits = len(p.exp), -1, 0
 	return m
 }
 
-// Unisolate ends the separate record and returns its farthest position and expectations. The
-// expectations alias the stack and are valid only until the next record (passing them to
-// MergeExpected is fine; keep copies them).
+// Unisolate ends the separate record and returns its farthest position, -1 for none, and
+// expectations. The expectations alias the stack and are valid only until the next record (passing
+// them to MergeExpected is fine; keep copies them).
 func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 	far, inner = p.farthest, p.exp[p.expBase:]
 	p.exp = p.exp[:p.expBase]
 	p.expBase, p.farthest, p.expBits = m.base, m.far, m.bits
 	return far, inner
 }
+
+// recording reports that Expect records expectations: in a parse that records them, and in every
+// parse of the reference build of inlineFarthest, which drops them from the errors of a parse that
+// does not record them (MakeError).
+func (p *Parser) recording() bool { return p.Expectations || !inlineFarthest }
+
+// Silence sets the farthest position past every position, so that no failure inside a lookahead
+// moves it or records an expectation, and returns the position, which the end of the lookahead
+// restores (Unsilence).
+//
+// Silence is for generated parsers; not a stable API.
+func (p *Parser) Silence() int {
+	far := p.farthest
+	p.farthest = math.MaxInt
+	return far
+}
+
+// Unsilence ends the silence that Silence began, which returned far.
+//
+// Unsilence is for generated parsers; not a stable API.
+func (p *Parser) Unsilence(far int) { p.farthest = far }
 
 func slicesEqual(a, b []ExpID) bool {
 	if len(a) != len(b) {
@@ -3044,10 +3064,11 @@ type fatal struct{ err error }
 // line and column.
 func (p *Parser) MakeError(pos int, expected []ExpID) *sxirvalue.SyntaxError {
 	e := &sxirvalue.SyntaxError{}
+	if !p.Expectations {
+		// Only the reference build of inlineFarthest records them in such a parse.
+		expected = nil
+	}
 	for _, x := range expected {
-		if x == ExpFar {
-			continue
-		}
 		if x&MsgBit != 0 {
 			e.Messages = append(e.Messages, p.g.Descs[x&^MsgBit])
 		} else {
@@ -3730,24 +3751,26 @@ func (p *Parser) windowAtEnd() bool { return p.streamAtEnd() }
 
 type matcher = func(p *Parser) (*valueimpl.Node, bool)
 
-// tracked runs m with a separate expectation record and returns its farthest position and
-// expectations (valid only until the next record; see unisolate).
+// tracked runs m with a separate expectation record and returns its farthest position, -1 for none,
+// and expectations (valid only until the next record; see unisolate).
 func (p *Parser) tracked(m matcher) (v *valueimpl.Node, ok bool, far int, expected []ExpID) {
-	mark := p.Isolate(p.Pos)
+	mark := p.Isolate()
 	v, ok = m(p)
 	far, expected = p.Unisolate(mark)
 	return v, ok, far, expected
 }
 
 // ErrorAttr replaces the expectations of a failing m with the message msg (an ID with MsgBit),
-// reported at the farthest position m reached.
+// reported at the farthest position m reached, or at its start when it failed nowhere past it.
 func (p *Parser) ErrorAttr(m matcher, msg ExpID) (*valueimpl.Node, bool) {
+	start := p.Pos
 	v, ok, far, expected := p.tracked(m)
 	if ok {
 		p.MergeExpected(far, expected)
 		return v, true
 	}
-	p.Expect(far, msg)
+	// A body that failed with no failure past its start fails at it.
+	p.Expect(max(start, far), msg)
 	return nil, false
 }
 
@@ -3790,7 +3813,7 @@ func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*valueimpl.Node, bool
 		p.MergeExpected(far, expected)
 		return nil, false
 	}
-	e := p.MakeError(far, expected)
+	e := p.MakeError(max(m0.Pos, far), expected)
 	p.Units++ // the syntax error built, a compute unit
 	p.PushRecovered(e)
 	if !build {

@@ -196,6 +196,18 @@ func init() {
 			s.emit(bytecode.FlowInstr{Op: bytecode.FlowMatchLit, Dst: dst, Imm: s.litOf(c.Imm.(prim.Lit))})
 			return nil
 		}},
+		{Op: flowpkg.OpSilence, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowSilence, Dst: dst})
+			return nil
+		}},
+		{Op: flowpkg.OpUnsilence, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			a, err := s.args(c.Args)
+			if err != nil {
+				return err
+			}
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowUnsilence, Args: a})
+			return nil
+		}},
 		{Op: flowpkg.OpIsolate, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			s.emit(bytecode.FlowInstr{Op: bytecode.FlowIsolate, Dst: dst})
 			return nil

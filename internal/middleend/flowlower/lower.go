@@ -850,6 +850,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 			l.resetMissing(missing)
 		}
 		l.emit(do(flow.OpSilent, prim.Silence{Delta: 1, Site: n.Site}))
+		far := l.silence()
 		f, done := l.label(), l.label()
 		bd := l.open(done)
 		bf := l.open(f)
@@ -857,11 +858,13 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		l.cut = ""
 		l.node(n.Body, s, n.Body.Attrs().Want, f)
 		l.cut = prev
+		l.unsilence(far)
 		l.emit(do(flow.OpSilent, prim.Silence{Delta: -1, Site: n.Site, Ok: true}))
 		back()
 		if l.used[f] {
 			l.exit(done)
 			l.close(bf)
+			l.unsilence(far)
 			l.emit(do(flow.OpSilent, prim.Silence{Delta: -1, Site: n.Site}))
 			back()
 			l.exit(fail)
@@ -1234,20 +1237,44 @@ func (l *lowerer) shapeOne(n core.Node, x code.Expr, start code.Expr, capture bo
 	return use(v)
 }
 
+// silence silences the expectation scope after the lookahead entered the silent depth and returns the
+// local that holds the farthest failure position it set aside, which unsilence gives back before the
+// lookahead leaves the depth on each of its exits.
+func (l *lowerer) silence() string {
+	far := l.decl("x", prim.TypeInt)
+	l.set(far, call(flow.OpSilence, nil))
+	return far
+}
+
+// unsilence ends the silence that silence began, whose position far holds.
+func (l *lowerer) unsilence(far string) {
+	l.emit(do(flow.OpUnsilence, nil, use(far)))
+}
+
+// atLeast sets the local far, the farthest failure position of an expectation scope that began at
+// start, to start when it is before start: the scope of a body that failed with no failure past its
+// start (-1) failed at the start.
+func (l *lowerer) atLeast(far string, start code.Expr) {
+	l.emit(&code.If{Cond: code.Bin("<", use(far), start), Then: &code.Block{Stmts: []code.Stmt{code.Assign(far, start)}}})
+}
+
 // not lowers a negative lookahead.
 func (l *lowerer) not(n *core.Look, s *scope, fail string) code.Expr {
 	m := l.mark(s, n.Body, true)
 	l.emit(do(flow.OpSilent, prim.Silence{Delta: 1, Site: n.Site}))
+	far := l.silence()
 	f := l.label()
 	bf := l.open(f)
 	prev := l.cut
 	l.cut = ""
 	l.node(n.Body, s, false, f)
 	l.cut = prev
+	l.unsilence(far)
 	l.emit(do(flow.OpSilent, prim.Silence{Delta: -1, Site: n.Site, Ok: true}))
 	l.reset(m)
 	l.exit(fail)
 	l.close(bf)
+	l.unsilence(far)
 	l.emit(do(flow.OpSilent, prim.Silence{Delta: -1, Site: n.Site}))
 	l.reset(m)
 	return null()
@@ -1890,6 +1917,12 @@ func (l *lowerer) label_(n *core.Label, s *scope, build bool, fail string) code.
 		l.set(scope, call(flow.OpMissingScope, prim.ExpID(n.Exp)))
 	}
 	mk, far, exps := l.decl("x", prim.TypeExpMark), l.decl("x", prim.TypeInt), l.decl("x", prim.TypeExpIDs)
+	var start string
+	if !n.Diagnostic {
+		// The message of a failed body is at its farthest failure, or at its start (atLeast).
+		start = l.decl("x", prim.TypeInt)
+		l.set(start, pos())
+	}
 	l.set(mk, call(flow.OpIsolate, nil))
 	f, done := l.label(), l.label()
 	bd := l.open(done)
@@ -1911,6 +1944,7 @@ func (l *lowerer) label_(n *core.Label, s *scope, build bool, fail string) code.
 		if n.Diagnostic {
 			l.emit(do(flow.OpMergeRenamed, prim.ExpID(n.Exp), use(far), use(exps)))
 		} else {
+			l.atLeast(far, use(start))
 			l.emit(do(flow.OpExpect, prim.Expectation{Exp: prim.ExpID(n.Exp), Message: true}, use(far)))
 		}
 		l.exit(fail)
@@ -2229,8 +2263,13 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 		bs := l.open(skipFail)
 		l.node(n.Skip, s, false, skipFail)
 		l.failIf(nil, code.Bin("==", pos(), m.at()), skipFail)
+		// The error is at the farthest failure of the body, or at its start (atLeast). The merge of the
+		// expectations below reads far too, where a position before the body's is no failure.
+		at := l.decl("x", prim.TypeInt)
+		l.set(at, use(far))
+		l.atLeast(at, m.at())
 		err := l.decl("x", prim.TypeError)
-		l.set(err, call(flow.OpMakeError, nil, use(far), use(exps)))
+		l.set(err, call(flow.OpMakeError, nil, use(at), use(exps)))
 		l.emit(do(flow.OpAppendError, nil, use(err)))
 		if build {
 			l.set(v, l.errorValue(m.at(), use(err)))

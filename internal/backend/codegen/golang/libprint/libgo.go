@@ -53,7 +53,7 @@ var goSpecs = []goSpec{
 	// The expectation record, whose guard inlines into the generated code: no form of a parse counts a
 	// unit for it.
 	{fn: "expect", on: []string{exec.Units}, name: "Expect", cold: "expectSlow"},
-	{fn: "mergeExpected", on: []string{exec.Units}, name: "MergeExpected"},
+	{fn: "mergeExpected", on: []string{exec.Units}, name: "MergeExpected", cold: "mergeExpectedSlow"},
 	{fn: "keep", on: []string{exec.Units}, name: "Keep"},
 	{fn: "call", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "callBody"},
 	{fn: "callMemo", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemo"},
@@ -205,37 +205,45 @@ func goBody(u file, specs []goSpec) (string, error) {
 	m := u.module()
 	var b strings.Builder
 	for _, s := range specs {
-		fs, err := goFuncs(u, s)
-		if err != nil {
-			return "", err
-		}
 		t := goTarget(s)
 		if s.plain {
 			t.Recv = ""
 		}
-		if made := fs[1:]; len(made) > 0 {
-			// The function that the cold path is split into, which the guard calls, has the Go name
-			// that the request asked for (library.Request.Cold), s.cold, and is printed under it.
-			if len(made) > 1 || made[0].Name != s.cold {
-				return "", fmt.Errorf("no Go name for the functions %d made of %s", len(made), s.name)
-			}
-			name := t.FuncName
-			t.FuncName = func(n string) string {
-				if n == s.cold {
-					return n
-				}
-				return name(n)
-			}
-		}
-		for _, f := range fs {
-			src, err := print.Func(m, f, t)
-			if err != nil {
-				return "", err
-			}
-			b.WriteString("\n" + src)
+		if err := printSpec(&b, m, u, s, t); err != nil {
+			return "", err
 		}
 	}
 	return b.String(), nil
+}
+
+// printSpec prints the functions of s with the target t into b: the specialization of its composition,
+// and the cold path that go-cold-path split from it, which has the Go name that the request asked for
+// (library.Request.Cold), s.cold, and is printed under it.
+func printSpec(b *strings.Builder, m *code.Module, u file, s goSpec, t *print.Target) error {
+	fs, err := goFuncs(u, s)
+	if err != nil {
+		return err
+	}
+	if made := fs[1:]; len(made) > 0 {
+		if len(made) > 1 || made[0].Name != s.cold {
+			return fmt.Errorf("no Go name for the functions %d made of %s", len(made), s.name)
+		}
+		name := t.FuncName
+		t.FuncName = func(n string) string {
+			if n == s.cold {
+				return n
+			}
+			return name(n)
+		}
+	}
+	for _, f := range fs {
+		src, err := print.Func(m, f, t)
+		if err != nil {
+			return err
+		}
+		b.WriteString("\n" + src)
+	}
+	return nil
 }
 
 // goFuncs returns the functions that the Go library prints for s: the function of the composition
@@ -551,17 +559,15 @@ func goTarget(s goSpec) *print.Target {
 		case "exp.farthest":
 			return "p.farthest"
 		case "exp.recording":
-			return "p.Expectations"
+			return "p.recording()"
 		case "exp.reset":
 			return fmt.Sprintf("p.farthest = %s\np.exp = p.exp[:p.expBase]\np.expBits = 0", a[0])
 		case "exp.advance":
 			return "p.farthest = " + a[0]
-		case "exp.advances":
-			return "expectAdvance && !p.Expectations && len(p.exp) != p.expBase"
-		case "exp.fresh":
-			return "len(p.exp) == p.expBase"
-		case "exp.placeholder":
-			return "p.exp = append(p.exp, ExpFar)"
+		case "exp.silence":
+			return "p.Silence()"
+		case "exp.unsilence":
+			return "p.Unsilence(" + a[0] + ")"
 		case "exp.maybe":
 			return fmt.Sprintf("(!expectationFilter || p.expBits&(uint64(1)<<(uint32(%s)*0x9e3779b1>>26)) != 0)", a[0])
 		case "exp.count":
@@ -575,7 +581,7 @@ func goTarget(s goSpec) *print.Target {
 		case "exp.setAt":
 			return a[0] + "[" + a[1] + "]"
 		case "exp.isolate":
-			return "p.Isolate(" + a[0] + ")"
+			return "p.Isolate()"
 		case "exp.unisolate":
 			return "p.Unisolate(" + a[0] + ")"
 		case "exp.empty":
@@ -640,7 +646,7 @@ func goTarget(s goSpec) *print.Target {
 			return "int(" + a[0] + ".vgen())"
 		case "memo.advance":
 			// The edits go to the entry's record of edits, which a lookup gives it (memo.lookup).
-			return fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.ext(nil).shift += int32(%[6]s)\n%[1]s.x.vgen = uint32(%[5]s)",
+			return fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\nif %[1]s.far >= 0 {\n%[1]s.far += int32(%[4]s)\n}\n%[1]s.ext(nil).shift += int32(%[6]s)\n%[1]s.x.vgen = uint32(%[5]s)",
 				a[0], a[1], a[2], a[3], a[4], a[5])
 		case "edit.count":
 			return "len(" + a[0] + ")"

@@ -460,7 +460,9 @@ func (b *Builder) and(m state.Matcher, site int) state.Matcher {
 		start, prevCut := p.Pos, p.Cut
 		p.Silent++
 		p.LookBegin(site)
+		far := p.Silence()
 		_, ok := m(p)
+		p.Unsilence(far)
 		p.LookEnd(ok)
 		p.Silent--
 		p.Cut = prevCut
@@ -475,7 +477,9 @@ func (b *Builder) not(m state.Matcher, site int) state.Matcher {
 		prevCut := p.Cut
 		p.Silent++
 		p.LookBegin(site)
+		far := p.Silence()
 		_, ok := m(p)
+		p.Unsilence(far)
 		p.LookEnd(ok)
 		p.Silent--
 		p.Cut = prevCut
@@ -1003,12 +1007,14 @@ func (b *Builder) recover(body ir.Node, m, skip state.Matcher, build bool) state
 
 func errorAttr(m state.Matcher, msg state.ExpID) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
+		start := p.Pos
 		v, ok, far, expected := state.Tracked(p, m)
 		if ok {
 			p.MergeExpected(far, expected)
 			return v, true
 		}
-		p.Expect(far, msg)
+		// A body that failed with no failure past its start fails at it.
+		p.Expect(max(start, far), msg)
 		return nil, false
 	}
 }
@@ -1044,7 +1050,7 @@ func recoverAttr(m, skip state.Matcher, build bool) state.Matcher {
 			p.MergeExpected(far, expected)
 			return nil, false
 		}
-		e := p.RecoveryError(far, expected)
+		e := p.RecoveryError(max(m0.Pos, far), expected)
 		p.PushRecovered(e)
 		if !build {
 			return nil, true

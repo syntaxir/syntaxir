@@ -21,8 +21,8 @@ var ColdPath = pipe.New(pipe.Def[*library.Library, *library.Library]{
 	Decl: pipe.Decl{
 		Name:     PassColdPath,
 		Required: true,
-		Obligation: "The guard returns when the function returns before its first effect, and otherwise calls the cold function " +
-			"with the parameters, which runs the rest of the function: the pair does what the function does.",
+		Obligation: "The guard runs the leading fast exits of the function, each of which ends the function under its condition, " +
+			"and otherwise calls the cold function with the parameters, which runs the rest of the function: the pair does what the function does.",
 	},
 	In: library.IR, Out: library.IR,
 	Run: func(_ *pipe.Ctx[*library.Library], l *library.Library) (*library.Library, pass.PreservedSet, error) {
@@ -60,7 +60,7 @@ var ColdPath = pipe.New(pipe.Def[*library.Library, *library.Library]{
 })
 
 // splitColdPath returns the function f, the specialization of the composition fn, cut after its
-// leading guards, the statements that return at once, into the guard function, which calls the
+// leading guards, the conditional statements that end the function, into the guard function, which calls the
 // function cold with the guard function's parameters, and cold, which runs the rest of the body and is
 // kept out of its callers (code.Func.NoInline) so that the guard stays small enough to inline.
 func splitColdPath(f *code.Func, fn, cold string) (guard, slow *code.Func, err error) {
@@ -98,12 +98,24 @@ func splitColdPath(f *code.Func, fn, cold string) (guard, slow *code.Func, err e
 	return &g, slow, nil
 }
 
-// isGuard reports whether s returns without values when its condition holds and does nothing else.
+// isGuard reports whether s is a fast exit: when its condition holds it runs statements that do not
+// branch, and returns without values; otherwise it does nothing.
 func isGuard(s code.Stmt) bool {
 	i, ok := s.(*code.If)
-	if !ok || i.Init != nil || i.Else != nil || i.Then == nil || len(i.Then.Stmts) != 1 {
+	if !ok || i.Init != nil || i.Else != nil || i.Then == nil || len(i.Then.Stmts) == 0 {
 		return false
 	}
-	r, ok := i.Then.Stmts[0].(*code.Return)
-	return ok && len(r.Values) == 0
+	n := len(i.Then.Stmts)
+	r, ok := i.Then.Stmts[n-1].(*code.Return)
+	if !ok || len(r.Values) != 0 {
+		return false
+	}
+	for _, x := range i.Then.Stmts[:n-1] {
+		switch x.(type) {
+		case *code.Do, *code.Set:
+		default:
+			return false
+		}
+	}
+	return true
 }

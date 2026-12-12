@@ -177,7 +177,9 @@ func (el *runElemOf[V]) shift(shift int) {
 	el.end += shift
 	el.from += shift
 	el.examined += shift
-	el.far += shift
+	if el.far >= 0 { // -1 is no failure
+		el.far += shift
+	}
 }
 
 // runAdd is run.add.

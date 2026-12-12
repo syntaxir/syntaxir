@@ -12,12 +12,12 @@ import (
 )
 
 // TestTSKeepAndMergeMatchReference runs random sequences of the operations on the expectation
-// record of the TypeScript library through the methods printed from Exec IR (keep, mergeExpected,
-// mergeKept) and through the hand-written forms they replaced, kept in the test, in parses that
-// record expectations and parses that do not, with and without limit controls. After each operation it
-// compares the record (farthest position, base, top and the stack below the top), the set kept
-// last, whether a kept set is the one kept last, and the compute units counted, which are none:
-// expectations are no event.
+// record of the TypeScript library through the methods printed from Exec IR (expect, keep,
+// mergeExpected, mergeKept) and through hand-written forms kept in the test, in parses that record
+// expectations and parses that do not, with and without limit controls, inside isolations and
+// lookaheads. After each operation it compares the record (farthest position, base, top and the stack
+// below the top), the set kept last, whether a kept set is the one kept last, and the compute units
+// counted, which are none: expectations are no event.
 func TestTSKeepAndMergeMatchReference(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -49,10 +49,31 @@ console.log("ok");
 	}
 }
 
-// tsExpectedReference holds the hand-written keep, mergeExpected and mergeKept that the printed
-// methods replaced, and the random comparison. It is appended to a bundle, which declares Parser, G,
-// BudgetControl, noExp and expFar.
+// tsExpectedReference holds hand-written forms of expect, keep, mergeExpected and mergeKept, and the
+// random comparison. It is appended to a bundle, which declares Parser, G, BudgetControl and noExp.
+// The farthest failure position is the same whether a parse records expectations or not; a failure
+// before it changes nothing, and a merge at or past it moves it even with no expectation to record.
 const tsExpectedReference = `
+function refExpect(p: Parser, pos: number, id: number): void {
+  if (pos < p.farthest) {
+    return;
+  }
+  if (!p.expectations || p.silent > 0) {
+    p.farthest = pos;
+    return;
+  }
+  if (pos > p.farthest) {
+    p.farthest = pos;
+    p.expTop = p.expBase;
+  }
+  for (let i = p.expBase; i < p.expTop; i++) {
+    if (p.exp[i] === id) {
+      return;
+    }
+  }
+  p.exp[p.expTop++] = id;
+}
+
 function refKeep(p: Parser, from: number, to: number): number[] {
   if (from === to) {
     return noExp;
@@ -75,14 +96,19 @@ function refKeep(p: Parser, from: number, to: number): number[] {
 }
 
 function refMergeExpected(p: Parser, far: number, from: number, to: number): void {
-  for (let i = from; i < to; i++) {
-    p.expect(far, p.exp[i]!);
-  }
+  refMergeKept(p, far, p.exp.slice(from, to));
 }
 
 function refMergeKept(p: Parser, far: number, k: number[]): void {
+  if (far < p.farthest) {
+    return;
+  }
+  if (far > p.farthest) {
+    p.farthest = far;
+    p.expTop = p.expBase;
+  }
   for (let i = 0; i < k.length; i++) {
-    p.expect(far, k[i]!);
+    refExpect(p, far, k[i]!);
   }
 }
 
@@ -106,7 +132,10 @@ export function testExpectedReference(): void {
           return p;
         };
         const a = mk(), b = mk();
-        const marks: number[][] = [];
+        // frames are the open isolations (iso true, with the marks of a and b) and lookaheads (iso
+        // false, with the positions that silence returned), innermost last.
+        const frames: {iso: boolean, a: number, b: number}[] = [];
+        const silenced = (): boolean => frames.some((f) => !f.iso);
         const check = (step: number, what: string): void => {
           let same = a.farthest === b.farthest && a.expBase === b.expBase && a.expTop === b.expTop &&
             a.silent === b.silent && used(a) === 0 && used(b) === 0 && a.lastKept.length === b.lastKept.length;
@@ -134,35 +163,51 @@ export function testExpectedReference(): void {
         };
         for (let step = 0; step < 60; step++) {
           const pos = rnd(6);
-          const id = rnd(5) === 0 ? expFar : 1 + rnd(90);
-          switch (rnd(8)) {
-            case 0: case 1:
+          const id = 1 + rnd(90);
+          switch (rnd(10)) {
+            case 0: case 1: case 9:
               a.expect(pos, id);
-              b.expect(pos, id);
+              refExpect(b, pos, id);
               check(step, "expect");
               break;
             case 2:
-              if (marks.length < 4) {
+              if (frames.length < 4) {
                 a.pos = pos;
                 b.pos = pos;
-                marks.push([a.isolate(), b.isolate()]);
+                frames.push({iso: true, a: a.isolate(), b: b.isolate()});
               }
               check(step, "isolate");
               break;
             case 3: {
-              const m = marks.pop();
-              if (m !== undefined) {
+              const f = frames.pop();
+              if (f !== undefined && f.iso) {
                 const keep = rnd(3) !== 0;
-                const ka = end(a, m[0]!, keep, (f, x, y) => a.mergeExpected(f, x, y), (x, y) => a.keep(x, y));
-                const kb = end(b, m[1]!, keep, (f, x, y) => refMergeExpected(b, f, x, y), (x, y) => refKeep(b, x, y));
+                const ka = end(a, f.a, keep, (x, y, z) => a.mergeExpected(x, y, z), (x, y) => a.keep(x, y));
+                const kb = end(b, f.b, keep, (x, y, z) => refMergeExpected(b, x, y, z), (x, y) => refKeep(b, x, y));
                 if (keep && (ka!.join() !== kb!.join() || (ka === a.lastKept) !== (kb === b.lastKept) ||
                   (ka === noExp) !== (kb === noExp))) {
                   throw new Error("keep differs at step " + step + ": " + ka + " / " + kb);
                 }
+                check(step, "unisolate");
+              } else if (f !== undefined) {
+                a.farthest = f.a;
+                b.farthest = f.b;
+                a.silent--;
+                b.silent--;
+                check(step, "the end of a lookahead");
               }
-              check(step, "unisolate");
               break;
             }
+            case 8:
+              if (frames.length < 4) {
+                a.silent++;
+                b.silent++;
+                const fa = a.silence(), fb = b.farthest;
+                b.farthest = Number.MAX_SAFE_INTEGER;
+                frames.push({iso: false, a: fa, b: fb});
+              }
+              check(step, "a lookahead");
+              break;
             case 4: {
               // Keep the current record twice, so that the second keep finds the first.
               for (let i = 0; i < 2; i++) {
@@ -175,13 +220,17 @@ export function testExpectedReference(): void {
               break;
             }
             case 5:
-              a.silent = rnd(2);
-              b.silent = a.silent;
+              // A predicate that is not a lookahead (a trivia or a not of a terminal) silences the
+              // record without silence; it is never open inside a lookahead frame here.
+              if (!silenced()) {
+                a.silent = rnd(2);
+                b.silent = a.silent;
+              }
               check(step, "silent");
               break;
             case 6: {
               // Merge a set held above the top of the stack, as a finished isolation leaves it.
-              const ids = [id, 1 + rnd(90), expFar].slice(0, rnd(4));
+              const ids = [id, 1 + rnd(90), 1 + rnd(90)].slice(0, rnd(4));
               for (const p of [a, b]) {
                 for (let i = 0; i < ids.length; i++) p.exp[p.expTop + 8 + i] = ids[i]!;
               }
@@ -194,7 +243,7 @@ export function testExpectedReference(): void {
               // Merge a kept set, as a memo hit merges the set its entry kept: a set kept from the
               // current record, or a set of random expectations.
               const kept = rnd(2) === 0;
-              const ids = [id, 1 + rnd(90), expFar].slice(0, rnd(4));
+              const ids = [id, 1 + rnd(90), 1 + rnd(90)].slice(0, rnd(4));
               const ka = kept ? a.keep(a.expBase, a.expTop) : ids;
               const kb = kept ? refKeep(b, b.expBase, b.expTop) : ids.slice();
               a.mergeKept(pos, ka);

@@ -272,7 +272,7 @@ func Build() *Module {
 			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", L("start")))
 		}
 		// The memoized result includes the expectations recorded in this call.
-		b.Let("m", C("exp.isolate", L("start")))
+		b.Let("m", C("exp.isolate"))
 	}
 	// recordEntry records with the entry that the call stored the expectations of the call and, with
 	// doc, the input it examined, and pins the entry of a rule whose results depend on positions.
@@ -797,16 +797,33 @@ so its outermost entry is the first; any other rule is entered once). It is not 
 	expID := THandle(exec.ExpID)
 	expParams := []Param{P("pos", TInt), P("id", expID)}
 	pos, eid := L("pos"), L("id")
-	// record records id at pos, which is not before the farthest position: a position past it starts
-	// the record anew. A parse that does not record expectations keeps only the placeholder, once
-	// per record. Otherwise a scan of the record leaves out an id that is in it, charging each entry
-	// it compares in a parse with budget controls.
-	record := func(b *Builder) {
-		b.If(Bin(">", pos, C("exp.farthest")), func(b *Builder) { b.Do("exp.reset", pos) })
+	// fast returns unless the failure at at is at or past the farthest position of the record, and
+	// moves that position to it in a parse that does not record expectations, which keeps only the
+	// position. A silenced record (exp.silence) is past every position, so a failure in a lookahead
+	// returns here. A parse fails at a new farthest position at nearly every token, so this is the
+	// whole record of a parse without expectations, and it inlines into the generated code.
+	fast := func(b *Builder, at Expr) {
+		b.If(Lt(at, C("exp.farthest")), func(b *Builder) { b.Return() })
 		b.If(Not(C("exp.recording")), func(b *Builder) {
-			b.If(C("exp.fresh"), func(b *Builder) { b.Do("exp.placeholder") })
+			b.Do("exp.advance", at)
 			b.Return()
 		})
+	}
+	// silenced returns from the recording of a failure at at inside an isolation that began in a
+	// lookahead, which is not silenced: the position moves as it does without recording, and no
+	// expectation is recorded.
+	silenced := func(b *Builder, at Expr) {
+		b.If(silent, func(b *Builder) {
+			b.Do("exp.advance", at)
+			b.Return()
+		})
+	}
+	expect := m.AddFunc("expect", expParams, nil, []string{exec.Budget}, func(b *Builder) {
+		fast(b, pos)
+		silenced(b, pos)
+		// A position past the farthest starts the record anew. Otherwise a scan of the record leaves out
+		// an id that is in it, charging each entry it compares in a parse with budget controls.
+		b.If(Bin(">", pos, C("exp.farthest")), func(b *Builder) { b.Do("exp.reset", pos) })
 		b.If(C("exp.maybe", eid), func(b *Builder) {
 			b.Var("i", TInt)
 			b.For("scan", Assign("i", Int(0)), Lt(L("i"), C("exp.count")), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
@@ -815,57 +832,43 @@ so its outermost entry is the first; any other rule is entered once). It is not 
 			})
 		})
 		b.Do("exp.add", eid)
-	}
-	expect := m.AddFunc("expect", expParams, nil, []string{exec.Budget}, func(b *Builder) {
-		b.If(Bin("||", silent, Lt(pos, C("exp.farthest"))), func(b *Builder) { b.Return() })
-		// A parse that does not record expectations holds the placeholder in the record of a failure: a
-		// failure at or past its position only moves the position, which record would reach by a reset
-		// and a new placeholder. A parse fails at a new farthest position at nearly every token, so this
-		// is the common case of the whole expectation record.
-		b.If(C("exp.advances"), func(b *Builder) {
-			b.Do("exp.advance", pos)
-			b.Return()
-		})
-		record(b)
 	})
 	expect.Doc = `expect records that id was expected at pos: an expectation before the farthest failure or in a
-lookahead is dropped, one past it starts the record anew, and one at it joins the entries. It records no
-examined input: the read that failed at pos recorded what it examined. It is for parser code and not a
-stable API.`
+lookahead is dropped, one past it starts the record anew, and one at it joins the entries. A parse
+that does not record expectations only moves the farthest position. It records no examined input: the
+read that failed at pos recorded what it examined. It is for parser code and not a stable API.`
 
+	// merge records the n expectations that at returns, recorded at far, after the guards of
+	// expect: a parse that does not record expectations only moves the farthest position, and a
+	// recording one starts the record anew at a farther far, even when it has no expectation, so that
+	// the farthest position is the same in both. Each expectation costs one unit, whether or not the
+	// record keeps it, charged at once before the guards (the law of budget.charge).
+	merge := func(b *Builder, far, n Expr, at func(i Expr) Expr) {
+		b.If(F(exec.Budget), func(b *Builder) { b.Do("budget.charge", Conv(TU64, n)) })
+		fast(b, far)
+		b.If(Bin(">", far, C("exp.farthest")), func(b *Builder) { b.Do("exp.reset", far) })
+		b.Var("i", TInt)
+		b.For("each", Assign("i", Int(0)), Lt(L("i"), n), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
+			b.Do("expect", far, at(L("i")))
+		})
+	}
 	mergeKept := m.AddFunc("mergeKept", []Param{P("far", TInt), P("k", THandle(exec.Kept))}, nil,
 		[]string{exec.Budget}, func(b *Builder) {
-			b.Var("i", TInt)
-			b.For("each", Assign("i", Int(0)), Lt(L("i"), C("exp.keptCount", L("k"))), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
-				charge(b)
-				b.Do("expect", L("far"), C("exp.keptAt", L("k"), L("i")))
-			})
+			merge(b, L("far"), C("exp.keptCount", L("k")), func(i Expr) Expr { return C("exp.keptAt", L("k"), i) })
 		})
-	mergeKept.Doc = `mergeKept records the expectations that a memo entry kept at far, as expect does for each of them.`
+	mergeKept.Doc = `mergeKept records the expectations that a memo entry kept at far, as expect does for each of them;
+a parse that does not record expectations keeps none and only moves the farthest position to far.`
 	mergeExpected := m.AddFunc("mergeExpected", []Param{P("far", TInt), P("s", THandle(exec.Set))}, nil,
 		[]string{exec.Budget}, func(b *Builder) {
-			far, s := L("far"), L("s")
-			b.Var("i", TInt)
-			// Each expectation costs one unit, whether or not the record keeps it. A parse that does not
-			// record expectations holds only the placeholder, which needs no call of expect.
-			b.IfElse(C("exp.recording"), func(b *Builder) {
-				b.For("each", Assign("i", Int(0)), Lt(L("i"), C("exp.setCount", s)), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
-					charge(b)
-					b.Do("expect", far, C("exp.setAt", s, L("i")))
-				})
-			}, func(b *Builder) {
-				b.For("each", Assign("i", Int(0)), Lt(L("i"), C("exp.setCount", s)), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
-					charge(b)
-					b.If(Not(Bin("||", silent, Lt(far, C("exp.farthest")))), func(b *Builder) {
-						b.If(Bin(">", far, C("exp.farthest")), func(b *Builder) { b.Do("exp.reset", far) })
-						b.If(C("exp.fresh"), func(b *Builder) { b.Do("exp.placeholder") })
-					})
-				})
-			})
+			// A parse that does not record expectations keeps only the farthest position of each record,
+			// so that the record of an isolation is its position (-1 for none), which a maximum merges.
+			s := L("s")
+			merge(b, L("far"), C("exp.setCount", s), func(i Expr) Expr { return C("exp.setAt", s, i) })
 		})
 	mergeExpected.Doc = `mergeExpected records the expectations of s at far, as expect does for each of them, so that the
 expectations of a call that a memo entry or a finished isolation kept become those of the enclosing
-record. s may alias the stack above the current record: writes only happen below the read position. It
+record; a parse that does not record expectations keeps none and only moves the farthest position to
+far. s may alias the stack above the current record: writes only happen below the read position. It
 is for parser code and not a stable API.`
 
 	// keep: a set that outlives the record.

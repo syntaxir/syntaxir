@@ -548,19 +548,20 @@ fail:
 }
 
 func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x5 int
-	var x4, ok bool
-	var x7 rt.Mark
-	var v10, v12 *rt.StoredNode
+	var x1, x2, x6 int
+	var x5, ok bool
+	var x8 rt.Mark
+	var v11, v13 *rt.StoredNode
 	x1 = p.Pos
 	p.Silent++
-	x5 = p.Pos
-	x4 = p.RunHot(3)
-	if x4 {
+	x2 = p.Silence()
+	x6 = p.Pos
+	x5 = p.RunHot(3)
+	if x5 {
 		p.RunBegin(3, false, false)
 	}
 	for {
-		if x4 {
+		if x5 {
 			if p.SkipHit() {
 				break
 			}
@@ -569,37 +570,39 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x7 = p.Mark()
+		x8 = p.Mark()
 		if _, ok = r8(p); !ok {
-			goto L8
+			goto L9
 		}
-		if p.Pos == x7.Pos {
+		if p.Pos == x8.Pos {
 			break
 		}
 		continue
-	L8:
-		p.Reset(x7)
+	L9:
+		p.Reset(x8)
 		break
 	}
-	if x4 {
+	if x5 {
 		p.SkipEnd()
 	} else {
-		if p.Pos-x5 >= rt.RunHotSpan {
-			p.RunWalked(3, x5)
+		if p.Pos-x6 >= rt.RunHotSpan {
+			p.RunWalked(3, x6)
 		}
 	}
-	if v10, ok = r4(p); !ok {
-		goto L2
+	if v11, ok = r4(p); !ok {
+		goto L3
 	}
-	p.SetCapture(0, v10)
+	p.SetCapture(0, v11)
+	p.Unsilence(x2)
 	p.Silent--
 	p.Pos = x1
-	goto L3
-L2:
+	goto L4
+L3:
+	p.Unsilence(x2)
 	p.Silent--
 	p.Pos = x1
 	goto fail
-L3:
+L4:
 	if !p.Predicate(func(c *rt.ActCtx) (any, any) {
 		tv1, tf1 := c.P.ActionLength(c.Cap(0))
 		if tf1 != nil {
@@ -623,10 +626,10 @@ L3:
 	}) {
 		goto fail
 	}
-	if v12, ok = p.Call(rules[1], 0); !ok {
+	if v13, ok = p.Call(rules[1], 0); !ok {
 		goto fail
 	}
-	p.SetCapture(1, v12)
+	p.SetCapture(1, v13)
 	return nil, true
 fail:
 	return nil, false
@@ -1017,19 +1020,20 @@ fail:
 }
 
 func e20(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x5 int
-	var x4, ok bool
-	var x7 rt.Mark
-	var v10 *rt.StoredNode
+	var x1, x2, x6 int
+	var x5, ok bool
+	var x8 rt.Mark
+	var v11 *rt.StoredNode
 	x1 = p.Pos
 	p.Silent++
-	x5 = p.Pos
-	x4 = p.RunHot(3)
-	if x4 {
+	x2 = p.Silence()
+	x6 = p.Pos
+	x5 = p.RunHot(3)
+	if x5 {
 		p.RunBegin(3, false, false)
 	}
 	for {
-		if x4 {
+		if x5 {
 			if p.SkipHit() {
 				break
 			}
@@ -1038,37 +1042,39 @@ func e20(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x7 = p.Mark()
+		x8 = p.Mark()
 		if _, ok = q7(p); !ok {
-			goto L8
+			goto L9
 		}
-		if p.Pos == x7.Pos {
+		if p.Pos == x8.Pos {
 			break
 		}
 		continue
-	L8:
-		p.Reset(x7)
+	L9:
+		p.Reset(x8)
 		break
 	}
-	if x4 {
+	if x5 {
 		p.SkipEnd()
 	} else {
-		if p.Pos-x5 >= rt.RunHotSpan {
-			p.RunWalked(3, x5)
+		if p.Pos-x6 >= rt.RunHotSpan {
+			p.RunWalked(3, x6)
 		}
 	}
-	if v10, ok = q4(p); !ok {
-		goto L2
+	if v11, ok = q4(p); !ok {
+		goto L3
 	}
-	p.SetCapture(0, v10)
+	p.SetCapture(0, v11)
+	p.Unsilence(x2)
 	p.Silent--
 	p.Pos = x1
-	goto L3
-L2:
+	goto L4
+L3:
+	p.Unsilence(x2)
 	p.Silent--
 	p.Pos = x1
 	goto fail
-L3:
+L4:
 	if !p.Predicate(func(c *rt.ActCtx) (any, any) {
 		tv1, tf1 := c.P.ActionLength(c.Cap(0))
 		if tf1 != nil {
@@ -1519,23 +1525,24 @@ func u3(p *rt.TParser) (any, bool) {
 }
 
 func i3(p *rt.TParser) (any, bool) {
-	var start, x1, x5, x7 int
-	var v, k9, v11, k12, v14 any
+	var start, x1, x2, x6, x8 int
+	var v, k10, v12, k13, v15 any
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
-	var x4, ok bool
+	var x5, ok bool
 	start = p.Pos
 	prevEnv = p.Env
 	p.Enter()
 	x1 = p.Pos
 	p.Silent++
-	x5 = p.Pos
-	x4 = p.RunHot(3)
-	if x4 {
+	x2 = p.Silence()
+	x6 = p.Pos
+	x5 = p.RunHot(3)
+	if x5 {
 		p.RunBegin(3, false, false)
 	}
 	for {
-		if x4 {
+		if x5 {
 			if p.SkipHit() {
 				break
 			}
@@ -1544,39 +1551,41 @@ func i3(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x7 = p.Pos
+		x8 = p.Pos
 		if _, ok = s8(p); !ok {
-			goto L8
+			goto L9
 		}
-		if p.Pos == x7 {
+		if p.Pos == x8 {
 			break
 		}
 		continue
-	L8:
-		p.Pos = x7
+	L9:
+		p.Pos = x8
 		break
 	}
-	if x4 {
+	if x5 {
 		p.SkipEnd()
 	} else {
-		if p.Pos-x5 >= rt.RunHotSpan {
-			p.RunWalked(3, x5)
+		if p.Pos-x6 >= rt.RunHotSpan {
+			p.RunWalked(3, x6)
 		}
 	}
-	if v11, ok = s4(p); !ok {
-		goto L2
+	if v12, ok = s4(p); !ok {
+		goto L3
 	}
-	k9 = v11
+	k10 = v12
+	p.Unsilence(x2)
 	p.Silent--
 	p.Pos = x1
-	goto L3
-L2:
+	goto L4
+L3:
+	p.Unsilence(x2)
 	p.Silent--
 	p.Pos = x1
 	goto fail
-L3:
+L4:
 	if !p.Predicate(func(c *rt.TActCtx) (any, any) {
-		tv1, tf1 := c.P.ActionLength(k9)
+		tv1, tf1 := c.P.ActionLength(k10)
 		if tf1 != nil {
 			return nil, tf1
 		}
@@ -1590,7 +1599,7 @@ L3:
 		goto fail
 	}
 	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
-		tv1, tf1 := c.P.ActionLength(k9)
+		tv1, tf1 := c.P.ActionLength(k10)
 		if tf1 != nil {
 			return nil, tf1
 		}
@@ -1598,16 +1607,16 @@ L3:
 	}) {
 		goto fail
 	}
-	if v14, ok = u1(p); !ok {
+	if v15, ok = u1(p); !ok {
 		goto fail
 	}
-	k12 = v14
+	k13 = v15
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "children"
 	{
 		var tr19 any
 		{
-			tr19 = k12
+			tr19 = k13
 		}
 		v = tr19
 	}
@@ -1813,4 +1822,4 @@ fail:
 
 const _ = types.SXIRSchema_2f7beff7ab72d604
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

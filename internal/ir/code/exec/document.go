@@ -74,8 +74,8 @@ conformance, which stores seeds without a parse, reaches it.`)
 		Params: []code.Param{code.P("e", entry), code.P("from", code.TInt), code.P("examined", code.TInt), code.P("shift", code.TInt),
 			code.P("applied", code.TInt), code.P("valueShift", code.TInt)},
 		Contract: `Records that entry e accounts for the first applied edits: its examined input is [from, examined),
-its position, its end and the far position of its expectations move by shift offsets, and the shift of
-its value grows by valueShift positions.`})
+its position, its end and the farthest failure position of its expectations, unless it recorded no
+failure (-1), move by shift offsets, and the shift of its value grows by valueShift positions.`})
 	count := []code.Param{code.P("log", log)}
 	at := []code.Param{code.P("log", log), code.P("i", code.TInt)}
 	host(&code.Op{Name: "edit.count", Component: Memo, Params: count, Results: []code.Type{code.TInt}, Reads: []string{Memo},

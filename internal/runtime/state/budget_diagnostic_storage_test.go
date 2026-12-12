@@ -186,25 +186,38 @@ func TestBudgetExpectationFilterFollowsTheRecord(t *testing.T) {
 	}
 }
 
-// Without expectations a merge carries only the position: one placeholder, under the same rules as
-// the expectations it stands for. A merge is no event and counts nothing.
+// Without expectations a merge carries only the position: no entry, the maximum of the positions,
+// and nothing in a silenced record. A merge is no event and counts nothing.
 func TestBudgetMergeExpectedWithoutExpectations(t *testing.T) {
 	t.Parallel()
 	s := []state.ExpID{1, 2}
 	for _, c := range []struct {
 		name         string
 		far, silent  int
+		silenced     bool
 		wantFar      int
 		wantExpected []state.ExpID
 	}{
 		{name: "before the farthest position", far: 4, wantFar: 5},
-		{name: "in a lookahead", far: 6, silent: 1, wantFar: 5},
-		{name: "at the farthest position", far: 5, wantFar: 5, wantExpected: []state.ExpID{state.ExpFar}},
-		{name: "past the farthest position", far: 6, wantFar: 6, wantExpected: []state.ExpID{state.ExpFar}},
+		{name: "in a lookahead", far: 6, silent: 1, silenced: true, wantFar: 5},
+		{name: "in an isolation inside a lookahead", far: 6, silent: 1, wantFar: 6},
+		{name: "at the farthest position", far: 5, wantFar: 5, wantExpected: s},
+		{name: "past the farthest position", far: 6, wantFar: 6, wantExpected: s},
 	} {
+		if state.InlineFarthest {
+			// Only the reference build records them, as a parse with expectations does.
+			c.wantExpected = nil
+		}
 		p := diagnosticParser(runtime.Limits{Compute: 100})
 		p.Expectations, p.Farthest, p.Silent = false, 5, c.silent
+		far := p.Farthest
+		if c.silenced {
+			far = p.Silence()
+		}
 		p.MergeExpected(c.far, s)
+		if c.silenced {
+			p.Unsilence(far)
+		}
 		if p.Farthest != c.wantFar || !slices.Equal(p.Exp, c.wantExpected) || p.Control.Used != 0 {
 			t.Errorf("%s: far=%d exp=%v steps=%d", c.name, p.Farthest, p.Exp, p.Control.Used)
 		}

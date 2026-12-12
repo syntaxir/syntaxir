@@ -312,7 +312,7 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 		p.MergeExpected(int(e.far), e.exps())
 		return
 	}
-	m := p.Isolate(start)
+	m := p.Isolate()
 	p.skipCalls(rules[1:], exp)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
@@ -365,7 +365,7 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 		p.MergeExpected(int(e.far), e.exps())
 		return
 	}
-	m := p.Isolate(start)
+	m := p.Isolate()
 	p.skipCalls(rules[1:], exp)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
@@ -546,7 +546,9 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 	case TerminalNot:
 		start := p.Pos
 		p.Silent++
+		far := p.Silence()
 		ok := p.skipTerminalL(t, pc+2)
+		p.Unsilence(far)
 		p.Silent--
 		p.Pos = start
 		return !ok

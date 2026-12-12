@@ -3,6 +3,7 @@ package compose
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -162,7 +163,11 @@ func (m *machine) expected() []string { return m.cur.exps }
 // at the farthest position or past it.
 func (m *machine) merge(far int64, exps []string) {
 	for _, e := range exps {
-		if m.silent() || far < m.cur.far {
+		if far < m.cur.far {
+			continue
+		}
+		if m.silent() {
+			m.cur.far = far
 			continue
 		}
 		if far > m.cur.far {
@@ -306,7 +311,7 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{len(errs) == 0}
 	case "exp.isolate":
 		m.saved = append(m.saved, m.cur)
-		m.cur = record{far: args[0].(int64)}
+		m.cur = record{far: -1}
 		return []any{len(m.saved)}
 	case "exp.unisolate":
 		if args[0].(int) != len(m.saved) {
@@ -338,8 +343,13 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	case "exp.advance":
 		m.cur.far = args[0].(int64)
 		return nil
-	case "exp.advances":
-		return []any{false}
+	case "exp.silence":
+		far := m.cur.far
+		m.cur.far = math.MaxInt64
+		return []any{far}
+	case "exp.unsilence":
+		m.cur.far = args[0].(int64)
+		return nil
 	case "exp.count":
 		return []any{int64(len(m.cur.exps))}
 	case "exp.at":

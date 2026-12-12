@@ -96,9 +96,9 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [M140](mechanisms/M140-terminal-programs.md) | Terminal Programs | Lean typed Go; value-free choices of at least 16 literals and classes | — | — | — | — | — | Partial | — | `terminals` |
 | [M150](mechanisms/M150-class-runs.md) | Class Runs | Lean typed Go; two or more consecutive classes | — | — | — | — | — | Partial | — | `class-runs` |
 | [M160](mechanisms/M160-class-tables.md) | Class Tables | Lean typed Go; classes of at least the configured number of ranges | — | — | — | — | — | Partial | — | `class-tables` |
-| [M170](mechanisms/M170-placeholder-expectation-advance.md) | Placeholder Expectation Advance | Failures past the farthest position in parses without expectations | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sxir_reference_expect_advance` (reference) |
 | [M180](mechanisms/M180-direct-left-recursion-steps.md) | Direct Left-Recursion Steps | Step rules of a left-recursion leader whose body is a choice | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `direct-left-calls` |
 | [M190](mechanisms/M190-operator-terminals-built-on-application.md) | Operator Terminals Built on Application | Span-valued operator lines of an Operators Rule that builds values | Partial | Partial | Partial | Partial | — | Partial | Partial | `operator-terminals` |
+| [M210](mechanisms/M210-inline-farthest-register.md) | Inline Farthest Register | Farthest failure position of every parse | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sxir_reference_inline_farthest` (reference) |
 | [R030](mechanisms/R030-sparse-seen-position-storage.md) | Sparse Seen-Position Storage | Seen positions of deferred memoization | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sparse-memo`, `sxir_reference_sparse_memo` (reference) |
 | [R060](mechanisms/R060-chunked-document-input.md) | Chunked Document Input | Document text | ✓ | ✓ | ✓ | Partial | — | Partial | — | `sxir_reference_document_pieces` (reference) |
 | [R070](mechanisms/R070-document-memo-edits.md) | Document Memo Edits | Document memo edits of the engine | ✓ | ✓ | ✓ | — | — | — | — | none yet |
@@ -199,7 +199,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |
 | `sxir_reference_literals` | M030 | closure, recursive VM, iterative VM | [032](logs/032-matching-literals-against-loaded-input-in-one-loop.md) |
 | `sxir_reference_expectation_filter` | M100 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [075](logs/075-exclude-absent-expectations-before-scanning.md) |
-| `sxir_reference_expect_advance` | M170 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [166](logs/166-placeholder-expectation-advance.md) |
+| `sxir_reference_inline_farthest` | M210 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [210](logs/210-inline-farthest-register.md) |
 | `sxir_reference_lazy_offsets` | R080 | closure, recursive VM, iterative VM | [165](logs/165-lazy-offsets-in-generated-recognition.md) |
 | `sxir_reference_sparse_memo` | R030 | closure, recursive VM, iterative VM | [087](logs/087-sparse-deferred-memo-seen-pages.md) |
 | `sxir_reference_document_pieces` | R060 | closure, recursive VM, iterative VM | [093](logs/093-chunked-document-input.md) |
@@ -251,6 +251,7 @@ An ID that is no longer a mechanism stays reserved and is never reused. An imple
 | G210 | [TypeScript Printing](../design/implementation/typescript-printing.md) | The only route by which TypeScript rules are printed; a rule that Flow IR does not print fails generation, and there is no second printer |
 | M070 | [VM Programs](../design/implementation/vm-programs.md) | Literal strings as runes and bytes and the decoded immediates are what the interpreter and the shared literal matcher read; a VM without them would need another representation of its programs |
 | M110 | [VM Programs](../design/implementation/vm-programs.md) | Retired: the VMs have no stack of choice and repetition entries; a mark of the parser state is a value in a register |
+| M170 | [Expectation Sets](../design/implementation/expectation-sets.md) | Superseded by M210, Inline Farthest Register: a parse without expectations keeps no entry, so there is no placeholder to advance |
 | M200 | [Text Captures](../design/implementation/text-captures.md) | The specification defines text captures, whose calls evaluate the value-free twin of the rule they capture in every parse, and twins have memo entries of their own, so calling the rule there instead changes the memo entries and compute units of the parses that memoize it |
 | R010 | [Memo Chains](../design/implementation/memo-chains.md) | The memo structure that the complexity bounds rely on; every backend's memo, its keys and the Document reuse are built on it |
 | R020 | [Deferred Memoization](../design/implementation/deferred-memoization.md) | The specification fixes exactly which first evaluations leave no result, the same on every backend, because the compute units depend on which calls the memo answers |

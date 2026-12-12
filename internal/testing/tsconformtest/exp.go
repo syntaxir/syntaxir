@@ -9,8 +9,8 @@ import (
 // entry that the library implements: those of conform.ExpOps without the operations of a Document
 // memo (memo.examine, memo.splice), which a parse of a Document has.
 var ExpOps = []string{
-	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.advances", "exp.fresh",
-	"exp.placeholder", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
+	"exp.isolate", "exp.unisolate", "exp.silence", "exp.unsilence", "exp.farthest", "exp.recording", "exp.reset",
+	"exp.advance", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
 	"exp.keptCount", "exp.keptAt", "exp.empty", "exp.last", "exp.copy",
 	"memo.far", "memo.expected", "memo.setExpected",
 	"memo.lookup", "memo.store",
@@ -34,12 +34,10 @@ func Exp(controlled bool) Family {
 type expRecorder struct{ execRecorder }
 
 func (e expRecorder) Exp(id int64) any { return e.Make(conform.ExpOp, []any{id}, ref.ExpID{ID: id}) }
-func (e expRecorder) Placeholder() any { return e.Make(conform.PlaceholderOp, nil, ref.Placeholder) }
 
 type expReplay struct{ execReplay }
 
 func (e expReplay) Exp(id int64) any { return e.Make(conform.ExpOp) }
-func (e expReplay) Placeholder() any { return e.Make(conform.PlaceholderOp) }
 
 type expMetered struct{ expReplay }
 

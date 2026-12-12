@@ -357,15 +357,15 @@ fail:
 func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x17 rt.Mark
 	var x2 rt.ExpMark
-	var x3, x8, x11, size int
+	var x3, x8, x11, size, x19 int
 	var x4 []rt.ExpID
 	var v7, v10, v12, v13, v14 *rt.StoredNode
 	var x9 []*rt.StoredNode
 	var ok bool
 	var ch rune
-	var x19 *sxirvalue.SyntaxError
+	var x20 *sxirvalue.SyntaxError
 	x1 = p.Mark()
-	x2 = p.Isolate(p.Pos)
+	x2 = p.Isolate()
 	x8 = p.Pos
 	x9 = p.Nodes(2)[:0]
 	if v10, ok = r2(p); !ok {
@@ -436,9 +436,13 @@ L5:
 	if p.Pos == x1.Pos {
 		goto L15
 	}
-	x19 = p.MakeErrorLogical(x3, x4)
-	p.PushRecovered(x19)
-	v7 = p.NewErrorNode(x1.Pos, x19)
+	x19 = x3
+	if x19 < x1.Pos {
+		x19 = x1.Pos
+	}
+	x20 = p.MakeErrorLogical(x19, x4)
+	p.PushRecovered(x20)
+	v7 = p.NewErrorNode(x1.Pos, x20)
 	goto L6
 L15:
 	p.Reset(x1)
@@ -660,15 +664,15 @@ func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 func e14(p *rt.TParser, _ int) (any, bool) {
 	var x1, x17 rt.Mark
 	var x2 rt.ExpMark
-	var x3, x8, x11, size int
+	var x3, x8, x11, size, x19 int
 	var x4 []rt.ExpID
 	var v7, v10, v12, v13, v14 any
 	var x9 []any
 	var ok bool
 	var ch rune
-	var x19 *sxirvalue.SyntaxError
+	var x20 *sxirvalue.SyntaxError
 	x1 = p.Mark()
-	x2 = p.Isolate(p.Pos)
+	x2 = p.Isolate()
 	x8 = p.Pos
 	x9 = p.NewVals(2)[:0]
 	if v10, ok = s2(p); !ok {
@@ -739,9 +743,13 @@ L5:
 	if p.Pos == x1.Pos {
 		goto L15
 	}
-	x19 = p.MakeErrorLogical(x3, x4)
-	p.PushRecovered(x19)
-	v7 = p.NewTError(x1.Pos, p.Pos, x19.Error())
+	x19 = x3
+	if x19 < x1.Pos {
+		x19 = x1.Pos
+	}
+	x20 = p.MakeErrorLogical(x19, x4)
+	p.PushRecovered(x20)
+	v7 = p.NewTError(x1.Pos, p.Pos, x20.Error())
 	goto L6
 L15:
 	p.Reset(x1)
@@ -1051,4 +1059,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

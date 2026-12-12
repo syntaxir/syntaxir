@@ -15,6 +15,3 @@ type (
 type ExpID = program.ExpID
 
 const MsgBit = program.MsgBit
-
-// ExpFar is the placeholder of a record that does not keep expectations; see program.ExpFar.
-const ExpFar = program.ExpFar

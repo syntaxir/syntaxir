@@ -2256,19 +2256,21 @@ func (p *TParser) Anchor(ok bool, desc ExpID) (any, bool) {
 type tmatcher = func(p *TParser) (any, bool)
 
 func (p *TParser) tracked(m tmatcher) (v any, ok bool, far int, expected []ExpID) {
-	mark := p.Isolate(p.Pos)
+	mark := p.Isolate()
 	v, ok = m(p)
 	far, expected = p.Unisolate(mark)
 	return v, ok, far, expected
 }
 
 func (p *TParser) ErrorAttr(m tmatcher, msg ExpID) (any, bool) {
+	start := p.Pos
 	v, ok, far, expected := p.tracked(m)
 	if ok {
 		p.MergeExpected(far, expected)
 		return v, true
 	}
-	p.Expect(far, msg)
+	// A body that failed with no failure past its start fails at it.
+	p.Expect(max(start, far), msg)
 	return nil, false
 }
 
@@ -2297,7 +2299,7 @@ func (p *TParser) RecoverAttr(m, skip tmatcher, build bool) (any, bool) {
 		p.MergeExpected(far, expected)
 		return nil, false
 	}
-	e := p.MakeError(far, expected)
+	e := p.MakeError(max(m0.Pos, far), expected)
 	p.Units++ // the syntax error built, a compute unit
 	p.PushRecovered(e)
 	if !build {

@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"math"
 	"unicode/utf8"
 
 	"syntaxir.dev/sxir/pkg/runtime/input"
@@ -428,8 +429,12 @@ func (p *Parser) recordFloor(pos int) {
 }
 
 // farAt returns the farthest failure position pos with its line and column, which the input still
-// holds unless the watermark has passed pos, in which case far or farPrev holds them.
+// holds unless the watermark has passed pos, in which case far or farPrev holds them. A record with no
+// failure (-1) or a silenced one (Silence) has no position, and no line or column.
 func (p *Parser) farAt(pos int) farRecord {
+	if !isFailure(pos) {
+		return farRecord{pos: pos, ok: true}
+	}
 	for _, r := range [...]*farRecord{&p.far, &p.farPrev} {
 		if r.ok && r.pos == pos {
 			return *r
@@ -441,6 +446,10 @@ func (p *Parser) farAt(pos int) farRecord {
 	line, col := p.lineCol(pos)
 	return farRecord{pos, line, col, true}
 }
+
+// isFailure reports that the farthest position pos of a record is the position of a failure: not -1,
+// a record with none, nor the position of a silenced record (Silence).
+func isFailure(pos int) bool { return pos >= 0 && pos != math.MaxInt }
 
 // markFar records the farthest position of the record that Isolate sets aside, with its line and
 // column, and returns its index in farMarks. A commit point inside the new record can move the
@@ -458,10 +467,10 @@ func (p *Parser) markFar() int32 {
 func (p *Parser) restoreFar(i int32, inner int) {
 	r := p.farMarks[i]
 	p.farMarks = p.farMarks[:i]
-	if r.pos >= p.Floor {
+	if !isFailure(r.pos) || r.pos >= p.Floor {
 		return
 	}
-	if inner < p.Floor && inner != r.pos {
+	if isFailure(inner) && inner < p.Floor && inner != r.pos {
 		p.farPrev = p.farAt(inner)
 	}
 	p.far = r

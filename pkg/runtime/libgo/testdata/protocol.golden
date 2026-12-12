@@ -1,6 +1,5 @@
-protocol 78
+protocol 79
 const BaseString untyped int = 0
-const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
 const IdBeginInput ExpID = 1
 const IdBeginLine ExpID = 3
@@ -201,7 +200,7 @@ method (*Parser) InsertMissing(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtim
 method (*Parser) InsertMissingLogical(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
 method (*Parser) Inserting() bool
 method (*Parser) InvokePlain(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
-method (*Parser) Isolate(int) ExpMark
+method (*Parser) Isolate() ExpMark
 method (*Parser) Keep([]ExpID) []ExpID
 method (*Parser) KeepCarry(Mark, OperatorsRuleAttempt, int)
 method (*Parser) KeyUnits(*Rule)
@@ -287,6 +286,7 @@ method (*Parser) SetCapture(int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
 method (*Parser) SetMissingActivation(int)
 method (*Parser) ShapeCapture(Shaper, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ShapeSingle(Shaper, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) Silence() int
 method (*Parser) Single(int, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) SkipBegin(int)
 method (*Parser) SkipCall(*Rule, ExpID)
@@ -309,6 +309,7 @@ method (*Parser) TooDeep()
 method (*Parser) Unisolate(ExpMark) (int, []ExpID)
 method (*Parser) UnitsOfItems(any, int)
 method (*Parser) UnitsSized(int)
+method (*Parser) Unsilence(int)
 method (*Stack) Cut(int)
 method (*Stack) Keep(*StackBudget)
 method (*Stack) Len() int

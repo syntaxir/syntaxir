@@ -13,39 +13,31 @@ import (
 type Expectations interface {
 	// Exp returns the implementation's expectation for the conformance identifier id, at least 0.
 	Exp(id int64) any
-	// Placeholder returns the implementation's placeholder entry (exp.placeholder).
-	Placeholder() any
 }
 
 // ExpOp is the operation that conformance cases use to make an expectation from an identifier. It is
 // not an operation of the parser VM.
 const ExpOp = "test.exp"
 
-// PlaceholderOp is the operation that conformance cases use to name the placeholder entry, which
-// exp.placeholder adds and exp.at may return. It is not an operation of the parser VM.
-const PlaceholderOp = "test.placeholder"
-
 // ExpOps are the operations of the expectation record, with those of the memo that keep the
 // expectations of an entry and the memo operations their cases need.
 var ExpOps = []string{
-	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.advances", "exp.fresh",
-	"exp.placeholder", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
+	"exp.isolate", "exp.unisolate", "exp.silence", "exp.unsilence", "exp.farthest", "exp.recording", "exp.reset", "exp.advance",
+	"exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
 	"exp.keptCount", "exp.keptAt", "exp.empty", "exp.last", "exp.copy",
 	"memo.far", "memo.expected", "memo.setExpected",
 	"memo.lookup", "memo.store", "memo.examine", "memo.splice",
 }
 
 // RecordOps are the operations of the expectation record alone, which randomized cases draw from.
-var RecordOps = ExpOps[:20]
+var RecordOps = ExpOps[:19]
 
-// ExpModule returns the declarations of Module with ExpOp and PlaceholderOp.
+// ExpModule returns the declarations of Module with ExpOp.
 func ExpModule() *code.Module {
 	m := Module()
 	m.AddOp(&code.Op{Name: ExpOp, Component: exec.Exp, Params: []code.Param{code.P("id", code.TInt)},
 		Results:  []code.Type{code.THandle(exec.ExpID)},
 		Contract: "Returns the expectation of a conformance identifier; equal identifiers are equal expectations."})
-	m.AddOp(&code.Op{Name: PlaceholderOp, Component: exec.Exp, Results: []code.Type{code.THandle(exec.ExpID)},
-		Contract: "Returns the placeholder entry of a record."})
 	return m
 }
 
@@ -54,9 +46,8 @@ func ExpModule() *code.Module {
 var mayResults = map[string]bool{"exp.maybe": true}
 
 // mayNotResults are the operations whose result is a permission: an implementation may answer false
-// where the model answers true (exp.advances: false takes the full record path, which reaches the same
-// record).
-var mayNotResults = map[string]bool{"exp.advances": true}
+// where the model answers true. No operation of the record has one now.
+var mayNotResults = map[string]bool{}
 
 // freshResults are the operations whose result handle is not compared by identity: the result equals
 // another result that an implementation may return or copy, and no operation changes a result, so
@@ -83,58 +74,66 @@ func ExpCases() []Case {
 	keptCount := func(k string, n int64) code.Expr { return code.Eq(code.C("exp.keptCount", code.L(k)), code.Int(n)) }
 
 	add("exp_record", ref.Config{}, func(b *code.Builder) {
-		b.Assert(code.And(far(0), code.C("exp.fresh")), "a parse starts with an empty record at 0")
+		b.Assert(code.And(far(0), count(0)), "a parse starts with an empty record at 0")
 		b.Assert(code.C("exp.recording"), "a parse records expectations unless configured otherwise")
 		b.Do("exp.reset", code.Int(3))
 		b.Do("exp.add", id(2))
 		b.Do("exp.add", id(1))
 		b.Do("exp.add", id(4))
 		b.Assert(code.And(far(3), count(3)), "the record keeps its farthest position and every entry")
-		b.Assert(code.Not(code.C("exp.fresh")), "a record with entries is not fresh")
-		// A parse that records expectations never only moves the position.
-		b.Do("exp.advances")
 		b.Assert(code.And(code.Eq(at(0), id(2)), code.And(code.Eq(at(1), id(1)), code.Eq(at(2), id(4)))),
 			"entries keep the order they were added in")
 		b.Assert(code.And(code.C("exp.maybe", id(1)), code.C("exp.maybe", id(4))), "an entry may be in the record")
 		b.Do("exp.add", id(1))
 		b.Assert(code.And(count(4), code.Eq(at(3), id(1))), "exp.add appends without looking for the entry")
 		b.Do("exp.reset", code.Int(2))
-		b.Assert(code.And(far(2), code.C("exp.fresh")), "exp.reset sets the position and drops the entries, also backwards")
+		b.Assert(code.And(far(2), count(0)), "exp.reset sets the position and drops the entries, also backwards")
 		b.Do("exp.maybe", id(2))
 		b.Do("exp.add", id(3))
 		b.Assert(code.And(count(1), code.Eq(at(0), id(3))), "a reset record grows from its start")
 	})
 
-	add("exp_placeholder", ref.Config{NoExpectations: true}, func(b *code.Builder) {
+	add("exp_no_expectations", ref.Config{NoExpectations: true}, func(b *code.Builder) {
 		b.Assert(code.Not(code.C("exp.recording")), "the parse records no expectations")
 		b.Do("exp.reset", code.Int(5))
-		b.Do("exp.placeholder")
-		b.Assert(code.And(count(1), code.Eq(at(0), code.C(PlaceholderOp))), "the placeholder is an entry of the record")
-		b.Assert(code.Not(code.C("exp.fresh")), "a record with the placeholder is not fresh")
-		b.Do("exp.advances")
 		b.Do("exp.advance", code.Int(7))
-		b.Assert(code.And(far(7), code.And(count(1), code.Eq(at(0), code.C(PlaceholderOp)))), "exp.advance moves the position and keeps the placeholder")
+		b.Assert(code.And(far(7), count(0)), "exp.advance moves the position of a record without entries")
 		b.Do("exp.advance", code.Int(7))
-		b.Assert(code.And(far(7), count(1)), "exp.advance to the farthest position changes nothing")
-		b.Do("exp.reset", code.Int(5))
-		b.Do("exp.placeholder")
-		b.Let("m", code.C("exp.isolate", code.Int(5)))
-		b.Do("exp.placeholder")
+		b.Assert(far(7), "exp.advance to the farthest position changes nothing")
+		b.Let("m", code.C("exp.isolate"))
+		b.Assert(code.And(far(-1), count(0)), "an isolation starts a record of no failure")
+		b.Do("exp.advance", code.Int(3))
 		r := b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
-		b.Assert(code.And(code.Eq(r[0], code.Int(5)), setCount("s", 1)), "an isolated record returns its placeholder")
-		b.Assert(code.Eq(setAt("s", 0), code.C(PlaceholderOp)), "as its entry")
-		b.Let("k", code.C("exp.copy", code.L("s")))
-		b.Assert(code.And(keptCount("k", 1), code.Eq(keptAt("k", 0), code.C(PlaceholderOp))), "a kept set keeps the placeholder")
+		b.Assert(code.And(code.Eq(r[0], code.Int(3)), setCount("s", 0)), "an isolated record returns its position and no entry")
+		b.Assert(far(7), "and the record set aside is restored")
+	})
+
+	add("exp_silence", ref.Config{}, func(b *code.Builder) {
+		b.Do("exp.reset", code.Int(4))
+		b.Do("exp.add", id(1))
+		b.Let("sf", code.C("exp.silence"))
+		b.Assert(code.Eq(code.L("sf"), code.Int(4)), "exp.silence returns the farthest position")
+		b.Assert(code.And(code.Bin(">", code.C("exp.farthest"), code.Int(1<<40)), count(1)), "and puts it past every position, keeping the entries")
+		b.Let("m", code.C("exp.isolate"))
+		b.Assert(far(-1), "an isolation in a silenced record is not silenced")
+		b.Do("exp.advance", code.Int(9))
+		r := b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
+		b.Assert(code.Eq(r[0], code.Int(9)), "its own farthest position ends with it")
+		b.Assert(code.Bin(">", code.C("exp.farthest"), code.Int(1<<40)), "and the silenced record comes back")
+		b.Do("exp.unsilence", code.L("sf"))
+		b.Assert(code.And(far(4), code.And(count(1), code.Eq(at(0), id(1)))), "exp.unsilence restores the position")
 	})
 
 	add("exp_isolate_nested", ref.Config{}, func(b *code.Builder) {
 		b.Do("exp.reset", code.Int(3))
 		b.Do("exp.add", id(1))
-		b.Let("m1", code.C("exp.isolate", code.Int(7)))
-		b.Assert(code.And(far(7), code.C("exp.fresh")), "an isolation starts an empty record at its position")
+		b.Let("m1", code.C("exp.isolate"))
+		b.Assert(code.And(far(-1), count(0)), "an isolation starts an empty record of no failure")
+		b.Do("exp.reset", code.Int(7))
 		b.Do("exp.add", id(2))
-		b.Let("m2", code.C("exp.isolate", code.Int(4)))
-		b.Assert(code.And(far(4), code.C("exp.fresh")), "a nested isolation starts its own record, also before the farthest one")
+		b.Let("m2", code.C("exp.isolate"))
+		b.Assert(code.And(far(-1), count(0)), "a nested isolation starts its own record")
+		b.Do("exp.reset", code.Int(4))
 		b.Do("exp.add", id(3))
 		b.Do("exp.add", id(1))
 		r2 := b.LetN([]string{"f2", "s2"}, code.C("exp.unisolate", code.L("m2")))
@@ -150,7 +149,7 @@ func ExpCases() []Case {
 
 	add("exp_isolate_empty", ref.Config{}, func(b *code.Builder) {
 		b.Do("exp.add", id(1))
-		b.Let("m", code.C("exp.isolate", code.Int(9)))
+		b.Let("m", code.C("exp.isolate"))
 		b.Do("exp.reset", code.Int(11))
 		r := b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
 		b.Assert(code.And(code.Eq(r[0], code.Int(11)), setCount("s", 0)), "an isolated record without entries returns an empty set at its farthest position")
@@ -161,7 +160,8 @@ func ExpCases() []Case {
 		// The merge of an isolated record into the restored one, entry by entry, as mergeExpected does:
 		// each write follows the read of the entry it may overwrite.
 		b.Do("exp.add", id(1))
-		b.Let("m", code.C("exp.isolate", code.Int(0)))
+		b.Let("m", code.C("exp.isolate"))
+		b.Do("exp.reset", code.Int(0))
 		for _, n := range []int64{2, 3, 4} {
 			b.Do("exp.add", id(n))
 		}
@@ -174,7 +174,8 @@ func ExpCases() []Case {
 			b.Assert(code.Eq(at(int64(i)), id(n)), fmt.Sprintf("entry %d is merged in order", i))
 		}
 		// A merge into a record that a farther position starts anew.
-		b.Let("m2", code.C("exp.isolate", code.Int(6)))
+		b.Let("m2", code.C("exp.isolate"))
+		b.Do("exp.reset", code.Int(6))
 		b.Do("exp.add", id(5))
 		b.Do("exp.add", id(6))
 		b.LetN([]string{"f2", "s2"}, code.C("exp.unisolate", code.L("m2")))
@@ -188,7 +189,8 @@ func ExpCases() []Case {
 		b.Let("e", code.C("exp.empty"))
 		b.Assert(keptCount("e", 0), "the empty set has no expectations")
 		b.Assert(code.Eq(code.C("exp.last"), code.L("e")), "the set kept last is the empty set before the first copy")
-		b.Let("m", code.C("exp.isolate", code.Int(2)))
+		b.Let("m", code.C("exp.isolate"))
+		b.Do("exp.reset", code.Int(2))
 		b.Do("exp.add", id(1))
 		b.Do("exp.add", id(2))
 		b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
@@ -202,7 +204,8 @@ func ExpCases() []Case {
 		b.Do("exp.add", id(4))
 		b.Assert(code.And(keptCount("k", 2), code.And(code.Eq(keptAt("k", 0), id(1)), code.Eq(keptAt("k", 1), id(2)))), "a kept set does not change with the record")
 		b.Assert(code.Eq(code.C("exp.empty"), code.L("e")), "the empty set is one set")
-		b.Let("m3", code.C("exp.isolate", code.Int(8)))
+		b.Let("m3", code.C("exp.isolate"))
+		b.Do("exp.reset", code.Int(8))
 		b.Do("exp.add", id(5))
 		b.LetN([]string{"f3", "s3"}, code.C("exp.unisolate", code.L("m3")))
 		b.Let("k3", code.C("exp.copy", code.L("s3")))
@@ -212,7 +215,8 @@ func ExpCases() []Case {
 
 	add("exp_memo_entry", ref.Config{}, func(b *code.Builder) {
 		k := []code.Expr{code.Int(0), code.Int(5), code.Int(0), code.C(ValuesOp, code.Int(0))}
-		b.Let("m", code.C("exp.isolate", code.Int(5)))
+		b.Let("m", code.C("exp.isolate"))
+		b.Do("exp.reset", code.Int(5))
 		b.Do("exp.add", id(1))
 		b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
 		b.Let("kept", code.C("exp.copy", code.L("s")))
@@ -243,6 +247,13 @@ func RandomExp(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 		ref  T
 	}
 	var marks []named[*ref.ExpMark]
+	// silences are the silences begun and not ended, with the number of isolations open at each.
+	type silence struct {
+		name  string
+		far   int64
+		marks int
+	}
+	var silences []silence
 	var sets []named[*ref.ExpSet]
 	var kept []named[*ref.ExpKept]
 	// ids are expectations that the case read from the record or a set, besides those of ExpOp.
@@ -264,10 +275,24 @@ func RandomExp(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				args, exprs = append(args, ref.ExpID{ID: v}), append(exprs, code.C(ExpOp, code.Int(v)))
 			}
 			switch o.Name {
-			case "exp.isolate", "exp.reset", "exp.advance":
+			case "exp.reset":
 				intArg(rng.Int64N(6))
+			case "exp.advance":
+				// A position at or past the farthest one, which the precondition requires.
+				f := mirror.Call(m.Op("exp.farthest"), nil)[0].(int64)
+				if f == ref.Silenced {
+					continue
+				}
+				intArg(max(f, 0) + rng.Int64N(3))
+			case "exp.unsilence":
+				if len(silences) == 0 || silences[len(silences)-1].marks != len(marks) {
+					continue
+				}
+				x := silences[len(silences)-1]
+				args, exprs = append(args, x.far), append(exprs, code.L(x.name))
 			case "exp.unisolate":
-				if len(marks) == 0 {
+				// A silence that began after the innermost isolation ends first.
+				if len(marks) == 0 || len(silences) > 0 && silences[len(silences)-1].marks == len(marks) {
 					continue
 				}
 				// Mostly the innermost isolation, which the precondition requires.
@@ -298,9 +323,6 @@ func RandomExp(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				if o.Name == "exp.keptAt" {
 					intArg(rng.Int64N(max(mirror.Call(m.Op("exp.keptCount"), args)[0].(int64), 1)))
 				}
-			case "exp.placeholder":
-				// The placeholder belongs to a parse without expectations, once per record; the contract
-				// allows it anywhere, and cases draw it in both kinds of parse.
 			}
 			if !mirror.Allows(o, args) {
 				continue
@@ -312,6 +334,12 @@ func RandomExp(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			case "exp.isolate":
 				b.Let(v, code.C(o.Name, exprs...))
 				marks = append(marks, named[*ref.ExpMark]{v, res[0].(*ref.ExpMark)})
+			case "exp.silence":
+				b.Let(v, code.C(o.Name, exprs...))
+				silences = append(silences, silence{v, res[0].(int64), len(marks)})
+			case "exp.unsilence":
+				b.Do(o.Name, exprs...)
+				silences = silences[:len(silences)-1]
 			case "exp.unisolate":
 				b.LetN([]string{v + "f", v}, code.C(o.Name, exprs...))
 				marks = marks[:len(marks)-1]

@@ -1053,12 +1053,10 @@ var tsTarget = &Target{
 			return fmt.Sprintf("this.farthest = %s;\nthis.expTop = this.expBase", a[0])
 		case "exp.advance":
 			return "this.farthest = " + a[0]
-		case "exp.advances":
-			return "!this.expectations && this.expTop !== this.expBase"
-		case "exp.fresh":
-			return "this.expTop === this.expBase"
-		case "exp.placeholder":
-			return "this.exp[this.expTop++] = expFar"
+		case "exp.silence":
+			return "this.silence()"
+		case "exp.unsilence":
+			return "this.farthest = " + a[0]
 		case "exp.maybe":
 			return "true" // the record has no filter of its entries
 		case "exp.count":
@@ -1253,8 +1251,8 @@ var tsTarget = &Target{
 			return fmt.Sprintf("this.lastKept = this.exp.slice(%[1]sFrom, %[1]sTo);\n%[2]s = this.lastKept;", a[0], lhs(dst[0])), true
 		case "exp.isolate":
 			m := dst[0]
-			return fmt.Sprintf("const %s%s = this.farthest;\nconst %s%s = this.expBase;\nthis.expBase = this.expTop;\nthis.farthest = %s;",
-				m, tsIsolationParts[0].Suffix, m, tsIsolationParts[1].Suffix, a[0]), true
+			return fmt.Sprintf("const %s%s = this.farthest;\nconst %s%s = this.expBase;\nthis.expBase = this.expTop;\nthis.farthest = -1;",
+				m, tsIsolationParts[0].Suffix, m, tsIsolationParts[1].Suffix), true
 		case "exp.unisolate":
 			far, set, m := dst[0], dst[1], a[0]
 			return fmt.Sprintf("const %s = this.farthest;\nconst %sFrom = this.expBase;\nconst %sTo = this.expTop;\n"+
@@ -1318,7 +1316,7 @@ var tsDocTarget = func() *Target {
 		case "memo.applied":
 			return a[0] + "!.vgen"
 		case "memo.advance":
-			return fmt.Sprintf("%[1]s!.pos += %[4]s;\n%[1]s!.end += %[4]s;\n%[1]s!.from = %[2]s;\n%[1]s!.examined = %[3]s;\n%[1]s!.far += %[4]s;\n%[1]s!.shift += %[6]s;\n%[1]s!.vgen = %[5]s",
+			return fmt.Sprintf("%[1]s!.pos += %[4]s;\n%[1]s!.end += %[4]s;\n%[1]s!.from = %[2]s;\n%[1]s!.examined = %[3]s;\nif (%[1]s!.far >= 0) %[1]s!.far += %[4]s;\n%[1]s!.shift += %[6]s;\n%[1]s!.vgen = %[5]s",
 				a[0], a[1], a[2], a[3], a[4], a[5])
 		case "edit.count":
 			return a[0] + ".length"

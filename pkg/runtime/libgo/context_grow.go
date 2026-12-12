@@ -67,7 +67,7 @@ func (p *Parser) growIsolate(g *growth) {
 	p.pushFrame(g.start, g.gp)
 	g.savedExamined, g.savedFrom = p.examRange()
 	p.setExamRange(g.start, g.start)
-	g.exp = p.Isolate(g.start)
+	g.exp = p.Isolate()
 }
 
 // growStepEnd ends the evaluation of a step of a growth in a context that growIsolate began, restoring

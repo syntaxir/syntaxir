@@ -15,6 +15,8 @@ const Component = "runtime"
 const (
 	OpStep              = "runtime.step"
 	OpSilent            = "runtime.silent"
+	OpSilence           = "runtime.silence"
+	OpUnsilence         = "runtime.unsilence"
 	OpPeek              = "runtime.peek"
 	OpAdvance           = "runtime.advance"
 	OpAdvanceLit        = "runtime.advanceLit"
@@ -135,6 +137,8 @@ const (
 var imms = map[string]reflect.Type{
 	OpStep:              nil,
 	OpSilent:            reflect.TypeFor[Silence](),
+	OpSilence:           nil,
+	OpUnsilence:         nil,
 	OpPeek:              nil,
 	OpAdvance:           nil,
 	OpAdvanceLit:        reflect.TypeFor[Lit](),

@@ -137,7 +137,9 @@ func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *valueimpl.
 		el.end += shift
 		el.From += shift
 		el.examined += shift
-		el.far += shift
+		if el.far >= 0 { // -1 is no failure
+			el.far += shift
+		}
 	}
 	return el.V
 }

@@ -205,7 +205,7 @@ func provides(s Suite, m *code.Module, f *code.Func, visited map[string]bool) bo
 	walkCalls(f.Body, func(c *code.Call) {
 		switch {
 		case c.Callee == ValuesOp, c.Callee == ErrsOp, c.Callee == ErrOp, c.Callee == DatumOp, c.Callee == RuleOp,
-			c.Callee == ExpOp, c.Callee == PlaceholderOp, c.Callee == DocStatOp, isOprTestOp(c.Callee), c.Callee == BodyOp,
+			c.Callee == ExpOp, c.Callee == DocStatOp, isOprTestOp(c.Callee), c.Callee == BodyOp,
 			isActionStateTestOp(c.Callee):
 		case m.Op(c.Callee) != nil:
 			ok = ok && slices.Contains(s.Ops, c.Callee)
@@ -353,9 +353,6 @@ func (p *pair) Call(o *code.Op, args []any) []any {
 	if o.Name == ExpOp {
 		id := args[0].(int64)
 		return []any{p.wrap(ref.ExpID{ID: id}, p.impl.(Expectations).Exp(id))}
-	}
-	if o.Name == PlaceholderOp {
-		return []any{p.wrap(ref.Placeholder, p.impl.(Expectations).Placeholder())}
 	}
 	if isOprTestOp(o.Name) {
 		return []any{p.wrap(p.model.OprHandle(o.Name), p.impl.(Operators).Handle(o.Name))}

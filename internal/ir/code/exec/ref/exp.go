@@ -2,6 +2,7 @@ package ref
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -12,13 +13,14 @@ import (
 // stack, and kept sets are immutable lists that outlive the record. The observable contract is the
 // farthest position and the exact order of the entries, which error messages expose.
 
-// ExpID is the model's handle of an expectation: a conformance identifier, or the placeholder that a
-// parse without expectations keeps in the record of a failure.
+// ExpID is the model's handle of an expectation: a conformance identifier.
 type ExpID struct{ ID int64 }
 
-// Placeholder is the model's placeholder entry. It is not an expectation; no conformance identifier
-// is negative.
-var Placeholder = ExpID{ID: -1}
+// NoFailure is the farthest position of a record that holds no failure.
+const NoFailure int64 = -1
+
+// Silenced is the farthest position of a silenced record (exp.silence): past every position.
+const Silenced int64 = math.MaxInt64
 
 // ExpMark is the model's handle of the record that exp.isolate set aside.
 type ExpMark struct{ ended bool }
@@ -90,9 +92,6 @@ func (m *Model) allowsExp(o *code.Op, args []any) bool {
 		return !mk.ended && len(s.marks) > 0 && s.marks[len(s.marks)-1] == mk
 	case "exp.advance":
 		return args[0].(int64) >= s.cur.far
-	case "exp.maybe":
-		// The placeholder is not an expectation, and the filter need not hold it.
-		return args[0].(ExpID) != Placeholder
 	case "exp.at":
 		i := args[0].(int64)
 		return 0 <= i && i < int64(len(s.cur.ids))
@@ -121,7 +120,7 @@ func (m *Model) callExp(o *code.Op, args []any) ([]any, bool) {
 	case "exp.isolate":
 		s.endSet()
 		s.saved = append(s.saved, s.cur)
-		s.cur = expRecord{far: args[0].(int64)}
+		s.cur = expRecord{far: NoFailure}
 		mk := &ExpMark{}
 		s.marks = append(s.marks, mk)
 		return []any{mk}, true
@@ -135,6 +134,13 @@ func (m *Model) callExp(o *code.Op, args []any) ([]any, bool) {
 		x := &ExpSet{ids: ended.ids, restored: len(s.cur.ids), high: len(s.cur.ids)}
 		s.set = x
 		return []any{ended.far, x}, true
+	case "exp.silence":
+		far := s.cur.far
+		s.cur.far = Silenced
+		return []any{far}, true
+	case "exp.unsilence":
+		s.cur.far = args[0].(int64)
+		return nil, true
 	case "exp.farthest":
 		return []any{s.cur.far}, true
 	case "exp.recording":
@@ -145,15 +151,6 @@ func (m *Model) callExp(o *code.Op, args []any) ([]any, bool) {
 	case "exp.advance":
 		// Only the position changes: a set that exp.unisolate returned keeps its entries.
 		s.cur.far = args[0].(int64)
-		return nil, true
-	case "exp.advances":
-		// An implementation may answer false (conform accepts it).
-		return []any{m.cfg.NoExpectations && len(s.cur.ids) != 0}, true
-	case "exp.fresh":
-		return []any{len(s.cur.ids) == 0}, true
-	case "exp.placeholder":
-		s.write(len(s.cur.ids))
-		s.cur.ids = append(slices.Clip(s.cur.ids), Placeholder)
 		return nil, true
 	case "exp.maybe":
 		// The model's filter is exact; an implementation may answer true for an id that is not in the

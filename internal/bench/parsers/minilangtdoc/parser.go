@@ -2859,16 +2859,16 @@ fail:
 }
 
 func e8(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x4, x35, size int
+	var x4, x35, size, x41 int
 	var x2, x9, x36, x38 rt.Mark
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
 	var v8, v10, v14, v17, v20, v23, v26, v29, v31, v33 *rt.StoredNode
 	var ok bool
 	var ch rune
-	var x41 *sxirvalue.SyntaxError
+	var x42 *sxirvalue.SyntaxError
 	x2 = p.Mark()
-	x3 = p.Isolate(p.Pos)
+	x3 = p.Isolate()
 	x9 = p.Mark()
 	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 7)
@@ -3026,9 +3026,13 @@ L40:
 	if p.Pos == x2.Pos {
 		goto L34
 	}
-	x41 = p.MakeErrorLogical(x4, x5)
-	p.PushRecovered(x41)
-	v8 = p.NewErrorNode(x2.Pos, x41)
+	x41 = x4
+	if x41 < x2.Pos {
+		x41 = x2.Pos
+	}
+	x42 = p.MakeErrorLogical(x41, x5)
+	p.PushRecovered(x42)
+	v8 = p.NewErrorNode(x2.Pos, x42)
 	goto L7
 L34:
 	p.Reset(x2)
@@ -3088,8 +3092,9 @@ fail:
 }
 
 func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+	var x4 int
 	var ok bool
-	var v2, v6 *rt.StoredNode
+	var v2, v7 *rt.StoredNode
 	var x3 rt.Mark
 	if v2, ok = p.Call(rules[13], 0); !ok {
 		goto fail
@@ -3110,27 +3115,30 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x3 = p.Mark()
 	p.Silent++
 	p.LookBegin(1)
+	x4 = p.Silence()
 	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 14)
-		goto L4
+		goto L5
 	} else if _, ok = p.MatchLiteralLogical(lit9, "=", 14, false); !ok {
-		goto L4
+		goto L5
 	}
+	p.Unsilence(x4)
 	p.LookEnd(true)
 	p.Silent--
 	p.Reset(x3)
 	goto fail
-L4:
+L5:
+	p.Unsilence(x4)
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x3)
-	if v6, ok = p.Call(rules[13], 0); !ok {
+	if v7, ok = p.Call(rules[13], 0); !ok {
 		goto fail
 	}
-	p.SetCapture(1, v6)
+	p.SetCapture(1, v7)
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
@@ -3457,24 +3465,28 @@ fail:
 }
 
 func e23(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x3 int
+	var x3, x5 int
 	var x2 rt.ExpMark
 	var x4 []rt.ExpID
 	var ok bool
-	var v7 *rt.StoredNode
-	x2 = p.Isolate(p.Pos)
-	if v7, ok = p.Call(rules[14], 0); !ok {
-		goto L5
+	var v8 *rt.StoredNode
+	x5 = p.Pos
+	x2 = p.Isolate()
+	if v8, ok = p.Call(rules[14], 0); !ok {
+		goto L6
 	}
 	x3, x4 = p.Unisolate(x2)
 	p.MergeExpected(x3, x4)
-	goto L6
-L5:
+	goto L7
+L6:
 	x3, x4 = p.Unisolate(x2)
+	if x3 < x5 {
+		x3 = x5
+	}
 	p.Expect(x3, rt.MsgBit|18)
 	goto fail
-L6:
-	p.SetCapture(0, v7)
+L7:
+	p.SetCapture(0, v8)
 	return nil, true
 fail:
 	return nil, false
@@ -3562,24 +3574,27 @@ fail:
 }
 
 func e26(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, size, x7 int
-	var x2, x11 rt.Mark
-	var ok, x4, x6, x10 bool
+	var x1, x3, size, x8 int
+	var x2, x12 rt.Mark
+	var ok, x5, x7, x11 bool
 	var ch rune
-	var x5 *rt.RunState
-	var v13 *rt.StoredNode
+	var x6 *rt.RunState
+	var v14 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Mark()
 	p.Silent++
 	p.LookBegin(2)
+	x3 = p.Silence()
 	if _, ok = p.Call(rules[38], 0); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Reset(x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x2)
@@ -3594,26 +3609,26 @@ L3:
 	}
 	p.Pos += size
 	p.Units += uint64(1 + (size-1)&p.WideMask)
-	x4 = p.ResumeOn()
-	if x4 {
-		x5 = p.ResumeStart(4, 0, -1, true)
+	x5 = p.ResumeOn()
+	if x5 {
+		x6 = p.ResumeStart(4, 0, -1, true)
 	}
-	x7 = p.Pos
-	x6 = !x4 && p.RunHot(2)
-	if x6 {
+	x8 = p.Pos
+	x7 = !x5 && p.RunHot(2)
+	if x7 {
 		p.RunBegin(2, false, false)
 	}
 	for {
-		if x4 {
-			if !p.ResumeMore(x5) {
+		if x5 {
+			if !p.ResumeMore(x6) {
 				break
 			}
-			_, x10 = p.ResumeNext(x5)
-			if x10 {
+			_, x11 = p.ResumeNext(x6)
+			if x11 {
 				continue
 			}
 		}
-		if x6 {
+		if x7 {
 			if p.SkipHit() {
 				break
 			}
@@ -3622,62 +3637,66 @@ L3:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x11 = p.Mark()
-		if x4 {
-			p.ResumeBegin(x5)
+		x12 = p.Mark()
+		if x5 {
+			p.ResumeBegin(x6)
 		}
 		if _, ok = p.Call(rules[39], 0); !ok {
-			goto L12
+			goto L13
 		}
-		if x4 {
-			p.ResumeEnd(x5, true, nil)
+		if x5 {
+			p.ResumeEnd(x6, true, nil)
 		}
-		if p.Pos == x11.Pos {
+		if p.Pos == x12.Pos {
 			break
 		}
 		continue
-	L12:
-		if x4 {
-			p.ResumeEnd(x5, false, nil)
+	L13:
+		if x5 {
+			p.ResumeEnd(x6, false, nil)
 		}
-		p.Reset(x11)
+		p.Reset(x12)
 		break
 	}
-	if x4 {
-		p.ResumeFinish(x5)
+	if x5 {
+		p.ResumeFinish(x6)
 	}
-	if x6 {
+	if x7 {
 		p.SkipEnd()
-	} else if !x4 {
-		if p.Pos-x7 >= rt.RunHotSpan {
-			p.RunWalked(2, x7)
+	} else if !x5 {
+		if p.Pos-x8 >= rt.RunHotSpan {
+			p.RunWalked(2, x8)
 		}
 	}
-	v13 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v13, true
+	v14 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v14, true
 fail:
 	return nil, false
 }
 
 func e27(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x3 int
+	var x3, x5 int
 	var x2 rt.ExpMark
 	var x4 []rt.ExpID
 	var ok bool
-	var v7 *rt.StoredNode
-	x2 = p.Isolate(p.Pos)
-	if v7, ok = p.Call(rules[16], 0); !ok {
-		goto L5
+	var v8 *rt.StoredNode
+	x5 = p.Pos
+	x2 = p.Isolate()
+	if v8, ok = p.Call(rules[16], 0); !ok {
+		goto L6
 	}
 	x3, x4 = p.Unisolate(x2)
 	p.MergeExpected(x3, x4)
-	goto L6
-L5:
+	goto L7
+L6:
 	x3, x4 = p.Unisolate(x2)
+	if x3 < x5 {
+		x3 = x5
+	}
 	p.Expect(x3, rt.MsgBit|20)
 	goto fail
-L6:
-	p.SetCapture(0, v7)
+L7:
+	p.SetCapture(0, v8)
 	return nil, true
 fail:
 	return nil, false
@@ -3920,10 +3939,10 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 }
 
 func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1 int
+	var x1, x9 int
 	var x2, x8 rt.Mark
 	var ok bool
-	var v10 *rt.StoredNode
+	var v11 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Mark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
@@ -3959,19 +3978,22 @@ L3:
 	x8 = p.Mark()
 	p.Silent++
 	p.LookBegin(4)
+	x9 = p.Silence()
 	if _, ok = p.Call(rules[39], 0); !ok {
-		goto L9
+		goto L10
 	}
+	p.Unsilence(x9)
 	p.LookEnd(true)
 	p.Silent--
 	p.Reset(x8)
 	goto fail
-L9:
+L10:
+	p.Unsilence(x9)
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x8)
-	v10 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v10, true
+	v11 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v11, true
 fail:
 	return nil, false
 }
@@ -4308,7 +4330,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 func e43(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
-	var x1, x2 int
+	var x1, x2, x3 int
 	if p.Document == nil && (p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let") {
 		p.Pos += 3
 		p.Units += 3
@@ -4321,14 +4343,17 @@ func e43(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(11)
+	x3 = p.Silence()
 	if _, ok = p.Call(rules[39], 0); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -4341,7 +4366,7 @@ fail:
 func e45(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
-	var x1, x2 int
+	var x1, x2, x3 int
 	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if") {
 		p.Pos += 2
 		p.Units += 2
@@ -4354,14 +4379,17 @@ func e45(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(12)
+	x3 = p.Silence()
 	if _, ok = p.Call(rules[39], 0); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -4374,7 +4402,7 @@ fail:
 func e47(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
-	var x1, x2 int
+	var x1, x2, x3 int
 	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else") {
 		p.Pos += 4
 		p.Units += 4
@@ -4387,14 +4415,17 @@ func e47(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(13)
+	x3 = p.Silence()
 	if _, ok = p.Call(rules[39], 0); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -4407,21 +4438,24 @@ fail:
 func e49(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
-	var x1, x2 int
+	var x1, x2, x3 int
 	if _, ok = p.MatchLiteralLogical(lit48, "while", 10, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(14)
+	x3 = p.Silence()
 	if _, ok = p.Call(rules[39], 0); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -4434,21 +4468,24 @@ fail:
 func e51(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
-	var x1, x2 int
+	var x1, x2, x3 int
 	if _, ok = p.MatchLiteralLogical(lit50, "return", 11, false); !ok {
 		goto fail
 	}
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(15)
+	x3 = p.Silence()
 	if _, ok = p.Call(rules[39], 0); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -4461,7 +4498,7 @@ fail:
 func e53(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
-	var x1, x2 int
+	var x1, x2, x3 int
 	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn") {
 		p.Pos += 2
 		p.Units += 2
@@ -4474,14 +4511,17 @@ func e53(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(16)
+	x3 = p.Silence()
 	if _, ok = p.Call(rules[39], 0); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -4493,7 +4533,7 @@ fail:
 
 func e54(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
-	var x1, x2, x20, x21 int
+	var x1, x2, x20, x21, x22 int
 	var ok bool
 	x1, x2 = p.Pos, len(p.Recovered)
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth {
@@ -4619,14 +4659,17 @@ L3:
 	x20, x21 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(17)
+	x22 = p.Silence()
 	if _, ok = p.Call(rules[39], 0); !ok {
-		goto L22
+		goto L23
 	}
+	p.Unsilence(x22)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x20, x21)
 	goto fail
-L22:
+L23:
+	p.Unsilence(x22)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x20, x21)
@@ -5863,7 +5906,9 @@ func longestPrefixOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	m := p.Mark()
 	p.Silent = p.Silent + 1
+	far := p.Silence()
 	_, ok := e73(p)
+	p.Unsilence(far)
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)
@@ -5873,16 +5918,16 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 }
 
 func e115(p *rt.TParser, _ int) (any, bool) {
-	var x4, x35, size int
+	var x4, x35, size, x41 int
 	var x2, x9, x36, x38 rt.Mark
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
 	var v8, v10, v14, v17, v20, v23, v26, v29, v31, v33 any
 	var ok bool
 	var ch rune
-	var x41 *sxirvalue.SyntaxError
+	var x42 *sxirvalue.SyntaxError
 	x2 = p.Mark()
-	x3 = p.Isolate(p.Pos)
+	x3 = p.Isolate()
 	x9 = p.Mark()
 	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 7)
@@ -6040,9 +6085,13 @@ L40:
 	if p.Pos == x2.Pos {
 		goto L34
 	}
-	x41 = p.MakeErrorLogical(x4, x5)
-	p.PushRecovered(x41)
-	v8 = p.NewTError(x2.Pos, p.Pos, x41.Error())
+	x41 = x4
+	if x41 < x2.Pos {
+		x41 = x2.Pos
+	}
+	x42 = p.MakeErrorLogical(x41, x5)
+	p.PushRecovered(x42)
+	v8 = p.NewTError(x2.Pos, p.Pos, x42.Error())
 	goto L7
 L34:
 	p.Reset(x2)
@@ -6399,8 +6448,8 @@ func u5(p *rt.TParser) (any, bool) {
 }
 
 func i5(p *rt.TParser) (any, bool) {
-	var start, x4, x5 int
-	var v, k1, v3, k7, v9 any
+	var start, x4, x5, x6 int
+	var v, k1, v3, k8, v10 any
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
@@ -6423,27 +6472,30 @@ func i5(p *rt.TParser) (any, bool) {
 	x4, x5 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(1)
+	x6 = p.Silence()
 	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 14)
-		goto L6
+		goto L7
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, "=", 14, false); !ok {
-		goto L6
+		goto L7
 	}
+	p.Unsilence(x6)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x4, x5)
 	goto fail
-L6:
+L7:
+	p.Unsilence(x6)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x4, x5)
-	if v9, ok = u13(p); !ok {
+	if v10, ok = u13(p); !ok {
 		goto fail
 	}
-	k7 = v9
+	k8 = v10
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
@@ -6461,7 +6513,7 @@ L6:
 	{
 		var tr33 any
 		{
-			tv1 := tmk_Assign(c, true, k1, k7)
+			tv1 := tmk_Assign(c, true, k1, k8)
 			tr33 = tv1
 		}
 		v = tr33
@@ -7024,27 +7076,31 @@ func u13(p *rt.TParser) (any, bool) {
 }
 
 func i13(p *rt.TParser) (any, bool) {
-	var start, x4 int
-	var v, k1, v8 any
+	var start, x4, x6 int
+	var v, k1, v9 any
 	var c *rt.TActCtx
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	x3 = p.Isolate(p.Pos)
-	if v8, ok = p.Call(trules[14], 0); !ok {
-		goto L6
+	x6 = p.Pos
+	x3 = p.Isolate()
+	if v9, ok = p.Call(trules[14], 0); !ok {
+		goto L7
 	}
 	x4, x5 = p.Unisolate(x3)
 	p.MergeExpected(x4, x5)
-	goto L7
-L6:
+	goto L8
+L7:
 	x4, x5 = p.Unisolate(x3)
+	if x4 < x6 {
+		x4 = x6
+	}
 	p.Expect(x4, rt.MsgBit|18)
 	goto fail
-L7:
-	k1 = v8
+L8:
+	k1 = v9
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "expr"
 	{
@@ -8268,7 +8324,9 @@ func longestPrefixOfTyped14(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt
 func skipTriviaOfTyped14(p *rt.TParser, r *rt.TRule) {
 	m := p.Mark()
 	p.Silent = p.Silent + 1
+	far := p.Silence()
 	_, ok := e116(p)
+	p.Unsilence(far)
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)
@@ -8412,24 +8470,27 @@ func u16(p *rt.TParser) (any, bool) {
 }
 
 func v16(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2, x3, size, x8, x12, x13 int
-	var v, v15, bv any
-	var ok, x5, x7, x11 bool
+	var start, rec, x1, x2, x3, x4, size, x9, x13, x14 int
+	var v, v16, bv any
+	var ok, x6, x8, x12 bool
 	var ch rune
-	var x6 *rt.TRunState
+	var x7 *rt.TRunState
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
 	x2, x3 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(2)
+	x4 = p.Silence()
 	if _, ok = s38(p); !ok {
-		goto L4
+		goto L5
 	}
+	p.Unsilence(x4)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x2, x3)
 	goto fail
-L4:
+L5:
+	p.Unsilence(x4)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
@@ -8444,26 +8505,26 @@ L4:
 	}
 	p.Pos += size
 	p.Units += uint64(1 + (size-1)&p.WideMask)
-	x5 = p.ResumeOn()
-	if x5 {
-		x6 = p.ResumeStart(4, 0, -1, true)
+	x6 = p.ResumeOn()
+	if x6 {
+		x7 = p.ResumeStart(4, 0, -1, true)
 	}
-	x8 = p.Pos
-	x7 = !x5 && p.RunHot(2)
-	if x7 {
+	x9 = p.Pos
+	x8 = !x6 && p.RunHot(2)
+	if x8 {
 		p.RunBegin(2, false, false)
 	}
 	for {
-		if x5 {
-			if !p.ResumeMore(x6) {
+		if x6 {
+			if !p.ResumeMore(x7) {
 				break
 			}
-			_, x11 = p.ResumeNext(x6)
-			if x11 {
+			_, x12 = p.ResumeNext(x7)
+			if x12 {
 				continue
 			}
 		}
-		if x7 {
+		if x8 {
 			if p.SkipHit() {
 				break
 			}
@@ -8472,40 +8533,40 @@ L4:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x12, x13 = p.Pos, len(p.Recovered)
-		if x5 {
-			p.ResumeBegin(x6)
+		x13, x14 = p.Pos, len(p.Recovered)
+		if x6 {
+			p.ResumeBegin(x7)
 		}
 		if _, ok = s39(p); !ok {
-			goto L14
+			goto L15
 		}
-		if x5 {
-			p.ResumeEnd(x6, true, nil)
+		if x6 {
+			p.ResumeEnd(x7, true, nil)
 		}
-		if p.Pos == x12 {
+		if p.Pos == x13 {
 			break
 		}
 		continue
-	L14:
-		if x5 {
-			p.ResumeEnd(x6, false, nil)
+	L15:
+		if x6 {
+			p.ResumeEnd(x7, false, nil)
 		}
-		p.Restore(x12, x13)
+		p.Restore(x13, x14)
 		break
 	}
-	if x5 {
-		p.ResumeFinish(x6)
+	if x6 {
+		p.ResumeFinish(x7)
 	}
-	if x7 {
+	if x8 {
 		p.SkipEnd()
-	} else if !x5 {
-		if p.Pos-x8 >= rt.RunHotSpan {
-			p.RunWalked(2, x8)
+	} else if !x6 {
+		if p.Pos-x9 >= rt.RunHotSpan {
+			p.RunWalked(2, x9)
 		}
 	}
-	v15 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v15)
-	v = p.ScopeValue(sh38, v15, start)
+	v16 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v16)
+	v = p.ScopeValue(sh38, v16, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -8534,26 +8595,30 @@ func u17(p *rt.TParser) (any, bool) {
 }
 
 func i17(p *rt.TParser) (any, bool) {
-	var start, x4 int
-	var v, k1, v8 any
+	var start, x4, x6 int
+	var v, k1, v9 any
 	var c *rt.TActCtx
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
 	var ok bool
 	start = p.Pos
-	x3 = p.Isolate(p.Pos)
-	if v8, ok = u16(p); !ok {
-		goto L6
+	x6 = p.Pos
+	x3 = p.Isolate()
+	if v9, ok = u16(p); !ok {
+		goto L7
 	}
 	x4, x5 = p.Unisolate(x3)
 	p.MergeExpected(x4, x5)
-	goto L7
-L6:
+	goto L8
+L7:
 	x4, x5 = p.Unisolate(x3)
+	if x4 < x6 {
+		x4 = x6
+	}
 	p.Expect(x4, rt.MsgBit|20)
 	goto fail
-L7:
-	k1 = v8
+L8:
+	k1 = v9
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "name"
 	{
@@ -8868,8 +8933,8 @@ func s23(p *rt.TParser) (any, bool) {
 }
 
 func ds23(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2, x3, x9, x10 int
-	var v, v12, bv any
+	var start, rec, x1, x2, x3, x9, x10, x11 int
+	var v, v13, bv any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -8907,20 +8972,23 @@ L4:
 	x9, x10 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(4)
+	x11 = p.Silence()
 	if _, ok = s39(p); !ok {
-		goto L11
+		goto L12
 	}
+	p.Unsilence(x11)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x9, x10)
 	goto fail
-L11:
+L12:
+	p.Unsilence(x11)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x9, x10)
-	v12 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v12)
-	v = p.ScopeValue(sh38, v12, start)
+	v13 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v13)
+	v = p.ScopeValue(sh38, v13, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -9287,7 +9355,7 @@ func s32(p *rt.TParser) (any, bool) {
 }
 
 func ds32(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2 int
+	var start, rec, x1, x2, x3 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -9303,14 +9371,17 @@ func ds32(p *rt.TParser) (any, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(11)
+	x3 = p.Silence()
 	if _, ok = s39(p); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -9329,7 +9400,7 @@ func s33(p *rt.TParser) (any, bool) {
 }
 
 func ds33(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2 int
+	var start, rec, x1, x2, x3 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -9345,14 +9416,17 @@ func ds33(p *rt.TParser) (any, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(12)
+	x3 = p.Silence()
 	if _, ok = s39(p); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -9371,7 +9445,7 @@ func s34(p *rt.TParser) (any, bool) {
 }
 
 func ds34(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2 int
+	var start, rec, x1, x2, x3 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -9387,14 +9461,17 @@ func ds34(p *rt.TParser) (any, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(13)
+	x3 = p.Silence()
 	if _, ok = s39(p); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -9413,7 +9490,7 @@ func s35(p *rt.TParser) (any, bool) {
 }
 
 func ds35(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2 int
+	var start, rec, x1, x2, x3 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -9423,14 +9500,17 @@ func ds35(p *rt.TParser) (any, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(14)
+	x3 = p.Silence()
 	if _, ok = s39(p); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -9449,7 +9529,7 @@ func s36(p *rt.TParser) (any, bool) {
 }
 
 func ds36(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2 int
+	var start, rec, x1, x2, x3 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -9459,14 +9539,17 @@ func ds36(p *rt.TParser) (any, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(15)
+	x3 = p.Silence()
 	if _, ok = s39(p); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -9485,7 +9568,7 @@ func s37(p *rt.TParser) (any, bool) {
 }
 
 func ds37(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2 int
+	var start, rec, x1, x2, x3 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -9501,14 +9584,17 @@ func ds37(p *rt.TParser) (any, bool) {
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(16)
+	x3 = p.Silence()
 	if _, ok = s39(p); !ok {
-		goto L3
+		goto L4
 	}
+	p.Unsilence(x3)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x1, x2)
 	goto fail
-L3:
+L4:
+	p.Unsilence(x3)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x1, x2)
@@ -9527,7 +9613,7 @@ func s38(p *rt.TParser) (any, bool) {
 }
 
 func ds38(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2, x20, x21 int
+	var start, rec, x1, x2, x20, x21, x22 int
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -9655,14 +9741,17 @@ L3:
 	x20, x21 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(17)
+	x22 = p.Silence()
 	if _, ok = s39(p); !ok {
-		goto L22
+		goto L23
 	}
+	p.Unsilence(x22)
 	p.LookEnd(true)
 	p.Silent--
 	p.Restore(x20, x21)
 	goto fail
-L22:
+L23:
+	p.Unsilence(x22)
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x20, x21)
@@ -9706,4 +9795,4 @@ fail:
 
 const _ = types.SXIRSchema_3d80f28183f628e3
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

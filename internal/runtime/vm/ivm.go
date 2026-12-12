@@ -509,6 +509,7 @@ func (f *callFrame) invoke(mc *ivmMachine) iframe {
 type skipFrame struct {
 	pr      *state.OperatorsRule
 	m       state.Mark
+	far     int // the farthest position that TriviaBegin set aside
 	started bool
 }
 
@@ -519,10 +520,10 @@ func (f *skipFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 	}
 	if !f.started {
 		f.started = true
-		f.m = p.TriviaBegin()
+		f.m, f.far = p.TriviaBegin()
 		return mc.lineFrame(vm, f.pr.SkipEntry), iresult{}, false
 	}
-	p.TriviaEnd(f.m, res.ok)
+	p.TriviaEnd(f.m, f.far, res.ok)
 	return nil, iresult{ok: true}, true
 }
 

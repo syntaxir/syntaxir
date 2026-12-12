@@ -260,7 +260,9 @@ func (p *Parser) skipTrivia(r *Rule) {
 	}
 	m := p.Mark()
 	p.Silent = p.Silent + 1
+	far := p.Silence()
 	_, ok := r.OperatorsRule.Skip(p)
+	p.Farthest = far
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)
@@ -288,20 +290,22 @@ func (p *Parser) Reset(m Mark) {
 }
 
 // TriviaBegin begins the trivia of an Operators Rule: the
-// caller runs the trivia expression and passes the mark to triviaEnd.
+// caller runs the trivia expression and passes the mark and the farthest position set aside to triviaEnd.
 //
 // Printed from Exec IR function triviaBegin of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) TriviaBegin() Mark {
+func (p *Parser) TriviaBegin() (Mark, int) {
 	m := p.Mark()
 	p.Silent = p.Silent + 1
-	return m
+	far := p.Silence()
+	return m, far
 }
 
 // TriviaEnd ends the trivia that triviaBegin
 // began, whose expression reported ok, as skipTrivia does.
 //
 // Printed from Exec IR function triviaEnd of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) TriviaEnd(m Mark, ok bool) {
+func (p *Parser) TriviaEnd(m Mark, far int, ok bool) {
+	p.Farthest = far
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)

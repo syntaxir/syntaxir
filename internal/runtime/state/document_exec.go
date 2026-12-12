@@ -46,7 +46,9 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	}
 	e.End += int32(shift)
 	e.From, e.Examined = int32(from), uint32(examined)
-	e.Far += int32(shift)
+	if e.Far >= 0 {
+		e.Far += int32(shift)
+	}
 	x := e.ext(nil)
 	x.shift += int32(vshift)
 	x.vgen = uint32(len(log))
@@ -95,7 +97,9 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	}
 	e.End += int32(shift)
 	e.From, e.Examined = int32(from), uint32(examined)
-	e.Far += int32(shift)
+	if e.Far >= 0 {
+		e.Far += int32(shift)
+	}
 	x := e.ext(nil)
 	x.shift += int32(vshift)
 	x.vgen = uint32(len(log))
@@ -159,7 +163,7 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int
 	p.lw = Min2(p.lw, r.Old[i].From)
 	k := r.Old[i].exp
 	far := r.Old[i].far
-	if len(k) > 0 && far >= p.Farthest {
+	if far >= 0 && far >= p.Farthest {
 		fm = p.FreeBegin(true)
 		p.MergeExpected(far, k)
 		p.FreeEnd(fm)
@@ -283,7 +287,7 @@ func (p *Parser) RunBegin(r *RunState) {
 	p.Hw, p.lw = p.Pos, p.Pos
 	r.OuterExamined = oe
 	r.OuterLow = ol
-	m := p.Isolate(p.Pos)
+	m := p.Isolate()
 	r.Mark = m
 }
 

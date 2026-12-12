@@ -63,8 +63,6 @@ func newExpMachine(cfg ref.Config, controlled bool) conform.Impl {
 
 func (m *expMachine) Exp(id int64) any { return ExpID(id) }
 
-func (m *expMachine) Placeholder() any { return ExpFar }
-
 // keptHandle returns the handle of the kept set k.
 func (m *expMachine) keptHandle(k []ExpID) keptID {
 	id := keptID{unsafe.SliceData(k), len(k)}
@@ -80,7 +78,7 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	p := m.p
 	switch o.Name {
 	case "exp.isolate":
-		return []any{&markHandle{p.confExpIsolate(int(args[0].(int64)))}}
+		return []any{&markHandle{p.confExpIsolate()}}
 	case "exp.unisolate":
 		far, s := p.confExpUnisolate(args[0].(*markHandle).m)
 		return []any{int64(far), &setHandle{s}}
@@ -94,12 +92,10 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	case "exp.advance":
 		p.confExpAdvance(int(args[0].(int64)))
 		return nil
-	case "exp.advances":
-		return []any{p.confExpAdvances()}
-	case "exp.fresh":
-		return []any{p.confExpFresh()}
-	case "exp.placeholder":
-		p.confExpPlaceholder()
+	case "exp.silence":
+		return []any{int64(p.confExpSilence())}
+	case "exp.unsilence":
+		p.confExpUnsilence(int(args[0].(int64)))
 		return nil
 	case "exp.maybe":
 		return []any{p.confExpMaybe(args[0].(ExpID))}
@@ -226,7 +222,7 @@ func TestEngineExpConformanceDetectsBrokenEngine(t *testing.T) {
 			return []any{m.keptHandle(s)}
 		},
 		"exp.isolate keeps the farthest position": func(m *expMachine, args []any) []any {
-			return []any{&markHandle{m.p.Isolate(m.p.Farthest)}}
+			return []any{&markHandle{m.p.Isolate()}}
 		},
 		"memo.far reads the end of the entry": func(m *expMachine, args []any) []any {
 			return []any{int64(args[0].(*MemoEntry).End)}

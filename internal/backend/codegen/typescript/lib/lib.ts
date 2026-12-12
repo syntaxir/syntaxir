@@ -2595,9 +2595,6 @@ export function compareStrings(a: string, b: string): number {
 
 // An expectation is an index into descs; with msgBit set, it is an @error message.
 export const msgBit = 1 << 30;
-// expFar is the only entry of an expectation record in a parse that does not record expectations.
-// It stands for a failure at the position of the record and describes nothing.
-export const expFar = 1 << 29;
 
 // Expectations at the start of every descs table.
 export const idAny = 0;
@@ -3501,9 +3498,11 @@ export class Parser {
   // interned and internSeq number keys too large for a word (intern).
   interned = new Map<string, number>();
   internSeq = 0;
+  // farthest is the farthest failure position of the current record: -1 for none in an isolated
+  // record, and past every position while a lookahead silences the record (silence).
   farthest = 0;
   // expectations makes expect record expectations (ParseOptions.expectations). Without it a record
-  // holds at most expFar.
+  // keeps only its farthest position.
   expectations = false;
   // exp[expBase:expTop] are the current expectations, all expected at farthest. The records of
   // enclosing isolated calls are below expBase.
@@ -4101,7 +4100,7 @@ export class Parser {
     const far0 = this.farthest;
     const base0 = this.expBase;
     this.expBase = this.expTop;
-    this.farthest = start;
+    this.farthest = -1;
     this.skipCallsFrom(rules, i + 1, exp);
     const far = this.farthest;
     const from = this.expBase;
@@ -4326,18 +4325,27 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
-  // isolate begins a separate record of the expectations from the position and returns its mark,
-  // for unisolate.
+  // isolate begins a separate record of the expectations, with no failure (farthest position -1)
+  // even inside a lookahead, and returns its mark, for unisolate.
   isolate(): number {
     const mk = this.isoStack.length;
     this.isoStack.push(this.farthest, this.expBase);
     this.expBase = this.expTop;
-    this.farthest = this.pos;
+    this.farthest = -1;
     return mk;
   }
 
-  // unisolate ends the record that isolate began, returns the farthest position it reached and
-  // leaves a copy of its expectations in isoIds. It counts no units: expectations are no event of the
+  // silence sets the farthest position past every position, so that no failure inside a lookahead
+  // moves it or records an expectation, and returns the position, which the end of the lookahead
+  // restores.
+  silence(): number {
+    const far = this.farthest;
+    this.farthest = Number.MAX_SAFE_INTEGER;
+    return far;
+  }
+
+  // unisolate ends the record that isolate began, returns the farthest position it reached (-1 for
+  // none) and leaves a copy of its expectations in isoIds. It counts no units: expectations are no event of the
   // parse. The copy counts toward the memory limit.
   unisolate(mk: number): number {
     const far = this.farthest;
@@ -4687,7 +4695,7 @@ export class Parser {
     w.far0 = this.farthest;
     w.base0 = this.expBase;
     this.expBase = this.expTop;
-    this.farthest = this.pos;
+    this.farthest = -1;
   }
 
   // skipClose ends the running iteration, if any: it keeps its expectations, examined range and
@@ -4908,7 +4916,6 @@ export class Parser {
     const exp: string[] = [];
     const msgs: string[] = [];
     for (const x of expected) {
-      if (x === expFar) continue;
       if ((x & msgBit) !== 0) {
         msgs.push(this.g.descs[x & ~msgBit]!);
       } else {
@@ -8955,7 +8962,7 @@ export class DocumentParser extends TrackedParser {
       el.end += shift;
       el.from += shift;
       el.examined += shift;
-      el.far += shift;
+      if (el.far >= 0) el.far += shift; // -1 is no failure
     }
     return el.v;
   }

@@ -1095,7 +1095,9 @@ func longestPrefixOfRules1(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 func skipTriviaOfRules1(p *rt.Parser, r *rt.Rule) {
 	m := p.Mark()
 	p.Silent = p.Silent + 1
+	far := p.Silence()
 	_, ok := e6(p)
+	p.Unsilence(far)
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)
@@ -1553,7 +1555,9 @@ func longestPrefixOfRecRules1(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt 
 func skipTriviaOfRecRules1(p *rt.Parser, r *rt.Rule) {
 	m := p.Mark()
 	p.Silent = p.Silent + 1
+	far := p.Silence()
 	_, ok := e25(p)
+	p.Unsilence(far)
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)
@@ -2275,7 +2279,9 @@ func longestPrefixOfTyped1(p *rt.TParser, r *rt.TRule) rt.TOperatorsRuleAttempt 
 func skipTriviaOfTyped1(p *rt.TParser, r *rt.TRule) {
 	m := p.Mark()
 	p.Silent = p.Silent + 1
+	far := p.Silence()
 	_, ok := e28(p)
+	p.Unsilence(far)
 	p.Silent = p.Silent - 1
 	if !ok {
 		p.Reset(m)
@@ -2412,4 +2418,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_a22eb28b5ee4c961
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

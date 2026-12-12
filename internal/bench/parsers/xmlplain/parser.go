@@ -2464,11 +2464,11 @@ func e27(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 
 func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
-	var x4 int
-	var v2, v12 *rt.StoredNode
+	var x4, x6 int
+	var v2, v13 *rt.StoredNode
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
-	var x8 rt.Mark
+	var x9 rt.Mark
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<?" {
 		p.Pos += 2
 	} else if p.UntrackedInPlace {
@@ -2481,7 +2481,8 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	p.SetCapture(0, v2)
-	x3 = p.Isolate(p.Pos)
+	x6 = p.Pos
+	x3 = p.Isolate()
 	if !p.Predicate(func(c *rt.ActCtx) (any, any) {
 		ts1, tf1 := c.P.ActionText(c.Cap(0))
 		if tf1 != nil {
@@ -2633,28 +2634,31 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		return tv34, nil
 	}) {
-		goto L6
+		goto L7
 	}
 	x4, x5 = p.Unisolate(x3)
 	p.MergeExpected(x4, x5)
-	goto L7
-L6:
+	goto L8
+L7:
 	x4, x5 = p.Unisolate(x3)
+	if x4 < x6 {
+		x4 = x6
+	}
 	p.Expect(x4, rt.MsgBit|25)
 	goto fail
-L7:
-	x8 = p.Mark()
+L8:
+	x9 = p.Mark()
 	if _, ok = r75(p); !ok {
-		goto L9
+		goto L10
 	}
-	if v12, ok = r14(p); !ok {
-		goto L9
+	if v13, ok = r14(p); !ok {
+		goto L10
 	}
-	p.SetCapture(1, v12)
-	goto L10
-L9:
-	p.Reset(x8)
+	p.SetCapture(1, v13)
+	goto L11
 L10:
+	p.Reset(x9)
+L11:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "?>" {
 		p.Pos += 2
 	} else if p.UntrackedInPlace {
@@ -2669,11 +2673,11 @@ fail:
 }
 
 func e32(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x3, size, x10, x11 int
+	var x1, x3, size, x10, x11, x15 int
 	var x2, ok bool
 	var x5, x7, x14 rt.Mark
 	var ch rune
-	var v16 *rt.StoredNode
+	var v17 *rt.StoredNode
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(2)
@@ -2731,19 +2735,22 @@ func e32(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x14 = p.Mark()
 		p.Silent++
 		p.LookBegin(1)
+		x15 = p.Silence()
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 			p.Pos++
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 28)
-			goto L15
+			goto L16
 		} else if _, ok = p.MatchLiteralOrdinary(lit31, ">", 28, false); !ok {
-			goto L15
+			goto L16
 		}
+		p.Unsilence(x15)
 		p.LookEnd(true)
 		p.Silent--
 		p.Reset(x14)
 		goto L13
-	L15:
+	L16:
+		p.Unsilence(x15)
 		p.LookEnd(false)
 		p.Silent--
 		p.Reset(x14)
@@ -2768,8 +2775,8 @@ func e32(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.RunWalked(2, x3)
 		}
 	}
-	v16 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v16, true
+	v17 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v17, true
 }
 
 func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -4862,7 +4869,7 @@ fail:
 
 func e117(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
-	var x3, x4, x21, x24 int
+	var x3, x4, x21, x24, x26 int
 	var v2, v11, v12, v20, v22 *rt.StoredNode
 	var x5, x6 *rt.CaptureFrame
 	var x8, x13 rt.Mark
@@ -4957,7 +4964,8 @@ L15:
 	}
 	v22 = p.Finish(rules[69], rt.EmptyFrame, p.NewTerminalOrdinary(p.At(x21), p.At(p.Pos), p.Text(x21, p.Pos)), x21)
 	p.SetCapture(3, v22)
-	x23 = p.Isolate(p.Pos)
+	x26 = p.Pos
+	x23 = p.Isolate()
 	if !p.Predicate(func(c *rt.ActCtx) (any, any) {
 		ts1, tf1 := c.P.ActionText(c.Cap(3))
 		if tf1 != nil {
@@ -4969,16 +4977,19 @@ L15:
 		}
 		return any(c.P.TextEqual(ts1, ts2)), nil
 	}) {
-		goto L26
+		goto L27
 	}
 	x24, x25 = p.Unisolate(x23)
 	p.MergeExpected(x24, x25)
-	goto L27
-L26:
+	goto L28
+L27:
 	x24, x25 = p.Unisolate(x23)
+	if x24 < x26 {
+		x24 = x26
+	}
 	p.Expect(x24, rt.MsgBit|72)
 	goto L18
-L27:
+L28:
 	if _, ok = r74(p); !ok {
 		goto L18
 	}
@@ -5292,98 +5303,102 @@ fail:
 }
 
 func e125(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x4 rt.Mark
+	var x1, x5 rt.Mark
+	var x2 int
 	var ok bool
-	var v5, v9, v11, v14, v17, v20 *rt.StoredNode
+	var v6, v10, v12, v15, v18, v21 *rt.StoredNode
 	x1 = p.Mark()
 	p.Silent++
 	p.LookBegin(2)
+	x2 = p.Silence()
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 71)
-		goto L2
+		goto L3
 	} else if _, ok = p.MatchLiteralOrdinary(lit116, "</", 71, false); !ok {
-		goto L2
+		goto L3
 	}
+	p.Unsilence(x2)
 	p.LookEnd(true)
 	p.Silent--
 	p.Reset(x1)
 	goto fail
-L2:
+L3:
+	p.Unsilence(x2)
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x1)
-	x4 = p.Mark()
+	x5 = p.Mark()
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(60, false)) && p.Depth+1 <= p.MaxDepth {
 		p.Expect(p.Pos, 69)
-		goto L7
-	}
-	if v9, ok = p.Call(rules[55], 0); !ok {
 		goto L8
 	}
-	v5 = v9
-	goto L6
-L8:
-	p.Reset(x4)
-L7:
-	if v11, ok = p.Call(rules[66], 0); !ok {
-		goto L10
+	if v10, ok = p.Call(rules[55], 0); !ok {
+		goto L9
 	}
-	v5 = v11
-	goto L6
-L10:
-	p.Reset(x4)
+	v6 = v10
+	goto L7
+L9:
+	p.Reset(x5)
+L8:
+	if v12, ok = p.Call(rules[66], 0); !ok {
+		goto L11
+	}
+	v6 = v12
+	goto L7
+L11:
+	p.Reset(x5)
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 6)
-		goto L12
-	}
-	if v14, ok = p.Call(rules[11], 0); !ok {
 		goto L13
 	}
-	v5 = v14
-	goto L6
+	if v15, ok = p.Call(rules[11], 0); !ok {
+		goto L14
+	}
+	v6 = v15
+	goto L7
+L14:
+	p.Reset(x5)
 L13:
-	p.Reset(x4)
-L12:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 75)
-		goto L15
-	}
-	if v17, ok = p.Call(rules[64], 0); !ok {
 		goto L16
 	}
-	v5 = v17
-	goto L6
+	if v18, ok = p.Call(rules[64], 0); !ok {
+		goto L17
+	}
+	v6 = v18
+	goto L7
+L17:
+	p.Reset(x5)
 L16:
-	p.Reset(x4)
-L15:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		goto L18
-	}
-	if v20, ok = p.Call(rules[13], 0); !ok {
 		goto L19
 	}
-	v5 = v20
-	goto L6
+	if v21, ok = p.Call(rules[13], 0); !ok {
+		goto L20
+	}
+	v6 = v21
+	goto L7
+L20:
+	p.Reset(x5)
 L19:
-	p.Reset(x4)
-L18:
 	goto fail
-L6:
-	p.SetCapture(0, v5)
+L7:
+	p.SetCapture(0, v6)
 	return nil, true
 fail:
 	return nil, false
 }
 
 func e127(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x3, x4, size, x10, x11 int
+	var x1, x3, x4, size, x10, x11, x15 int
 	var x2, ok bool
 	var x5, x7, x14 rt.Mark
 	var ch rune
-	var v16 *rt.StoredNode
+	var v17 *rt.StoredNode
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(14)
@@ -5444,19 +5459,22 @@ func e127(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x14 = p.Mark()
 		p.Silent++
 		p.LookBegin(3)
+		x15 = p.Silence()
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 77)
-			goto L15
+			goto L16
 		} else if _, ok = p.MatchLiteralOrdinary(lit126, "]>", 77, false); !ok {
-			goto L15
+			goto L16
 		}
+		p.Unsilence(x15)
 		p.LookEnd(true)
 		p.Silent--
 		p.Reset(x14)
 		goto L13
-	L15:
+	L16:
+		p.Unsilence(x15)
 		p.LookEnd(false)
 		p.Silent--
 		p.Reset(x14)
@@ -5488,8 +5506,8 @@ func e127(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.RunWalked(14, x3)
 		}
 	}
-	v16 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v16, true
+	v17 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v17, true
 fail:
 	return nil, false
 }
@@ -5518,11 +5536,11 @@ fail:
 }
 
 func e131(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x3, size, x10, x11 int
+	var x1, x3, size, x10, x11, x15 int
 	var x2, ok bool
 	var x5, x7, x14 rt.Mark
 	var ch rune
-	var v16 *rt.StoredNode
+	var v17 *rt.StoredNode
 	x1 = p.Pos
 	x3 = p.Pos
 	x2 = p.RunHot(15)
@@ -5580,19 +5598,22 @@ func e131(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x14 = p.Mark()
 		p.Silent++
 		p.LookBegin(4)
+		x15 = p.Silence()
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 77)
-			goto L15
+			goto L16
 		} else if _, ok = p.MatchLiteralOrdinary(lit126, "]>", 77, false); !ok {
-			goto L15
+			goto L16
 		}
+		p.Unsilence(x15)
 		p.LookEnd(true)
 		p.Silent--
 		p.Reset(x14)
 		goto L13
-	L15:
+	L16:
+		p.Unsilence(x15)
 		p.LookEnd(false)
 		p.Silent--
 		p.Reset(x14)
@@ -5617,8 +5638,8 @@ func e131(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.RunWalked(15, x3)
 		}
 	}
-	v16 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v16, true
+	v17 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v17, true
 }
 
 func e132(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -7688,8 +7709,8 @@ func u13(p *rt.TParser) (any, bool) {
 }
 
 func i13(p *rt.TParser) (any, bool) {
-	var start, x5, x9 int
-	var v, k1, v3, k10, x11, v15 any
+	var start, x5, x7, x10 int
+	var v, k1, v3, k11, x12, v16 any
 	var c *rt.TActCtx
 	var ok bool
 	var x4 rt.ExpMark
@@ -7707,7 +7728,8 @@ func i13(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	k1 = v3
-	x4 = p.Isolate(p.Pos)
+	x7 = p.Pos
+	x4 = p.Isolate()
 	if !p.Predicate(func(c *rt.TActCtx) (any, any) {
 		ts1, tf1 := c.P.ActionText(k1)
 		if tf1 != nil {
@@ -7859,30 +7881,33 @@ func i13(p *rt.TParser) (any, bool) {
 		}
 		return tv34, nil
 	}) {
-		goto L7
+		goto L8
 	}
 	x5, x6 = p.Unisolate(x4)
 	p.MergeExpected(x5, x6)
-	goto L8
-L7:
+	goto L9
+L8:
 	x5, x6 = p.Unisolate(x4)
+	if x5 < x7 {
+		x5 = x7
+	}
 	p.Expect(x5, rt.MsgBit|25)
 	goto fail
-L8:
-	x9 = p.Pos
-	x11 = k10
+L9:
+	x10 = p.Pos
+	x12 = k11
 	if _, ok = s75(p); !ok {
-		goto L12
+		goto L13
 	}
-	if v15, ok = s14(p); !ok {
-		goto L12
+	if v16, ok = s14(p); !ok {
+		goto L13
 	}
-	k10 = v15
-	goto L13
-L12:
-	p.Pos = x9
-	k10 = x11
+	k11 = v16
+	goto L14
 L13:
+	p.Pos = x10
+	k11 = x12
+L14:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "?>" {
 		p.Pos += 2
 	} else if p.UntrackedInPlace {
@@ -7896,7 +7921,7 @@ L13:
 	{
 		var tr44 any
 		{
-			tv1 := tmk_PI(c, true, k1, k10)
+			tv1 := tmk_PI(c, true, k1, k11)
 			tr44 = tv1
 		}
 		v = tr44
@@ -7907,8 +7932,8 @@ fail:
 }
 
 func s14(p *rt.TParser) (any, bool) {
-	var start, x1, x3, x5, x7, size, x10, x11, x14 int
-	var v, v16, bv any
+	var start, x1, x3, x5, x7, size, x10, x11, x14, x15 int
+	var v, v17, bv any
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
@@ -7969,19 +7994,22 @@ func s14(p *rt.TParser) (any, bool) {
 		x14 = p.Pos
 		p.Silent++
 		p.LookBegin(1)
+		x15 = p.Silence()
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 			p.Pos++
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 28)
-			goto L15
+			goto L16
 		} else if _, ok = p.Parser.MatchLiteral(lit31, ">", 28, false); !ok {
-			goto L15
+			goto L16
 		}
+		p.Unsilence(x15)
 		p.LookEnd(true)
 		p.Silent--
 		p.Pos = x14
 		goto L13
-	L15:
+	L16:
+		p.Unsilence(x15)
 		p.LookEnd(false)
 		p.Silent--
 		p.Pos = x14
@@ -8006,9 +8034,9 @@ func s14(p *rt.TParser) (any, bool) {
 			p.RunWalked(2, x3)
 		}
 	}
-	v16 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v16)
-	v = p.ScopeValue(sh122, v16, start)
+	v17 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v17)
+	v = p.ScopeValue(sh122, v17, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -10809,7 +10837,7 @@ func u55(p *rt.TParser) (any, bool) {
 }
 
 func i55(p *rt.TParser) (any, bool) {
-	var start, x5, x6, x8, x14, x17, x18, x19, x20, x28, x30 int
+	var start, x5, x6, x8, x14, x17, x18, x19, x20, x28, x30, x32 int
 	var v, k1, v3, k4, k9, v12, v13, k15, x16, v27 any
 	var c *rt.TActCtx
 	var ok bool
@@ -10907,7 +10935,8 @@ L22:
 	}
 	x17 = x28
 	x18 = p.Pos
-	x29 = p.Isolate(p.Pos)
+	x32 = p.Pos
+	x29 = p.Isolate()
 	if !p.Predicate(func(c *rt.TActCtx) (any, any) {
 		ts1, tf1 := c.P.ActionText(k1)
 		if tf1 != nil {
@@ -10915,16 +10944,19 @@ L22:
 		}
 		return any(c.P.TextEqual(p.Text(x17, x18), ts1)), nil
 	}) {
-		goto L32
+		goto L33
 	}
 	x30, x31 = p.Unisolate(x29)
 	p.MergeExpected(x30, x31)
-	goto L33
-L32:
+	goto L34
+L33:
 	x30, x31 = p.Unisolate(x29)
+	if x30 < x32 {
+		x30 = x32
+	}
 	p.Expect(x30, rt.MsgBit|72)
 	goto L25
-L33:
+L34:
 	if _, ok = s74(p); !ok {
 		goto L25
 	}
@@ -11352,8 +11384,8 @@ func u62(p *rt.TParser) (any, bool) {
 }
 
 func i62(p *rt.TParser) (any, bool) {
-	var start, x1, x5 int
-	var v, k3, v6, v10, v12, v15, v18, v21 any
+	var start, x1, x2, x6 int
+	var v, k4, v7, v11, v13, v16, v19, v22 any
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
@@ -11361,87 +11393,90 @@ func i62(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	p.Silent++
 	p.LookBegin(2)
+	x2 = p.Silence()
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 71)
-		goto L2
+		goto L3
 	} else if _, ok = p.Parser.MatchLiteral(lit116, "</", 71, false); !ok {
-		goto L2
+		goto L3
 	}
+	p.Unsilence(x2)
 	p.LookEnd(true)
 	p.Silent--
 	p.Pos = x1
 	goto fail
-L2:
+L3:
+	p.Unsilence(x2)
 	p.LookEnd(false)
 	p.Silent--
 	p.Pos = x1
-	x5 = p.Pos
+	x6 = p.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(60, false)) && p.Depth+1 <= p.MaxDepth {
 		p.Expect(p.Pos, 69)
-		goto L8
-	}
-	if v10, ok = u55(p); !ok {
 		goto L9
 	}
-	v6 = v10
-	goto L7
-L9:
-	p.Pos = x5
-L8:
-	if v12, ok = u66(p); !ok {
-		goto L11
+	if v11, ok = u55(p); !ok {
+		goto L10
 	}
-	v6 = v12
-	goto L7
-L11:
-	p.Pos = x5
+	v7 = v11
+	goto L8
+L10:
+	p.Pos = x6
+L9:
+	if v13, ok = u66(p); !ok {
+		goto L12
+	}
+	v7 = v13
+	goto L8
+L12:
+	p.Pos = x6
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 6)
-		goto L13
-	}
-	if v15, ok = u11(p); !ok {
 		goto L14
 	}
-	v6 = v15
-	goto L7
+	if v16, ok = u11(p); !ok {
+		goto L15
+	}
+	v7 = v16
+	goto L8
+L15:
+	p.Pos = x6
 L14:
-	p.Pos = x5
-L13:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 75)
-		goto L16
-	}
-	if v18, ok = u64(p); !ok {
 		goto L17
 	}
-	v6 = v18
-	goto L7
+	if v19, ok = u64(p); !ok {
+		goto L18
+	}
+	v7 = v19
+	goto L8
+L18:
+	p.Pos = x6
 L17:
-	p.Pos = x5
-L16:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		goto L19
-	}
-	if v21, ok = u13(p); !ok {
 		goto L20
 	}
-	v6 = v21
-	goto L7
+	if v22, ok = u13(p); !ok {
+		goto L21
+	}
+	v7 = v22
+	goto L8
+L21:
+	p.Pos = x6
 L20:
-	p.Pos = x5
-L19:
 	goto fail
-L7:
-	k3 = v6
+L8:
+	k4 = v7
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "markup"
 	{
 		var tr70 any
 		{
-			tr70 = k3
+			tr70 = k4
 		}
 		v = tr70
 	}
@@ -11454,8 +11489,8 @@ fail:
 }
 
 func s63(p *rt.TParser) (any, bool) {
-	var start, x1, x3, x4, x5, x7, size, x10, x11, x14 int
-	var v, v16, bv any
+	var start, x1, x3, x4, x5, x7, size, x10, x11, x14, x15 int
+	var v, v17, bv any
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
@@ -11519,19 +11554,22 @@ func s63(p *rt.TParser) (any, bool) {
 		x14 = p.Pos
 		p.Silent++
 		p.LookBegin(3)
+		x15 = p.Silence()
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 77)
-			goto L15
+			goto L16
 		} else if _, ok = p.Parser.MatchLiteral(lit126, "]>", 77, false); !ok {
-			goto L15
+			goto L16
 		}
+		p.Unsilence(x15)
 		p.LookEnd(true)
 		p.Silent--
 		p.Pos = x14
 		goto L13
-	L15:
+	L16:
+		p.Unsilence(x15)
 		p.LookEnd(false)
 		p.Silent--
 		p.Pos = x14
@@ -11563,9 +11601,9 @@ func s63(p *rt.TParser) (any, bool) {
 			p.RunWalked(14, x3)
 		}
 	}
-	v16 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v16)
-	v = p.ScopeValue(sh122, v16, start)
+	v17 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v17)
+	v = p.ScopeValue(sh122, v17, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -11623,8 +11661,8 @@ fail:
 }
 
 func s65(p *rt.TParser) (any, bool) {
-	var start, x1, x3, x5, x7, size, x10, x11, x14 int
-	var v, v16, bv any
+	var start, x1, x3, x5, x7, size, x10, x11, x14, x15 int
+	var v, v17, bv any
 	var x2, ok bool
 	var ch rune
 	start = p.Pos
@@ -11685,19 +11723,22 @@ func s65(p *rt.TParser) (any, bool) {
 		x14 = p.Pos
 		p.Silent++
 		p.LookBegin(4)
+		x15 = p.Silence()
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 77)
-			goto L15
+			goto L16
 		} else if _, ok = p.Parser.MatchLiteral(lit126, "]>", 77, false); !ok {
-			goto L15
+			goto L16
 		}
+		p.Unsilence(x15)
 		p.LookEnd(true)
 		p.Silent--
 		p.Pos = x14
 		goto L13
-	L15:
+	L16:
+		p.Unsilence(x15)
 		p.LookEnd(false)
 		p.Silent--
 		p.Pos = x14
@@ -11722,9 +11763,9 @@ func s65(p *rt.TParser) (any, bool) {
 			p.RunWalked(15, x3)
 		}
 	}
-	v16 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v16)
-	v = p.ScopeValue(sh122, v16, start)
+	v17 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v17)
+	v = p.ScopeValue(sh122, v17, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -12406,4 +12447,4 @@ fail:
 
 const _ = types.SXIRSchema_6aff1d23aca0dba5
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

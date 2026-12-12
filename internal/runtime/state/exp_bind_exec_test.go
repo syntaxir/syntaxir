@@ -4,9 +4,9 @@ package state
 
 // confExpIsolate runs exp.isolate for the conformance suite.
 // Printed from Exec IR function confExpIsolate of internal/ir/code/exec/compose.
-func (p *Parser) confExpIsolate(pos int) ExpMark {
+func (p *Parser) confExpIsolate() ExpMark {
 	var r ExpMark
-	r = p.Isolate(pos)
+	r = p.Isolate()
 	return r
 }
 
@@ -15,6 +15,20 @@ func (p *Parser) confExpIsolate(pos int) ExpMark {
 func (p *Parser) confExpUnisolate(m ExpMark) (int, []ExpID) {
 	r0, r1 := p.Unisolate(m)
 	return r0, r1
+}
+
+// confExpSilence runs exp.silence for the conformance suite.
+// Printed from Exec IR function confExpSilence of internal/ir/code/exec/compose.
+func (p *Parser) confExpSilence() int {
+	var r int
+	r = p.Silence()
+	return r
+}
+
+// confExpUnsilence runs exp.unsilence for the conformance suite.
+// Printed from Exec IR function confExpUnsilence of internal/ir/code/exec/compose.
+func (p *Parser) confExpUnsilence(far int) {
+	p.Farthest = far
 }
 
 // confExpFarthest runs exp.farthest for the conformance suite.
@@ -29,7 +43,7 @@ func (p *Parser) confExpFarthest() int {
 // Printed from Exec IR function confExpRecording of internal/ir/code/exec/compose.
 func (p *Parser) confExpRecording() bool {
 	var r bool
-	r = p.Expectations
+	r = p.Recording()
 	return r
 }
 
@@ -45,28 +59,6 @@ func (p *Parser) confExpReset(pos int) {
 // Printed from Exec IR function confExpAdvance of internal/ir/code/exec/compose.
 func (p *Parser) confExpAdvance(pos int) {
 	p.Farthest = pos
-}
-
-// confExpAdvances runs exp.advances for the conformance suite.
-// Printed from Exec IR function confExpAdvances of internal/ir/code/exec/compose.
-func (p *Parser) confExpAdvances() bool {
-	var r bool
-	r = ExpectAdvance && !p.Expectations && len(p.Exp) != p.ExpBase
-	return r
-}
-
-// confExpFresh runs exp.fresh for the conformance suite.
-// Printed from Exec IR function confExpFresh of internal/ir/code/exec/compose.
-func (p *Parser) confExpFresh() bool {
-	var r bool
-	r = len(p.Exp) == p.ExpBase
-	return r
-}
-
-// confExpPlaceholder runs exp.placeholder for the conformance suite.
-// Printed from Exec IR function confExpPlaceholder of internal/ir/code/exec/compose.
-func (p *Parser) confExpPlaceholder() {
-	p.Exp = append(p.Exp, ExpFar)
 }
 
 // confExpMaybe runs exp.maybe for the conformance suite.

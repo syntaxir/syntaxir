@@ -798,7 +798,9 @@ func (m *Model) splice(start, end, delta int64) {
 			c.key.pos += delta
 			c.end += delta
 			c.examined += delta
-			c.far += delta
+			if c.far != NoFailure {
+				c.far += delta
+			}
 		default:
 			hold(e.key, e.applied, m.held)
 			continue

@@ -107,6 +107,8 @@ const (
 const (
 	OpStep              = "flow.step"
 	OpSilent            = "flow.silent"
+	OpSilence           = "flow.silence"
+	OpUnsilence         = "flow.unsilence"
 	OpPeek              = "flow.peek"
 	OpAdvance           = "flow.advance"
 	OpAdvanceLit        = "flow.advanceLit"
@@ -297,6 +299,15 @@ otherwise (spec/bytecode/README.md#flow-bodies).`})
 matched if Ok, before it leaves. The end of a lookahead in a context of left recursion whose body read
 a seed stores its outcome with its dependencies in the context's table, and charges for them as
 ctx.keep does (spec/exec-ir/operations.md).`}), "the change of the depth and the lookahead (Silence)", immOf[prim.Silence]())
+	op(&code.Op{Name: OpSilence, Results: []code.Type{i}, Writes: []string{State},
+		Contract: `Silences the current expectation scope for a lookahead, as exp.silence does
+(spec/exec-ir/operations.md): returns its farthest failure position and makes it a position past every
+position of the input, so that no failure inside the lookahead moves it or records an expectation. It
+follows the flow.silent that enters the lookahead.`})
+	op(&code.Op{Name: OpUnsilence, Params: []code.Param{P("far", i)}, Writes: []string{State},
+		Contract: `Ends the silence of the expectation scope that flow.silence began, as exp.unsilence does: its farthest
+failure position becomes far. It precedes the flow.silent that leaves the lookahead.`,
+		Requires: "far is what the innermost flow.silence whose lookahead has not ended returned, and every expectation scope that began after it has ended."})
 	op(&code.Op{Name: OpPeek, Results: []code.Type{runeT, i, b}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: plus(unit, QStream),
 		Contract: `Returns the code point at the position, its size in code units of the input's encoding and whether
 there is one, without consuming it. In a stream parse the read costs what loading the input costs; in a Document parse it records how far the parse examined the input. It
@@ -307,7 +318,7 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 		Contract: "Moves the position past the literal, which flow.hasLit found at it: by the length of the literal in the input's encoding. In a function lowered with logical units it counts the length of the literal in the position unit (spec/runtime/parsing.md#compute-units).", Requires: "flow.hasLit of the literal holds at the position."}),
 		"the literal (prim.Lit)", immOf[prim.Lit]())
 	withImm(op(&code.Op{Name: OpExpect, NoReturn: true, Params: []code.Param{P("at", i)}, Writes: []string{State}, Cost: per(QMerge),
-		Contract: "Records the expectation at the position at, unless the silent depth is positive, as the composition expect does (spec/exec-ir/compositions.md#expectations)."}),
+		Contract: "Records the expectation at the position at, as the composition expect does (spec/exec-ir/compositions.md#expectations): a failure before the farthest failure position, as every failure in a silenced scope is (flow.silence), records nothing, and one inside the silent depth only moves the position."}),
 		"the expectation (Expectation)", immOf[prim.Expectation]())
 	withImm(op(&code.Op{Name: OpObserveSkip, Writes: []string{State}, NoReturn: true,
 		Contract: "Reports to the observation of the parse that the guard of a choice skips the alternative, which begins with the rule call that the immediate names."}),
@@ -575,10 +586,10 @@ it returns. Any other call runs the callee in a frame that is not committed.`,
 	withImm(op(&code.Op{Name: OpCallOutline, Results: []code.Type{value, b}, Reads: all, Writes: all, NoReturn: true, Cost: per(QBody),
 		Contract: "Runs the node of the outlined call, which a function of its own lowers, under the current frame. Its results are the value of the node, built if Build, and whether it matched."}),
 		"the outlined call (Outline)", immOf[prim.Outline]())
-	op(&code.Op{Name: OpIsolate, Results: []code.Type{expmark}, Reads: pos, Writes: []string{State},
-		Contract: "Begins an expectation scope at the position and returns its mark."})
+	op(&code.Op{Name: OpIsolate, Results: []code.Type{expmark}, Writes: []string{State},
+		Contract: "Begins an expectation scope with no failure and returns its mark. Inside a lookahead the scope is not silenced: its farthest failure position is its own, and flow.unisolate gives the silenced scope back."})
 	op(&code.Op{Name: OpUnisolate, Params: []code.Param{P("m", expmark)}, Results: []code.Type{i, expids}, Writes: []string{State},
-		Contract: "Ends the expectation scope m. Its results are the farthest failure inside it and its expectations. It charges nothing, as exp.unisolate (spec/exec-ir/operations.md): each expectation was charged when it was recorded, and a merge of them charges each again.",
+		Contract: "Ends the expectation scope m. Its results are the farthest failure position inside it, -1 when there was none, and its expectations. It charges nothing, as exp.unisolate (spec/exec-ir/operations.md): each expectation was charged when it was recorded, and a merge of them charges each again.",
 		Requires: "m is the innermost scope that has not ended."})
 	op(&code.Op{Name: OpText, NoReturn: true, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, Reads: pos, Cost: plus(unit, QText),
 		Contract: "Returns the input from start to the position. In a stream parse it charges at most a unit and the length of its result, and elsewhere at most a unit (spec/runtime/parsing.md#cost).", Laws: []string{pure}})

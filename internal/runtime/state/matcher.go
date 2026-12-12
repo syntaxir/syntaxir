@@ -14,7 +14,7 @@ type Matcher func(p *Parser) (*valueimpl.Node, bool)
 // the expectations of that separate record (the expectations are valid only until the next
 // recording; see unisolate).
 func Tracked(p *Parser, m Matcher) (v *valueimpl.Node, ok bool, far int, expected []ExpID) {
-	mark := p.Isolate(p.Pos)
+	mark := p.Isolate()
 	v, ok = m(p)
 	far, expected = p.Unisolate(mark)
 	return v, ok, far, expected

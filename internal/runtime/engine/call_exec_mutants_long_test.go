@@ -61,44 +61,44 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 // TestExpectationRecordMutantsFail is the negative control of the tests of the engine's expectation
 // record, which is printed from Exec IR into the same file as the call protocol. The conformance cases
 // bind the record's operations, not the compositions printed from them, so these mutants are what
-// binds the printed code. Two edits are left out because they change nothing: without expectations a
-// record holds at most the placeholder and its filter stays empty, so a merge past the farthest
-// position that keeps the record or the filter leaves the state that resetting them gives. The filter
-// only spares the scan of the record: an expectation that scans it whatever the filter says, or a
-// filter kept past the farthest failure, records what the filter would, and since neither the scan, a
-// merge nor the comparison with the set kept last is an event of the compute units
+// binds the printed code, and those of runtime.go bind the hand-written operations of the record. The
+// filter only spares the scan of the record: an expectation that scans it whatever the filter says, or
+// a filter kept past the farthest failure, records what the filter would, and since neither the scan,
+// a merge nor the comparison with the set kept last is an event of the compute units
 // (spec/runtime/parsing.md#compute-units), those edits change no result and no count either.
 func TestExpectationRecordMutantsFail(t *testing.T) {
 	const (
-		dropped   = "if p.Silent > 0 || pos < p.Farthest {\n\t\treturn"
-		reset     = "\n\t\tp.Exp = p.Exp[:p.ExpBase]\n\t\tp.ExpBits = 0\n"
-		off       = "\tif !p.Expectations {\n\t\tif len(p.Exp) == p.ExpBase {\n\t\t\tp.Exp = append(p.Exp, ExpFar)\n\t\t}\n\t\treturn\n\t}\n"
-		mergeOff  = "if !(p.Silent > 0 || far < p.Farthest) {"
-		mergeFill = "\t\t\t\tif len(p.Exp) == p.ExpBase {\n\t\t\t\t\tp.Exp = append(p.Exp, ExpFar)\n\t\t\t\t}\n"
-		last      = "\tp.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]\n"
+		reset = "p.Farthest = pos\n\t\tp.Exp = p.Exp[:p.ExpBase]\n\t\tp.ExpBits = 0\n"
+		off   = "\tif !p.Recording() {\n\t\tp.Farthest = pos\n\t\treturn\n\t}\n"
+		inner = "\tif p.Silent > 0 {\n\t\tp.Farthest = pos\n\t\treturn\n\t}\n"
+		mOff  = "\tif !p.Recording() {\n\t\tp.Farthest = far\n\t\treturn\n\t}\n"
+		last  = "\tp.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]\n"
 
-		scan   = "^TestBudgetExpectationCollisionScanBudgetsAndShortCircuits$"
-		filter = "^TestBudgetExpectationFilterFollowsTheRecord$"
-		merge  = "^TestBudgetMergeExpectedForwardAliasAndBudgets$"
-		noExp  = "^TestBudgetMergeExpectedWithoutExpectations$"
-		unrec  = "^TestBudgetUnrecordedContextCalls$"
-		kept   = "^TestBudgetExpectationKeepSnapshotsAndAtomicCopy$"
-		chunks = "^TestBudgetExpectationKeepFillsChunks$"
+		scan    = "^TestBudgetExpectationCollisionScanBudgetsAndShortCircuits$"
+		filter  = "^TestBudgetExpectationFilterFollowsTheRecord$"
+		merge   = "^TestBudgetMergeExpectedForwardAliasAndBudgets$"
+		noExp   = "^TestBudgetMergeExpectedWithoutExpectations$"
+		record  = "^TestInlineFarthestRecord$"
+		dropped = "^TestMakeErrorWithoutExpectations$"
+		kept    = "^TestBudgetExpectationKeepSnapshotsAndAtomicCopy$"
+		chunks  = "^TestBudgetExpectationKeepFillsChunks$"
 	)
 	here := []string{"syntaxir.dev/sxir/internal/runtime/state"}
 	mutants := []printedMutant{
-		{"an expectation in a lookahead is recorded",
-			[]printedEdit{{dropped, "if pos < p.Farthest {\n\t\treturn"}}, scan, here},
 		{"an expectation before the farthest failure is recorded",
-			[]printedEdit{{dropped, "if p.Silent > 0 {\n\t\treturn"}}, scan, here},
+			[]printedEdit{{"\tif pos < p.Farthest {\n\t\treturn\n\t}\n" + off, off}}, scan, here},
 		{"an expectation past the farthest failure leaves the position",
 			[]printedEdit{{"\t\tp.Farthest = pos\n\t\tp.Exp = p.Exp[:p.ExpBase]\n", "\t\tp.Exp = p.Exp[:p.ExpBase]\n"}}, merge, here},
 		{"an expectation past the farthest failure keeps the entries",
-			[]printedEdit{{reset, "\n\t\tp.ExpBits = 0\n"}}, merge, here},
-		{"a record without expectations has no placeholder",
-			[]printedEdit{{off, "\tif !p.Expectations {\n\t\treturn\n\t}\n"}}, unrec, here},
-		{"a record without expectations records them",
-			[]printedEdit{{off, ""}}, unrec, here},
+			[]printedEdit{{reset, "p.Farthest = pos\n\t\tp.ExpBits = 0\n"}}, merge, here},
+		{"a parse without expectations records them",
+			[]printedEdit{{off, ""}}, record, here},
+		{"a parse without expectations leaves the position",
+			[]printedEdit{{off, "\tif !p.Recording() {\n\t\treturn\n\t}\n"}}, record, here},
+		{"an expectation inside an isolation in a lookahead is recorded",
+			[]printedEdit{{inner, ""}}, record, here},
+		{"an expectation inside an isolation in a lookahead leaves the position",
+			[]printedEdit{{inner, "\tif p.Silent > 0 {\n\t\treturn\n\t}\n"}}, record, here},
 		{"a repeated expectation joins the record",
 			[]printedEdit{{"\t\t\tif p.Exp[p.ExpBase+i] == id {\n\t\t\t\treturn\n\t\t\t}\n", "\t\t\t_ = i\n"}}, scan, here},
 		{"the scan reads the enclosing record",
@@ -106,16 +106,14 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 				"for i = 0; i < len(p.Exp); i++ {\n\t\t\tif p.Exp[i] == id {"}}, filter, here},
 		{"an added expectation stays out of the filter",
 			[]printedEdit{{"\tp.ExpBits |= expBit(id)\n", ""}}, filter, here},
-		{"a merge without expectations ignores a lookahead",
-			[]printedEdit{{mergeOff, "if !(far < p.Farthest) {"}}, noExp, here},
-		{"a merge without expectations ignores the farthest failure",
-			[]printedEdit{{mergeOff, "if !(p.Silent > 0) {"}}, noExp, here},
+		{"a merge before the farthest failure moves it",
+			[]printedEdit{{"\tif far < p.Farthest {\n\t\treturn\n\t}\n" + mOff, mOff}}, noExp, here},
 		{"a merge without expectations leaves the position",
-			[]printedEdit{{"\t\t\t\t\tp.Farthest = far\n", ""}}, noExp, here},
-		{"a merge without expectations has no placeholder",
-			[]printedEdit{{mergeFill, ""}}, noExp, here},
-		{"a merge without expectations grows a placeholder for each",
-			[]printedEdit{{mergeFill, "\t\t\t\tp.Exp = append(p.Exp, ExpFar)\n"}}, noExp, here},
+			[]printedEdit{{mOff, "\tif !p.Recording() {\n\t\treturn\n\t}\n"}}, noExp, here},
+		{"a merge without expectations records them",
+			[]printedEdit{{mOff, ""}}, record, here},
+		{"a merge of no expectation leaves the position",
+			[]printedEdit{{"\t\tp.Farthest = far\n\t\tp.Exp = p.Exp[:p.ExpBase]\n", "\t\tp.Exp = p.Exp[:p.ExpBase]\n"}}, record, here},
 		{"an empty set is kept like the last",
 			[]printedEdit{{"\tif n == 0 {\n\t\treturn nil\n\t}\n\tlast := p.LastKept\n", "\tlast := p.LastKept\n"}}, kept, here},
 		{"a prefix of the set kept last reuses it",
@@ -144,13 +142,21 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 		mutants = slices.DeleteFunc(mutants, func(m printedMutant) bool { return m.name == unread })
 	}
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", mutants)
-	// With the advance, a failure that records no expectations reaches the record path only when the
-	// record is fresh, so the placeholder is always added once there and growing it for each failure
-	// changes nothing. The reference build (sxir_reference_expect_advance) takes the record path for every
-	// failure, so the mutant is judged in that build.
-	runPrintedMutantsFlags(t, "internal/runtime/state/call_exec.go", nil, "-tags=sxir_reference_expect_advance", []printedMutant{
-		{"a record without expectations grows a placeholder for each",
-			[]printedEdit{{"\tif !p.Expectations {\n\t\tif len(p.Exp) == p.ExpBase {\n", "\tif !p.Expectations {\n\t\tif true {\n"}}, unrec, here},
+	runPrintedMutants(t, "internal/runtime/state/runtime.go", []printedMutant{
+		{"an isolation keeps the farthest failure",
+			[]printedEdit{{"p.ExpBase, p.Farthest, p.ExpBits = len(p.Exp), -1, 0", "p.ExpBase, p.ExpBits = len(p.Exp), 0"}}, record, here},
+		{"a lookahead keeps the farthest failure",
+			[]printedEdit{{"\tp.Farthest = math.MaxInt\n", ""}}, noExp, here},
+		{"the end of a lookahead keeps the silenced position",
+			[]printedEdit{{"func (p *Parser) Unsilence(far int) { p.Farthest = far }", "func (p *Parser) Unsilence(far int) { _ = far }"}}, record, here},
+		{"the error of a parse without expectations lists them",
+			[]printedEdit{{"\tif !p.Expectations {\n\t\t// Only the reference build of InlineFarthest records them in such a parse.\n\t\texpected = nil\n\t}\n", ""}}, dropped, here},
+	})
+	// The reference build (sxir_reference_inline_farthest) records the expectations of every parse, so a
+	// record of a parse without them holds what a recording parse's does; that is judged in that build.
+	runPrintedMutantsFlags(t, "internal/runtime/state/runtime.go", nil, "-tags=sxir_reference_inline_farthest", []printedMutant{
+		{"the reference build records no expectations without them",
+			[]printedEdit{{"func (p *Parser) Recording() bool { return p.Expectations || !InlineFarthest }", "func (p *Parser) Recording() bool { return p.Expectations }"}}, noExp, here},
 	})
 }
 

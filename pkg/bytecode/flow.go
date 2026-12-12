@@ -434,6 +434,12 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowSilence silences the expectation scope after a FlowSilent enters a lookahead and sets
+	// Dst[0] to its farthest failure position (flow.silence).
+	FlowSilence
+	// FlowUnsilence ends the silence of the expectation scope before a FlowSilent leaves the
+	// lookahead: its farthest failure position becomes the int Args[0] (flow.unsilence).
+	FlowUnsilence
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -654,6 +660,8 @@ var FlowShapes = [...]FlowShape{
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
+	FlowSilence:           {Name: "SILENCE", Dst: 1, DstTypes: []FlowType{ti}},
+	FlowUnsilence:         {Name: "UNSILENCE", Args: 1, ArgTypes: []FlowType{ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.

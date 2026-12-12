@@ -76,8 +76,6 @@ func newExpMachine(cfg ref.Config, controlled bool) conform.Impl {
 
 func (m *expMachine) Exp(id int64) any { return ExpID(id) }
 
-func (m *expMachine) Placeholder() any { return ExpFar }
-
 // keptHandle returns the handle of the kept set k.
 func (m *expMachine) keptHandle(k []ExpID) keptID { return m.kept.handle(k) }
 
@@ -116,7 +114,7 @@ func (ks keptSets) callRecord(p *Parser, o *code.Op, args []any) ([]any, bool) {
 	res := func(r ...any) ([]any, bool) { return r, true }
 	switch o.Name {
 	case "exp.isolate":
-		return res(&markHandle{p.confExpIsolate(int(args[0].(int64)))})
+		return res(&markHandle{p.confExpIsolate()})
 	case "exp.unisolate":
 		far, s := p.confExpUnisolate(args[0].(*markHandle).m)
 		return res(int64(far), &setHandle{s})
@@ -130,12 +128,10 @@ func (ks keptSets) callRecord(p *Parser, o *code.Op, args []any) ([]any, bool) {
 	case "exp.advance":
 		p.confExpAdvance(int(args[0].(int64)))
 		return nil, true
-	case "exp.advances":
-		return res(p.confExpAdvances())
-	case "exp.fresh":
-		return res(p.confExpFresh())
-	case "exp.placeholder":
-		p.confExpPlaceholder()
+	case "exp.silence":
+		return res(int64(p.confExpSilence()))
+	case "exp.unsilence":
+		p.confExpUnsilence(int(args[0].(int64)))
 		return nil, true
 	case "exp.maybe":
 		return res(p.confExpMaybe(args[0].(ExpID)))
@@ -217,8 +213,6 @@ func newTExpMachine(cfg ref.Config, controlled bool) conform.Impl {
 }
 
 func (m *texpMachine) Exp(id int64) any { return ExpID(id) }
-
-func (m *texpMachine) Placeholder() any { return ExpFar }
 
 func (m *texpMachine) Call(o *code.Op, args []any) (res []any) {
 	defer interrupted()
@@ -304,7 +298,7 @@ func TestExecConformanceExpDetectsBrokenLib(t *testing.T) {
 			return []any{m.keptHandle(s)}
 		},
 		"exp.isolate keeps the farthest position": func(m *expMachine, args []any) []any {
-			return []any{&markHandle{m.p.Isolate(m.p.farthest)}}
+			return []any{&markHandle{m.p.Isolate()}}
 		},
 		"memo.far reads the end of the entry": func(m *expMachine, args []any) []any {
 			return []any{int64(args[0].(*memoEntry).end)}

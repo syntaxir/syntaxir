@@ -327,7 +327,8 @@ func CtxCases() []Case {
 			"the result holds under the same outcome")
 	})
 	add("ctx_expectations", func(b *code.Builder) {
-		mk := b.Let("mk", code.C("exp.isolate", i(0)))
+		mk := b.Let("mk", code.C("exp.isolate"))
+		b.Do("exp.reset", i(0))
 		b.Do("exp.add", code.C(ExpOp, i(3)))
 		b.Do("exp.add", code.C(ExpOp, i(4)))
 		fs := b.LetN([]string{"far", "set"}, code.C("exp.unisolate", mk))
@@ -626,7 +627,7 @@ func CtxCases() []Case {
 			b.SetReg(exec.Pos, i(0))
 			call, _ := enter(b, "call", ctxMember)
 			b.Do("ctx.push", call)
-			mk := b.Let("mk", code.C("exp.isolate", i(0)))
+			mk := b.Let("mk", code.C("exp.isolate"))
 			rec2 := b.Let("rec2", code.C("rec.mark"))
 			g2 := b.Let("g2", code.C("grow.begin", rule(ctxLeaderB), i(0)))
 			b.Assert(code.Not(next(b, g2)), "the table gives every step: none is evaluated")
@@ -801,7 +802,8 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 		}
 		res, ex, _ := call("exp.empty", nil)
 		kept = append(kept, ctxEntry{ex[0], res[0]})
-		mk, mkx, _ := call("exp.isolate", []any{int64(0)}, code.Int(0))
+		mk, mkx, _ := call("exp.isolate", nil)
+		call("exp.reset", []any{int64(0)}, code.Int(0))
 		for _, id := range []int64{3, 4} {
 			call("exp.add", []any{ref.ExpID{ID: id}}, code.C(ExpOp, code.Int(id)))
 		}

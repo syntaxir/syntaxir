@@ -1,6 +1,7 @@
 # Expectation Sets
 
 <!-- former-mechanism A110: The memo entries, recovery state and diagnostics of every backend store expectations as these IDs and stack windows; a parser without them would need another representation of expectations -->
+<!-- former-mechanism M170: Superseded by M210, Inline Farthest Register: a parse without expectations keeps no entry, so there is no placeholder to advance -->
 
 Repeated diagnostic strings and copied lists of expectations would make the bookkeeping of the memo and of errors
 expensive. Expectations are integer IDs fixed at compile time, kept in windows of one stack.
@@ -11,6 +12,10 @@ Description tables resolve the IDs into messages. Each isolated region owns a wi
 that must outlive it, in a memo entry or in recovery state, is copied into an arena, and equal consecutive kept sets
 are shared where the backend supports it. The order, the farthest position and the message flags stay exact. The IDs
 are an internal representation, not part of a diagnostic a user sees.
+
+The farthest failure position of a record is kept beside its window, -1 while nothing failed in it, and is the same
+whether the parse records expectations or not; a parse that does not record them keeps an empty window
+([inline farthest register](../../optimizations/mechanisms/M210-inline-farthest-register.md)).
 
 ## Scope
 

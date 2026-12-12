@@ -13,7 +13,8 @@ var tsExpectedText = regexp.MustCompile(`syntax error: expected [^"]*`)
 
 // A TypeScript parser generated without expectations, and one generated with them that a parse
 // does not ask to record, return the trees of a parse that records and fail at the same
-// positions, with no expected list and no messages, with and without budget controls.
+// positions, with no expected list and no messages, with and without budget controls, also with a
+// label and a recovery inside lookaheads.
 func TestGeneratedTSWithoutExpectations(t *testing.T) {
 	t.Parallel()
 	grammars := []string{
@@ -21,9 +22,12 @@ func TestGeneratedTSWithoutExpectations(t *testing.T) {
 rule item = "x" @error(message="expected an x") / "y" / "(" ^ [a-z]+ ")"`,
 		`rule main = stmt* $$
 rule stmt = ([a-z]+ #atomic ";") #recover(skip=[^;]+ ";")`,
+		`rule main = (&(w @error(message="word")) w " " / !(s) "#" [0-9]+ / s)* $$
+rule w = [a-z]+ ";"
+rule s = ("x" [0-9]+ ";") #recover(skip=[^;]* ";")`,
 	}
 	const script = `import { parseWithOptions } from "./parser.ts";
-for (const s of ["xy", "xz", "z", "(ab)", "(a", "ab;1x;cd;", "ab;cd;", ""]) {
+for (const s of ["xy", "xz", "z", "(ab)", "(a", "ab;1x;cd;", "ab;cd;", "", "ab; #1", "ab; c", "x1;xa;#2", "#", "x;"]) {
   const r = parseWithOptions(s, OPTIONS);
   const errs = r.error === null ? [] : "errors" in r.error ? r.error.errors : [r.error];
   console.log(JSON.stringify({

@@ -67,7 +67,7 @@ func TestExpectationRecords(t *testing.T) {
 		case 4:
 			if len(stack) < 16 {
 				pos := rng.IntN(30)
-				stack = append(stack, mark{p.Isolate(pos), base, far})
+				stack = append(stack, mark{p.Isolate(), base, far})
 				base, far = len(expected), pos
 			}
 		case 5, 6:
