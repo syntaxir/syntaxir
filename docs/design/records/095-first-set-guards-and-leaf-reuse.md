@@ -174,8 +174,9 @@ type Fail struct {
 	// duplicates, the calls' included.
 	Exps []ExpID
 	// Calls is the number of calls entered, the calls' own included; Depth the largest number of calls of
-	// recursive rules (Policy.Rec) nested on the way, which must stay within the nesting limit.
-	Calls, Depth int
+	// recursive rules (Policy.Rec) nested on the way, which must stay within the nesting limit; Levels the
+	// largest nesting of the calls on the way that count a level of the call stack (record 094).
+	Calls, Depth, Levels int
 	// Memo reports that a call on the way is of a rule that ordinary parses memoize; DocMemo, of a rule that
 	// Documents memoize (Policy.Memo), so DocMemo holds wherever Memo does.
 	Memo, DocMemo bool
@@ -219,7 +220,7 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
 (record 092) read the analysis and compute none of their own:
 
 - **Summaries as a table.** The Flow lowering flattens the summaries of a program into one table indexed by
-  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Memo, DocMemo, Decodes, Lits, Frames}` and a step is an expectation, a frame take
+  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Levels, Memo, DocMemo, Decodes, Lits, Frames}` and a step is an expectation, a frame take
   or a call with the index of its body's entry. The order is stable: the rules in declaration order, and in each the
   alternatives in order, so a grammar change moves only the entries it touches. A primitive of Flow IR names an entry; the
   bytecode keeps the table as a section of its own once the virtual machines run the walk.
@@ -288,6 +289,15 @@ decides, per lowering, what the skip makes, by the summary:
   `SkipFail`), and gives back the frames and leaves the rule as the invocation does on a failure. It does not count
   the body as evaluated. The entries it stores count toward `Memory` as the evaluation's would. The memo's answer is the
   failure that the evaluation would compute, so the expectations recorded are `Exps` either way.
+- **The call stack.** Every backend counts its call stack as a working stack, each nesting level once at its peak
+  and independently of how deep calls run (record 094, stage 6: the TypeScript library's peak of nesting, whose
+  growth charges a level's bytes, and the counts of the engine and the Go library), so a skip whose fixed path
+  nests calls deeper than the peak that the parse has reached raises the peak exactly as the evaluation would. The
+  walk does it through the invocation's entry that the replaced body keeps; the constant skip raises the peak to
+  the current nesting plus the summary's static peak of nested calls (`Fail.Levels`, the deepest nesting of the
+  calls on the way that count a level), which is exact because a level is counted once at its peak, whatever the
+  order of the calls below it. This is the same principle as the capture frames and the virtual machines' call
+  frames and registers: every working request of the evaluation's way is made by the skip.
 - **Capture frames.** A skip takes the capture frames that the evaluation takes on its fixed path, in the same
   order and sizes, through the same requests (`ScopeFrame` of the rule's scope and of each element scope), and
   gives them back where the evaluation does: with the frames of the call that took them, at the call's end. The
@@ -296,8 +306,7 @@ decides, per lowering, what the skip makes, by the summary:
   allocations count each request as the evaluation's does. The frames are taken in the replaced body, so the
   constant skip is only for summaries that take none (`!Fail.Frames`). The typed forms free the rule's frame where
   the typed invocation frees it (`FreeFrame`), so the lists of closed frames that later requests take from are the
-  evaluation's. The heap stack of the TypeScript library's deep calls (the generators that run rule bodies past a
-  nesting of 128) charges no memory, so a skip has nothing of it to replay. Replaying the requests, rather than growing the stacks to a
+  evaluation's. Replaying the requests, rather than growing the stacks to a
   static peak, keeps the chunk ends where the evaluation has them: a frame that does not fit the rest of a chunk of
   slots starts a new chunk, so the count depends on the order of the requests, which the summary keeps. The frame
   of a line of an Operators Rule, and of its parts, is made by the line around a skipped match (Lines of Operators
@@ -681,10 +690,12 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   the engine, the Go library (default and reference build) and the TypeScript library: the `Memory` count and the
   outcome of a memory limit at it, one below and one above, with `first-sets` on and off, are equal. A mutant whose
   replaced body takes no frame is killed by it.
-- VM memory: on both VMs, a constant skip at the deepest nesting that the parse has reached so far, whose summary
-  enters a call, and a `SkipFail` skip likewise, run with a memory limit placed between the count with the setting
-  on and the count without the replay (a mutant that leaves out the machine's requests): the outcome is that of the
-  setting off, and the mutant is killed.
+- Deepest nesting: a constant skip at the deepest nesting that the parse has reached so far, whose summary enters
+  a call, and a `SkipFail` skip likewise, run with a memory limit placed between the count with the setting on and
+  the count without the replay (a mutant that leaves out the requests of the calls: the machine's call frames and
+  registers, or the call stack's levels): the outcome is that of the setting off, and the mutant is killed. It runs
+  on both VMs and the engine at first, and on the TypeScript and Go libraries once record 094's stage 6 (the call
+  stack counted as a working stack on every backend) has landed, on which this part of the test depends.
 - Observed parses: the events of a parse with the guards are those of the parse without them less the enter and
   exit events of the skipped calls, plus one `TraceSkipped` per skipped call; no skipped call is reported twice.
 - Statistics: `MemoHits`, `ResumedElements` and `Reused` are equal with the settings on and off, in parses from
