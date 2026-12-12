@@ -1097,6 +1097,7 @@ type ruleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 var rulesSpec = [...]ruleSpec{
@@ -1212,32 +1213,32 @@ var rulesStrs = [...][]string{
 }
 
 var rulesExtras = [...]ruleExtra{
-	{5, "", "Version", "", 0},
-	{7, "", "EncName", "", 0},
-	{9, "", "YesNo", "", 0},
-	{12, "", "Comment", "", 0},
-	{14, "", "PIData", "", 0},
-	{18, "", "PERef", "", 0},
-	{23, "", "SystemLiteral", "", 0},
-	{24, "", "SystemLiteral", "", 0},
-	{26, "", "PubidLiteral", "", 0},
-	{27, "", "PubidLiteral", "", 0},
-	{30, "", "Keyword", "", 0},
-	{31, "", "Keyword", "", 0},
-	{37, "", "Occurrence", "", 0},
-	{40, "", "Keyword", "", 0},
-	{41, "", "Keyword", "", 0},
-	{43, "", "Keyword", "", 0},
-	{50, "", "EntityValue", "", 0},
-	{51, "", "EntityValue", "", 0},
-	{58, "", "AttValue", "", 0},
-	{59, "", "AttValue", "", 0},
-	{63, "", "CharData", "", 0},
-	{65, "", "CDSect", "", 0},
-	{67, "", "CharRef", "", 0},
-	{68, "", "EntityRef", "", 0},
-	{69, "", "Name", "", 0},
-	{71, "", "Nmtoken", "", 0},
+	{5, "", "Version", "", 0, nil},
+	{7, "", "EncName", "", 0, nil},
+	{9, "", "YesNo", "", 0, nil},
+	{12, "", "Comment", "", 0, nil},
+	{14, "", "PIData", "", 0, nil},
+	{18, "", "PERef", "", 0, nil},
+	{23, "", "SystemLiteral", "", 0, nil},
+	{24, "", "SystemLiteral", "", 0, nil},
+	{26, "", "PubidLiteral", "", 0, nil},
+	{27, "", "PubidLiteral", "", 0, nil},
+	{30, "", "Keyword", "", 0, nil},
+	{31, "", "Keyword", "", 0, nil},
+	{37, "", "Occurrence", "", 0, nil},
+	{40, "", "Keyword", "", 0, nil},
+	{41, "", "Keyword", "", 0, nil},
+	{43, "", "Keyword", "", 0, nil},
+	{50, "", "EntityValue", "", 0, nil},
+	{51, "", "EntityValue", "", 0, nil},
+	{58, "", "AttValue", "", 0, nil},
+	{59, "", "AttValue", "", 0, nil},
+	{63, "", "CharData", "", 0, nil},
+	{65, "", "CDSect", "", 0, nil},
+	{67, "", "CharRef", "", 0, nil},
+	{68, "", "EntityRef", "", 0, nil},
+	{69, "", "Name", "", 0, nil},
+	{71, "", "Nmtoken", "", 0, nil},
 }
 
 var sxirStructs = [][]string{
@@ -12188,4 +12189,4 @@ fail:
 
 const _ = types.SXIRSchema_8991903df37dceea
 
-const _ = rt.Protocol53
+const _ = rt.Protocol60

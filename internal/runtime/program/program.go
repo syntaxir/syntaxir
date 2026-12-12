@@ -6,6 +6,9 @@
 package program
 
 import (
+	"fmt"
+	"slices"
+
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/bytecode"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -94,9 +97,15 @@ type Rule struct {
 	// Cycle numbers the left-recursion cycle of a leader or member from 1, and is 0 for any other
 	// rule.
 	Cycle int
-	// LeaderIndex numbers the leaders of each cycle from 0 (NumberLeaders); the first
-	// MaxLeaderBits leaders of a cycle have the bit 1<<LeaderIndex in present sets.
-	LeaderIndex int
+	// LevelCalls are the binding levels other than 0 at which the grammar calls the rule, ascending:
+	// the minimum level of each of its level-restricted calls that names a level other than the
+	// loosest. A call without a level, a call that names the loosest level and the start of a parse
+	// have the level 0.
+	LevelCalls []int
+	// GrowBase is the number, in its cycle, of the first identity of the growths of a leader
+	// (NumberGrowths): its growth at level 0 has the number GrowBase, and its growth at
+	// LevelCalls[i] the number GrowBase+1+i (GrowIndex).
+	GrowBase int
 	// Stream reports that the top level of the rule body has a #stream repetition.
 	Stream bool
 	// Positional reports that the result may depend on position values.
@@ -152,22 +161,67 @@ func NumberSeen(lists ...[]*Rule) int {
 	return n
 }
 
-// MaxLeaderBits is the number of leaders of a cycle that have a bit (Rule.LeaderIndex): the width of
-// present sets, the same on every backend, so that every backend memoizes the same results and
-// charges the same units. It fits the 32-bit operations of JavaScript with the sign bit left
-// clear, and the bit above the set's bits tags the identity of a set with more leaders.
-const MaxLeaderBits = 31
+// MaxGrowthBits is the number of growth identities of a cycle that have a bit (Rule.GrowIndex): the
+// width of present sets, the same on every backend, so that every backend memoizes the same results
+// and charges the same memory. It fits the 32-bit operations of JavaScript with the sign bit left
+// clear, and the bit above the set's bits tags the identity of a set with more growths.
+const MaxGrowthBits = 31
 
-// NumberLeaders numbers the leaders of each cycle of rules, in order (Rule.LeaderIndex).
-func NumberLeaders(rules []*Rule) {
+// NumberGrowths numbers the growth identities of each cycle of rules (Rule.GrowBase): the leaders
+// of a cycle in order, and the levels of each leader in the order of GrowIndex. The insertion state
+// of a growth takes no number of its own: only a leader that reaches #missing has growths that
+// differ in it, and then so does every rule of its cycle, as the rules of a cycle call each other.
+// A parse with insertion answers no call of such a rule from the memo and keeps none of its results
+// in a context, so it compares no present set in which the state could differ.
+func NumberGrowths(rules []*Rule) {
 	n := map[int]int{}
+	missing := map[int]bool{}
 	for _, r := range rules {
-		r.LeaderIndex = 0
+		if r.Cycle != 0 {
+			if m, ok := missing[r.Cycle]; ok && m != r.Missing {
+				panic(fmt.Sprintf("internal error: rule %s of cycle %d differs from the other rules of the cycle in reaching #missing", r.Name, r.Cycle))
+			}
+			missing[r.Cycle] = r.Missing
+		}
+		r.GrowBase = 0
 		if r.Leader {
-			r.LeaderIndex = n[r.Cycle]
-			n[r.Cycle]++
+			r.GrowBase = n[r.Cycle]
+			n[r.Cycle] += 1 + len(r.LevelCalls)
 		}
 	}
+}
+
+// GrowIndex returns the number, in the leader's cycle, of the identity of its growth at the binding
+// level min (NumberGrowths). It panics on a level at which the grammar does not call the rule.
+func (r *Rule) GrowIndex(min int) int {
+	return GrowIndex(r.GrowBase, r.LevelCalls, min)
+}
+
+// GrowIndex returns the number of the identity of the growth at the binding level min of a leader
+// whose first identity is base and whose level-restricted calls have the levels levels (Rule.GrowIndex).
+func GrowIndex(base int, levels []int, min int) int {
+	if min == 0 {
+		return base
+	}
+	for i, l := range levels {
+		if l == min {
+			return base + 1 + i
+		}
+	}
+	panic(fmt.Sprintf("internal error: no growth identity at binding level %d", min))
+}
+
+// LevelCalls returns the binding levels other than 0 of the calls in calls, ascending and without
+// repeats (Rule.LevelCalls), or nil if there are none.
+func LevelCalls(calls []int) []int {
+	var out []int
+	for _, l := range calls {
+		if l != 0 && !slices.Contains(out, l) {
+			out = append(out, l)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Type is a declared struct or node type.

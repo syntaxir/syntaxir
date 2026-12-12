@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"fmt"
 	"reflect"
 
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -25,10 +26,11 @@ import (
 //     gives it, the same for equal results of the same leader at p (canonicalSeed);
 //   - for each lookahead at p whose evaluation read a seed, its outcome (an observation), in place
 //     of those seeds;
-//   - which leaders were growing at p (the present set).
+//   - which growths were open at p (the present set), by their identities: leader, binding level
+//     and insertion state.
 //
 // A result that read no seed and made no observation is stored in the memo with its present set
-// (memoEntry.present) and is reused in any context whose leaders it includes. Any other result is
+// (memoEntry.present) and is reused in any context whose growths it includes. Any other result is
 // kept in the table of the context (ctxTable), which exists while its first growth lasts, and is
 // reused in a context with the same present set where the seeds it read have the same identities
 // and the lookaheads it observed have the same outcomes there. An observation is checked against
@@ -43,14 +45,14 @@ import (
 // The examined input of a result is the Document examined range [from, examined) (Parser.docLow,
 // Parser.docExamined); outside a Document parse it is not tracked and is 0.
 
-// maxLeaderBits is the number of leaders of a cycle that have a bit in present sets, the same on
-// every backend (program.MaxLeaderBits in the engine). A context holds leaders of one cycle only, so
-// the bits are given for each cycle. The present set of a context with any other leader is the
-// identity that intern gives its words of bits, tagged presentWide.
-const maxLeaderBits = 31
+// maxGrowthBits is the number of growth identities of a cycle that have a bit in present sets, the
+// same on every backend (program.MaxGrowthBits in the engine). A context holds growths of one cycle
+// only, so the bits are given for each cycle. The present set of a context with any other growth is
+// the identity that intern gives its words of bits, tagged presentWide.
+const maxGrowthBits = 31
 
-// presentSet is a present set: the bits of the leaders of a context, or presentWide and an
-// identity. The engine holds the same sets in words of 64 bits.
+// presentSet is a present set: the bits of the identities of the growths of a context, or
+// presentWide and an identity of the set. The engine holds the same sets in words of 64 bits.
 type presentSet = uint32
 
 // missingBit is the missing-silent bit of a key: the key of a seed of a lookahead in the
@@ -80,7 +82,8 @@ type ctxResult struct {
 	ins missingSeed
 }
 
-// growRec is a growth in progress: the leader's key, its cycle and index (Rule.leaderIndex), its
+// growRec is a growth in progress: the leader's key, its cycle and the number of its identity
+// (Rule.growIndex), its
 // current seed and the seed's identity. A growth in no context holds its seed in inl (seed is nil), which no table
 // shares, so that its steps allocate nothing.
 type growRec struct {
@@ -104,16 +107,44 @@ type ctxCallState struct {
 	framed  bool   // the call records its dependencies
 }
 
-// numberLeaders numbers the leaders of each cycle of rules (Rule.leaderIndex).
-func numberLeaders(rules []*Rule) {
+// numberGrowths numbers the growth identities of each cycle of rules (Rule.growBase): the leaders of
+// a cycle in order, and the levels of each leader in the order of growIndex, as
+// program.NumberGrowths does. The insertion state of a growth takes no number of its own: only a
+// leader that inserts (Rule.Missing) has growths that differ in it, and then every rule of its
+// cycle inserts, as the rules of a cycle call each other, so a parse with insertion answers none of
+// their calls from the memo and keeps none of their results in a context (insertsRule).
+func numberGrowths(rules []*Rule) {
 	n := map[int32]int32{}
+	missing := map[int32]bool{}
 	for _, r := range rules {
-		r.leaderIndex = 0
+		if r.Cycle != 0 {
+			if m, ok := missing[r.Cycle]; ok && m != r.Missing {
+				panic(fmt.Sprintf("sxir: rule %s of cycle %d differs from the other rules of the cycle in reaching #missing", r.Name, r.Cycle))
+			}
+			missing[r.Cycle] = r.Missing
+		}
+		r.growBase = 0
 		if r.Leader && r.Cycle != 0 {
-			r.leaderIndex = n[r.Cycle]
-			n[r.Cycle]++
+			r.growBase = n[r.Cycle]
+			n[r.Cycle] += 1 + int32(len(r.LevelCalls))
 		}
 	}
+}
+
+// growIndex returns the number, in the cycle of the leader r, of the identity of its growth at the
+// binding level min (numberGrowths): its growth at level 0 has the number growBase, and its growth
+// at LevelCalls[i] the number growBase+1+i. It panics on a level at which the grammar does not
+// call the rule.
+func (r *Rule) growIndex(min int) int32 {
+	if min == 0 {
+		return r.growBase
+	}
+	for i, l := range r.LevelCalls {
+		if int(l) == min {
+			return r.growBase + 1 + int32(i)
+		}
+	}
+	panic(fmt.Sprintf("sxir: rule %s has no growth at binding level %d", r.Name, min))
 }
 
 // seedAt returns the seed of gamma[i].
@@ -233,8 +264,8 @@ func (p *Parser) ctxEnter(c *ctxCallState, r *Rule, min int) *ctxResult {
 }
 
 // memoAllows reports whether a result in the memo with the present set present answers a call
-// in the context c: every leader that grows there grew when it was evaluated, and did not matter
-// to it.
+// in the context c: every growth open there, by its identity, was open when it was evaluated, and
+// did not matter to it.
 func (c *ctxCallState) memoAllows(present uint32) bool {
 	return !c.ctx || c.present&^present == 0
 }
@@ -377,7 +408,7 @@ func (p *Parser) growBegin(r *Rule, min int) growState {
 		p.gamma = append(p.gamma, growRec{})
 	}
 	rec := &p.gamma[g.gi]
-	rec.rule, rec.min, rec.ms, rec.pos, rec.cycle, rec.idx, rec.id = g.rule, g.min, g.ms, g.start, r.Cycle, r.leaderIndex, failSeed
+	rec.rule, rec.min, rec.ms, rec.pos, rec.cycle, rec.idx, rec.id = g.rule, g.min, g.ms, g.start, r.Cycle, r.growIndex(min), failSeed
 	if ctx {
 		// The seeds of a growth in a context can be shared by equal results (canonicalSeed).
 		rec.seed = &ctxResult{end: g.start, examined: p.examinedNow(), from: g.start}

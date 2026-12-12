@@ -21,11 +21,12 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 //     gives it, the same for equal results of the same leader at p (canonicalSeed);
 //   - for each lookahead at p whose evaluation read a seed, its outcome (an observation), in place
 //     of those seeds;
-//   - which leaders were growing at p (the present set): a leader that was not growing may have
-//     grown from failure within the call, and one that was growing and was not read did not matter.
+//   - which growths were open at p (the present set), by their identities (leader, binding level
+//     and insertion state): a growth that was not open may have been made from failure within the
+//     call, and one that was open and was not read did not matter.
 //
 // A result that read no seed and made no observation is stored in the memo table with its present
-// set (MemoEntry.Present) and is reused in any context whose leaders it includes. Any other result
+// set (MemoEntry.Present) and is reused in any context whose growths it includes. Any other result
 // is stored in the table of the context (ctxTable), which exists while its first growth lasts,
 // and is reused in a context with the same present set where the seeds it read have the same
 // identities and the lookaheads it observed have the same outcomes there. An observation is
@@ -70,7 +71,7 @@ type growRec struct {
 	key   MemoKey
 	seed  *MemoEntry
 	id    uint64
-	idx   int32 // Rule.LeaderIndex
+	idx   int32 // the number of the growth's identity in its cycle (Rule.GrowIndex)
 	cycle int32 // Rule.Cycle
 }
 
@@ -153,14 +154,14 @@ func (g *growRec) gkey() growKey {
 // at returns the position of the growth.
 func (g *growRec) at() int { return g.key.Pos }
 
-// maxLeaderBits is the number of leaders of a cycle that have a bit in present sets
-// (program.MaxLeaderBits).
-const maxLeaderBits = program.MaxLeaderBits
+// maxGrowthBits is the number of growth identities of a cycle that have a bit in present sets
+// (program.MaxGrowthBits).
+const maxGrowthBits = program.MaxGrowthBits
 
-// presentSet is a present set: the bits of the leaders of a context (growRec.leaderBit), or
-// presentWide and an identity. The engine computes with a word of 64 bits, but a stored set is
-// MemoEntry.Present, a uint32 as in the Go library: its leader bits are below 32 (MaxLeaderBits) and
-// presentWide is 1<<31, so the stored value holds every set.
+// presentSet is a present set: the bits of the identities of the growths of a context
+// (growRec.growthBit), or presentWide and an identity of the set. The engine computes with a word
+// of 64 bits, but a stored set is MemoEntry.Present, a uint32 as in the Go library: its bits are
+// below 32 (MaxGrowthBits) and presentWide is 1<<31, so the stored value holds every set.
 type presentSet = uint64
 
 // missingBit is the missing-silent bit of a key (MemoKey.MissingSilent): the key of a seed of a

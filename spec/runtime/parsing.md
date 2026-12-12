@@ -802,16 +802,26 @@ exceptions are these.
   A call there of a rule on none of their cycles is in no context of
   growths: the memo answers and stores it as any call outside a growth.
   Its result is the result of evaluating its body with the growing results
-  that they have reached. A memo entry records the leaders whose growths at
-  its position formed the context of the call that stored it, none for a call
-  outside every context, and a store that keeps one entry for two results
-  records the leaders of both. The memo stores a result only if it read no
-  growing result and observed no lookahead that read one; such a result is
-  the one that the call has outside every context, and its evaluation calls
-  no leader that it records at its position, so it is the result in any
-  context whose leaders it records. A call in a context reuses a memoized
-  result only if the entry records every leader whose growth is in its
-  context; a call outside every context does not look at the leaders.
+  that they have reached. The **present set** of a call in a context is the
+  set of the identities of the growths that form its context: their leaders,
+  binding levels and, in a parse with missing-token insertion, for a leader
+  that contains `#missing` directly or through the rules it calls, whether
+  the growth is inside a lookahead or the `skip` of an Operators Rule, where
+  no token is inserted (see
+  [Left Recursion](../language/parser-expressions.md#left-recursion)). A
+  memo entry records the present set of the call that stored it, the empty
+  set for a call outside every context, and a store that keeps one entry for
+  two results records the union of their present sets. The memo stores a
+  result only if it read no growing result and observed no lookahead that
+  read one; such a result is the one that the call has outside every
+  context, and its evaluation makes no call at its position that a growth
+  that it records would answer, so it is the result in any context whose
+  growths it records. A call in a context
+  reuses a memoized result only if the entry records the identity of every
+  growth in its context, the binding level included: a growth of the same
+  leader at another binding level is another growth, whose current result
+  the evaluation of the call could read. A call outside every context does
+  not look at the growths.
   Otherwise it reuses a result computed in a context of the same growths only
   if every growing result that it read is equal to the one there now and every
   such lookahead has the same outcome. In a parse of a
@@ -1545,7 +1555,7 @@ The conditions below use these action expressions.
   leader at that position reads the seed that the growth has reached. A call
   of another rule of the cycle evaluates its body, unless it reuses a memoized
   result, which a call inside a growth at its position does only from an
-  entry that records every leader whose growth is in its context, or a
+  entry that records the identity of every growth in its context, or a
   result kept in a context of the same growths (see
   [Evaluations of Rules](#evaluations-of-rules)), and its left calls reach a
   leader, which grows there. A call that is not a left call is outside every

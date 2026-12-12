@@ -19,7 +19,7 @@ func TestDocumentSeedDependentResultsNotInMemo(t *testing.T) {
 	t.Parallel()
 	leader := func(id, idx int) *state.Rule {
 		r := &state.Rule{}
-		r.ID, r.Leader, r.LeaderIndex, r.Cycle = id, true, idx, 1
+		r.ID, r.Leader, r.GrowBase, r.Cycle = id, true, idx, 1
 		return r
 	}
 	member := func(id int) *state.Rule {
@@ -123,7 +123,7 @@ func memoStepSeedReads(t *testing.T, mutation int) (bodySteps, seedReads int) {
 	t.Helper()
 	leader := func(id, idx int) *state.Rule {
 		r := &state.Rule{}
-		r.ID, r.Leader, r.LeaderIndex, r.Cycle = id, true, idx, 1
+		r.ID, r.Leader, r.GrowBase, r.Cycle = id, true, idx, 1
 		return r
 	}
 	p := &state.Parser{Memo: state.NewMemoTable(), MemoAll: true}

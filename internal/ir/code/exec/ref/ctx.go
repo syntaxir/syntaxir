@@ -17,23 +17,25 @@ import (
 // CtxLookEnd) instead of running the growth in a context, so the seed identities of those growths are
 // the cases'.
 
-// CtxRule is the left-recursion shape of the rule of a RuleRef index: its cycle (0 for none) and
-// whether it is a leader of the cycle.
+// CtxRule is the left-recursion shape of the rule of a RuleRef index: its cycle (0 for none), whether
+// it is a leader of the cycle, and the binding levels other than 0 at which the grammar calls it,
+// ascending, which number the identities of the growths of a leader with its level 0.
 type CtxRule struct {
-	Cycle  int64
-	Leader bool
+	Cycle      int64
+	Leader     bool
+	LevelCalls []int64
 }
 
-// CtxLeaderBits is the number of leaders of a cycle that have a bit in a word of bits of present
-// sets, the same on every backend. A context with another leader has as its present set an
-// identity that names the set of its leaders (presentWide): a memo entry holds a word of bits, so
-// no entry answers a call in such a context and every result there goes to the table of the
-// context. A binding gives the same leaders a bit.
-const CtxLeaderBits = 31
+// CtxGrowthBits is the number of growth identities of a cycle that have a bit in a word of bits of
+// present sets, the same on every backend. A context with another growth has as its present set
+// an identity that names the set of its growths (presentWide): a memo entry holds a word of bits,
+// so no entry answers a call in such a context and every result there goes to the table of the
+// context. A binding gives the same identities a bit.
+const CtxGrowthBits = 31
 
-// presentWide tags the present set of a context with a leader that has no bit: no word of bits has
+// presentWide tags the present set of a context with a growth that has no bit: no word of bits has
 // it.
-const presentWide uint64 = 1 << CtxLeaderBits
+const presentWide uint64 = 1 << CtxGrowthBits
 
 // The values of ctx.pop.
 const (
@@ -199,7 +201,7 @@ type ctxModel struct {
 	tables  []*ctxTable
 	looks   []lookRec
 	guard   []int64
-	// wide holds the identities of the present sets with a leader that has no bit, by their leaders,
+	// wide holds the identities of the present sets with a growth that has no bit, by their growths,
 	// while a growth is in progress.
 	wide map[string]uint64
 	// units counts the table, dependency and present-set work of the operation in progress.
@@ -221,9 +223,11 @@ func (m *Model) ctxRule(r RuleRef) CtxRule {
 	return CtxRule{}
 }
 
-// leaderIndex returns the number of the leader r in its cycle: leaders are numbered from 0 in the
-// order of Config.CtxRules within each cycle.
-func (m *Model) leaderIndex(r RuleRef) int64 {
+// growIndex returns the number of the identity of the growth of the leader r at the binding level
+// min in its cycle: the identities are numbered from 0 over the leaders of the cycle in the order of
+// Config.CtxRules, each leader's level 0 first and then its LevelCalls in order. The insertion state
+// takes no number: a parse with insertion compares no present set of a cycle whose leaders insert.
+func (m *Model) growIndex(r RuleRef, min int64) int64 {
 	c := m.ctxRule(r)
 	k := int64(0)
 	for i, x := range m.cfg.CtxRules {
@@ -231,20 +235,26 @@ func (m *Model) leaderIndex(r RuleRef) int64 {
 			break
 		}
 		if x.Leader && x.Cycle == c.Cycle {
-			k++
+			k += 1 + int64(len(x.LevelCalls))
 		}
 	}
-	return k
+	if min == 0 {
+		return k
+	}
+	if j := slices.Index(c.LevelCalls, min); j >= 0 {
+		return k + 1 + int64(j)
+	}
+	panic(fmt.Sprintf("ref: rule %d has no growth at binding level %d", r.Index, min))
 }
 
-// leaderBit returns the bit of the leader r in the words of bits of present sets, and 0 if it has
-// none.
-func (m *Model) leaderBit(r RuleRef) uint64 {
+// growBit returns the bit of the growth of the leader r at the binding level min in the words of
+// bits of present sets, and 0 if it has none.
+func (m *Model) growBit(r RuleRef, min int64) uint64 {
 	c := m.ctxRule(r)
 	if !c.Leader || c.Cycle == 0 {
 		return 0
 	}
-	if k := m.leaderIndex(r); k < CtxLeaderBits {
+	if k := m.growIndex(r, min); k < CtxGrowthBits {
 		return 1 << k
 	}
 	return 0
@@ -275,8 +285,8 @@ func (s *ctxModel) gammaFind(gp int, k growKey) int {
 	return -1
 }
 
-// present returns the present set of the context growths[gp:]: the bits of its leaders, or, if a
-// leader has no bit, the identity of the set of their numbers, which naming counts in presentUnits:
+// present returns the present set of the context growths[gp:]: the bits of the identities of its
+// growths, or, if one of them has no bit, the identity of the set of their numbers, which naming counts in presentUnits:
 // one for each growth, and one when the set gets its identity.
 func (s *ctxModel) present(gp int) uint64 {
 	var p uint64
@@ -612,7 +622,7 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		pos := m.pos()
 		s.serials++
 		s.growths = append(s.growths, growthRec{pos: pos, cycle: m.ctxRule(r).Cycle, key: growKey{r.Index, args[1].(int64)},
-			bit: m.leaderBit(r), idx: m.leaderIndex(r), id: uint64(args[4].(int64)), serial: s.serials,
+			bit: m.growBit(r, args[1].(int64)), idx: m.growIndex(r, args[1].(int64)), id: uint64(args[4].(int64)), serial: s.serials,
 			seed: &CtxResult{ok: args[2].(bool), end: args[3].(int64), examined: args[3].(int64), from: pos}})
 		return nil, true
 	case "grow.begin":
@@ -621,7 +631,7 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		s.serials++
 		g := &GrowState{gi: len(s.growths), gp: s.gammaAt(pos, cr.Cycle), start: pos, serial: s.serials}
 		s.growths = append(s.growths, growthRec{pos: pos, cycle: cr.Cycle, key: growKey{r.Index, args[1].(int64)},
-			bit: m.leaderBit(r), idx: m.leaderIndex(r), id: failSeed, serial: g.serial,
+			bit: m.growBit(r, args[1].(int64)), idx: m.growIndex(r, args[1].(int64)), id: failSeed, serial: g.serial,
 			seed: &CtxResult{end: pos, examined: pos, from: pos}})
 		if g.gp < g.gi {
 			// The growth names the present set of its context, its own leader included.

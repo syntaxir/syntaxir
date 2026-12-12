@@ -2,7 +2,8 @@ package libgo
 
 import "testing"
 
-// TestContextPresentMemory checks the width of present sets on a cycle of 33 leaders, those of the
+// TestContextPresentMemory checks the width of present sets on a cycle of 33 leaders, each with one
+// growth identity, those of the
 // cycle of the engine's TestContextPresentMemory: the first 31 have a bit, as on every backend,
 // and the present set of a context of all of them is an identity, interned once, that charges one
 // entry of intern with a key of one word of bits, as in the engine.
@@ -11,19 +12,19 @@ func TestContextPresentMemory(t *testing.T) {
 	for i := range rules {
 		rules[i] = &Rule{Id: i, Cycle: 1, Leader: true}
 	}
-	numberLeaders(rules)
+	numberGrowths(rules)
 	name := func(rules []*Rule) (sets [2]presentSet, mem [2]uint64) {
 		p := &Parser{}
 		for _, r := range rules {
-			p.gamma = append(p.gamma, growRec{rule: int32(r.Id), cycle: r.Cycle, idx: r.leaderIndex})
+			p.gamma = append(p.gamma, growRec{rule: int32(r.Id), cycle: r.Cycle, idx: r.growIndex(0)})
 		}
 		for i := range sets {
 			sets[i], mem[i] = p.present(0), p.memUsed
 		}
 		return sets, mem
 	}
-	if maxLeaderBits != 31 {
-		t.Fatalf("%d leaders with a bit", maxLeaderBits)
+	if maxGrowthBits != 31 {
+		t.Fatalf("%d growth identities with a bit", maxGrowthBits)
 	}
 	sets, mem := name(rules[:31])
 	if want := presentSet(1)<<31 - 1; sets != [2]presentSet{want, want} || mem != [2]uint64{} {

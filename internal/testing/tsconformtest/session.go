@@ -69,8 +69,9 @@ type Eval struct {
 
 // CtxRule is the cycle of a rule and whether it is a leader.
 type CtxRule struct {
-	Cycle  int64 `json:"cycle"`
-	Leader bool  `json:"leader"`
+	Cycle      int64   `json:"cycle"`
+	Leader     bool    `json:"leader"`
+	LevelCalls []int64 `json:"levelCalls,omitempty"`
 }
 
 // OprOp is an operator of an Operators Rule.
@@ -311,7 +312,7 @@ func clip(s string) string {
 func ctxRules(rs []ref.CtxRule) []CtxRule {
 	var out []CtxRule
 	for _, r := range rs {
-		out = append(out, CtxRule{Cycle: r.Cycle, Leader: r.Leader})
+		out = append(out, CtxRule{Cycle: r.Cycle, Leader: r.Leader, LevelCalls: r.LevelCalls})
 	}
 	return out
 }

@@ -58,9 +58,9 @@ const (
 	// of an observation leads to counts again on each path through the observations that outcomes
 	// depend on.
 	QTable = "table"
-	// QPresent is the work of naming the present set of the call's context when a leader in it has no
+	// QPresent is the work of naming the present set of the call's context when a growth in it has no
 	// bit in a word of bits: one for each growth of the context, and one more when no call named that
-	// set since the first growth in progress began; 0 when every leader of the context has a bit.
+	// set since the first growth in progress began; 0 when every growth of the context has a bit.
 	QPresent = "present"
 	// QRun is, for each step of the run of the growth that the call records as jumps (the steps since
 	// the last step that read another seed): one, one for each jump recorded before from its seed,
@@ -303,9 +303,10 @@ none.`})
 	m.AddOp(&code.Op{Name: "ctx.allows", Component: Growth, Params: append([]code.Param{ctxArg}, entryArg...),
 		Results: []code.Type{code.TBool}, Reads: []string{Growth, Memo},
 		Contract: `Reports whether the call with the context state c may reuse the memo entry e: always outside a
-context, and in one only when the leaders growing there are among those that grew where e was stored
-(its present set). An entry holds a present set of one word of bits, so it answers no call in a context
-with a leader that has no bit there.`})
+context, and in one only when the growths there, by their identities (a leader at a binding level),
+are among those where e was stored (its present set): a growth of the same leader at another binding
+level is another growth. An entry holds a present set of one word of bits, so it answers no call in a
+context with a growth that has no bit there.`})
 	m.AddOp(&code.Op{Name: "ctx.active", Component: Growth, Params: []code.Param{ctxArg}, Results: []code.Type{code.TBool},
 		Contract: `Reports whether the call with the context state c is in a context.`})
 	m.AddOp(&code.Op{Name: "ctx.lookup", Component: Growth, Params: []code.Param{ctxArg, code.P("r", rule), code.P("min", code.TInt),
@@ -321,7 +322,7 @@ call. Otherwise the null result.`,
 	m.AddOp(&code.Op{Name: "ctx.pop", NoReturn: true, Component: Growth, Params: []code.Param{ctxArg}, Results: []code.Type{code.TInt},
 		Reads: []string{Growth}, Writes: []string{Growth}, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QDeps}}},
 		Contract: `Ends recording the dependencies of the evaluation and returns where its result goes:
-ctx.storeMemo for the memo (it read no seed, made no observation and its context's leaders all have
+ctx.storeMemo for the memo (it read no seed, made no observation and its context's growths all have
 a bit in a word of bits), ctx.storeCtx for the table of the context, or another value for nowhere
 (its context records no dependencies).`})
 	for _, a := range []struct{ name, doc string }{
@@ -333,7 +334,7 @@ a bit in a word of bits), ctx.storeCtx for the table of the context, or another 
 	m.AddOp(&code.Op{Name: "memo.setPresent", Component: Memo, Params: append(entryArg, ctxArg), Reads: []string{Growth},
 		Writes: []string{Memo},
 		Contract: `Adds to the present set of the entry e that of the context state c, for ctx.allows: the
-entry answers the calls in contexts whose leaders are all in the union, since a result stored in the
+entry answers the calls in contexts whose growths, by their identities, are all in the union, since a result stored in the
 memo read no growing result and is the same in each of them.`,
 		Requires: `The present set of c fits in a word of bits, which a call whose result ctx.pop sends to the memo meets.`})
 	m.AddOp(&code.Op{Name: "ctx.keep", Component: Growth, Params: []code.Param{ctxArg, code.P("r", rule), code.P("pos", code.TInt),
@@ -353,8 +354,10 @@ ended, and the examined end of a Document parse.`,
 at a cost of one step, and present for naming the present set of its context when it is in one: the growth
 becomes the innermost, with a failed seed that ends at the position. Every failed seed has the same
 identity, and every seed that grow.adopt or grow.adoptStep adopts has a new one. The growth is in a context
-when other leaders of its cycle grow at the position.`,
-		Requires: `r is a leader that does not grow at the position among the growths of its cycle there, and
+when other growths of its cycle are in progress at the position, the growths of r at other binding
+levels included.`,
+		Requires: `r is a leader that does not grow at the binding level min at the position among the growths of
+its cycle there, and
 no growth of another cycle at the position is the innermost.`})
 	m.AddOp(&code.Op{Name: "grow.ctx", Component: Growth, Params: []code.Param{code.P("g", grow)}, Results: []code.Type{code.TBool},
 		Reads: []string{Growth},

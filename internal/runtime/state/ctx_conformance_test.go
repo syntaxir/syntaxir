@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
+	"syntaxir.dev/sxir/internal/runtime/program"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -47,18 +48,19 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 		em = x.expMachine
 	}
 	m := &ctxMachine{expMachine: em}
-	leaders := map[int64]int{}
+	statics := make([]*program.Rule, 0, len(cfg.CtxRules))
 	for i, cr := range cfg.CtxRules {
 		r := &Rule{}
 		r.ID, r.Cycle, r.Leader = i, int(cr.Cycle), cr.Leader
-		if cr.Leader && cr.Cycle != 0 {
-			// The leaders have their bits from their numbers (growRec.leaderBit), so that the model,
-			// whose leaders from ref.CtxLeaderBits on have none, checks that width too.
-			r.LeaderIndex = leaders[cr.Cycle]
-			leaders[cr.Cycle]++
+		for _, l := range cr.LevelCalls {
+			r.LevelCalls = append(r.LevelCalls, int(l))
 		}
 		m.ctxRules = append(m.ctxRules, r)
+		statics = append(statics, StaticRuleOf(r))
 	}
+	// The growths have their bits from the numbers of their identities (growRec.growthBit), so that
+	// the model, whose identities from ref.CtxGrowthBits on have none, checks that width too.
+	program.NumberGrowths(statics)
 	methods := confCtxBindings(m.p)
 	methods["grow.end"] = m.growEnd
 	m.binder = conform.Binder{Methods: methods, Conv: ctxConv{m}}
@@ -137,7 +139,7 @@ func (m *ctxMachine) testOp(name string, args []any) {
 	case ref.CtxGrowOp:
 		r := args[0].(*Rule)
 		p.gamma = append(p.gamma, growRec{key: MemoKey{Rule: r.ID, Pos: p.Pos, Min: int(args[1].(int64))},
-			seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64)), idx: int32(r.LeaderIndex), cycle: int32(r.Cycle)})
+			seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64)), idx: int32(r.GrowIndex(int(args[1].(int64)))), cycle: int32(r.Cycle)})
 	case ref.CtxReseedOp:
 		g := &p.gamma[len(p.gamma)-1]
 		pos := p.Pos

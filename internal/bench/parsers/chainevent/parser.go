@@ -357,6 +357,7 @@ type ruleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 var rulesSpec = [...]ruleSpec{
@@ -1205,4 +1206,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol53
+const _ = rt.Protocol60

@@ -92,6 +92,7 @@ type ruleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 var rulesSpec = [...]ruleSpec{
@@ -109,7 +110,7 @@ var rulesStrs = [...][]string{
 }
 
 var rulesExtras = [...]ruleExtra{
-	{2, "", "Field", "", 0},
+	{2, "", "Field", "", 0, nil},
 }
 
 var sxirStructs = [][]string{
@@ -647,4 +648,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol53
+const _ = rt.Protocol60

@@ -131,6 +131,10 @@ type RuleInfo struct {
 	// Cycle numbers the left-recursion cycle of a leader or member from 1, and is 0 for any other
 	// rule.
 	Cycle int
+	// LevelCalls are the binding levels other than 0 of the calls of the rule, ascending: every
+	// CALL of the rule with a binding level other than 0 has one of them. A growth of a leader is
+	// told apart by its binding level, and the levels number the identities of its growths.
+	LevelCalls []int
 	// PositionDependent reports that the results of the rule may depend on positions: an action or
 	// predicate of the rule, or of a rule it calls, reads positions.
 	PositionDependent bool
@@ -239,4 +243,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 50
+const ISAVersion = 54

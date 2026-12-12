@@ -250,6 +250,7 @@ type ruleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 var rulesSpec = [...]ruleSpec{
@@ -1300,4 +1301,4 @@ fail:
 
 const _ = types.SXIRSchema_7e73dd77e4dbc0a0
 
-const _ = rt.Protocol53
+const _ = rt.Protocol60

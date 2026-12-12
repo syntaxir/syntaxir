@@ -14,11 +14,11 @@ import (
 //     key, and the values of the rule's variables, the rest of the key;
 //   - the expectations at Far, in place when there is one, which every memoized failure of the
 //     corpus grammars has (form);
-//   - the present set of left recursion, in place when its leaders are among the first 16 of their
-//     cycles (form);
+//   - the present set of left recursion, in place when its growths are among the first 16
+//     identities of their cycles (form);
 //   - in memoExt, the edits of a Document that the entry accounts for;
 //   - in memoRare, the errors recovered in the call, a set of more than one expectation, and a present
-//     set of other leaders.
+//     set of other growths.
 //
 // An entry without a record reads each of its fields as zero, and a setter that writes zero to an
 // absent record takes none. The records come from the table's chunks (MemoTable.allocExt) and are
@@ -194,9 +194,10 @@ func (e *MemoEntry) setSeen(t *MemoTable, g uint32) {
 	}
 }
 
-// Present returns the present set of e: the set of leaders (growRec.leaderBit) that grew at the
-// position when a result of a rule of a left-recursion cycle was evaluated without reading their seeds.
-// The result is reused where the leaders that grow are among them (CallBegin). Its bits are below 32;
+// Present returns the present set of e: the set of the identities of the growths (growRec.growthBit)
+// that were open at the position when a result of a rule of a left-recursion cycle was evaluated
+// without reading their seeds. The result is reused where the growths that are open are among them
+// (CallBegin). Its bits are below 32;
 // one of 16 or more puts it in the rare part.
 func (e *MemoEntry) Present() uint32 {
 	if e.form&formWidePresent != 0 {

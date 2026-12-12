@@ -1093,9 +1093,10 @@ op ctx.allows(c Ctx, e Entry) bool
   cost <= 0
   contract:
     // Reports whether the call with the context state c may reuse the memo entry e: always outside a
-    // context, and in one only when the leaders growing there are among those that grew where e was stored
-    // (its present set). An entry holds a present set of one word of bits, so it answers no call in a context
-    // with a leader that has no bit there.
+    // context, and in one only when the growths there, by their identities (a leader at a binding level),
+    // are among those where e was stored (its present set): a growth of the same leader at another binding
+    // level is another growth. An entry holds a present set of one word of bits, so it answers no call in a
+    // context with a growth that has no bit there.
 
 op ctx.active(c Ctx) bool
   component growth
@@ -1132,7 +1133,7 @@ op ctx.pop(c Ctx) int
   cost <= 0 + 1*deps
   contract:
     // Ends recording the dependencies of the evaluation and returns where its result goes:
-    // ctx.storeMemo for the memo (it read no seed, made no observation and its context's leaders all have
+    // ctx.storeMemo for the memo (it read no seed, made no observation and its context's growths all have
     // a bit in a word of bits), ctx.storeCtx for the table of the context, or another value for nowhere
     // (its context records no dependencies).
 
@@ -1155,7 +1156,7 @@ op memo.setPresent(e Entry, c Ctx)
   cost <= 0
   contract:
     // Adds to the present set of the entry e that of the context state c, for ctx.allows: the
-    // entry answers the calls in contexts whose leaders are all in the union, since a result stored in the
+    // entry answers the calls in contexts whose growths, by their identities, are all in the union, since a result stored in the
     // memo read no growing result and is the same in each of them.
   requires:
     // The present set of c fits in a word of bits, which a call whose result ctx.pop sends to the memo meets.
@@ -1191,9 +1192,11 @@ op grow.begin(r Rule, min int) Grow
     // at a cost of one step, and present for naming the present set of its context when it is in one: the growth
     // becomes the innermost, with a failed seed that ends at the position. Every failed seed has the same
     // identity, and every seed that grow.adopt or grow.adoptStep adopts has a new one. The growth is in a context
-    // when other leaders of its cycle grow at the position.
+    // when other growths of its cycle are in progress at the position, the growths of r at other binding
+    // levels included.
   requires:
-    // r is a leader that does not grow at the position among the growths of its cycle there, and
+    // r is a leader that does not grow at the binding level min at the position among the growths of
+    // its cycle there, and
     // no growth of another cycle at the position is the innermost.
 
 op grow.ctx(g Grow) bool

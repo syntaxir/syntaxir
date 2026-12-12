@@ -72,6 +72,7 @@ type ruleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 var rulesSpec = [...]ruleSpec{
@@ -263,4 +264,4 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol53
+const _ = rt.Protocol60

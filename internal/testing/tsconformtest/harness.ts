@@ -23,7 +23,7 @@ interface Config {
   vars: number[];
   ruleVars: number[][];
   noExpectations?: boolean;
-  ctxRules?: { cycle: number; leader: boolean }[];
+  ctxRules?: { cycle: number; leader: boolean; levelCalls?: number[] }[];
   ruleSpecs?: RuleSpec[];
   observed?: boolean;
   document?: boolean;
@@ -411,16 +411,18 @@ class ExpM extends Exec {
 class CtxM extends ExpM {
   constructor(cfg: Config, controlled: boolean, options: Record<string, unknown> | null) {
     super(cfg, controlled, options);
-    const leaders = new Map<number, number>();
+    // The identities of the growths of each cycle are numbered as the generator numbers them
+    // (program.NumberGrowths): the leaders in order, each with its level 0 and then its level calls.
+    const bases = new Map<number, number>();
     this.rules = (cfg.ctxRules ?? []).map((cr, i) => {
       const r = p.mkRule(i, "r" + i, [], 0, false, cr.leader, -1, false, []);
       if (cr.cycle !== 0) {
         r.cycle = cr.cycle;
         if (cr.leader) {
-          const k = leaders.get(cr.cycle) ?? 0;
-          r.leaderIndex = k;
-          if (k < 31) r.leaderBit = 1 << k;
-          leaders.set(cr.cycle, k + 1);
+          const k = bases.get(cr.cycle) ?? 0;
+          r.growBase = k;
+          r.levelCalls = cr.levelCalls ?? [];
+          bases.set(cr.cycle, k + 1 + r.levelCalls.length);
         }
       }
       return r;
@@ -470,7 +472,7 @@ class CtxM extends ExpM {
       case "test.grow": {
         const r = a[0] as p.Rule;
         // The conformance cases run outside the missing-token mode, so no growth is silenced (GrowRec.ms).
-        P.gamma.push({ rule: r.id, min: a[1], ms: false, pos: P.pos, cycle: r.cycle, bit: r.leaderBit, idx: r.leaderIndex, seed: this.seed(a[2], a[3]), id: a[4] });
+        P.gamma.push({ rule: r.id, min: a[1], ms: false, pos: P.pos, cycle: r.cycle, bit: p.growBit(p.growIndex(r, a[1])), idx: p.growIndex(r, a[1]), seed: this.seed(a[2], a[3]), id: a[4] });
         break;
       }
       case "test.reseed": {

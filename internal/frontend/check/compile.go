@@ -224,7 +224,8 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 		return nil, c.errs
 	}
 	prog.NSeen = NumberSeen(prog.RuleList, prog.Twins)
-	NumberLeaders(prog.RuleList)
+	prog.levelCalls(control)
+	NumberGrowths(prog.RuleList)
 	kinds := prog.Checker().Kinds(control.Poll)
 	prog.TypeKinds, prog.NodeKinds = kinds.Types, kinds.Nodes
 	for _, rs := range [][]*Rule{prog.RuleList, prog.Twins} {
@@ -293,15 +294,60 @@ func NumberSeen(lists ...[]*Rule) int {
 	return n
 }
 
-// NumberLeaders numbers the leaders of each cycle of rules, in order (Rule.LeaderIndex).
-func NumberLeaders(rules []*Rule) {
+// NumberGrowths numbers the growth identities of each cycle of rules (Rule.GrowBase), as
+// program.NumberGrowths does, and panics, as it does, if the rules of a cycle differ in Missing.
+func NumberGrowths(rules []*Rule) {
 	n := map[int]int{}
+	missing := map[int]bool{}
 	for _, r := range rules {
-		r.LeaderIndex = 0
-		if r.Leader {
-			r.LeaderIndex = n[r.Cycle]
-			n[r.Cycle]++
+		if r.Cycle != 0 {
+			if m, ok := missing[r.Cycle]; ok && m != r.Missing {
+				panic(fmt.Sprintf("internal error: rule %s of cycle %d differs from the other rules of the cycle in reaching #missing", r.Name, r.Cycle))
+			}
+			missing[r.Cycle] = r.Missing
 		}
+		r.GrowBase = 0
+		if r.Leader {
+			r.GrowBase = n[r.Cycle]
+			n[r.Cycle] += 1 + len(r.LevelCalls)
+		}
+	}
+}
+
+// levelCalls sets Rule.LevelCalls of the rules of the program from the level-restricted calls of
+// their bodies, Operators Rule lines and skips included. The level of a call is its minimum binding
+// level (core.Call.Level), so a call that names the loosest level has the level 0, as a call
+// without one has.
+func (m *Model) levelCalls(control *cancel.Control) {
+	levels := map[*Rule][]int{}
+	for _, r := range m.RuleList {
+		control.Poll()
+		visit := func(e ast.Expr) {
+			ref, ok := e.(*ast.Ref)
+			if !ok || ref.Level == "" {
+				return
+			}
+			callee := m.ByName[ref.Name]
+			if callee == nil {
+				return
+			}
+			if o, ok := callee.Def.Expr.(*ast.OperatorsRule); ok {
+				for i, l := range o.Levels {
+					if l.Name == ref.Level {
+						levels[callee] = append(levels[callee], i)
+					}
+				}
+			}
+		}
+		astinspect.WalkExprWithPoll(r.Def.Expr, visit, control.Poll)
+		for _, at := range r.Def.Attrs {
+			for _, arg := range astinspect.ExpressionArgsWithPoll(at, control.Poll) {
+				astinspect.WalkExprWithPoll(arg, visit, control.Poll)
+			}
+		}
+	}
+	for _, r := range m.RuleList {
+		r.LevelCalls = program.LevelCalls(levels[r])
 	}
 }
 

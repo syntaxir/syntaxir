@@ -310,7 +310,10 @@ started depends on that growth, not only on the text. A parse keeps it only
 while the growth at its position lasts (see
 [Evaluations of Rules](parsing.md#evaluations-of-rules)), so a later parse
 evaluates it again, even when the text is unchanged. A result that a later
-parse reuses read no such growing result.
+parse reuses read no such growing result, and keeps the present set that it
+records, the identities of the growths at its position when it was stored: a
+later parse reuses it in a context of growths only as the parse that stored
+it would, when the entry records the identity of every growth of that context.
 
 ### Reuse Model
 

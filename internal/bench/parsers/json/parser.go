@@ -395,6 +395,7 @@ type ruleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 var rulesSpec = [...]ruleSpec{
@@ -435,10 +436,10 @@ var rulesStrs = [...][]string{
 }
 
 var rulesExtras = [...]ruleExtra{
-	{8, "", "String", "", 0},
-	{11, "", "Number", "", 0},
-	{15, "", "Bool", "", 0},
-	{16, "", "Null", "", 0},
+	{8, "", "String", "", 0, nil},
+	{11, "", "Number", "", 0, nil},
+	{15, "", "Bool", "", 0, nil},
+	{16, "", "Null", "", 0, nil},
 }
 
 var sxirStructs = [][]string{
@@ -3335,4 +3336,4 @@ fail:
 
 const _ = types.SXIRSchema_aa1ab631a7f15af6
 
-const _ = rt.Protocol53
+const _ = rt.Protocol60

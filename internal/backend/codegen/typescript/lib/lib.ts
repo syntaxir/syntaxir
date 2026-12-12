@@ -1065,10 +1065,12 @@ export interface Rule {
   // cycle numbers the left-recursion cycle of a leader or member from 1, or is 0 for a rule on no
   // cycle. The results of the rules of a cycle depend on the growths of its leaders (CtxCall).
   cycle: number;
-  // leaderIndex numbers the leaders of each cycle from 0, and leaderBit is the bit of a leader in
-  // the present sets of the results of its cycle, or 0: the first 31 leaders of each cycle have one.
-  leaderIndex: number;
-  leaderBit: number;
+  // levelCalls are the binding levels other than 0 at which the grammar calls the rule, ascending,
+  // and growBase numbers, in its cycle, the identity of the growth of a leader at level 0: its growth
+  // at levelCalls[i] has the number growBase+1+i (growIndex). The identities of a cycle are numbered
+  // over its leaders in order, and the first 31 have a bit in the present sets of its results.
+  levelCalls: readonly number[];
+  growBase: number;
   // seen is the rule's index among the memoized rules whose memoization is deferred to the second
   // call at a position (firstCall), or -1.
   seen: number;
@@ -1150,8 +1152,8 @@ export function mkRule(
     ins: null,
     rec: false,
     cycle: 0,
-    leaderIndex: 0,
-    leaderBit: 0,
+    levelCalls: noLevels,
+    growBase: 0,
     seen,
     operatorsRule: null,
     novalue,
@@ -2494,8 +2496,9 @@ export interface MemoEntry {
   // silent means the result was computed inside a lookahead without recording expectations;
   // outside lookaheads it is computed again.
   silent: boolean;
-  // present is the set of leaders (Rule.leaderBit) that grew at the position when the result of a
-  // rule of a cycle was evaluated; it answers a call where no other leader grows (memoAllows).
+  // present is the set of the identities of the growths (growBit) that were open at the position
+  // when the result of a rule of a cycle was evaluated; it answers a call where no other growth is
+  // open (memoAllows).
   present: number;
   // examined is the end of the input that the call examined in a Document or observed parse, and, in
   // a Document parse, from its start: the position of the entry, or the unit before it when the call
@@ -3005,12 +3008,42 @@ export function newCtxCall(): CtxCall {
 }
 
 // memoAllows reports whether a result in the memo with the present set present answers a call in
-// the context c: every leader that grows there grew when it was evaluated, and did not matter to it.
+// the context c: every growth open there, by its identity, was open when it was evaluated, and did
+// not matter to it.
 export function memoAllows(c: CtxCall, present: number): boolean {
   return !c.ctx || (c.present & ~present) === 0;
 }
 
-// GrowRec is a growth in progress: the leader's key, its position, cycle, bit and index, its current
+// noLevels is the levelCalls of a rule that the grammar calls at no level other than 0.
+const noLevels: readonly number[] = [];
+
+// maxGrowthBits is the number of growth identities of a cycle that have a bit in present sets, the
+// same on every backend.
+const maxGrowthBits = 31;
+
+// growIndex returns the number, in the cycle of the leader r, of the identity of its growth at the
+// binding level min: growBase for level 0 and growBase+1+i for levelCalls[i]. The insertion state
+// of a growth takes no number of its own: only a leader that inserts has growths that differ in it,
+// and then every rule of its cycle inserts, so a parse with insertion answers none of their calls
+// from the memo and keeps none of their results in a context (insertsRule).
+export function growIndex(r: Rule, min: number): number {
+  if (min === 0) {
+    return r.growBase;
+  }
+  const i = r.levelCalls.indexOf(min);
+  if (i < 0) {
+    throw new Error(`sxir: rule ${r.name} has no growth at binding level ${min}`);
+  }
+  return r.growBase + 1 + i;
+}
+
+// growBit returns the bit of the identity numbered idx in present sets, or 0 if it has none.
+export function growBit(idx: number): number {
+  return idx < maxGrowthBits ? 1 << idx : 0;
+}
+
+// GrowRec is a growth in progress: the leader's key, its position, cycle, bit and number of its
+// identity (growIndex), its current
 // seed and the seed's identity. The key holds ms, which reports a growth in a lookahead of the
 // missing-token mode, whose seeds are its own (Parser.missingSilent).
 interface GrowRec {
@@ -3752,8 +3785,8 @@ export class Parser {
   // calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x
   // stays if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes
   // its present set, to which the caller adds that of e's context. Both read no growing result, so
-  // each is the result of the call outside every context: neither calls a leader of either present
-  // set at the position, and the result holds in every context whose leaders are in their union.
+  // each is the result of the call outside every context: neither makes a call that a growth of either present
+  // set answers at the position, and the result holds in every context whose growths are in their union.
   // Every entry in the table answers a lookup: an edit removes those it does not keep.
   joinStored(x: MemoEntry, e: MemoEntry): MemoEntry {
     if (x === e) return e;
@@ -5294,8 +5327,8 @@ export class Parser {
     return -1;
   }
 
-  // presentOf returns the present set of the context gamma[gp:]: the bits of its leaders, or, if a
-  // leader has no bit, the negated number that intern gives its words of bits (presentWide), which
+  // presentOf returns the present set of the context gamma[gp:]: the bits of the identities of its
+  // growths, or, if one of them has no bit, the negated number that intern gives its words of bits (presentWide), which
   // no set of bits equals. A memo entry holds bits, so a result in such a context goes to the table
   // of the context even if it read no seed (ctxPop), and no entry answers a call there (memoAllows).
   presentOf(gp: number): number {
@@ -5311,7 +5344,7 @@ export class Parser {
   }
 
   // presentWide returns the identity of the present set of the context gamma[gp:]: its words of
-  // bits, by Rule.leaderIndex, interned and negated.
+  // bits, by the numbers of the identities of its growths (growIndex), interned and negated.
   presentWide(gp: number): number {
     const w: number[] = [];
     for (let i = gp; i < this.gamma.length; i++) {
@@ -5851,8 +5884,9 @@ export class Parser {
     const gi = this.gamma.length;
     const gp = this.gammaAt(start, r.cycle);
     const ms = this.missingSilent(r);
+    const gi0 = growIndex(r, min);
     const g: GrowState = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, exp: 0, run: [], pendID: 0, pendStep: null };
-    this.gamma.push({ rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: r.leaderBit, idx: r.leaderIndex, seed: newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start), id: failSeed });
+    this.gamma.push({ rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: growBit(gi0), idx: gi0, seed: newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start), id: failSeed });
     // A growth of a rule that inserts takes its steps outside a context: none of its results is kept
     // in one.
     if (gp < gi && !this.insertsRule(r)) {

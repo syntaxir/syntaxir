@@ -26,7 +26,7 @@ func TestContextPresentMemory(t *testing.T) {
 			t.Fatalf("leader %s in cycle %d, L in cycle %d", r.Name, r.Cycle, prog.ByName["L"].Cycle)
 		}
 		all = append(all, r)
-		if r.LeaderIndex < 31 {
+		if r.GrowBase < 31 {
 			narrow = append(narrow, r)
 		}
 	}

@@ -8,10 +8,10 @@ one position is evaluated once instead of once for each call.
 ## Design and Invariants
 
 The result of a call of a rule of a cycle is a function of the growths of its cycle in progress at its position, its
-context: the leaders that grow there and the seeds they have reached. A call records what its result depended on: the
+context: the growths there, each a leader at a binding level, and the seeds they have reached. A call records what its result depended on: the
 seeds it read, each by an identity that equal step results of a leader share; the outcome of each lookahead whose
-evaluation read a seed, in place of those seeds; and the leaders that grew at the position (the present set, one bit
-for each leader). A result that read no seed and observed no lookahead goes to the memo with its present set and
+evaluation read a seed, in place of those seeds; and the identities of the growths at the position (the present set: a
+growth is a leader at a binding level, and the first 31 identities of a cycle have a bit). A result that read no seed and observed no lookahead goes to the memo with its present set and
 answers any call whose context it includes. Any other result is kept in the table of its context, which lasts while the
 first growth there lasts, and answers a call in a context with the same present set where the seeds it read have the
 same identities and the lookaheads it observed have the same outcomes. A growth in a context memoizes its steps the same

@@ -63,7 +63,7 @@ func stepPositionRules(check func(p *Parser, n *valueimpl.Node), numEvals *int) 
 	}
 	a.Body = alt(b, "+")
 	b.Body = alt(a, "-")
-	numberLeaders([]*Rule{a, b})
+	numberGrowths([]*Rule{a, b})
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
 	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		v, ok := p.Call(a, 0)

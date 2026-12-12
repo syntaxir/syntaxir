@@ -2570,6 +2570,7 @@ type ruleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 var rulesSpec = [...]ruleSpec{
@@ -3005,30 +3006,31 @@ var rulesStrs = [...][]string{
 }
 
 var rulesExtras = [...]ruleExtra{
-	{96, "", "Top", "", 0},
-	{97, "", "Bottom", "", 0},
-	{98, "", "BeginInput", "", 0},
-	{99, "", "BeginLine", "", 0},
-	{100, "", "EndInput", "", 0},
-	{101, "", "EndLine", "", 0},
-	{102, "", "Any", "", 0},
-	{103, "", "Cut", "", 0},
-	{111, "", "Int", "", 0},
-	{125, "", "Int", "", 0},
-	{127, "", "", "", 196},
-	{145, "", "DefaultAction", "", 0},
-	{159, "", "Ident", "", 0},
-	{171, "", "Int", "", 0},
-	{172, "", "True", "", 0},
-	{173, "", "False", "", 0},
-	{174, "", "Nil", "", 0},
-	{175, "", "CaptureRef", "", 0},
-	{177, "", "VarRef", "", 0},
-	{178, "", "VarRef", "", 0},
-	{199, "", "Ident", "", 0},
-	{203, "", "String", "", 0},
-	{206, "", "String", "", 0},
-	{209, "", "Char", "", 0},
+	{67, "", "", "", 0, []int32{2}},
+	{96, "", "Top", "", 0, nil},
+	{97, "", "Bottom", "", 0, nil},
+	{98, "", "BeginInput", "", 0, nil},
+	{99, "", "BeginLine", "", 0, nil},
+	{100, "", "EndInput", "", 0, nil},
+	{101, "", "EndLine", "", 0, nil},
+	{102, "", "Any", "", 0, nil},
+	{103, "", "Cut", "", 0, nil},
+	{111, "", "Int", "", 0, nil},
+	{125, "", "Int", "", 0, nil},
+	{127, "", "", "", 196, nil},
+	{145, "", "DefaultAction", "", 0, nil},
+	{159, "", "Ident", "", 0, nil},
+	{171, "", "Int", "", 0, nil},
+	{172, "", "True", "", 0, nil},
+	{173, "", "False", "", 0, nil},
+	{174, "", "Nil", "", 0, nil},
+	{175, "", "CaptureRef", "", 0, nil},
+	{177, "", "VarRef", "", 0, nil},
+	{178, "", "VarRef", "", 0, nil},
+	{199, "", "Ident", "", 0, nil},
+	{203, "", "String", "", 0, nil},
+	{206, "", "String", "", 0, nil},
+	{209, "", "Char", "", 0, nil},
 }
 
 var sxirStructs = [][]string{
@@ -28734,4 +28736,4 @@ fail:
 
 const _ = types.SXIRSchema_ff4ca313f402d7c0
 
-const _ = rt.Protocol53
+const _ = rt.Protocol60

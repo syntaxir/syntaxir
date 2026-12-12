@@ -70,10 +70,11 @@ inside it before, as a lookahead does.`,
 	return m
 }
 
-// CtxConfig returns the rules of the cases: a cycle of two leaders and a rule that is not one, a rule
-// of no cycle, a second cycle, and a cycle of more leaders than a word of bits of present sets holds.
+// CtxConfig returns the rules of the cases: a cycle of two leaders, the first of which the grammar
+// also calls at the binding level ctxLevel, and a rule that is not one, a rule of no cycle, a second
+// cycle, and a cycle of more leaders than a word of bits of present sets holds.
 func CtxConfig() ref.Config {
-	rules := []ref.CtxRule{{Cycle: 1, Leader: true}, {Cycle: 1, Leader: true}, {Cycle: 1}, {}, {Cycle: 2, Leader: true}, {Cycle: 2}}
+	rules := []ref.CtxRule{{Cycle: 1, Leader: true, LevelCalls: []int64{ctxLevel}}, {Cycle: 1, Leader: true}, {Cycle: 1}, {}, {Cycle: 2, Leader: true}, {Cycle: 2}}
 	for range 33 {
 		rules = append(rules, ref.CtxRule{Cycle: 3, Leader: true})
 	}
@@ -97,6 +98,9 @@ const (
 	ctxEdgeLead = 37
 	ctxWideLead = 38
 	ctxWide     = 39
+	// ctxLevel is the binding level other than 0 at which the grammar calls ctxLeaderA: its growths
+	// at levels 0 and ctxLevel have identities of their own.
+	ctxLevel = 2
 )
 
 // CtxCases returns the handwritten conformance cases of the dependency memo, in one module.
@@ -221,6 +225,36 @@ func CtxCases() []Case {
 		b.Do("memo.setPresent", e2, c4)
 		b.Do("ctx.done", c4)
 		b.Assert(code.C("ctx.allows", c4, e2), "is reused there")
+	})
+	// The present set names growths by their identities, which tell the growths of one leader at two
+	// binding levels apart: a result stored while the leader grew at one level answers no call where
+	// it grows at the other too, whose seed an evaluation of the call could read.
+	add("ctx_present_level", func(b *code.Builder) {
+		grow(b, ctxLeaderA, 0, true, 3, 7)
+		c, _ := enter(b, "c", ctxMember)
+		b.Do("ctx.push", c)
+		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "a result that read no seed goes to the memo")
+		e := b.Let("e", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(0)), t, i(1), f, noValue, noErrs, f))
+		b.Do("memo.setPresent", e, c)
+		b.Do("ctx.done", c)
+		grow(b, ctxLeaderA, ctxLevel, false, 0, 1)
+		c2, _ := enter(b, "c2", ctxMember)
+		b.Assert(code.Not(code.C("ctx.allows", c2, e)), "not where the leader grows at another level too")
+		b.Do("ctx.push", c2)
+		b.Assert(eq(code.C("ctx.pop", c2), code.C("ctx.storeMemo")), "a result in the context of both growths")
+		e2 := b.Let("e2", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(1)), t, i(1), f, noValue, noErrs, f))
+		b.Do("memo.setPresent", e2, c2)
+		b.Do("ctx.done", c2)
+		b.Assert(code.C("ctx.allows", c2, e2), "is reused there")
+		b.Do(ref.CtxUngrowOp)
+		b.Do(ref.CtxUngrowOp)
+		grow(b, ctxLeaderA, ctxLevel, true, 2, 9)
+		c3, _ := enter(b, "c3", ctxMember)
+		b.Assert(code.Not(code.C("ctx.allows", c3, e)), "nor where it grows at the other level alone")
+		b.Assert(code.C("ctx.allows", c3, e2), "but the entry stored with both answers it")
+		grow(b, ctxLeaderB, 0, false, 0, 1)
+		c4, _ := enter(b, "c4", ctxMember)
+		b.Assert(code.Not(code.C("ctx.allows", c4, e2)), "and no context with another leader")
 	})
 	// A lookup that hits a kept result inside another call replays the dependencies of that result into the
 	// call: the call read the seed through it, so its own result goes to the context, not to the memo.
@@ -778,6 +812,14 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 			return ls
 		}()
 		ids := func() int64 { return 1 + rng.Int64N(3) }
+		// level is the binding level of a growth of the leader r: ctxLeaderA grows at ctxLevel too, a
+		// growth of an identity of its own.
+		level := func(r int64) int64 {
+			if r == ctxLeaderA && rng.IntN(3) == 0 {
+				return ctxLevel
+			}
+			return 0
+		}
 		pos := func() int64 {
 			if rng.IntN(5) == 0 {
 				return 1
@@ -890,8 +932,8 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 					setReg(exec.Pos, pos())
 					r := leaders[rng.IntN(len(leaders))]
 					ra, rx := ruleArg(r)
-					ok, end, id := rng.IntN(2) == 0, regs[exec.Pos].(int64)+rng.Int64N(3), ids()
-					if _, _, allowed := call(ref.CtxGrowOp, []any{ra, int64(0), ok, end, id}, rx, code.Int(0), code.BoolC(ok), code.Int(end), code.Int(id)); !allowed {
+					ok, end, id, min := rng.IntN(2) == 0, regs[exec.Pos].(int64)+rng.Int64N(3), ids(), level(r)
+					if _, _, allowed := call(ref.CtxGrowOp, []any{ra, min, ok, end, id}, rx, code.Int(min), code.BoolC(ok), code.Int(end), code.Int(id)); !allowed {
 						continue
 					}
 					outer := growPos
@@ -911,7 +953,8 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 					leader := leaders[rng.IntN(len(leaders))]
 					ra, rx := ruleArg(leader)
 					mark, markx, _ := call("rec.mark", nil)
-					gs, gx, allowed := call("grow.begin", []any{ra, int64(0)}, rx, code.Int(0))
+					min := level(leader)
+					gs, gx, allowed := call("grow.begin", []any{ra, min}, rx, code.Int(min))
 					if !allowed {
 						continue
 					}

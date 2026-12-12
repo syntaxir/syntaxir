@@ -80,6 +80,7 @@ func (w *Encoder) WriteModule(m *Module) {
 		w.Bool(r.Leader)
 		w.Bool(r.Member)
 		w.Int(r.Cycle)
+		w.ints(r.LevelCalls)
 		w.Bool(r.PositionDependent)
 		w.Int(r.OperatorsRule)
 		w.Bool(r.ValueFreeTwin)
@@ -473,6 +474,15 @@ func (r *Decoder) ints() []int {
 	return xs
 }
 
+// optInts reads a list of signed integers as ints does, and returns nil for an empty one, as the
+// fields that are nil for most rules hold it.
+func (r *Decoder) optInts() []int {
+	if xs := r.ints(); len(xs) > 0 {
+		return xs
+	}
+	return nil
+}
+
 func (r *Decoder) line() LineInfo {
 	l := LineInfo{Scope: r.ints(), Action: int(r.int32())}
 	if l.Flow = r.flow(); r.Err == nil {
@@ -538,7 +548,7 @@ func (r *Decoder) ReadModule() *Module {
 		ri := RuleInfo{
 			Name: int(r.int32()), Scope: r.ints(), Action: int(r.int32()),
 			NodeType: int(r.int32()),
-			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(), Step: r.Bool(),
+			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), LevelCalls: r.optInts(), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(), Step: r.Bool(),
 		}
 		if r.Bool() && r.Err == nil {
 			if x, ok := r.flowImm(FlowImmShape).(FlowShapeOf); ok {
@@ -989,8 +999,17 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 			fail("variable %q is not declared", m.Strings[i])
 		}
 	}
+	cycleMissing := map[int]bool{}
 	for i, r := range m.Rules {
 		str(r.Name)
+		if r.Cycle != 0 {
+			if mi, ok := cycleMissing[r.Cycle]; err == nil && ok && mi != r.Missing {
+				// The rules of a cycle call each other, so all of them reach #missing or none
+				// does: present sets carry no insertion state (spec/bytecode/README.md, the rule table).
+				fail("rule %s differs from the other rules of cycle %d in reaching #missing", m.Strings[r.Name], r.Cycle)
+			}
+			cycleMissing[r.Cycle] = r.Missing
+		}
 		// A rule runs its Flow body, or else the expression of its Operators Rule.
 		if err == nil && m.Flows[i] == nil && r.OperatorsRule < 0 {
 			fail("rule %s has no body", m.Strings[r.Name])
@@ -1003,6 +1022,12 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 		}
 		opt("string", r.Where, len(m.Strings))
 		opt("operatorsRule", r.OperatorsRule, len(m.OperatorsRules))
+		for j, l := range r.LevelCalls {
+			if err == nil && (r.OperatorsRule < 0 || l <= 0 || j > 0 && l <= r.LevelCalls[j-1]) {
+				// Only a rule with an Operators Rule has levels to name.
+				fail("rule %s has invalid level calls %v", m.Strings[r.Name], r.LevelCalls)
+			}
+		}
 		if err == nil && r.Plain && (r.Leader || r.Memo && !r.Transient || len(r.Scope) > 0) {
 			// A plain call skips the memo and the capture frame, which such a rule needs.
 			fail("rule %s is plain but is a leader, memoized or has captures", m.Strings[r.Name])
@@ -1297,6 +1322,10 @@ func validateFlowImm(m *Module, slots int, k FlowImm, v any) error {
 		}
 		if x.Level < 0 {
 			return fmt.Errorf("invalid binding level %d", x.Level)
+		}
+		if x.Level != 0 && !slices.Contains(m.Rules[x.Rule].LevelCalls, x.Level) {
+			// The binding level numbers the identity of a growth of the rule (RuleInfo.LevelCalls).
+			return fmt.Errorf("call of rule %d at level %d, which is not among its level calls", x.Rule, x.Level)
 		}
 		if x.Left && (x.Level != 0 || !m.Rules[x.Rule].Leader) {
 			return fmt.Errorf("left call of rule %d at level %d, which is not a leader at level 0", x.Rule, x.Level)

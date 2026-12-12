@@ -706,6 +706,7 @@ type RuleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 // NewRules builds the rule table of the specs, with the string lists their Scope and Vars index and
@@ -727,6 +728,7 @@ func NewRules[S ~struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }](specs []S, strs [][]string, extras []E) []*Rule {
 	table := make([]Rule, len(specs))
 	rules := make([]*Rule, len(specs))
@@ -746,7 +748,7 @@ func NewRules[S ~struct {
 	for _, extra := range extras {
 		e := RuleExtra(extra)
 		r := rules[e.Id]
-		r.Where, r.NodeType, r.OpNodeType, r.Cycle = e.Where, e.NodeType, e.OpNodeType, e.Cycle
+		r.Where, r.NodeType, r.OpNodeType, r.Cycle, r.LevelCalls = e.Where, e.NodeType, e.OpNodeType, e.Cycle, e.LevelCalls
 	}
 	return rules
 }

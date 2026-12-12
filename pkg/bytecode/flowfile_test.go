@@ -139,16 +139,18 @@ func flowModule() *bytecode.Module {
 	return &bytecode.Module{
 		Strings: []string{"a", "b", "[a-z]"},
 		Classes: []bytecode.Class{{Ranges: []rune{'a', 'z'}, Expectation: 2}},
+		// Rule 0 has an Operators Rule, so that the body of rule 1 may call it at binding levels.
 		Rules: []bytecode.RuleInfo{
-			{Name: 0, Action: -1, NodeType: -1, OperatorsRule: -1, Where: -1},
+			{Name: 0, Action: -1, NodeType: -1, OperatorsRule: 0, Where: -1, LevelCalls: []int{1, 2, 3}},
 			{Name: 1, Action: -1, NodeType: -1, OperatorsRule: -1, Where: -1, Scope: []int{0}},
 		},
-		Scopes:  [][]int{{0, 1}},
-		RunKeys: []bytecode.RunKeyInfo{{Site: 1}},
-		Starts:  []int{0},
-		Actions: []bytecode.Action{{}},
-		Vars:    []bytecode.VarInfo{{Str: -1}},
-		Flows:   map[int]*bytecode.Flow{0: matchNothing(), 1: f},
+		OperatorsRules: []bytecode.OperatorsRuleInfo{{}},
+		Scopes:         [][]int{{0, 1}},
+		RunKeys:        []bytecode.RunKeyInfo{{Site: 1}},
+		Starts:         []int{0},
+		Actions:        []bytecode.Action{{}},
+		Vars:           []bytecode.VarInfo{{Str: -1}},
+		Flows:          map[int]*bytecode.Flow{0: matchNothing(), 1: f},
 	}
 }
 

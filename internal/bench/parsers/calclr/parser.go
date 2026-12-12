@@ -270,6 +270,7 @@ type ruleExtra struct {
 	NodeType   string
 	OpNodeType string
 	Cycle      int32
+	LevelCalls []int32
 }
 
 var rulesSpec = [...]ruleSpec{
@@ -298,11 +299,11 @@ var rulesStrs = [...][]string{
 }
 
 var rulesExtras = [...]ruleExtra{
-	{1, "", "", "", 10},
-	{2, "", "", "", 10},
-	{3, "", "", "", 9},
-	{4, "", "", "", 9},
-	{11, "", "Number", "", 0},
+	{1, "", "", "", 10, nil},
+	{2, "", "", "", 10, nil},
+	{3, "", "", "", 9, nil},
+	{4, "", "", "", 9, nil},
+	{11, "", "Number", "", 0, nil},
 }
 
 var sxirStructs = [][]string{
@@ -335,10 +336,10 @@ var recRulesStrs = [...][]string{
 }
 
 var recRulesExtras = [...]ruleExtra{
-	{1, "", "", "", 10},
-	{2, "", "", "", 10},
-	{3, "", "", "", 9},
-	{4, "", "", "", 9},
+	{1, "", "", "", 10, nil},
+	{2, "", "", "", 10, nil},
+	{3, "", "", "", 9, nil},
+	{4, "", "", "", 9, nil},
 }
 
 func init() {
@@ -2394,4 +2395,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_0fda6438ed7aedd2
 
-const _ = rt.Protocol53
+const _ = rt.Protocol60

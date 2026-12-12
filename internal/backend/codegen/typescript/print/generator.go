@@ -39,10 +39,10 @@ const tsLibMarker = "// --- Library ---\n"
 // the Go library. opts.Package is not used. opts.Types adds declarations and Node-to-value
 // conversion entry points.
 
-// maxLeaderBits is the number of leaders of each left-recursion cycle that have a bit in the present
-// sets of the library's dependency memo (Rule.leaderBit), as in the Go library. The sign bit stays
-// clear: a negative present set is the identity of a larger one (Parser.presentOf).
-const maxLeaderBits = 31
+// maxGrowthBits is the number of growth identities of each left-recursion cycle that have a bit in
+// the present sets of the library's dependency memo (growBit), as in the Go library. The sign bit
+// stays clear: a negative present set is the identity of a larger one (Parser.presentOf).
+const maxGrowthBits = rprogram.MaxGrowthBits
 
 // Hooks change how print-ts prints, for tests only: a test sets them on its target
 // (driver.Target.TSHooks), and production leaves them nil.
@@ -600,7 +600,6 @@ func (g *Generator) rules() {
 	}
 	// Each rule is a constant, which the generated code refers to.
 	var vars []string
-	leaders := map[int]int{}
 	for _, r := range all {
 		if !g.tableRow(r) {
 			continue
@@ -635,16 +634,18 @@ func (g *Generator) rules() {
 		if r.Cycle != 0 {
 			fmt.Fprintf(init, "%s.cycle = %d;\n", g.ruleVar(r), r.Cycle)
 			if r.Leader {
-				// The leaders of each cycle are numbered, and the first maxLeaderBits have a bit in
-				// present sets.
-				k := leaders[r.Cycle]
-				if k > 0 {
-					fmt.Fprintf(init, "%s.leaderIndex = %d;\n", g.ruleVar(r), k)
+				// The identities of the growths of each cycle are numbered (program.NumberGrowths),
+				// and the first maxGrowthBits have a bit in present sets (growBit in the library).
+				if r.GrowBase > 0 {
+					fmt.Fprintf(init, "%s.growBase = %d;\n", g.ruleVar(r), r.GrowBase)
 				}
-				if k < maxLeaderBits {
-					fmt.Fprintf(init, "%s.leaderBit = %d;\n", g.ruleVar(r), 1<<k)
+				if len(r.LevelCalls) > 0 {
+					ls := make([]string, len(r.LevelCalls))
+					for i, l := range r.LevelCalls {
+						ls[i] = strconv.Itoa(l)
+					}
+					fmt.Fprintf(init, "%s.levelCalls = [%s];\n", g.ruleVar(r), strings.Join(ls, ", "))
 				}
-				leaders[r.Cycle]++
 			}
 		}
 		if w := r.WhereName(); w != r.Name {

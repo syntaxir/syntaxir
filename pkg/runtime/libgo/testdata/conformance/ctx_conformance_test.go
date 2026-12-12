@@ -53,11 +53,15 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 	// growth of a case keeps the records, and with them those seeds, where they are.
 	m.p.gamma = make([]growRec, 0, 64)
 	for i, cr := range cfg.CtxRules {
-		m.ctxRules = append(m.ctxRules, &Rule{Id: i, Cycle: int32(cr.Cycle), Leader: cr.Leader})
+		r := &Rule{Id: i, Cycle: int32(cr.Cycle), Leader: cr.Leader}
+		for _, l := range cr.LevelCalls {
+			r.LevelCalls = append(r.LevelCalls, int32(l))
+		}
+		m.ctxRules = append(m.ctxRules, r)
 	}
-	numberLeaders(m.ctxRules)
-	if maxLeaderBits != ref.CtxLeaderBits {
-		panic("library binding: the model gives a bit to another number of leaders")
+	numberGrowths(m.ctxRules)
+	if maxGrowthBits != ref.CtxGrowthBits {
+		panic("library binding: the model gives a bit to another number of growth identities")
 	}
 	methods := confCtxBindings(m.p)
 	methods["grow.end"] = m.growEnd
@@ -142,7 +146,7 @@ func (m *ctxMachine) testOp(name string, args []any) {
 	case ref.CtxGrowOp:
 		r := args[0].(*Rule)
 		p.gamma = append(p.gamma, growRec{rule: int32(r.Id), min: int32(args[1].(int64)), pos: p.Pos, cycle: r.Cycle,
-			idx: r.leaderIndex, seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64))})
+			idx: r.growIndex(int(args[1].(int64))), seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64))})
 	case ref.CtxReseedOp:
 		g := &p.gamma[len(p.gamma)-1]
 		g.seed, g.id = seed(args[0].(bool), args[1].(int64)), uint64(args[2].(int64))
