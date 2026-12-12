@@ -1189,8 +1189,10 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			if g.Observability {
 				name = g.traceCallWrapper(r, name, false)
 			}
+			// A Document's call counts its unit in DocumentCall; any other call counts it here, as the
+			// plain method of a parser without Documents does.
 			ds := g.ruleFunc("ds", r.ID)
-			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n return %[4]s(p)\n}\n", name, g.Table, r.ID, ds)
+			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n%s return %[4]s(p)\n}\n", name, g.Table, r.ID, ds, g.callUnit(" p", r))
 			plain(ds, false)
 			return
 		}
