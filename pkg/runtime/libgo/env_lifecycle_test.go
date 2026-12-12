@@ -1,8 +1,10 @@
 package libgo
 
 import (
+	"bufio"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"unsafe"
 )
@@ -177,5 +179,31 @@ func TestRebindAllocationsGrowLogarithmically(t *testing.T) {
 				t.Errorf("memory count %d after 1000 rebinds; the chunks taken hold %d bytes", p.memUsed, want)
 			}
 		})
+	}
+}
+
+// A batch parse counts the environment in use with the chunks that hold it; a stream, which lets go
+// of those chunks at its commits, counts it apart.
+func TestHeldBytesCountEnvironmentOnlyInStreams(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		p := testParser(17)
+		if stream {
+			p.Stream = &streamInput{reader: bufio.NewReader(strings.NewReader(""))}
+		}
+		for i := range 100 {
+			p.bind(3, i%2 == 0)
+		}
+		with := p.heldBytes()
+		env := p.Env
+		p.Env = nil
+		without := p.heldBytes()
+		p.Env = env
+		want := uint64(0)
+		if stream {
+			want = uint64(p.envDepth+1) * envNodeBytes
+		}
+		if with-without != want {
+			t.Errorf("stream %v: the environment in use adds %d bytes, want %d", stream, with-without, want)
+		}
 	}
 }

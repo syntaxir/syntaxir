@@ -35,8 +35,8 @@ chunks of the parse, one for each type: the errors, the strings of their lists, 
 values and the missing values. The first value of each chunk is allocated on its own, at its size, so a parse that fails
 with one error takes no chunk for it; later chunks grow by doubling and then with the values before them, as the typed
 value chunks do. The text of an error is built without formatting, with the same content as the error's `Error()`. The
-chunks are never reused, since the errors and the values made from them belong to the result, and a retained error keeps
-at most its chunk. A stream and a Document allocate each error on its own: a stream drops the errors it reported at its
+chunks are never reused, since the errors and the values made from them belong to the result. A retained error keeps at
+most its chunk and the chunks of the strings and the text that it points into. A stream and a Document allocate each error on its own: a stream drops the errors it reported at its
 commits and a Document keeps errors in its memo across parses, so a chunk would keep more than they count.
 
 **Memory.** The `Memory` count counts an arena by the chunks in use and the large slices the parse took, by the

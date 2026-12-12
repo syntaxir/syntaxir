@@ -16,7 +16,8 @@ import (
 // the chunks of typed values do, and each refill adds its bytes to the memory count (Parser.memUsed).
 // The first value of each chunk is allocated on its own, at its size, so that a parse that fails with
 // one error takes no chunk for it. The chunks are never reused: the errors and the values made from
-// them belong to the parse's results, and a retained one keeps at most its chunk.
+// them belong to the parse's results, and a retained one keeps at most its chunk and the chunks of
+// the strings and the text it points into.
 //
 // Only a batch parse takes its errors from the chunks: a stream reports and drops its errors at its
 // commits and keeps a bounded tail of them, and a Document keeps errors in its memo across parses; both
