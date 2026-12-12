@@ -338,6 +338,71 @@ var documentMutants = []struct {
 	{"value not moved", "if (e.shift === 0) return true;", "return true;", 1},
 }
 
+// TestTSDocumentEarlierTreesKeepPositions checks that no parse of a Document changes a tree that an
+// earlier parse returned (Parsing in spec/runtime/documents.md): after an edit that changes the length
+// before reused results, the tree of the parse before it reads as it did, whether the parse after the
+// edit completes or a compute limit stops it at any of its units, and the parse after a stopped one
+// returns what a new Document of the text returns. As a negative control, a library that moves the
+// nodes of a reused value in place must fail.
+func TestTSDocumentEarlierTreesKeepPositions(t *testing.T) {
+	g, err := parseTest(`rule main = line* $$
+rule line = x:word ws "=" ws e:expr "\n"
+rule expr = expr "+" term / term
+rule term = [0-9]+ #atomic / "(" expr ")"
+rule word = [a-z]+ #atomic
+rule ws = " "*`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `import { createDocument, marshal } from "./parser.ts";
+const text = "ab = 1+(2+3)\n".repeat(20);
+const first = () => {
+  const d = createDocument(text).document;
+  const r = d.parse();
+  if (r.error !== null) throw r.error;
+  if (d.edit(13, 13, "zz = 9\n") !== null) throw new Error("edit failed");
+  return [d, r.node, marshal(r.node)];
+};
+const want = marshal(createDocument(text.slice(0, 13) + "zz = 9\n" + text.slice(13)).document.parse().node);
+const [d, t1, before] = first();
+const after = d.parse();
+console.log("complete", marshal(after.node) === want, d.stats().reused > 0, marshal(t1) === before);
+let stopped = 0, kept = 0, fresh = 0;
+for (let limit = 1; ; limit++) {
+  const [d, t1, before] = first();
+  if (d.parse({ limits: { compute: limit } }).error === null) break;
+  stopped++;
+  if (marshal(t1) === before) kept++;
+  const r = d.parse();
+  if (r.error === null && marshal(r.node) === want && marshal(t1) === before) fresh++;
+}
+console.log("stopped", stopped > 0, stopped === kept, stopped === fresh);
+`
+	want := "complete true true true\nstopped true true true\n"
+	run := func(mutate func(string) string) string {
+		return codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Document: true}, func(g *ast.Grammar, opts common.GenOptions) ([]byte, error) {
+			code, err := codegentest.GenerateTSBundle(g, opts)
+			if err != nil || mutate == nil {
+				return code, err
+			}
+			return []byte(mutate(string(code))), nil
+		})
+	}
+	if got := run(nil); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	const old = "const c: Node = Object.assign(Object.create(Object.getPrototypeOf(k)), k);"
+	got := run(func(src string) string {
+		if strings.Count(src, old) != 1 {
+			t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, old), old)
+		}
+		return strings.ReplaceAll(src, old, "const c: Node = k;")
+	})
+	if got == want {
+		t.Error("the library that moves the nodes of a reused value in place passes")
+	}
+}
+
 // TestTSDocumentReuseRecordsExamined checks that a result reused inside a rule that is evaluated
 // again adds what it examined to that rule's result: w looks past its end, p ends with w, and after
 // p is evaluated again with w reused, an edit that w looked at must make p evaluated again. As a

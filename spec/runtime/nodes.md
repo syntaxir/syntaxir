@@ -117,7 +117,7 @@ func (n Node) WriteJSON(w io.Writer) error
 | `n.Type()` | The name of the struct type of the node. For other nodes it is the [name of its kind](../language/types.md#node-type-names): `string`, `tuple`, `list`, `error` or `missing` |
 | `n.Rule()` | The rule name with source information, or the empty string |
 | `n.IsTerminal()` | True for a string node and for an error value from `#recover`; false for nil |
-| `n.Clone()` | A deep copy; subtrees shared within the tree stay shared in the copy, and so do the element lists that several nodes hold and the lists of nodes and values in fields that several places hold, cycles included. A `Document` moves the nodes that it reuses after an edit, which changes trees that its earlier parses returned; a clone keeps a tree as it was. A clone resolves every range and keeps sharing by identity |
+| `n.Clone()` | A deep copy; subtrees shared within the tree stay shared in the copy, and so do the element lists that several nodes hold and the lists of nodes and values in fields that several places hold, cycles included. A tree that a `Document` returned shares nodes with the Document and with its later results, though no later parse changes them; a clone shares nothing with them. A clone resolves every range and keeps sharing by identity |
 
 `Start` and `End` delimit the input that the node covers as a half-open range in the
 position unit of the parse. The text of a node that is not a string node is obtained by

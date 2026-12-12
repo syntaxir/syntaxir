@@ -40,8 +40,8 @@ publication without that owner, such as the conversion of a value that the libra
 on its own. The library has no chunks of match cells of its own.
 
 **Typed Documents.** A Document parse does not take a pooled parser, so the cells that its memo entries hold live as
-long as those entries. When an edit moves a reused value, the move copies the cells and the published nodes it reaches,
-each once per parse through a map of its own. A moved cell links to the moved copy of its published node, and a
+long as those entries. When an edit moves a reused value, `ParseValue` copies the cells and the published nodes it reaches,
+each once per parse through a map of its own, and leaves the stored ones unchanged. A moved cell links to the moved copy of its published node, and a
 published node reached from a moved struct is the same moved node, so a node shared by a struct and a memo entry stays
 one node after the move.
 

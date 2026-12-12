@@ -14999,8 +14999,8 @@ take one unit for each byte, error and string. So the capture comes to at most
 a constant times $N + V + D$. No lemma bounds $V$ by the counted units: the
 graph includes the values that the Document reused.
 
-A node counts in $W$ whichever text it was built for, and whether or not a call
-of the parse reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of
+A memo entry or a run record counts in $W$ whichever text it was built for, and
+whether or not a call of the parse reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of
 [Open Steps](#open-steps). A chain has at most $E + 1$ entries under one key
 of a rule that a parse from scratch memoizes too ([Setting](#setting)), so $Q$ is
 at most $E + 1$ times the number of such keys at its position, plus the entries
