@@ -724,7 +724,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		for range units {
 			m.p.unitsSized(1)
 		}
-		m.p.Env = m.p.Env.set(slot, m.p.envDepth, args[1])
+		m.p.Env = m.p.Env.set(m.p, slot, m.p.envDepth, args[1])
 	}
 	envValues := func(m *rtMachine, vals []any) []any {
 		m.env.nextKey--
