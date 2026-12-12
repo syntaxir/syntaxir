@@ -60,6 +60,8 @@ type Params struct {
 	SettledLimit bool
 	// GrowthInPlace reuses the records and states of left-recursion growths (ts-growth-in-place).
 	GrowthInPlace bool
+	// LazyFields makes the records of the fields of a node on the first read of fields (ts-lazy-fields).
+	LazyFields bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (BodyTarget.Control, Target.Control).
 	Control *cancel.Control
@@ -72,7 +74,7 @@ type Params struct {
 func Print(p *Parser, params Params, tables *execdata.Tables, given bool, hooks *Hooks) (result.Output, error) {
 	live := liveOf(tables.Plan)
 	tsg := newGenerator(p.Prog, p.Opts, live)
-	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.sharedEmptyFields, tsg.frameReuse, tsg.popShrinks, tsg.deepCalls, tsg.ownedConversion, tsg.packedFailures, tsg.settledLimit, tsg.growthInPlace, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, params.SharedEmptyFields, params.FrameReuse, params.PopShrinks, params.DeepCalls, params.OwnedConversion, params.PackedFailures, params.SettledLimit, params.GrowthInPlace, tables, params.Control
+	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.sharedEmptyFields, tsg.frameReuse, tsg.popShrinks, tsg.deepCalls, tsg.ownedConversion, tsg.packedFailures, tsg.settledLimit, tsg.growthInPlace, tsg.lazyFields, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, params.SharedEmptyFields, params.FrameReuse, params.PopShrinks, params.DeepCalls, params.OwnedConversion, params.PackedFailures, params.SettledLimit, params.GrowthInPlace, params.LazyFields, tables, params.Control
 	if err := tsg.generate(p); err != nil {
 		return nil, err
 	}

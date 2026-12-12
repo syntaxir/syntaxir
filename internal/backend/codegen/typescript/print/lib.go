@@ -39,6 +39,7 @@ const (
 	refTupleFailures                        // ts-packed-failures off
 	refCountedLimit                         // ts-settled-limit off
 	refAllocatedGrowths                     // ts-growth-in-place off
+	refEagerFields                          // ts-lazy-fields off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -53,7 +54,7 @@ var libSwitches = []struct {
 	every bool
 }{
 	{refBareLengths, "ts-guarded-lengths", "if (a.length > n) a.length = n;", "a.length = n;", false},
-	{refOwnFields, "ts-shared-empty-fields", "v.fields === noFields ? noFields : v.fields.slice()", "v.fields.slice()", false},
+	{refOwnFields, "ts-shared-empty-fields", "v.vals === noVals ? noVals : v.vals.slice()", "v.vals.slice()", false},
 	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
 	{refBigShrinks, "ts-pop-shrinks", "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n", "", false},
 	{refCopiedConversions, "ts-owned-conversion", "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n", "", false},
@@ -98,6 +99,16 @@ export type Action = (c: Actx) => [Value, Value];`, false},
     seed.from = this.fromNow();
     seed.ins = this.missingSeedOf(g.missing);
 `, `    rec.seed = newCtxResult(v, true, this.pos, false, errs, 0, noExp, this.examinedNow(), this.fromNow(), this.missingSeedOf(g.missing));
+`, false},
+	{refEagerFields, "ts-lazy-fields", `function keepFieldRecords(_n: Node): void {}
+`, `function keepFieldRecords(n: Node): void {
+  n.cache = fieldRecords(n);
+}
+`, false},
+	{refEagerFields, "ts-lazy-fields", `const fieldArrays = 1;
+const fieldRecordBytes = 0;
+`, `const fieldArrays = 2;
+const fieldRecordBytes = objectBytes(2);
 `, false},
 	{refTupleFailures, "ts-packed-failures", `      const v = action(this);
       if (v instanceof ActFailure) {
@@ -260,6 +271,7 @@ type LibSettings struct {
 	PackedFailures    bool // ts-packed-failures
 	SettledLimit      bool // ts-settled-limit
 	GrowthInPlace     bool // ts-growth-in-place
+	LazyFields        bool // ts-lazy-fields
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -291,6 +303,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.GrowthInPlace {
 		r |= refAllocatedGrowths
+	}
+	if !st.LazyFields {
+		r |= refEagerFields
 	}
 	return r
 }

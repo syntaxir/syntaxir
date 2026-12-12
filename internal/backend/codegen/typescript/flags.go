@@ -27,6 +27,8 @@ const (
 	// GrowthInPlace reuses the records and states of left-recursion growths and makes a context state only for a
 	// call in a context.
 	GrowthInPlace = "ts-growth-in-place"
+	// LazyFields makes the records of the fields of a node only when its fields are read.
+	LazyFields = "ts-lazy-fields"
 )
 
 func init() {
@@ -75,5 +77,9 @@ func init() {
 			Tradeoff:  "Fewer allocations per growth, per step of a growth and per call of a rule of a cycle, against the records and states of the deepest nesting of growths kept until the parse ends",
 			Mechanism: "G430", Record: 204, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture frames"}},
+		pass.Flag{Name: LazyFields, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript node keeps the values of its fields with a layout of their names shared by the nodes whose fields were set in the same order, and makes the records of its fields on the first read of fields instead of with each field it sets",
+			Tradeoff:  "No record per field set and no array of records per node, against records made, and kept, on the first read of fields of a node",
+			Mechanism: "G450", Record: 206, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"capture actions", "struct literals"}},
 	)
 }

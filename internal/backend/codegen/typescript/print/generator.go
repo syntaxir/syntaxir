@@ -432,6 +432,8 @@ type Generator struct {
 	settledLimit bool
 	// growthInPlace is the parameter GrowthInPlace of the printing (Params).
 	growthInPlace bool
+	// lazyFields is the parameter LazyFields of the printing (Params).
+	lazyFields bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -1005,6 +1007,9 @@ func (tsg *Generator) libRefs() libRef {
 	}
 	if !tsg.growthInPlace {
 		r |= refAllocatedGrowths
+	}
+	if !tsg.lazyFields {
+		r |= refEagerFields
 	}
 	return r
 }

@@ -27,14 +27,14 @@ func TestSharedEmptyFieldsTS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const shared, copied = "v.fields === noFields ? noFields : v.fields.slice()", "v.fields.slice(), v.terminal"
+	const shared, copied = "v.vals === noVals ? noVals : v.vals.slice()", "v.vals.slice(), v.terminal"
 	if !strings.Contains(string(on), shared) || strings.Contains(string(off), shared) {
 		t.Errorf("the shared form is in the library on: %v, off: %v", strings.Contains(string(on), shared), strings.Contains(string(off), shared))
 	}
 	if !strings.Contains(string(off), copied) {
 		t.Error("the library with the setting off does not copy the field list")
 	}
-	strip := func(b []byte) string { return strings.Replace(string(b), shared, "v.fields.slice()", 1) }
+	strip := func(b []byte) string { return strings.Replace(string(b), shared, "v.vals.slice()", 1) }
 	if strip(on) != string(off) {
 		t.Error("the setting changes more than the one text of retypeNode")
 	}
@@ -45,7 +45,7 @@ func TestSharedEmptyFieldsTS(t *testing.T) {
 // field list. The setting acts on the library being printed and changes nothing else in it.
 func TestSharedEmptyFieldsFullLibraryTS(t *testing.T) {
 	t.Parallel()
-	const shared = "v.fields === noFields ? noFields : v.fields.slice()"
+	const shared = "v.vals === noVals ? noVals : v.vals.slice()"
 	on := libOnlyText(t, common.GenOptions{})
 	off := libOnlyText(t, common.GenOptions{NoOpt: []string{"ts-shared-empty-fields"}})
 	if strings.Count(on, shared) != 1 {
@@ -54,7 +54,7 @@ func TestSharedEmptyFieldsFullLibraryTS(t *testing.T) {
 	if strings.Contains(off, shared) {
 		t.Error("off: the library keeps the shared form")
 	}
-	if on == off || strings.Replace(on, shared, "v.fields.slice()", 1) != off {
+	if on == off || strings.Replace(on, shared, "v.vals.slice()", 1) != off {
 		t.Error("the setting changes more than the one text of retypeNode")
 	}
 }
@@ -85,7 +85,7 @@ func TestSharedEmptyFieldsImportedLibraryTS(t *testing.T) {
 		if on[i].Path != off[i].Path || string(on[i].Content) != string(off[i].Content) {
 			t.Errorf("%s differs with the setting off: the parser of an imported library does not carry it", on[i].Path)
 		}
-		if strings.Contains(string(on[i].Content), "noFields ? noFields") {
+		if strings.Contains(string(on[i].Content), "noVals ? noVals") {
 			t.Errorf("%s carries the shared form of retypeNode, which belongs to the library", on[i].Path)
 		}
 	}

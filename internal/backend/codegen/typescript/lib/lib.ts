@@ -77,6 +77,56 @@ export const usedFeatures: number = allFeatures;
 export const noNodes: readonly (Node | null)[] = Object.freeze([]);
 export const noFields: readonly NodeField[] = Object.freeze([]);
 
+// FieldLayout is the names of the fields of nodes, in the order they were set: every node whose fields
+// were set in the same order shares one. A layout leads to the layouts of one more field (next, and the
+// one used last in lastName and last), so that setting a field finds the layout of the node without
+// making one. The layouts grow with the orders in which a parser sets fields, which its grammar bounds.
+interface FieldLayout {
+  readonly names: readonly string[];
+  lastName: string;
+  last: FieldLayout | null;
+  next: Map<string, FieldLayout> | null;
+}
+
+// noLayout is the layout of a node without fields, and noVals its values.
+const noLayout: FieldLayout = { names: Object.freeze([]), lastName: "", last: null, next: null };
+const noVals: Value[] = Object.freeze([]) as unknown as Value[];
+
+// sharedLayouts is the number of layouts that the maps of extendLayout hold, and maxSharedLayouts its
+// bound. The layouts of a grammar's nodes are few, but nodes that a program builds can have any names:
+// past the bound, a new extension is shared only through the last extension of the layout it extends,
+// so that the module holds a bounded number of layouts however many shapes it sees.
+let sharedLayouts = 0;
+const maxSharedLayouts = 4096;
+
+// extendLayout returns the layout of the fields of l followed by the field name, which l does not have.
+// Nodes share layouts: they are never changed after they are made, and no reader compares them by
+// identity.
+function extendLayout(l: FieldLayout, name: string): FieldLayout {
+  if (l.last !== null && l.lastName === name) {
+    return l.last;
+  }
+  let n = l.next === null ? undefined : l.next.get(name);
+  if (n === undefined) {
+    n = { names: Object.freeze([...l.names, name]), lastName: "", last: null, next: null };
+    if (sharedLayouts < maxSharedLayouts) {
+      sharedLayouts++;
+      if (l.next === null) {
+        l.next = new Map();
+      }
+      l.next.set(name, n);
+    }
+  }
+  l.lastName = name;
+  l.last = n;
+  return n;
+}
+
+// The layouts of the tuple of an operator application without an action, by the kind of its operator.
+const prefixLayout = extendLayout(extendLayout(noLayout, "op"), "rhs");
+const postfixLayout = extendLayout(extendLayout(noLayout, "lhs"), "op");
+const infixLayout = extendLayout(postfixLayout, "rhs");
+
 /**
  * The JSON form of a value (Node.toJSON): an object for a node, an error value or a struct, an
  * array for a tuple or list value, and the carried value for any other value.
@@ -128,8 +178,12 @@ export class Node {
   text: string;
   /** The elements of a tuple or list. Omitted elements are null. */
   children: readonly (Node | null)[];
-  /** The struct fields and captures, in the order they were set. */
-  fields: readonly NodeField[];
+  /** @internal The names of the struct fields and captures, in the order they were set. */
+  layout: FieldLayout;
+  /** @internal The values of the fields, in the order of their names in layout. */
+  vals: Value[];
+  /** @internal The records of the fields that fields returned, or null before its first read. */
+  cache: NodeField[] | null = null;
   /** @internal The node was made in the rule body being evaluated, which may change it. */
   fresh: boolean;
   /** @internal The node is a terminal. */
@@ -161,19 +215,32 @@ export class Node {
     this.end = end;
     this.text = text;
     this.children = children;
-    this.fields = fields;
+    this.layout = noLayout;
+    this.vals = noVals;
     this.fresh = fresh;
     this.terminal = terminal;
+    for (let i = 0; i < fields.length; i++) {
+      setField(this, fields[i]!.name, fields[i]!.value);
+    }
+  }
+
+  /**
+   * The struct fields and captures, in the order they were set. The records are made on the first read
+   * and kept: every read returns the same array, which follows the fields that the parse still sets.
+   */
+  get fields(): readonly NodeField[] {
+    let c = this.cache;
+    if (c === null) {
+      c = fieldRecords(this);
+      this.cache = c;
+    }
+    return c;
   }
 
   /** Returns the value of the field name (null if there is none). */
   field(name: string): Value {
-    for (const f of this.fields) {
-      if (f.name === name) {
-        return f.value;
-      }
-    }
-    return null;
+    const i = fieldIndex(this, name);
+    return i < 0 ? null : this.vals[i]!;
   }
 
   /** Reports whether the node is a terminal. */
@@ -214,7 +281,7 @@ export class Node {
         if (this.rule !== "") {
           o.rule = this.rule;
         }
-        if (this.labeled && this.fields.length > 0) {
+        if (this.labeled && this.vals.length > 0) {
           const caps: { [name: string]: unknown } = Object.create(null);
           for (const c of captureLocations(this)) {
             caps[c.name] = c.side ? { value: typeof c.value === "bigint" ? Number(c.value) : c.value } : { path: c.path };
@@ -237,7 +304,7 @@ export class Node {
     }
     // Without a prototype, a field named __proto__ is a field like the others.
     const fs: { [name: string]: unknown } = Object.create(null);
-    for (const f of sortedFields(this.fields)) {
+    for (const f of sortedFields(fieldList(this))) {
       fs[f.name] = typeof f.value === "bigint" ? Number(f.value) : f.value;
     }
     return { type: this.type, start: this.start, end: this.end, fields: fs };
@@ -246,8 +313,9 @@ export class Node {
 
 // typedNode returns a new node of the named node type typ (type T = node[U]) with the content of a
 // string, tuple or list node of the shape base (shapeString, shapeTuple or shapeList).
-function typedNode(typ: string, start: number, end: number, text: string, children: readonly (Node | null)[], fields: readonly NodeField[], terminal: boolean, base: number): Node {
-  const n = new Node(typ, "", start, end, text, children, fields, false, terminal);
+function typedNode(typ: string, start: number, end: number, text: string, children: readonly (Node | null)[], layout: FieldLayout, vals: Value[], terminal: boolean, base: number): Node {
+  const n = new Node(typ, "", start, end, text, children, noFields, false, terminal);
+  setFields(n, layout, vals);
   n.base = base;
   return n;
 }
@@ -274,7 +342,7 @@ export function retypeNode(v: Node, typ: string): Node {
     return v;
   }
   // The node keeps what it holds now: the rule that made a fresh node may still change it.
-  const n = typedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.fields === noFields ? noFields : v.fields.slice(), v.terminal, nodeShape(v));
+  const n = typedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.layout, v.vals === noVals ? noVals : v.vals.slice(), v.terminal, nodeShape(v));
   n.labeled = v.labeled;
   return n;
 }
@@ -365,31 +433,86 @@ export function unboxValue(v: Value): Value {
 
 // lookupField returns the value of the field name of n, or undefined if n has none.
 export function lookupField(n: Node, name: string): Value | undefined {
-  for (const f of n.fields) {
-    if (f.name === name) {
-      return f.value;
+  const i = fieldIndex(n, name);
+  return i < 0 ? undefined : n.vals[i];
+}
+
+// fieldIndex returns the index of the field name among the fields of n, or -1 if n has none.
+export function fieldIndex(n: Node, name: string): number {
+  const names = n.layout.names;
+  for (let i = 0; i < names.length; i++) {
+    if (names[i] === name) {
+      return i;
     }
   }
-  return undefined;
+  return -1;
+}
+
+// fieldRecords returns new records of the fields of n, in the order they were set.
+function fieldRecords(n: Node): NodeField[] {
+  const names = n.layout.names, vals = n.vals;
+  const out: NodeField[] = new Array(vals.length);
+  for (let i = 0; i < vals.length; i++) {
+    out[i] = { name: names[i]!, value: vals[i]! };
+  }
+  return out;
+}
+
+// fieldList returns the records of the fields of n: those that fields returned, or new ones, which n does
+// not keep, for a reader of the library that does not change them.
+export function fieldList(n: Node): readonly NodeField[] {
+  return n.cache !== null ? n.cache : n.vals.length === 0 ? noFields : fieldRecords(n);
 }
 
 export function sortedFields(fs: readonly NodeField[]): NodeField[] {
   return fs.slice().sort((a, b) => compareStrings(a.name, b.name));
 }
 
+// setFields gives n, a new node without fields, the fields of layout with the values vals.
+function setFields(n: Node, layout: FieldLayout, vals: Value[]): void {
+  n.layout = layout;
+  n.vals = vals;
+  if (vals.length !== 0) {
+    keepFieldRecords(n);
+  }
+}
+
+// keepFieldRecords is called when the fields of n are set. The records of the fields are made when fields is
+// first read (ts-lazy-fields), so it does nothing; in the reference form it makes them now.
+function keepFieldRecords(_n: Node): void {}
+
+// fieldArrays is the number of arrays that hold the fields of a node, and fieldRecordBytes the size of what a
+// field holds besides its slots in them: the array of values alone, and no record, as the records are made when
+// they are read (ts-lazy-fields).
+const fieldArrays = 1;
+const fieldRecordBytes = 0;
+
+// fieldBytes is the size of the fields of a node with n fields.
+function fieldBytes(n: number): number {
+  return fieldArrays * arrayBytes(n) + n * fieldRecordBytes;
+}
+
 export function setField(n: Node, name: string, v: Value): void {
-  if (n.fields === noFields) {
-    n.fields = [{ name, value: v }];
+  const i = fieldIndex(n, name);
+  if (i >= 0) {
+    n.vals[i] = v;
+    if (n.cache !== null) {
+      n.cache[i]!.value = v;
+    }
     return;
   }
-  const fs = n.fields as NodeField[];
-  for (const f of fs) {
-    if (f.name === name) {
-      f.value = v;
-      return;
-    }
+  n.layout = extendLayout(n.layout, name);
+  if (n.vals === noVals) {
+    n.vals = [v];
+  } else {
+    n.vals.push(v);
   }
-  fs.push({ name, value: v });
+  // The records of the fields, once made, follow the fields set after.
+  if (n.cache !== null) {
+    n.cache.push({ name, value: v });
+  } else {
+    keepFieldRecords(n);
+  }
 }
 
 // CaptureLocation is where a capture of a node is: a path of tuple indexes into the node's value,
@@ -404,7 +527,7 @@ export interface CaptureLocation {
 // captureLocations returns the locations of the captures of the tuple node n, in name order.
 export function captureLocations(n: Node): CaptureLocation[] {
   const out: CaptureLocation[] = [];
-  for (const f of sortedFields(n.fields)) {
+  for (const f of sortedFields(fieldList(n))) {
     const v = f.value;
     if (!(v instanceof Node)) {
       if (v !== null) {
@@ -525,7 +648,7 @@ export function marshalValue(v: Value, out: (string | Pending)[]): void {
       if (v.rule !== "") {
         out.push(',"rule":' + quoteJSON(v.rule));
       }
-      if (v.labeled && v.fields.length > 0) {
+      if (v.labeled && v.vals.length > 0) {
         out.push(',"captures":{');
         captureLocations(v).forEach((c, i) => {
           out.push((i > 0 ? "," : "") + quoteJSON(c.name));
@@ -554,7 +677,7 @@ export function marshalValue(v: Value, out: (string | Pending)[]): void {
       return;
   }
   out.push('{"type":' + quoteJSON(v.type) + ',"start":' + v.start + ',"end":' + v.end + ',"fields":{');
-  sortedFields(v.fields).forEach((f, i) => {
+  sortedFields(fieldList(v)).forEach((f, i) => {
     out.push((i > 0 ? "," : "") + quoteJSON(f.name) + ":", new Pending(f.value));
   });
   out.push("}}");
@@ -711,7 +834,7 @@ export function sexpr(v: Value): string {
       continue;
     }
     if (sh === shapeStruct) {
-      const fields = sortedFields(n.fields);
+      const fields = sortedFields(fieldList(n));
       if (f.i === fields.length) {
         b.push(f.close);
         stack.pop();
@@ -3455,7 +3578,7 @@ export class Parser {
   // allocRetyped counts n when it is a copy that retypeNode made of the node v.
   allocRetyped(v: Value, n: Value): void {
     if (this.memControl !== null && n instanceof Node && n !== v && v instanceof Node) {
-      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + arrayBytes(v.fields.length));
+      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + arrayBytes(v.vals.length));
     }
   }
 
@@ -6287,7 +6410,7 @@ export class Parser {
     if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) || a.type !== b.type || a.rule !== b.rule || a.start !== b.start || a.end !== b.end ||
       a.text !== b.text || a.terminal !== b.terminal || a.labeled !== b.labeled || a.box !== null || b.box !== null ||
       a.base !== b.base ||
-      a.children.length !== b.children.length || a.fields.length !== b.fields.length) {
+      a.children.length !== b.children.length || a.vals.length !== b.vals.length) {
       return false;
     }
     for (let i = 0; i < a.children.length; i++) {
@@ -6295,12 +6418,11 @@ export class Parser {
         return false;
       }
     }
-    for (let i = 0; i < a.fields.length; i++) {
-      const fa = a.fields[i]!, fb = b.fields[i]!;
-      if (fa.name !== fb.name) {
+    for (let i = 0; i < a.vals.length; i++) {
+      if (a.layout.names[i] !== b.layout.names[i]) {
         return false;
       }
-      const va = fa.value, vb = fb.value;
+      const va = a.vals[i]!, vb = b.vals[i]!;
       if (va instanceof Node || vb instanceof Node) {
         if (!(va instanceof Node && vb instanceof Node) || !this.nodesEqual(va, vb, budget)) {
           return false;
@@ -7047,29 +7169,31 @@ export class Parser {
     // Without an action, the application is the node of the tuple (lhs, op, rhs) of the line's
     // kind, with those captures.
     let kids: (Node | null)[];
-    let fields: NodeField[];
+    let layout: FieldLayout;
     switch (a.op.kind) {
       case "prefix":
         kids = [opv, rhs];
-        fields = [{ name: "op", value: opv }, { name: "rhs", value: rhs }];
+        layout = prefixLayout;
         break;
       case "postfix":
         kids = [lhs, opv];
-        fields = [{ name: "lhs", value: lhs }, { name: "op", value: opv }];
+        layout = postfixLayout;
         break;
       default:
         kids = [lhs, opv, rhs];
-        fields = [{ name: "lhs", value: lhs }, { name: "op", value: opv }, { name: "rhs", value: rhs }];
+        layout = infixLayout;
     }
-    // The node, its child list and its fields, each field an object of two fields.
-    this.allocValue(nodeBytes + 2 * arrayBytes(kids.length) + kids.length * objectBytes(2));
+    // The node, its child list and the values of its fields, which are its children.
+    this.allocValue(nodeBytes + arrayBytes(kids.length) + fieldBytes(kids.length));
+    const vals: Value[] = kids.slice();
     if (r.opNodeType !== "") {
       // The node of the operators' named node type, built without the tuple node it converts from.
-      const t = typedNode(r.opNodeType, start, end, "", kids, fields, false, shapeTuple);
+      const t = typedNode(r.opNodeType, start, end, "", kids, layout, vals, false, shapeTuple);
       t.labeled = this.sourceInfo;
       return t;
     }
-    const n = new Node("tuple", this.sourceInfo ? r.name : "", start, end, "", kids, fields, false, false);
+    const n = new Node("tuple", this.sourceInfo ? r.name : "", start, end, "", kids, noFields, false, false);
+    setFields(n, layout, vals);
     n.labeled = this.sourceInfo;
     return n;
   }
@@ -8559,10 +8683,10 @@ export class DocumentParser extends TrackedParser {
       for (const c of x.children) {
         todo.push(c);
       }
-      for (const f of x.fields) {
-        if (f.value instanceof Node) {
-          todo.push(f.value);
-        } else if (!basicValue(f.value)) {
+      for (const v of x.vals) {
+        if (v instanceof Node) {
+          todo.push(v);
+        } else if (!basicValue(v)) {
           return false;
         }
       }
@@ -8582,6 +8706,8 @@ export class DocumentParser extends TrackedParser {
       const done = moved.get(k);
       if (done !== undefined) return done;
       const c: Node = Object.assign(Object.create(Object.getPrototypeOf(k)), k);
+      // The copy makes its own records of its fields when they are read.
+      c.cache = null;
       moved.set(k, c);
       c.start += shift;
       c.end += shift;
@@ -8593,8 +8719,9 @@ export class DocumentParser extends TrackedParser {
       const k = todo.pop()!;
       const c = moved.get(k)!;
       if (k.children.length !== 0) c.children = k.children.map(x => (x === null ? null : copy(x)));
-      if (k.fields.length !== 0) {
-        c.fields = k.fields.map(f => (f.value instanceof Node ? { name: f.name, value: copy(f.value) } : f));
+      if (k.vals.length !== 0) {
+        c.vals = k.vals.map(v => (v instanceof Node ? copy(v) : v));
+        keepFieldRecords(c);
       }
     }
     return root;
@@ -8922,8 +9049,8 @@ export class Actx {
   // actionSetField sets the field name of the struct n, which an action expression is making, to v: the operation
   // action.setField.
   actionSetField(n: Node, name: string, v: Value): void {
-    // The field record and its slot; the first field also makes the array.
-    this.p.allocValue((n.fields === noFields ? arrayBytes(0) + 16 : 0) + 8 + objectBytes(2));
+    // The slot of the value; the first field also makes the array of the values.
+    this.p.allocValue(((n.vals === noVals ? arrayBytes(0) + 16 : 0) + 8) * fieldArrays + fieldRecordBytes);
     setField(n, name, v);
   }
 

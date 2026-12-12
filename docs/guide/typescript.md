@@ -197,7 +197,7 @@ export const Bytes: Unit;
 export class Node {
   type: string; rule: string; start: number; end: number; text: string;
   children: readonly (Node | null)[];
-  fields: readonly NodeField[];   // in the order they were set
+  get fields(): readonly NodeField[]; // in the order they were set; made on the first read, then the same array
   field(name: string): Value;     // null if absent
   isTerminal(): boolean;
   toString(): string;             // the S-expression form of Node.String, quoted with Go's printable characters
@@ -219,6 +219,9 @@ Compared with the Go API:
 - **`SyntaxError` shadows the global of the same name** in modules that import it, as in parser generators such as
   Peggy. Import it under another name if you need both: `import { SyntaxError as SXIRSyntaxError } from "./pairs/parser.ts"`.
   Its `message` is Go's `Error()` (`"1:5: syntax error: expected [0-9]"`), and `reason()` is Go's `Message()`.
+- **`fields` is an accessor.** A node keeps the values of its fields and makes their records on the first read of
+  `fields`, which returns the same array from then on. A copy of a node's own properties (`{ ...node }`,
+  `Object.keys`) does not include it; read `fields` or `field(name)`.
 - **Field values** are `Node`, numbers (or bigints, see [values](#values-of-actions)), strings, booleans or `null`;
   narrow them with `instanceof Node` or `typeof`.
 - **JSON.** `marshal(node)` gives exactly the bytes Go's `json.Marshal` gives, including its escapes of `<`, `>` and

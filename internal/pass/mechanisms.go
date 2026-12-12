@@ -108,6 +108,8 @@ var mechanisms = []Mechanism{
 		Scope: "The records, states and seeds of the left-recursion growths of a TypeScript parser, and the context states of its calls of rules of a cycle", Partial: On(BackendTypeScript)},
 	{ID: "G440", Title: "Settled Default Limits of TypeScript Parses", Page: "G440-settled-default-limits.md",
 		Scope: "The default compute limit of a TypeScript parse, from the length of the input that its parser prepared", Partial: On(BackendTypeScript)},
+	{ID: "G450", Title: "Lazy Field Records of TypeScript Nodes", Page: "G450-lazy-field-records.md",
+		Scope: "The fields of the nodes of a TypeScript parse: shared layouts of names, arrays of values, and records made on the first read", Partial: On(BackendTypeScript)},
 	{ID: "G370", Title: "Pooled VM Frames Reset by Use", Page: "G370-pooled-frames-reset-by-use.md",
 		Scope: "Pooled frames of the Flow bodies of the iterative VM", Full: On(BackendIterativeVM)},
 	{ID: "G550", Title: "Operators Rules Printed per Rule", Page: "G550-operators-rules-printed-per-rule.md",
