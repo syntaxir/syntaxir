@@ -263,20 +263,35 @@ nud bound) as its own level frames do.
   the threshold the call or the level goes to an iterative VM program that is built for the handoff, on the same
   parser, and the closure body resumes when it ends. The two then share every piece of parser state that a number or
   an identity keys, so the handoff program must number everything as the closure family does:
-  - **One numbering.** The handoff program is lowered from the closure family's own Core module (the module that
-    `closure.Build` builds the closures from), not from the VM backend's separate build. Every number that the Core
-    module assigns is then shared by construction: rule numbers and flags, scopes and variable slots, action sites,
-    skip-run, run, scan, lookahead and `#missing` sites, the run keys of Documents and the identities that context
-    memo entries are keyed by. The lowering takes the run-time program's expectation table (`DescTable`) as its own,
-    so that expectation numbers (which cross the boundary in errors and memo entries) coincide, and it binds the
-    handoff program to the closure family's own run-time objects where the parser compares identities: the rules,
-    the Operators Rules and their operator ops (the carry names an op by pointer), and the action programs of the
-    action sites, with their environment layout. Where the VM lowering needs facts that the VM pipeline's own Core
-    passes compute, the handoff build runs those analyses on the closure family's module; it runs no transformation
-    that would renumber it.
+  - **One handoff program per role.** The engine derives further programs from a closure program: the recognizer, the
+    insertion program and the insertion recognizer. Each derived closure program gets a handoff program of its own,
+    lowered with that role's table options, as the VM backend lowers the role today (the insertion roles insert
+    missing tokens and take no guards), so that the deep part of an insertion parse inserts as its shallow part does.
+  - **One numbering.** The closure tables and the VM tables are already built from one Core module: both take the
+    Core configuration of the table build under the one shared key of the program. What the VM backend adds after
+    Core, the table plan, the Flow passes and the bytecode lowering, is where its numbers can part from the closures'.
+    The handoff program is lowered from that shared Core module, so every number that the Core module assigns is
+    shared by construction: rule numbers and flags, scopes and variable slots, action sites, skip-run, run, scan,
+    lookahead and `#missing` sites, the run keys of Documents and the identities that context memo entries are keyed
+    by. The plan, the Flow passes and the lowering of the handoff program keep those numbers; none of them may
+    renumber what crosses the boundary.
+  - **Expectations by a map.** The VM numbers an expectation by its place in the module's string table (the fixed
+    descriptions, then string `i` at the number of fixed descriptions plus `i`), and the closures by their place in the
+    run-time program's expectation table (`DescTable`). The handoff program does not change the module format: when
+    it is prepared, it maps each expectation operand of its instructions from the string-table number to the
+    `DescTable` number of the same description, and its expectation table is `DescTable`. A description that the
+    table does not hold fails the build. Expectation numbers, which cross the boundary in errors and memo entries,
+    then coincide.
+  - **Shared run-time objects.** The handoff program binds to the closure family's own run-time objects where the
+    parser compares identities: the rules, the Operators Rules and their operator ops (the carry names an op by
+    pointer), and the action programs of the action sites, with their environment layout.
+  - **Settings.** The VM-scoped settings that would act on the deep part of a closure parse, first-character dispatch
+    (M010) and reader commit points (A290), are fixed in the handoff program to their defaults, whatever the
+    program's settings, so that their registry entries keep saying what they act on: the VM backends.
   - **A check of every shared table.** The build of the handoff program compares, table by table, what the closure
-    family and the handoff program use: the rule table, the expectation table, the site counts and the environment-free
-    sites, the run keys, the scopes, the action programs by site, the Operators Rule ops, and the family. A mismatch
+    family and the handoff program use: the role, the rule table, the expectation table and its map, the site counts and
+    the environment-free sites, the run keys, the scopes, the action programs by site, the Operators Rule ops, and the
+    family. A mismatch
     fails the build with an internal error. A test pins the check on the corpus grammars, and one deliberately
     mismatched table per kind must fail it.
   - **Built with the closures.** The handoff program is built and checked when the closure family is built, under the
@@ -339,7 +354,8 @@ is not reachable from the public API.
    every mode.
 4. **Typed parses of generated Go**: the resumable `TParser` protocol and typed bodies; the same parity.
 5. **Engine**: the recursive VM's handover on shared machine state; the iterative VM's level entry; the closure
-   backend's handoff program with one numbering, its table check, its build with the closures and its own state.
+   backend's handoff programs, one per role, with one numbering, the expectation map, the fixed settings, the table
+   check, their build with the closures and their own state.
 6. **Contract**: `Unlimited` everywhere, `Memory` counting, TypeScript's counting, the library walks, the
    specification, the guides and the statements listed under Contract.
 7. **Metrics**: instructions and allocations per byte on json and minilang, plain path unchanged; generated sizes; the
@@ -376,8 +392,9 @@ that a switch that is never taken fails on the small frames of the paren grammar
   errors, units, recovered errors and insertions, in every mode (Node, typed, recognition, Document with edits,
   observation, missing-token insertion, streams), for generated Go, the recursive VM and the closure backend, as
   G350's tests do for TypeScript. For the closure backend the parity includes inputs that straddle the threshold:
-  expectations of the deep part reported by a shallow caller, recovery and insertions on both sides of it, memo
-  entries stored on one side and read on the other, and Documents edited across it.
+  expectations of the deep part reported by a shallow caller, recovery and insertions on both sides of it (an
+  insertion parse whose missing token is inserted past the threshold among them), memo entries stored on one side and
+  read on the other, and Documents edited across it.
 - Interruptions while frames are on the stack: context, compute and memory limits and action errors at depth, with
   the cleanups run, nested drivers each unwinding only their own frames, and the panic's value preserved (a reused
   parser's next parse is equal to a fresh one's).
@@ -398,8 +415,8 @@ level on the deep inputs, and the allocations of building a closure program with
 
 ## Decisions
 
-1. **Closure backend**: the handoff to an iterative VM program lowered from the closure family's own Core module, with
-   one numbering and a check of every shared table, built with the closures. An explicit-stack evaluator of its own
+1. **Closure backend**: the handoff to an iterative VM program per program role, lowered from the Core module that the
+   closures are built from, with one numbering and a check of every shared table, built with the closures. An explicit-stack evaluator of its own
    would be a second reference evaluator to keep in agreement; retiring the closure backend as the reference instead
    depends on record 093's later stages and is not decided here.
 2. **`Unlimited` depth** is accepted on every backend, TypeScript included; the memory of a deep parse is bounded by
@@ -411,6 +428,6 @@ level on the deep inputs, and the allocations of building a closure program with
 
 - The cost of the resumable form per call is not measured; it is reached only past the threshold.
 - The threshold is a constant of the library, not an option.
-- Whether the VM lowering accepts the closure family's Core module with analyses alone, or needs the VM pipeline's
-  Core transformations, is settled by the first step of stage 5; if it needs them, the closure pipeline runs them too,
-  so that both sides keep one module.
+- One numbering is expected to need no transformation of the reference pipeline: Core is shared already, and the
+  handoff program's plan, Flow passes and lowering are the VM backend's. If keeping one numbering turns out to need a
+  transformation of the closure backend's pipeline, decision 1 goes back to the owner.
