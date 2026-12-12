@@ -96,7 +96,7 @@ export type Action = (c: Actx) => [Value, Value];`, false},
     const gp = this.gammaAt(this.pos, r.cycle);
     c.gp = gp;
 `, false},
-	{refAllocatedGrowths, "ts-growth-in-place", `    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };
+	{refAllocatedGrowths, "ts-growth-in-place", `    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false, dropped: false };
 `, `    c.ctx = true;
     c.present = this.presentOf(gp);
 `, false},
