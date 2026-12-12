@@ -224,3 +224,50 @@ func TestChunkAllocatedCountsEveryAllocation(t *testing.T) {
 		}
 	})
 }
+
+// A slice too large for an arena's chunks is allocated with the capacity of its class, the least power
+// of two that holds it, and counted by that capacity; a pooled parser keeps it, cleared, for a later
+// parse, which takes it again without allocating, and counts it as the first parse did. Two slices of
+// one class in one parse are two slices.
+func TestLargeArenaSlicesKeptByClass(t *testing.T) {
+	elem := uint64(unsafe.Sizeof(any(nil)))
+	var a tarena[any]
+	s := a.slice(tchunk/4 + 1)
+	if len(s) != tchunk/4+1 || cap(s) != tchunk/4+1 {
+		t.Fatalf("len %d cap %d, want %d", len(s), cap(s), tchunk/4+1)
+	}
+	u := a.slice(tchunk / 2)
+	if got, want := a.bytes(), 2*(tchunk/2)*elem; got != want {
+		t.Fatalf("two slices of one class: %d bytes, want %d", got, want)
+	}
+	if unsafe.SliceData(s) == unsafe.SliceData(u) {
+		t.Fatal("two slices of one parse share their storage")
+	}
+	s[0], u[0] = 1, 2
+	first := a.bytes()
+	b := newKeepBudget()
+	a.reset(&b)
+	if a.bytes() != 0 {
+		t.Fatalf("%d bytes after the reset, want 0", a.bytes())
+	}
+	if n := testing.AllocsPerRun(10, func() {
+		b := newKeepBudget()
+		a.reset(&b)
+		x, y := a.slice(tchunk/2-1), a.slice(tchunk/4+2)
+		if x[0] != nil || y[0] != nil {
+			t.Fatal("a kept slice was not cleared")
+		}
+		x[0], y[0] = 3, 4
+	}); n != 0 {
+		t.Errorf("a parse that takes the kept slices allocates %v objects, want 0", n)
+	}
+	if got := a.bytes(); got != first {
+		t.Errorf("the same slices again: %d bytes, want %d", got, first)
+	}
+	c := largeClass(tchunk / 2)
+	b = keepBudget{left: uint64(cap(a.large[c].s))*uint64(unsafe.Sizeof(a.chunks[:0])) + (tchunk/2)*elem}
+	a.reset(&b)
+	if k := len(a.large[c].s); k != 1 {
+		t.Errorf("a budget for one slice kept %d", k)
+	}
+}

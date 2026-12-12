@@ -185,9 +185,10 @@ func (p *TParser) heldBytes() uint64 {
 	return n
 }
 
-// bytes returns the bytes of the chunks of a in use and of its large allocations.
+// bytes returns the bytes of the chunks of a in use and of the large slices the parse took, by the
+// capacity of their class.
 func (a *arena[T, S]) bytes() uint64 {
-	n := a.large + a.before
+	n := a.largeN + a.before
 	if a.off > 0 {
 		n += len(a.chunks[a.ci])
 	}
