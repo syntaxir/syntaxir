@@ -137,8 +137,10 @@ Commands:
       Document.ParseValue (parseValue in TypeScript). With -no-limits the
       Document runs without budget charges.
       -stream adds Go ParseStream, which reads an io.Reader and passes each
-      committed element of the start rule's #stream repetition to a callback.
-      It cannot be combined with -types or -lang ts.
+      committed element of the start rule's #stream repetition to a callback,
+      and Iterate; with -types also ParseStreamValue and IterateValue. In
+      TypeScript it adds createStream. It cannot be combined with -typed-only
+      or -recognize-only.
       -observability emits opt-in rule tracing and profiling for Go batch
       parsing and Documents, and TypeScript batch parsing, including typed
       entry points.
