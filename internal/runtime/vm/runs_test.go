@@ -65,19 +65,37 @@ func TestNestedRunsShareTheStack(t *testing.T) {
 	}
 }
 
-func TestResetClearsTheStack(t *testing.T) {
-	p := &state.Parser{}
-	im := ivmMachineOf(p)
-	// A parse that ended with a panic leaves its frames on the stack.
-	im.stack = append(im.stack, &chainFrame{}, &chainFrame{})
-	held := im.stack[:2]
-	machineOf(p).Release()
-	if len(im.stack) != 0 {
-		t.Fatalf("the stack holds %d frames after a release", len(im.stack))
-	}
-	for i, f := range held {
-		if f != nil {
-			t.Fatalf("slot %d of the released stack still points to a frame", i)
+// TestResetDropsTheStack checks that a release lets go of the storage of the stack: a pop leaves
+// its frame beyond the stack's length, so storage kept from parse to parse would hold the frames,
+// and the memory, of the deepest point of a parse that a Document does not count.
+func TestResetDropsTheStack(t *testing.T) {
+	t.Run("popped", func(t *testing.T) {
+		p := &state.Parser{}
+		im := ivmMachineOf(p)
+		const depth = 100
+		var done int
+		if res := im.iterate(nil, &chainFrame{t: t, depth: depth, done: &done}); !res.ok {
+			t.Fatal("the run failed")
 		}
-	}
+		if len(im.stack) != 0 || cap(im.stack) <= depth {
+			t.Fatalf("after the run the stack has length %d and capacity %d, want 0 and more than %d", len(im.stack), cap(im.stack), depth)
+		}
+		if f := im.stack[:1][0]; f == nil {
+			t.Fatal("the popped frame is not in the storage; the test checks nothing")
+		}
+		machineOf(p).Release()
+		if im.stack != nil || machineOf(p).StackCap() != 0 {
+			t.Fatalf("the released stack has capacity %d", cap(im.stack))
+		}
+	})
+	t.Run("panicked", func(t *testing.T) {
+		p := &state.Parser{}
+		im := ivmMachineOf(p)
+		// A parse that ended with a panic leaves its frames on the stack.
+		im.stack = append(im.stack, &chainFrame{}, &chainFrame{})
+		machineOf(p).Keep(0, true)
+		if im.stack != nil || cap(im.stack) != 0 {
+			t.Fatalf("the kept stack has length %d and capacity %d", len(im.stack), cap(im.stack))
+		}
+	})
 }

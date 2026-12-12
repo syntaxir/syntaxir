@@ -483,6 +483,15 @@ func keptBytes[T any](b *bank[T], n int) uint64 {
 // Parser returns the parser that mc serves, or nil when it serves none.
 func (mc *Machine) Parser() *state.Parser { return mc.p }
 
+// StackCap returns the capacity of the storage of the VM stack of the iterative model, which holds
+// a frame in each slot a parse has used: 0 when mc has none.
+func (mc *Machine) StackCap() int {
+	if im, ok := mc.driver.(*ivmMachine); ok {
+		return cap(im.stack)
+	}
+	return 0
+}
+
 // errorNode returns the error node of the recovered error se from start to the position, as the Go
 // library's NewErrorNode builds it.
 func errorNode(p *state.Parser, start int, se *value.SyntaxError) *valueimpl.Node {
