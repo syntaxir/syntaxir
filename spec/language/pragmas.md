@@ -306,9 +306,9 @@ does ([Missing Tokens](../runtime/streaming.md#missing-tokens)). A prefix parse 
 the evaluation of a whole-input parse without its end-of-input check, so a rule
 that ends in an insertable literal inserts it at the end of a fragment
 ([Prefix Parsing](../runtime/parsing.md#prefix-parsing)). A generated Go parser
-exports `WithMissingTokens` only for a grammar with `#missing`, and a generated
-TypeScript parser returns a configuration error for a positive `missingTokens`
-when its grammar has none. Grammar AST JSON and formatting
+exports `WithMissingTokens` only for a grammar with `#missing`, and generated Go
+and TypeScript parsers return a configuration error for a positive limit
+(`WithMissingTokens`, `missingTokens`) when their grammar has none. Grammar AST JSON and formatting
 preserve the annotation. `missing` is a built-in type, a kind of `error`: the
 annotated literal infers `node[string] | missing`, and `missing` is assignable to
 `error`. Generated typed values keep the missing-token identity: a `missing` is a

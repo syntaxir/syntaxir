@@ -645,6 +645,10 @@ func resolveEntryOptions(g *grammar, opts []sxirruntime.ParseOption, streaming b
 	if err := o.applyOptions(opts); err != nil {
 		return o, err
 	}
+	if o.missingTokens > 0 && !g.HasMissing {
+		// No #missing site could insert a token, so a limit for them is a mistake of the caller.
+		return o, fmt.Errorf("the grammar of this parser has no #missing: a positive missing token limit needs a grammar that uses #missing")
+	}
 	depth, err := resolveDepth(o.limits.Depth, g.maxDepth)
 	if err != nil {
 		return o, err
