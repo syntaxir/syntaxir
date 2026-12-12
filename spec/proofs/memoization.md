@@ -1,12 +1,14 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-12-01
+Arata Furukawa · Last revised 2026-12-12
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
 the value, the recovered errors and the syntax error of a parse that evaluates
 every call, including calls of the rules of left-recursion cycles and calls
-whose results read the growing result of a left recursion. The proof also
+whose results read the growing result of a left recursion, and in a parse
+that inserts [`#missing`](../language/pragmas.md#missing) tokens it also makes
+the same insertions and charges the same attempts to their budget. The proof also
 states what a memo entry must satisfy to be reused, so that the
 [Document proof](documents.md) can extend the same induction to entries and
 repetition runs that earlier parses stored.
@@ -135,16 +137,15 @@ with the ranges left out, that is, with soundness, Lemma 3, Lemma 4 and the
 invariant reduced to outcomes, dropping (I2). The cases of the theorem derive
 outcomes only from outcomes, so (I1), and with it the theorem, holds unchanged.
 
-**Scope.** The proof covers a parse that no limit stops: no
-[nesting limit](../runtime/parsing.md#limits), cancellation, compute limit or
-`MissingTokenLimitError`. A call answered from an entry does not nest, so
+**Scope.** The proof covers a parse that no limit stops other than the budget
+of missing tokens: no [nesting limit](../runtime/parsing.md#limits),
+cancellation or compute limit. A call answered from an entry does not nest, so
 whether a parse reaches the nesting limit can depend on memoization, as
-[Memoization](../runtime/parsing.md#memoization) states. It covers parses
-without insertion of [`#missing`](../language/pragmas.md#missing) tokens,
-since an insertion depends on the path to it and on a budget for the whole
-parse. A parse with insertion keeps the results in contexts only of cycles
-that contain no `#missing`, directly or through the rules they call; the
-results of the other cycles are evaluated again on every call. A walk of a [skip-run site](../runtime/parsing.md#skip-runs) that
+[Memoization](../runtime/parsing.md#memoization) states. The sections up to
+the theorem treat a parse without insertion of
+[`#missing`](../language/pragmas.md#missing) tokens, and
+[Missing-Token Insertion](#missing-token-insertion) extends the theorem to a
+parse with insertion, whose `MissingTokenLimitError` it includes. A walk of a [skip-run site](../runtime/parsing.md#skip-runs) that
 reuses a record ends where evaluating the rest of the walk would end, with
 the same farthest failure, expectations and examined range, as the
 [Skip Runs proof](skip-runs.md#lemma-1-exactness) shows, so the proof treats
@@ -247,8 +248,8 @@ in both, and a run-time error makes it fail in both
 An error value can thus be stored, cast, compared with `nil` and passed on,
 but no operation reads its message. A value of the type `missing`, whose
 fields `expected` and `message` an action can read, is made only by the
-insertion of a [`#missing`](../language/pragmas.md#missing) token, which is
-outside the scope.
+insertion of a [`#missing`](../language/pragmas.md#missing) token, which
+[Missing-Token Insertion](#missing-token-insertion) treats.
 
 ## Lemma 1 (Context)
 
@@ -577,3 +578,143 @@ memoizing a rule that is called from one place, leaves the result unchanged. The
 [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 states as a condition of its bound: of the evaluations of a memoized rule at a
 position outside every context of growths, only the first leaves no result.
+
+## Missing-Token Insertion
+
+This section extends the theorem to a parse with a positive limit of missing
+tokens ([`#missing`](../language/pragmas.md#missing)). Both parses take their
+left-recursion cycles and leaders from the analysis with insertion, in which a
+`#missing` literal may consume no input
+([Left Recursion](../language/parser-expressions.md#left-recursion)), so
+Lemma 2 holds of those cycles: its chains of calls run before consuming input
+in the sense of that analysis.
+
+**Inserting rules.** A rule **inserts** when its body holds a `#missing`
+literal or calls, anywhere in it, lookaheads and the lines of an Operators
+Rule included, a rule that inserts. The rule of
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) for a parse
+with insertion is the condition of this section:
+
+- **(N) No reuse of inserting rules.** $\mathcal{M}$ answers no call of a rule
+  that inserts from an entry or from what (D) keeps, a leader included: a
+  call of such a leader that reads no open growth grows it again. (D) keeps
+  results only of rules that do not insert.
+
+**Growths in a lookahead.** In a lookahead state $1$ no literal inserts, so the
+current result of a growth of an inserting leader open outside the lookahead,
+which may hold insertions, is not read there
+([Left Recursion](../language/parser-expressions.md#left-recursion)): a call of an inserting leader
+$L$ at $p$ in state $1$ reads only a growth of $L$ at $p$ that started in
+state $1$, and grows $L$ there otherwise. A growth is thus one of $(L, p,
+\ell, \mu)$, where $\mu$ is $1$ for an inserting leader in state $1$ and $0$
+otherwise, and *open* and *reads* in [Setting](#setting) refer to it. A growth
+that a call in state $1$ reads at $p$ is one of the same cycle at $p$, so
+Lemma 2 and its proof are unchanged.
+
+**Insertion state.** The state of an evaluation also holds the **insertion
+path** $\pi$, the sequence of the insertion events recorded on the current
+candidate path, each with its literal site, its activation and its position
+([Operator Carries](operator-carries.md#setting), *Insertion paths*); the start
+of the activation that its `#missing` literals insert for; and the number $a$
+of attempts charged to the budget so far. Two states are the same when these
+are, two paths being the same when their events hold the same sites,
+activations and positions in the same order. The outcome $\omega$ also holds
+the events that the evaluation appends to $\pi$ and the number of attempts
+that it charges, and recording it appends those events and adds those
+attempts. An evaluation that exhausts the budget aborts with a
+`MissingTokenLimitError`, with its limit and position, which is then its
+outcome, as a run-time error is. These rules of
+[`#missing`](../language/pragmas.md#missing) make the steps that touch the
+insertion state functions of the state:
+
+- a `#missing` literal in state $0$ that does not match inserts exactly when
+  no event of $\pi$ holds its site, its activation and its position, charges
+  one attempt, and appends one event; in state $1$ it inserts nothing and
+  reads no insertion state;
+- backtracking removes the events appended after the point that it returns
+  to, and refunds no attempt;
+- installing the events of a growing seed charges an attempt for each event
+  that is not already on $\pi$;
+- the carry of an Operators Rule is taken only with the same newest event of
+  $\pi$ ([Expressions That Repeat
+  Cost](../runtime/parsing.md#expressions-that-repeat-cost)), and taking it
+  charges nothing.
+
+## Lemma 5 (Rules That Do Not Insert)
+
+In a parse with insertion, a call of a rule $A$ that does not insert neither
+reads nor changes the insertion state, and Lemma 1 holds of it as stated: its
+outcome appends no event and charges no attempt, and it is a function of its
+key and lookahead state.
+
+*Proof.* No step of the evaluation of $A$ is a `#missing` literal: the body of
+$A$ holds none, and every rule that it calls, in a lookahead or not, does not
+insert, by the definition. So the evaluation inserts nothing, appends no event
+and charges no attempt, and a backtrack within it removes no event that it did
+not append, that is none. The other steps read no insertion state, and the
+steps that Lemma 1 lists read the same state as there, under these premises:
+
+- A variable holds an `int`, a `string` or a `bool`
+  ([Variables](../language/predicates.md#variables)), so the values $\eta$ in
+  the key are scalars compared by equality, whatever an action that bound
+  them read. The captures of $A$ are its own (Lemma 1), and every value that
+  it builds is built from its own steps and its calls, none of which makes a
+  value of the type `missing`.
+- The carry of an Operators Rule within the evaluation reads, of the
+  insertion state, only the newest event of $\pi$, which no step of the
+  evaluation changes, since it appends and removes no event. So the carry is
+  taken exactly when it would be without insertion.
+- A growth that $A$ reads is, by Lemma 2, one of a leader $L$ on the cycle of
+  $A$, which $A$ calls, directly or through the rules it calls, so $L$ does
+  not insert, and by induction on the nesting its current results are outcomes
+  that append no event.
+
+So the evaluation of $A$ is the evaluation of Lemma 1, with the insertion
+state as state that no step reads, and the lemma holds. $\square$
+
+So Lemmas 3 and 4 hold of the calls that (N) allows to be answered: their
+proofs read the evaluations only through Lemma 1 and Lemma 2.
+
+## Theorem (Memoization With Insertion)
+
+In a parse with insertion, let $\mathcal{M}$ satisfy (S), (L), (C), (D) and
+(N) and start with an empty table. Then $\mathcal{M}$ and $\mathcal{R}$
+return the same value, the same recovered errors, those of the insertions
+included, in the same order, and the same syntax error, or abort with the same
+run-time error or the same `MissingTokenLimitError`. They make the same
+insertions, with the same literal sites, activations and positions, and
+charge the same number of attempts.
+
+*Proof.* The induction of the theorem, with the insertion state in the state
+of (I1) and the insertion part in the outcome, restricted in (I3) to the
+entries of rules that do not insert: by (N) no other entry answers a call, so
+the theorem does not need them sound. The cases are the same, with these
+additions.
+
+1. *A terminal.* A `#missing` literal reads the same state in both parses, so
+   by the rules above it inserts in both or in neither, charges the same
+   attempt, and appends an event with the same site, activation and position;
+   it exhausts the budget in both or in neither. A value of the type `missing`
+   that it makes has the same `expected` and `message`, so an action that
+   reads them reads the same strings.
+2. *A combinator.* Backtracking removes the same events and refunds nothing in
+   both. In state $1$ no literal inserts.
+3. *A call answered with the current result of an open growth.* The growth is
+   the same in both, by $\mu$ as above, and installing the events of its
+   current result charges the same attempts, since $\pi$ is the same.
+4. *A call answered from an entry or from what (D) keeps.* By (N) the rule does
+   not insert, so by Lemma 5 its outcome in $\mathcal{R}$ appends no event and
+   charges no attempt, and the entry, sound by (I3), records none. Lemmas 3
+   and 4 then give (I1) and (I2) as before, the insertion state unchanged in
+   both.
+5. *A call that evaluates the body or grows a leader.* An activation is
+   identified by its rule and the position where it began
+   ([`#missing`](../language/pragmas.md#missing)), and $\mathcal{M}$ evaluates
+   every call of an inserting rule, as $\mathcal{R}$ does, so the activations
+   that make insertions begin at the same positions in both. Each step of a
+   growth attempts its insertions again in both.
+
+An entry that $\mathcal{M}$ stores for a rule that does not insert is sound by
+Lemma 5 and (I1). The first exhaustion of the budget is met by both parses at
+the evaluation of the same literal in the same state, so the
+`MissingTokenLimitError` has the same limit and position. $\square$

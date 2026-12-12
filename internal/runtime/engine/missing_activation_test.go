@@ -187,3 +187,36 @@ func TestInsertionOncePerActivation(t *testing.T) {
 		}
 	}
 }
+
+// TestInsertingRulesAreNotReused pins the two rules that keep a parse with insertion equal to one that
+// evaluates every call (spec/proofs/memoization.md, Missing-Token Insertion), on every backend. A leader
+// that inserts is not answered from the memo: the second call of x at 0 grows it again, and that
+// activation, which begins where the first did, cannot insert there again, so the parse fails, where an
+// answer from the memo would have replayed the first insertion. Inside a lookahead a call of a leader
+// that inserts grows it anew, without insertion, instead of reading the growing result of the growth
+// that began outside, which holds the insertion of the seed: &x fails, so x never reaches "b".
+func TestInsertingRulesAreNotReused(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, src, in string
+		inserts       int // -1: the parse fails
+	}{
+		{"a leader that inserts, called twice at one position", "rule main = x x $$\nrule x = x \"a\" / \"]\" #missing", "", -1},
+		{"a leader that inserts, called twice, one matching", "rule main = x x $$\nrule x = x \"a\" / \"]\" #missing", "]", 1},
+		{"a leader that inserts, read in a lookahead of its growth", "rule main = x $$\nrule x = x \"a\" / &x \"b\" / \"]\" #missing", "b", -1},
+	} {
+		prog := mustCompile(t, c.src)
+		for _, b := range append([]Backend{Closure}, vmBackends...) {
+			n, err := prog.ParseWith("main", c.in, ParseOptions{Backend: b, Expectations: true, MissingTokens: 64})
+			var recovered value.SyntaxErrors
+			switch {
+			case c.inserts < 0:
+				if n.IsValid() {
+					t.Errorf("%s %v: input %q parsed (%v)", c.name, b, c.in, err)
+				}
+			case !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != c.inserts:
+				t.Errorf("%s %v: input %q: %v; want %d insertions", c.name, b, c.in, err, c.inserts)
+			}
+		}
+	}
+}
