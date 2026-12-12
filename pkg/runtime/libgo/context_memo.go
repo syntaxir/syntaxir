@@ -110,6 +110,7 @@ type ctxCallState struct {
 	present uint32 // the present set
 	ctx     bool   // the call is in a context
 	framed  bool   // the call records its dependencies
+	dropped bool   // the call is in a context that keeps none of its results, nor does the memo
 }
 
 // numberLeaders numbers the leaders of each cycle of rules (Rule.leaderIndex) and gives each the
@@ -238,7 +239,9 @@ func (p *Parser) ctxEnter(c *ctxCallState, r *Rule, min int) *ctxResult {
 		}
 	}
 	if p.insertsRule(r) {
-		// Its results depend on the insertions before them: none is kept in the context.
+		// Its results depend on the insertions before them: none is kept in the context, and the
+		// memo, which keeps only results outside every context, keeps none either.
+		c.dropped = true
 		return nil
 	}
 	c.ctx = true
@@ -278,15 +281,19 @@ func (p *Parser) ctxPush(c *ctxCallState) {
 
 // The ways a memoized call stores its result (ctxPop).
 const (
-	storeMemo = iota // in the memo, with the present set of the call
-	storeCtx         // in the table of the context (ctxKeep)
+	storeMemo    = iota // in the memo, with the present set of the call
+	storeCtx            // in the table of the context (ctxKeep)
+	storeNowhere        // nowhere: the result is dropped
 )
 
 // ctxPop ends the dependencies of a call in the context c and returns how the call stores its
 // result: in the table of the context if it read a seed or made an observation or its present set
-// has no word of bits (presentWide), and otherwise in the memo. The dependencies stay readable for ctxKeep until ctxDone.
+// has no word of bits (presentWide), nowhere for the call of a rule that inserts missing tokens in a
+// context, and otherwise in the memo. The dependencies stay readable for ctxKeep until ctxDone.
 func (p *Parser) ctxPop(c *ctxCallState) int {
 	switch {
+	case c.dropped:
+		return storeNowhere
 	case c.framed:
 		_, p.popped = p.popFrame()
 		if c.present&presentWide != 0 {

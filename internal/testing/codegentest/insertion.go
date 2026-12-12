@@ -108,6 +108,10 @@ func InsertionCases() []Case {
 			Inputs: []string{"let a;", "let a", "let alet b;", "lex a;let b", ";;"}},
 		{Name: "left recursion only through an insertion", Src: "rule main = a $$\nrule a = \"(\" #missing a \"x\" / \"y\"",
 			Inputs: []string{"y", "(yx", "yx", "yxx", "x", ""}},
+		// r2 grows inside a growth of r1 at the same position: its result, which inserts, is stored
+		// neither in the context nor in the memo, so taking its recovered errors counts nothing.
+		{Name: "a leader that inserts inside another growth", Src: "rule main = r1 [ab]\nrule r1 = r2 / \";\"\nrule r2 = r1 \"b\" / r1 r2 / \";\" #missing",
+			Inputs: []string{"", "a", ";b", ";;a", "b"}},
 	}
 }
 
