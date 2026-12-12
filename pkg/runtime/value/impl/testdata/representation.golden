@@ -1,4 +1,4 @@
-protocol 57
+protocol 56
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
