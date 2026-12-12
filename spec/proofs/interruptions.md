@@ -448,9 +448,11 @@ Two backends that stop at different checks, because one checks more often,
 report counters that both lie in the interval. $\square$
 
 The bound is the one that
+[Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
+states for the overshoot and
 [Cancellation and Compute Limits](../runtime/parsing.md#cancellation-and-compute-limits)
-states for `Used`: within $K + B$ of the limit, or up to the units of the
-sized event that the check follows. The work that counts no unit is at most a
+for `Used`: within $K + B$ of the limit, plus the units of the sized event
+that the stopping check follows. The work that counts no unit is at most a
 constant of the grammar for each unit, apart from the work of a Document
 ([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)),
 so the work past the limit is bounded with the units past it.
@@ -505,9 +507,11 @@ observation that reports it.
 Part 3. The check at the end of the parse comes before the outcome (K6) and
 observes both (O). $\square$
 
-The latency of a cancellation is therefore at most $256 + K + B$ units of
-events whose work is done: the $n(c)$ units of part 2 are those of a sized
-event whose work the interruption leaves undone (Lemma 8). A check that does
+The latency of a cancellation is therefore at most $256 + K + B$ units, plus
+the units of a sized event that the observing check follows, as
+[Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
+states it: the $n(c)$ units of part 2 are those of a sized event whose work
+the interruption leaves undone (Lemma 8). A check that does
 not observe compares only the compute limit, so a parse can end with
 `LimitCompute` fewer than 256 units after a cancellation that no check
 observed. Time that passes without units, in a reader or a callback that does

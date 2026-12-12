@@ -3107,7 +3107,8 @@ error.
   that the decision compares.
 - **Overshoot.** A parse stops at the first check that finds the counter above
   the limit. The units counted after the counter first exceeded the limit are
-  at most K + B, and the work that counts no unit is at most a constant of the
+  at most K + B, plus the units of a sized event that the stopping check
+  follows, and the work that counts no unit is at most a constant of the
   grammar for each of them, apart from the work of a `Document` itself
   ([Work of a Document Parse](documents.md#work-of-a-document-parse)). The
   work that a sized event covers is not done when the check after it stops
@@ -3116,7 +3117,8 @@ error.
   memory count of a finite [memory limit](#memory-limit), when at least 256
   units have been counted since they were last observed, and the check at the
   end of the parse observes both; the latency of a cancellation is therefore
-  at most 256 + K + B units. At every check the context comes first, then the
+  at most 256 + K + B units, plus the units of a sized event that the
+  observing check follows, whose work is not done. At every check the context comes first, then the
   memory count, then the compute limit, so when a check finds an error of the
   context and an exceeded limit, the error of the context wins. An observation
   that finds no error starts the interval again.
@@ -3366,7 +3368,8 @@ compute limit exceeded reports the memory. A count above `Memory` fails the pars
 `Limit` is `Memory`, `Used` the count, and `Requested` zero: memory is checked
 at observations, not reserved before an allocation, so the count can pass
 `Memory` by what the parse allocates between two observations, which are at
-most 256 + K + B compute units apart. A parse whose final count is at
+most 256 + K + B compute units apart, plus the units of a sized event that
+the later one follows. A parse whose final count is at
 most `Memory` succeeds.
 
 A `Document` parse counts the caches the Document retains from earlier parses
