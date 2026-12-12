@@ -222,8 +222,8 @@ its calls at later positions being smaller. It remains to show that the
 evaluation makes finitely many of them, by (G4).
 
 - *A level has finitely many rounds.* A level evaluates the `skip`, the prefix
-  parts and the operand lines at its start, the operand lines at most twice,
-  since they are tried again only after a prefix operator that is not applied.
+  parts and the operand lines at its start, each at most once: the operand
+  lines are tried after the prefix parts, when no prefix operator is applied.
   It then repeats a round: the `skip` and each infix and postfix part once at
   the position that it has reached, and the application of the selected part.
   A postfix part that is applied consumed input, since one that matches the
