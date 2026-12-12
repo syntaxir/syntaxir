@@ -48,22 +48,29 @@ appending $\varepsilon$ to its recovered errors, replacing its own record $c$
 by $c \cdot o$ and its range by the hull with $\rho$.
 
 **Growths.** A call of a leader $L$ at $p$ is evaluated by growing a seed
-([Left Recursion](../language/parser-expressions.md#left-recursion)). The
-growth of $L$ at $p$ is **open** from the start of that call to its end, and
-while it is open it has a **current result**. A call of $L$ at $p$ while the
-growth is open is answered with the current result, whatever its $\eta$. A
-call **reads** an open growth when it, or a call evaluated within it, is
-answered with that growth's current result. The **context** of a call of $A$
-at $p$ is $\Gamma$, the sequence of the growths of the leaders of the cycle of
-$A$ that are open at $p$ when it starts, each with its leader and its current
-result, and its **present set** $P$ is the set of those leaders. By Lemma 2 a
-call reads no other open growth. A lookahead at $p$ in a context can **observe** its outcome: whether
+([Left Recursion](../language/parser-expressions.md#left-recursion)). A growth
+has an **identity** $g = (L, \ell)$, its leader and its binding level, to
+which [Missing-Token Insertion](#missing-token-insertion) adds whether it
+inserts; together with its position this is the identity of the growth that
+[Left Recursion](../language/parser-expressions.md#left-recursion) defines.
+The growth of identity $g$ at $p$ is **open** from the start of the call that
+grows it to its end, and while it is open it has a **current result**. The
+**identity of a call** of $L$ at $p$ is its leader and its level, so that a
+call of $L$ at $p$ whose identity is $g$, made while that growth is open, is
+answered with the current result, whatever its $\eta$, and a call of $L$ at
+$p$ of another identity is not, and grows a growth of its own. A call
+**reads** an open growth when it, or a call evaluated within it, is answered
+with that growth's current result. The **context** of a call of $A$ at $p$ is
+$\Gamma$, the sequence of the growths of the leaders of the cycle of $A$ that
+are open at $p$ when it starts, each with its identity and its current
+result, and its **present set** $P$ is the set of their identities. By
+Lemma 2 a call reads no other open growth. A lookahead at $p$ in a context can **observe** its outcome: whether
 its expression matched, and its examined range; (D) states which lookaheads do.
 
 **The two parses.** The **reference parse** $\mathcal{R}$ evaluates every call
 as the language chapters define it: the body of the rule is evaluated, except
-that a leader grows, and a call of a leader at the position where it grows
-reads the current result. Nothing else is reused. The **memoized parse**
+that a leader grows, and a call of a leader at the position where it grows,
+of the identity of that growth, reads the current result. Nothing else is reused. The **memoized parse**
 $\mathcal{M}$ does the same, and in addition keeps a table of **entries**
 $(\kappa, \lambda) \mapsto (\omega, \rho)$. It may store the outcome of a call
 that it evaluated, and it may answer a later call from an entry instead of
@@ -86,7 +93,7 @@ evaluating it, under these conditions:
   state $\lambda'$ only if $\lambda \le \lambda'$.
 - **(C) Contexts.** A call of a rule of a left-recursion cycle with the present
   set $P'$ is answered from an entry with the present set $P$ only if
-  $P' \subseteq P$.
+  $P' \subseteq P$, as sets of growth identities.
 - **(D) Dependent results.** While a growth is open at $p$, $\mathcal{M}$ may
   also keep, apart from the table, the outcome and range of a call at $p$ that
   read open growths, with its key, state and present set $P$, the current
@@ -333,10 +340,11 @@ so $A$ and $L$ are on one left-recursion cycle. $\square$
 
 ## Sound Entries
 
-An entry $(\kappa, \lambda) \mapsto (\omega, \rho)$ is **sound** when
-$\omega = F(\kappa, 0)$ if $\lambda = 0$, $\omega$ agrees with $F(\kappa, 1)$
-if $\lambda = 1$, and $\rho$ contains the examined range that Lemma 1 gives
-for $\kappa$.
+An entry $(\kappa, \lambda) \mapsto (\omega, \rho)$ with the present set $P$
+is **sound** when $\omega = F(\kappa, 0)$ if $\lambda = 0$, $\omega$ agrees
+with $F(\kappa, 1)$ if $\lambda = 1$, $\rho$ contains the examined range that
+Lemma 1 gives for $\kappa$, and each identity in $P$ is in the present set of
+a call of $\kappa$ in $\mathcal{R}$ that reads no growth open at its start.
 
 ## Lemma 3 (Answering From a Sound Entry)
 
@@ -349,21 +357,25 @@ that contains the range of the call in $\mathcal{R}$.
 *Proof.* Suppose that the call reads a growth open at its start. By Lemma 2
 it is a call, at the position $p$ of an open growth, of a rule of its cycle, so
 by (C) its present set $P'$ is a subset of the present set $P$ of the entry,
-the union of the present sets of calls of its key that read no growth open at
-their start, by (S). Two evaluations in $\mathcal{R}$ of one key at $p$
-take the same steps from their start until one of them is answered with a
-current result, apart from the lookahead state, which as in Lemma 1 changes
-no decision. A growth that started within one started within the other too,
-so the first difference is a call of a leader $L$ at $p$ that one of them
-makes and that is answered there with the current result of a growth open at
-its start, which by Lemma 2 is on the cycle of the rule. Two of the calls
-whose present sets make up $P$ therefore take the same steps throughout: at
-their first difference one of them would read a growth open at its start.
-So none of them calls at $p$ a leader of $P$: the one whose present set holds
-that leader would read its current result, the call being made in it too.
-Now compare the call with one of them. At the first difference the call reads
-the current result of a growth of a leader $L \in P' \subseteq P$, and the
-other makes the same call of $L$ at $p$, which none of them makes. So
+and, the entry being sound, each identity in $P$ is in the present set of a
+call of its key in $\mathcal{R}$ that reads no growth open at its start; call
+these the **witnesses** of $P$. Two evaluations in $\mathcal{R}$ of one key
+at $p$ take the same steps from their start until one of them is answered
+with a current result, apart from the lookahead state, which as in Lemma 1
+changes no decision. A growth that started within one started within the
+other too, so the first difference is a call at $p$, of a leader $L$ of the
+cycle of the rule (Lemma 2) with some identity $g$, that both make and that
+one of them has answered with the current result of the growth of identity
+$g$ open at its start, and the other not. Two witnesses therefore take the
+same steps throughout: at their first difference one of them would read a
+growth open at its start. So no witness makes at $p$ a call whose identity
+is in $P$: the witness whose present set holds that identity would have it
+answered with the current result of that growth, the call being made in it
+too, and would read a growth open at its start. Now compare the call with a
+witness. At their first difference the call reads the current result of a
+growth open at its start, whose identity $g$ is in its present set
+$P' \subseteq P$, through a call of identity $g$ at $p$ that the witness
+makes too, which no witness makes. So
 the call reads no growth open at its start, and by Lemma 1 its outcome in
 $\mathcal{R}$ is $F(\kappa, \lambda')$, with the range that Lemma 1 gives for
 $\kappa$, which $\rho$ contains.
@@ -407,8 +419,11 @@ differently or raises a different run-time error, as in the proof of Lemma 1.
 A step inside a lookahead within $x$ is in state $1$ in both.
 
 A call of a leader at $p$ is answered with a current result in both or in
-neither: only a growth of the cycle of the rule can answer it (Lemma 2), and
-the present sets are equal; when it is, the results match, since $x$ read it,
+neither: it is answered exactly when a growth of its identity is open at $p$;
+only a growth of the cycle of the rule can answer it (Lemma 2); the growths of
+the cycle open at the start of $x$ and $y$ have the same identities, those of
+the present set $P$; and a growth that started within one started within the
+other too, as below. When it is, the results match, since $x$ read it,
 so they have the same $s$ and $q$ and values that agree. A
 lookahead at $p$ that reads such a growth and that
 $x$ observed matched in both or failed in both, and nothing else of it
@@ -568,7 +583,8 @@ the parse evaluated before it.
 **Variables.** A call is answered from an entry only with an equal $\eta$, so a
 rule that reads variables is memoized per combination of their values. The
 exception of Left Recursion, where every call of a growing leader at its
-position reads the current result whatever $\eta$ is, holds in both parses
+position, of the identity of the growth, reads the current result whatever
+$\eta$ is, holds in both parses
 alike.
 
 **Order of storing.** The theorem holds for every choice of which outcomes to
@@ -600,16 +616,23 @@ with insertion is the condition of this section:
   call of such a leader that reads no open growth grows it again. (D) keeps
   results only of rules that do not insert.
 
-**Growths in a lookahead.** In a lookahead state $1$ no literal inserts, so the
-current result of a growth of an inserting leader open outside the lookahead,
-which may hold insertions, is not read there
-([Left Recursion](../language/parser-expressions.md#left-recursion)): a call of an inserting leader
-$L$ at $p$ in state $1$ reads only a growth of $L$ at $p$ that started in
-state $1$, and grows $L$ there otherwise. A growth is thus one of $(L, p,
-\ell, \mu)$, where $\mu$ is $1$ for an inserting leader in state $1$ and $0$
-otherwise, and *open* and *reads* in [Setting](#setting) refer to it. A growth
-that a call in state $1$ reads at $p$ is one of the same cycle at $p$, so
-Lemma 2 and its proof are unchanged.
+**Growth identities.** In lookahead state $1$, inside a lookahead or the
+`skip` line of an Operators Rule, no literal inserts
+([`#missing`](../language/pragmas.md#missing)), so the current result of a
+growth of an inserting leader that began in state $0$, which may hold
+insertions, is not read there: a call of an inserting leader $L$ at $p$ in
+state $1$ reads only a growth of $L$ at $p$ that began in state $1$, and
+grows $L$ there otherwise. The identity of a growth and of a call is thus
+$g = (L, \ell, \mu)$, where $\mu$, whether it inserts, is $1$ for an inserting
+leader in state $0$ and $0$ otherwise, as the identity of a growth of
+[Left Recursion](../language/parser-expressions.md#left-recursion) states, and
+open growths, reading and present sets in [Setting](#setting) refer to these
+identities. A growth that a call reads at $p$ is still one of its cycle at
+$p$, so Lemma 2 and its proof are unchanged, and Lemmas 3 and 4 hold with
+these identities as written. A rule that does not insert calls no inserting
+leader, so every call made within its evaluation has $\mu = 0$ in either
+lookahead state, and the comparisons of evaluations in two lookahead states
+in Lemmas 1, 3 and 4 meet the same identities in both.
 
 **Insertion state.** The state of an evaluation also holds the **insertion
 path** $\pi$, the sequence of the insertion events recorded on the current
@@ -627,9 +650,9 @@ outcome, as a run-time error is. These rules of
 [`#missing`](../language/pragmas.md#missing) make the steps that touch the
 insertion state functions of the state:
 
-- a `#missing` literal in state $0$ that does not match inserts exactly when
-  no event of $\pi$ holds its site, its activation and its position, charges
-  one attempt, and appends one event; in state $1$ it inserts nothing and
+- a `#missing` literal in state $0$ that does not match inserts, charging one
+  attempt and appending one event, exactly when no event of $\pi$ holds its
+  site, its activation and its position; in state $1$ it inserts nothing and
   reads no insertion state;
 - backtracking removes the events appended after the point that it returns
   to, and refunds no attempt;
@@ -675,10 +698,22 @@ state as state that no step reads, and the lemma holds. $\square$
 So Lemmas 3 and 4 hold of the calls that (N) allows to be answered: their
 proofs read the evaluations only through Lemma 1 and Lemma 2.
 
+The proof uses of $A$ only that its evaluation reaches no `#missing` literal
+in state $0$, installs no seed and is answered from no result that holds an
+insertion, and that every carry that it takes is of an Operators Rule
+expression evaluated within it. So the lemma holds of any evaluation of an
+expression with these properties, such as the iterations of a repetition that
+reached no `#missing` literal outside a lookahead and restored no insertion,
+the only iterations that a [Document](../runtime/documents.md#missing-tokens)
+records as a run in a parse with insertion: such an evaluation neither reads
+nor changes the insertion state, and its outcome is that of the same
+evaluation in a parse without insertion.
+
 ## Theorem (Memoization With Insertion)
 
 In a parse with insertion, let $\mathcal{M}$ satisfy (S), (L), (C), (D) and
-(N) and start with an empty table. Then $\mathcal{M}$ and $\mathcal{R}$
+(N) and start with a table of sound entries of rules that do not insert,
+empty for an ordinary parse. Then $\mathcal{M}$ and $\mathcal{R}$
 return the same value, the same recovered errors, those of the insertions
 included, in the same order, and the same syntax error, or abort with the same
 run-time error or the same `MissingTokenLimitError`. They make the same
@@ -718,3 +753,25 @@ An entry that $\mathcal{M}$ stores for a rule that does not insert is sound by
 Lemma 5 and (I1). The first exhaustion of the budget is met by both parses at
 the evaluation of the same literal in the same state, so the
 `MissingTokenLimitError` has the same limit and position. $\square$
+
+**Carries.** The theorem takes every level of an Operators Rule to evaluate
+the `skip` and the operator parts of each of its rounds, as [Scope](#setting)
+states. The parse that the specification defines shares them through carries
+and charges fewer attempts than one without them, and the [Operator
+Carries proof](operator-carries.md#theorem-carries-keep-the-outcome) gives
+each of $\mathcal{M}$ and $\mathcal{R}$ with carries the value, the errors
+and the insertions of the same parse without them. Both take the same carries,
+so they also charge the same attempts. A round of an Operators Rule
+expression $E$ takes the carry by its position, the newest event of $\pi$,
+the environment, and its nesting compared with the carried one
+([Expressions That Repeat
+Cost](../runtime/parsing.md#expressions-that-repeat-cost)). If the rule of $E$
+does not insert, no round of $E$ attempts an insertion in either parse, with
+or without the carry. Otherwise both parses evaluate $E$ by (N), from the
+same state: the position, the newest event and the environment at each round
+are the same in both by the induction, and each of the two nestings compared
+is the nesting at the start of $E$ plus that of the levels within $E$ at the
+round, which is the same in both, since a call within $E$ ends before the next
+round. So a round takes the carry in one parse exactly when it does in the
+other, and the attempts that the two charge are equal, as is the point where
+the budget stops them.
