@@ -13,8 +13,9 @@
 # is planned from the threads that the command's last runs kept busy (the history's cpu line, memguard.sh
 # plan), at most the class maximum (heavy and gate 12 threads, light 4, alone the whole CPU budget), which a
 # command without such runs takes; at admission it is the threads free when fewer are free, and at least 2 (1
-# when the CPU budget is 1). A job is admitted when its memory reservation fits the budget and its share is at
-# least that minimum; the threads it gets are recorded with it, and its -p and GOMAXPROCS are set within them
+# when the CPU budget is 1); a job planned with SXIR_CPU_AT_PLAN=1 (each step of a gate under a step wrapper) is
+# admitted only with every thread of its plan, since it keeps its share for its whole run. A job is admitted when
+# its memory reservation fits the budget and its share is at least that minimum; the threads it gets are recorded with it, and its -p and GOMAXPROCS are set within them
 # (memguard.sh env). The reservation is the job's cap
 # (SXIR_MEM_CAP_GB): a job that passes it is stopped, its peak is kept in the history, and it reruns
 # (mg_rerun_how): shared, reserving that peak with the margin of a known command, or alone with the whole
@@ -64,7 +65,7 @@ mg_stopped() {
 # first (mg_env_restore): the rerun plans with the machine's CPU budget and wires its guard anew, instead of
 # inheriting the stopped run's share, -p, GOMAXPROCS and guard as a nested job would. The snapshot is taken
 # once per shell: sourcing this file again, after a job was wired, keeps the caller's values.
-mg_env_names="GOFLAGS GOMAXPROCS SXIR_CPU_BUDGET SXIR_MEM_KEY SXIR_MEM_DIR SXIR_MEM_BUDGET_GB SXIR_MEM_CAP_GB SXIR_MEM_PROCS SXIR_MEM_SOFT SXIR_MEM_BIN SXIR_MEM_POLL_MS SXIR_MEM_LIST_MS SXIR_MEM_WATCH_MS SXIR_MEM_JOB"
+mg_env_names="GOFLAGS GOMAXPROCS SXIR_CPU_BUDGET SXIR_CPU_AT_PLAN SXIR_MEM_KEY SXIR_MEM_DIR SXIR_MEM_BUDGET_GB SXIR_MEM_CAP_GB SXIR_MEM_PROCS SXIR_MEM_SOFT SXIR_MEM_BIN SXIR_MEM_POLL_MS SXIR_MEM_LIST_MS SXIR_MEM_WATCH_MS SXIR_MEM_JOB"
 if [ -z "${mg_env_taken:-}" ]; then
   mg_env_taken=1 mg_env0=()
   for mg_v in $mg_env_names; do
@@ -195,6 +196,8 @@ mg_plan() {
   local out kv
   local pc=$2
   mg_key=$1; mg_plan_class=$2
+  mg_cpu_at_plan=${SXIR_CPU_AT_PLAN:-}
+  case $mg_cpu_at_plan in '' | 0 | 1) ;; *) mg_die "SXIR_CPU_AT_PLAN must be 1 or 0, not '$mg_cpu_at_plan'" ;; esac
   case $2 in heavy | light | alone) ;; exclusive) pc=alone ;; *) mg_die "internal: a job of class $2" ;; esac
   out=$(SXIR_CPU_BUDGET=${mg_cpu_total:-${SXIR_CPU_BUDGET:-}} "$(mg_hack_dir)/memguard.sh" plan "$1" "$pc") \
     || mg_die "cannot plan the reservation of $1 (hack/memguard.sh plan failed above)"
@@ -291,6 +294,9 @@ mg_res_try() {
   free=$((mg_cpu_total - cpus))
   want=$mg_cpu_max; [ "$want" -le "$free" ] || want=$free
   need=2; [ "$mg_cpu_total" -ge 2 ] || need=1
+  # A job planned with SXIR_CPU_AT_PLAN=1 is admitted only with every thread of its plan (mg_cpu_max, at most the
+  # budget): it keeps its share for its whole run, so it waits for the threads rather than starting with fewer.
+  if [ "${mg_cpu_at_plan:-}" = 1 ] && [ "$mg_cpu_max" -gt "$need" ]; then need=$mg_cpu_max; fi
   if [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] && [ "$want" -ge "$need" ]; then fits=1; fi
   # A job that fits passes a heavy or light barrier of another job at most SXIR_MEM_BARRIER_BYPASS times in
   # all (reserve/barrier.state counts them); an exclusive job ignores the barrier.
@@ -323,6 +329,7 @@ mg_res_try() {
       mg_res_why=$(awk -v u="$used" -v b="$mg_res_budget" -v r="$mg_res_bytes" 'BEGIN { printf "the reservations hold %.2f GB of the %.2f GB budget, and this job reserves %.2f GB", u / 2^30, b / 2^30, r / 2^30 }')
     else
       mg_res_why="the reservations hold $cpus of the $mg_cpu_total CPU threads, leaving $free, and this job needs at least $need"
+      [ "${mg_cpu_at_plan:-}" != 1 ] || mg_res_why="$mg_res_why, the threads of its plan (SXIR_CPU_AT_PLAN=1)"
     fi
   fi
   # A refused job keeps its place in the order from its first refusal.

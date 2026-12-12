@@ -205,8 +205,10 @@ peak of threads: its burst takes longer but stays within the share, and the next
 mean. At admission
 the job gets its planned maximum, or the threads that are free when that is less, and it is admitted
 only with at least 2 threads free (1 when the budget is 1), together with its memory; a job that gets
-too few threads waits, and takes the barrier like one that does not fit in memory. The share is the
-job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
+too few threads waits, and takes the barrier like one that does not fit in memory. A job queued with
+`SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned
+maximum: it keeps its share for its whole run, so a long step that started on the few threads free at the
+moment would run far longer than planned. The share is the job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
 share: `-p` is at most the share over `SXIR_CPU_PER_TEST` (default 4; 3 binaries at once on the M5 Max)
 besides its memory bound, and `GOMAXPROCS` is the share over `-p`, or lower when the caller set it lower.
 The scripts refuse a go command that names `GOMAXPROCS` or `GOFLAGS` (`env GOMAXPROCS=4 go test`,

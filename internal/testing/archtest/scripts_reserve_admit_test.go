@@ -80,7 +80,7 @@ if [ -n "${P_OWN:-}" ]; then
   printf '%s 1 %s %s\n' $$ "$P_CLASS" "$(mg_lstart $$)" > "$SXIR_MEM_DIR/reserve/waiters/$$"
   printf '%s %s 3\n' $$ "$P_CLASS" > "$SXIR_MEM_DIR/reserve/barrier.state"
 fi
-mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL
+mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-}
 if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why"; fi`
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM_BARRIER_BYPASS=") })
 	env = append(env, "SXIR_MEM_DIR="+mem, "P_CLASS="+p.class, "P_RES="+p.res, "P_BUDGET="+p.budget,
@@ -140,6 +140,50 @@ func TestReserveGivesTheThreadsThatAreFree(t *testing.T) {
 		if !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// TestReserveAdmitsAtPlanOnlyWithThePlannedThreads checks a job planned with SXIR_CPU_AT_PLAN=1 (mg_cpu_at_plan, each
+// step of a gate under a step wrapper): it is admitted only with every thread of its plan, and waits, saying why,
+// while fewer are free, where a job without it takes the free threads; and it waits as a memory or thread waiter
+// does, so that it takes the barrier and gets its threads.
+func TestReserveAdmitsAtPlanOnlyWithThePlannedThreads(t *testing.T) {
+	pid, start := liveJob(t)
+	base := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), total: "14", env: []string{"P_AT_PLAN=1"}}
+	cases := []struct {
+		name, held, max, want string
+	}{
+		{"no holder: the plan", "", "12", "admitted cpu=12"},
+		{"2 held: the 12 free threads are the plan", "2", "12", "admitted cpu=12"},
+		{"3 held: 11 free of a plan of 12 waits", "3", "12", "refused: the reservations hold 3 of the 14 CPU threads, leaving 11, and this job needs at least 12, the threads of its plan (SXIR_CPU_AT_PLAN=1)"},
+		{"12 held: 2 free of a plan of 4 waits", "12", "4", "refused:"},
+		{"10 held: 4 free is a plan of 4", "10", "4", "admitted cpu=4"},
+		{"12 held: 2 free is a plan of 2", "12", "2", "admitted cpu=2"},
+	}
+	for _, c := range cases {
+		mem := t.TempDir()
+		if c.held != "" {
+			hold(t, mem, pid, start, strconv.Itoa(1*gbytes), c.held, "heavy")
+		}
+		p := base
+		p.max = c.max
+		got := admit(t, mem, p)
+		if !strings.HasPrefix(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+		if strings.HasPrefix(got, "refused:") {
+			if _, err := os.Stat(filepath.Join(mem, "reserve", "waiters")); err != nil {
+				t.Errorf("%s: the refused job is not recorded as a waiter, so it would not take the barrier: %v", c.name, err)
+			}
+		}
+	}
+	// Without SXIR_CPU_AT_PLAN the same job starts with the 11 free threads.
+	mem := t.TempDir()
+	hold(t, mem, pid, start, strconv.Itoa(1*gbytes), "3", "heavy")
+	p := base
+	p.max, p.env = "12", nil
+	if got := admit(t, mem, p); got != "admitted cpu=11" {
+		t.Errorf("a job without SXIR_CPU_AT_PLAN with 11 threads free of 12 planned: got %q, want admitted cpu=11", got)
 	}
 }
 
