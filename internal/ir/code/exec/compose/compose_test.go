@@ -80,10 +80,6 @@ type machine struct {
 	reused               int
 	// last is the entry stored last (memo.store).
 	last *ref.Entry
-	// evaluated counts the bodies evaluated through an invocation (doc.evaluated); forgot lists the
-	// examined ends of the records that memo.store dropped with the entries it replaced.
-	evaluated int
-	forgot    []int64
 }
 
 // ctxModel scripts the context of the calls: the seed that ctx.enter returns, whether the call is
@@ -410,9 +406,6 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	case "doc.reused":
 		m.reused++
 		return nil
-	case "doc.evaluated":
-		m.evaluated++
-		return nil
 	case "rule.run":
 		return args[0].(*trule).Call(m)
 	case "memo.examine":
@@ -527,11 +520,10 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	res := m.Model.Call(o, args)
 	if o.Name == "memo.store" {
 		m.last = res[0].(*ref.Entry)
-		// A target that keeps records beside the entries drops those of the entry the store replaced,
-		// which the model no longer allows to be read.
-		for e, end := range m.examined {
+		// The record of the entry the store replaced goes with it: the model no longer allows it to be
+		// read.
+		for e := range m.examined {
 			if !m.Model.Allows(&code.Op{Name: "memo.examined"}, []any{e}) {
-				m.forgot = append(m.forgot, end)
 				delete(m.examined, e)
 			}
 		}
@@ -854,9 +846,6 @@ func TestDocument(t *testing.T) {
 	mod := Build()
 	f := composition(t, mod, "document", exec.Document, exec.Budget)
 	checkDocument(t, mod, f)
-	t.Run("typed", func(t *testing.T) {
-		checkDocument(t, mod, composition(t, mod, "typedDocument", exec.Document, exec.Observe, exec.Typed, exec.Budget), nil)
-	})
 }
 
 // TestDocumentCleanupMutant checks that TestDocument's checks fail for a document call whose
@@ -899,7 +888,7 @@ func (f *fakeT) Helper()                           {}
 func (f *fakeT) Errorf(format string, args ...any) { f.failed = true }
 func (f *fakeT) Fatal(args ...any)                 { f.failed = true; panic(f) }
 
-func checkDocument(t testing.TB, mod *code.Module, f *code.Func, extra ...any) {
+func checkDocument(t testing.TB, mod *code.Module, f *code.Func) {
 	t.Helper()
 	for _, c := range []struct {
 		name         string
@@ -932,7 +921,7 @@ func checkDocument(t testing.TB, mod *code.Module, f *code.Func, extra ...any) {
 				}
 				return "v", c.ok
 			}}
-			res, err := code.Run(mod, f, &start{machine: m, pos: 3}, append([]any{r, int64(0)}, extra...)...)
+			res, err := code.Run(mod, f, &start{machine: m, pos: 3}, r, int64(0))
 			if c.interrupt {
 				if _, ok := err.(code.Interrupt); !ok {
 					t.Errorf("%s: %v, %v, want an interruption", c.name, res, err)
@@ -959,6 +948,16 @@ func checkDocument(t testing.TB, mod *code.Module, f *code.Func, extra ...any) {
 func TestTrackedPath(t *testing.T) {
 	mod := Build()
 	f := composition(t, mod, "tracked", exec.Document, exec.Observe)
+	// The tracked path is the node runtime's: its observed call is the node form, which calls the rule
+	// on the tracked path without observation (body), as the node runtime prints it. The callees run
+	// as the module declares them, with every feature they declare, so the module takes that form.
+	observed := composition(t, mod, "observed", exec.Document, exec.Observe)
+	mod = mod.Clone()
+	for i, g := range mod.Funcs {
+		if g.Name == "observed" {
+			mod.Funcs[i] = observed
+		}
+	}
 	for _, c := range []struct {
 		observed, document bool
 	}{{false, false}, {true, false}, {false, true}, {true, true}} {
@@ -998,85 +997,6 @@ func (r *trule) Call(m *machine) []any {
 	r.runs++
 	v, ok := r.body(m)
 	return []any{v, ok}
-}
-
-// TestTypedDocument checks what the typed Document call adds: a body evaluated through the
-// invocation that a generated call passes is counted, the record of an entry is kept beside it and
-// read on a reuse, and a call that replaces an entry forgets the entry's record.
-func TestTypedDocument(t *testing.T) {
-	mod := Build()
-	f := composition(t, mod, "typedDocument", exec.Document, exec.Observe, exec.Typed, exec.Budget)
-	run := func(m *machine, r *trule, inv any, pos, silent int64) (any, bool) {
-		t.Helper()
-		res, err := code.Run(mod, f, &start{machine: m, pos: pos, silent: silent}, r, int64(0), inv)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res[0], res[1].(bool)
-	}
-	// A rule that the Document does not memoize, invoked by the generated call or not.
-	for _, viaInv := range []bool{true, false} {
-		m := newMachine()
-		r := &trule{id: 1, body: func(m *machine) (any, bool) {
-			m.recover("x")
-			m.advance(2)
-			return nil, false
-		}}
-		var inv any
-		if viaInv {
-			inv = r
-		}
-		if _, ok := run(m, r, inv, 3, 0); ok || m.pos() != 3 || len(m.rec) != 0 || r.runs != 1 {
-			t.Errorf("inv=%v: failure %v at %d, recovered %v after %d evaluations; want a failure at 3", viaInv, ok, m.pos(), m.rec, r.runs)
-		}
-		if want := map[bool]int{true: 1, false: 0}[viaInv]; m.evaluated != want {
-			t.Errorf("inv=%v: %d counted evaluations, want %d", viaInv, m.evaluated, want)
-		}
-	}
-	// A memoized rule: computed in a lookahead, its entry is not reused outside one, so the call
-	// outside replaces it and forgets its record; a later call reuses the new entry and its record.
-	m := newMachine()
-	m.docMemo = true
-	r := &trule{id: 1, memo: true, body: func(m *machine) (any, bool) {
-		m.advance(2)
-		m.examinedEnd = max(m.examinedEnd, 4+m.pos())
-		return "v", true
-	}}
-	run(m, r, r, 3, 1)
-	first := m.lastEntry(t)
-	if m.examined[first] != 9 || m.evaluated != 1 {
-		t.Fatalf("the entry records %d after %d counted evaluations, want 9 and 1", m.examined[first], m.evaluated)
-	}
-	m.examinedEnd = 0
-	run(m, r, nil, 3, 0)
-	second := m.lastEntry(t)
-	if second == first || !slices.Equal(m.forgot, []int64{9}) || m.examined[second] != 9 || r.runs != 2 {
-		t.Errorf("replacing the entry forgot %v and records %d after %d evaluations; want [9], 9 and 2", m.forgot, m.examined[second], r.runs)
-	}
-	m.examinedEnd = 0
-	if v, ok := run(m, r, r, 3, 0); !ok || v != "v" || m.pos() != 5 || r.runs != 2 || m.reused != 1 || m.examinedEnd != 9 {
-		t.Errorf("the reuse gives %v %v at %d after %d evaluations, %d reuses and the examined end %d; want v true at 5, 2, 1 and 9",
-			v, ok, m.pos(), r.runs, m.reused, m.examinedEnd)
-	}
-	// A leader's grown entry is replaced in the same way.
-	m = newMachine()
-	m.docMemo = true
-	n := 0
-	leader := &trule{id: 2, memo: true, leader: true, body: func(m *machine) (any, bool) {
-		if n%3 == 2 {
-			n++
-			return nil, false
-		}
-		m.advance(int64(n%3 + 1))
-		n++
-		return "v", true
-	}}
-	run(m, leader, nil, 3, 1)
-	grown := m.lastEntry(t)
-	run(m, leader, nil, 3, 0)
-	if m.lastEntry(t) == grown || len(m.forgot) != 1 {
-		t.Errorf("replacing the grown entry forgot %v, want its record", m.forgot)
-	}
 }
 
 // TestMemoizedDocument checks the Document bookkeeping of a memoized call: the call that stores an
