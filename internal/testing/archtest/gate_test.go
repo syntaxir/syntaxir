@@ -172,8 +172,8 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 // TestGateAutoChoosesLevels runs hack/gate.sh --dry-run auto in a scratch repository over changes of different
 // paths, with a stub of the affected-packages computation that prints $GATE_TEST_AFFECTED, and checks the levels it
 // chooses: engine for the engine, a generator or the runtime, or when generation or alpha-parsers is affected; code
-// when only packages are affected; docs beside either when the site paths changed; and docs and engine when the
-// affected packages cannot be computed.
+// when only packages are affected, and when a path outside the site paths that affects no package changed; docs
+// beside either when the site paths changed; and docs and engine when the affected packages cannot be computed.
 func TestGateAutoChoosesLevels(t *testing.T) {
 	needTools(t)
 	b, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "gate.sh"))
@@ -204,7 +204,7 @@ func TestGateAutoChoosesLevels(t *testing.T) {
 		{"code", "internal/lsp", "p\n", "", []string{"code"}},
 		{"docs and code", "docs", "p\n", "", []string{"docs", "code"}},
 		{"docs", "spec", "", "", []string{"docs"}},
-		{"nothing", ".agents", "", "", []string{"docs"}},
+		{"no package", ".agents", "", "", []string{"code"}},
 		{"failed", "internal/lsp", "p\n", "1", []string{"docs", "engine"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
