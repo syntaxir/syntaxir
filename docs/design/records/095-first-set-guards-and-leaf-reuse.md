@@ -176,8 +176,23 @@ type Fail struct {
 	// recursive rules (Policy.Rec) nested on the way, which must stay within the nesting limit.
 	Calls, Depth int
 	// Memo reports that a call on the way is of a rule that ordinary parses memoize; DocMemo, of a rule that
-	// Documents memoize (Policy.Memo).
+	// Documents memoize (Policy.Memo), so DocMemo holds wherever Memo does.
 	Memo, DocMemo bool
+	// Decodes reports that a terminal of the failure decodes the character; Lits are the first characters
+	// of its literals that compare bytes. They give the input that the failure examines.
+	Decodes bool
+	Lits    []rune
+	// Frames are the capture frames that the failure takes at its own level, in order: the frame of the
+	// rule's body where the rule has a scope of its own, and the element frame of each repetition with a
+	// scope of its own whose first element the fixed path enters.
+	Frames []FrameTake
+}
+
+// FrameTake is a capture frame taken on the fixed path: its slots, and whether a frame of no slots is a
+// frame of its own (FreshFrame) rather than the shared empty frame.
+type FrameTake struct {
+	Slots int
+	Fresh bool
 }
 
 type FailStep struct {
@@ -202,7 +217,7 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
 (record 092) read the analysis and compute none of their own:
 
 - **Summaries as a table.** The Flow lowering flattens the summaries of a program into one table indexed by
-  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Memo, DocMemo}` and a step is an expectation
+  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Memo, DocMemo, Decodes, Lits, Frames}` and a step is an expectation
   or a call with the index of its body's entry. The order is stable: the rules in declaration order, and in each the
   alternatives in order, so a grammar change moves only the entries it touches. A primitive of Flow IR names an entry; the
   bytecode keeps the table as a section of its own once the virtual machines run the walk.
@@ -219,15 +234,16 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
   carries, per summary node, whether some terminal under it decodes the character, and otherwise the first
   characters of the literals under it, from which the walk computes the examined input of the entries it stores.
 - **Depth.** `Depth` is the peak number of nested calls that count toward the nesting limit (calls of recursive
-  rules) that the failing evaluation reaches, not the number of such calls on the way: the skip is taken only where
-  the current depth plus `Depth` is within the limit, so the limit trips at the same call.
+  rules) that the failing evaluation reaches. It needs no check of its own: a skip whose summary has `Depth` above
+  zero makes its calls through the call protocol (Guards), whose entry checks the nesting limit at the call where
+  the evaluation's does.
 - **Recursion of the walk.** The walk recurses along the summary tree, whose depth is at most the number of rules
   (a summary never enters a call of a rule already on its way), so it is bounded by the grammar, not the input.
-- **Start sets.** The Core IR package gives, from the same fixpoint, the set of characters that can begin a match of
+- **Start sets.** The Core IR package gives, from a fixpoint over the rules, the set of characters that can begin a match of
   any expression and the **null set**: the next characters, and the end of the input, before which it can succeed
   without consuming input. It is defined for every expression, lookaheads and anchors included: a positive
-  lookahead adds the condition of its body's set, a negative lookahead of one literal or class removes its first
-  character from the null set, `$$` gives only the end of the input, and where no refinement is defined the
+  lookahead adds the condition of its body's set, a negative lookahead of a literal of one character, a class or
+  `.` removes those characters from the null set, `$$` gives only the end of the input, and where no refinement is defined the
   expression is taken as able to begin with, and to succeed empty before, any character. A guard needs a failure,
   so `First` is defined only where the outcome is one; dispatch over option exits and nullable alternatives reads
   the start set.
@@ -246,25 +262,41 @@ other alternative whose outcome is a failure and that has neither a guard nor a 
 through trivia stays the more precise one). With `first-sets` off the module is the one of today. The pass `dispatch`
 decides, per lowering, what the skip makes, by the summary:
 
-- **No memoized call on the way** (`!Fail.Memo`). The skip checks the depth and records `Exps` at the position
-  (dropped where the parse is silent, `Silent > 0`, and before the farthest failure, as `Expect` drops them), and
-  with logical units counts `Fail.Calls` units. The rules on the way have no key and no entry, so the skip is a
-  constant of the summary.
-- **A memoized call on the way** (`Fail.Memo`), with or without limit controls. The skip walks the summary in order,
-  as the Go library walks a chain today: each call counts its unit with logical units, a memoized rule its key, its
-  first call marks the position seen, an entry that answers it ends that call's part of the walk with the entry's
-  expectations, and otherwise the call's steps run in an isolated record and the call stores its failure with
-  them. Every step that follows a call runs after it, so the walk makes the seen marks, the adaptive counters and
-  the stored failures in the evaluation's order, and the entries it stores count toward `Memory` as the
-  evaluation's would. The memo's answer is the same failure as the evaluation's, so the
-  expectations recorded are `Exps` either way; only the units and the memo depend on the walk. The depth check
-  uses `Depth`, the peak with every call evaluated: where a call that the memo answers would keep the evaluation
-  within the limit but `Depth` does not, the parser evaluates the alternative, which the limit then decides.
+- **The constant skip.** A summary that calls no rule that the parse memoizes (`!Fail.Memo` outside a Document,
+  `!Fail.DocMemo` in one), calls no recursive rule (`Depth` zero) and takes no capture frame is a constant: the skip
+  records `Exps` at the position (dropped where the parse is silent, `Silent > 0`, and before the farthest failure,
+  as `Expect` drops them) and counts `Fail.Calls` units. The evaluation checks the units only at the entry of a
+  recursive rule, so it makes no check between these units either, and the count is the evaluation's.
+- **The walk (`SkipFail`).** Every other summary is skipped by `SkipFail`, a function composed in Exec IR and
+  printed for the engine, the Go library and the TypeScript library, as the call protocol is: it is the call
+  protocol of each call on the way with the rule's body replaced by the walk of the call's summary node. Each call
+  therefore counts its unit and its key, checks the units and the nesting limit, marks a first call seen, looks up
+  the memo and the contexts of left recursion, isolates its expectations and stores its failure exactly where the
+  evaluation's call does, with or without limit controls; a call that an entry answers ends its part of the walk
+  with the entry's expectations. The replaced body makes what the rule's body would make on its fixed path: it takes
+  the capture frames of the summary node (`Frames`) through the parser's own frame requests, which the protocol
+  gives back where it gives back the body's; it records the examined input of its terminals (below); and it records
+  the summary's steps in order, the expectations into the call's isolated record and each call on through
+  `SkipFail`. The entries it stores count toward `Memory` as the evaluation's would. The memo's answer is the
+  failure that the evaluation would compute, so the expectations recorded are `Exps` either way.
+- **Capture frames.** A skip takes the capture frames that the evaluation takes on its fixed path, in the same
+  order and sizes, through the same requests (`OpenFrame`), and gives them back where the evaluation does. The
+  capture-frame stack (the engine and the Go library by default) then grows, chunk by chunk, exactly as the
+  evaluation grows it, and the frame slab of the Go library's reference build and the TypeScript library's
+  allocations count each request as the evaluation's does. The frames are taken in the replaced body, so the
+  constant skip is only for summaries that take none. Replaying the requests, rather than growing the stacks to a
+  static peak, keeps the chunk ends where the evaluation has them: a frame that does not fit the rest of a chunk of
+  slots starts a new chunk, so the count depends on the order of the requests, which the summary keeps. The frame
+  of a line of an Operators Rule, and of its parts, is made by the line around a skipped match (Lines of Operators
+  Rules), and a summary enters no Operators Rule, so no skip takes such a frame.
 - **Documents.** A Document parse takes every first-set skip, as the owner's decision of 2026-12-13 and record
   087's mechanism C ask of a skip that is unobservable. A summary with `DocMemo` is walked through the Document's
-  store: each call counts what a call counts in a Document parse (one unit, and its key where an ordinary parse
-  memoizes the rule, as the call protocol charges it; a transient rule's key is Document work), a call that a kept
-  entry answers counts that and ends its part of the walk, and every other call stores, through the Document's
+  store by `SkipFail`, whose calls run the Document's call protocol: each counts what a call counts in a Document
+  parse (one unit, and its key where an ordinary parse memoizes the rule; a transient rule's key is Document work),
+  under the protocol's key, which for a transient rule is a run-time value of the Document, and a call that a kept
+  entry answers counts that, extends the enclosing examined range by the range that the entry recorded, as the
+  protocol's reuse does, and ends its part of the walk; whether an entry made in a silent context answers a call
+  follows the protocol's lookup rule; and every other call stores, through the Document's
   store and under its policy for transient rules, the entry that its evaluation would store, which is static but
   for its examined input: the failure, the summary's `Exps` under that call, the call's silence, and the examined
   range from the position to the end of the input that the terminals under the call examine there (the decoded
@@ -276,12 +308,16 @@ decides, per lowering, what the skip makes, by the summary:
   which it keeps none of today. The outcome of an expression that reaches `#missing` is undefined, so no guarded
   alternative or line has a literal on its failure path that the parse could insert, and every rule on the path
   fails there as in a parse that inserts nothing; the memo key of a call under insertion is the call protocol's.
-  An observed parse takes a guard and reports the skipped calls as today's skip does (`flow.observeSkip`).
+  An observed parse takes a guard and reports each call that the skip passes over exactly once, as a
+  `TraceSkipped` event (`flow.observeSkip`) at the call's position and depth, in the walk's order: the calls are not
+  made, so the skip variant of the call protocol leaves out its traced path and its enter, exit and memo-hit
+  events. A constant skip reports the calls of its summary the same way.
 
-The skip counts its units in one block, as a sized event that a check follows (the check after `SkipUnits` today).
-So that the block never exceeds the bound K = max(4096, A) of the units between two checks
-([Checks and Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions)), `dispatch` keeps no guard
-whose summary has `Fail.Calls` above 4096; the alternative is evaluated, with its own checks. No outcome changes.
+A skip counts its units where the evaluation counts them: the walk per call, through the protocol, with the
+protocol's checks, and the constant skip as a run of units in which the evaluation makes no check, since it enters
+no recursive rule. So the units between two checks are those of the evaluation, within the bound K = max(4096, A)
+of [Checks and Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions) as the evaluation's are,
+and no summary is refused for its size.
 
 The walk is the skip of the guards ([M010](../../optimizations/mechanisms/M010-first-character-dispatch.md)), not a
 part of `first-sets`: a chain is a summary, and the walk of a chain is what the Go library makes
@@ -299,15 +335,17 @@ such set), and otherwise literal by literal with `ChoiceRead.Literal`, which com
 
 Each backend takes the guard where it takes today's:
 
-- **Closure.** The guard of a set tests the character as above. The walk is a function of the engine's parser state shared
-  with the virtual machines (`SkipFail`), replacing the refusal of `SkipGuarded` for memoized chains.
+- **Closure.** The guard of a set tests the character as above. The walk is the engine's printed `SkipFail`, a function
+  of the engine's parser state shared with the virtual machines, replacing the refusal of `SkipGuarded` for memoized
+  chains.
 - **Flow IR.** `flow.guardFails` takes the set's class (the lowering registers a set class in the program's
   classes); the skip records `Exps` with one `flow.expect` each, and `flow.skippedCalls` takes the summary instead
   of the list of rules. The recursive and iterative VMs lower both with their existing instructions: a set class is
   a class, and their tables keep `GuardsEvent`, the guards whose summary makes no call, until their lane adds
   counted guards that run `SkipFail`. First-set guards change no instruction.
-- **Generated Go and TypeScript.** The printed skip of a summary with a memoized call is a call of the library's
-  `SkipFail` with a static table of the summary; one without is `SkipUnits(Fail.Calls)`, as today.
+- **Generated Go and TypeScript.** The printed skip of a summary that needs the walk is a call of the library's printed
+  `SkipFail` with a static table of the summary; a constant skip is `SkipUnits(Fail.Calls)`, as today. The Go
+  library's hand-written walk of chains (`skipCalls`) is replaced by `SkipFail`.
 
 ### Lines of Operators Rules
 
@@ -335,7 +373,7 @@ Line guards apply in every parse, as the guards of alternatives do (Guards): a D
 `#missing`. Every other condition of the guards of alternatives holds unchanged: the guard examines the input as the evaluation would (Guards); an observed parse
 reports the skipped calls (`flow.observeSkip`); the guard reads the next character as the evaluation's first
 terminal does, with the maybe bytes of the lead-byte helper and the bytes that decode to U+FFFD as members where
-the set holds them; the depth check uses the summary's `Depth`; and the summary starts no site walk (The Interface
+the set holds them; the nesting limit is checked by the protocol of the walk; and the summary starts no site walk (The Interface
 of the Consumers). The interpreter of the Operators Rules in the libraries and the static form of an Operators Rule
 that a generated parser prints take the guard at the same place, so both make the same events. A table from the
 next character to the lines of a list, as mechanism C describes it, is a form of these guards that a backend may
@@ -350,8 +388,8 @@ lines with calls on the way take the summaries' skip instead of being always tri
 A **leaf rule** is a rule that no ordinary parse memoizes (`!Policy.Memo || Policy.Transient`), that is not a
 leader, not on a cycle of the call graph (`!Policy.Rec`), reads no variable (`Policy.Vars` empty), has no
 `#recover`, `#missing` or `#stream` in its body, has no repetition that is a scan site, a run site or a skip-run
-site in its body, is no Operators Rule, and calls only leaf rules. A value-free twin is a rule of its own and a leaf
-when its rule is. The analysis marks them `Policy.Leaf`.
+site in its body, is no Operators Rule, and calls only leaf rules. A value-free twin is a rule of its own, a leaf
+by the same conditions. The analysis marks them `Policy.Leaf`.
 
 `Policy.Leaf` and every fact derived from `First` are computed on the numbered module, after the sites are numbered
 (the build of the Core IR numbers them before the analysis runs), never on the structural module of the checks, on
@@ -561,10 +599,11 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
 1. The analysis: `First` with sets and summaries, `Policy.Leaf`, their verifier, unit tests on hand-written
    grammars (each row of the table, each excluded expression) and on the corpus (every guard of today is kept with
    the same summary); the pass `guards` keeps the chains.
-2. The passes `first-sets` and `operator-dispatch` and their guards in the closure, Flow IR and the generated
-   libraries (protocol 66), for alternatives and then for the lines of Operators Rules (`OpLine.Guard`, lowered at
-   the head of the line);
-   the VMs take the call-free summaries.
+2. `SkipFail` composed in Exec IR (the call protocol with the body replaced by the summary walk, its frame takes
+   and its examined input) and printed for the engine, the Go library and the TypeScript library; then the passes
+   `first-sets` and `operator-dispatch` and their guards in the closure, Flow IR and the generated libraries
+   (protocol 66), for alternatives and then for the lines of Operators Rules (`OpLine.Guard`, lowered at the head
+   of the line); the VMs take the constant summaries.
 3. Leaf reuse in the closure, the generated libraries (protocol 71) and the VMs (instruction-set version 57), after
    the measurement of the leaf share.
 4. Differential tests and mutants; deterministic counts; logs 217 and 218.
@@ -579,8 +618,14 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   that made the slot.
 - **A per-backend FIRST analysis.** The VM dispatch and the two-tier recognizer each need sets and summaries; two
   analyses would have to agree with the guards and with each other, and their tests would duplicate.
-- **A summary as one constant.** Exact only when no memoized call is on the way; the walk covers the rest, and the
-  constant remains its fast form.
+- **A summary as one constant.** Exact only when no memoized or recursive call is on the way and no frame is
+  taken; the walk covers the rest, and the constant remains its fast form.
+- **A walk of its own beside the call protocol** (as the Go library's `skipCalls` walks chains today). It would
+  restate the protocol's units, keys, contexts, Document bookkeeping and memo stores, and drift from it; the
+  composed `SkipFail` is the protocol itself with the body replaced.
+- **Growing the working stacks to a static peak.** The capture-frame stack grows by chunks of frames and of slots,
+  and a frame that does not fit the rest of a chunk of slots starts a new one, so the count depends on the order and
+  sizes of the requests, not on their peak alone; replaying the requests is exact and costs a few requests.
 
 ## Testing
 
@@ -611,7 +656,16 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
 - Expectations off (the `ExpectAdvance` reference path): the farthest position with each setting on and off.
 - Leaf rules that fail as well as rules that succeed, and the typed `ParseValue` of a grammar whose leaf rules have
   values (a value reused from a slot is the one the result holds, and the result is that of the setting off).
-- Mutants, each killed: a skip without the depth check, without one expectation, with a set one character short,
+- Capture frames: a rule with captures (a scope of its own) and a repetition whose elements have captures, skipped
+  where the capture-frame stack is at the end of a chunk of frames and of a chunk of slots, and where it is not, on
+  the engine, the Go library (default and reference build) and the TypeScript library: the `Memory` count and the
+  outcome of a memory limit at it, one below and one above, with `first-sets` on and off, are equal. A mutant whose
+  replaced body takes no frame is killed by it.
+- Observed parses: the events of a parse with the guards are those of the parse without them less the enter and
+  exit events of the skipped calls, plus one `TraceSkipped` per skipped call; no skipped call is reported twice.
+- Statistics: `MemoHits`, `ResumedElements` and `Reused` are equal with the settings on and off, in parses from
+  scratch and in Document parses; `Evaluated` differs by design (a skipped call is not evaluated).
+- Mutants, each killed: a constant skip taken for a summary with `Depth` above zero (the nesting limit), without one expectation, with a set one character short,
   with a memoized call counted as plain, with a set guard that decodes where the literals compare bytes; a reuse
   with `G = F` across records, with a record that closes and opens again under the number it had (the counter
   restored on close), inside a growth, from a slot made while silent (a lookahead, and the `skip` of an Operators
@@ -621,6 +675,6 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
 
 ## Limitations and Open Questions
 
-- The cost of the walk per skip: a summary with many memoized calls may cost close to the evaluation. `dispatch`
-  refuses a summary above 4096 calls (Guards); a lower bound for cost alone changes no outcome and is left to the
-  measurements of log 217.
+- The cost of the walk per skip: a summary with many memoized calls may cost close to the evaluation, since the walk
+  makes the protocol of every call on the way. No summary is refused for its size (Guards); a bound for cost alone
+  changes no outcome and is left to the measurements of log 217.

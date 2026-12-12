@@ -1017,9 +1017,12 @@ did not answer, the skip stores the failure of the call where the evaluation
 would store it, with the expectations recorded inside it, whether the call
 is inside a lookahead or a `skip`, and, in a Document parse, the input that
 the evaluation of the call would examine there, the next character as the
-outcome's terminals examine it. The skip applies in every parse, Document
-parses and parses that insert missing tokens included: an outcome is fixed only
-for an expression that no inserted token can match. Parsers need not skip the same
+outcome's terminals examine it. The skip also takes and gives back the
+capture frames that the evaluation takes on its way, so that the memory count
+is the evaluation's. The skip may be taken in every parse, Document parses and
+parses that insert missing tokens included, since an outcome is fixed only for
+an expression that no inserted token can match; the skip through leading
+trivia below is the exception. Parsers need not skip the same
 alternatives, so they can differ in the calls that they make
 ([Observability](observability.md)) but not in the outcome of any evaluation
 or the compute units of a parse. The memo is observable through the compute
@@ -1070,8 +1073,8 @@ exception above), that is no leader, is on no cycle of the call graph, reads no
 variable, is no Operators Rule, has no `#recover`, `#missing` or `#stream` in
 its body, has no repetition in its body that is a [scan site](#scan-sites), a
 [run site](#run-sites) or a [skip-run site](#skip-runs), whose walks keep
-state, and calls only leaf rules; the value-free twin of a leaf rule is one
-too. In a parse that is neither a stream nor a parse of a Document, that is not
+state, and calls only leaf rules; a value-free twin is a leaf rule by the same
+conditions. In a parse that is neither a stream nor a parse of a Document, that is not
 observed and that inserts no missing tokens, a parser may answer a call of a
 leaf rule from an earlier evaluation of the rule at the same position in the
 same parse, instead of evaluating it again, where the answer leaves the parse
