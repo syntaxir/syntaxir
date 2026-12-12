@@ -402,9 +402,17 @@ func (c *canonical) operators(n *types.OperatorsRule) *ast.OperatorsRule {
 		case *types.OperatorsLevel:
 			sep := c.semicolons(it.SourceSpan)
 			l := &ast.OperatorsRuleLevel{}
+			if it.SourceSpan == nil {
+				c.fail("the source tree has a syntax error in an Operators Rule")
+			}
+			from := int(it.SourceSpan.Start) + len("level")
+			brace := c.nextToken(from)
 			if it.Name != nil {
 				l.Name = it.Name.Value // a level may have no name
+				brace = c.nextToken(int(it.Name.End))
 			}
+			// The header holds the comments before the name and the "{".
+			l.HeaderComments = c.header(from, brace)
 			for _, op := range it.Operators {
 				o := &ast.OperatorsRuleOperator{}
 				var body *types.OperatorsOperatorBody
@@ -421,6 +429,11 @@ func (c *canonical) operators(n *types.OperatorsRule) *ast.OperatorsRule {
 				}
 				if body == nil {
 					c.fail("the source tree has a syntax error in an Operators Rule")
+				}
+				if o.Kind == ast.Infix {
+					// The header holds the comments before the associativity.
+					from := int(body.Start) + len("infix")
+					o.HeaderComments = c.header(from, c.nextToken(from))
 				}
 				o.Expr = c.rule(expr)
 				if !isNil(action) {

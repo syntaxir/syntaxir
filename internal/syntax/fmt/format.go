@@ -962,7 +962,7 @@ func (p *printer) operatorsRule(pr *ast.OperatorsRule, indent string) {
 	for _, l := range pr.Levels {
 		pollFormat(p.control)
 		p.lineBreak(ownedLead(&l.SourceInfo, l.Break, false), inner, false)
-		p.header("level", l.Pos, nil)
+		p.header("level", l.Pos, l.HeaderComments)
 		p.write(" ")
 		if l.Name != "" {
 			p.write(l.Name + " ")
@@ -2758,7 +2758,7 @@ func (p *printer) header(word string, pos ast.Pos, owned []string) {
 }
 func (p *printer) operator(op *ast.OperatorsRuleOperator, indent string) {
 	pollFormat(p.control)
-	p.header(op.Kind, op.Pos, nil)
+	p.header(op.Kind, op.Pos, op.HeaderComments)
 	p.write(" ")
 	if op.Assoc != "" {
 		p.write(op.Assoc + " ")

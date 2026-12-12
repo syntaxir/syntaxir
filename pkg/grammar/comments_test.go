@@ -73,13 +73,24 @@ func leading(rules []*ast.RuleDef) string {
 	return rules[0].LeadingComments
 }
 
-// TestValidateHeaderComments checks the header comments of each declaration and of a struct field:
+// TestValidateHeaderComments checks the header comments of each declaration, of an Operators Rule
+// level and infix operator, and of a struct field:
 // one that holds a line terminator (LF, CR or CRLF) is invalid, as its header stands on one line
 // and the parser reads no line terminator there; any other, the empty one included, is written so that it reads back.
 func TestValidateHeaderComments(t *testing.T) {
 	rule := func() *ast.RuleDef { return &ast.RuleDef{Name: "m", Expr: &ast.Literal{Value: "a"}} }
 	field := func(h []string) *ast.TypeDef {
 		return &ast.TypeDef{Name: "T", Type: &ast.StructType{Fields: []*ast.Field{{Name: "A", Type: &ast.TypeRef{Name: "int"}, HeaderComments: h}}}}
+	}
+	// operators is a rule whose Operators Rule has the level header comments level and the infix
+	// header comments infix.
+	operators := func(level, infix []string) *ast.RuleDef {
+		return &ast.RuleDef{Name: "m", Expr: &ast.OperatorsRule{
+			Operands: []*ast.OperatorsRuleOperand{{Expr: &ast.Literal{Value: "a"}}},
+			Levels: []*ast.OperatorsRuleLevel{{HeaderComments: level, Operators: []*ast.OperatorsRuleOperator{
+				{Kind: ast.Infix, Assoc: ast.AssocLeft, Expr: &ast.Literal{Value: "+"}, HeaderComments: infix},
+			}}},
+		}}
 	}
 	for _, c := range []struct {
 		name, path string
@@ -116,6 +127,20 @@ func TestValidateHeaderComments(t *testing.T) {
 				return &ast.Grammar{File: ast.File{Decls: []ast.Decl{&ast.VarDef{Name: "v", Type: &ast.TypeRef{Name: "int"}, HeaderComments: h}}}}
 			},
 			func(g *ast.Grammar) []string { return g.File.Decls[0].(*ast.VarDef).HeaderComments }},
+		{"level", "$.file.decls[0].expr.levels[0].headerComments[0]",
+			func(h []string) *ast.Grammar {
+				return &ast.Grammar{File: ast.File{Decls: []ast.Decl{operators(h, nil)}}}
+			},
+			func(g *ast.Grammar) []string {
+				return g.File.Decls[0].(*ast.RuleDef).Expr.(*ast.OperatorsRule).Levels[0].HeaderComments
+			}},
+		{"infix", "$.file.decls[0].expr.levels[0].operators[0].headerComments[0]",
+			func(h []string) *ast.Grammar {
+				return &ast.Grammar{File: ast.File{Decls: []ast.Decl{operators(nil, h)}}}
+			},
+			func(g *ast.Grammar) []string {
+				return g.File.Decls[0].(*ast.RuleDef).Expr.(*ast.OperatorsRule).Levels[0].Operators[0].HeaderComments
+			}},
 		{"field", "$.file.decls[0].type.fields[0].headerComments[0]",
 			func(h []string) *ast.Grammar { return &ast.Grammar{File: ast.File{Decls: []ast.Decl{field(h)}}} },
 			func(g *ast.Grammar) []string {
@@ -225,6 +250,18 @@ func TestCommentLineTerminators(t *testing.T) {
 		{"var header", func(s string) *ast.Grammar {
 			return gr(&ast.VarDef{Name: "v", Type: &ast.TypeRef{Name: "int"}, HeaderComments: one(s)})
 		}, "$.file.decls[0].headerComments[0]", nil},
+		{"level header", func(s string) *ast.Grammar {
+			return gr(&ast.RuleDef{Name: "m", Expr: &ast.OperatorsRule{
+				Operands: []*ast.OperatorsRuleOperand{{Expr: lit()}},
+				Levels:   []*ast.OperatorsRuleLevel{{HeaderComments: one(s), Operators: []*ast.OperatorsRuleOperator{{Kind: ast.Infix, Assoc: ast.AssocLeft, Expr: lit()}}}},
+			}})
+		}, "$.file.decls[0].expr.levels[0].headerComments[0]", nil},
+		{"infix header", func(s string) *ast.Grammar {
+			return gr(&ast.RuleDef{Name: "m", Expr: &ast.OperatorsRule{
+				Operands: []*ast.OperatorsRuleOperand{{Expr: lit()}},
+				Levels:   []*ast.OperatorsRuleLevel{{Operators: []*ast.OperatorsRuleOperator{{Kind: ast.Infix, Assoc: ast.AssocLeft, Expr: lit(), HeaderComments: one(s)}}}},
+			}})
+		}, "$.file.decls[0].expr.levels[0].operators[0].headerComments[0]", nil},
 		{"field header", func(s string) *ast.Grammar {
 			return gr(&ast.TypeDef{Name: "T", Type: &ast.StructType{Fields: []*ast.Field{{Name: "A", Type: &ast.TypeRef{Name: "string"}, HeaderComments: one(s)}}}})
 		}, "$.file.decls[0].type.fields[0].headerComments[0]", nil},

@@ -151,18 +151,18 @@ rule main = v1:"a" "b" {x := 1} => N{Value: len($v1)} /*after action*/`
 
 // TestVariableHeaderCommentRejected checks that a comment in the header of a
 // variable declaration after its name, before its type or its "=", is a header
-// comment on each frontend: the compiler rejects it at its own position with
-// the header diagnostic.
+// comment on each frontend: the compiler rejects it at the keyword of the header
+// with the header diagnostic.
 func TestVariableHeaderCommentRejected(t *testing.T) {
 	for _, tt := range []struct {
 		src       string
 		line, col int
 	}{
-		{"var x /* c */ int\nrule main = \"a\"\n", 1, 7},
-		{"var x /* c */ = 1\nrule main = \"a\"\n", 1, 7},
-		{"var x int /* c */ = 1\nrule main = \"a\"\n", 1, 11},
-		{"var x /* c */ int = 1\nrule main = \"a\"\n", 1, 7},
-		{"var x /* c */ (int)\nrule main = \"a\"\n", 1, 7},
+		{"var x /* c */ int\nrule main = \"a\"\n", 1, 1},
+		{"var x /* c */ = 1\nrule main = \"a\"\n", 1, 1},
+		{"var x int /* c */ = 1\nrule main = \"a\"\n", 1, 1},
+		{"var x /* c */ int = 1\nrule main = \"a\"\n", 1, 1},
+		{"var x /* c */ (int)\nrule main = \"a\"\n", 1, 1},
 	} {
 		for _, frontend := range []struct {
 			name  string
@@ -177,7 +177,7 @@ func TestVariableHeaderCommentRejected(t *testing.T) {
 				t.Errorf("%s %q: %d header comments", frontend.name, tt.src, n)
 			}
 			_, err = entry.Compile(starttest.MarkAll(g), entry.Options{})
-			want := (&diagnostic.Error{Pos: ast.Pos{Line: tt.line, Col: tt.col}, Msg: "comments are not allowed inside statement headers"}).Error()
+			want := (&diagnostic.Error{Pos: ast.Pos{Line: tt.line, Col: tt.col}, Msg: "this var header contains a comment: comments are not allowed inside statement headers"}).Error()
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Errorf("%s %q: want %q, got %v", frontend.name, tt.src, want, err)
 			}
@@ -204,5 +204,126 @@ func TestExpressionSourceDefaultCST(t *testing.T) {
 	}
 	if trees[0] != trees[1] || trees[0] != `("a" "b")` {
 		t.Fatalf("default CST differs: %v", trees)
+	}
+}
+
+// TestHeaderCommentsSerialized checks that the compiler rejects a comment in each kind of statement
+// header from the header comments that the nodes hold, which JSON keeps, and not from the comment
+// tokens of the source layout, which JSON omits: on each frontend, a grammar with a header comment
+// and the grammar decoded from its JSON give the same error, at the keyword of the header, and so
+// does a grammar without source whose nodes are given the header comments.
+func TestHeaderCommentsSerialized(t *testing.T) {
+	ops := func(level, infix string) string {
+		return "rule main = #operators {\n    operand \"a\"\n    level " + level + "{\n        infix " + infix + "left \"+\"\n    }\n}\n"
+	}
+	for _, tt := range []struct {
+		name, src string
+		line, col int
+		// keyword names the header in the error.
+		keyword string
+		// set gives the header comments c to the header in a grammar parsed from src without its
+		// comment, and returns the position of the header's keyword.
+		set func(g *ast.Grammar, c []string) ast.Pos
+	}{
+		{"package", "package /* c */ demo\nrule main = \"a\"\n", 1, 1, "package",
+			func(g *ast.Grammar, c []string) ast.Pos {
+				g.File.Pkg.HeaderComments = c
+				return g.File.Pkg.Diagnostic()
+			}},
+		{"type", "type /* c */ A = { Text string }\nrule main = \"a\"\n", 1, 1, "type",
+			func(g *ast.Grammar, c []string) ast.Pos {
+				d := g.File.Decls[0].(*ast.TypeDef)
+				d.HeaderComments = c
+				return d.Pos
+			}},
+		{"alias", "type A /* c */ ~ string\nrule main = \"a\"\n", 1, 1, "type",
+			func(g *ast.Grammar, c []string) ast.Pos {
+				d := g.File.Decls[0].(*ast.TypeAlias)
+				d.HeaderComments = c
+				return d.Pos
+			}},
+		{"var", "var x /* c */ int\nrule main = \"a\"\n", 1, 1, "var",
+			func(g *ast.Grammar, c []string) ast.Pos {
+				d := g.File.Decls[0].(*ast.VarDef)
+				d.HeaderComments = c
+				return d.Pos
+			}},
+		{"rule", "@start\nrule /* c */ main = \"a\"\n", 2, 1, "rule",
+			func(g *ast.Grammar, c []string) ast.Pos {
+				d := g.File.Decls[0].(*ast.RuleDef)
+				d.HeaderComments = c
+				return d.Diagnostic()
+			}},
+		{"level", ops("/* c */ ", ""), 3, 5, "level",
+			func(g *ast.Grammar, c []string) ast.Pos {
+				l := g.File.Decls[0].(*ast.RuleDef).Expr.(*ast.OperatorsRule).Levels[0]
+				l.HeaderComments = c
+				return l.Pos
+			}},
+		{"named level", ops("sum /* c */ ", ""), 3, 5, "level", nil},
+		{"infix", ops("", "/* c */ "), 4, 9, "infix",
+			func(g *ast.Grammar, c []string) ast.Pos {
+				o := g.File.Decls[0].(*ast.RuleDef).Expr.(*ast.OperatorsRule).Levels[0].Operators[0]
+				o.HeaderComments = c
+				return o.Pos
+			}},
+	} {
+		want := (&diagnostic.Error{Pos: ast.Pos{Line: tt.line, Col: tt.col}, Msg: "this " + tt.keyword + " header contains a comment: comments are not allowed inside statement headers"}).Error()
+		for _, frontend := range []struct {
+			name  string
+			parse func(string) (*ast.Grammar, error)
+		}{{"generated", parser.Parse}, {"reference", parser.ParseReference}} {
+			g, err := frontend.parse(tt.src)
+			if err != nil {
+				t.Errorf("%s %s: %v", tt.name, frontend.name, err)
+				continue
+			}
+			_, srcErr := entry.Compile(starttest.MarkAll(g), entry.Options{})
+			if srcErr == nil || srcErr.Error() != want {
+				t.Errorf("%s %s: the source gives %v, want %q", tt.name, frontend.name, srcErr, want)
+			}
+			data, err := ast.MarshalJSON(g)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decoded, err := ast.UnmarshalJSON(data)
+			if err != nil {
+				t.Fatalf("%s %s: %v", tt.name, frontend.name, err)
+			}
+			if len(decoded.File.HeaderComments) != 0 {
+				t.Fatalf("%s %s: JSON keeps the comment tokens of the layout", tt.name, frontend.name)
+			}
+			_, jsonErr := entry.Compile(starttest.MarkAll(decoded), entry.Options{})
+			if jsonErr == nil || jsonErr.Error() != want {
+				t.Errorf("%s %s: the JSON round trip gives %v, want %q", tt.name, frontend.name, jsonErr, want)
+			}
+			if tt.set == nil {
+				continue
+			}
+			// The grammar without the comment, then given header comments as a program would.
+			plain, err := frontend.parse(strings.Replace(tt.src, "/* c */ ", "", 1))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := entry.Compile(starttest.MarkAll(plain), entry.Options{}); err != nil {
+				t.Fatalf("%s %s: without the comment: %v", tt.name, frontend.name, err)
+			}
+			pos := tt.set(plain, []string{" c "})
+			if pos != (ast.Pos{Line: tt.line, Col: tt.col}) {
+				t.Errorf("%s %s: the header is at %v, want %d:%d", tt.name, frontend.name, pos, tt.line, tt.col)
+			}
+			if _, err := entry.Compile(starttest.MarkAll(plain), entry.Options{}); err == nil || err.Error() != want {
+				t.Errorf("%s %s: header comments set by a program give %v, want %q", tt.name, frontend.name, err, want)
+			}
+			// Format writes them in the header, where the text read back has them again. The text
+			// has the start attributes that MarkAll added, which move the header down its lines.
+			again, err := frontend.parse(fmt.Format(plain))
+			if err != nil {
+				t.Fatalf("%s %s: %v", tt.name, frontend.name, err)
+			}
+			if _, err := entry.Compile(starttest.MarkAll(again), entry.Options{}); err == nil || !strings.HasSuffix(err.Error(), ": this "+tt.keyword+" header contains a comment: comments are not allowed inside statement headers") {
+				t.Errorf("%s %s: the formatted text gives %v, want %q\n%s", tt.name, frontend.name, err, want, fmt.Format(plain))
+			}
+		}
 	}
 }

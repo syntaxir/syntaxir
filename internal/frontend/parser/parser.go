@@ -1005,6 +1005,7 @@ func (p *parser) operatorsRule() (sourceResult *ast.OperatorsRule) {
 		case p.accept("level"):
 			p.header = true
 			p.headerPos = p.toks[p.i-1].pos
+			headerFrom := len(p.headerComments)
 			l := &ast.OperatorsRuleLevel{SourceInfo: ast.SourceInfo{Pos: p.headerPos}, Break: b}
 			if p.tok().kind == tIdent {
 				l.Name = p.ident().text
@@ -1012,6 +1013,7 @@ func (p *parser) operatorsRule() (sourceResult *ast.OperatorsRule) {
 			open := p.i
 			p.expect("{")
 			p.header = false
+			l.HeaderComments = p.headerContents(headerFrom)
 			p.layout, p.layoutDepth = false, 0
 			p.leadAfterOpen()
 			for {
@@ -1074,6 +1076,7 @@ func (p *parser) operatorsRuleOperator() (sourceResult *ast.OperatorsRuleOperato
 	case p.accept("infix"):
 		p.header = true
 		p.headerPos = op.Pos
+		headerFrom := len(p.headerComments)
 		op.Kind = ast.Infix
 		switch {
 		case p.accept("left"):
@@ -1087,6 +1090,7 @@ func (p *parser) operatorsRuleOperator() (sourceResult *ast.OperatorsRuleOperato
 			panic(bail{})
 		}
 		p.header = false
+		op.HeaderComments = p.headerContents(headerFrom)
 	default:
 		p.errorf("expected 'prefix', 'postfix', 'infix', or '}', found %s", t)
 		panic(bail{})

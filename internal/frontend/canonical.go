@@ -61,11 +61,7 @@ func Canonicalize(g *ast.Grammar, opts check.Options, names desugar.InlineNames,
 		}
 	}
 	keepSource := source != g
-	var unsupported diagnostic.ErrorList
-	for _, comment := range g.File.HeaderComments {
-		control.Poll()
-		unsupported = append(unsupported, &diagnostic.Error{Pos: comment.Pos, Msg: "comments are not allowed inside statement headers"})
-	}
+	unsupported := headerCommentErrors(source, control)
 	checkBlocks := func(actionExpr ast.ActionExpr) {
 		astinspect.WalkAction(actionExpr, func(t ast.ActionExpr) {
 			control.Poll()
@@ -128,4 +124,51 @@ func Canonicalize(g *ast.Grammar, opts check.Options, names desugar.InlineNames,
 		}
 	}
 	return &Canonical{Grammar: g, Normalized: source, Starts: starts, DefaultStart: defaultStart, StartErrors: startErrors}, nil
+}
+
+// headerCommentErrors returns an error at the keyword of each statement header of g that holds a
+// comment: the package clause, a declaration, an Operators Rule level or an infix operator. It
+// reads the header comments that every representation of the grammar holds (HeaderComments of
+// the nodes), not the comment tokens of the source layout, so a grammar decoded from JSON is
+// rejected as its source is.
+func headerCommentErrors(g *ast.Grammar, control *cancel.Control) diagnostic.ErrorList {
+	var errs diagnostic.ErrorList
+	header := func(keyword string, pos ast.Pos, comments []string) {
+		if len(comments) > 0 {
+			errs = append(errs, &diagnostic.Error{Pos: pos, Msg: "this " + keyword + " header contains a comment: comments are not allowed inside statement headers"})
+		}
+	}
+	header("package", g.File.Pkg.Diagnostic(), g.File.Pkg.HeaderComments)
+	for _, d := range g.File.Decls {
+		control.Poll()
+		switch d := d.(type) {
+		case *ast.TypeDef:
+			header("type", d.Pos, d.HeaderComments)
+		case *ast.TypeAlias:
+			header("type", d.Pos, d.HeaderComments)
+		case *ast.VarDef:
+			header("var", d.Pos, d.HeaderComments)
+		case *ast.RuleDef:
+			header("rule", d.Diagnostic(), d.HeaderComments)
+			// An Operators Rule is the whole body of a rule, under #ignorecase pragmas at most.
+			body := d.Expr
+			for {
+				attributed, ok := body.(*ast.Attributed)
+				if !ok {
+					break
+				}
+				body = attributed.Expr
+			}
+			if operators, ok := body.(*ast.OperatorsRule); ok {
+				for _, level := range operators.Levels {
+					control.Poll()
+					header("level", level.Pos, level.HeaderComments)
+					for _, operator := range level.Operators {
+						header("infix", operator.Pos, operator.HeaderComments)
+					}
+				}
+			}
+		}
+	}
+	return errs
 }
