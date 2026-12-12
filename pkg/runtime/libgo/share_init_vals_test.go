@@ -26,7 +26,7 @@ func TestSharedGrammarInitialValues(t *testing.T) {
 		}
 		initial := &Parser{g: g, Env: g.initEnv, envDepth: g.envDepth}
 		bound := &Parser{g: g, envDepth: g.envDepth}
-		bound.Env = g.initEnv.set(0, g.envDepth, 3).set(1, g.envDepth, "x") // equal values in new nodes
+		bound.Env = g.initEnv.set(&Parser{}, 0, g.envDepth, 3).set(&Parser{}, 1, g.envDepth, "x") // equal values in new nodes
 		if got := initial.memoEnv(r); !reflect.DeepEqual(got, bound.memoEnv(r)) {
 			t.Errorf("%s: initial key %v differs from the key of the same values bound: %v", name, got, bound.memoEnv(r))
 		}

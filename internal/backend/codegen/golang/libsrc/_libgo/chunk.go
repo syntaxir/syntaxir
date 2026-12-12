@@ -1,5 +1,7 @@
 package libgo
 
+import "unsafe"
+
 // Chunk owns unused values and the next allocation size for one type. Generated parsers keep one
 // per type of a typed value and take the values from it (Alloc, AllocSlice). Handed-out values
 // are never reused, even when a parse discards them.
@@ -39,6 +41,18 @@ func (s *Chunk[T]) grow(n, initial, limit int) {
 	s.free = make([]T, size)
 	s.allocated += size
 	s.next = min(size*2, chunkLimit(limit, s.allocated))
+}
+
+// takeChunk returns n zero values of the chunk s, with capacity n. When s has fewer left it takes a new
+// chunk (grow), of at least n values, and adds its bytes to *mem.
+func takeChunk[T any](mem *uint64, s *Chunk[T], n, initial, limit int) []T {
+	if len(s.free) < n {
+		s.grow(n, initial, limit)
+		*mem += uint64(len(s.free)) * uint64(unsafe.Sizeof(s.free[0]))
+	}
+	v := s.free[:n:n]
+	s.free = s.free[n:]
+	return v
 }
 
 // Alloc returns a new zero value from the chunk, which grows from 8 values to at least 256 (chunkRatio). It allocates the

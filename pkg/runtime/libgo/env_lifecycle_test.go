@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"unsafe"
 )
 
 // variableCounts cover a single leaf, the full leaf, and the trie of two and three levels.
@@ -136,5 +137,43 @@ func TestBindingBranchesFromOneSnapshot(t *testing.T) {
 		if saved.get(0, d) != 0 || saved.get(n-1, d) != n-1 {
 			t.Fatalf("%d variables: the saved environment changed", n)
 		}
+	}
+}
+
+// TestRebindAllocationsGrowLogarithmically checks that the nodes a rebind copies come from chunks of
+// the parse: four times the rebinds take a few more chunks, not four times the allocations, and the
+// memory count holds the bytes of every chunk taken.
+func TestRebindAllocationsGrowLogarithmically(t *testing.T) {
+	for _, n := range variableCounts {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			rebinds := func(k int) float64 {
+				return testing.AllocsPerRun(1, func() {
+					p := testParser(n)
+					for i := range k {
+						p.bind(n-1, i%2 == 0)
+					}
+				})
+			}
+			few, many := rebinds(1024), rebinds(4096)
+			// Each of the three chunk kinds a rebind can take (the leaf, and the node and values of
+			// a level above) takes chunks of at least 256 nodes past the first few.
+			if grew := many - few; grew > 3*(4096-1024)/256+8 {
+				t.Errorf("%v allocations for 4096 rebinds, %v for 1024: the rebinds allocate per node", many, few)
+			}
+			p := testParser(n)
+			for i := range 1000 {
+				p.bind(0, i%2 == 0)
+			}
+			e := &p.envs
+			want := uint64(e.leaf1.allocated)*uint64(unsafe.Sizeof(envLeaf1{})) +
+				uint64(e.leaf2.allocated)*uint64(unsafe.Sizeof(envLeaf2{})) +
+				uint64(e.leaf3.allocated)*uint64(unsafe.Sizeof(envLeaf3{})) +
+				uint64(e.leaf4.allocated)*uint64(unsafe.Sizeof(envLeaf4{})) +
+				uint64(e.nodes.allocated)*uint64(unsafe.Sizeof(Env{})) +
+				uint64(e.vals.allocated)*anyBytes
+			if want == 0 || p.memUsed != want {
+				t.Errorf("memory count %d after 1000 rebinds; the chunks taken hold %d bytes", p.memUsed, want)
+			}
+		})
 	}
 }

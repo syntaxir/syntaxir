@@ -38,7 +38,8 @@ type memoryCounts struct {
 	// retains from earlier parses outside the memo table of the parse.
 	retained uint64
 	// values counts the storage of the values the parse builds on the controlled path: text copied
-	// out of the input, concatenated strings and rebound environments. It belongs to the nodes and
+	// out of the input, concatenated strings and the environments that the engine's rebinds copy (the
+	// library counts the nodes of its environments by their chunks). It belongs to the nodes and
 	// memo entries built since, so a stream returns it with their chunks.
 	values uint64
 	// errs counts the syntax errors the parse builds. A stream moves it to memoHeld at a commit that
