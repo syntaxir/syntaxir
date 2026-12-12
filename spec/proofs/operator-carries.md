@@ -309,7 +309,9 @@ of a call, so no outcome of a call depends on the carry of its caller, and the s
 
 (I4) holds in each of those cases. A `#missing` literal, and the installing of the events of a growing seed, charge
 what the state decides ([`#missing`](../language/pragmas.md#missing)), the same in both parses by (I1) for the
-evaluations before them. A call that $\mathcal{P}$ answers without evaluating it charges nothing. Every other
+evaluations before them. A call that $\mathcal{P}$ answers without evaluating it charges at most the events that
+it appends to the insertion path, one attempt for each, and by (I1) the evaluation of the call in $\mathcal{R}$
+appends the same events and charges an attempt for each. Every other
 evaluation charges the sum of what the evaluations nested in it charge, and $\mathcal{R}$ evaluates each of those
 in the same state, by (I1). So the parse $\mathcal{P}$ charges at most what $\mathcal{R}$ charges, exhausts no
 budget that $\mathcal{R}$ does not exhaust, and the outcomes of the two parses are the same. $\square$
