@@ -64,6 +64,9 @@ func TestLeftRecursionBindingErrors(t *testing.T) {
 		{"negative lookahead", "var k int\nrule main = r $$\nrule r = !({k := 1} \"y\") r \"x\" / {k == 0} \"x\""},
 		{"call outside the cycle", "var k int\nrule main = R $$\nrule R = R \"x\" / {k := 1} c\nrule c = {k == 1} \"x\""},
 		{"after a literal without insertion", "var k int\nrule main = R $$\nrule R = {k := 1} \"(\" R \"x\" / \"x\" {k == 1}"},
+		// b succeeds in both parses, so the choice in m ends at b and the binding after it never runs
+		// before the call of l, with insertion as without.
+		{"choice past a rule that succeeds in every parse", "var k int\nrule s = l $$\nrule l = \"(\" #missing m / \"\"\nrule m = (b / {k := 1}) l {k == 0} \"z\"\nrule b = \"\""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mustCompile(t, tc.src)

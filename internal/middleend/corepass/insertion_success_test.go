@@ -83,3 +83,14 @@ func TestBindingErrorsReadInsertionProofs(t *testing.T) {
 		t.Fatalf("binding errors %v, want one: %s", errs, want)
 	}
 }
+
+// TestBindingErrorsCutChoicesInEveryParse pins the control of TestBindingErrorsReadInsertionProofs:
+// the rule b succeeds with insertion as without, so in both checks the choice in m ends at b and the
+// binding of k after it is no binding before the call of l.
+func TestBindingErrorsCutChoicesInEveryParse(t *testing.T) {
+	t.Parallel()
+	m, f := coreModule(t, "var k int\n@start\nrule s = l $$\nrule l = \"(\" #missing m / \"\"\nrule m = (b / {k := 1}) l {k == 0} \"z\"\nrule b = \"\"")
+	if errs := f.BindingErrors(m); len(errs) != 0 {
+		t.Fatalf("binding errors %v, want none", errs)
+	}
+}
