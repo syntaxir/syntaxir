@@ -3428,7 +3428,11 @@ input that a reader parse holds, the working stacks by their capacity, the
 records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
-strings that actions concatenate and the text they copy out of the input. Not
+strings that actions concatenate and the text they copy out of the input. An
+optimization that keeps storage of its own counts it, so the counts of the
+same parse can differ between settings by that storage: the slots of leaf
+rules are counted, and a call answered from one counts again the storage
+that its evaluation took into use and keeps. Not
 counted are the caller's input string, which `Input` bounds; the compiled
 grammar and other state shared by every parse of it; values handed to the
 caller, such as the elements a stream delivers, after they are handed over;
