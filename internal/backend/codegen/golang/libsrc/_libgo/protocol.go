@@ -30,7 +30,13 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol53 is declared because the library implements protocol version 53. Version 53 separates
+// Protocol69 is declared because the library implements protocol version 69. Version 69 adds the
+// library calls that the size profile's guard-helpers and construction-helpers print in place of
+// their full forms: Parser.GuardRunes, RejectRunes and GuardCharOrdinary for the failure test and
+// expectation of a guard, and TParser.UseCtxFrom, NewMatchText, NewMatchTextV, NewMatchOrdinaryText and
+// NewMatchOrdinaryTextV for an action context and a match over the text up to the position; a library of
+// an earlier version lacks them. Its node representation is the one of version 53.
+// Version 53 separates
 // the stored node, valueimpl.Node, which generated rule functions and the library build and hold by
 // pointer, from value.Node, the handle that programs read: the entry points of a generated parser
 // return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the
@@ -91,7 +97,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol53 = 53
+const Protocol69 = 69
 
-// The node representation of protocol version 53, which value/impl must serve.
+// The node representation that value/impl must serve, the one that protocol version 53 introduced.
 const _ = valueimpl.Protocol53

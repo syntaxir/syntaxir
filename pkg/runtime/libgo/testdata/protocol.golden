@@ -1,4 +1,4 @@
-protocol 53
+protocol 69
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -191,6 +191,8 @@ method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/val
 method (*Parser) FirstCall(*Rule) bool
 method (*Parser) FrameTop() FrameMark
 method (*Parser) FreshFrame() *CaptureFrame
+method (*Parser) GuardCharOrdinary(rune, bool, int, ExpID) bool
+method (*Parser) GuardRunes(bool, rune, rune, rune, int, ExpID) bool
 method (*Parser) HasChar(rune, bool) bool
 method (*Parser) HasCharOrdinary(rune, bool) bool
 method (*Parser) HasCharTraced(rune, bool) bool
@@ -247,6 +249,7 @@ method (*Parser) PollUnits()
 method (*Parser) Predicate(func(*ActCtx) (any, any)) bool
 method (*Parser) PushRecovered(*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError)
 method (*Parser) RecoverAttr(matcher, matcher, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) RejectRunes(bool, rune, rune, rune, bool, ExpID) bool
 method (*Parser) Reset(Mark)
 method (*Parser) ResetMissing(int)
 method (*Parser) Restore(int, int)
@@ -397,7 +400,11 @@ method (*TParser) MatchLiteralOrdinary([]rune, string, ExpID, bool) (any, bool)
 method (*TParser) NewFrame(int) *TCaptureFrame
 method (*TParser) NewMatch(int, int, string, bool) *TMatch
 method (*TParser) NewMatchOrdinary(int, int, string, bool) *TMatch
+method (*TParser) NewMatchOrdinaryText(int) *TMatch
+method (*TParser) NewMatchOrdinaryTextV(int) *TMatchV
 method (*TParser) NewMatchOrdinaryV(int, int, string, bool) *TMatchV
+method (*TParser) NewMatchText(int) *TMatch
+method (*TParser) NewMatchTextV(int) *TMatchV
 method (*TParser) NewMatchV(int, int, string, bool) *TMatchV
 method (*TParser) NewNode(string, int, int, []any) *TSeq
 method (*TParser) NewNodeOrdinary(string, int, int, []any) *TSeq
@@ -434,6 +441,7 @@ method (*TParser) TConvertResult(*TRule, any) any
 method (*TParser) TConvertResultOwned(*TRule, any, any) any
 method (*TParser) UnitsOfItems(any, int)
 method (*TParser) UseCtx(TActCtx) *TActCtx
+method (*TParser) UseCtxFrom(int) *TActCtx
 method (*TSeq) TField(string) (any, bool)
 method (*TSeq) TFresh() bool
 method (*TSeq) TKids() []any
