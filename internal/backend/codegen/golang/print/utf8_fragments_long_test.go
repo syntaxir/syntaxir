@@ -25,8 +25,20 @@ func TestGeneratedUTF8FragmentsAgree(t *testing.T) {
 	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {
 		t.Error(m)
 	}
+	// A positive limit is a configuration error for a grammar without #missing, so only the grammars
+	// with #missing take one.
+	var inserting []codegentest.Case
+	for _, c := range cases {
+		if codegentest.InsertsMissing(t, c) {
+			inserting = append(inserting, c)
+		}
+	}
 	for _, missing := range []int{0, 2} {
-		for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, cases, common.GenOptions{}, missing, nil) {
+		in := cases
+		if missing > 0 {
+			in = inserting
+		}
+		for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, in, common.GenOptions{}, missing, nil) {
 			t.Errorf("missing tokens %d: %s", missing, m)
 		}
 	}
