@@ -17,8 +17,10 @@ of user values.
 copies from chunks of the parse, one for each node shape: the leaves of one to four variables, each one node with its
 values, and the nodes and value lists of wider leaves and of the levels above. A chunk grows by doubling and then with
 the nodes allocated before it, by the ratio of the typed value chunks, so the allocations of a parse grow with the
-logarithm of its replacements, not with their number. The chunks are never reused, since saved environments, memo keys
-and the memo of a Document refer to their nodes, and a retained node keeps at most its chunk. The `Memory` count counts
+logarithm of its replacements, not with their number. The chunks are never reused within a parse, since an
+environment stays referenced after the parse has moved on: by a saved position (`Mark`), by the carried outcome and the
+attempts of an operator line, and by the environment that a rule scope restores when it returns. A memo key holds the
+values of the variables, not their nodes. A retained node keeps at most its chunk. The `Memory` count counts
 the chunks it takes. A stream starts new chunks where its commits let go of the node chunks, so a chunk does not chain the
 elements it delivered to the parser. The engine allocates each copied node on its own and counts each replacement.
 

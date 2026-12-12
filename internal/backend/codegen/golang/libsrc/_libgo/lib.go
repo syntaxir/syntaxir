@@ -2514,9 +2514,11 @@ type (
 // up to four variables, and the nodes and value lists of the wider leaves and of the inner nodes. A chunk
 // grows from 8 nodes (64 values) by doubling to 256 nodes (1,024 values), and then with the nodes its
 // owner allocated before it (chunkLimit), as the chunks of typed values do, so the allocations of a parse
-// grow with the logarithm of its rebinds. The chunks are never reused: saved environments, memo keys and
-// a Document's memo refer to their nodes. Each refill adds the chunk's bytes to the memory count
-// (Parser.memUsed).
+// grow with the logarithm of its rebinds. The chunks are never reused within a parse, since an environment
+// stays referenced after the parse has moved on: by a Mark, by the carried outcome and the attempts of an
+// operator line (operatorsRuleCarry, operatorsRuleAttempt), and by the environment that a rule scope restores when it returns. A
+// memo key copies the values of the variables (keyValues), not their nodes. Each refill adds the chunk's
+// bytes to the memory count (Parser.memUsed).
 type envChunks struct {
 	leaf1 Chunk[envLeaf1]
 	leaf2 Chunk[envLeaf2]
