@@ -15,8 +15,11 @@ The slabs of typed objects ([A250](A250-typed-object-slabs.md)), of typed lists
 ([scratch match cells](../../design/implementation/scratch-match-cells.md)), stop at a fixed size without this mechanism, so their number, and the allocations of a typed `ParseValue`, grow linearly with the
 output. With it they keep growing with the values their owner has handed out, and their number grows with the
 logarithm of the output.
-The arena of match cells, parse scratch that a pooled parser keeps, grows by the same ratio from a 256-cell first
-chunk whatever the setting, since the result holds none of its chunks.
+The library's own chunks grow by the same ratio whatever the setting, since they are a representation of the parse's
+storage, not this mechanism ([chunked parse storage](../../design/implementation/chunked-parse-storage.md)): every
+scratch arena of a typed parser, of nodes, value lists, capture frames, fields and memo entries from a 512-element
+first chunk and of match cells from a 256-cell one, which a pooled parser keeps and the result holds none of; and the
+chunks of the environment nodes that rebinds copy.
 
 ## Mechanism and Invariants
 
