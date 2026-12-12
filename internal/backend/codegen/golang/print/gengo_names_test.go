@@ -24,7 +24,7 @@ import (
 // both.
 var libNameTypes = []string{
 	"Walk", "SetNodeText", "SetNodeElems", "SetNodeField", "SetNodeStart", "TOperand", "TPubHooks", "TDeref",
-	"NewTError", "NewStreamIterator", "NewNode", "Mark", "TSeq", "Node", "Parser", "Span", "Rule", "Parse", "ParseValue",
+	"NewRules", "NewStreamIterator", "NewNode", "Mark", "TSeq", "Node", "Parser", "Span", "Rule", "Parse", "ParseValue",
 	"Document", "ParseStats", "StreamValue", "ParseOption",
 }
 

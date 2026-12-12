@@ -42,7 +42,8 @@ type memoryCounts struct {
 	// library counts the nodes of its environments by their chunks). It belongs to the nodes and
 	// memo entries built since, so a stream returns it with their chunks.
 	values uint64
-	// errs counts the syntax errors the parse builds. A stream moves it to memoHeld at a commit that
+	// errs counts the syntax errors that a stream or a Document parse builds; those of a batch parse
+	// count by their chunks (errChunks). A stream moves it to memoHeld at a commit that
 	// releases the recovered errors to the diagnostic tail, which counts those it keeps; otherwise
 	// Recovered keeps the errors to the end of the parse. It is not reduced when a backtrack drops
 	// recovered errors, so it can exceed what the parse still holds: the memory limit sees an

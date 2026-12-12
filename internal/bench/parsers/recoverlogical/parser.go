@@ -708,7 +708,7 @@ L5:
 	}
 	x19 = p.MakeErrorLogical(x3, x4)
 	p.PushRecovered(x19)
-	v7 = p.NewTError(x1.Pos, p.Pos, x19.Error())
+	v7 = p.NewErrorValue(x1.Pos, x19)
 	goto L6
 L15:
 	p.Reset(x1)
@@ -1005,4 +1005,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol56
+const _ = rt.Protocol59

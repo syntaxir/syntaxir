@@ -288,7 +288,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpNewMissingNode:
 		return fmt.Sprintf("p.NewMissingNode(%s, %q, %s)", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
 	case prim.OpMissingValue:
-		return fmt.Sprintf("p.NewTMissing(%s, %q, %s.Error())", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
+		return fmt.Sprintf("p.NewMissingValue(%s, %q, %s)", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
 	case prim.OpMissingScope:
 		return fmt.Sprintf("p.MissingScope(MsgBit|%d)", p.desc(c.Imm.(prim.ExpID)))
 	case prim.OpMissingScopeEnd:
@@ -300,7 +300,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpResetMissing:
 		return fmt.Sprintf("p.ResetMissing(%s)", args[0])
 	case prim.OpErrorValue:
-		return fmt.Sprintf("p.NewTError(%s, p.Pos, %s.Error())", args[0], args[1])
+		return fmt.Sprintf("p.NewErrorValue(%s, %s)", args[0], args[1])
 	case prim.OpNewErrorNode:
 		return fmt.Sprintf("p.NewErrorNode(%s, %s)", args[0], args[1])
 	case prim.OpFreshNode:

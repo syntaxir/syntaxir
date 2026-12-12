@@ -3495,7 +3495,7 @@ L17:
 	}
 	x22 = p.MakeErrorLogical(x15, x16)
 	p.PushRecovered(x22)
-	v19 = p.NewTError(x13.Pos, p.Pos, x22.Error())
+	v19 = p.NewErrorValue(x13.Pos, x22)
 	goto L18
 L21:
 	p.Reset(x13)
@@ -3591,7 +3591,7 @@ L8:
 	}
 	x30 = p.MakeErrorLogical(x6, x7)
 	p.PushRecovered(x30)
-	v10 = p.NewTError(x4.Pos, p.Pos, x30.Error())
+	v10 = p.NewErrorValue(x4.Pos, x30)
 	goto L9
 L29:
 	p.Reset(x4)
@@ -3663,7 +3663,7 @@ L9:
 	}
 	x19 = p.MakeErrorLogical(x7, x8)
 	p.PushRecovered(x19)
-	v11 = p.NewTError(x5.Pos, p.Pos, x19.Error())
+	v11 = p.NewErrorValue(x5.Pos, x19)
 	goto L10
 L18:
 	p.Reset(x5)
@@ -3803,7 +3803,7 @@ L20:
 	}
 	x30 = p.MakeErrorLogical(x18, x19)
 	p.PushRecovered(x30)
-	v22 = p.NewTError(x16.Pos, p.Pos, x30.Error())
+	v22 = p.NewErrorValue(x16.Pos, x30)
 	goto L21
 L29:
 	p.Reset(x16)
@@ -3879,7 +3879,7 @@ L10:
 	}
 	x15 = p.MakeErrorLogical(x8, x9)
 	p.PushRecovered(x15)
-	v12 = p.NewTError(x6.Pos, p.Pos, x15.Error())
+	v12 = p.NewErrorValue(x6.Pos, x15)
 	goto L11
 L14:
 	p.Reset(x6)
@@ -4048,7 +4048,7 @@ L10:
 	}
 	x30 = p.MakeErrorLogical(x8, x9)
 	p.PushRecovered(x30)
-	v12 = p.NewTError(x6.Pos, p.Pos, x30.Error())
+	v12 = p.NewErrorValue(x6.Pos, x30)
 	goto L11
 L29:
 	p.Reset(x6)
@@ -4153,7 +4153,7 @@ L10:
 	}
 	x30 = p.MakeErrorLogical(x8, x9)
 	p.PushRecovered(x30)
-	v12 = p.NewTError(x6.Pos, p.Pos, x30.Error())
+	v12 = p.NewErrorValue(x6.Pos, x30)
 	goto L11
 L29:
 	p.Reset(x6)
@@ -4229,7 +4229,7 @@ L10:
 	}
 	x15 = p.MakeErrorLogical(x8, x9)
 	p.PushRecovered(x15)
-	v12 = p.NewTError(x6.Pos, p.Pos, x15.Error())
+	v12 = p.NewErrorValue(x6.Pos, x15)
 	goto L11
 L14:
 	p.Reset(x6)
@@ -4290,7 +4290,7 @@ L5:
 	}
 	x21 = p.MakeErrorLogical(x3, x4)
 	p.PushRecovered(x21)
-	v7 = p.NewTError(x1.Pos, p.Pos, x21.Error())
+	v7 = p.NewErrorValue(x1.Pos, x21)
 	goto L6
 L20:
 	p.Reset(x1)
@@ -28734,4 +28734,4 @@ fail:
 
 const _ = types.SXIRSchema_ff4ca313f402d7c0
 
-const _ = rt.Protocol56
+const _ = rt.Protocol59
