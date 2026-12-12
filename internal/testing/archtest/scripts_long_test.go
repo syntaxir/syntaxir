@@ -1737,6 +1737,53 @@ printf "Now drawing from '%s'\n -InternalBattery-0 (id=1)\t70%%; charging; 1:00 
 		}
 		queueEmpty(t, "a job after its lead", state)
 	})
+	t.Run("the naps count the lead", func(t *testing.T) {
+		// The lead is counted in naps, not by the clock: a sleep that records its nap in the events
+		// and returns at once shows the naps that make up a lead of 2 s polled every 1 s. A lead timed
+		// by bash's whole-second SECONDS would nap again and again until the clock moved on. Each nap
+		// records the process that took it: the lead naps in benchlock.sh itself and comes first, while
+		// the power sampler of the run naps in a subshell, so its naps are told apart from the lead's.
+		state := t.TempDir()
+		env, _ := powerProbe(t, append(scriptEnv(t, state), "BENCHLOCK_POWER_LEAD=2", "BENCHLOCK_POWER_POLL=1"))
+		work, run := overlapWork(t)
+		bin := t.TempDir()
+		write(t, filepath.Join(bin, "sleep"), "#!/bin/sh\necho \"nap $1 $PPID\" >> "+strconv.Quote(filepath.Join(run, "events"))+"\nexec /bin/sleep 0.01\n", 0o755)
+		stubbed := false
+		for i, e := range env {
+			if p, ok := strings.CutPrefix(e, "PATH="); ok {
+				env[i], stubbed = "PATH="+bin+string(os.PathListSeparator)+p, true
+			}
+		}
+		if !stubbed {
+			t.Fatal("no PATH in the environment of the scripts")
+		}
+		if code, stderr := runBenchlock(t, env, "timed", work, run, "x", "0"); code != 0 {
+			t.Errorf("exit %d (stderr %q) on power that held", code, stderr)
+		}
+		ev := events(t, run)
+		if !slices.Contains(ev, "start x") {
+			t.Fatalf("the command did not run: %q", ev)
+		}
+		var lead []string
+		leader := ""
+		for _, e := range ev {
+			rest, ok := strings.CutPrefix(e, "nap ")
+			if !ok {
+				continue
+			}
+			length, pid, _ := strings.Cut(rest, " ")
+			if leader == "" {
+				leader = pid
+			}
+			if pid == leader {
+				lead = append(lead, length)
+			}
+		}
+		if !slices.Equal(lead, []string{"1", "1"}) {
+			t.Errorf("the lead took naps of %q (events %q), want two naps of 1 s", lead, ev)
+		}
+		queueEmpty(t, "a job after its lead", state)
+	})
 	t.Run("unknown", func(t *testing.T) {
 		state := t.TempDir()
 		env := append(scriptEnv(t, state), "SXIR_POWER_CMD=none")

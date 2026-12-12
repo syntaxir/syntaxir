@@ -291,10 +291,13 @@ if [ "$class" = exclusive ] && [ "$plead" -gt 0 ]; then
     source=unknown*) ;;
     *)
       trap 'rm -f "$rec"; with_flock release || true; exit 143' TERM INT HUP
-      lead_end=$((SECONDS + plead))
-      while [ "$SECONDS" -lt "$lead_end" ]; do
-        nap=$((lead_end - SECONDS)); [ "$nap" -le "$ppoll" ] || nap=$ppoll
+      # The naps count the lead: bash's SECONDS is whole seconds, so a lead timed by it can end a
+      # second early. Each nap sleeps at least its length, so the lead lasts at least plead seconds.
+      remaining=$plead
+      while [ "$remaining" -gt 0 ]; do
+        nap=$remaining; [ "$nap" -le "$ppoll" ] || nap=$ppoll
         sleep "$nap"
+        remaining=$((remaining - nap))
         if ! power_ok lead; then
           rm -f "$rec"
           with_flock release || true
