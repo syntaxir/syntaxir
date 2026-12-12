@@ -286,18 +286,24 @@ decides, per lowering, what the skip makes, by the summary:
   left out: it takes the frame of the rule's scope, enters a recursive rule (the nesting check), records the
   examined input of the terminals under the call (below), makes the summary's steps in order (each expectation
   into the call's record, each element frame through the parser's own frame request, each call on through
-  `SkipFail`), and gives back the frames and leaves the rule as the invocation does on a failure. It does not count
+  `SkipFail`), and gives back the frames and leaves the rule as the invocation does on a failure. Whether it enters
+  is decided by the rule's `Rec` attribute, through an operation of its own or a mapping of the engine's that is
+  split from the cyclic-rule test: the engine's printed form takes every rule as cyclic, so a walk that entered by
+  that test would enter a level at every call on its way. It does not count
   the body as evaluated. The entries it stores count toward `Memory` as the evaluation's would. The memo's answer is the
   failure that the evaluation would compute, so the expectations recorded are `Exps` either way.
-- **The call stack.** Every backend counts its call stack as a working stack, each nesting level once at its peak
-  and independently of how deep calls run (record 094, stage 6: the TypeScript library's peak of nesting, whose
-  growth charges a level's bytes, and the counts of the engine and the Go library), so a skip whose fixed path
-  nests calls deeper than the peak that the parse has reached raises the peak exactly as the evaluation would. The
-  levels are those of the nesting of recursive rule calls, the nesting limit's, so the summary's `Depth` is the
-  peak of levels that its way takes. The walk raises the peak through the invocation's entry that the replaced
-  body keeps, at each call, as the evaluation does; the constant skip has `Depth` zero and takes no level. This
-  is the same principle as the capture frames and the virtual machines' call frames and registers: every working
-  request of the evaluation's way is made by the skip.
+- **The call stack.** Record 094's stage 6 counts the call stack as a working stack on every backend, each
+  nesting level once at its peak and independently of how deep calls run: the TypeScript library's peak of
+  nesting, whose growth charges a level's bytes, and, once stage 6 adds them, the counts of the engine and the Go
+  library, tied to the entry of a recursive rule (the engine's enter operation and the Go library's depth entry);
+  the virtual machines count it the same way, the peak of the nesting times the grammar's static bytes of a level.
+  The levels are those of the nesting of recursive rule calls, the nesting limit's, so on every backend a skip's
+  effect on the call stack is the level peak that the summary's `Depth` gives: a skip whose fixed path nests calls
+  deeper than the peak that the parse has reached raises the peak exactly as the evaluation would. The walk raises
+  it through the invocation's entry that the replaced body keeps, at each call whose rule is recursive, as the
+  evaluation does; the constant skip has `Depth` zero and takes no level. This is the same principle as the
+  capture frames and the recursive virtual machine's registers: every working request of the evaluation's way is
+  made by the skip.
 - **Capture frames.** A skip takes the capture frames that the evaluation takes on its fixed path, in the same
   order and sizes, through the same requests (`ScopeFrame` of the rule's scope and of each element scope), and
   gives them back where the evaluation does: with the frames of the call that took them, at the call's end. The
@@ -364,14 +370,14 @@ Each backend takes the guard where it takes today's:
   classes); the skip records `Exps` with one `flow.expect` each, and `flow.skippedCalls` takes the summary instead
   of the list of rules. The recursive and iterative VMs lower both with their existing instructions (a set class is
   a class) and take every summary, the constant ones and those of `SkipFail` alike, as wide as the other backends.
-  A call that a VM makes takes storage of the machine that the memory count holds: the iterative VM a call frame
-  from its frame pool, which charges `MemKept` when the pool has none to give, and the recursive VM
-  the registers of the callee's body from its register banks, which grow by chunks. The VM's skip replays these
-  requests for every call on the fixed path, in its nesting order (a frame taken at the call's entry and returned
-  at its end, the registers taken and dropped likewise), for the constant skip as for `SkipFail`, whose walk calls
-  the machine's request at each call it passes. So a skip that reaches a nesting deeper than the parse reached
-  before grows the pool and the banks as the evaluation would, and `Memory` stays exact, by the principle of the
-  capture frames.
+  The VMs count their call stack by the level peak (The call stack, above), which a skip raises through `Depth` on
+  the walk's entries of recursive rules; the iterative VM's call frames count nothing beyond it. A call that the
+  recursive VM makes also takes the registers of the callee's body from its register banks, which grow by chunks
+  and keep their count. That VM's skip replays these requests for every call on the fixed path, in its nesting
+  order (the registers taken at the call's entry and dropped at its end), for the constant skip as for `SkipFail`,
+  whose walk calls the machine's request at each call it passes. So a skip that reaches a nesting deeper than the
+  parse reached before grows the banks and the level peak as the evaluation would, and `Memory` stays exact, by the
+  principle of the capture frames.
 - **Generated Go and TypeScript.** The printed skip of a summary that needs the walk is a call of the library's printed
   `SkipFail` with a static table of the summary; a constant skip is `SkipUnits(Fail.Calls)`, as today. The Go
   library's hand-written walk of chains is replaced by `SkipFail`.
@@ -484,8 +490,8 @@ The answer sets the position to the end, returns the value, counts the units aga
   generated with the setting: a shadow position per chunked store (and the size of its chunk where chunks grow),
   updated by every request of the store beside the real position, and the slot's list of requests, a few for a
   leaf.
-- **Working stacks.** The working stacks (the capture-frame stack, and the frame pool of the virtual machines, record
-  093) are counted by their high-water capacity, which grows only when they first grow; the evaluation's delta does
+- **Working stacks.** The working stacks (the capture-frame stack, and the register banks of the recursive virtual
+  machine; a leaf calls no recursive rule, so it takes no level of the call stack) are counted by their high-water capacity, which grows only when they first grow; the evaluation's delta does
   not include their growth. The slot keeps instead the peak that the evaluation reached on each stack, relative to
   the depth it started at, and a reuse grows each stack to at least the current depth plus that peak, exactly as the
   evaluation would, which counts what that growth counts and nothing where the stack is already large enough. The
@@ -632,7 +638,8 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
    and its examined input) and printed for the engine, the Go library and the TypeScript library; then the passes
    `first-sets` and `operator-dispatch` and their guards in the closure, Flow IR and the generated libraries
    (protocol 66), for alternatives and then for the lines of Operators Rules (`OpLine.Guard`, lowered at the head
-   of the line); the VMs take every summary, replaying their call frames and register requests.
+   of the line); the VMs take every summary, raising the level peak by `Depth` and replaying the recursive VM's
+   register requests.
 3. Leaf reuse in the closure, the generated libraries (protocol 71) and the VMs (instruction-set version 57), after
    the measurement of the leaf share.
 4. Differential tests and mutants; deterministic counts; logs 217 and 218.
@@ -691,11 +698,12 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   outcome of a memory limit at it, one below and one above, with `first-sets` on and off, are equal. A mutant whose
   replaced body takes no frame is killed by it.
 - Deepest nesting: a constant skip at the deepest nesting that the parse has reached so far, whose summary enters
-  a call, and a `SkipFail` skip whose way nests calls of recursive rules, run with a memory limit placed between the count with the setting on and
-  the count without the replay (a mutant that leaves out the requests of the calls: the machine's call frames and
-  registers, or the call stack's levels): the outcome is that of the setting off, and the mutant is killed. It runs
-  on both VMs and the engine at first, and on the TypeScript and Go libraries once record 094's stage 6 (the call
-  stack counted as a working stack on every backend) has landed, on which this part of the test depends.
+  a call, and a `SkipFail` skip whose way nests calls of recursive rules, run with a memory limit placed between
+  the count with the setting on and the count without the replay (a mutant that leaves out the requests of the
+  calls: the recursive VM's registers, or the call stack's levels): the outcome is that of the setting off, and the
+  mutant is killed. The registers' mutant runs on the recursive VM. The levels' mutant can be killed only where the
+  levels are counted: the test runs it on both VMs and the TypeScript library at first, and on the engine and the Go library once record 094's stage 6 (the call stack counted as a
+  working stack on every backend) adds their counts, on which this part of the test depends.
 - Observed parses: the events of a parse with the guards are those of the parse without them less the enter and
   exit events of the skipped calls, plus one `TraceSkipped` per skipped call; no skipped call is reported twice.
 - Statistics: `MemoHits`, `ResumedElements` and `Reused` are equal with the settings on and off, in parses from

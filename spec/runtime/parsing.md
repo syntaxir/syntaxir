@@ -998,8 +998,8 @@ is inside a lookahead or a `skip`, and, in a Document parse, the input that
 the evaluation of the call would examine there, the next character as the
 outcome's terminals examine it. The skip also takes and gives back the
 working storage that the evaluation takes on its way, the capture frames and
-the storage of each call (the levels of the call stack, and the call frames
-and registers of a virtual machine),
+the storage of each call (the levels of the call stack, and the registers
+of a virtual machine),
 so that the memory count is the evaluation's. The skip may be taken in every parse, Document parses and
 parses that insert missing tokens included, since an outcome is fixed only for
 an expression that no inserted token can match; the skip through leading
