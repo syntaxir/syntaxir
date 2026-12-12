@@ -402,8 +402,8 @@ observable consequences, and no others.
   so the calls in a trace and the evaluations that a profile counts can differ
   between the engine and generated parsers. The value, the positions, the
   recovered errors, the syntax error and the [compute units](#compute-units)
-  do not; with limit controls or in a `Document`, neither does what the memo
-  holds.
+  do not, and neither does what the memo holds, so the outcome of the
+  [nesting limit](#limits) does not differ either.
 
 ## Time and Memory
 
@@ -559,8 +559,8 @@ counts only the call and its key. The total is therefore that of the plain
 evaluation of the grammar together with the store policy of the memo, which
 [Evaluations of Rules](#evaluations-of-rules) states exactly and which every
 backend follows. A parser that skips an alternative or a call without
-evaluating it counts the events that the evaluation would have counted, and,
-with limit controls, leaves the memo as the evaluation would have left it (see the end of
+evaluating it counts the events that the evaluation would have counted, and
+leaves the memo as the evaluation would have left it (see the end of
 [Evaluations of Rules](#evaluations-of-rules)).
 
 In a parse that recovers errors, a memo entry, a result of a growth or an
@@ -944,12 +944,14 @@ or before the farthest failure. In a parse that does not record expectations
 the skip records no expected item, but outside a lookahead and the `skip` of
 an Operators Rule it still moves the farthest position to the position when
 the position is past it, as the evaluation would.
-With limit controls, a skip leaves the [compute units](#compute-units) and the
-memo as the evaluation that it skips would leave them, or the parser
-evaluates the alternative. The test of the next character is no event: it
-examines input without advancing, so a guard counts nothing of its own. The skip counts each call on the way, outermost
-first, and the key of each call of a rule that the parse memoizes; for such a
-call it marks the position as seen and counts the call as the
+A skip leaves the memo as the evaluation that it skips would leave it, with
+or without limit controls, and with limit controls the
+[compute units](#compute-units) too, or the parser evaluates the alternative.
+The test of the next character is no event: it examines input without
+advancing, so a guard counts nothing of its own. The skip passes each call on
+the way, outermost first, and with limit controls counts its unit and the key
+of each call of a rule that the parse memoizes; for such a call it marks the
+position as seen and counts the call among the calls of the rule as the
 evaluation would. The first call that the memo answers ends the skip, with the
 expectations of its entry. On the way back, the skip stores the failure of each
 call that the evaluation would store, innermost first, with the expectation of
@@ -962,12 +964,13 @@ and its lookahead consumes input inside it. The pragmas `#ignorecase` and
 literal and a literal that may insert its text. Parsers need not skip the same
 alternatives, so they can differ in the calls that they make
 ([Observability](observability.md)) but not in the outcome of any evaluation
-or the compute units of a parse. The memo is observable only through the
-compute units and through a [Document](documents.md), which keeps it for later
-parses: a memo entry answers a call as its evaluation would. So with limit
-controls, and in a Document parse, parsers do not differ in what the memo holds
-either; otherwise a skip need not store the failures of the calls it passes
-over.
+or the compute units of a parse. The memo is observable through the compute
+units, through the [nesting limit](#limits), since a call that the memo
+answers does not nest, and through a [Document](documents.md), which keeps it
+for later parses; otherwise a memo entry answers a call as its evaluation
+would. So parsers do not differ in what the memo holds either, with or
+without limit controls: a skip stores the failures of the calls that it
+passes over exactly where the evaluation would store them.
 
 A parser may also skip an alternative through leading trivia. The way to the
 terminal is as above, except that its last call is of a scan rule, whose body
@@ -3013,7 +3016,10 @@ limit is 100,000 on every backend, and the Go API changes it with `Limits.Depth`
 only, whose call stack is on the heap; on a backend that nests rule calls on the
 host stack, and on the generated TypeScript parser, whose heap stack grows with the nesting until
 the memory limit it has not, it is an option error. Every backend reaches the limit at the same
-nesting of the same input.
+nesting of the same input: whether a parse exceeds the limit, and at which call, is the same on
+every backend and at every optimization setting, with or without limit controls, because every
+parser evaluates the same calls and answers the same calls from the memo
+([Evaluations of Rules](#evaluations-of-rules)).
 
 The limit bounds the nesting of the calls that a parse evaluates. A call that is
 answered from the memo, or by the growing result of a [left-recursive rule that
