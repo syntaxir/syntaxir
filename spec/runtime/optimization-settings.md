@@ -39,8 +39,10 @@ kind, its default, whether it takes a count and whether it is experimental.
 - **No setting changes what a parser returns.** The setting is not part of the grammar's meaning. For every
   accepted setting, a parser accepts and rejects the same inputs and returns the same trees, typed values, syntax
   errors and recovered errors, the same compute units, and the same trace and profile events, as one built with
-  the default setting. A setting changes only the code a parser is built or generated as, its size and the time
-  and memory of a parse.
+  the default setting. The units that a `LimitCompute` error reports as used may differ within the overshoot of
+  the checks ([Checks and Interruptions](parsing.md#checks-and-interruptions)), since a setting may group the units
+  of the events differently between checks; whether the parse stops is the same. A setting changes only the code a
+  parser is built or generated as, its size and the time and memory of a parse.
 - **Profiles.** A profile has no behavior of its own. `speed` is the default, also for the empty name, and sets
   every optimization to its default value. `memory` allocates typed values one by one instead of in slabs (fewer
   bytes and less live heap, more allocations). `size` produces smaller generated Go source and binaries for a
