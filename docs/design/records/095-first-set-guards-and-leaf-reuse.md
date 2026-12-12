@@ -21,7 +21,7 @@ compute units, the memo and the nesting-limit outcome of every parse stay those 
   position from it, counting the units of the evaluation again, when it can prove that the expectations and the
   farthest position the evaluation would record are already recorded or would be dropped.
 
-The analysis is one module of Core IR, `core.Analyze`'s `First` attribute and the leaf policy of a rule, which every
+The analysis is one module of Core IR, the `First` attribute that the analysis of the Core IR package computes and the leaf policy of a rule, which every
 backend reads: the closure, the virtual machines (through Flow IR), and generated Go and TypeScript. The deterministic
 counters of the closure backend attribute to these two cases 3 to 21% (first-set) and 8 to 20% (leaf reuse) of the
 node evaluations on the language corpus. Both are settings of record 080, on by default once their parity tests pass.
@@ -54,16 +54,16 @@ position where it already ran.
 
 ### The Guards Today
 
-`core.Analyze` computes `First`, the single terminal that a node must begin with, through the first item of a
+The analysis of the Core IR package computes `First`, the single terminal that a node must begin with, through the first item of a
 sequence, captures, texts, discards, terminal regions and calls of rules other than a leader or an Operators Rule
-(`internal/ir/core/attrs.go`). The pass `guards` copies it to `Alt.Guard`; `core.GuardCalls` lists the calls on the
-way, and `core.TriviaGuardOf` the guard through leading trivia. The pass `dispatch` (`internal/middleend/flowplan`)
-decides per lowering which guards a table keeps and what their skip makes (`lowerdata.Guard`). The skip records the
+The pass `guards` copies it to `Alt.Guard`; the same package lists the calls on the way to the terminal and finds the
+guard through leading trivia. The pass `dispatch`, in the Flow planning package, decides per lowering which guards a
+table keeps and what their skip makes. The skip records the
 terminal's expectation; under logical units it makes the effects of the calls on the way: one unit for each call of
 a rule the parse does not memoize (`SkipUnits`), and for a memoized rule the memo protocol of the call
-(`skipCalls` of the Go library: the unit, the key, the seen mark, an answering entry or a stored failure). The
-closure refuses a skip that passes a memoized rule under limit controls (`state.Parser.SkipGuarded`); the virtual
-machines keep only the guards whose skip makes no call (`lowerdata.GuardsEvent`).
+(the chain walk of the Go library: the unit, the key, the seen mark, an answering entry or a stored failure). The
+closure refuses a skip that passes a memoized rule under limit controls; the virtual machines keep only the guards
+whose skip makes no call.
 
 The specification allows exactly this (`spec/runtime/parsing.md`, the end of
 [Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)): a skip by one terminal, which makes
@@ -86,9 +86,18 @@ few steps.
 - A skip and a reuse leave what the evaluation would leave, in every parse that takes them: the value, the end, the
   syntax error with its farthest position, expected items and messages, the recovered errors, the compute units,
   the outcome of the nesting limit and of every limit check (the memory limit included), and the trace of a parse
-  that observes. Where the memo is observable, with limit controls (through the units) and in a Document parse,
-  a skip leaves it exactly as the evaluation would (owner decision), as the specification requires; without limit
-  controls the memo is not observable and a skip makes no memo effect, as today's skips do.
+  that observes, and the memo, with or without limit controls: the memo is observable in every parse, through the
+  nesting limit (a call that the memo answers does not nest) as well as through the units and the memory count with
+  limit controls and through a Document (owner decision; leader ruling on the rule below). The specification
+  (spec/runtime/parsing.md, Evaluations of Rules) states it: "A skip leaves the memo as the evaluation that it skips
+  would leave it, with or without limit controls. With limit controls it also counts the compute units of that
+  evaluation. A parser that cannot do both evaluates the alternative." The proof of interruptions
+  (spec/proofs/interruptions.md, rule (B)) relies on it: "A parser that skips an alternative without evaluating it
+  leaves what a parse can observe as the evaluation would have left it: it counts the events that the evaluation
+  would have counted, and it stores what the evaluation would have stored wherever the memo is observable, as it is
+  through the units in every parse with limit controls." Traces and profiles differ only by the skipped calls
+  themselves. A leaf reuse leaves the memo as the evaluation does because a leaf's evaluation makes no memo effect:
+  no rule it calls is memoized in an ordinary parse, and Documents evaluate every leaf call.
 - Both are settings (`first-sets`, `leaf-reuse`), chosen when the parser is built or generated, with parity tests
   on every backend they act on and a mutant check of each condition.
 - Deterministic step and instruction counts for each grammar of the corpus, with each setting on and off.
@@ -173,7 +182,7 @@ type FailStep struct {
 ```
 
 The first terminal of today is the case whose failure is a chain of calls ending in one expectation;
-`core.GuardCalls` and `First.Exp` are replaced by the summary. The trivia guard keeps its terms, each the `First`
+The list of the calls on the way and `First.Exp` are replaced by the summary. The trivia guard keeps its terms, each the `First`
 of a literal or a class.
 
 The set is computed by a fixpoint over the rules as `First` is today: a rule whose set is being computed has none
@@ -189,7 +198,7 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
 - **Summaries as a table.** The Flow lowering flattens the summaries of a program into one table indexed by
   integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Memo, DocMemo}` and a step is an expectation
   or a call with the index of its body's entry. The order is stable: the rules in declaration order, and in each the
-  alternatives in order, so a grammar change moves only the entries it touches. `prim.SkipFail` names an entry; the
+  alternatives in order, so a grammar change moves only the entries it touches. a primitive of Flow IR names an entry; the
   bytecode keeps the table as a section of its own once the virtual machines run the walk.
 - **The constant case.** An entry without a memoized call (`Memo` false) is a constant: `Calls` is every unit of the
   skip and `Exps` every expectation, so a guard may carry them inline. Only the other entries need the walk. A
@@ -199,7 +208,7 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
   the current depth plus `Depth` is within the limit, so the limit trips at the same call.
 - **Recursion of the walk.** The walk recurses along the summary tree, whose depth is at most the number of rules
   (a summary never enters a call of a rule already on its way), so it is bounded by the grammar, not the input.
-- **Start sets.** `core.StartSet(n)` gives, from the same fixpoint, the set of characters that can begin a match of
+- **Start sets.** The Core IR package gives, from the same fixpoint, the set of characters that can begin a match of
   any expression and the **null set**: the next characters, and the end of the input, before which it can succeed
   without consuming input. It is defined for every expression, lookaheads and anchors included: a positive
   lookahead adds the condition of its body's set, a negative lookahead of one literal or class removes its first
@@ -207,7 +216,7 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
   expression is taken as able to begin with, and to succeed empty before, any character. A guard needs a failure,
   so `First` is defined only where the outcome is one; dispatch over option exits and nullable alternatives reads
   the start set.
-- **Lead bytes.** One helper, `core.LeadBytes(set)`, gives the bytes that can begin the UTF-8 encoding of a member,
+- **Lead bytes.** One helper of the Core IR package gives the bytes that can begin the UTF-8 encoding of a member,
   split into **exact** bytes (an ASCII byte, which decides membership alone) and **maybe** bytes (the lead byte of a
   multi-byte member, which needs the test of the character), and whether the end of the input is in a null set. A
   set holding U+FFFD includes every byte that can begin an invalid sequence (0x80-0xC1, 0xF5-0xFF and truncated
@@ -222,18 +231,20 @@ other alternative whose outcome is a failure and that has neither a guard nor a 
 through trivia stays the more precise one). With `first-sets` off the module is the one of today. The pass `dispatch`
 decides, per lowering, what the skip makes, by the summary:
 
-- **No limit controls, not a Document.** The skip checks the depth and records `Exps` at the position (dropped
-  where the parse is silent, `Silent > 0`, and before the farthest failure, as `Expect` drops them). The calls and
-  the memo are not observable, and the skip makes no memo effect.
-- **Logical units, no memoized call on the way** (`!Fail.Memo`, or a Document parse on a summary without
-  `DocMemo`). The skip counts `Fail.Calls` units and records `Exps`. The rules on the way have no key.
-- **Logical units, a memoized call on the way.** The skip walks the summary in order, as `skipCalls` of the Go
-  library walks a chain today: each call counts its unit, a memoized rule its key, its first call marks the
-  position seen, an entry that answers it ends that call's part of the walk with the entry's expectations, and
-  otherwise the call's steps run in an isolated record and the call stores its failure with them. Every step that
-  follows a call runs after it, so the walk makes the seen marks, the adaptive counters and the stored failures in
-  the evaluation's order. The memo's answer is the same failure as the evaluation's, so the expectations recorded
-  are `Exps` either way; only the units and the memo depend on the walk.
+- **No memoized call on the way** (`!Fail.Memo`). The skip checks the depth and records `Exps` at the position
+  (dropped where the parse is silent, `Silent > 0`, and before the farthest failure, as `Expect` drops them), and
+  with logical units counts `Fail.Calls` units. The rules on the way have no key and no entry, so the skip is a
+  constant of the summary.
+- **A memoized call on the way** (`Fail.Memo`), with or without limit controls. The skip walks the summary in order,
+  as the Go library walks a chain today: each call counts its unit with logical units, a memoized rule its key, its
+  first call marks the position seen, an entry that answers it ends that call's part of the walk with the entry's
+  expectations, and otherwise the call's steps run in an isolated record and the call stores its failure with
+  them. Every step that follows a call runs after it, so the walk makes the seen marks, the adaptive counters and
+  the stored failures in the evaluation's order, and the entries it stores count toward `Memory` as the
+  evaluation's would. The memo's answer is the same failure as the evaluation's, so the
+  expectations recorded are `Exps` either way; only the units and the memo depend on the walk. The depth check
+  uses `Depth`, the peak with every call evaluated: where a call that the memo answers would keep the evaluation
+  within the limit but `Depth` does not, the parser evaluates the alternative, which the limit then decides.
 - **Documents.** A Document parse evaluates an alternative whose summary has `DocMemo`, as today.
 - **Insertion and observation.** A parse that inserts missing tokens keeps no guards (as today); an observed parse
   takes a guard and reports the skipped calls as today's skip does (`flow.observeSkip`).
@@ -244,8 +255,8 @@ So that the block never exceeds the bound K = max(4096, A) of the units between 
 whose summary has `Fail.Calls` above 4096; the alternative is evaluated, with its own checks. No outcome changes.
 
 The walk is the skip of the guards ([M010](../../optimizations/mechanisms/M010-first-character-dispatch.md)), not a
-part of `first-sets`: a chain is a summary, and the walk of a chain is what `skipCalls` of the Go library makes
-today. The closure takes it for the memoized chains that it refuses today (`state.Parser.SkipGuarded`), a change of
+part of `first-sets`: a chain is a summary, and the walk of a chain is what the Go library makes
+today. The closure takes it for the memoized chains that it refuses today, a change of
 M010's eligible subset in the closure that log 217 counts. With `first-sets` off, every backend skips the chain
 guards with the walk; the parser differs from that of `first-sets` on only in the alternatives that the pass
 `first-sets` guards.
@@ -259,7 +270,7 @@ such set), and otherwise literal by literal with `ChoiceRead.Literal`, which com
 
 Each backend takes the guard where it takes today's:
 
-- **Closure.** The guard of a set tests the character as above. The walk is a function of `state.Parser` shared
+- **Closure.** The guard of a set tests the character as above. The walk is a function of the engine's parser state shared
   with the virtual machines (`SkipFail`), replacing the refusal of `SkipGuarded` for memoized chains.
 - **Flow IR.** `flow.guardFails` takes the set's class (the lowering registers a set class in the program's
   classes); the skip records `Exps` with one `flow.expect` each, and `flow.skippedCalls` takes the summary instead
@@ -294,11 +305,23 @@ leaf rule at the slot's position is answered from the slot when all of these hol
 3. The call is not inside a growth of left recursion that the rule's value could read: a leaf rule calls no leader,
    so this holds for every leaf.
 
-The answer sets the position to the end, returns the value, counts the units again and counts the storage again
-toward `Memory`, as the evaluation would have taken it into use (owner ruling: exact replay). So the `Memory` count
-of a parse with reuse is that of the parse without it plus the slots themselves, which a parse counts once, when it
-takes them into use (one slot for each leaf rule, a constant of the grammar and the backend). A memory limit
-therefore stops a parse with reuse where it stops the parse without it, or, by the size of the slots, earlier.
+The answer sets the position to the end, returns the value, counts the units again and makes the evaluation's
+`Memory` count again (owner ruling: exact replay), in two parts:
+
+- **Retained storage.** The storage that the evaluation took into use and keeps (nodes, values, and storage like
+  them) is kept in the slot as a delta and counted again.
+- **Working stacks.** The working stacks (the capture-frame stack, and the frame pool of the virtual machines, record
+  093) are counted by their high-water capacity, which grows only when they first grow; the evaluation's delta does
+  not include their growth. The slot keeps instead the peak that the evaluation reached on each stack, relative to
+  the depth it started at, and a reuse grows each stack to at least the current depth plus that peak, exactly as the
+  evaluation would, which counts what that growth counts and nothing where the stack is already large enough. The
+  peak is the evaluation's own, not a static bound of the rule: a leaf calls only leaves, so a static bound exists,
+  but a path of the leaf that does not reach it would make a reuse count more than the evaluation.
+
+The slots themselves are storage of the parse, counted once when the parse takes them into use (one slot for each
+leaf rule, a constant of the grammar and the backend). So the `Memory` count of a parse with reuse is that of the
+parse without it plus the slots, at every point of the parse, and a memory limit stops a parse with reuse where it
+stops the parse without it, or, by the size of the slots, earlier.
 Otherwise the call evaluates the rule and overwrites the slot.
 
 A **record** is the expectation record that `Isolate` opens (a memoized call, a label, a recovery): every record
@@ -402,7 +425,7 @@ Bisection numbers the decisions per site (`Ctx.Allow`):
 No grammar, value, error or unit changes. The generated libraries gain `SkipFail` and the leaf slots, so the
 library protocol changes: protocol 66, reserved for the first-set guards and the leaf slots. The bytecode changes
 with leaf reuse only, to instruction-set version 57 (above); a runtime rejects older modules as for every version
-change, and they are compiled again. The `internal/testing/factstest` facts print the first set and the summary
+change, and they are compiled again. The facts that the tests of the Core IR print the first set and the summary
 instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
 
 ### Implementation Sequence
@@ -435,12 +458,14 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   rejects.
 - Parity, setting on and off, every backend: values, syntax errors (position, expected, messages), recovered errors,
   compute units, and the nesting-limit outcome at, below and one past the limit, over the equal-units corpus and the
-  hostile inputs; limit checks at every unit count around a reuse; the memo statistics with limit controls (engine)
-  and in Documents, where the memo is observable (without limit controls a skip makes no memo effect, so the
-  statistics are not compared there); the examined input of a Document parse with set guards, sets of literals only
+  hostile inputs; limit checks at every unit count around a reuse; the memo statistics (engine and Documents) with
+  and without limit controls; the examined input of a Document parse with set guards, sets of literals only
   (ASCII and not) included.
-- Memory: the count of a parse with `leaf-reuse` on is that of the parse with it off plus the slots; a memory limit
-  at that count, one below and one above, around a reuse, gives the same outcome as the count says on every backend.
+- Memory: the count of a parse with `leaf-reuse` on is that of the parse with it off plus the slots, on every
+  backend, with grammars whose leaves capture (the capture-frame stack) and whose reused calls start at a depth
+  where the stacks are already large enough and where they are not; a memory limit at that count, one below and one
+  above, around a reuse, gives the outcome that the count says. A mutant that replays the stacks' growth in the
+  delta, and one that reserves a static peak, are killed.
 - Expectations off (the `ExpectAdvance` reference path): the farthest position with each setting on and off.
 - Leaf rules that fail as well as rules that succeed, and the typed `ParseValue` of a grammar whose leaf rules have
   values (a value reused from a slot is the one the result holds, and the result is that of the setting off).
