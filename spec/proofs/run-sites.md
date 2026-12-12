@@ -1,6 +1,6 @@
 # Run Sites
 
-Arata Furukawa · Last revised 2026-11-22
+Arata Furukawa · Last revised 2026-12-13
 
 This proof covers the records of [run sites](../runtime/parsing.md#run-sites).
 A reused record gives what the rest of the walk would have given, in the
@@ -377,8 +377,10 @@ exactness of a reused record, Lemma 5 bounds what the records add to the cost of
 bounds the walks again from one start. Lemma 7 bounds those of a run site, and Lemma 8 what evaluating
 a scan-only rule, whose sites are of either kind, again at one position costs.
 
-**Setting.** A scan site $\sigma$ repeats a character class $C$ (or any character) without an upper
-bound, with minimum $c_{\min}$, in a rule that calls no rule; it is neither a site of a skip run nor
+**Setting.** A scan site $\sigma$ repeats a character class $C$ without an upper bound, with
+minimum $c_{\min}$, in a rule that calls no rule; any character and a string literal of one
+character, case-sensitive or not, are classes here, as
+[Scan Sites](../runtime/parsing.md#scan-sites) states; it is neither a site of a skip run nor
 a `#stream` repetition. The iteration of $\sigma$ is the test of $C$ and nothing else: it calls no
 rule, binds and reads no variable, and has no predicate, lookahead, capture or action inside it,
 whatever the rule has around $\sigma$. So an iteration reads the one character at its position and

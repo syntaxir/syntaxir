@@ -23,7 +23,7 @@ walk it replaces, and each position is evaluated at most twice, plus the minimum
 A repetition in a rule that a skip expression calls is not a skip-run site. Outside skip expressions, the records
 extend to [run sites](../../../spec/runtime/parsing.md#run-sites), repetitions that a failed alternative walks again,
 whose records also hold the elements of the rest of the walk and may be keyed by variables, and to
-[scan sites](../../../spec/runtime/parsing.md#scan-sites), repetitions of one character class or any character in a
+[scan sites](../../../spec/runtime/parsing.md#scan-sites), repetitions of a single character (a class, any character or a one-character literal) in a
 rule that calls no rule.
 
 ## Scope

@@ -971,7 +971,8 @@ over.
 
 A parser may also skip an alternative through leading trivia. The way to the
 terminal is as above, except that its last call is of a scan rule, whose body
-is a repetition of one character class with no minimum and no maximum, and the
+is a repetition of a [single character](#scan-sites) with no minimum and no
+maximum, and the
 item after that call is the terminal: a non-empty literal, a class or a choice
 of those. Every rule called on the way is called at binding level 0, reads no
 variable, and is not memoized outside a Document. The skip reads the run of
@@ -1194,8 +1195,8 @@ charges described in [Skip Runs](#skip-runs), extended as below. It is a
 repetition for which all of the following hold:
 
 - it has no upper bound and no `#cut` applies to it from its expression, as for
-  a skip-run site, and it does not repeat a single character, which an
-  implementation scans without records;
+  a skip-run site, and it does not repeat a
+  [single character](#scan-sites), which a scan site records instead;
 - its expression contains no Operators Rule, no `#stream` or `#missing`, and
   no [`@error`](../language/attributes.md#error) or [`@diagnostic`](../language/attributes.md#diagnostic)
   attribute; it may contain captures (which live in one
@@ -1316,10 +1317,18 @@ the input it drops, as for skip-run sites.
 
 ### Scan Sites
 
-A repetition of one character, as a run of blanks, is walked again by every
-failed alternative that leads back to its start, and its walk keeps no record
-because a run site does not repeat a single character. A **scan site** is a
-repetition without an upper bound whose expression is a character class or any
+A repetition **repeats a single character** when its expression is a character
+class, any character, or a string literal of one character, case-sensitive or
+not (`"a"`, `"a"i`, or `"a"` under `#ignorecase`). Such a literal is the class
+of the characters it matches: a repetition of it is a repetition of that class
+for every rule of this section and of [Run Sites](#run-sites), and a parse
+counts and records its walks as those of a repetition of the class (its
+expectations still name the literal), so
+`"a"*` and `[a]*` cost the same compute units and fall into the same class of
+growth. A repetition of a single character, as a run of blanks, is walked again
+by every failed alternative that leads back to its start, and its walk keeps no
+run-site record because a run site does not repeat a single character. A
+**scan site** is a repetition without an upper bound that repeats a single
 character, in a rule that calls no rule, unless it is a site of a
 [skip run](#skip-runs) or a `#stream` repetition. The rule may be called from any
 number of places, and the repetition may stand under a capture, a label, an
@@ -1432,7 +1441,8 @@ The following grammars have the class shown on the inputs shown.
 | `main = A* $$; A = "a" y:L => text($y) + "!"; L = &(x:W) => $x; W = "a" W / ""` | `a` n times | Degree 2 | As above: `L` consumes nothing, but its value is the capture in its lookahead |
 | `main = (X / "a")* $$; X = (Y #recover(skip=[a]+)) "c"; Y = "b"` | `a` n times | Linear | The skip consumes the rest of the input, `"c"` then fails, and the recovery is abandoned, but `[a]+` is a [skip run](#skip-runs): the walk from each later position takes the rest of the walk from its record |
 | `main = (X / "a")* $$; X = (Y #recover(skip=S)) "c"; Y = "b"; S = [a]+` | `a` n times | Degree 2 | As above, but the repetition is in a rule that the skip calls, so it is not a skip run, and each skip walks to the end of the input again |
-| `main = (A / "a")* $$; A = (B / "a")* "c"; B = "a"* "d"` | `a` n times | Degree 3 | A repetition that can restart inside another one that can restart |
+| `main = (A / "a")* $$; A = (B / "a")* "c"; B = "a"* "d"` | `a` n times | Degree 2 | Each walk of the repetition in `B` from a start is recorded, since it is a [scan site](#scan-sites), and so is each walk of the repetition in `A`, since it is a [run site](#run-sites); a call of `A` still walks the rest of the input from its own start |
+| `main = (A / "a")* $$; A = (B @error("b") / "a")* "c"; B = "a"* D; D = "d"` | `a` n times | Degree 3 | A repetition that can restart inside another one that can restart, neither of them recorded: the repetition in `B` is not a scan site, since `B` calls a rule, and the repetition in `A` is not a run site, since its expression has an `@error` attribute |
 | `main = R* $$; R = (R [ab] S . . .)*; S = ([a]* "ab"+ " "*)?` | `a` n times | Degree 3 | Each step of the growth of `R` runs the repetition, and each iteration of it restarts the scan in `S` |
 | `main = S $$; S = &R S "q" / "y"; R = R "q" / S` | `y`, then `q` n times | Degree 2 | In each step of the growth of `S`, the lookahead grows `R` from the growing result of `S` over the rest of the input, and drops it |
 | `main = S $$; S = &R S "q" / "y"; R = R ("q" / "r") / S "t" / "y"` | `y`, then `q` n times | Linear | `R` grows from the growing result of `S` only after a `"t"`, where `S` cannot grow; its growth from `"y"` is the same in every step and is reused |
