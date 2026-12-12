@@ -29,10 +29,11 @@ func (g *Generator) callUnit(recv string, r *common.Rule) string {
 const logicalPoll = "if p.Units > p.UnitsCheck {\np.PollUnits()\n}"
 
 // skippedCalls prints the effects of the calls that the alternative a guard skips would make
-// (flow.skippedCalls). Calls of rules that the parse does not memoize only count their units; the
-// calls of memoized rules have the effects of the memo too, which the library makes. In a Document
-// no skip passes over a call of a rule that the Document memoizes (lowerdata.GuardsExact), so the
-// transient rules, which only Documents memoize, only count their units.
+// (flow.skippedCalls). Calls of rules that the parse does not memoize only count their units, which
+// only a parser with logical units counts; the calls of memoized rules have the effects of the memo
+// too, which the library makes in every parser. In a Document no skip passes over a call of a rule
+// that the Document memoizes (lowerdata.GuardsExact), so the transient rules, which only Documents
+// memoize, only count their units.
 func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 	g := p.g
 	memo := false
@@ -41,6 +42,9 @@ func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 		memo = memo || pol.Memo && !pol.Transient
 	}
 	if !memo {
+		if !g.Logical {
+			return ""
+		}
 		return fmt.Sprintf("p.SkipUnits(%d)", len(x.Rules))
 	}
 	// The typed library makes the memo effects from the rows of the Node table, as the entries of
