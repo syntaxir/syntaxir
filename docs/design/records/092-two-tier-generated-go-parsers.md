@@ -1,6 +1,6 @@
 # 092. Two-Tier Generated Go Parsers
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -294,7 +294,8 @@ summary. Each decision has one class:
 - **Leaf prefix.** The alternatives begin with the same sequence of matchers that call no rule, and after it they are
   one-byte exclusive. The prefix is evaluated once, and a decision of the first class follows it.
 - **Memo prefix.** As for a leaf prefix, but the shared prefix calls memoized rules. It is shared only in a parser
-  without limit controls (D3). With limit controls it is ordered.
+  without limit controls, because a second evaluation of a memoized call counts units that depend on the adaptive
+  memo state ([D3](#alternatives-considered)). With limit controls it is ordered.
 - **Ordered.** Any other decision. It keeps ordered evaluation, with the position and `adj` saved and restored.
 
 The first stage does not use FOLLOW: the classes above depend only on the decision's own alternatives. FOLLOW, the set
@@ -402,15 +403,15 @@ The control of G480 under record 080 is described below.
 - **Default.** Off while the first stage lands.
 - **Lifecycle state.** Experiment while the first stage lands: off in every profile, with its parity tests. The
   record that measures it in a window decides the state.
-- **Expected values.** On in `speed` and `memory` and off in `size`, because the fast tier adds code.
+- **Expected values.** On in `speed` and `memory` and off in `size`, because the fast tier adds code. These are
+  expectations, not decisions: the adoption record sets the profile values from its measurements.
 - **Objective.** Speed of successful batch parses.
 - **Axes.** Instructions retired, time, allocations, bytes allocated, generated code size and compile time.
 - **Backends.** The Go recognizer in the first stage. The Go Node and typed Go backends join in the later stages.
 - **Witnesses.** The corpus grammars inside the stage's subset.
-- **Acts with.** `first-sets` and `leaf-reuse` of record 095, and `guards`.
-  - The fast tier reads the analysis that those settings use, whatever their values.
-  - Turning them off changes only the exact tier.
-  - In the same way, the Flow passes that inline literals (`inline-*`) and build class tables (`class-tables`) shape
+- **Acts with.** None.
+- **Independence.** The fast tier reads the analysis of record 095 whatever the values of `first-sets`, `leaf-reuse`
+  and `guards`, and turning those off changes only the exact tier. In the same way, the Flow passes that inline literals (`inline-*`) and build class tables (`class-tables`) shape
     only the exact tier. The fast tier prints its own dispatch and class tables, so with those passes off it is
     unchanged.
 - **Decides line of the stage's log.** ``- **Decides**: `go-fast-tier` experiment``. When a window shows the gain,
@@ -422,7 +423,7 @@ A parser generated with `-no-limits` counts no units: its fast tier has no count
 (the options reject a context and a finite `Compute` there, as today). `Check` is the largest `uint64`, so the checks
 that remain in shared code never call `Poll`.
 - It keeps the depth counter and the depth bail-out, and the UTF-8 bail-out.
-- Under D3 it may share prefixes that call memoized rules.
+- It may share prefixes that call memoized rules, since it counts no units ([D3](#alternatives-considered)).
 
 The differential tests run every corpus grammar both with and without limit controls.
 
@@ -467,7 +468,7 @@ Each step amends this record and lands on its own.
 - **A fast tier without units.** It would be faster by about 7% on JSON. But a parse with limit controls must decide
   `LimitCompute` from the units, and a bail-out on every limit would need a bound to prove that the limit cannot trip.
   The units stay until record 079's proof discharges the default limit for Linear grammars.
-- **Sharing prefixes that call memoized rules under limit controls.** This would help duckdb and minilang. It changes
+- **D3: sharing prefixes that call memoized rules under limit controls.** This would help duckdb and minilang. It changes
   exact units unless the specification defines the second call as memo-answered, so it is kept for parsers without
   limit controls.
 - **Validating UTF-8 up front instead of bailing out.** This is the pass that the fast tier removes. Bailing out at the
