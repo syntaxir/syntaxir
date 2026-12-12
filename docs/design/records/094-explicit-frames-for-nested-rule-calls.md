@@ -218,6 +218,10 @@ values and errors.
   Operators Rule exactly where the plain form does, against the same `MaxDepth`, and give the count back when they end;
   record 093's VM frame counts the same entries. The error is the same `LimitError` of kind `LimitDepth` at the same
   nesting on every backend.
+- **Threshold on the VM.** `Depth` counts the nesting of the parse whether its levels are on the host or in heap
+  frames, so on the recursive VM, whose runs of record 093 put some levels in heap frames, the test `Depth > deepFrom`
+  fires while fewer than `deepFrom` levels are on the host, and the handover comes earlier than the host stack needs.
+  That is sound: the host stack only gets shallower, and the handover changes no event of the parse.
 - **Memory.** Frames are counted as above. The plain levels below the threshold are host stack and not counted.
 
 ### Interactions
@@ -256,9 +260,14 @@ nud bound) as its own level frames do.
   keeps (`MemKept`), and a frame taken again from the pool adds nothing. This record keeps that formula, and applies it
   to a handoff from the other backends as well.
 - **Recursive VM.** The recursive and iterative drivers run the same prepared program, so their numberings agree by
-  construction. At the threshold the iterative driver runs on the recursive VM's machine state itself, by reference:
-  today `newIVMMachine` copies the parser's VM state by value, which would let the register banks of the two drivers
-  diverge; the handoff shares one. When record 093 retires the recursive driver this handover goes with it.
+  construction. Record 093 (its first stage) provides what the handover stands on: one machine that both drivers
+  share by reference instead of `newIVMMachine` copying the parser's VM state by value, runs of the iterative loop that
+  start at the top of the one frame stack, record that height as their base and stop when the frame at the base
+  returns, and the discipline that resets and clears that stack. This record adds only the threshold test and the
+  handover run mode on top of them: past the threshold the recursive driver starts a run in handover mode, in which
+  the generic calls of the run are made as call frames on the shared stack, whereas a run that record 093's recursive
+  driver starts for its own reasons makes them on the host. When record 093 retires the recursive driver this
+  handover goes with it.
 - **Closure backend.** Its body is a tree of Go closures over the Core IR, so it has no resumable form of its own. At
   the threshold the call or the level goes to an iterative VM program that is built for the handoff, on the same
   parser, and the closure body resumes when it ends. The two then share every piece of parser state that a number or
@@ -353,9 +362,11 @@ is not reachable from the public API.
    threshold for cycle calls and Operators Rule levels; parity with every call resumable over the corpus grammars, in
    every mode.
 4. **Typed parses of generated Go**: the resumable `TParser` protocol and typed bodies; the same parity.
-5. **Engine**: the recursive VM's handover on shared machine state; the iterative VM's level entry; the closure
-   backend's handoff programs, one per role, with one numbering, the expectation map, the fixed settings, the table
-   check, their build with the closures and their own state.
+5. **Engine**: on record 093's shared machine and based runs, the threshold test and the handover run mode of the
+   recursive VM (the iterative driver in `internal/runtime/vm/ivm.go`: its run loop, call frames and machine; the
+   recursive driver's calls in `internal/runtime/vm/flow.go`); the iterative VM's level entry; the closure backend's
+   handoff programs, one per role, with one numbering, the expectation map, the fixed settings, the table check, their
+   build with the closures and their own state.
 6. **Contract**: `Unlimited` everywhere, `Memory` counting, TypeScript's counting, the library walks, the
    specification, the guides and the statements listed under Contract.
 7. **Metrics**: instructions and allocations per byte on json and minilang, plain path unchanged; generated sizes; the
