@@ -5856,6 +5856,77 @@ cycle at its position, and
 sharing keeps the two calls of a rule of a cycle in the same growths of the
 cycle.
 
+**Starts at a position.** Let $\sigma$ be a scanning source of the body of a
+rule $R$, other than a bounded scan, and $q$ a position. The **start** of a successful activation of
+$\sigma$ at $q$ is the position of the body evaluation of $R$ or of its twin in
+which it is direct, with the level restriction of its call and the values of
+the variables that $R$ reads there.
+Call a successful activation of $\sigma$ at $q$ in $\mathcal{R}$ **unlinked**
+when *Reference links* gives it no reference link: the first one, a sibling
+repeat, and one outside the hypotheses of that claim, to which a dropped step
+at the position of its growth or a path that enters the growth again of
+$\mathcal{R}$ leads, which lies with the activation before it in no
+evaluation but a growth, so that the restarts give no unit, or for which
+*Repeats* places neither it nor the activation before it in an
+evaluation of a call that the unit and its continuation share. Then the start
+of every successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is the
+start of an unlinked one, and so is the start of every successful activation
+of $\sigma$ at $q$ in the parse, in every parse of the
+[Setting](#setting). The claim reads nothing of the memo, of the records or of
+the order in which a parse evaluates; it holds of $\mathcal{R}$, which
+evaluates every call as the semantics of the grammar defines it.
+
+*Proof.* By induction on the order in which the activations of $\mathcal{R}$
+start. Let $\beta'$ have the reference link $(e^k, e^{k\prime})$, which joins
+it to $\beta_f$, a successful activation of $\sigma$ at $q$ in $e^k$ that
+starts before $\beta'$. $e^{k\prime}$ takes the steps of $e^k$ up to the
+variants of its calls: the same expressions at the same positions with the
+same success and end, and calls whose keys are of one class, so with the same
+positions, the same level restrictions and the same values of the variables
+that their rules read (*Counterparts in the reference parse*, and *Reference links* for the calls
+that read a growth open at their start). $\beta'$ lies at the place of
+$\beta_f$, so the body evaluation in which $\beta'$ is direct, $e^{k\prime}$
+itself or the evaluation of a call inside it, is at the place of the one in
+which $\beta_f$ is direct, and has its position, level restriction and
+values of the variables of $R$: the two activations have one start. By the induction, the
+start of $\beta_f$ is that of an unlinked activation. A successful activation
+of $\sigma$ at $q$ in the parse is the counterpart of one of $\mathcal{R}$ at
+the same place, made in the same state (*Counterparts in the reference
+parse*), so its body evaluation is the counterpart of one with the same
+position, level restriction and values. $\square$
+
+The **starts of $\sigma$ at $q$** are the starts of the successful
+activations of $\sigma$ at $q$ in $\mathcal{R}$. By the claim they number at
+most $U_q$, the number of unlinked activations of $\sigma$ at $q$, which is
+at most $J + X_q$: the first one, at most $J - 1$ sibling repeats (*Links to
+heads*), and the $X_q$ others. Two body evaluations of $R$ or of its twin in
+$\mathcal{R}$ with one start that read no growth open at their start take the
+same steps (*Counterparts in the
+reference parse*; a twin of $R$ evaluates its body as $R$ does), so the walks
+of $\sigma$ that they make start at the same positions. When no body
+evaluation of $R$ reads a growth, as when $R$ is on no left-recursion cycle,
+the walks of $\sigma$ from distinct positions that hold a successful
+iteration at $q$ therefore come from at most $U_q$ starts, at most $J$ from
+each outside case 5 (*Direct activations*). In a grammar with no left recursion and no unit that decides
+its continuation, $X_q$ is $0$: no growth lies anywhere, and *Repeats* places
+the activation before $\beta'$ or $\beta'$ itself in an evaluation of a
+shared call. The $X_q$ others are the activations of $\mathcal{R}$ that step
+1 of [Open Steps](#open-steps) leaves for every source: those to which a
+dropped step at the position of its growth or a path that enters the growth
+again leads, those that lie with the activation before them in no evaluation
+but a growth, and those of a unit that
+decides its continuation in the last
+case of *Repeats* or in a joint call that it passes alike and does not share.
+
+When $R$ calls no rule, the start is the position of the call, with its
+level restriction and the values of the variables, as a run site keys its
+walks by the values
+([Run Sites](../runtime/parsing.md#run-sites)): the claim counts the calls
+of $R$ at distinct positions whose evaluations hold a successful activation
+at $q$, and says nothing of how many evaluations of $R$ the parse makes from
+one start, each of which, when $R$ is not memoized at its calls, makes all
+the activations of the first in a parse without records.
+
 **Heads in the reference parse.** Let $Z$ be an evaluation of a key in the
 parse, the head of its class. Then, outside cases (a) and (b) of the covered
 keys, no evaluation in $\mathcal{R}$ of a key of that class that reads no
@@ -16099,7 +16170,38 @@ records of scan sites is outside the theorem, which asks (R4) of the
    resumed runs to $\mathcal{S}$ of that claim, the parse from scratch
    that keeps no records, apart from case (b) there. Three parts are open.
    The first two are for a source in a rule that calls no rule and is not
-   memoized at its calls. First, the leaf links that lead to an
+   memoized at its calls. For a scan-only rule, part (S) below counts the
+   activations over the positions without the links, so the first two parts
+   concern the rules that call no rule, are not memoized at their calls and
+   are not scan-only. These are common. In the grammars of the ready-made
+   parsers, for nine languages and formats, 25 rules call no rule, hold a
+   scanning source and are neither memoized nor scan-only, at least one in
+   each grammar, among them the trivia rule of most grammars, which repeats
+   spaces or comments, and rules for quoted bodies and runs of digits.
+   Fifteen of them hold a
+   repetition whose element repeats without a bound, which no record covers,
+   and ten read variables. On real source files, about 257 KB of Go and
+   371 KB of Python, the calls of these rules are 21% and 16% of all calls,
+   and 58% and 72% of those calls are made at a position at which the rule
+   was already called. For such a rule $R$, *Starts at a position* bounds
+   the starts: outside case 5, the successful activations of $\sigma$ at $q$
+   are at most $J$ times the sum, over the at most $U_q$ starts $p$ of
+   $\sigma$ at $q$, of the number $m(p)$ of evaluations of $R$ that the parse
+   makes from $p$, each of which makes at most the activations of the
+   evaluation of $\mathcal{R}$ from $p$. What is open is $m(p)$, which
+   depends on $p$ alone and not on $q$: a leaf link keeps the start, and a
+   memoized link returns to an earlier one (*Memoized links keep
+   positions*), so the first two parts below are the count of the runs and
+   the links at one start. When $R$ reads a variable, no call of it is
+   shared, so no leaf link passes through it, a memoized evaluation holds at
+   most one of its successful activations at $q$ (*Consecutive activations
+   in one own region*, 2), and the start carries the values of the
+   variables, as the key of a run site does; the evaluations from $p$ then
+   follow one another through memoized links and free indices alone, at most
+   five memoized links for each rule, position and level (*Memoized links*),
+   and the number of those rules and positions, up to $p$, is part of the
+   count of the heads that start before the position of the scan, open
+   below. First, the leaf links that lead to an
    activation held by a head: such a link can leave a memoized evaluation that
    is not a head through the end of its body. The heads that start at the
    position of the scan are bounded by the classes there (*Memoized links keep
@@ -16385,21 +16487,39 @@ records of scan sites is outside the theorem, which asks (R4) of the
    calls and their outcomes in the engine, for rules on no cycle that read
    no variable, and not for the values that the captures of a twin build,
    which is evidence for an implementation, not a step of this proof.
-   **(S) Sources of scan-only rules.** (R4) bounds the evaluations of a call
-   of a scan-only rule at one position by a constant number of evaluations
-   that cost what the first one costs without records. What remains is the
-   count over the positions: for a scanning source $\sigma$ of a scan-only rule
-   and a position $q$, the number of positions $p$ from which the reference
-   parse makes a walk of $\sigma$ with a successful iteration at $q$ is at most a
-   constant times $K$. The intended argument is one of the language alone: a
-   scan-only rule calls no rule and reads no variable, so its evaluation at a
-   position takes one path, and two such walks from $p < p'$ start at calls at
-   different positions, which cannot be one call that a unit shares with its
-   continuation; they are then a restart of $\sigma$ inside the input that the
-   walk from $p$ examined, which *Restarts* and *Failure after a source* exclude
-   or charge. Not shown. The same count bounds the activations, the copies and
-   the suffix copies of the sources of scan-only rules that the claims of
-   Lemma 5 read in $\mathcal{P}$ for the other sources.
+   **(S) Sources of scan-only rules.** Let $\sigma$ be a scanning source of
+   a scan-only rule $\rho$, other than a bounded scan. At each position $p$,
+   (R4) leaves a constant number of the evaluations of calls of $\rho$ at $p$
+   that resume no repetition, each costing at most a constant factor of what
+   the first evaluation of $\rho$ at $p$ costs without records; each of the
+   others costs at most a constant, and Lemma 10 counts those evaluations
+   among the body evaluations of the rules that are not memoized. Without records, the first evaluation at $p$ is
+   the counterpart of an evaluation of $\mathcal{R}$ at $p$, which takes the
+   steps of every evaluation of $\mathcal{R}$ at $p$, since $\rho$ calls no
+   rule and reads no variable (*Counterparts in the reference parse*). Its
+   cost, apart from the copying operations, which Lemma 6 bounds by their
+   activations, is at most $c_3$ times its activations plus a constant
+   (*Activations carry the scanned cost*), and its activations that do not
+   succeed follow from those that succeed, one for each walk
+   (*Activations that do not succeed*). Its successful activations of $\sigma$
+   at a position $q$ are at most $J$, outside case 5, and exist only when $p$
+   is a start of $\sigma$ at $q$ (*Starts at a position*). Summed over $p$, the
+   evaluations that (R4) leaves cost at most a constant times
+   $\sum_q (U_q + 1)$ beyond a constant for each call, so at most a constant
+   times $(J + 1)(n + 1) + \sum_q X_q$. The walks of $\sigma$ from distinct
+   positions that hold a successful iteration at $q$ come from at most $U_q$
+   starts, at most $J$ from each, so the suffix copies of those walks, each
+   of at most its own length, are at most $J \sum_q U_q$; and the copies are
+   activations. So the count over the positions holds with $\sum_q X_q$ in
+   place of what step 1 leaves of it for every source, and it is proved for a
+   grammar with no left recursion and no unit that decides its continuation,
+   where every $X_q$ is $0$. The evaluations that resume a repetition of a
+   Document are those of the eighth part of step 8. The same count bounds the
+   activations, the copies and the suffix copies of the sources of scan-only
+   rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
+   sources. It uses neither the links nor the heads: (R4) bounds the
+   evaluations from one start, and *Starts at a position* the starts, from
+   the semantics of the grammar alone.
 
 2. **Continuations of growing units.** Lemma 5 bounds, in all but a constant
    number of steps of a growth, a unit followed by a growing unit with which it
