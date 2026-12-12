@@ -10,24 +10,26 @@ The bytecode VM runs about 19 times as many instructions per input byte as an id
 grammar, and 7 times as many as today's generated Go. Two causes dominate. The VM dispatches 2.3 times as many
 instructions as the grammar needs, and each dispatch costs about 4 times what a dispatch loop of the right shape costs.
 The second cause is mostly the call protocol: every rule call leaves the dispatch loop for the generic protocol of
-the parser state, through several non-inlined host calls. Each call saves and restores state that the callee cannot
-change, and recurses on the host stack.
+the parser state, through several non-inlined host calls, and saves and restores state that the callee cannot change.
 
 This record redesigns the VM in four stages. Each keeps the results, errors and compute units of every parse:
 
-1. **S1, call kinds.** At load, each call instruction gets one of a few call kinds. A call of a common kind runs as a
-   frame on a stack that the VM owns, inside the dispatch loop. The frame saves only what the callee can change. The
-   generic protocol remains the path of every other call.
+1. **S1, one stack of frames.** The VM machine holds the iterative driver's stack and shares it by reference with
+   every run of the iterative loop, whichever driver starts the run. It is the base that
+   [record 094](094-explicit-frames-for-nested-rule-calls.md)'s handover builds on. S1 claims no speed.
 2. **S2, Flow passes shared by every backend.** Counted call guards and first-byte dispatch, leaf inlining, and the
    removal of a redundant reset after a failed call.
 3. **S3, scans.** Byte-table scans of ASCII-decided classes with bulk unit counting, and lookahead and literal
    superinstructions.
 4. **S4, the engine.** One iterative switch engine with compact instructions that carry their own failure targets. Its
-   inner loop calls no host function. Its registers are word windows with side banks for values. The recursive
-   driver retires with it.
+   inner loop calls no host function. Its registers are word windows with side banks for values. Calls have kinds
+   fixed at load, and a call of a common kind runs as a 24-byte frame that saves only what the callee can change. The
+   recursive driver retires with it.
 
 Prototypes of the target run the JSON benchmark in 9.4 times fewer instructions than today's VM, with the same units
-and error positions. That is 2.0 times the instructions of ideal generated Go.
+and error positions. That is 2.0 times the instructions of ideal generated Go. Lean call frames alone, on today's
+registers and instructions, do not pay: they measured 3 to 26% more instructions than the host recursion they replace
+([S1 Prototypes](#s1-prototypes)), which is why they belong to S4.
 
 ## Motivation
 
@@ -76,6 +78,9 @@ growth that [record 094](094-explicit-frames-for-nested-rule-calls.md) bounds fo
 - Units, values, errors, expectations and the nesting limit are the same as today's VM on every parse. That is
   checked by the Exec-dialect conformance suite and the differential tests.
 - The calls that are common in practice run inside the dispatch loop, with no host call and no host recursion.
+- **Acceptance per stage.** A stage that claims speed lands only if the instructions per byte of the recursive VM, and
+  after S4 of the one engine, do not rise on any board workload, recognize and parse, and fall on the workloads it
+  targets. The counts are deterministic and need no timing window.
 - Each optimization that a parse can do without is a mechanism with a setting, under
   [record 080](080-optimization-management.md). An implementation design that has no observable effect but speed and
   memory needs no setting.
@@ -94,86 +99,59 @@ growth that [record 094](094-explicit-frames-for-nested-rule-calls.md) bounds fo
 
 ## Design
 
-### S1: Call Kinds
+### S1: One Stack of Frames
 
-S1 is an implementation design under record 080. It has no setting, because it changes no observable event.
+S1 is an implementation design under record 080. It changes no event and has no setting.
 
-**Call kinds.** When the program is prepared, each rule gets a call kind from its rule information and a summary of
-its Flow body:
+**One machine.** The iterative driver's state (its stack, its pool of frames and the result of the last longest match)
+refers to the VM machine (the register files) by reference, and the machine refers back to it. It is made on first use
+for a machine, not for a parser: a machine that is not the parser's backend state, such as record 094's handoff state
+of the closure backend, has its own. Today the iterative driver copies the machine by value into its own state, so two
+drivers on one parse could see two register files.
 
-- **Plain.** The module marks the rule plain and the program runs the inlined family: the rule has no captures and is
-  never memoized outside Documents. Today this is the `CallPlain` route.
-- **First-call memoized.** The rule is memoized from its second call at a position (it has a seen index), has no
-  captures and is not a leader.
-- **Generic.** Every other rule: leaders, step rules, left calls, rules with captures, rules whose body is the
-  expression of an Operators Rule, and rules with a stream body.
+**Based runs.** A run of the iterative loop starts at the stack's current top, its base, and stops when the stack is
+back at its base. A frame of a run may make a host call (an action, a predicate, a traced call) whose body starts a
+nested run on top of it. The nested run ends before the host call returns, but it may have grown the stack into new
+storage, so the loop reads the machine's stack again after every step. The root of a run may be any frame: the body of
+a rule, or the level of an Operators Rule that record 094's handover starts at.
 
-A call of a plain or first-call memoized rule runs as a frame (below) when the parse is **lean**. A lean parse reads no
-Document, takes no trace and inserts no missing tokens. The parse fixes this once, when its first body starts. Every
-other call takes the generic protocol of package `state`, unchanged, which stays the reference of the semantics.
+**Run mode.** Each run says how its frames make a generic call. A run of the iterative driver, and a run that record
+094's handover starts from the recursive driver, make every call as a frame of the stack (the iterative driver's call
+frames). S1 adds no run that makes host calls. S4's engine has one mode.
 
-**Save sets.** The kind also fixes what the frame saves, from a summary of the callee:
+**Lifecycle.** The machine's reset, which a Document's keep and release call, truncates the stack and clears its
+slots, so that no released frame stays reachable through it. A parse that ends with a panic (a limit, an action
+error, a panic of the trace function) leaves its frames on the stack. No code inside a parse recovers such a panic and
+goes on parsing, so the frames left are never read; the next parse of a Document starts from a reset machine, and a
+fresh parse has a fresh machine. No unwinding on the panic path is needed.
 
-| State | Saved when |
-|:--|:--|
-| Start position | always |
-| Recovered errors | the callee or a rule it calls can recover an error (`#recover`) |
-| Trail | the callee or a rule it calls can extend the trail |
-| Environment | the callee or a rule it calls can bind a variable |
-| Cut flag | the callee's body has a cut |
-| Capture-frame top | the callee's body opens a capture frame |
-| Depth | the rule is on a cycle of the call graph (its entries count against the nesting limit) |
+**Memory.** The count is the iterative driver's pool formula, unchanged: each frame that the pool allocates adds its
+size and two slots of the stack, which bounds the stack's capacity, because every frame on the stack is distinct and
+appending at most doubles the capacity it needs. Nested runs push distinct frames of the same pool, so the bound
+holds for the shared stack, and the stack is counted once. S1 changes no `Memory` number.
 
-A state outside the save set is unchanged by the call, so restoring it would write back the value it already has. The
-summary is computed over the call graph at load, as the least fixpoint of each rule's own operations and those of the
-rules it calls.
+**Depth.** S1 moves no point where depth is entered or left: rule calls enter it where `InvokePlain` and the
+iterative driver's call frames do, and Operators Rule levels where the level is entered.
 
-**The frame.** A frame call does what the generic route does, in the same order:
+### S1 Prototypes
 
-1. It charges the call unit.
-2. For a first-call memoized rule, it polls the units, charges the memo key and tests the rule's seen bit at the
-   position. A call that is not the first at the position goes on through the generic memo protocol.
-3. It saves its save set and enters the depth for a rule on a cycle, against the same limit as `Enter`.
-4. It pushes a frame and runs the callee's body.
+Before S1 was cut to the stack, two prototypes ran lean call frames (call kinds fixed at load, frame calls inside a run,
+the generic protocol for every other call) on today's registers and instructions, from the recursive driver. The counts
+are instructions retired per parse on the 65,678-byte JSON benchmark input, Bytes unit, GOMAXPROCS=1, as the
+difference between 25 and 5 parses divided by 20. GOGC is off, because with GOGC=400 the parse-mode count varies by
+about 8% from run to run with the collector's phase; with it off, repeated runs agree within 0.1%. Units were the same
+in every run: 135,422 in recognize mode and 154,750 in parse mode. The base is commit `e1684b5ee`.
 
-When the body returns, the VM pops the frame. On success it builds the value as the rule's finish does. A value-free
-rule outside a stream's top call builds nothing; any other rule calls the parser's finish. On failure it restores the
-start position and the saved states. A committed call anchors the callee's start and runs the callee in a committed
-frame, as today.
+| Recursive VM | Recognize | Parse |
+|:--|--:|--:|
+| Base | 85.7M | 112.7M |
+| Frame calls on the iterative driver's interface frames and pool | 106.4M (+24%) | +26% (at GOGC=400) |
+| Frame calls on a stack of value records, not zeroed on reuse | 89.1M (+3.9%) | 116.1M (+3.0%) |
 
-**One stack.** The VM has one stack of frames: the stack of the iterative driver. The VM machine holds it, and both
-drivers share it by reference. A frame call pushes the iterative driver's frame of a Flow body, extended with the save
-set, onto that stack. Each run of the iterative loop starts at the stack's current top and ends when its bottom frame
-returns, so runs nest on the one stack.
-
-In the recursive driver, a frame call starts such a run. Everything that the callee's body calls as a frame then runs
-in that run. A generic call still recurses on the host, through the protocol of package `state`, and its body may start
-a run of its own on top of the same stack. In the iterative driver, a frame call is one more frame of the run in
-progress. Its generic calls are the iterative driver's call frames, as today.
-
-[Record 094](094-explicit-frames-for-nested-rule-calls.md) maps onto this stack:
-
-- Its frames for the calls of cycle rules and the levels of Operators Rules, past its threshold, are frames of the same
-  stack.
-- Its handover from the recursive driver to the iterative driver on shared machine state is the start of a run. S1
-  makes the iterative driver's state the VM machine's state, shared by reference, which that handover needs.
-- The `Memory` count stays the iterative driver's formula: each frame that the pool allocates adds its size and two
-  slots of the stack, and a frame taken again from the pool adds nothing. S1 frames are counted by that formula, so
-  the VM has one count.
-- Depth is entered and left by the frames where `InvokePlain` enters and leaves it, which is where record 094's frames
-  count it. The nesting limit trips at the same call, and the VM has one depth.
-
-Calls that run as frames no longer nest on the host stack; generic calls below record 094's threshold still do.
-
-**Frame layout.** In S1 a frame is the iterative driver's frame of a Flow body: the suspended run, the marks of its
-register files and the save set. S1 keeps today's register banks, because every operation reads its registers
-through them. S4 replaces the banks with word windows, and the frame then becomes a 24-byte record: the call
-instruction, the register window base, the start position and the caller's farthest failure.
-
-**The position and the units.** In S1 they stay fields of the parser, because every operation of today's instruction
-set reads the position and charges units through the parser's primitives. Making them loop locals in S1 would mean
-writing them back before and reading them after nearly every operation. S4 rewrites the operations to take them as
-operands, and moves the position, the units and the farthest failure into loop locals then.
+On today's instruction set, the cost of a call is mostly taking and leaving the register files and setting up the run
+of the callee's body, which the host path pays as well. A heap record of the caller's run (eleven bank slices) costs
+more to keep and to find again after a host call than Go's own frame. The saving of the lean protocol, measured in the
+target's prototypes, comes from the 24-byte frame over word registers, so the call kinds move to S4.
 
 ### S2: Flow Passes Shared by Every Backend
 
@@ -208,13 +186,81 @@ operands, and moves the position, the units and the farthest failure into loop l
   failure.
 - The inner loop calls no host function. Polling the units, growing a stack, the nesting limit, the memo protocol
   beyond the first call, hot run and scan sites, and actions leave for an outer loop that writes the loop state back
-  and re-enters. The position, the units and the farthest failure live in loop locals.
+  and re-enters.
+- **The position, the units and the farthest failure live in loop locals.** Today every operation reads the position
+  and charges units through the parser's primitives, so a loop local would have to be written back before nearly
+  every operation and read after it. S4 rewrites the operations to take them as operands, which is where they move.
 - Registers are word windows on one stack, assigned at load. Values and nodes live in side banks that only parse
   mode has. They replace today's register banks of ten types, the used-bank marks and the frame reset.
-- The frame is the 24-byte record described under S1. The recursive driver, the pair fusion of G270 and the bank
-  machinery retire. The iterative model becomes the only driver.
+- The recursive driver, the pair fusion of G270 and the bank machinery retire. The iterative engine becomes the only
+  driver, on S1's stack.
 
-Instruction-set numbers for S2b and later are taken when each stage lands.
+Before S4 is built in full, a prototype of the 24-byte frame and word registers runs on the S1 prototypes' harness,
+and S4 goes ahead only if it wins there.
+
+#### Call Kinds
+
+When the program is prepared, each rule gets a call kind from its rule information and a summary of its Flow body:
+
+- **Plain.** The module marks the rule plain and the program runs the inlined family: the rule has no captures and is
+  never memoized outside Documents. Its call is today's `CallPlain` route: the unit of the call, then the body.
+- **First-call memoized.** A rule without captures that is neither a leader nor a step rule. Its call makes the steps
+  of the generic call before the body, in its order: the unit, the poll, and for a rule that the parse memoizes the
+  key and the memo's test-and-set of the rule's seen bit at the position. The test keeps the per-parse deferral switch
+  (a parse that memoizes on the first call defers nothing), and a rule without a seen index is memoized at once. A
+  call whose memoization is not deferred goes on through the generic memo protocol.
+- **Generic.** Every other rule: leaders, step rules, left calls, rules with captures, rules whose body is the
+  expression of an Operators Rule, and rules that have a stream body. Whether a call runs the stream body is decided
+  per parse; a rule that has one is generic in every parse.
+
+A call of a plain rule runs as a frame in every parse. A call of a first-call memoized rule runs as a frame in a parse
+that reads no Document, takes no trace and is not in missing-token mode (the parser inserts no missing tokens). Every
+other call takes the generic protocol of package `state`, which stays the reference of the semantics.
+
+#### The Frame
+
+A frame call does what the plain route (`InvokePlain`) does, in the same order:
+
+1. At entry, it saves the start position and the states of its save set, clears the cut flag, enters the depth for a
+   rule on a cycle against the same limit as `Enter`, and counts the evaluation in the parse statistics, which only
+   Documents and traces read.
+2. It runs the callee's body.
+3. When the body returns, on either outcome, it leaves the depth, restores the cut flag and cuts the trail back to its
+   saved length. On success it builds the value as the rule's finish does. On failure it restores the start position,
+   cuts the recovered errors back, and in missing-token mode resets the missing-token record. Then, on either outcome,
+   it gives back the capture frames that the body took and restores the environment.
+
+A committed call anchors the callee's start and runs the callee in a committed frame, as today.
+
+**Save sets.** The kind fixes which states the frame saves, from a summary of the callee computed over the call graph
+at load, as the least fixpoint of each rule's own operations and those of the rules it calls:
+
+| State | Saved when | Restored |
+|:--|:--|:--|
+| Start position | always | on failure |
+| Recovered errors | the callee or a rule it calls can recover an error (`#recover`) | on failure |
+| Missing-token mark | the parse is in missing-token mode | on failure |
+| Trail | the callee or a rule it calls can extend the trail | always |
+| Environment | the callee or a rule it calls can bind a variable | always |
+| Cut flag | the callee's body reads or sets the cut flag | always (cleared at entry) |
+| Capture-frame top | the callee's body or its action can take a capture frame | always |
+| Depth | the rule is on a cycle of the call graph | always |
+
+A state outside the save set is not changed by the call, so restoring it would write back the value it already has.
+
+**Layout.** A frame is a record on the stack: the call instruction (which gives the kind, the callee and the failure
+target), the base of the caller's register window, the start position and the caller's farthest failure, 24 bytes in
+all. A kind whose save set holds more than the start position has its saved states after the record, in a layout that
+the kind fixes, on the same stack; the plain kind of a rule that saves nothing else uses the 24 bytes alone.
+
+**Memory.** S4's frames are values on the stack, so the stack is counted by its capacity, which is now known exactly,
+in place of S1's pool formula.
+
+**Leaf reuse.** Record 095's leaf reuse answers a call of a leaf rule from the last evaluation at the position. Its
+counted storage replays the evaluation's, but the frame stack is counted by its high-water capacity, not by a stored
+delta. A leaf calls only leaves, so the frame depth of its evaluation is a constant of the grammar, k. A reused call
+therefore grows the stack to at least the current depth plus k, exactly as the evaluation would, and adds nothing else
+for frames. `Memory` is then the same with and without reuse.
 
 ### Units
 
@@ -239,29 +285,32 @@ Units are the exact Cost of the specification on every backend and optimization.
 - **The iterative model as it is.** It already keeps calls off the host stack, but through interface frames and the
   same generic protocol. It runs 107 million instructions on the benchmark, against 86 million for the recursive
   driver.
+- **Lean frame calls in S1, on today's registers.** Measured in [S1 Prototypes](#s1-prototypes): 3 to 26% more
+  instructions than the host recursion they replace.
 
 ## Testing
 
 - The Exec-dialect conformance suite and the VM differential tests compare values, errors, expectations and exact
   units against the reference on every corpus grammar, for both drivers.
-- A test pins the call kind and save set of each rule of the corpus grammars against the summaries computed from the
-  module.
-- Mutants check that the suites detect a call kind that skips a needed save (the recovered errors of a rule that
-  recovers, the depth of a rule on a cycle) and a frame call that leaves out the memo key charge.
-- Deep nesting: the nesting limit trips at the same input on the frame path as on the generic path. A plain recursive
-  rule nested past the host's former stack bound parses without host recursion.
-- A deterministic test pins the `Memory` count of recursive-VM parses with frame calls on corpus grammars, and checks
-  that a run nested on top of another run counts the stack once.
-- Instruction and dispatch counts per byte on the board workloads are reported against the base for each stage. They
-  are deterministic and need no timing window. Timing claims wait for a window.
+- S1: nested runs that move the stack under an outer run resume every frame of the outer run; a release clears the
+  stack's slots; a Document parse that stops at the nesting limit in iterative frames, followed by a successful parse
+  of the same Document, gives the result and the `Memory` count of a fresh Document.
+- S4: a test pins the call kind and save set of each rule of the corpus grammars against the summaries computed from
+  the module. Mutants that the suites must detect: a call kind that skips a needed save (the recovered errors of a rule
+  that recovers, the depth of a rule on a cycle); the environment, the cut flag or the trail restored only on failure;
+  the cut flag not cleared at entry; the seen bit tested but not set; the capture-frame rewind left out for a body that
+  opens a capture frame; a frame call that leaves out the memo key charge.
+- S4 with record 095: the `Memory` count of a parse with leaf reuse equals that of the same parse without it.
+- The nesting limit trips at the same input on the frame path as on the generic path.
+- Instruction and dispatch counts per byte on the board workloads are reported against the base for each stage.
 
 ## Implementation Sequence
 
-1. S1, without a setting.
-2. S2a and S2b, after the analyses of record 095 land.
-3. S2c, then S2d.
-4. S3a, then S3b after record 088.
-5. S4.
+1. S1, the shared stack. It unblocks record 094's engine stage, which adds its threshold handover on it.
+2. S2a and S2b, after the analyses of record 095 land; then S2c, S2d, S3a, and S3b after record 088. Each lands when
+   it lowers the instructions per byte.
+3. A prototype count of S4's frame and registers on the JSON harness.
+4. S4, with the call kinds.
 
 ## Decisions
 
@@ -269,20 +318,22 @@ Units are the exact Cost of the specification on every backend and optimization.
 - **Unit counting.** Units stay counted; the counter is dropped only with a proof that the default limit is
   discharged.
 - **Run-site walks.** The walk of hot run sites is kept on every engine.
-- **Where the position and the units live.** They move to loop locals in S4, with the rewrite of the operations, for
-  the reason given under S1.
-- **`Memory` of the frame stack.** The frame stack counts toward `Memory` by its capacity, as the working stacks of
-  capture frames do.
+- **Where the position and the units live.** In loop locals from S4, for the reason given there.
+- **Call kinds.** In S4, not S1, for the counts of [S1 Prototypes](#s1-prototypes).
+- **`Memory` of the frame stack.** The pool formula in S1; the stack's capacity in S4. The capture-frame working
+  stacks are counted the same way.
+- **Leaf reuse and frames.** A reused leaf call reserves the frame depth of the evaluation it replaces.
 
 ## Consequences
 
-- A parse on the recursive VM reports a higher `Memory` count than before S1. The frames and stack slots of its frame
-  calls are now counted, where the host stack of the same nesting was not. The count is deterministic, and a test pins
-  it on the corpus grammars. The specification states no number for it.
-- The recursive VM no longer needs the host stack for nesting through frame calls. A plain recursive rule nests up to
-  the nesting limit without host recursion.
+- S1 changes no number that a parse reports.
+- From S4, a parse on the VM counts its frames in `Memory`, where the host stack of the recursive driver was not, so
+  its count is higher than the recursive driver's for the same nesting. The specification allows the count to differ
+  between backends and states no number for it. A deterministic test pins it on the corpus grammars.
+- From S4, depth counts the nesting of frames on the heap. Record 094's threshold, which compares the depth, applies to
+  the generic calls that still nest on the host until S4 retires the recursive driver.
 
 ## Limitations and Open Questions
 
-- The prototypes ran only the JSON grammar. Operators Rules and left recursion stay on the generic path in S1, and
-  their cost under S4 is not measured.
+- The prototypes ran only the JSON grammar. Operators Rules and left recursion stay on the generic path, and their
+  cost under S4 is not measured.
