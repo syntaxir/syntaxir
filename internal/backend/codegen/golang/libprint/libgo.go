@@ -50,6 +50,9 @@ var goSpecs = []goSpec{
 	{fn: "firstCall", name: "FirstCall"},
 	{fn: "firstCall", typed: true, name: "firstCall"},
 	{fn: "grow", on: []string{exec.Missing, exec.Units}, name: "grow"},
+	// The invocations of a rule's body (rule.invoke and rule.invokePlain), whose units the caller counts.
+	{fn: "invoke", name: "invoke"},
+	{fn: "invokePlain", on: []string{exec.Missing}, name: "invokePlainBody"},
 	// The expectation record, whose guard inlines into the generated code: no form of a parse counts a
 	// unit for it.
 	{fn: "expect", on: []string{exec.Units}, name: "Expect", cold: "expectSlow"},
@@ -265,7 +268,7 @@ func goTarget(s goSpec) *print.Target {
 		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "*memoEntry", exec.Values: "[]any", exec.Errs: "recEntry",
 		exec.ExpID: "ExpID", exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.EditLog: "[]documentEdit",
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
-		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
+		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.FrameTop: "FrameMark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "operatorsRuleAttempt",
 		exec.Carry: "operatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
@@ -278,6 +281,8 @@ func goTarget(s goSpec) *print.Target {
 	for _, s := range goOperatorSpecs {
 		names[s.fn] = s.name
 	}
+	// A level of an Operators Rule runs past the threshold in its resumable form (design record 094).
+	names["operatorsLevel"] = "operatorsRuleLevelAt"
 	libGoActionNames(names)
 	valueField, alloc, sides := "node", "p.memo.alloc()", "&p.memo.sides"
 	attemptType := "operatorsRuleAttempt"
@@ -293,6 +298,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "*tmemoEntry", "*TRunState"
 		handles[exec.Body] = "func(*TParser) (any, bool)"
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
+		handles[exec.FrameTop] = "struct{}"
 		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "toperatorsRuleAttempt", "toperatorsRuleCarry"
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
@@ -349,6 +355,15 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("p.undoCaptures(%s)\np.Trail = p.Trail[:%[1]s]", a[0])
 		case "frame.current":
 			return "p.Frame"
+		case "frame.trail":
+			return "len(p.Trail)"
+		case "frame.drop":
+			if typed {
+				return "p.DropTrail(" + a[0] + ")"
+			}
+			return "p.Trail = p.Trail[:" + a[0] + "]"
+		case "env.scope":
+			return "p.Env"
 		case "frame.use":
 			return "p.Frame = " + a[0]
 		case "frame.open":
@@ -365,6 +380,17 @@ func goTarget(s goSpec) *print.Target {
 				return "p.FreeFrame(" + a[0] + ")"
 			}
 			return ""
+		case "frame.top":
+			// The typed library reuses each frame that frame.close ends, so it keeps no mark.
+			if typed {
+				return "struct{}{}"
+			}
+			return "p.FrameTop()"
+		case "frame.rewind":
+			if typed {
+				return ""
+			}
+			return "p.RewindFrames(" + a[0] + ")"
 		case "frame.save":
 			return fmt.Sprintf("p.saved = append(p.saved[:0], %s.Vals...)", a[0])
 		case "frame.restore":
@@ -474,6 +500,16 @@ func goTarget(s goSpec) *print.Target {
 			return "if p.Units > p.UnitsCheck {\np.PollUnits()\n}"
 		case "units.key":
 			return "p.KeyUnits(" + rule(a[0]) + ")"
+		case "rule.slots":
+			return "len(" + a[0] + ".Scope)"
+		case "rule.freshFrame":
+			return a[0] + ".FreshFrame"
+		case "rule.novalue":
+			return rule(a[0]) + ".Novalue"
+		case "rule.finish":
+			return fmt.Sprintf("p.Finish(%s, %s, %s, %s)", a[0], a[1], a[2], a[3])
+		case "rule.body":
+			return fmt.Sprintf("p.body(%s, %s)", a[0], a[1])
 		case "rule.cyclic":
 			return a[0] + ".Rec"
 		case "rec.entries":

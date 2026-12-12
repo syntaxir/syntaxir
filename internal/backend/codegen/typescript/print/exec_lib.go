@@ -622,7 +622,7 @@ var tsTarget = &Target{
 			exec.Rule: "Rule", exec.Value: "R", exec.Entry: "MemoEntry | null", exec.Values: "Value[] | null",
 			exec.Errs: "Errs", exec.Kept: "number[]", exec.ExpID: "number", exec.EditLog: "DocumentEdit[]",
 			exec.Ctx: "CtxCall", exec.Res: "CtxResult | null", exec.Grow: "GrowState", exec.Run: "RunState",
-			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
+			exec.Frame: "Frame", exec.FrameTop: "number", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
 			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
 			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null",
@@ -763,6 +763,12 @@ var tsTarget = &Target{
 		case "frame.close":
 			// The library keeps the closed frames of each size for frame.open (freeFrame).
 			return "this.freeFrame(" + a[0] + ")"
+		case "frame.top":
+			// The library ends each frame by frame.close, so it keeps no mark of the frames opened.
+			return "0"
+		case "frame.rewind":
+			// Nothing to end; the mark is read so that its local counts as used.
+			return "void " + a[0]
 		case "frame.open":
 			if k, ok := c.Args[1].(*code.Const); !ok || k.Value != false {
 				return "this.openFrame(" + a[0] + ", " + a[1] + ")"

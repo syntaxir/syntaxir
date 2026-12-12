@@ -22,6 +22,9 @@ const (
 	// Backtrack is a backtracking point: the position, the variable environment, the recovered
 	// errors and the length of the trail when it was taken.
 	Backtrack = "Mark"
+	// FrameTop is a mark of the frames opened so far, to which frame.rewind ends the frames opened
+	// after it.
+	FrameTop = "FrameTop"
 	// Operators is a list of the operators of an Operators Rule: its prefix or its other operators.
 	Operators = "Operators"
 	// Operator is an operator of an Operators Rule.
@@ -56,6 +59,7 @@ failed after a cut, and the carry of the activation.`)
 	frame := m.AddHandle(Frame, Frames, "A capture frame: the slots of the captures of a rule body or a line.")
 	mark := m.AddHandle(Backtrack, Frames, `A backtracking point: the position, the variable environment, the
 recovered errors and the length of the trail when it was taken.`)
+	top := m.AddHandle(FrameTop, Frames, "A mark of the frames opened so far.")
 	scope := code.THandle(Scope)
 	opsList := m.AddHandle(Operators, Rules, "The prefix operators of an Operators Rule, or its other operators.")
 	op := m.AddHandle(Operator, Rules, "An operator of an Operators Rule: its kind, binding power, associativity and line.")
@@ -118,6 +122,15 @@ is free: its size depends on nothing and the match that made v paid for itself.`
 		Contract: `Ends f, which nothing refers to any more: a rule's frame when the rule returns. A target may
 reuse it, and one without a pool of frames does nothing.`,
 		Requires: `No trail entry and no current frame refer to f.`})
+	m.AddOp(&code.Op{Name: "frame.top", Component: Frames, Results: []code.Type{top}, Reads: []string{Frames},
+		Contract: `Returns a mark of the frames opened so far, for frame.rewind.`})
+	m.AddOp(&code.Op{Name: "frame.rewind", Component: Frames, Params: []code.Param{code.P("m", top)}, Writes: []string{Frames},
+		Contract: `Ends every frame that frame.open returned after the mark m and frame.close has not ended, which
+nothing refers to any more: what a rule's call opened while it ran, when it returns. A target may reuse
+them, and one without a pool of frames does nothing. Ending them costs nothing: each was opened by a
+call that was counted.`,
+		Requires: `m is a mark of this parse that no frame.rewind has passed, and no trail entry and no current frame refer to
+a frame opened after m.`})
 	m.AddOp(&code.Op{Name: "frame.slots", Component: Frames, Params: f, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of slots of f.`})
 	m.AddOp(&code.Op{Name: "frame.save", Component: Frames, Params: f, Reads: []string{Frames}, Writes: []string{Frames},

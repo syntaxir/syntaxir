@@ -42,8 +42,9 @@ type Attrs struct {
 	// Suspend reports a function lowered for a suspended stream: each of its reads of the input is demanded
 	// first (flow.Attrs.Suspend).
 	Suspend bool
-	// Resumable reports a function that a suspended stream runs as a resumable function, which suspends where
-	// it demands input (flow.Attrs.Resumable).
+	// Resumable reports a function that has a resumable form: in a suspended stream, one that suspends where
+	// it demands input; in a deep table, one that suspends at a call of a rule of its own cycle of calls
+	// (flow.Attrs.Resumable).
 	Resumable bool
 }
 

@@ -348,15 +348,17 @@ typed conversions, Document reuse, observation) and pins each with a test on a t
 ### Settings and Test Hooks
 
 Under record 080 the resumable forms are contract, not settings: a parser without them cannot keep the nesting limit,
-so no setting turns them off and no catalog entry lists them. The threshold is a constant of each library. Tests move
-it with a test hook, as TypeScript's tests set `deepAt`: the Go library's `Parser.deepAt` and the engine's
-`state.Parser.DeepAt`, both set from the constant when a parse starts, and overridden only by the internal test option
-`internal/testing/deeptest`, which sets the threshold of the parses of a test (0 for every call resumable). The option
-is not reachable from the public API.
+so no setting turns them off and no catalog entry lists them. The threshold is a constant of each library, which a
+parse copies into its state when it starts. Tests move it as TypeScript's tests set `deepAt`. The Go library takes the
+constant from a test build: the build tags `sxir_deep_at0` (0, every call of a cycle resumable), `sxir_deep_at1` (1)
+and `sxir_deep_off` (no call resumable) select it, and the default build has 128. A build tag reaches every copy of
+the library in a build, including the copy that a generated parser embeds and that cannot import an internal test
+package, and no public API can reach it. The engine's threshold is the field `state.Parser.DeepAt`, which only its
+tests set.
 
 ### Compatibility
 
-- Library protocol 64: the library gains the driver, the frame stacks and the resumable protocol functions, and the
+- Library protocol 54: the library gains the driver, the frame stacks and the resumable protocol functions, and the
   parser state gains the threshold; generated Go parsers are regenerated.
 - Generated Go grows by the resumable forms of the cycle functions, of the Operators Rule protocol and their frame
   types. The TypeScript figures for the same set of functions are +0.4% (csv) to +31% (golang) of `parser.ts`; the Go

@@ -1,0 +1,196 @@
+package print
+
+import (
+	"fmt"
+
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
+	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
+	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
+)
+
+// Resumable forms of the generated functions (design record 094).
+//
+// The plan marks the functions of the rules on a cycle of calls that call a rule of their own cycle
+// (flowplan.Resumable). The Node and recognizer tables print, beside the plain form of each such
+// function, its resumable form (ResumableFunc): a frame type whose Step runs the function and
+// suspends at each call of a rule of its cycle, pushing the resumable form of that call on the
+// parser's frame stack (Parser.DeepCall, Parser.DeepInvokePlain). The table entry of the rule takes a
+// frame of it (Rule.Deep, OperatorsRuleLine.MDeep, OperatorsRule.SkipDeep), which the library runs
+// past the threshold of the nesting; below it the plain forms run on the goroutine stack. The frames of
+// each frame type come from a stack of the parser's own, by the index the generator gives the type
+// (DeepTake, DeepGive).
+
+// deepOn reports whether the table being printed gives its resumable functions a resumable form: the
+// Node and recognizer tables, but not the Node table of a typed-only build, whose methods the
+// generator discards.
+func (g *Generator) deepOn() bool { return !g.typed() && !(g.Table == "rules" && g.typedOnly) }
+
+// deepForm prints the resumable form of the lowered function l, whose plain form the printer p
+// printed, if the plan marked it resumable (prim.Attrs.Resumable), and returns the name of the function
+// that takes a frame of it, or "" if it has none. The take has the signature of Rule.Deep if ruleBody,
+// otherwise that of OperatorsRuleLine.MDeep and OperatorsRule.SkipDeep. A plain form that the
+// generator shares between rules (name, if not empty) shares its resumable form too.
+func (g *Generator) deepForm(p *primPrinter, l *execdata.Lowered, name string, ruleBody bool) string {
+	if !g.deepOn() || !prim.AttrsOf(l.Func).Resumable {
+		return ""
+	}
+	if take, ok := g.deepTakes[name]; ok && name != "" {
+		return take
+	}
+	fn := entryFunc(l.Func)
+	idx := g.deepFrames
+	g.deepFrames++
+	frame, take := g.Name("deepFrame"), g.Name("deepTake")
+	t := *p.execTarget()
+	t.Params = "p *" + g.recv()
+	t.Handle = func(n string) string { return p.goType(prim.TypeOf(code.THandle(n))) }
+	places := func(ts []code.Type) []string {
+		out := make([]string, len(ts))
+		for i, x := range ts {
+			switch prim.TypeOf(x) {
+			case prim.TypeValue:
+				out[i] = "p.DeepV"
+			case prim.TypeBool:
+				out[i] = "p.DeepOK"
+			default:
+				if g.PrintErr == nil {
+					g.PrintErr = fmt.Errorf("internal error: the resumable form of %s has a result of type %s, which the parser has no place for", l.Func.Name, x)
+				}
+				out[i] = "_"
+			}
+		}
+		return out
+	}
+	r := &Resumable{
+		Frame: frame,
+		Suspends: func(c *code.Call) bool {
+			return c.Fn == nil && c.Callee == prim.OpCallRule && g.deepCall(c.Imm.(prim.RuleCall).Rule)
+		},
+		Push: func(c *code.Call, _ []string) string {
+			x := c.Imm.(prim.RuleCall)
+			return g.deepCallText(g.RuleOf(x.Rule), x.Level)
+		},
+		Results: func(c *code.Call) []string {
+			return places(l.Module.Op(c.Callee).Results)
+		},
+		Return:  places(fn.Results),
+		Release: fmt.Sprintf("DeepGive[%s](p, %d)", frame, idx),
+	}
+	src, err := ResumableFunc(l.Module, fn, &t, r)
+	if err != nil {
+		if g.PrintErr == nil {
+			g.PrintErr = fmt.Errorf("internal error: the resumable form of %s: %v", l.Func.Name, err)
+		}
+		return ""
+	}
+	g.Methods.WriteString(src + "\n")
+	params := "p *" + g.recv()
+	if ruleBody {
+		params += ", _ int"
+	}
+	fmt.Fprintf(&g.Methods, "// %s takes a frame of %s.\nfunc %s(%s) Frame[*%s] { return DeepTake[%s](p, %d) }\n\n", take, frame, take, params, g.recv(), frame, idx)
+	if name != "" {
+		if g.deepTakes == nil {
+			g.deepTakes = map[string]string{}
+		}
+		g.deepTakes[name] = take
+	}
+	return take
+}
+
+// entryFunc returns the function f as one that returns its value and whether it matched, as a framed
+// function does. A local function (one that is not framed) leaves the block of its body
+// (prim.Attrs.Fail) on failure and runs to the end of the block on success, with its value in its entry
+// variable Result; its plain form prints inside a method of the rule, which declares that variable and
+// returns. Its resumable form runs as the table entry of the rule, whose caller owns the nesting and
+// the rollback of a failure as for the body of the rule (Rule.Body). So the function returned returns
+// Result and true at the end of the block, and the null value and false after it.
+func entryFunc(f *code.Func) *code.Func {
+	a := prim.AttrsOf(f)
+	if a.Frame {
+		return f
+	}
+	null := func() code.Expr { return code.Null(code.THandle(prim.TValue)) }
+	value := null()
+	if a.Result != "" {
+		value = code.L(a.Result)
+	}
+	c := code.CloneFunc(f)
+	c.Results = []code.Type{code.THandle(prim.TValue), code.TBool}
+	c.Body.Stmts = append(c.Body.Stmts, &code.Return{Values: []code.Expr{value, code.BoolC(true)}})
+	c.Body = &code.Block{Stmts: []code.Stmt{c.Body, &code.Return{Values: []code.Expr{null(), code.BoolC(false)}}}}
+	return c
+}
+
+// deepCall reports whether a call of the rule id in a resumable function of the rule being printed
+// suspends: a call of a rule of its own cycle of calls. A call of another rule adds a nesting bounded
+// by the longest chain of the components of the call graph, so it stays on the goroutine stack.
+func (g *Generator) deepCall(id int) bool {
+	m := g.Core()
+	return m.Rules[id].Policy.Rec && m.SCC[id] == m.SCC[g.Cur.ID]
+}
+
+// deepCallText returns the statement that pushes the resumable form of the call of the rule r at
+// Operators Rule level min, as ruleCall calls it: the unmemoized call of a plain rule
+// (Parser.DeepInvokePlain), and the call protocol otherwise (Parser.DeepCall). The direct calls of a
+// step rule and of the left call make the events of Call (StepCall, LeftAnswer), so the resumable form
+// takes Call. A call through a wrapper runs the callee's table entry, which must then have a body or a
+// resumable form.
+func (g *Generator) deepCallText(r *common.Rule, min int) string {
+	wrapper := g.callWrapper(g.Table, r)
+	if wrapper && g.typed() {
+		if g.PrintErr == nil {
+			g.PrintErr = fmt.Errorf("internal error: a resumable call of the typed wrapper of %s", r.Name)
+		}
+	}
+	if wrapper && !g.slotReached(r) && !g.deepRuleForm(r) && g.PrintErr == nil {
+		g.PrintErr = fmt.Errorf("internal error: a resumable call of %s, whose table entry has neither a body nor a resumable form", r.Name)
+	}
+	entry := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
+	if !g.documentTable() && g.Plain(r) {
+		return fmt.Sprintf("p.DeepInvokePlain(%s, %d)", entry, min)
+	}
+	return fmt.Sprintf("p.DeepCall(%s, %d)", entry, min)
+}
+
+// deepRuleForm reports whether the table entry of the rule r has a resumable form (Rule.Deep): the
+// resumable body of a rule, or the Operators Rule of a rule on a cycle of calls.
+func (g *Generator) deepRuleForm(r *common.Rule) bool {
+	if !g.deepOn() {
+		return false
+	}
+	if g.operatorsRuleOf(r) != nil {
+		return g.Core().Rules[r.ID].Policy.Rec
+	}
+	l, ok := execdata.Func(g.table, plandata.Key{Use: plandata.RuleBody, Rule: r.ID})
+	return ok && prim.AttrsOf(l.Func).Resumable
+}
+
+// deepPlainEntry returns the statement that begins the wrapper of the plain rule r, which calls the
+// body directly: past the threshold the wrapper leaves the call to InvokePlain, which runs the resumable
+// form of the body on the frame stack and makes the events that the wrapper makes. It is empty for a
+// rule without a resumable form.
+func (g *Generator) deepPlainEntry(r *common.Rule) string {
+	if !g.deepRuleForm(r) {
+		return ""
+	}
+	return fmt.Sprintf("\tif p.DeepPast() {\n\t\treturn p.InvokePlain(%s[%d], 0)\n\t}\n", g.tableVar(), r.ID)
+}
+
+// deepEntry returns the statement of the init function that sets the resumable form of the rule r in
+// its table entry, if it has one; take is the take of its resumable body.
+func (g *Generator) deepEntry(r *common.Rule, take string) string {
+	entry := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
+	if g.operatorsRuleOf(r) != nil {
+		if !g.deepRuleForm(r) {
+			return ""
+		}
+		return fmt.Sprintf("\t%s.Deep = func(p *%s, min int) Frame[*%s] { return p.DeepOperatorsRuleParse(%s, min) }\n", entry, g.recv(), g.recv(), entry)
+	}
+	if take == "" {
+		return ""
+	}
+	return fmt.Sprintf("\t%s.Deep = %s\n", entry, take)
+}

@@ -62,6 +62,7 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	p.setGrammar(root.g)
 	p.Expectations = o.expectations
 	o.control.attachMemory(p)
+	p.deep.begin()
 	if o.unit == sxirinput.CodePoints {
 		text = normalizeCodePoints(text)
 	}
@@ -499,6 +500,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	// reaches the limit panics, which drops the memo and the runs.
 	p.startMissing(o)
 	o.control.attachMemory(p)
+	p.deep.begin()
 	// The parse takes the kept stack, after attachMemory, which gives a pooled parser no stack: this
 	// one is the Document's, and the parse counts it as it holds it (heldBytes). A parse that stops
 	// on a panic does not give it back.

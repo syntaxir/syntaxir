@@ -1,6 +1,10 @@
 package libgo
 
-import "unsafe"
+import (
+	"unsafe"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // Deep nesting (design record 094). Calls of the rules of a cycle and levels of an Operators Rule
 // nest on the goroutine stack while the nesting (Parser.Depth) is at most a threshold, and past it
@@ -18,8 +22,155 @@ import "unsafe"
 // keeps its address while it is live; a frame given back is cleared, so that the stack keeps no value
 // of an earlier frame alive.
 
-// deepFrom is the nesting past which calls run in their resumable form.
-const deepFrom = 128
+// deepState is the state of the resumable forms of a parse.
+type deepState struct {
+	driver deepDriver[*Parser]
+	// at is the nesting past which calls run in their resumable form: deepFrom, or what a test sets.
+	at     int
+	stacks deepStacks
+	ret    deepResults
+	// gen holds the frame stacks of the generated parser's resumable functions, by the index that the
+	// generated code gives each frame type (DeepTake).
+	gen []genStack
+}
+
+// genStack is a frame stack of a generated parser's frame type.
+type genStack interface {
+	bytes() uint64
+	begin()
+	keep(b *keepBudget)
+}
+
+// begin starts a parse: the threshold is deepFrom, and no frame stack counts a chunk yet.
+func (s *deepState) begin() {
+	s.at = deepFrom
+	s.stacks.begin()
+	for _, g := range s.gen {
+		if g != nil {
+			g.begin()
+		}
+	}
+}
+
+// keep returns the state that the next parse of a pooled parser starts with: the driver's stack and the
+// leading chunks of the frame stacks that fit the budget b. Every frame was given back cleared, also by
+// a parse that ended in a panic, whose drivers unwound their frames.
+func (s *deepState) keep(b *keepBudget) deepState {
+	k := deepState{driver: deepDriver[*Parser]{frames: keepStack(b, s.driver.frames, uint64(unsafe.Sizeof(Frame[*Parser](nil))))}, stacks: s.stacks}
+	k.stacks.keep(b)
+	if b.keep(uint64(cap(s.gen)) * uint64(unsafe.Sizeof(genStack(nil)))) {
+		k.gen = s.gen
+		for _, g := range k.gen {
+			if g != nil {
+				g.keep(b)
+			}
+		}
+	}
+	return k
+}
+
+// bytes is the memory of the resumable forms that the current parse counts: the chunks of the frame
+// stacks that it reached and the capacity of the driver's stack.
+func (s *deepState) bytes() uint64 {
+	n := s.stacks.bytes() + s.driver.bytes()
+	for _, g := range s.gen {
+		if g != nil {
+			n += g.bytes()
+		}
+	}
+	return n
+}
+
+// DeepTake is for generated parsers; not a stable API. It takes a cleared frame of type T from the
+// frame stack of index i of the parser p.
+func DeepTake[T any](p *Parser, i int) *T {
+	for len(p.deep.gen) <= i {
+		p.deep.gen = append(p.deep.gen, nil)
+	}
+	if p.deep.gen[i] == nil {
+		p.deep.gen[i] = &frameStack[T]{}
+	}
+	// A generated parser gives each frame type an index of its own.
+	return p.deep.gen[i].(*frameStack[T]).take()
+}
+
+// DeepGive is for generated parsers; not a stable API. It gives back the frame at the top of the frame
+// stack of index i of the parser p, whose frames have type T.
+func DeepGive[T any](p *Parser, i int) { p.deep.gen[i].(*frameStack[T]).give() }
+
+// DeepPush is for generated parsers; not a stable API. It pushes the frame f, which a resumable
+// function took for a call it suspends at, on the driver's stack.
+func (p *Parser) DeepPush(f Frame[*Parser]) { p.deep.driver.push(f) }
+
+// DeepCall is for generated parsers; not a stable API. It pushes the resumable form of the call of
+// rule r at binding level min (Call), whose results the frame reads from DeepV and DeepOK.
+func (p *Parser) DeepCall(r *Rule, min int) { p.deep.driver.push(p.deepTakeCall(r, min)) }
+
+// DeepInvokePlain is for generated parsers; not a stable API. It pushes the resumable form of the
+// unmemoized call of rule r, which has no captures, at binding level min (InvokePlain).
+func (p *Parser) DeepInvokePlain(r *Rule, min int) {
+	p.callUnit(r.Rec)
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		p.deep.driver.push(p.deepTakeInvokePlainObserved(r, min))
+		return
+	}
+	p.deep.driver.push(p.deepTakeInvokePlainBody(r, min))
+}
+
+// DeepPast is for generated parsers; not a stable API. It reports whether the nesting is past the
+// threshold, where a plain call of a rule with a resumable form leaves its direct call of the body for
+// InvokePlain, which runs that form on the frame stack.
+func (p *Parser) DeepPast() bool { return p.Depth > p.deep.at }
+
+// DeepOperatorsRuleParse is for generated parsers; not a stable API. It takes a frame of the resumable
+// form of OperatorsRuleParse of the rule r, which has an Operators Rule, at binding level min: the
+// resumable form of the body of r (Rule.Deep).
+func (p *Parser) DeepOperatorsRuleParse(r *Rule, min int) Frame[*Parser] {
+	return p.deepTakeOperatorsRuleParse(r, min)
+}
+
+// deepBody is the operation rule.body in a resumable form: it counts the evaluation as body does, and
+// pushes the resumable form of the body of r, or, for a body without one, runs it and leaves its
+// results for the frame, which then resumes at once.
+func (p *Parser) deepBody(r *Rule, min int) {
+	if p.Document != nil || p.Observation != nil {
+		p.evaluating()
+	}
+	if r.Deep != nil {
+		p.deep.driver.push(r.Deep(p, min))
+		return
+	}
+	p.DeepV, p.DeepOK = r.Body(p, min)
+}
+
+// deepMatch is the operation opr.match in a resumable form, for the line l.
+func (p *Parser) deepMatch(l *OperatorsRuleLine) {
+	if l.MDeep != nil {
+		p.deep.driver.push(l.MDeep(p))
+		return
+	}
+	p.DeepV, p.DeepOK = l.M(p)
+}
+
+// deepSkip is the operation opr.skip in a resumable form, for the Operators Rule of rule r: its
+// result, whether the skip matched, is DeepOK.
+func (p *Parser) deepSkip(r *Rule) {
+	if o := r.OperatorsRule; o.SkipDeep != nil {
+		p.deep.driver.push(o.SkipDeep(p))
+		return
+	}
+	_, p.DeepOK = r.OperatorsRule.Skip(p)
+}
+
+// operatorsRuleLevelAt runs a level of the activation of the Operators Rule of r at binding level min:
+// past the threshold in its resumable form, on the frame stack.
+func (p *Parser) operatorsRuleLevelAt(r *Rule, min int) (*valueimpl.Node, bool) {
+	if p.Depth > p.deep.at {
+		p.deep.driver.drive(p, p.deepTakeOperatorsRuleLevel(r, min))
+		return p.DeepV, p.DeepOK
+	}
+	return p.operatorsRuleLevel(r, min)
+}
 
 // Frame is a frame of the resumable form of a function, for the parser type P.
 type Frame[P any] interface {
@@ -122,6 +273,21 @@ func (s *frameStack[T]) bytes() uint64 {
 	return uint64(s.reached) * deepChunk * uint64(unsafe.Sizeof(*new(T)))
 }
 
+// keep keeps the leading chunks of the stack that fit the budget b for the next parse, and drops the
+// others. Every frame was given back cleared.
+func (s *frameStack[T]) keep(b *keepBudget) {
+	k := b.chunks(len(s.chunks), deepChunk*uint64(unsafe.Sizeof(*new(T))))
+	clear(s.chunks[k:])
+	s.chunks = s.chunks[:k]
+	s.n, s.reached = 0, 0
+}
+
 // begin starts a parse on the stack: it holds no frame, and counts no chunk yet. A parse that ended
 // by a panic gave its frames back while it unwound.
 func (s *frameStack[T]) begin() { s.n, s.reached = 0, 0 }
+
+// growEndRef is growEnd for a resumable form, which declares the result by its type, a pointer.
+func (p *Parser) growEndRef(g *growState) *ctxResult {
+	r := p.growEnd(g)
+	return &r
+}

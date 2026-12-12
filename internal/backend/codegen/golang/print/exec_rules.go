@@ -242,7 +242,7 @@ func (g *Generator) execRecRule(p *primPrinter, l *execdata.Lowered) *flatRule {
 	vars := prim.VarsOf(fn)
 	p.execVars(l, &res)
 	p.execCount()
-	out := &flatRule{fail: res.Exited, succeed: res.End}
+	out := &flatRule{fail: res.Exited, succeed: res.End, printer: p, lowered: l}
 	var unread []string
 	for _, v := range vars {
 		t, ok := untypedGoType(prim.TypeOf(v.Type))
@@ -297,8 +297,12 @@ func (g *Generator) execFramed(p *primPrinter, l *execdata.Lowered, slots []irc.
 		scope.Slot(sl.Name)
 	}
 	g.FramedRules++
+	var name string
 	if ruleBody {
-		return g.bodyMethod(comment, b.String())
+		name = g.bodyMethod(comment, b.String())
+	} else {
+		name = g.Method(comment, b.String())
 	}
-	return g.Method(comment, b.String())
+	g.deepForm(p, l, name, ruleBody)
+	return name
 }

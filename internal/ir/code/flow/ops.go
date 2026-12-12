@@ -748,9 +748,11 @@ type Attrs struct {
 	// input in it records how far the parse examined, so VerifyModule rejects each operation that reads
 	// in place (hasLit, matchClass, skipTerminal, skipClasses), with or without a recording alternative.
 	Traced bool
-	// Resumable reports a function that a suspended stream (lowerdata.Options.Suspend) runs as a resumable
-	// function, which suspends where it demands input: it demands input (flow.inputDemand), or calls a
-	// resumable function of its table. flowplan.Resumable sets it; no other lowering does.
+	// Resumable reports a function that has a resumable form, which suspends instead of nesting on the host
+	// stack: in a suspended stream (lowerdata.Options.Suspend), a function that demands input
+	// (flow.inputDemand) or calls a resumable function of its table, which suspends where it demands input;
+	// in a deep table (lowerdata.Options.Deep), a function of a rule on a cycle of calls that calls a rule
+	// of its own cycle, which suspends at that call. flowplan.Resumable sets it; no other lowering does.
 	Resumable bool
 	// Suspend reports a function lowered for a suspended stream (lowerdata.Options.Suspend): each of its reads
 	// of the input is demanded on every path to it (flow.inputDemand), and the Flow passes keep that, or refuse

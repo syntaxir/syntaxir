@@ -17,7 +17,7 @@ func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*valueimpl.Node, bool) {
 	{
 		act := p.missingActivation()
 		p.setMissingActivation(p.Pos)
-		v, ok := p.operatorsRuleLevel(r, min)
+		v, ok := p.operatorsRuleLevelAt(r, min)
 		p.setMissingActivation(act)
 		p.carry = outer
 		return v, ok
@@ -123,7 +123,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 			break
 		}
 		saved := p.carry
-		rhs, rok := p.operatorsRuleLevel(r, rmin)
+		rhs, rok := p.operatorsRuleLevelAt(r, rmin)
 		if !rok {
 			p.carry = saved
 			p.carry.failOp, p.carry.failMin = op, rmin
@@ -171,7 +171,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 		} else if !a.errs.none() {
 			p.recAdd(a.errs)
 		}
-		rhs, rok := p.operatorsRuleLevel(r, a.op.Level)
+		rhs, rok := p.operatorsRuleLevelAt(r, a.op.Level)
 		if rok {
 			p.nudBound = a.op.Level
 			return p.operatorsRuleBuild(r, &a, nil, rhs), true

@@ -587,6 +587,11 @@ type Generator struct {
 	// for the rules in plainCalled.
 	plainCalled map[*common.Rule]bool
 	wrappers    []wrapperSpan
+	// deepTakes holds the take of the resumable form of each plain function that has one, by the
+	// name of the plain function (deepForm), and deepFrames the number of frame types printed, whose
+	// stacks the parser holds by index.
+	deepTakes  map[string]string
+	deepFrames int
 	// program is the plan of the program (flowplan.Planning), which routes every call of a rule, and live
 	// the rules that it reaches, which the generator prints, or nil if it prints every rule
 	// (GenOptions.KeepUnreachable).
@@ -747,6 +752,8 @@ func (g *Generator) rules() {
 	bodies := map[*common.Rule]string{}
 	scopes := map[*common.Rule]*check.Scope{}
 	flats := map[*common.Rule]*flatRule{}
+	// deeps holds the take of the resumable form of each rule's body that has one (deepForm).
+	deeps := map[*common.Rule]string{}
 	all := append(append([]*common.Rule(nil), g.Prog.RuleList...), g.Prog.Twins...)
 	g.plan, g.table = nil, nil
 	if g.Exec != nil {
@@ -795,6 +802,9 @@ func (g *Generator) rules() {
 				if g.slotReached(r) {
 					bodies[r] = g.leanRuleBody(r, d)
 				}
+				// The resumable form, which the table entry holds whether or not its body is reached:
+				// past the threshold a call through the wrapper runs it (deepPlainEntry).
+				deeps[r] = g.deepForm(d.printer, d.lowered, "", true)
 			}
 			continue
 		}
@@ -803,6 +813,7 @@ func (g *Generator) rules() {
 				g.hooks.FramedRoute(g.Table, r)
 			}
 			bodies[r] = g.nodeFrameBody(r, spec, s)
+			deeps[r] = g.deepTakes[bodies[r]]
 			continue
 		}
 		if !operatorsRule {
@@ -970,6 +981,7 @@ func (g *Generator) rules() {
 			fmt.Fprintf(init, "\t%s[%d].Body = %s\n", g.tableVar(), r.ID, bodies[r])
 			g.printedBody(r)
 		}
+		init.WriteString(g.deepEntry(r, deeps[r]))
 		if g.Traced {
 			// A traced copy has the action of its row.
 		} else if r.Action != nil && g.typed() {
@@ -1015,7 +1027,7 @@ func (g *Generator) rules() {
 			fmt.Fprintf(init, "\t%[1]sTraced = TraceRule(%[1]s)\n\t%[1]sTraced.Body = %[2]s\n", stream, body)
 			fmt.Fprintf(&g.Methods, "// %[1]sTraced is the traced copy of %[1]s, which an observed parse runs.\nvar %[1]sTraced *Rule\n\n", stream)
 		} else {
-			fmt.Fprintf(init, "\t%[1]s = new(Rule)\n\t*%[1]s = *%[2]s[%[3]d]\n\t%[1]s.Scope = %[4]s\n\t%[1]s.Body = %[5]s\n", stream, g.Table, r.ID, goStrings(s.Names), body)
+			fmt.Fprintf(init, "\t%[1]s = new(Rule)\n\t*%[1]s = *%[2]s[%[3]d]\n\t%[1]s.Scope = %[4]s\n\t%[1]s.Body, %[1]s.Deep = %[5]s, nil\n", stream, g.Table, r.ID, goStrings(s.Names), body)
 			if g.Table == "rules" {
 				g.Methods.WriteString("// streamRule is the start rule of ParseStream.\nvar streamRule *Rule\n\n")
 			} else {
@@ -1521,7 +1533,11 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	if g.Observability {
 		name = g.tracePlainWrapper(r, name)
 	}
-	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s", r.Name, name, g.recv(), g.valType(), g.callUnit("p", r))
+	deep := ""
+	if !g.typed() {
+		deep = g.deepPlainEntry(r)
+	}
+	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s%s", r.Name, name, g.recv(), g.valType(), deep, g.callUnit("p", r))
 	g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")
 	// A node body takes its frames from the parse's capture-frame stack and gives them back when the
 	// call ends, as invokePlain does; the typed parser's frames are its own (FreeFrame).
@@ -1603,6 +1619,9 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 			g.Unprintable("the skip of an Operators Rule of rule " + g.Cur.Name)
 		}
 		fmt.Fprintf(&b, "\t\tSkip: %s,\n", m)
+		if take := g.deepTakes[m]; take != "" {
+			fmt.Fprintf(&b, "\t\tSkipDeep: %s,\n", take)
+		}
 	}
 	fmt.Fprintf(&b, "\t\tOperands: []*%s{\n", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"))
 	for i, o := range e.Operands {
@@ -1635,6 +1654,9 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	fmt.Fprintf(&b, "\t\tLed: []*%s{%s},\n", op, strings.Join(led, ",\n"))
 	b.WriteString("\t}\n")
 	fmt.Fprintf(&b, "\t%s[%d].Body = func(p *%s, min int) (%s, bool) { return p.OperatorsRuleParse(%s[%d], min) }\n", g.tableVar(), r.ID, g.recv(), g.valType(), g.tableVar(), r.ID)
+	if !g.typed() {
+		b.WriteString(g.deepEntry(r, ""))
+	}
 	g.printedBody(r)
 	g.Init.WriteString(b.String())
 }
@@ -1670,6 +1692,9 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 	}
 	if l.OpUnused {
 		fresh += ", OpUnused: true"
+	}
+	if take := g.deepTakes[m]; take != "" {
+		fresh += ", MDeep: " + take
 	}
 	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e))
 }

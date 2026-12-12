@@ -95,6 +95,7 @@ handle type may be callable: its values are code that [an application](../code-i
 | `CallState` | `suspended` | The record of a suspended call, which its caller holds. |
 | `Frame` | `frames` | A capture frame: the slots of the captures of a rule body or a line. |
 | `Mark` | `frames` | A backtracking point: the position, the variable environment, the recovered errors and the length of the trail when it was taken. |
+| `FrameTop` | `frames` | A mark of the frames opened so far. |
 | `Operators` | `rules` | The prefix operators of an Operators Rule, or its other operators. |
 | `Operator` | `rules` | An operator of an Operators Rule: its kind, binding power, associativity and line. |
 | `Line` | `rules` | A line of an Operators Rule: an operand, or the expression of an operator. |

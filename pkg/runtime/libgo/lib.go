@@ -234,6 +234,9 @@ type Rule struct {
 	// the shared EmptyFrame (the setting empty-scopes off at the rule).
 	FreshFrame bool
 	Body       func(p *Parser, min int) (*valueimpl.Node, bool)
+	// Deep, if not nil, takes a frame of the resumable form of Body from its stack, for the binding level
+	// min (design record 094): a call of a rule on a cycle runs it past the nesting deepFrom.
+	Deep func(p *Parser, min int) Frame[*Parser]
 	// Action returns the value of the rule's action and the failure that ends its evaluation, nil if
 	// it does not fail.
 	Action func(c *ActCtx) (any, any)
@@ -323,7 +326,8 @@ func TraceRule(r *Rule) *Rule { return r.trace(new(Rule)) }
 // trace makes t the traced copy of r.
 func (r *Rule) trace(t *Rule) *Rule {
 	*t = *r
-	t.Body, t.OperatorsRule = nil, nil
+	// The traced bodies, and their resumable forms, are the traced pass's own, which it sets.
+	t.Body, t.Deep, t.OperatorsRule = nil, nil, nil
 	tracedCopies.Store(r, t)
 	tracedCopies.Store(t, t)
 	return t
@@ -873,6 +877,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	p.setDeferMemo()
 	p.startMissing(o)
 	p.MaxDepth = o.maxDepth
+	p.deep.begin()
 	if src == nil {
 		p.setSource(input, o.unit)
 	}
@@ -921,6 +926,7 @@ func (p *Parser) release() {
 	if nodeFrameScratch && (frames.frames != nil || frames.slots != nil) {
 		frames.reset(&b)
 	}
+	deep := p.deep.keep(&b)
 	kids := keepStack(&b, p.KidStack, ptrBytes)
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(undo{})))
 	saved := keepStack(&b, p.saved, ptrBytes)
@@ -929,7 +935,7 @@ func (p *Parser) release() {
 	idx := p.idx.keep(&b)
 	decInv := keepFlat(&b, p.decInv, 4)
 	*p = Parser{idx: idx, decInv: decInv, exp: exp, arena: arena, KidStack: kids,
-		Trail: trail, saved: saved, memo: memo, captureScratch: frames}
+		Trail: trail, saved: saved, memo: memo, captureScratch: frames, deep: deep}
 	ppool.Put(p)
 }
 
@@ -1083,6 +1089,12 @@ type Parser struct {
 	Depth    int           // nesting of recursive rule calls
 	created  []*valueimpl. // struct nodes made by the action being evaluated (from ActCtx.Cbase)
 			Node
+	// DeepV and DeepOK are the results of the resumable form that ended last, which the frame below it
+	// reads when it resumes (design record 094).
+	DeepV  *valueimpl.Node
+	DeepOK bool
+	// deep is the state of the resumable forms: the driver, the threshold and the frame stacks.
+	deep     deepState
 	Env      *Env
 	envDepth int // the depth of Env (grammar.envDepth)
 	Frame    *CaptureFrame
@@ -3011,31 +3023,17 @@ func (p *Parser) setTracking() {
 	p.track = p.Document != nil || p.Observation != nil
 }
 
-// invoke evaluates the body of r and makes the rule's value.
-func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
+// body runs the body of rule r at binding level min, as the operation rule.body: an evaluation of the
+// rule's body, which the Document's statistics and the observation count.
+func (p *Parser) body(r *Rule, min int) (*valueimpl.Node, bool) {
 	if p.Document != nil || p.Observation != nil {
 		p.evaluating()
 	}
-	frames := p.FrameTop()
-	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
-	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
-	p.Frame, p.Cut = f, false
-	if r.Rec {
-		p.Enter()
+	if p.Depth > p.deep.at && r.Deep != nil {
+		p.deep.driver.drive(p, r.Deep(p, min))
+		return p.DeepV, p.DeepOK
 	}
-	start := p.Pos
-	v, ok := r.Body(p, min)
-	if r.Rec {
-		p.Depth--
-	}
-	p.Frame, p.Cut = prevFrame, prevCut
-	p.Trail = p.Trail[:trail]
-	if ok {
-		v = p.Finish(r, f, v, start)
-	}
-	p.Env = prevEnv
-	p.RewindFrames(frames)
-	return v, ok
+	return r.Body(p, min)
 }
 
 // InvokePlain is an unmemoized call of a rule without captures, which counts its unit as Call does:
@@ -3047,35 +3045,6 @@ func (p *Parser) InvokePlain(r *Rule, min int) (*valueimpl.Node, bool) {
 		return p.invokePlainObserved(r, min)
 	}
 	return p.invokePlainBody(r, min)
-}
-
-// invokePlainBody is InvokePlain without observation.
-func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
-	if p.Document != nil || p.Observation != nil {
-		p.evaluating()
-	}
-	start, rec, trail, mm := p.Pos, len(p.Recovered), len(p.Trail), p.MissingLen()
-	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
-	p.Cut = false
-	if r.Rec {
-		p.Enter()
-	}
-	v, ok := r.Body(p, min)
-	if r.Rec {
-		p.Depth--
-	}
-	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
-	if ok {
-		v = p.Finish(r, EmptyFrame, v, start)
-	} else {
-		p.Pos = start
-		p.Recovered = p.Recovered[:rec]
-		p.ResetMissing(mm)
-	}
-	p.Env = prevEnv
-	p.RewindFrames(frames)
-	return v, ok
 }
 
 // evaluating counts an evaluation of a rule body for the Document's statistics and the
@@ -3882,7 +3851,9 @@ func (c *ActCtx) zeroValue(d string) (any, string) {
 
 // OperatorsRule is for generated parsers; not a stable API.
 type OperatorsRule struct {
-	Skip     matcher
+	Skip matcher
+	// SkipDeep, if not nil, takes a frame of the resumable form of Skip (design record 094).
+	SkipDeep func(p *Parser) Frame[*Parser]
 	Operands []*OperatorsRuleLine
 	Prefix   []*OperatorsRuleOp
 	Led      []*OperatorsRuleOp
@@ -3900,7 +3871,9 @@ type OperatorsRuleLine struct {
 	// the application builds no operator node.
 	OpUnused bool
 	M        matcher
-	Action   func(*ActCtx) (any, any)
+	// MDeep, if not nil, takes a frame of the resumable form of M (design record 094).
+	MDeep  func(p *Parser) Frame[*Parser]
+	Action func(*ActCtx) (any, any)
 	// Value makes the value of an operand line without an action, and of an operator line's
 	// operator, from the value of the line's expression.
 	Value Shaper

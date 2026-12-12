@@ -157,6 +157,9 @@ handle Mark of frames
   // A backtracking point: the position, the variable environment, the
   // recovered errors and the length of the trail when it was taken.
 
+handle FrameTop of frames
+  // A mark of the frames opened so far.
+
 handle Operators of rules
   // The prefix operators of an Operators Rule, or its other operators.
 
@@ -2561,6 +2564,26 @@ op frame.close(f Frame)
     // reuse it, and one without a pool of frames does nothing.
   requires:
     // No trail entry and no current frame refer to f.
+
+op frame.top() FrameTop
+  component frames
+  reads frames
+  cost <= 0
+  contract:
+    // Returns a mark of the frames opened so far, for frame.rewind.
+
+op frame.rewind(m FrameTop)
+  component frames
+  writes frames
+  cost <= 0
+  contract:
+    // Ends every frame that frame.open returned after the mark m and frame.close has not ended, which
+    // nothing refers to any more: what a rule's call opened while it ran, when it returns. A target may reuse
+    // them, and one without a pool of frames does nothing. Ending them costs nothing: each was opened by a
+    // call that was counted.
+  requires:
+    // m is a mark of this parse that no frame.rewind has passed, and no trail entry and no current frame refer to
+    // a frame opened after m.
 
 op frame.slots(f Frame) int
   component frames

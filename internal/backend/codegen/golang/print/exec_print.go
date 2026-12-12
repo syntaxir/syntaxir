@@ -224,6 +224,9 @@ func (p *execPrinter) name(n string) string {
 	return n
 }
 
+// GoType returns the Go type of the Exec IR type x under the target t.
+func GoType(x code.Type, t *Target) string { return (&execPrinter{t: t}).typ(x) }
+
 func (p *execPrinter) typ(t code.Type) string {
 	switch t.Kind {
 	case code.KBool:

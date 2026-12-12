@@ -502,11 +502,18 @@ func find(scope []target, l string) target {
 	panic("gogen: resumable: jump to " + l + " outside it")
 }
 
-func negate(x code.Expr) code.Expr {
-	if u, ok := x.(*code.Unary); ok && u.Op == "!" {
-		return u.X
+// jumpUnless emits the jump to label when the condition c does not hold. A condition that is a
+// negation is not taken apart: the target may print an operation only under the negation (Target.Negate),
+// so the jump goes around a jump on c instead.
+func (rs *resumer) jumpUnless(c code.Expr, label int) {
+	if u, ok := c.(*code.Unary); ok && u.Op == "!" {
+		holds := rs.label()
+		rs.emit(item{kind: iIf, cond: c, label: holds})
+		rs.emit(item{kind: iGoto, label: label})
+		rs.emit(item{kind: iLabel, label: holds})
+		return
 	}
-	return &code.Unary{Op: "!", X: x}
+	rs.emit(item{kind: iIf, cond: &code.Unary{Op: "!", X: c}, label: label})
 }
 
 func (rs *resumer) flat(st code.Stmt, scope []target) {
@@ -522,8 +529,7 @@ func (rs *resumer) flat(st code.Stmt, scope []target) {
 		head, post, end := rs.label(), rs.label(), rs.label()
 		rs.emit(item{kind: iLabel, label: head})
 		if s.Cond != nil {
-			c := rs.lift(s.Cond)
-			rs.emit(item{kind: iIf, cond: negate(c), label: end})
+			rs.jumpUnless(rs.lift(s.Cond), end)
 		}
 		rs.stmts(s.Body.Stmts, append(scope, target{label: s.Label, exit: end, cont: post}))
 		rs.emit(item{kind: iLabel, label: post})
@@ -538,7 +544,7 @@ func (rs *resumer) flat(st code.Stmt, scope []target) {
 		}
 		c := rs.lift(s.Cond)
 		els, end := rs.label(), rs.label()
-		rs.emit(item{kind: iIf, cond: negate(c), label: els})
+		rs.jumpUnless(c, els)
 		rs.stmts(s.Then.Stmts, scope)
 		rs.emit(item{kind: iGoto, label: end})
 		rs.emit(item{kind: iLabel, label: els})
