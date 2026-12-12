@@ -168,17 +168,24 @@ covers only the parses that keep the records of the scan-only rules, (R4) of
 its [Setting](linear-cost.md#setting), and without them `ws = [ ]*` in
 `e = "(" e? (ws ")")?` costs about $n^2$ on `(` n times followed by n spaces.
 So the theorem below leaves out the **scan cost** of each parse, the own cost
-of the body evaluations of the calls of the rules that are scan-only in $V$,
-$S_G$ in the parse of $G$ and $S_V$ in that of $V$, counted without records
-as the rest is, and bounds the rest. The parse of $G$ bounds the cost
-$S^R_G$ of those evaluations as it makes them, with its records, by itself: by
-(R4) at each position and over the positions by part (S) of step 1 of
-[Open Steps](linear-cost.md#open-steps).
-That rests on each rule that is scan-only in $V$ being scan-only in $G$: no
-rewrite adds a call, a variable, a recovery, an Operators Rule or a stream,
-but that a rewrite of the body of a scan-only rule keeps each of its
-repetitions without an upper bound a scan site or a run site of the form that
-scan-only rules allow is not shown.
+of the body evaluations of the calls of the rules that are scan-only in $G$ as
+it is written, as the classifier reads them, $S_G$ in the parse of $G$ and
+$S_V$ in that of $V$, counted without records as the rest is, and bounds the
+rest. The parse of $G$ bounds the cost $S^R_G$ of those evaluations as it makes
+them, with its records, by itself: by (R4) at each position and over the
+positions by part (S) of step 1 of [Open Steps](linear-cost.md#open-steps).
+The set is that of $G$, not of $V$: a rewrite can remove a construct, so a rule
+can be scan-only in $V$ and not in $G$. In `ws = [ ]* / X; X = "x"`, N2 drops
+the alternative `X`, which can never be reached, and `ws` calls no rule in $V$,
+while the classifier, which reads `ws` as written, does not treat it as
+scan-only. No rewrite adds a call, a variable, a recovery, an Operators Rule or
+a stream, so a rule that is scan-only in $G$ has none of those in $V$ either.
+Two things are not shown: that a rewrite of the body of such a rule keeps each
+of its repetitions without an upper bound a scan site or a run site of the form
+that scan-only rules allow, and that each such rule keeps in $V$ the status of
+its calls in $G$, called at the calls with the same keys and shared with the
+same units, so that the body evaluations that the two parses leave out
+correspond.
 
 **What is not covered.** An action of $G$ that reads a reshaped value, through a
 capture or the value of a rule, reads another shape than the classifier sees in
@@ -645,8 +652,8 @@ $P$ also compares examined ranges in contexts of growths, which a parse from
 scratch does not ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)):
 it may evaluate again a call or a step that the parse from scratch takes as
 equal to an earlier result. Let $G^\rho$ and $V^\rho$ be the parses of $G$
-and of $V$ from scratch that compare them as $P$ does, and $C^\rho_V$ the cost
-of $V^\rho$. The proof above uses of the comparison only that a parse makes
+and of $V$ from scratch that compare them as $P$ does, $C^\rho_V$ the cost
+of $V^\rho$, and $S^\rho_V$ its scan cost as in the [Scope](#scope). The proof above uses of the comparison only that a parse makes
 the same one in every growth run, so that the own cost of a growth run is a
 function of its key; it holds of $G^\rho$ and $V^\rho$ as it holds of the
 parses of $G$ and $V$.
@@ -674,12 +681,15 @@ most three keyed evaluations with one key. No leader is memoized only by a
 Document, and a carried entry holds no result that read a
 growing result, so a growth run with a key is started at most once in each
 lookahead state, as above. The count above gives
-$C'_P - D - S_P \le 3A \cdot C^\rho_V$, with $S_P$ the scan cost of $P$ as in the
+$C'_P - D - S_P \le 3A \cdot (C^\rho_V - S^\rho_V)$, with $S_P$ the scan cost of $P$ as in the
 [Scope](#scope). The bounds of the
 [Linear Cost](linear-cost.md#lemma-5-growth) proof on the view hold in every
 parse, whatever it answers in contexts of growths (*Reuse in a context* in its
-Lemma 5), so they bound $C^\rho_V$ as they bound the cost of the parse of $V$
-from scratch.
+Lemma 5), so they bound $C^\rho_V - S^\rho_V$ as they bound $C_V - S_V$ for the
+parse of $V$ from scratch; neither bounds $S^\rho_V$, which counts the walks of
+the scan-only rules without records. $P$ bounds the cost $S^R_P$ of those
+walks as it makes them, with its records, by itself, as the parse of $G$ bounds
+$S^R_G$ in the [Scope](#scope).
 
 $D$ is Document work, and it charges no unit: a call of a rule that only a
 Document memoizes pays its unit and no key, and its lookups and stores charge
