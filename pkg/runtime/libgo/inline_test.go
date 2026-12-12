@@ -36,6 +36,9 @@ var hotInline = []string{
 	"(*Parser).PushRecovered",
 	"(*Parser).Restore",
 	"(*Parser).SetCapture",
+	// The library builds the sequence nodes of repetitions through it, as generated code does through
+	// its twin NewNodeElems.
+	"(*Parser).buildNodeElems",
 	// Generated parsers unbox every argument of an action through them.
 	"UnboxNode",
 	"UnboxValue",
