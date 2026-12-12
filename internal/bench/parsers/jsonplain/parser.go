@@ -585,6 +585,7 @@ L8:
 L7:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
+		p.SkipCall(rules[7], 7)
 		goto L10
 	}
 	if v12, ok = p.Call(rules[7], 0); !ok {
@@ -1507,6 +1508,7 @@ L8:
 L7:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
+		p.SkipCall(rules[7], 7)
 		goto L10
 	}
 	if v12, ok = u7(p); !ok {
