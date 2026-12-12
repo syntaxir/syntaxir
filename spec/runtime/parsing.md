@@ -863,7 +863,10 @@ exceptions are these.
   there matches no result. A result kept inside a lookahead answers only
   lookups inside one. In a parse with
   missing-token insertion this holds only of rules and leaders that do not
-  contain `#missing`, directly or through the rules they call.
+  contain `#missing`, directly or through the rules they call. A call in a
+  context of a rule or leader that contains `#missing` keeps its result
+  nowhere: neither the context nor the memo keeps it, so it takes no entries
+  of recovered errors and counts no unit for them.
 
   A step of a growth of a leader at a position and binding level that
   succeeds without recovering an error is compared with the result recorded
