@@ -43,9 +43,8 @@ and resumes as `Parse` does, so its `Stats` and compute units are those of `Pars
 Both kinds of Document keep the memo results that examined only text before an edit where they are, and move those
 that examined only text after it by the edit's change in length; the others are evaluated again. A result of a rule
 whose actions or predicates read positions (`.Start`, `.End`), or that recovered errors, is not moved. The Node
-Document moves the nodes of a moved result in place when a parse reuses it, as the engine's Document does, so a tree
-returned earlier carries the new positions in the nodes that the parse reused: take `Node.Clone` before the next parse
-to keep a tree as it was. `Edit`
+Document places the value of a moved result under a shift when a parse reuses it, as the engine's Document does, so
+no parse changes a node of a tree returned earlier and the tree keeps the positions of its revision. `Edit`
 applies itself at once only to the results at the text it replaced; a later parse moves any other result when it
 looks the result up, so an edit costs time in proportion to those results and to its distance from the previous
 edit, not to the size of the memo. A typed Document keeps its results the same way; since the values of its earlier
