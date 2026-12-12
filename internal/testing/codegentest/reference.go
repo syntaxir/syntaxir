@@ -246,8 +246,11 @@ func GeneratedParsersOutputs(t *testing.T, goBin string, cases []Case, opts comm
 // GeneratedParsersUnitsMismatches is GeneratedParsersMismatches that also compares the compute units of
 // each parse with the engine's: the parsers are generated with types (opts.Types), and the node parse
 // (Parse) and the typed parse (ParseValue) of each input must each count the units of the engine's
-// parse, and its recognition (Recognize) those of the engine's recognition. The parsers must be generated with limit controls, which the option of the report needs
-// (NeedsBudgetControls); opts.Document is not supported.
+// parse, and its recognition (Recognize) those of the engine's recognition. The parsers must be
+// generated with limit controls, which the option of the report needs (NeedsBudgetControls). With
+// opts.Document the node result is that of the first parse of a new Document, and the units are
+// those of the parses from scratch of the parser with Documents, which run the functions that serve
+// a Document too.
 func GeneratedParsersUnitsMismatches(t *testing.T, goBin string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte) []string {
 	t.Helper()
 	return GeneratedParsersUnitsMismatchesWithLib(t, goBin, LibCopy(), cases, opts, mutate)
@@ -258,8 +261,8 @@ func GeneratedParsersUnitsMismatches(t *testing.T, goBin string, cases []Case, o
 // that change what the library counts.
 func GeneratedParsersUnitsMismatchesWithLib(t *testing.T, goBin, lib string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte) []string {
 	t.Helper()
-	if opts.Document || opts.NoLimitControls {
-		t.Fatal("the units of generated parsers are compared on parses from scratch with limit controls")
+	if opts.NoLimitControls {
+		t.Fatal("the units of generated parsers are compared on parses with limit controls")
 	}
 	opts.Types = true
 	got, want := generatedParsersOutputs(t, goBin, lib, cases, opts, mutate, false, true, 0)
