@@ -59,8 +59,9 @@ func (k *classifier) calledRule(n core.Node) (string, bool) {
 // (nullRule) are.
 func (k *classifier) nullableOf(n core.Node) bool { return k.facts.source.Facts.NullableIns(n) }
 
-// succeedsOf reports a proof that n cannot fail (corepass.Facts.Succeeds).
-func (k *classifier) succeedsOf(n core.Node) bool { return k.facts.source.Facts.Succeeds(n) }
+// succeedsOf reports a proof that n cannot fail, with token insertion enabled or not
+// (corepass.Facts.SucceedsEveryMode).
+func (k *classifier) succeedsOf(n core.Node) bool { return k.facts.source.Facts.SucceedsEveryMode(n) }
 
 // looseCutOf reports whether n has a cut that commits the choice, option or repetition around it
 // (corepass.Facts.LooseCut).

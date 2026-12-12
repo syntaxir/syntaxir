@@ -114,7 +114,8 @@ func (c *computer) nullableAt(n core.Node, end bool) bool {
 
 // succeedsAt reports a proof that n cannot fail at the end of the input if end is set, and at
 // another position otherwise. Only the nodes that match the input's end or its characters differ
-// from the position-free proof (alwaysSucceeds).
+// from the position-free proof (succeedsEveryMode): the facts of this file hold for a parse
+// with token insertion enabled and for one without it.
 func (c *computer) succeedsAt(n core.Node, end bool) bool {
 	c.control.Poll()
 	switch n := unwrapCore(n).(type) {
@@ -129,7 +130,7 @@ func (c *computer) succeedsAt(n core.Node, end bool) bool {
 			return c.failsAt(n.Body, end)
 		}
 	}
-	return c.alwaysSucceeds(n)
+	return c.succeedsEveryMode(n)
 }
 
 // failsAt reports a proof that n cannot succeed at the end of the input if end is set, and at
@@ -206,7 +207,7 @@ func (c *computer) mayMatch(n core.Node) bool {
 		return n.Min == 0 || c.mayMatch(n.Body)
 	case *core.Look:
 		if n.Neg {
-			return !c.alwaysSucceeds(n.Body)
+			return !c.succeedsEveryMode(n.Body)
 		}
 		return c.mayMatch(n.Body)
 	case *core.OperatorsRule:

@@ -18,9 +18,19 @@ func (f *Facts) WithControl(control *cancel.Control) *Facts {
 	return &Facts{Rules: f.Rules, c: &c}
 }
 
-// Succeeds reports a proof that n cannot fail, at any position. Errors that end the parse are
-// not failures.
-func (f *Facts) Succeeds(n core.Node) bool { return f.c.alwaysSucceeds(n) }
+// Succeeds reports a proof that n cannot fail, at any position, in a parse without token insertion
+// (see Rule.Succeeds). Errors that end the parse are not failures.
+func (f *Facts) Succeeds(n core.Node) bool { return f.c.alwaysSucceeds(n, false) }
+
+// SucceedsIns reports a proof that n cannot fail, at any position, in a parse with token insertion
+// enabled (see Rule.SucceedsIns). The proofs of the two parses differ where a rule is on a
+// left-recursion cycle of one parse and not of the other.
+func (f *Facts) SucceedsIns(n core.Node) bool { return f.c.alwaysSucceeds(n, true) }
+
+// SucceedsEveryMode reports proofs that n cannot fail, at any position, in a parse with token
+// insertion enabled and in one without it: Succeeds and SucceedsIns. A fact about code that both
+// parses run, such as a rewrite or a lint finding, needs both.
+func (f *Facts) SucceedsEveryMode(n core.Node) bool { return f.c.succeedsEveryMode(n) }
 
 // NullableAtEnd reports that n can succeed without consuming input when the input is at its end
 // (see Rule.NullableAtEnd).
@@ -33,8 +43,8 @@ func (f *Facts) NullableBeforeEnd(n core.Node) bool { return f.c.nullableAt(n, f
 // MayMatch reports that n can succeed (see Rule.CanMatch).
 func (f *Facts) MayMatch(n core.Node) bool { return f.c.mayMatch(n) }
 
-// Fails reports a proof that n cannot succeed.
-func (f *Facts) Fails(n core.Node) bool { return f.c.alwaysFails(n) }
+// Fails reports a proof that n cannot succeed in a parse without token insertion (Succeeds).
+func (f *Facts) Fails(n core.Node) bool { return f.c.alwaysFails(n, false) }
 
 // LeftCalls returns the rules n may call before it consumes input, in the order of the body, a
 // rule called at several such places listed at each; with token insertion enabled if ins.

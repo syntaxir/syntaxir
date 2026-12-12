@@ -14,8 +14,8 @@ import (
 
 // TestNodeQueriesMatchRuleFacts checks the node queries on the body of every rule of every corpus
 // grammar against the rule facts: LeftCalls is the rule's LeftCalls (LeftCallsIns with token
-// insertion), a rule off every left-recursion cycle succeeds exactly when its body does, and
-// Nullable is the Nullable attribute of every node.
+// insertion), a rule off every left-recursion cycle succeeds exactly when its body does, in each
+// insertion mode, and Nullable is the Nullable attribute of every node.
 // The mutated control flips one expectation and must be reported, so that the comparison is
 // known to be able to fail.
 func TestNodeQueriesMatchRuleFacts(t *testing.T) {
@@ -36,6 +36,12 @@ func TestNodeQueriesMatchRuleFacts(t *testing.T) {
 				}
 				if !f.Rules[r.ID].Cyclic() && f.Succeeds(r.Body) != f.Rules[r.ID].Succeeds {
 					t.Errorf("rule %s: Succeeds %v, rule fact %v", r.Name, f.Succeeds(r.Body), f.Rules[r.ID].Succeeds)
+				}
+				if f.Rules[r.ID].CycleIns == 0 && f.SucceedsIns(r.Body) != f.Rules[r.ID].SucceedsIns {
+					t.Errorf("rule %s: SucceedsIns %v, rule fact %v", r.Name, f.SucceedsIns(r.Body), f.Rules[r.ID].SucceedsIns)
+				}
+				if got, want := f.SucceedsEveryMode(r.Body), f.Succeeds(r.Body) && f.SucceedsIns(r.Body); got != want {
+					t.Errorf("rule %s: SucceedsEveryMode %v, Succeeds and SucceedsIns %v", r.Name, got, want)
 				}
 				if f.Succeeds(r.Body) && f.Fails(r.Body) {
 					t.Errorf("rule %s: body both always succeeds and always fails", r.Name)

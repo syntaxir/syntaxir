@@ -46,7 +46,7 @@ func sourceFacts(src *Source, rules []*ast.RuleDef, control *cancel.Control) *ru
 		control.Poll()
 		r, name := &f.Rules[i], rd.Name
 		set(an.Nullable, name, r.Nullable)
-		set(an.Succeeding, name, r.Succeeds)
+		set(an.Succeeding, name, r.Succeeds && r.SucceedsIns)
 		set(an.Leaders, name, r.Leader)
 		set(an.Cyclic, name, r.Cyclic())
 		set(an.Positional, name, r.Positional)

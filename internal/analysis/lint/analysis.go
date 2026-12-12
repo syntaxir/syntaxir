@@ -179,7 +179,7 @@ func (a *analysis) nullableAt(e ast.Expr, end bool) bool {
 // succeeds reports whether e certainly succeeds, whatever the input.
 func (a *analysis) succeeds(e ast.Expr) bool {
 	a.control.poll()
-	return a.facts.Succeeds(a.node(e))
+	return a.facts.SucceedsEveryMode(a.node(e))
 }
 
 // hasLooseCut reports whether e contains a cut that commits a choice, repetition or optional

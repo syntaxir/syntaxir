@@ -124,7 +124,7 @@ func (f *Facts) leftBindings(n core.Node, in []*core.BindNode, ins bool, visit f
 		out := in
 		for _, alt := range n.Alts {
 			out = unionBinds(out, f.leftBindings(alt.Body, in, ins, visit))
-			if f.Succeeds(alt.Body) {
+			if f.c.alwaysSucceeds(alt.Body, ins) {
 				break
 			}
 		}
@@ -156,7 +156,7 @@ func (f *Facts) leftBindings(n core.Node, in []*core.BindNode, ins bool, visit f
 		}
 	case *core.Recover:
 		in = f.leftBindings(n.Body, in, ins, visit)
-		if !f.Succeeds(n.Body) {
+		if !f.c.alwaysSucceeds(n.Body, ins) {
 			in = f.leftBindings(n.Skip, in, ins, visit)
 		}
 	case *core.OperatorsRule:
@@ -175,7 +175,7 @@ func (f *Facts) leftBindings(n core.Node, in []*core.BindNode, ins bool, visit f
 			out := start
 			for _, l := range n.Operands {
 				out = unionBinds(out, f.leftBindings(l.Body, start, ins, visit))
-				if f.Succeeds(l.Body) {
+				if f.c.alwaysSucceeds(l.Body, ins) {
 					break
 				}
 			}

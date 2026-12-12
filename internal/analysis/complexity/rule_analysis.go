@@ -10,7 +10,9 @@ import (
 // (corepass.Facts) about the nodes of the module and of its view.
 type ruleAnalysis struct {
 	control *cancel.Control
-	// Nullable and Succeeding are the nullable and always-succeeding rules.
+	// Nullable and Succeeding are the nullable and always-succeeding rules; a rule succeeds when
+	// it is proven to with token insertion enabled and without it (corepass.Rule.Succeeds and
+	// SucceedsIns).
 	Nullable, Succeeding map[string]bool
 	// Leaders are the rules that break left-recursion cycles; Cyclic the rules on a cycle; Cycle
 	// numbers the cycle of each cyclic rule (the same number for the rules of one cycle).

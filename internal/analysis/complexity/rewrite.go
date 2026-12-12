@@ -370,7 +370,7 @@ func (b *builder) choice(ch *core.Choice) core.Node {
 			continue
 		}
 		kept = append(kept, alt)
-		if b.on(N2) && (b.src.Facts.Succeeds(alt) || leadingCut(alt)) {
+		if b.on(N2) && (b.src.Facts.SucceedsEveryMode(alt) || leadingCut(alt)) {
 			// C3: no later alternative is tried after one that always succeeds; T2: nor after a
 			// cut that the alternative passes before anything else.
 			if i < len(alts)-1 {
@@ -888,7 +888,7 @@ func (b *builder) recover(r *core.Recover) core.Node {
 	// value. It stays there also on an expression without a value, which it leaves without one,
 	// as the gate does not look at the shape of the value.
 	shaped := b.depth > 0 || b.values.observed(b.cur, body)
-	if b.on(N6) && !shaped && b.src.Facts.Succeeds(body) {
+	if b.on(N6) && !shaped && b.src.Facts.SucceedsEveryMode(body) {
 		b.count(N6)
 		return b.dropped(body, r)
 	}

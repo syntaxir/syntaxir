@@ -125,7 +125,7 @@ type neverFailSwitches struct {
 }
 
 // operatorsNeverFail reports a proof that the Operators Rule of rule, evaluated at any position
-// and at any binding level, does not fail. It is the proof of corepass.Facts.Succeeds for an
+// and at any binding level, does not fail. It is the proof of corepass.Facts.SucceedsEveryMode for an
 // Operators Rule, which that fact does not give: the fact proves only rules outside every call
 // cycle, and the right operand of an operator part calls the rule itself. Here the right operand
 // is proved by induction on the input that remains: an evaluation of the rule that does not fail
