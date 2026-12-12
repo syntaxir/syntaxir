@@ -1,4 +1,4 @@
-protocol 53
+protocol 67
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -90,6 +90,7 @@ func SetNodeField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetTInsertion([]*TRule, []*TRule)
+func StartFast(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (Fast, bool)
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
 func TDeref[T any](*T) any
@@ -147,6 +148,9 @@ method (*Document) ResolveParseOptions([]syntaxir.dev/sxir/pkg/runtime.ParseOpti
 method (*Document) Stats() syntaxir.dev/sxir/pkg/runtime.ParseStats
 method (*Document) Text() string
 method (*Document) Unit() syntaxir.dev/sxir/pkg/runtime/input.PositionUnit
+method (*Fast) End() error
+method (*Fast) Err() error
+method (*Fast) Poll() bool
 method (*Parser) ActionBinary(int, any, any) (any, any)
 method (*Parser) ActionConforms(*FieldType, any) bool
 method (*Parser) ActionConvert(*nodeTypeKinds, any) (any, any)
@@ -516,6 +520,7 @@ type DocumentSliceKey struct{First any; Length int; Capacity int}
 type Env struct{}
 type ExpID int32
 type ExpMark struct{}
+type Fast struct{Units uint64; Check uint64; MaxDepth int; Unit syntaxir.dev/sxir/pkg/runtime/input.PositionUnit}
 type FieldType struct{Kind byte; Name string; Elem *FieldType; Alts []*FieldType; Text string}
 type FrameMark struct{}
 type Mark struct{Pos int; Trail int}
