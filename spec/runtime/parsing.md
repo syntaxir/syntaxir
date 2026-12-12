@@ -404,7 +404,8 @@ Memoization has the following observable consequences, and no others.
 - **Traces and evaluation counts can differ between backends.** Which calls a
   parse evaluates and which it answers from the memo is part of the cost. The
   rules above leave implementations a choice of the alternatives that they
-  skip without evaluating them ([Evaluations of Rules](#evaluations-of-rules)),
+  skip without evaluating them and of the calls of leaf rules that they answer
+  from an earlier evaluation ([Evaluations of Rules](#evaluations-of-rules)),
   so the calls in a trace and the evaluations that a profile counts can differ
   between the engine and generated parsers. The value, the positions, the
   recovered errors, the syntax error and the [compute units](#compute-units)
@@ -569,8 +570,9 @@ counts only the call and its key. The total is therefore that of the plain
 evaluation of the grammar together with the store policy of the memo, which
 [Evaluations of Rules](#evaluations-of-rules) states exactly and which every
 backend follows. A parser that skips an alternative or a call without
-evaluating it counts the events that the evaluation would have counted, and
-leaves the memo as the evaluation would have left it (see the end of
+evaluating it, or answers a call of a leaf rule from an earlier evaluation
+([Evaluations of Rules](#evaluations-of-rules)), counts the events that the evaluation would have counted, and,
+with limit controls, leaves the memo as the evaluation would have left it (see the end of
 [Evaluations of Rules](#evaluations-of-rules)).
 
 In a parse that recovers errors, a memo entry, a result of a growth or an
@@ -792,7 +794,9 @@ exceptions are these.
 
 - A rule that calls no rule, itself included, or that is called from at most
   one place in the grammar, its own body included, is not memoized in an
-  ordinary parse. It is evaluated as often as its calls are evaluated. A
+  ordinary parse. It is evaluated as often as its calls are evaluated, except
+  that a parser may answer a call of a leaf rule (below) from an earlier
+  evaluation. A
   [start rule](#start-rule) that its own body calls, directly or through
   rules called from one place, is memoized all the same: a parse can enter
   it without a call, so the place in the grammar is not its only one. A
@@ -947,43 +951,69 @@ can insert matches depends on the insertions already on the path. Such a parse
 is outside the classes of [Classification](#classification).
 
 A parser may skip an alternative of a choice by the next character, without
-evaluating it, only where the alternative must begin with a terminal, a
-non-empty literal or a character class, reached through expressions that begin
-by evaluating it and fail when it fails: the first item of a sequence, a
-capture, a discard, an `#atomic` and a call of a rule other than a leader or an
-Operators Rule. It skips the alternative only where that terminal cannot match
-there, by the next character or, for a literal that may insert its text, by an
-insertion, or where no character remains, and only where the calls on the way
-stay within the nesting limit. The evaluation that it skips would fail at the
-position, inside a lookahead or not: it would consume no input, enter no
-repetition, make no call other than those on the way to the terminal, each of
-which would fail there, and record only the expectation of the terminal. The
-skip records that expectation too, though it need not where recording it
-could not change the expectations that the parse reports, as inside a
-lookahead or the `skip` of an Operators Rule, whose failures are not reported,
-or before the farthest failure. In a parse that does not record expectations
-the skip records no expected item, but outside a lookahead and the `skip` of
-an Operators Rule it still moves the farthest position to the position when
-the position is past it, as the evaluation would.
-A skip leaves the memo as the evaluation that it skips would leave it, with
-or without limit controls. With limit controls it also counts the
-[compute units](#compute-units) of that evaluation. A parser that cannot do
-both evaluates the alternative.
-The test of the next character is no event: it examines input without
-advancing, so a guard counts nothing of its own. The skip passes each call on
-the way, outermost first, and with limit controls counts its unit and the key
-of each call of a rule that the parse memoizes; for such a call it marks the
-position as seen and counts the call among the calls of the rule as the
-evaluation would. The first call that the memo answers ends the skip, with the
-expectations of its entry. On the way back, the skip stores the failure of each
-call that the evaluation would store, innermost first, with the expectation of
-the terminal and whether the call is inside a lookahead or a `skip`. A lookahead, an option, a
-repetition, a choice, a predicate or an expression with an `@` attribute or
-the pragma `#recover` or `#stream` is not on the way: an alternative that
-begins with `&([a-z]*) "q"` is evaluated where the next character is not `q`,
-and its lookahead consumes input inside it. The pragmas `#ignorecase` and
-`#missing` annotate a literal, which stays a terminal: a case-insensitive
-literal and a literal that may insert its text. Parsers need not skip the same
+evaluating it, where the evaluation of the alternative is bound to fail at the
+position by that character. The **first set** of an expression, a set of
+characters, and its **outcome** where the next character is not in the set or
+no character remains, are defined for the expressions below:
+
+- a non-empty literal: its first character, and both cases of an ASCII letter
+  for a case-insensitive literal; it fails, recording its expectation;
+- a character class and `.`: the characters it matches; it fails, recording
+  its expectation;
+- an empty literal and a repetition whose maximum is 0: no character; it
+  succeeds without consuming input;
+- a sequence: the union of the sets of its items up to the first whose outcome
+  is a failure; the outcomes of those items in turn, a failure if the last of
+  them fails, and otherwise success without consuming input;
+- an option, and a repetition, whose expression's outcome is a failure: the
+  set of the expression; the outcome of the expression, then success without
+  consuming input, or a failure for a repetition whose minimum is above 0;
+- a choice: the union of the sets of its alternatives up to the first whose
+  outcome is a success; the outcomes of those alternatives in turn, a success
+  if the last of them succeeds, and otherwise a failure;
+- a capture, a discard and an `#atomic`: those of their expression;
+- a call of a rule other than a leader or an Operators Rule, without a level
+  restriction, whose body's outcome is a failure: those of the body, the call
+  entered first.
+
+Any other expression has none, nor has an expression whose outcome reaches one
+that has none: a lookahead, a predicate, a binding, an action, a cut, an
+anchor, an expression with an `@` attribute or the pragma `#recover`,
+`#missing` or `#stream`, a call whose body's outcome is a success, and a
+repetition that is a [skip-run site](#skip-runs), a [run site](#run-sites) or a
+[scan site](#scan-sites). The outcome of a sequence ends at the first item that
+fails, so the items after it are not examined: `("-" / "+")? [0-9] e` has the
+first set `-`, `+` and the digits, whatever `e` is. An outcome is a fixed
+sequence of events at the position, the same for every character outside the
+set: the calls that it enters, in order, each of which fails there, and the
+expectations that its terminals record, with no input consumed, no repetition
+iterated past its first attempt, and no action, predicate or binding evaluated.
+
+A parser may skip an alternative whose outcome is a failure, where the next
+character is not in its first set or no character remains, and the calls of
+recursive rules that the outcome nests stay within the nesting limit. The
+evaluation that it skips would make the events of the outcome, inside a
+lookahead or not, and fail at the position. The skip records the expectations
+of the outcome too, though it need not where recording them could not change
+the expectations that the parse reports, as inside a lookahead or the `skip` of
+an Operators Rule, whose failures are not reported, or before the farthest
+failure. In a parse that does not record expectations the skip records no
+expected item, but outside a lookahead and the `skip` of an Operators Rule it
+still moves the farthest position to the position when the position is past
+it, as the evaluation would.
+With limit controls, a skip leaves the [compute units](#compute-units) and the
+memo as the evaluation that it skips would leave them, or the parser
+evaluates the alternative. The test of the next character is no event: it
+examines input without advancing, so a guard counts nothing of its own. The
+skip makes the calls of the outcome in order, each nested in the call that
+enters it: it counts each call and the key of each call of a rule that the
+parse memoizes; for such a call it marks the position as seen and counts the
+call as the evaluation would. A call that the memo answers ends the part of
+the skip inside it, with the expectations of its entry, and the skip goes on
+with the events after that call. On the way back from a call that the memo
+did not answer, the skip stores the failure of the call where the evaluation
+would store it, with the expectations recorded inside it and whether the call
+is inside a lookahead or a `skip`. Parsers need not skip the same
 alternatives, so they can differ in the calls that they make
 ([Observability](observability.md)) but not in the outcome of any evaluation
 or the compute units of a parse. The memo is observable through the compute
@@ -1017,6 +1047,24 @@ units of the walk of the run as [Scan Sites](#scan-sites) counts it, keeps the
 records and the state of the scan site of the repetition as that walk keeps
 them, and leaves the position unchanged. A Document parse and a parse that inserts missing tokens
 evaluate the alternative.
+
+A **leaf rule** is a rule that an ordinary parse does not memoize (the first
+exception above), that is no leader, is on no cycle of the call graph, reads no
+variable, is no Operators Rule, has no `#recover`, `#missing` or `#stream` in
+its body and calls only leaf rules; the value-free twin of a leaf rule is one
+too. In a parse that is neither a stream nor a parse of a Document, that is not
+observed and that inserts no missing tokens, a parser may answer a call of a
+leaf rule from an earlier evaluation of the rule at the same position in the
+same parse, instead of evaluating it again, where the answer leaves the parse
+as the evaluation would leave it: the same success, end and value, the compute
+units of the evaluation, counted again, the same farthest position and the
+same expectations and messages recorded at it, and no check of a limit inside
+the evaluation that would stop the parse or observe the context or the memory.
+The answer is no memo entry: it marks no position as seen, counts no call of
+the store policy and stores no result, so the calls that the memo answers, and
+with them the compute units, do not depend on it. A leaf rule nests no call of
+a recursive rule, recovers no error and inserts no token, so neither the
+nesting limit nor the recovered errors depend on it either.
 
 ### Growths of Left Recursion
 
