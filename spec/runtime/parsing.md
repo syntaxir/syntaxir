@@ -1014,8 +1014,12 @@ call as the evaluation would. A call that the memo answers ends the part of
 the skip inside it, with the expectations of its entry, and the skip goes on
 with the events after that call. On the way back from a call that the memo
 did not answer, the skip stores the failure of the call where the evaluation
-would store it, with the expectations recorded inside it and whether the call
-is inside a lookahead or a `skip`. Parsers need not skip the same
+would store it, with the expectations recorded inside it, whether the call
+is inside a lookahead or a `skip`, and, in a Document parse, the input that
+the evaluation of the call would examine there, the next character as the
+outcome's terminals examine it. The skip applies in every parse, Document
+parses and parses that insert missing tokens included: an outcome is fixed only
+for an expression that no inserted token can match. Parsers need not skip the same
 alternatives, so they can differ in the calls that they make
 ([Observability](observability.md)) but not in the outcome of any evaluation
 or the compute units of a parse. The memo is observable through the compute

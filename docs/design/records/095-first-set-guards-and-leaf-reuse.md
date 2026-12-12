@@ -115,10 +115,8 @@ few steps.
 - Left-factoring, value elision on failing paths, lazy expectations and never-repeated memo proofs: later analyses
   that can reuse the replay rule of leaf reuse but are not part of it.
 - Changes to the store policy of the memo, which decides the units.
-- Skips in parses that insert missing tokens, and of alternatives whose summary calls a rule that a Document
-  memoizes in a Document parse; reuse in Document parses, streams, parses that insert missing tokens and observed
-  parses. Every other parse takes first-set skips where it takes the guards of today, streams included (Guards,
-  Leaf Reuse).
+- Reuse in Document parses, streams, parses that insert missing tokens and observed parses (Leaf Reuse). The
+  first-set skips apply in every parse, Documents, streams and parses that insert missing tokens included (Guards).
 
 ## Design
 
@@ -215,9 +213,11 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
   consumer reads this one fact: the skips of this record and the decisions of the fast tier of the generated Go
   recognizer (record 092) alike. The sites are numbered before the Core module is analyzed, and the verifier
   recomputes `First` from the module, so a site numbered later makes the attribute stale and is rejected.
-- **The constant case.** An entry without a memoized call (`Memo` false) is a constant: `Calls` is every unit of the
-  skip and `Exps` every expectation, so a guard may carry them inline. Only the other entries need the walk. A
-  Document parse refuses an entry with `DocMemo` at run time; the walk itself has no Document path.
+- **The constant case.** An entry that calls no rule the parse memoizes (`Memo` false outside a Document, `DocMemo`
+  false in one) is a constant: `Calls` is every unit of the skip and `Exps` every expectation, so a guard may carry
+  them inline. Only the other entries need the walk, which has a path for the Document's store (Guards). Each entry
+  carries, per summary node, whether some terminal under it decodes the character, and otherwise the first
+  characters of the literals under it, from which the walk computes the examined input of the entries it stores.
 - **Depth.** `Depth` is the peak number of nested calls that count toward the nesting limit (calls of recursive
   rules) that the failing evaluation reaches, not the number of such calls on the way: the skip is taken only where
   the current depth plus `Depth` is within the limit, so the limit trips at the same call.
@@ -260,9 +260,23 @@ decides, per lowering, what the skip makes, by the summary:
   expectations recorded are `Exps` either way; only the units and the memo depend on the walk. The depth check
   uses `Depth`, the peak with every call evaluated: where a call that the memo answers would keep the evaluation
   within the limit but `Depth` does not, the parser evaluates the alternative, which the limit then decides.
-- **Documents.** A Document parse evaluates an alternative whose summary has `DocMemo`, as today.
-- **Insertion and observation.** A parse that inserts missing tokens keeps no guards (as today); an observed parse
-  takes a guard and reports the skipped calls as today's skip does (`flow.observeSkip`).
+- **Documents.** A Document parse takes every first-set skip, as the owner's decision of 2026-12-13 and record
+  087's mechanism C ask of a skip that is unobservable. A summary with `DocMemo` is walked through the Document's
+  store: each call counts what a call counts in a Document parse (one unit, and its key where an ordinary parse
+  memoizes the rule, as the call protocol charges it; a transient rule's key is Document work), a call that a kept
+  entry answers counts that and ends its part of the walk, and every other call stores, through the Document's
+  store and under its policy for transient rules, the entry that its evaluation would store, which is static but
+  for its examined input: the failure, the summary's `Exps` under that call, the call's silence, and the examined
+  range from the position to the end of the input that the terminals under the call examine there (the decoded
+  character where one of them decodes it, and otherwise the furthest byte that the literals under it compare, as
+  `MatchChar` compares them). The guard has read that input already, so the walk computes the range from the
+  summary's flags without reading more. An edit that touches the range invalidates the entry as it would the
+  evaluation's.
+- **Insertion and observation.** A parse that inserts missing tokens takes every guard, the chain guards included,
+  which it keeps none of today. The outcome of an expression that reaches `#missing` is undefined, so no guarded
+  alternative or line has a literal on its failure path that the parse could insert, and every rule on the path
+  fails there as in a parse that inserts nothing; the memo key of a call under insertion is the call protocol's.
+  An observed parse takes a guard and reports the skipped calls as today's skip does (`flow.observeSkip`).
 
 The skip counts its units in one block, as a sized event that a check follows (the check after `SkipUnits` today).
 So that the block never exceeds the bound K = max(4096, A) of the units between two checks
@@ -300,8 +314,8 @@ Each backend takes the guard where it takes today's:
 The lines of an Operators Rule are not alternatives of a choice, so no guard of today covers them. Record 087 plans
 their selection by the next character as its mechanism C, behind the setting `operator-dispatch`. This record is
 the implementation of mechanism C, as a second consumer of `First`: `First` stays the one fact, and the two
-consumers are separable optimizations with a setting each (record 080), `first-sets` for the alternatives of
-choices and `operator-dispatch` for the lines.
+consumers are separable optimizations with a setting and a mechanism each (record 080): `first-sets` (G530) for the
+alternatives of choices and `operator-dispatch` (G580, with its own page in the catalog) for the lines.
 
 The pass `operator-dispatch` runs after `first-sets` and visits the lines of every Operators Rule: an operand line,
 a prefix line and an operator line that follows an operand (infix and postfix) gets a guard, `OpLine.Guard`, its
@@ -316,11 +330,9 @@ of its own. A match that the rule carries from an earlier attempt (mechanism B) 
 evaluated. Where the guard rejects, the skip makes the events of the summary, as an alternative's skip does, and
 the line fails.
 
-Line guards apply in every parse in which a skip leaves what the evaluation would, which is the condition of every
-guard of this record, so that skips stay unobservable: a parse that inserts missing tokens takes no line guard (a
-literal under `#missing` can be inserted where the next character is not its own), and a Document parse evaluates
-a line whose summary has `DocMemo`, whose walk has no Document path. Every other condition of the guards of
-alternatives holds unchanged: the guard examines the input as the evaluation would (Guards); an observed parse
+Line guards apply in every parse, as the guards of alternatives do (Guards): a Document parse walks a summary with
+`DocMemo` through its store, and a parse that inserts missing tokens takes them, since no failure path reaches
+`#missing`. Every other condition of the guards of alternatives holds unchanged: the guard examines the input as the evaluation would (Guards); an observed parse
 reports the skipped calls (`flow.observeSkip`); the guard reads the next character as the evaluation's first
 terminal does, with the maybe bytes of the lead-byte helper and the bytes that decode to U+FFFD as members where
 the set holds them; the depth check uses the summary's `Depth`; and the summary starts no site walk (The Interface
@@ -394,7 +406,10 @@ The answer sets the position to the end, returns the value, counts the units aga
     of a chunk storage of its own, counted by its size;
   - the typed arenas of the generated Go library follow the same three rules with chunks that are fixed or that grow
     with the elements before them;
-  - the TypeScript library counts each allocation by its size and has no chunks, so a replay adds the sizes.
+  - the TypeScript library counts each allocation by its size and has no chunks, so a replay adds the sizes, through
+    the same function as the evaluation (`allocValue` for values), which also adds a value's size to the bytes of
+    values that a stream retires; a parse with reuse is no stream, so that count is never read there, and the
+    replay keeps it the plain parse's all the same.
 
   The count of each store is that of its shadow, so it is the plain parse's, whatever the real store holds: two
   replayed lists of k elements where the chunk has r free, k ≤ r < 2k, waste r − k in the shadow as in the plain
@@ -473,7 +488,7 @@ The flags follow record 080:
 | | `first-sets` | `operator-dispatch` | `leaf-reuse` |
 |:--|:--|:--|:--|
 | Kind | setting (pass): a Core pass | setting (pass): a Core pass (record 087) | setting (backend): a choice of the step that makes each backend's parser (the closure builder, the Flow lowering that the VMs and the printers read) |
-| Mechanism | G530 | G530 | G540 |
+| Mechanism | G530 | G580 (record 087's mechanism C) | G540 |
 | Default and profiles | on; `speed`, `memory` and `size` on | on; `speed`, `memory` and `size` on | on; `speed`, `memory` and `size` on |
 | Objective | `speed`: parse time, through fewer evaluations | `speed`: parse time, through fewer line matches | `speed`: parse time, through fewer evaluations |
 | Backends | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript |
@@ -585,6 +600,14 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   slots; several replayed lists across a chunk end that the plain parse wastes keep it too. Mutants that drop the
   waste rule from the shadow, that replay the stacks' growth in the delta, that reserve a static peak, and that count chunks by
   the real fill are killed.
+- Insertion: parity with every guard on and off in parses that insert missing tokens, over the `#missing` grammars
+  of the corpus and a grammar whose left recursion reaches its leader through an insertion (spec/language/pragmas.md);
+  a mutant whose `First` passes a `#missing` literal is killed by an insertion test.
+- Documents: parity of units, expectations, examined ranges and the Document memo statistics with the settings on
+  and off for summaries with `DocMemo` (calls a kept entry answers, transient rules, literals of ASCII and non-ASCII
+  first characters, and decoding terminals), then an edit that touches the position of a skipped call and one just
+  past its examined range, each followed by a reparse whose units and result match the setting off; a mutant that
+  inverts the decode flag of a summary node is killed by the examined ranges.
 - Expectations off (the `ExpectAdvance` reference path): the farthest position with each setting on and off.
 - Leaf rules that fail as well as rules that succeed, and the typed `ParseValue` of a grammar whose leaf rules have
   values (a value reused from a slot is the one the result holds, and the result is that of the setting off).
