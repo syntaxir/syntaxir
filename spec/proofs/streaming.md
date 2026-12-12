@@ -110,9 +110,9 @@ it uses them.
   repetition*). A grammar that breaks the rule is rejected.
 - **(A) Start value.** A stream parse builds no value of $S$ at its top call:
   it evaluates neither the action of $S$ nor the conversion of its value, and
-  counts none of their compute units. The top call stores no memo entry
-  either, so it takes no entries of recovered errors and counts no unit for
-  them ([Entry Points](../runtime/streaming.md#entry-points),
+  counts none of their compute units. The top call counts the units of its call
+  and of its key as every call does, but it stores no memo entry, so it takes
+  no entries of recovered errors and counts no unit for them ([Entry Points](../runtime/streaming.md#entry-points),
   [Compute Units](../runtime/parsing.md#compute-units)).
 - **(X) Texts.** In a stream, `text` of a node other than a string node whose
   range begins at or after the commit point is the input of the range; one
