@@ -23,6 +23,17 @@ func TestTextCapturesUnits(t *testing.T) {
 	codegentest.NeedsBudgetControls(t)
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	cases := codegentest.TextCaptureCases()
+	// A positive limit of missing tokens is a configuration error for a grammar without #missing, so
+	// only the grammars with #missing are compared with one; "configuration error" checks that the
+	// others reject it.
+	var inserting, others []codegentest.Case
+	for _, c := range cases {
+		if codegentest.InsertsMissing(t, c) {
+			inserting = append(inserting, c)
+		} else {
+			others = append(others, c)
+		}
+	}
 	t.Run("units", func(t *testing.T) {
 		t.Parallel()
 		for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {
@@ -31,8 +42,27 @@ func TestTextCapturesUnits(t *testing.T) {
 	})
 	t.Run("insertion", func(t *testing.T) {
 		t.Parallel()
-		for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, cases, common.GenOptions{Types: true}, 2, nil) {
+		for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, inserting, common.GenOptions{Types: true}, 2, nil) {
 			t.Error(m)
+		}
+	})
+	t.Run("configuration error", func(t *testing.T) {
+		t.Parallel()
+		// The engine ignores the limit for a grammar without #missing, so every input differs in
+		// both position units, and each difference must be the generated parser's configuration error.
+		const msg = "the grammar of this parser has no #missing: a positive missing token limit needs a grammar that uses #missing"
+		inputs := 0
+		for _, c := range others {
+			inputs += len(c.Inputs)
+		}
+		ms := codegentest.GeneratedParsersInsertionMismatches(t, goBin, others, common.GenOptions{}, 2, nil)
+		if inputs == 0 || len(ms) != 2*inputs {
+			t.Errorf("%d differences for %d inputs of grammars without #missing, want one for each in each position unit", len(ms), inputs)
+		}
+		for _, m := range ms {
+			if !strings.Contains(m, msg) {
+				t.Errorf("a grammar without #missing took a positive limit: %s", m)
+			}
 		}
 	})
 	t.Run("types", func(t *testing.T) {
@@ -40,7 +70,7 @@ func TestTextCapturesUnits(t *testing.T) {
 		for _, m := range codegentest.GeneratedTypesMismatches(t, goBin, cases, codegentest.ConvertRoute(), nil, len(cases)) {
 			t.Error(m)
 		}
-		for _, m := range codegentest.GeneratedTypesInsertionMismatches(t, goBin, cases, codegentest.ConvertRoute(), 2, len(cases)) {
+		for _, m := range codegentest.GeneratedTypesInsertionMismatches(t, goBin, inserting, codegentest.ConvertRoute(), 2, len(inserting)) {
 			t.Error(m)
 		}
 	})

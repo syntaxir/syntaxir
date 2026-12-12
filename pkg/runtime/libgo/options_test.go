@@ -10,7 +10,7 @@ import (
 
 // TestResolveRuntimeOptions checks that the library takes the options of package runtime, the one
 // definition of them: each option sets what the library reads, in order, and a negative limit of
-// missing tokens is an error.
+// missing tokens is an error, as a positive one is for a grammar without #missing.
 func TestResolveRuntimeOptions(t *testing.T) {
 	g := NewGrammar(100)
 	o, err := ResolveOptions(g, []sxirruntime.ParseOption{
@@ -25,6 +25,16 @@ func TestResolveRuntimeOptions(t *testing.T) {
 	if o.unit != sxirinput.Bytes || o.limits.Compute != 9 || o.limits.Depth != 7 || o.maxDepth != 7 {
 		t.Errorf("resolved unit %v, limits %+v, depth %d", o.unit, o.limits, o.maxDepth)
 	}
+	if _, err := ResolveOptions(g, []sxirruntime.ParseOption{sxirruntime.WithMissingTokens(3)}); err == nil || !strings.Contains(err.Error(), "has no #missing") {
+		t.Errorf("WithMissingTokens(3) without #missing: %v", err)
+	}
+	if _, err := resolveEntryOptions(g, []sxirruntime.ParseOption{sxirruntime.WithMissingTokens(3)}, true); err == nil || !strings.Contains(err.Error(), "has no #missing") {
+		t.Errorf("WithMissingTokens(3) of a stream without #missing: %v", err)
+	}
+	if o, err := ResolveOptions(g, []sxirruntime.ParseOption{sxirruntime.WithMissingTokens(3), sxirruntime.WithMissingTokens(0)}); err != nil || o.missingTokens != 0 {
+		t.Errorf("WithMissingTokens(3), WithMissingTokens(0) without #missing: limit %d, %v", o.missingTokens, err)
+	}
+	g.HasMissing = true
 	if o, err := ResolveOptions(g, []sxirruntime.ParseOption{sxirruntime.WithMissingTokens(3)}); err != nil || o.missingTokens != 3 {
 		t.Errorf("WithMissingTokens(3): limit %d, %v", o.missingTokens, err)
 	}
