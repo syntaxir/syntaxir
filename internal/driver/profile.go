@@ -78,7 +78,7 @@ var profileDefs = []profileDef{
 	{Name: "memory", Doc: "typed values are allocated one by one: fewer bytes allocated and less live heap, with many more allocations",
 		Values: map[string]int{"typed-object-slabs": 0, "typed-list-slabs": 0}},
 	{Name: "size", Doc: "smaller generated Go source and binaries, for a little parse time",
-		Values: map[string]int{"inline-literals": 0, "class-tables": 5}},
+		Values: map[string]int{"inline-literals": 0, "class-tables": 5, "guard-helpers": 1, "construction-helpers": 1}},
 }
 
 // checkProfiles reports a profile that breaks the rules: a repeated or undocumented one, a value of

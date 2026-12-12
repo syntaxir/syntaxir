@@ -46,6 +46,11 @@ type Target struct {
 	// a Set, with "_" for a discarded result, or none for a call without results. It reports false
 	// to print the call with Op.
 	Stmt func(c *code.Call, args []string, dst []string, define bool) (string, bool)
+	// If, if not nil, prints the head of an if statement of its own: it returns the condition that
+	// replaces s.Cond and the number of leading statements of s.Then that the condition takes over (it
+	// performs them), or reports false to print the statement as it is. The printed arguments of a call
+	// come from args.
+	If func(s *code.If, args func(*code.Call) []string) (cond string, taken int, ok bool)
 	// Reg returns the Go expression of the register name, which must be assignable.
 	Reg func(name string) string
 	// Handle returns the Go type of the handle type name.
@@ -616,8 +621,19 @@ func (p *execPrinter) ifStmt(s *code.If, kw string) {
 		head = p.set(s.Init) + "; "
 	}
 	dead := p.dead
-	p.w("%s%s%s {\n", kw, head, p.expr(s.Cond, 0))
-	p.body(s.Then)
+	then := s.Then
+	cond := ""
+	if p.t.If != nil && !p.dead {
+		if c, taken, ok := p.t.If(s, p.args); ok {
+			cond = c
+			then = &code.Block{Label: then.Label, Stmts: then.Stmts[taken:]}
+		}
+	}
+	if cond == "" {
+		cond = p.expr(s.Cond, 0)
+	}
+	p.w("%s%s%s {\n", kw, head, cond)
+	p.body(then)
 	p.dead = dead
 	if s.Else != nil && len(s.Else.Stmts) == 1 && s.Else.Label == "" {
 		if e, ok := s.Else.Stmts[0].(*code.If); ok {

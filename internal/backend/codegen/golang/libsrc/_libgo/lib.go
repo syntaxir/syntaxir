@@ -2752,6 +2752,65 @@ func (p *Parser) hasCharOrdinarySlow(want rune, fold bool) bool {
 	return ok
 }
 
+// GuardRunes reports whether the alternative that a first-character guard protects is skipped, and
+// records the guard's expectation if it is: more is whether a character is next, ch that character,
+// and a and b the characters (equal, for one) that can begin the alternative. The guard fails when
+// no character that can begin it is next, unless depth more rule calls would pass the nesting limit
+// (the parser then runs the alternative, which fails there). It is the guard that the generated code
+// prints in full without the setting guard-helpers: the condition, the expectation at the position
+// of the parser, and the jump, which stays with the caller.
+//
+// GuardRunes is for generated parsers; not a stable API.
+func (p *Parser) GuardRunes(more bool, ch, a, b rune, depth int, id ExpID) bool {
+	if more && (ch == a || ch == b) {
+		return false
+	}
+	return p.guardFailed(depth, id)
+}
+
+// guardFailed is the failure of GuardRunes, kept apart so that its success inlines.
+func (p *Parser) guardFailed(depth int, id ExpID) bool {
+	if p.Depth+depth > p.MaxDepth {
+		return false
+	}
+	p.Expect(p.Pos, id)
+	return true
+}
+
+// RejectRunes reports whether the character that was read, ch, is not in the class of the characters
+// a and b (equal, for one), or is in it if negated, or no character was read (more is false), and
+// records the expectation id at the position of the parser if so. It is the test of a character
+// class of at most two characters that the generated code prints in full without the setting
+// guard-helpers, with the expectation of its failure; the jump stays with the caller.
+//
+// RejectRunes is for generated parsers; not a stable API.
+func (p *Parser) RejectRunes(more bool, ch, a, b rune, negated bool, id ExpID) bool {
+	if more && ((ch == a || ch == b) != negated) {
+		return false
+	}
+	return p.rejectFailed(id)
+}
+
+// rejectFailed is the failure of RejectRunes, kept apart so that its success inlines.
+//
+//go:noinline
+func (p *Parser) rejectFailed(id ExpID) bool {
+	p.Expect(p.Pos, id)
+	return true
+}
+
+// GuardCharOrdinary reports whether the alternative that begins with the character want (compared as
+// HasCharOrdinary compares it) is skipped, and records the guard's expectation id if it is, as
+// GuardRunes does; it is the guard of an alternative that begins with a literal.
+//
+// GuardCharOrdinary is for generated parsers; not a stable API.
+func (p *Parser) GuardCharOrdinary(want rune, fold bool, depth int, id ExpID) bool {
+	if p.HasCharOrdinary(want, fold) {
+		return false
+	}
+	return p.guardFailed(depth, id)
+}
+
 // MatchChar compares the character want of a literal with the input at the position, as a literal
 // compares each of its characters (spec/runtime/documents.md#reuse-model, Slots), and returns its
 // size in offsets if it matches. Where it reads code points (a stream or a Document in code points)

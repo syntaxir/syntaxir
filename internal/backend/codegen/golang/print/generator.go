@@ -119,6 +119,23 @@ const DirectReads = "direct-reads"
 // bound of them (Params.LazyInputCount). It is decided once for the parser.
 const LazyInputCount = "lazy-input-count"
 
+// GuardHelpers is the parameter of the Go printer that prints a first-character guard and its failure
+// (the expectation and the jump) as one call of the library (Params.GuardHelpers). Each guard that it
+// can print so is one site of it (Params.Decide), a guardHelper.
+const GuardHelpers = "guard-helpers"
+
+// ConstructionHelpers is the parameter of the Go printer that prints the construction of the context of
+// an action and of the string cell of a rule's text as one call of the library each
+// (Params.ConstructionHelpers). Each such form is one site of it (Params.Decide), a constructionHelper.
+const ConstructionHelpers = "construction-helpers"
+
+// constructionHelper is a site of ConstructionHelpers: the number of the form among those the printer
+// printed so.
+type constructionHelper int
+
+// guardHelper is a site of GuardHelpers: the number of the guard among those the printer printed so.
+type guardHelper int
+
 // directRead is a site of DirectReads: the number of the read among the reads that the printer printed.
 type directRead int
 
@@ -134,6 +151,12 @@ type Params struct {
 	// UTF-8 when the character is ASCII, with the library's read as the fallback; off, every read is
 	// the library's (DirectReads).
 	DirectReads bool
+	// GuardHelpers prints a first-character guard on one or two characters, and the expectation that
+	// its failure records, as one call of the library (GuardHelpers).
+	GuardHelpers bool
+	// ConstructionHelpers prints the context of an action and the string cell of the text of a rule as
+	// one call of the library each (ConstructionHelpers).
+	ConstructionHelpers bool
 	// SpanlessValues prints the typed values without input ranges (SpanlessValues of the registry): no Span on
 	// a struct, no range on a node; Error and Missing keep theirs. It acts on typed output only.
 	SpanlessValues bool
@@ -548,6 +571,10 @@ type Generator struct {
 	rangeDemand *common.RangeDemand
 	// reads counts the reads that the printer decided (directRead), which number the sites of DirectReads.
 	reads int
+	// guardSites counts the guards that the printer decided (GuardHelpers), which number its sites.
+	guardSites int
+	// constructionSites counts the forms that the printer decided (ConstructionHelpers), which number its sites.
+	constructionSites int
 	// varNames names the package variables that hold the tables of the parser (classes, class steps,
 	// terminal programs) by their content, so that each is declared once.
 	varNames     map[string]string

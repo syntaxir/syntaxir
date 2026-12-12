@@ -173,6 +173,7 @@ func (p *primPrinter) target() *Target {
 			return "", false
 		},
 		Negate: func(c *code.Call, args []string) (string, bool) { return p.negate(c, args), true },
+		If:     p.guardIf,
 		Prec:   goPrec,
 		Pure: func(c *code.Call) bool {
 			switch c.Callee {

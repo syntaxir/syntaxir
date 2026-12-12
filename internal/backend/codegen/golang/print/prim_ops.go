@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -222,6 +223,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpStr:
 		return strconv.Quote(string(c.Imm.(prim.Chars)))
 	case prim.OpNewMatch:
+		if name := g.helper("NewMatch"); args[1] == fmt.Sprintf("p.Text(%s, p.Pos)", args[0]) && slices.Contains(matchTextHelpers, name) && p.constructionHelper() {
+			return fmt.Sprintf("p.%s(%s)", insertText(name), args[0])
+		}
 		return fmt.Sprintf("p.%s(%s, p.Pos, %s, true)", g.helper("NewMatch"), args[0], args[1])
 	case prim.OpNewTerminalNode:
 		// The node holds positions: At converts the offsets here, where it inlines (Parser.NewTerminal).
@@ -312,6 +316,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		}
 		return fmt.Sprintf("p.TConvertResult(%s[%d], %s)", p.g.Table, x.Rule, args[0])
 	case prim.OpUseCtx:
+		if p.constructionHelper() {
+			return fmt.Sprintf("p.UseCtxFrom(%s)", args[0])
+		}
 		return fmt.Sprintf("p.UseCtx(TActCtx{P: p, Start: %s, End: p.Pos, Cbase: len(p.Created)})", args[0])
 	case prim.OpEval:
 		x := c.Imm.(prim.Action)
@@ -433,4 +440,119 @@ func (p *primPrinter) caps(names, args []string) func() {
 	prev := p.g.caps
 	p.g.caps = caps
 	return func() { p.g.caps = prev }
+}
+
+// guardIf prints the failure test of a first-character guard or of a character class of up to two
+// characters, and the failure's expectation, as one call of the library (GuardHelpers): s is one of
+//
+//	if guardFails(ch, more) { expect(pos); exit }
+//	if !more || !inClass(ch) { expect(pos); exit }
+//	if guardLitFails(r) { expect(pos); exit }
+//
+// and the call, GuardRunes or RejectRunes, tests the condition, records the expectation if it holds
+// and returns whether it did, so that the printed statement keeps only the jump. The call takes the
+// expectation over (taken is 1); a condition of another form is printed as it is.
+func (p *primPrinter) guardIf(s *code.If, args func(*code.Call) []string) (string, int, bool) {
+	g := p.g
+	if !g.params.GuardHelpers || s.Else != nil || s.Init != nil || len(s.Then.Stmts) < 2 {
+		return "", 0, false
+	}
+	do, ok := s.Then.Stmts[0].(*code.Do)
+	if !ok || do.Call.Callee != prim.OpExpect {
+		return "", 0, false
+	}
+	x := do.Call.Imm.(prim.Expectation)
+	if x.Message || p.expectHelper() != "Expect" || args(do.Call)[0] != "p.Pos" {
+		return "", 0, false
+	}
+	if c, isCall := s.Cond.(*code.Call); isCall && c.Callee == prim.OpGuardLitFails {
+		gd := c.Imm.(prim.Guard)
+		// Only the ordinary read has the helper.
+		if p.g.helper("HasChar") != "HasCharOrdinary" {
+			return "", 0, false
+		}
+		g.guardSites++
+		if !g.Params.Decide(GuardHelpers, guardHelper(g.guardSites)) {
+			return "", 0, false
+		}
+		return fmt.Sprintf("p.GuardCharOrdinary(%d, %t, %d, %s)", gd.Rune, gd.Fold, gd.Depth, p.exp(x.Exp)), 1, true
+	}
+	var (
+		cls      prim.Class
+		ch, more string
+		depth    int
+		helper   string
+	)
+	switch c := s.Cond.(type) {
+	case *code.Call:
+		if c.Callee != prim.OpGuardFails {
+			return "", 0, false
+		}
+		gd := c.Imm.(prim.Guard)
+		cls, depth, helper = p.class(gd.Class), gd.Depth, "GuardRunes"
+		a := args(c)
+		ch, more = a[0], a[1]
+	case *code.Binary:
+		not, isNot := c.X.(*code.Unary)
+		if c.Op != "||" || !isNot || not.Op != "!" {
+			return "", 0, false
+		}
+		okVar, isLocal := not.X.(*code.Local)
+		in, isIn := c.Y.(*code.Unary)
+		if !isLocal || !isIn || in.Op != "!" {
+			return "", 0, false
+		}
+		call, isCall := in.X.(*code.Call)
+		if !isCall || call.Callee != prim.OpInClass {
+			return "", 0, false
+		}
+		cls, helper = p.class(call.Imm.(prim.ClassID)), "RejectRunes"
+		ch, more = args(call)[0], okVar.Name
+	default:
+		return "", 0, false
+	}
+	var runes []rune
+	for _, r := range cls.Ranges {
+		if r.Lo != r.Hi {
+			return "", 0, false
+		}
+		runes = append(runes, r.Lo)
+	}
+	if len(runes) == 0 || len(runes) > 2 || helper == "GuardRunes" && cls.Negated {
+		return "", 0, false
+	}
+	// The site is decided last, so that a guard printed in full is no site.
+	g.guardSites++
+	if !g.Params.Decide(GuardHelpers, guardHelper(g.guardSites)) {
+		return "", 0, false
+	}
+	b := runes[len(runes)-1]
+	if helper == "GuardRunes" {
+		return fmt.Sprintf("p.GuardRunes(%s, %s, %d, %d, %d, %s)", more, ch, runes[0], b, depth, p.exp(x.Exp)), 1, true
+	}
+	return fmt.Sprintf("p.RejectRunes(%s, %s, %d, %d, %t, %s)", more, ch, runes[0], b, cls.Negated, p.exp(x.Exp)), 1, true
+}
+
+// matchTextHelpers are the names of the library's NewMatch forms that have a form of their own for the
+// text of the input up to the position (ConstructionHelpers).
+var matchTextHelpers = []string{"NewMatch", "NewMatchV", "NewMatchOrdinary", "NewMatchOrdinaryV"}
+
+// constructionHelper reports whether the form that the printer prints next is a call of the library's
+// helper: ConstructionHelpers is on and the form, a site of its own, is decided so (Params.Decide).
+func (p *primPrinter) constructionHelper() bool {
+	g := p.g
+	if !g.params.ConstructionHelpers {
+		return false
+	}
+	g.constructionSites++
+	return g.Params.Decide(ConstructionHelpers, constructionHelper(g.constructionSites))
+}
+
+// insertText returns the name of the library form of NewMatch form name for the text up to the
+// position: Text goes before the suffix V of a parser whose values have no ranges.
+func insertText(name string) string {
+	if base, ok := strings.CutSuffix(name, "V"); ok {
+		return base + "TextV"
+	}
+	return name + "Text"
 }

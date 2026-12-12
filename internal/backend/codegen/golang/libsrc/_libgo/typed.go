@@ -1394,6 +1394,31 @@ func (p *TParser) NewMatchOrdinaryV(start, end int, text string, fresh bool) *TM
 	return p.NewMatchV(start, end, text, fresh)
 }
 
+// NewMatchText is NewMatch of the text of the input from the offset start to the position of the parser,
+// as a fresh cell: the form that the generated code prints in full without the setting
+// construction-helpers. NewMatchTextV, NewMatchOrdinaryText and NewMatchOrdinaryTextV are the forms of
+// NewMatchV, NewMatchOrdinary and NewMatchOrdinaryV.
+//
+// The NewMatch...Text functions are for generated parsers; not a stable API.
+func (p *TParser) NewMatchText(start int) *TMatch {
+	return p.NewMatch(start, p.Pos, p.Text(start, p.Pos), true)
+}
+
+// NewMatchTextV is NewMatchText for a parser whose values have no ranges.
+func (p *TParser) NewMatchTextV(start int) *TMatchV {
+	return p.NewMatchV(start, p.Pos, p.Text(start, p.Pos), true)
+}
+
+// NewMatchOrdinaryText is NewMatchText in an ordinary parse.
+func (p *TParser) NewMatchOrdinaryText(start int) *TMatch {
+	return p.NewMatchOrdinary(start, p.Pos, p.Text(start, p.Pos), true)
+}
+
+// NewMatchOrdinaryTextV is NewMatchOrdinaryText for a parser whose values have no ranges.
+func (p *TParser) NewMatchOrdinaryTextV(start int) *TMatchV {
+	return p.NewMatchOrdinaryV(start, p.Pos, p.Text(start, p.Pos), true)
+}
+
 // NewVals returns a value list of length and capacity n.
 func (p *TParser) NewVals(n int) []any {
 	if n == 0 {
@@ -2291,6 +2316,16 @@ type TActCtx struct {
 // an action that reads no range converts nothing.
 func (p *TParser) UseCtx(c TActCtx) *TActCtx {
 	p.ac = c
+	return &p.ac
+}
+
+// UseCtxFrom is UseCtx for the context of a rule that started at start and ends at the position of
+// the parser, the form that the generated code prints in full without the setting
+// construction-helpers.
+//
+// UseCtxFrom is for generated parsers; not a stable API.
+func (p *TParser) UseCtxFrom(start int) *TActCtx {
+	p.ac = TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)}
 	return &p.ac
 }
 
