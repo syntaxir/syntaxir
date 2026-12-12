@@ -133,7 +133,7 @@ func TestBudgetSoundCounterexamples(t *testing.T) {
 				var units uint64
 				opts := []engine.ParseOption{engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&units))}
 				if c.stream {
-					err = p.ParseStream(strings.NewReader(in), func(*value.Node) error { return nil }, opts...)
+					err = p.ParseStream(strings.NewReader(in), func(value.Node) error { return nil }, opts...)
 				} else {
 					_, err = p.Parse(in, opts...)
 				}
