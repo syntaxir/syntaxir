@@ -357,6 +357,18 @@ leave the memo as the evaluation would, and the way to a skipped line's terminal
 involved. The trivia skip, which passes calls, is the one that a Document parse evaluates instead, and C has no such
 form.
 
+(Amended 2026-12-13, provisional until the owner confirms: record 095 implements mechanism C as a consumer of the
+`First` attribute of Core IR, the first set and failure summary of each line, instead of first characters computed
+here. A line with calls on the way, or with choices, options or repetitions before its first terminal, is no longer
+always tried: its skip makes the events of its summary, as the guards of alternatives do. The skip replaces only
+the match of the line; the line's frame, its entry and the carry of mechanism B are still made, and a carried match
+is never guarded. The conditions are record 095's: a parse that inserts missing tokens takes no line guard, which
+covers the literals under `#missing` that the table above keeps always tried, and a Document parse evaluates a line
+whose summary calls a rule that a Document memoizes; every other parse, a Document parse included, takes the
+guards. The setting stays `operator-dispatch`, beside `first-sets` for the alternatives of choices; the table from
+the next character to the lines of a list is a form of the line guards that a backend may print from the same
+sets.)
+
 ### Settings and Backends
 
 | Setting | Kind | Mechanism |

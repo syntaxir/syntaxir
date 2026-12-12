@@ -1006,6 +1006,17 @@ evaluation would. So parsers do not differ in what the memo holds either, with
 or without limit controls: a skip stores the failures of the calls that it
 passes over exactly where the evaluation would store them.
 
+A parser may also skip the match of a line of an [Operators
+Rule](../language/operators-rule.md), an operand line, a
+prefix line or an operator line after an operand, by the first set of the
+line's expression, under the conditions above for an alternative, with the
+same events. The skip replaces only the match: the frame of the line, its
+entry and the carry of the rule ([Expressions That Repeat
+Cost](#expressions-that-repeat-cost)) are
+still made as the evaluation of the line makes them, and the line fails. A
+match that the rule carries from an earlier attempt is not evaluated and is
+never skipped. The skip line of the rule is not skipped this way.
+
 A parser may also skip an alternative through leading trivia. The way to the
 terminal is as above, except that its last call is of a scan rule, whose body
 is a repetition of one character class with no minimum and no maximum, and the

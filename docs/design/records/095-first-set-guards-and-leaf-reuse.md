@@ -88,7 +88,7 @@ few steps.
   the leaf policy. No backend computes its own.
 - A skip and a reuse leave what the evaluation would leave, in every parse that takes them: the value, the end, the
   syntax error with its farthest position, expected items and messages, the recovered errors, the compute units,
-  the outcome of the nesting limit and of every limit check, and the trace of a parse that observes, and the memo, with or without limit controls: the memo is observable in every parse, through the
+  the outcome of the nesting limit and of every limit check but the memory limit (below), and the trace of a parse that observes, and the memo, with or without limit controls: the memo is observable in every parse, through the
   nesting limit (a call that the memo answers does not nest) as well as through the units and the memory count with
   limit controls and through a Document (owner decision; leader ruling on the rule below). The specification
   (spec/runtime/parsing.md, Evaluations of Rules) states it: "A skip leaves the memo as the evaluation that it skips
@@ -297,32 +297,41 @@ Each backend takes the guard where it takes today's:
 
 ### Lines of Operators Rules
 
-The lines of an Operators Rule are not alternatives of a choice, so no guard covers them today. The pass
-`first-sets` also visits them: an operand line, a prefix line and an operator line that follows an operand
-(infix and postfix) gets a guard, `OpLine.Guard`, where the outcome of its body is a failure. The skip line is not
-guarded: its body is the trivia of the rule, which it may match empty. A line's guard is its body's `First`, with
-the same set, summary and conditions as the guard of an alternative.
+The lines of an Operators Rule are not alternatives of a choice, so no guard of today covers them. Record 087 plans
+their selection by the next character as its mechanism C, behind the setting `operator-dispatch`. This record is
+the implementation of mechanism C, as a second consumer of `First`: `First` stays the one fact, and the two
+consumers are separable optimizations with a setting each (record 080), `first-sets` for the alternatives of
+choices and `operator-dispatch` for the lines.
+
+The pass `operator-dispatch` runs after `first-sets` and visits the lines of every Operators Rule: an operand line,
+a prefix line and an operator line that follows an operand (infix and postfix) gets a guard, `OpLine.Guard`, its
+body's `First`, where the outcome of its body is a failure. The skip line is not guarded and has no decision: its
+body is the trivia of the rule, which it may match empty.
 
 The guard is tested at the head of the line's evaluation and replaces only the match of the line's body. Everything
 the evaluation of the line does around the match still runs: the frame that the line opens (its scope, or the
-shared empty frame), the entry of the line and the restore of the frame after the failure. So the frame storage
-and the `Memory` count are those of the evaluation, and the guard makes no state of its own. A match that the rule
-carries over from an earlier attempt (record 087) is not evaluated and not guarded. Where the guard rejects, the
-skip makes the events of the summary, as an alternative's skip does, and the line fails.
+shared empty frame), the entry of the line, the carry of record 087's mechanism B and the restore of the frame after
+the failure. So the frame storage and the `Memory` count are those of the evaluation, and the guard makes no state
+of its own. A match that the rule carries from an earlier attempt (mechanism B) is never guarded: it is not
+evaluated. Where the guard rejects, the skip makes the events of the summary, as an alternative's skip does, and
+the line fails.
 
-Every condition of the guards of alternatives holds unchanged: a parse that inserts missing tokens takes no line
-guard; a Document parse evaluates a line whose summary has `DocMemo`, and the guard examines the input as the
-evaluation would (Guards); an observed parse reports the skipped calls (`flow.observeSkip`); the guard reads the
-next character as the evaluation's first terminal does, with the maybe bytes of the lead-byte helper and the bytes
-that decode to U+FFFD as members where the set holds them; the depth check uses the summary's `Depth`; and the
-summary starts no site walk (The Interface of the Consumers). The interpreter of the Operators Rules in the
-libraries and the static form of an Operators Rule that a generated parser prints take the guard at the same
-place, so both make the same events.
+Line guards apply in every parse in which a skip leaves what the evaluation would, which is the condition of every
+guard of this record, so that skips stay unobservable: a parse that inserts missing tokens takes no line guard (a
+literal under `#missing` can be inserted where the next character is not its own), and a Document parse evaluates
+a line whose summary has `DocMemo`, whose walk has no Document path. Every other condition of the guards of
+alternatives holds unchanged: the guard examines the input as the evaluation would (Guards); an observed parse
+reports the skipped calls (`flow.observeSkip`); the guard reads the next character as the evaluation's first
+terminal does, with the maybe bytes of the lead-byte helper and the bytes that decode to U+FFFD as members where
+the set holds them; the depth check uses the summary's `Depth`; and the summary starts no site walk (The Interface
+of the Consumers). The interpreter of the Operators Rules in the libraries and the static form of an Operators Rule
+that a generated parser prints take the guard at the same place, so both make the same events. A table from the
+next character to the lines of a list, as mechanism C describes it, is a form of these guards that a backend may
+print from the same sets; it selects the lines that the guards would not reject, in declaration order.
 
-The bisection numbers a line's decision where the pass visits the line: in the rule's order, the lines of an
-Operators Rule in their order (the skip line, the operand lines, the operator lines by declaration), each line's
-own decision before the decisions of the alternatives inside its body. A skipped decision leaves the line without
-a guard.
+Record 087 is amended accordingly: mechanism C reads `First` instead of computing first characters of its own, its
+lines with calls on the way take the summaries' skip instead of being always tried, and its rules for Documents and
+`#missing` are those above.
 
 ### Leaf Reuse
 
@@ -331,6 +340,11 @@ leader, not on a cycle of the call graph (`!Policy.Rec`), reads no variable (`Po
 `#recover`, `#missing` or `#stream` in its body, has no repetition that is a scan site, a run site or a skip-run
 site in its body, is no Operators Rule, and calls only leaf rules. A value-free twin is a rule of its own and a leaf
 when its rule is. The analysis marks them `Policy.Leaf`.
+
+`Policy.Leaf` and every fact derived from `First` are computed on the numbered module, after the sites are numbered
+(the build of the Core IR numbers them before the analysis runs), never on the structural module of the checks, on
+which every repetition reports no site. The verifier recomputes `First` and the leaf flag from the module it
+verifies, so a leaf flag on a rule with a site, or a `First` that reaches one, is rejected.
 
 The sites are excluded because their walks keep state that decides their units: a site that is hot, or that has
 records after its threshold, counts a walk differently from a cold one, and the walk makes records and memory of
@@ -341,7 +355,8 @@ would count about 41 units each and make none. A slot whose validity followed th
 duplicate the scan mechanism, which already makes such leaves cheap; the first-set table excludes the same sites.
 So `ws` of most grammars, a scan site, is no leaf. Before leaf reuse is built (step 3), the deterministic counters
 measure what remains: the evaluations of leaf rules without sites that a slot would answer, on the corpus. If they
-show no measurable benefit, the leader decides whether leaf reuse is dropped.
+show no measurable benefit, whether leaf reuse is dropped is the owner's decision, which the leader brings
+with the measurement.
 
 A parse with the setting `leaf-reuse` keeps one **slot** per leaf rule: the position, success and end of the rule's
 last evaluation, its value, the compute units it counted, the storage it counted toward `Memory`, the farthest
@@ -366,15 +381,27 @@ leaf rule at the slot's position is answered from the slot when all of these hol
 The answer sets the position to the end, returns the value, counts the units again and makes the evaluation's
 `Memory` count again (owner ruling: exact replay), in two parts:
 
-- **Retained storage.** The storage that the evaluation took into use and keeps (nodes, values, and storage like
-  them) is kept in the slot as element counts, one per kind of storage it took, and counted again. Where storage is
-  counted by chunks (the node and list slabs, and the typed slabs of the generated Go library, whose chunks grow
-  geometrically), a parse with reuse keeps for each chunked slab a **shadow fill**: the number of elements that the
-  plain parse would have taken from it, the real fill plus the elements of every reuse. A chunk is counted when the
-  shadow fill crosses the end of a chunk of the plain parse's sequence of chunk sizes, not when the real fill does,
-  so the count is the plain parse's, whatever chunks the parse really takes. The cost, only in a parser built or
-  generated with the setting: one integer per chunked slab of the parse, and one comparison with the shadow
-  boundary where the slab takes elements, beside the one with the real boundary that it makes today.
+- **Retained storage.** The storage that the evaluation took into use and keeps (nodes, values, lists, fields, and
+  storage like them) is replayed request by request. Where storage is counted by chunks, the count of a request
+  depends on where the chunk stands, so a slot keeps the evaluation's requests to each chunked store in order, the
+  size of each, and the large requests apart, and a parse with reuse counts each chunked store by a **shadow** of
+  it: a simulation of the store that follows every request, real and replayed, in order, under the store's rules,
+  independently of the real fill. The rules differ by store:
+  - the node slabs of the engine and of the generated Go library take one node per request from fixed chunks, so
+    the shadow is a fill count;
+  - the pointer and field slabs of the engine and of the generated Go library take a request whole from the current
+    chunk, drop the rest of the chunk when it does not fit and start a new one, and give a request above a quarter
+    of a chunk storage of its own, counted by its size;
+  - the typed arenas of the generated Go library follow the same three rules with chunks that are fixed or that grow
+    with the elements before them;
+  - the TypeScript library counts each allocation by its size and has no chunks, so a replay adds the sizes.
+
+  The count of each store is that of its shadow, so it is the plain parse's, whatever the real store holds: two
+  replayed lists of k elements where the chunk has r free, k ≤ r < 2k, waste r − k in the shadow as in the plain
+  parse, and every later chunk end stays where the plain parse has it. The cost, only in a parser built or
+  generated with the setting: a shadow position per chunked store (and the size of its chunk where chunks grow),
+  updated by every request of the store beside the real position, and the slot's list of requests, a few for a
+  leaf.
 - **Working stacks.** The working stacks (the capture-frame stack, and the frame pool of the virtual machines, record
   093) are counted by their high-water capacity, which grows only when they first grow; the evaluation's delta does
   not include their growth. The slot keeps instead the peak that the evaluation reached on each stack, relative to
@@ -441,17 +468,17 @@ Each backend:
 
 ### Settings
 
-Both flags follow record 080:
+The flags follow record 080:
 
-| | `first-sets` | `leaf-reuse` |
-|:--|:--|:--|
-| Kind | setting (pass): a Core pass | setting (backend): a choice of the step that makes each backend's parser (the closure builder, the Flow lowering that the VMs and the printers read) |
-| Mechanism | G530 | G540 |
-| Default and profiles | on; `speed`, `memory` and `size` on | on; `speed`, `memory` and `size` on |
-| Objective | `speed`: parse time, through fewer evaluations | `speed`: parse time, through fewer evaluations |
-| Backends | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript |
-| Witnesses | corpus cases of the grammars of the measurements with unguarded first sets (`python`, `typescript`, `duckdb`), per backend, registered with the flag | corpus cases of the grammars whose leaves repeat (`typescript`, `golang`, `cel`), per backend, registered with the flag |
-| Off form | the chain guards, skipped with the walk (Guards) | every call of a leaf rule evaluated, `Isolate` without numbering |
+| | `first-sets` | `operator-dispatch` | `leaf-reuse` |
+|:--|:--|:--|:--|
+| Kind | setting (pass): a Core pass | setting (pass): a Core pass (record 087) | setting (backend): a choice of the step that makes each backend's parser (the closure builder, the Flow lowering that the VMs and the printers read) |
+| Mechanism | G530 | G530 | G540 |
+| Default and profiles | on; `speed`, `memory` and `size` on | on; `speed`, `memory` and `size` on | on; `speed`, `memory` and `size` on |
+| Objective | `speed`: parse time, through fewer evaluations | `speed`: parse time, through fewer line matches | `speed`: parse time, through fewer evaluations |
+| Backends | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript |
+| Witnesses | corpus cases of the grammars of the measurements with unguarded first sets (`python`, `typescript`, `duckdb`), per backend, registered with the flag | corpus cases of the grammars with Operators Rules whose lines fail at their first character (record 087's measurements), per backend | picked after the measurement of the leaf share (Leaf Reuse), per backend |
+| Off form | the chain guards, skipped with the walk (Guards) | every line matched | every call of a leaf rule evaluated, `Isolate` without numbering |
 
 Both are on in every profile once their parity tests pass (owner decision). With `leaf-reuse` on, the `Memory` count of a parse is
 the count without it plus the storage of the slots: the slots are real storage, and an optimization that keeps
@@ -463,13 +490,17 @@ saves the storage of an evaluation. The `size` profile keeps them as well, at th
 and summaries and the slot tests; logs 217 and 218 measure every axis of record 080 (time, allocations, bytes
 allocated, retained memory, generated code size, compile time) with each flag on and off, and the decision of a
 profile is revised there if one of them grows out of proportion. The logs carry the **Decides** lines:
-``- **Decides**: `first-sets` adopted`` and ``- **Decides**: `leaf-reuse` adopted``.
+``- **Decides**: `first-sets` adopted, `operator-dispatch` adopted`` and ``- **Decides**: `leaf-reuse` adopted``.
 
 Bisection numbers the decisions per site (`Ctx.Allow`):
 
 - `first-sets`: one decision for each alternative that the pass would guard, in the order of the rules and, in a
-  rule, of the alternatives as the pass visits them. A skipped decision leaves the alternative without a guard, as
-  with the flag off.
+  rule, of the alternatives as the pass visits them, the alternatives inside the bodies of the lines of an Operators
+  Rule included, in the order of its lines. A skipped decision leaves the alternative without a guard, as with the
+  flag off.
+- `operator-dispatch`: one decision for each line that the pass would guard, in the order of the rules and, in an
+  Operators Rule, of its lines (the operand lines, then the operator lines by declaration). The skip line has no
+  decision. A skipped decision leaves the line without a guard.
 - `leaf-reuse`: one decision for each leaf rule, in the order of the rule table (twins after the rules), asked once
   per compilation and backend by the step that makes the backend's parser. A skipped decision leaves that rule
   without a slot: its calls are evaluated, and the slots of the other rules do not depend on it.
@@ -488,7 +519,10 @@ Bisection numbers the decisions per site (`Ctx.Allow`):
   skip leaves the memo as the evaluation would, with or without limit controls, because a call that the memo
   answers does not nest (the bullet on the nesting limit in Memoization). The sentences are those of the
   rewrite of the proofs of errors and interruptions (spec/proofs/interruptions.md, rule (B)), which this record
-  depends on: the two changes say the same and land together or in either order, with one wording.
+  depends on. The proof and this record are consistent; they do not share sentences, and the specification has one
+  wording, which either branch brings first.
+- A paragraph after the skip allows the guard of a line of an Operators Rule: the guard skips only the match of the
+  line; the frame of the line, its entry and the carry are still made; a carried match is never guarded.
 - A new paragraph after the skip defines leaf rules and allows reuse with exact replay; the first exception
   ("evaluated as often as its calls are evaluated") refers to it.
 - [Compute Units](../../../spec/runtime/parsing.md#compute-units) and
@@ -501,7 +535,8 @@ Bisection numbers the decisions per site (`Ctx.Allow`):
 ### Compatibility and Backend Support
 
 No grammar, value, error or unit changes. The generated libraries gain `SkipFail` and the leaf slots, so the
-library protocol changes: protocol 66, reserved for the first-set guards and the leaf slots. The bytecode changes
+library protocol changes: protocol 66 for the first-set and line guards (step 2), and protocol 71 for the leaf
+slots (step 3), unless both land together under 66. The bytecode changes
 with leaf reuse only, to instruction-set version 57 (above); a runtime rejects older modules as for every version
 change, and they are compiled again. The facts of the Core IR that the golden tests print show the first set and the summary
 instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
@@ -511,10 +546,12 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
 1. The analysis: `First` with sets and summaries, `Policy.Leaf`, their verifier, unit tests on hand-written
    grammars (each row of the table, each excluded expression) and on the corpus (every guard of today is kept with
    the same summary); the pass `guards` keeps the chains.
-2. The pass `first-sets` and first-set guards in the closure, Flow IR and the generated libraries (protocol 66),
-   for alternatives and then for the lines of Operators Rules (`OpLine.Guard`, lowered at the head of the line);
+2. The passes `first-sets` and `operator-dispatch` and their guards in the closure, Flow IR and the generated
+   libraries (protocol 66), for alternatives and then for the lines of Operators Rules (`OpLine.Guard`, lowered at
+   the head of the line);
    the VMs take the call-free summaries.
-3. Leaf reuse in the closure, the generated libraries and the VMs (instruction-set version 57).
+3. Leaf reuse in the closure, the generated libraries (protocol 71) and the VMs (instruction-set version 57), after
+   the measurement of the leaf share.
 4. Differential tests and mutants; deterministic counts; logs 217 and 218.
 
 ## Alternatives Considered
@@ -545,7 +582,8 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   where the stacks are already large enough and where they are not; a memory limit at that count, one below and one
   above, around a reuse, gives the outcome that the count says. A reuse whose replayed elements cross the end of a
   chunk of a slab (node, list, and a typed slab), and one that does not, keep the count of the plain parse plus the
-  slots. Mutants that replay the stacks' growth in the delta, that reserve a static peak, and that count chunks by
+  slots; several replayed lists across a chunk end that the plain parse wastes keep it too. Mutants that drop the
+  waste rule from the shadow, that replay the stacks' growth in the delta, that reserve a static peak, and that count chunks by
   the real fill are killed.
 - Expectations off (the `ExpectAdvance` reference path): the farthest position with each setting on and off.
 - Leaf rules that fail as well as rules that succeed, and the typed `ParseValue` of a grammar whose leaf rules have
