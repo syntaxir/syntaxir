@@ -27,6 +27,7 @@ Several of these pages were mechanisms of the optimization catalog; the catalog 
 | [Text Captures](text-captures.md) | Captures read only as text, which call the value-free twin of the rule they capture |
 | [Recognition Lowering](recognition-lowering.md) | The program of a recognition, which builds only the values predicates read |
 | [Scratch Match Cells](scratch-match-cells.md) | Match cells as parser scratch, and the copies of them that the result holds |
+| [Chunked Parse Storage of Generated Go](chunked-parse-storage.md) | The scratch arenas, environment nodes and syntax errors of a parse, in chunks |
 | [Typed Go Printing](typed-go-printing.md) | Flat rules and framed bodies of typed Go, with Go locals for captures |
 | [Go Node Bodies](go-node-bodies.md) | Direct and framed bodies of generated Go Node parsers |
 | [TypeScript Printing](typescript-printing.md) | TypeScript printed from Flow IR |
