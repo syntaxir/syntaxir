@@ -273,7 +273,7 @@ func TestMissingTokensLabelsAndConsumingRecovery(t *testing.T) {
 
 func TestMissingTokensLedgerSeedBudget(t *testing.T) {
 	t.Parallel()
-	p := &state.Parser{Missing: &state.MissingTokenState{Limit: 2}}
+	p := &state.Parser{Input: state.NewTextInput("0123456789", sxirinput.CodePoints, false), Missing: &state.MissingTokenState{Limit: 2}}
 	event := state.MissingTokenEvent{Site: state.MissingTokenSite{ID: 1, Pos: 3}, Err: &value.SyntaxError{Pos: 3}}
 	if !p.InsertMissing(event) || p.InsertMissing(event) {
 		t.Fatal("site guard")
@@ -414,5 +414,38 @@ func TestMissingTypeChecked(t *testing.T) {
 	recovered := enginetest.MustCompile(t, "rule main = \"a\" m:inner \"b\" $$ => $m.(_).(missing)\nrule inner = \"c\" #recover(skip=[x-y]*)")
 	if _, err := recovered.ParseWith("main", "axyb", o); err == nil || !strings.Contains(err.Error(), "cannot cast error to missing") {
 		t.Fatalf("recovered: %v", err)
+	}
+}
+
+// TestMissingTokenLimitPositionUnits pins the position of the limit error in the parse's unit: the
+// site is a byte offset, and "é" is one code point of two bytes.
+func TestMissingTokenLimitPositionUnits(t *testing.T) {
+	t.Parallel()
+	for _, e := range []struct {
+		unit sxirinput.PositionUnit
+		want int
+	}{
+		{sxirinput.CodePoints, 2},
+		{sxirinput.Bytes, 3},
+	} {
+		p := &state.Parser{Input: state.NewTextInput("é0123", e.unit, false), Missing: &state.MissingTokenState{Limit: 1}}
+		first := state.MissingTokenEvent{Site: state.MissingTokenSite{ID: 1, Pos: 3}, Err: &value.SyntaxError{Pos: 3}}
+		if !p.InsertMissing(first) {
+			t.Fatal("the first insertion was refused")
+		}
+		second := state.MissingTokenEvent{Site: state.MissingTokenSite{ID: 2, Pos: 3}, Err: &value.SyntaxError{Pos: 3}}
+		func() {
+			defer func() {
+				f, ok := recover().(state.Fatal)
+				var limit *runtime.MissingTokenLimitError
+				if !ok || !errors.As(f.Err, &limit) {
+					t.Fatalf("%v: no limit error", e.unit)
+				}
+				if limit.Position != e.want {
+					t.Errorf("%v: limit position %d, want %d", e.unit, limit.Position, e.want)
+				}
+			}()
+			p.InsertMissing(second)
+		}()
 	}
 }

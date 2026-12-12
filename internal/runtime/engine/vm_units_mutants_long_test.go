@@ -21,7 +21,7 @@ func TestVMUnitsMutantsFail(t *testing.T) {
 			test, []string{"."}},
 		{"a Flow advance does not count its input",
 			[]printedEdit{{"\t\tcase bytecode.FlowAdvance:\n\t\t\tp.AdvanceUnits(*at(w, r[0]), *at(w, r[1]))\n", "\t\tcase bytecode.FlowAdvance:\n\t\t\tp.Pos += *at(w, r[0])\n"}},
-			"^(TestChargeAgreementEngine|TestChargeRegisterAdvance)$", []string{"."}},
+			"^TestChargeRegisterAdvance$", []string{"."}},
 		{"a Flow character advance does not count its character",
 			[]printedEdit{{"\t\tcase bytecode.FlowAdvanceChar:\n\t\t\tp.AdvanceUnits(*at(w, r[0]), 1)\n", "\t\tcase bytecode.FlowAdvanceChar:\n\t\t\tp.Pos += *at(w, r[0])\n"}},
 			test, []string{"."}},
@@ -33,6 +33,16 @@ func TestVMUnitsMutantsFail(t *testing.T) {
 			test, []string{"."}},
 		{"a guard of a class counts a unit",
 			[]printedEdit{{"\thit := ok && vm.has(p, class, ch)\n", "\tp.Spend()\n\thit := ok && vm.has(p, class, ch)\n"}},
+			test, []string{"."}},
+	})
+	runPrintedMutants(t, "internal/backend/closure/builder.go", []printedMutant{
+		{"a skipped trivia run counts its bytes in CodePoints",
+			[]printedEdit{{"run := p.PositionOf(p.Pos) - p.PositionOf(start)", "run := p.Pos - start"}},
+			test, []string{"."}},
+	})
+	runPrintedMutants(t, "internal/runtime/vm/flow.go", []printedMutant{
+		{"a skipped trivia run of a Flow counts its bytes in CodePoints",
+			[]printedEdit{{"run := p.PositionOf(p.Pos) - p.PositionOf(start)", "run := p.Pos - start"}},
 			test, []string{"."}},
 	})
 	runPrintedMutants(t, "internal/driver/vm.go", []printedMutant{

@@ -197,6 +197,8 @@ var chargeCases = []chargeCase{
 }`, []string{"1+2*3", "-1+-2", "1+", ""}},
 	{"left recursion", "rule main = expr $$\nrule expr = expr \"+\" term / term\nrule term = [0-9]+", []string{"1+2+3", "1+", "12"}},
 	{"recovery", `rule main = ("a" @error("need a") #recover(skip=.))* $$`, []string{"aab", "bbb", "a"}},
+	{"multi-byte trivia re-scan", "rule main = (ws \"é\" \"x\" / ws \"x\") $$\nrule ws = [ \u3000\t]*", []string{"\u3000\u3000\u3000x", "\u3000\u3000é", "x", " \u3000x"}},
+	{"trivia chain skip-run", "package t\ntype N = node[string]\n@start\nrule main N = u:item $$ => $u\nrule item N = x:(a / b) => $x\nrule a N = ws y:\"é\" \"x\" => $y\nrule b N = ws y:\"x\" => $y\nrule ws = [ \u3000\t]*\n", []string{"\u3000\u3000\u3000x", "\u3000\u3000é", "\u3000éx", "x", " \u3000x"}},
 	{"recover skip", "rule main = s $$\nrule s = item s \"!\" / item s / item\nrule item = (\"a\" \";\") #recover(skip=[^;]* \";\")", []string{"a;a;", "a;x;a;!", "x"}},
 }
 

@@ -234,7 +234,7 @@ func (p *Parser) tracedCall(r *Rule, min int) (*valueimpl.Node, bool) {
 func (p *Parser) examinedAt(hw int) int {
 	end := p.Loaded()
 	if hw <= end {
-		return p.Input.charIndex(hw)
+		return p.Input.examinedUnits(hw)
 	}
 	return p.Input.charIndex(end) + (hw - end)
 }

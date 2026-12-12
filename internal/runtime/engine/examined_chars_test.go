@@ -85,11 +85,10 @@ func TestFlowBodyExaminedCharacterComparisons(t *testing.T) {
 	}
 }
 
-// TestExaminedTruncatedLeadBeforeASCII pins the examined end of a literal that decodes an invalid lead
-// before an ASCII byte, in code points: E2 82 begins a character that the A after them ends, so the
-// decision that the character is not "≤" depends on the A, and the examined end is 3, one past the A.
-// The shared table of codegentest.ExaminedChars does not hold it, because the generated TypeScript
-// reports 1 there too, as the main line does.
+// TestExaminedTruncatedLeadBeforeASCII pins the examined end of a literal that meets an invalid lead
+// before an ASCII byte. In code points each invalid byte is one character (documents.md, Slots), so
+// E2 is slot 0 and the literal rejects it: the examined end is 1. In Bytes, E2 matches the first byte
+// of "≤" and 82 differs from 89, so the examined end is 2.
 func TestExaminedTruncatedLeadBeforeASCII(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, "rule main = atom\nrule atom = \"≤\"")
@@ -107,8 +106,33 @@ func TestExaminedTruncatedLeadBeforeASCII(t *testing.T) {
 		if !found {
 			t.Fatalf("%v: no exit of atom at 0", b)
 		}
-		if matched || examined != 3 {
-			t.Errorf("%v: atom@0: matched %v, examined %d; want matched false, examined 3", b, matched, examined)
+		if matched || examined != 1 {
+			t.Errorf("%v: atom@0: matched %v, examined %d; want matched false, examined 1", b, matched, examined)
+		}
+	}
+}
+
+// TestExaminedTruncatedLeadBeforeASCIIBytes is the Bytes twin of TestExaminedTruncatedLeadBeforeASCII:
+// the literal examines the bytes E2 and 82 before it differs at 82.
+func TestExaminedTruncatedLeadBeforeASCIIBytes(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, "rule main = atom\nrule atom = \"≤\"")
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		examined, matched, found := 0, false, false
+		_, _ = prog.ParseWith("main", "\xe2\x82A", ParseOptions{
+			Backend: b,
+			Unit:    input.Bytes,
+			Trace: func(e TraceEvent) {
+				if e.Kind == TraceExit && e.Rule == "atom" && e.Pos == 0 {
+					examined, matched, found = e.Examined, e.Matched, true
+				}
+			},
+		})
+		if !found {
+			t.Fatalf("%v: no exit of atom at 0", b)
+		}
+		if matched || examined != 2 {
+			t.Errorf("%v: atom@0: matched %v, examined %d; want matched false, examined 2", b, matched, examined)
 		}
 	}
 }

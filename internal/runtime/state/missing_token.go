@@ -157,7 +157,7 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 		return false
 	}
 	if charge && s.Attempts >= s.Limit {
-		panic(Fatal{&runtime.MissingTokenLimitError{Limit: s.Limit, Position: event.Site.Pos}})
+		panic(Fatal{&runtime.MissingTokenLimitError{Limit: s.Limit, Position: p.Input.PositionOf(event.Site.Pos)}})
 	}
 	if charge {
 		s.Attempts++

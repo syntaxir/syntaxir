@@ -271,6 +271,49 @@ func (in *Input) charIndex(off int) int {
 	return in.charsOf().PositionOf(off)
 }
 
+// examinedUnits returns the position in the parse's unit of the end of the slots examined up to the
+// byte offset hw, which is at most Loaded. The bytes examined by a decision reach hw from the
+// character that made it: the leftmost character whose decoding ends at or past hw. Under CodePoints
+// that character is the last slot examined, so the end is its position plus one. The bytes past its
+// lead are not slots of their own, although decoding them is what decided it.
+func (in *Input) examinedUnits(hw int) int {
+	if in.Unit == input.Bytes {
+		return hw
+	}
+	for s := max(hw-4, in.Floor); s < hw; s++ {
+		if in.decisionEnd(s) >= hw {
+			return in.charIndex(s) + 1
+		}
+	}
+	return in.charIndex(hw)
+}
+
+// decisionEnd returns the byte offset that decoding the character at s examined up to: its end, or
+// the byte that made it invalid (invalidLen), within the loaded input. It returns s when the input has
+// no loaded byte at s.
+func (in *Input) decisionEnd(s int) int {
+	// Only the loaded bytes are read: Fill would read the reader and charge the budget, which an
+	// examined position must not do.
+	var buf [utf8.UTFMax]byte
+	n := 0
+	for n < len(buf) && s+n < in.Loaded() {
+		b, ok := in.byteAt(s + n)
+		if !ok {
+			break
+		}
+		buf[n] = b
+		n++
+	}
+	if n == 0 {
+		return s
+	}
+	r, size := utf8.DecodeRune(buf[:n])
+	if r == utf8.RuneError && size == 1 {
+		return s + invalidLen(buf[:n])
+	}
+	return s + size
+}
+
 // HasIndex reports whether the input holds a lazily built index of its source: a converter of
 // positions or an offset table of its decoded text. It is for the tests of the lazy conversions.
 func (in *Input) HasIndex() bool {
