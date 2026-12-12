@@ -330,7 +330,9 @@ Cost](../runtime/parsing.md#conditions-for-linear-cost)):
 
 [Lemma 8](run-sites.md#lemma-8-scan-only-rules) of the Run Sites proof shows
 (R4) of every parse of the three backends of the engine and of the generated
-Go and TypeScript parsers that inserts no missing token, from
+Go and TypeScript parsers that inserts no missing token, a parse of a
+Document that resumes repetitions included (*Documents that resume
+repetitions* after that lemma), from
 [Lemmas 6 and 7](run-sites.md#lemma-6-walks-again-from-one-start) of that
 proof, which rest on the records of scan sites and of run sites that
 [Scan Sites](../runtime/parsing.md#scan-sites) and
@@ -14491,11 +14493,18 @@ it did before it stopped.
 3. *The view with nil actions.* $V^{\mathrm{nil}}$ is the cost view of
    $G^{\mathrm{nil}}$, and the rules that the start rule reaches satisfy
    conditions 1 to 5 on it. So the [Cost View](cost-view.md#theorem-cost-view)
-   theorem bounds $C_{G^{\mathrm{nil}}}$ less its scan cost by
-   $3A \cdot C_{V^{\mathrm{nil}}}$ on every input, with no exception for
-   run-time errors, the theorem of this proof bounds $C_{V^{\mathrm{nil}}}$,
-   and the scan cost is bounded in the parse of $G^{\mathrm{nil}}$ itself
-   (*Scan-only rules* in the [Scope](cost-view.md#scope) of that proof).
+   theorem bounds $C_{G^{\mathrm{nil}}} - S_{G^{\mathrm{nil}}}$ by
+   $3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$ on every input,
+   with no exception for run-time errors, where $S$ is the scan cost, counted
+   without records, of the rules that are scan-only in $G^{\mathrm{nil}}$ as
+   it is written. The theorem of this proof bounds
+   $C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}}$ and not
+   $C_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
+   without records: `ws = [ ]*` in `e = "(" e? (ws ")")?` costs about $n^2$
+   there. The scan cost $S^R$ that the parse of $G^{\mathrm{nil}}$ makes, with
+   the records of (R4), is bounded in that parse itself, by part (S) of step 1
+   of [Open Steps](#open-steps) (*Scan-only rules* in the
+   [Scope](cost-view.md#scope) of that proof).
 4. *One evaluation for each.* Every evaluation of an action that the parse of
    $G$ makes in the own cost of a keyed evaluation, a growth run or the start
    ([Own cost](cost-view.md#setting)) is an evaluation of the same action, over
@@ -14742,8 +14751,11 @@ $V$, and the items above bound it. So the judgments of claim 5 hold for every
 element taken by index, and claim 5 holds without exception.
 $\square$
 
-*Proof of 6.* Split $C_G$ by 2 into $C_{G^{\mathrm{nil}}}$, bounded by 3 and
-the theorem, and $C^{\Omega}_G$. An evaluation of an action of $\Omega$ in $G$
+*Proof of 6.* Split $C_G$ by 2 into $C_{G^{\mathrm{nil}}}$ and
+$C^{\Omega}_G$. Of $C_{G^{\mathrm{nil}}}$, the part outside the scan cost is
+bounded by 3 and the theorem, through
+$3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$, and the scan cost
+that the parse makes with the records of (R4) by part (S) of step 1, as in 3. An evaluation of an action of $\Omega$ in $G$
 that stops with a run-time error charges no more than the same operations
 would up to that point, so it suffices to bound the evaluations as if each ran
 to its end. By 4, they lie in own costs that are functions of their keys, at
@@ -14829,8 +14841,11 @@ $\mathcal{P}$ bound in the same way, with the $K$ of $\mathcal{P}$, which is
 at most $K$ ([Setting](#setting)). A walk of a site of a scan-only rule that
 takes the record of its start before its first iteration copies nothing
 ([Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start) of the
-Run Sites proof), and by (R4) at most a constant number of the walks from one
-start do otherwise, each copying at most its own length, so these suffix
+Run Sites proof), and by that lemma at most five walks from one start in each
+lookahead state do otherwise, each copying at most its own length; (R4),
+which counts the evaluations at one call position, does not give this count,
+since the walks of one start can come from calls at different positions, as
+in `"x"? [ ]*`, so these suffix
 copies are at most a constant times the walks of those sites without records
 from distinct starts, which part (S) of step 1 of [Open Steps](#open-steps)
 counts. The activations that do not succeed

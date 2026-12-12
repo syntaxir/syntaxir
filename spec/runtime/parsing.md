@@ -980,7 +980,7 @@ the class from the position and the character after it, without advancing, and
 skips the alternative only where none of the terminal's first characters can
 begin after the run, and only where the calls on the way stay within the
 nesting limit. The evaluation that it skips would enter the calls, consume the
-run, record the expectation of the class and fail at the terminal where the run
+run, record the expectation of the repetition's expression and fail at the terminal where the run
 stops, recording the expectation of each of its first characters there, and
 fail with the position where it began. The skip records those expectations at
 that position too, counts the compute units that the evaluation would count, one
@@ -1441,7 +1441,7 @@ The following grammars have the class shown on the inputs shown.
 | `main = A* $$; A = "a" y:L => text($y) + "!"; L = &(x:W) => $x; W = "a" W / ""` | `a` n times | Degree 2 | As above: `L` consumes nothing, but its value is the capture in its lookahead |
 | `main = (X / "a")* $$; X = (Y #recover(skip=[a]+)) "c"; Y = "b"` | `a` n times | Linear | The skip consumes the rest of the input, `"c"` then fails, and the recovery is abandoned, but `[a]+` is a [skip run](#skip-runs): the walk from each later position takes the rest of the walk from its record |
 | `main = (X / "a")* $$; X = (Y #recover(skip=S)) "c"; Y = "b"; S = [a]+` | `a` n times | Degree 2 | As above, but the repetition is in a rule that the skip calls, so it is not a skip run, and each skip walks to the end of the input again |
-| `main = (A / "a")* $$; A = (B / "a")* "c"; B = "a"* "d"` | `a` n times | Degree 2 | Each walk of the repetition in `B` from a start is recorded, since it is a [scan site](#scan-sites), and so is each walk of the repetition in `A`, since it is a [run site](#run-sites); a call of `A` still walks the rest of the input from its own start |
+| `main = (A / "a")* $$; A = (B / "a")* "c"; B = "a"* "d"` | `a` n times | Degree 2 | The repetition in `A` is a [run site](#run-sites), so its records answer the later walks from a start, but a walk of it calls `B` at every later position, and each walk of the [scan site](#scan-sites) in `B` from a new start scans the rest of the input: scan records answer only the same start |
 | `main = (A / "a")* $$; A = (B @error("b") / "a")* "c"; B = "a"* D; D = "d"` | `a` n times | Degree 3 | A repetition that can restart inside another one that can restart, neither of them recorded: the repetition in `B` is not a scan site, since `B` calls a rule, and the repetition in `A` is not a run site, since its expression has an `@error` attribute |
 | `main = R* $$; R = (R [ab] S . . .)*; S = ([a]* "ab"+ " "*)?` | `a` n times | Degree 3 | Each step of the growth of `R` runs the repetition, and each iteration of it restarts the scan in `S` |
 | `main = S $$; S = &R S "q" / "y"; R = R "q" / S` | `y`, then `q` n times | Degree 2 | In each step of the growth of `S`, the lookahead grows `R` from the growing result of `S` over the rest of the input, and drops it |
@@ -1457,7 +1457,9 @@ the variables bound. The [classification](#classification) reports the
 grammar with `A` and `C` as linear, as the table does, and the two grammars with
 `S` and `R` as unknown, not linear or of degree 2: their cause is a growth
 restarted inside a recursion of rule calls, which the classifier does not
-bound.
+bound. It reports the grammar with `A = (B / "a")* "c"` and `B = "a"* "d"` as of
+degree 3, not 2: its estimate counts the restarts of the repetition in `A`
+inside the restarts of `main`, which the records of that run site remove.
 
 ### Conditions for Linear Cost
 
