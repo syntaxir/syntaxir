@@ -341,6 +341,28 @@ over the Node result of the same Document:
   of the list keeps the element's handle for code that asks for its range, as [Reading Positions in
   Go](#reading-positions-in-go) defines.
 
+Stage 3 settled the names and the placement of the Go views (amended 2026-12-12):
+
+- **Placement.** The views are declared in the parser package, beside `Document`, and not in the types package:
+  `Materialize` converts a `Node` with the converter of the parser package, which the types package cannot import.
+- **Names.** The view of a grammar type `T` is `TView`, with the constructor `NewTView(value.Node)`, which returns the
+  zero view for a `Node` of another type. The library's views are generic: `ListView[V]` for every list, of views,
+  scalars or Nodes alike, `TupleNView[E0, ...]`, `TNodeOfView[V]` for a node of a tuple or a list value, and the views
+  `TNodeView`, `ErrorView`, `MissingView` and `ErrorValueView` of the library's types. One `ListView[V]` serves the
+  lists of scalars too, so no separate scalar list view exists; its elements dispatch on `V` without allocating.
+- **Unnamed join members.** A join member without a type name of its own is read by a method named after its Go form:
+  `TNode`, `AnyNode`, `ListNode`, `TupleNode` or `OtherNode`.
+- **Method names.** A field named like a method that every view has (`IsValid`, `Node`, `Materialize`, `Start`, `End`,
+  `Span`) is read by a method with a `_` suffix. A parser whose values have no ranges has no `Start`, `End` and `Span`
+  on its views, but on those of error and missing values, as its plain values do.
+- **Materializing.** `Materialize` is a method of the views without type parameters; a generic view cannot name the
+  plain type of its elements. `MaterializeValue(view)`, a function of the package, materializes the view of any result,
+  of a list type as well, and replaces `CloneValue`.
+- **Reserved names.** A grammar type `List` or `TNodeOf`, whose view would have the name of a library view, and a type
+  `NewX` beside a type `X`, whose view would have the name of the constructor of `XView`, are rejected by generation
+  with `-types` and `-document`, with a message that names the type, as the names that the types package declares
+  are.
+
 Code written against the plain structs and code written against views do not share one shape. A generated read
 interface that both implement was weighed and is not proposed:
 

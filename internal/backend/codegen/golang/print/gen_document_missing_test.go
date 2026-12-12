@@ -140,11 +140,11 @@ func generatedDocumentInsertionMismatches(t *testing.T, goBin, lib string, cases
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		write(fmt.Sprintf("g%d/parser.go", i), string(code))
-		// A direct typed Document's CloneValue copies the value of each parse, Missing values included.
-		clone := ""
-		if typed && strings.Contains(string(code), "\nfunc CloneValue(") {
-			clone = fmt.Sprintf("\t\t\tif got, want := show(g%d.CloneValue(n), err), show(n, err); got != want {\n"+
-				"\t\t\t\tres.Diffs = append(res.Diffs, fmt.Sprintf(\"%%s, text %%q:\\n clone %%s\\n value %%s\", what, d.Text(), got, want))\n\t\t\t}\n", i)
+		// A typed Document returns a view, which MaterializeValue turns into the value of ParseValue,
+		// Missing values included.
+		value := "n"
+		if typed {
+			value = fmt.Sprintf("g%d.MaterializeValue(n)", i)
 		}
 		fmt.Fprintf(&imports, "\tg%d \"docmissing/g%d\"\n", i, i)
 		fmt.Fprintf(&checks, `	%[1]d: func(v run) (res result) {
@@ -165,10 +165,10 @@ func generatedDocumentInsertionMismatches(t *testing.T, goBin, lib string, cases
 			n, err := d.%[2]s(opts...)
 			res.Units = append(res.Units, units)
 			bn, berr := g%[1]d.%[2]s(d.Text(), append(opts, g%[1]d.WithUnit(u), sxirruntime.WithMissingTokens(v.Limit))...)
-			if got, want := show(n, err), show(bn, berr); got != want {
+			if got, want := show(%[5]s, err), show(bn, berr); got != want {
 				res.Diffs = append(res.Diffs, fmt.Sprintf("%%s, text %%q:\n document     %%s\n from scratch %%s", what, d.Text(), got, want))
 			}
-%[5]s		}
+		}
 		parse("first parse")
 		if %[3]s, err := d.%[2]s(sxirruntime.WithMissingTokens(v.Limit + 1)); %[4]s {
 			res.Diffs = append(res.Diffs, fmt.Sprintf("a parse with the limit %%d was not rejected", v.Limit+1))
@@ -185,7 +185,7 @@ func generatedDocumentInsertionMismatches(t *testing.T, goBin, lib string, cases
 		parse("after the observed parse")
 		return res
 	},
-`, i, parseFunc, rejected[0], rejected[1], clone)
+`, i, parseFunc, rejected[0], rejected[1], value)
 		var prog *engine.Program
 		if units {
 			prog = mustCompile(t, c.Src, check.Options{})

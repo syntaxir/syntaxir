@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/viewcheck"
 )
 
 // TestGeneratedNamedNodeTypes checks the Go types that sxir gen -types gives named node types: a
@@ -336,8 +337,8 @@ func testGeneratedNamedNodeTypesTypedLib(t *testing.T) {
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), typed)
 }
 
-// TestGeneratedNamedNodeTypesDocument checks direct typed Documents of grammars with named node
-// types against the conversion of the Document's nodes, across edits.
+// TestGeneratedNamedNodeTypesDocument checks the views of typed Documents of grammars with named node
+// types against parses from scratch and the conversion of the nodes, across edits.
 func TestGeneratedNamedNodeTypesDocument(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -356,6 +357,7 @@ func TestGeneratedNamedNodeTypesDocument(t *testing.T) {
 		}
 	}
 	write("go.mod", codegentest.GoMod("directtypeddocument"))
+	write("viewcheck/viewcheck.go", viewcheck.Source("viewcheck"))
 	for i, c := range []struct {
 		grammar string
 		inputs  []string
@@ -392,8 +394,8 @@ rule a A = [a-zé] #atomic`, []string{"()abcd", "(()(()))abcd", "((é))éaéa", 
 		if err != nil {
 			t.Fatalf("%s: %v", pkg, err)
 		}
-		if !strings.Contains(string(code), "return rt.TypedDocumentParse(") {
-			t.Fatalf("%s uses conversion instead of direct matching", pkg)
+		if !strings.Contains(string(code), "func MaterializeValue(") {
+			t.Fatalf("%s: the typed Document has no views", pkg)
 		}
 		write(pkg+"/parser.go", string(code))
 		reference, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "reference", Start: "main", Types: true, Document: true, NoOpt: codegentest.ConvertIf(true)})
@@ -401,7 +403,7 @@ rule a A = [a-zé] #atomic`, []string{"()abcd", "(()(()))abcd", "((é))éaéa", 
 			t.Fatal(err)
 		}
 		write(pkg+"/reference/parser.go", string(reference))
-		test := strings.ReplaceAll(codegentest.DirectTypedDocumentTests, "PACKAGE", pkg)
+		test := strings.ReplaceAll(codegentest.TypedDocumentViewTests, "PACKAGE", pkg)
 		test = strings.ReplaceAll(test, "INPUTS", fmt.Sprintf("%#v", c.inputs))
 		write(pkg+"/parser_test.go", test)
 	}
@@ -409,7 +411,7 @@ rule a A = [a-zé] #atomic`, []string{"()abcd", "(()(()))abcd", "((é))éaéa", 
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("direct typed Document: %v\n%s", err, out)
+		t.Fatalf("typed Document views: %v\n%s", err, out)
 	}
 }
 

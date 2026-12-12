@@ -35,8 +35,8 @@ resolved, including the nodes in `[]any` and `[]*valueimpl.Node` fields, while p
 references to the same slice view. Overlapping slice views with different lengths or capacities are copied
 independently; arbitrary mutable action values such as maps remain shared. `ParseStats` counts the rule evaluations (`Evaluated`) and reuses (`Reused`) of the last parse: the memo
 results it reused (`MemoHits`) and the elements of long repetitions it resumed (`ResumedElements`), as the
-engine's `Document` counts them. `ParseValue` keeps a typed memo and repetition records of its own, which it reuses
-and resumes as `Parse` does, so its `Stats` and compute units are those of `Parse`.
+engine's `Document` counts them. `ParseValue` parses as `Parse` does and returns a typed view of the result, so its
+`Stats` and compute units are those of `Parse`.
 
 ## What Is Kept Between Parses
 
@@ -48,27 +48,42 @@ returned earlier carries the new positions in the nodes that the parse reused: t
 to keep a tree as it was. `Edit`
 applies itself at once only to the results at the text it replaced; a later parse moves any other result when it
 looks the result up, so an edit costs time in proportion to those results and to its distance from the previous
-edit, not to the size of the memo. A typed Document keeps its results the same way; since the values of its earlier
-results stay unchanged, it reuses a moved result as a copy of its value with the positions moved, which preserves the
-values the copy shares within it. The generated batch functions remain available. `-document` can be combined with `-types`: eligible
-grammars use direct typed matching with a private memo and fresh invocation arenas. A typed result is
-read-only and shared, as Node values are: later parses reuse the values of earlier results, so a result can share
-values with the Document and with other results. Modifying a result can change what later parses return, including
-through a `node[_]` field. Call `CloneValue(value)` to get a copy that shares nothing with the Document or with other
-results; the copy can be modified freely, and aliases within it are preserved. Every returned slice has capacity equal
-to its length, so appending to one result cannot write into another. Other grammars use the existing Node Document and
-convert its final result on each call; generic `Node` members may share the mutable Document graph, so call
-`Node.Clone` when a detached tree is needed. The conversion fallback applies to `any` and node results, struct fields
-requiring SyntaxIR nodes, or actions and predicates that read struct fields.
+edit, not to the size of the memo. The generated batch functions remain available.
+
+## Typed Views
+
+`-document` can be combined with `-types`: `Document.ParseValue` parses as `Parse` does and returns a typed view of
+the result, which reads the typed values from its nodes when you call its methods, so an edit costs what the Node
+parse costs, however large the result is. With the Minilang example grammar (`examples/minilang`):
+
+```go
+d, err := p.NewDocument(text)
+if err != nil {
+	return err
+}
+prog, err := d.ParseValue() // a ProgramView
+for _, stmt := range prog.Body().All() { // StmtView, the view of a union
+	if let, ok := stmt.Let(); ok {
+		fmt.Println(let.Name().Value(), let.Start()) // each value read as it is called
+	}
+}
+plain := p.MaterializeValue(prog) // a *types.Program, as p.ParseValue(text) returns it
+```
+
+A struct `T` has the view `TView` with a method per field; a list is a `ListView[V]` (`Len`, `At`, `All`), a union a
+view with a method per member that returns the member's view and whether the value is that member, and a value of Go
+type `any` the `Node` itself. A view reads the values and the positions of the result it came from, whatever edits
+and parses come after it, and reading it allocates nothing. `MaterializeValue`, and `Materialize` on the view of a
+struct, a named node or a union, return the plain typed values, a new copy on each call that you can modify freely;
+use them where code needs the plain types. The full rules are in [Typed Views](../../spec/runtime/generated-parsers.md#typed-views).
 
 ## Diagnostics, Limits and Combinations
 
 Both `Document.Parse` and `Document.ParseValue` return owned syntax diagnostics: recovered `SyntaxError` values and
 their `Expected` and `Messages` slices are copied; ordinary failures are freshly constructed. Mutating a returned
-error cannot affect memoized errors or a later parse. Parsing, diagnostic copying and typed publication share one
-budget; interruption returns the result type's zero value and clears reusable state as needed for a retry.
-Engine-only Document controls such as `EditBatch` are not generated. See the [direct typed measurements](../design/records/044-generated-incremental-and-stream-parsers.md#local-measurements-for-direct-typed-document-matching)
-and the [conversion fallback measurements](../design/records/044-generated-incremental-and-stream-parsers.md#local-measurements-for-typed-go-document-conversion).
+error cannot affect memoized errors or a later parse. Parsing and diagnostic copying share one budget; interruption
+returns the result type's zero value (the zero view for `ParseValue`) and clears reusable state as needed for a retry.
+Engine-only Document controls such as `EditBatch` are not generated.
 
 ## TypeScript Documents
 

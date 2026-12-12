@@ -106,7 +106,7 @@ func (g *Generator) resultType(d *flatRule) string {
 // call the method also counts the unit of the call (callUnit): a call site calls it directly, without
 // the call protocol.
 func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
-	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument)
+	observeBody := g.Observability && g.typed() && !g.Plain(r)
 	if g.Observability && !observeBody {
 		name = g.tracePlainWrapper(r, name, g.resultType(d))
 	}

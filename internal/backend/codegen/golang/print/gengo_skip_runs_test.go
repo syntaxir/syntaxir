@@ -119,7 +119,8 @@ func generatedDocumentEdits(t *testing.T, goBin string, grammars []struct{ Name,
 			if s := differ("Parse", d.Text(), n, err, bn, berr); s != "" {
 				return s
 			}
-			v, err := d.ParseValue()
+			view, err := d.ParseValue()
+			v := g%[3]d.MaterializeValue(view)
 			bv, berr := g%[3]d.ParseValue(d.Text())
 			if s := differ("ParseValue", d.Text(), v, err, bv, berr); s != "" {
 				return s

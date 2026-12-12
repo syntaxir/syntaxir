@@ -285,8 +285,8 @@ func testFlowTypedObservable(t *testing.T) {
 }
 
 // TestFlowTypedDocument builds typed Document parsers with the default printing rules from Flow IR
-// and checks them as TestGenerateDirectTypedDocument does.
+// and checks their views as TestGenerateTypedDocumentViews does.
 func TestFlowTypedDocument(t *testing.T) {
 	t.Parallel()
-	codegentest.DirectTypedDocument(t, common.GenOptions{})
+	codegentest.TypedDocumentViews(t, common.GenOptions{})
 }

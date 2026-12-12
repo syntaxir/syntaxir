@@ -380,9 +380,9 @@ API.
   last parse: the reused memo results (`MemoHits`) and the elements of repetitions
   that it resumed (`ResumedElements`). `Parse` reuses and resumes them by the rules of
   the engine's [Reuse Model](documents.md#reuse-model), so its `Stats` equal the
-  engine's after the same grammar, text and edits. `ParseValue` keeps its own typed
-  memo and repetition records, which it reuses and resumes by the same rules, so the
-  `Stats` and the compute units after it are those after `Parse`. `Evaluated` counts the
+  engine's after the same grammar, text and edits. `ParseValue` parses as `Parse` does
+  and returns the typed view of the result, so the `Stats` and the compute units after
+  it are those after `Parse`. `Evaluated` counts the
   bodies that the parse ran: a skip that makes the events of an evaluation without running it
   ([Evaluations of Rules](parsing.md#evaluations-of-rules)) counts its compute units and no
   evaluation, so a parse that observes or keeps every call can count more evaluations than one
@@ -391,17 +391,39 @@ API.
   discards memo history so that a later call can retry.
 - A `Document` is for one goroutine. A returned tree can share nodes with later
   parses; `Node.Clone` makes a detached copy that preserves cycles and repeated
-  references. With `-types`, `ParseValue` returns read-only values that share storage
-  with the document and with earlier results. Caller mutation can therefore change
-  what later results contain, as with `Node` values. `CloneValue(value)` returns an
-  independent copy that shares nothing with the document or other results, and
-  preserves aliases within the copy. Every slice in a returned value has capacity
-  equal to its length, so `append` on a result cannot write into another result.
+  references. With `-types`, `ParseValue` returns a typed view of the result (see
+  [Typed Views](#typed-views)).
 - The returned `SyntaxError` values and their `Expected` and `Messages` slices are
-  owned by the caller. Parsing, diagnostic copying and typed publication share one
-  budget.
+  owned by the caller. Parsing and diagnostic copying share one budget.
 - It supports a subset of the engine's [Incremental Documents](documents.md): there
   is no `EditBatch`, no `Version`, no snapshots and no change notifications.
+
+#### Typed Views
+
+A Go `Document.ParseValue` returns the typed view of the result of `Parse` in place of plain typed values. A view
+is a comparable value that holds one `Node` of that result and reads the typed value of its type from it, by the
+mapping that converts a `Node` result to typed values outside a Document:
+
+- A view reads the values and the positions of the result it was taken from, whatever edits and parses come after
+  it. Reading polls no control, counts no compute unit and allocates nothing but what a method returns.
+- The view of a struct `T` is `TView`, with a method per field, named as the Go field of `T`, that returns the view
+  of the field, an `int`, `string` or `bool` field as the Go value and an optional one as the value and whether it
+  is present. A field named like a method of every view (`IsValid`, `Node`, `Materialize`, `Start`, `End`, `Span`)
+  has its method named with a `_` suffix. A named node type `T` is `TView`, whose `Value` returns the view of its
+  value; a union `T` is `TView`, with a method per member that returns the member's view and whether the value is
+  that member.
+- The library's views are `ListView[V]` (`Len`, `At`, `All`), `TupleNView[E0, ...]` (`E0`, ...), `TNodeView`
+  (`node[string]`), `TNodeOfView[V]` (a node of a tuple or a list value), `ErrorView` and, in a grammar with
+  `#missing`, `MissingView` and `ErrorValueView`. A value of Go type `any`, a node of an unknown value and an optional
+  scalar inside a list or a tuple are read as the `Node` itself.
+- The zero view stands where the plain value is nil; `IsValid` reports whether a view refers to a value, `Node`
+  returns its `Node`, and the views of one stored value at one position are equal. Every view type `XView` has a
+  constructor `NewXView(Node)`, which returns the zero view for a `Node` of another type.
+- `Materialize` on a view without type parameters, and `MaterializeValue` on the view of a result, return the plain
+  typed value of that subtree: the value that `ParseValue` outside a Document returns for the same text, with its
+  aliases. Each call returns a new value that shares nothing with the Document, the views or other calls.
+- A grammar type named `List` or `TNodeOf`, or a type `NewX` beside a type `X`, would give a view the name of a view
+  type or a constructor of the package; generation with `-types` and `-document` rejects it.
 
 With `-document`, the TypeScript `parser.ts` gains
 `createDocument(input: string | Uint8Array, options?)`, which returns `{ document, error }`, and a `Document`

@@ -73,9 +73,8 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 }
 
 // typedEntries decides the typed entry points of a parser starting at rule start (see typedGo) and
-// records them in g: the typed rules they enter (typedRoots, typedEntry), whether the Document parses
-// typed values directly (directTypedDocument) and whether an entry point converts Nodes
-// (convertsNodes). The entry points of a rule run the typed library if every value of the rule has a
+// records them in g: the typed rules they enter (typedRoots, typedEntry) and whether an entry point
+// converts Nodes (convertsNodes), as Materialize on the views of a Document does. The entry points of a rule run the typed library if every value of the rule has a
 // Go type of its own (TypedGen.libOK) and direct allows it, which is asked once per such rule.
 func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) bool) (typedEntries, error) {
 	t, err := g.newTypedGen()
@@ -108,8 +107,8 @@ func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) b
 	} else {
 		e.needNodes = true
 	}
-	if g.Document && !e.direct {
-		// A Document reuses Node results and converts the finalized one.
+	if g.Document {
+		// A Document returns typed views over its Node results, which Materialize converts.
 		e.needNodes = true
 	}
 	if g.streamStart != nil {
@@ -125,10 +124,6 @@ func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) b
 			e.needNodes = true
 		}
 	}
-	if g.Document && e.direct {
-		enter(start)
-	}
-	g.directTypedDocument = g.Document && e.direct
 	g.convertsNodes = e.needNodes
 	for _, r := range e.roots {
 		g.typedRoots = append(g.typedRoots, ruleKey{Table: "trules", ID: r.ID, Wrapper: true})
@@ -222,26 +217,6 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 
 `, f.name, f.params, t.goType(st), t.goType(st), newConv, returnResult, start.ID, f.source)
 		}
-	}
-	if g.Document && !g.directTypedDocument {
-		// A Document reuses Node results. Convert only the finalized result, with
-		// the same invocation controller and cleanup boundary as its Node parse.
-		result := t.conv(st, "n")
-		newConv := ""
-		if strings.Contains(result, "a.") {
-			newConv = "\t\ta := &astConv{control: c}\n"
-		}
-		returnResult := "\t\treturn " + result + "\n"
-		fmt.Fprintf(&entries, `// ParseValue converts the current Document result to typed values. Typed values
-// belong to this call; CST Node members may still share the Document's Node graph.
-func (d *Document) ParseValue(opts ...ParseOption) (%s, error) {
-%s o, err := d.doc.ResolveParseOptions(opts)
- if err != nil { var zero %s; return zero, err }
- return DocumentParseConverted(d.doc.State, o, func(n *StoredNode, c *BudgetControl, parseErr error) %s {
-%s%s })
-}
-
-`, t.goType(st), generatedDocumentParseGuard(t.goType(st)), t.goType(st), t.goType(st), newConv, returnResult)
 	}
 	if r := g.streamStart; r != nil {
 		// Elements are converted from the committed nodes that ParseStream
@@ -379,9 +354,6 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 			units = append(units, shakeUnit{"astSlice", astListSlabHelper})
 		}
 	}
-	if g.directTypedDocument {
-		_ = t.dconv(st, "v", "a")
-	}
 	if e.needTyped {
 		// Emit the typed table if any public entry point can use it.
 		g.Table = "trules"
@@ -410,36 +382,46 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 		g.Table, g.typedTable = "rules", true
 		t.typedLib(&b)
 	}
-	if e.needNodes {
-		t.converters(&b)
-	}
-	if g.directTypedDocument {
-		publication := t.documentClone(&b, st)
-		t.documentMove(&b)
-		result := t.dconv(st, "v", "a")
-		fmt.Fprintf(&entries, `// ParseValue directly parses the Document and returns typed values. The values are shared with the
-// Document and with earlier results, so a caller that modifies one may change later results, as with
-// Node values. CloneValue returns an independent copy.
-func (d *Document) ParseValue(opts ...ParseOption) (%s, error) {
-%s o, err := d.doc.ResolveParseOptions(opts)
- if err != nil { var zero %s; return zero, err }
- a := &tslabs{}
- return TypedDocumentParse(d.doc, trules[%d], o, a, &a.move, func(v any) %s {
-  a.result = true
-  return %s
- })
+	if g.Document {
+		// Document.ParseValue returns the view of the root over the result of Document.Parse
+		// (typed_views.go).
+		if err := t.checkViewNames(); err != nil {
+			return typedOutput{}, err
+		}
+		rootType, rootView := t.views(&b, st)
+		fmt.Fprintf(&entries, `// ParseValue parses the Document like Parse and returns the typed view of the result: a read-only
+// view over the Node that Parse returns, which reads the values and the positions of that result. It
+// counts the units and the statistics of Parse. MaterializeValue returns the plain typed value.
+func (d *Document) ParseValue(opts ...ParseOption) (%[1]s, error) {
+	n, err := d.Parse(opts...)
+	return %[2]s, err
 }
 
-// CloneValue returns a copy of a value that ParseValue returned. The copy shares nothing with the
-// Document or with other results, so the caller may modify it; aliases within value are preserved.
-func CloneValue(value %s) %s {
- c := &typedDocumentClone{}
- out := %s
- c.Finish()
- c.Release()
- return out
-}
-`, t.goType(st), generatedDocumentParseGuard(t.goType(st)), t.goType(st), start.ID, t.goType(st), result, t.goType(st), t.goType(st), publication)
+`, rootType, rootView)
+		// MaterializeValue converts the Node of the root view, which every root view but a scalar, a
+		// Unit and a Node has; those are their own plain values or hold the Node itself.
+		g := t.goType(st)
+		var body string
+		switch rootType {
+		case "int", "string", "bool", "Unit":
+			body = "\treturn v\n"
+		default:
+			node := "v.Node()"
+			if rootType == viewNode {
+				node = "v"
+			}
+			body = fmt.Sprintf("\tn := %s\n\tif !n.IsValid() {\n\t\tvar zero %s\n\t\treturn zero\n\t}\n\ta := &astConv{}\n\treturn %s\n", node, g, t.conv(st, "ViewSlot(n)"))
+		}
+		fmt.Fprintf(&entries, `// MaterializeValue returns the plain typed value of the view v of a Document's result, the value
+// that ParseValue outside a Document returns for the same text. The value shares nothing with the
+// Document.
+func MaterializeValue(v %s) %s {
+%s}
+
+`, rootType, g, body)
+	}
+	if e.needNodes {
+		t.converters(&b)
 	}
 	if len(t.NodeTypes) > 0 {
 		// Registered by tinit when the typed library is used; the value helpers compare with it.
@@ -508,10 +490,9 @@ type TypedGen struct {
 	common.ValueResolver
 	tupleSizes map[int]bool // the sizes of the tuple types used
 	unitUsed   bool
-	// nhelpers, dhelpers and chelpers are the helpers converting value-model values from nodes,
-	// from values of the typed library, and cloning them for Documents; bhelpers convert them back
-	// into values of the typed library (back).
-	nhelpers, dhelpers, chelpers, mhelpers, bhelpers vhelpers
+	// nhelpers and dhelpers are the helpers converting value-model values from nodes and from
+	// values of the typed library; bhelpers convert them back into values of the typed library (back).
+	nhelpers, dhelpers, bhelpers vhelpers
 	// direct is set when the typed library builds the values (ParseValue does not convert nodes); reads holds the
 	// names of the fields that an action or a predicate reads. A struct of a direct parser keeps the ranges of
 	// the lists and tuples that it holds in a field that is read (rangeKind), and rfuncs names the functions
@@ -1845,9 +1826,6 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	if len(t.stacks) > 0 {
 		b.WriteString("\ttstacks\n\t// kept is the holder in which the pooled parser keeps the scratch stacks.\n\tkept *tstacks\n")
 	}
-	if t.G.directTypedDocument {
-		b.WriteString("\t// move copies the struct values that edits moved in a typed Document parse.\n\tmove typedDocumentMove\n")
-	}
 	b.WriteString("}\n\n")
 	t.stacksDecl(b)
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
@@ -1880,9 +1858,6 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		if t.stacks[l.name] {
 			chunks = append(chunks, "a."+l.name+"Stack.MemoryBytes()")
 		}
-	}
-	if t.G.directTypedDocument {
-		chunks = append(chunks, "a.move.MemoryBytes()")
 	}
 	b.WriteString("// MemoryBytes returns the bytes of the typed values allocated from the chunks.\nfunc (a *tslabs) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n\n")
 }

@@ -25,8 +25,8 @@ func TestGenerateTypedDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(code), "func (d *Document) ParseValue(") || !strings.Contains(string(code), "TParse(trules") {
-		t.Fatal("typed Document conversion or existing direct batch path missing")
+	if !strings.Contains(string(code), "func (d *Document) ParseValue(") || !strings.Contains(string(code), "func MaterializeValue(") || !strings.Contains(string(code), "TParse(trules") {
+		t.Fatal("typed Document views or existing direct batch path missing")
 	}
 	dir := t.TempDir()
 	for name, source := range map[string]string{
@@ -47,16 +47,18 @@ func TestTypedDocumentResultAndOwnership(t *testing.T) {
   if err != nil || calls != 1 { t.Fatalf("construction: %v, calls %d", err, calls) }
   old, err := d.ParseValue()
   fresh, freshErr := ParseValue("é", WithUnit(unit))
-  if err != nil || freshErr != nil || !reflect.DeepEqual(old, fresh) { t.Fatalf("initial: %v / %v", err, freshErr) }
-  if old.First == nil || len(old.Items) != 2 || old.First != old.Items[0] || old.First != old.Items[1] { t.Fatal("typed aliases were lost") }
-  if len(old.Optional) != 4 || old.Optional[0] != nil || old.Optional[1] != old.First || old.Optional[2] != nil || old.Optional[3] != old.First { t.Fatal("optional aliases changed") }
+  if err != nil || freshErr != nil || !reflect.DeepEqual(MaterializeValue(old), fresh) { t.Fatalf("initial: %v / %v", err, freshErr) }
+  if !old.First().IsValid() || old.Items().Len() != 2 || old.First() != old.Items().At(0) || old.First() != old.Items().At(1) { t.Fatal("the views of one value differ") }
+  m := MaterializeValue(old)
+  if m.First == nil || len(m.Items) != 2 || m.First != m.Items[0] || m.First != m.Items[1] { t.Fatal("typed aliases were lost") }
+  if len(m.Optional) != 4 || m.Optional[0] != nil || m.Optional[1] != m.First || m.Optional[2] != nil || m.Optional[3] != m.First { t.Fatal("optional aliases changed") }
   end := 1
   if unit == Bytes { end = 2 }
   if err := d.Edit(0, end, "b"); err != nil { t.Fatal(err) }
   next, err := d.ParseValue()
   fresh, freshErr = ParseValue("b", WithUnit(unit))
-  if err != nil || freshErr != nil || !reflect.DeepEqual(next, fresh) { t.Fatalf("edited: %v / %v", err, freshErr) }
-  if old.First.Text != "é" || old.Items[0] != old.First || next.First.Text != "b" { t.Fatal("later edit changed a retained typed value") }
+  if err != nil || freshErr != nil || !reflect.DeepEqual(MaterializeValue(next), fresh) { t.Fatalf("edited: %v / %v", err, freshErr) }
+  if old.First().Text() != "é" || old.Items().At(0) != old.First() || next.First().Text() != "b" || m.First.Text != "é" { t.Fatal("later edit changed a retained typed value") }
   if calls != 1 { t.Fatalf("constructor option re-evaluated: %d", calls) }
   invocationCalls := 0
   _, err = d.ParseValue(func(o *sxirruntime.ParseOptions) { invocationCalls++; o.Unit = unit })
@@ -64,20 +66,20 @@ func TestTypedDocumentResultAndOwnership(t *testing.T) {
   if _, err := d.ParseValue(WithUnit(PositionUnit(1-int(unit)))); err == nil { t.Fatal("unit change accepted") }
   if _, err := d.ParseValue(WithLimits(Limits{Depth: Unlimited})); err == nil { t.Fatal("unlimited depth accepted") }
   cancelled, cancel := context.WithCancel(context.Background()); cancel()
-  if v, err := d.ParseValue(WithContext(cancelled)); v != nil || !errors.Is(err, context.Canceled) { t.Fatalf("cancellation: %v %v", v, err) }
-  if v, err := d.ParseValue(); v == nil || err != nil { t.Fatalf("retry: %v", err) }
+  if v, err := d.ParseValue(WithContext(cancelled)); v.IsValid() || !errors.Is(err, context.Canceled) { t.Fatalf("cancellation: %v %v", v, err) }
+  if v, err := d.ParseValue(); !v.IsValid() || err != nil { t.Fatalf("retry: %v", err) }
  }
 }
 
-func TestTypedDocumentConversionBudget(t *testing.T) {
+func TestTypedDocumentViewBudget(t *testing.T) {
  d, err := NewDocument("é")
  if err != nil { t.Fatal(err) }
  // The Node parse can reuse its result; the parse of ParseValue still counts its units against the
- // invocation's limit (converting the result charges nothing), and an interrupted ParseValue
- // returns no value.
+ // invocation's limit (the view of the result charges nothing), and an interrupted ParseValue
+ // returns the zero view.
  if _, err := d.Parse(); err != nil { t.Fatal(err) }
- if v, err := d.ParseValue(WithLimits(Limits{Compute: 1})); v != nil || !errors.Is(err, ErrLimit) { t.Fatalf("parse budget: %v %v", v, err) }
- if v, err := d.ParseValue(); v == nil || v.First == nil || err != nil { t.Fatalf("retry after interruption: %v", err) }
+ if v, err := d.ParseValue(WithLimits(Limits{Compute: 1})); v.IsValid() || !errors.Is(err, ErrLimit) { t.Fatalf("parse budget: %v %v", v, err) }
+ if v, err := d.ParseValue(); !v.IsValid() || !v.First().IsValid() || err != nil { t.Fatalf("retry after interruption: %v", err) }
 }
 `,
 	} {
@@ -131,24 +133,25 @@ func TestNilAndRecovery(t *testing.T) {
  for _, unit := range []optional.PositionUnit{optional.CodePoints, optional.Bytes} {
   d, err := optional.NewDocument("", optional.WithUnit(unit))
   if err != nil { t.Fatal(err) }
-  if value, err := d.ParseValue(); value != nil || err != nil { t.Fatalf("nil success: %v %v", value, err) }
+  if value, err := d.ParseValue(); value.IsValid() || optional.MaterializeValue(value) != nil || err != nil { t.Fatalf("nil success: %v %v", value, err) }
   if err := d.Edit(0, 0, "é"); err != nil { t.Fatal(err) }
   got, gotErr := d.ParseValue()
   want, wantErr := optional.ParseValue("é", optional.WithUnit(unit))
-  if gotErr != nil || wantErr != nil || !reflect.DeepEqual(got, want) { t.Fatalf("edited optional: %v / %v", gotErr, wantErr) }
+  if gotErr != nil || wantErr != nil || !reflect.DeepEqual(optional.MaterializeValue(got), want) { t.Fatalf("edited optional: %v / %v", gotErr, wantErr) }
  }
  for _, unit := range []recovery.PositionUnit{recovery.CodePoints, recovery.Bytes} {
   d, err := recovery.NewDocument("?", recovery.WithUnit(unit))
   if err != nil { t.Fatal(err) }
-  got, gotErr := d.ParseValue()
+  view, gotErr := d.ParseValue()
+  got := recovery.MaterializeValue(view)
   want, wantErr := recovery.ParseValue("?", recovery.WithUnit(unit))
   if _, ok := gotErr.(recovery.SyntaxErrors); !ok || !reflect.DeepEqual(got, want) || got == nil || !isRecoveryError(got.T) || gotErr.Error() != wantErr.Error() {
    t.Fatalf("recovered result: %#v / %#v, %v / %v", got, want, gotErr, wantErr)
   }
   if err := d.Edit(0, 1, "é"); err != nil { t.Fatal(err) }
-  got, gotErr = d.ParseValue()
+  view, gotErr = d.ParseValue()
   want, wantErr = recovery.ParseValue("é", recovery.WithUnit(unit))
-  if gotErr != nil || wantErr != nil || !reflect.DeepEqual(got, want) { t.Fatalf("recovered retry: %v / %v", gotErr, wantErr) }
+  if gotErr != nil || wantErr != nil || !reflect.DeepEqual(recovery.MaterializeValue(view), want) { t.Fatalf("recovered retry: %v / %v", gotErr, wantErr) }
  }
 }
 
@@ -165,7 +168,7 @@ func TestNilAndRecovery(t *testing.T) {
 }
 
 // A union with an open member, such as node, has a Go interface of its own that the open
-// values implement; a Document clones them through that interface.
+// values implement; the view of a Document's result reads and materializes them.
 func TestGenerateTypedDocumentOpenUnion(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGenerateTypedDocumentOpenUnion)
@@ -205,9 +208,11 @@ func TestOpenUnion(t *testing.T) {
  if err != nil { t.Fatal(err) }
  for _, edit := range []struct{ start, end int; text string }{{0, 0, ""}, {1, 1, "s"}, {6, 6, "cd"}, {0, 1, "cd"}} {
   if err := d.Edit(edit.start, edit.end, edit.text); err != nil { t.Fatal(err) }
-  got, gotErr := d.ParseValue()
+  view, gotErr := d.ParseValue()
+  got := MaterializeValue(view)
   want, wantErr := ParseValue(d.Text())
   if gotErr != nil || wantErr != nil || !reflect.DeepEqual(got, want) { t.Fatalf("%q: %#v / %#v, %v / %v", d.Text(), got, want, gotErr, wantErr) }
+  if view.M().Len() != len(want.M) || view.F().Len() != len(want.F) { t.Fatalf("%q: list views of %d and %d elements", d.Text(), view.M().Len(), view.F().Len()) }
   for _, v := range append(append([]any{}, anys(got.M)...), anysF(got.F)...) {
    if v == nil { t.Fatalf("%q: a nil element", d.Text()) }
   }
@@ -238,22 +243,29 @@ func testGenerateTypedDocumentNameCollisions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a standalone generated parser")
 	}
+	// A type NewDocument beside Document would have the view NewDocumentView, the constructor of
+	// the view of Document, so the two live in grammars of their own.
 	g, err := parseTest(`type Document = { Text string }
-type NewDocument = { Text string }
 type ParseStats = { Text string }
 rule main Document = t:("a") #atomic => Document{Text: text($t)}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	codegentest.GeneratePackageIn(t, dir, "typedcollision", "fixture", g, common.GenOptions{Start: "main", Types: true, Document: true})
-	typesSource, err := os.ReadFile(filepath.Join(dir, "fixture", "types", "types.go"))
+	g2, err := parseTest(`type NewDocument = { Text string }
+rule main NewDocument = t:("a") #atomic => NewDocument{Text: text($t)}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"Document", "NewDocument", "ParseStats"} {
-		if !strings.Contains(string(typesSource), "type "+name+" struct") {
-			t.Fatalf("generated type %s is not declared under its name", name)
+	dir := t.TempDir()
+	codegentest.GeneratePackageIn(t, dir, "typedcollision", "fixture", g, common.GenOptions{Start: "main", Types: true, Document: true})
+	codegentest.GeneratePackageIn(t, dir, "typedcollision", "fixture2", g2, common.GenOptions{Start: "main", Types: true, Document: true})
+	for _, c := range []struct{ pkg, name string }{{"fixture", "Document"}, {"fixture2", "NewDocument"}, {"fixture", "ParseStats"}} {
+		typesSource, err := os.ReadFile(filepath.Join(dir, c.pkg, "types", "types.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(typesSource), "type "+c.name+" struct") {
+			t.Fatalf("generated type %s is not declared under its name", c.name)
 		}
 	}
 	for name, source := range map[string]string{
@@ -264,11 +276,23 @@ func TestCollision(t *testing.T) {
  d, err := NewDocument("a")
  if err != nil { t.Fatal(err) }
  got, err := d.ParseValue()
- var typed *types.Document = got
- if err != nil || typed.Text != "a" { t.Fatal(got, err) }
- var _ *types.NewDocument
+ var view DocumentView = got
+ var typed *types.Document = MaterializeValue(got)
+ if err != nil || typed.Text != "a" || view.Text() != "a" { t.Fatal(got, err) }
  var _ *types.ParseStats
+ var _ ParseStatsView
  var _ *Document = d
+}
+`,
+		"fixture2/parser_test.go": `package fixture2
+import ("testing"; "typedcollision/fixture2/types")
+func TestCollision(t *testing.T) {
+ d, err := NewDocument("a")
+ if err != nil { t.Fatal(err) }
+ got, err := d.ParseValue()
+ var view NewDocumentView = got
+ var typed *types.NewDocument = view.Materialize()
+ if err != nil || typed.Text != "a" || NewNewDocumentView(got.Node()) != got { t.Fatal(got, err) }
 }
 `,
 	} {

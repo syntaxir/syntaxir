@@ -86,9 +86,10 @@ func TestFieldNamesDocument(t *testing.T){
  if err!=nil{t.Fatal(err)}
  v,err:=d.ParseValue()
  if err!=nil{t.Fatal(err)}
- if p:=v;p.TName_!="n"||p.TSetSpan_!="ss"{t.Fatalf("fields %+v",p)}
+ if p:=v;p.TName_()!="n"||p.TSetSpan_()!="ss"{t.Fatalf("fields %+v",MaterializeValue(p))}
+ if p:=MaterializeValue(v);p.TName_!="n"||p.TSetSpan_!="ss"{t.Fatalf("fields %+v",p)}
  if err:=d.Edit(0,1,"a");err!=nil{t.Fatal(err)}
  v,err=d.ParseValue()
- if err!=nil||v.TKids_!="k"{t.Fatalf("after edit: %v %v",v,err)}
+ if err!=nil||v.TKids_()!="k"{t.Fatalf("after edit: %v %v",v,err)}
 }
 `

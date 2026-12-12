@@ -10,11 +10,14 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	"syntaxir.dev/sxir/internal/testing/viewcheck"
 )
 
-// DirectTypedDocument builds typed Document parsers generated with the options extra, which
-// may set private generator options, and checks them against parsers that convert Node values.
-func DirectTypedDocument(t *testing.T, extra common.GenOptions) {
+// TypedDocumentViews builds typed Document parsers generated with the options extra, which may set
+// private generator options, and checks the views that their Documents return against parses from
+// scratch (viewcheck), MaterializeValue against those values and against parsers that convert Node
+// values, after seeded random edits, and the controls of Document.ParseValue.
+func TypedDocumentViews(t *testing.T, extra common.GenOptions) {
 	NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds standalone generated parsers")
@@ -31,6 +34,7 @@ func DirectTypedDocument(t *testing.T, extra common.GenOptions) {
 		}
 	}
 	write("go.mod", GoMod("directtypeddocument"))
+	write("viewcheck/viewcheck.go", viewcheck.Source("viewcheck"))
 	for i, c := range []struct {
 		grammar string
 		inputs  []string
@@ -86,19 +90,16 @@ rule main Text = v1:[aé😀]* #atomic => Text{S: text($v1)}`, []string{"", "aé
 		if err != nil {
 			t.Fatalf("%s: %v", pkg, err)
 		}
-		if !strings.Contains(string(code), "return rt.TypedDocumentParse(") {
-			t.Fatalf("%s uses conversion instead of direct matching", pkg)
+		if !strings.Contains(string(code), "func MaterializeValue(") {
+			t.Fatalf("%s: the typed Document has no views", pkg)
 		}
 		write(pkg+"/parser.go", string(code))
 		reference, err := GenerateCode(t, g, common.GenOptions{Package: "reference", Start: "main", Types: true, Document: true, NoOpt: ConvertIf(true)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(reference), "return rt.TypedDocumentParse(") {
-			t.Fatal("reference contains direct matching")
-		}
 		write(pkg+"/reference/parser.go", string(reference))
-		test := strings.ReplaceAll(DirectTypedDocumentTests, "PACKAGE", pkg)
+		test := strings.ReplaceAll(TypedDocumentViewTests, "PACKAGE", pkg)
 		test = strings.ReplaceAll(test, "INPUTS", fmt.Sprintf("%#v", c.inputs))
 		write(pkg+"/parser_test.go", test)
 	}
@@ -110,9 +111,9 @@ rule main Text = v1:[aé😀]* #atomic => Text{S: text($v1)}`, []string{"", "aé
 	}
 }
 
-const DirectTypedDocumentTests = `package PACKAGE
+// TypedDocumentViewTests is the test file of each package that TypedDocumentViews builds.
+const TypedDocumentViewTests = `package PACKAGE
 import (
-	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
  "context"
  "encoding/json"
  "errors"
@@ -122,29 +123,42 @@ import (
  "testing"
  "unicode/utf8"
  reference "directtypeddocument/PACKAGE/reference"
+ "directtypeddocument/viewcheck"
 )
 var inputs=INPUTS
 func jsonValue(t *testing.T,v any)string {t.Helper();b,err:=json.Marshal(v);if err!=nil{t.Fatal(err)};return string(b)}
 func errorValue(err error)string {if err==nil{return ""};return err.Error()}
-func assertDirect(t *testing.T,d *Document,unit PositionUnit){
+// result is a view that a Document returned and the value of a parse of its text from scratch.
+type result struct{text string;view any;want any}
+// assertView parses the Document and compares the view with a parse from scratch, MaterializeValue
+// with that value and with the value of the parser that converts Node values.
+func assertView(t *testing.T,d *Document,unit PositionUnit)result{
  t.Helper()
  got,gotErr:=d.ParseValue()
  want,wantErr:=ParseValue(d.Text(),WithUnit(unit))
- if !reflect.DeepEqual(got,want)||!reflect.DeepEqual(gotErr,wantErr){t.Fatalf("unit %v input %q: Document %#v / %#v; batch %#v / %#v",unit,d.Text(),got,gotErr,want,wantErr)}
+ if !reflect.DeepEqual(gotErr,wantErr){t.Fatalf("unit %v input %q: Document error %#v; batch %#v",unit,d.Text(),gotErr,wantErr)}
+ if err:=viewcheck.Check(got,want);err!=nil{t.Fatalf("unit %v input %q: %v",unit,d.Text(),err)}
+ m:=MaterializeValue(got)
+ if !reflect.DeepEqual(m,want){t.Fatalf("unit %v input %q: MaterializeValue %#v; batch %#v",unit,d.Text(),m,want)}
  ref,refErr:=reference.ParseValue(d.Text(),reference.WithUnit(reference.PositionUnit(unit)))
- if jsonValue(t,got)!=jsonValue(t,ref)||errorValue(gotErr)!=errorValue(refErr){t.Fatalf("unit %v input %q differs from conversion: %s / %s; %v / %v",unit,d.Text(),jsonValue(t,got),jsonValue(t,ref),gotErr,refErr)}
- if _,ok:=d.doc.State.X_typedMemo.(*sxirrt.X_typedDocumentState);!ok{t.Fatal("direct typed cache not retained")}
+ if jsonValue(t,m)!=jsonValue(t,ref)||errorValue(gotErr)!=errorValue(refErr){t.Fatalf("unit %v input %q differs from conversion: %s / %s; %v / %v",unit,d.Text(),jsonValue(t,m),jsonValue(t,ref),gotErr,refErr)}
+ return result{d.Text(),got,want}
+}
+// recheck compares the views of earlier results with their values, which later edits and parses
+// do not change.
+func recheck(t *testing.T,earlier []result){
+ t.Helper()
+ for i,r:=range earlier{if err:=viewcheck.Check(r.view,r.want);err!=nil{t.Fatalf("earlier result %d of %q: %v",i,r.text,err)}}
 }
 func TestEditsAndReuse(t *testing.T){
  for _,unit:=range []PositionUnit{CodePoints,Bytes}{
   for _,input:=range inputs{
    d,err:=NewDocument(input,WithUnit(unit));if err!=nil{t.Fatal(err)}
-   assertDirect(t,d,unit)
-   assertDirect(t,d,unit)
+   earlier:=[]result{assertView(t,d,unit)}
+   earlier=append(earlier,assertView(t,d,unit))
    if d.Stats().Reused==0{t.Fatal("warm parse did not reuse root")}
-   // Node and typed memo tables may coexist but must not share mutable values.
    _,_=d.Parse()
-   assertDirect(t,d,unit)
+   earlier=append(earlier,assertView(t,d,unit))
    rng:=rand.New(rand.NewSource(901))
    for i:=0;i<35;i++{
     boundaries:=[]int{0};for off:=range d.Text(){if off>0{boundaries=append(boundaries,off)}};if len(d.Text())>0{boundaries=append(boundaries,len(d.Text()))}
@@ -153,7 +167,8 @@ func TestEditsAndReuse(t *testing.T){
     if unit==CodePoints{start=utf8.RuneCountInString(d.Text()[:start]);end=utf8.RuneCountInString(d.Text()[:end])}
     insert:=[]string{"","a","b","é","😀","+",";","\xff"}[rng.Intn(8)]
     if err:=d.Edit(start,end,insert);err!=nil{t.Fatal(err)}
-    assertDirect(t,d,unit)
+    earlier=append(earlier,assertView(t,d,unit))
+    recheck(t,earlier)
    }
   }
  }
@@ -189,12 +204,12 @@ func(c *admissionPanicContext)Err()error{panic(c.token)}
 func TestControlsAndInvalidOptions(t *testing.T){
  for _,unit:=range []PositionUnit{CodePoints,Bytes}{
   d,err:=NewDocument(inputs[0],WithUnit(unit));if err!=nil{t.Fatal(err)}
-  assertDirect(t,d,unit)
-  assertDirect(t,d,unit)
-  before,old:=d.Stats(),d.doc.State.X_typedMemo
+  assertView(t,d,unit)
+  assertView(t,d,unit)
+  before,cache:=d.Stats(),d.CacheStats()
   if before.Evaluated!=0||before.Reused!=1{t.Fatal("root was not warm",before)}
-  unchanged:=func(){t.Helper();if d.doc.State.X_typedMemo!=old||d.Stats()!=before{t.Fatal("pre-admission failure changed cache or stats",d.Stats())}}
-  reused:=func(){t.Helper();assertDirect(t,d,unit);if d.Stats()!=before{t.Fatal("valid cache was not reused after pre-admission failure",d.Stats())}}
+  unchanged:=func(){t.Helper();if d.CacheStats()!=cache||d.Stats()!=before{t.Fatal("pre-admission failure changed cache or stats",d.Stats(),d.CacheStats())}}
+  reused:=func(){t.Helper();assertView(t,d,unit);if d.Stats()!=before{t.Fatal("valid cache was not reused after pre-admission failure",d.Stats())}}
   if _,err:=d.ParseValue(WithLimits(Limits{Depth: Unlimited}));err==nil{t.Fatal("invalid depth accepted")};unchanged();reused()
   if _,err:=d.ParseValue(WithUnit(PositionUnit(1-int(unit))));err==nil{t.Fatal("unit change accepted")};unchanged();reused()
   if err:=d.Edit(-1,0,"");err==nil{t.Fatal("invalid edit accepted")};unchanged();reused()
@@ -207,8 +222,8 @@ func TestControlsAndInvalidOptions(t *testing.T){
   }
   // Reusing the warm root may fit in one unit, so an edit makes the parse evaluate the root again.
   if err:=d.Edit(0,0,"a");err!=nil{t.Fatal(err)}
-  if _,err:=d.ParseValue(WithLimits(Limits{Compute:1}));!errors.Is(err,ErrLimit)||d.doc.State.X_typedMemo!=nil{t.Fatalf("compute limit cleanup: %v",err)}
-  assertDirect(t,d,unit)
+  if v,err:=d.ParseValue(WithLimits(Limits{Compute:1}));!errors.Is(err,ErrLimit)||!reflect.ValueOf(v).IsZero(){t.Fatalf("compute limit: %v, view %#v",err,v)}
+  assertView(t,d,unit)
  }
 }
 func poisonValue(v reflect.Value,seen map[uintptr]bool){
@@ -225,19 +240,18 @@ func poisonValue(v reflect.Value,seen map[uintptr]bool){
  case reflect.Bool:if v.CanSet(){v.SetBool(!v.Bool())}
  }
 }
-// TestReturnedValuesAreReadOnlyShared pins the contract that results are shared, read-only values,
-// as Node values are: a caller that mutates a result may change what later parses return (see
-// TestSharedResultMutationIsVisibleLater in the shared contract tests), so this test does not
-// require the Document to stay correct after such a mutation. It requires what the contract
-// promises: CloneValue returns a copy that mutating the result cannot reach.
-func TestReturnedValuesAreReadOnlyShared(t *testing.T){
+// TestMaterializedValuesAreOwned pins that MaterializeValue returns a value that shares nothing
+// with the Document: mutating it changes neither the view, a later MaterializeValue nor a later
+// parse.
+func TestMaterializedValuesAreOwned(t *testing.T){
  for _,input:=range inputs{
   d,err:=NewDocument(input);if err!=nil{t.Fatal(err)}
-  value,_:=d.ParseValue()
+  view,_:=d.ParseValue()
   want,_:=ParseValue(d.Text(),WithUnit(CodePoints))
-  detached:=CloneValue(value)
-  poisonValue(reflect.ValueOf(value),make(map[uintptr]bool))
-  if !reflect.DeepEqual(detached,want){t.Fatalf("input %q: CloneValue changed when the result was mutated",input)}
+  poisonValue(reflect.ValueOf(MaterializeValue(view)),make(map[uintptr]bool))
+  if got:=MaterializeValue(view);!reflect.DeepEqual(got,want){t.Fatalf("input %q: MaterializeValue changed when an earlier one was mutated",input)}
+  if err:=viewcheck.Check(view,want);err!=nil{t.Fatalf("input %q: the view changed when a materialized value was mutated: %v",input,err)}
+  assertView(t,d,CodePoints)
  }
 }
 type syntaxErrorContext struct {context.Context; polls int; err error; done chan struct{}}
@@ -246,11 +260,11 @@ func(c *syntaxErrorContext)Err()error{c.polls++;if c.polls==2{return c.err};retu
 func TestInterruptionWithSyntaxErrorPayload(t *testing.T){
  for _,failure:=range []error{&SyntaxError{Messages:[]string{"context failure"}},SyntaxErrors{&SyntaxError{Messages:[]string{"context failures"}}}}{
   d,err:=NewDocument(inputs[0]);if err!=nil{t.Fatal(err)}
-  assertDirect(t,d,CodePoints)
+  assertView(t,d,CodePoints)
   ctx:=&syntaxErrorContext{Context:context.Background(),err:failure,done:make(chan struct{})}
   _,err=d.ParseValue(WithContext(ctx))
-  if errorValue(err)!=errorValue(failure)||d.doc.State.X_typedMemo!=nil{t.Fatalf("interrupted cache retained: %v",err)}
-  assertDirect(t,d,CodePoints)
+  if errorValue(err)!=errorValue(failure){t.Fatalf("interrupted parse: %v",err)}
+  assertView(t,d,CodePoints)
  }
 }
 func TestReturnedDiagnosticsAreOwned(t *testing.T){
@@ -265,7 +279,7 @@ func TestReturnedDiagnosticsAreOwned(t *testing.T){
   }
   _,err=d.ParseValue()
   if err!=nil&&strings.Contains(err.Error(),"mutated"){t.Fatal("caller mutation changed memo diagnostics")}
-  assertDirect(t,d,CodePoints)
+  assertView(t,d,CodePoints)
  }
 }
 `

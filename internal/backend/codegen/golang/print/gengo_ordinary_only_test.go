@@ -159,11 +159,11 @@ const ordinaryOnlyTypedNode = `
 		if err != nil {
 			t.Fatal(err)
 		}
-		v, err = d.ParseValue()
-		fmt.Fprintf(&b, "document %q: %s\n", in, showValue(v, err))
+		dv, err := d.ParseValue()
+		fmt.Fprintf(&b, "document %q: %s\n", in, showValue(MaterializeValue(dv), err))
 		fmt.Fprintf(&b, "edit: %s\n", errText(d.Edit(0, 0, "a+")))
-		v, err = d.ParseValue()
-		fmt.Fprintf(&b, "document edited %q: %s\n", d.Text(), showValue(v, err))
+		dv, err = d.ParseValue()
+		fmt.Fprintf(&b, "document edited %q: %s\n", d.Text(), showValue(MaterializeValue(dv), err))
 `
 
 func TestGeneratedOrdinaryOnlyMatchesControlled(t *testing.T) {

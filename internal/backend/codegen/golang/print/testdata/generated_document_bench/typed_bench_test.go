@@ -13,7 +13,8 @@ import (
 )
 
 var typedBatchBenchmarkResult []*typedbatch.Item
-var typedDocumentBenchmarkResult []*typeddocument.Item
+var typedDocumentBenchmarkValue []*typeddocument.Item
+var typedDocumentBenchmarkResult typeddocument.ListView[typeddocument.ItemView]
 
 func typedBenchmarkInput(records int) string {
 	return strings.Repeat("é😀=123;", records)
@@ -40,7 +41,7 @@ func TestGeneratedTypedDocumentBenchmarkPreflight(t *testing.T) {
 			}
 			got, gotErr := d.ParseValue()
 			want, wantErr := typeddocument.ParseValue(alternate, typeddocument.WithUnit(unit))
-			if gotErr != nil || wantErr != nil || !reflect.DeepEqual(got, want) || d.Stats().Reused == 0 {
+			if gotErr != nil || wantErr != nil || !reflect.DeepEqual(typeddocument.MaterializeValue(got), want) || d.Stats().Reused == 0 {
 				t.Fatalf("%d/%v: edited typed result differs from fresh parse: %v / %v, stats %+v", records, unit, gotErr, wantErr, d.Stats())
 			}
 		}
@@ -88,7 +89,7 @@ func BenchmarkTypedBatchGenerationFlag(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
-					typedDocumentBenchmarkResult = got
+					typedDocumentBenchmarkValue = got
 				}
 			})
 		}
@@ -96,7 +97,7 @@ func BenchmarkTypedBatchGenerationFlag(b *testing.B) {
 }
 
 // BenchmarkTypedDocumentNearEOF includes a one-character edit, memo reuse,
-// matching and final typed publication. The source is warm before timing.
+// matching and the view of the result. The source is warm before timing.
 func BenchmarkTypedDocumentNearEOF(b *testing.B) {
 	for _, records := range []int{256, 4096} {
 		base := typedBenchmarkInput(records)
@@ -116,8 +117,8 @@ func BenchmarkTypedDocumentNearEOF(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if got, err := d.ParseValue(); err != nil || len(got) != records {
-					b.Fatalf("preflight: %d items, %v", len(got), err)
+				if got, err := d.ParseValue(); err != nil || got.Len() != records {
+					b.Fatalf("preflight: %d items, %v", got.Len(), err)
 				}
 				b.ReportAllocs()
 				b.ResetTimer()
@@ -140,8 +141,8 @@ func BenchmarkTypedDocumentNearEOF(b *testing.B) {
 	}
 }
 
-// BenchmarkTypedDocumentNoEdit isolates the cost of converting a warm,
-// memoized Node result on each call without charging for an Edit.
+// BenchmarkTypedDocumentNoEdit isolates the cost of reusing a warm, memoized
+// Node result and taking its view on each call without charging for an Edit.
 func BenchmarkTypedDocumentNoEdit(b *testing.B) {
 	for _, records := range []int{256, 4096} {
 		base := typedBenchmarkInput(records)
@@ -157,8 +158,8 @@ func BenchmarkTypedDocumentNoEdit(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if got, err := d.ParseValue(); err != nil || len(got) != records {
-					b.Fatalf("preflight: %d items, %v", len(got), err)
+				if got, err := d.ParseValue(); err != nil || got.Len() != records {
+					b.Fatalf("preflight: %d items, %v", got.Len(), err)
 				}
 				b.ReportAllocs()
 				b.ResetTimer()
@@ -174,7 +175,7 @@ func BenchmarkTypedDocumentNoEdit(b *testing.B) {
 	}
 }
 
-// BenchmarkTypedDocumentFresh includes construction, matching and publication.
+// BenchmarkTypedDocumentFresh includes construction, matching and the view of the result.
 func BenchmarkTypedDocumentFresh(b *testing.B) {
 	for _, unit := range []struct {
 		name string

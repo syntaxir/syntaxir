@@ -122,9 +122,10 @@ func writeGeneratedDocumentBenchmarkFixture(t testing.TB, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// typeddocumentconv is the disabled control of direct typed Document matching: the same
-	// source with Document generation, but Document.ParseValue converts the Node result. It
-	// is a separate package, so the fixture compares both paths in one run.
+	// typeddocumentconv is the same source with Document generation and the conversion of Node
+	// results outside Documents; its control benchmark materializes the whole view after each
+	// parse, as a Document without views would convert the result. It is a separate package, so
+	// the fixture compares both paths in one run.
 	for _, variant := range []struct {
 		name         string
 		document     bool
@@ -138,8 +139,8 @@ func writeGeneratedDocumentBenchmarkFixture(t testing.TB, dir string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := strings.Contains(string(code), "TypedDocumentParse("); got != (variant.document && !variant.convertNodes) {
-			t.Fatalf("%s: direct typed Document matching present = %v", variant.name, got)
+		if got := strings.Contains(string(code), "func MaterializeValue("); got != variant.document {
+			t.Fatalf("%s: typed views present = %v", variant.name, got)
 		}
 		if err := writeGeneratedDocumentBenchmarkFile(dir, filepath.Join(variant.name, "parser.go"), code); err != nil {
 			t.Fatal(err)
@@ -148,7 +149,7 @@ func writeGeneratedDocumentBenchmarkFixture(t testing.TB, dir string) {
 
 	for _, driver := range []struct{ name, parser, value, input, method, alternate, original, valid string }{
 		{"Node", "generateddocument", "p.Node", `strings.Repeat("é:0;", records)`, "Parse", "1", "0", "value.IsValid()"},
-		{"Typed", "typeddocument", "[]*p.Item", "typedBenchmarkInput(records)", "ParseValue", "4", "3", "len(value) == records"},
+		{"Typed", "typeddocument", "p.ListView[p.ItemView]", "typedBenchmarkInput(records)", "ParseValue", "4", "3", "value.Len() == records"},
 	} {
 		modes := `"none"`
 		setup := ""

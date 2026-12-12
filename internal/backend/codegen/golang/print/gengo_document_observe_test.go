@@ -81,7 +81,7 @@ func TestGeneratedDocumentObservation(t *testing.T) {
 			write(name+"/parser.go", string(code))
 			typed := ""
 			if route != "node" {
-				typed = `routes=append(routes,func(d *Document,opts ...ParseOption)(any,error){return d.ParseValue(opts...) });referenceRoutes=append(referenceRoutes,func(d *reference.Document)(any,error){return d.ParseValue()})`
+				typed = `routes=append(routes,func(d *Document,opts ...ParseOption)(any,error){v,err:=d.ParseValue(opts...);return MaterializeValue(v),err});referenceRoutes=append(referenceRoutes,func(d *reference.Document)(any,error){v,err:=d.ParseValue();return reference.MaterializeValue(v),err})`
 			}
 			consumer := strings.NewReplacer("PACKAGE", name, "INPUT", fmt.Sprintf("%q", f.input), "TYPED", typed, "PLAIN", fmt.Sprint(f.name == "plain"), "LOOKAHEAD", fmt.Sprint(f.name == "lookahead")).Replace(generatedDocumentObservationConsumer)
 			if route == "node" {
