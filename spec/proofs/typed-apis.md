@@ -1,6 +1,6 @@
 # Typed APIs
 
-Arata Furukawa · Last revised 2026-12-12
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows that the typed APIs of the [generated parsers](../runtime/generated-parsers.md#typed-values)
 represent the types of the grammar: every type that a typed parse meets has a
@@ -13,10 +13,8 @@ parse never fails and keeps its content.
 
 The proof is about the conversion that the specification defines: the value
 of the start rule converted by its type. A Go parser may build typed values
-directly instead; that this gives the same values is not proved here. It is
-checked by the [conformance tests](../runtime/generated-parsers.md#conformance)
-of the generated parsers, which compare the direct route with the conversion
-on grammars that convert types of every row of the Go table.
+directly instead; [Typed Direct Route](typed-direct.md) shows that this gives
+the same values.
 
 ## Definitions From the Specification
 
@@ -356,11 +354,8 @@ value returns the zero value or null, with the errors of the parse (R3). ∎
 ## What the Proof Does Not Show
 
 - **The direct route.** A Go parser may build typed values directly instead of
-  converting the tree. The specification says that the result is the same;
-  this proof does not show it. The conformance tests compare the two routes,
-  with the values of the engine as the reference, on grammars that convert
-  types of every row of the Go table, and a broken direct route makes them
-  fail.
+  converting the tree. That the result is the same is the subject of
+  [Typed Direct Route](typed-direct.md), not of this proof.
 - **The generators as implemented.** The proof shows that the rules of the
   tables give a total and faithful conversion. That the generated code follows
   them is checked by the conformance tests, which compare the typed values of
