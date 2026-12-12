@@ -110,15 +110,20 @@ passes the budget the largest part is stopped: a test binary with its goroutine 
 the gate. Each step of a gate that `run-gate.sh` starts is a job of its own, with its own reservation: the peak of that step's
 command in the history (with a margin), or, when it has none, the whole budget, so that the first run of a step runs
 alone (`SXIR_MEM_CLASS=light` plans a light reservation for a small step: vet, build, fmt, the site steps). A step also
-reserves the threads that its runs kept busy (at most 12). `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`
+reserves the threads that its runs kept busy (at most 12), and waits until that many are free rather than start
+with fewer: a job keeps the share it was admitted with for its whole run, so a long step started on the few threads
+that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`). `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`
 run every step through `benchlock.sh` (the shared class, for the code, engine, full and all levels) or `testslot.sh`
 (the code level) instead of holding the machine for the whole gate. The gate itself reserves no memory, so a targeted
 test or a docs gate runs beside a gate's long step while their reservations fit. The gate holds a shared slot only
 for the steps that run; an exclusive (timed) job can start between two steps, and a step then waits for it. A run
 outside `run-gate.sh` keeps the whole-gate job (`hack/memguard-lib.sh` `mg_run`). The tests of the affected packages
-are two steps, `test-long` and `test-long-print` (`test` and `test-print` in the default tier): the longest package,
-`internal/backend/codegen/golang/print`, runs in its own step, so that neither job holds the memory of both and the
-queue runs them side by side only while both fit.
+run in several steps (`test-long` and its parts; `test` in the default tier): each of the longest packages
+(`GATE_HEAVY` in `hack/gate.sh`) is a step of its own, `test-long.<path with dots>`, the longest of them,
+`internal/backend/codegen/golang/print`, one step per shard of its tests (`test-long-print.<k>`, `GATE_SHARDS`), and
+`test-long` runs every other affected package. A step of one package runs its one test binary with the whole
+reservation and CPU share of its job, the queue admits each step with the memory and threads of its own history, and
+no job holds the memory of another's packages.
 The guard bounds the binaries that run at once by memory, and sets each one's
 `GOMEMLIMIT` to its share of the budget. A gate that memory
 stopped exits 76 with the reason as its last line. The gate exits with the status of the
@@ -137,8 +142,9 @@ of the peak it reached, and alone only when that reservation would reach the who
 
 The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
 the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's
-`GOMAXPROCS` (and so its `-parallel`) is the budget over that number, the steps that run at the same time (the long
-tier beside alpha-parsers and the reference tags) split the budget among them, the go commands that a test runs build
+`GOMAXPROCS` (and so its `-parallel`) is the budget over that number (a step of one package runs one binary with
+the whole share), the steps that run at the same time in a gate outside the queue scripts (the long tier beside
+alpha-parsers and the reference tags) split the budget among them, while a step under `run-gate.sh` has its own share, the go commands that a test runs build
 one package at a time within its binary's share, and the gate's command runs at `nice -n 10` (`SXIR_CPU_NICE`).
 
 The gate runs only what a change can affect, and every step it leaves out is recorded with its reason, never silently.

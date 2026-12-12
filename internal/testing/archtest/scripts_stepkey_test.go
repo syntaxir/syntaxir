@@ -3,6 +3,7 @@ package archtest
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -10,7 +11,8 @@ import (
 // TestGateStepsKeyTheirHistoryByStep runs hack/gate.sh twice at the full level in a scratch repository, the way
 // run-gate.sh runs a gate, with affected-package lists that differ (GATE_AFFECTED_CMD): the wrapper of the steps
 // records the reservation key it is given (SXIR_MEM_KEY), and both gates give the test-long step the same key,
-// "gate:test-long", so that each gate reserves the peak the step reached in the gates before it.
+// "gate:test-long", and each step of a package of GATE_HEAVY a key of its own name, so that each gate reserves the
+// peak the step reached in the gates before it.
 func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 	needTools(t)
 	w := t.TempDir()
@@ -50,16 +52,25 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 		}
 		keys = append(keys, strings.TrimSpace(string(rec)))
 	}
+	// The first gate affects no package of GATE_HEAVY, so only test-long runs; the second affects two, which run in
+	// steps of their own beside it, each keyed by its own name.
+	libgo, engine := heavyStep("test-long", "pkg/runtime/libgo"), heavyStep("test-long", "internal/runtime/engine")
+	want := []string{
+		"gate:test-long t-gate.test-long",
+		strings.Join(slices.Sorted(slices.Values([]string{"gate:test-long t-gate.test-long", "gate:" + libgo + " t-gate." + libgo, "gate:" + engine + " t-gate." + engine})), "\n"),
+	}
 	for i, k := range keys {
-		if k != "gate:test-long t-gate.test-long" {
-			t.Errorf("gate %d: the steps ran with the keys and tags %q, want only test-long, keyed gate:test-long", i, k)
+		got := strings.Join(slices.Sorted(slices.Values(strings.Split(k, "\n"))), "\n")
+		if got != want[i] {
+			t.Errorf("gate %d: the steps ran with the keys and tags\n%s\nwant\n%s", i, got, want[i])
 		}
 	}
 }
 
 // TestMemKeyNamesTheJobOnly checks SXIR_MEM_KEY: mg_key gives it, folded to one line, in place of the command, and a
 // job queued with it (testslot.sh) records its peak under the key while the command runs without it, so that the
-// jobs the command queues key their own commands.
+// jobs the command queues key their own commands. SXIR_CPU_AT_PLAN, which plans the job's admission, does not reach
+// the command either.
 func TestMemKeyNamesTheJobOnly(t *testing.T) {
 	needTools(t)
 	lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
@@ -79,9 +90,9 @@ func TestMemKeyNamesTheJobOnly(t *testing.T) {
 	}
 
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "SXIR_MEM_KEY=gate:step")
+	env := append(scriptEnv(t, state), "SXIR_MEM_KEY=gate:step", "SXIR_CPU_AT_PLAN=1")
 	seen := filepath.Join(state, "seen")
-	cmd := `echo "${SXIR_MEM_KEY-unset}" > '` + seen + `'; perl -e 'my $x = "x" x (64 << 20); sleep 2'`
+	cmd := `echo "${SXIR_MEM_KEY-unset} ${SXIR_CPU_AT_PLAN-unset}" > '` + seen + `'; perl -e 'my $x = "x" x (64 << 20); sleep 2'`
 	if out, err := runIn(t, moduleRoot, env, "bash", scriptPath(t, "testslot.sh"), "bash", "-c", cmd); err != nil {
 		t.Fatalf("testslot.sh: %v\n%s", err, out)
 	}
@@ -89,8 +100,8 @@ func TestMemKeyNamesTheJobOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.TrimSpace(string(b)); got != "unset" {
-		t.Errorf("the command ran with SXIR_MEM_KEY=%q, want it unset", got)
+	if got := strings.TrimSpace(string(b)); got != "unset unset" {
+		t.Errorf("the command ran with SXIR_MEM_KEY and SXIR_CPU_AT_PLAN %q, want both unset", got)
 	}
 	hist := filepath.Join(state, "mem", "reserve", "history")
 	h, err := os.ReadFile(filepath.Join(hist, historyName("gate:step")))
