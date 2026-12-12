@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -22,8 +22,10 @@ one edit in this sense for the text, and it clears all reuse state
 ([Edits](../runtime/documents.md#edits)). Keys, lookahead states, outcomes,
 growths, the parses $\mathcal{R}$ and $\mathcal{M}$, soundness and the
 scope and assumptions are as in the [memoization proof](memoization.md#setting),
-on the text at hand, outside the missing-token mode: a Document with a
-missing-token limit keeps no result that depends on insertions
+on the text at hand. The lemmas and the theorem treat a Document without a
+limit of missing tokens, whose parses insert none;
+[Missing-Token Insertion](#missing-token-insertion) extends the theorem to a
+Document with such a limit, which keeps no result that depends on insertions
 ([Missing Tokens](../runtime/documents.md#missing-tokens)).
 
 **Slots, examined ranges and position-free evaluations** are those of
@@ -47,6 +49,13 @@ use them.
   was position-free, and dropped otherwise; edits apply to an entry in order,
   at once or when it is next looked up, and a dropped entry is never returned
   by a lookup.
+- **(F) Position-free calls.** The rule for *Position-free evaluations*: a
+  Document takes the evaluation of a call to be position-free when no action,
+  predicate or binding of its rule, or of a rule that the rule calls, directly
+  or through other rules, reads a position, whether or not the evaluation
+  reaches one, and the outcome that its entry holds has no recovered errors;
+  it takes the iterations of a repetition to be position-free by the same
+  rule for the element.
 - **(P) Parses.** The rule for *Results that are stored*: entries are stored
   under the conditions of $\mathcal{M}$, what (D) keeps never reaches a later
   parse, and a parse that does not complete drops the memo entries and the
@@ -55,7 +64,11 @@ use them.
   *recorded*, and the two ways of *resuming* one, **whole** and **across one
   edit**, the second with the iterations before the edit, new iterations, and
   the iterations from a recorded iteration $j$ on, starting at $r_j + \delta$
-  where $r_j$ is the recorded start of iteration $j$.
+  where $r_j$ is the recorded start of iteration $j$. A record belongs to one
+  repetition: a rule and its value-free twin count as two rules, so a
+  repetition of the body of a rule and the same repetition of the body of its
+  twin keep records of their own, and the record of a projected repetition
+  holds the values that the repetition builds, those of the projected capture.
 
 ## Lemma 1 (Locality)
 
@@ -109,24 +122,51 @@ in $\mathcal{R}$ on $t_{k-1}$. Let edit $k$ be $[a, b)$ with $\delta$.
   slot $n_{k-1}$ is not in $[0, h)$, since $h \le a \le n_{k-1}$. By Lemma 1
   with $\delta = 0$, which allows recovered errors here, the entry is sound
   for $t_k$.
-- If $l' \ge b$ and the call was position-free, then $l \ge b$, and slot $i$
-  of $t_{k-1}$ is slot $i + \delta$ of $t_k$ for every $i \ge b$, the end of
-  the text included. By Lemma 1 the shifted entry is sound for $t_k$ at
-  $p + \delta$, and its shifted range contains the shifted range of the call.
+- If $l' \ge b$ and the Document takes the call to be position-free (F),
+  then $l \ge b$, and slot $i$ of $t_{k-1}$ is slot $i + \delta$ of $t_k$ for
+  every $i \ge b$, the end of the text included. The evaluation of the call
+  in $\mathcal{R}$ is position-free as Lemma 1 asks. No action, predicate or
+  binding of its rule or of a rule that the rule calls reads a position, so
+  no step of the evaluation in $\mathcal{R}$ does, whichever calls within it
+  the parse that stored the entry evaluated and whichever it answered from
+  entries: the condition is one of the grammar and not of what that parse
+  evaluated. The outcome of the entry is the outcome in $\mathcal{R}$, by
+  soundness, or in lookahead state $1$ one with as many recovered errors
+  ([Lemma 1 of the memoization proof](memoization.md#lemma-1-context)), so
+  the outcome in $\mathcal{R}$ has no recovered errors. By Lemma 1 the
+  shifted entry is sound for $t_k$ at $p + \delta$, and its shifted range
+  contains the shifted range of the call.
 - Otherwise (E) drops the entry.
 
 Applying the edits when an entry is looked up applies the same rule in the
 same order, so it gives the same entry. $\square$
 
-The present set of a carried entry can be the union of the present sets of
-calls evaluated on earlier texts ((S) of the memoization proof), which
-[Lemma 3 of that proof](memoization.md#lemma-3-answering-from-a-sound-entry)
-uses through the steps of those calls: none of them calls at the key position
-a leader of the union. The edits that keep the entry keep that too. In both
-cases above, Lemma 1 matches the steps of the evaluation of each such call on
-$t_{k-1}$ one to one with those of an evaluation of the same call on $t_k$,
-calls included, at the position shifted by $\delta$, so a call that called no
-leader of the union at $p$ on $t_{k-1}$ calls none at $p + \delta$ on $t_k$.
+Soundness also asks of the present set of an entry that each growth identity
+in it is in the present set of a call of the key in $\mathcal{R}$ that reads no
+growth open at its start, a **witness**, which
+[Lemma 3 of the memoization proof](memoization.md#lemma-3-answering-from-a-sound-entry)
+uses through the steps of the witnesses: a witness makes at its position no
+call whose identity is in its present set, since that call would be answered
+with the current result of a growth open at its start. The edits that keep
+an entry keep its witnesses. Let a growth identity of the present set have, on
+$t_{k-1}$, a witness $w$: an evaluation in $\mathcal{R}$ of a call of the key
+at $p$, in a context that holds a growth of that identity, that reads no
+growth open at its start. Its examined range is the range of the call that
+Lemma 1 of the memoization proof gives for the key, which the recorded range
+contains, so both cases above apply to $w$ as they apply to the entry. Let
+$w'$ be the evaluation of the same call on $t_k$, at $p + \delta$ with
+$\delta = 0$ in the first case, in a context that holds growths of the same
+identities at $p + \delta$. Lemma 1 matches the steps of $w$ one to one with
+those of the evaluation of the call on $t_k$ outside every growth, calls
+included, at the positions shifted by $\delta$, and $w'$ takes those steps as
+long as none of its calls is answered with the current result of a growth
+open at its start. Such a call would be a call at $p + \delta$ of an identity
+of the context, and the step of $w$ matched with it a call at $p$ of the same
+identity, which $w$ does not make. So $w'$ reads no growth open at its start,
+and it is a witness of the identity on $t_k$. A present set that is the union
+of the present sets of calls evaluated on several earlier texts ((S) of the
+memoization proof) has a witness for each of its identities on the text on
+which that call was evaluated, and by induction on the edits since, on $t_k$.
 
 ## Lemma 3 (Resumed Runs)
 
@@ -182,7 +222,12 @@ where the next starts.
      iteration, as $\mathcal{R}$ does at that position.
 
 In each case the run visits the iterations that $\mathcal{R}$ visits, in the
-same order and with the same outcomes. An iteration that fails is not
+same order and with the same outcomes. The values are those that the
+repetition builds: by (R) the record is one of the same repetition, in the
+body of the rule or in that of its twin as the resuming one is, and with the
+same projection, so a repetition that builds values resumes no record of the
+twin, which holds none, and a projected repetition resumes a record of its
+projected values. An iteration that fails is not
 recorded, so the iteration that ends the repetition in $\mathcal{R}$ is
 evaluated in either case. A reused iteration records its farthest failure,
 expected items and range into the enclosing evaluation as evaluating it does,
@@ -283,18 +328,98 @@ So the invariant holds for every evaluation of the parse, and the parse
 returns what $\mathcal{R}$ returns on the current text. A parse from scratch is
 a memoized parse from an empty table, so it returns the same.
 
-A level of an Operators Rule that takes a carry or a recorded failure is
-treated as the level that evaluates, by the [Operator Carries
-theorem](operator-carries.md#theorem-carries-keep-the-outcome). A carry belongs
-to one evaluation of an Operators Rule expression and never passes into or out
-of a call, and a Document keeps none after a parse, so the argument of that
-theorem holds for a Document parse, whose calls are answered from the entries
-and records that it uses, as it holds for a parse that answers calls from its
-memo. $\square$
+An evaluation of an Operators Rule expression whose levels take a carry or a
+recorded failure is one more case of the same induction, that of the [Operator
+Carries theorem](operator-carries.md#theorem-carries-keep-the-outcome). That
+case asks of the evaluations nested in the expression only (I1) and (I2),
+which they satisfy here by the cases above, however the calls among them are
+answered, and nothing of what the memo holds. A carry belongs to one
+evaluation of an Operators Rule expression and never passes into or out of a
+call, and a Document keeps none after a parse. $\square$
 
 The statistics of a parse, the identity of nodes and whether nodes returned
 earlier are moved in place are not part of the outcome
 ([Parsing](../runtime/documents.md#parsing)).
+
+## Missing-Token Insertion
+
+With a positive limit of missing tokens, every parse of a Document inserts
+tokens as a parse of its text from scratch with that limit does
+([Missing Tokens](../runtime/documents.md#missing-tokens)). The theorem
+extends to such a Document, given the theorem of the
+[memoization proof](memoization.md) for a parse with insertion: a memoized
+parse that answers no call of a rule that inserts, starting from a table of
+sound entries of rules that do not insert, has the outcome of $\mathcal{R}$,
+with the same insertions and the same attempts charged to the budget, or the
+same `MissingTokenLimitError`. Its invariant is (I1) to (I3) with the
+insertion path and the attempts in the state and in the outcome. A rule
+**inserts** when its body holds a `#missing` literal or calls, anywhere in
+it, a rule that inserts. The evaluation of a call of a rule that does not
+insert makes no step at a `#missing` literal, so it neither reads nor changes
+the insertion path and charges no attempt, and its outcome is the function of
+its key and lookahead state of
+[Lemma 1 of the memoization proof](memoization.md#lemma-1-context).
+
+Two rules of the specification bring a Document under that theorem.
+
+**Entries.** A parse with insertion memoizes no rule that contains
+`#missing`, directly or through the rules it calls
+([Missing Tokens](../runtime/documents.md#missing-tokens)), and every parse of
+the Document has the limit, so every entry that a parse finds is one of a rule
+that does not insert. Lemma 1 and Lemma 2 hold of the calls of such rules as
+stated, since their evaluations are those of a parse without insertion. So
+the entries are sound for the current text when a parse starts, and none
+holds an insertion.
+
+**Runs.** In a parse with insertion a run is recorded only if no iteration
+reached a `#missing` literal outside a lookahead or restored an insertion
+(R). Let a repetition resume such a record, under the assumptions of Lemma 3
+with the invariant of the parse with insertion. When the record was stored,
+each of its iterations was an evaluation of $\mathcal{M}$ whose steps
+included no `#missing` literal outside a lookahead and no installing of the
+insertions of a seed or of an attempt. Its evaluation in $\mathcal{R}$ on
+that text makes none either. A call that $\mathcal{M}$ answered from an
+entry is one of a rule that does not insert, whose evaluation makes no such
+step. A round or a level of an Operators Rule that took a carry stands for an
+evaluation that repeats, from the same state, one that an earlier round of
+the same evaluation of the expression made ([Operator
+Carries](operator-carries.md#setting)), and that evaluation lies in a call
+within the same iteration, since an Operators Rule expression is the whole
+body of its rule; so it reached no such literal either. A `#missing` literal
+inside a lookahead inserts nothing and reads no insertion state
+([`#missing`](../language/pragmas.md#missing)). So the evaluation of each
+recorded iteration in $\mathcal{R}$ reads and changes no insertion state, and
+Lemma 1 holds of it as of an evaluation without insertion: on the text of the
+resuming parse it takes the corresponding steps, none of them an insertion.
+The proof of Lemma 3 then gives the run the outcomes that the iterations have
+in $\mathcal{R}$, and neither the run nor those iterations append an
+insertion or charge an attempt, on whatever insertion path the repetition
+resumes. So a resumed run satisfies the invariant of the parse with insertion.
+
+## Theorem (Document Parses With Insertion)
+
+*Given the theorem of the memoization proof for a parse with insertion, a
+parse of a Document with a positive limit of missing tokens, after any
+sequence of edits, batches, parses, interrupted parses and aborted parses,
+returns the value, the recovered errors and the syntax error, with the same
+insertions, that a parse of its current text from scratch with that limit
+returns, or the same `MissingTokenLimitError`, when no other limit stops it.*
+
+*Proof.* By the induction of the theorem above over the parses of the
+Document. A parse that exhausts the limit clears the memo and the runs as an
+interruption does ([Missing Tokens](../runtime/documents.md#missing-tokens)),
+so by (P) every entry and record that a parse can use was left by a completed
+parse or stored earlier in the same parse. By *Entries* the table at the
+start of a parse holds sound entries of rules that do not insert, and each
+parse has the whole limit, so it starts with no attempt charged, as the parse
+from scratch does. The parse follows the induction of the memoization theorem
+for a parse with insertion, with the resumed runs as one more case, which
+satisfy its invariant by *Runs*, and so it has the outcome of $\mathcal{R}$
+on the current text with that limit: the same insertions and attempts, and
+the same `MissingTokenLimitError` if the budget is exhausted. The parse from
+scratch is a memoized parse with insertion from an empty table, so it has
+that outcome too. The carries of the Operators Rules are covered as that
+theorem covers them for both parses. $\square$
 
 ## Cost of a Document Parse
 
@@ -345,8 +470,15 @@ lemmas take as given for the backend:
   "Every other piece of work" in
   [Compute Units](../runtime/parsing.md#compute-units) states. In particular a
   rule body is evaluated only after a call or a step of a growth, each of which
-  is an event of one unit, and an evaluation of a body evaluates at most a
-  constant number of expressions outside the iterations of its repetitions.
+  is an event of one unit. An evaluation of a body that is not an Operators
+  Rule expression evaluates at most a constant number of expressions outside
+  the iterations of its repetitions. An evaluation of an Operators Rule
+  expression is a loop of its own: each head and each round of its levels
+  evaluates the `skip` and each line of the rule at most once, a constant
+  number of expressions outside the iterations of their repetitions, and a
+  round that takes a carry evaluates none. The lookups and records of skip
+  runs, run sites and scan sites are among the work of that list, so the
+  walks that take a record number at most a constant for each event.
 - **(W2) Document work.** The work of a Document does at most what each bound
   of [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
   allows, for the operation that the bound names.
@@ -480,40 +612,168 @@ names, apart from the generated TypeScript runtime, which the lemma does not
 cover; each is zero where its work does not arise.
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
-and $I$ the number of iterations of repetitions that $P$ evaluates, as opposed to
+and $I$ the number of iterations of loops, defined next, that $P$ evaluates, as opposed to
 the recorded iterations that it reuses. Each call and each step is an event of
 one unit, so $A \le U$.
 
-*Iterations.* The **depth** of a repetition is the number of repetitions of
-the body of its rule that contain it, itself included, at most a constant $d$
-of the grammar. By (W1) an evaluation of a body, or of one iteration of a
-repetition of depth $j$ outside the iterations of the repetitions within it,
-evaluates at most a constant $b$ of expressions, so it enters at most $b$
-repetitions of depth 1, or of depth $j + 1$. Let $E_j$ be the entries of
-repetitions of depth $j$ in $P$ and $I_j$ their evaluated iterations, and let
-$I_0 = A$, which bounds the evaluations of bodies, each following a call or a
-step. Then $E_j \le b \cdot I_{j-1}$.
+*Iterations.* A **loop** is a repetition or an evaluation of an Operators
+Rule expression. The **iterations** of the second are the heads and the
+rounds of its levels, as the claim *Operators Rules* of [Lemma 4 of the
+linear cost proof](linear-cost.md#lemma-4-scanned-cost) defines them: a head
+evaluates the `skip`, the prefix parts and the operand lines where a level
+starts, and a round evaluates the `skip` and the infix and postfix parts
+where a level stands, or takes the carried outcome, and applies the part that
+it selects. The **depth** of a loop is the number of loops of the body of its
+rule that contain it, itself included, at most a constant $d$ of the grammar:
+an Operators Rule expression is the whole body of its rule and has depth 1,
+and a repetition in one of its lines has depth at least 2. By (W1) an
+evaluation of a body outside its loops, or one iteration of a loop of depth
+$j$ outside the iterations of the loops within it, evaluates at most a
+constant $b$ of expressions, so it enters at most $b$ loops of depth 1, or of
+depth $j + 1$. Let $E_j$ be the entries of loops of depth $j$ in $P$ and $I_j$
+their evaluated iterations, and let $I_0 = A$, which bounds the evaluations of
+bodies, each following a call or a step. Then $E_j \le b \cdot I_{j-1}$.
 
-Each evaluated iteration but the last of its repetition advances the position.
-Charge it to the first step of its own body evaluation, outside the calls
-within it, by which it advances: a terminal, which counts at least one unit; a
-call, which counts one; a recorded iteration of a resumed run, which is one of
-the $R$ reused iterations; or a walk of a run site, a skip run or a scan site
-that takes a record and so ends its repetition. Within one body evaluation the
-repetitions that contain a step are nested, one of each depth at most, and the
-step lies in at most one iteration of each, so each unit and each reused
-iteration is charged by at most one iteration of each depth. A walk ends its
-repetition, so it is charged at most once for each entry. With $N_j$ the units
-and reused iterations charged by iterations of depth $j$, so that
-$\sum_j N_j \le d \cdot (U + R)$, the iterations of depth $j$ are at most the
-charged ones, $N_j + E_j$, plus one last iteration for each entry:
+A **counted step** is a step of the evaluation of a body, outside the calls
+within it, that is one of: a terminal that advances over input, which counts
+at least one unit; a call, which counts one; a recorded iteration of a
+resumed run, which is one of the $R$ reused iterations; or a walk of a run
+site, a skip run or a scan site that takes a record. It counts whether or not
+the evaluation that holds it is abandoned later. Let $T$ be the number of the
+walks that take a record; by (W1), $T \le c \cdot U$. Within the evaluation
+of a body outside an Operators Rule expression, and within the evaluation of
+a line of an Operators Rule by a head or a round, the position moves forward
+only by a counted step. Within one body evaluation the loops that contain a
+step are nested, one of each depth at most, and the step lies in at most one
+iteration of each. Let $N_j$ be the number of counted steps that lie in an
+iteration of a loop of depth $j$, so that
+$\sum_j N_j \le d \cdot (U + R + T)$.
 
-$$I_j \le N_j + 2 E_j \le N_j + 2b \cdot I_{j-1}.$$
+*Repetitions.* Each evaluated iteration of a repetition but the last advances
+the position, so it holds a counted step: an Operators Rule expression is a
+whole body, so the application of a carried operator part lies in a call
+within the iteration, which is a counted step. Charge the iteration to its
+first counted step. A step is charged by at most one iteration of each
+repetition that contains it, so the iterations of the repetitions of depth
+$j$ are at most $N_j$ plus one last iteration for each entry.
+
+*Operators Rule expressions.* Let $\varepsilon$ be an evaluation of an
+Operators Rule expression, and take its levels, its tries and their
+positions, the closing tries and its activations from the claim *Operators
+Rules* cited above. Its claim *Activations of the operators that do not
+succeed* shows that if $s$ of the activations of $\varepsilon$ succeed,
+$\varepsilon$ makes at most $12 + 39s$ tries and has at most $13 + 39s$
+levels. Each level has one head, and each of its rounds other than the last
+is a try, so the heads and rounds of $\varepsilon$ are at most twice its
+levels plus its tries, at most $38 + 117s$. It remains to bound $s$ by the
+number $N_\varepsilon$ of the counted steps in the evaluations of lines by
+the heads and rounds of $\varepsilon$, which are the counted steps in its
+iterations.
+
+Call the carry that a round leaves when it computes a settled outcome an
+**instance**; a round **uses** an instance when it computes it or takes it,
+and an instance is **consuming** when its `skip` and its selected part
+together end after its position. By
+[Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)
+the carry of $\varepsilon$ changes only in these ways: a round that computes
+replaces it; a backtrack clears it; a level that saved it before the right
+operand of an infix part restores it when that right operand fails; and a
+call within a line restores at its return the carry that it saved, so the
+call leaves the carry as it was. A round takes an instance only at the
+position of the instance. A round that uses a consuming instance and applies
+its part leaves its level, or starts its right operand, after that position.
+
+(a) *The carries within a try.* Let $c_0$ be the carry when a try $\tau$
+starts, after its round took it if its round takes a carry. Every instance
+that a round within $\tau$ takes is $c_0$ or one that a round within $\tau$
+computed, and if the round of $\tau$ computed its settled outcome, none is
+$c_0$. By induction on the changes of the carry within $\tau$: a restore
+within $\tau$ brings back a carry that a round within $\tau$ saved, which was
+the carry within $\tau$ at that time, and once the round of $\tau$ has
+replaced $c_0$ no later carry is $c_0$.
+
+(b) *No try in a right operand uses the instance of its try.* Let $\tau_a$ and
+$\tau_b$ be tries of rounds at $q$ that use one instance $c$. Then $\tau_b$
+does not lie in the right operand of $\tau_a$. If it did, by *Tries at one
+position* of the cited proof $\tau_a$ would be the try of an infix part whose
+round consumed no input, so $c$ is not consuming, and $\tau_b$, the try of a
+round and not of a head, would be the try of a round at $q$ that consumes
+input, so $c$ is consuming.
+
+(c) *One try that is not closing.* Of the tries of the rounds that use one
+instance $c$, at $q$, at most one is not closing, and no round takes $c$
+after it. Let $\tau$ be such a try that is not closing, of a level $L$. If
+$\tau$ applies its part, $L$ stands after $q$, since an infix part applied
+without consuming input ends its level with success and makes its try
+closing; $L$ then makes its next round after $q$, which computes, and
+replaces the carry, or takes a carry at another position than $q$. If $\tau$
+does not apply its part, its right operand failed, and $L$ fails, since
+otherwise $L$ ends with success and $\tau$ is closing. Then $\varepsilon$
+ends, or $L$ is the right operand of a try $\rho$. If $\rho$ is the try of
+an infix part, its level restores the carry that it saved, the one that the
+round of $\rho$ used; that carry is not $c$, by (b). If $\rho$ is the try of
+a prefix part, its head backtracks to where the part started, before the
+start of $L$ and so before $q$, which clears the carry. In each case there is a moment $m$ after $\tau$, in a step of $L$
+or of the level of $\rho$, at which the carry is not $c$. Suppose that a
+round takes $c$ after $m$. Then a restore after $m$ brings $c$ back, and the
+first to do so restores a carry that a round $r$ saved before $m$: $r$ used
+$c$ at $q$, it is a try, and its right operand is being evaluated at $m$. So
+$L$ or the level of $\rho$ is that right operand or a level inside it, and
+$\tau$ lies in the right operand of the try of $r$, against (b). So no round
+takes $c$ after $\tau$, and every try of a round that uses $c$ other than
+$\tau$ comes before $\tau$ and is closing, or two of them would each come
+before the other.
+
+Let $\tau$ be the outer try of an activation that succeeds, so that $\tau$
+consumes input and is not closing. Charge it to a counted step as follows.
+
+1. An evaluation of a line in $\tau$, by a head or a round of a level within
+   $\tau$ or by $\tau$ itself, holds a counted step. Charge $\tau$ to the
+   first such step in the order of the parse.
+2. No such evaluation holds a counted step. Then no evaluation of a line in
+   $\tau$ advances the position or makes a call, so
+   $\tau$ is not the try of a prefix part, which is selected only if it
+   matches input, and every instance that a round within $\tau$ computes is
+   not consuming. If no round within $\tau$ took a consuming instance, no
+   level within $\tau$ would leave the position where it starts and no
+   evaluation in $\tau$ would consume input. So a round within $\tau$ takes a
+   consuming instance, which by (a) is $c_0$, and the round of $\tau$ did not
+   compute its settled outcome: it took $c_0$. The round $r_1$ that computed
+   $c_0$ evaluated the `skip` and the selected part from its position to a
+   later one; charge $\tau$ to the first counted step of that evaluation.
+
+A counted step $\sigma$ is charged under item 2 at most once: it lies in the
+evaluation of the `skip` or of a part by one round $r_1$, and by (c) at most
+one try of a round that uses the instance of $r_1$ is not closing.
+
+It is charged under item 1 at most four times. The tries that item 1 charges
+to $\sigma$ all contain $\sigma$, so they form a chain
+$\tau_1, \dots, \tau_k$, each inside the right operand of the one before, at
+positions $q_1 \le \dots \le q_k$, and no line evaluated within $\tau_1$
+before $\sigma$ holds a counted step. So every instance computed within
+$\tau_1$ by a round that ended before $\sigma$ is not consuming, and before
+$\sigma$ a level within $\tau_1$ leaves the position where it stands only by
+applying the part of a consuming instance that its round took, which by (a)
+is the carry $c_0$ of $\tau_1$, at one position $p$, with one end $p'$. If
+$q_i < q_{i+1}$, the levels from the one of $\tau_i$ to the one of
+$\tau_{i+1}$, each starting where a level around it stood or where the part
+that it applied ended, moved from $q_i$ to $q_{i+1}$ before $\sigma$ by such
+applications only, each from $p$ to $p'$; so $q_i = p$ and $q_{i+1} = p'$,
+and the chain changes its position at most once. By *Tries at one position*
+at most two tries of the chain stand at one position. So $k \le 4$.
+
+So each counted step is charged at most five times, $s \le 5 N_\varepsilon$,
+and the heads and rounds of $\varepsilon$ are at most $38 + 585 N_\varepsilon$.
+
+Summing over the loops of depth $j$, with $g = 585$ and $h = 38$:
+
+$$I_j \le g \cdot N_j + h \cdot E_j \le g \cdot N_j + h b \cdot I_{j-1}.$$
 
 By induction on $j$,
-$I_j \le \sum_{i \le j} (2b)^{j-i} N_i + (2b)^j A$, and summing over
-$1 \le j \le d$ with $B = \sum_{k=0}^{d} (2b)^k$,
-$I \le B \cdot (d \cdot (U + R) + A) \le B (d + 1) \cdot (U + R)$.
+$I_j \le g \sum_{i \le j} (hb)^{j-i} N_i + (hb)^j A$, and summing over
+$1 \le j \le d$ with $B = \sum_{k=0}^{d} (hb)^k$,
+$I \le B \cdot (g d \cdot (U + R + T) + A) \le c \cdot (U + R)$, since
+$A \le U$ and $T \le c \cdot U$.
 
 *Events and their work.* By (W1) the work of the parse other than that of the
 Document is at most a constant for each event, and the evaluations of bodies,
