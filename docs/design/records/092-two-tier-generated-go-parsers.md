@@ -102,8 +102,9 @@ comes last.
   - for later stages, the value of that evaluation, equal by `value.Equal` or typed equality;
   - the compute units that the exact tier would report;
   - the limit decisions that the exact tier would make.
-- **No new observable behavior.** No entry point, option or default changes. The selected tier is invisible except
-  in time and in the instructions spent.
+- **No new observable behavior.** No entry point, option or default changes. The selected tier is invisible except in
+  time, in the instructions spent, and in `Used` of a `LimitCompute` error. `Used` may differ within the overshoot of
+  the checks, as it may between backends; the decision is the same.
 - **No cost for what is not asked for.** An option the caller does not use costs the fast tier nothing on its path,
   except the depth counter and, until the default compute limit is discharged statically, the unit counter.
 - **Bounded work.** The work on any input is at most the work of the exact tier plus that of the fast tier up to its
@@ -146,18 +147,21 @@ below. Otherwise the entry point runs the exact tier, which is unchanged.
 
 ```go
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
-	if o, ok := rt.ResolveFast(input, opts); ok { // proposed helper: selection above, limits resolved once
-		switch r := fastRecognize(input, o); r {
-		case rt.FastAccept:
-			return o.Finish() // report the units of the fast tier
-		case rt.FastInterrupted:
-			return o.Err() // a context error or LimitCompute, decided as below
+	if f, ok := rt.StartFast(recRules[0], input, opts); ok { // selection above, limits resolved once
+		q := fastParser{src: input, f: f}
+		if q.main() || q.f.Err() != nil { // accepted, or stopped by the context or the compute limit
+			return q.f.End() // the final check, the report of the units, and the error if any
 		}
-		// rt.FastBail: fall through
+		// a bail-out: fall through
 	}
 	return exactRecognize(input, opts)
 }
 ```
+
+The library of the generated parser holds the state that the fast tier shares with the exact tier's resolution of
+options: `rt.Fast`, with the counter `Units`, the count `Check` above which a check calls `Poll`, the resolved
+`MaxDepth` and position unit, and `End` and `Err`. A check is `if q.f.Units > q.f.Check && !q.f.Poll() { stop }`.
+This is a new library interface, protocol 67.
 
 ### Soundness of the bail-out
 
@@ -178,11 +182,23 @@ of the call. It adds them in blocks, as [Checks and
 Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions) allows: at a block's exits, never before
 the event.
 
-- **Input advanced over** is the difference of byte positions. Under `CodePoints`, the code points are that difference
-  less the continuation bytes passed. The parser keeps the continuation bytes in a running count `adj`, updated only
-  by terminals that can advance over non-ASCII input.
-- **A skipped alternative.** An alternative that dispatch never enters counts the static units that the evaluation of
-  it would count before failing, as given by the failure summary of record 095.
+- **Input advanced over** counts each time a terminal advances, also when the alternative that contains it later fails
+  and the input is read again after a backtrack. A block therefore adds, at each of its exits, success and failure
+  exits alike, the input that its terminals advanced over since the block was entered: the difference between the
+  position at the exit and the position at the entry, taken before any restore. Under `CodePoints` the units are that
+  byte difference less the continuation bytes passed in it. The parser keeps the continuation bytes before the
+  position in a running count `adj`, updated only by terminals that can advance over non-ASCII input. Every point
+  that saves the position for a backtrack saves `adj` with it, and every restore restores both.
+- **Alternatives that the evaluation would try and that dispatch does not enter.** Take a choice that dispatch
+  decides on the next character c, selecting alternative i.
+  - Each alternative k before i fails at c. Its units are added when the case is selected.
+  - If i fails, the evaluation then tries the alternatives j after i at the same position c. Each of them fails at c
+    too, because the decision is exclusive. Their units are added at each failure exit of i, before the failure
+    propagates.
+  - The same holds for an option and for a loop. An element that is not entered at c adds its units at the exit.
+  - The units of such an alternative are those of its failure summary in record 095. Where the summary contains calls
+    of memoized rules, the walk of those calls performs their memo bookkeeping and adds the units that the bookkeeping
+    decides, since a call answered from the memo counts other units than one that evaluates its body.
 - **A shared prefix.** A prefix of rules that call no rule, shared by two alternatives or by a loop element and what
   follows the loop, is evaluated once. Its units are counted as many times as the plain evaluation evaluates it.
 
@@ -192,8 +208,9 @@ the event.
 - the same store policy;
 - the same three-evaluation bound.
 
-A call that dispatch skips performs the memo bookkeeping that the call would perform, by the emulation that the exact
-tier's guards already use. The unit total therefore depends on the memo state exactly as in the exact tier.
+A call that dispatch does not enter, before or after the selected alternative, performs the memo bookkeeping that the
+call would perform, by the emulation that the exact tier's guards already use. The unit total therefore depends on
+the memo state exactly as in the exact tier.
 
 A later stage may remove the door of rules that the evaluation provably never calls twice at a position, under these
 conditions:
@@ -233,8 +250,8 @@ tier resolves the limit as the exact tier does, including any lazy count of the 
 
 The fast tier bails out:
 
-1. **On a failure that no enclosing choice, option, loop or lookahead of the fast tier absorbs.** This covers a parse
-   that fails, the trailing end-of-input check, and an action or predicate run-time error.
+1. **On a fatal failure**, defined in [Fatal failures](#fatal-failures-and-position-restores). This covers a parse that
+   fails, the trailing end-of-input check, and an action or predicate run-time error.
 2. **When the body of a `#recover` fails.** The recovery would fire, so its error is "the syntax error that would
    have ended the parse", which only the exact tier knows.
 3. **At the first invalid UTF-8 sequence that a terminal able to match U+FFFD examines.** Such terminals are a
@@ -258,17 +275,70 @@ The fast tier bails out:
 
 The bail-out is not an error. It discards the fast tier's work and its units, and the exact tier starts from zero.
 
+### Decisions and their classes
+
+A **decision** is a choice, the exit of an option, or the exit of a loop: a point where the evaluation tries an
+expression at a position and continues differently by its outcome. For an expression e, `start(e)` and `null(e)` are
+the sets of `StartSet(e)`: the characters that can begin a match of e, and the characters and the end of input before
+which e can match empty. Outside `start(e) ∪ null(e)`, e fails at the position, with the events of its failure
+summary. Each decision has one class:
+
+- **One byte.** The decision tries alternatives a1 … an: the alternatives of a choice, or the element of an option or
+  a loop. Their sets `start(ak) ∪ null(ak)` are pairwise disjoint.
+  - At a character c, the only alternative that can succeed is the one whose set holds c. If none does, every
+    alternative fails.
+  - The lowering is a switch on the next byte: on its `LeadBytes` exact bytes, on its maybe bytes after decoding the
+    character, and on the end of input.
+  - An alternative that is selected and then fails ends the decision as described above. A choice fails, and an
+    option or a loop takes its exit.
+- **Leaf prefix.** The alternatives begin with the same sequence of matchers that call no rule, and after it they are
+  one-byte exclusive. The prefix is evaluated once, and a decision of the first class follows it.
+- **Memo prefix.** As for a leaf prefix, but the shared prefix calls memoized rules. It is shared only in a parser
+  without limit controls (D3). With limit controls it is ordered.
+- **Ordered.** Any other decision. It keeps ordered evaluation, with the position and `adj` saved and restored.
+
+The first stage does not use FOLLOW: the classes above depend only on the decision's own alternatives. FOLLOW, the set
+of what can come after an expression through the call sites of its rule, is owned by this record and is defined by the
+amendment that elides memo doors, which needs it.
+
+### Fatal failures and position restores
+
+A failure inside the fast tier is **absorbed** when an enclosing construct continues after it:
+- a choice with a later alternative;
+- an option;
+- a loop;
+- a lookahead.
+
+This holds through calls: a failure that ends a rule's body is absorbed if the call that entered the rule is at an
+absorbed point. A failure point is **fatal** when no construct absorbs it on any path. Formally, the fatal points are
+the greatest fixpoint of two conditions:
+- no construct of the rule absorbs the point;
+- every call site of the rule is at a fatal point, or the rule is the start rule.
+
+Lemma. A position restore can be left out at a failure point if and only if the point is fatal.
+- If it is fatal, the parse fails. The fast tier bails out and discards its state, so the position is never read
+  again.
+- If it is absorbed, the absorbing construct continues at the position where it began. For example, in `x? y`, when
+  `x` fails after advancing, the option succeeds empty and `y` must start at the original position.
+
+So the fast tier restores the position, and `adj` with it, at every construct that absorbs a failure, and only there.
+A decision of the one-byte class still restores at the construct that absorbs a failure of its selected alternative.
+Dispatch removes the evaluation of the alternatives that fail at the first character, not the restore.
+
 ### Lowering
 
-The fast tier is a lowering profile of the Exec-stage module. Each step below is a pass or a printer feature with a
-registry entry and a control, as record 080 requires. Mechanism G480 is the fast tier as a whole.
+The fast tier is one lowering of the Exec-stage module, the backend step of mechanism G480 under the single control
+`go-fast-tier`. Its parts are not separate controls:
+- each part changes the code of the same functions;
+- none has a meaning without the others, since the fast tier's code exists only with the bail-out entry.
+
+They are tested together as one tier against the exact tier.
 
 - **Lazy diagnostics.** No `Expect`, no farthest failure, no `Where`, no expectation filters. A failure is a return
   value or a jump to the backtrack point.
-- **Dispatch.** Consider a choice, an option exit or a loop exit whose alternatives the analysis of record 095 proves
-  exclusive by the next byte or by the end of input. The fast tier lowers it to one switch or class-table lookup. Each
-  case adds the static units of the alternatives that the evaluation would try and fail before the one selected.
-  Other choices keep ordered evaluation with position restore.
+- **Dispatch.** A decision of the one-byte or leaf-prefix class becomes one switch or class-table lookup, which adds
+  the units of the alternatives that it does not enter, as stated above. Other decisions keep ordered evaluation with
+  position restore.
 - **Shared leaf prefixes.** Alternatives that begin with the same matchers that call no rule share one evaluation of
   them, as above. A shared prefix that calls memoized rules is not shared in a parser with limit controls. The units
   of a second evaluation of such a prefix depend on the adaptive memo state, which sharing would change.
@@ -316,17 +386,52 @@ The fast tier takes from the analysis of record 095, which the exact tier's guar
   those calls, and adds `Depth` to the static peak of the depth bail-out.
 
 This record owns, in the fast tier's lowering:
-- FOLLOW, through call-site continuations;
-- the classes of decisions (one byte, after a shared prefix that calls no rule, after a shared prefix that calls
-  memoized rules, or ordered);
-- the syntactic identity of shared prefixes.
+- the classes of decisions;
+- fatal failures;
+- the syntactic identity of shared prefixes;
+- FOLLOW, from the elision stage.
 
-FOLLOW stays here until a second consumer needs it. An analysis result that the fast tier cannot use only leaves a
-construct in its general form.
+An analysis result that the fast tier cannot use only leaves a construct in its general form.
+
+### The control
+
+The control of G480 under record 080 is described below.
+
+- **Setting.** `go-fast-tier`, kind `backend`: a choice of the step that makes the Go parser from the Exec-stage
+  module.
+- **Default.** Off while the first stage lands.
+- **Lifecycle state.** Experiment while the first stage lands: off in every profile, with its parity tests. The
+  record that measures it in a window decides the state.
+- **Expected values.** On in `speed` and `memory` and off in `size`, because the fast tier adds code.
+- **Objective.** Speed of successful batch parses.
+- **Axes.** Instructions retired, time, allocations, bytes allocated, generated code size and compile time.
+- **Backends.** The Go recognizer in the first stage. The Go Node and typed Go backends join in the later stages.
+- **Witnesses.** The corpus grammars inside the stage's subset.
+- **Acts with.** `first-sets` and `leaf-reuse` of record 095, and `guards`.
+  - The fast tier reads the analysis that those settings use, whatever their values.
+  - Turning them off changes only the exact tier.
+  - In the same way, the Flow passes that inline literals (`inline-*`) and build class tables (`class-tables`) shape
+    only the exact tier. The fast tier prints its own dispatch and class tables, so with those passes off it is
+    unchanged.
+- **Decides line of the stage's log.** ``- **Decides**: `go-fast-tier` experiment``. When a window shows the gain,
+  the log changes the Decides line to adopted, with the profile values.
+
+### Parsers without limit controls
+
+A parser generated with `-no-limits` counts no units: its fast tier has no counter, no compute checks and no context
+(the options reject a context and a finite `Compute` there, as today). `Check` is the largest `uint64`, so the checks
+that remain in shared code never call `Poll`.
+- It keeps the depth counter and the depth bail-out, and the UTF-8 bail-out.
+- Under D3 it may share prefixes that call memoized rules.
+
+The differential tests run every corpus grammar both with and without limit controls.
 
 ### Compatibility and backend support
 
-- **Callers.** Only generated Go changes, and no caller-visible behavior changes.
+- **Callers.** Only generated Go changes. No caller-visible behavior changes, except `Used` of a `LimitCompute` error,
+  within the overshoot. [Optimization settings](../../../spec/runtime/optimization-settings.md) states this
+  exception.
+- **Library.** The library interface grows by `rt.Fast` and `rt.StartFast`, which is protocol 67.
 - **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. The setting
   `go-fast-tier` turned off prints the exact tier only and keeps today's size.
 - **Serialized formats, the VM and generated TypeScript.** No change.
@@ -374,7 +479,19 @@ Each step amends this record and lands on its own.
 the alpha-parsers inputs. Fast-tier acceptance implies exact acceptance with equal units. Exact acceptance with fast
 rejection is allowed only as a bail-out, and its rate is reported per grammar.
 
-**An internal hook forces each tier.** With it, every existing generated-parser test runs on both tiers.
+**Parity by setting.** The parity tests generate each grammar with `go-fast-tier` on and off and compare, as the parity
+tests of other settings do. No run-time option chooses the tier.
+- They compare outcomes, errors and unit totals.
+- At a `LimitCompute` interruption they compare the decision and not `Used`, which may differ within the overshoot.
+
+**Dispatch after a failed selected alternative.**
+- Grammar: `outer = x "z" / "a" "c"`, `x = A / B`, `A = "a" "b"`, `B = m "c"`, with `m` a memoized rule.
+- Input `ac`. Dispatch in `x` selects `A`, which fails after advancing. The units of `B`'s failure, and `m`'s memo
+  bookkeeping, are added at `A`'s failure exit.
+- The test checks the units, and the memo report of `SetMemoReport`, against the exact tier.
+
+**Restores.** `x? y` with `x` failing after advancing, and the same under a loop and a choice, each with non-ASCII
+input before the failure, so that `adj` is restored.
 
 **Boundaries:**
 - **Depth:**
@@ -389,10 +506,11 @@ rejection is allowed only as a bail-out, and its rate is reported per grammar.
 - **Invalid UTF-8:**
   - an invalid byte at a dispatch;
   - one inside a scan;
-  - one under `!"�"`;
+  - one under a negative lookahead of the literal U+FFFD;
   - a truncated sequence at the end of input;
   - both position units.
 - **Context:** canceled before the call, and canceled after 256 units.
+- **Without limit controls:** the corpus generated with `-no-limits`, outcomes compared.
 - **Recovery:** a `#recover` that fires, and one that does not.
 
 **Long tier.** Large inputs and the fuzzer corpora run in the long tier.
