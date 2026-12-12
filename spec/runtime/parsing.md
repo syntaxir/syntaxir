@@ -1696,10 +1696,12 @@ The conditions below use these action expressions.
   Memoization alone gives no such bound: it counts the evaluations at one
   position, and a run has many positions. `[0-9]+` in `(t "y" / t "z" / .)*` with
   `t = d "x"`, `d = [0-9]+` is memoized and quadratic, since `.` extends the run
-  and starts it at every digit. Nor does a bound on the run suffice: `sp = [ ]*`
-  in `e = "a" e (sp "!")? / "b"` is evaluated once for each level of the
-  recursion at the end of the same nest, which is quadratic on `a` n times, `b`
-  and n spaces.
+  and starts it at every digit. Nor does a bound on the run suffice:
+  `sp = (" " / "\t")+` in `e = "a" e (sp "!")? / "b"` is evaluated once for each
+  level of the recursion at the end of the same nest, which is quadratic on `a`
+  n times, `b` and n spaces. With `sp = [ ]*` instead, `sp` is a scan-only rule
+  below, and the records of its scan site answer all but a constant number of
+  those evaluations, so the grammar is linear.
 
   The classifier decides both bounds, as it does the conditions, on the
   [cost view](#cost-view) of the rule bodies, a rewriting that keeps
@@ -2011,7 +2013,11 @@ The conditions below use these action expressions.
   it scans the same spaces, and in `e = "(" m e? (m ws ")")?` with `m = mx`,
   which calls a rule and is therefore memoized, where each level matches `m`
   again, from the memo once its entry is stored, and `ws` scans the spaces
-  again.
+  again. Each of these is what the walks cost without records. `ws = [ ]*` is a
+  scan-only rule, so the call is shared all the same, and with the records that
+  [Classification](#classification) requires, all but a constant number of the
+  evaluations of `ws` at the position take the record of its scan site; with
+  `ws = (" " / "\t")+`, which is not scan-only, the cost is quadratic.
 - A unit is **committing** when, for each of its continuations, the first
   characters of the unit and of the continuation are disjoint after the calls
   that the two share are removed from their starts, one after another, each
@@ -2853,6 +2859,16 @@ budget, because no constant of the grammar bounds its cost.
 In a [stream](streaming.md), where `text` costs the length of its result (see
 [Cost](#cost)), the promises of the first two classes add the total length of
 the results of `text`.
+
+The promises of the first two classes hold for an implementation that keeps
+the records of [scan sites](#scan-sites) and [run sites](#run-sites) as those
+sections describe them, and an implementation that reports these classes MUST
+keep them. The conditions share a call of a
+[scan-only rule](#conditions-for-linear-cost) where nested evaluations reach
+it again at one position, which costs a constant only once the walks of its
+sites from there are recorded: without records, `e = "(" e? (ws ")")?` with
+`ws = [ ]*`, which is Linear, walks the spaces of `(` n times followed by n
+spaces once for each level of the nest.
 
 The constant c depends only on the grammar and on the backend. K is the largest
 number of distinct combinations of the values of the variables that memoized

@@ -1,10 +1,11 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
-are exact in the sense of its [Setting](#setting), so that the
+are exact and that keeps the records of the scan-only rules, in the sense of
+its [Setting](#setting), so that the
 classes Linear and Linear Given an Environment Bound of
 [Classification](../runtime/parsing.md#classification) hold their promise. It
 splits the cost into the parts that the specification counts and bounds each
@@ -27,9 +28,13 @@ its bound is in terms of the body evaluations of
 the memoized rules, which it reads from Lemmas 3 and 5, and of the
 successful activations of the sources without records.
 
-The theorem covers every parse whose records are exact, whatever its
+The theorem covers every parse whose records are exact and that keeps the
+records of the scan-only rules, (R4) of the [Setting](#setting), whatever its
 recorded sites are; which repetitions are recorded sites decides only which
-lemma counts them. As the [Setting](#setting) states under *Sites that meet
+lemma counts them. A parse without the records of (R4) is outside it: the
+conditions share a call of a scan-only rule where the continuations of nested
+evaluations reach it again at one position, and without records each of those
+evaluations walks the input of the call again. As the [Setting](#setting) states under *Sites that meet
 the conditions*, (R2) and (R3) are shown for the run sites in the parses of
 the three backends of the engine and of the generated Go and TypeScript
 parsers. They are not shown for a repetition of a single character outside
@@ -312,6 +317,31 @@ repetitions of a single character in a rule that calls no rule, and
 [Lemma 4](run-sites.md#lemma-4-exactness-of-scan-records) of that proof
 shows (R1) of them. A parse with missing-token insertion keeps no records
 and is outside this proof as it is outside the classes.
+
+The theorem also asks of a parse that it keeps the records of the
+**scan-only rules** ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)):
+
+- (R4) for every scan-only rule $\rho$ and every position $p$, all the
+  evaluations of calls of $\rho$ at $p$ that resume no repetition of a
+  [Document](../runtime/documents.md) but a constant number cost at most a
+  constant each, and each of the others costs at most a constant factor of
+  what the first evaluation of $\rho$ at $p$ would cost without records.
+
+[Lemma 8](run-sites.md#lemma-8-scan-only-rules) of the Run Sites proof shows
+(R4) of every parse of the three backends of the engine and of the generated
+Go and TypeScript parsers that inserts no missing token, from
+[Lemmas 6 and 7](run-sites.md#lemma-6-walks-again-from-one-start) of that
+proof, which rest on the records of scan sites and of run sites that
+[Scan Sites](../runtime/parsing.md#scan-sites) and
+[Run Sites](../runtime/parsing.md#run-sites) require of an implementation that
+claims the classes. (R4) is not a consequence of (R1): a parse that keeps no
+record has exact records and no bound. In `e = "(" e? (ws ")")?` with
+`ws = [ ]*`, which the classifier reports as Linear, every level of the nest
+on `(` n times followed by n spaces evaluates `ws` at the same position after
+the levels inside it fail, so a parse without records walks the n spaces once
+for each level, about $n^2$ steps; with the records of (R4), all but a
+constant number of those walks take a record.
 
 Fix a constant $c_R \ge 1$ that depends only on the grammar and the backend.
 A candidate site $\sigma$ is a **recorded site** of a parse when its
@@ -3686,9 +3716,9 @@ $\pi_l$. These are the hypotheses of *Nesting at one end* with $e_j$ as $X$
 and $Y_l$ as $T$, which give that $\pi_l$ nests at one end under its
 hypotheses on the dropped and the later kept steps and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13; outside that case, the continuation of $w_l$ then reaches the call of $r$ after leaving
 the body of $Y_l$, in what follows $\pi_l$, so the call is not shared unless
-$r$ is a scan-only rule. *Calls of scan-only rules* treats that rule in a
-parse with the records of scan sites, which this claim excludes, so a
-scan-only $r$ in a parse without them is not treated here. $\square$
+$r$ is a scan-only rule. *Calls of scan-only rules* treats that rule, in a
+parse with the records of scan sites, which (R4) of the [Setting](#setting)
+asks of every parse that the theorem covers. $\square$
 
 The end of a shared call before $e_j$ at or before $s_0$ does not keep $Y_l$
 out of it: an abandoned evaluation inside the call, such as the expression of
@@ -11814,6 +11844,14 @@ these included, to a parse that keeps no record, resumes no run and answers
 nothing in contexts, with a constant number of activations of the parse to
 each activation of that parse.
 
+$\mathcal{P}$ keeps no record, so it does not keep the records of (R4) of the
+[Setting](#setting), and the theorem does not cover it: the counts that the
+claims below read in $\mathcal{P}$ bound it only for the sources outside the
+scan-only rules, since *Calls of scan-only rules* needs those records. For a
+source of a scan-only rule, the activations, the copies and the suffix copies
+of the parse are counted in the parse itself instead: at one position by (R4),
+and over the positions by part (S) of step 1 of [Open Steps](#open-steps).
+
 **Families in every parse.** Let the parse be a parse of the
 [Setting](#setting) whose records are exact, (R1), and that stops at no
 limit. It may keep records of sites; it may be a
@@ -14453,9 +14491,11 @@ it did before it stopped.
 3. *The view with nil actions.* $V^{\mathrm{nil}}$ is the cost view of
    $G^{\mathrm{nil}}$, and the rules that the start rule reaches satisfy
    conditions 1 to 5 on it. So the [Cost View](cost-view.md#theorem-cost-view)
-   theorem bounds $C_{G^{\mathrm{nil}}}$ by $3A \cdot C_{V^{\mathrm{nil}}}$ on
-   every input, with no exception for run-time errors, and the theorem of
-   this proof bounds $C_{V^{\mathrm{nil}}}$.
+   theorem bounds $C_{G^{\mathrm{nil}}}$ less its scan cost by
+   $3A \cdot C_{V^{\mathrm{nil}}}$ on every input, with no exception for
+   run-time errors, the theorem of this proof bounds $C_{V^{\mathrm{nil}}}$,
+   and the scan cost is bounded in the parse of $G^{\mathrm{nil}}$ itself
+   (*Scan-only rules* in the [Scope](cost-view.md#scope) of that proof).
 4. *One evaluation for each.* Every evaluation of an action that the parse of
    $G$ makes in the own cost of a keyed evaluation, a growth run or the start
    ([Own cost](cost-view.md#setting)) is an evaluation of the same action, over
@@ -14735,7 +14775,8 @@ backend charges for each unit of the cost at most $u_b$ units.
 
 When every rule that the start rule reaches satisfies conditions 1 to 5, every
 parse from the start rule whose records are exact, (R1) of the
-[Setting](#setting), has a cost of at most
+[Setting](#setting), and that keeps the records of the scan-only rules, (R4),
+has a cost of at most
 $c \cdot K \cdot (L + 1) \cdot (n + 1)$
 for a constant $c$, where $K$ is here the greater of the $K$ of
 [Classification](../runtime/parsing.md#classification) and $K_R$ of the
@@ -14748,8 +14789,9 @@ parse's own; in the class Linear both are constants. When no variable holds a st
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-The theorem covers every parse whose records are exact, which the
-[Setting](#setting) shows of the records of every implementation. Its
+The theorem covers every parse whose records are exact and that keeps the
+records of the scan-only rules, which the [Setting](#setting) shows of the
+parses of every implementation that inserts no missing token. Its
 recorded sites decide which lemma counts a repetition: Lemma 17 counts the
 iterations of the recorded sites of the parse, and the count of Lemma 4 the
 successful iterations of every other repetition. By *Sites that meet the
@@ -14780,11 +14822,18 @@ and 13 the successful activations other than the iterations of recorded
 walks are at most a constant times $K \hat{n}$, and by Lemma 17 so are the iterations of the recorded
 walks and the recorded walks, and the steps that they make outside their
 iterations other than their suffix copies are at most a constant times
-$K (L + 1) \hat{n}$. The suffix copies are at most a
-constant times the iterations of the walks of $\mathcal{P}$ (*Suffix copies
-in every parse* in Lemma 5), which the counts of Lemmas 4 and 10 in
+$K (L + 1) \hat{n}$. The suffix copies of the walks of sites outside the scan-only rules are at
+most a constant times the iterations of the walks of $\mathcal{P}$ (*Suffix
+copies in every parse* in Lemma 5), which the counts of Lemmas 4 and 10 in
 $\mathcal{P}$ bound in the same way, with the $K$ of $\mathcal{P}$, which is
-at most $K$ ([Setting](#setting)). The activations that do not succeed
+at most $K$ ([Setting](#setting)). A walk of a site of a scan-only rule that
+takes the record of its start before its first iteration copies nothing
+([Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start) of the
+Run Sites proof), and by (R4) at most a constant number of the walks from one
+start do otherwise, each copying at most its own length, so these suffix
+copies are at most a constant times the walks of those sites without records
+from distinct starts, which part (S) of step 1 of [Open Steps](#open-steps)
+counts. The activations that do not succeed
 follow from these and the body evaluations (*Activations that do not
 succeed* in Lemma 4). So the activations are at most a constant times $K \hat{n}$, and by Lemma 10 the
 body evaluations of the other rules are at most a constant times those two
@@ -15549,9 +15598,9 @@ the candidate sites that are no recorded sites of the parse: for the
 iterations of a recorded walk, Lemma 17 gives the count from (R2), and none
 of the links, runs, frames and heads of step 1 is
 needed. Where step 1 speaks of a source, of a scan or of a rule that calls
-no rule, it means a source without records and its rule; where it leaves out
-a parse without records of scan sites, that case stays open, since the
-theorem covers such a parse.
+no rule, it means a source without records and its rule; a parse without
+records of scan sites is outside the theorem, which asks (R4) of the
+[Setting](#setting).
 
 1. **Counting the activations of the sources without records in Lemma 4.** The claims of Lemma 4 reduce the scanned
    cost to the activations, show that the successful activations of a source
@@ -15675,9 +15724,9 @@ theorem covers such a parse.
    evaluation of the earlier one other than as it, or contains the earlier
    one other than as its body evaluation, *Nesting at one end* rules the case
    out, under its hypotheses on the dropped and the later kept steps of
-   growths and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13, apart from a scan-only rule of the scan in a parse without records of
-   scan sites, which no claim treats (*The frame of an outer link as the later
-   evaluation of a shared call*). Not shown is the case in
+   growths and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13, apart from a scan-only rule of the scan, which *Calls of scan-only rules*
+   treats in the parses with the records of (R4), the only ones that the theorem
+   covers. Not shown is the case in
    which the frame of the earlier outer link is the body evaluation of the
    earlier evaluation, where the two evaluations meet the hypotheses of
    *Evaluated pairs of a shared call* but the later outer activation starts
@@ -15897,6 +15946,22 @@ theorem covers such a parse.
    calls and their outcomes in the engine, for rules on no cycle that read
    no variable, and not for the values that the captures of a twin build,
    which is evidence for an implementation, not a step of this proof.
+   **(S) Sources of scan-only rules.** (R4) bounds the evaluations of a call
+   of a scan-only rule at one position by a constant number of evaluations
+   that cost what the first one costs without records. What remains is the
+   count over the positions: for a scanning source $\sigma$ of a scan-only rule
+   and a position $q$, the number of positions $p$ from which the reference
+   parse makes a walk of $\sigma$ with a successful iteration at $q$ is at most a
+   constant times $K$. The intended argument is one of the language alone: a
+   scan-only rule calls no rule and reads no variable, so its evaluation at a
+   position takes one path, and two such walks from $p < p'$ start at calls at
+   different positions, which cannot be one call that a unit shares with its
+   continuation; they are then a restart of $\sigma$ inside the input that the
+   walk from $p$ examined, which *Restarts* and *Failure after a source* exclude
+   or charge. Not shown. The same count bounds the activations, the copies and
+   the suffix copies of the sources of scan-only rules that the claims of
+   Lemma 5 read in $\mathcal{P}$ for the other sources.
+
 2. **Continuations of growing units.** Lemma 5 bounds, in all but a constant
    number of steps of a growth, a unit followed by a growing unit with which it
    shares no call (*Sources at fixed offsets*), shows that a pair with a shared

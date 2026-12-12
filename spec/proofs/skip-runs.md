@@ -1,6 +1,6 @@
 # Skip Runs
 
-Arata Furukawa · Last revised 2026-11-02
+Arata Furukawa · Last revised 2026-12-13
 
 This proof covers the records of [skip runs](../runtime/parsing.md#skip-runs):
 that a reused record gives what the rest of the walk would have given
@@ -18,6 +18,12 @@ $r_0 < r_1 < \dots$, one iteration each.
 **Iterations.** The evaluation of $e$ at $r$, written $E(r)$, either fails or
 matches up to a position $r' \ge r$. Either way it has a farthest failure
 $f(r)$ with expectations $X(r)$, and it examines an input range $[l(r), h(r)]$.
+$X(r)$ holds the expected items as the failures at $f(r)$ report them, with the
+names of the [`@diagnostic`](../language/attributes.md#diagnostic) attributes
+that replace their descriptions, and the messages of the
+[`@error`](../language/attributes.md#error) attributes that fail there: a site
+may contain both, and both are fixed by the expression and the failures at
+$f(r)$, so they add no dependence to the list below.
 By the conditions on sites, $E(r)$ depends only on $r$, $\lambda$ and the
 input:
 
