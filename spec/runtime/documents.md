@@ -352,10 +352,14 @@ a result kept in a left-recursion context records p − 1 as examined when that
 result examined a slot before p, instead of the slots it examined there: those
 slots lie inside the growth that made the result, which the call examines too.
 
-**Position-free evaluations.** An evaluation is **position-free** when no
-action or predicate in it, or in a call within it, reads a position (the
-`.Start` and `.End` members), and its outcome has no recovered errors, whose
-lines and columns depend on positions. **Shifting** the outcome of a
+**Position-free evaluations.** The evaluation of a call is **position-free**
+when no action, predicate or binding of its rule, or of a rule that the rule
+calls, directly or through other rules, reads a position (the `.Start` and
+`.End` members), whether or not the evaluation reaches one (the rule is not
+positional, [Rule Facts](../core-ir/attributes.md#rule-facts)), and its
+outcome has no recovered errors, whose lines and columns depend on positions.
+An iteration of a repetition is position-free under the same conditions on
+the element of the repetition and the rules that it calls. **Shifting** the outcome of a
 position-free evaluation by δ adds δ to its end, to the ranges
 of its nodes and to its farthest failure.
 
@@ -402,7 +406,10 @@ publishes no partial table.
 **Runs.** A **run record** of a repetition at p holds, for each iteration
 that matched, its start, its end, its examined range, its value, and its
 farthest failure with its expected items. A Document records only runs of
-at least 16 iterations.
+at least 16 iterations. The repetitions of a rule and of its value-free twin
+are different repetitions, with records of their own, and the record of a
+projected repetition holds the values that it builds, those of the projected
+capture.
 
 - *Recording.* A run is recorded for a repetition that matched outside a
   lookahead and a `skip`, whose element has no predicate, calls no rule that
