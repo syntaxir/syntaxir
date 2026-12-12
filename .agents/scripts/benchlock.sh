@@ -80,8 +80,11 @@
 # so the queue always makes progress even if the ranking were wrong.
 # shellcheck disable=SC2329  # the admission functions run through with_flock
 set -euo pipefail
+# The physical directory of this script, resolved once: a job keeps the version of the scripts it started with
+# when the shared copy (a symbolic link) is switched under it, its rerun included.
+self_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+. "$self_dir/lib.sh"
 args0=("$@")
 [ $# -ge 2 ] || { echo "usage: [BENCHLOCK_CLASS=shared] benchlock.sh <owner-tag> <command...>" >&2; exit 2; }
 # SXIR_MEM_ALONE=1 is set by a rerun of this job alone (below): its reservation is the whole budget. It is
@@ -396,9 +399,9 @@ if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ 
   # The rerun plans and wires itself from the caller's environment, not from this run's share.
   mg_env_restore
   if [ "$mg_rerun_class" = alone ]; then
-    SXIR_MEM_ALONE=1 exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/benchlock.sh" "${args0[@]}"
+    SXIR_MEM_ALONE=1 exec "$self_dir/benchlock.sh" "${args0[@]}"
   fi
-  SXIR_MEM_RERUN=$passed exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/benchlock.sh" "${args0[@]}"
+  SXIR_MEM_RERUN=$passed exec "$self_dir/benchlock.sh" "${args0[@]}"
 fi
 if [ "$class" = exclusive ]; then
   stop_sampler

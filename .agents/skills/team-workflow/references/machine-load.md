@@ -149,9 +149,13 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   or class lock without a reservation, so its memory is not counted in the reservations: a newer
   job can then start beside it and the two can together exceed the reservation budget. The machine-wide
   guard (the ledger and its stops at `SXIR_MEM_BUDGET_GB`) still counts and stops the old job's memory,
-  but not before the reservations have over-committed. So the shared copy `wt/slot-tools` is switched
-  only when `queue-status.sh` shows no job of the old version queued or running. Lanes rebase before they
-  queue.
+  but not before the reservations have over-committed. The shared copy `wt/slot-tools` is a symbolic link to
+  one detached worktree per version, `wt/slot-tools-<sha>`. A new version is a new worktree, and the link is
+  switched by a rename (`ln -s slot-tools-<new> slot-tools.new && mv -h slot-tools.new slot-tools`), never by a
+  checkout in place: the scripts resolve their own directory once when they start, so a job that waits or runs
+  keeps the version it started with, its rerun included. A switch that changes how the queue's files are read
+  or written still waits until `queue-status.sh` shows no job of the old version queued or running. An old
+  version's worktree is removed once no process runs from it. Lanes rebase before they queue.
 - Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
   run measures the product's own GC; a timed job nested inside a guarded binary drops the outer
   `GOMEMLIMIT`), and poll less: each binary every 250 ms with its descendants listed every 5 s,

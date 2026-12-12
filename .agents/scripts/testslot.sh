@@ -67,8 +67,11 @@
 # State: $SXIR_AGENT_STATE/slots, testslot-stalls.log, window and runs/, and SXIR_MEM_DIR (default
 # $SXIR_AGENT_STATE/mem).
 set -euo pipefail
+# The physical directory of this script, resolved once: a job keeps the version of the scripts it started with
+# when the shared copy (a symbolic link) is switched under it, its rerun included.
+self_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+. "$self_dir/lib.sh"
 D=$sxir_state/slots
 [ $# -gt 0 ] || { echo "usage: testslot.sh <cmd...>" >&2; exit 2; }
 # A go test run whose packages need node (sxir_test_needs_node: the packages' test binaries depend on tooltest, or
@@ -287,9 +290,9 @@ if [ "$mg_reserve_stop" = 1 ] && [ -z "$alone_run" ] && [ -z "$term" ] && [ -z "
   # The rerun plans and wires itself from the caller's environment, not from this run's share.
   mg_env_restore
   if [ "$mg_rerun_class" = alone ]; then
-    SXIR_MEM_ALONE=1 exec "$(dirname "${BASH_SOURCE[0]}")/testslot.sh" "$@"
+    SXIR_MEM_ALONE=1 exec "$self_dir/testslot.sh" "$@"
   fi
-  SXIR_MEM_RERUN=$passed exec "$(dirname "${BASH_SOURCE[0]}")/testslot.sh" "$@"
+  SXIR_MEM_RERUN=$passed exec "$self_dir/testslot.sh" "$@"
 fi
 release
 [ "$mg_rc" = 76 ] || [ -z "$term" ] || exit 143

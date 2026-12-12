@@ -162,7 +162,10 @@ mg_refuse_env_words() {
 }
 
 # mg_hack_dir prints the directory of this file's hack/ (where memguard.sh is).
-mg_hack_dir() { cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P; }
+# The directory is resolved when the library is sourced, so that a job keeps the version of memguard.sh that it
+# started with when the shared copy of the scripts (a symbolic link) is switched under it.
+mg_hack_dir_at_start=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+mg_hack_dir() { printf '%s\n' "$mg_hack_dir_at_start"; }
 
 # mg_key ARGS...: the identity of a command for its reservation history. The words are taken as typed,
 # with the paths of this repository's worktrees replaced by WT, so that every lane shares the history of a
