@@ -52,7 +52,9 @@ discarded. A stream parse builds no value of its start rule at its top call: it
 neither evaluates the start rule's action nor converts the value to the rule's
 node type, so an action that would fail or read the list of the streaming
 repetition does not change the outcome, and the parse counts none of the
-action's [compute units](parsing.md#compute-units). A call of the start rule
+action's [compute units](parsing.md#compute-units). The top call stores no memo
+entry either, so it takes no entries of recovered errors where an ordinary
+parse stores the result of its start rule, and counts no unit for them. A call of the start rule
 inside the stream, which does not stream, builds its value as in an ordinary
 parse. The start rule MUST contain a streaming repetition; otherwise
 `ParseStream` returns the error `rule main has no #stream repetition` (with the
@@ -204,7 +206,8 @@ number of committed recoveries of the stream, and `Dropped` the number of them
 that the tail does not hold. Counts saturate and do not wrap; when
 `CountsSaturated` is true, `Total` and `Dropped` are lower bounds. If the total
 does not exceed the limit, the terminal error is an ordinary `SyntaxErrors`. A
-limit of zero keeps the unbounded behavior. A negative limit is invalid. The two
+limit of zero keeps the unbounded behavior. Neither diagnostic option changes
+the compute units of a stream. A negative limit is invalid. The two
 diagnostic options are rejected by `Parse`, `ParsePrefix` and `Document`; any
 value, including zero, is a stream-only option. A limit does not bound what the
 callback stores. With tracing enabled and a positive limit, the successful

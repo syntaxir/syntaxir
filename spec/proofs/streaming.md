@@ -28,18 +28,21 @@ unit, an input $t$ and a recording mode. Three parses are compared:
   splits $t$ into reads in some way;
 - the **batch parse** $\mathcal{B}$, the ordinary parse of $t$ by `Parse`, in
   which `#stream` is an ordinary repetition, except that the call of $S$ at
-  depth 1 builds no value: it evaluates its body, but neither the action of
-  $S$ nor the conversion of its value to the node type of $S$. Every other
-  call of $S$ builds its value;
+  depth 1 builds no value and stores no result: it evaluates its body, but
+  neither the action of $S$ nor the conversion of its value to the node type
+  of $S$, and it takes no entries of recovered errors as a call that stores
+  its result does. Every other call of $S$ builds its value and stores its
+  result as the store policy says;
 - the parse $\mathcal{B}_s$, which is $\mathcal{B}$ with the store policy of a
-  stream: every evaluation of a memoized rule stores its result, and nothing
-  is discarded.
+  stream: every evaluation of a memoized rule but that of the call of $S$ at
+  depth 1 stores its result, and nothing is discarded.
 
 The outermost call of $\mathcal{B}$ is that of $S$ at depth 1, and its action
 and conversion would be the last steps of the parse. So $\mathcal{B}$ takes
 the steps of `Parse` up to the end of the body of $S$, and ends as `Parse`
-ends whenever that action and conversion succeed, apart from the value and
-their compute units. $\mathcal{B}$ and $\mathcal{B}_s$ are both instances of
+ends whenever that action and conversion succeed, apart from the value, their
+compute units and the units of the entries that `Parse` takes where it stores
+the result of that call. $\mathcal{B}$ and $\mathcal{B}_s$ are both instances of
 the memoized parse $\mathcal{M}$ of the
 [memoization proof](memoization.md#setting), whose storing is free under its
 conditions, with the outermost call built as above: no evaluation reads the
@@ -107,8 +110,9 @@ it uses them.
   repetition*). A grammar that breaks the rule is rejected.
 - **(A) Start value.** A stream parse builds no value of $S$ at its top call:
   it evaluates neither the action of $S$ nor the conversion of its value, and
-  counts none of their compute units
-  ([Entry Points](../runtime/streaming.md#entry-points),
+  counts none of their compute units. The top call stores no memo entry
+  either, so it takes no entries of recovered errors and counts no unit for
+  them ([Entry Points](../runtime/streaming.md#entry-points),
   [Compute Units](../runtime/parsing.md#compute-units)).
 - **(X) Texts.** In a stream, `text` of a node other than a string node whose
   range begins at or after the commit point is the input of the range; one
@@ -176,7 +180,7 @@ it uses them.
 - **(U) Units.** The compute units of a parse are the units of its events
   ([Compute Units](../runtime/parsing.md#compute-units)). These depend on the
   store policy of the memo, and a stream stores the result of every
-  evaluation. A text in a stream is an event of one unit for each position
+  evaluation but that of its top call (A). A text in a stream is an event of one unit for each position
   unit of its result. Outside a stream, `text` counts nothing. Reading the
   input of a stream and delivering its elements count nothing.
 
@@ -242,9 +246,9 @@ $\square$
 are read only as the start of the errors that the parse returns. The
 recovered errors recorded within an open evaluation are taken as the list of
 an entry only when that evaluation stores its result. By Lemma 1, the open
-evaluations at the commit are the call of $S$, the path and $\rho$; of these
-only the call of $S$ could store a result, at the end of the parse, where no
-later call reads it, and $\rho$ records nothing (W).
+evaluations at the commit are the call of $S$ at depth 1, the path and
+$\rho$; none of these stores a result: the call of $S$ by (A), the path
+because its nodes are no calls (T), and $\rho$ records nothing (W).
 [Diagnostics](#diagnostics) shows which errors the tail keeps.
 
 ## Lemma 3 (Ranges Around a Commit)
@@ -433,7 +437,9 @@ $\mathcal{B}_s$, not of $\mathcal{B}$: an ordinary parse leaves no result for
 the first evaluation of a memoized rule at a position, which a later call
 evaluates again, while a stream stores every result
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Neither
-counts the units of the action of $S$ at the top call, which `Parse` counts.
+counts the units of the action of $S$ at the top call, nor those of the
+entries of recovered errors that `Parse` takes where it stores the result of
+that call when $S$ is memoized; `Parse` counts both.
 The default compute limit of a stream also differs from that of a batch parse
 ([Default Limits](../runtime/parsing.md#default-limits)). So a compute limit
 can stop one of the two parses and not the other.
@@ -671,12 +677,8 @@ if it succeeds.
    `TruncatedSyntaxErrors` whose `Errors` are $e_{N-n+1}, \dots, e_N$ in
    order, whose `Total` is $N$ and whose `Dropped` is $N - n$, unless
    `CountsSaturated` is set.
-4. **Units.** With a limit, the compute units of $\mathcal{S}$ are those of
-   the stream without a limit, less the difference between the entries that
-   the call of $S$ at depth 1 takes where it stores its result in the two
-   streams: without a limit it takes the entries of its whole record, and
-   with one those recorded since the last emission. The units are equal when
-   $S$ is not memoized or no element is delivered.
+4. **Units.** The compute units of $\mathcal{S}$ are those of the stream
+   without a diagnostic callback and a diagnostic limit.
 
 *Proof.* Part 1. $\mathcal{S}$ takes the steps of the stream without a limit
 (Lemma 7), and a callback that returns nil changes no step, so it delivers
@@ -703,10 +705,10 @@ taking entries where a result is stored counts one unit for each entry taken
 ([Compute Units](../runtime/parsing.md#compute-units)). An evaluation that
 begins after an emission and stores its result takes the entries recorded
 since it began, which are the same in both streams. The evaluations that
-began before an emission and are still open are the call of $S$, the path
-and $\rho$ (Lemma 1), of which only the call of $S$ can store a result, if
-$S$ is memoized. Its record holds every entry since the parse began without
-a limit, and with one those recorded since the last emission. $\square$
+began before an emission and are still open are the call of $S$ at depth 1,
+the path and $\rho$ (Lemma 1), and none of them stores a result (Lemma 2,
+*With a diagnostic limit*): the entries that a limit forgets are taken by no
+evaluation. The callback and the tail are no events (U). $\square$
 
 The callback of a stream that fails has received recoveries that the outcome
 of the batch parse does not report, because a failed parse returns only its
