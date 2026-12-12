@@ -150,7 +150,7 @@ holds values.
     made into a field: as the value of a field of type $T$ in a constructor;
     or, in such a place of a list type, as an argument of `concat`, as an
     argument of `list` for an element, or as the body of the function of `map`
-    for an element. The read gives a working value $b$ with
+    for an element. For a field that was set, the read gives a working value $b$ with
     $\mathrm{pub}_T(b)$ equal to the Go value of the field, with the range of
     the value where (S2) gives the value one, and, for a list type, with as
     many elements as the slice, each such a working value for the element
