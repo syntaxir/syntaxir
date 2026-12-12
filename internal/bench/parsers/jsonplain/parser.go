@@ -581,6 +581,7 @@ L8:
 L7:
 	if !p.HasCharOrdinary(34, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
+		p.SkipCall(rules[7], 7)
 		goto L10
 	}
 	if v12, ok = p.Call(rules[7], 0); !ok {
@@ -1407,6 +1408,7 @@ L8:
 L7:
 	if !p.HasCharOrdinary(34, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
+		p.SkipCall(rules[7], 7)
 		goto L10
 	}
 	if v12, ok = u7(p); !ok {
