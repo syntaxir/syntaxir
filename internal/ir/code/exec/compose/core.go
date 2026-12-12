@@ -328,7 +328,10 @@ func Build() *Module {
 		b.LetN([]string{"far", "inner"}, C("exp.unisolate", L("m")))
 		b.Let("kept", C("keep", L("inner")))
 		b.Let("store", C("ctx.pop", c))
-		b.IfElse(Eq(L("store"), C("ctx.storeMemo")), func(b *Builder) {
+		// The top call of the start rule of a stream stores no entry, so it takes no entries of
+		// recovered errors: no call reuses its result, and what a stream keeps of those errors depends
+		// on its diagnostic options, which change no compute unit.
+		b.IfElse(And(Eq(L("store"), C("ctx.storeMemo")), Not(C("stream.top", r))), func(b *Builder) {
 			// The store keeps an entry computed outside a lookahead that a result computed inside one
 			// would narrow; the present set of the context joins that of the entry kept either way.
 			takeCounted(b, L("rec"))

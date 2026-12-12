@@ -21,7 +21,7 @@ import (
 func TestCallProtocolMutantsFail(t *testing.T) {
 	const reuse = "if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent || p.Silent > 0) && "
 	const examine = "entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false"
-	const route = "\tif store == storeMemo {\n"
+	const route = "\tif store == storeMemo && !p.StreamTop(r) {\n"
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 		{"a failed call keeps its recovered errors",
 			[]printedEdit{{"if !r.Leader && !ok {\n\t\tp.Recovered = p.Recovered[:rec]\n", "if !r.Leader && !ok {\n"}},
@@ -42,10 +42,10 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 			[]printedEdit{{"p.Hw = max(oldExamined, p.Hw)", "p.Hw = oldExamined"}},
 			"^TestDocumentMatchesFreshParse$", []string{"."}},
 		{"a result that goes nowhere is stored in the memo",
-			[]printedEdit{{route, "\tif store != storeCtx {\n"}},
+			[]printedEdit{{route, "\tif store != storeCtx && !p.StreamTop(r) {\n"}},
 			"^TestBudgetUnrecordedContextCalls$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"a result that read a growing seed is stored in the memo",
-			[]printedEdit{{route, "\tif store != storeNowhere {\n"}},
+			[]printedEdit{{route, "\tif store != storeNowhere && !p.StreamTop(r) {\n"}},
 			"^TestLeftRecursionMemberMemoStale$", []string{"."}},
 		{"a call takes its recovered errors before it keeps its expectations",
 			[]printedEdit{
