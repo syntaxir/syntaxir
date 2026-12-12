@@ -2850,6 +2850,12 @@ budget, because no constant of the grammar bounds its cost.
 | Unknown | None; the classifier cannot bound the cost |
 | Exponential | None; an estimate |
 
+The promises cover every parse from the start rule except a parse with
+missing-token insertion, which is outside the classes
+([Evaluations of Rules](#evaluations-of-rules)): it keeps no records of run
+sites and scan sites and memoizes fewer rules, so its cost can grow faster than
+the class states.
+
 In a [stream](streaming.md), where `text` costs the length of its result (see
 [Cost](#cost)), the promises of the first two classes add the total length of
 the results of `text`.
