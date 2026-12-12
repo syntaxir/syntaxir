@@ -208,6 +208,13 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
   or a call with the index of its body's entry. The order is stable: the rules in declaration order, and in each the
   alternatives in order, so a grammar change moves only the entries it touches. A primitive of Flow IR names an entry; the
   bytecode keeps the table as a section of its own once the virtual machines run the walk.
+- **No site walks.** A summary never starts the walk of a scan site, a run site or a skip-run site, not even a walk
+  of no iteration: a hot site may make or take a record on such a walk, which changes the units of later walks, so
+  a skip over it would be observable. A repetition that is a site has no outcome, so neither has an alternative
+  whose outcome reaches one, and an alternative has a `First` only where its outcome starts no site walk. Every
+  consumer reads this one fact: the skips of this record and the decisions of the fast tier of the generated Go
+  recognizer (record 092) alike. The sites are numbered before the Core module is analyzed, and the verifier
+  recomputes `First` from the module, so a site numbered later makes the attribute stale and is rejected.
 - **The constant case.** An entry without a memoized call (`Memo` false) is a constant: `Calls` is every unit of the
   skip and `Exps` every expectation, so a guard may carry them inline. Only the other entries need the walk. A
   Document parse refuses an entry with `DocMemo` at run time; the walk itself has no Document path.
@@ -287,6 +294,35 @@ Each backend takes the guard where it takes today's:
   counted guards that run `SkipFail`. First-set guards change no instruction.
 - **Generated Go and TypeScript.** The printed skip of a summary with a memoized call is a call of the library's
   `SkipFail` with a static table of the summary; one without is `SkipUnits(Fail.Calls)`, as today.
+
+### Lines of Operators Rules
+
+The lines of an Operators Rule are not alternatives of a choice, so no guard covers them today. The pass
+`first-sets` also visits them: an operand line, a prefix line and an operator line that follows an operand
+(infix and postfix) gets a guard, `OpLine.Guard`, where the outcome of its body is a failure. The skip line is not
+guarded: its body is the trivia of the rule, which it may match empty. A line's guard is its body's `First`, with
+the same set, summary and conditions as the guard of an alternative.
+
+The guard is tested at the head of the line's evaluation and replaces only the match of the line's body. Everything
+the evaluation of the line does around the match still runs: the frame that the line opens (its scope, or the
+shared empty frame), the entry of the line and the restore of the frame after the failure. So the frame storage
+and the `Memory` count are those of the evaluation, and the guard makes no state of its own. A match that the rule
+carries over from an earlier attempt (record 087) is not evaluated and not guarded. Where the guard rejects, the
+skip makes the events of the summary, as an alternative's skip does, and the line fails.
+
+Every condition of the guards of alternatives holds unchanged: a parse that inserts missing tokens takes no line
+guard; a Document parse evaluates a line whose summary has `DocMemo`, and the guard examines the input as the
+evaluation would (Guards); an observed parse reports the skipped calls (`flow.observeSkip`); the guard reads the
+next character as the evaluation's first terminal does, with the maybe bytes of the lead-byte helper and the bytes
+that decode to U+FFFD as members where the set holds them; the depth check uses the summary's `Depth`; and the
+summary starts no site walk (The Interface of the Consumers). The interpreter of the Operators Rules in the
+libraries and the static form of an Operators Rule that a generated parser prints take the guard at the same
+place, so both make the same events.
+
+The bisection numbers a line's decision where the pass visits the line: in the rule's order, the lines of an
+Operators Rule in their order (the skip line, the operand lines, the operator lines by declaration), each line's
+own decision before the decisions of the alternatives inside its body. A skipped decision leaves the line without
+a guard.
 
 ### Leaf Reuse
 
@@ -474,9 +510,10 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
 
 1. The analysis: `First` with sets and summaries, `Policy.Leaf`, their verifier, unit tests on hand-written
    grammars (each row of the table, each excluded expression) and on the corpus (every guard of today is kept with
-   the same summary); the passes `guards` (chains) and `first-sets`.
-2. First-set guards in the closure, Flow IR and the generated libraries (protocol 66); the VMs take the call-free
-   summaries.
+   the same summary); the pass `guards` keeps the chains.
+2. The pass `first-sets` and first-set guards in the closure, Flow IR and the generated libraries (protocol 66),
+   for alternatives and then for the lines of Operators Rules (`OpLine.Guard`, lowered at the head of the line);
+   the VMs take the call-free summaries.
 3. Leaf reuse in the closure, the generated libraries and the VMs (instruction-set version 57).
 4. Differential tests and mutants; deterministic counts; logs 217 and 218.
 
