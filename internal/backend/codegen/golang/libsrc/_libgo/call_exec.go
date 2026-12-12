@@ -121,7 +121,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
-	if store == storeMemo {
+	if store == storeMemo && !p.streamTop(r) {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
 			if p.Units > p.UnitsCheck {
@@ -498,7 +498,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
-	if store == storeMemo {
+	if store == storeMemo && !p.streamTop(r.Rule) {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
 			if p.Units > p.UnitsCheck {
@@ -626,7 +626,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
-	if store == storeMemo {
+	if store == storeMemo && !p.streamTop(r.Rule) {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
 			if p.Units > p.UnitsCheck {
@@ -959,7 +959,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
-	if store == storeMemo {
+	if store == storeMemo && !p.streamTop(r) {
 		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
@@ -1185,7 +1185,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
-	if store == storeMemo {
+	if store == storeMemo && !p.streamTop(r.Rule) {
 		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)

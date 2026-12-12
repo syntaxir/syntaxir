@@ -265,7 +265,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	if c.ctx {
 		store = p.ctxPop(&c)
 	}
-	if store == storeMemo {
+	if store == storeMemo && !p.StreamTop(r) {
 		if (len(p.Recovered) - rec) > 0 {
 			p.SpendN(uint64(len(p.Recovered) - rec))
 			p.CheckUnits()

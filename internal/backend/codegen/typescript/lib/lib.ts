@@ -6248,12 +6248,18 @@ export class Parser {
     throw new Fatal(new ParseInterruptionError("depth-limit", this.maxDepth, this.maxDepth, 1));
   }
 
+  // streamTop reports whether the call of r that ends is the top call of the start rule of a stream
+  // parse, whose value the parse does not build: a stream returns no tree, so it neither runs the
+  // rule's action nor converts its value. A recursive rule has left its nesting level when its call
+  // ends, so its top call ends at depth 0; any other rule is entered once.
+  streamTop(r: Rule): boolean {
+    return r.id === this.streamStartRule && (!r.rec || this.depth === 0);
+  }
+
   // finish makes the rule's value from the value of its body, except at the top call of the start
-  // rule of a stream, whose value the parse does not build: a stream returns no tree, so it neither
-  // runs the rule's action nor converts its value. A recursive rule has left its nesting level when
-  // its call ends, so its top call ends at depth 0; any other rule is entered once.
+  // rule of a stream (streamTop).
   finish(r: Rule, f: Frame, v: Node | null, start: number): Node | null {
-    if (r.id === this.streamStartRule && (!r.rec || this.depth === 0)) {
+    if (this.streamTop(r)) {
       return null;
     }
     v = this.finishValue(r, f, v, start);

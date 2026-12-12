@@ -269,6 +269,8 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{args[0].(*trule).leader}
 	case "rule.plain", "rule.docOnlyMemo":
 		return []any{false}
+	case "stream.top": // the model parses no stream
+		return []any{false}
 	case "budget.freeBegin":
 		return []any{uint64(0)}
 	case "budget.freeEnd":

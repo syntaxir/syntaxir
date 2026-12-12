@@ -23,6 +23,11 @@ delivered elements held.`)
 	host(&code.Op{Name: "stream.start", Component: Win, Results: []code.Type{code.TInt}, Reads: []string{Win},
 		Features: stream, Contract: `Returns the id of the start rule of the stream parse.`,
 		Requires: `The parse delivers elements (stream.emits).`})
+	host(&code.Op{Name: "stream.top", Component: Win, Params: []code.Param{code.P("r", code.THandle(Rule))},
+		Results: []code.Type{code.TBool}, Reads: []string{Win, Depth},
+		Contract: `Reports whether the call of the rule r that ends is the top call of the start rule of a stream
+parse: false in any other parse. A recursive rule has left its nesting level when its call ends, so its top
+call ends at depth 0; any other rule is entered once.`})
 	host(&code.Op{Name: "stream.check", Component: Bud, Reads: []string{Bud}, Writes: []string{Bud}, Features: stream,
 		NoReturn: true,
 		Contract: `Observes cancellation and the limits of the parse at a stream boundary, and ends the parse with

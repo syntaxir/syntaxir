@@ -702,6 +702,8 @@ func goTarget(s goSpec) *print.Target {
 			return "p.Depth"
 		case "stream.emits":
 			return "p.Stream != nil && p.Stream.Emit != nil"
+		case "stream.top":
+			return "p.streamTop(" + rule(a[0]) + ")"
 		case "stream.start":
 			return "p.Stream.start"
 		case "stream.check":
