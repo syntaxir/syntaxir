@@ -171,9 +171,14 @@ So the theorem below leaves out the **scan cost** of each parse, the own cost
 of the body evaluations of the calls of the rules that are scan-only in $G$ as
 it is written, as the classifier reads them, $S_G$ in the parse of $G$ and
 $S_V$ in that of $V$, counted without records as the rest is, and bounds the
-rest. The parse of $G$ bounds the cost $S^R_G$ of those evaluations as it makes
-them, with its records, by itself: by (R4) at each position and over the
-positions by part (S) of step 1 of [Open Steps](linear-cost.md#open-steps).
+rest. The cost $S^R_G$ of those evaluations as the parse of $G$ makes them,
+with its records, is bounded at each position by (R4). Over the positions,
+part (S) of step 1 of [Open Steps](linear-cost.md#open-steps) bounds it for a
+parse of the grammar that the classifier reads, the view, whose conditions it
+uses through *Starts at a position*; that the starts of the scan-only rules in
+the parse of $G$ are, up to a constant, those in the parse of $V$, at the same
+call positions with the same keys, is not shown, so the bound of $S^R_G$ over
+the positions is not shown either.
 The set is that of $G$, not of $V$: a rewrite can remove a construct, so a rule
 can be scan-only in $V$ and not in $G$. In `ws = [ ]* / X; X = "x"`, N2 drops
 the alternative `X`, which can never be reached, and `ws` calls no rule in $V$,
@@ -687,9 +692,9 @@ $C'_P - D - S_P \le 3A \cdot (C^\rho_V - S^\rho_V)$, with $S_P$ the scan cost of
 parse, whatever it answers in contexts of growths (*Reuse in a context* in its
 Lemma 5), so they bound $C^\rho_V - S^\rho_V$ as they bound $C_V - S_V$ for the
 parse of $V$ from scratch; neither bounds $S^\rho_V$, which counts the walks of
-the scan-only rules without records. $P$ bounds the cost $S^R_P$ of those
-walks as it makes them, with its records, by itself, as the parse of $G$ bounds
-$S^R_G$ in the [Scope](#scope).
+the scan-only rules without records. The cost $S^R_P$ of those walks as $P$
+makes them, with its records, is bounded at each position by (R4), and over
+the positions only as far as $S^R_G$ is in the [Scope](#scope): not shown.
 
 $D$ is Document work, and it charges no unit: a call of a rule that only a
 Document memoizes pays its unit and no key, and its lookups and stores charge
