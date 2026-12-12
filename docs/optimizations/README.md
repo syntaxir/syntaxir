@@ -72,6 +72,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G330](mechanisms/G330-closed-capture-frames.md) | Closed Capture Frames of TypeScript Rule Invocations | Capture frames of the rules of a TypeScript parser | — | — | — | — | — | — | Partial | `ts-frame-reuse` |
 | [G340](mechanisms/G340-popped-small-shrinks.md) | Popped Small Shrinks of TypeScript Stacks | Truncations of the stacks of a TypeScript parse by at most four entries | — | — | — | — | — | — | Partial | `ts-pop-shrinks` |
 | [G350](mechanisms/G350-heap-stack-rule-calls.md) | Heap-Stack Rule Calls of Deep TypeScript Nesting | Rule calls of a TypeScript parser past a nesting | — | — | — | — | — | — | Partial | `ts-deep-calls` |
+| [G410](mechanisms/G410-owned-node-conversions.md) | Owned Conversions of TypeScript Nodes | Conversions of the values of the rules of a TypeScript parser to their named node types | — | — | — | — | — | — | Partial | `ts-owned-conversion` |
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [G550](mechanisms/G550-operators-rules-printed-per-rule.md) | Operators Rules Printed per Rule | Operators Rules of generated Go parsers | — | — | — | ✓ | ✓ | ✓ | — | `go-static-operators` |
 | [G560](mechanisms/G560-in-place-literal-misses.md) | In-Place Literal Misses | Literals compared in place by generated Go parsers, without U+FFFD | — | — | — | Partial | Partial | Partial | — | `literal-misses` |
@@ -149,6 +150,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-frame-reuse` | G330 | printer | adopted (speed, memory, size) | TypeScript | [190](logs/190-closed-capture-frames-of-typescript-rule-invocations.md) |
 | `ts-guarded-lengths` | G300 | printer | adopted (speed, memory, size) | TypeScript | [184](logs/184-guarded-typescript-stack-truncation.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
+| `ts-owned-conversion` | G410 | printer | adopted (speed, memory, size) | TypeScript | [202](logs/202-owned-conversions-of-typescript-nodes.md) |
 | `ts-pop-shrinks` | G340 | printer | adopted (speed, memory, size) | TypeScript | [191](logs/191-popped-small-shrinks-of-typescript-stacks.md) |
 | `ts-shared-empty-fields` | G310 | printer | adopted (speed, memory, size) | TypeScript | [185](logs/185-shared-empty-field-lists-of-converted-typescript-nodes.md) |
 | `used-features` | G250 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [144](logs/144-library-of-the-used-features.md) |

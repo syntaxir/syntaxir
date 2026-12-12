@@ -30,11 +30,12 @@ var libModules = []struct{ file, heading string }{
 type libRef uint
 
 const (
-	refBareLengths libRef = 1 << iota // ts-guarded-lengths off
-	refOwnFields                      // ts-shared-empty-fields off
-	refOwnFrames                      // ts-frame-reuse off
-	refBigShrinks                     // ts-pop-shrinks off
-	refNoDeep                         // ts-deep-calls off
+	refBareLengths       libRef = 1 << iota // ts-guarded-lengths off
+	refOwnFields                            // ts-shared-empty-fields off
+	refOwnFrames                            // ts-frame-reuse off
+	refBigShrinks                           // ts-pop-shrinks off
+	refNoDeep                               // ts-deep-calls off
+	refCopiedConversions                    // ts-owned-conversion off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -52,6 +53,7 @@ var libSwitches = []struct {
 	{refOwnFields, "ts-shared-empty-fields", "v.fields === noFields ? noFields : v.fields.slice()", "v.fields.slice()", false},
 	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
 	{refBigShrinks, "ts-pop-shrinks", "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n", "", false},
+	{refCopiedConversions, "ts-owned-conversion", "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n", "", false},
 	{refOwnFrames, "ts-frame-reuse", `    const closed = this.closedFrames[n];
     if (closed !== undefined && closed.length > 0) {
       this.allocValue(arrayBytes(n));
@@ -200,6 +202,7 @@ type LibSettings struct {
 	FrameReuse        bool // ts-frame-reuse
 	PopShrinks        bool // ts-pop-shrinks
 	DeepCalls         bool // ts-deep-calls
+	OwnedConversion   bool // ts-owned-conversion
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -219,6 +222,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.DeepCalls {
 		r |= refNoDeep
+	}
+	if !st.OwnedConversion {
+		r |= refCopiedConversions
 	}
 	return r
 }

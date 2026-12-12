@@ -236,8 +236,8 @@ export class BudgetControl {
 
 /** objectBytes is the size of an object with n fields. */
 export function objectBytes(n: number): number { return 24 + 8 * n; }
-/** nodeBytes is the size of a Node (11 fields). */
-export const nodeBytes = 24 + 8 * 11;
+/** nodeBytes is the size of a Node (12 fields). */
+export const nodeBytes = 24 + 8 * 12;
 /** entryBytes is the size of a memo entry (12 fields). */
 export const entryBytes = 24 + 8 * 12;
 /** arrayBytes is the size of an array of n elements allocated at its length. */

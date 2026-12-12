@@ -673,7 +673,7 @@ class OprM extends Exec {
       case "test.valueRule":
         return [this.rules.findIndex((r) => r.name === n.rule && n.rule !== "")];
       case "test.valueType":
-        return [this.rules.findIndex((_, i) => n instanceof p.TypedNode && n.type === oprTypeName(i))];
+        return [this.rules.findIndex((_, i) => n.base >= 0 && n.type === oprTypeName(i))];
     }
     return super.call(op, a);
   }

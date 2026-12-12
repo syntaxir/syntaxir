@@ -56,6 +56,7 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"ts-frame-reuse", []string{"ts-frame-reuse"}, nil},
 		{"ts-pop-shrinks", []string{"ts-pop-shrinks"}, nil},
 		{"ts-deep-calls", []string{"ts-deep-calls"}, nil},
+		{"ts-owned-conversion", []string{"ts-owned-conversion"}, nil},
 		{"all", all, nil},
 		{"ts-literal-sharing", nil, map[string]int{"ts-literal-sharing": 1}},
 	}

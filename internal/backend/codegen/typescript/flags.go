@@ -18,6 +18,8 @@ const (
 	PopShrinks = "ts-pop-shrinks"
 	// DeepCalls runs the rule calls of a deep nesting of a TypeScript parser on a stack of generators on the heap.
 	DeepCalls = "ts-deep-calls"
+	// OwnedConversion gives a fresh node that a rule's value makes the rule's named node type in place.
+	OwnedConversion = "ts-owned-conversion"
 )
 
 func init() {
@@ -50,5 +52,9 @@ func init() {
 			Tradeoff:  "A second printed form of the rules on a cycle of the rule call graph and a comparison of the nesting in each recursive rule's call, against the host stack's limit on the nesting that a parse can reach",
 			Mechanism: "G350", Record: 192, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"recovery"}},
+		pass.Flag{Name: OwnedConversion, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript parser gives a fresh node that a rule's value makes the rule's named node type in place instead of copying it",
+			Tradeoff:  "One node and its lists less per conversion of a node that nothing else holds, against a check of the node's freshness and shape at the end of each rule with a named node type",
+			Mechanism: "G410", Record: 202, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"capture frames", "typed text fields"}},
 	)
 }

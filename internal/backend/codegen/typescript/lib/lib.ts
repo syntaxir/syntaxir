@@ -138,6 +138,11 @@ export class Node {
   labeled = false;
   /** @internal The value carried by a box. */
   box: Value = null;
+  /**
+   * @internal For a node of a named node type (type T = node[U]), the shape of the string, tuple or
+   * list node it was converted from (shapeString, shapeTuple or shapeList); -1 for every other node.
+   */
+  base = -1;
 
   constructor(
     type: string,
@@ -203,7 +208,7 @@ export class Node {
         // The keys in the order of the engine's JSON (objects keep the order of insertion). A node
         // of a named node type names its type.
         const o: ValueNodeJSON =
-          this instanceof TypedNode
+          isTyped(this)
             ? { type: this.type, start: this.start, end: this.end, value: shape === shapeString ? this.text : this.children }
             : { start: this.start, end: this.end, value: shape === shapeString ? this.text : this.children };
         if (this.rule !== "") {
@@ -239,18 +244,17 @@ export class Node {
   }
 }
 
-/**
- * A node of a named node type (type T = node[U]): the string, tuple or list node it was converted
- * from, with the type name T.
- */
-export class TypedNode extends Node {
-  /** @internal The shape of the node it was converted from (shapeString, shapeTuple or shapeList). */
-  readonly base: number;
+// typedNode returns a new node of the named node type typ (type T = node[U]) with the content of a
+// string, tuple or list node of the shape base (shapeString, shapeTuple or shapeList).
+function typedNode(typ: string, start: number, end: number, text: string, children: readonly (Node | null)[], fields: readonly NodeField[], terminal: boolean, base: number): Node {
+  const n = new Node(typ, "", start, end, text, children, fields, false, terminal);
+  n.base = base;
+  return n;
+}
 
-  constructor(type: string, start: number, end: number, text: string, children: readonly (Node | null)[], fields: readonly NodeField[], terminal: boolean, base: number) {
-    super(type, "", start, end, text, children, fields, false, terminal);
-    this.base = base;
-  }
+// isTyped reports whether n is a node of a named node type.
+function isTyped(n: Node): boolean {
+  return n.base >= 0;
 }
 
 // convertNode returns the node of the named node type typ that v converts to: a copy of v with
@@ -270,9 +274,25 @@ export function retypeNode(v: Node, typ: string): Node {
     return v;
   }
   // The node keeps what it holds now: the rule that made a fresh node may still change it.
-  const n = new TypedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.fields === noFields ? noFields : v.fields.slice(), v.terminal, nodeShape(v));
+  const n = typedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.fields === noFields ? noFields : v.fields.slice(), v.terminal, nodeShape(v));
   n.labeled = v.labeled;
   return n;
+}
+
+// convertOwned gives v, a node that nothing else holds, the named node type typ in place, as
+// convertNode would give it to a copy: the node keeps its range and content, takes no rule name and
+// is no longer fresh. It reports false, and leaves v as it is, if v is not a string, tuple or list
+// node.
+function convertOwned(typ: string, v: Node): boolean {
+  const base = nodeShape(v);
+  if (base > shapeList) {
+    return false;
+  }
+  v.type = typ;
+  v.base = base;
+  v.rule = "";
+  v.fresh = false;
+  return true;
 }
 
 // setNodeSpan is the operation node.setSpan.
@@ -309,7 +329,7 @@ export function nodeShape(n: Node): number {
     case typeListValue:
       return shapeListValue;
   }
-  if (n instanceof TypedNode) {
+  if (n.base >= 0) {
     return n.base;
   }
   return n.terminal ? shapeString : shapeStruct;
@@ -326,7 +346,7 @@ export function isValueNode(n: Node): boolean {
     case "missing":
       return true;
   }
-  return n.terminal || n instanceof TypedNode;
+  return n.terminal || isTyped(n);
 }
 
 // unboxNode returns the value that the carrier n stands for: the box's value for a box, and n
@@ -495,7 +515,7 @@ export function marshalValue(v: Value, out: (string | Pending)[]): void {
     case shapeTuple:
     case shapeList:
       // A node of a named node type names its type.
-      out.push((v instanceof TypedNode ? '{"type":' + quoteJSON(v.type) + "," : "{") + '"start":' + v.start + ',"end":' + v.end + ',"value":');
+      out.push((isTyped(v) ? '{"type":' + quoteJSON(v.type) + "," : "{") + '"start":' + v.start + ',"end":' + v.end + ',"value":');
       if (shape === shapeString) {
         out.push(quoteJSON(v.text));
       } else {
@@ -631,7 +651,7 @@ export function sexpr(v: Value): string {
           f.enter = true;
           continue;
         case shapeString:
-          if (n instanceof TypedNode) {
+          if (isTyped(n)) {
             b.push(n.type + "(" + quoteGo(n.text));
             f.close = ")" + ruleSuffix(n);
           } else {
@@ -737,7 +757,7 @@ export function sexpr(v: Value): string {
 // nodeTypePrefix returns the name that a node of a named node type puts before its opening
 // bracket, or "".
 export function nodeTypePrefix(n: Node): string {
-  return n instanceof TypedNode ? n.type : "";
+  return isTyped(n) ? n.type : "";
 }
 
 export function ruleSuffix(n: Node): string {
@@ -3416,7 +3436,7 @@ export class Parser {
   // allocRetyped counts n when it is a copy that retypeNode made of the node v.
   allocRetyped(v: Value, n: Value): void {
     if (this.memControl !== null && n instanceof Node && n !== v && v instanceof Node) {
-      this.allocValue(nodeBytes + 8 + (v.fresh ? arrayBytes(v.children.length) : 0) + arrayBytes(v.fields.length));
+      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + arrayBytes(v.fields.length));
     }
   }
 
@@ -6191,7 +6211,7 @@ export class Parser {
     }
     if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) || a.type !== b.type || a.rule !== b.rule || a.start !== b.start || a.end !== b.end ||
       a.text !== b.text || a.terminal !== b.terminal || a.labeled !== b.labeled || a.box !== null || b.box !== null ||
-      (a instanceof TypedNode && a.base !== (b as TypedNode).base) ||
+      a.base !== b.base ||
       a.children.length !== b.children.length || a.fields.length !== b.fields.length) {
       return false;
     }
@@ -6250,11 +6270,17 @@ export class Parser {
     if (r.id === this.streamStartRule && (!r.rec || this.depth === 0)) {
       return null;
     }
-    v = this.finishValue(r, f, v, start);
-    if (r.nodeType !== "") {
-      v = this.convertResult(r, v);
+    if (r.nodeType === "") {
+      return this.finishValue(r, f, v, start);
     }
-    return v;
+    if (r.novalue || r.action !== null || r.splice) {
+      return this.convertResult(r, this.finishValue(r, f, v, start));
+    }
+    // A fresh node that the rule's value makes is held by nothing else: it takes the named node type in
+    // place instead of being copied.
+    v = this.scopeResult(r, f, v, start);
+    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;
+    return this.convertResult(r, this.settle(r, v));
   }
 
   // textValue returns the value of rule r that the rule's end makes from a fresh terminal of the
@@ -6293,10 +6319,22 @@ export class Parser {
       }
       return v;
     }
+    return this.settle(r, this.scopeResult(r, f, v, start));
+  }
+
+  // scopeResult makes the value of rule r, without an action, from the value v of its body and the
+  // captures in its frame f; a node that it makes is still fresh.
+  scopeResult(r: Rule, f: Frame, v: Node | null, start: number): Node | null {
     v = this.scopeValue(r.value, v, start);
     if (r.scope.length > 0) {
       v = this.attachCaptures(v, r.scope, f, start, this.pos);
     }
+    return v;
+  }
+
+  // settle ends the freshness of v, the value of rule r: a node that the rule made takes the rule's
+  // name with source information, and no later evaluation changes it.
+  settle(r: Rule, v: Node | null): Node | null {
     if (v === null) {
       return null;
     }
@@ -6949,10 +6987,10 @@ export class Parser {
         fields = [{ name: "lhs", value: lhs }, { name: "op", value: opv }, { name: "rhs", value: rhs }];
     }
     // The node, its child list and its fields, each field an object of two fields.
-    this.allocValue(nodeBytes + (r.opNodeType !== "" ? 8 : 0) + 2 * arrayBytes(kids.length) + kids.length * objectBytes(2));
+    this.allocValue(nodeBytes + 2 * arrayBytes(kids.length) + kids.length * objectBytes(2));
     if (r.opNodeType !== "") {
       // The node of the operators' named node type, built without the tuple node it converts from.
-      const t = new TypedNode(r.opNodeType, start, end, "", kids, fields, false, shapeTuple);
+      const t = typedNode(r.opNodeType, start, end, "", kids, fields, false, shapeTuple);
       t.labeled = this.sourceInfo;
       return t;
     }
@@ -8923,7 +8961,7 @@ export function typeName(v: unknown): string {
     return "nil";
   }
   if (v instanceof Node) {
-    if (v instanceof TypedNode) {
+    if (isTyped(v)) {
       return v.type;
     }
     return v.type === typeBox ? typeName(v.box) : valueTypeName(nodeShape(v), v.type, v.children.length);
