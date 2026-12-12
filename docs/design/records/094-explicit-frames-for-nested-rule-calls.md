@@ -1,6 +1,6 @@
 # 094. Explicit Frames for Nested Rule Calls
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -46,8 +46,21 @@ k = 2,000. Go grows a goroutine stack by doubling, so the figures show the growt
 | right | — , 2.6 MB | — , 2.6 MB | — , 2.6 MB | — , 0.5 MB |
 
 Every host-recursive backend grows its stack with the nesting, the two Operators Rules included; the iterative VM does
-not. The deepest nesting that each backend completes, and the outcome at k = 99,999 and 100,000, come from the
-ladder run of the reproduction stage (k from 20,000 to 100,000, one process per run): [table from that run].
+not. A ladder on the same build, one process per run at k = 20,000, 40,000, 60,000, 70,000, 80,000, 90,000, 99,999 and
+100,000, gives the deepest nesting that each backend completes and the largest stack in use sampled at k = 99,999
+(generated TypeScript, whose cycle calls already run on a heap stack past a nesting of 128, shows its heap in use):
+
+| Grammar | Generated Go | Closure | Recursive VM | Iterative VM | Generated TypeScript |
+|:--|:--|:--|:--|:--|:--|
+| wide | 80,000; fatal stack overflow from 90,000 | 99,999, 269 MB | 99,999, 134 MB | 99,999, 0.3 MB | 99,999, heap 585 MB |
+| paren | 99,999, 134 MB | 99,999, 269 MB | 99,999, 202 MB | 99,999, 0.4 MB | 99,999, heap 213 MB |
+| prefix | 99,999, 269 MB | 99,999, 134 MB | 99,999, 134 MB | 99,999, 0.3 MB | 99,999, heap 155 MB |
+| right | 99,999, 134 MB | 99,999, 134 MB | 99,999, 134 MB | 99,999, 0.3 MB | 99,999, heap 174 MB |
+
+At k = 100,000 every run that reaches it fails with the `LimitError` of kind `LimitDepth`. On the wide grammar,
+generated Go passes 800 MB of stack at k = 60,000 and stops at 90,000, 99,999 and 100,000 with `goroutine stack exceeds
+1000000000-byte limit`, below the default limit; the other host-recursive backends hold up to a quarter of that limit
+at k = 99,999, with frames that a larger rule body or another Go compiler can enlarge.
 
 ### Cause
 
@@ -425,6 +438,9 @@ level on the deep inputs, and the allocations of building a closure program with
 (the resumable form against the plain form) is measured in a window before any claim.
 
 ## Decisions
+
+The three decisions below are provisional until the owner confirms them; the stages that do not depend on them
+proceed, and nothing public is removed before the confirmation.
 
 1. **Closure backend**: the handoff to an iterative VM program per program role, lowered from the Core module that the
    closures are built from, with one numbering and a check of every shared table, built with the closures. An explicit-stack evaluator of its own
