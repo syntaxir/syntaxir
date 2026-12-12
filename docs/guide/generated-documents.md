@@ -42,7 +42,8 @@ and resumes as `Parse` does, so its `Stats` and compute units are those of `Pars
 
 Both kinds of Document keep the memo results that examined only text before an edit where they are, and move those
 that examined only text after it by the edit's change in length; the others are evaluated again. A result of a rule
-whose actions or predicates read positions (`.Start`, `.End`), or that recovered errors, is not moved. The Node
+whose actions, predicates or bindings read positions (`.Start`, `.End`), or that calls such a rule, directly or
+through other rules, or a result that recovered errors, is not moved. The Node
 Document moves the nodes of a moved result in place when a parse reuses it, as the engine's Document does, so a tree
 returned earlier carries the new positions in the nodes that the parse reused: take `Node.Clone` before the next parse
 to keep a tree as it was. `Edit`

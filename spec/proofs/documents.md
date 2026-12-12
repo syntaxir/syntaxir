@@ -365,11 +365,11 @@ Two rules of the specification bring a Document under that theorem.
 **Entries.** A parse with insertion memoizes no rule that contains
 `#missing`, directly or through the rules it calls
 ([Missing Tokens](../runtime/documents.md#missing-tokens)), and every parse of
-the Document has the limit, so every entry that a parse finds is one of a rule
-that does not insert. Lemma 1 and Lemma 2 hold of the calls of such rules as
+the Document has the limit, so every entry that answers a call is one of a
+rule that does not insert. Lemma 1 and Lemma 2 hold of the calls of such rules as
 stated, since their evaluations are those of a parse without insertion. So
-the entries are sound for the current text when a parse starts, and none
-holds an insertion.
+the entries that answer calls are sound for the current text when a parse
+starts, and none of them holds an insertion.
 
 **Runs.** In a parse with insertion a run is recorded only if no iteration
 reached a `#missing` literal outside a lookahead or restored an insertion
@@ -509,8 +509,10 @@ unless one of the following holds:
 
 1. **An edit reaches it.** For some $i$, with $[l_i, h_i)$ the range of
    $\varepsilon$ moved by $e_1, \dots, e_{i-1}$: $h_i > a_i$, and either
-   $l_i < b_i$ or the evaluation of $\varepsilon$ was not position-free (it read a
-   position or its outcome has recovered errors).
+   $l_i < b_i$ or the evaluation of $\varepsilon$ was not position-free ((F): an
+   action, a predicate or a binding of its rule, or of a rule that the rule
+   calls, directly or through other rules, reads a position, whether or not the
+   evaluation reached it, or its outcome has recovered errors).
 2. **It lags.** $k > 128$.
 3. **A transient rule misses it.** Its rule is one that only a Document
    memoizes, and the call differs from $\varepsilon$ in the assignment that
@@ -530,9 +532,9 @@ when $h_i \le a_i$, or $l_i \ge b_i$ and its evaluation was position-free, and
 it is then sound for the text after $e_i$; otherwise it is dropped, and a
 dropped entry stays only where no lookup returns it (*Entries under edits* in
 [Reuse Model](../runtime/documents.md#reuse-model)). An evaluation is
-position-free only if no action or predicate in it or in a call within it reads
-a position and its outcome has no recovered errors
-([Reuse Model](../runtime/documents.md#reuse-model)), and the recovered errors
+position-free only if no action, predicate or binding of its rule or of a rule
+that the rule calls reads a position and its outcome has no recovered errors
+((F), [Reuse Model](../runtime/documents.md#reuse-model)), and the recovered errors
 of an outcome include those of the calls within it, since the entry of a call
 takes every error recorded since its evaluation began
 ([Compute Units](../runtime/parsing.md#compute-units)). No entry at the start of
@@ -566,13 +568,15 @@ miss $\varepsilon$. The units are those of
 
 For one edit $[a, b)$ by $\delta$ after $P'$, case 1 reads: $P$ evaluates again
 the calls whose entries have $h > a$ and $l < b$, and the calls whose entries
-have $h > a$ and whose evaluations read a position or recovered an error,
-whatever $\delta$ is. Where $a < b$, the first are the calls whose ranges meet
+have $h > a$ and whose rules, or rules that they call, read a position, or
+whose outcomes have recovered errors, whatever $\delta$ is. Where $a < b$, the first are the calls whose ranges meet
 $[a, b)$, those at positions strictly inside it with an empty range among them.
 For an insertion ($a = b$) they are the calls whose ranges hold slot $a$ and a
 slot before it; a call at $a$ with the empty range $[a, a)$ has $h = a$ and is
 kept. The range of an evaluation contains the ranges of the calls within it, and
-an evaluation is position-free only if they are, so the entry of every call that
+an evaluation is position-free only if they are, since the rules that a call
+within it can reach are rules that its rule calls and its recovered errors
+include theirs, so the entry of every call that
 reaches one of these is dropped too. This is the list of item 3 of the bound,
 which the lemma makes exact for the entries that earlier parses left. It bounds
 which calls are evaluated again, not how many: an entry whose range covers the
@@ -746,26 +750,25 @@ A counted step $\sigma$ is charged under item 2 at most once: it lies in the
 evaluation of the `skip` or of a part by one round $r_1$, and by (c) at most
 one try of a round that uses the instance of $r_1$ is not closing.
 
-It is charged under item 1 at most four times. The tries that item 1 charges
-to $\sigma$ all contain $\sigma$, so they form a chain
+It is charged under item 1 at most twice. The tries that item 1 charges
+to $\sigma$ are outer tries that all contain $\sigma$, so they form a chain
 $\tau_1, \dots, \tau_k$, each inside the right operand of the one before, at
-positions $q_1 \le \dots \le q_k$, and no line evaluated within $\tau_1$
+positions $q_1 < \dots < q_k$, since an outer try lies in no other try at its
+position, and no line evaluated within $\tau_1$
 before $\sigma$ holds a counted step. So every instance computed within
 $\tau_1$ by a round that ended before $\sigma$ is not consuming, and before
 $\sigma$ a level within $\tau_1$ leaves the position where it stands only by
 applying the part of a consuming instance that its round took, which by (a)
-is the carry $c_0$ of $\tau_1$, at one position $p$, with one end $p'$. If
-$q_i < q_{i+1}$, the levels from the one of $\tau_i$ to the one of
+is the carry $c_0$ of $\tau_1$, at one position $p$, with one end $p'$. For each $i < k$, the levels from the one of $\tau_i$ to the one of
 $\tau_{i+1}$, each starting where a level around it stood or where the part
 that it applied ended, moved from $q_i$ to $q_{i+1}$ before $\sigma$ by such
 applications only, each from $p$ to $p'$; so $q_i = p$ and $q_{i+1} = p'$,
-and the chain changes its position at most once. By *Tries at one position*
-at most two tries of the chain stand at one position. So $k \le 4$.
+and the chain changes its position at most once. So $k \le 2$.
 
-So each counted step is charged at most five times, $s \le 5 N_\varepsilon$,
-and the heads and rounds of $\varepsilon$ are at most $38 + 585 N_\varepsilon$.
+So each counted step is charged at most three times, $s \le 3 N_\varepsilon$,
+and the heads and rounds of $\varepsilon$ are at most $38 + 351 N_\varepsilon$.
 
-Summing over the loops of depth $j$, with $g = 585$ and $h = 38$:
+Summing over the loops of depth $j$, with $g = 351$ and $h = 38$:
 
 $$I_j \le g \cdot N_j + h \cdot E_j \le g \cdot N_j + h b \cdot I_{j-1}.$$
 
