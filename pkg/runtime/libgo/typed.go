@@ -1173,21 +1173,24 @@ type arena[T any, S chunkSizes] struct {
 // parse would have given it, and the Memory count of a parse does not depend on what the parser did before.
 type chunkSizes interface{ size(before int) int }
 
-// tarena is an arena whose chunks hold tchunk values each.
-type tarena[T any] = arena[T, fixedChunks]
+// tarena is an arena of the parse's nodes, value lists, capture frames, fields and memo entries. Its first
+// chunk is tchunk values, and the chunks after it grow with the values before them (chunkLimit), so a
+// parser that starts without kept chunks (the first parse, or one after the pool was emptied) allocates
+// logarithmically many for a large parse rather than one for every tchunk values.
+type tarena[T any] = arena[T, valueChunks]
 
 // cellArena is an arena of match cells. Its first chunk is nodeChunk cells, and the chunks after it grow
 // with the cells before them (chunkLimit): a small parse counts one small chunk, and a large one allocates
 // logarithmically many.
-type cellArena[T any] = arena[T, growingChunks]
+type cellArena[T any] = arena[T, cellChunks]
 
-type fixedChunks struct{}
+type valueChunks struct{}
 
-func (fixedChunks) size(int) int { return tchunk }
+func (valueChunks) size(before int) int { return chunkLimit(tchunk, before) }
 
-type growingChunks struct{}
+type cellChunks struct{}
 
-func (growingChunks) size(before int) int { return chunkLimit(nodeChunk, before) }
+func (cellChunks) size(before int) int { return chunkLimit(nodeChunk, before) }
 
 const tchunk = 512
 
