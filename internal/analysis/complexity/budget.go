@@ -22,10 +22,11 @@ type Budget struct {
 	PerUnit, Fixed uint64
 	// Combinations is K of the classification, which the bound includes.
 	Combinations int
-	// Unproved reports that the bound counts a scanning source whose activations the linear-cost
-	// proof does not bound: a source in a rule that calls no rule and is not memoized at its calls,
-	// or a bounded scan. The derivation counts it as any other source, so the bound is conditional
-	// on that count.
+	// Unproved reports that the bound counts activations that the linear-cost proof does not bound
+	// by a stated constant: those of a scanning source in a rule that calls no rule and is not
+	// memoized at its calls, of a bounded scan, or of the call that starts the growth of a leader,
+	// whose successful growth activations the proof counts without an explicit constant. The
+	// derivation gives each a count all the same, so the bound is conditional on that count.
 	Unproved bool
 }
 
@@ -383,7 +384,7 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	// leaders: each such chain is a path of places from the leader. A cycle of calls between rules
 	// that are not memoized, which Lemma 10 excludes, leaves the bound absent.
 	evals := map[string]uint64{}
-	unmemoizedCycle := false
+	unmemoizedCycle, growthUnproved := false, false
 	var evalsOf func(name string, active map[string]bool) uint64
 	evalsOf = func(name string, active map[string]bool) uint64 {
 		if v, ok := evals[name]; ok {
@@ -396,6 +397,7 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 			v = s.mul(s.mul(2, lv), s.add(1, cycleSize[k.an.Cycle[name]]))
 		case k.an.Leaders[name]:
 			v = growthSteps(k.an.Cycle[name], s.mul(budgetLookaheadStates, lv))
+			growthUnproved = true
 		case k.memoWithoutInsertion[name] && !budgetVariantsOn:
 			v = 2
 		case k.memoWithoutInsertion[name]:
@@ -433,7 +435,7 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	if s.over || unmemoizedCycle || !bounded {
 		return nil
 	}
-	return &Budget{PerUnit: per, Fixed: fixed, Combinations: max(c.Combinations, 1), Unproved: unproved}
+	return &Budget{PerUnit: per, Fixed: fixed, Combinations: max(c.Combinations, 1), Unproved: unproved || growthUnproved}
 }
 
 // budgetSource reports whether n is a scanning source that the derivation counts by the cover of

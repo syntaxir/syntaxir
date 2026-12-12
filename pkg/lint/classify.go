@@ -109,9 +109,10 @@ type Classification struct {
 // bound is a report and is not the default of Limits.Compute.
 type Budget struct {
 	PerUnit, Fixed uint64
-	// Unproved reports that the bound counts a scanning source whose activations the proof of
-	// linear cost does not bound: a source in a rule that calls no rule and is not memoized at its
-	// calls, or a bounded scan. The bound is then conditional on the count that it takes for them.
+	// Unproved reports that the bound counts activations that the proof of linear cost does not
+	// bound by a stated constant: those of a scanning source in a rule that calls no rule and is
+	// not memoized at its calls, a bounded scan, or the call that starts the growth of a leader. The
+	// bound is then conditional on the count that it takes for them.
 	Unproved bool
 }
 

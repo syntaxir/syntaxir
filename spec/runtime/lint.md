@@ -57,18 +57,19 @@ linter, identified by a name.
   the class of a `linear` class is `budget: at most c * n + k compute units for
   an input of n position units`, with the derived constants, unless the grammar
   has no budget, followed by `(derived; not applied as the default limit)`, or
-  `(derived; conditional on unproved counts of scanning sources; not applied as
-  the default limit)` when the budget counts a scanning source whose count the
-  proof does not state (an unbounded repetition or an Operators Rule in a rule
-  that calls no rule and is not memoized at its calls, or a bounded scan). With `-f json` the document has a
+  `(derived; conditional on unproved counts; not applied as the default
+  limit)` when the budget counts an activation whose count the proof does not
+  state with a constant (an unbounded repetition or an Operators Rule in a rule
+  that calls no rule and is not memoized at its calls, a bounded scan, or the
+  call that starts the growth of a left-recursive rule). With `-f json` the document has a
   member `classification` with `class`, `degree` (for a polynomial class),
   `witnessedDegree` (the witnessed degree of a class unknown, when it has
   polynomial causes),
   `combinations` (the bound N on K of a class `linear`, when it is greater
   than 1), `budget` (for the class `linear` only, when it has a budget: `perUnit` and `fixed`, the
   constants of the [budget](parsing.md#classification) `perUnit * n + fixed`, and
-  `unproved`, true when the budget is conditional on unproved counts of scanning
-  sources and absent otherwise), and
+  `unproved`, true when the budget is conditional on unproved counts and absent
+  otherwise), and
   every witness and reason in `witnesses` and `reasons`, each with `line`,
   `col`, `rule` and `message`.
 - `sxir lint` exits with status 1 if there is a finding of severity `error`, and
