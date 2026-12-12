@@ -106,3 +106,32 @@ func TestScanOnlyRunSitesNegativeControl(t *testing.T) {
 		t.Errorf("class %v without run sites, want polynomial", c.Class)
 	}
 }
+
+// TestScanOnlyChoiceOfCharacters checks that a rule whose only repetition is a choice of
+// one-character literals with minimum 0 is a scan-only rule exactly as the class of those characters
+// is: (" " / "\t")* is a run site free of the environment with minimum 0 whose expression repeats
+// nothing without a bound, and [ \t]* a scan site. In e = "a" e (sp "!")? / "b", each level of the
+// recursion evaluates sp again where the inner e ended, and the records answer those evaluations, so
+// the grammar is linear with either rule. When main = e sp? "y" $$ follows e instead, the option
+// (sp "!")? shares the call of sp with one of its continuations and decides the other, "y", which
+// makes it no committing unit ("A unit ... decides some of them and commits against the others ...
+// is not" in spec/runtime/parsing.md); that holds for the class as for the choice, so both are
+// polynomial there.
+func TestScanOnlyChoiceOfCharacters(t *testing.T) {
+	for _, tc := range []struct {
+		main  string
+		class ComplexityClass
+	}{
+		{"e $$", ClassLinear},
+		{"e", ClassLinear},
+		{`e sp "y" $$`, ClassLinear},
+		{`e sp? "y" $$`, ClassPoly},
+	} {
+		for _, sp := range []string{`(" " / "\t")*`, `[ \t]*`} {
+			src := "@start\nrule main = " + tc.main + "\nrule e = \"a\" e (sp \"!\")? / \"b\"\nrule sp = " + sp + "\n"
+			if c := classifySource(t, src); c.Class != tc.class {
+				t.Errorf("main = %s, sp = %s: class %v, want %v: %v %v", tc.main, sp, c.Class, tc.class, c.Reasons, c.Causes)
+			}
+		}
+	}
+}
