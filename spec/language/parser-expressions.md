@@ -487,6 +487,15 @@ leader (see [Rule Facts](../core-ir/attributes.md#rule-facts)). Given the graph
 of left calls, the leaders depend on declaration order only. A rule that is not
 left-recursive is evaluated once.
 
+The evaluation of the body that ends a growth, the one that fails or does not
+end farther than the current result, is abandoned like an alternative that
+fails: its value, its captures, its bindings, the errors that
+[`#recover`](pragmas.md#recover) recovered in it and the tokens that it inserted
+are dropped. Its farthest failure and expected items stay recorded for the
+[syntax error](../runtime/parsing.md#syntax-errors), as those of any
+evaluation do, and the input that it examined counts as examined by the call
+([Documents](../runtime/documents.md#reuse-model)).
+
 Static analysis considers calls that may run before consuming input, including
 calls in `#recover(skip=...)`: recovery returns to the base expression's starting
 position before trying the skip. It excludes zero-count repetition bodies and

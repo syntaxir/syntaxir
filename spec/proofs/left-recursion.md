@@ -1,12 +1,13 @@
 # Left-Recursion Growth
 
-Arata Furukawa · Last revised 2026-11-09
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows that the growth of a left-recursive rule at a position ends,
 after a number of steps that the input it consumes bounds, and that its result
 is unique: a growth with a given key, start state and context has one result,
 which every parse gives, with or without
-[memoization](../runtime/parsing.md#memoization). It covers a growth of
+[memoization](../runtime/parsing.md#memoization), in a parse without insertion
+of [`#missing`](../language/pragmas.md#missing) tokens that no limit stops. It covers a growth of
 one leader, growths of several leaders of one cycle that are open at the same
 position, the members of a cycle that are not leaders, and the dependency memo
 that [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)
@@ -28,7 +29,11 @@ The proof cites the following, and no other rule about growth.
   the current result, and a body that succeeds and ends farther than the
   current result becomes the current result, until one does not. Then the
   current result is the value of the call. A call at $p$ reads the current
-  result whatever the values of the variables that $L$ reads.
+  result whatever the values of the variables that $L$ reads. The evaluation
+  of the body that ends the growth leaves only what it recorded and examined:
+  its value, its captures, its bindings and the errors recovered in it are
+  dropped, its farthest failure and expected items stay recorded, and the
+  input that it examined counts as examined by the call.
 - **(G2) Cycles.** The same section: in an indirect left recursion one rule of
   the cycle is grown and the others are evaluated again in each iteration. A
   left-recursion cycle is a set of rules that call one another before
@@ -44,8 +49,16 @@ The proof cites the following, and no other rule about growth.
   declaration order only.
 - **(G4) Termination.** [Termination](../runtime/parsing.md#termination): a
   call of a leader where it grows reads its current result; a repetition stops
-  at the first iteration that consumes no input; a recovery applies only when
-  its skip expression consumes input; actions have no recursion.
+  at the first iteration that consumes no input; an infix operator applied
+  without consuming input ends its Operators Rule expression; a recovery
+  applies only when its skip expression consumes input; actions have no
+  recursion. [Parsing Rules](../language/operators-rule.md#parsing-rules) of
+  the Operators Rule: a prefix or postfix operator part that matches the empty
+  string is not a candidate; the right operand of an operator part that
+  consumed no input does not apply an infix part without consuming input
+  until it has consumed input; and an operator whose right operand cannot be
+  parsed is not applied, so that its expression ends before it, fails, or, for
+  a prefix operator, tries the operand lines at the same position.
 - **(G5) Steps and contexts.**
   [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules): a
   growing rule evaluates its body once for each step, and the number of steps
@@ -62,18 +75,27 @@ The proof cites the following, and no other rule about growth.
 Fix a grammar, a start rule, an input of length $n$ and a position unit. The
 reference parse $\mathcal{R}$ and the memoized parse $\mathcal{M}$ are those of
 the Memoization proof, with its outcomes $\omega = (s, q, v, \varepsilon, o)$,
-its growths, current results, contexts $\Gamma$ and present sets. The parse
-records no insertion of [`#missing`](../language/pragmas.md#missing) tokens,
-and no limit stops it, as in that proof.
+its growths and their identities, current results, contexts $\Gamma$ and
+present sets, which are sets of growth identities. The parse records no
+insertion of [`#missing`](../language/pragmas.md#missing) tokens, and no limit
+stops it.
 
-**The left-call graph.** Let $G$ be the graph whose nodes are the rules and
-which has an edge $A \to B$ for each left call of $B$ in the body of $A$ (G3),
-$\Lambda$ the set of leaders, and $R$ the number of rules.
+**The graph of calls before input.** Let $G$ be the graph whose nodes are the
+rules and which has an edge $A \to B$ for each call of $B$ in the body of $A$
+that the analysis of
+[Left Recursion](../language/parser-expressions.md#left-recursion) finds as a
+call that may run before consuming input, whether or not $A$ and $B$ are on a
+cycle. The rules of a cycle of $G$ call one another before consuming input,
+so they are on one left-recursion cycle (G2), and the edges of the cycle are
+left calls (G3). Let $\Lambda$ be the set of leaders and $R$ the number of
+rules.
 
 **Keys.** A growth is open for a key $\kappa = (L, \ell)$ of a leader $L$ and a
 binding level $\ell$, where $\ell$ is none or the level of a
-`level(L, name)` call. The grammar has finitely many levels, so the set $K$ of
-keys has at most $N = |\Lambda| \cdot (1 + \text{levels})$ elements. A call
+`level(L, name)` call. This is the identity of the growth in the Memoization
+proof, for a parse without insertion; it is written $\kappa$ here and is not
+the key of a memo entry. The grammar has finitely many levels, so the set $K$
+of keys has at most $N = |\Lambda| \cdot (1 + \text{levels})$ elements. A call
 reads the current result of the open growth of its own key at its position.
 
 **Growth.** Let a call of $L$ with key $\kappa$ start at $p$ in a state $\sigma$
@@ -94,7 +116,8 @@ step $\omega_1$ is the **seed**.
 
 The result of the call is the value, end and recovered errors of $r_k$: the
 recovered errors of the step that stopped the growth are dropped, and its
-farthest failure and examined range are kept.
+farthest failure and examined range are kept, as (G1) states for the
+evaluation that ends a growth.
 
 ## Growth Rules
 
@@ -105,10 +128,11 @@ numbered as the proofs below use them.
 - **(A1) Left calls are complete.** Every call that an evaluation makes at the
   position where the body of its rule started is found by the analysis of
   [Left Recursion](../language/parser-expressions.md#left-recursion) as a call
-  that may run before consuming input, so each such call of a rule of the
-  caller's cycle is an edge of $G$.
-- **(A2) Leaders cut every cycle.** Every cycle of $G$ passes through a
-  leader.
+  that may run before consuming input, so each such call is an edge of $G$,
+  whether or not it is a call of a rule of the caller's cycle.
+- **(A2) Leaders cut every cycle.** Every cycle of left calls passes through a
+  leader. Every cycle of $G$ is a cycle of left calls, by the definition of
+  $G$, so it passes through a leader.
 - **(A3) Positions do not decrease.** A call is made at a position that is not
   before the start of the body that contains it. Memoization Lemma 2 takes the
   same.
@@ -129,8 +153,16 @@ is made within the evaluation of $c_j$, at the position where the body of $c_j$
 started. Then $m \le B$, a number that depends only on the grammar:
 $B = (N + 1) \cdot R + N + 1$.
 
-*Proof.* By (A1) each pair $c_j, c_{j+1}$ is an edge of $G$, so the rules of
-the chain form a walk in $G$. A call of a leader $L$ with key $\kappa$ whose
+*Proof.* Let $p$ be the position of the chain. A call on the way from $c_j$
+to $c_{j+1}$, made within $c_j$ and containing $c_{j+1}$, starts at $p$: not
+before, since it is made within $c_j$, and not after, since $c_{j+1}$ is made
+within it (A3). Adding these calls gives a chain that is at least as long, in
+which each $c_{j+1}$ is made by the body of $c_j$ itself and not within
+another call, so assume this of the chain. By (A1) each pair $c_j, c_{j+1}$ is
+then an edge of $G$, whatever the cycles of the two rules, so the rules of the
+chain form a walk in $G$. [Lemma 6 of the Termination
+proof](termination.md#lemma-6-calls-at-one-position) counts the calls on the
+stack at one position in the same way. A call of a leader $L$ with key $\kappa$ whose
 growth is open at that position is answered with the current result (G1) and
 makes no further call, so it can only be the last call of the chain. Every
 other call of a leader opens a growth of its key, which stays open until the
@@ -167,8 +199,9 @@ where $p$ is the position where the evaluation starts, and $m$ is the length of
 the chain, of the calls made at one position as in Lemma 1, that ends in the
 evaluation. By Lemma 1, $B - m \ge 0$.
 
-A body is a finite expression, so an evaluation of it ends if every call and
-every iteration in it ends. A repetition has at most $n - p + 1$ iterations,
+A body is a finite expression or an Operators Rule expression. An evaluation
+of a finite expression ends if every call and every iteration in it ends. A
+repetition has at most $n - p + 1$ iterations,
 because it stops at the first iteration that consumes no input (G4), and an
 action ends because it has no recursion (G4). A call made at a position
 $p' > p$ has $n - p' < n - p$. By (A3) no call is made at $p' < p$. A call
@@ -177,7 +210,43 @@ hypothesis these calls end. A call of a leader whose growth is open for its key
 is answered at once (G4). A call that opens a growth makes at most $n - p + 2$
 steps (Lemma 2); each is the evaluation of the body of the call, whose calls
 at $p$ extend the chain by one and whose calls at later positions are smaller
-in the first component, so each step ends. $\square$
+in the first component, so each step ends.
+
+An evaluation of an Operators Rule expression that starts at $p$ evaluates
+its lines, each a finite expression, at positions at or after $p$ (A3), and a
+right operand is not a call: it is a **level** of the same evaluation, which
+evaluates the lines again, so the chain is as long inside it. Each evaluation
+of a line ends by the argument above, its calls at $p$ extending the chain and
+its calls at later positions being smaller. It remains to show that the
+evaluation makes finitely many of them, by (G4).
+
+- *A level has finitely many rounds.* A level evaluates the `skip`, the prefix
+  parts and the operand lines at its start, the operand lines at most twice,
+  since they are tried again only after a prefix operator that is not applied.
+  It then repeats a round: the `skip` and each infix and postfix part once at
+  the position that it has reached, and the application of the selected part.
+  A postfix part that is applied consumed input, since one that matches the
+  empty string is not a candidate. An infix part that is applied with its
+  right operand consumed input, or ends the expression. A part that is not
+  applied ends the level or fails it. So the positions of the rounds of a
+  level increase, and a level has at most $n - p + 2$ rounds.
+- *Levels nest finitely deep.* The right operand of a prefix part starts after
+  the part, which consumed input, so it starts after its level does. The right
+  operand of an infix part starts where the part ended, at or after the start
+  of its level, and at that start only if the operand, the `skip` and the part
+  consumed nothing. Such a right operand applies no infix part without
+  consuming input until it has consumed input, so every right operand inside
+  it follows a part that consumed input, or a round at a later position, and
+  starts after it does. So along the levels nested in one another the starts
+  do not decrease and no start occurs three times, and at most $2(n - p + 1)$
+  levels are nested.
+
+A round parses at most one right operand and the start of a level at most
+one, so a level has finitely many levels directly inside it; with the bound
+on the nesting, the evaluation has finitely many levels, each with finitely
+many rounds, and it ends. [Lemmas 7 and 8 of the Termination
+proof](termination.md#lemma-7-depth) count the same levels and rounds.
+$\square$
 
 ## Theorem 1 (Growth Terminates)
 
@@ -215,7 +284,10 @@ recursion on $(n - p, B - m)$, the measure of Lemma 3. The outcome $B(r)$ of
 a body evaluation is determined by $\sigma$, by the calls it makes at later
 positions, which have a smaller first component and depend on their own keys
 and states only (Memoization Lemma 1), and by its calls at $p$, which have
-chain length $m + 1$ and so a smaller second component. A call at $p$ is one
+chain length $m + 1$ and so a smaller second component. This holds of the body
+of an Operators Rule as well: its levels are part of the one body evaluation
+and make finitely many evaluations of its lines (Lemma 3), each determined in
+the same way. A call at $p$ is one
 of
 
 1. a call of a leader whose key is open at $p$ in the cycle of the rule:
@@ -241,11 +313,19 @@ Several leaders of one cycle at $p$ give nested growths. The growth of $L'$ in
 step $i$ of the growth of $L$ reads $r_{i-1}$ and so can be a different
 function of its start in each step; it is not shared between steps, which is
 (G5) "grows again in each context", except where a call reuses a memoized
-result, which reads no growth open at its start ([Lemma 3 of the memoization
-proof](memoization.md#lemma-3-answering-from-a-sound-entry)), or a result kept
-in a context of the same growths ([Lemma
-4](memoization.md#lemma-4-answering-from-a-dependent-result)); either is the
-result it would grow to. Its result is determined as above.
+result or a result kept in a context of the same growths. A memoized result
+answers the call only if the present set of the call, the identities of the
+growths of its cycle open at $p$, is contained in the present set of the
+entry, by (C) of the Memoization proof; the entry is sound, which includes
+that each identity of its present set is in the present set of a call of its
+key that reads no growth open at its start, so the call reads no growth open
+at its start either, and the entry holds what it grows to ([Lemma 3 of the
+Memoization proof](memoization.md#lemma-3-answering-from-a-sound-entry)). A
+kept result answers it only with the same present set, each growth that the
+result read open with an equal current result, and each observed lookahead
+with the same observation, and is then what it grows to ([Lemma
+4](memoization.md#lemma-4-answering-from-a-dependent-result)). Its result is
+determined as above.
 
 **$\mathcal{M}$ passes through the same results.** By induction on the steps
 of the growth, $\mathcal{M}$ and $\mathcal{R}$ have the same current result
@@ -257,9 +337,9 @@ in state $0$ and one that agrees with it in state $1$. The step is one of:
   $B(r_{i-1})$ by the Memoization theorem, item 5 (its nested evaluations
   satisfy (I1)).
 - *Answered from a memoized step.* $\mathcal{M}$ takes it under the conditions
-  of (D) of the Memoization proof, with the same present set and each growth
-  that the step read open with an equal current result, and each observed
-  lookahead with the same observation. By Memoization Lemma 4 the outcome is
+  of (D) of the Memoization proof, with the same present set, the same set of
+  growth identities, and each growth that the step read open with an equal
+  current result, and each observed lookahead with the same observation. By Memoization Lemma 4 the outcome is
   that of $B(r_{i-1})$: equal to it in state $0$, and in state $1$ one that
   agrees with it.
 - *Taken in a run.* $\mathcal{M}$ takes steps $i, \dots, i + m - 1$ at once from
@@ -273,7 +353,9 @@ In each case the outcome is $\omega_i$, or in state $1$ one that agrees with
 it. Agreeing outcomes both match or both fail and end at the same position, so
 the decision whether to adopt it (a match that ends farther than $r_{i-1}$) is
 the same, and so is the stop. The
-two parses stop after $k + 1$ steps with the result $r_k$. $\square$
+two parses stop after $k + 1$ steps with the result $r_k$, and both drop the
+recovered errors of the step that stopped the growth and keep its farthest
+failure and its examined range (G1). $\square$
 
 ## Consequences
 
