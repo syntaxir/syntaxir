@@ -32,12 +32,20 @@ chunks from the other allocations.
 
 ## Reproduction
 
-Base 979bbc9cd, candidate the branch head; Go 1.27.1, darwin/arm64, `GOMAXPROCS=1`. A cold parse is counted as
-`internal/bench/allocs.Least` counts it (two collections empty the pools, the collector is off during the run, the
-least of three rounds after warm runs); a warm parse is the third of three parses with the collector off, so the pooled
-parser keeps its scratch. The inputs are those of the benchmark workloads at one, two and four times their size.
-`bench/metrics` reports the rows `parse-value-allocs`, `parse-value-doubling-allocs`, `parse-value-other-allocs` and
-`parse-value-other-growth`.
+Base 979bbc9cd, candidate the branch head; Go 1.27.1, darwin/arm64. The candidate figures come from
+
+```sh
+GOMAXPROCS=1 go run ./bench/typed-allocs
+```
+
+which prints, for each workload at one, two and four times its benchmark input, the objects and bytes of a cold
+typed `ParseValue` as `internal/bench/allocs` counts them (two collections empty the pools, the collector is off
+during the run, the least of three rounds after warm runs), the objects outside the library's chunks (`newChunk`),
+and those of a warm parse, the third of three with the collector off, whose pooled parser keeps its scratch, with
+the bytes over those of the standard library for JSON and XML. The base figures are the same cold and warm counts
+taken at the base revision, which has no `newChunk` to tell the chunks apart. `bench/metrics` reports the rows
+`parse-value-allocs`, `parse-value-doubling-allocs`, `parse-value-other-allocs` and `parse-value-other-growth`
+from the same counts.
 
 ## Results
 
