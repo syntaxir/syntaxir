@@ -166,8 +166,9 @@ type First struct {
 
 // Fail is a failure that consumes no input at the position: the events of the evaluation, in order.
 type Fail struct {
-	// Steps are the events: an expectation recorded (Rule < 0) or a call entered (Rule >= 0), whose body
-	// fails with Body, the failure of the rule's body, shared by every call of the rule.
+	// Steps are the events: an expectation recorded (Rule < 0, Frame nil), a capture frame taken (Frame) or a
+	// call entered (Rule >= 0), whose body fails with Body, the failure of the rule's body, shared by every
+	// call of the rule.
 	Steps []FailStep
 	// Exps are the expectations recorded at the position, in the order they are first recorded, without
 	// duplicates, the calls' included.
@@ -182,23 +183,24 @@ type Fail struct {
 	// of its literals that compare bytes. They give the input that the failure examines.
 	Decodes bool
 	Lits    []rune
-	// Frames are the capture frames that the failure takes at its own level, in order: the frame of the
-	// rule's body where the rule has a scope of its own, and the element frame of each repetition with a
-	// scope of its own whose first element the fixed path enters.
-	Frames []FrameTake
+	// Frames reports that the failure takes a capture frame: the element frame of a repetition with a scope
+	// of its own whose first element the fixed path enters (a Frame step, in order with the other steps),
+	// or the frame of the body of a rule called on the way that has a scope of its own (taken by the call).
+	Frames bool
 }
 
-// FrameTake is a capture frame taken on the fixed path: its slots, and whether a frame of no slots is a
-// frame of its own (FreshFrame) rather than the shared empty frame.
+// FrameTake is the element frame of a repetition: its slots, and whether a frame of no slots is a frame
+// of its own (FreshFrame) rather than the shared empty frame, which is no take.
 type FrameTake struct {
 	Slots int
 	Fresh bool
 }
 
 type FailStep struct {
-	Exp  ExpID
-	Rule int
-	Body *Fail
+	Exp   ExpID
+	Rule  int
+	Body  *Fail
+	Frame *FrameTake
 }
 ```
 
@@ -217,7 +219,7 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
 (record 092) read the analysis and compute none of their own:
 
 - **Summaries as a table.** The Flow lowering flattens the summaries of a program into one table indexed by
-  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Memo, DocMemo, Decodes, Lits, Frames}` and a step is an expectation
+  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Memo, DocMemo, Decodes, Lits, Frames}` and a step is an expectation, a frame take
   or a call with the index of its body's entry. The order is stable: the rules in declaration order, and in each the
   alternatives in order, so a grammar change moves only the entries it touches. A primitive of Flow IR names an entry; the
   bytecode keeps the table as a section of its own once the virtual machines run the walk.
@@ -235,8 +237,8 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
   characters of the literals under it, from which the walk computes the examined input of the entries it stores.
 - **Depth.** `Depth` is the peak number of nested calls that count toward the nesting limit (calls of recursive
   rules) that the failing evaluation reaches. It needs no check of its own: a skip whose summary has `Depth` above
-  zero makes its calls through the call protocol (Guards), whose entry checks the nesting limit at the call where
-  the evaluation's does.
+  zero makes its calls through `SkipFail` (Guards), whose replaced body keeps the invocation's entry, which checks
+  the nesting limit at the call where the evaluation's does.
 - **Recursion of the walk.** The walk recurses along the summary tree, whose depth is at most the number of rules
   (a summary never enters a call of a rule already on its way), so it is bounded by the grammar, not the input.
 - **Start sets.** The Core IR package gives, from a fixpoint over the rules, the set of characters that can begin a match of
@@ -263,7 +265,8 @@ through trivia stays the more precise one). With `first-sets` off the module is 
 decides, per lowering, what the skip makes, by the summary:
 
 - **The constant skip.** A summary that calls no rule that the parse memoizes (`!Fail.Memo` outside a Document,
-  `!Fail.DocMemo` in one), calls no recursive rule (`Depth` zero) and takes no capture frame is a constant: the skip
+  `!Fail.DocMemo` in one), calls no recursive rule (`Depth` zero) and takes no capture frame (`!Fail.Frames`) is a
+  constant: the skip
   records `Exps` at the position (dropped where the parse is silent, `Silent > 0`, and before the farthest failure,
   as `Expect` drops them) and counts `Fail.Calls` units. The evaluation checks the units only at the entry of a
   recursive rule, so it makes no check between these units either, and the count is the evaluation's.
@@ -273,18 +276,20 @@ decides, per lowering, what the skip makes, by the summary:
   therefore counts its unit and its key, checks the units and the nesting limit, marks a first call seen, looks up
   the memo and the contexts of left recursion, isolates its expectations and stores its failure exactly where the
   evaluation's call does, with or without limit controls; a call that an entry answers ends its part of the walk
-  with the entry's expectations. The replaced body makes what the rule's body would make on its fixed path: it takes
-  the capture frames of the summary node (`Frames`) through the parser's own frame requests, which the protocol
-  gives back where it gives back the body's; it records the examined input of its terminals (below); and it records
-  the summary's steps in order, the expectations into the call's isolated record and each call on through
-  `SkipFail`. The entries it stores count toward `Memory` as the evaluation's would. The memo's answer is the
+  with the entry's expectations. The replaced body is the invocation of the rule with the evaluation of its body
+  left out: it takes the frame of the rule's scope, enters a recursive rule (the nesting check), records the
+  examined input of the terminals under the call (below), makes the summary's steps in order (each expectation
+  into the call's isolated record, each element frame through the parser's own frame request, each call on through
+  `SkipFail`), and gives back the frames and leaves the rule as the invocation does on a failure. It does not count
+  the body as evaluated. The entries it stores count toward `Memory` as the evaluation's would. The memo's answer is the
   failure that the evaluation would compute, so the expectations recorded are `Exps` either way.
 - **Capture frames.** A skip takes the capture frames that the evaluation takes on its fixed path, in the same
-  order and sizes, through the same requests (`OpenFrame`), and gives them back where the evaluation does. The
+  order and sizes, through the same requests (`ScopeFrame` of the rule's scope and of each element scope), and
+  gives them back where the evaluation does: with the frames of the call that took them, at the call's end. The
   capture-frame stack (the engine and the Go library by default) then grows, chunk by chunk, exactly as the
   evaluation grows it, and the frame slab of the Go library's reference build and the TypeScript library's
   allocations count each request as the evaluation's does. The frames are taken in the replaced body, so the
-  constant skip is only for summaries that take none. Replaying the requests, rather than growing the stacks to a
+  constant skip is only for summaries that take none (`!Fail.Frames`). Replaying the requests, rather than growing the stacks to a
   static peak, keeps the chunk ends where the evaluation has them: a frame that does not fit the rest of a chunk of
   slots starts a new chunk, so the count depends on the order of the requests, which the summary keeps. The frame
   of a line of an Operators Rule, and of its parts, is made by the line around a skipped match (Lines of Operators
