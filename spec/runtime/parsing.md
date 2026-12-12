@@ -1028,7 +1028,7 @@ the class from the position and the character after it, without advancing, and
 skips the alternative only where none of the terminal's first characters can
 begin after the run, and only where the calls on the way stay within the
 nesting limit. The evaluation that it skips would enter the calls, consume the
-run, record the expectation of the class and fail at the terminal where the run
+run, record the expectation of the repetition's expression and fail at the terminal where the run
 stops, recording there the expected item of the terminal, or of each
 alternative of a choice, and fail with the position where it began. The skip
 records those expectations at that position too, or, in a parse that does not
@@ -1503,7 +1503,9 @@ the variables bound. The [classification](#classification) reports the
 grammar with `A` and `C` as linear, as the table does, and the two grammars with
 `S` and `R` as unknown, not linear or of degree 2: their cause is a growth
 restarted inside a recursion of rule calls, which the classifier does not
-bound.
+bound. It reports the grammar with `A = (B / "a")* "c"` and `B = "a"* "d"` as of
+degree 3, not 2: its estimate counts the restarts of the repetition in `A`
+inside the restarts of `main`, which the records of that run site remove.
 
 ### Conditions for Linear Cost
 
