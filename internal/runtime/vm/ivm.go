@@ -32,11 +32,15 @@ func iterateBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*va
 // determined by the grammar (not by the input).
 
 // ivmMachine is the state of the iterative-model VM for one parse: the VM state it runs Flow bodies
-// with, the pool of its frames and the result of the last longest match. It is the driver state
-// of the VM (Machine.driver): the parser's backend state is the embedded Machine, whose
-// driver points back here.
+// with, by reference, the stack and the pool of its frames and the result of the last longest
+// match. It is the driver state of the VM (Machine.driver), which points back here. Every run of
+// the iterative loop on a machine shares it, whichever driver starts the run, so that the VM has one
+// stack of frames, one register file and one count of their memory (record 093).
 type ivmMachine struct {
-	Machine
+	*Machine
+	// stack is the VM stack. A run of the iterative loop (iterate) starts at its top and ends when
+	// its bottom frame returns, so the runs that a host call starts nest on it.
+	stack   []iframe
 	pool    framePool                  // frames of the iterative-model VM
 	attempt state.OperatorsRuleAttempt // result of the longestFrame that just finished
 	flows   []*xflow                   // the Flow bodies of the program (Program.flows)
@@ -46,29 +50,25 @@ type ivmMachine struct {
 // ivmMachineOf returns the iterative-model VM state of the parse that p runs, making it on first
 // use.
 func ivmMachineOf(p *state.Parser) *ivmMachine {
-	if mc, ok := p.Backend.(*Machine); ok {
-		if im, ok := mc.driver.(*ivmMachine); ok {
-			return im
-		}
-	}
-	return newIVMMachine(p)
+	return machineOf(p).runner()
 }
 
-// newIVMMachine makes the iterative-model VM state of the parse that p runs. It takes over the
-// register files of the VM state that p has, which a Document may have kept. The first rule body of
-// a parse makes it, before any body holds the VM state that it replaces.
-func newIVMMachine(p *state.Parser) *ivmMachine {
-	im := &ivmMachine{}
-	if mc, ok := p.Backend.(*Machine); ok {
-		im.Machine = *mc
+// runner returns the iterative-model VM state over mc, making it on first use. A machine that is
+// not the parser's backend state, such as the state of a handoff to the VM, has its own.
+func (mc *Machine) runner() *ivmMachine {
+	if im, ok := mc.driver.(*ivmMachine); ok {
+		return im
 	}
-	im.p, im.driver = p, im
-	p.Backend = &im.Machine
+	im := &ivmMachine{Machine: mc}
+	mc.driver = im
 	return im
 }
 
+// reset drops the state of the last parse, including frames that a parse that ended with a panic
+// left on the stack: the next parse starts with an empty stack and pool.
 func (im *ivmMachine) reset() {
-	im.pool, im.attempt = framePool{}, state.OperatorsRuleAttempt{}
+	clear(im.stack)
+	im.stack, im.pool, im.attempt = im.stack[:0], framePool{}, state.OperatorsRuleAttempt{}
 }
 
 // iresult is the result of running a child.
@@ -83,20 +83,27 @@ type iframe interface {
 	next(mc *ivmMachine, vm *Program, res iresult) (child iframe, out iresult, done bool)
 }
 
-// iterate puts root at the bottom of the stack and runs until it finishes.
+// iterate runs root on the top of the VM stack until it finishes: a run of the iterative loop. root
+// may be any frame, such as the body of a rule or a level of an Operators Rule. A run starts at the
+// stack's top (its base) and stops when the stack is back at its base. A frame may make a host call
+// (an action, a predicate) whose rule body starts a nested run on top of this one; the nested run
+// ends before the call returns, but it may have moved the stack, so the loop reads the machine's
+// stack again after every step.
 func (mc *ivmMachine) iterate(vm *Program, root iframe) iresult {
-	stack := []iframe{root}
+	base := len(mc.stack)
+	mc.stack = append(mc.stack, root)
 	var res iresult
 	for {
-		child, out, done := stack[len(stack)-1].next(mc, vm, res)
+		top := mc.stack[len(mc.stack)-1]
+		child, out, done := top.next(mc, vm, res)
 		if !done {
-			stack = append(stack, child)
+			mc.stack = append(mc.stack, child)
 			res = iresult{}
 			continue
 		}
-		mc.releaseFrame(stack[len(stack)-1])
-		stack = stack[:len(stack)-1]
-		if len(stack) == 0 {
+		mc.releaseFrame(top)
+		mc.stack = mc.stack[:len(mc.stack)-1]
+		if len(mc.stack) == base {
 			return out
 		}
 		res = out
