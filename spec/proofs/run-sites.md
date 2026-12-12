@@ -404,7 +404,8 @@ nothing else. Define $\mathrm{Rest}(r)$ as the tuple of
   and a record holds it whole, which the iteration at $q$ alone does not give,
 - the elements: one value for each of the $k$ characters, which depends on the character and its
   position alone,
-- the failure of the iteration at $q$: the expectation of $C$ at $q$.
+- the failure of the iteration at $q$: the expectation of the expression of $\sigma$ at $q$, which
+  names the literal when $\sigma$ repeats one.
 
 $\mathrm{Rest}(r)$ is a function of $r$ and the input alone, by the setting. A parse with missing-token
 insertion keeps no records, so assume it inserts none. The record holds $q$ and $k$ as separate fields,
@@ -440,7 +441,7 @@ moves the position to $q$, examines the recorded range and sets the count to $k$
 record's, which hold the first $T$ iterations' as well; they equal those the walk had built (the same
 characters at the same positions). The count is the stored $k$, which is the number of characters in
 $[s, q)$, so it is the count of the walk that went on, in every unit; no position is subtracted from
-another. The loop then runs the iteration at $q$, which fails there with the expectation of $C$ at $q$,
+another. The loop then runs the iteration at $q$, which fails there with the expectation of the expression of $\sigma$ at $q$,
 or at the end of the input with that of the end, and examines that character: the outcome, farthest
 failure and expectations of the walk that went on. Examined ranges only grow, so touching the recorded
 range and then that of the iteration at $q$ gives the range of the walk that went on. The check of the
@@ -615,7 +616,16 @@ it, with the excess of Lemma 5 for the walks of scan sites and, for those of run
 constant number of steps for each iteration (R3) and the suffix copies of a walk that takes a record
 of a later position, at most one element for each iteration that the record answers. $\square$
 
-A parse with missing-token insertion keeps no records and is outside the classes. A document that
-resumes a repetition resumes it without records, as Lemma 4 states; the bound is for the walks that a
-parse makes. Walks from different starts each pay their own length, which these lemmas do not bound:
+A parse with missing-token insertion keeps no records and is outside the classes.
+
+**Documents that resume repetitions.** Lemmas 6, 7 and 8 hold in a parse of a document that resumes
+repetitions, for the walks and the evaluations that resume none. A walk that resumes its run is no
+walk of the site ([Scope](#scope), *Documents* and *Generated parsers*): it looks up and stores no
+record (Lemma 4 and *Which positions have records* after it). The hot state of a site only turns on
+and a slot only moves from fresh to visited to recorded, so whatever such a walk notes there can only
+let the other walks take records sooner, which the counts of the proofs allow. The other walks of
+the site from a start therefore meet the hot states, slots and records that the proofs follow, and
+the bounds hold of them as in a parse that resumes nothing. The evaluations that resume a repetition
+are left out of the bound, as (R4) of the [linear-cost proof](linear-cost.md#setting) leaves them
+out; they walk without records. Walks from different starts each pay their own length, which these lemmas do not bound:
 (R2) of the [linear-cost proof](linear-cost.md) counts them, which Lemmas 2 and 3 show for run sites.
