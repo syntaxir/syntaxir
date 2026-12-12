@@ -26,6 +26,16 @@ rule main TNodeOf = t:"a" => TNodeOf{X: text($t)}`, "the type TNodeOf has a view
 type NewItem = { I Item }
 rule main NewItem = t:item => NewItem{I: $t}
 rule item Item = t:"a" => Item{X: text($t)}`, "the type NewItem has a view named NewItemView, which is the name of the constructor of the view of the type Item in a parser with Documents; rename one of the types"},
+		{"NewError", `type NewError = { X string }
+rule main NewError = t:"a" => NewError{X: text($t)}`, "the type NewError has a view named NewErrorView, which is the name of the constructor of the library's view ErrorView in a parser with Documents; rename the type"},
+		{"NewTNode", `type NewTNode = { X string }
+rule main NewTNode = t:"a" => NewTNode{X: text($t)}`, "the type NewTNode has a view named NewTNodeView, which is the name of the constructor of the library's view TNodeView in a parser with Documents; rename the type"},
+		{"NewList", `type NewList = { X string }
+rule main NewList = t:"a" => NewList{X: text($t)}`, "the type NewList has a view named NewListView, which is the name of the constructor of the library's view ListView in a parser with Documents; rename the type"},
+		{"NewTNodeOf", `type NewTNodeOf = { X node[(node[string], node[string])] }
+rule main NewTNodeOf = t:([a-z] [a-z]) => NewTNodeOf{X: $t}`, "the type NewTNodeOf has a view named NewTNodeOfView, which is the name of the constructor of the library's view TNodeOfView in a parser with Documents; rename the type"},
+		{"NewTuple2", `type NewTuple2 = { X (string, int) }
+rule main NewTuple2 = t:"a" => NewTuple2{X: (text($t), 1)}`, "the type NewTuple2 has a view named NewTuple2View, which is the name of the constructor of the library's view Tuple2View in a parser with Documents; rename the type"},
 	} {
 		g, err := parseTest(c.src)
 		if err != nil {

@@ -67,7 +67,7 @@ for _, stmt := range prog.Body().All() { // StmtView, the view of a union
 		fmt.Println(let.Name().Value(), let.Start()) // each value read as it is called
 	}
 }
-plain := p.MaterializeValue(prog) // a *types.Program, as p.ParseValue(text) returns it
+plain := p.MaterializeValue(prog) // a *types.Program, the plain typed value
 ```
 
 A struct `T` has the view `TView` with a method per field; a list is a `ListView[V]` (`Len`, `At`, `All`), a union a

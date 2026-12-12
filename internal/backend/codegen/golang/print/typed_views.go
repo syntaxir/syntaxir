@@ -34,12 +34,12 @@ import (
 //   - a value of Go type any, a node of an unknown value and an optional scalar inside a list or a
 //     tuple are read as the Node itself.
 //
-// Every view type has a constructor New<Type>View(Node). The views without type parameters have
-// Materialize, which returns the plain typed value of the subtree, as ParseValue outside a
-// Document returns it.
+// Every view type has a constructor New<Type>View(Node), which returns the zero view for a Node of
+// another type. The views without type parameters have Materialize, which returns the plain typed
+// value of the subtree, converted from its Node.
 
 // viewOwnMethods are the methods that every view has; a field or a member method of the same name
-// takes a "_" suffix. Start, End and Span are already renamed in the plain structs (LibMethodNames).
+// takes "_" suffixes (methodNames). Start, End and Span are already renamed in the plain structs (LibMethodNames).
 var viewOwnMethods = map[string]bool{"IsValid": true, "Node": true, "Materialize": true, "Start": true, "End": true, "Span": true}
 
 // viewReservedTypes are the grammar type names whose view would have the name of a view type that
@@ -52,8 +52,7 @@ var viewReservedTypes = map[string]string{
 // viewNode is the Go type of a Node in the parser package.
 const viewNode = "sxirvalue.Node"
 
-// views writes the generated typed views and returns the Go type of the view of the root type
-// root and the expression of the view of the Node n.
+// viewGen holds the state of views while it writes the typed views.
 type viewGen struct {
 	t *TypedGen
 	// used holds the view types that a type argument or a value names, which the dispatch of
@@ -148,17 +147,40 @@ func (v *viewGen) elemView(x types.Ty) string {
 	return typ
 }
 
-// methodName returns the name of the view method for the Go name name of a field or a member.
-func methodName(name string, taken map[string]bool) string {
-	for viewOwnMethods[name] || taken[name] {
-		name += "_"
+// methodNames returns the names of the view methods for the Go names of the fields or the members
+// of one type, in order. A name stays as it is unless a method of every view has it
+// (viewOwnMethods) or yields[i] is set (the methods of the unnamed members of a join, which yield
+// to the members named by their types); such a name takes "_" suffixes until it is neither a method
+// of every view nor another name of the list. So a field Node_ keeps the method Node_ beside a field
+// Node, whose method is Node__.
+func methodNames(names []string, yields []bool) []string {
+	yield := func(i int) bool { return viewOwnMethods[names[i]] || yields != nil && yields[i] }
+	taken := map[string]bool{}
+	for i, n := range names {
+		if !yield(i) {
+			taken[n] = true
+		}
 	}
-	return name
+	out := make([]string, len(names))
+	for i, n := range names {
+		if !yield(i) {
+			out[i] = n
+			continue
+		}
+		m := n
+		for viewOwnMethods[m] || taken[m] {
+			m += "_"
+		}
+		taken[m] = true
+		out[i] = m
+	}
+	return out
 }
 
 // views writes the typed views of the parser to b, and returns the Go type of the view of the
-// root type and the expression of the view of the Node n.
-func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string) {
+// root type, the expression of the view of the Node n and the names of the view types it declared
+// without the "View" suffix (checkViewNames).
+func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string, []string) {
 	v := &viewGen{t: t, used: map[string]string{}, tuples: map[int]bool{}}
 	spans := !t.spanless()
 	span := func(w *strings.Builder, typ string) {
@@ -176,7 +198,7 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string) {
 	materialize := func(w *strings.Builder, typ string, x types.Ty) {
 		g := t.goType(x)
 		conv := t.conv(x, "ViewSlot(v.n)")
-		fmt.Fprintf(w, "// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns\n// outside a Document. The value shares nothing with the Document.\nfunc (v %[1]s) Materialize() %[2]s {\n\tif !v.n.IsValid() {\n\t\tvar zero %[2]s\n\t\treturn zero\n\t}\n\ta := &astConv{}\n\treturn %[3]s\n}\n\n", typ, g, conv)
+		fmt.Fprintf(w, "// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value\n// shares nothing with the Document.\nfunc (v %[1]s) Materialize() %[2]s {\n\tif !v.n.IsValid() {\n\t\tvar zero %[2]s\n\t\treturn zero\n\t}\n\ta := &astConv{}\n\treturn %[3]s\n}\n\n", typ, g, conv)
 	}
 	var w strings.Builder
 	// Structs.
@@ -186,11 +208,14 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string) {
 		fmt.Fprintf(&w, "// New%[1]s returns the view of n as a value of type %[2]s, and the zero view if n is none.\nfunc New%[1]s(n sxirvalue.Node) %[1]s {\n\tif !ViewIs(n, %[2]q) {\n\t\treturn %[1]s{}\n\t}\n\treturn %[1]s{n}\n}\n\n", typ, name)
 		common(&w, typ)
 		span(&w, typ)
-		taken := map[string]bool{}
-		for _, f := range t.Info.Fields[name] {
-			goName := t.fieldGo(f.Name)
-			m := methodName(goName, taken)
-			taken[m] = true
+		fields := t.Info.Fields[name]
+		goNames := make([]string, len(fields))
+		for i, f := range fields {
+			goNames[i] = t.fieldGo(f.Name)
+		}
+		methods := methodNames(goNames, nil)
+		for i, f := range fields {
+			m := methods[i]
 			h := fmt.Sprintf("v.n.Field(%q)", f.Name)
 			if o, ok := f.T.(types.OptTy); ok {
 				if k := optKind(t.goType(o.Elem)); k != "" && k != "tuple" {
@@ -256,8 +281,16 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string) {
 // own. The zero ListView stands where the plain list is nil.
 type ListView[V any] struct{ n sxirvalue.Node }
 
-// NewListView returns the view of the list n.
-func NewListView[V any](n sxirvalue.Node) ListView[V] { return ListView[V]{n} }
+// NewListView returns the view of the list n, and the zero view if n is no list.
+func NewListView[V any](n sxirvalue.Node) ListView[V] {
+	if !n.IsValid() {
+		return ListView[V]{}
+	}
+	if k := n.Kind(); k != sxirvalue.KindList && k != sxirvalue.KindListValue {
+		return ListView[V]{}
+	}
+	return ListView[V]{n}
+}
 
 // IsValid reports whether the view refers to a list. The zero view does not; it stands where the
 // plain list is nil.
@@ -294,7 +327,7 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 `)
 	v.used["ListView"] = ""
 	if v.tnodeOf {
-		w.WriteString("// TNodeOfView is a read-only view of a node of a tuple or a list value, whose Value is the view V of\n// that value.\ntype TNodeOfView[V any] struct{ n sxirvalue.Node }\n\n// NewTNodeOfView returns the view of n as a node of a tuple or a list value, and the zero view for an\n// error value.\nfunc NewTNodeOfView[V any](n sxirvalue.Node) TNodeOfView[V] {\n\tif !n.IsValid() || ViewIs(n, \"error\") {\n\t\treturn TNodeOfView[V]{}\n\t}\n\treturn TNodeOfView[V]{n}\n}\n\n")
+		w.WriteString("// TNodeOfView is a read-only view of a node of a tuple or a list value, whose Value is the view V of\n// that value.\ntype TNodeOfView[V any] struct{ n sxirvalue.Node }\n\n// NewTNodeOfView returns the view of n as a node of a tuple or a list value, and the zero view if n\n// is none.\nfunc NewTNodeOfView[V any](n sxirvalue.Node) TNodeOfView[V] {\n\tif !n.IsValid() {\n\t\treturn TNodeOfView[V]{}\n\t}\n\tif k := n.Kind(); k != sxirvalue.KindTuple && k != sxirvalue.KindList {\n\t\treturn TNodeOfView[V]{}\n\t}\n\treturn TNodeOfView[V]{n}\n}\n\n")
 		common(&w, "TNodeOfView[V]")
 		span(&w, "TNodeOfView[V]")
 		w.WriteString("// Value returns the view of the value of the node.\nfunc (v TNodeOfView[V]) Value() V { return sxirViewOf[V](v.n) }\n\n")
@@ -310,7 +343,7 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 			params[i] = fmt.Sprintf("E%d", i)
 		}
 		typ := fmt.Sprintf("Tuple%dView[%s]", n, strings.Join(params, ", "))
-		fmt.Fprintf(&w, "// Tuple%[1]dView is a read-only view of a tuple of %[1]d elements, whose methods E0, ... return the views\n// of the elements.\ntype Tuple%[1]dView[%[2]s any] struct{ n sxirvalue.Node }\n\n// NewTuple%[1]dView returns the view of the tuple n.\nfunc NewTuple%[1]dView[%[2]s any](n sxirvalue.Node) %[3]s { return %[3]s{n} }\n\n", n, strings.Join(params, ", "), typ)
+		fmt.Fprintf(&w, "// Tuple%[1]dView is a read-only view of a tuple of %[1]d elements, whose methods E0, ... return the views\n// of the elements.\ntype Tuple%[1]dView[%[2]s any] struct{ n sxirvalue.Node }\n\n// NewTuple%[1]dView returns the view of the tuple n, and the zero view if n is no tuple.\nfunc NewTuple%[1]dView[%[2]s any](n sxirvalue.Node) %[3]s {\n\tif !n.IsValid() {\n\t\treturn %[3]s{}\n\t}\n\tif k := n.Kind(); k != sxirvalue.KindTuple && k != sxirvalue.KindTupleValue {\n\t\treturn %[3]s{}\n\t}\n\treturn %[3]s{n}\n}\n\n", n, strings.Join(params, ", "), typ)
 		common(&w, typ)
 		for i := range params {
 			fmt.Fprintf(&w, "// E%[1]d returns the view of the element %[1]d.\nfunc (v %[2]s) E%[1]d() E%[1]d { return sxirViewOf[E%[1]d](ViewKid(v.n, %[1]d)) }\n\n", i, typ)
@@ -331,7 +364,18 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 	}
 	w.WriteString("\t}\n\treturn out\n}\n\n")
 	b.WriteString(w.String())
-	return rootType, rootExpr
+	declared := append(append(append([]string{}, t.structs...), t.NodeTypes...), t.aliases...)
+	declared = append(declared, "TNode", "Error", "List")
+	if t.missing() {
+		declared = append(declared, "Missing", "ErrorValue")
+	}
+	if v.tnodeOf {
+		declared = append(declared, "TNodeOf")
+	}
+	for _, n := range sizes {
+		declared = append(declared, fmt.Sprintf("Tuple%d", n))
+	}
+	return rootType, rootExpr, declared
 }
 
 // nodeValue returns the view type of the Value of a node of the unnamed node type under, read from
@@ -354,9 +398,11 @@ func (v *viewGen) nodeValue(under types.NodeTy, h string) (string, string) {
 type joinMember struct {
 	method, typ, expr string
 	// types are the node types that select the member; open marks the member that every other node
-	// selects (node[_]).
-	types []string
-	open  bool
+	// selects (node[_]); unnamed marks an unnamed node member, whose method yields its name to a
+	// member named by its type (methodNames).
+	types   []string
+	open    bool
+	unnamed bool
 }
 
 // join writes the view of the join name: a member method per member, which reports whether the value
@@ -365,13 +411,8 @@ func (v *viewGen) join(w *strings.Builder, name string, span, own func(*strings.
 	t := v.t
 	u := t.joinOf(name)
 	typ := name + "View"
-	taken := map[string]bool{}
 	var members []joinMember
-	add := func(m joinMember) {
-		m.method = methodName(m.method, taken)
-		taken[m.method] = true
-		members = append(members, m)
-	}
+	add := func(m joinMember) { members = append(members, m) }
 	errType, errExpr := "ErrorView", "ErrorView{v.n}"
 	add(joinMember{method: "Error", typ: errType, expr: errExpr, types: []string{"error"}})
 	if t.missing() {
@@ -421,7 +462,7 @@ func (v *viewGen) join(w *strings.Builder, name string, span, own func(*strings.
 				method = "ListNode"
 			}
 		}
-		jm := &joinMember{method: method, typ: mt, expr: me, open: open}
+		jm := &joinMember{method: method, typ: mt, expr: me, open: open, unnamed: true}
 		unnamed[key] = jm
 		order = append(order, key)
 	}
@@ -442,6 +483,14 @@ func (v *viewGen) join(w *strings.Builder, name string, span, own func(*strings.
 	}
 	for _, key := range order {
 		add(*unnamed[key])
+	}
+	names := make([]string, len(members))
+	yields := make([]bool, len(members))
+	for i, m := range members {
+		names[i], yields[i] = m.method, m.unnamed
+	}
+	for i, m := range methodNames(names, yields) {
+		members[i].method = m
 	}
 	fmt.Fprintf(w, "// %[1]s is a read-only view of a value of the join type %[2]s in a parse result: a method per\n// member reports whether the value is that member and returns its view. The zero %[1]s stands where\n// the plain value is nil.\ntype %[1]s struct{ n sxirvalue.Node }\n\n", typ, name)
 	fmt.Fprintf(w, "// New%[1]s returns the view of n as a value of type %[2]s, and the zero view if n is none.\nfunc New%[1]s(n sxirvalue.Node) %[1]s {\n\tif (%[1]s{n}).sxirMember() == 0 {\n\t\treturn %[1]s{}\n\t}\n\treturn %[1]s{n}\n}\n\n", typ, name)
@@ -471,9 +520,10 @@ func (v *viewGen) join(w *strings.Builder, name string, span, own func(*strings.
 }
 
 // checkViewNames rejects a type of the grammar whose view would have the name of a view type that
-// the parser package declares for the library's types (viewReservedTypes), and a type NewX beside a
-// type X, whose view NewXView would have the name of the constructor of the view of X.
-func (t *TypedGen) checkViewNames() error {
+// the parser package declares for the library's types (viewReservedTypes), and a type NewX whose
+// view NewXView would have the name of the constructor of a view XView that the package declares:
+// declared lists the view types that views wrote, by their names without the "View" suffix.
+func (t *TypedGen) checkViewNames(declared []string) error {
 	var names []string
 	for name := range t.G.Prog.Types {
 		if _, ok := viewReservedTypes[name]; ok {
@@ -484,17 +534,22 @@ func (t *TypedGen) checkViewNames() error {
 	if len(names) > 0 {
 		return fmt.Errorf("the type %s has a view named %sView, which is the name of the view type that a parser with Documents declares for %s; rename the type", names[0], names[0], viewReservedTypes[names[0]])
 	}
+	views := map[string]bool{}
+	for _, x := range declared {
+		views[x] = true
+	}
 	for name := range t.G.Prog.Types {
-		if x, ok := strings.CutPrefix(name, "New"); ok {
-			if _, ok := t.G.Prog.Types[x]; ok {
-				names = append(names, name)
-			}
+		if x, ok := strings.CutPrefix(name, "New"); ok && views[x] {
+			names = append(names, name)
 		}
 	}
 	sort.Strings(names)
 	if len(names) > 0 {
 		x := strings.TrimPrefix(names[0], "New")
-		return fmt.Errorf("the type %s has a view named %sView, which is the name of the constructor of the view of the type %s in a parser with Documents; rename one of the types", names[0], names[0], x)
+		if _, ok := t.G.Prog.Types[x]; ok {
+			return fmt.Errorf("the type %s has a view named %sView, which is the name of the constructor of the view of the type %s in a parser with Documents; rename one of the types", names[0], names[0], x)
+		}
+		return fmt.Errorf("the type %s has a view named %sView, which is the name of the constructor of the library's view %sView in a parser with Documents; rename the type", names[0], names[0], x)
 	}
 	return nil
 }

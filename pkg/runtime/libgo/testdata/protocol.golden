@@ -1,4 +1,4 @@
-protocol 56
+protocol 61
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -128,6 +128,13 @@ func TraceTRules([]*TRule) []*TRule
 func TypedDocumentParse[T any](*Document, *TRule, parseOptions, budgetControlSetter, TMover, func(any) T) (T, error)
 func UnboxNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) any
 func UnboxValue(any) any
+func ViewIs(syntaxir.dev/sxir/pkg/runtime/value.Node, string) bool
+func ViewIsString(syntaxir.dev/sxir/pkg/runtime/value.Node) bool
+func ViewKid(syntaxir.dev/sxir/pkg/runtime/value.Node, int) syntaxir.dev/sxir/pkg/runtime/value.Node
+func ViewOptScalar[T interface{int | string | bool}](syntaxir.dev/sxir/pkg/runtime/value.Node) (T, bool)
+func ViewScalar[T interface{int | string | bool}](syntaxir.dev/sxir/pkg/runtime/value.Node) T
+func ViewSlot(syntaxir.dev/sxir/pkg/runtime/value.Node) *StoredNode
+func ViewText(syntaxir.dev/sxir/pkg/runtime/value.Node, string) string
 method (*ActCtx) ActionCastFailed(any, *FieldType, int, int) any
 method (*ActCtx) ActionSetField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 method (*ActCtx) ActionSetSpan(int, int)

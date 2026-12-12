@@ -31,6 +31,92 @@ func Check(view, plain any) (err error) {
 	return check(reflect.ValueOf(view), reflect.ValueOf(plain), "root")
 }
 
+// Equal reports whether the typed values a and b are equal as reflect.DeepEqual compares them, but
+// with types that have the same name and form in different packages taken as one: the values of
+// two parsers generated from one grammar into two packages, such as a parser and the reference
+// that converts Node values, are Equal where they hold the same values.
+func Equal(a, b any) bool {
+	return equal(reflect.ValueOf(a), reflect.ValueOf(b), map[[2]uintptr]bool{})
+}
+
+// typeName returns the name of t without the paths of its packages, also in type arguments.
+func typeName(t reflect.Type) string {
+	return pkgPath.ReplaceAllString(t.String(), "")
+}
+
+// pkgPath matches the package qualifiers of a type string.
+var pkgPath = regexp.MustCompile(`[A-Za-z0-9_./-]*\.`)
+
+func equal(a, b reflect.Value, seen map[[2]uintptr]bool) bool {
+	if !a.IsValid() || !b.IsValid() {
+		return a.IsValid() == b.IsValid()
+	}
+	if a.Kind() != b.Kind() || typeName(a.Type()) != typeName(b.Type()) {
+		return false
+	}
+	switch a.Kind() {
+	case reflect.Pointer:
+		if a.IsNil() || b.IsNil() {
+			return a.IsNil() == b.IsNil()
+		}
+		k := [2]uintptr{a.Pointer(), b.Pointer()}
+		if seen[k] {
+			return true
+		}
+		seen[k] = true
+		return equal(a.Elem(), b.Elem(), seen)
+	case reflect.Interface:
+		if a.IsNil() || b.IsNil() {
+			return a.IsNil() == b.IsNil()
+		}
+		return equal(a.Elem(), b.Elem(), seen)
+	case reflect.Slice:
+		if a.IsNil() != b.IsNil() || a.Len() != b.Len() {
+			return false
+		}
+		for i := range a.Len() {
+			if !equal(a.Index(i), b.Index(i), seen) {
+				return false
+			}
+		}
+		return true
+	case reflect.Array:
+		for i := range a.Len() {
+			if !equal(a.Index(i), b.Index(i), seen) {
+				return false
+			}
+		}
+		return true
+	case reflect.Struct:
+		if a.NumField() != b.NumField() {
+			return false
+		}
+		for i := range a.NumField() {
+			if a.Type().Field(i).Name != b.Type().Field(i).Name || !equal(a.Field(i), b.Field(i), seen) {
+				return false
+			}
+		}
+		return true
+	case reflect.Map:
+		if a.IsNil() != b.IsNil() || a.Len() != b.Len() {
+			return false
+		}
+		// The typed values hold no maps; compare them as DeepEqual does where the types agree.
+		return a.Type() == b.Type() && reflect.DeepEqual(a.Interface(), b.Interface())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return a.Int() == b.Int()
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return a.Uint() == b.Uint()
+	case reflect.String:
+		return a.String() == b.String()
+	case reflect.Bool:
+		return a.Bool() == b.Bool()
+	case reflect.Float32, reflect.Float64:
+		return a.Float() == b.Float()
+	}
+	return a.Type() == b.Type() && reflect.DeepEqual(a.Interface(), b.Interface())
+}
+
 // isNil reports whether the plain value p stands for nil: an invalid value, or a nil pointer,
 // interface or slice.
 func isNil(p reflect.Value) bool {
@@ -52,11 +138,7 @@ func check(v, p reflect.Value, path string) error {
 	vt := v.Type()
 	switch {
 	case vt == nodeType:
-		n := v.Interface().(value.Node)
-		if isNil(p) != !n.IsValid() {
-			return fmt.Errorf("%s: Node valid %v, plain value %v", path, n.IsValid(), p)
-		}
-		return nil
+		return checkNode(v.Interface().(value.Node), p, path)
 	case vt.Kind() == reflect.Int || vt.Kind() == reflect.String || vt.Kind() == reflect.Bool:
 		if !p.IsValid() || !reflect.DeepEqual(v.Interface(), p.Interface()) {
 			return fmt.Errorf("%s: view %v, plain %v", path, v, p)
@@ -71,6 +153,12 @@ func check(v, p reflect.Value, path string) error {
 		return nil
 	}
 	valid := call(v, "IsValid")[0].Bool()
+	if m := v.MethodByName("Materialize"); m.IsValid() && !valid {
+		// The zero view materializes the zero value: nil where the plain value is nil.
+		if got := m.Call(nil)[0]; !got.IsZero() {
+			return fmt.Errorf("%s: the zero %s materializes %#v", path, vt.Name(), got.Interface())
+		}
+	}
 	if p.IsValid() && p.Kind() == reflect.Interface {
 		if !p.IsNil() && strings.HasSuffix(vt.Name(), "View") {
 			return checkJoin(v, valid, p.Elem(), path)
@@ -119,6 +207,16 @@ func check(v, p reflect.Value, path string) error {
 		}
 		return allErr
 	case tupleView.MatchString(name):
+		if p.IsValid() && p.Kind() == reflect.Pointer {
+			// An optional tuple: nil where the view is zero.
+			if p.IsNil() != !valid {
+				return fmt.Errorf("%s: tuple view valid %v, plain nil %v", path, valid, p.IsNil())
+			}
+			if p.IsNil() {
+				return nil
+			}
+			p = p.Elem()
+		}
 		if !valid {
 			if p.IsValid() && !p.IsZero() {
 				return fmt.Errorf("%s: zero tuple view, plain %v", path, p)
@@ -143,7 +241,7 @@ func check(v, p reflect.Value, path string) error {
 	if p.Kind() == reflect.Pointer {
 		if m := v.MethodByName("Materialize"); m.IsValid() {
 			got := m.Call(nil)[0]
-			if !reflect.DeepEqual(got.Interface(), p.Interface()) {
+			if !Equal(got.Interface(), p.Interface()) {
 				return fmt.Errorf("%s: Materialize %#v, plain %#v", path, got.Interface(), p.Interface())
 			}
 		}
@@ -165,21 +263,18 @@ func check(v, p reflect.Value, path string) error {
 		}
 	}
 	// Every plain field has a method, and every method reads its field.
+	fieldOf := methodFields(p.Type())
 	read := map[string]bool{}
 	for i := range vt.NumMethod() {
 		m := vt.Method(i)
 		if ownMethods[m.Name] || m.Type.NumIn() != 1 {
 			continue
 		}
-		field := p.FieldByName(m.Name)
-		fname := m.Name
-		if !field.IsValid() {
-			fname = strings.TrimSuffix(m.Name, "_")
-			field = p.FieldByName(fname)
-		}
-		if !field.IsValid() {
+		fname, ok := fieldOf[m.Name]
+		if !ok {
 			return fmt.Errorf("%s: the method %s of %s reads no field of the plain value", path, m.Name, name)
 		}
+		field := p.FieldByName(fname)
 		read[fname] = true
 		out := v.Method(i).Call(nil)
 		at := path + "." + m.Name
@@ -203,6 +298,63 @@ func check(v, p reflect.Value, path string) error {
 		}
 		if !read[f.Name] {
 			return fmt.Errorf("%s: no method of %s reads the field %s", path, name, f.Name)
+		}
+	}
+	return nil
+}
+
+// methodFields maps the names of the view methods of the plain struct type t to the names of the
+// fields they read: a field keeps its name, and a field named like a method of every view takes "_"
+// suffixes until the name is neither such a method nor the name of another field.
+func methodFields(t reflect.Type) map[string]string {
+	var names []string
+	taken := map[string]bool{}
+	for _, f := range reflect.VisibleFields(t) {
+		if !f.IsExported() || f.Anonymous || f.Name == "Start" || f.Name == "End" {
+			continue
+		}
+		names = append(names, f.Name)
+		if !ownMethods[f.Name] {
+			taken[f.Name] = true
+		}
+	}
+	out := map[string]string{}
+	for _, n := range names {
+		m := n
+		if ownMethods[n] {
+			for ownMethods[m] || taken[m] {
+				m += "_"
+			}
+			taken[m] = true
+		}
+		out[m] = n
+	}
+	return out
+}
+
+// checkNode compares the Node n, the view of a value without a view type of its own, with the plain
+// value p: present where p is not nil, with the range of p where p has one, and with the scalar of p
+// where p is an int, a string or a bool.
+func checkNode(n value.Node, p reflect.Value, path string) error {
+	if isNil(p) != !n.IsValid() {
+		return fmt.Errorf("%s: Node valid %v, plain value %v", path, n.IsValid(), p)
+	}
+	if !n.IsValid() {
+		return nil
+	}
+	for p.Kind() == reflect.Interface || p.Kind() == reflect.Pointer {
+		p = p.Elem()
+	}
+	switch p.Kind() {
+	case reflect.Int, reflect.String, reflect.Bool:
+		if got := n.Value(); !reflect.DeepEqual(got, p.Interface()) {
+			return fmt.Errorf("%s: Node value %#v, plain %#v", path, got, p.Interface())
+		}
+	case reflect.Struct:
+		if s := p.FieldByName("Start"); s.IsValid() && s.CanInt() {
+			if n.Start() != int(s.Int()) || n.End() != int(p.FieldByName("End").Int()) {
+				return fmt.Errorf("%s: Node range [%d, %d), plain [%d, %d)", path, n.Start(), n.End(), s.Int(), p.FieldByName("End").Int())
+			}
 		}
 	}
 	return nil
@@ -268,7 +420,7 @@ func checkJoin(v reflect.Value, valid bool, p reflect.Value, path string) error 
 	}
 	if m := v.MethodByName("Materialize"); m.IsValid() {
 		got := m.Call(nil)[0]
-		if !reflect.DeepEqual(got.Interface(), p.Interface()) {
+		if !Equal(got.Interface(), p.Interface()) {
 			return fmt.Errorf("%s: Materialize %#v, plain %#v", path, got.Interface(), p.Interface())
 		}
 	}

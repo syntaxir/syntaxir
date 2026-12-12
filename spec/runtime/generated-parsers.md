@@ -404,9 +404,11 @@ mapping that converts a `Node` result to typed values outside a Document:
 - The view of a struct `T` is `TView`, with a method per field, named as the Go field of `T`, that returns the view
   of the field, an `int`, `string` or `bool` field as the Go value and an optional one as the value and whether it
   is present. A field named like a method of every view (`IsValid`, `Node`, `Materialize`, `Start`, `End`, `Span`)
-  has its method named with a `_` suffix. A named node type `T` is `TView`, whose `Value` returns the view of its
+  has its method named with `_` suffixes until the name is neither such a method nor the name of another field, so
+  beside a field `Node_` a field `Node` has the method `Node__`. A named node type `T` is `TView`, whose `Value` returns the view of its
   value; a union `T` is `TView`, with a method per member that returns the member's view and whether the value is
-  that member.
+  that member, named as the member's type and, for an unnamed node member, `TNode`, `TupleNode`, `ListNode`,
+  `AnyNode` or `OtherNode`, which takes `_` suffixes as a field does where a member's type has that name.
 - The library's views are `ListView[V]` (`Len`, `At`, `All`), `TupleNView[E0, ...]` (`E0`, ...), `TNodeView`
   (`node[string]`), `TNodeOfView[V]` (a node of a tuple or a list value), `ErrorView` and, in a grammar with
   `#missing`, `MissingView` and `ErrorValueView`. A value of Go type `any`, a node of an unknown value and an optional
@@ -415,10 +417,12 @@ mapping that converts a `Node` result to typed values outside a Document:
   returns its `Node`, and the views of one stored value at one position are equal. Every view type `XView` has a
   constructor `NewXView(Node)`, which returns the zero view for a `Node` of another type.
 - `Materialize` on a view without type parameters, and `MaterializeValue` on the view of a result, return the plain
-  typed value of that subtree: the value that `ParseValue` outside a Document returns for the same text, with its
-  aliases. Each call returns a new value that shares nothing with the Document, the views or other calls.
-- A grammar type named `List` or `TNodeOf`, or a type `NewX` beside a type `X`, would give a view the name of a view
-  type or a constructor of the package; generation with `-types` and `-document` rejects it.
+  typed value of that subtree: the conversion of the `Node` result to typed values by the mapping above. A value that
+  the result reaches by several edges, such as one memo result that two fields hold, is one value in what a call
+  returns. Each call returns a new value that shares nothing with the Document, the views or other calls.
+- A grammar type named `List` or `TNodeOf`, or a type `NewX` beside a view `XView` that the package declares (of
+  a type `X` of the grammar or of the library's views), would give a view the name of a view type or a constructor
+  of the package; generation with `-types` and `-document` rejects it with a message.
 
 With `-document`, the TypeScript `parser.ts` gains
 `createDocument(input: string | Uint8Array, options?)`, which returns `{ document, error }`, and a `Document`

@@ -155,7 +155,8 @@ expr, err := calc.ParseValue("1 + 2 * 3 ^ 2") // a types.Expr, with positions
 // A Document reparses only what an edit touched.
 doc, err := calc.NewDocument(text)
 err = doc.Edit(10, 12, "42")
-expr, err = doc.ParseValue()</code></pre>
+view, err := doc.ParseValue() // a calc.ExprView that reads the result's values
+expr = calc.MaterializeValue(view)</code></pre>
         </div>
 
         <div class="wb-panel" id="panel-ts" role="tabpanel" aria-labelledby="tab-ts" hidden>

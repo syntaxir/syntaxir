@@ -385,10 +385,10 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 	if g.Document {
 		// Document.ParseValue returns the view of the root over the result of Document.Parse
 		// (typed_views.go).
-		if err := t.checkViewNames(); err != nil {
+		rootType, rootView, declared := t.views(&b, st)
+		if err := t.checkViewNames(declared); err != nil {
 			return typedOutput{}, err
 		}
-		rootType, rootView := t.views(&b, st)
 		fmt.Fprintf(&entries, `// ParseValue parses the Document like Parse and returns the typed view of the result: a read-only
 // view over the Node that Parse returns, which reads the values and the positions of that result. It
 // counts the units and the statistics of Parse. MaterializeValue returns the plain typed value.
@@ -412,9 +412,8 @@ func (d *Document) ParseValue(opts ...ParseOption) (%[1]s, error) {
 			}
 			body = fmt.Sprintf("\tn := %s\n\tif !n.IsValid() {\n\t\tvar zero %s\n\t\treturn zero\n\t}\n\ta := &astConv{}\n\treturn %s\n", node, g, t.conv(st, "ViewSlot(n)"))
 		}
-		fmt.Fprintf(&entries, `// MaterializeValue returns the plain typed value of the view v of a Document's result, the value
-// that ParseValue outside a Document returns for the same text. The value shares nothing with the
-// Document.
+		fmt.Fprintf(&entries, `// MaterializeValue returns the plain typed value of the view v of a Document's result, converted
+// from the Node of the view. The value shares nothing with the Document.
 func MaterializeValue(v %s) %s {
 %s}
 

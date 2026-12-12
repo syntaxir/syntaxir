@@ -30,13 +30,17 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol56 is declared because the library implements protocol version 56. Version 56 reads and
+// Protocol61 is declared because the library implements protocol version 61. Version 61 adds the
+// reads of the typed views that a parser generated with -types and -document declares (record 082):
+// ViewIs, ViewIsString, ViewScalar, ViewOptScalar, ViewKid, ViewText and ViewSlot, through which a
+// view reads the typed value of its type from a Node of the result, one field or element at a time.
+// The library implements no version before 61. The library declares only the current version.
+// Version 56 reads and
 // writes the fields of a node through accessors (FieldAt, FieldValue, AllFields and the others), not
 // a slice, because a struct whose kind has a field layout holds the values of its fields only
 // (record 091): generated code makes a struct with ActionStruct of the kind of its literal, which a
 // package variable holds from StructKind, and the library compares the kinds of nodes by their
-// names. The library implements no version before 56. The library declares only the current
-// version.
+// names.
 // Version 55 keeps the payload of a node in one slot whose form the flags byte records: valueimpl.Data
 // is 32 bytes, a node with fields beside a payload keeps both in a valueimpl.Side record, which the
 // library allocates through valueimpl.SideAlloc (NewSide), and the library builds nodes with NewElems
@@ -106,7 +110,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol56 = 56
+const Protocol61 = 61
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

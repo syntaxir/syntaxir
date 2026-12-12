@@ -38,26 +38,31 @@ func TypedDocumentViews(t *testing.T, extra common.GenOptions) {
 	for i, c := range []struct {
 		grammar string
 		inputs  []string
+		// directGap marks a grammar whose batch ParseValue takes the direct path, which gives an
+		// unnamed node member of an open join (node[_]) another Go type than the conversion of
+		// the result that the view and MaterializeValue follow. Its view and MaterializeValue are
+		// compared with the batch value as JSON only, and with the converting reference in full.
+		directGap bool
 	}{
 		{`type Token = { Text string }
 rule main []Token = xs:token* => $xs.Value
-rule token Token = t:([aé😀]) #atomic => Token{Text: text($t)}`, []string{"", "aaé😀", "b", "a\xff"}},
+rule token Token = t:([aé😀]) #atomic => Token{Text: text($t)}`, []string{"", "aaé😀", "b", "a\xff"}, false},
 		{`type Token = { Text string }
 rule main Token = t:token [bc]? => $t
-rule token Token = t:("a" &"b" / "a") #atomic => Token{Text: text($t)}`, []string{"ab", "ac", "a", "ad"}},
+rule token Token = t:("a" &"b" / "a") #atomic => Token{Text: text($t)}`, []string{"ab", "ac", "a", "ad"}, false},
 		{`type Token = { Text string }
 rule main Token | error = t:(token #recover(skip=[^;]+ ";")) => $t
-rule token Token = t:("a;" @error(message="expected token")) #atomic => Token{Text: text($t)}`, []string{"a;", "?;", "??;", "?"}},
+rule token Token = t:("a;" @error(message="expected token")) #atomic => Token{Text: text($t)}`, []string{"a;", "?;", "??;", "?"}, false},
 		{`type Token = { Text string }
-rule main Token = t:("a" !.) #atomic => Token{Text: text($t)}`, []string{"a", "ab", ""}},
+rule main Token = t:("a" !.) #atomic => Token{Text: text($t)}`, []string{"a", "ab", ""}, false},
 		{`type Token = { Text string }
 type Count = { N int }
 var x int
 rule main Count = {x := 0} token* => Count{N: x}
-rule token Token = t:({x < 2} "a" {x := x+1}) #atomic => Token{Text: text($t)}`, []string{"", "a", "aa", "aaa"}},
+rule token Token = t:({x < 2} "a" {x := x+1}) #atomic => Token{Text: text($t)}`, []string{"", "a", "aa", "aaa"}, false},
 		{`type Token = { Text string }
 rule main Token = t:(main "+" atom / atom) #atomic => Token{Text: text($t)}
-rule atom Token = t:([aé😀]) #atomic => Token{Text: text($t)}`, []string{"a", "a+a", "é+a+😀", "a+", "+a"}},
+rule atom Token = t:([aé😀]) #atomic => Token{Text: text($t)}`, []string{"a", "a+a", "é+a+😀", "a+", "+a"}, false},
 		{`type Atom = { Text string }
 type Sum = { L Expr; R Expr }
 type Expr ~ Atom | Sum
@@ -66,18 +71,35 @@ rule main Expr = #operators {
  operand "(" x:main ")" => $x
  level add { infix left "+" => Sum{L: $lhs, R: $rhs} }
 }
-rule atom Atom = t:([aé😀]) #atomic => Atom{Text: text($t)}`, []string{"a", "a+a", "(a+a)+é", "a+", "(a"}},
+rule atom Atom = t:([aé😀]) #atomic => Atom{Text: text($t)}`, []string{"a", "a+a", "(a+a)+é", "a+", "(a"}, false},
 		{`type Token = { Text string }
 rule main Token = expression
 rule expression Token = #operators {
  operand atom
 }
-rule atom Token = t:([aé😀]) #atomic => Token{Text: text($t)}`, []string{"a", "é", "😀", "", "aa"}},
+rule atom Token = t:([aé😀]) #atomic => Token{Text: text($t)}`, []string{"a", "é", "😀", "", "aa"}, false},
 		{`type Token = { Text string }
 rule main *Token = token?
-rule token Token = t:("é") #atomic => Token{Text: text($t)}`, []string{"", "é", "a"}},
+rule token Token = t:("é") #atomic => Token{Text: text($t)}`, []string{"", "é", "a"}, false},
 		{`type Text = { S string }
-rule main Text = v1:[aé😀]* #atomic => Text{S: text($v1)}`, []string{"", "aé😀", "b", "\xff"}},
+rule main Text = v1:[aé😀]* #atomic => Text{S: text($v1)}`, []string{"", "aé😀", "b", "\xff"}, false},
+		{JoinMemberGrammar, JoinMemberInputs, true},
+		// Node types of tuples and lists, tuples with a scalar, optional scalars in fields and lists,
+		// a field of any value, an optional tuple, and fields named Node and Node_, whose methods are
+		// Node__ and Node_.
+		{`type Id = node[string]
+type P = node[(node[string], node[string])]
+type Row = { Name Id; Pair P; T (Id, int); Maybe *int; MS *string; Opts []*int; Anyv _; Ln node[[]Id]; Tup node[(node[string], Id)]; Tp *(Id, int); Node Id; Node_ string }
+rule main []Row = rs:row* => $rs.Value
+rule row Row = n:id ":" p:pair "," o:num? s:word? os:opt* "(" l:ids ")" tp:tup q:otp? ";" => Row{Name: $n, Pair: $p, T: ($n, len($n)), Maybe: $o, MS: $s, Opts: $os.Value, Anyv: $p, Ln: $l, Tup: $tp, Tp: $q, Node: $n, Node_: text($n)}
+rule num int = "#" d:[0-9]+ #atomic => len($d)
+rule word string = "@" d:[a-z]+ #atomic => text($d)
+rule id Id = t:[a-z]+ #atomic => Id{$t}
+rule pair P = t:([a-z] [a-z]) => P{$t}
+rule opt *int = "!" x:num? => $x
+rule ids = xs:id* => $xs
+rule tup = t:([a-z] id) => $t
+rule otp (Id, int) = "?" n:id => ($n, 2)`, []string{"", "ab:cd,(a)xe;", "ab:cd,#12@x!#3!(ab)xe?q;ef:gh,()yz;", "ab:cd,(a)xe?;"}, false},
 	} {
 		pkg := fmt.Sprintf("case%d", i)
 		g, err := compiletest.Parse(c.grammar)
@@ -101,6 +123,7 @@ rule main Text = v1:[aé😀]* #atomic => Text{S: text($v1)}`, []string{"", "aé
 		write(pkg+"/reference/parser.go", string(reference))
 		test := strings.ReplaceAll(TypedDocumentViewTests, "PACKAGE", pkg)
 		test = strings.ReplaceAll(test, "INPUTS", fmt.Sprintf("%#v", c.inputs))
+		test = strings.ReplaceAll(test, "DIRECTGAP", fmt.Sprint(c.directGap))
 		write(pkg+"/parser_test.go", test)
 	}
 	cmd := childexec.Command("go", "test", "./...")
@@ -126,6 +149,8 @@ import (
  "directtypeddocument/viewcheck"
 )
 var inputs=INPUTS
+// directGap marks the known gap of the direct path of batch ParseValue (TypedDocumentViews).
+const directGap=DIRECTGAP
 func jsonValue(t *testing.T,v any)string {t.Helper();b,err:=json.Marshal(v);if err!=nil{t.Fatal(err)};return string(b)}
 func errorValue(err error)string {if err==nil{return ""};return err.Error()}
 // result is a view that a Document returned and the value of a parse of its text from scratch.
@@ -137,11 +162,16 @@ func assertView(t *testing.T,d *Document,unit PositionUnit)result{
  got,gotErr:=d.ParseValue()
  want,wantErr:=ParseValue(d.Text(),WithUnit(unit))
  if !reflect.DeepEqual(gotErr,wantErr){t.Fatalf("unit %v input %q: Document error %#v; batch %#v",unit,d.Text(),gotErr,wantErr)}
- if err:=viewcheck.Check(got,want);err!=nil{t.Fatalf("unit %v input %q: %v",unit,d.Text(),err)}
  m:=MaterializeValue(got)
- if !reflect.DeepEqual(m,want){t.Fatalf("unit %v input %q: MaterializeValue %#v; batch %#v",unit,d.Text(),m,want)}
+ if !directGap{
+  if err:=viewcheck.Check(got,want);err!=nil{t.Fatalf("unit %v input %q: %v",unit,d.Text(),err)}
+  if !reflect.DeepEqual(m,want){t.Fatalf("unit %v input %q: MaterializeValue %#v; batch %#v",unit,d.Text(),m,want)}
+ }else if jsonValue(t,m)!=jsonValue(t,want){t.Fatalf("unit %v input %q: MaterializeValue %s; batch %s",unit,d.Text(),jsonValue(t,m),jsonValue(t,want))}
  ref,refErr:=reference.ParseValue(d.Text(),reference.WithUnit(reference.PositionUnit(unit)))
+ if err:=viewcheck.Check(got,ref);err!=nil{t.Fatalf("unit %v input %q: the view differs from conversion: %v",unit,d.Text(),err)}
+ if !viewcheck.Equal(m,ref){t.Fatalf("unit %v input %q: MaterializeValue %#v; conversion %#v",unit,d.Text(),m,ref)}
  if jsonValue(t,m)!=jsonValue(t,ref)||errorValue(gotErr)!=errorValue(refErr){t.Fatalf("unit %v input %q differs from conversion: %s / %s; %v / %v",unit,d.Text(),jsonValue(t,m),jsonValue(t,ref),gotErr,refErr)}
+ if directGap{return result{d.Text(),got,ref}}
  return result{d.Text(),got,want}
 }
 // recheck compares the views of earlier results with their values, which later edits and parses
@@ -247,9 +277,10 @@ func TestMaterializedValuesAreOwned(t *testing.T){
  for _,input:=range inputs{
   d,err:=NewDocument(input);if err!=nil{t.Fatal(err)}
   view,_:=d.ParseValue()
-  want,_:=ParseValue(d.Text(),WithUnit(CodePoints))
+  var want any
+  if directGap{want,_=reference.ParseValue(d.Text())}else{want,_=ParseValue(d.Text(),WithUnit(CodePoints))}
   poisonValue(reflect.ValueOf(MaterializeValue(view)),make(map[uintptr]bool))
-  if got:=MaterializeValue(view);!reflect.DeepEqual(got,want){t.Fatalf("input %q: MaterializeValue changed when an earlier one was mutated",input)}
+  if got:=MaterializeValue(view);!viewcheck.Equal(got,want){t.Fatalf("input %q: MaterializeValue changed when an earlier one was mutated",input)}
   if err:=viewcheck.Check(view,want);err!=nil{t.Fatalf("input %q: the view changed when a materialized value was mutated: %v",input,err)}
   assertView(t,d,CodePoints)
  }
