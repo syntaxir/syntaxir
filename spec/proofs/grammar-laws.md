@@ -776,16 +776,15 @@ outcome, so an analysis of matching or cost may apply them to a view of the
 grammar, but a parser must not run the result. Every rule applies to an
 expression in any context, since each relation is a congruence, under the
 conditions of the law it cites. Where that law gives less than $\to_O$, as for
-a drop of alternatives that does not keep the value or a trivial lookahead whose
-expression can abort, a rule of level O is a rule of level E there.
+a drop of alternatives that does not keep the value, a rule of level O is a rule of level E there.
 
 | Rule | Level | Rewrite | Law |
 |:--|:--|:--|:--|
 | N1 | O | Splice groups of sequences into sequences; flatten right-nested choices; flatten left-nested choices without loose cuts; replace a choice of one alternative by the alternative when it has no loose cut and the same value alone | S1, C2, [Ordered Choice](#ordered-choice) |
-| N2 | O | Drop the alternatives after one that always succeeds | C3 |
+| N2 | O | Drop the alternatives after one that always succeeds or begins with a cut | C3, T2 |
 | N3 | O; E for subsumption | Drop an alternative equal to an earlier one, or one that is an earlier one followed by more items; at level E, drop one that an earlier one subsumes | C1, C5 |
 | N4 | O | Drop `_|_` alternatives without attributes; replace `_|_ a` by `_|_` | C4, S2 |
-| N5 | O | Canonicalize stacked lookaheads; replace trivial lookaheads | K1, K2, K6 |
+| N5 | O | Canonicalize stacked lookaheads: `&&X` and `!&X` to `&X` and `!X`, `&!X` to `!X`, and `!!X` to `&X` | K1, K2 |
 | N6 | O | Drop harmless cuts and recoveries that never fire; a sequence left with one item or none becomes a sequence of it, and a recovery that makes its expression one element stays | T2, V1 |
 | N7 | E | Remove `@error`, `@diagnostic`, `#atomic`, discards and captures that no predicate reads | (values and messages only) |
 | N8 | E | Merge runs of single-character alternatives into one class | C9 |
@@ -824,10 +823,15 @@ body is defined as the result of one fixed strategy, the one that the
   and N1 replaces a sequence of one item by the item.
 - In a choice: N1 flattens its alternatives. Then, for each alternative in
   order, N4 drops it if it is `_|_`, N3 drops it if a kept one subsumes it, and
-  N2 drops all that follow it if it always succeeds. Then N6 drops the loose
-  cuts of the last alternative and the cuts that end an alternative, N8 merges
-  runs of single characters, N12 left-factors runs of alternatives, and N1
-  replaces a choice of one alternative by it.
+  N2 drops all that follow it if it always succeeds or begins with a cut. Then
+  N6 drops the loose cuts of the last alternative, outside the skips of
+  recoveries, and the cuts that end an alternative, N8 merges runs of single
+  characters, and N12 left-factors runs of alternatives. A choice left with no
+  alternative becomes `_|_`. A choice left with one alternative that still has
+  a loose cut, one in the skip of a recovery, stays as it was written, with
+  none of the rewrites of its parts, since the cut would otherwise commit the
+  construct around the choice. Otherwise N1 replaces a choice of one
+  alternative by it under its conditions.
 - A repetition applies N10 after its element, a lookahead N5 after its
   expression, a recovery N6 after its expression (its skip stays as written),
   a label N7 after its expression, and a call N13. Each rewrite applies only
@@ -856,11 +860,18 @@ N3 and N8 do not commute either: from `"a" / "b" / "ab"`, N3 first gives
 of N3 reduces. The strategy applies N3 before N8 within a choice, so it takes
 the first.
 
-**Normal form.** An expression in normal form has no grouped sequence, no
-nested repetition, no adjacent repetitions of one expression, no alternative
-after one that always succeeds, no two adjacent single-character
-alternatives and, at level E, no annotation that affects only values or
-messages.
+**Normal form.** A normal form is what the strategy leaves: within the pass
+cap, no rule applies to it under its conditions. Every rule has conditions
+beyond its shape (an `X` that repeats safely, an alternative that is evaluated
+again cheaply, an expression free of value conditions, and the others of
+[Cost View](../runtime/parsing.md#cost-view)), so a normal form can still hold
+a nested repetition, adjacent repetitions of one expression, an alternative
+after one that always succeeds, adjacent single-character alternatives or a
+sequence of one item wherever the conditions of the rewrite fail, and the
+examples above show forms that a rule would reduce in another order. What it
+does not hold, outside a choice that the strategy leaves as written, is a shape
+to which a rule applies without conditions: a sequence in a sequence, a `_|_` alternative without attributes, or a stacked lookahead other
+than `!!X` with a binding.
 
 **Decided laws.** On the normal form that the strategy gives, the following
 are decided by the shape. Each decision is sound; it can miss a body whose
