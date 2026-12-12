@@ -179,6 +179,39 @@ The set is computed by a fixpoint over the rules as `First` is today: a rule who
 summary is a tree of size linear in the rules it reaches. A call of a rule `r` contributes a depth of one where `r`
 is recursive, as the evaluation's `Enter` does.
 
+### The Interface of the Consumers
+
+The virtual machines (counted guards and first-byte dispatch) and the fast tier of the generated Go recognizer
+(record 092) read the analysis and compute none of their own:
+
+- **Summaries as a table.** The Flow lowering flattens the summaries of a program into one table indexed by
+  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Memo, DocMemo}` and a step is an expectation
+  or a call with the index of its body's entry. The order is stable: the rules in declaration order, and in each the
+  alternatives in order, so a grammar change moves only the entries it touches. `prim.SkipFail` names an entry; the
+  bytecode keeps the table as a section of its own once the virtual machines run the walk.
+- **The constant case.** An entry without a memoized call (`Memo` false) is a constant: `Calls` is every unit of the
+  skip and `Exps` every expectation, so a guard may carry them inline. Only the other entries need the walk. A
+  Document parse refuses an entry with `DocMemo` at run time; the walk itself has no Document path.
+- **Depth.** `Depth` is the peak number of nested calls that count toward the nesting limit (calls of recursive
+  rules) that the failing evaluation reaches, not the number of such calls on the way: the skip is taken only where
+  the current depth plus `Depth` is within the limit, so the limit trips at the same call.
+- **Recursion of the walk.** The walk recurses along the summary tree, whose depth is at most the number of rules
+  (a summary never enters a call of a rule already on its way), so it is bounded by the grammar, not the input.
+- **Start sets.** `core.StartSet(n)` gives, from the same fixpoint, the set of characters that can begin a match of
+  any expression and the **null set**: the next characters, and the end of the input, before which it can succeed
+  without consuming input. It is defined for every expression, lookaheads and anchors included: a positive
+  lookahead adds the condition of its body's set, a negative lookahead of one literal or class removes its first
+  character from the null set, `$$` gives only the end of the input, and where no refinement is defined the
+  expression is taken as able to begin with, and to succeed empty before, any character. A guard needs a failure,
+  so `First` is defined only where the outcome is one; dispatch over option exits and nullable alternatives reads
+  the start set.
+- **Lead bytes.** One helper, `core.LeadBytes(set)`, gives the bytes that can begin the UTF-8 encoding of a member,
+  split into **exact** bytes (an ASCII byte, which decides membership alone) and **maybe** bytes (the lead byte of a
+  multi-byte member, which needs the test of the character), and whether the end of the input is in a null set. A
+  set holding U+FFFD includes every byte that can begin an invalid sequence (0x80-0xC1, 0xF5-0xFF and truncated
+  leads) as maybe bytes, since the input decodes such a sequence as U+FFFD; a case-insensitive literal gives both
+  cases.
+
 ### Guards
 
 The pass `guards` sets `Alt.Guard` from `First` as today. With the setting `first-sets` off, it keeps only the
