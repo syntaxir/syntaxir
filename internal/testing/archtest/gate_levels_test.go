@@ -26,8 +26,8 @@ var autoChose = regexp.MustCompile(`(?m)^gate: auto chose ([a-z ]+) \(`)
 // for its default levels and for the check before it lands) and hack/gate.sh --dry-run auto, with the same stub of
 // the affected-packages computation, and checks that they choose the same levels, and the levels expected: engine
 // for the engine, a generator or the runtime, or when generation or alpha-parsers is affected, also for a file moved
-// out of those paths; code when only packages are affected; docs beside either when the documentation changed;
-// docs alone otherwise; and docs and engine when the affected packages cannot be computed.
+// out of those paths; code when only packages are affected, and when a path outside the documentation changed that
+// affects no package (it fails closed); docs beside either when the documentation changed; docs alone otherwise; and docs and engine when the affected packages cannot be computed.
 func TestGateLevelsAgreeWithGateAuto(t *testing.T) {
 	needTools(t)
 	w := t.TempDir()
@@ -56,7 +56,8 @@ func TestGateLevelsAgreeWithGateAuto(t *testing.T) {
 		{"archtest", "internal/testing/archtest", "p\n", "", "code"},
 		{"docs and code", "docs", "p\n", "", "docs code"},
 		{"docs", "spec", "", "", "docs"},
-		{"nothing", ".agents/skills", "", "", "docs"},
+		{"no package", ".agents/skills", "", "", "code"},
+		{"workflow", ".github/workflows", "", "", "code"},
 		{"moved out of the engine", "mv", "", "", "docs engine"},
 		{"failed", "internal/lsp", "p\n", "1", "docs engine"},
 	} {

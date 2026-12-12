@@ -8,9 +8,10 @@
 #           landing train uses too): engine when it touches internal/runtime/, pkg/runtime/, internal/backend/ or
 #           internal/testing/codegentest/, or when hack/affected-tests.sh reports go generate or alpha-parsers as
 #           affected (a change of the generator or of a package it imports); otherwise code when any package is
-#           affected; docs beside either when docs/, spec/, site/ or README.md changed, and docs alone when nothing else
-#           applies. It prints the levels and the reason, and chooses docs and engine when the changes or the affected
-#           packages cannot be computed.
+#           affected or when a path outside docs/, spec/, site/ and README.md that affects no package changed; docs
+#           beside either when docs/, spec/, site/ or README.md changed, and docs alone when nothing else applies. It
+#           prints the levels and the reason, and chooses docs and engine when the changes or the affected packages
+#           cannot be computed.
 #   docs    go vet ./..., the tests of the site module, and a site build with its link check (without the WebAssembly
 #           binary, which the playground checks cover).
 #   code    go build ./..., go vet ./..., go vet under each sxir_* build tag of the packages whose files the
