@@ -1,12 +1,12 @@
 # Typed APIs
 
-Arata Furukawa · Last revised 2026-12-12
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows that the typed APIs of the [generated parsers](../runtime/generated-parsers.md#typed-values)
 represent the types of the grammar: every type that a typed parse meets has a
 row of the Go table and of the TypeScript table, which gives it a type that the
-generated code declares, and converting a value to that type ends, never fails,
-and, for a value of the type, keeps what the value holds. With the
+generated code declares, and converting a value of the type to that type ends,
+never fails and keeps what the value holds. With the
 [Type Soundness](type-soundness.md) theorem, whose corollary says that the
 value of a parse has the type of its start rule, building the typed value of a
 parse never fails and keeps its content.
@@ -348,7 +348,7 @@ value returns the zero value or null, with the errors of the parse (R3). ∎
 | Claim | Proved by |
 |:--|:--|
 | Every type that a typed parse meets has exactly one row of each table, and its typed form is declared | Lemma 1 |
-| Converting any value by any such type ends and does not fail | Lemma 2 |
+| Converting a value of the type by any such type ends and does not fail | Lemma 2 |
 | Two types with one Go type convert a value of either alike | Lemma 3 |
 | Converting a value of its type keeps its content, up to the absent values of (R4) and, without positions, the ranges of structs and nodes (R7) | Lemma 4 |
 | The typed value of a parse is total and faithful | Theorem |
