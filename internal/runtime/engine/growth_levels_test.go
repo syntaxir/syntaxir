@@ -42,3 +42,28 @@ func TestLevelCallStartsItsOwnGrowth(t *testing.T) {
 		ok("+$", `((lhs:()@e op:((lhs:()@e op:"+")@e "$")@x)@e)@main`),
 	)
 }
+
+// TestSkipCallStartsItsOwnGrowth pins the insertion state of the growth identity of "Left
+// Recursion" in spec/language/parser-expressions.md on the case of
+// codegentest.GrowthIdentityInsertionCases, which the generated Go and TypeScript parsers compare
+// with the engine: with no insertion the skip line of e reads the growth of l that main runs and
+// "ax" parses; with a limit of missing tokens the skip, which inserts no token, starts a growth of
+// its own and "ax" is rejected. Every backend gives the same results.
+func TestSkipCallStartsItsOwnGrowth(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, codegentest.GrowthIdentityInsertionCases()[0].Src)
+	for _, c := range []struct {
+		missing int
+		want    string
+	}{
+		{0, `(("a"@e "x")@l)@main`},
+		{5, `error: 1:3: syntax error: expected "a"`},
+	} {
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			got := resultWith(prog, "ax", ParseOptions{Expectations: true, Backend: b, MissingTokens: c.missing})
+			if got != c.want {
+				t.Errorf("limit %d, %v: got %s, want %s", c.missing, b, got, c.want)
+			}
+		}
+	}
+}

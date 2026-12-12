@@ -20,3 +20,19 @@ func GrowthIdentityCases() []Case {
 		{"a postfix part calling its rule at its own binding level", growthIdentityOps + `rule x = e "$"`, inputs},
 	}
 }
+
+// GrowthIdentityInsertionCases returns the grammar that pins the insertion state of the identity of
+// a growth (Left Recursion in spec/language/parser-expressions.md): the skip line of an Operators
+// Rule inserts no token, so in a parse with token insertion a left call of the leader l from the skip
+// of e starts a growth of its own and does not read the growth of l that s runs. With no insertion,
+// the skip reads that growth, which ends after "ax", the operand "a" fails after it and the growth
+// stops, so "ax" parses. With insertion, the growth that the skip starts matches "ax" as well, the
+// operand "a" fails at 1:3, and no growth of l that s runs gets past it, so "ax" is rejected with
+// `1:3: syntax error: expected "a"`.
+func GrowthIdentityInsertionCases() []Case {
+	return []Case{
+		{"a skip line calling the leader of its growth", `rule main = l $$
+rule l = e "x" / "(" #missing
+rule e = #operators { skip l?; operand "a" }`, []string{"ax", "axax", "a", "x", "", "(", "(ax"}},
+	}
+}

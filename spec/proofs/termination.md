@@ -464,8 +464,8 @@ starts its iterations, and each but the last consumes input (E4), so at most
 $n - p + 1$; a walk that takes a record ends there (E11). An Operators Rule
 looks for an operand or an operator at a sequence of positions. At an operand
 position it evaluates its `skip` line, its prefix lines and its operand lines,
-the operand lines at most twice, since they are tried again only after a
-prefix that is not applied (E9). At an operator position it evaluates its
+each at most once: the operand lines are tried after the prefix lines, when no
+prefix operator is applied (E9). At an operator position it evaluates its
 `skip` line and each infix and postfix line once to select among the parts that
 match. An applied prefix or postfix part consumes input, an applied infix part
 consumes input or ends the expression, and an operator that is not applied ends
@@ -634,7 +634,8 @@ $\square$
 The lemma is about evaluations. A call that a reuse answers has the outcome
 that evaluating it would give, outside a parse with insertion, by the theorems
 of the [Memoization](memoization.md) and [Documents](documents.md) proofs, and
-so fails as well; in a parse with insertion, by the pending theorem of
+so fails as well; in a parse with insertion that no limit stops other than
+the budget of missing tokens, by the theorem of
 [Missing-Token Insertion](memoization.md#missing-token-insertion).
 
 ## Correspondence
@@ -660,13 +661,15 @@ negative lookahead; Lemma 2 holds under every reading in which a body that
 certainly succeeds at a position does not fail there, the reading "always
 succeeds" among them.
 
-**Reused results under insertion.** Lemma 11 is about evaluations. That a
-call answered by a reuse fails as its evaluation would follows from the
-Memoization and Documents theorems for parses without insertion. For a parse
-with insertion it rests on the theorem of
+**Reused results under insertion and a limit.** Lemma 11 is about
+evaluations. That a call answered by a reuse fails as its evaluation would
+follows from the Memoization and Documents theorems for parses without
+insertion, and from the theorem of
 [Missing-Token Insertion](memoization.md#missing-token-insertion) in the
-Memoization proof, which is pending; until that theorem is proved, the lemma
-covers in such a parse only the calls that are evaluated.
+Memoization proof for parses with insertion. Those theorems cover parses that
+no limit stops other than the budget of missing tokens; in a parse that a
+nesting limit, cancellation or the compute limit stops, the lemma covers only
+the calls that are evaluated.
 
 **The implementation of the analyses.** The lemmas are about the analyses as
 the specification defines them; that the compiler computes those definitions
