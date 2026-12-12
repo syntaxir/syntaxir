@@ -509,7 +509,7 @@ func e9(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.KidStack = append(p.KidStack, v8)
 		x2++
 		if x2 == 16 {
-			x2 = p.ScanReach(4, x1, x2)
+			x2 = p.ScanReach(3, x1, x2)
 		}
 		continue
 	L5:
@@ -520,64 +520,44 @@ func e9(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.DropKids(x3)
 		goto fail
 	}
-	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(4, x1, x3, x2))
+	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(3, x1, x3, x2))
 	return v9, true
 fail:
 	return nil, false
 }
 
 func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x2, x7 int
-	var x3, ok bool
-	var x5 rt.Mark
-	var v8, v9, v10 *rt.StoredNode
-	x1, x2 = p.Pos, len(p.KidStack)
-	x3 = p.RunHot(2)
-	if x3 {
-		p.RunBegin(2, true, false)
-	}
+	var x1, x2, x3, x6 int
+	var x4 rt.Mark
+	var ok bool
+	var v7, v8, v9 *rt.StoredNode
+	x1, x3, x2 = p.Pos, len(p.KidStack), 0
 	for {
-		if x3 {
-			if p.SkipHit() {
-				break
-			}
-			p.SkipVisit()
-		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5 = p.Mark()
-		x7 = p.Pos
+		x4 = p.Mark()
+		x6 = p.Pos
 		if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit10, " ", 10, false); !ok {
-			goto L6
+			goto L5
 		}
-		v8 = p.NewTerminalOrdinary(p.At(x7), p.At(p.Pos), " ")
-		v9 = p.ScopeValue(sh3, v8, x5.Pos)
-		if x3 {
-			p.SkipValue(v9)
-		} else {
-			p.KidStack = append(p.KidStack, v9)
-		}
-		if p.Pos == x5.Pos {
-			break
+		v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), " ")
+		v8 = p.ScopeValue(sh3, v7, x4.Pos)
+		p.KidStack = append(p.KidStack, v8)
+		x2++
+		if x2 == 16 {
+			x2 = p.ScanReach(5, x1, x2)
 		}
 		continue
-	L6:
-		p.Reset(x5)
+	L5:
+		p.Reset(x4)
 		break
 	}
-	if x3 {
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
-	} else {
-		if p.Pos-x1 >= rt.RunHotSpan {
-			p.RunWalked(2, x1)
-		}
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
-	}
-	return v10, true
+	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(5, x1, x3, x2))
+	return v9, true
 }
 
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
@@ -922,7 +902,7 @@ func s3(p *rt.TParser) (any, bool) {
 		p.PushKid(v9)
 		x2++
 		if x2 == 16 {
-			x2 = p.ScanReach(4, x1, x2)
+			x2 = p.ScanReach(3, x1, x2)
 		}
 		continue
 	L6:
@@ -933,7 +913,7 @@ func s3(p *rt.TParser) (any, bool) {
 		p.DropKids(x3)
 		goto fail
 	}
-	v10 = p.NewNodeOrdinary("list", x1, p.Pos, p.ScanKids(4, x1, x3, x2))
+	v10 = p.NewNodeOrdinary("list", x1, p.Pos, p.ScanKids(3, x1, x3, x2))
 	v = p.ScopeValue(sh3, v10, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
@@ -946,57 +926,37 @@ fail:
 
 func s4(p *rt.TParser) (any, bool) {
 	p.Units++
-	var start, x1, x2, x5, x6, x8 int
-	var v, v9, v10, v11 any
-	var x3, ok bool
+	var start, x1, x2, x3, x4, x5, x7 int
+	var v, v8, v9, v10 any
+	var ok bool
 	start = p.Pos
-	x1, x2 = p.Pos, len(p.KidStack)
-	x3 = p.RunHot(2)
-	if x3 {
-		p.RunBegin(2, true, false)
-	}
+	x1, x3, x2 = p.Pos, len(p.KidStack), 0
 	for {
-		if x3 {
-			if p.SkipHit() {
-				break
-			}
-			p.SkipVisit()
-		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5, x6 = p.Pos, len(p.Recovered)
-		x8 = p.Pos
+		x4, x5 = p.Pos, len(p.Recovered)
+		x7 = p.Pos
 		if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit10, " ", 10, false); !ok {
-			goto L7
+			goto L6
 		}
-		v9 = p.NewMatchOrdinary(x8, p.Pos, " ", true)
-		v10 = p.ScopeValue(sh3, v9, x5)
-		if x3 {
-			p.SkipValue(v10)
-		} else {
-			p.PushKid(v10)
-		}
-		if p.Pos == x5 {
-			break
+		v8 = p.NewMatchOrdinary(x7, p.Pos, " ", true)
+		v9 = p.ScopeValue(sh3, v8, x4)
+		p.PushKid(v9)
+		x2++
+		if x2 == 16 {
+			x2 = p.ScanReach(5, x1, x2)
 		}
 		continue
-	L7:
-		p.Restore(x5, x6)
+	L6:
+		p.Restore(x4, x5)
 		break
 	}
-	if x3 {
-		v11 = p.NewNodeOrdinary("list", x1, p.Pos, p.SkipKids())
-	} else {
-		if p.Pos-x1 >= rt.RunHotSpan {
-			p.RunWalked(2, x1)
-		}
-		v11 = p.NewNodeOrdinary("list", x1, p.Pos, p.Kids(x2))
-	}
-	v = p.ScopeValue(sh3, v11, start)
+	v10 = p.NewNodeOrdinary("list", x1, p.Pos, p.ScanKids(5, x1, x3, x2))
+	v = p.ScopeValue(sh3, v10, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}

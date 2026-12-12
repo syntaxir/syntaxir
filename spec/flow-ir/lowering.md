@@ -161,7 +161,7 @@ body, sets no flag: the body of a lookahead starts with none, and a negative loo
 | `Recover` | Only in a framed function. A backtracking point that isolates the expectations of its body. When the body fails it keeps those expectations (`flow.keep`), restores the saved state and matches the skip expression without a value, which must advance the position; it then builds the syntax error (`flow.makeError`), appends it to the recovered errors, and its value is the error's value. When the skip also fails, the recovery restores the saved state, merges the expectations of the body and fails |
 | `Missing` | Without Inserts, its literal. With Inserts, it isolates the expectations of the literal: when the literal matches they are merged; otherwise the position goes back to the start and the insertion is made (`flow.insertMissing`); when the parse makes none, the site fails, merging the expectations; its value is the value of the missing token |
 | `Stream` | Its repetition. In the function of use `StreamBody`, which is a framed Node function and whose repetition is not projected, the repetition delivers each element: when the invocation streams (`flow.streamOn`) it begins the stream before the loop (`flow.streamStart`) and hands each element to the callback (`flow.emitStream`) instead of gathering it |
-| `Scan` | A loop that reads one character of the class, or any character, at each iteration, ends recording the expectation when it reads none, and advances over it; the scan fails when it read fewer than its minimum. A scan site records its walks ([Scan Sites](../runtime/parsing.md#scan-sites)) |
+| `Scan` | A loop that reads one character of the class, or any character, at each iteration (a repetition of a literal of one character is the scan of the class of the characters it matches, whose expectation is the literal's), ends recording the expectation when it reads none, and advances over it; the scan fails when it read fewer than its minimum. A scan site records its walks ([Scan Sites](../runtime/parsing.md#scan-sites)) |
 | `ClassRun` | Not lowered: the Core module of a table holds no class run. Consecutive classes are matched as one by a form of the Flow stage ([Forms](passes.md#forms)) |
 | `Terminal` | Not lowered: the Core module of a table holds no terminal node. The terminal regions of a local function are forms of the Flow stage, which a pass may match as one program ([Forms](passes.md#forms)) |
 
@@ -220,12 +220,16 @@ the skip.
 - In a table that inserts, a guard is taken only in a parse that does not insert missing tokens (`flow.inserting`).
 
 An alternative may also keep a guard through leading trivia (`Alt.Trivia`): the way to its first terminal passes calls
-whose last calls a scan rule, a repetition of one class. Every table lowers the guard as one operation,
-`flow.triviaSkips`, whose immediate holds the calls on the way, the class, the scan site of the repetition if it is one,
-and the first characters of the terminal. Its skip reads the run of the class from the position and the character
-after it; where no first character of the terminal can begin there, it makes the events of the evaluation: under
-Logical the calls on the way, the walk of the run as the scan makes it (with the records and the state of the scan
-site), the expectation of the class and of each term where the run stops; and it moves the position back. The skip
+whose last calls a scan rule, a repetition of a [single character](../runtime/parsing.md#scan-sites) other than any
+character: a class, or a literal of one character, case-insensitive or not, which the scan repeats as the class of the
+characters it matches. That class is a class of the tables of its own, whose expectation is the literal's
+([Tables](functions.md#tables)), so a skip and a scan record what the literal would. Every table lowers the guard as
+one operation, `flow.triviaSkips`, whose immediate holds the calls on the way, the class of the repetition, the scan
+site of the repetition if it is one, and the first characters of the terminal. Its skip reads the run of the class from
+the position and the character after it; where no first character of the terminal can begin there, it makes the events
+of the evaluation: under Logical the calls on the way, the walk of the run as the scan makes it (with the records and
+the state of the scan site), the expectation of the class (the literal's, for a literal) and of each term where the run
+stops; and it moves the position back. The skip
 makes calls, so it is taken only in a parse that is neither a Document's nor observed nor inserting missing tokens and,
 like any guard, only within the nesting limit of the calls on its way. The bytecode machine decides that at run time;
 a printed parser realizes the operation in place after the conversion to the Exec stage, testing for a Document's

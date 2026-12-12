@@ -309,9 +309,7 @@ func (v *verifier) node(n Node, scope []Slot) error {
 			return fmt.Errorf("repetition bounds %d, %d", n.Min, n.Max)
 		}
 		if n.ScanSite != 0 {
-			switch n.Body.(type) {
-			case *ClassNode, *Any:
-			default:
+			if !OneChar(n.Body) {
 				return fmt.Errorf("scan site %d repeats more than one character", n.ScanSite)
 			}
 			if n.ScanSite < 0 || n.Max >= 0 || n.Scope != nil || n.Project != "" || n.Site != 0 {

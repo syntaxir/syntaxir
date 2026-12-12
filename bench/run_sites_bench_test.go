@@ -9,12 +9,13 @@ import (
 )
 
 // runSitesGrammar restarts a scan at each position: without run records the cost of a parse grows
-// with the square of the input, with them it is linear. The repetition of a is a run site that turns
-// hot on the second walk, so the benchmark measures the hot path (records, bits and replays).
+// with the square of the input, with them it is linear. The repetition of a, of a choice and so not
+// of a single character (a scan site), is a run site that turns hot on the second walk, so the
+// benchmark measures the hot path (records, bits and replays).
 const runSitesGrammar = `@start
 rule main = (a / "a")* $$
 
-rule a = "a"* "c"
+rule a = ("a" / "b")* "c"
 `
 
 // BenchmarkRunSites parses the restarted scan: a hot run site on every backend.

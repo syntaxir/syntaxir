@@ -276,14 +276,10 @@ func blocksCallee(x core.Node) bool {
 	return false
 }
 
-// IsScan reports a repetition of a single character, which a scan walks without a record.
-func IsScan(e *core.Repeat) bool {
-	switch e.Body.(type) {
-	case *core.ClassNode, *core.Any:
-		return true
-	}
-	return false
-}
+// IsScan reports a repetition of a single character, which a scan walks without a record: of a
+// character class, of any character, or of a literal of one character, case-insensitive or not,
+// which is the class of the characters it matches.
+func IsScan(e *core.Repeat) bool { return core.OneChar(e.Body) }
 
 func (s *sites) runSites() {
 	if s.off.NoRunSites {

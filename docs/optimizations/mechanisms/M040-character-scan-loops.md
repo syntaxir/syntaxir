@@ -2,7 +2,7 @@
 # M040: Character Scan Loops
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Value-free repetitions of a class or of any character
+- **Path scope**: Value-free repetitions of a single character (a class, any character or a literal of one character)
 - **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript
 
 | Control | Kind | Default | Profiles | State | Backends | Record |

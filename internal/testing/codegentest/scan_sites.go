@@ -74,3 +74,31 @@ func ScanSiteCases(n int) []Case {
 	}
 	return cases
 }
+
+// OneCharLiteralRepeats returns grammars that repeat a literal of one character, case-insensitive or
+// not (by "a"i or by #ignorecase), and in the same order the grammars that repeat in its place the class of the characters it
+// matches, with the same inputs: in a rule that calls no rule, where the repetition is a scan site,
+// in one that builds a value, and in one that calls a rule, where it is neither a scan site nor a run
+// site, each with and without values. A repetition of a literal of one character is the repetition of its class (see "Scan Sites" in
+// spec/runtime/parsing.md), so each grammar counts the units of its twin on every input.
+func OneCharLiteralRepeats() (literals, classes []Case) {
+	shapes := []struct{ name, src string }{
+		{"a scan site, after which an alternative may be skipped through trivia", "rule main = (r \"!\" / r \"?\" / r \"w\" / [abAé])* $$\nrule r = E*"},
+		{"a scan site with a value", "rule main = (r \"!\" / r \"?\" / [abAé])* $$\nrule r = xs:E* => text($xs)"},
+		{"a repetition in a rule that calls a rule", "rule main = (r \"!\" / r \"?\" / [abAé])* $$\nrule r = w E*\nrule w = \"b\"?"},
+		// The rules of a typed grammar whose values nothing uses are value-free: the repetition is a
+		// scan, and the alternatives that begin with a call of its rule have guards through trivia.
+		{"a value-free scan site, through which alternatives are skipped", "package t\n@start\nrule main string = (r \"!\" / r \"?\" / r \"w\" / [abAé])* $$ => \"ok\"\nrule r = E*"},
+		{"a value-free repetition in a rule that calls a rule", "package t\n@start\nrule main string = (r \"!\" / r \"?\" / [abAé])* $$ => \"ok\"\nrule r = w E*\nrule w = \"b\"?"},
+	}
+	pairs := [][2]string{{`"a"`, `[a]`}, {`"a"i`, `[aA]`}, {`("a" #ignorecase)`, `[aA]`}, {`"é"`, `[é]`}}
+	inputs := []string{"aaa?", strings.Repeat("a", 40) + "?" + strings.Repeat("aA", 30) + "w", strings.Repeat("é", 30) + "!",
+		"b" + strings.Repeat("a", 20) + "!", strings.Repeat("Aa", 20) + "?" + strings.Repeat("a", 18) + "x"}
+	for _, s := range shapes {
+		for _, p := range pairs {
+			literals = append(literals, Case{Name: s.name + " of " + p[0], Src: strings.ReplaceAll(s.src, "E", p[0]), Inputs: inputs})
+			classes = append(classes, Case{Name: s.name + " of " + p[1], Src: strings.ReplaceAll(s.src, "E", p[1]), Inputs: inputs})
+		}
+	}
+	return literals, classes
+}

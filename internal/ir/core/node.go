@@ -1,5 +1,10 @@
 package core
 
+import (
+	"slices"
+	"unicode/utf8"
+)
+
 // Node is an expression of Core IR.
 type Node interface {
 	// Attrs returns the node's attributes.
@@ -102,6 +107,46 @@ type Lit struct {
 	Fold bool
 	// Exp is the expectation the literal records on failure.
 	Exp ExpID
+}
+
+// OneChar reports whether n matches exactly one character and does nothing else: a character class,
+// any character, or a literal of one character, case-insensitive or not, which matches the class of
+// the characters it denotes.
+func OneChar(n Node) bool {
+	switch n := n.(type) {
+	case *ClassNode, *Any:
+		return true
+	case *Lit:
+		return utf8.RuneCountInString(n.Text) == 1
+	}
+	return false
+}
+
+// LitClass returns the class of the module m of the characters that the literal l matches if l is of
+// one character (OneChar), interning it, or nil. The class records l's expectation, so a failure
+// to match it names the literal.
+func (m *Module) LitClass(l *Lit) *Class {
+	c, size := utf8.DecodeRuneInString(l.Text)
+	if size == 0 || size != len(l.Text) {
+		return nil
+	}
+	ranges := []Range{{c, c}}
+	if l.Fold {
+		switch {
+		case 'a' <= c && c <= 'z':
+			ranges = []Range{{c - 'a' + 'A', c - 'a' + 'A'}, {c, c}}
+		case 'A' <= c && c <= 'Z':
+			ranges = []Range{{c, c}, {c - 'A' + 'a', c - 'A' + 'a'}}
+		}
+	}
+	for _, k := range m.Classes {
+		if !k.Negated && k.Exp == l.Exp && slices.Equal(k.Ranges, ranges) {
+			return k
+		}
+	}
+	k := &Class{Ranges: ranges, Exp: l.Exp}
+	m.Classes = append(m.Classes, k)
+	return k
 }
 
 // ClassNode matches one character of a class.

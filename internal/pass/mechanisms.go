@@ -109,7 +109,7 @@ var mechanisms = []Mechanism{
 	{ID: "M030", Title: "Literal Matching", Page: "M030-literal-matching.md",
 		Scope: "Literals over loaded input in the engine", Full: Engines},
 	{ID: "M040", Title: "Character Scan Loops", Page: "M040-character-scan-loops.md",
-		Scope: "Value-free repetitions of a class or of any character", Partial: Engines | Generated},
+		Scope: "Value-free repetitions of a single character (a class, any character or a literal of one character)", Partial: Engines | Generated},
 	{ID: "M050", Title: "Plain Rule Calls", Page: "M050-plain-rule-calls.md",
 		Scope: "Calls of rules that are neither captured nor memoized", Partial: Engines | Generated},
 	{ID: "M060", Title: "Left-Recursion Growth State", Page: "M060-left-recursion-growth.md",

@@ -211,7 +211,7 @@ func leadingClassNode(n core.Node) *core.ClassNode {
 	return c
 }
 
-// introduceScans replaces every value-free repetition of a class or of any character by a Scan,
+// introduceScans replaces every value-free repetition of a single character (scanOf) by a Scan,
 // except a skip-run site, which records its walks as any repetition does. A Stream that delivers no
 // elements (no EffCommit: its rule is not a start rule) is only its repetition, so it is replaced
 // as that repetition is; a Stream that may deliver elements keeps its repetition. A Scan of a scan
@@ -227,12 +227,12 @@ func introduceScans(m *core.Module) {
 		r.Body = core.Rewrite(r.Body, func(n core.Node) core.Node {
 			switch x := n.(type) {
 			case *core.Repeat:
-				if s := scanOf(x); s != nil {
+				if s := scanOf(m, x); s != nil {
 					return s
 				}
 			case *core.Stream:
 				if x.Attrs().Eff.Set&core.EffCommit == 0 {
-					if s := scanOf(x.Repeat); s != nil {
+					if s := scanOf(m, x.Repeat); s != nil {
 						return s
 					}
 				}
@@ -242,9 +242,10 @@ func introduceScans(m *core.Module) {
 	}
 }
 
-// scanOf returns the Scan that replaces rep, or nil if rep is not a value-free repetition of a class
-// or of any character, or is a skip-run site.
-func scanOf(rep *core.Repeat) *core.Scan {
+// scanOf returns the Scan that replaces rep, or nil if rep is not a value-free repetition of a single
+// character (core.OneChar), or is a skip-run site. A literal of one character is scanned as the class
+// of the characters it matches, which records the literal's expectation (core.Module.LitClass).
+func scanOf(m *core.Module, rep *core.Repeat) *core.Scan {
 	if rep.Attrs().Want || rep.Project != "" || rep.Scope != nil || rep.Site != 0 {
 		return nil
 	}
@@ -253,6 +254,10 @@ func scanOf(rep *core.Repeat) *core.Scan {
 		return scanWith(rep, &core.Scan{Class: body.Class, Min: rep.Min, Max: rep.Max, Site: rep.ScanSite})
 	case *core.Any:
 		return scanWith(rep, &core.Scan{Min: rep.Min, Max: rep.Max, Site: rep.ScanSite})
+	case *core.Lit:
+		if class := m.LitClass(body); class != nil {
+			return scanWith(rep, &core.Scan{Class: class, Min: rep.Min, Max: rep.Max, Site: rep.ScanSite})
+		}
 	}
 	return nil
 }

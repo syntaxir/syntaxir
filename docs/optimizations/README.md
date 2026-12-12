@@ -76,7 +76,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
-| [M040](mechanisms/M040-character-scan-loops.md) | Character Scan Loops | Value-free repetitions of a class or of any character | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `scans` |
+| [M040](mechanisms/M040-character-scan-loops.md) | Character Scan Loops | Value-free repetitions of a single character (a class, any character or a literal of one character) | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `scans` |
 | [M050](mechanisms/M050-plain-rule-calls.md) | Plain Rule Calls | Calls of rules that are neither captured nor memoized | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `plain-calls` |
 | [M060](mechanisms/M060-left-recursion-growth.md) | Left-Recursion Growth State | Left-recursion seed growth in Go | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | none yet |
 | [M080](mechanisms/M080-direct-code-point-access.md) | Direct Code-Point Access | Direct generated Go bodies over code points | — | — | — | Partial | Partial | Partial | — | `direct-reads` |

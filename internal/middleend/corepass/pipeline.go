@@ -51,7 +51,8 @@ var GuardsPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	},
 })
 
-// ScansPass runs a value-free repetition of a class or of any character as a scan.
+// ScansPass runs a value-free repetition of a single character (a class, any character or a literal of
+// one character) as a scan.
 var ScansPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	Decl: pipe.Decl{
 		Name:       PassScans,

@@ -75,10 +75,11 @@ func TestOperatorsSkipSharedByLevels(t *testing.T) {
 }
 
 // TestScanOnlyRunSitesMinimum checks that only a run site with minimum 0 makes a rule scan-only. Each
-// level of e evaluates the call of sp again where the inner e ended, with its value: a walk of " "*
-// takes the record of its start and copies nothing, while a walk of " "+ takes the record after its
-// first iteration and copies the rest of the recorded list behind it, which costs the length of the
-// run at each level.
+// level of e evaluates the call of sp again where the inner e ended, with its value: a walk of
+// (" " / "\t")* takes the record of its start and copies nothing, while a walk of (" " / "\t")+ takes
+// the record after its first iteration and copies the rest of the recorded list behind it, which
+// costs the length of the run at each level. (A repetition of one character, " "* or " "+, is a scan
+// site and no run site.)
 func TestScanOnlyRunSitesMinimum(t *testing.T) {
 	grammar := func(sp string) string {
 		return "@start\nrule main = e\nrule e = \"(\" e? (s:sp \")\")?\nrule sp = " + sp + "\n"
@@ -87,8 +88,8 @@ func TestScanOnlyRunSitesMinimum(t *testing.T) {
 		sp     string
 		linear bool
 	}{
-		{`" "*`, true},
-		{`" "+`, false},
+		{`(" " / "\t")*`, true},
+		{`(" " / "\t")+`, false},
 	} {
 		c := classifySource(t, grammar(tc.sp))
 		if linear := c.Class == ClassLinear; linear != tc.linear {

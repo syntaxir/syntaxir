@@ -223,7 +223,7 @@ func TestRunSitesBoundValueControls(t *testing.T) {
 		t.Skip("budget controls are unavailable in the reference build")
 	}
 	cases := []struct{ Name, Src, Input string }{
-		{"E1", "rule main = (a / \"a\")* $$\nrule a = \"a\"* \"c\"\n", strings.Repeat("a", 1000)},
+		{"E1", "rule main = (a / \"a\")* $$\nrule a = (\"a\" / \"b\")* \"c\"\n", strings.Repeat("a", 1000)},
 		{"E7", "rule main = (a / \"a\")* $$\nrule a = (b / \"a\")* \"c\"\nrule b = \"a\"* \"d\"\n", strings.Repeat("a", 100)},
 		{"rebindings around a site free of the environment", "var m int\nrule main = (a / \"x\")* [xyz]* $$\nrule a = { m := 0 } w \"!\" / { m := 1 } w \"?\" / { m := 2 } w \"#\"\nrule w = (\"x\" / \"yy\")*\n", strings.Repeat("x", 500) + strings.Repeat("yy", 500)},
 		{"two callers", "@start\nrule main = (\"(\" b \")!\" / \"(\" b \")?\" / \"(\")+ \"(\"*\nrule b = (\"(\" c \")!\" / \"(\")* $$\nrule c = \"(\" c / \"x\"\n", strings.Repeat("(", 1000)},

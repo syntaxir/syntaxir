@@ -26,7 +26,8 @@ attributes of the function.
 A module of grammar code holds tables that the immediates of its operations index: the expectations of the grammar and
 its character classes, each class with its ranges of code points, whether it is negated and its expectation. They hold
 the expectations and the classes of the Core IR module that the functions are lowered from, in its order, so that an
-expectation or a class has the same index in both, and the functions of one module share them. The conversion to the
+expectation or a class has the same index in both, and the functions of one module share them. The class that a scan
+of a literal of one character repeats is a class of its own, whose expectation is the literal's. The conversion to the
 Exec stage keeps them.
 
 ## Local and Framed Functions
