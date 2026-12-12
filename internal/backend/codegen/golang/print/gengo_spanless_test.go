@@ -225,7 +225,8 @@ func TestDocumentEqual(t *testing.T) {
    ins := []string{"", "a", "b ", " ", "é", "1"}[rng.Intn(6)]
    if err := d.Edit(lo, hi, ins); err != nil { t.Fatal(err) }
    if err := s.Edit(lo, hi, ins); err != nil { t.Fatal(err) }
-   a, ea := d.ParseValue(); b, eb := s.ParseValue()
+   av, ea := d.ParseValue(); bv, eb := s.ParseValue()
+   a, b := def.MaterializeValue(av), span.MaterializeValue(bv)
    if erase(t, a) != erase(t, b) || str(ea) != str(eb) {
     t.Fatalf("after edit %d of %q: default %s (%v); spanless %s (%v)", i, in, erase(t, a), ea, erase(t, b), eb)
    }

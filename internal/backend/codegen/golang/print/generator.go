@@ -540,8 +540,7 @@ func goFieldType(t *types.FieldType) string {
 type Generator struct {
 	common.Generator
 	// params are the parameters of the printing (Params), whose common part is common.Generator.Params.
-	params              Params
-	directTypedDocument bool
+	params Params
 	// rangeDemand, for a grammar generated with spanless-values, says which rules build string nodes that keep
 	// their range while the parse runs (TMatch, whose public form is a TView of it) and which build them without
 	// one (TMatchV); see common.RangeDemand. Nil otherwise.
@@ -1168,7 +1167,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			g.flatMethod(r, d, name, "called as by invokePlain", true, call)
 			return
 		}
-		if g.Observability && g.Plain(r) && !g.directTypedDocument {
+		if g.Observability && g.Plain(r) {
 			name = g.tracePlainWrapper(r, name)
 		}
 		fmt.Fprintf(m, "// %s, called as by invokePlain\nfunc %s(p *TParser) (any, bool) {\n", r.Name, name)
@@ -1176,7 +1175,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			m.WriteString(g.callUnit("\tp", r))
 		}
 		m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
-		if g.Observability && (!g.Plain(r) || g.directTypedDocument) {
+		if g.Observability && !g.Plain(r) {
 			m.WriteString("p.Observation.Evaluated()\n")
 		}
 		fmt.Fprintf(m, "\tv, ok := %s(p, 0)\n%s\tp.Cut = prevCut\n\tp.DropTrail(trail)\n\tif ok {\n", body, leaveRec(r))
@@ -1184,16 +1183,6 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		m.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n\tp.Env = prevEnv\n\treturn v, ok\n}\n\n")
 	}
 	if g.Plain(r) {
-		if g.directTypedDocument {
-			name := g.ruleFunc("s", r.ID)
-			if g.Observability {
-				name = g.traceCallWrapper(r, name, false)
-			}
-			ds := g.ruleFunc("ds", r.ID)
-			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n return %[4]s(p)\n}\n", name, g.Table, r.ID, ds)
-			plain(ds, false)
-			return
-		}
 		plain(g.ruleFunc("s", r.ID), true)
 		return
 	}
@@ -1216,9 +1205,6 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	// they read only its analysis (Seen, Id, Memo, Scope), which the traced copy shares, and run the
 	// body they are passed. Only the general call runs a row's body, and the early return above keeps
 	// Leaders and Operators Rules on it.
-	if g.directTypedDocument {
-		fmt.Fprintf(m, " if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n", g.Table, r.ID, iname)
-	}
 	// The call charges its unit and, for a rule that a parse from scratch memoizes, the values of
 	// its key, whether or not its memoization is deferred (budget.chargeKey). Only parses in the
 	// missing-token mode run the typed table of the insertion program, and they memoize no rule that
@@ -1700,7 +1686,6 @@ func (g *Generator) ruleCallAt(r *common.Rule, min int, left bool) string {
 
 // ruleCall returns the call of the rule r from Operators Rule level min.
 func (g *Generator) ruleCall(r *common.Rule, min int) string {
-	_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
 	wrapper := g.callWrapper(g.Table, r)
 	g.checkCall(r, wrapper)
 	switch {
@@ -1718,7 +1703,6 @@ func (g *Generator) ruleCall(r *common.Rule, min int) string {
 	case g.documentTable():
 		// Document parses route every call through call, which memoizes per rule.docMemo,
 		// including otherwise plain rules.
-	case g.directTypedDocument && g.typed() && operatorsRule:
 	case g.Plain(r):
 		return fmt.Sprintf("p.InvokePlain(%s[%d], %d)", g.tableVar(), r.ID, min)
 	}

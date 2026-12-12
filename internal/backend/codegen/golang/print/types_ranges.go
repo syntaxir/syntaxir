@@ -100,10 +100,6 @@ func (t *TypedGen) rangeMethods(b *strings.Builder, name string) {
 	}
 	fmt.Fprintf(b, "// TSetRanges sets the ranges that the list or tuple of field i had where it was made.\nfunc (v *%[1]s) TSetRanges(i int, one sxirinput.Span, all []sxirinput.Span) {\n\tswitch i {\n%[2]s\t}\n}\n\n", name, set.String())
 	fmt.Fprintf(b, "// TCopyRanges copies the ranges of the lists and tuples of from.\nfunc (v *%[1]s) TCopyRanges(from *%[1]s) {\n%[2]s}\n\n", name, cp.String())
-	if t.G.directTypedDocument {
-		// A typed Document moves the ranges with the struct (typedDocumentMove).
-		fmt.Fprintf(b, "// TMoveRanges copies the ranges of the lists and tuples of from, moved by m.\nfunc (v *%[1]s) TMoveRanges(from *%[1]s, m *%[3]s.TMove) {\n%[2]s}\n\n", name, mv.String(), libAlias)
-	}
 }
 
 // hasRanges reports whether the struct name keeps the ranges of any field.

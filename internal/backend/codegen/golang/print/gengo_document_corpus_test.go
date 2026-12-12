@@ -59,7 +59,8 @@ func testGeneratedDocumentsMatchBatchOnCorpus(t *testing.T) {
 			n, err := d.Parse()
 			bn, berr := g%[1]d.Parse(d.Text(), g%[1]d.WithUnit(u))
 			out = append(out, differ("Parse", d.Text(), n, err, bn, berr)...)
-			v, err := d.ParseValue()
+			view, err := d.ParseValue()
+			v := g%[1]d.MaterializeValue(view)
 			bv, berr := g%[1]d.ParseValue(d.Text(), g%[1]d.WithUnit(u))
 			out = append(out, differ("ParseValue", d.Text(), v, err, bv, berr)...)
 		}

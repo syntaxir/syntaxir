@@ -28,7 +28,7 @@ TypeScript modules with the same behavior instead; it has a guide of its own, [T
 | Grammar at run time | Loaded and compiled (or loaded from `.sxirc`) | Gone: it is compiled into Go code |
 | Grammar changes | Edit the grammar, restart | Regenerate and rebuild |
 | Recognition (no tree) | `Recognize` | `Recognize`, with [`-recognize`](generated-go-api.md#recognition--recognize) |
-| Streaming, incremental, backends | Yes | Go Node `ParseStream` with `-stream` (`-types` adds `ParseStreamValue`); Go Node `Document` with `-document`; `-types` adds `Document.ParseValue`, using direct incremental matching for eligible grammars and Node conversion otherwise. No backend choice (see [what is supported](#what-is-supported)) |
+| Streaming, incremental, backends | Yes | Go Node `ParseStream` with `-stream` (`-types` adds `ParseStreamValue`); Go Node `Document` with `-document`; `-types` adds `Document.ParseValue`, which returns typed views of the result. No backend choice (see [what is supported](#what-is-supported)) |
 
 Generate a parser when the grammar is fixed, the parser is on a hot path or in a small binary, or you want no
 dependency on SyntaxIR at run time. Use the engine when the grammar is data. For streams of Nodes, generate a Go

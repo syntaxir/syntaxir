@@ -114,7 +114,8 @@ func TestInvalidUTF8EditEquivalence(t *testing.T) {
 					t.Fatalf("unit %d, edit %d, text %x: document %s / %v; batch %s / %v", unit, i, d.Text(), g, err, w, wantErr)
 				}
 			} else {
-				got, err := d.ParseValue()
+				view, err := d.ParseValue()
+				got := MaterializeValue(view)
 				want, wantErr := ParseValue(d.Text(), WithUnit(unit))
 				if !reflect.DeepEqual(got, want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
 					t.Fatalf("unit %d, edit %d, text %x: document %#v / %v; batch %#v / %v", unit, i, d.Text(), got, err, want, wantErr)

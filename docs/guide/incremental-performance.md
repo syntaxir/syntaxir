@@ -299,8 +299,7 @@ Keep these in mind:
   [opt-in notifications](document-changes.md); generated Go's Node Document has no change-notification API.
 - The engine Document is unavailable with `Recognize` or [streams](streaming.md). Generated Go offers the
   smaller [`-document` API](generated-documents.md); `-types` adds
-  `Document.ParseValue`, with direct matching for grammars eligible for batch typed parsing and Node conversion
-  otherwise. It does not include the history, batch-edit or snapshot APIs of [Incremental Parsing](incremental.md).
+  `Document.ParseValue`, which returns typed views over the result of `Parse`. It does not include the history, batch-edit or snapshot APIs of [Incremental Parsing](incremental.md).
 - With `-observability`, generated Go Documents can trace and profile each `Parse` or `ParseValue` invocation. Constructor options are retained defaults; per-call options override only that invocation. Events report actual calls, including a memo hit without replaying nested calls, and per-invocation profile increases in `Evals` and `MemoHits` match `Stats().Evaluated` and `.Reused` after completed parses. Same-Document operations from a callback are unsupported; see [generated Document tracing](debugging.md#tracing-and-profiling-generated-go-documents).
 - A `Document` is single-threaded. Parse in the goroutine that owns it.
 

@@ -108,7 +108,7 @@ func runMemberDocuments(t *testing.T, cases []codegentest.Case, rt string) (map[
 			}
 			return doc{
 				func() (any, error) { return d.Parse() },
-				func() (any, error) { return d.ParseValue() },
+				func() (any, error) { v, err := d.ParseValue(); return g%[1]d.MaterializeValue(v), err },
 				d.Edit,
 			}, nil
 		},

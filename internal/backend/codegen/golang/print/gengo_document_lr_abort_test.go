@@ -110,7 +110,8 @@ func interruptible(d *Document, opts ...ParseOption) error { _, err := d.ParseVa
 
 func matchesTyped(t *testing.T, d *Document, unit PositionUnit) {
 	t.Helper()
-	v, err := d.ParseValue()
+	view, err := d.ParseValue()
+	v := MaterializeValue(view)
 	want, wantErr := ParseValue(d.Text(), WithUnit(unit))
 	if !reflect.DeepEqual(v, want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
 		t.Fatalf("text %q: typed document %#v / %v; batch %#v / %v", d.Text(), v, err, want, wantErr)

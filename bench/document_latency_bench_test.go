@@ -17,6 +17,7 @@ import (
 	gminilangdoc "syntaxir.dev/sxir/internal/bench/parsers/minilangdoc"
 	gminilangtdoc "syntaxir.dev/sxir/internal/bench/parsers/minilangtdoc"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/testing/viewcheck"
 )
 
 // Document edit latency: the time from an editor's change to the updated tree, one Edit and the
@@ -43,11 +44,13 @@ type docSession struct {
 	parse func() (any, error)
 }
 
-// docTarget is a Document to measure: the engine on a backend or a generated parser. typed is set
-// when its parse returns typed values, which have no Node form to compare with a fresh parse.
+// docTarget is a Document to measure: the engine on a backend or a generated parser. typed, when
+// set, is the typed parse of a text from scratch, which the typed views that the Document's parse
+// returns are compared with (viewcheck); the parse of other targets returns a tree, compared with the
+// grammar's fresh parse.
 type docTarget struct {
 	name  string
-	typed bool
+	typed func(text string) (any, error)
 	open  func(input string) (docSession, error)
 }
 
@@ -90,7 +93,7 @@ var docGrammars = []docGrammar{
 				}
 				return docSession{doc.Edit, func() (any, error) { return doc.Parse() }}, nil
 			}},
-			{name: "generated-typed", typed: true, open: func(input string) (docSession, error) {
+			{name: "generated-typed", typed: func(text string) (any, error) { return gminilangtdoc.ParseValue(text) }, open: func(input string) (docSession, error) {
 				doc, err := gminilangtdoc.NewDocument(input)
 				if err != nil {
 					return docSession{}, err
@@ -163,7 +166,7 @@ func docTargets(tb testing.TB, g *docGrammar) []docTarget {
 // TestDocumentTrace checks the edit-latency benchmarks on reduced documents: the inputs reach
 // documentLines lines, the length-changing trace returns to the input, and after every edit of both
 // traces every Document parses the edited text, into the tree of a fresh parse where it returns
-// trees.
+// trees, and into views that read the typed values of a fresh typed parse where it returns views.
 func TestDocumentTrace(t *testing.T) {
 	for i := range docGrammars {
 		g := &docGrammars[i]
@@ -202,7 +205,14 @@ func TestDocumentTrace(t *testing.T) {
 						if err != nil {
 							t.Fatalf("%s, edit %d: %v", target.name, step, err)
 						}
-						if target.typed {
+						if target.typed != nil {
+							want, err := target.typed(string(text))
+							if err != nil {
+								t.Fatalf("%s, edit %d: fresh typed parse: %v", target.name, step, err)
+							}
+							if err := viewcheck.Check(got, want); err != nil {
+								t.Fatalf("%s, edit %d: the Document's typed view differs from a fresh typed parse: %v", target.name, step, err)
+							}
 							continue
 						}
 						want, err := g.fresh(string(text))

@@ -107,12 +107,15 @@ completes a tree from an earlier parse can be left partly moved, and when it is
 interrupted while it moves them no later parse moves them again. The positions in a
 tree from an earlier parse are unspecified once a parse after an edit has started; to
 keep a tree as it was, take a `Clone` before that parse.
-Typed values returned by a generated parser's
-`Document.ParseValue` are read-only and shared with the document and earlier results;
-its generated `CloneValue` returns an independent copy (see
-[Generated Parsers](generated-parsers.md)). Parsing and diagnostic publication use
-the same invocation controls. If publication is interrupted, no result is returned and reusable
-execution state is cleared for retry.
+A generated parser's `Document.ParseValue` parses as `Parse` does and returns
+the typed view of that result: the typed values read from its nodes, with the
+positions of that result, and no typed value of its own that a later parse could
+change. Reading a view polls no control and counts nothing; the generated Go
+parser's `MaterializeValue` returns the plain typed values, which share nothing
+with the document (see [Generated Parsers](generated-parsers.md#incremental-documents)).
+Parsing and diagnostic publication use the same invocation controls. If publication
+is interrupted, no result is returned and reusable execution state is cleared for
+retry.
 
 Under a finite [memory limit](parsing.md#memory-limit), the count of a `Parse`
 starts at the bytes the document retains from earlier parses: its memo table,
@@ -122,14 +125,10 @@ parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
 that reuses them can exceed the limit where a parse from scratch would not; that
 interruption clears them, and the next parse starts without them. The retained
 bytes are counted as the memory limit counts storage, not as `EstimatedBytes`
-estimates it. A parse of a generated Go document, whether it builds nodes
-or typed values, counts everything the document keeps for both forms, once: the
-memo table and repetition records of node parses, an estimate of the slots and
-entries of the typed memo and the repetition records of typed parses, and the edits; a generated TypeScript document counts
+estimates it. A parse of a generated Go document counts its memo table, its repetition records and its
+edits, and `ParseValue`, which is that parse, counts the same; a generated TypeScript document counts
 its memo slots and entries, its repetition records and its edits. The counts follow the representation that a parse
-builds, as [Memory Limit](parsing.md#memory-limit) lets them: `Parse` and `ParseValue` of one document count different
-storage, so a memory limit between their counts can end one of them and not the other, while their compute units are
-the same.
+builds, as [Memory Limit](parsing.md#memory-limit) lets them.
 
 ### Statistics
 
@@ -367,8 +366,9 @@ length of the text by δ, a memo entry with recorded range [l, h) is:
   and its evaluation was position-free;
 - dropped otherwise.
 
-The values of `Parse` are nodes and basic values, and those of
-`Document.ParseValue` are typed values; every backend moves both.
+The values of `Parse` are nodes and basic values, and every backend moves them;
+`Document.ParseValue` reads its typed values from the nodes of a parse, so it
+keeps no entries of its own.
 
 Edits are applied to an entry in order, either all at once or when the entry is
 next looked up. Every backend applies them to an entry when a lookup finds it, and
@@ -782,8 +782,8 @@ parsers provide an opt-in `Document` with `NewDocument`, `Text`, `Edit`, `Parse`
 `Stats` and `Node.Clone`, and, with typed values, `Document.ParseValue`; they have
 neither `EditBatch`, `Version`, `Unit`, `Snapshot`, `CacheStats`, `ResetHistory`
 nor change notifications. `Parse` reuses memoized results and resumes runs as
-the engine does, and their `Stats` counts both; `ParseValue` keeps a typed memo and
-repetition records of its own, which it reuses and resumes as `Parse` does.
+the engine does, and their `Stats` counts both; `ParseValue` is `Parse` followed by
+the typed view of its result.
 Generated TypeScript parsers provide an opt-in `Document` with `createDocument`,
 `text`, `bytes`, `edit`, `parse`, `stats` and, with typed values, `parseValue`.
 `text` and `bytes` return the current text as `doc.Text()` defines it, in

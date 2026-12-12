@@ -8,11 +8,14 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/viewcheck"
 )
 
-// The published typed values of a Document are shared with later results, so every test here
-// generates a typed Document package and checks the sharing contract: results are read-only and
-// unchanged by later edits and parses, aliases follow the memo, and CloneValue detaches a copy.
+// The typed results of a Document are views over its Node results, which share the reused subtrees
+// with later results, so every test here generates a typed Document package and checks the
+// contract: a view of a result reads that result whatever edits and parses come after it, the views
+// of reused values are the same views, and MaterializeValue returns a plain value that shares
+// nothing, with the aliases that ParseValue outside a Document has.
 
 // Tail is a second list of the same type as Items. A parse allocates its first list of a type
 // with make, and later lists from a slab, whose slices must still have no spare capacity.
@@ -72,6 +75,7 @@ func sharingPackages(t *testing.T, tests map[string]string) {
 		}
 	}
 	write("go.mod", codegentest.GoMod("sharedtypeddocument"))
+	write("viewcheck/viewcheck.go", viewcheck.Source("viewcheck"))
 	for _, pkg := range []struct {
 		name, grammar string
 		legacy        bool
@@ -104,8 +108,9 @@ func sharingPackages(t *testing.T, tests map[string]string) {
 	}
 }
 
-// sharingSeqTest checks the struct-valued result: shared immutability, prefix aliasing, the memo
-// alias of Head inside one result, cap of published slices, interruption, and random edits.
+// sharingSeqTest checks the struct-valued result: earlier views unchanged, the views of reused
+// values, the alias of Head inside one result, cap of materialized slices, interruption, and random
+// edits.
 const sharingSeqTest = `package seq
 
 import (
@@ -115,6 +120,7 @@ import (
 	"strings"
 	"testing"
 	. "sharedtypeddocument/seq/types"
+	"sharedtypeddocument/viewcheck"
 )
 
 // build returns the text of the letters joined with ";".
@@ -155,7 +161,19 @@ func edit(t *testing.T, d *Document, letters *[]string, rng *rand.Rand) {
 	}
 }
 
-// checkSlices fails when a published slice has spare capacity, which a later append could write.
+// same fails when the view v differs from want, the value of a parse from scratch, or MaterializeValue
+// of v differs from want.
+func same(t *testing.T, v PairView, want *Pair, what string) {
+	t.Helper()
+	if err := viewcheck.Check(v, want); err != nil {
+		t.Fatalf("%s: %v", what, err)
+	}
+	if m := MaterializeValue(v); !reflect.DeepEqual(m, want) {
+		t.Fatalf("%s: MaterializeValue %#v, want %#v", what, m, want)
+	}
+}
+
+// checkSlices fails when a materialized slice has spare capacity, which a later append could write.
 func checkSlices(t *testing.T, v reflect.Value, name string) {
 	t.Helper()
 	switch v.Kind() {
@@ -169,7 +187,7 @@ func checkSlices(t *testing.T, v reflect.Value, name string) {
 		}
 	case reflect.Slice:
 		if v.Cap() != v.Len() {
-			t.Fatalf("%s: published slice has spare capacity: len %d cap %d", name, v.Len(), v.Cap())
+			t.Fatalf("%s: materialized slice has spare capacity: len %d cap %d", name, v.Len(), v.Cap())
 		}
 		for i := 0; i < v.Len(); i++ {
 			checkSlices(t, v.Index(i), name)
@@ -184,7 +202,10 @@ func TestSharedResultsAreImmutableAndFresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	type kept struct{ result, snapshot *Pair }
+	type kept struct {
+		result   PairView
+		snapshot *Pair
+	}
 	var all []kept
 	for i := 0; i < 60; i++ {
 		got, err := d.ParseValue()
@@ -195,21 +216,22 @@ func TestSharedResultsAreImmutableAndFresh(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("step %d: edited result differs from a fresh parse of %q", i, build(letters))
-		}
-		if got.Head.Text != letters[0] || got.Items[len(got.Items)-1] != got.Head {
+		same(t, got, want, "step "+build(letters))
+		items := got.Items()
+		if got.Head().Text() != letters[0] || items.At(items.Len()-1) != got.Head() {
 			t.Fatalf("step %d: head and last item are not one value", i)
 		}
-		checkSlices(t, reflect.ValueOf(got), "result")
-		all = append(all, kept{got, CloneValue(got)})
+		m := MaterializeValue(got)
+		if m.Items[len(m.Items)-1] != m.Head {
+			t.Fatalf("step %d: the materialized head and last item are not one value", i)
+		}
+		checkSlices(t, reflect.ValueOf(m), "result")
+		all = append(all, kept{got, want})
 		edit(t, d, &letters, rng)
 	}
-	// Every result stays as it was published, whatever edits and parses came after it.
-	for i, k := range all {
-		if !reflect.DeepEqual(k.result, k.snapshot) {
-			t.Fatalf("result %d changed after later edits", i)
-		}
+	// Every view reads its result, whatever edits and parses came after it.
+	for _, k := range all {
+		same(t, k.result, k.snapshot, "earlier result")
 	}
 }
 
@@ -229,26 +251,27 @@ func TestSharedPrefixValuesAreTheSameValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Items are the chain b, c, d (then the head a). The unchanged prefix b, c keeps its values.
-	if after.Items[0] != before.Items[0] || after.Items[1] != before.Items[1] {
-		t.Fatal("unchanged prefix values were not shared between results")
+	// Items are the chain b, c, d (then the head a). The unchanged prefix b, c keeps its views.
+	bi, ai := before.Items(), after.Items()
+	if ai.At(0) != bi.At(0) || ai.At(1) != bi.At(1) {
+		t.Fatal("the views of the unchanged prefix differ between results")
 	}
-	if after.Items[2] == before.Items[2] || after.Items[2].Text != "z" {
+	if ai.At(2) == bi.At(2) || ai.At(2).Text() != "z" {
 		t.Fatal("edited value was not rebuilt")
 	}
-	if before.Items[2].Text != "d" {
+	if bi.At(2).Text() != "d" {
 		t.Fatal("earlier result changed")
 	}
-	// CloneValue detaches the result and keeps its inner aliases.
-	c := CloneValue(after)
-	if c.Head == after.Head || c.Items[len(c.Items)-1] != c.Head || c.Items[0] == after.Items[0] {
-		t.Fatal("CloneValue shares values with the result or lost its alias")
+	// MaterializeValue returns a fresh value on each call, with the alias of Head.
+	c, c2 := MaterializeValue(after), MaterializeValue(after)
+	if c.Head == c2.Head || c.Items[len(c.Items)-1] != c.Head || c.Items[0] == c2.Items[0] {
+		t.Fatal("MaterializeValue shares values between calls or lost its alias")
 	}
 }
 
-// TestSharedResultMutationIsVisibleLater pins the contract: a caller that mutates a result changes
-// the values that later results share, as with Node.
-func TestSharedResultMutationIsVisibleLater(t *testing.T) {
+// TestMaterializedMutationIsInvisible pins the contract: a caller that mutates a materialized value
+// changes no view and no later result.
+func TestMaterializedMutationIsInvisible(t *testing.T) {
 	d, err := NewDocument("a;b;c")
 	if err != nil {
 		t.Fatal(err)
@@ -260,13 +283,13 @@ func TestSharedResultMutationIsVisibleLater(t *testing.T) {
 	if err := d.Edit(4, 5, "d"); err != nil {
 		t.Fatal(err)
 	}
-	first.Items[0].Text = "caller"
+	MaterializeValue(first).Items[0].Text = "caller"
 	second, err := d.ParseValue()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second.Items[0].Text != "caller" {
-		t.Fatal("a shared value is not shared; the contract says mutation is visible to later results")
+	if first.Items().At(0).Text() != "b" || second.Items().At(0).Text() != "b" {
+		t.Fatal("mutating a materialized value changed a view")
 	}
 }
 
@@ -282,7 +305,7 @@ func TestSharedLeftRecursionSnapshotSurvivesEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot := CloneValue(before)
+	snapshot := MaterializeValue(before)
 	if err := d.Edit(8, 9, "z"); err != nil {
 		t.Fatal(err)
 	}
@@ -300,22 +323,18 @@ func TestSharedLeftRecursionSnapshotSurvivesEdit(t *testing.T) {
 	}
 	// Literal expectations, not only a comparison with a fresh parse: a bug in the growth would
 	// corrupt both parses the same way.
-	if want, _ := ParseValue("a;b;c;d;z"); !reflect.DeepEqual(after, want) {
-		t.Fatal("edited result differs from a fresh parse")
-	}
-	if !reflect.DeepEqual(before, snapshot) {
-		t.Fatal("parsing after the edit changed the result taken before it")
-	}
+	want, _ := ParseValue("a;b;c;d;z")
+	same(t, after, want, "edited result")
+	same(t, before, snapshot, "the result taken before the edit")
 }
 
-
 // pairTexts returns the texts of the items of p, then its head, as "items/head".
-func pairTexts(p *Pair) string {
+func pairTexts(p PairView) string {
 	var texts []string
-	for _, it := range p.Items {
-		texts = append(texts, it.Text)
+	for _, it := range p.Items().All() {
+		texts = append(texts, it.Text())
 	}
-	return strings.Join(texts, ";") + "/" + p.Head.Text
+	return strings.Join(texts, ";") + "/" + p.Head().Text()
 }
 
 func TestSharedInterruptionDuringPublication(t *testing.T) {
@@ -327,7 +346,7 @@ func TestSharedInterruptionDuringPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot := CloneValue(before)
+	snapshot := MaterializeValue(before)
 	if err := d.Edit(14, 15, "z"); err != nil {
 		t.Fatal(err)
 	}
@@ -335,8 +354,8 @@ func TestSharedInterruptionDuringPublication(t *testing.T) {
 	for limit := uint64(1); ; limit++ {
 		got, err := d.ParseValue(WithLimits(Limits{Compute: limit}))
 		if err == nil {
-			if got == nil {
-				t.Fatal("successful parse returned nil")
+			if !got.IsValid() {
+				t.Fatal("successful parse returned the zero view")
 			}
 			break
 		}
@@ -344,12 +363,10 @@ func TestSharedInterruptionDuringPublication(t *testing.T) {
 			t.Fatalf("limit %d: %v", limit, err)
 		}
 		interrupted++
-		if got != nil {
+		if got.IsValid() {
 			t.Fatalf("limit %d: interrupted parse returned a value", limit)
 		}
-		if !reflect.DeepEqual(before, snapshot) {
-			t.Fatalf("limit %d: an interrupted parse changed an earlier result", limit)
-		}
+		same(t, before, snapshot, "an earlier result after an interrupted parse")
 	}
 	if interrupted == 0 {
 		t.Fatal("no step limit interrupted the parse")
@@ -358,9 +375,8 @@ func TestSharedInterruptionDuringPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want, _ := ParseValue("a;b;c;d;e;f;g;z"); !reflect.DeepEqual(got, want) {
-		t.Fatal("parse after interruptions differs from a fresh parse")
-	}
+	want, _ := ParseValue("a;b;c;d;e;f;g;z")
+	same(t, got, want, "parse after interruptions")
 }
 `
 
@@ -372,7 +388,20 @@ import (
 	"strings"
 	"testing"
 	. "sharedtypeddocument/list/types"
+	"sharedtypeddocument/viewcheck"
 )
+
+// same fails when the view v differs from want, the value of a parse from scratch, or MaterializeValue
+// of v differs from want.
+func same(t *testing.T, v ListView[ItemView], want []*Item, what string) {
+	t.Helper()
+	if err := viewcheck.Check(v, want); err != nil {
+		t.Fatalf("%s: %v", what, err)
+	}
+	if m := MaterializeValue(v); !reflect.DeepEqual(m, want) {
+		t.Fatalf("%s: MaterializeValue %#v, want %#v", what, m, want)
+	}
+}
 
 // edit applies one random valid edit to the Document and to letters, which keeps at least two items.
 func edit(t *testing.T, d *Document, letters *[]string, rng *rand.Rand) {
@@ -409,7 +438,19 @@ func edit(t *testing.T, d *Document, letters *[]string, rng *rand.Rand) {
 	}
 }
 
-// checkSlices fails when a published slice has spare capacity, which a later append could write.
+// same fails when the view v differs from want, the value of a parse from scratch, or MaterializeValue
+// of v differs from want.
+func same(t *testing.T, v PairView, want *Pair, what string) {
+	t.Helper()
+	if err := viewcheck.Check(v, want); err != nil {
+		t.Fatalf("%s: %v", what, err)
+	}
+	if m := MaterializeValue(v); !reflect.DeepEqual(m, want) {
+		t.Fatalf("%s: MaterializeValue %#v, want %#v", what, m, want)
+	}
+}
+
+// checkSlices fails when a materialized slice has spare capacity, which a later append could write.
 func checkSlices(t *testing.T, v reflect.Value, name string) {
 	t.Helper()
 	switch v.Kind() {
@@ -423,7 +464,7 @@ func checkSlices(t *testing.T, v reflect.Value, name string) {
 		}
 	case reflect.Slice:
 		if v.Cap() != v.Len() {
-			t.Fatalf("%s: published slice has spare capacity: len %d cap %d", name, v.Len(), v.Cap())
+			t.Fatalf("%s: materialized slice has spare capacity: len %d cap %d", name, v.Len(), v.Cap())
 		}
 		for i := 0; i < v.Len(); i++ {
 			checkSlices(t, v.Index(i), name)
@@ -452,10 +493,10 @@ func TestSharedOuterSliceIsFresh(t *testing.T) {
 }
 
 // listTexts returns the texts of the items of a list result, joined with ";".
-func listTexts(items []*Item) string {
+func listTexts(items ListView[ItemView]) string {
 	var texts []string
-	for _, it := range items {
-		texts = append(texts, it.Text)
+	for _, it := range items.All() {
+		texts = append(texts, it.Text())
 	}
 	return strings.Join(texts, ";")
 }
@@ -472,7 +513,7 @@ func TestSharedLeftRecursionSnapshotSurvivesEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot := CloneValue(before)
+	snapshot := MaterializeValue(before)
 	if err := d.Edit(8, 9, "z"); err != nil {
 		t.Fatal(err)
 	}
@@ -486,13 +527,9 @@ func TestSharedLeftRecursionSnapshotSurvivesEdit(t *testing.T) {
 	if got := listTexts(after); got != "a;b;c;d;z" {
 		t.Fatalf("edited result: %q", got)
 	}
-	if want, _ := ParseValue("a;b;c;d;z"); !reflect.DeepEqual(after, want) {
-		t.Fatal("edited result differs from a fresh parse")
-	}
-
-	if !reflect.DeepEqual(before, snapshot) {
-		t.Fatal("parsing after the edit changed the result taken before it")
-	}
+	want, _ := ParseValue("a;b;c;d;z")
+	same(t, after, want, "edited result")
+	same(t, before, snapshot, "the result taken before the edit")
 }
 
 func TestSharedListEditsKeepEarlierResults(t *testing.T) {
@@ -502,7 +539,8 @@ func TestSharedListEditsKeepEarlierResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kept, snapshots [][]*Item
+	var kept []ListView[ItemView]
+	var snapshots [][]*Item
 	for i := 0; i < 60; i++ {
 		got, err := d.ParseValue()
 		if err != nil {
@@ -512,18 +550,14 @@ func TestSharedListEditsKeepEarlierResults(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("step %d: edited result differs from a fresh parse", i)
-		}
-		checkSlices(t, reflect.ValueOf(got), "list result")
+		same(t, got, want, "edited result "+strings.Join(letters, ";"))
+		checkSlices(t, reflect.ValueOf(MaterializeValue(got)), "list result")
 		kept = append(kept, got)
-		snapshots = append(snapshots, CloneValue(got))
+		snapshots = append(snapshots, want)
 		edit(t, d, &letters, rng)
 	}
 	for i := range kept {
-		if !reflect.DeepEqual(kept[i], snapshots[i]) {
-			t.Fatalf("result %d changed after later edits", i)
-		}
+		same(t, kept[i], snapshots[i], "earlier result")
 	}
 }
 `
@@ -535,7 +569,20 @@ import (
 	"reflect"
 	"testing"
 	. "sharedtypeddocument/ops/types"
+	"sharedtypeddocument/viewcheck"
 )
+
+// same fails when the view v differs from want, the value of a parse from scratch, or MaterializeValue
+// of v differs from want.
+func same(t *testing.T, v ExprView, want Expr, what string) {
+	t.Helper()
+	if err := viewcheck.Check(v, want); err != nil {
+		t.Fatalf("%s: %v", what, err)
+	}
+	if m := MaterializeValue(v); !reflect.DeepEqual(m, want) {
+		t.Fatalf("%s: MaterializeValue %#v, want %#v", what, m, want)
+	}
+}
 
 // The operators rule builds Sum nodes from fresh values. Replacing one letter at a time must keep
 // every earlier result as it was published.
@@ -546,7 +593,7 @@ func TestSharedOperatorsKeepEarlierResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kept []Expr
+	var kept []ExprView
 	var snapshots []Expr
 	for i := 0; i < 80; i++ {
 		got, err := d.ParseValue()
@@ -557,11 +604,9 @@ func TestSharedOperatorsKeepEarlierResults(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("step %d: edited result differs from a fresh parse of %q", i, text)
-		}
+		same(t, got, want, "edited result "+string(text))
 		kept = append(kept, got)
-		snapshots = append(snapshots, CloneValue(got))
+		snapshots = append(snapshots, want)
 		var letters []int
 		for j, c := range text {
 			if c >= 'a' && c <= 'z' {
@@ -576,15 +621,14 @@ func TestSharedOperatorsKeepEarlierResults(t *testing.T) {
 		text[j] = c
 	}
 	for i := range kept {
-		if !reflect.DeepEqual(kept[i], snapshots[i]) {
-			t.Fatalf("result %d changed after later edits", i)
-		}
+		same(t, kept[i], snapshots[i], "earlier result")
 	}
 }
 `
 
-// TestSharedTypedDocumentContract runs the shared tests of the three generated packages. Each test verifies the
-// contract: results are read-only, unchanged by later edits, and the outer slices are fresh.
+// TestSharedTypedDocumentContract runs the shared tests of the generated packages. Each test verifies
+// the contract: views of results are unchanged by later edits and parses, and materialized values
+// and the outer slices are fresh.
 func TestSharedTypedDocumentContract(t *testing.T) {
 	t.Parallel()
 	sharingPackages(t, map[string]string{
@@ -627,13 +671,15 @@ func TestSharedSlabOuterSliceHasNoSpareCapacity(t *testing.T) {
 }
 `
 
-// sharingAnyTest checks a node[_] field holding a list: the published value must not alias the
-// parser's mutable state, so a parse after an edit leaves the earlier result as it was.
+// sharingAnyTest checks a node[_] field holding a list: the view of the earlier result reads that
+// result, and its materialized value does not alias the parser's state, after a parse after an edit.
 const sharingAnyTest = `package anyf
 
 import (
 	"reflect"
 	"testing"
+
+	"sharedtypeddocument/viewcheck"
 )
 
 func TestSharedAnyFieldIsDetachedFromParserState(t *testing.T) {
@@ -645,7 +691,7 @@ func TestSharedAnyFieldIsDetachedFromParserState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot := CloneValue(first)
+	snapshot := MaterializeValue(first)
 	if err := d.Edit(2, 3, "z"); err != nil {
 		t.Fatal(err)
 	}
@@ -653,10 +699,17 @@ func TestSharedAnyFieldIsDetachedFromParserState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want, _ := ParseValue("a;z;"); !reflect.DeepEqual(second, want) {
+	want, _ := ParseValue("a;z;")
+	if err := viewcheck.Check(second, want); err != nil {
+		t.Fatalf("edited result: %v", err)
+	}
+	if !reflect.DeepEqual(MaterializeValue(second), want) {
 		t.Fatal("edited result differs from a fresh parse")
 	}
-	if !reflect.DeepEqual(first, snapshot) {
+	if err := viewcheck.Check(first, snapshot); err != nil {
+		t.Fatalf("a parse after an edit changed an earlier node[_] value: %v", err)
+	}
+	if !reflect.DeepEqual(MaterializeValue(first), snapshot) {
 		t.Fatal("a parse after an edit changed an earlier node[_] value: it aliases parser state")
 	}
 }
@@ -675,6 +728,7 @@ import (
 	"testing"
 
 	. "sharedtypeddocument/rec/types"
+	"sharedtypeddocument/viewcheck"
 )
 
 func recText(pieces []string) string { return strings.Join(pieces, "") }
@@ -713,20 +767,24 @@ func TestSharedRecoverErrorValuesKeepEarlierResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kept, snaps []*Pair
+	var kept []PairView
+	var snaps []*Pair
 	errorValues := 0
 	for step := 0; step < 300; step++ {
 		// Recovered items are reported as the error, next to the value; both must match a fresh parse.
 		got, gerr := d.ParseValue()
 		want, werr := ParseValue(recText(pieces))
-		if !reflect.DeepEqual(got, want) || fmt.Sprint(gerr) != fmt.Sprint(werr) {
+		if !reflect.DeepEqual(MaterializeValue(got), want) || fmt.Sprint(gerr) != fmt.Sprint(werr) {
 			t.Fatalf("step %d: result of %q differs from a fresh parse: %v vs %v", step, recText(pieces), gerr, werr)
 		}
-		errorValues += countErrors(reflect.ValueOf(got))
+		errorValues += countErrors(reflect.ValueOf(want))
 		kept = append(kept, got)
-		snaps = append(snaps, CloneValue(got))
+		snaps = append(snaps, want)
 		for k := range kept {
-			if !reflect.DeepEqual(CloneValue(kept[k]), snaps[k]) {
+			if err := viewcheck.Check(kept[k], snaps[k]); err != nil {
+				t.Fatalf("step %d: result %d changed after a later parse: %v", step, k, err)
+			}
+			if !reflect.DeepEqual(MaterializeValue(kept[k]), snaps[k]) {
 				t.Fatalf("step %d: result %d changed after a later parse", step, k)
 			}
 		}
@@ -744,7 +802,7 @@ func TestSharedRecoverErrorValuesKeepEarlierResults(t *testing.T) {
 		}
 		pieces = append(append(append([]string{}, pieces[:i]...), repl...), pieces[j:]...)
 		if len(pieces) > 12 {
-			// Keep the document short, so that the snapshots stay cheap to compare.
+			// Keep the document short, so that the earlier results stay cheap to compare.
 			cur := recText(pieces)
 			pieces = pieces[len(pieces)-8:]
 			if err := d.Edit(0, len(cur), recText(pieces)); err != nil {

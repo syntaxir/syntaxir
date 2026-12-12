@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/parser"
 	"syntaxir.dev/sxir/internal/testing/childexec"
+	"syntaxir.dev/sxir/internal/testing/viewcheck"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
@@ -431,9 +432,11 @@ rule cell Cell = c:[a-z] #atomic => Cell{V: text($c)}`
 // generated Go parser (Document.ParseValue): for each parse, the evaluated and reused counts of the
 // Document's statistics, the compute units that the parse reports (WithComputeReport) and whether it
 // failed, the columns of DocumentSessionLine but the end. With convert, the parser converts the
-// Node results of the Document (ConvertIf). The program fails where a value
-// or an error differs from those of ParseValue on the Document's text, which a parse from scratch
-// returns.
+// Node results outside Documents (ConvertIf), which ParseValue on the text then returns. The program
+// fails where a view differs from the value of ParseValue on the Document's text, which a parse from
+// scratch returns (viewcheck), or MaterializeValue from that value; where a view of an earlier
+// result changes after later edits and parses; and so after seeded random edits that follow the
+// session's steps, which print nothing.
 func RunTypedDocumentSessionGo(t *testing.T, s DocumentSession, convert bool) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -441,14 +444,20 @@ func RunTypedDocumentSessionGo(t *testing.T, s DocumentSession, convert bool) st
 		t.Fatal(err)
 	}
 	code := GeneratePackageIn(t, dir, "fixture", "p", s.Parse(t), common.GenOptions{Start: "main", Document: true, Types: true, NoOpt: ConvertIf(convert)})
-	if direct := strings.Contains(code, "TypedDocumentParse("); direct == convert {
-		t.Fatalf("%s: the typed Document parses directly: %v, want %v", s.Name, direct, !convert)
+	if !strings.Contains(code, "func MaterializeValue(") {
+		t.Fatalf("%s: the typed Document has no views", s.Name)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "main"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "main", "main.go"), []byte(strings.Replace(typedDocumentSessionGo, "SCRIPT", strconv.Quote(s.Script()), 1)), 0o644); err != nil {
-		t.Fatal(err)
+	for name, text := range map[string]string{
+		"main/main.go":           strings.Replace(typedDocumentSessionGo, "SCRIPT", strconv.Quote(s.Script()), 1),
+		"viewcheck/viewcheck.go": viewcheck.Source("viewcheck"),
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cmd := childexec.Command("go", "run", "./main")
 	cmd.Dir = dir
@@ -467,9 +476,12 @@ const typedDocumentSessionGo = `package main
 import (
 	"encoding/json"
 	"fmt"
+	"math/rand"
 	"reflect"
+	"unicode/utf8"
 
 	p "fixture/p"
+	"fixture/viewcheck"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
@@ -487,11 +499,50 @@ var c struct {
 	Steps []step
 }
 
+// result is a typed result of the Document and the value of a parse of its text from scratch.
+type result struct {
+	text string
+	view any
+	err  error
+	want any
+}
+
+var unit p.PositionUnit
+
+// check compares the view v of the Document's parse of text with a parse of text from scratch.
+func check(what, text string, v any, err error) result {
+	want, wantErr := p.ParseValue(text, p.WithUnit(unit))
+	if fmt.Sprint(err) != fmt.Sprint(wantErr) {
+		panic(fmt.Sprintf("%s of %q: error %v; from scratch %v", what, text, err, wantErr))
+	}
+	if e := viewcheck.Check(v, want); e != nil {
+		panic(fmt.Sprintf("%s of %q: %v", what, text, e))
+	}
+	return result{text, v, err, want}
+}
+
+// materialize compares got, MaterializeValue of the view of r, with the value from scratch.
+func materialize(what string, got any, r result) {
+	if !reflect.DeepEqual(got, r.want) {
+		panic(fmt.Sprintf("%s of %q: MaterializeValue %#v; from scratch %#v", what, r.text, got, r.want))
+	}
+}
+
+// recheck compares the views of the earlier results with their values: later edits and parses do
+// not change them.
+func recheck(what string, earlier []result) {
+	for i, r := range earlier {
+		if e := viewcheck.Check(r.view, r.want); e != nil {
+			panic(fmt.Sprintf("%s: earlier result %d of %q: %v", what, i, r.text, e))
+		}
+	}
+}
+
 func main() {
 	if err := json.Unmarshal([]byte(data), &c); err != nil {
 		panic(err)
 	}
-	unit := p.CodePoints
+	unit = p.CodePoints
 	if c.Bytes {
 		unit = p.Bytes
 	}
@@ -505,6 +556,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	var earlier []result
 	k := 0
 	for _, s := range c.Steps {
 		if !s.Parse {
@@ -520,10 +572,10 @@ func main() {
 		}
 		var units uint64
 		v, err := d.ParseValue(sxirruntime.WithComputeReport(&units))
-		want, wantErr := p.ParseValue(d.Text(), p.WithUnit(unit))
-		if !reflect.DeepEqual(v, want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
-			panic(fmt.Sprintf("parse %d of %q: %#v, %v; from scratch %#v, %v", k, d.Text(), v, err, want, wantErr))
-		}
+		r := check(fmt.Sprintf("parse %d", k), d.Text(), v, err)
+		materialize(fmt.Sprintf("parse %d", k), p.MaterializeValue(v), r)
+		recheck(fmt.Sprintf("parse %d", k), earlier)
+		earlier = append(earlier, r)
 		st := d.Stats()
 		nd.Parse()
 		if cs, ns := d.CacheStats(), nd.CacheStats(); cs.LiveMemoEntries != ns.LiveMemoEntries || cs.RepetitionElements != ns.RepetitionElements {
@@ -531,6 +583,54 @@ func main() {
 		}
 		fmt.Println(st.Evaluated, st.Reused, units, err != nil)
 		k++
+	}
+	// Seeded random edits: a span of whole characters replaced by a piece of the session's text.
+	rng := rand.New(rand.NewSource(int64(len(c.Text))*7919 + int64(len(c.Steps))))
+	pieces := []string{"", c.Text}
+	for i := range c.Text {
+		_, n := utf8.DecodeRuneInString(c.Text[i:])
+		pieces = append(pieces, c.Text[i:i+n])
+	}
+	for i := 0; i < 40; i++ {
+		text := d.Text()
+		bounds := []int{0}
+		for off := range text {
+			if off > 0 {
+				bounds = append(bounds, off)
+			}
+		}
+		if len(text) > 0 {
+			bounds = append(bounds, len(text))
+		}
+		lo := rng.Intn(len(bounds))
+		hi := lo + rng.Intn(min(len(bounds)-lo, 4))
+		start, end := bounds[lo], bounds[hi]
+		if unit == p.CodePoints {
+			start, end = utf8.RuneCountInString(text[:start]), utf8.RuneCountInString(text[:end])
+		}
+		insert := pieces[rng.Intn(len(pieces))]
+		if len(insert) > 8 {
+			j := rng.Intn(len(c.Text))
+			for j > 0 && !utf8.RuneStart(c.Text[j]) {
+				j--
+			}
+			insert = c.Text[j:]
+			insert = insert[:min(len(insert), 6)]
+			for len(insert) > 0 && !utf8.ValidString(insert) {
+				insert = insert[:len(insert)-1]
+			}
+		}
+		if err := d.Edit(start, end, insert); err != nil {
+			panic(err)
+		}
+		if i%3 == 2 {
+			continue // edits that pile up before a parse
+		}
+		v, err := d.ParseValue()
+		r := check(fmt.Sprintf("random edit %d", i), d.Text(), v, err)
+		materialize(fmt.Sprintf("random edit %d", i), p.MaterializeValue(v), r)
+		recheck(fmt.Sprintf("random edit %d", i), earlier)
+		earlier = append(earlier, r)
 	}
 }
 `

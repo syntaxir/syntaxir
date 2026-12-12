@@ -17,9 +17,8 @@ the new text from scratch.
 An engine `Document` works with every backend ([Runtime](running-parsers.md)) and with both position units. It does
 not work with `Recognize` (`NewDocument` returns an error). Standalone generated Go parsers support an opt-in
 Document with the [`-document` option](generated-documents.md). With `-types`, they
-also expose `Document.ParseValue`: eligible grammars use direct typed incremental matching, while other results use
-the existing Node conversion path. Returned typed values belong to that invocation, though Node members may
-share the mutable Document graph. The model, history APIs, performance examples and recipes in these guides describe the engine
+also expose `Document.ParseValue`, which returns typed views over the result of `Parse`
+([Typed Views](generated-documents.md#typed-views)). The model, history APIs, performance examples and recipes in these guides describe the engine
 Document. Generated Go provides `NewDocument`, `Text`, `Edit`, `Parse`, `Stats` and `Node.Clone`, without the engine's
 `EditBatch`, `Version`, `Unit`, `Snapshot`, `CacheStats` or `ResetHistory` controls. Its `Stats` exposes only
 `Evaluated` and `Reused`; it does not resume repetitions. If the problem is an input too big to hold, see
