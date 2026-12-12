@@ -350,7 +350,7 @@ Each backend takes the guard where it takes today's:
   counted guards that run `SkipFail`. First-set guards change no instruction.
 - **Generated Go and TypeScript.** The printed skip of a summary that needs the walk is a call of the library's printed
   `SkipFail` with a static table of the summary; a constant skip is `SkipUnits(Fail.Calls)`, as today. The Go
-  library's hand-written walk of chains (`skipCalls`) is replaced by `SkipFail`.
+  library's hand-written walk of chains is replaced by `SkipFail`.
 
 ### Lines of Operators Rules
 
@@ -625,7 +625,7 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   analyses would have to agree with the guards and with each other, and their tests would duplicate.
 - **A summary as one constant.** Exact only when no memoized or recursive call is on the way and no frame is
   taken; the walk covers the rest, and the constant remains its fast form.
-- **A walk of its own beside the call protocol** (as the Go library's `skipCalls` walks chains today). It would
+- **A walk of its own beside the call protocol** (as the Go library walks chains today). It would
   restate the protocol's units, keys, contexts, Document bookkeeping and memo stores, and drift from it; the
   composed `SkipFail` is the protocol itself with the body replaced.
 - **Growing the working stacks to a static peak.** The capture-frame stack grows by chunks of frames and of slots,
