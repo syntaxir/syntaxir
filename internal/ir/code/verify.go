@@ -33,6 +33,8 @@ type verifier struct {
 	m    *Module
 	errs []error
 	f    *Func
+	// types, if not nil, records the types of the Lets and expressions checked (FuncTypes).
+	types *Types
 }
 
 func (v *verifier) errorf(format string, args ...any) {
@@ -430,6 +432,9 @@ func (v *verifier) stmt(st Stmt, s *scope) {
 			}
 			s.locals[n] = t
 		}
+		if v.types != nil && types != nil {
+			v.types.Lets[st] = types
+		}
 	case *Set:
 		v.set(st, s)
 	case *Do:
@@ -612,6 +617,14 @@ func (v *verifier) apply(c *Call, s *scope) []Type {
 
 // expr returns the type of x, or false after reporting an error.
 func (v *verifier) expr(x Expr, s *scope) (Type, bool) {
+	t, ok := v.exprType(x, s)
+	if ok && v.types != nil {
+		v.types.Exprs[x] = t
+	}
+	return t, ok
+}
+
+func (v *verifier) exprType(x Expr, s *scope) (Type, bool) {
 	switch x := x.(type) {
 	case *Const:
 		switch {
