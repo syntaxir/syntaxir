@@ -6,9 +6,9 @@ func TestBudgetDerivation(t *testing.T) {
 	for _, c := range []struct {
 		name, src string
 		per       uint64
-		// unproved marks a bound that depends on a count of a scanning source that has no proved
-		// constant: one in a rule that calls no rule and is not memoized at its calls, or a bounded
-		// scan.
+		// unproved marks a bound that depends on a count that has no proved constant: of a scanning
+		// source in a rule that calls no rule and is not memoized at its calls, of a bounded scan, or
+		// of the growth activations of a leader.
 		unproved bool
 	}{
 		// "ab" counts its two bytes and an error, "c" one byte and an error; the start rule is
@@ -35,10 +35,11 @@ func TestBudgetDerivation(t *testing.T) {
 		// states, 2 steps each, and the growth activations of a scanning source, 6 for each of the
 		// 2 call places of the cycle's rule: main's call and e's left call. Each of the 16
 		// evaluations counts its call and three literals, 7, and main 1 for its call of e (Lemma 5).
-		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", (2*2+6*2)*7 + 1, false},
+		// The 6 growth activations have no proved constant, so the bound is unproved.
+		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", (2*2+6*2)*7 + 1, true},
 		// The start rule leads the cycle: its 2 call places are the entry call and its left call, so
 		// again 2*2 + 6*2 = 16 evaluations, each with its left call and three literals, 7.
-		{"start rule on a cycle", "@start\nrule main = main \"+\" \"a\" / \"a\"\n", (2*2 + 6*2) * 7, false},
+		{"start rule on a cycle", "@start\nrule main = main \"+\" \"a\" / \"a\"\n", (2*2 + 6*2) * 7, true},
 		// An Operators Rule without a skip, of one level, evaluated once at each position: the
 		// operand line is evaluated in each of the 13 + 39 * 6 = 247 heads, its "a" 2 units, and the
 		// infix line in each of the 246 + 247 = 493 rounds, its "+" 2 units; e is not memoized and
@@ -153,7 +154,8 @@ func TestBudgetMemoKey(t *testing.T) {
 
 // TestBudgetUnproved checks which scanning sources leave the bound conditional. A repetition in a
 // rule that calls a rule, with a cover of its own, is proved; one that the classification bounds
-// as a scan has no proved constant, even in a rule that calls one.
+// as a scan has no proved constant, even in a rule that calls one, and neither have the successful
+// activations of the call that starts the growth of a leader.
 func TestBudgetUnproved(t *testing.T) {
 	for _, c := range []struct {
 		name, src string
@@ -162,6 +164,7 @@ func TestBudgetUnproved(t *testing.T) {
 		{"source in a calling rule", "@start\nrule main = (a / \"a\")* $$\nrule a = \"(\" main \")\"\n", false},
 		{"bounded scan", "@start\nrule main = a* $$\nrule a = \"x\" b\nrule b = \"y\"\n", true},
 		{"source in a leaf rule", "@start\nrule main = a a $$\nrule a = [a-z]*\n", true},
+		{"growth of a leader", "@start\nrule main = e $$\nrule e = e \"+\" n / n\nrule n = \"x\"\n", true},
 	} {
 		got := classifySource(t, c.src)
 		if got.Class != ClassLinear || got.Budget == nil || got.Budget.Unproved != c.unproved {

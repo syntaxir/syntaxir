@@ -144,11 +144,11 @@ func TestLintList(t *testing.T) {
 }
 
 // linearBudget is the line of the text output that reports a derived budget, conditional on
-// unproved counts of scanning sources when unproved is set.
+// counts that the proof does not bound when unproved is set.
 func linearBudget(perUnit, fixed int, unproved bool) string {
 	derived := "derived"
 	if unproved {
-		derived = "derived; conditional on unproved counts of scanning sources"
+		derived = "derived; conditional on unproved counts"
 	}
 	return fmt.Sprintf("\tbudget: at most %d * n + %d compute units for an input of n position units (%s; not applied as the default limit)\n", perUnit, fixed, derived)
 }

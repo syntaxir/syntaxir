@@ -119,8 +119,8 @@ type lintClassification struct {
 type lintBudget struct {
 	PerUnit uint64 `json:"perUnit"`
 	Fixed   uint64 `json:"fixed"`
-	// Unproved reports that the bound counts scanning sources whose activations the proof does not
-	// bound, so that it is conditional on that count.
+	// Unproved reports that the bound counts activations that the proof does not bound by a stated
+	// constant (scanning sources, or the growth of a leader), so that it is conditional on that count.
 	Unproved bool `json:"unproved,omitempty"`
 }
 
@@ -178,7 +178,7 @@ func printClassification(w io.Writer, path, start string, c *lintClassification)
 	if b := c.Budget; b != nil {
 		derived := "derived"
 		if b.Unproved {
-			derived = "derived; conditional on unproved counts of scanning sources"
+			derived = "derived; conditional on unproved counts"
 		}
 		fmt.Fprintf(w, "\tbudget: at most %d * n + %d compute units for an input of n position units (%s; not applied as the default limit)\n", b.PerUnit, b.Fixed, derived)
 	}

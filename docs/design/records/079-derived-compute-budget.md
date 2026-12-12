@@ -196,7 +196,7 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Cover of a scanning source | `6 + m` activations at one position for `m` evaluations of the source, over the whole parse, plus the growth terms of Lemma 5; this counts the iterations of a repetition, the activations of the operators that succeed and the input that an operation reads | Lemma 4, *Cover of a source* | conditional on step 1 of Open Steps for a source, other than a bounded scan, in a rule that calls a rule or is memoized at its calls; unproved for a source in a rule that calls no rule and is not memoized at its calls, for which the proof states no constant, and for a bounded scan, which the claim leaves out; the derivation takes the same count for both and reports the bound as unproved |
 | Evaluations of the parts of an Operators Rule | for `s` activations that succeed: `12 + 39 * s` tries and operator actions, `13 + 39 * s` levels, prefix parts, operand items and operand actions, `25 + 78 * s` rounds and infix and postfix parts, `38 + 117 * s` evaluations of the `skip`; the activations that do not succeed are among the tries | Lemma 4, Evaluations of the parts of an Operators Rule | proved; the activations that succeed counted by the cover |
 | Steps of the outer growths of a leader | 2 for each position, lookahead state, binding level and combination, and their successful growth activations | Lemma 5, Steps of the growths of a cycle, part 1 | conditional on steps 1 and 4 of Open Steps |
-| Successful growth activations | `c_W`, the longest committing word in bytes, for each growth, and 6 at each position for each place that can start a growth of the cycle | Lemma 5, Steps of the growths of a cycle, part 1 | `c_W` for each growth conditional on steps 1 and 4 of Open Steps; the 6 for each place derived, not proved: the proof gives no explicit constant, and counts second outer growths, dropped steps, repeats inside a family and its part 3 without constants |
+| Successful growth activations | `c_W`, the longest committing word in bytes, for each growth, and 6 at each position for each place that can start a growth of the cycle | Lemma 5, Steps of the growths of a cycle, part 1 | `c_W` for each growth conditional on steps 1 and 4 of Open Steps; the 6 for each place derived, not proved: the proof gives no explicit constant, and counts second outer growths, dropped steps, repeats inside a family and its part 3 without constants, so a bound with a leader is reported as unproved |
 | Evaluations of the other rules of a cycle in a step | 1 for each chain of left calls from the leader through rules other than leaders | Lemma 5, Steps of the growths of a cycle, part 3 | conditional on steps 1 and 4 of Open Steps |
 | Nested growths | none: a cycle with more than one pair of a leader and a binding level has no bound | Lemma 5, Steps of the growths of a cycle, part 2 | the proof does not state the constants of the first and third kinds |
 | Lookahead states | 2 | Evaluations of Rules | specified |
@@ -219,9 +219,10 @@ that passes what a counter holds makes the bound absent, not wrong.
 `sxir lint -classify` prints a line `budget: at most c * n + k compute units for an input of n position units`, and its
 JSON output has a member `budget` with `perUnit` and `fixed`. `lint.Classification.Budget` carries the same two numbers.
 All three are absent for a class other than Linear and for a Linear grammar whose bound the derivation cannot give. They state that the bound is derived and is not the default.
-When the bound counts a scanning source for which the proof states no constant, a source in a rule that calls no rule
-and is not memoized at its calls or a bounded scan, it is also marked as conditional on those counts: the line says
-`derived; conditional on unproved counts of scanning sources`, and the JSON member and `lint.Budget` carry `unproved`.
+When the bound counts an activation for which the proof states no constant, a scanning source in a rule that calls no rule
+and is not memoized at its calls, a bounded scan or the call that starts the growth of a leader, whose 6 at each
+position for each place is derived, not proved, it is also marked as conditional on those counts: the line says
+`derived; conditional on unproved counts`, and the JSON member and `lint.Budget` carry `unproved`.
 Every Linear grammar of the corpus that has a bound has such a source, the three of the table below among them.
 
 ### The Default
