@@ -92,8 +92,9 @@ rules.
 
 **Keys.** A growth is open for a key $\kappa = (L, \ell)$ of a leader $L$ and a
 binding level $\ell$, where $\ell$ is none or the level of a
-`level(L, name)` call. This is the identity of the growth in the Memoization
-proof, for a parse without insertion; it is written $\kappa$ here and is not
+`level(L, name)` call. With the position of the growth, this is the identity
+of the growth in the Memoization proof, for a parse without insertion; it is
+written $\kappa$ here and is not
 the key of a memo entry. The grammar has finitely many levels, so the set $K$
 of keys has at most $N = |\Lambda| \cdot (1 + \text{levels})$ elements. A call
 reads the current result of the open growth of its own key at its position.
