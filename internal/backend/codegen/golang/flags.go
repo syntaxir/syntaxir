@@ -14,19 +14,6 @@ const (
 	SpanlessValues       = "spanless-values"
 )
 
-// TypedDirectRules is the parameter of the decision of a Go parser (Target.Decide), which the split
-// of its tables declares: on, the typed entry points of a rule whose every value has a Go type of its
-// own build the values directly with the typed library; off, they convert the Node result of the
-// rule. Each such rule is one site, a TypedEntry.
-const TypedDirectRules = "typed-direct-rules"
-
-// TypedEntry is a site of TypedDirectRules: the name of a typed rule that a typed entry point enters,
-// which names the site in the label of the decision.
-type TypedEntry string
-
-// SiteLabel names the site by its rule.
-func (e TypedEntry) SiteLabel() string { return string(e) }
-
 func init() {
 	pass.Register(
 		pass.Flag{Name: TypedObjectSlabs, Kind: pass.KindStorage, Default: 1, Doc: "allocate typed objects in slabs (typed Go)",
@@ -44,10 +31,6 @@ func init() {
 		pass.Flag{Name: TypedChunkGrowth, Kind: pass.KindStorage, Default: 1, Doc: "grow the slabs of typed values with the values allocated before them (typed Go)",
 			Tradeoff:  "Allocations that grow with the logarithm of the output against an unused tail of at most 1/33 of the values",
 			Mechanism: "A280", Record: 139, Backends: pass.On(pass.BackendTypedGo),
-			Witnesses: []string{"guards"}},
-		pass.Flag{Name: TypedDirectRules, Kind: pass.KindBackend, Default: 1, Doc: "build the typed values of an entry point's rule directly while parsing, for a rule whose every value has a Go type of its own (typed Go)",
-			Tradeoff:  "A typed table beside the Node rules against a Node tree and a conversion walk of it: far fewer allocations, more memory retained by the values; a typed-only parser is smaller with it",
-			Mechanism: "A060", Record: 160, Backends: pass.On(pass.BackendTypedGo),
 			Witnesses: []string{"guards"}},
 		pass.Flag{Name: SpanlessValues, Kind: pass.KindPrinter, Default: 0, ChangesOutput: true, Doc: "return typed values without input ranges: no Span on structs and no range on any returned node, tuple and list nodes included; Error and Missing keep theirs (typed Go)",
 			Tradeoff:  "Smaller retained and allocated typed output (16 bytes less per struct and per string or value node; tuple and list nodes keep their range only while the parse runs) against an API without positions: a position must be stated in the grammar",

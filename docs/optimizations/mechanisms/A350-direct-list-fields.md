@@ -17,7 +17,7 @@ The pass converts the elements straight into the slice.
 
 ## Mechanism and Invariants
 
-The Action pass `go-list-fields` runs on the typed table after `go-struct-call`. It looks at each constructor call
+The Action pass `go-list-fields` runs on the typed table after `struct-call`. It looks at each constructor call
 of a final struct (the result of its rule or line). An argument qualifies when it is the list value that `hull`
 made of the elements above a mark (`action.elemsAbove`) and nothing else reads that value. For each such
 argument, the pass:

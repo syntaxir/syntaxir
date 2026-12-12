@@ -76,7 +76,7 @@ generated parser of Go or TypeScript runs `text-dispatch`, and the typed table o
   any other operand is its value made an operand by `action.operand`, in the order written. A string field is then
   compared without making a value of it.
 
-After `go-struct-call` (below), the typed table of a Go parser runs `go-list-fields`. A field of a final struct (the
+After `struct-call` (below), the typed table of a Go parser runs `go-list-fields`. A field of a final struct (the
 result of its rule or line) whose value is the list value that `hull` makes of the elements above a mark, and that
 nothing else reads, is given to the constructor as those elements: the call is `action.new`*N*`e`*M*, *M* the
 hexadecimal mask of such fields, which takes each of them as the elements, and the `hull` is
@@ -95,7 +95,7 @@ does not fail, as a composition does. Each composition that can fail is the valu
 failure, followed by a branch that returns the null value and the failure when there is one. A cast keeps its operand
 in a local and, when `conforms` rejects it, returns the failure that `action.castError` makes of it. The caller handles
 the failure: a predicate or a binding fails, and an action ends the parse with an evaluation error. A Go parser
-may evaluate the action of a rule in place, inside the function of its rule: its step `go-in-place` adds,
+may evaluate the action of a rule in place, inside the function of its rule: the step `in-place` adds,
 beside the function of each rule's action, a function that assigns the value instead of returning it and ends the parse
 at each failure with `action.raise`. A logical operator calls `logic` on its left
 operand, and evaluates its right operand and calls `logic` on it only when the left one does not decide the result.
@@ -110,7 +110,7 @@ or such a call of `concat`, the elements of the arguments are pushed as `list` p
 of the arguments; a call of `map` among them pushes its elements as `map` pushes them, below. A struct literal evaluates its field values in the order written. The lowering makes
 an empty struct with `action.struct` and, for each field in that order, sets the field with
 `action.setField` and widens the range of the struct with `cover`; `made` then records
-the struct. The typed table of a Go parser has a constructor for each struct type: its step `go-struct-call` makes
+the struct. The typed table of a parser has a constructor for each struct type: the step `struct-call` makes
 each struct literal one call of it, with `action.new` followed by the number of fields that the type declares, passing the values in the order the type declares the fields and nil for a field
 that the literal does not give; a value is kept in a local before the next one is evaluated only when the literal
 gives the fields in another order.

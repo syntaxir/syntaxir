@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
-	"syntaxir.dev/sxir/internal/frontend/astinspect"
+
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/frontend/types"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -69,6 +69,10 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 	if err := t.Name(); err != nil {
 		return nil, err
 	}
+	t.eligible = &common.TypedDirect{Prog: g.Prog, Info: info, Structs: t.structs, OptScalar: func(elem types.Ty) bool {
+		k := optKind(t.goType(elem))
+		return k != "" && k != "tuple"
+	}}
 	return t, nil
 }
 
@@ -76,7 +80,7 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 // records them in g: the typed rules they enter (typedRoots, typedEntry), whether the Document parses
 // typed values directly (directTypedDocument) and whether an entry point converts Nodes
 // (convertsNodes). The entry points of a rule run the typed library if every value of the rule has a
-// Go type of its own (TypedGen.libOK) and direct allows it, which is asked once per such rule.
+// Go type of its own (common.TypedDirect.DirectOK) and direct allows it, which is asked once per such rule.
 func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) bool) (typedEntries, error) {
 	t, err := g.newTypedGen()
 	if err != nil {
@@ -91,7 +95,7 @@ func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) b
 		if d, ok := decided[r.ID]; ok {
 			return d
 		}
-		d := t.libOK(t.ruleType(r)) && direct(r)
+		d := t.eligible.DirectOK(t.ruleType(r)) && direct(r)
 		decided[r.ID] = d
 		if d {
 			e.rules[r.ID] = true
@@ -158,7 +162,7 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 	// A parser that runs the typed library keeps the ranges of the lists and tuples that its structs hold in the
 	// fields that actions read, which the declarations of the structs need to know.
 	t.direct = e.direct
-	t.reads = t.fieldReads()
+	t.reads = t.eligible.FieldReads()
 	// The typed tables print after this too, traced for observability; they call the constructors that typedLib
 	// declares here.
 	g.typedGen = t
@@ -470,6 +474,8 @@ func CloneValue(value %s) %s {
 type TypedGen struct {
 	G    *Generator
 	Info *check.TypeInfo
+	// eligible decides which rules the typed library can build the values of directly, as for every backend.
+	eligible *common.TypedDirect
 	// inTypes is set while the source of the types package is written, where the types of the
 	// grammar are named without a qualifier.
 	inTypes bool
@@ -1166,329 +1172,6 @@ func (a *astConv) field(n *StoredNode, name string) any {
 `)
 }
 
-// libOK reports whether the typed library can build every value an entry point may return: the
-// result type and the field types of every struct type have Go types of their own (no CST
-// node types, node or any).
-func (t *TypedGen) libOK(st types.Ty) bool {
-	if !t.representable(st) || t.readsFields() {
-		return false
-	}
-	for _, name := range t.structs {
-		for _, f := range t.Info.Fields[name] {
-			if !t.representable(f.T) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// plainField reports whether a field of type x reads from a typed value as it reads from a node: an int,
-// string or bool, an optional one, a struct, and a tuple or list of these. A node, a named node type, a
-// join, an any or a record has a Go form that differs from its value in a node.
-func (t *TypedGen) plainField(x types.Ty) bool {
-	switch x := x.(type) {
-	case types.BasicTy:
-		return x == types.TyInt || x == types.TyString || x == types.TyBool
-	case types.NamedTy:
-		return x.Kind == 's'
-	case types.OptTy:
-		k := optKind(t.goType(x.Elem))
-		return k != "" && k != "tuple"
-	case types.TupleTy:
-		for _, e := range x.Elems {
-			if !t.plainField(e) {
-				return false
-			}
-		}
-		return true
-	case types.ListTy:
-		return t.plainField(x.Elem)
-	}
-	return false
-}
-
-// nodeMember reports whether the member access m reads only members of nodes and recovered values, never a
-// struct field (check.TypeInfo.NodeMembers).
-func (t *TypedGen) nodeMember(m *ast.FieldAccess) bool {
-	return t.Info.NodeMembers[m]
-}
-
-// readsFields reports whether an action or predicate may read a field of a struct in a way the typed
-// library cannot mirror: a member access whose name is a field of some struct type. A typed value keeps
-// its fields converted to their Go types (a list as a slice, an Error where a struct is expected as nil),
-// so reading them back would not give what the node's fields hold. Two kinds of reads give the same
-// result anyway:
-//
-//   - A field of a plain type (see plainField) reads the same where every struct with a field of that
-//     name declares it with the same plain type: a constructor that leaves it out gives the Go zero
-//     value, a nil list or struct, which the typed library reads as the zero value of the type
-//     (TZeroField).
-//   - A transfer (transfers) only carries the value into a field of the same type, where it is
-//     converted again; the conversion to a type gives the same value for a value that the conversion to
-//     that type made, so the target field holds what the conversion of the node's field gives.
-func (t *TypedGen) readsFields() bool {
-	fields := map[string]bool{}
-	// plain reports whether every struct with a field of that name declares it with the same plain type.
-	plain := map[string]bool{}
-	fieldType := map[string]string{}
-	for _, name := range t.structs {
-		for _, f := range t.Info.Fields[name] {
-			if !fields[f.Name] {
-				plain[f.Name] = true
-				fieldType[f.Name] = f.T.String()
-			}
-			fields[f.Name] = true
-			plain[f.Name] = plain[f.Name] && t.plainField(f.T) && f.T.String() == fieldType[f.Name]
-		}
-	}
-	transfers := t.transfers()
-	for _, m := range t.fieldReadMembers() {
-		if !plain[m.Name] && !transfers[m] {
-			return true
-		}
-	}
-	return false
-}
-
-// fieldType returns the declared type of the field name of the struct type st, and whether st declares
-// it.
-func (t *TypedGen) fieldType(st, name string) (types.Ty, bool) {
-	for _, f := range t.Info.Fields[st] {
-		if f.Name == name {
-			return f.T, true
-		}
-	}
-	return nil, false
-}
-
-// transfers returns the member accesses of actions and predicates that only carry the value of a field
-// into a field of the same type: x.F, where every value of x is of one struct type, written in a place
-// that holds a value of the declared type of F:
-//
-//   - the value of a field of that type in a struct constructor;
-//   - in such a place of a list type, an argument of concat (which appends the elements of its
-//     arguments), an argument of list, or the body of the function of map, for an element.
-//
-// Each place converts the value it holds to its type and nothing else reads it.
-func (t *TypedGen) transfers() map[*ast.FieldAccess]bool {
-	rec := t.G.Prog.Check.ValueRecord()
-	out := map[*ast.FieldAccess]bool{}
-	if rec == nil {
-		return out
-	}
-	var into func(x ast.ActionExpr, want types.Ty)
-	into = func(x ast.ActionExpr, want types.Ty) {
-		for {
-			g, ok := x.(*ast.ActionGroup)
-			if !ok {
-				break
-			}
-			x = g.Action
-		}
-		switch x := x.(type) {
-		case *ast.FieldAccess:
-			st, ok := oneStruct(rec, rec.ActionExprs[x.X])
-			if !ok {
-				return
-			}
-			if ft, ok := t.fieldType(st, x.Name); ok && ft.String() == want.String() {
-				out[x] = true
-			}
-		case *ast.Call:
-			l, ok := want.(types.ListTy)
-			if !ok {
-				return
-			}
-			switch x.Func {
-			case "concat":
-				for _, a := range x.Args {
-					into(a, want)
-				}
-			case "list":
-				for _, a := range x.Args {
-					into(a, l.Elem)
-				}
-			case "map":
-				if len(x.Args) == 2 {
-					if f, ok := x.Args[1].(*ast.Lambda); ok {
-						into(f.Body, l.Elem)
-					}
-				}
-			}
-		}
-	}
-	for _, actionExpr := range t.actionExprs() {
-		astinspect.WalkAction(actionExpr, func(y ast.ActionExpr) {
-			n, ok := y.(*ast.Constructor)
-			if !ok {
-				return
-			}
-			st, def := t.G.Prog.Check.StructType(n.Type)
-			if def == nil {
-				return
-			}
-			for _, fi := range n.Fields {
-				if ft, ok := t.fieldType(st, fi.Name); ok {
-					into(fi.Value, ft)
-				}
-			}
-		})
-	}
-	return out
-}
-
-// oneStruct returns the struct type of every value of type x, a rule's value standing for the value type
-// of the rule, and whether there is one.
-func oneStruct(rec *check.ValueRecord, x types.Ty) (string, bool) {
-	name := ""
-	seen := map[string]bool{}
-	var walk func(x types.Ty) bool
-	walk = func(x types.Ty) bool {
-		switch x := x.(type) {
-		case types.RuleTy:
-			if seen[x.Name] {
-				return true
-			}
-			seen[x.Name] = true
-			v, ok := rec.Rules[x.Name]
-			return ok && walk(v)
-		case types.JoinTy:
-			for _, a := range x.Alts {
-				if !walk(a) {
-					return false
-				}
-			}
-			return len(x.Alts) > 0
-		case types.NamedTy:
-			if x.Kind != 's' || name != "" && name != x.Name {
-				return false
-			}
-			name = x.Name
-			return true
-		}
-		return false
-	}
-	return name, walk(x) && name != ""
-}
-
-// fieldReads returns the names of the fields of the struct types that an action or a predicate reads: those
-// of a member access that is not a read of the range or the value of a node. A name that is also that of a
-// capture is in it too.
-func (t *TypedGen) fieldReads() map[string]bool {
-	reads := map[string]bool{}
-	for _, m := range t.fieldReadMembers() {
-		reads[m.Name] = true
-	}
-	return reads
-}
-
-// fieldReadMembers returns the member accesses of actions and predicates whose name is that of a field of
-// a struct type and that are not reads of the range or the value of a node.
-func (t *TypedGen) fieldReadMembers() []*ast.FieldAccess {
-	fields := map[string]bool{}
-	for _, name := range t.structs {
-		for _, f := range t.Info.Fields[name] {
-			fields[f.Name] = true
-		}
-	}
-	var out []*ast.FieldAccess
-	for _, x := range t.actionExprs() {
-		astinspect.WalkAction(x, func(y ast.ActionExpr) {
-			if m, ok := y.(*ast.FieldAccess); ok && fields[m.Name] && !t.nodeMember(m) {
-				out = append(out, m)
-			}
-		})
-	}
-	return out
-}
-
-// actionExprs returns the action expressions of the actions and predicates of the grammar.
-func (t *TypedGen) actionExprs() []ast.ActionExpr {
-	var actionExprs []ast.ActionExpr
-	var expr func(e ast.Expr)
-	expr = func(e ast.Expr) {
-		astinspect.WalkExpr(e, func(x ast.Expr) {
-			switch x := x.(type) {
-			case *ast.Predicate:
-				actionExprs = append(actionExprs, x.Action)
-			case *ast.InlineAction:
-				if x.Action != nil {
-					actionExprs = append(actionExprs, x.Action)
-				}
-			case *ast.OperatorsRule:
-				for _, o := range x.Operands {
-					expr(o.Expr)
-					if o.Action != nil {
-						actionExprs = append(actionExprs, o.Action)
-					}
-				}
-				for _, l := range x.Levels {
-					for _, op := range l.Operators {
-						expr(op.Expr)
-						if op.Action != nil {
-							actionExprs = append(actionExprs, op.Action)
-						}
-					}
-				}
-			}
-		})
-	}
-	for _, r := range t.G.Prog.RuleList {
-		expr(r.Def.Expr)
-		if r.Def.Action != nil {
-			actionExprs = append(actionExprs, r.Def.Action)
-		}
-	}
-	return actionExprs
-}
-
-// representable reports whether the typed library can build values of type x and read them back
-// from a field (back): every type of a value, but not a function.
-func (t *TypedGen) representable(x types.Ty) bool {
-	switch x := x.(type) {
-	case types.BasicTy:
-		switch x {
-		case types.TyInt, types.TyString, types.TyBool, types.TyNode, types.TyAny, types.TyErr, types.TyTop:
-			return true
-		}
-		return false
-	case types.NamedTy, types.RecordTy, common.Vrule:
-		return true
-	case types.TupleTy:
-		for _, e := range x.Elems {
-			if !t.representable(e) {
-				return false
-			}
-		}
-		return true
-	case types.NodeTy:
-		if x.Name != "" {
-			return t.representable(x.Underlying())
-		}
-		// The value of a node is its text, a tuple or a list.
-		switch v := x.Value.(type) {
-		case types.BasicTy:
-			return v == types.TyString || v == types.TyTop || v == types.TyAny
-		case types.TupleTy, types.ListTy:
-			return t.representable(v)
-		}
-		return false
-	case types.ListTy:
-		return t.representable(x.Elem)
-	case types.OptTy:
-		return t.representable(x.Elem)
-	case types.JoinTy:
-		for _, a := range x.Alts {
-			if !t.representable(a) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
-}
-
 // valueMethods writes the methods that make the struct types values of the typed
 // library (tval).
 func (t *TypedGen) valueMethods(b *strings.Builder) {
@@ -1504,7 +1187,7 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 		fmt.Fprintf(b, "func (v *%[1]s) TFresh() bool { return false }\nfunc (v *%[1]s) TSetFresh(bool) {}\n", g)
 		fmt.Fprintf(b, "func (v *%s) TField(name string) (any, bool) {\n\tswitch name {\n", g)
 		for _, f := range t.Info.Fields[name] {
-			if t.representable(f.T) {
+			if t.eligible.Representable(f.T) {
 				fmt.Fprintf(b, "\tcase %q:\n%s\t\treturn %s, true\n", f.Name, t.unsetField(f.Name, f.T), t.readField(f.Name, f.T, "v"))
 			} else {
 				fmt.Fprintf(b, "\tcase %q:\n\t\treturn nil, true\n", f.Name)
@@ -1526,7 +1209,7 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 		}
 		fmt.Fprintf(b, "func (v *%s) TZeroField(c *"+libAlias+".TActCtx, name string) (any, bool) {\n\tswitch name {\n", g)
 		for _, f := range t.Info.Fields[name] {
-			if !t.representable(f.T) {
+			if !t.eligible.Representable(f.T) {
 				continue
 			}
 			switch t.zeroKind(f.T) {
@@ -1580,7 +1263,7 @@ func (t *TypedGen) backNodeTypes(b *strings.Builder) {
 	seen := map[string]bool{"*TNode[string]": true, "*TNode[any]": true}
 	for _, name := range t.aliases {
 		for _, m := range t.joinOf(name).Alts {
-			if n, ok := m.(types.NodeTy); ok && n.Name == "" && !seen[t.goType(n)] && t.representable(n) {
+			if n, ok := m.(types.NodeTy); ok && n.Name == "" && !seen[t.goType(n)] && t.eligible.Representable(n) {
 				seen[t.goType(n)] = true
 				fmt.Fprintf(&cases, "\t\tcase %s:\n\t\t\treturn %s\n", t.goType(n), t.back(n, "x"))
 			}

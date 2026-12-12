@@ -32,11 +32,11 @@ pipeline program -> []output {
                 func funcs@action {
                   slot action-target-passes {
                     field-compare
-                    go-struct-call!
+                    struct-call!
                     go-list-fields
                   }
                 }
-                go-in-place!
+                in-place!
                 func funcs@action {
                   action-finish!
                 }

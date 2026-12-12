@@ -30,3 +30,13 @@ func TableOf(m *core.Module, c plandata.TableConfig) *plandata.TableIR {
 		Document: c.Document, Resume: c.Resume, Traced: c.Traced, Suspend: c.Suspend, Deep: c.Deep}
 	return &plandata.TableIR{M: m, Values: c.Values, Opts: opts}
 }
+
+// TypedTableOf returns the typed table whose Core IR m the Core passes made of the build of the Node
+// table of its program (TableBuild with c.Values), with the lowering options that c selects: the
+// options of the typed runtime, whose functions hold the text of their slots as ranges
+// (lowerdata.Options.TextRanges). Every backend with typed output builds its typed table so.
+func TypedTableOf(m *core.Module, c plandata.TableConfig) *plandata.TableIR {
+	opts := lowerdata.Options{Logical: c.Logical, Guards: c.Guards, Recovers: flowlower.Recovers(m), Inserts: c.Inserts && flowlower.Inserts(m), Observe: c.Observe,
+		Document: c.Document, Resume: c.Resume, Traced: c.Traced, Suspend: c.Suspend, Deep: c.Deep, TextRanges: true}
+	return &plandata.TableIR{M: m, Values: true, Opts: opts}
+}

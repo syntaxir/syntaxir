@@ -6,8 +6,8 @@ import (
 	"sync"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
-	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"
 	"syntaxir.dev/sxir/internal/driver"
 	"syntaxir.dev/sxir/internal/driver/generate"
@@ -131,7 +131,7 @@ func GenerateTSStream(g *ast.Grammar, opts common.GenOptions) ([]common.Generate
 // ConvertIf returns the optimizations to turn off (common.GenOptions.NoOpt) for a typed Go parser whose
 // entry points convert their Node results instead of building their typed values directly, if convert
 // holds: the setting typed-direct-rules.
-func ConvertIf(convert bool) []string { return NoOptIf(convert, gobackend.TypedDirectRules) }
+func ConvertIf(convert bool) []string { return NoOptIf(convert, codegen.TypedDirectRules) }
 
 // ConvertRoute is the reference route of the differential tests of the typed Go parsers: the parser
 // whose entry points convert their Node results (ConvertIf).

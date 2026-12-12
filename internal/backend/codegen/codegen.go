@@ -58,6 +58,28 @@ func init() {
 	)
 }
 
+// TypedDirectRules is the parameter of the decision of a parser with typed output, which the split of
+// its tables declares: on, the typed entry points of a rule whose every value has a typed form of its
+// own build the values directly while parsing; off, they convert the Node result of the rule. Each such
+// rule is one site, a TypedEntry.
+const TypedDirectRules = "typed-direct-rules"
+
+// TypedEntry is a site of TypedDirectRules: the name of a typed rule that a typed entry point enters,
+// which names the site in the label of the decision.
+type TypedEntry string
+
+// SiteLabel names the site by its rule.
+func (e TypedEntry) SiteLabel() string { return string(e) }
+
+func init() {
+	pass.Register(
+		pass.Flag{Name: TypedDirectRules, Kind: pass.KindBackend, Default: 1, Doc: "build the typed values of an entry point's rule directly while parsing, for a rule whose every value has a Go type of its own (typed Go)",
+			Tradeoff:  "A typed table beside the Node rules against a Node tree and a conversion walk of it: far fewer allocations, more memory retained by the values; a typed-only parser is smaller with it",
+			Mechanism: "A060", Record: 160, Backends: pass.On(pass.BackendTypedGo),
+			Witnesses: []string{"guards"}},
+	)
+}
+
 // Params are the parameters that the printing steps of both backends declare: those above.
 var Params = []string{MethodSharing, LiteralSharing, UsedFeatures}
 

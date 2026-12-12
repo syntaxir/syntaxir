@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
-	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -295,7 +295,7 @@ var chargeSettings = []struct {
 	noOpt, typedNoOpt []string
 }{
 	{"default", "default", nil, nil},
-	{"optimizations off", "optimizations off except typed-direct-rules", allOptimizationsOff(), allOptimizationsOff(gobackend.TypedDirectRules)},
+	{"optimizations off", "optimizations off except typed-direct-rules", allOptimizationsOff(), allOptimizationsOff(codegen.TypedDirectRules)},
 }
 
 // generatedGoCharges generates a Go parser for each case, with the optimizations noOpt off, and

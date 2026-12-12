@@ -210,7 +210,7 @@ func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) 
 	}
 	for _, name := range t.aliases {
 		u := t.joinOf(name)
-		if !t.representable(u) {
+		if !t.eligible.Representable(u) {
 			continue
 		}
 		fmt.Fprintf(&methods, "func (c *%s) %s(v %s) %s {\n switch v := v.(type) {\n case *Error: return c.toError(v)\n", recv, convName(name), t.ref(name), t.ref(name))

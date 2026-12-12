@@ -9,7 +9,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/libsrc"
-	gopass "syntaxir.dev/sxir/internal/backend/codegen/golang/pass"
 	tslib "syntaxir.dev/sxir/internal/backend/codegen/typescript/lib"
 	"syntaxir.dev/sxir/internal/driver"
 	"syntaxir.dev/sxir/internal/driver/result"
@@ -41,7 +40,7 @@ func TestActionSegmentDumps(t *testing.T) {
 		t.Fatal(err)
 	}
 	var dump strings.Builder
-	debug := common.Debug{PrintAfter: []string{actionlower.PassLower, actionpass.PassTextDispatch, gopass.PassStructCall, actionpass.PassFinish}, Output: &dump}
+	debug := common.Debug{PrintAfter: []string{actionlower.PassLower, actionpass.PassTextDispatch, actionpass.PassStructCall, actionpass.PassFinish}, Output: &dump}
 	if _, err := driver.Compile(context.Background(), p, driver.Options{Settings: flags, Debug: debug}, driver.Target{Backend: result.Go, Gen: common.GenOptions{Module: "example.com/p", Lib: common.LibImport, LibGo: libsrc.FS, Types: true}}); err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +49,7 @@ func TestActionSegmentDumps(t *testing.T) {
 		"-- after actionlower [typed] --\nfunc site0(",
 		"-- after text-dispatch [typed/site0] --\nfunc site0(",
 		"action.textIn(",
-		"-- after go-struct-call [typed/site1] --\nfunc site1(",
+		"-- after struct-call [typed/site1] --\nfunc site1(",
 		"action.new1([R]",
 		"-- after action-finish [typed/site1_result] --\nfunc site1_result(",
 	} {

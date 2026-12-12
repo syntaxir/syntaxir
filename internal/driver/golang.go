@@ -40,17 +40,17 @@ import (
 
 // goTables is the split go-tables. It splits the program for the Go target of the scope it runs
 // in (codegen.TargetFeature), whose parser it decides: the typed entry points of a rule build its
-// values directly where gobackend.TypedDirectRules is on and its decision at the rule applies.
+// values directly where codegen.TypedDirectRules is on and its decision at the rule applies.
 var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.CoresIR, &pipe.Split[*Program, common.TableSource, *core.Module, *plandata.Cores]{
 	Name: "go-tables", Labels: gobackend.TableLabels, Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-	Params: []string{gobackend.TypedDirectRules}, Patterns: []string{gobackend.TypedDirectRules},
+	Params: []string{codegen.TypedDirectRules}, Patterns: []string{codegen.TypedDirectRules},
 	Parts: func(x pipe.SplitCtx, _ *Program) ([]common.TableSource, []string, error) {
 		t, err := goTarget(x)
 		if err != nil {
 			return nil, nil, err
 		}
 		d, err := t.Decide(func(r *common.Rule) bool {
-			return x.Value(gobackend.TypedDirectRules) != 0 && x.Allow(gobackend.TypedDirectRules, gobackend.TypedEntry(r.Name))
+			return x.Value(codegen.TypedDirectRules) != 0 && x.Allow(codegen.TypedDirectRules, codegen.TypedEntry(r.Name))
 		})
 		if err != nil {
 			return nil, nil, err

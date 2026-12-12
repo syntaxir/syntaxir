@@ -32,8 +32,8 @@ import (
 // action-tables splits the input of the planning into the distinct tables of its units, labeled as
 // the first unit of each, and joins them with the Action module of each (plandata.TableIR.Actions).
 // actionlower lowers the action expressions of a table once, into its Action module; action-config
-// says whether the table builds the values of the typed runtime (gopass.TypedFeature), which the Go
-// passes read. action-finish ends each function of a site. A closure target runs the segment on its one
+// says whether the table builds the values of the typed runtime (actionpass.TypedFeature), which the
+// typed steps and the Go passes read. action-finish ends each function of a site. A closure target runs the segment on its one
 // table (closureActions).
 
 // The slots of the Action segment: the Action passes that a target runs on the function of each site,
@@ -44,10 +44,10 @@ var (
 )
 
 // actionConfig derives the features of a table that the Action passes read from its unit: whether its
-// actions build the values of the typed runtime, which only the typed table of a Go parser does: every
-// other table builds those of the Node runtime (lowerdata.Options.Node) or none.
+// actions build the values of the typed runtime, which only the typed tables do: every other table
+// builds those of the Node runtime (lowerdata.Options.Node) or none.
 var actionConfig = pipe.RegisterDerive(plandata.TableCoreIR, &pipe.Derive[*plandata.TableIR, bool]{
-	Name: "action-config", Key: gopass.TypedFeature,
+	Name: "action-config", Key: actionpass.TypedFeature,
 	Of: func(t *plandata.TableIR) bool { return !t.Opts.Node },
 })
 
@@ -73,8 +73,8 @@ type actionTarget struct {
 var (
 	goActions = actionTarget{
 		passes:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch},
-		target:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.FieldCompare, gopass.StructCall, gopass.ListFields},
-		steps:   []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.InPlace},
+		target:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.FieldCompare, actionpass.StructCall, gopass.ListFields},
+		steps:   []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.InPlace},
 		logical: true,
 	}
 	tsActions = actionTarget{passes: []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch}}
