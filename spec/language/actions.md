@@ -603,6 +603,9 @@ members are not readable from an action.
 A list or tuple that an action reads from a field of a struct is the value that
 the field holds, with the range it had where it was made: a struct that an action
 makes of it covers that range, not the range of the rule that reads it.
+The zero value that a read of a field that was not set gives is made where it is
+read: a struct has the build range there, and a list or a tuple the range of one
+made there with no element.
 
 A list or tuple made by `list`, `map`, `filter`, `concat`, `[]T{...}` or a tuple
 literal has the range that covers the ranges that its elements add. A node, list,

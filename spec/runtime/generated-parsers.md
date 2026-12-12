@@ -261,8 +261,11 @@ The mapping of types is:
   error. A parse failure returns the zero value
   of the selected type. `ParseRule` continues to return `Node`.
 - A generator MAY build typed values directly instead of converting the tree
-  that `Parse` returns when every value has a Go type of its own; the result is the
+  that `Parse` returns, for a start rule where it can give every read of a struct
+  field in an action or a predicate the value that the field holds; the result is the
   same either way.
+- Which parts of a result share storage is not specified, except as
+  [Incremental Documents](#incremental-documents) states; typed values are compared part by part.
 
 ### Values Without Spans
 

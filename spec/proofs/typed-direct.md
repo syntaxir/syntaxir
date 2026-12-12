@@ -32,8 +32,11 @@ and its Lemmas 2 to 4, and writes $\mathrm{conv}_T(v)$ for the conversion of a
 value $v$ by a type $T$ that they define. It cites these rules besides.
 
 - **(S1) The permission.** A generator MAY build typed values directly instead
-  of converting the tree that `Parse` returns, and the result is the same
-  either way ([Typed Values](../runtime/generated-parsers.md#typed-values)).
+  of converting the tree that `Parse` returns, for a start rule where it can
+  give every read of a struct field in an action or a predicate the value that
+  the field holds, and the result is the same either way. Which parts of a
+  result share storage is not specified, and typed values are compared part by
+  part ([Typed Values](../runtime/generated-parsers.md#typed-values)).
   `ParseValue` returns the errors of `Parse`; a parse failure returns the zero
   value of the type, and an interrupted entry point its zero result
   ([Generated Go API](../runtime/generated-parsers.md#generated-go-api)).
@@ -46,7 +49,10 @@ value $v$ by a type $T$ that they define. It cites these rules besides.
   struct element adds its own range, a scalar element the build range where
   the list or tuple is made, `nil` none; with no range added it has the empty
   range at the start of the build range. A list or tuple that an action reads
-  from a field of a struct has the range it had where it was made. The build
+  from a field of a struct has the range it had where it was made. The zero
+  value that a read of a field that was not set gives is made where it is
+  read: a struct has the build range there, and a list or a tuple the range of
+  one made there with no element. The build
   range is the range of the rule body, and in the body of a `map` or `filter`
   function the range of the element when the element has one
   ([Value and Range Details](../language/actions.md#value-and-range-details)).
@@ -201,8 +207,9 @@ range of a node, those of string nodes.
 
 Two Go values are **the same typed value** when they have one Go type and are
 equal part by part: the same scalars, texts and ranges, `nil` in the same
-places, and slices of the same lengths with the same elements. The proof does
-not compare which parts of a result are one pointer.
+places, and slices of the same lengths with the same elements. Which parts of
+a result are one pointer is not specified (S1), and the proof does not compare
+it.
 
 ## Lemma 1 (Publication Is Conversion)
 
@@ -262,7 +269,7 @@ $g.F = \mathrm{conv}_T(v.F)$ and $v.F : T$, since $v$ is well formed.
   not set. By the relation the field's typed struct represents $v.F$. A field
   that is not set is `nil`, and $\mathrm{back}$ gives the typed struct of the
   struct with no field set, which is the zero value; it is made where it is
-  read, so it has the range that the read gives the zero value.
+  read, so it has the build range there, as (S2) gives the zero value.
 - A list: a set field holds the slice of the conversions of the elements,
   empty and not `nil` for the empty list (R1), and $\mathrm{back}$ gives the
   list value of $\mathrm{back}$ of the elements, which represent the elements
@@ -533,8 +540,9 @@ Lemma 4 of that proof says.
   [conformance tests](../runtime/generated-parsers.md#conformance), which
   compare the direct route with the conversion of the tree and with the values
   of the engine, and require that mutants of the route fail.
-- **Pointers.** The proof compares typed values part by part. Which parts of a
-  result are one Go pointer is not compared.
+- **Pointers.** The proof compares typed values part by part, as the
+  specification does (S1). Which parts of a result are one Go pointer is not
+  compared.
 - **Streams.** `ParseStreamValue` and `IterateValue` publish each element by
   the type of the element as (D6) publishes the value of a rule, so Lemmas 1
   to 5 apply to an element; that a stream delivers the elements of the batch
