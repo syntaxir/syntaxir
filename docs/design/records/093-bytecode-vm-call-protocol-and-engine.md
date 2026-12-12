@@ -134,23 +134,46 @@ rules it calls.
 2. For a first-call memoized rule, it polls the units, charges the memo key and tests the rule's seen bit at the
    position. A call that is not the first at the position goes on through the generic memo protocol.
 3. It saves its save set and enters the depth for a rule on a cycle, against the same limit as `Enter`.
-4. It pushes a frame and runs the callee's body in the same loop.
+4. It pushes a frame and runs the callee's body.
 
 When the body returns, the VM pops the frame. On success it builds the value as the rule's finish does. A value-free
 rule outside a stream's top call builds nothing; any other rule calls the parser's finish. On failure it restores the
 start position and the saved states. A committed call anchors the callee's start and runs the callee in a committed
 frame, as today.
 
-The frame stack is a slice that the VM machine keeps and reuses across calls and parses. Each entry holds the
-suspended caller: its run of the Flow body and its register files, which S1 keeps as today, plus the call record. The
-24-byte frame of the target (call instruction, register window base, start position, saved farthest failure) comes
-with the word registers of S4. The stack is counted by its capacity toward the `Memory` limit, as the iterative
-model's frames and register files are.
+**One stack.** The VM has one stack of frames: the stack of the iterative driver. The VM machine holds it, and both
+drivers share it by reference. A frame call pushes the iterative driver's frame of a Flow body, extended with the save
+set, onto that stack. Each run of the iterative loop starts at the stack's current top and ends when its bottom frame
+returns, so runs nest on the one stack.
 
-**Depth and record 094.** A frame call enters and leaves the depth where `InvokePlain` does, so the nesting limit
-trips at the same call. Calls that run as frames no longer nest on the host stack. A generic call still recurses on
-the host, and record 094's handover to the iterative driver past its threshold applies to those calls. Record 094's
-frame accounting of the recursive VM counts the frames of this stack.
+In the recursive driver, a frame call starts such a run. Everything that the callee's body calls as a frame then runs
+in that run. A generic call still recurses on the host, through the protocol of package `state`, and its body may start
+a run of its own on top of the same stack. In the iterative driver, a frame call is one more frame of the run in
+progress. Its generic calls are the iterative driver's call frames, as today.
+
+[Record 094](094-explicit-frames-for-nested-rule-calls.md) maps onto this stack:
+
+- Its frames for the calls of cycle rules and the levels of Operators Rules, past its threshold, are frames of the same
+  stack.
+- Its handover from the recursive driver to the iterative driver on shared machine state is the start of a run. S1
+  makes the iterative driver's state the VM machine's state, shared by reference, which that handover needs.
+- The `Memory` count stays the iterative driver's formula: each frame that the pool allocates adds its size and two
+  slots of the stack, and a frame taken again from the pool adds nothing. S1 frames are counted by that formula, so
+  the VM has one count.
+- Depth is entered and left by the frames where `InvokePlain` enters and leaves it, which is where record 094's frames
+  count it. The nesting limit trips at the same call, and the VM has one depth.
+
+Calls that run as frames no longer nest on the host stack; generic calls below record 094's threshold still do.
+
+**Frame layout.** In S1 a frame is the iterative driver's frame of a Flow body: the suspended run, the marks of its
+register files and the save set. S1 keeps today's register banks, because every operation reads its registers
+through them. S4 replaces the banks with word windows, and the frame then becomes a 24-byte record: the call
+instruction, the register window base, the start position and the caller's farthest failure.
+
+**The position and the units.** In S1 they stay fields of the parser, because every operation of today's instruction
+set reads the position and charges units through the parser's primitives. Making them loop locals in S1 would mean
+writing them back before and reading them after nearly every operation. S4 rewrites the operations to take them as
+operands, and moves the position, the units and the farthest failure into loop locals then.
 
 ### S2: Flow Passes Shared by Every Backend
 
@@ -227,6 +250,8 @@ Units are the exact Cost of the specification on every backend and optimization.
   recovers, the depth of a rule on a cycle) and a frame call that leaves out the memo key charge.
 - Deep nesting: the nesting limit trips at the same input on the frame path as on the generic path. A plain recursive
   rule nested past the host's former stack bound parses without host recursion.
+- A deterministic test pins the `Memory` count of recursive-VM parses with frame calls on corpus grammars, and checks
+  that a run nested on top of another run counts the stack once.
 - Instruction and dispatch counts per byte on the board workloads are reported against the base for each stage. They
   are deterministic and need no timing window. Timing claims wait for a window.
 
@@ -244,14 +269,20 @@ Units are the exact Cost of the specification on every backend and optimization.
 - **Unit counting.** Units stay counted; the counter is dropped only with a proof that the default limit is
   discharged.
 - **Run-site walks.** The walk of hot run sites is kept on every engine.
+- **Where the position and the units live.** They move to loop locals in S4, with the rewrite of the operations, for
+  the reason given under S1.
+- **`Memory` of the frame stack.** The frame stack counts toward `Memory` by its capacity, as the working stacks of
+  capture frames do.
+
+## Consequences
+
+- A parse on the recursive VM reports a higher `Memory` count than before S1. The frames and stack slots of its frame
+  calls are now counted, where the host stack of the same nesting was not. The count is deterministic, and a test pins
+  it on the corpus grammars. The specification states no number for it.
+- The recursive VM no longer needs the host stack for nesting through frame calls. A plain recursive rule nests up to
+  the nesting limit without host recursion.
 
 ## Limitations and Open Questions
 
-- **The position and the units in S1.** Today every operation reads the position and charges units through the
-  parser's primitives. S1 therefore keeps them as parser fields. They move to loop locals with S4's rewrite of the
-  operations. The proposal is to do the move in S4, not S1.
-- **`Memory` on the recursive VM.** The frame stack is counted by capacity. A parse that ran deep on the host stack
-  before now counts the stack it keeps on the heap. Its `Memory` count grows, as the iterative model's count already
-  does.
 - The prototypes ran only the JSON grammar. Operators Rules and left recursion stay on the generic path in S1, and
   their cost under S4 is not measured.
