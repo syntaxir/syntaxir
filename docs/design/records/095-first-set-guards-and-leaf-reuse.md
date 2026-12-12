@@ -356,7 +356,7 @@ Each backend takes the guard where it takes today's:
   of the list of rules. The recursive and iterative VMs lower both with their existing instructions (a set class is
   a class) and take every summary, the constant ones and those of `SkipFail` alike, as wide as the other backends.
   A call that a VM makes takes storage of the machine that the memory count holds: the iterative VM a call frame
-  from its frame pool (`framePool`), which charges `MemKept` when the pool has none to give, and the recursive VM
+  from its frame pool, which charges `MemKept` when the pool has none to give, and the recursive VM
   the registers of the callee's body from its register banks, which grow by chunks. The VM's skip replays these
   requests for every call on the fixed path, in its nesting order (a frame taken at the call's entry and returned
   at its end, the registers taken and dropped likewise), for the constant skip as for `SkipFail`, whose walk calls
