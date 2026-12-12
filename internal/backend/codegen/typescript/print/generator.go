@@ -865,7 +865,7 @@ func tsIntList(xs []int) string {
 }
 
 // document writes the Document of the start rule: createDocument and, with types, the Document's
-// parseValue, which converts the Node result as parseValue does.
+// parseValue, which returns the lazy typed value of the Node result (tsTypedLazyLib).
 func (g *Generator) document(out *strings.Builder, start *common.Rule, types bool) {
 	fmt.Fprintf(out, `/**
  * Document is an incremental Document of the start rule %[1]s: a text that edit changes, and parse,
@@ -875,9 +875,12 @@ func (g *Generator) document(out *strings.Builder, start *common.Rule, types boo
 export class Document extends DocumentBase {
 `, start.Name)
 	if types {
-		fmt.Fprintf(out, `  /** parseValue parses the current text and converts its completed Node result, as parseValue does. */
+		fmt.Fprintf(out, `  /**
+   * parseValue parses the current text and returns the typed value of its Node result, which equals
+   * what parseValue returns: its properties convert the values they hold when they are first read.
+   */
   parseValue(options?: %[1]s): Types.TypedParseResult<%[2]s> {
-    return this.parseWith<Types.TypedParseResult<%[2]s>>(options, (r, control) => astResult<%[2]s>(r, %[3]d, control), error => ({ value: null, error }));
+    return this.parseWith<Types.TypedParseResult<%[2]s>>(options, r => lazyResult<%[2]s>(r, %[3]d), error => ({ value: null, error }));
   }
 `, g.optionsType, g.startType, g.startRepr)
 	}

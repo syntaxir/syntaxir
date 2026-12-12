@@ -425,8 +425,19 @@ and, with `-types`, `parseValue(options?)`.
   returns `{ evaluated, reused, memoHits, resumedElements }`, the rule evaluations,
   the reused results, and among them the memo hits and the resumed elements of
   repetitions of the last parse, which equal the Go `Stats` after `Parse` of the same
-  grammar, text and edits, and after `ParseValue`; `parseValue` converts the result of
-  such a parse.
+  grammar, text and edits, and after `ParseValue`. `parseValue` is such a parse followed
+  by the typed value of its result, with the units and the statistics of `parse`.
+- The typed value that the Document's `parseValue` returns is equal to what `parseValue`
+  of the text returns, with the same keys in the same order and the same sharing of
+  objects, but it is lazy: a property of an object that holds a value other than an
+  `int`, a `string`, a `bool` or null is an own accessor until it is first read. The first
+  read converts that value, and the property becomes the data property that `parseValue`
+  gives, which an assignment also makes. An array is made, with its elements, when the
+  property that holds it is read. Reading counts no units and observes no limit, and a
+  value keeps reading the result of its own parse after later parses.
+  `Object.getOwnPropertyDescriptor` shows the accessor before the first read; `JSON`,
+  `Object.keys`, spread, `structuredClone` and deep equality see the values of
+  `parseValue`.
 - A returned tree can share nodes with the results of later parses, so mutating it
   can change what they contain. A reused result whose position an edit moved is
   returned in copies, which leave earlier trees unchanged.

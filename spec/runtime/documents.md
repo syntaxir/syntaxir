@@ -789,8 +789,8 @@ Generated TypeScript parsers provide an opt-in `Document` with `createDocument`,
 `text` and `bytes` return the current text as `doc.Text()` defines it, in
 `CodePoints` with each invalid UTF-8 byte replaced with U+FFFD. It
 reuses the memoized results of earlier parses and resumes runs as the generated Go
-`Parse` does, in `parse` and in `parseValue`, which converts the result of such a
-parse, and its `stats` counts both. See
+`Parse` does, in `parse` and in `parseValue`, whose typed value reads the result of such
+a parse lazily, and its `stats` counts both. See
 [Generated Parsers](generated-parsers.md#incremental-documents).
 
 ## Conformance

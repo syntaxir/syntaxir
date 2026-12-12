@@ -94,7 +94,9 @@ the current text as UTF-8: the exact bytes in `Bytes`, invalid bytes included, a
 from a trace callback of a parse returns an error. Like the Go `Document`, it keeps the memoized results that
 the edits leave valid and the runs of long repetitions, and reuses them in the next `parse` and `parseValue`;
 `stats()` returns `{ evaluated, reused, memoHits, resumedElements }` for the last parse, the same counts as
-Go's `Stats` after `Parse` or `ParseValue`. With
+Go's `Stats` after `Parse` or `ParseValue`. The Document's `parseValue` does not convert the whole result after
+each parse: it returns objects equal to those of `parseValue`, whose properties that hold objects or arrays convert
+them when they are first read, so a parse after a small edit costs what `parse` costs. With
 `-observability`, `parse` takes the `trace` and `profile` options of `parse`: a reused result is reported as a
 memo hit, so a profile's evaluations and memo hits are the `evaluated` and `memoHits` of `stats()`. A returned tree can share nodes with later results, so do not
 mutate a tree while the Document is in use.

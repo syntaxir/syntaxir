@@ -675,4 +675,6 @@ in strict TypeScript builds.
   [above](#deep-nesting-and-the-javascript-stack)).
 - **Typed conversion costs.** With `-types`, `parseValue` builds the Node result and then converts it. Both graphs can
   remain live during conversion, and per-call caching adds bookkeeping. Shared fold/LR subgraphs stay shared; ordinary
-  tree workloads still pay conversion allocation and lookup costs. This API does not imply a parsing speedup.
+  tree workloads still pay conversion allocation and lookup costs. This API does not imply a parsing speedup. The
+  `parseValue` of a `Document` converts lazily instead: a property that holds an object or an array is converted
+  when it is first read, so its cost follows what the program reads, not the size of the document.
