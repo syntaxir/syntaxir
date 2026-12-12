@@ -5292,7 +5292,7 @@ L40:
 	}
 	x41 = p.MakeErrorLogical(x4, x5)
 	p.PushRecovered(x41)
-	v8 = p.NewTError(x2.Pos, p.Pos, x41.Error())
+	v8 = p.NewErrorValue(x2.Pos, x41)
 	goto L7
 L34:
 	p.Reset(x2)
@@ -7757,4 +7757,4 @@ fail:
 
 const _ = types.SXIRSchema_e938708adf359396
 
-const _ = rt.Protocol56
+const _ = rt.Protocol59

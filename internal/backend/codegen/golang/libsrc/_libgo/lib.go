@@ -1082,10 +1082,13 @@ type Parser struct {
 	Env      *Env
 	envDepth int // the depth of Env (grammar.envDepth)
 	// envs are the chunks of the environment nodes that the rebinds of the parse copy (envChunks).
-	envs  envChunks
-	Frame *CaptureFrame
-	Trail []undo
-	Cut   bool
+	envs envChunks
+	// synErrs are the chunks of the syntax errors of a batch parse (errChunks). They are never reused:
+	// the errors and the values made from them belong to the parse's results.
+	synErrs errChunks
+	Frame   *CaptureFrame
+	Trail   []undo
+	Cut     bool
 	// cutFailed reports that a candidate of the last longest failed after a cut. It sits next to
 	// Cut, in the padding after it.
 	cutFailed bool
@@ -3023,19 +3026,8 @@ type fatal struct{ err error }
 // MakeError returns the syntax error at the offset pos with the expectations expected, at its position,
 // line and column.
 func (p *Parser) MakeError(pos int, expected []ExpID) *sxirvalue.SyntaxError {
-	e := &sxirvalue.SyntaxError{}
-	for _, x := range expected {
-		if x == ExpFar {
-			continue
-		}
-		if x&MsgBit != 0 {
-			e.Messages = append(e.Messages, p.g.Descs[x&^MsgBit])
-		} else {
-			e.Expected = append(e.Expected, p.g.Descs[x])
-		}
-	}
+	e := p.newSyntaxError(expected)
 	sortExpectedEntries(e.Expected)
-	p.chargeError(e)
 	if p.Stream != nil {
 		e.Pos = p.position(pos)
 		e.Line, e.Col = p.streamLineCol(pos)
@@ -3739,7 +3731,7 @@ func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*valueimpl.Node, bool
 //
 // NewErrorNode is for generated parsers; not a stable API.
 func (p *Parser) NewErrorNode(start int, e *sxirvalue.SyntaxError) *valueimpl.Node {
-	return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, p.At(start), p.At(p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: e.Error()}}))
+	return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, p.At(start), p.At(p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: p.errorText(e)}}))
 }
 
 // --- Actions and predicates ---

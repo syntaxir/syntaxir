@@ -236,36 +236,6 @@ type TMissing struct {
 	fresh bool
 }
 
-// NewTMissing returns a fresh missing value of the insertion of the literal expected at the position
-// start, whose syntax error has the message.
-//
-// NewTMissing is for generated parsers; not a stable API.
-func NewTMissing(start int, expected, message string) *TMissing {
-	return &TMissing{TMissingValue{Span: sxirinput.Span{Start: start, End: start}, Expected: expected, Message: message}, true}
-}
-
-// NewTMissing is the function NewTMissing at the offset start of the parse.
-//
-// NewTMissing is for generated parsers; not a stable API.
-func (p *TParser) NewTMissing(start int, expected, message string) *TMissing {
-	return NewTMissing(p.position(start), expected, message)
-}
-
-// NewTError returns a fresh error value for the input range [start, end) of positions that recovery
-// skipped.
-//
-// NewTError is for generated parsers; not a stable API.
-func NewTError(start, end int, message string) *TError {
-	return &TError{TErrorValue{Span: sxirinput.Span{Start: start, End: end}, Message: message}, true}
-}
-
-// NewTError is the function NewTError over the offsets [start, end) of the parse.
-//
-// NewTError is for generated parsers; not a stable API.
-func (p *TParser) NewTError(start, end int, message string) *TError {
-	return NewTError(p.position(start), p.position(end), message)
-}
-
 // TPub returns the public form of a value: *TNode[string] and the types package's *Error and *Missing for TMatch,
 // TError and TMissing, a
 // *TNode[any] for a tuple or list node and a []any for a tuple or list value, with the public
@@ -2265,7 +2235,7 @@ func (p *TParser) RecoverAttr(m, skip tmatcher, build bool) (any, bool) {
 	if !build {
 		return nil, true
 	}
-	return &TError{TErrorValue{Span: sxirinput.Span{Start: p.position(m0.Pos), End: p.position(p.Pos)}, Message: e.Error()}, true}, true
+	return p.NewErrorValue(m0.Pos, e), true
 }
 
 // --- Actions and predicates ---

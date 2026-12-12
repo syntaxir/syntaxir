@@ -99,7 +99,7 @@ func typedCastValue(v conform.CastValue) any {
 	case "rep":
 		return &TSeq{Typ: "list", Span: sxirinput.Span{Start: 2, End: 5}, Kids: []any{text(), text()}}
 	case "err":
-		return NewTError(2, 4, "x")
+		return &TError{TErrorValue{Span: sxirinput.Span{Start: 2, End: 4}, Message: "x"}, true}
 	case "struct":
 		return &memberStruct{name: v.Name}
 	case "list":
