@@ -13,14 +13,15 @@ import (
 // expectations and parses that do not: an isolation starts with no failure (-1) and gives -1 back when
 // nothing failed in it, a failure at or past the position moves it, one before it changes nothing, a
 // lookahead silences the record, a failure inside an isolation in a lookahead only moves the
-// isolation's position, and a merge past the position moves it even with no expectation. The
-// position is the same in both kinds of parse; only a recording parse keeps entries.
+// isolation's position, a merge past the position moves it even with no expectation, and a failure
+// past the position drops the entries at the old one. The position is the same in both kinds of parse;
+// only a recording parse keeps entries.
 func TestInlineFarthestRecord(t *testing.T) {
 	t.Parallel()
 	const a, b = state.ExpID(3), state.ExpID(4)
 	for _, recording := range []bool{false, true} {
 		keeps := recording || !state.InlineFarthest
-		p := diagnosticParser(runtime.Limits{Compute: 100})
+		p := farthestParser()
 		p.Expectations = recording
 		entries := func(want ...state.ExpID) []state.ExpID {
 			if !keeps {
@@ -72,14 +73,22 @@ func TestInlineFarthestRecord(t *testing.T) {
 		check("a merge of no expectation past the farthest position", 6, nil)
 		p.MergeExpected(6, []state.ExpID{b})
 		check("a merge at the farthest position", 6, entries(b))
+		p.Expect(8, a)
+		check("a failure past the farthest position", 8, entries(a))
 	}
+}
+
+// farthestParser is a parser that records expectations under a compute limit of 100. It builds in
+// every build of the budget controls, the reference build included.
+func farthestParser() *state.Parser {
+	return &state.Parser{Expectations: true, Input: state.Input{Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 100})}}
 }
 
 // TestMakeErrorWithoutExpectations checks that the error of a parse that does not record expectations
 // lists none, also in the reference build of InlineFarthest, whose records hold them.
 func TestMakeErrorWithoutExpectations(t *testing.T) {
 	t.Parallel()
-	p := diagnosticParser(runtime.Limits{Compute: 100})
+	p := farthestParser()
 	p.Descs = []string{"a", "b", "c", "d", "e"}
 	p.Expectations = false
 	if e := p.MakeError(0, []state.ExpID{3, 4 | state.MsgBit}); len(e.Expected) != 0 || len(e.Messages) != 0 {

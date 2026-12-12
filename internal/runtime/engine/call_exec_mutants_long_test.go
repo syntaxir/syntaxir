@@ -65,7 +65,10 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 // filter only spares the scan of the record: an expectation that scans it whatever the filter says, or
 // a filter kept past the farthest failure, records what the filter would, and since neither the scan,
 // a merge nor the comparison with the set kept last is an event of the compute units
-// (spec/runtime/parsing.md#compute-units), those edits change no result and no count either.
+// (spec/runtime/parsing.md#compute-units), those edits change no result and no count either. A merge in
+// a parse that does not record expectations that skips its guard and runs the record path is left out
+// for the same reason: that path moves the position as the guard does, and each expectation it hands
+// on meets the guard of the expectation, so it records nothing and changes nothing but the work.
 func TestExpectationRecordMutantsFail(t *testing.T) {
 	const (
 		reset = "p.Farthest = pos\n\t\tp.Exp = p.Exp[:p.ExpBase]\n\t\tp.ExpBits = 0\n"
@@ -88,9 +91,9 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 		{"an expectation before the farthest failure is recorded",
 			[]printedEdit{{"\tif pos < p.Farthest {\n\t\treturn\n\t}\n" + off, off}}, scan, here},
 		{"an expectation past the farthest failure leaves the position",
-			[]printedEdit{{"\t\tp.Farthest = pos\n\t\tp.Exp = p.Exp[:p.ExpBase]\n", "\t\tp.Exp = p.Exp[:p.ExpBase]\n"}}, merge, here},
+			[]printedEdit{{"\t\tp.Farthest = pos\n\t\tp.Exp = p.Exp[:p.ExpBase]\n", "\t\tp.Exp = p.Exp[:p.ExpBase]\n"}}, record, here},
 		{"an expectation past the farthest failure keeps the entries",
-			[]printedEdit{{reset, "p.Farthest = pos\n\t\tp.ExpBits = 0\n"}}, merge, here},
+			[]printedEdit{{reset, "p.Farthest = pos\n\t\tp.ExpBits = 0\n"}}, record, here},
 		{"a parse without expectations records them",
 			[]printedEdit{{off, ""}}, record, here},
 		{"a parse without expectations leaves the position",
@@ -110,8 +113,6 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 			[]printedEdit{{"\tif far < p.Farthest {\n\t\treturn\n\t}\n" + mOff, mOff}}, noExp, here},
 		{"a merge without expectations leaves the position",
 			[]printedEdit{{mOff, "\tif !p.Recording() {\n\t\treturn\n\t}\n"}}, noExp, here},
-		{"a merge without expectations records them",
-			[]printedEdit{{mOff, ""}}, record, here},
 		{"a merge of no expectation leaves the position",
 			[]printedEdit{{"\t\tp.Farthest = far\n\t\tp.Exp = p.Exp[:p.ExpBase]\n", "\t\tp.Exp = p.Exp[:p.ExpBase]\n"}}, record, here},
 		{"an empty set is kept like the last",
@@ -146,7 +147,7 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 		{"an isolation keeps the farthest failure",
 			[]printedEdit{{"p.ExpBase, p.Farthest, p.ExpBits = len(p.Exp), -1, 0", "p.ExpBase, p.ExpBits = len(p.Exp), 0"}}, record, here},
 		{"a lookahead keeps the farthest failure",
-			[]printedEdit{{"\tp.Farthest = math.MaxInt\n", ""}}, noExp, here},
+			[]printedEdit{{"\tp.Farthest = math.MaxInt\n", ""}}, record, here},
 		{"the end of a lookahead keeps the silenced position",
 			[]printedEdit{{"func (p *Parser) Unsilence(far int) { p.Farthest = far }", "func (p *Parser) Unsilence(far int) { _ = far }"}}, record, here},
 		{"the error of a parse without expectations lists them",
