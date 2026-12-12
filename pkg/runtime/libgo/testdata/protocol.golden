@@ -1,4 +1,4 @@
-protocol 53
+protocol 62
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -92,9 +92,11 @@ func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetTInsertion([]*TRule, []*TRule)
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
+func TBackRanged(*TPubHooks, any, *TRangeCursor) any
 func TDeref[T any](*T) any
 func TFreshNode(any) any
 func TKid([]any, int) any
+func TListAt([]any, syntaxir.dev/sxir/pkg/runtime/input.Span) any
 func TListOf([]any) any
 func TMatchAsV[N any](*TPubHooks, any, *TMatchV) *N
 func TMatchAs[N any](any, *TMatch) *N
@@ -118,6 +120,7 @@ func TPubNodeIn(*TPubHooks, any, any) *TNode[any]
 func TPubNodeV(*TPubHooks, any) *TValue[any]
 func TPubNodeVIn(*TPubHooks, any, any) *TValue[any]
 func TRegisterNodeType(string, func(any, TVal) any) uint16
+func TSeqRanges(any, []syntaxir.dev/sxir/pkg/runtime/input.Span) []syntaxir.dev/sxir/pkg/runtime/input.Span
 func TSetNodeType(any, uint16) any
 func TView[T any](*TNode[T]) *TValue[T]
 func TraceRule(*Rule) *Rule
@@ -305,6 +308,7 @@ method (*TActCtx) NewListLogical([]any) any
 method (*TActCtx) Range() (int, int)
 method (*TActCtx) Result(func(*TActCtx) (any, any), string) any
 method (*TActCtx) Var(int) any
+method (*TActCtx) ZeroTuple(...any) any
 method (*TError) TField(string) (any, bool)
 method (*TError) TFresh() bool
 method (*TError) TKids() []any
@@ -434,6 +438,7 @@ method (*TParser) TConvertResult(*TRule, any) any
 method (*TParser) TConvertResultOwned(*TRule, any, any) any
 method (*TParser) UnitsOfItems(any, int)
 method (*TParser) UseCtx(TActCtx) *TActCtx
+method (*TRangeCursor) Next() syntaxir.dev/sxir/pkg/runtime/input.Span
 method (*TSeq) TField(string) (any, bool)
 method (*TSeq) TFresh() bool
 method (*TSeq) TKids() []any
@@ -551,6 +556,7 @@ type TOperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line 
 type TParser struct{*Parser; Ext any; Where string; Frame *TCaptureFrame; Trail []tundo; Created []TVal; KidStack []any; TypedDocument *typedDocumentState}
 type TPubHooks struct{Match func(*TNode[string]) any; MatchV func(*TValue[string]) any; NodeV func(*TValue[any]) any; Ranged bool; Error func(*TErrorValue) any; Missing func(*TMissingValue) any; Node func(*TNode[any]) any; Back func(any) any}
 type TPubStore interface{TAllocMatch() *TNode[string]; TAllocMatchValue() *TValue[string]}
+type TRangeCursor struct{One syntaxir.dev/sxir/pkg/runtime/input.Span; All []syntaxir.dev/sxir/pkg/runtime/input.Span; I int}
 type TRule struct{*Rule; Body func(*TParser, int) (any, bool); Action func(*TActCtx) (any, any); OperatorsRule *TOperatorsRule; Entry func(*TParser) (any, bool); Nt uint16; OpNt uint16}
 type TRunState = RunStateOf[any]
 type TSeq struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Typ string; Kids []any}

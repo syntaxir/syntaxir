@@ -628,6 +628,41 @@ func typeName(v any) string {
 	return string(out)
 }
 
+// dynamicTypes lists the dynamic type of every value that an interface holds in v, in the order of a walk of
+// its exported fields and elements: values that encode alike in JSON, as a *TNode[string] and a
+// *TNode[any] of one string, differ in it.
+func dynamicTypes(v any) string {
+	var b strings.Builder
+	var walk func(x reflect.Value)
+	walk = func(x reflect.Value) {
+		switch x.Kind() {
+		case reflect.Interface:
+			if x.IsNil() {
+				b.WriteString("nil;")
+				return
+			}
+			b.WriteString(typeName(x.Elem().Interface()) + ";")
+			walk(x.Elem())
+		case reflect.Pointer:
+			if !x.IsNil() {
+				walk(x.Elem())
+			}
+		case reflect.Struct:
+			for i := 0; i < x.NumField(); i++ {
+				if x.Type().Field(i).IsExported() {
+					walk(x.Field(i))
+				}
+			}
+		case reflect.Slice, reflect.Array:
+			for i := 0; i < x.Len(); i++ {
+				walk(x.Index(i))
+			}
+		}
+	}
+	walk(reflect.ValueOf(&v).Elem())
+	return b.String()
+}
+
 `+CanonicalValueSource+`
 func main() {
 	var inputs [][][]byte
@@ -641,8 +676,8 @@ func main() {
 				cv, cerr := converters[i](s, bytes)
 				typed, _ := json.Marshal(map[string]any{"value": v, "err": fmt.Sprint(err)})
 				conv, _ := json.Marshal(map[string]any{"value": cv, "err": fmt.Sprint(cerr)})
-				if string(typed) != string(conv) || typeName(v) != typeName(cv) {
-					fmt.Fprintf(os.Stderr, "MISMATCH %d %q (bytes: %v)\n typed %s %s\n conv  %s %s\n", i, s, bytes, typeName(v), typed, typeName(cv), conv)
+				if string(typed) != string(conv) || dynamicTypes(v) != dynamicTypes(cv) {
+					fmt.Fprintf(os.Stderr, "MISMATCH %d %q (bytes: %v)\n typed %s %s\n conv  %s %s\n", i, s, bytes, dynamicTypes(v), typed, dynamicTypes(cv), conv)
 				}
 				if !bytes {
 					b, _ := json.Marshal(map[string]any{"value": v, "canonical": canonicalValue(reflect.ValueOf(v)), "type": fmt.Sprintf("%T", v), "err": fmt.Sprint(err)})

@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol53 is declared because the library implements protocol version 53. Version 53 separates
+// Protocol62 is declared because the library implements protocol version 62. Version 62 keeps the
+// ranges and the zero values of the fields that the direct conversion of typed values carries: TBackRanged
+// reads a value of type _ or of an open join back with the ranges of its lists, which TSeqRanges collects
+// and a TRangeCursor hands out, TListAt makes a list of a range, and TActCtx.ZeroTuple makes the zero
+// value of a tuple field that a constructor left unset, which the generated struct marks as set or not.
+// Version 53 separates
 // the stored node, valueimpl.Node, which generated rule functions and the library build and hold by
 // pointer, from value.Node, the handle that programs read: the entry points of a generated parser
 // return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the
@@ -91,7 +96,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol53 = 53
+const Protocol62 = 62
 
 // The node representation of protocol version 53, which value/impl must serve.
 const _ = valueimpl.Protocol53

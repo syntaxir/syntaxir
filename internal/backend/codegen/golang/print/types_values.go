@@ -27,7 +27,7 @@ type vhelper struct {
 	name string
 	x    types.Ty
 	// ranged is set for a helper of back that takes the ranges of the lists and tuples that a field holds
-	// from a cursor (see sxirRangeCursor).
+	// from a cursor (see TRangeCursor).
 	ranged bool
 }
 
@@ -198,7 +198,20 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			// (joinDirectCases). Any other value converts to the unnamed node member of its kind
 			// (joinKindCases), or to its public form, which is its member's value if the join has it.
 			t.joinDirectCases(b, x)
-			if kinds, open := common.JoinNodeMembers(x); len(kinds) == 0 || open {
+			kinds, open := common.JoinNodeMembers(x)
+			if open {
+				// node[_] takes every node that no other member takes, as a TNode[any]: an error, a missing
+				// value and a node of a named member convert to their public forms.
+				b.WriteString("\tx := AsTval(v)\n\tif x == nil {\n\t\treturn nil\n\t}\n\tswitch x.TName() {\n\tcase \"error\", \"missing\"")
+				for _, m := range x.Alts {
+					if n, ok := m.(types.NodeTy); ok && n.Name != "" {
+						fmt.Fprintf(b, ", %q", n.Name)
+					}
+				}
+				fmt.Fprintf(b, ":\n\t\treturn TAs[%s](%s)\n\t}\n\treturn %s\n", g, t.tpub("v", "a"), t.tpubNode("v", "a"))
+				break
+			}
+			if len(kinds) == 0 {
 				fmt.Fprintf(b, "\treturn TAs[%s](%s)\n", g, t.tpub("v", "a"))
 				break
 			}

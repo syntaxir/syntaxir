@@ -1014,34 +1014,6 @@ func (*VarRef) isActionStmt()                {}
 func (*ZeroOrMore) isAttrValue()             {}
 func (*ZeroOrMore) isRuleExpr()              {}
 
-// sxirRangeCursor hands out the ranges that the lists and tuples of a field had where they were made, in the
-// order that a read of the field builds them: a list or a tuple before its elements, the elements in order, and
-// only those that are not nil. A field whose lists and tuples hold no list or tuple stores the one range in
-// One; a field of nested lists and tuples stores them all in All.
-type sxirRangeCursor struct {
-	One sxirinput.Span
-	All []sxirinput.Span
-	I   int
-}
-
-// Next returns the next range; a cursor that has none left hands out the empty range at 0.
-func (c *sxirRangeCursor) Next() sxirinput.Span {
-	if c.All == nil {
-		return c.One
-	}
-	if c.I >= len(c.All) {
-		return sxirinput.Span{}
-	}
-	r := c.All[c.I]
-	c.I++
-	return r
-}
-
-// sxirListAt returns the list value of kids with the range r that the list had where it was made.
-func sxirListAt(kids []any, r sxirinput.Span) any {
-	return &rt.TSeq{Typ: rt.TypeListValue, Kids: kids, Span: r}
-}
-
 func (v *ActionBind) TName() string           { return "ActionBind" }
 func (v *ActionBind) TText() (string, bool)   { return "", false }
 func (v *ActionBind) TSpan() (int, int)       { return v.Start, v.End }
@@ -1081,7 +1053,7 @@ func (v *ActionBlock) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Actions}
+			zc := &rt.TRangeCursor{One: v.sxirr_Actions}
 			return func() any {
 				if v.Actions == nil {
 					return nil
@@ -1091,7 +1063,7 @@ func (v *ActionBlock) TField(name string) (any, bool) {
 				for i, x := range v.Actions {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Comments":
@@ -1099,7 +1071,7 @@ func (v *ActionBlock) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -1109,7 +1081,7 @@ func (v *ActionBlock) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	}
@@ -1239,7 +1211,7 @@ func (v *Attr) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
+			zc := &rt.TRangeCursor{One: v.sxirr_Args}
 			return func() any {
 				if v.Args == nil {
 					return nil
@@ -1249,7 +1221,7 @@ func (v *Attr) TField(name string) (any, bool) {
 				for i, x := range v.Args {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "KwArgs":
@@ -1257,7 +1229,7 @@ func (v *Attr) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_KwArgs}
+			zc := &rt.TRangeCursor{One: v.sxirr_KwArgs}
 			return func() any {
 				if v.KwArgs == nil {
 					return nil
@@ -1267,7 +1239,7 @@ func (v *Attr) TField(name string) (any, bool) {
 				for i, x := range v.KwArgs {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	}
@@ -1315,7 +1287,7 @@ func (v *AttrArgs) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
+			zc := &rt.TRangeCursor{One: v.sxirr_Args}
 			return func() any {
 				if v.Args == nil {
 					return nil
@@ -1325,7 +1297,7 @@ func (v *AttrArgs) TField(name string) (any, bool) {
 				for i, x := range v.Args {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "KwArgs":
@@ -1333,7 +1305,7 @@ func (v *AttrArgs) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_KwArgs}
+			zc := &rt.TRangeCursor{One: v.sxirr_KwArgs}
 			return func() any {
 				if v.KwArgs == nil {
 					return nil
@@ -1343,7 +1315,7 @@ func (v *AttrArgs) TField(name string) (any, bool) {
 				for i, x := range v.KwArgs {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	}
@@ -1502,7 +1474,7 @@ func (v *Call) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
+			zc := &rt.TRangeCursor{One: v.sxirr_Args}
 			return func() any {
 				if v.Args == nil {
 					return nil
@@ -1512,7 +1484,7 @@ func (v *Call) TField(name string) (any, bool) {
 				for i, x := range v.Args {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	}
@@ -1713,7 +1685,7 @@ func (v *CommentGap) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Trailing}
+			zc := &rt.TRangeCursor{One: v.sxirr_Trailing}
 			return func() any {
 				if v.Trailing == nil {
 					return nil
@@ -1723,7 +1695,7 @@ func (v *CommentGap) TField(name string) (any, bool) {
 				for i, x := range v.Trailing {
 					kids[i] = any(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "HasTrailing":
@@ -1735,7 +1707,7 @@ func (v *CommentGap) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Detached}
+			zc := &rt.TRangeCursor{One: v.sxirr_Detached}
 			return func() any {
 				if v.Detached == nil {
 					return nil
@@ -1745,7 +1717,7 @@ func (v *CommentGap) TField(name string) (any, bool) {
 				for i, x := range v.Detached {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "HasNext":
@@ -1855,7 +1827,7 @@ func (v *Constructor) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
+			zc := &rt.TRangeCursor{One: v.sxirr_Args}
 			return func() any {
 				if v.Args == nil {
 					return nil
@@ -1865,7 +1837,7 @@ func (v *Constructor) TField(name string) (any, bool) {
 				for i, x := range v.Args {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Comments":
@@ -1873,7 +1845,7 @@ func (v *Constructor) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -1883,7 +1855,7 @@ func (v *Constructor) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Head":
@@ -1966,7 +1938,7 @@ func (v *Field) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -1976,7 +1948,7 @@ func (v *Field) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -2083,7 +2055,7 @@ func (v *File) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Decls}
+			zc := &rt.TRangeCursor{One: v.sxirr_Decls}
 			return func() any {
 				if v.Decls == nil {
 					return nil
@@ -2093,7 +2065,7 @@ func (v *File) TField(name string) (any, bool) {
 				for i, x := range v.Decls {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Comments":
@@ -2101,7 +2073,7 @@ func (v *File) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -2111,7 +2083,7 @@ func (v *File) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "TrailingComments":
@@ -2119,7 +2091,7 @@ func (v *File) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_TrailingComments}
+			zc := &rt.TRangeCursor{One: v.sxirr_TrailingComments}
 			return func() any {
 				if v.TrailingComments == nil {
 					return nil
@@ -2129,7 +2101,7 @@ func (v *File) TField(name string) (any, bool) {
 				for i, x := range v.TrailingComments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Text":
@@ -2263,7 +2235,7 @@ func (v *Infix) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -2273,7 +2245,7 @@ func (v *Infix) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -2342,7 +2314,7 @@ func (v *InitField) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -2352,7 +2324,7 @@ func (v *InitField) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -2585,7 +2557,7 @@ func (v *ListConstructor) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -2595,7 +2567,7 @@ func (v *ListConstructor) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	}
@@ -2764,7 +2736,7 @@ func (v *OperatorsLevel) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Operators}
+			zc := &rt.TRangeCursor{One: v.sxirr_Operators}
 			return func() any {
 				if v.Operators == nil {
 					return nil
@@ -2774,7 +2746,7 @@ func (v *OperatorsLevel) TField(name string) (any, bool) {
 				for i, x := range v.Operators {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Comments":
@@ -2782,7 +2754,7 @@ func (v *OperatorsLevel) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -2792,7 +2764,7 @@ func (v *OperatorsLevel) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Head":
@@ -2863,7 +2835,7 @@ func (v *OperatorsLevelBody) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Operators}
+			zc := &rt.TRangeCursor{One: v.sxirr_Operators}
 			return func() any {
 				if v.Operators == nil {
 					return nil
@@ -2873,7 +2845,7 @@ func (v *OperatorsLevelBody) TField(name string) (any, bool) {
 				for i, x := range v.Operators {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Head":
@@ -2886,7 +2858,7 @@ func (v *OperatorsLevelBody) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -2896,7 +2868,7 @@ func (v *OperatorsLevelBody) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	}
@@ -2950,7 +2922,7 @@ func (v *OperatorsOperand) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -2960,7 +2932,7 @@ func (v *OperatorsOperand) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -3089,7 +3061,7 @@ func (v *OperatorsRule) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -3099,7 +3071,7 @@ func (v *OperatorsRule) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Head":
@@ -3153,7 +3125,7 @@ func (v *OperatorsSkip) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -3163,7 +3135,7 @@ func (v *OperatorsSkip) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -3286,7 +3258,7 @@ func (v *Pkg) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Attrs}
+			zc := &rt.TRangeCursor{One: v.sxirr_Attrs}
 			return func() any {
 				if v.Attrs == nil {
 					return nil
@@ -3296,7 +3268,7 @@ func (v *Pkg) TField(name string) (any, bool) {
 				for i, x := range v.Attrs {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Name":
@@ -3306,7 +3278,7 @@ func (v *Pkg) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -3316,7 +3288,7 @@ func (v *Pkg) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Source":
@@ -3371,7 +3343,7 @@ func (v *PkgBody) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Attrs}
+			zc := &rt.TRangeCursor{One: v.sxirr_Attrs}
 			return func() any {
 				if v.Attrs == nil {
 					return nil
@@ -3381,7 +3353,7 @@ func (v *PkgBody) TField(name string) (any, bool) {
 				for i, x := range v.Attrs {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "AttrComments":
@@ -3389,7 +3361,7 @@ func (v *PkgBody) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_AttrComments}
+			zc := &rt.TRangeCursor{One: v.sxirr_AttrComments}
 			return func() any {
 				if v.AttrComments == nil {
 					return nil
@@ -3399,7 +3371,7 @@ func (v *PkgBody) TField(name string) (any, bool) {
 				for i, x := range v.AttrComments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Name":
@@ -3453,7 +3425,7 @@ func (v *Postfix) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -3463,7 +3435,7 @@ func (v *Postfix) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -3520,7 +3492,7 @@ func (v *Predicate) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Actions}
+			zc := &rt.TRangeCursor{One: v.sxirr_Actions}
 			return func() any {
 				if v.Actions == nil {
 					return nil
@@ -3530,7 +3502,7 @@ func (v *Predicate) TField(name string) (any, bool) {
 				for i, x := range v.Actions {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Comments":
@@ -3538,7 +3510,7 @@ func (v *Predicate) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -3548,7 +3520,7 @@ func (v *Predicate) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	}
@@ -3600,7 +3572,7 @@ func (v *Prefix) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -3610,7 +3582,7 @@ func (v *Prefix) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -3745,7 +3717,7 @@ func (v *RuleDef) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Attrs}
+			zc := &rt.TRangeCursor{One: v.sxirr_Attrs}
 			return func() any {
 				if v.Attrs == nil {
 					return nil
@@ -3755,7 +3727,7 @@ func (v *RuleDef) TField(name string) (any, bool) {
 				for i, x := range v.Attrs {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Name":
@@ -3771,7 +3743,7 @@ func (v *RuleDef) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -3781,7 +3753,7 @@ func (v *RuleDef) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -3843,7 +3815,7 @@ func (v *RuleDefBody) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Attrs}
+			zc := &rt.TRangeCursor{One: v.sxirr_Attrs}
 			return func() any {
 				if v.Attrs == nil {
 					return nil
@@ -3853,7 +3825,7 @@ func (v *RuleDefBody) TField(name string) (any, bool) {
 				for i, x := range v.Attrs {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "AttrComments":
@@ -3861,7 +3833,7 @@ func (v *RuleDefBody) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_AttrComments}
+			zc := &rt.TRangeCursor{One: v.sxirr_AttrComments}
 			return func() any {
 				if v.AttrComments == nil {
 					return nil
@@ -3871,7 +3843,7 @@ func (v *RuleDefBody) TField(name string) (any, bool) {
 				for i, x := range v.AttrComments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Name":
@@ -3995,7 +3967,7 @@ func (v *SourceBoundary) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Trailing}
+			zc := &rt.TRangeCursor{One: v.sxirr_Trailing}
 			return func() any {
 				if v.Trailing == nil {
 					return nil
@@ -4005,7 +3977,7 @@ func (v *SourceBoundary) TField(name string) (any, bool) {
 				for i, x := range v.Trailing {
 					kids[i] = any(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Leading":
@@ -4015,7 +3987,7 @@ func (v *SourceBoundary) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Detached}
+			zc := &rt.TRangeCursor{One: v.sxirr_Detached}
 			return func() any {
 				if v.Detached == nil {
 					return nil
@@ -4025,7 +3997,7 @@ func (v *SourceBoundary) TField(name string) (any, bool) {
 				for i, x := range v.Detached {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "HasNext":
@@ -4113,7 +4085,7 @@ func (v *SourceItem) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Trailing}
+			zc := &rt.TRangeCursor{One: v.sxirr_Trailing}
 			return func() any {
 				if v.Trailing == nil {
 					return nil
@@ -4123,7 +4095,7 @@ func (v *SourceItem) TField(name string) (any, bool) {
 				for i, x := range v.Trailing {
 					kids[i] = any(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Next":
@@ -4175,7 +4147,7 @@ func (v *SourceLead) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Detached}
+			zc := &rt.TRangeCursor{One: v.sxirr_Detached}
 			return func() any {
 				if v.Detached == nil {
 					return nil
@@ -4185,7 +4157,7 @@ func (v *SourceLead) TField(name string) (any, bool) {
 				for i, x := range v.Detached {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "HasNext":
@@ -4242,7 +4214,7 @@ func (v *SourceMetadata) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Trailing}
+			zc := &rt.TRangeCursor{One: v.sxirr_Trailing}
 			return func() any {
 				if v.Trailing == nil {
 					return nil
@@ -4252,7 +4224,7 @@ func (v *SourceMetadata) TField(name string) (any, bool) {
 				for i, x := range v.Trailing {
 					kids[i] = any(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Detached":
@@ -4260,7 +4232,7 @@ func (v *SourceMetadata) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Detached}
+			zc := &rt.TRangeCursor{One: v.sxirr_Detached}
 			return func() any {
 				if v.Detached == nil {
 					return nil
@@ -4270,7 +4242,7 @@ func (v *SourceMetadata) TField(name string) (any, bool) {
 				for i, x := range v.Detached {
 					kids[i] = rt.TPtr(x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Next":
@@ -4369,7 +4341,7 @@ func (v *StructType) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -4379,7 +4351,7 @@ func (v *StructType) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "Head":
@@ -4471,7 +4443,7 @@ func (v *TypeAlias) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -4481,7 +4453,7 @@ func (v *TypeAlias) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -4564,7 +4536,7 @@ func (v *TypeApp) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Args}
+			zc := &rt.TRangeCursor{One: v.sxirr_Args}
 			return func() any {
 				if v.Args == nil {
 					return nil
@@ -4574,7 +4546,7 @@ func (v *TypeApp) TField(name string) (any, bool) {
 				for i, x := range v.Args {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	}
@@ -4621,7 +4593,7 @@ func (v *TypeDef) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -4631,7 +4603,7 @@ func (v *TypeDef) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -4794,7 +4766,7 @@ func (v *VarDef) TField(name string) (any, bool) {
 			return nil, false
 		}
 		return func() any {
-			zc := &sxirRangeCursor{One: v.sxirr_Comments}
+			zc := &rt.TRangeCursor{One: v.sxirr_Comments}
 			return func() any {
 				if v.Comments == nil {
 					return nil
@@ -4804,7 +4776,7 @@ func (v *VarDef) TField(name string) (any, bool) {
 				for i, x := range v.Comments {
 					kids[i] = rt.TBack(SXIRHooks, x)
 				}
-				return sxirListAt(kids, sp)
+				return rt.TListAt(kids, sp)
 			}()
 		}(), true
 	case "SourceSpan":
@@ -5069,7 +5041,7 @@ func tb17(v *VarRef) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_ff4ca313f402d7c0 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_524b7fad5b07f959 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_ff4ca313f402d7c0 = 0
+const SXIRSchema_524b7fad5b07f959 = 0

@@ -870,7 +870,17 @@ func TPtr[T any](p *T) any {
 // TPub, except that a tuple or list node becomes a tuple node and a []any a tuple value.
 //
 // TBack is for generated parsers; not a stable API.
-func TBack(h *TPubHooks, v any) any {
+func TBack(h *TPubHooks, v any) any { return tback(h, v, nil) }
+
+// TBackRanged is TBack for a field of an open type that keeps the ranges of the list and tuple values
+// in it (TSeqRanges): each tuple value that it makes of a []any takes the next range of cur, before
+// those of its elements.
+//
+// TBackRanged is for generated parsers; not a stable API.
+func TBackRanged(h *TPubHooks, v any, cur *TRangeCursor) any { return tback(h, v, cur) }
+
+// tback is TBack, taking the ranges of the tuple values it makes of a []any from cur if cur is not nil.
+func tback(h *TPubHooks, v any, cur *TRangeCursor) any {
 	v = h.Back(v)
 	switch x := v.(type) {
 	case *TNode[string]:
@@ -903,13 +913,13 @@ func TBack(h *TPubHooks, v any) any {
 			return nil
 		}
 		if h.Ranged {
-			return TBack(h, (*TNode[any])(unsafe.Pointer(x)))
+			return tback(h, (*TNode[any])(unsafe.Pointer(x)), cur)
 		}
 		switch y := x.Value.(type) {
 		case string:
 			return &TMatchV{TValue: TValue[string]{y}}
 		case []any:
-			return &TSeq{Typ: "tuple", Kids: tbackAll(h, y)}
+			return &TSeq{Typ: "tuple", Kids: tbackAll(h, y, cur)}
 		}
 		return nil
 	case *TNode[any]:
@@ -920,13 +930,71 @@ func TBack(h *TPubHooks, v any) any {
 		case string:
 			return &TMatch{Value: y, start: int32(x.Start), end: int32(x.End)}
 		case []any:
-			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y)}
+			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y, cur)}
 		}
 		return nil
 	case []any:
-		return &TSeq{Typ: TypeTupleValue, Kids: tbackAll(h, x)}
+		n := &TSeq{Typ: TypeTupleValue}
+		if cur != nil {
+			n.Span = cur.Next()
+		}
+		n.Kids = tbackAll(h, x, cur)
+		return n
 	}
 	return v
+}
+
+// TSeqRanges appends to rs the ranges of the list and tuple values in v, a value of the typed library
+// that a field of an open type is made of, in the order that TBackRanged takes them when it reads the
+// public form of v back: v itself if it is one, a list or tuple before its elements, and those in the
+// elements of a list or tuple value and of a node that has no named node type, whose public forms hold
+// them as []any.
+//
+// TSeqRanges is for generated parsers; not a stable API.
+func TSeqRanges(v any, rs []sxirinput.Span) []sxirinput.Span {
+	x, _ := v.(*TSeq)
+	if x == nil || x.nt != 0 {
+		return rs
+	}
+	if x.Typ == TypeTupleValue || x.Typ == TypeListValue {
+		rs = append(rs, x.Span)
+	}
+	for _, k := range x.Kids {
+		rs = TSeqRanges(k, rs)
+	}
+	return rs
+}
+
+// TRangeCursor hands out the ranges that the lists and tuples of a struct field had where they were
+// made, in the order that a read of the field builds them: a list or a tuple before its elements, the
+// elements in order, and only those that are not nil. A field whose lists and tuples hold no list or
+// tuple keeps the one range in One; any other keeps them all in All.
+//
+// TRangeCursor is for generated parsers; not a stable API.
+type TRangeCursor struct {
+	One sxirinput.Span
+	All []sxirinput.Span
+	I   int
+}
+
+// Next returns the next range; a cursor that has none left hands out the empty range at 0.
+func (c *TRangeCursor) Next() sxirinput.Span {
+	if c.All == nil {
+		return c.One
+	}
+	if c.I >= len(c.All) {
+		return sxirinput.Span{}
+	}
+	r := c.All[c.I]
+	c.I++
+	return r
+}
+
+// TListAt returns the list value of kids with the range r that the list had where it was made.
+//
+// TListAt is for generated parsers; not a stable API.
+func TListAt(kids []any, r sxirinput.Span) any {
+	return &TSeq{Typ: TypeListValue, Kids: kids, Span: r}
 }
 
 // TKid returns element i of a tuple's elements (nil if there is none).
@@ -948,10 +1016,10 @@ func tnodeValue(n *TSeq) any {
 	return &TSeq{Span: n.Span, Typ: typ, Kids: n.Kids}
 }
 
-func tbackAll(h *TPubHooks, vs []any) []any {
+func tbackAll(h *TPubHooks, vs []any, cur *TRangeCursor) []any {
 	out := make([]any, len(vs))
 	for i, v := range vs {
-		out[i] = TBack(h, v)
+		out[i] = tback(h, v, cur)
 	}
 	return out
 }
@@ -2406,6 +2474,18 @@ func (c *TActCtx) MadeOf(n TVal, fields ...any) any {
 	}
 	c.P.ActionMade(c, n, first)
 	return n
+}
+
+// ZeroTuple returns the zero value of a tuple type that node.zero builds, the tuple of elems, the zero
+// values of its elements in order: its range covers the ranges that they add, as that of any tuple an
+// action makes, and is the empty range at the start of the build range if none adds one. It charges
+// nothing, as the zero value of a list does not.
+//
+// ZeroTuple is for generated parsers; not a stable API.
+func (c *TActCtx) ZeroTuple(elems ...any) any {
+	kids := c.P.NewVals(len(elems))
+	copy(kids, elems)
+	return c.P.ActionHull(c, true, kids)
 }
 
 func (c *TActCtx) NewList(items []any) any {

@@ -165,7 +165,6 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 	t.rfuncs = map[string]string{}
 	t.inTypes = true
 	t.decls(&tb)
-	t.rangeHelpers(&tb)
 	t.valueMethods(&tb)
 	t.backNodeTypes(&tb)
 	for helpers := 0; t.backHelpers(&tb, &helpers); {
@@ -1534,6 +1533,11 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.NewList(nil), true\n", f.Name)
 			case "struct":
 				fmt.Fprintf(b, "\tcase %q:\n\t\treturn c.MadeOf(new(%s)), true\n", f.Name, t.ref(f.T.(types.NamedTy).Name))
+			default:
+				if t.keepsSet(f.Name, f.T) {
+					zero, _ := t.zeroValue(t.G.Prog.Check.ZeroDesc(f.T))
+					fmt.Fprintf(b, "\tcase %q:\n\t\treturn %s, true\n", f.Name, zero)
+				}
 			}
 		}
 		b.WriteString("\t}\n\treturn nil, false\n}\n\n")
@@ -1544,10 +1548,44 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 // unsetField returns the statement that makes a read of a list or struct field report the field as not
 // set while it is nil, which the library reads as the zero value of the field's type (TZeroField).
 func (t *TypedGen) unsetField(name string, ty types.Ty) string {
+	if t.keepsSet(name, ty) {
+		// A tuple field keeps whether it is set (keepsSet).
+		return fmt.Sprintf("\t\tif !v.%s {\n\t\t\treturn nil, false\n\t\t}\n", t.setField(name))
+	}
 	if t.zeroKind(ty) == "" {
 		return ""
 	}
 	return fmt.Sprintf("\t\tif v.%s == nil {\n\t\t\treturn nil, false\n\t\t}\n", t.fieldGo(name))
+}
+
+// zeroValue returns the Go expression, in the types package and with the action context c, that builds the
+// zero value that the descriptor d describes (check.Checker.ZeroDesc) as node.zero builds it, and the rest of
+// d: a list and a struct as TZeroField makes those of a field, and a tuple of the zero values of its elements
+// (TActCtx.ZeroTuple).
+func (t *TypedGen) zeroValue(d string) (string, string) {
+	switch d[0] {
+	case 'i':
+		return "0", d[1:]
+	case 's':
+		return `""`, d[1:]
+	case 'b':
+		return "false", d[1:]
+	case 'l':
+		return "c.NewList(nil)", d[1:]
+	case '(':
+		var elems []string
+		d = d[1:]
+		for d != "" && d[0] != ')' {
+			var e string
+			e, d = t.zeroValue(d)
+			elems = append(elems, e)
+		}
+		return "c.ZeroTuple(" + strings.Join(elems, ", ") + ")", strings.TrimPrefix(d, ")")
+	case '{':
+		name, rest, _ := strings.Cut(d[1:], "}")
+		return "c.MadeOf(new(" + t.ref(name) + "))", rest
+	}
+	return "nil", d[1:]
 }
 
 // zeroKind returns "list" or "struct" for a field type whose Go type is nil when the field is unset and
