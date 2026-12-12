@@ -144,7 +144,10 @@ With a positive `WithMissingTokens(n)`, a stream parse inserts missing tokens fo
 does: it delivers the elements of the batch result, with the same insertions and
 recovered errors, and fails where the batch parse fails. The limit `n` holds for
 the whole stream, not for each element. A delivered element fixes the insertions
-before its end, which no backtracking reaches; a parse that exhausts the limit
+before its end, which no backtracking reaches. A commit keeps the count of
+attempted insertions and the insertions on the path at or after the commit
+point, so a rule that begins at the commit point inserts there as in the batch
+parse. A parse that exhausts the limit
 returns a `*MissingTokenLimitError`, and the elements delivered before stay
 delivered.
 
@@ -187,14 +190,18 @@ recovery immediately before the element it belongs to; `Next` invokes it while
 advancing to that element. Recoveries that were backtracked are not reported.
 The callback receives a copy that it may keep or modify. If it returns an error,
 parsing stops with that error and the element is not delivered. Recoveries in a
-successful suffix are reported before the terminal result.
+successful suffix are reported before the terminal result. A recovery made
+before the streaming repetition is reported with those of the first element,
+or with those of the suffix when no element is delivered.
 
 `WithDiagnosticLimit(n)` retains only the latest `n` committed recoveries, in
 order of occurrence. A positive limit bounds the retained tail, while the callback
 still receives every committed recovery for as long as it returns nil. If errors
 were dropped, the terminal error is `*TruncatedSyntaxErrors` with the fields
 `Errors`, `Total`, `Dropped` and `CountsSaturated`; its `Unwrap` exposes the
-retained errors as `SyntaxErrors`. Counts saturate and do not wrap; when
+retained errors as `SyntaxErrors`. `Errors` is the retained tail, `Total` the
+number of committed recoveries of the stream, and `Dropped` the number of them
+that the tail does not hold. Counts saturate and do not wrap; when
 `CountsSaturated` is true, `Total` and `Dropped` are lower bounds. If the total
 does not exceed the limit, the terminal error is an ordinary `SyntaxErrors`. A
 limit of zero keeps the unbounded behavior. A negative limit is invalid. The two

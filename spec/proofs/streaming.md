@@ -1,6 +1,6 @@
 # Streaming
 
-Arata Furukawa · Last revised 2026-11-27
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows how a [stream parse](../runtime/streaming.md) relates to the
 ordinary parse of the same input. A stream hands each element of its `#stream`
@@ -12,9 +12,12 @@ the ordinary parse ends without the start rule's value, its action and its
 node-type conversion, with the same recovered errors: the checker keeps every
 valid grammar from reading after the repetition what a stream does not keep.
 Its compute units are those of that parse with the stream's store policy plus
-the length of its texts. Finally, the proof states what the stream holds in
+the length of its texts. The proof then states what the stream holds in
 memory after each commit, and bounds it by what the attempts at the elements
-of a window of 1,024 units before the commit point built.
+of a window of 1,024 units before the commit point built. Finally it shows
+that the recovered errors that a stream reports to a diagnostic callback, and
+those that a diagnostic limit retains and counts, are the recovered errors of
+the ordinary parse in order.
 
 ## Setting
 
@@ -53,15 +56,19 @@ positions of the commits.
 
 **Scope.** The proof covers a stream parse that runs to its end. No limit
 stops it (nesting, compute, input or memory), no cancellation stops it, and
-neither the callback nor the reader returns an error or panics.
+no callback and no reader returns an error or panics. For a stream that a
+cancellation or a limit interrupts,
 [Interruptions](interruptions.md#lemma-4-streams-keep-what-they-delivered)
-shows that an interrupted stream delivers a prefix of the elements of the
-stream that is not interrupted. Like the memoization proof, it covers parses
-without insertion of [`#missing`](../language/pragmas.md#missing) tokens; *What
-the Proof Does Not Show* says what holds with insertion. Apart from the
-corollary on memory, it takes no
+shows that its deliveries are a prefix of those of the stream that is not
+interrupted, and under a compute limit the same prefix on every backend. Like
+the memoization proof, the theorems cover parses without insertion of
+[`#missing`](../language/pragmas.md#missing) tokens; Lemmas 1 to 5 are stated
+with insertion too, and *What the Proof Does Not Show* says what follows from
+them. Lemmas 1 to 6 and the two theorems after them take no
 [diagnostic limit](../runtime/streaming.md#recovered-errors), so the stream
-keeps all of its recovered errors to the end of the parse and returns them.
+keeps all of its recovered errors to the end of the parse and returns them;
+the corollary on memory and [Diagnostics](#diagnostics) treat the limit and
+the diagnostic callback.
 
 **Rules of the specification.** The proof cites the following rules, named as
 it uses them.
@@ -73,7 +80,9 @@ it uses them.
   `@error`, `@diagnostic` and `#ignorecase` may stand on the way. Only the
   start rule streams, at call depth 1. A rule with `#stream` is on no
   left-recursion cycle, and `#recover` does not wrap the repetition
-  ([Grammar](../runtime/streaming.md#grammar)). None of the expressions that
+  ([Grammar](../runtime/streaming.md#grammar)). The cycles are those of the
+  mode of the parse, found with insertion for a parse that inserts
+  ([Left Recursion](../language/parser-expressions.md#left-recursion)). None of the expressions that
   may stand on the way continues after its expression fails, as a choice, an
   option, a repetition, a lookahead, `#recover` or `#missing` would: a
   sequence fails when an item fails, a group, a capture or such an attribute
@@ -130,6 +139,28 @@ it uses them.
   release of the delivered element (H), this lists everything a commit drops:
   the farthest failure, its expected items, the open evaluations and the
   values they hold stay.
+- **(I) Insertions.** A parse with insertion keeps, besides the state of a
+  parse without it, the count of the insertions that it has attempted, which
+  the limit bounds for the whole stream, and the insertions on its path, each
+  with its site, its activation and its position. A site inserts at most once
+  for an activation at a position on the path, an activation is identified by
+  its rule and the position where it began, and backtracking removes the
+  insertions made after the point that it returns to and refunds no attempt
+  ([`#missing`](../language/pragmas.md#missing)). A commit keeps the count and
+  the insertions on the path at or after the commit point
+  ([Missing Tokens](../runtime/streaming.md#missing-tokens)).
+- **(G) Diagnostics.** A recovery is **committed** when an element is
+  delivered or the parse succeeds while the record of the parse holds it. A
+  diagnostic callback receives each committed recovery once, in order,
+  immediately before the element it belongs to; one made before the
+  repetition with those of the first element, or of the suffix if no element
+  is delivered; and those of a successful suffix before the terminal result.
+  A diagnostic limit of $n > 0$ retains the latest $n$ committed recoveries in
+  order of occurrence. If the stream committed more than $n$, its terminal
+  error is `TruncatedSyntaxErrors`, whose `Errors` is the retained tail,
+  `Total` the number of committed recoveries and `Dropped` the number of them
+  that the tail does not hold; otherwise it is the ordinary `SyntaxErrors`
+  ([Recovered Errors](../runtime/streaming.md#recovered-errors)).
 - **(W) No walk records $\rho$.** $\rho$ is no scan site
   ([Scan Sites](../runtime/parsing.md#scan-sites)) and no recorded site
   ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)),
@@ -199,7 +230,13 @@ iterations. By Lemma 1, both are positions of at least $c$. No growth is open
 (Lemma 1), so no result kept under (D) of the memoization proof is left to
 answer a call: what it keeps is dropped when the first growth at its position
 ends. No walk records $\rho$ (W), so no record holds an element that the
-commit released. Within the scope, (P) forgets no recovered error. $\square$
+commit released. Within the scope, (P) forgets no recovered error.
+
+With insertion, an attempt to insert at a position $q$ reads the count and
+the insertions on the path at $q$ (I). It is made by an evaluation at $q$,
+and $q \ge c$ after the commit (Lemma 1), so no step reads an insertion at a
+position before $c$, and a commit keeps the others and the count (I).
+$\square$
 
 **With a diagnostic limit.** The entries that a stream with a limit forgets
 are read only as the start of the errors that the parse returns. The
@@ -207,8 +244,8 @@ recovered errors recorded within an open evaluation are taken as the list of
 an entry only when that evaluation stores its result. By Lemma 1, the open
 evaluations at the commit are the call of $S$, the path and $\rho$; of these
 only the call of $S$ could store a result, at the end of the parse, where no
-later call reads it, and $\rho$ records nothing (W). Which tail the limit
-keeps is not shown (*What the Proof Does Not Show*).
+later call reads it, and $\rho$ records nothing (W).
+[Diagnostics](#diagnostics) shows which errors the tail keeps.
 
 ## Lemma 3 (Ranges Around a Commit)
 
@@ -309,6 +346,12 @@ farthest failure with its expected items, and the values that it can see.
   entries.
 - **Farthest failure and expected items.** A commit drops none of them (P).
 - **Recovered errors.** Within the scope, a commit forgets none (P).
+- **Insertions.** In a parse with insertion, both parses count the same
+  attempts against the same limit, since the limit of a stream holds for the
+  whole stream (I). An attempt reads the insertions on the path at its
+  position, and a commit drops none that a later attempt reads (Lemma 2), so
+  each attempt inserts in $\mathcal{S}$ exactly when it does in
+  $\mathcal{B}_s$.
 - **Values.** The two states differ only in the list of $\rho$ (H). No step
   reads it (Lemma 4).
 - **The top call.** Neither parse evaluates the action of $S$ or converts its
@@ -495,13 +538,12 @@ that matches the empty string is delivered once and ends the repetition
 positions, and at most $W + \lambda$ of them start in the interval, which
 holds $W + \lambda$ positions, besides the attempt that starts at $0$.
 
-The memory a parse allocates is at most proportional to its cost
-([Time and Memory](../runtime/parsing.md#time-and-memory)): each memo entry,
-node and value is built by cost that is counted. The specification states this
-bound for a whole parse, and it holds for each attempt as well, because the
-accounting is per evaluation: what an evaluation builds is charged to the cost
-of that evaluation, so the evaluations of an attempt build at most a constant
-times the cost they are charged, which is at most $C$. So what the attempts in
+The memo entries, nodes and values that an evaluation and the evaluations
+inside it build are at most proportional to the cost of that evaluation,
+since each is built by a step of it that is counted
+([Cost](../runtime/parsing.md#cost)). An attempt is an evaluation, so its
+evaluations build at most a constant times its cost, which is at most $C$. So
+what the attempts in
 the interval built, and with it what the stream holds of them, is at most a
 constant times $(W + \lambda + 1) \cdot C$, and so is the number of memo
 entries, slots and records the stream holds. The key of each holds the values
@@ -547,17 +589,144 @@ takes at most a constant times $C$. The errors that the memo entries and
 records hold are among what they reach, which the theorem bounds apart from
 $E$ (Lemma 6). What the callback keeps is the caller's. $\square$
 
+## Diagnostics
+
+Let $\mathcal{S}$ run to its end, with or without a diagnostic callback and
+a diagnostic limit. An **emission** hands the recoveries committed since the
+emission before to the diagnostic callback and, under a limit, to the
+retained tail, then delivers the element, and the commit follows. A stream
+that succeeds hands over the recoveries committed since its last emission in
+the same way before it returns (G). Under a limit, the record of the parse
+forgets the entries whose errors were handed over (P). Let $m$ be the number
+of elements delivered, $D_i$ the sequence of recoveries handed over at the
+emission of the $i$-th element, and $D_{m+1}$ the sequence handed over at a
+successful end.
+
+### Lemma 7 (Committed Recoveries)
+
+At the emission of the $i$-th element, $D_1 \cdots D_i$ is the sequence of
+the errors that the record of $\mathcal{B}_s$ holds when the $i$-th iteration
+of $\rho$ has matched, and it is a prefix of the errors of every later record
+of $\mathcal{B}_s$. If $\mathcal{S}$ succeeds, $D_1 \cdots D_{m+1}$ is the
+sequence $\varepsilon$ of the recovered errors of $\mathcal{B}$, in order.
+$D_1$ holds the recoveries made before $\rho$ and in its first iteration, or,
+if $m = 0$, $D_1$ is all of $\varepsilon$. This holds with and without a
+diagnostic limit.
+
+*Proof.* Without a limit, $\mathcal{S}$ takes the steps of $\mathcal{B}_s$
+in the same states (Lemma 5), so its record of recovered errors is that of
+$\mathcal{B}_s$ at every step. Write $R_i$ for the errors of the record when
+the $i$-th iteration has matched, and $R_0$ for the empty sequence. A record
+changes in two ways: a recovery, or a call that reuses a result, appends to
+it, and backtracking drops what was recorded after the point that it returns
+to; taking entries as the list of a stored result keeps their errors in
+place ([Compute Units](../runtime/parsing.md#compute-units)). The evaluations
+that are open when the iteration has matched are the call of $S$, the path
+and $\rho$ (Lemma 1). $\rho$ goes back only to the start of an iteration
+that fails, which is the end of the $i$-th iteration or later, and the
+evaluations above it do not go on after a failure (T). So nothing drops an
+error of $R_i$ while the parse runs, and $R_i$ is a prefix of the errors of
+every later record: of $R_{i+1}$, and of the record at a successful end,
+whose errors are $\varepsilon$ in $\mathcal{B}_s$ and so in $\mathcal{B}$
+(the theorem on batch parses, part 2). The errors handed over at the emission
+of the $i$-th element are those committed since the emission before, which
+are the errors of $R_i$ after $R_{i-1}$, and at a successful end those of $\varepsilon$
+after $R_m$. So $D_1 \cdots D_i = R_i$ and
+$D_1 \cdots D_{m+1} = \varepsilon$. $R_1$ holds what the record held when
+$\rho$ began and the recoveries of the first iteration.
+
+With a limit, the record forgets at each emission the entries whose errors
+it hands over. No step reads them: the entries of a record are read when an
+open evaluation stores its result and takes them as its list, when
+backtracking returns to a point of the record, and when the errors of the
+outcome are listed. Of the evaluations open at an emission only the call of
+$S$ could store, at the end of the parse, where no later call reads its
+entry (Lemma 2, *With a diagnostic limit*); backtracking returns only to
+points after the emission, as above; and the outcome lists the tail instead.
+So by induction on the steps $\mathcal{S}$ takes the steps of the stream
+without a limit, and its record holds, at each step, the errors of that
+stream's record after those handed over. The sequences handed over are
+therefore the same $D_i$. $\square$
+
+### Theorem (Diagnostics of a Stream)
+
+Let $\mathcal{S}$ run to its end, within the scope of the setting, with or
+without a diagnostic callback and a diagnostic limit, and let
+$\varepsilon = e_1, \dots, e_N$ be the recovered errors of $\mathcal{B}$
+if it succeeds.
+
+1. **Elements and outcome.** Parts 1 and 2 of the theorem on batch parses
+   hold as without a limit, except for the form of the errors that a
+   successful stream returns, which part 3 below gives.
+2. **Callback order.** If $\mathcal{S}$ succeeds, the diagnostic callback
+   receives $e_1, \dots, e_N$, each once and in this order. The errors of
+   $D_i$ arrive after the $(i-1)$-th element and before the $i$-th, and those
+   of $D_{m+1}$ after the last element and before the stream returns. If
+   $\mathcal{S}$ fails after $m$ elements, the callback has received
+   $D_1 \cdots D_m$, the errors that the record of $\mathcal{B}_s$ held when
+   the $m$-th iteration matched.
+3. **Terminal error.** A stream that succeeds returns no error if $N = 0$.
+   Without a limit, or with a limit $n \ge N$, it returns the `SyntaxErrors`
+   $e_1, \dots, e_N$. With a limit $n < N$ it returns
+   `TruncatedSyntaxErrors` whose `Errors` are $e_{N-n+1}, \dots, e_N$ in
+   order, whose `Total` is $N$ and whose `Dropped` is $N - n$, unless
+   `CountsSaturated` is set.
+4. **Units.** With a limit, the compute units of $\mathcal{S}$ are those of
+   the stream without a limit, less the difference between the entries that
+   the call of $S$ at depth 1 takes where it stores its result in the two
+   streams: without a limit it takes the entries of its whole record, and
+   with one those recorded since the last emission. The units are equal when
+   $S$ is not memoized or no element is delivered.
+
+*Proof.* Part 1. $\mathcal{S}$ takes the steps of the stream without a limit
+(Lemma 7), and a callback that returns nil changes no step, so it delivers
+the same elements and ends in the same way.
+
+Part 2. The emission of the $i$-th element hands $D_i$ to the callback in
+order and then delivers the element, and a successful end hands over
+$D_{m+1}$ before it returns (G). By Lemma 7 their concatenation is
+$\varepsilon$, and each error is handed over once, at the first emission or
+end after it was recorded. A stream that fails hands over nothing after its
+last emission.
+
+Part 3. The tail receives the errors that the callback receives, in the same
+order, and keeps the latest $n$ (G). After all of $\varepsilon$ it holds
+$e_1, \dots, e_N$ if $N \le n$, and the last $n$ of them otherwise. The
+number of committed recoveries is $N$, so `Total` is $N$ and `Dropped` is
+$N - n$, the number that the tail does not hold (G). Counts that saturate
+are lower bounds
+([Recovered Errors](../runtime/streaming.md#recovered-errors)).
+
+Part 4. The two streams take the same steps (Lemma 7), so they perform the
+same events, except where an event depends on the entries of the record:
+taking entries where a result is stored counts one unit for each entry taken
+([Compute Units](../runtime/parsing.md#compute-units)). An evaluation that
+begins after an emission and stores its result takes the entries recorded
+since it began, which are the same in both streams. The evaluations that
+began before an emission and are still open are the call of $S$, the path
+and $\rho$ (Lemma 1), of which only the call of $S$ can store a result, if
+$S$ is memoized. Its record holds every entry since the parse began without
+a limit, and with one those recorded since the last emission. $\square$
+
+The callback of a stream that fails has received recoveries that the outcome
+of the batch parse does not report, because a failed parse returns only its
+syntax error: what the caller receives is provisional until the stream
+returns ([Delivery and Finality](../runtime/streaming.md#delivery-and-finality)).
+A callback that returns an error ends the stream with that error before the
+element is delivered, and the errors and elements handed over before it are
+the prefix above.
+
 ## What the Proof Does Not Show
 
-- **Missing tokens.** Lemmas 1 to 5 do not use the memoization theorem, and
-  hold with insertion of `#missing` tokens: $\mathcal{S}$ inserts what
+- **Missing tokens.** Lemmas 1 to 5 do not use the memoization theorem. With
+  the insertion state of (I) among what a step reads and what a commit keeps,
+  they hold with insertion of `#missing` tokens: $\mathcal{S}$ inserts what
   $\mathcal{B}_s$ inserts, under the same limit for the whole parse. That
   $\mathcal{B}_s$ inserts what $\mathcal{B}$ does rests on memoization with
-  insertion, which the [memoization proof](memoization.md#setting) leaves out.
-- **Diagnostics.** The order in which the diagnostic callback receives the
-  recovered errors among the elements, and which errors the tail of a
-  diagnostic limit keeps, are not shown; the corollary uses only that it keeps
-  at most $n$.
+  insertion, which the [memoization proof](memoization.md#setting) leaves
+  out, so the theorems are not shown with insertion.
+- **Diagnostics with insertion.** Lemma 7 and the theorem on diagnostics rest
+  on the theorem on batch parses, and are shown without insertion only.
 - **Lines and columns.** That the line and column of a syntax error, which a
   stream computes from a running count over the discarded input
   ([Positions and Text](../runtime/streaming.md#positions-and-text)), are those

@@ -453,9 +453,13 @@ matched, and a parse outside a Document examines that input at a cost that is
 counted ([linear cost proof](../proofs/linear-cost.md#lemma-16-errors-of-an-outcome)).
 The memory that a parse allocates is at most proportional to its cost plus the
 input, because each memo entry, node and value is built by cost that is counted,
-and the list of recovered errors is at most a constant times the input. A parse
-with missing-token insertion is an exception to both, as below: the specification
-gives no bound of the number of its errors by the input or the cost.
+and the list of recovered errors is at most a constant times the input. The
+same holds of each evaluation: the memo entries, nodes and values that an
+evaluation and the evaluations inside it build are at most proportional to the
+cost of that evaluation, since each is built by a step of it that is counted.
+A parse with missing-token insertion is an exception to both, as below: the
+specification gives no bound of the number of its errors by the input or the
+cost.
 The [compute limit](#cancellation-and-compute-limits) caps the [compute
 units](#compute-units) of a parse, which count its logical events: a fixed
 set of events that bound the cost.
