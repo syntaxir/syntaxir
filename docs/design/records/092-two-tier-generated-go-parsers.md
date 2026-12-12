@@ -220,6 +220,25 @@ conditions:
 
 That stage amends this record.
 
+**Site records.** The records of [skip-run sites](../../../spec/runtime/parsing.md#skip-runs),
+[run sites](../../../spec/runtime/parsing.md#run-sites) and [scan sites](../../../spec/runtime/parsing.md#scan-sites)
+change the units: a walk that takes a record counts none for the iterations and the input that it skips. The fast tier
+keeps the records of the specification for every site that it walks, with the same sites, the same hot span `T`, the
+same slots and the same moments of recording, so that the units and the decision of the `Compute` limit are those of
+the exact tier.
+- There is one implementation of the records. The fast tier keeps them in the library's site state, which the exact
+  tier and the engine share, through value-free calls at the start, the iterations and the end of each walk. It
+  passes its position and its lookahead state at those calls, and builds no elements, expectations or examined
+  ranges for them.
+- Skip-run sites are walked only by a `#recover` whose body has failed, which bails out, so the first stage never
+  walks them. Run sites keyed by variables do not occur in the first stage's subset.
+- A shared prefix that walks a site is not shared, since its second evaluation may take a record that its first one
+  made.
+- A decision whose skipped alternative would start a walk of a site at the position of the decision keeps ordered
+  evaluation, since that walk may make or take a record. The failure summary of record 095 reports such walks.
+- Leaf reuse (record 095) excludes leaves that contain sites: the records of a site depend on the walks before it, so
+  a replayed leaf would not replay them.
+
 **Checks.** The fast tier checks at the points of the specification:
 - the entries of rules on a cycle of the call graph;
 - loop back-edges;
@@ -382,8 +401,8 @@ The fast tier takes from the analysis of record 095, which the exact tier's guar
   invalid sequence when the set holds U+FFFD. It also gives the end of input. A dispatch case on an exact byte selects
   its alternative directly. A case on a maybe byte decodes the character, and bails out on an invalid sequence.
 - **The failure summary `Fail`** of an expression whose next character is outside its set: the fixed events of its
-  evaluation in order (expectations and calls), the memoized calls it makes, and `Depth`, the peak nesting of
-  recursive entries it reaches. A skipped alternative adds the units of those events, performs the memo bookkeeping of
+  evaluation in order (expectations and calls), the memoized calls it makes, whether it starts the walk of a site,
+  and `Depth`, the peak nesting of recursive entries it reaches. A skipped alternative adds the units of those events, performs the memo bookkeeping of
   those calls, and adds `Depth` to the static peak of the depth bail-out.
 
 This record owns, in the fast tier's lowering:
