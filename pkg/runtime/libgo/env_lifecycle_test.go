@@ -155,9 +155,11 @@ func TestRebindAllocationsGrowLogarithmically(t *testing.T) {
 				})
 			}
 			few, many := rebinds(1024), rebinds(4096)
-			// Each of the three chunk kinds a rebind can take (the leaf, and the node and values of
-			// a level above) takes chunks of at least 256 nodes past the first few.
-			if grew := many - few; grew > 3*(4096-1024)/256+8 {
+			// A rebind that allocated its nodes would add at least one allocation per rebind. From
+			// chunks, the leaves and nodes come at least 256 to a chunk and the values (16 for a
+			// level above the leaves) at least 1024 past the first few, so even three levels add
+			// fewer than one allocation per 16 rebinds.
+			if grew := many - few; grew > (4096-1024)/16 {
 				t.Errorf("%v allocations for 4096 rebinds, %v for 1024: the rebinds allocate per node", many, few)
 			}
 			p := testParser(n)
