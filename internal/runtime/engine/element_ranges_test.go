@@ -12,7 +12,18 @@ import (
 // lambdas, on every engine backend, against the ranges that spec/language/actions.md gives them.
 func TestElementRanges(t *testing.T) {
 	t.Parallel()
-	for _, c := range codegentest.ElementRangeCases() {
+	testRanges(t, codegentest.ElementRangeCases())
+}
+
+// TestOperatorRanges checks the ranges of the applications of the operators of an Operators Rule, on
+// every engine backend, against the ranges that spec/language/operators-rule.md gives them.
+func TestOperatorRanges(t *testing.T) {
+	t.Parallel()
+	testRanges(t, codegentest.OperatorRangeCases())
+}
+
+func testRanges(t *testing.T, cases []codegentest.RangeCase) {
+	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()
 			program := compileBare(t, c.Src)

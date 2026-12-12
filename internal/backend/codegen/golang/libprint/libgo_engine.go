@@ -396,7 +396,7 @@ func engineTarget() *print.Target {
 		case "opr.lineValue":
 			return fmt.Sprintf("p.LineResult(%s, %s, %s, %s, %s, nil)", a[0], a[1], a[2], a[3], a[4])
 		case "opr.build":
-			return fmt.Sprintf("p.OperatorsRuleBuild(%s, &%s, %s, %s)", a[0], a[1], a[2], a[3])
+			return fmt.Sprintf("p.OperatorsRuleBuild(%s, &%s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4])
 		case "opr.attempt":
 			return fmt.Sprintf("OperatorsRuleAttempt{Op: %s, Frame: %s, V: %s, Start: %s, End: p.Pos, Env: p.Env, Cut: %s, Errs: %s}",
 				a[0], a[1], a[2], a[3], a[4], a[5])
@@ -418,6 +418,10 @@ func engineTarget() *print.Target {
 			return "p.nudBound = " + a[0]
 		case "opr.nudBound":
 			return "p.nudBound"
+		case "opr.setNudStart":
+			return "p.nudStart = " + a[0]
+		case "opr.nudStart":
+			return "p.nudStart"
 		case "opr.setAfterEmpty":
 			return "p.afterEmpty = " + a[0]
 		case "opr.afterEmpty":

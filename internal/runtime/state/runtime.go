@@ -230,6 +230,7 @@ type Parser struct {
 	cutFailed   bool               // a candidate of the last longest match failed after a cut
 	afterEmpty  bool               // the next expression is the right operand of an infix operator that consumed no input
 	nudBound    int                // the binding level above which no operator can follow the last start of an expression
+	nudStart    int                // where the last start of an expression began (opr.nudStart)
 	shadow      carryShadow        // the checks of the reference build sxir_reference_no_carry
 	carry       OperatorsRuleCarry
 }

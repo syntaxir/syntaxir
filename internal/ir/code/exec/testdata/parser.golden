@@ -2716,7 +2716,7 @@ op opr.lineValue(r Rule, l Line, f Frame, v Value, start int) Value
   requires:
     // l is an operand line of r, and f a frame of opr.scope(l) slots.
 
-op opr.build(r Rule, a Attempt, lhs Value, rhs Value) Value
+op opr.build(r Rule, a Attempt, lhs Value, lstart int, rhs Value) Value
   component host
   reads operators, frames
   writes host
@@ -2724,7 +2724,8 @@ op opr.build(r Rule, a Attempt, lhs Value, rhs Value) Value
   cost <= 0 + 1*body
   contract:
     // Returns the value of the application of the operator of a to lhs (null for a prefix operator)
-    // and rhs (null for a postfix operator), which ends at the position, or for a postfix operator with it:
+    // and rhs (null for a postfix operator), which runs from lstart, where the left operand started, or from a
+    // prefix operator, to the position, or to the end of a postfix operator:
     // the action of the operator's line, or the node of the tuple (lhs, operator, rhs). The operator is the
     // value of its line, which takes the line's captures if it is the node of a tuple, or a node of its match
     // if the line has no value; the operator of a span-valued line, whose match builds no value, is the string
@@ -2735,7 +2736,7 @@ op opr.build(r Rule, a Attempt, lhs Value, rhs Value) Value
   requires:
     // The operator of a is one of r, and the frame of a has the slots of its line.
 
-op opr.buildTyped(r Rule, a Attempt, lhs Value, lstart int, rhs Value) (Value, int)
+op opr.buildTyped(r Rule, a Attempt, lhs Value, lstart int, rhs Value) Value
   component host
   reads operators, frames
   writes host
@@ -2743,8 +2744,7 @@ op opr.buildTyped(r Rule, a Attempt, lhs Value, lstart int, rhs Value) (Value, i
   noreturn
   cost <= 0 + 1*body
   contract:
-    // Is opr.build for typed values, where lhs, if it is not a node, starts at lstart; it also returns
-    // where the value of the application starts.
+    // Is opr.build for typed values.
   requires:
     // As for opr.build.
 
@@ -2858,6 +2858,20 @@ op opr.nudBound() int
   cost <= 0
   contract:
     // Returns what the last opr.setNudBound recorded.
+
+op opr.setNudStart(start int)
+  component operators
+  writes operators
+  cost <= 0
+  contract:
+    // Records where the start of an expression began, after its trivia: where its left operand starts.
+
+op opr.nudStart() int
+  component operators
+  reads operators
+  cost <= 0
+  contract:
+    // Returns what the last opr.setNudStart recorded.
 
 op opr.setAfterEmpty(empty bool)
   component operators
@@ -3210,6 +3224,22 @@ op oprExpr.setLhs(st ExprState, x Value)
   cost <= 0
   contract:
     // Sets the field lhs of the record st to x.
+
+op oprExpr.lstart(st ExprState) int
+  component suspended
+  reads suspended
+  cost <= 0
+  contract:
+    // Returns the field lstart of the record st: what the last set of it stored, and before the
+    // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
+    // value, match or carry).
+
+op oprExpr.setLstart(st ExprState, x int)
+  component suspended
+  writes suspended
+  cost <= 0
+  contract:
+    // Sets the field lstart of the record st to x.
 
 op oprExpr.lastNone(st ExprState) int
   component suspended

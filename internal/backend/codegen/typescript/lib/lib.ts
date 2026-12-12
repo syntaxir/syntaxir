@@ -6780,6 +6780,9 @@ export class Parser {
   // that the last start parsed.
   nudBound = 0;
 
+  // nudStart is the position at which the expression that the last start parsed begins.
+  nudStart = 0;
+
   // afterEmpty reports that the next expression is the right operand of an infix operator applied
   // without consuming input.
   afterEmpty = false;
@@ -6875,14 +6878,15 @@ export class Parser {
     return v;
   }
 
-  operatorsRuleBuild(r: Rule, a: OperatorsRuleAttempt, lhs: Node | null, rhs: Node | null): Node | null {
+  operatorsRuleBuild(r: Rule, a: OperatorsRuleAttempt, lhs: Node | null, lstart: number, rhs: Node | null): Node | null {
     if (r.novalue) {
       return null;
     }
-    let start = a.start;
+    // The application runs from the start of its left operand, or from the operator of a prefix line.
+    let start = lstart;
     let end = this.pos;
-    if (lhs !== null) {
-      start = lhs.start;
+    if (a.op.kind === "prefix") {
+      start = a.start;
     }
     if (a.op.kind === "postfix") {
       end = a.end;

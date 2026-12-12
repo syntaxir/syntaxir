@@ -483,12 +483,8 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 		return []any{&OprValue{start: start, end: m.regs["pos"].(int64), rule: -1, fresh: true}, true}, true
 	case "opr.lineValue":
 		return []any{m.oprLineValue(args[0].(RuleRef).Index, args[1].(*OprLine), args[2].(*Frame), args[3], args[4].(int64))}, true
-	case "opr.build":
-		v, _ := m.oprBuild(args[0].(RuleRef).Index, args[1].(*OprAttempt), args[2], 0, args[3], false)
-		return []any{v}, true
-	case "opr.buildTyped":
-		v, start := m.oprBuild(args[0].(RuleRef).Index, args[1].(*OprAttempt), args[2], args[3].(int64), args[4], true)
-		return []any{v, start}, true
+	case "opr.build", "opr.buildTyped":
+		return []any{m.oprBuild(args[0].(RuleRef).Index, args[1].(*OprAttempt), args[2], args[3].(int64), args[4], o.Name == "opr.buildTyped")}, true
 	case OprValueStartOp:
 		return []any{args[0].(*OprValue).start}, true
 	case OprValueEndOp:
@@ -536,6 +532,11 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 		return nil, true
 	case "opr.nudBound":
 		return []any{m.nudBound}, true
+	case "opr.setNudStart":
+		m.nudStart = args[0].(int64)
+		return nil, true
+	case "opr.nudStart":
+		return []any{m.nudStart}, true
 	case "opr.setAfterEmpty":
 		m.afterEmpty = args[0].(bool)
 		return nil, true
@@ -628,19 +629,19 @@ func (m *Model) oprLineValue(r int64, l *OprLine, f *Frame, v any, start int64) 
 }
 
 // oprBuild is opr.build, and opr.buildTyped if typed: the value of the application of the operator of a
-// to lhs, which starts at lstart if it is not a node, and rhs, and where the value starts. A typed value,
-// and any value of a parser of typed values, carries no rule's name.
-func (m *Model) oprBuild(r int64, a *OprAttempt, lhs any, lstart int64, rhs any, typed bool) (any, int64) {
+// to lhs, whose operand started at lstart, and rhs. A typed value, and any value of a parser of typed
+// values, carries no rule's name.
+func (m *Model) oprBuild(r int64, a *OprAttempt, lhs any, lstart int64, rhs any, typed bool) any {
 	if m.cfg.Oprs[r].Novalue {
-		return nil, a.start
-	}
-	start, end := a.start, m.regs["pos"].(int64)
-	if n, ok := lhs.(*OprValue); ok && n != nil {
-		start = n.start
-	} else if lhs != nil {
-		start = lstart
+		return nil
 	}
 	kind := a.op.op.Kind
+	// The application starts where its left operand started, whatever the range of the operand's value,
+	// and a prefix application where its operator does.
+	start, end := lstart, m.regs["pos"].(int64)
+	if kind == "prefix" {
+		start = a.start
+	}
 	if kind == "postfix" {
 		end = a.end
 	}
@@ -677,7 +678,7 @@ func (m *Model) oprBuild(r int64, a *OprAttempt, lhs any, lstart int64, rhs any,
 		if m.cfg.Oprs[r].OpType {
 			v = retype(v, r)
 		}
-		return v, start
+		return v
 	}
 	n := &OprValue{start: start, end: end, rule: -1}
 	if m.cfg.Oprs[r].OpType {
@@ -696,7 +697,7 @@ func (m *Model) oprBuild(r int64, a *OprAttempt, lhs any, lstart int64, rhs any,
 		n.kids = append(n.kids, rhs)
 		n.setField("rhs", rhs)
 	}
-	return n, start
+	return n
 }
 
 // oprAction is the value of the action of a line (OprLineSpec), given its frame, the range of its

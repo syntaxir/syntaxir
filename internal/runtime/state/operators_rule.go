@@ -86,6 +86,8 @@ type NudState struct {
 type ExprState struct {
 	Min      int
 	Lhs      *valueimpl.Node
+	// Lstart is where the start of the expression, its left operand, began.
+	Lstart   int
 	LastNone int
 	Bound    int
 	Guard    int
@@ -236,15 +238,18 @@ func (p *Parser) convertOperator(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	return n
 }
 
-// OperatorsRuleBuild builds the value of an operator application.
-func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *valueimpl.Node) *valueimpl.Node {
+// OperatorsRuleBuild builds the value of the application of the operator of a to lhs, whose operand started
+// at lstart, and rhs.
+func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs *valueimpl.Node, lstart int, rhs *valueimpl.Node) *valueimpl.Node {
 	LiveFrame(a.Frame)
 	if r.Novalue {
 		return nil
 	}
-	start, end := a.Start, p.Pos
-	if lhs != nil {
-		start = lhs.Start()
+	// The application starts where its left operand started, whatever the range of the operand's value,
+	// and a prefix application where its operator does.
+	start, end := lstart, p.Pos
+	if a.Op.Kind == program.OpPrefix {
+		start = a.Start
 	}
 	if a.Op.Kind == program.OpPostfix {
 		end = a.End

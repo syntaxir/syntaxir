@@ -161,6 +161,7 @@ type Model struct {
 	zeroMark   *Opaque
 	cutFailed  bool
 	nudBound   int64
+	nudStart   int64
 	afterEmpty bool
 	// carry is the carry of the activation (opr.keep), nil for none
 	carry *OprCarry

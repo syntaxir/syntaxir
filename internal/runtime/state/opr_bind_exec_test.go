@@ -211,6 +211,20 @@ func (p *Parser) confOprNudBound() int {
 	return r
 }
 
+// confOprSetNudStart runs opr.setNudStart for the conformance suite.
+// Printed from Exec IR function confOprSetNudStart of internal/ir/code/exec/compose.
+func (p *Parser) confOprSetNudStart(start int) {
+	p.nudStart = start
+}
+
+// confOprNudStart runs opr.nudStart for the conformance suite.
+// Printed from Exec IR function confOprNudStart of internal/ir/code/exec/compose.
+func (p *Parser) confOprNudStart() int {
+	var r int
+	r = p.nudStart
+	return r
+}
+
 // confOprSetAfterEmpty runs opr.setAfterEmpty for the conformance suite.
 // Printed from Exec IR function confOprSetAfterEmpty of internal/ir/code/exec/compose.
 func (p *Parser) confOprSetAfterEmpty(empty bool) {
@@ -311,9 +325,9 @@ func (p *Parser) confOprLineValue(r *Rule, l *OperatorsRuleLine, f *Frame, v *va
 
 // confOprBuild runs opr.build for the conformance suite.
 // Printed from Exec IR function confOprBuild of internal/ir/code/exec/compose.
-func (p *Parser) confOprBuild(r *Rule, a OperatorsRuleAttempt, lhs *valueimpl.Node, rhs *valueimpl.Node) *valueimpl.Node {
+func (p *Parser) confOprBuild(r *Rule, a OperatorsRuleAttempt, lhs *valueimpl.Node, lstart int, rhs *valueimpl.Node) *valueimpl.Node {
 	var res *valueimpl.Node
-	res = p.OperatorsRuleBuild(r, &a, lhs, rhs)
+	res = p.OperatorsRuleBuild(r, &a, lhs, lstart, rhs)
 	return res
 }
 
@@ -557,6 +571,20 @@ func (p *Parser) confOprExprSetLhs(st *ExprState, x *valueimpl.Node) {
 	st.Lhs = x
 }
 
+// confOprExprLstart runs oprExpr.lstart for the conformance suite.
+// Printed from Exec IR function confOprExprLstart of internal/ir/code/exec/compose.
+func (p *Parser) confOprExprLstart(st *ExprState) int {
+	var r int
+	r = st.Lstart
+	return r
+}
+
+// confOprExprSetLstart runs oprExpr.setLstart for the conformance suite.
+// Printed from Exec IR function confOprExprSetLstart of internal/ir/code/exec/compose.
+func (p *Parser) confOprExprSetLstart(st *ExprState, x int) {
+	st.Lstart = x
+}
+
 // confOprExprLastNone runs oprExpr.lastNone for the conformance suite.
 // Printed from Exec IR function confOprExprLastNone of internal/ir/code/exec/compose.
 func (p *Parser) confOprExprLastNone(st *ExprState) int {
@@ -670,6 +698,8 @@ func confOprBindings(p *Parser) map[string]any {
 		"opr.cutFailed":           p.confOprCutFailed,
 		"opr.setNudBound":         p.confOprSetNudBound,
 		"opr.nudBound":            p.confOprNudBound,
+		"opr.setNudStart":         p.confOprSetNudStart,
+		"opr.nudStart":            p.confOprNudStart,
 		"opr.setAfterEmpty":       p.confOprSetAfterEmpty,
 		"opr.afterEmpty":          p.confOprAfterEmpty,
 		"opr.canTake":             p.confOprCanTake,
@@ -719,6 +749,8 @@ func confOprBindings(p *Parser) map[string]any {
 		"oprExpr.setMin":          p.confOprExprSetMin,
 		"oprExpr.lhs":             p.confOprExprLhs,
 		"oprExpr.setLhs":          p.confOprExprSetLhs,
+		"oprExpr.lstart":          p.confOprExprLstart,
+		"oprExpr.setLstart":       p.confOprExprSetLstart,
 		"oprExpr.lastNone":        p.confOprExprLastNone,
 		"oprExpr.setLastNone":     p.confOprExprSetLastNone,
 		"oprExpr.bound":           p.confOprExprBound,

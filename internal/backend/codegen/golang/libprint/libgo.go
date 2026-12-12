@@ -424,9 +424,7 @@ func goTarget(s goSpec) *print.Target {
 			return a[0] + ".M(p)"
 		case "opr.lineValue":
 			return fmt.Sprintf("p.lineResult(%s, %s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4])
-		case "opr.build":
-			return fmt.Sprintf("p.operatorsRuleBuild(%s, &%s, %s, %s)", a[0], a[1], a[2], a[3])
-		case "opr.buildTyped":
+		case "opr.build", "opr.buildTyped":
 			return fmt.Sprintf("p.operatorsRuleBuild(%s, &%s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4])
 		case "opr.attempt":
 			return fmt.Sprintf("%s{op: %s, frame: %s, v: %s, start: %s, end: p.Pos, env: p.Env, cut: %s, errs: %s}",
@@ -443,6 +441,10 @@ func goTarget(s goSpec) *print.Target {
 			return "p.nudBound = " + a[0]
 		case "opr.nudBound":
 			return "p.nudBound"
+		case "opr.setNudStart":
+			return "p.nudStart = " + a[0]
+		case "opr.nudStart":
+			return "p.nudStart"
 		case "opr.setAfterEmpty":
 			return "p.afterEmpty = " + a[0]
 		case "opr.afterEmpty":

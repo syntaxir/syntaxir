@@ -53,7 +53,7 @@ var OprDescriptorOps = []string{
 	"opr.led", "opr.prefix", "opr.count", "opr.at", "opr.operands", "opr.operand", "opr.line", "opr.level",
 	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.freshFrame", "opr.hasSkip",
 	"opr.attempt", "opr.found", "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs",
-	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setAfterEmpty", "opr.afterEmpty",
+	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setNudStart", "opr.nudStart", "opr.setAfterEmpty", "opr.afterEmpty",
 	"opr.canTake", "opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",
 }
 
@@ -528,8 +528,10 @@ func OprCases() []Case {
 		a1 := attempt("a1", o1, f2, v1, 5, 6)
 		rhs := b.Let("rhs", code.C(OprNodeOp))
 		b.SetReg(exec.Pos, i(9))
-		n1 := b.Let("n1", code.C("opr.build", r, a1, lhs, rhs))
+		n1 := b.Let("n1", code.C("opr.build", r, a1, lhs, i(2), rhs))
 		b.Assert(all(eq(start(n1), i(2)), eq(end(n1), i(9))), "an infix application runs from its left operand to the position")
+		b.Assert(eq(start(code.C("opr.build", r, a1, lhs, i(1), rhs)), i(1)),
+			"from where the left operand started, before the range of its value")
 		b.Assert(all(eq(kids(n1), i(3)), eq(kid(n1, 0), lhs), eq(kid(n1, 1), v1), eq(kid(n1, 2), rhs)),
 			"its elements are the operands and the operator's tuple node")
 		b.Assert(all(eq(field(n1, "lhs"), lhs), eq(field(n1, "op"), v1), eq(field(n1, "rhs"), rhs)), "which are its fields")
@@ -539,7 +541,7 @@ func OprCases() []Case {
 		o3 := b.Let("o3", code.C("opr.at", led, i(3)))
 		a3 := attempt("a3", o3, f0, code.C(OprNodeOp), 5, 7)
 		b.SetReg(exec.Pos, i(10))
-		n3 := b.Let("n3", code.C("opr.build", r, a3, n1, nullValue))
+		n3 := b.Let("n3", code.C("opr.build", r, a3, n1, i(2), nullValue))
 		b.Assert(all(eq(start(n3), i(2)), eq(end(n3), i(7))), "a postfix application ends with its operator")
 		b.Assert(all(eq(kids(n3), i(2)), eq(kid(n3, 0), n1), eq(field(n3, "rhs"), nullValue)), "and has no right operand")
 		op3 := b.Let("op3", kid(n3, 1))
@@ -550,7 +552,7 @@ func OprCases() []Case {
 		v0 := match(b, "v0", code.C("opr.line", p0), 3)
 		a0 := attempt("a0", p0, f1, v0, 3, 5)
 		b.SetReg(exec.Pos, i(8))
-		n0 := b.Let("n0", code.C("opr.build", r, a0, nullValue, rhs))
+		n0 := b.Let("n0", code.C("opr.build", r, a0, nullValue, i(0), rhs))
 		b.Assert(all(eq(start(n0), i(3)), eq(end(n0), i(8))), "a prefix application starts with its operator")
 		b.Assert(all(eq(kids(n0), i(2)), eq(kid(n0, 0), v0), eq(kid(n0, 1), rhs), eq(field(n0, "lhs"), nullValue)),
 			"and has no left operand")
@@ -558,7 +560,7 @@ func OprCases() []Case {
 		p1 := b.Let("p1", code.C("opr.at", prefix, i(1)))
 		a4 := attempt("a4", p1, f0, code.C(OprNodeOp), 2, 4)
 		b.SetReg(exec.Pos, i(6))
-		n4 := b.Let("n4", code.C("opr.build", r, a4, nullValue, rhs))
+		n4 := b.Let("n4", code.C("opr.build", r, a4, nullValue, i(2), rhs))
 		b.Assert(all(eq(start(n4), i(2)), eq(end(n4), i(6))), "an action reads the range of the application")
 		b.Assert(all(eq(kids(n4), i(3)), eq(kid(n4, 1), nullValue), eq(kid(n4, 2), rhs)), "and the operands it has")
 		op4 := b.Let("op4", kid(n4, 0))
@@ -570,7 +572,7 @@ func OprCases() []Case {
 		b.Do("frame.set", i(0), capture)
 		a2 := attempt("a2", o2, g1, n1, 4, 5)
 		b.SetReg(exec.Pos, i(11))
-		n2 := b.Let("n2", code.C("opr.build", r, a2, lhs, n3))
+		n2 := b.Let("n2", code.C("opr.build", r, a2, lhs, i(2), n3))
 		op2 := b.Let("op2", kid(n2, 0))
 		b.Assert(code.Not(eq(op2, n1)), "a shared tuple node of an operator is copied")
 		b.Assert(all(eq(start(op2), i(2)), eq(end(op2), i(9)), eq(kids(op2), i(3)), eq(kid(op2, 0), lhs)),
@@ -580,11 +582,11 @@ func OprCases() []Case {
 			"and the action the operands")
 		o0 := b.Let("o0", code.C("opr.at", led, i(0)))
 		a5 := attempt("a5", o0, f0, rhs, 9, 10)
-		n5 := b.Let("n5", code.C("opr.build", r, a5, rhs, n4))
+		n5 := b.Let("n5", code.C("opr.build", r, a5, rhs, i(0), n4))
 		b.Assert(all(eq(kid(n5, 1), rhs), eq(start(n5), i(0))), "the operator of one element is its value")
 		r1 := b.Let("r1", rule(1))
 		a6 := attempt("a6", code.C("opr.at", code.C("opr.led", r1), i(0)), f0, rhs, 3, 4)
-		b.Assert(eq(code.C("opr.build", r1, a6, lhs, rhs), nullValue), "a rule whose value nothing uses applies to none")
+		b.Assert(eq(code.C("opr.build", r1, a6, lhs, i(2), rhs), nullValue), "a rule whose value nothing uses applies to none")
 	})
 	addTyped := func(name string, body func(b *code.Builder)) {
 		cs = append(cs, Case{Module: m, Func: m.AddFunc(name, nil, nil, []string{"budget", "stream", "document", exec.Typed}, body), Config: cfg})
@@ -599,19 +601,21 @@ func OprCases() []Case {
 		a := b.Let("a", code.C("opr.attempt", o0, f0, code.C(OprNodeOp), i(4), code.BoolC(false), errs))
 		atom, rhs := b.Let("atom", code.C(OprAtomOp)), b.Let("rhs", code.C(OprNodeOp))
 		b.SetReg(exec.Pos, i(9))
-		vs := b.LetN([]string{"n", "nstart"}, code.C("opr.buildTyped", r, a, atom, i(2), rhs))
-		b.Assert(eq(vs[1], i(2)), "a left operand that is not a node starts where the caller says")
-		b.Assert(all(eq(start(vs[0]), i(2)), eq(end(vs[0]), i(9)), eq(kid(vs[0], 0), atom)), "and so does the application")
-		b.Assert(eq(ruleOf(vs[0]), i(-1)), "which takes no name")
+		n := b.Let("n", code.C("opr.buildTyped", r, a, atom, i(2), rhs))
+		b.Assert(all(eq(start(n), i(2)), eq(end(n), i(9)), eq(kid(n, 0), atom)),
+			"an application whose left operand is not a node starts where the operand started")
+		b.Assert(eq(ruleOf(n), i(-1)), "and takes no name")
 		lhs := match(b, "lhs", code.C("opr.operand", r, i(0)), 1)
-		vs = b.LetN([]string{"m", "mstart"}, code.C("opr.buildTyped", r, a, lhs, i(7), rhs))
-		b.Assert(eq(vs[1], i(1)), "a node starts where it starts")
-		vs = b.LetN([]string{"k", "kstart"}, code.C("opr.buildTyped", r, a, nullValue, i(7), rhs))
-		b.Assert(eq(vs[1], i(4)), "and an application without a left operand with its operator")
+		b.Assert(eq(start(code.C("opr.buildTyped", r, a, lhs, i(0), rhs)), i(0)), "nor does a node, whatever its range")
+		p1 := b.Let("p1", code.C("opr.at", code.C("opr.prefix", r), i(1)))
+		b.SetReg(exec.Pos, i(6))
+		ap := b.Let("ap", code.C("opr.attempt", p1, f0, code.C(OprNodeOp), i(4), code.BoolC(false), errs))
+		b.SetReg(exec.Pos, i(9))
+		b.Assert(eq(start(code.C("opr.buildTyped", r, ap, nullValue, i(7), rhs)), i(4)),
+			"and an application without a left operand starts with its operator")
 		r1 := b.Let("r1", rule(1))
 		a1 := b.Let("a1", code.C("opr.attempt", code.C("opr.at", code.C("opr.led", r1), i(0)), f0, rhs, i(3), code.BoolC(false), errs))
-		vs = b.LetN([]string{"z", "zstart"}, code.C("opr.buildTyped", r1, a1, lhs, i(0), rhs))
-		b.Assert(all(eq(vs[0], nullValue), eq(vs[1], i(3))), "no value starts with the operator")
+		b.Assert(eq(code.C("opr.buildTyped", r1, a1, lhs, i(0), rhs), nullValue), "a rule whose value nothing uses has none")
 	})
 	add("opr_values_without_source_info", func(b *code.Builder) {
 		r := b.Let("r", rule(0))
@@ -621,7 +625,7 @@ func OprCases() []Case {
 		b.Assert(eq(ruleOf(code.C("opr.lineValue", r, ol0, f0, v0, i(3))), i(-1)), "a line's value takes no name")
 		o0 := b.Let("o0", code.C("opr.at", code.C("opr.led", r), i(0)))
 		a := b.Let("a", code.C("opr.attempt", o0, f0, v0, i(6), code.BoolC(false), code.C("rec.since", i(0))))
-		b.Assert(eq(ruleOf(code.C("opr.build", r, a, v0, v0)), i(-1)), "and nor does an application")
+		b.Assert(eq(ruleOf(code.C("opr.build", r, a, v0, i(3), v0)), i(-1)), "and nor does an application")
 	})
 	cs[len(cs)-2].Config.SourceInfo, cs[len(cs)-1].Config.SourceInfo = false, false
 	typeOf := func(v code.Expr) code.Expr { return code.C(ref.OprValueTypeOp, v) }
@@ -650,14 +654,14 @@ func OprCases() []Case {
 		ov := match(b, "ov", code.C("opr.line", o3), 7)
 		a3 := b.Let("a3", code.C("opr.attempt", o3, f1, ov, i(7), code.BoolC(false), errs))
 		b.SetReg(exec.Pos, i(9))
-		n3 := b.Let("n3", code.C("opr.build", r, a3, w, u))
+		n3 := b.Let("n3", code.C("opr.build", r, a3, w, i(2), u))
 		b.Assert(all(eq(kid(n3, 1), ov), eq(start(n3), i(2)), eq(end(n3), i(9))), "an operator of such an element is the element")
 		b.Do("frame.use", f0)
 		p1 := b.Let("p1", code.C("opr.at", prefix, i(1)))
 		pv := match(b, "pv", code.C("opr.line", p1), 0)
 		ap := b.Let("ap", code.C("opr.attempt", p1, f0, pv, i(0), code.BoolC(false), errs))
 		b.SetReg(exec.Pos, i(5))
-		np := b.Let("np", code.C("opr.build", r, ap, nullValue, u))
+		np := b.Let("np", code.C("opr.build", r, ap, nullValue, i(0), u))
 		pop := b.Let("pop", kid(np, 0))
 		b.Assert(all(eq(start(pop), i(0)), eq(end(pop), i(2)), eq(kids(pop), i(0))),
 			"and one of no valued element is a node of the range of its match")
@@ -677,13 +681,13 @@ func OprCases() []Case {
 			return b.Let(name, code.C("opr.attempt", o, f, vs[0], i(from), code.BoolC(false), errs))
 		}
 		a1 := attempt("a1", b.Let("o1", code.C("opr.at", led, i(1))), f0, 2, 4)
-		n1 := b.Let("n1", code.C("opr.build", r, a1, lhs, rhs))
+		n1 := b.Let("n1", code.C("opr.build", r, a1, lhs, i(1), rhs))
 		b.Assert(all(eq(typeOf(n1), i(3)), eq(ruleOf(n1), i(-1))), "an application has the operators' named node type, without the rule's name")
 		b.Assert(all(eq(start(n1), i(1)), eq(kids(n1), i(3)), eq(kid(n1, 0), lhs), eq(kid(n1, 2), rhs)), "with the range and the elements of the tuple")
 		b.Assert(eq(typeOf(kid(n1, 1)), i(-1)), "the operator keeps its own type")
 		f1 := frame(b, "f1", 1)
 		a0 := attempt("a0", b.Let("o0", code.C("opr.at", led, i(0))), f1, 2, 3)
-		n0 := b.Let("n0", code.C("opr.build", r, a0, lhs, rhs))
+		n0 := b.Let("n0", code.C("opr.build", r, a0, lhs, i(1), rhs))
 		b.Assert(all(eq(typeOf(n0), i(3)), eq(ruleOf(n0), i(-1))), "an action's value is converted to the type")
 		b.Assert(all(eq(start(n0), i(1)), eq(end(n0), i(3)), eq(kids(n0), i(3)), eq(kid(n0, 1), lhs), eq(kid(n0, 2), rhs)),
 			"keeping its range and elements")
@@ -693,9 +697,9 @@ func OprCases() []Case {
 		p0 := b.Let("p0", code.C("opr.at", code.C("opr.prefix", r), i(0)))
 		ap := attempt("ap", p0, f0, 0, 1)
 		b.SetReg(exec.Pos, i(5))
-		np := b.Let("np", code.C("opr.build", r, ap, nullValue, rhs))
+		np := b.Let("np", code.C("opr.build", r, ap, nullValue, i(0), rhs))
 		b.Assert(all(eq(typeOf(np), i(3)), eq(kids(np), i(2))), "and so has a prefix application")
-		other := b.Let("other", code.C("opr.build", rule(0), attempt("a00", code.C("opr.at", code.C("opr.led", rule(0)), i(0)), f0, 0, 1), lhs, rhs))
+		other := b.Let("other", code.C("opr.build", rule(0), attempt("a00", code.C("opr.at", code.C("opr.led", rule(0)), i(0)), f0, 0, 1), lhs, i(1), rhs))
 		b.Assert(eq(typeOf(other), i(-1)), "the applications of a rule without the type have none")
 		b.Assert(eq(typeOf(lhs), i(-1)), "nor do its operands")
 	})
@@ -710,7 +714,7 @@ func OprCases() []Case {
 		vs := b.LetN([]string{"ov", "ok"}, code.C("opr.match", code.C("opr.line", o)))
 		b.Assert(vs[1], "the operator's line matches")
 		a := b.Let("a", code.C("opr.attempt", o, f0, vs[0], i(2), code.BoolC(false), errs))
-		b.Let("n", code.C("opr.build", r, a, lhs, rhs)) // ends the parse
+		b.Let("n", code.C("opr.build", r, a, lhs, i(1), rhs)) // ends the parse
 		b.Assert(code.BoolC(false), "unreachable: the null value of the action does not convert to the operators' type")
 	})
 	add("opr_flags", func(b *code.Builder) {
@@ -722,6 +726,10 @@ func OprCases() []Case {
 		b.Assert(eq(code.C("opr.nudBound"), i(7)), "the binding level above which no operator follows")
 		b.Do("opr.setNudBound", i(2))
 		b.Assert(eq(code.C("opr.nudBound"), i(2)), "as the last call set it")
+		b.Do("opr.setNudStart", i(5))
+		b.Assert(eq(code.C("opr.nudStart"), i(5)), "where the start of the expression began")
+		b.Do("opr.setNudStart", i(3))
+		b.Assert(eq(code.C("opr.nudStart"), i(3)), "as the last call set it")
 		b.Assert(code.Not(code.C("opr.afterEmpty")), "no empty infix operator before any record of one")
 		b.Do("opr.setAfterEmpty", code.BoolC(true))
 		b.Assert(code.C("opr.afterEmpty"), "the right operand follows an empty infix operator")
@@ -1370,13 +1378,13 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				}
 				setPos(regs[exec.Pos].(int64) + rng.Int64N(4))
 				// A parser of typed values builds its applications only with opr.buildTyped.
+				lstart := rng.Int64N(8)
+				build := "opr.build"
 				if slices.Contains(opNames, "opr.buildTyped") && (!slices.Contains(opNames, "opr.build") || rng.IntN(2) == 0) {
-					lstart := rng.Int64N(8)
-					value, _ = call("opr.buildTyped", []any{rule.h, a.h, lhs.h, lstart, rhs.h},
-						[]code.Expr{rule.expr, a.expr, lhs.expr, code.Int(lstart), rhs.expr})
-				} else {
-					value, _ = call("opr.build", []any{rule.h, a.h, lhs.h, rhs.h}, []code.Expr{rule.expr, a.expr, lhs.expr, rhs.expr})
+					build = "opr.buildTyped"
 				}
+				value, _ = call(build, []any{rule.h, a.h, lhs.h, lstart, rhs.h},
+					[]code.Expr{rule.expr, a.expr, lhs.expr, code.Int(lstart), rhs.expr})
 			}
 			apart(value)
 		}

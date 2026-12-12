@@ -185,13 +185,16 @@ func OprValueBrokenOps() []OprBroken {
 		return []any{nil}
 	})
 	add("opr.build swaps the operands", "opr.build", func(call func(string, ...any) []any, a []any) []any {
-		return call("opr.build", a[0], a[1], a[3], a[2])
+		return call("opr.build", a[0], a[1], a[4], a[3], a[2])
 	})
 	add("opr.build is its left operand", "opr.build", func(call func(string, ...any) []any, a []any) []any {
 		return []any{a[2]}
 	})
 	add("opr.build has no value", "opr.build", func(call func(string, ...any) []any, a []any) []any {
 		return []any{nil}
+	})
+	add("opr.build ignores where the left operand started", "opr.build", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.build", a[0], a[1], a[2], int64(0), a[4])
 	})
 	add("opr.build builds twice", "opr.build", func(call func(string, ...any) []any, a []any) []any {
 		call("opr.build", a...)
@@ -204,15 +207,13 @@ func OprValueBrokenOps() []OprBroken {
 // (OprTypedOps).
 func OprTypedBrokenOps() []OprBroken {
 	return []OprBroken{
-		{Name: "opr.buildTyped starts where the left operand would", Op: "opr.buildTyped",
+		{Name: "opr.buildTyped ignores where the left operand started", Op: "opr.buildTyped",
 			Edit: func(call func(string, ...any) []any, a []any) []any {
-				r := call("opr.buildTyped", a...)
-				return []any{r[0], a[3]}
+				return call("opr.buildTyped", a[0], a[1], a[2], int64(5), a[4])
 			}},
-		{Name: "opr.buildTyped is opr.build", Op: "opr.buildTyped",
+		{Name: "opr.buildTyped drops the left operand", Op: "opr.buildTyped",
 			Edit: func(call func(string, ...any) []any, a []any) []any {
-				r := call("opr.buildTyped", a...)
-				return []any{call("opr.build", a[0], a[1], a[2], a[4])[0], r[1]}
+				return call("opr.buildTyped", a[0], a[1], nil, a[3], a[4])
 			}},
 	}
 }

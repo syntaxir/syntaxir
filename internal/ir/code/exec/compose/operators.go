@@ -9,7 +9,9 @@ import (
 // the trivia between operands and operators, and the loop of binding powers with its prefix
 // operators and operands. The node and the TypeScript runtimes print the forms without typed
 // values; the typed runtime prints operatorsParseTyped, operatorsExprTyped and operatorsNudTyped,
-// whose values travel with where they start (opr.buildTyped). The engine prints the forms without
+// which build typed values (opr.buildTyped). An application starts where its left operand started,
+// which the start of the expression records (opr.setNudStart), whether or not its value is a node with
+// a range. The engine prints the forms without
 // typed values and the split forms, which stop where the iterative VM runs a line, a skip or an
 // expression, and keep their state in a record the VM holds; both come from the same builders.
 // unbounded is the binding level above which no operator follows an operand: a level above every
@@ -37,13 +39,7 @@ func addOperators(m *Module) {
 	check := func(b *Builder) {
 		b.If(F(exec.Units), func(b *Builder) { b.Do("units.check") })
 	}
-	fail := func(b *Builder, typed bool) {
-		if typed {
-			b.Return(Null(value), Int(0), BoolC(false))
-			return
-		}
-		b.Return(Null(value), BoolC(false))
-	}
+	fail := func(b *Builder) { b.Return(Null(value), BoolC(false)) }
 	// enterLine gives the line l a frame of its own and the cut flag of its own scope, and binds the
 	// frame to the local f and what it replaces to prevFrame and prevCut.
 	enterLine := func(b *Builder, l Expr) {
@@ -307,14 +303,12 @@ position, with the captures of each candidate in its frame.`
 		}
 		parseName, levelName := "operatorsParse"+suffix, "operatorsLevel"+suffix
 		exprName, nudName := "operatorsExpr"+suffix, "operatorsNud"+suffix
-		// build binds lhs, and lstart for typed values, to the application of the operator of a.
-		build := func(b *Builder, lhs, rhs Expr) {
-			if typed {
-				b.SetN([]Place{{Name: "lhs"}, {Name: "lstart"}}, C("opr.buildTyped", r, L("a"), lhs, L("lstart"), rhs))
-				return
-			}
-			b.Set("lhs", C("opr.build", r, L("a"), lhs, rhs))
+		buildOp := "opr.build"
+		if typed {
+			buildOp = "opr.buildTyped"
 		}
+		// build binds lhs to the application of the operator of a, which starts at lstart.
+		build := func(b *Builder, lhs, rhs Expr) { b.Set("lhs", C(buildOp, r, L("a"), lhs, L("lstart"), rhs)) }
 
 		parse := m.AddFunc(parseName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
 			b.Let("outer", C("opr.carry"))
@@ -351,12 +345,10 @@ recursive rule.`
 
 		expr := m.AddFunc(exprName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
 			guardAt(b, func(b *Builder, x Expr) { b.Let("guard", x) }, func(b *Builder, x Expr) { b.Set("guard", x) })
-			if typed {
-				b.LetN([]string{"lhs", "lstart", "ok"}, C(nudName, r))
-			} else {
-				b.LetN([]string{"lhs", "ok"}, C(nudName, r))
-			}
+			b.LetN([]string{"lhs", "ok"}, C(nudName, r))
 			b.If(Not(L("ok")), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
+			// Every application of the loop starts where its start did.
+			b.Let("lstart", C("opr.nudStart"))
 			b.Let("led", C("opr.led", r))
 			// Without an infix or postfix operator nothing can follow the start: the loop would only
 			// evaluate the skip again at every level of a chain of prefix operators.
@@ -391,11 +383,7 @@ one level less, and a failed right operand ends the loop before the operator unl
 An operator that binds tighter than the last one applied, or than the prefix operator of the start,
 ends the loop: its right operand refused it, so it cannot apply to the operator as a whole.`
 
-		nudResults := results
-		if typed {
-			nudResults = []Type{value, TInt, TBool}
-		}
-		nud := m.AddFunc(nudName, []Param{P("r", rule)}, nudResults, feats, func(b *Builder) {
+		nud := m.AddFunc(nudName, []Param{P("r", rule)}, results, feats, func(b *Builder) {
 			b.Do("skipTrivia", r)
 			b.Let("m0", C("frame.mark"))
 			start := b.Let("start", C("frame.markPos", L("m0")))
@@ -405,15 +393,11 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 				b.LetN([]string{"rhs", "rok"}, C(levelName, r, C("opr.level", C("opr.op", a))))
 				prefixRhs(b, a, L("m0"), func(b *Builder) {
 					b.Do("opr.setNudBound", C("opr.level", C("opr.op", a)))
-					if typed {
-						b.LetN([]string{"x", "xstart"}, C("opr.buildTyped", r, a, Null(value), Int(0), L("rhs")))
-						b.Return(L("x"), L("xstart"), BoolC(true))
-						return
-					}
-					b.Return(C("opr.build", r, a, Null(value), L("rhs")), BoolC(true))
-				}, func(b *Builder) { fail(b, typed) })
+					b.Do("opr.setNudStart", start)
+					b.Return(C(buildOp, r, a, Null(value), start, L("rhs")), BoolC(true))
+				}, func(b *Builder) { fail(b) })
 			}, func(b *Builder) {
-				b.If(C("opr.cutFailed"), func(b *Builder) { fail(b, typed) })
+				b.If(C("opr.cutFailed"), func(b *Builder) { fail(b) })
 			})
 			b.Var("i", TInt)
 			b.For("each", Assign("i", Int(0)), Lt(L("i"), C("opr.operands", r)), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
@@ -423,22 +407,15 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 				framed(b, o, "ok")
 				operandEnd(b, L("m0"), func(b *Builder) {
 					b.Do("opr.setNudBound", Int(unbounded))
-					if typed {
-						b.Return(C("opr.lineValue", r, o, L("f"), L("v"), start), start, BoolC(true))
-						return
-					}
+					b.Do("opr.setNudStart", start)
 					b.Return(C("opr.lineValue", r, o, L("f"), L("v"), start), BoolC(true))
-				}, func(b *Builder) { fail(b, typed) })
+				}, func(b *Builder) { fail(b) })
 			})
-			fail(b, typed)
+			fail(b)
 		})
 		nud.Doc = nudName + ` parses the start of an expression of the Operators Rule r: the application of the
 longest prefix operator to its operand, or else the first operand line that matches. A failure after
-a cut fails the expression.`
-		if typed {
-			nud.Doc += ` Besides its value it returns where the value starts: a value that is not a node has no
-span of its own.`
-		}
+a cut fails the expression. It records where the start began (opr.setNudStart).`
 	}
 
 	// The split forms of the engine's iterative VM, which does not recurse: each function is a step
@@ -517,7 +494,9 @@ returns the result of the start, and otherwise the parse goes on with the operan
 		a := nd("a")
 		prefixRhs(b, a, nd("m0"), func(b *Builder) {
 			b.Do("opr.setNudBound", C("opr.level", C("opr.op", a)))
-			b.Return(C("opr.build", r, a, Null(value), L("rhs")), BoolC(true), BoolC(true))
+			start := C("frame.markPos", nd("m0"))
+			b.Do("opr.setNudStart", start)
+			b.Return(C("opr.build", r, a, Null(value), start, L("rhs")), BoolC(true), BoolC(true))
 		}, func(b *Builder) { b.Return(Null(value), BoolC(false), BoolC(true)) })
 		b.Return(Null(value), BoolC(false), BoolC(false))
 	})
@@ -538,7 +517,9 @@ result of the start, and otherwise the next line is tried.`, func(b *Builder) {
 		leaveLine(b, nd("prevFrame"), nd("prevCut"))
 		operandEnd(b, nd("m0"), func(b *Builder) {
 			b.Do("opr.setNudBound", Int(unbounded))
-			b.Return(C("opr.lineValue", r, o, nd("f"), L("v"), C("frame.markPos", nd("m0"))), BoolC(true), BoolC(true))
+			start := C("frame.markPos", nd("m0"))
+			b.Do("opr.setNudStart", start)
+			b.Return(C("opr.lineValue", r, o, nd("f"), L("v"), start), BoolC(true), BoolC(true))
 		}, func(b *Builder) { b.Return(Null(value), BoolC(false), BoolC(true)) })
 		b.Do("oprNud.setI", st, Add(nd("i"), Int(1)))
 		b.Return(Null(value), BoolC(false), BoolC(false))
@@ -551,7 +532,9 @@ result of the start, and otherwise the next line is tried.`, func(b *Builder) {
 			setLastNone: func(b *Builder, x Expr) { b.Do("oprExpr.setLastNone", st, x) },
 			setBound:    func(b *Builder, x Expr) { b.Do("oprExpr.setBound", st, x) }}
 	}
-	exprBuild := func(b *Builder, lhs, rhs Expr) { b.Do("oprExpr.setLhs", st, C("opr.build", r, ex("a"), lhs, rhs)) }
+	exprBuild := func(b *Builder, lhs, rhs Expr) {
+		b.Do("oprExpr.setLhs", st, C("opr.build", r, ex("a"), lhs, ex("lstart"), rhs))
+	}
 	split("exprBegin", []Param{exprSt}, nil, `exprBegin begins the expression st, before its start.`, func(b *Builder) {
 		set := func(b *Builder, x Expr) { b.Do("oprExpr.setGuard", st, x) }
 		guardAt(b, set, set)
@@ -561,6 +544,7 @@ lhs of an expression, whose parse reported ok, into the record st: done is set w
 follow it.`, func(b *Builder) {
 		b.If(Not(L("ok")), func(b *Builder) { b.Return(BoolC(true), BoolC(false)) })
 		b.Do("oprExpr.setLhs", st, L("lhs"))
+		b.Do("oprExpr.setLstart", st, C("opr.nudStart"))
 		// Without an infix or postfix operator nothing can follow the start: the loop would only
 		// evaluate the skip again at every level of a chain of prefix operators.
 		b.If(Eq(C("opr.count", C("opr.led", r)), Int(0)), func(b *Builder) { b.Return(BoolC(true), BoolC(true)) })

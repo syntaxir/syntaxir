@@ -95,7 +95,7 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 		guard = p.Pos
 	}
 	p.afterEmpty = false
-	lhs, bound, ok := p.refOperatorsRuleNud(r)
+	lhs, bound, lstart, ok := p.refOperatorsRuleNud(r)
 	if !ok {
 		return nil, false
 	}
@@ -131,7 +131,7 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 		}
 		p.refApply(&a)
 		if a.op.Kind == "postfix" {
-			lhs = p.operatorsRuleBuild(r, &a, lhs, nil)
+			lhs = p.operatorsRuleBuild(r, &a, lhs, lstart, nil)
 			lastNone = -1
 			bound = math.MaxInt
 			if p.Pos == m0.Pos {
@@ -162,7 +162,7 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 			p.refReset(m0)
 			break
 		}
-		lhs = p.operatorsRuleBuild(r, &a, lhs, rhs)
+		lhs = p.operatorsRuleBuild(r, &a, lhs, lstart, rhs)
 		lastNone = -1
 		if a.op.Assoc == "none" {
 			lastNone = a.op.Level
@@ -178,7 +178,8 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 	}
 	return lhs, true
 }
-func (p *Parser) refOperatorsRuleNud(r *Rule) (*valueimpl.Node, int, bool) {
+// refOperatorsRuleNud also returns where the start of the expression begins, after the skip.
+func (p *Parser) refOperatorsRuleNud(r *Rule) (*valueimpl.Node, int, int, bool) {
 	pr := r.OperatorsRule
 	p.refSkipTrivia(pr)
 	m0 := p.Mark()
@@ -186,15 +187,15 @@ func (p *Parser) refOperatorsRuleNud(r *Rule) (*valueimpl.Node, int, bool) {
 		p.refApply(&a)
 		rhs, ok := p.refOperatorsRuleParse(r, a.op.Level)
 		if ok {
-			return p.operatorsRuleBuild(r, &a, nil, rhs), a.op.Level, true
+			return p.operatorsRuleBuild(r, &a, nil, m0.Pos, rhs), a.op.Level, m0.Pos, true
 		}
 		if a.cut {
-			return nil, 0, false
+			return nil, 0, 0, false
 		}
 		p.refReset(m0)
 		p.backtrackCarry(m0.Pos)
 	} else if cutFailed {
-		return nil, 0, false
+		return nil, 0, 0, false
 	}
 	for _, o := range pr.Operands {
 		prevFrame, prevCut := p.Frame, p.Cut
@@ -204,14 +205,14 @@ func (p *Parser) refOperatorsRuleNud(r *Rule) (*valueimpl.Node, int, bool) {
 		cut := p.Cut
 		p.Frame, p.Cut = prevFrame, prevCut
 		if ok {
-			return p.lineResult(r, o, f, v, m0.Pos), math.MaxInt, true
+			return p.lineResult(r, o, f, v, m0.Pos), math.MaxInt, m0.Pos, true
 		}
 		p.refReset(m0)
 		if cut {
-			return nil, 0, false
+			return nil, 0, 0, false
 		}
 	}
-	return nil, 0, false
+	return nil, 0, 0, false
 }
 
 // oprTrace is what the lines of a random Operators Rule share between the two parses of a round:

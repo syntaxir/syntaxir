@@ -179,10 +179,12 @@ failure the position is unspecified. A cut in the expression sets the cut regist
 		Contract: `Returns the value of the operand line l of the rule r that matched from start to the position
 with the value v and the captures of f: the line's action, or its shaped value with its captures.`,
 		Requires: `l is an operand line of r, and f a frame of opr.scope(l) slots.`})
-	m.AddOp(&code.Op{Name: "opr.build", Component: Host, Params: append(r, code.P("a", attempt), code.P("lhs", value), code.P("rhs", value)),
+	m.AddOp(&code.Op{Name: "opr.build", Component: Host, Params: append(r, code.P("a", attempt), code.P("lhs", value),
+		code.P("lstart", code.TInt), code.P("rhs", value)),
 		Results: []code.Type{value}, Reads: []string{Opr, Frames}, Writes: []string{Host}, NoReturn: true, Cost: body,
 		Contract: `Returns the value of the application of the operator of a to lhs (null for a prefix operator)
-and rhs (null for a postfix operator), which ends at the position, or for a postfix operator with it:
+and rhs (null for a postfix operator), which runs from lstart, where the left operand started, or from a
+prefix operator, to the position, or to the end of a postfix operator:
 the action of the operator's line, or the node of the tuple (lhs, operator, rhs). The operator is the
 value of its line, which takes the line's captures if it is the node of a tuple, or a node of its match
 if the line has no value; the operator of a span-valued line, whose match builds no value, is the string
@@ -192,10 +194,9 @@ that type and carries no rule name, and the value of the action is converted to 
 the parse with the error "cannot convert <type> to <type> in result of rule <name>".`,
 		Requires: `The operator of a is one of r, and the frame of a has the slots of its line.`})
 	m.AddOp(&code.Op{Name: "opr.buildTyped", Component: Host, Params: append(r, code.P("a", attempt), code.P("lhs", value),
-		code.P("lstart", code.TInt), code.P("rhs", value)), Results: []code.Type{value, code.TInt}, Reads: []string{Opr, Frames},
+		code.P("lstart", code.TInt), code.P("rhs", value)), Results: []code.Type{value}, Reads: []string{Opr, Frames},
 		Writes: []string{Host}, NoReturn: true, Cost: body, Features: []string{Typed},
-		Contract: `Is opr.build for typed values, where lhs, if it is not a node, starts at lstart; it also returns
-where the value of the application starts.`,
+		Contract: `Is opr.build for typed values.`,
 		Requires: `As for opr.build.`})
 
 	// The matches of operators.
@@ -239,6 +240,10 @@ token, it records the errors as rec.add does.`,
 		Writes: []string{Opr}, Contract: `Records the binding level above which no operator can follow the start of an expression.`})
 	m.AddOp(&code.Op{Name: "opr.nudBound", Component: Opr, Results: []code.Type{code.TInt}, Reads: []string{Opr},
 		Contract: `Returns what the last opr.setNudBound recorded.`})
+	m.AddOp(&code.Op{Name: "opr.setNudStart", Component: Opr, Params: []code.Param{code.P("start", code.TInt)},
+		Writes: []string{Opr}, Contract: `Records where the start of an expression began, after its trivia: where its left operand starts.`})
+	m.AddOp(&code.Op{Name: "opr.nudStart", Component: Opr, Results: []code.Type{code.TInt}, Reads: []string{Opr},
+		Contract: `Returns what the last opr.setNudStart recorded.`})
 	m.AddOp(&code.Op{Name: "opr.setAfterEmpty", Component: Opr, Params: []code.Param{code.P("empty", code.TBool)},
 		Writes: []string{Opr}, Contract: `Records whether the right operand that the next expression parses follows an infix operator applied without consuming input.`})
 	m.AddOp(&code.Op{Name: "opr.afterEmpty", Component: Opr, Results: []code.Type{code.TBool}, Reads: []string{Opr},
@@ -299,7 +304,7 @@ before it.`})
 		{"oprNud", NudState, "The record of the suspended start of an expression.", append([]splitField{field("m0", mark), field("a", attempt),
 			field("i", code.TInt)}, lines...)},
 		{"oprExpr", ExprState, "The record of the suspended loop of an expression.", []splitField{field("min", code.TInt), field("lhs", value),
-			field("lastNone", code.TInt), field("bound", code.TInt), field("guard", code.TInt), field("m0", mark), field("a", attempt), field("saved", carry)}},
+			field("lstart", code.TInt), field("lastNone", code.TInt), field("bound", code.TInt), field("guard", code.TInt), field("m0", mark), field("a", attempt), field("saved", carry)}},
 	} {
 		st := code.P("st", m.AddHandle(rec.handle, Suspended, rec.doc))
 		for _, f := range rec.fields {

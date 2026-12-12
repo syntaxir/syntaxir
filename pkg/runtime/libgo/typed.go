@@ -1355,6 +1355,8 @@ type TParser struct {
 	// afterEmpty reports that the next expression is the right operand of an infix operator applied
 	// without consuming input. It sits in the padding after cutFailed.
 	afterEmpty bool
+	// nudStart is the offset where the last start of an expression began (opr.nudStart).
+	nudStart int
 	// nudBound is the binding level above which no operator can follow the start of the expression
 	// that the last start parsed.
 	nudBound int
@@ -2680,21 +2682,17 @@ func (p *TParser) lineValue(r *TRule, l *TOperatorsRuleLine, f *TCaptureFrame, v
 	return v
 }
 
-// operatorsRuleBuild applies the operator of a to lhs, which starts at the offset lstart if it is not a
-// node, and rhs. Besides the value it returns the offset where the value starts, as operatorsRuleNud
-// does.
-func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any, lstart int, rhs any) (any, int) {
+// operatorsRuleBuild applies the operator of a to lhs, whose operand started at the offset lstart, and rhs.
+func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any, lstart int, rhs any) any {
 	p.use(featureOperators)
 	if r.Novalue {
-		return nil, a.start
+		return nil
 	}
-	// The range of the application, in positions: from the start of lhs, which starts at the offset
-	// lstart, or of the operator.
-	start, end := p.position(a.start), p.position(p.Pos)
-	if l := AsTval(lhs); l != nil {
-		start, _ = l.TSpan()
-	} else if lhs != nil {
-		start = p.position(lstart)
+	// The range of the application, in positions: from the start of the left operand, whatever the range
+	// of its value, or of a prefix operator.
+	start, end := p.position(lstart), p.position(p.Pos)
+	if a.op.Kind == "prefix" {
+		start = p.position(a.start)
 	}
 	if a.op.Kind == "postfix" {
 		end = p.position(a.end)
@@ -2729,7 +2727,7 @@ func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any
 		if r.OpNt != 0 {
 			v = p.convertOperator(r, v)
 		}
-		return v, p.offsetOf(start)
+		return v
 	}
 	// Without an action, the application is the node of the tuple (lhs, op, rhs) of the line's
 	// kind, with those captures.
@@ -2753,7 +2751,7 @@ func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any
 	n.fresh = false
 	n.fields = fields
 	n.nt = r.OpNt // made with the named node type of the operators, if any
-	return n, p.offsetOf(start)
+	return n
 }
 
 // convertOperator converts v, the value of an operator of rule r, to the named node type of the

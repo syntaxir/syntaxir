@@ -30,7 +30,7 @@ func TestOperatorsRuleBuildUnusedOperator(t *testing.T) {
 		a := &OperatorsRuleAttempt{Op: &OperatorsRuleOp{Kind: program.OpInfix, Line: l}, Start: 1, End: 2}
 		p.Pos = 3
 		free := len(p.NodeSlab)
-		if v := p.OperatorsRuleBuild(&Rule{}, a, lhs, rhs); v != lhs {
+		if v := p.OperatorsRuleBuild(&Rule{}, a, lhs, 0, rhs); v != lhs {
 			t.Fatalf("unused %t: the application is %v, want the value of the action", unused, v)
 		}
 		taken := free - len(p.NodeSlab)

@@ -216,6 +216,8 @@ function refOperatorsRuleParse(p: Parser, r: Rule, min: number): R {
 // refNudBound is the binding level above which no operator can follow the start that the last
 // refOperatorsRuleNud parsed.
 let refNudBound = Infinity;
+// refNudStart is where the start that the last refOperatorsRuleNud parsed began, after the skip.
+let refNudStart = 0;
 function refOperatorsRuleExpr(p: Parser, r: Rule, min: number): R {
   const pr = r.operatorsRule as OperatorsRule;
   // The right operand of an infix part that consumed no input does not apply an empty infix part
@@ -231,6 +233,7 @@ function refOperatorsRuleExpr(p: Parser, r: Rule, min: number): R {
   }
   let lastNone = -1;
   let bound = refNudBound;
+  const lstart = refNudStart;
   for (;;) {
     const m0pos = p.pos;
     const m0env = p.env;
@@ -256,7 +259,7 @@ function refOperatorsRuleExpr(p: Parser, r: Rule, min: number): R {
     }
     refApply(p, a);
     if (a.op.kind === "postfix") {
-      lhs = p.operatorsRuleBuild(r, a, lhs, null);
+      lhs = p.operatorsRuleBuild(r, a, lhs, lstart, null);
       lastNone = -1;
       bound = Infinity;
       if (p.pos === m0pos) {
@@ -277,7 +280,7 @@ function refOperatorsRuleExpr(p: Parser, r: Rule, min: number): R {
       refReset(p, m0pos, m0env, m0trail, m0rec);
       break;
     }
-    lhs = p.operatorsRuleBuild(r, a, lhs, rhs);
+    lhs = p.operatorsRuleBuild(r, a, lhs, lstart, rhs);
     lastNone = -1;
     if (a.op.assoc === "none") {
       lastNone = a.op.level;
@@ -307,7 +310,8 @@ function refOperatorsRuleNud(p: Parser, r: Rule): R {
     const rhs = refOperatorsRuleParse(p, r, a.op.level);
     if (rhs !== undefined) {
       refNudBound = a.op.level;
-      return p.operatorsRuleBuild(r, a, null, rhs);
+      refNudStart = m0pos;
+      return p.operatorsRuleBuild(r, a, null, m0pos, rhs);
     }
     if (a.cut) {
       return undefined;
@@ -328,6 +332,7 @@ function refOperatorsRuleNud(p: Parser, r: Rule): R {
     p.cut = prevCut;
     if (v !== undefined) {
       refNudBound = Infinity;
+      refNudStart = m0pos;
       return p.lineResult(r, o, f, v, m0pos);
     }
     refReset(p, m0pos, m0env, m0trail, m0rec);

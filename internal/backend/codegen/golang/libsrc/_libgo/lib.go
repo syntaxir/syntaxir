@@ -1094,6 +1094,8 @@ type Parser struct {
 	// afterEmpty reports that the next expression is the right operand of an infix operator applied
 	// without consuming input. It sits in the same padding.
 	afterEmpty bool
+	// nudStart is the offset where the last start of an expression began (opr.nudStart).
+	nudStart int
 	// nudBound is the binding level above which no operator can follow the start of the expression
 	// that the last start parsed.
 	nudBound int
@@ -4008,15 +4010,17 @@ func (p *Parser) convertOperator(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	return n
 }
 
-func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *valueimpl.Node) *valueimpl.Node {
+// operatorsRuleBuild applies the operator of a to lhs, whose operand started at the offset lstart, and rhs.
+func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs *valueimpl.Node, lstart int, rhs *valueimpl.Node) *valueimpl.Node {
 	p.use(featureOperators)
 	if r.Novalue {
 		return nil
 	}
-	// The range of the application, in positions: from the start of lhs, a node, or of the operator.
-	start, end := p.position(a.start), p.position(p.Pos)
-	if lhs != nil {
-		start = lhs.Start()
+	// The range of the application, in positions: from the start of the left operand, whatever the range
+	// of its value, or of a prefix operator.
+	start, end := p.position(lstart), p.position(p.Pos)
+	if a.op.Kind == "prefix" {
+		start = p.position(a.start)
 	}
 	if a.op.Kind == "postfix" {
 		end = p.position(a.end)

@@ -824,7 +824,7 @@ var tsTarget = &Target{
 		case "opr.lineValue":
 			return fmt.Sprintf("this.lineResult(%s, %s, %s, %s as Node | null, %s)", a[0], a[1], a[2], a[3], a[4])
 		case "opr.build":
-			return fmt.Sprintf("this.operatorsRuleBuild(%s, %s!, %s as Node | null, %s as Node | null)", a[0], a[1], a[2], a[3])
+			return fmt.Sprintf("this.operatorsRuleBuild(%s, %s!, %s as Node | null, %s, %s as Node | null)", a[0], a[1], a[2], a[3], a[4])
 		case "opr.attempt":
 			return fmt.Sprintf("{ op: %s, frame: %s, v: %s as Node | null, start: %s, end: this.pos, env: this.env, cut: %s, errs: %s, ins: null }",
 				a[0], a[1], a[2], a[3], a[4], a[5])
@@ -860,6 +860,10 @@ var tsTarget = &Target{
 			return "this.nudBound = " + a[0]
 		case "opr.nudBound":
 			return "this.nudBound"
+		case "opr.setNudStart":
+			return "this.nudStart = " + a[0]
+		case "opr.nudStart":
+			return "this.nudStart"
 		case "opr.setAfterEmpty":
 			return "this.afterEmpty = " + a[0]
 		case "opr.afterEmpty":

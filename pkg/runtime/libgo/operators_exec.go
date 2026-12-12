@@ -59,6 +59,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 	if !ok {
 		return nil, false
 	}
+	lstart := p.nudStart
 	led := r.OperatorsRule.Led
 	if len(led) == 0 {
 		return lhs, true
@@ -104,7 +105,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 			p.recAdd(a.errs)
 		}
 		if op.Kind == "postfix" {
-			lhs = p.operatorsRuleBuild(r, &a, lhs, nil)
+			lhs = p.operatorsRuleBuild(r, &a, lhs, lstart, nil)
 			lastNone = -1
 			bound = 1073741824
 			if p.Pos == start {
@@ -135,7 +136,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 			p.Reset(m0)
 			break
 		}
-		lhs = p.operatorsRuleBuild(r, &a, lhs, rhs)
+		lhs = p.operatorsRuleBuild(r, &a, lhs, lstart, rhs)
 		lastNone = -1
 		if op.Assoc == "none" {
 			lastNone = level
@@ -154,7 +155,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 
 // operatorsRuleNud parses the start of an expression of the Operators Rule r: the application of the
 // longest prefix operator to its operand, or else the first operand line that matches. A failure after
-// a cut fails the expression.
+// a cut fails the expression. It records where the start began (opr.setNudStart).
 //
 // Printed from Exec IR function operatorsNud of internal/ir/code/exec/compose, specialized for missing, units.
 func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
@@ -174,7 +175,8 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 		rhs, rok := p.operatorsRuleLevel(r, a.op.Level)
 		if rok {
 			p.nudBound = a.op.Level
-			return p.operatorsRuleBuild(r, &a, nil, rhs), true
+			p.nudStart = start
+			return p.operatorsRuleBuild(r, &a, nil, start, rhs), true
 		}
 		if a.cut {
 			return nil, false
@@ -200,6 +202,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 		p.Cut = prevCut
 		if ok {
 			p.nudBound = 1073741824
+			p.nudStart = start
 			return p.lineResult(r, o, f, v, start), true
 		}
 		p.Reset(m0)
@@ -346,10 +349,11 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 		guard = p.Pos
 	}
 	p.afterEmpty = false
-	lhs, lstart, ok := p.operatorsRuleNud(r)
+	lhs, ok := p.operatorsRuleNud(r)
 	if !ok {
 		return nil, false
 	}
+	lstart := p.nudStart
 	led := r.OperatorsRule.Led
 	if len(led) == 0 {
 		return lhs, true
@@ -395,7 +399,7 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 			p.recAdd(a.errs)
 		}
 		if op.Kind == "postfix" {
-			lhs, lstart = p.operatorsRuleBuild(r, &a, lhs, lstart, nil)
+			lhs = p.operatorsRuleBuild(r, &a, lhs, lstart, nil)
 			lastNone = -1
 			bound = 1073741824
 			if p.Pos == start {
@@ -426,7 +430,7 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 			p.Reset(m0)
 			break
 		}
-		lhs, lstart = p.operatorsRuleBuild(r, &a, lhs, lstart, rhs)
+		lhs = p.operatorsRuleBuild(r, &a, lhs, lstart, rhs)
 		lastNone = -1
 		if op.Assoc == "none" {
 			lastNone = level
@@ -445,11 +449,10 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 
 // operatorsRuleNud parses the start of an expression of the Operators Rule r: the application of the
 // longest prefix operator to its operand, or else the first operand line that matches. A failure after
-// a cut fails the expression. Besides its value it returns where the value starts: a value that is not a node has no
-// span of its own.
+// a cut fails the expression. It records where the start began (opr.setNudStart).
 //
 // Printed from Exec IR function operatorsNudTyped of internal/ir/code/exec/compose, specialized for missing, typed, units.
-func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
+func (p *TParser) operatorsRuleNud(r *TRule) (any, bool) {
 	var i int
 	p.skipTrivia(r)
 	m0 := p.Mark()
@@ -466,16 +469,16 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		rhs, rok := p.operatorsRuleLevel(r, a.op.Level)
 		if rok {
 			p.nudBound = a.op.Level
-			x, xstart := p.operatorsRuleBuild(r, &a, nil, 0, rhs)
-			return x, xstart, true
+			p.nudStart = start
+			return p.operatorsRuleBuild(r, &a, nil, start, rhs), true
 		}
 		if a.cut {
-			return nil, 0, false
+			return nil, false
 		}
 		p.Reset(m0)
 		p.backtrackCarry(m0.Pos)
 	} else if p.cutFailed {
-		return nil, 0, false
+		return nil, false
 	}
 	for i = 0; i < len(r.OperatorsRule.Operands); i++ {
 		if p.Units > p.UnitsCheck {
@@ -493,14 +496,15 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		p.Cut = prevCut
 		if ok {
 			p.nudBound = 1073741824
-			return p.lineResult(r, o, f, v, start), start, true
+			p.nudStart = start
+			return p.lineResult(r, o, f, v, start), true
 		}
 		p.Reset(m0)
 		if cut {
-			return nil, 0, false
+			return nil, false
 		}
 	}
-	return nil, 0, false
+	return nil, false
 }
 
 // longest tries every operator of l from the position and returns the longest match, the first

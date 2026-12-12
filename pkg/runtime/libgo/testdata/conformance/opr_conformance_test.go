@@ -676,8 +676,7 @@ func (b brokenOpr) Call(o *code.Op, args []any) []any {
 func TestExecConformanceOprDetectsBrokenLib(t *testing.T) {
 	for _, typed := range []bool{false, true} {
 		for _, br := range slices.Concat(conform.OprBrokenOps(), conform.OprMatchBrokenOps(), conform.OprValueBrokenOps(), conform.OprTypedBrokenOps()) {
-			// The typed library has no opr.build for a mutant to call in place of opr.buildTyped.
-			if !slices.Contains(oprSuiteOps(typed, false), br.Op) || !strings.HasPrefix(br.Op, "opr.") || br.Name == "opr.buildTyped is opr.build" {
+			if !slices.Contains(oprSuiteOps(typed, false), br.Op) || !strings.HasPrefix(br.Op, "opr.") {
 				continue
 			}
 			t.Run(fmt.Sprint(br.Name, " typed=", typed), func(t *testing.T) {
