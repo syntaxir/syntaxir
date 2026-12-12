@@ -26,7 +26,7 @@ func TestGrowthInPlaceTS(t *testing.T) {
 		{"this.gamma.push({ rule: r.id, min, ms, pos: start,", false, true},
 		{"    seed.end = this.pos;\n", true, false},
 		{"rec.seed = newCtxResult(v, true, this.pos,", false, true},
-		{"this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };", true, false},
+		{"this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false, dropped: false };", true, false},
 		{"    const c = newCtxCall();\n    this.entered = c;\n", false, true},
 	} {
 		if strings.Contains(on, c.text) != c.on || strings.Contains(off, c.text) != c.off {
@@ -61,7 +61,7 @@ var growthMutants = []struct{ name, old, new string }{
 	{"a reused record keeps the seed of the last growth", "      rec.seed = seed;\n", ""},
 	{"a reused record keeps the position of the last growth", "      rec.pos = start;\n", ""},
 	{"a reused state keeps the start of the last growth", "      g.start = start;\n", ""},
-	{"a call in a context gets no context state", "this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };", "this.entered = noCtx;"},
+	{"a call in a context gets no context state", "this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false, dropped: false };", "this.entered = noCtx;"},
 }
 
 // TestGrowthInPlaceDetectsMutants is the negative control of the growths in place: the parsers of the corpus,
