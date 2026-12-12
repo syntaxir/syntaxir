@@ -296,7 +296,7 @@ so editing `LeadingComments` or `TrailingComments` alone does not change the
 formatted comment. Edit the raw layout tokens or reparse the source to
 resynchronize them. Layout is one of several places that keep comment tokens:
 statements, struct fields and operators lines keep theirs in `LineBreak`
-values, declaration headers in `File.HeaderComments`, the comments between
+values, declaration, level and infix headers in `File.HeaderComments`, the comments between
 the name and the type of a field in `Field.HeaderTokens`, those inside the `#operators {`
 of an Operators Rule in `OperatorsRule.OpenComments`, and those inside the
 parentheses of a level call in `Ref.LevelGaps`. Every comment of a parsed
@@ -306,7 +306,9 @@ so formatting a parsed grammar keeps every comment with the node that owns it.
 Each comment has at most one owner. The comments inside a declaration header,
 from the keyword to the `=` or `~` that ends it, belong to the declaration's
 `HeaderComments`; the comments after the `=` or `~` belong to the type,
-expression or value that follows it. The full rules are in
+expression or value that follows it. An Operators Rule level and an infix operator own the
+comments of their headers, before the `{` of the level and before the associativity, as
+their `HeaderComments` too. The full rules are in
 [Comment Grouping and Ownership](../../spec/language/grammar-files.md#comment-grouping-and-ownership).
 
 Direct grammar JSON includes normalized source metadata. A compiled grammar

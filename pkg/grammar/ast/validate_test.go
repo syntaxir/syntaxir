@@ -362,3 +362,22 @@ func TestJSONMalformedAndOverflow(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestValidatePrefixPostfixHeader checks that a prefix or postfix operator has no header comments:
+// only an infix operator has a header, between infix and its associativity, and the comments that
+// Format would write after prefix or postfix read back as comments of the operator's expression.
+func TestValidatePrefixPostfixHeader(t *testing.T) {
+	for _, kind := range []string{Prefix, Postfix} {
+		g := expressionGrammar(&OperatorsRule{
+			Operands: []*OperatorsRuleOperand{{Expr: &Literal{Value: "a"}}},
+			Levels: []*OperatorsRuleLevel{{Operators: []*OperatorsRuleOperator{
+				{Kind: kind, Expr: &Literal{Value: "-"}, HeaderComments: []string{"c"}},
+			}}},
+		})
+		assertValidationError(t, Validate(g), "$.file.decls[0].expr.levels[0].operators[0].headerComments")
+		g.File.Decls[0].(*RuleDef).Expr.(*OperatorsRule).Levels[0].Operators[0].HeaderComments = []string{}
+		if err := Validate(g); err != nil {
+			t.Errorf("%s with empty header comments: %v", kind, err)
+		}
+	}
+}

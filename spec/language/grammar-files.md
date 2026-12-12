@@ -109,7 +109,9 @@ main /* d */ T /* e */ = ...`) or a variable's type (`var /* c */ x /* d */ int
 variable declaration without a value ends after its name and type. The comments
 after the `=` or `~` are not in the header: the body that follows, the type of a type declaration, the
 expression of a rule or the value of a variable, owns them like any node owns the
-comments before it. A struct field owns the comments between its name and its
+comments before it. An Operators Rule level and an infix operator have headers too, from
+`level` to the `{` that opens the level, around its name, and from `infix` to the
+associativity, and own their comments as `headerComments` in the same way. A struct field owns the comments between its name and its
 type the same way as `headerComments`. A header stands on one line, so these comments are
 block comments without a line terminator (LF, CR or CRLF). They are written after the keyword, or
 after the field name, and the comments that a body owns before its first token
@@ -199,7 +201,7 @@ layout of the body, and those between an expression and the `=>` of its action,
 in a rule body or on an operand or operator line, in the `After` field of the
 layout of the expression. The comments of statements, struct fields, the
 lines of an operators rule and the end of the file are kept in the `LineBreak`
-values of those nodes, the comments of a declaration header in
+values of those nodes, the comments of a declaration, level or infix header in
 `File.HeaderComments`, those between the name and the type of a struct
 field in `Field.HeaderTokens`, and those inside the `#operators {` that opens
 an Operators Rule in `OperatorsRule.OpenComments`. Every comment of a parsed source is kept as
@@ -251,6 +253,7 @@ Every comment of a parsed source therefore has at most one owner: it is one
 normalized string of one node, in its `LeadingComments`, one entry of its
 `TrailingComments` or `LeadingDetachedComments`, or one entry of a
 declaration's `headerComments`, `keywordComments` or `keywordDetachedComments`,
+or of the `headerComments` of an Operators Rule level or infix operator,
 and the owned comments of a node lie outside its span: leading and detached
 comments before `Pos`, trailing comments at or after `End`. The one exception is
 a postfix pragma (`#atomic`, `#stream`, `#recover`, `#repeat`), whose node is completed at
@@ -441,8 +444,11 @@ Expressions and Action Expressions, including predicates and function arguments.
 The parser
 records comment trivia and may accept it syntactically. Semantic analysis
 rejects comments in Declaration Statement and Operators Rule statement headers with a
-positioned diagnostic; affected headers include package, type, variable, rule,
-level, infix-kind and associativity headers. The comments between the delimiters of a
+diagnostic at the keyword of the header; affected headers include package, type, variable, rule,
+level, infix-kind and associativity headers. It reads the comments of a header from the
+`headerComments` of the package clause, the declaration, the level or the infix operator,
+which every representation of the grammar holds, so a grammar read from JSON or built
+by a program is rejected as its source is. The comments between the delimiters of a
 tuple type, a type application or a parenthesized type in such a header are
 ordinary comments of the type, not comments of the header.
 
@@ -732,15 +738,15 @@ that the parser reads is valid.
 | A name that is not an identifier, a reserved name that begins with `_`, and a declaration, capture, lambda parameter, variable reference, call or constructor named `true`, `false` or `nil` | A rule named `_x`, which is hidden; a rule reference named `true` |
 | A type named `node` without type arguments, or with one of the names of concrete syntax tree types (`terminal`, `Match`, `Seq`, `List`, `Operator`, `Error`, `Missing`) | |
 | A pragma attribute (`Pragma` set) other than `#ignorecase` and `#missing` without arguments, or one on a declaration or the package clause | Any `@` attribute name and arguments |
-| An `OperatorsRule` other than the whole body of a rule, alone or under one `Attributed` of `#ignorecase` pragmas; an operator whose kind is not `prefix`, `postfix` or `infix`, an infix operator whose associativity is not `left`, `right` or `none`, or a prefix or postfix operator with one | |
+| An `OperatorsRule` other than the whole body of a rule, alone or under one `Attributed` of `#ignorecase` pragmas; an operator whose kind is not `prefix`, `postfix` or `infix`, an infix operator whose associativity is not `left`, `right` or `none`, or a prefix or postfix operator with one or with `headerComments` | |
 | A `Block` other than the whole action of a rule, an inline action, a predicate, an operand or an operator line; a `Bind` other than a statement of a block or the action of a predicate | A block without statements |
 | A `CaptureRef` with `Param` set whose name is no parameter of an enclosing lambda; a `CaptureRef` without `Param`, or a `VarRef`, whose name is one | A call whose function is named like a parameter |
 | A field access whose name begins with a lowercase letter, except `startPos`, `endPos`, `children`, `expected` and `message` | A field name that begins with an uppercase letter; `$name`, which reads the capture `name` |
 | A declaration whose text, as `grammar.Format` writes it, nests deeper than `ast.MaxNestingLevels` (500) levels, counted as [Limits](lexical.md#limits) counts them, with the error `nesting too deep` | |
 | A node deeper than `ast.MaxNestingDepth` (50,000), with the error `nesting too deep`. A declaration, and an attribute of the package clause, is 1 deep, and each node below it one deeper than its parent, except a `Group`, `ActionGroup` or `TypeGroup`, which adds nothing, and a negative `IntLit` other than the minimum `int`, which adds two, as its text reads back as a `Unary` of an `IntLit`. The parser applies the same bound, so the text of a valid AST reads back | Any number of siblings, such as the items of a sequence, which add no depth |
-| A header comment, of `headerComments` of a declaration, the package clause or a struct field, that holds a line terminator (LF, CR or CRLF), which its header, standing on one line, cannot hold | A header comment without a line terminator, the empty one included, which is written `/**/` |
+| A header comment, of `headerComments` of a declaration, the package clause, an Operators Rule level or infix operator, or a struct field, that holds a line terminator (LF, CR or CRLF), which its header, standing on one line, cannot hold | A header comment without a line terminator, the empty one included, which is written `/**/` |
 | A comment string that `grammar.Format` writes as a block comment and that nests more than `ast.MaxNestingLevels` block comments, counting the comment and the pairs of `/*` and `*/` in the string, with the error `nesting too deep` | A comment string written as line comments, and the unpaired `/*` and `*/` that `grammar.Format` breaks apart |
-| A string that is not valid UTF-8: the value of a `Literal` or `StringLit`, a string argument of an attribute, or a comment string (the leading, detached and trailing comments of `source`, those of the file included, and the keyword, keyword detached and header comments of a declaration, the package clause or a struct field), or the text or content of a comment token of the source layout, which JSON omits but `grammar.Format` writes. Neither JSON nor grammar text holds one: encoding it as JSON, or formatting it and parsing the text, would replace each invalid byte with U+FFFD | Any string of Unicode scalar values, U+FFFD and U+0000 included |
+| A string that is not valid UTF-8: the value of a `Literal` or `StringLit`, a string argument of an attribute, or a comment string (the leading, detached and trailing comments of `source`, those of the file included, and the keyword, keyword detached and header comments of a declaration, the package clause or a struct field, and the header comments of an Operators Rule level or infix operator), or the text or content of a comment token of the source layout, which JSON omits but `grammar.Format` writes. Neither JSON nor grammar text holds one: encoding it as JSON, or formatting it and parsing the text, would replace each invalid byte with U+FFFD | Any string of Unicode scalar values, U+FFFD and U+0000 included |
 | A `Binary` operator other than `\|\|`, `&&`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`, `/`, `%` and `[]` (an index); a `Unary` operator other than `-` and `!` | |
 
 Validation is structural. It does not resolve names, check the types of actions,

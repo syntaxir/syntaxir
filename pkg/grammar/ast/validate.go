@@ -822,6 +822,9 @@ func unwritable(node any, place placement, inScope func(string) bool) (field, me
 			if n.Assoc != "" {
 				return "assoc", "only an infix operator has an associativity"
 			}
+			if len(n.HeaderComments) > 0 {
+				return "headerComments", "only an infix operator has a header, between infix and its associativity"
+			}
 		case Infix:
 			switch n.Assoc {
 			case AssocLeft, AssocRight, AssocNone:
@@ -911,8 +914,8 @@ func unwritable(node any, place placement, inScope func(string) bool) (field, me
 }
 
 // headerLineBreak returns the field of the first header comment of node that holds a line
-// terminator (LF, CR or CRLF), or "". The header of a declaration, from its keyword to the end of the header, and that of a
-// field, between its name and its type, stand on one line, so the parser reads no comment there
+// terminator (LF, CR or CRLF), or "". The header of a declaration, from its keyword to the end of the header, that of
+// an Operators Rule level or infix operator, and that of a field, between its name and its type, stand on one line, so the parser reads no comment there
 // that spans a line terminator or ends in one: neither a block comment over several lines nor a line
 // comment.
 func headerLineBreak(node any) string {
@@ -930,6 +933,10 @@ func headerLineBreak(node any) string {
 	case *VarDef:
 		header = n.HeaderComments
 	case *Field:
+		header = n.HeaderComments
+	case *OperatorsRuleLevel:
+		header = n.HeaderComments
+	case *OperatorsRuleOperator:
 		header = n.HeaderComments
 	}
 	for i, text := range header {

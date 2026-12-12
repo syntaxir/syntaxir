@@ -779,6 +779,12 @@ type OperatorsRuleLevel struct {
 	Name       string                   `json:"name,omitempty"`
 	Operators  []*OperatorsRuleOperator `json:"operators"`
 
+	// HeaderComments are the normalized contents of the comments inside the
+	// level header, between "level" and "{", in source order, one string per
+	// comment as for TypeDef.HeaderComments. Format writes them after the
+	// keyword.
+	HeaderComments []string `json:"headerComments,omitempty"`
+
 	Break *LineBreak `json:"-"`
 	// OneLine writes the level on one line ("level { infix left "+" }").
 	OneLine bool `json:"-"`
@@ -808,6 +814,12 @@ type OperatorsRuleOperator struct {
 	Expr          Expr       `json:"expr"`
 	Action        ActionExpr `json:"action,omitempty"`
 	DefaultAction bool       `json:"defaultAction,omitempty"`
+
+	// HeaderComments are the normalized contents of the comments inside the
+	// header of an infix operator, between "infix" and its associativity, in
+	// source order, one string per comment as for TypeDef.HeaderComments.
+	// Format writes them after the keyword.
+	HeaderComments []string `json:"headerComments,omitempty"`
 
 	Break *LineBreak `json:"-"`
 }

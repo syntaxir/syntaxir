@@ -390,6 +390,10 @@ func commentField(node any, bad func(text string, block bool) bool) string {
 		return keyword("", "", nil, n.HeaderComments)
 	case *Field:
 		return keyword("", "", nil, n.HeaderComments)
+	case *OperatorsRuleLevel:
+		return keyword("", "", nil, n.HeaderComments)
+	case *OperatorsRuleOperator:
+		return keyword("", "", nil, n.HeaderComments)
 	}
 	return ""
 }
