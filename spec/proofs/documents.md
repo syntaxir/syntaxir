@@ -292,8 +292,10 @@ theorem holds for a Document parse, whose calls are answered from the entries
 and records that it uses, as it holds for a parse that answers calls from its
 memo. $\square$
 
-The statistics of a parse and the identity of nodes are not part of the outcome
-([Parsing](../runtime/documents.md#parsing)).
+The statistics of a parse and the identity of nodes are not part of the outcome,
+and a parse changes no node that an earlier parse returned
+([Parsing](../runtime/documents.md#parsing)), so the trees of earlier parses do
+not enter it.
 
 ## Cost of a Document Parse
 

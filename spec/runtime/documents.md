@@ -100,13 +100,12 @@ each call. Results and errors are those of `Parser.Parse`, including recovered
 values: it copies each `SyntaxError` and its `Expected` and `Messages` slices, so
 a caller's mutation cannot change memoized errors or a later parse. Ordinary parse
 failures are newly constructed; caller-supplied errors such as `Context.Err` keep
-their identity. This does not detach the mutable `Node` graph, which MAY share
-nodes with the document, and nodes that an earlier parse returned MAY be moved in
-place by a later one. A later parse moves only the nodes it reuses, so even when it
-completes a tree from an earlier parse can be left partly moved, and when it is
-interrupted while it moves them no later parse moves them again. The positions in a
-tree from an earlier parse are unspecified once a parse after an edit has started; to
-keep a tree as it was, take a `Clone` before that parse.
+their identity. The `Node` graph that `Parse` returns MAY share nodes with the
+document and with the results of other parses, but no later parse changes a node
+that a parse returned: a later parse reuses such a node by placing it under a
+shift or by copying it ([Work of a Document Parse](#work-of-a-document-parse)),
+so a tree from an earlier parse keeps the positions of its revision, whether the
+later parse completes or is interrupted.
 Typed values returned by a generated parser's
 `Document.ParseValue` are read-only and shared with the document and earlier results;
 its generated `CloneValue` returns an independent copy (see
@@ -137,7 +136,7 @@ the same.
 |:--|:--|
 | `doc.Stats()` | `ParseStats` of the last parse. `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
 | `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, read by the owner of the document |
-| `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier stop moving through reuse; movement from parses before the reset is not undone |
+| `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier keep their positions, as after every parse |
 
 `CacheStats` has the fields `LiveMemoEntries` (memo entries linked for reuse),
 `RetiredMemoEntries` (retired entries retained for reuse), `RepetitionElements`
@@ -217,8 +216,8 @@ collections.
 A cancellation or option error detected before execution touches reusable state
 preserves valid caches and the last statistics. Once execution starts, an
 interruption clears memo and repetition state before the next attempt, because
-entries can depend on unfinished left-recursion work and a result that was being
-moved in place can be left partly moved. Fully completed input
+entries can depend on unfinished left-recursion work. Trees that earlier parses
+returned keep their positions ([Parsing](#parsing)). Fully completed input
 tables MAY be retained; incomplete tables are never published. The text and
 options stay available for retry or editing. A retry with fresh controls MUST
 produce the result of parsing the current text from scratch. Syntax errors and
@@ -534,13 +533,14 @@ does it in one of two ways.
   from scratch builds there.
 - **Copy.** `Document.ParseValue` of a generated Go parser and the Documents of
   generated TypeScript parsers copy the value with its positions moved, and
-  leave the stored value unchanged. A copy does one unit of work, checks the
-  value and then copies it, and each of these two passes does one unit for each
-  distinct node that it visits and one for each child and field of one. The
-  generated Go parser keeps its copies for the rest of the parse, so a value
-  that two reused values share is copied once in a parse, as a parse from
-  scratch builds it once; the generated TypeScript parser copies a reused value
-  at each reuse.
+  change no value that an earlier parse returned. A copy does one unit of work
+  and one for each distinct node that it visits and for each child and field of
+  one. The generated Go parser copies the value directly, as every value of a
+  typed parse can be copied, and keeps its copies for the rest of the parse, so
+  a value that two reused values share is copied once in a parse, as a parse
+  from scratch builds it once. The generated TypeScript parser first checks that
+  the value is made of nodes and basic values, a pass that costs as much again,
+  and copies a reused value at each reuse.
 
 **Runs.** The operations of a repetition that may resume a record
 ([Reuse Model](#reuse-model)) merge the expected items of an iteration into

@@ -2,12 +2,14 @@ package engine
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand"
 	"strings"
 	"testing"
 	"time"
 
+	"syntaxir.dev/sxir/internal/runtime/document"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -495,6 +497,73 @@ rule line = x:[a-z]+ #atomic "\n"`)
 	}
 	if dump(t, snap, nil) != before {
 		t.Error("the clone changed")
+	}
+}
+
+// TestDocumentEarlierTreesKeepPositions checks on every backend that no parse changes a tree that an
+// earlier parse returned (Parsing in spec/runtime/documents.md): after an edit that changes the length
+// before reused results, the tree of the parse before it reads as it did, whether the parse after the
+// edit completes or a Compute limit stops it at any of its units, and the parse after a stopped one
+// returns what a parse from scratch returns.
+func TestDocumentEarlierTreesKeepPositions(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, `rule main = line* $$
+rule line = x:word ws "=" ws e:expr "\n"
+rule expr = expr "+" term / term
+rule term = [0-9]+ #atomic / "(" expr ")"
+rule word = [a-z]+ #atomic
+rule ws = " "*`)
+	text := strings.Repeat("ab = 1+(2+3)\n", 20)
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		t.Run(b.String(), func(t *testing.T) {
+			// parse returns a Document after its first parse, that tree and its dump, after the edit.
+			parse := func() (*document.Document, value.Node, string) {
+				doc, err := prog.NewDocumentWith("main", text, ParseOptions{Backend: b})
+				if err != nil {
+					t.Fatal(err)
+				}
+				t1, err := doc.Parse()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := doc.Edit(13, 13, "zz = 9\n"); err != nil {
+					t.Fatal(err)
+				}
+				return doc, t1, dump(t, t1, nil)
+			}
+			fresh, ferr := prog.Parse("main", strings.Repeat("ab = 1+(2+3)\n", 1)+"zz = 9\n"+strings.Repeat("ab = 1+(2+3)\n", 19))
+			want := dump(t, fresh, ferr)
+			doc, t1, before := parse()
+			var need uint64
+			o := doc.ParseDefaults()
+			o.ComputeReport = &need
+			if got, err := doc.ParseWith(o); dump(t, got, err) != want {
+				t.Fatalf("the parse after the edit:\n got  %.300s\n want %.300s", dump(t, got, err), want)
+			}
+			if doc.Stats().Reused == 0 {
+				t.Fatal("the parse after the edit reused nothing")
+			}
+			if dump(t, t1, nil) != before {
+				t.Fatal("the parse after the edit changed the tree of the parse before it")
+			}
+			for limit := uint64(1); limit < need; limit++ {
+				doc, t1, before := parse()
+				o := doc.ParseDefaults()
+				o.Limits.Compute = limit
+				if _, err := doc.ParseWith(o); !errors.Is(err, runtime.ErrLimit) {
+					t.Fatalf("limit %d of %d: %v", limit, need, err)
+				}
+				if dump(t, t1, nil) != before {
+					t.Fatalf("a parse stopped at unit %d of %d changed the tree of the parse before it", limit, need)
+				}
+				if got, err := doc.Parse(); dump(t, got, err) != want {
+					t.Fatalf("limit %d: the parse after the stopped one:\n got  %.300s\n want %.300s", limit, dump(t, got, err), want)
+				}
+				if dump(t, t1, nil) != before {
+					t.Fatalf("limit %d: the parse after the stopped one changed the tree of the first", limit)
+				}
+			}
+		})
 	}
 }
 
