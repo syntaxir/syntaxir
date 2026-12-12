@@ -601,7 +601,7 @@ reuses from an earlier parse counts as a call, and its key if the rule is
 memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
 states it. The work of the Document itself, applying pending edits to the memo
-entries a parse finds, moving or copying the values it reuses and working through what
+entries a parse finds, placing under shifts or copying the values it reuses and working through what
 the Document retains from earlier parses, is not an event;
 [Work of a Document Parse](documents.md#work-of-a-document-parse) bounds it,
 and [Bound of a Document Parse](documents.md#bound-of-a-document-parse) states
@@ -3259,7 +3259,7 @@ and returns its result; the
 [linear cost proof](../proofs/linear-cost.md#lemma-12-document-units) argues
 this and does not prove it. The work of the `Document` itself is not an
 event, under an explicit limit as under the default: applying pending edits
-to the memo entries that a parse finds, moving or copying the values it reuses, working through what it retains from earlier parses and
+to the memo entries that a parse finds, placing under shifts or copying the values it reuses, working through what it retains from earlier parses and
 copying the diagnostics it returns. Pending edits add at most 128 steps to a
 call, since a memo entry that lags behind by more edits is evaluated again
 instead of brought up to date, and

@@ -58,8 +58,8 @@ and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
 terms of what the Document retains; over a sequence of parses, the total that it
-retains drops out, and what each parse moves and the lengths of its chains
-remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
+retains drops out, and the lengths of its chains, the sizes of its keys and
+the gap of its memo remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. After
 Lemma 12 an argument, not a proof, shows that the units
 which a Compute limit counts for a Document parse are at most those of a
 parse of the same text from scratch.
@@ -14824,7 +14824,7 @@ that it charges for the work that
 bounds and that $C$ does not count, apart from the decoding of characters, which
 the corollary counts with $C$: the edits that lookups apply; the steps along
 a chain beyond the entries that the lookup of $C$ compares, the removal of
-lagging entries, and the hashing and probing of the indexes of chains; the moves
+lagging entries, and the hashing and probing of the indexes of chains; the shifts
 of reused values; the operations of the runs; and the growth of the slots of the
 memo. The steps along chains, the removals, the hashing and probing and the
 growth of the slots charge no unit of Compute, since the call paid for its key
@@ -14833,17 +14833,13 @@ Document unit of work, so its bound covers the units that the parse charges and
 the time of that work alike.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus
-the size of the key of each memo entry, the number of iterations of the run
-records, and one plus the number of children and fields of each distinct node
-that the values of those entries and iterations reach. Let $G$ be the number of
-slots of the gap of the memo. Let $B$ be the greatest size of an empty node that
-those values reach, an **empty** node being one that starts where it ends and
-its **size** the sum of one plus the number of children and fields of each
-empty node reachable from it through empty nodes. Let $Q$ be the greatest length
+the size of the key of each memo entry and the number of iterations of the run
+records. Let $G$ be the number of
+slots of the gap of the memo. Let $Q$ be the greatest length
 of a chain during the parse if it exceeds 32, and $0$ otherwise. Given Lemmas 4
 and 5, the Document units number at most
 
-$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + (E + B + 1) W + G \big)$$
+$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
 
 for a constant $c$.
 
@@ -14878,26 +14874,23 @@ index of a position at most once, hashing each key of the chain: at most $W$ for
 the entries that the parse retained, and a constant times $L + 1$ for each of the
 at most $A$ entries that it stored.
 
-*Moves.* An entry moves at most once in a parse, after which it accounts for
-every edit. A parse resumes a record of the previous parse at most once, and
-only such a record moves its iterations, so each iteration moves at most once.
-So at most $W$ values move. A node that does not start where it ends moves at
-most once in a parse, and a move does not visit the nodes that the parse built,
-so the visits of such nodes and their children and fields come to at most $W$.
-A move visits an empty node once for each reference by which it reaches it,
-from a value that moves or from a child or field of a node that moves, and copies
-with it at most what its size counts, so at most a constant times $(B + 1) W$.
-A move charges at most two units for each of these and for each child and field,
-plus the edits it replays. It replays the edits for each group of nodes that
-account for the same number of edits once, at most $E$, and a group has a node
-that moves, so the replays come to at most $E W$.
+*Shifts.* The backends of the engine place a reused value whose positions an
+edit moved under one shift, at one unit of work, and visit no node of it
+(*Shifts and copies* in that section). A lookup places one at most when it finds
+an entry, after which the entry holds the value at its position, so at most $A$
+shifts come from lookups. A parse resumes a record of the previous parse at most
+once, and only such a record places shifts on its iterations, one for each
+iteration that it reuses after the edit, each an activation, so at most $A$
+shifts come from runs. A read of a member or an element of a shifted value by an
+action or a predicate is part of the operation that reads it, which the cost
+of the action or the predicate counts. So the shifts come to at most $2A$.
 
 *Runs.* Each evaluation of a repetition makes a constant number of operations
 beyond those for its iterations, and each iteration reused or evaluated is an
 activation or one of a constant number of iterations of a bounded repetition, so
 at most a constant times $A$ operations are made in all. An attempt to reuse an
 iteration, the end of an evaluated iteration and the start of a run or of an
-iteration charge at most a constant, the moves of the values that the iterations
+iteration charge at most a constant, the shifts of the values that the iterations
 reuse, and, for their expected items, a set of the items of the grammar, at
 most two units for each item that an iteration records and the merge of each
 item, which charges at most one plus the number of the items of the grammar.
@@ -14942,8 +14935,7 @@ its creation, and so are their charges
 
 *The units that a limit counts.* No Compute limit, the default or an explicit one, counts
 the Document units of Lemma 12 that the parse reserves in regions
-of Document work: the edits that a lookup applies, the moves of reused values with the cleanup
-that ends them, the operations of recorded runs, the extra units that decoding a piece of the
+of Document work: the edits that a lookup applies, the shifts of reused values, the operations of recorded runs, the extra units that decoding a piece of the
 text costs, the copy of the diagnostics that the parse publishes, and the capture below. The other Document units of
 Lemma 12, the walks, removals, hashing and probing of chains and the growth of the slots, charge
 no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
@@ -14979,13 +14971,13 @@ three backends of the engine and for generated Go, whose Documents memoize the s
 parse from scratch and also store the results of the transient rules. So a Document parse under
 the default budget is argued not to fail where the parse from scratch of its text does not. Its
 default budget, raised by the Document units, is at most that budget plus the bound on the
-Document units above (the terms $W$, $B$, $G$ and $Q$ are bounded by the retained state, not by
+Document units above (the terms $W$, $G$ and $Q$ are bounded by the retained state, not by
 $n$, $K$ and $L$, as step 6 leaves open). A grammar whose counted units alone pass the default is
 stopped by it, whatever the Document retains: the operations on the recovered errors count
 (Lemma 14), and the tests run a grammar of recovered errors at lengths that a parse from scratch
 completes and expect a Document parse to complete with a constant factor of its units. A grammar
 whose cost is high only in work that is left out of the count (the walks of the chains, the
-growth of the table, the edits, the moves, and the retained state of step 6) is not stopped by
+growth of the table, the edits, the shifts, and the retained state of step 6) is not stopped by
 the default in proportion to that work. $\square$
 
 *Capture.* A `Snapshot`, and a `Parse` of a Document with change notifications,
@@ -15008,7 +15000,7 @@ a constant times $N + V + D$. No lemma bounds $V$ by the counted units: the
 graph includes the values that the Document reused.
 
 A node counts in $W$ whichever text it was built for, and whether or not a call
-of the parse reaches it. No lemma bounds $W$, $B$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of
+of the parse reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of
 [Open Steps](#open-steps). A chain has at most $E + 1$ entries under one key
 of a rule that a parse from scratch memoizes too ([Setting](#setting)), so $Q$ is
 at most $E + 1$ times the number of such keys at its position, plus the entries
@@ -15020,26 +15012,24 @@ $K$ of the parse does not count. $G$ grows with deletions and shrinks with inser
 order, that follow the last drop of the memo entries and the run records of a
 Document, or its creation, and that complete, so that none of them drops the
 memo ([Reuse Model](../runtime/documents.md#reuse-model)). For $P_j$, let
-$\hat{n}_j$, $K_j$, $L_j$, $Q_j$, $E_j$, $B_j$ and $G_j$ be the terms of
+$\hat{n}_j$, $K_j$, $L_j$, $Q_j$ and $G_j$ be the terms of
 Lemma 12, and $A_j$ its $A$, with $A_0 = 0$. Let $\Lambda_j$ be one plus the
 greatest size of a key that $P_j$ hashes to build an index, or $1$ if it builds
-none, and let the **moved size** $V_j$ be the sum of one plus the number of
-children and fields of each distinct node that a move of $P_j$ visits or
-copies, an empty node counted once however often it is copied. Then the Document units of $P_1, \dots, P_m$ add up to at
+none. Then the Document units of $P_1, \dots, P_m$ add up to at
 most
 
-$$c \sum_{j=1}^{m} \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \log_2 (A_{j-1} + 2) + B_j + 1 \big) A_j + A_{j-1} + (E_j + B_j + 1) V_j + \hat{n}_j + G_j \Big)$$
+$$c \sum_{j=1}^{m} \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \log_2 (A_{j-1} + 2) + 1 \big) A_j + A_{j-1} + \hat{n}_j + G_j \Big)$$
 
 for a constant $c$, where $A_j$ is at most a constant times $K_j \hat{n}_j$, as in
 Lemma 12. A Document parse that does not complete drops the memo and ends the
 sequence; its own Document units are those of Lemma 12, with its $W$, and the
 next parse starts a new sequence. No term counts what the Document retains as a whole: each memo entry
 counts where a parse stores it and where a walk removes it, the records count in
-the parse that made them and the next one, and a node counts in each parse that
-moves it.
+the parse that made them and the next one, and a shift counts in the parse that
+places it.
 
 *Proof.* The proof of Lemma 12 bounds each charge of $P_j$; its terms in $W$
-come from four kinds of work, and the others are already in the form above.
+come from three kinds of work, and the others are already in the form above.
 
 - *Removed entries.* Every memo entry was stored by a parse, and no entry is
   stored twice: a store links a new entry. Since the memo was last dropped, every
@@ -15059,15 +15049,6 @@ come from four kinds of work, and the others are already in the form above.
   iterations of one such record or those of a record resumed whole, which are
   activations, so the length of the stack and the charges for the room are at
   most a constant times $A_{j-1} + A_j$.
-- *Moves.* A value moves when a lookup finds its entry or a run reuses its
-  iteration, at most once in a parse, so at most $A_j$ values move. A node that
-  does not start where it ends moves at most once in a parse, so the visits of
-  such nodes, with their children and fields, come to at most $V_j$. The
-  references by which a move reaches an empty node are a value that moves or a
-  child or field of a node that the move visits or copies, at most $A_j + V_j$,
-  and each copies at most $B_j + 1$ units. A group of nodes that account for the
-  same number of edits has a distinct node that the move visits or copies, and
-  replays at most $E_j$ edits, so the replays come to at most $E_j V_j$.
 
 The slots charge at most $2 (\hat{n}_j + G_j)$ in $P_j$, as in Lemma 12, and the
 other charges are those of Lemma 12, bounded by the terms in $A_j$. Summing over
@@ -15075,10 +15056,8 @@ the parses gives the bound. $\square$
 
 So over the sequence the walks, the indexes and the records cost a constant
 times the work of the parses, for given chain lengths and key sizes, and the
-total size that the Document retains enters no term. The moves remain: $V_j$ is
-at most the $W$ of $P_j$, and a node that every parse after an edit reuses moves
-in each of them, so the moves do not add up to the stores. Each move replays at
-most $E_j$ edits for each group of nodes, which the bound keeps as a factor.
+total size that the Document retains enters no term. The shifts are already in
+the terms in $A_j$, since a parse visits no node of a value that it shifts.
 
 ## Corollary (Compute of a Document Parse)
 
@@ -15086,7 +15065,7 @@ Under the conditions of the theorem and given Lemmas 4 to 6, a parse of a
 Document on a backend of the engine, outside the missing-token mode, charges at
 most
 
-$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + (E + B + 1) W + G \big)$$
+$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
 
 units of Compute, for a constant $c$, whether or not it recovers errors. Here a
 parse is the run of the grammar over the text, up to its outcome. Of these
@@ -15101,8 +15080,7 @@ $A\,T$ units, where $A$ counts the calls, the body evaluations and the activatio
 parse, and $A \le c\,K \hat{n}$ by the theorem. So they are a constant times the work of the parse, and the
 constant does not depend on the number of pending edits $E$, up to the 65,536 of the log. This is the
 whole of the constant factor that the proof gives. The other Document units are not a constant factor of
-$K \hat{n}$: the moves cost $(E + B + 1) W$, a term in the size $W$ that the Document retains and in the
-length $E$ of the log, and the walks, the growth of the slots and $G$ depend on what earlier texts left
+$K \hat{n}$: the walks, the growth of the slots and $G$ depend on what earlier texts left
 in the memo (step 6 of [Open Steps](#open-steps)). The total of a Document parse is therefore bounded by
 the displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
 the part of the lookups and their edits only. The tests of the repository measure the
@@ -15141,8 +15119,9 @@ has a constant number of keys.
 The corollary does not cover the work that follows the outcome in the same
 Control: the capture and sharing of `SnapshotWith`, the comparison of change
 notifications, and the publication of diagnostics. Nor does it cover the
-generated Document runtimes: they move a copy of a reused value, so a node is not
-moved once for a parse.
+generated Document runtimes that copy a reused value, `Document.ParseValue` of
+a generated Go parser and the generated TypeScript parsers
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 
 ## Lemma 14 (Shared Recovered Errors)
 
@@ -16129,58 +16108,44 @@ theorem covers such a parse.
    condition 4 excludes. *Every route* there shows that *Moves* lists every
    route by which a value reaches a later evaluation, so that *Feedback*
    covers them all.
-6. **What a Document parse moves in Lemma 12.** The bound of Lemma 12 is in
-   terms of $W$, $B$, $G$ and $Q$, which depend on the history of the Document.
+6. **What a Document parse retains in Lemma 12.** The bound of Lemma 12 is in
+   terms of $W$, $G$ and $Q$, which depend on the history of the Document.
    *Over a sequence of parses* removes the total retained size $W$: over the
    parses since the memo was last dropped, a removed entry counts where a parse
    stored it, an index and a record count in the parses that use them, and what
-   remains of $W$ is the moved size $V_j$ of each parse, with $B_j$, $G_j$, $Q_j$
-   and the key sizes $\Lambda_j$. A bound by the $n$, $K$ and $L$ of the parse
-   would have to show that the nodes a parse moves are at most a constant times
-   what a parse of the same text from scratch builds. That does not follow even
-   if the calls of the parse are among those of the parse from scratch, which is
-   not proved, and a node moves once in a parse, for two reasons. Nodes that the
-   parse from scratch shares can be distinct here, since the values that a parse
-   reuses were built by different parses: a call in a context of growths stores
-   no entry, a lookup outside a lookahead does not take an entry stored inside
-   one, and entries joined by a deletion each keep their value, so the step must
-   bound the evaluations of one key whose nodes stay reachable, which needs a
-   form of Lemmas 4 and 5 local to a region of the text. And an empty node is
-   copied for each reference to it, not once. The replays of the edits in a move
-   multiply the nodes by up to $E$, a factor that the bound keeps. $Q$, $G$ and
-   the keys that $\Lambda_j$ measures count what earlier texts left in the memo,
-   which it keeps until a store, an edit, the walk of a chain or the drop of the
-   table removes it. An entry that no parse has stored or found to answer a
-   lookup in the last 128 edits lags: a lookup treats it as a miss, and a walk
-   that meets it removes it without comparing it
+   remains is $G_j$, $Q_j$ and the key sizes $\Lambda_j$ of each parse. A
+   backend of the engine places a reused value under one shift and visits no
+   node of it, so no term counts the size of the values that a parse reuses.
+   $Q$, $G$ and the keys that $\Lambda_j$ measures count what earlier texts
+   left in the memo, which it keeps until a store, an edit, the walk of a chain
+   or the drop of the table removes it. An entry that no parse has stored or
+   found to answer a lookup in the last 128 edits lags: a lookup treats it as a
+   miss, and a walk that meets it removes it without comparing it
    ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
    so the entries of earlier texts that a chain holds are bounded by the work of
-   that window of edits, not by $n$, $K$ and $L$. The step is to bound $V_j$,
-   $B_j$, $G_j$, $Q_j$ and $\Lambda_j$, or to change what a Document reuses so
-   that they are bounded, and then to restate that section with the tighter
-   bounds. The bound to reach is stated in
+   that window of edits, not by $n$, $K$ and $L$. The step is to bound $G_j$,
+   $Q_j$ and $\Lambda_j$, or to change what a Document reuses so that they are
+   bounded, and then to restate that section with the tighter bounds. The bound
+   to reach is stated in
    [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse):
    the work of a parse at most a constant times the total of a parse of its
    text from scratch, with a constant that depends only on the grammar and the
-   backend, and, finer, a constant times its own units, the moved size, the
-   recorded iterations it reuses, the errors it publishes and the text it
-   joins. Reaching it leaves these obligations: bound $V_j$ by a constant times
-   the units of a parse from scratch, against the sharing that values built by
-   different parses lose and the empty nodes copied for each reference; bound
-   $B_j$, $G_j$, $Q_j$ and $\Lambda_j$ by constants of the grammar, or remove
-   the work that they count; replace the factor $E_j$ of the replays by a
-   constant; prove the units claim, that the counted units of a Document parse
-   are at most those of a parse from scratch, which the argument after
-   Lemma 12 leaves unproved because the memo entries that a parse stores, the
-   evaluations of a key that it keeps and the records and walks of its run
-   sites differ between the two parses; count the resumed iterations and the
-   publication of reused errors, which are in neither the units nor the moved
-   size; remove the work that the capacity left
-   by earlier parses costs, as the clearing of the whole stack of repetition
-   values at the end of a parse does; and account for a text that crosses the
-   pieces of an edited text, which can copy the whole text in each parse after
-   an edit. The memory that a Document keeps between parses is not a cost, and
-   this proof does not bound it.
+   backend, and, finer, a constant times its own units, the moved size, which
+   is 0 on the backends of the engine, the recorded iterations it reuses, the
+   errors it publishes and the text it joins. Reaching it leaves these
+   obligations: bound $G_j$, $Q_j$ and $\Lambda_j$ by constants of the
+   grammar, or remove the work that they count; prove the units claim, that the
+   counted units of a Document parse are at most those of a parse from scratch,
+   which the argument after Lemma 12 leaves unproved because the memo entries
+   that a parse stores, the evaluations of a key that it keeps and the records
+   and walks of its run sites differ between the two parses; count the resumed
+   iterations and the publication of reused errors, which are in neither the
+   units nor the shifts; remove the work that the capacity left by earlier
+   parses costs, as the clearing of the whole stack of repetition values at the
+   end of a parse does; and account for a text that crosses the pieces of an
+   edited text, which can copy the whole text in each parse after an edit. The
+   memory that a Document keeps between parses is not a cost, and this proof
+   does not bound it.
 7. **Elements of reshaped captures.** Argued, as claim 5 of Lemma 18 is, of
    which it is a part. Lemma 18 covers the values
    that actions build from a value that a rewrite of [Rewrites That Change
