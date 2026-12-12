@@ -103,6 +103,8 @@ for f in "$M"/reserve/holders/[0-9]*; do
   if [ -n "${rp:-}" ] && sxir_holder_alive "$rp" "${rst:-}"; then
     mem_used=$((mem_used + ${rb:-0})); mem_cpu=$((mem_cpu + ${rc:-0})); live_res=$((live_res + 1))
     [ "${rcl:-}" = light ] || mem_heavy=$((mem_heavy + ${rc:-0}))
+    # A testslot job is stopped by the name testslot.<pid> (benchstop.sh), a benchlock job by its tag.
+    [ "${rtag:-}" != testslot ] || rtag=testslot.$rp
     echo "  reserved ${rtag:-} pid ${rp}: $(awk -v b="${rb:-0}" 'BEGIN { printf "%.2f", b / 2^30 }') GB, ${rc:-0} threads, ${rcl:-} ($(res_state "$rp" "$rst"))"
   fi
 done
