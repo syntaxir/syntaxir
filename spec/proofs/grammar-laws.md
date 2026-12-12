@@ -869,7 +869,8 @@ a nested repetition, adjacent repetitions of one expression, an alternative
 after one that always succeeds, adjacent single-character alternatives or a
 sequence of one item wherever the conditions of the rewrite fail, and the
 examples above show forms that a rule would reduce in another order. What it
-does not hold, outside a choice that the strategy leaves as written, is a shape
+does not hold, outside a choice that the strategy leaves as written, the skips
+of recoveries and the lines of Operators Rules, is a shape
 to which a rule applies without conditions: a sequence in a sequence, a `_|_` alternative without attributes, or a stacked lookahead other
 than `!!X` with a binding.
 
