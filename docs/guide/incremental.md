@@ -138,9 +138,10 @@ error handling.
 
 ## Keeping a Result While Editing
 
-A `Document` reuses and moves the nodes of earlier results on later parses. If a UI
-must keep the exact tree, text, diagnostics, and revision visible while the
-Document advances, capture them together:
+A tree that `Parse` returned keeps its positions while the Document advances, but
+it shares nodes with the Document and says nothing of the text, diagnostics or
+revision it came from. If a UI must keep all of them visible together, or read them
+on another goroutine while the Document is edited or parsed, capture them together:
 
 ```go
 snapshot, err := doc.Snapshot(runtime.WithContext(ctx), runtime.WithLimits(limits))
@@ -288,10 +289,11 @@ break line 1                 {Evaluated:2 Reused:0}  error: 1:2: syntax error: e
 - **Breaking line 1:** the result is the syntax error, as from a fresh parse. Nothing after the error is examined, so the
   rest of the memo table is simply left for later.
 
-Reused results are not copied. Unchanged subtrees before an edit are shared with the new tree as they are, and
-subtrees after it are shared too, **moved in place** to their new positions. A tree returned by an earlier `Parse`
-therefore changes: the nodes the new parse reused carry their new positions. To keep a tree as it was (for example,
-to keep showing the last good state), take a `Clone` before the next `Parse`:
+Reused results are not copied, and no parse changes a node that an earlier parse returned. Unchanged subtrees
+before an edit are shared with the new tree as they are, and a subtree after it is shared under a shift: the new tree
+reads it at the positions moved by the edit's change in length, without visiting or writing its nodes. A tree
+returned by an earlier `Parse` therefore keeps the positions of its revision, so it can keep showing the last good
+state:
 
 ```go
 package main
@@ -317,29 +319,25 @@ rule main =  line* $$
 rule line =  [a-z]+ "\n" `), compiler.WithStart("main"))
 	d, _ := p.NewDocument(strings.Repeat("ab\n", 100))
 	t1, _ := d.Parse()
-	snapshot := t1.Clone()
 	before := js(t1)
 	d.Edit(0, 0, "zzzz\n")
 	t2, _ := d.Parse()
-	l1, l2 := t1.Elem(0), t2.Elem(0)
-	fmt.Println("line 50 shared:", l1.Elem(50) == l2.Elem(51), "now starts at", l2.Elem(51).Start())
+	fmt.Println("line 50 starts at", t1.Elem(0).Elem(50).Start(), "then at", t2.Elem(0).Elem(51).Start())
 	fmt.Println("earlier tree unchanged:", js(t1) == before)
-	fmt.Println("snapshot unchanged:", js(snapshot) == before)
+	fmt.Println("stats:", d.Stats().Evaluated, "evaluated,", d.Stats().Reused, "reused")
 }
 ```
 
 ```text
-line 50 shared: true now starts at 155
-earlier tree unchanged: false
-snapshot unchanged: true
+line 50 starts at 150 then at 155
+earlier tree unchanged: true
+stats: 2 evaluated, 101 reused
 ```
 
-Pointer comparison tells which nodes the new tree reused from the old one (`l1.Elem(50) == l2.Elem(51)`); compare `Start()`, `End()`
-and content to see what else is the same. After the next `Parse`, an earlier tree is a mix: the nodes the new tree
-reused are at their new positions, the others at their old ones, so a child can even lie outside its parent's range.
-Use it only for such comparisons, or keep a `Clone`, which copies the whole tree (keeping subtrees shared within it
-shared) and costs about as much memory as the tree. `Parse` writes the nodes it moves, so do not read an earlier
-tree while `Parse` runs.
+`Stats` tells how much the parse reused. A node of the new tree is not the node of the old one that it reuses (a
+shifted handle reads the same node at other positions), so compare `Start()`, `End()` and content to see what is
+the same. `Clone` copies a whole tree (keeping subtrees shared within it shared) and costs about as much memory as
+the tree; take it only when a tree must share nothing with the Document.
 
 ## Related Topics
 

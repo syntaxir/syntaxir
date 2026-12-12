@@ -53,9 +53,10 @@ type Parser interface {
 // previous parse that the edit did not affect (incremental parsing), as editors need. A Document
 // is not safe for concurrent use.
 //
-// Reused results are shared with the trees returned by earlier parses, and the nodes after an
-// edit are moved to their new positions in place: an earlier tree changes when Parse runs again.
-// Use value.Node.Clone to keep a tree as it was. The Document of a parser loaded from a compiled
+// Reused results are shared with the trees returned by earlier parses, but no parse changes a
+// node that an earlier parse returned: a result after an edit is read at its new positions under a
+// shift, so an earlier tree keeps the positions of its revision. Use value.Node.Clone for a tree
+// that shares nothing with the Document. The Document of a parser loaded from a compiled
 // grammar (vm.Document) also offers versions, batch edits, snapshots and change notifications.
 type Document interface {
 	// Text returns the current text.

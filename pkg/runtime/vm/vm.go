@@ -229,10 +229,10 @@ func (m CompiledMode) String() string { return engine.CompiledMode(m).String() }
 // parse that the edit did not affect (incremental parsing), as needed by editors. A Document is not safe
 // for concurrent use.
 //
-// Reused results are shared with the trees returned by earlier parses, and the nodes after an edit are
-// moved to their new positions in place: an earlier tree changes when Parse runs again, and is then a
-// mix of nodes at new positions (those reused) and at old ones. Parse writes it, so it must not be read
-// concurrently with Parse. Use Node.Clone to keep a tree as it was.
+// Reused results are shared with the trees returned by earlier parses, but no parse changes a node
+// that an earlier parse returned: a result after an edit is read at its new positions under a shift,
+// so an earlier tree keeps the positions of its revision. Use Node.Clone for a tree that shares nothing
+// with the Document.
 type Document struct {
 	doc *engine.Document
 }

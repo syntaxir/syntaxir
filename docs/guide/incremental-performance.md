@@ -169,8 +169,8 @@ settings, everything in one rule
 
 - **Neither step grows much with the document.** The program replaces one digit, so nothing after the edit moves:
   the reparse takes the lines before and after the edit from the resumed `line*` and parses one line, about 0.6 ms at
-  100,000 lines. An edit that changes the length also moves the nodes of every reused line after it in place, which is
-  linear in the size of the document. `Edit` splices the text and its offset table, and in the memo table touches only
+  100,000 lines. An edit that changes the length places each reused result after it under a shift, one step for the
+  result, without visiting its nodes. `Edit` splices the text and its offset table, and in the memo table touches only
   the entries at the edited positions (the others are brought up to date when they are next looked up): about 0.3 ms
   at 100,000 lines, most of it copying the text.
 - **The gain depends on how much a reused unit costs.** With the Operators Rule-expression lines, `Edit` and the reparse together
