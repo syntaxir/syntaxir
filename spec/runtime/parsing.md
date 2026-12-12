@@ -1741,11 +1741,14 @@ The conditions below use these action expressions.
   and starts it at every digit. Nor does a bound on the run suffice:
   `sp = (" " / "\t")+` in `e = "a" e (sp "!")? / "b"` is evaluated once for each
   level of the recursion at the end of the same nest, which is quadratic on `a`
-  n times, `b` and n spaces, with records as without: its minimum is 1, so it
-  is no scan-only rule, and each of those walks evaluates its first iteration
-  before it can take the record of its run. With `sp = [ ]*` instead, `sp` is a scan-only rule
-  below, and the records of its scan site answer all but a constant number of
-  those evaluations, so the grammar is linear.
+  n times, `b` and n spaces when the parse builds the value of `sp`: its
+  minimum is 1, so it is no scan-only rule, and each of those walks evaluates
+  its first iteration and then takes the record of its run, copying the
+  recorded rest of the list behind its first element. A parse that builds no
+  value for it, such as Recognize, copies nothing and is linear. With
+  `sp = [ ]*` instead, `sp` is a scan-only rule below, and the records of its
+  scan site answer all but a constant number of those evaluations, so the
+  grammar is linear.
 
   The classifier decides both bounds, as it does the conditions, on the
   [cost view](#cost-view) of the rule bodies, a rewriting that keeps
@@ -2061,8 +2064,10 @@ The conditions below use these action expressions.
   scan-only rule, so the call is shared all the same, and with the records that
   [Classification](#classification) requires, all but a constant number of the
   evaluations of `ws` at the position take the record of its scan site; with
-  `ws = (" " / "\t")+`, which is not scan-only since its minimum is 1, the
-  cost is quadratic, with records as without.
+  `ws = (" " / "\t")+`, which is not scan-only since its minimum is 1, a
+  walk that builds a value copies the recorded rest of the list behind its
+  first element, so the cost is quadratic when the parse builds values; a
+  parse that builds no value for it is linear.
 - A unit is **committing** when, for each of its continuations, the first
   characters of the unit and of the continuation are disjoint after the calls
   that the two share are removed from their starts, one after another, each
