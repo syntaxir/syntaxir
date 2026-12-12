@@ -150,7 +150,7 @@ than the nesting limit, which can make any call fail.
 | `useless-lookahead` | error, warning | `!x` that never succeeds (error), `&x` or `!x` that always succeeds (warning) |
 | `nullable-repetition` | warning | A repetition whose element can match without consuming input |
 | `redundant-optional` | warning | `x?` where `x` always succeeds |
-| `growing-variable` | warning | A binding that can at least double the size of its variable on each recursion or iteration |
+| `growing-variable` | warning | A binding that can at least double the size of its variable on each recursion or iteration, in a parse without missing-token insertion, as the [classification](parsing.md#classification) covers |
 | `unused-capture` | warning | A capture whose value nothing reads |
 | `duplicate-capture` | warning | A name captured twice in one match |
 | `char-class` | warning | Overlapping ranges in a class; ranges such as `[A-z]` that include punctuation |

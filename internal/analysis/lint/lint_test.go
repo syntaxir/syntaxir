@@ -167,6 +167,13 @@ func TestShadowedAlternative(t *testing.T) {
 		{name: "operatorsRule operators on levels no call leaves out",
 			src:  "rule main = e \"!\"\nrule e = #operators {\n    operand [0-9]\n    level a { infix left \"+\" }\n    level b { infix left \"+\" }\n}",
 			want: []string{"5:15 error shadowed-alternative"}},
+		// With token insertion l and m are on a left-recursion cycle, and the call of l in m can
+		// read the failing seed of the growth of l: a parse of "qz" with insertion matches "q".
+		{name: "a rule on a cycle that only insertion makes is not certain to succeed",
+			src: "rule main = l $$\nrule l = \"(\" #missing m / \"\"\nrule m = (l / \"q\") \"z\""},
+		{name: "the same rule without insertion always succeeds",
+			src:  "rule main = l $$\nrule l = \"(\" m / \"\"\nrule m = (l / \"q\") \"z\"",
+			want: []string{"3:15 error shadowed-alternative"}},
 	})
 }
 

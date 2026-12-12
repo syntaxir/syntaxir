@@ -20,6 +20,10 @@ func TestGrowingVariable(t *testing.T) {
 		{name: "bounded growth", src: "var s string = \"a\"\nrule main = \"x\" {s := s + \"  \"} main / \"\""},
 		{name: "binding after the call", src: "var s string = \"a\"\nrule main = \"x\" main {s := s + s} / \"\""},
 		{name: "binding in another alternative", src: "var s string = \"a\"\nrule main = {s := s + s} \"q\" / \"x\" main / \"\""},
+		// The check covers the parses without token insertion, as the classification does: l always
+		// succeeds in them, so bad is never tried. With insertion l is on a left-recursion cycle, so
+		// bad is not reported as an alternative that can never match either.
+		{name: "binding reached only with insertion", src: "var v string = \"x\"\n@start\nrule main = (l / bad) $$\nrule l = \"(\" #missing l \"z\" / \"\"\nrule bad = {v := v + v} \"a\" bad / \"b\""},
 		{name: "empty variable", src: "var s string\nrule main = \"x\" {s := s + s} main / \"\""},
 	})
 	// The check can be disabled.

@@ -2785,8 +2785,8 @@ In these conditions:
 - A **loose cut** of an expression is a cut in it that would commit a
   choice, option or repetition around the expression ([Cut](../language/parser-expressions.md#cut)).
 - An expression **always succeeds** when the classifier shows that it matches
-  wherever it is evaluated; the classifier may fail to show it, and then the
-  rewrite does not apply.
+  wherever it is evaluated in a parse without token insertion; the classifier
+  may fail to show it, and then the rewrite does not apply.
 - A **bounded terminal** is built only of literals, classes, `.`, sequences,
   choices, groups and repetitions with an upper bound: it calls no rule,
   makes no capture and examines a bounded amount of input.

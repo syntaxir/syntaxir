@@ -37,6 +37,13 @@ func TestLeftRecursionBindingErrors(t *testing.T) {
 		// insertion is enabled.
 		{"cycle through an insertion", "var k int\nrule main = R $$\nrule R = {k := 1} \"(\" #missing R \"x\" / \"x\" {k == 1}",
 			`3:11: rule R binds variable k before its left-recursive call of R; the left recursion reads k`},
+		// l always succeeds without insertion, so without insertion the choice in m ends at l. With
+		// insertion l is on a cycle with m and may fail there, so the binding after it runs before the
+		// second call of l; the check with insertion must use the proofs of success with insertion.
+		{"choice past a rule that succeeds only without insertion", "var k int\nrule s = l $$\nrule l = \"(\" #missing m / \"\"\nrule m = (l / {k := 1}) l {k == 0} \"z\"",
+			`4:16: rule m binds variable k before its left-recursive call of l; the left recursion reads k`},
+		{"choice past a literal before a cycle through an insertion", "var k int\nrule s = l $$\nrule l = \"(\" #missing m / \"\"\nrule m = (\"q\" / {k := 1}) l {k == 0} \"z\"",
+			`4:18: rule m binds variable k before its left-recursive call of l; the left recursion reads k`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := compileError(t, tc.src); !strings.Contains(got, tc.want) {

@@ -35,9 +35,10 @@ type Rule struct {
 	// its end, and NullableBeforeEnd, at a position before its end (see nullableAt in end.go).
 	// CanMatch reports that the rule can succeed at all.
 	NullableAtEnd, NullableBeforeEnd, CanMatch bool
-	// Succeeds reports a rule that is proven never to fail: one off every left-recursion cycle
-	// whose body always succeeds.
-	Succeeds bool
+	// Succeeds reports a rule that is proven never to fail in a parse without token insertion: one
+	// off every left-recursion cycle of that parse whose body always succeeds. SucceedsIns is the
+	// same proof for a parse with token insertion enabled, off every cycle of that parse (CycleIns).
+	Succeeds, SucceedsIns bool
 	// Rec reports that the rule is on a cycle of calls.
 	Rec bool
 	// LeftCalls are the rules the body may call before it consumes input, in the order of the
@@ -122,8 +123,10 @@ type computer struct {
 	// calls holds, for each rule that is not a twin, the rules its body calls, at each call in
 	// the order of the body (twins replaced by their rules).
 	calls [][]int
-	// sure holds the rules proven never to fail.
-	sure []bool
+	// sure holds the rules proven never to fail in a parse without token insertion, and sureIns
+	// those in a parse with it (Rule.Succeeds and Rule.SucceedsIns). Without a Missing node the two
+	// are one slice.
+	sure, sureIns []bool
 	// inserts reports that the module has a Missing node, so that the left calls with token
 	// insertion enabled may differ from those without.
 	inserts bool
@@ -156,7 +159,20 @@ func newComputer(m *core.Module, control *cancel.Control) *computer {
 			}
 		})
 	}
+	c.sureIns = c.sure
+	if c.inserts {
+		c.sureIns = make([]bool, len(m.Rules))
+	}
 	return c
+}
+
+// proven returns the rules proven never to fail in a parse with token insertion enabled if ins,
+// and without it otherwise.
+func (c *computer) proven(ins bool) []bool {
+	if ins {
+		return c.sureIns
+	}
+	return c.sure
 }
 
 // callee returns the rule that n calls, if n is a call.
@@ -237,13 +253,15 @@ func (c *computer) components(edges [][]int) [][]int {
 // and their leaders. Left calls depend on which rules always succeed, and only a rule off every
 // cycle is proven to; so the cycles and the proofs are refined together until the left calls no
 // longer change. Each round only removes left calls, so the refinement ends. With ins it computes
-// the facts of a parse with token insertion enabled (LeftCallsIns, CycleIns, LeaderIns, MemberIns),
-// with proofs of success of its own; it must run before the run without, which owns Succeeds.
+// the facts of a parse with token insertion enabled (LeftCallsIns, CycleIns, LeaderIns, MemberIns,
+// SucceedsIns), with proofs of success of their own; without, those of a parse without token
+// insertion. Without a Missing node the two are equal, and the run without copies its facts.
 func (c *computer) leftRecursion(ins bool) {
 	if ins && !c.inserts {
 		return // leftRecursion(false) copies its facts
 	}
-	clear(c.sure) // the analysis starts with no rule proven to succeed
+	sure := c.proven(ins)
+	clear(sure) // the analysis starts with no rule proven to succeed
 	left := make([][]int, len(c.m.Rules))
 	for _, id := range c.order {
 		left[id] = c.leftCalls(c.m.Rules[id].Body, nil, ins)
@@ -261,7 +279,7 @@ func (c *computer) leftRecursion(ins bool) {
 				}
 			}
 		}
-		c.succeeding(cyclic)
+		c.succeeding(cyclic, ins)
 		changed := false
 		next := make([][]int, len(c.m.Rules))
 		for _, id := range c.order {
@@ -298,12 +316,14 @@ func (c *computer) leftRecursion(ins bool) {
 		r := &c.rules[id]
 		if ins {
 			r.LeftCallsIns, r.CycleIns, r.LeaderIns, r.MemberIns = left[id], cycle[id], leaders[id], cyclic[id] && !leaders[id]
+			r.SucceedsIns = sure[id]
 			continue
 		}
 		r.LeftCalls, r.Cycle, r.Leader, r.Member = left[id], cycle[id], leaders[id], cyclic[id] && !leaders[id]
-		r.Succeeds = c.sure[id]
+		r.Succeeds = sure[id]
 		if !c.inserts {
 			r.LeftCallsIns, r.CycleIns, r.LeaderIns, r.MemberIns = r.LeftCalls, r.Cycle, r.Leader, r.Member
+			r.SucceedsIns = r.Succeeds
 		}
 	}
 }
@@ -342,16 +362,17 @@ func (c *computer) declaredFirstOnCycle(scc []int, edges [][]int, in, leaders []
 	return -1
 }
 
-// succeeding sets sure to the rules off the cyclic ones whose bodies always succeed, the least
-// fixed point.
-func (c *computer) succeeding(cyclic []bool) {
-	clear(c.sure)
+// succeeding sets the rules proven to succeed with token insertion enabled if ins (proven) to the
+// rules off the cyclic ones whose bodies always succeed, the least fixed point.
+func (c *computer) succeeding(cyclic []bool, ins bool) {
+	sure := c.proven(ins)
+	clear(sure)
 	for changed := true; changed; {
 		c.control.Poll()
 		changed = false
 		for _, id := range c.order {
-			if !cyclic[id] && !c.sure[id] && c.alwaysSucceeds(c.m.Rules[id].Body) {
-				c.sure[id], changed = true, true
+			if !cyclic[id] && !sure[id] && c.alwaysSucceeds(c.m.Rules[id].Body, ins) {
+				sure[id], changed = true, true
 			}
 		}
 	}
@@ -380,7 +401,7 @@ func (c *computer) leftCalls(n core.Node, acc []int, ins bool) []int {
 	case *core.Choice:
 		for _, alt := range n.Alts {
 			acc = c.leftCalls(alt.Body, acc, ins)
-			if c.alwaysSucceeds(alt.Body) {
+			if c.alwaysSucceeds(alt.Body, ins) {
 				break
 			}
 		}
@@ -390,7 +411,7 @@ func (c *computer) leftCalls(n core.Node, acc []int, ins bool) []int {
 		}
 	case *core.Recover:
 		acc = c.leftCalls(n.Body, acc, ins)
-		if !c.alwaysSucceeds(n.Body) {
+		if !c.alwaysSucceeds(n.Body, ins) {
 			acc = c.leftCalls(n.Skip, acc, ins)
 		}
 	case *core.OperatorsRule:
@@ -399,7 +420,7 @@ func (c *computer) leftCalls(n core.Node, acc []int, ins bool) []int {
 		}
 		for _, l := range n.Operands {
 			acc = c.leftCalls(l.Body, acc, ins)
-			if c.alwaysSucceeds(l.Body) {
+			if c.alwaysSucceeds(l.Body, ins) {
 				break
 			}
 		}
@@ -419,9 +440,10 @@ func (c *computer) leftCalls(n core.Node, acc []int, ins bool) []int {
 	return acc
 }
 
-// alwaysSucceeds reports a proof that n cannot fail, at any position, with the rules of sure
-// proven. Errors that end the parse are not failures.
-func (c *computer) alwaysSucceeds(n core.Node) bool {
+// alwaysSucceeds reports a proof that n cannot fail, at any position, in a parse with token
+// insertion enabled if ins and without it otherwise, with the rules that proven(ins) holds. Errors
+// that end the parse are not failures.
+func (c *computer) alwaysSucceeds(n core.Node, ins bool) bool {
 	c.control.Poll()
 	switch n := n.(type) {
 	case *core.Lit:
@@ -432,17 +454,17 @@ func (c *computer) alwaysSucceeds(n core.Node) bool {
 		// A call that names a level (Call.Level) is sure exactly when the rule's operand is: the
 		// operators only extend an operand that has already succeeded, and a prefix operator needs
 		// its token, so the rule's fact holds at every level.
-		return c.sure[c.canon[n.Rule]]
+		return c.proven(ins)[c.canon[n.Rule]]
 	case *core.Seq:
 		for _, it := range n.Items {
-			if !c.alwaysSucceeds(it) {
+			if !c.alwaysSucceeds(it, ins) {
 				return false
 			}
 		}
 		return true
 	case *core.Choice:
 		for _, alt := range n.Alts {
-			if c.alwaysSucceeds(alt.Body) {
+			if c.alwaysSucceeds(alt.Body, ins) {
 				return true
 			}
 			if c.looseCut(alt.Body) {
@@ -450,36 +472,36 @@ func (c *computer) alwaysSucceeds(n core.Node) bool {
 			}
 		}
 	case *core.Opt:
-		return !c.looseCut(n.Body) || c.alwaysSucceeds(n.Body)
+		return !c.looseCut(n.Body) || c.alwaysSucceeds(n.Body, ins)
 	case *core.Repeat:
 		if n.Max == 0 {
 			return n.Min == 0
 		}
 		if n.Min == 0 {
-			return !c.looseCut(n.Body) || c.alwaysSucceeds(n.Body)
+			return !c.looseCut(n.Body) || c.alwaysSucceeds(n.Body, ins)
 		}
 		// A repetition ends at its first empty iteration, so a body that always succeeds proves
 		// no minimum above one.
-		return n.Min == 1 && c.alwaysSucceeds(n.Body)
+		return n.Min == 1 && c.alwaysSucceeds(n.Body, ins)
 	case *core.Look:
 		if n.Neg {
-			return c.alwaysFails(n.Body)
+			return c.alwaysFails(n.Body, ins)
 		}
-		return c.alwaysSucceeds(n.Body)
+		return c.alwaysSucceeds(n.Body, ins)
 	case *core.Capture:
-		return c.alwaysSucceeds(n.Body)
+		return c.alwaysSucceeds(n.Body, ins)
 	case *core.Text:
-		return c.alwaysSucceeds(n.Body)
+		return c.alwaysSucceeds(n.Body, ins)
 	case *core.Drop:
-		return c.alwaysSucceeds(n.Body)
+		return c.alwaysSucceeds(n.Body, ins)
 	case *core.Label:
-		return c.alwaysSucceeds(n.Body)
+		return c.alwaysSucceeds(n.Body, ins)
 	case *core.Recover:
-		return c.alwaysSucceeds(n.Body)
+		return c.alwaysSucceeds(n.Body, ins)
 	case *core.Stream:
-		return c.alwaysSucceeds(n.Repeat)
+		return c.alwaysSucceeds(n.Repeat, ins)
 	case *core.Terminal:
-		return c.alwaysSucceeds(n.Body)
+		return c.alwaysSucceeds(n.Body, ins)
 	case *core.Scan:
 		// A scan is a repetition of a node that consumes a character (Repeat above).
 		return n.Min == 0
@@ -487,42 +509,49 @@ func (c *computer) alwaysSucceeds(n core.Node) bool {
 	return false
 }
 
-// alwaysFails reports a proof that n cannot succeed.
-func (c *computer) alwaysFails(n core.Node) bool {
+// succeedsEveryMode reports a proof that n cannot fail at any position in a parse with token
+// insertion enabled and in one without it: the proof that a fact holding for both parses needs.
+func (c *computer) succeedsEveryMode(n core.Node) bool {
+	return c.alwaysSucceeds(n, false) && (!c.inserts || c.alwaysSucceeds(n, true))
+}
+
+// alwaysFails reports a proof that n cannot succeed, in a parse with token insertion enabled if ins
+// and without it otherwise (alwaysSucceeds).
+func (c *computer) alwaysFails(n core.Node, ins bool) bool {
 	c.control.Poll()
 	switch n := n.(type) {
 	case *core.FailNode:
 		return true
 	case *core.Look:
 		if n.Neg {
-			return c.alwaysSucceeds(n.Body)
+			return c.alwaysSucceeds(n.Body, ins)
 		}
-		return c.alwaysFails(n.Body)
+		return c.alwaysFails(n.Body, ins)
 	case *core.Seq:
 		for _, it := range n.Items {
-			if c.alwaysFails(it) {
+			if c.alwaysFails(it, ins) {
 				return true
 			}
 		}
 	case *core.Choice:
 		for _, alt := range n.Alts {
-			if !c.alwaysFails(alt.Body) {
+			if !c.alwaysFails(alt.Body, ins) {
 				return false
 			}
 		}
 		return true
 	case *core.Capture:
-		return c.alwaysFails(n.Body)
+		return c.alwaysFails(n.Body, ins)
 	case *core.Text:
-		return c.alwaysFails(n.Body)
+		return c.alwaysFails(n.Body, ins)
 	case *core.Drop:
-		return c.alwaysFails(n.Body)
+		return c.alwaysFails(n.Body, ins)
 	case *core.Label:
-		return c.alwaysFails(n.Body)
+		return c.alwaysFails(n.Body, ins)
 	case *core.Stream:
-		return c.alwaysFails(n.Repeat)
+		return c.alwaysFails(n.Repeat, ins)
 	case *core.Terminal:
-		return c.alwaysFails(n.Body)
+		return c.alwaysFails(n.Body, ins)
 	}
 	return false
 }

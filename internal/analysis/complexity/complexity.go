@@ -105,7 +105,7 @@ type ComplexityCause struct {
 
 // GrowingBinding is a binding of a string variable that joins the variable's own value at least
 // twice and whose value reaches a later evaluation of the same binding (the growing-variable lint
-// check).
+// check). Like the classification, it covers the parses without token insertion.
 type GrowingBinding struct {
 	Rule string
 	Pos  ast.Pos

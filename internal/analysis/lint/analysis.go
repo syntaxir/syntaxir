@@ -128,12 +128,15 @@ func (a *analysis) node(e ast.Expr) core.Node {
 // rule returns the facts of the rule named name, which is a rule of g.
 func (a *analysis) rule(name string) *corepass.Rule { return &a.facts.Rules[a.ids[name]] }
 
-// leftRecursive reports that the rule named name is on a left-recursion cycle. While such a rule
-// grows its match, a call of it inside the cycle returns the match found so far, which can be a
-// failure: a call of it is never certain to succeed.
+// leftRecursive reports that the rule named name is on a left-recursion cycle, in a parse without
+// token insertion or in one with it. While such a rule grows its match, a call of it inside the cycle
+// returns the match found so far, which can be a failure: a call of it is never certain to succeed.
 func (a *analysis) leftRecursive(name string) bool {
-	_, ok := a.ids[name]
-	return ok && a.rule(name).Cyclic()
+	if _, ok := a.ids[name]; !ok {
+		return false
+	}
+	r := a.rule(name)
+	return r.Cyclic() || r.CycleIns != 0
 }
 
 // isEngineNullable reports whether e may succeed without consuming input, as the engine computes it
@@ -179,7 +182,7 @@ func (a *analysis) nullableAt(e ast.Expr, end bool) bool {
 // succeeds reports whether e certainly succeeds, whatever the input.
 func (a *analysis) succeeds(e ast.Expr) bool {
 	a.control.poll()
-	return a.facts.Succeeds(a.node(e))
+	return a.facts.SucceedsEveryMode(a.node(e))
 }
 
 // hasLooseCut reports whether e contains a cut that commits a choice, repetition or optional

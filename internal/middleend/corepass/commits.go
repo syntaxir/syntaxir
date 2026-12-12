@@ -456,7 +456,8 @@ func (c *commits) keep(p commitPath) {
 
 // safeRest reports an item after the path that cannot fail under an optional or a repetition: a
 // repetition or scan with minimum 0, an optional, or a capture or group of them, with no
-// predicate and no binding, that the facts prove always succeeds.
+// predicate and no binding, that the facts prove always succeeds, with token insertion enabled
+// or not.
 func (c *commits) safeRest(n core.Node) bool {
 	var shape func(core.Node) bool
 	shape = func(n core.Node) bool {
@@ -479,7 +480,7 @@ func (c *commits) safeRest(n core.Node) bool {
 		}
 		return false
 	}
-	if !shape(n) || !c.f.Succeeds(n) {
+	if !shape(n) || !c.f.SucceedsEveryMode(n) {
 		return false
 	}
 	acts := false

@@ -104,7 +104,7 @@ func checkProgramFlags(prog *check.Model, f *corepass.Facts) error {
 
 // checkFactInvariants reports a fact of m that breaks an invariant of the facts: the leaders and
 // members split the rules on a cycle, every cycle has a leader and is a cycle of calls, a rule
-// proven to succeed is on no cycle, the variables are sorted, a rule nullable without insertion is
+// proven to succeed is on no cycle of its insertion mode, the variables are sorted, a rule nullable without insertion is
 // nullable with it, and a rule on a cycle calls a rule of its cycle before it consumes input.
 func checkFactInvariants(m *core.Module, f *corepass.Facts) error {
 	leaders := map[int]bool{}
@@ -117,6 +117,8 @@ func checkFactInvariants(m *core.Module, f *corepass.Facts) error {
 			return fmt.Errorf("rule %s: on a left-recursion cycle but not on a cycle of calls", r.Name)
 		case x.Succeeds && x.Cyclic():
 			return fmt.Errorf("rule %s: proven to succeed on a cycle", r.Name)
+		case x.SucceedsIns && x.CycleIns != 0:
+			return fmt.Errorf("rule %s: proven to succeed with insertion on a cycle with insertion", r.Name)
 		case !slices.IsSorted(x.Vars):
 			return fmt.Errorf("rule %s: variables %v not sorted", r.Name, x.Vars)
 		case x.Nullable && !x.NullableIns:

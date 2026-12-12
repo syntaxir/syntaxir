@@ -372,7 +372,8 @@ func (b *builder) choice(ch *core.Choice) core.Node {
 		kept = append(kept, alt)
 		if b.on(N2) && (b.src.Facts.Succeeds(alt) || leadingCut(alt)) {
 			// C3: no later alternative is tried after one that always succeeds; T2: nor after a
-			// cut that the alternative passes before anything else.
+			// cut that the alternative passes before anything else. The proof is that of a parse
+			// without token insertion, the parse that the classification is of.
 			if i < len(alts)-1 {
 				b.count(N2)
 				changed = true
@@ -881,8 +882,8 @@ func leadingCut(alt core.Node) bool {
 	return ok
 }
 
-// recover applies V1 to a recovery: a recovery of an expression that always succeeds never runs
-// its skip.
+// recover applies V1 to a recovery: a recovery of an expression that always succeeds in a parse
+// without token insertion, the parse that the classification is of, never runs its skip there.
 func (b *builder) recover(r *core.Recover) core.Node {
 	body := b.node(r.Body)
 	// A recovery makes an expression with a value one element. Without the recovery a sequence
