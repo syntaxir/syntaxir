@@ -9,10 +9,11 @@ import (
 	"testing"
 )
 
-// goldenStub stands in for hack/gate.sh: it passes, or exits with GATE_RC.
+// goldenStub stands in for hack/gate.sh: it passes, or exits with GATE_RC, and writes the base it was given to
+// GATE_BASE_LOG when that is set.
 const goldenStub = `#!/usr/bin/env bash
 sum=
-while [ $# -gt 0 ]; do case $1 in --summary) sum=$2; shift 2 ;; --base) shift 2 ;; *) shift ;; esac; done
+while [ $# -gt 0 ]; do case $1 in --summary) sum=$2; shift 2 ;; --base) [ -z "${GATE_BASE_LOG:-}" ] || echo "$2" > "$GATE_BASE_LOG"; shift 2 ;; *) shift ;; esac; done
 [ -z "$sum" ] || printf 'stub\texit 0\t0s\n' > "$sum"
 exit "${GATE_RC:-0}"
 `
@@ -217,6 +218,36 @@ func TestReadyRefusesGoldenChangeWithoutFullGate(t *testing.T) {
 		}
 		got := r.mustExist(r.recordPath("fix/golden-e2e"))
 		if want := "tip=" + tip + " base=" + main + " levels=full \n"; got != want {
+			t.Fatalf("record = %q, want %q", got, want)
+		}
+		r.readyOK("Refs #1", "checks")
+	})
+
+	t.Run("after main moves past the branch the gate runs from and records the merge base", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		fork := r.rev("origin/main")
+		r.branch("fix/golden-behind")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/golden-behind")
+		tip := r.rev("HEAD")
+		r.git("checkout", "-q", "main")
+		r.writeFile("docs/development.md", "text\n")
+		r.commit("Move main past the branch")
+		r.push("main")
+		r.git("fetch", "-q", "origin")
+		r.git("checkout", "-q", "fix/golden-behind")
+		if r.rev("origin/main") == fork {
+			t.Fatal("main did not move")
+		}
+		log := filepath.Join(t.TempDir(), "base")
+		if out, err := r.runGate([]string{"GATE_BASE_LOG=" + log}, "full"); err != nil {
+			t.Fatalf("run-gate.sh full: %v\n%s", err, out)
+		}
+		if got := strings.TrimSpace(r.mustExist(log)); got != fork {
+			t.Errorf("the gate ran from base %s, want the merge base %s", got, fork)
+		}
+		if got, want := r.mustExist(r.recordPath("fix/golden-behind")), "tip="+tip+" base="+fork+" levels=full \n"; got != want {
 			t.Fatalf("record = %q, want %q", got, want)
 		}
 		r.readyOK("Refs #1", "checks")

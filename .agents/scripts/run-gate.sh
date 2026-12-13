@@ -14,13 +14,15 @@
 # machine-load.md).
 # Node: lib.sh puts $HOME/.nodenv/shims on PATH when it exists. The code and heavier levels run TypeScript tests, so
 # they stop before any step when no node of Node.js 22.18 or later is on PATH (SKIP_NODE=1 skips those tests).
-# Defaults: worktree = the current one, tag = the worktree directory name, base = origin/main.
+# Defaults: worktree = the current one, tag = the worktree directory name, base = the merge base of the worktree's HEAD
+# and origin/main, so that the gate checks the branch's own commits and records a base that is an ancestor of its tip
+# however far main has moved since the branch left it.
 # Commit before running: the gate looks at base..HEAD. Exit status: the gate's.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
 . "$here/lib.sh"
-wt=$PWD; tag=; base=origin/main
+wt=$PWD; tag=; base=
 while getopts w:t:b: o; do
   case $o in w) wt=$OPTARG ;; t) tag=$OPTARG ;; b) base=$OPTARG ;; *) exit 2 ;; esac
 done
@@ -29,6 +31,9 @@ shift $((OPTIND - 1))
 wt=$(cd "$wt" && git rev-parse --show-toplevel)
 [ -x "$wt/hack/gate.sh" ] || die "$wt/hack/gate.sh is missing: rebase on a main that has the gate"
 [ -n "$tag" ] || tag=$(basename "$wt")
+if [ -z "$base" ]; then
+  base=$(git -C "$wt" merge-base HEAD origin/main) || die "no merge base of HEAD and origin/main in $wt: fetch origin, or pass -b"
+fi
 # record_gate RECORD WT TIP BASE LEVEL...: after a passing gate on a clean branch at TIP, write RECORD (see
 # sxir_gate_record in lib.sh) with the tip, the resolved base the gate ran from, and the levels. ready.sh accepts it
 # for a change to the golden paths (hack/gate-paths.sh) only when the base covers the branch's range since main.
