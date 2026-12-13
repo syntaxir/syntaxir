@@ -29,6 +29,13 @@ func CtxBrokenOps() []OprBroken {
 		call("ctx.pop", a...)
 		return []any{call("ctx.storeMemo")[0]}
 	})
+	add("ctx.pop keeps in the context what goes nowhere", "ctx.pop", func(call func(string, ...any) []any, a []any) []any {
+		store := call("ctx.pop", a...)[0]
+		if store != call("ctx.storeMemo")[0] {
+			return call("ctx.storeCtx")
+		}
+		return []any{store}
+	})
 	add("ctx.storeCtx is ctx.storeMemo", "ctx.storeCtx", func(call func(string, ...any) []any, a []any) []any {
 		return call("ctx.storeMemo")
 	})

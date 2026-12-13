@@ -22,6 +22,9 @@ import (
 type CtxRule struct {
 	Cycle  int64
 	Leader bool
+	// Inserts makes the rule one that inserts missing tokens; a configuration with such a rule
+	// parses with missing-token insertion.
+	Inserts bool
 }
 
 // CtxGrowthBits is the number of growths of a cycle that have a bit in a word of bits of present
@@ -727,7 +730,9 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 		}
 		c.ctx = true
 		c.present = s.present(gp)
-		c.framed = true
+		// A call of a rule that inserts records no dependencies: nothing answers it in the context and
+		// its result goes nowhere.
+		c.framed = !cr.Inserts
 		return []any{c, nil}, true
 	case "ctx.found":
 		return []any{ctxRes(args[0]) != nil}, true

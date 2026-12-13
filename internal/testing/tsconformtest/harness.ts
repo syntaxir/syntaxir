@@ -23,7 +23,7 @@ interface Config {
   vars: number[];
   ruleVars: number[][];
   noExpectations?: boolean;
-  ctxRules?: { cycle: number; leader: boolean }[];
+  ctxRules?: { cycle: number; leader: boolean; inserts: boolean }[];
   ruleSpecs?: RuleSpec[];
   observed?: boolean;
   document?: boolean;
@@ -419,6 +419,11 @@ class CtxM extends ExpM {
     const leaders = new Map<number, number>();
     this.rules = (cfg.ctxRules ?? []).map((cr, i) => {
       const r = p.mkRule(i, "r" + i, [], 0, false, cr.leader, -1, false, []);
+      if (cr.inserts) {
+        // A rule that inserts makes the parse insert missing tokens (ref.CtxRule).
+        r.missing = true;
+        this.P.missing ??= { limit: 1, attempts: 0, reached: 0, path: [], installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
+      }
       if (cr.cycle !== 0) {
         r.cycle = cr.cycle;
         if (cr.leader) {

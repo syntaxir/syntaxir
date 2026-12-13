@@ -104,9 +104,10 @@ func CtxCases() []Case {
 	m := CtxModule()
 	var cs []Case
 	cfg := CtxConfig()
-	add := func(name string, body func(b *code.Builder)) {
+	addWith := func(cfg ref.Config, name string, body func(b *code.Builder)) {
 		cs = append(cs, Case{Module: m, Func: m.AddFunc(name, nil, nil, []string{"budget", "stream", "document"}, body), Config: cfg})
 	}
+	add := func(name string, body func(b *code.Builder)) { addWith(cfg, name, body) }
 	i, t, f := code.Int, code.BoolC(true), code.BoolC(false)
 	rule := func(n int64) code.Expr { return code.C(RuleOp, i(n)) }
 	eq := code.Eq
@@ -140,6 +141,32 @@ func CtxCases() []Case {
 		b.SetReg(exec.Pos, i(1))
 		c3, _ := enter(b, "c3", ctxMember)
 		b.Assert(code.Not(code.C("ctx.active", c3)), "nor is a growth at another position")
+	})
+	// A rule of the cycle that inserts missing tokens, in a parse that inserts them: the last rule of
+	// insertCfg.
+	insertCfg := CtxConfig()
+	insertCfg.CtxRules = append(insertCfg.CtxRules, ref.CtxRule{Cycle: 1, Inserts: true})
+	insertCfg.Rules = len(insertCfg.CtxRules)
+	ctxInserting := int64(len(insertCfg.CtxRules) - 1)
+	addWith(insertCfg, "ctx_inserting_nowhere", func(b *code.Builder) {
+		grow(b, ctxLeaderA, 0, true, 3, 7)
+		c, s := enter(b, "c", ctxInserting)
+		b.Assert(code.Not(code.C("ctx.found", s)), "a rule that inserts reads no seed")
+		b.Assert(code.C("ctx.active", c), "but is in the context of the growth")
+		b.Do("ctx.push", c)
+		readSeed(b, "in", ctxLeaderA)
+		store := b.Let("store", code.C("ctx.pop", c))
+		b.Assert(code.Not(eq(store, code.C("ctx.storeCtx"))), "its result, which read a seed, is not kept in the context")
+		b.Assert(code.Not(eq(store, code.C("ctx.storeMemo"))), "nor in the memo: it goes nowhere")
+		b.Do("ctx.done", c)
+		c2, _ := enter(b, "c2", ctxInserting)
+		b.Assert(code.Not(code.C("ctx.found", code.C("ctx.lookup", c2, rule(ctxInserting), i(0), code.C(ValuesOp, i(1))))),
+			"and nothing answers its next call")
+		cm, _ := enter(b, "cm", ctxMember)
+		b.Do("ctx.push", cm)
+		readSeed(b, "in2", ctxLeaderA)
+		b.Assert(eq(code.C("ctx.pop", cm), code.C("ctx.storeCtx")), "a rule that does not insert keeps its result in the context")
+		b.Do("ctx.done", cm)
 	})
 	add("ctx_seed", func(b *code.Builder) {
 		grow(b, ctxLeaderA, 0, true, 3, 7)

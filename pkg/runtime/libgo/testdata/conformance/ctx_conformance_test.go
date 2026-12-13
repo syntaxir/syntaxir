@@ -53,7 +53,11 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 	// growth of a case keeps the records, and with them those seeds, where they are.
 	m.p.gamma = make([]growRec, 0, 64)
 	for i, cr := range cfg.CtxRules {
-		m.ctxRules = append(m.ctxRules, &Rule{Id: i, Cycle: int32(cr.Cycle), Leader: cr.Leader})
+		m.ctxRules = append(m.ctxRules, &Rule{Id: i, Cycle: int32(cr.Cycle), Leader: cr.Leader, Missing: cr.Inserts})
+		if cr.Inserts && m.p.missing == nil {
+			// A rule that inserts makes the parse insert missing tokens (ref.CtxRule).
+			m.p.missing = &missingState{limit: 1}
+		}
 	}
 	numberLeaders(m.ctxRules)
 	if maxGrowthBits != ref.CtxGrowthBits {

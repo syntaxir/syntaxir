@@ -285,7 +285,9 @@ far moves with it, by the same amount as its end.`})
 rule is a leader that grows at the position, its current seed, which the call reads (with the
 dependency on its identity); otherwise the null result. The context of a call of a rule of a
 left-recursive cycle is the growths of its cycle in progress at the position; another call has
-none.`})
+none. A call of a rule that inserts missing tokens, in a parse that inserts them, records no
+dependencies in its context: its results depend on the insertions before it, so ctx.lookup answers
+it with nothing and its result goes nowhere (ctx.pop).`})
 	m.AddOp(&code.Op{Name: "ctx.found", Component: Growth, Params: resArg, Results: []code.Type{code.TBool},
 		Contract: `Reports whether s is a result, not the null result.`})
 	m.AddOp(&code.Op{Name: "ctx.ok", Component: Growth, Params: resArg, Results: []code.Type{code.TBool}, Reads: []string{Growth},

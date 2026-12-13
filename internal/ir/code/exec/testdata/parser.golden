@@ -1036,7 +1036,9 @@ op ctx.enter(r Rule, min int) (Ctx, CtxResult)
     // rule is a leader that grows at the position, its current seed, which the call reads (with the
     // dependency on its identity); otherwise the null result. The context of a call of a rule of a
     // left-recursive cycle is the growths of its cycle in progress at the position; another call has
-    // none.
+    // none. A call of a rule that inserts missing tokens, in a parse that inserts them, records no
+    // dependencies in its context: its results depend on the insertions before it, so ctx.lookup answers
+    // it with nothing and its result goes nowhere (ctx.pop).
 
 op ctx.found(s CtxResult) bool
   component growth
