@@ -2,7 +2,10 @@
 
 package state
 
-import "unsafe"
+import (
+	"math"
+	"unsafe"
+)
 
 // The records of the walks of skip-run sites (skip_walks.go; see "Skip Runs" in spec/runtime/parsing.md
 // and the proofs in spec/proofs/skip-runs.md). The slot of a position in the table of a site is fresh,
@@ -24,6 +27,8 @@ const (
 	skipScanKeys                // a lookup steps through every record of the site before it takes the one of its key
 	skipDocLate                 // a walk of a Document parse records from a visited position only, as other walks do
 	skipDocCold                 // the sites of a Document parse turn hot as those of other parses do
+	skipDocCopy                 // a Document walk that takes a record after its own iterations counts the suffix as a copy
+	skipDocWhole                // the iterations that a Document run takes from a record hold the range of the record's rest
 )
 
 // runKeySlots are the slots of the variables that key the records of a run site that is not free of the
@@ -55,16 +60,108 @@ type skipRecord struct {
 	state          uint8
 	list           bool
 	// errBytes is what skipBytes counts for the error entries that the record made (skipLink), none
-	// for those it shares with the record of the rest of its walk.
-	errBytes uint32
+	// for those it shares with the record of the rest of its walk: at most maxRecErrBytes.
+	errBytes uint16
+	// doc is, in a Document parse (docWalks), 1 plus the index of the record's Document part in the
+	// parser's docParts, 0 for none. It takes the room that errBytes left beside the smaller fields,
+	// so the record is no larger for it (recordFieldsFit) and other parses carry no Document state.
+	// docParts holds at most one part for each record stored, which uint32 counts: addDocPart checks
+	// it.
+	doc uint32
 	// key holds the values of the variables of the key that the walk from the position started with.
 	key, bind []any
 	vals      recVals
 	errs      *recEntry // nil for none, so that a record of no errors stays small
-	// starts holds the start of each iteration of the rest of the walk, the first at the record's
-	// position, in a Document parse (skipWalk.doc), so that a Document run that takes the record has
-	// each iteration's start, end and value; none outside a Document parse.
-	starts valSuffix[int]
+}
+
+// docPart is what a Document parse (docWalks) keeps of a record beside it, in the parser's docParts:
+// seq holds the iterations of the walk that made the record, and si the index of the first iteration
+// of the rest of the walk from the record's position, so that a Document run that takes the record has
+// each iteration of the rest, with its start, end, value and the input that its evaluation examined,
+// shared with the walk (docSeq). Other parses keep none, so their records neither hold nor count it.
+type docPart struct {
+	seq *docSeq
+	si  int
+}
+
+// maxRecErrBytes is the most that a record's errBytes counts: an error list of two entries (skipLink).
+// errBytes holds it in 16 bits; the conversion fails to build if it would not fit.
+const maxRecErrBytes = errListBytes + 3*recEntryBytes
+
+const _ = uint16(maxRecErrBytes)
+
+// recordFieldsFit holds the fields from state up to key to the 8 bytes that state, list and errBytes
+// took with their padding before the record kept its Document ordinal (doc): the array lengths are
+// negative, and fail to build, unless the ordinal makes the record no larger.
+var (
+	_ [unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state) - 8]struct{}
+	_ [8 - (unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state))]struct{}
+)
+
+// docPart returns the Document part of r, a record of the skip tables: none for a record without one
+// (skipRecord.doc).
+func (p *Parser) docPart(r *skipRecord) docPart {
+	if r.doc == 0 {
+		return docPart{}
+	}
+	return p.docParts[r.doc-1]
+}
+
+// setDocPart gives r, which is stored over old (the zero record for none), the Document part d: in the
+// place of old's in docParts if it had one, in a new place if d is a part and old had none. A record
+// stored over another keeps its place, so docParts holds one part for each record that ever held one,
+// until a stream drops records (compactDocParts). Only a Document parse calls it.
+func (p *Parser) setDocPart(r *skipRecord, old *skipRecord, d docPart) {
+	r.doc = 0
+	switch {
+	case old.doc != 0:
+		r.doc = old.doc
+		p.docParts[r.doc-1] = d
+	case d.seq != nil:
+		p.addDocPart(r, d)
+	}
+}
+
+// minDocParts is the room that docParts first takes (addDocPart).
+const minDocParts = 8
+
+// addDocPart gives r a new place in docParts holding d.
+func (p *Parser) addDocPart(r *skipRecord, d docPart) {
+	if uint64(len(p.docParts)) >= math.MaxUint32 {
+		panic("internal error: libgo: more Document parts than a record's ordinal counts")
+	}
+	if p.docParts == nil {
+		// Room for a few parts at once: a reparse stores parts only for the walks it evaluates, often
+		// a handful, which would otherwise take an allocation for each of the first doublings.
+		p.docParts = make([]docPart, 0, minDocParts)
+	}
+	p.docParts = append(p.docParts, d)
+	r.doc = uint32(len(p.docParts))
+}
+
+// compactDocParts renumbers the Document parts of the records that the skip tables hold after a drop,
+// dropping those of the records dropped: it walks the records, as the drop does.
+func (p *Parser) compactDocParts() {
+	old := p.docParts
+	p.docParts = nil
+	for _, s := range p.skipTables {
+		if s == nil {
+			continue
+		}
+		for k, r := range s.recs {
+			if r.doc != 0 {
+				p.addDocPart(&r, old[r.doc-1])
+				s.recs[k] = r
+			}
+		}
+		for _, rs := range s.more {
+			for i := range rs {
+				if d := rs[i].doc; d != 0 {
+					p.addDocPart(&rs[i], old[d-1])
+				}
+			}
+		}
+	}
 }
 
 // skipKey indexes the records: the position and the hash of the values of the variables of the key
@@ -136,13 +233,25 @@ func (p *Parser) getSkip(s *skipSlots, pos int, k walkKey) skipRecord {
 // putSkip sets the slot of pos to r, which is visited or recorded; a record without values leaves one
 // with values in place. Room made for bits before base is as large as the bits, so walks that start
 // farther and farther back copy them a logarithmic number of times. p may be nil for a site not keyed
-// by the variables.
+// by the variables. A Document parse stores its records with putSkipDoc instead.
 func (p *Parser) putSkip(s *skipSlots, pos int, k walkKey, r skipRecord) {
 	if !p.markSkip(s, pos) {
 		return
 	}
 	if r.state == skipRecorded {
 		p.putRecord(s, pos, k, r)
+	}
+}
+
+// putSkipDoc is putSkip for a Document parse, which keeps the Document part d of r beside the record
+// (setDocPart). Plain parses keep no parts and never come here, so their records keep the
+// ordinal 0 they are built with.
+func (p *Parser) putSkipDoc(s *skipSlots, pos int, k walkKey, r skipRecord, d docPart) {
+	if !p.markSkip(s, pos) {
+		return
+	}
+	if r.state == skipRecorded {
+		p.putDocRecord(s, pos, k, r, d)
 	}
 }
 
@@ -171,6 +280,7 @@ func (p *Parser) markSkip(s *skipSlots, pos int) bool {
 }
 
 // putRecord stores the record r of pos, whose slot is marked, for walks that start with the key k.
+// putDocRecord is the same for a Document parse and keeps the same records.
 func (p *Parser) putRecord(s *skipSlots, pos int, k walkKey, r skipRecord) {
 	if s.recs == nil {
 		s.recs = make(map[skipKey]skipRecord)
@@ -196,6 +306,30 @@ func (p *Parser) putRecord(s *skipSlots, pos int, k walkKey, r skipRecord) {
 	s.expBytes += r.countedBytes()
 }
 
+// putDocRecord is putRecord for a Document parse: it stores the same records, and the Document part d
+// of r (setDocPart).
+func (p *Parser) putDocRecord(s *skipSlots, pos int, k walkKey, r skipRecord, d docPart) {
+	if s.recs == nil {
+		s.recs = make(map[skipKey]skipRecord)
+	}
+	sk := skipKey{pos, k.h}
+	r.key = k.vals
+	old, ok := s.recs[sk]
+	if ok && len(k.vals) > 0 && !p.memoKeyEqual(old.key, k.vals) {
+		p.putDocMore(s, sk, r, d)
+		return
+	}
+	if ok && old.list && !r.list {
+		return
+	}
+	if ok {
+		s.expBytes -= old.countedBytes()
+	}
+	p.setDocPart(&r, &old, d)
+	s.recs[sk] = r
+	s.expBytes += r.countedBytes()
+}
+
 // countedBytes is what expBytes counts for r besides the record itself: its expectations and the values
 // of its key and bindings.
 func (r *skipRecord) countedBytes() uint64 {
@@ -203,7 +337,7 @@ func (r *skipRecord) countedBytes() uint64 {
 }
 
 // putMore stores r in the records of sk whose key shares the hash of the one in recs, keeping a
-// record with values over one without, as putSkip does.
+// record with values over one without, as putSkip does. putDocMore is the same for a Document parse.
 func (p *Parser) putMore(s *skipSlots, sk skipKey, r skipRecord) {
 	if s.more == nil {
 		s.more = map[skipKey][]skipRecord{}
@@ -221,6 +355,31 @@ func (p *Parser) putMore(s *skipSlots, sk skipKey, r skipRecord) {
 	if len(rs) == 0 {
 		s.expBytes += uint64(unsafe.Sizeof(sk) + unsafe.Sizeof(rs))
 	}
+	s.more[sk] = append(rs, r)
+	s.expBytes += r.countedBytes() + uint64(unsafe.Sizeof(skipRecord{}))
+}
+
+// putDocMore is putMore for a Document parse: it stores the same records, and the Document part d of r
+// (setDocPart).
+func (p *Parser) putDocMore(s *skipSlots, sk skipKey, r skipRecord, d docPart) {
+	if s.more == nil {
+		s.more = map[skipKey][]skipRecord{}
+	}
+	rs := s.more[sk]
+	for i, old := range rs {
+		if p.memoKeyEqual(old.key, r.key) {
+			if !old.list || r.list {
+				s.expBytes += r.countedBytes() - old.countedBytes()
+				p.setDocPart(&r, &rs[i], d)
+				rs[i] = r
+			}
+			return
+		}
+	}
+	if len(rs) == 0 {
+		s.expBytes += uint64(unsafe.Sizeof(sk) + unsafe.Sizeof(rs))
+	}
+	p.setDocPart(&r, &skipRecord{}, d)
 	s.more[sk] = append(rs, r)
 	s.expBytes += r.countedBytes() + uint64(unsafe.Sizeof(skipRecord{}))
 }

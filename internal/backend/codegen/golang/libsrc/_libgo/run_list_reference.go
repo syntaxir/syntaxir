@@ -37,6 +37,7 @@ func (p *Parser) runListOf(r *RunState) runList {
 		}
 		l = append(l, kids[len(r.mid):]...)
 	}
+	l = append(l, r.tailList...)
 	r.list, r.listMade = l, true
 	return l
 }
@@ -58,4 +59,45 @@ func (p *Parser) runListValues(l runList, i, n, valueShift int) []*valueimpl.Nod
 		vals[x] = p.placeAt(v, int32(valueShift))
 	}
 	return vals
+}
+
+// newRunList returns the list of vals, which it copies.
+func newRunList(vals []*valueimpl.Node) runList { return append(runList(nil), vals...) }
+
+// joinRunList returns the list of the values of a, then those of b: a copy of both, unless one is empty.
+func joinRunList(_ *Parser, a, b runList) runList {
+	switch {
+	case len(a) == 0:
+		return b
+	case len(b) == 0:
+		return a
+	}
+	return append(append(make(runList, 0, len(a)+len(b)), a...), b...)
+}
+
+// splitRunList returns the values of l before i and from i.
+func splitRunList(_ *Parser, l runList, i int) (runList, runList) { return l[:i:i], l[i:] }
+
+// runListNode returns the flat list node of a copy of l over [start, end).
+func (p *Parser) runListNode(l runList, start, end int32) *valueimpl.Node {
+	ks := p.Nodes(len(l))
+	copy(ks, l)
+	return p.NewBranch(ListKind, start, end, ks)
+}
+
+// runListAppend appends the values of l to dst.
+func runListAppend(_ *Parser, dst []*valueimpl.Node, l runList) []*valueimpl.Node {
+	return append(dst, l...)
+}
+
+// shiftedList returns copies of the values of l placed d further in positions (placeAt).
+func (p *Parser) shiftedList(l runList, d int) runList {
+	if d == 0 {
+		return l
+	}
+	out := make(runList, len(l))
+	for x, v := range l {
+		out[x] = p.placeAt(v, int32(d))
+	}
+	return out
 }

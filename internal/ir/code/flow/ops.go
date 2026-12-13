@@ -151,6 +151,7 @@ const (
 	OpSkipHit           = "flow.skipHit"
 	OpRunHot            = "flow.runHot"
 	OpSkipKids          = "flow.skipKids"
+	OpSkipList          = "flow.skipList"
 	OpScanReach         = "flow.scanReach"
 	OpScanKids          = "flow.scanKids"
 	OpCommit            = "flow.commit"
@@ -435,9 +436,19 @@ site is hot is free (spec/runtime/parsing.md#run-sites).`}), "the site (Site)", 
 		Contract: `Ends the walk begun with Build as flow.skipEnd does, and returns the child list of the values of its
 iterations, then those of the record it took, as flow.kids does for a repetition without records; the list
 may share its elements with the lists and records of other walks. Taking the values off charges nothing
-(spec/runtime/parsing.md#cost); it charges the expectations, the key, a unit for each record stored and a
-unit for each element of the record that it copies (spec/runtime/parsing.md#run-sites).`,
-		Requires: "the walk in progress was begun with Build."})
+(spec/runtime/parsing.md#cost); it charges the expectations, the key, a unit for each record stored and,
+outside a Document parse, a unit for each element of the record that it copies
+(spec/runtime/parsing.md#run-sites).`,
+		Requires: "the walk in progress was begun with Build; it is not one of a Node function lowered for Documents, which ends it with flow.skipList."})
+	op(&code.Op{Name: OpSkipList, NoReturn: true, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
+		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QVals}, {Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}, {Coef: 1, Quantity: QRecords}}},
+		Contract: `Ends the walk begun with Build as flow.skipEnd does, and returns the list node, from start to the
+position, of the values of its iterations, then those of the record it took, as flow.newBranchNode builds a
+list of the values of flow.skipKids. In a Document parse the list shares the values that the walk took from a
+record and the spans that its run reused, with no copy: the work is linear in the walk's own iterations and
+logarithmic in the rest, and the memory count counts each value once, where the walk that evaluated it ends
+(spec/runtime/parsing.md#run-sites). It charges as flow.skipKids does, and no unit for the record's elements.`,
+		Requires: "the walk in progress was begun with Build, in a Node function lowered for Documents."})
 	withImm(op(&code.Op{Name: OpScanReach, Params: []code.Param{P("start", i), P("count", i)}, Results: []code.Type{i}, Reads: pos, Writes: []string{State, prim.Pos},
 		NoReturn: true, Cost: code.Cost{Const: 2},
 		Contract: `For a walk of the scan site that began at start and has matched ScanHotSpan characters, count of
@@ -521,10 +532,11 @@ record; the memory count is that of the flat list.`,
 		Contract: `In the walk of the run r, a walk of its run site, reports whether the walk has a record of the position,
 as flow.skipHit does, and takes the rest of the walk from it; the run then takes each iteration of the record as
 an element, with its start, end and value and the examined input, farthest failure and expectations of the rest
-of the walk, pushes the values of a run that builds a list, and ends. The run is recorded exactly when its own
-evaluations allow it: the walk of a resumed run site has no key, no iteration of it reads a growth's seed, and
-the errors that the record holds are recovered again by the take, so a run that takes them is not recorded. It
-charges the units of flow.skipHit and nothing for the elements it takes.`,
+of the walk from it, and ends. A run that builds a list of nodes shares the iterations and their values with the
+record, in work logarithmic in the length of the walk, and pushes nothing; a typed run pushes the values. The run
+is recorded exactly when its own evaluations allow it: the walk of a resumed run site has no key, no iteration of
+it reads a growth's seed, and the errors that the record holds are recovered again by the take, so a run that
+takes them is not recorded. It charges the units of flow.skipHit and nothing for the elements it takes.`,
 		Requires: "the run r was started for a repetition with a run site (Resume.Walk) whose walk is the innermost one in progress; flow.resumeMore of r holds."})
 	withImm(op(&code.Op{Name: OpResumeScan, Params: []code.Param{P("r", run)}, Results: []code.Type{i}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true,
 		Cost: code.Cost{Const: 2},

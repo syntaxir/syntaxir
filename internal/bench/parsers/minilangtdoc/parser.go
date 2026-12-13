@@ -4216,7 +4216,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
 			}
 		} else {
-			v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
+			v42 = p.SkipList(p.At(x1))
 		}
 	} else {
 		if !x3 {

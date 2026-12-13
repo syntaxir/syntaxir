@@ -448,6 +448,11 @@ const (
 	// span and, if it finds one, moves the run to the recorded end; it sets Dst[0] to the number of elements
 	// that the run took from the record (flow.resumeScan).
 	FlowResumeScan
+	// FlowSkipList ends a walk that builds a value as FlowSkipEnd does and sets Dst[0] to the list node,
+	// begun at the int Args[0], of the values of its iterations, then those of the record it took: in a
+	// Document parse the list shares the record's values and the spans that the walk's run reused
+	// (flow.skipList).
+	FlowSkipList
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -671,6 +676,7 @@ var FlowShapes = [...]FlowShape{
 	FlowResumeList:        {Name: "RESUMELIST", Dst: 1, Args: 2, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{tu, ti}},
 	FlowResumeHit:         {Name: "RESUMEHIT", Dst: 1, Args: 1, DstTypes: []FlowType{tb}, ArgTypes: []FlowType{tu}},
 	FlowResumeScan:        {Name: "RESUMESCAN", Dst: 1, Args: 1, Imm: FlowImmScanSite, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{tu}},
+	FlowSkipList:          {Name: "SKIPLIST", Dst: 1, Args: 1, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.

@@ -39,6 +39,7 @@ func (p *Parser) runListOf(r *RunState) runList {
 		l = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)
 		l = valueimpl.Join(l, valueimpl.NewChunked(kids[len(r.mid):]), p.placeAt)
 	}
+	l = valueimpl.Join(l, r.tailList, p.placeAt)
 	r.list, r.listMade = l, true
 	return l
 }
@@ -87,4 +88,27 @@ func (p *Parser) runListValues(l runList, i, n, valueShift int) []*valueimpl.Nod
 	_, rest := l.Split(i, p.placeAt)
 	span, _ := rest.Split(n, p.placeAt)
 	return span.Shifted(int32(valueShift)).AppendTo(nil, p.placeAt)
+}
+
+// newRunList returns the list of vals, which it copies.
+func newRunList(vals []*valueimpl.Node) runList { return valueimpl.NewChunked(vals) }
+
+// joinRunList returns the list of the values of a, then those of b, which share their spans with them.
+func joinRunList(p *Parser, a, b runList) runList { return valueimpl.Join(a, b, p.placeAt) }
+
+// splitRunList returns the values of l before i and from i, which share their spans with l.
+func splitRunList(p *Parser, l runList, i int) (runList, runList) { return l.Split(i, p.placeAt) }
+
+// runListNode returns the list node of l over [start, end), which shares l's spans.
+func (p *Parser) runListNode(l runList, start, end int32) *valueimpl.Node {
+	n := p.NewBranch(ListKind, start, end, nil)
+	if l.Len() > 0 {
+		D(n).SetChunked(l)
+	}
+	return n
+}
+
+// runListAppend appends the values of l to dst.
+func runListAppend(p *Parser, dst []*valueimpl.Node, l runList) []*valueimpl.Node {
+	return l.AppendTo(dst, p.placeAt)
 }

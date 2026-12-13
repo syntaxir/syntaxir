@@ -2779,19 +2779,34 @@ interface SkipRecord {
   kids: ValBuf | null;
   ki: number;
   errs: Errs;
-  // starts holds the start of each iteration of the rest of the walk from si on, the first at the
-  // record's position, in a Document parse (SkipWalk.doc), so that a Document run that takes the record
-  // has each iteration's start, end and value; null outside a Document parse.
+  // starts holds each iteration of the rest of the walk from si on, the first at the record's
+  // position, in a Document parse (SkipWalk.doc), so that a Document run that takes the record has
+  // each iteration's start, end, value and the input it examined; null outside a Document parse.
   starts: StartBuf | null;
   si: number;
 }
 
-// StartBuf holds the starts of the iterations that the walks of a Document parse collected, shared
-// by their records as ValBuf is.
+// IterElem is an iteration that a walk of a Document parse collected: its start, the input range
+// [from, examined) that it examined, and its farthest failure far with the expectations exp there (none
+// if exp is empty). The iterations of the rest of a walk that a record holds keep their own ranges,
+// without the attempt that ended the walk, as the engine's shared parts do (spec/runtime/documents.md).
+interface IterElem {
+  start: number;
+  from: number;
+  examined: number;
+  far: number;
+  exp: number[];
+}
+
+// StartBuf holds the iterations that the walks of a Document parse collected, shared by their records
+// as ValBuf is.
 interface StartBuf {
-  a: number[];
+  a: IterElem[];
   lo: number;
 }
+
+// noIter fills the room of a StartBuf that no iteration holds yet.
+const noIter: IterElem = { start: 0, from: 0, examined: 0, far: 0, exp: [] };
 
 // ValBuf holds the elements that walks collected. A record holds a suffix of a buffer, which is
 // never written once a record refers to it, except below lo: a walk that reaches a record whose
@@ -2998,8 +3013,11 @@ interface SkipVisit {
   from: number;
   examined: number;
   errs: Errs;
-  // si is the number of iteration starts collected before it (SkipWalk.starts).
+  // si is the number of iterations collected before it (SkipWalk.starts), and it the iteration that
+  // a Document run evaluated in it, which takes the visit's ranges once it ends (skipClose); null
+  // for a segment or an iteration that did not match.
   si: number;
+  it: IterElem | null;
   // seg reports a segment of iterations that a Document run reused instead of evaluating them
   // (skipSegmentBegin): the walk goes on after them, and the rest of the walk from its position is
   // recorded nowhere. end is where its last iteration ended.
@@ -3046,10 +3064,10 @@ class SkipWalk {
   placed = false;
   buf: ValBuf | null = null;
   lo = 0;
-  // doc reports that the walk is in a Document parse, and starts are then the starts of the iterations
-  // of its recording visits and segments, placed in sbuf from slo on at its end (sPlaced).
+  // doc reports that the walk is in a Document parse, and starts are then the iterations of its
+  // recording visits and segments, placed in sbuf from slo on at its end (sPlaced).
   doc = false;
-  starts: number[] = [];
+  starts: IterElem[] = [];
   sPlaced = false;
   sbuf: StartBuf | null = null;
   slo = 0;
@@ -4767,7 +4785,7 @@ export class Parser {
       return;
     }
     this.skipClose();
-    w.visits.push({ pos: this.pos, key: this.walkKey(), vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, seg: false, end: 0 });
+    w.visits.push({ pos: this.pos, key: this.walkKey(), vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, it: null, seg: false, end: 0 });
     w.open = true;
     // The visit measures the input it examines from its position on.
     w.savedLow = this.docLow;
@@ -4801,6 +4819,12 @@ export class Parser {
     v.from = this.docLow;
     v.examined = this.docExamined;
     v.errs = this.recSince(v.e0);
+    if (v.it !== null) {
+      v.it.from = v.from;
+      v.it.examined = v.examined;
+      v.it.far = v.far;
+      v.it.exp = v.exp;
+    }
     this.docLow = Math.min(w.savedLow, this.docLow);
     this.docExamined = Math.max(w.savedExamined, this.docExamined);
   }
@@ -4918,8 +4942,10 @@ export class Parser {
   // any, hit), from w.lo on in w.buf. It writes the values in place before the tail where the buffer
   // has room there that no record refers to, and otherwise copies the tail with room to spare, so
   // that a walk that goes on to reach a record again finds it. Placing the values counts no units
-  // (skipKids); copying the tail counts a unit for each element: the cost of the grammar does not
-  // bound these suffix copies (spec/runtime/parsing.md#run-sites).
+  // (skipKids); copying the tail counts a unit for each element outside a Document parse: the cost
+  // of the grammar does not bound these suffix copies (spec/runtime/parsing.md#run-sites). In a
+  // Document parse the engine shares the tail instead, so the copy here counts no unit, and the units
+  // of a parse do not depend on the representation of its values.
   placeVals(w: SkipWalk, hit: SkipRecord | null): void {
     const vals = w.vals;
     const n = vals.length;
@@ -4947,15 +4973,17 @@ export class Parser {
     this.allocValue(arrayBytes(a.length));
     for (let k = 0; k < n; k++) a[slack + k] = vals[k]!;
     if (tl > 0) {
-      this.unitsSized(tl); // a suffix copy (spec/runtime/parsing.md, Compute Units)
+      if (!w.doc) {
+        this.unitsSized(tl); // a suffix copy (spec/runtime/parsing.md, Compute Units)
+      }
       for (let k = 0; k < tl; k++) a[slack + n + k] = tb!.a[ti + k]!;
     }
     w.buf = { a, lo: slack };
     w.lo = slack;
   }
 
-  // placeStarts places the starts of the walk's iterations as placeVals places its values, then those
-  // of the record it took (hit): they are no values of the grammar, so copying the tail counts no unit.
+  // placeStarts places the walk's iterations as placeVals places its values, then those of the record
+  // it took (hit): they are no values of the grammar, so copying the tail counts no unit.
   placeStarts(w: SkipWalk, hit: SkipRecord | null): void {
     const starts = w.starts;
     const n = starts.length;
@@ -4979,7 +5007,7 @@ export class Parser {
       }
     }
     const slack = tl > 0 ? n + tl : 0;
-    const a: number[] = new Array<number>(slack + n + tl).fill(0);
+    const a: IterElem[] = new Array<IterElem>(slack + n + tl).fill(noIter);
     this.alloc(arrayBytes(a.length));
     for (let k = 0; k < n; k++) a[slack + k] = starts[k]!;
     for (let k = 0; k < tl; k++) a[slack + n + k] = tb!.a[ti + k]!;
@@ -5001,18 +5029,22 @@ export class Parser {
       return false;
     }
     this.skipClose();
-    w.visits.push({ pos: this.pos, key: noKey, vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, seg: true, end: 0 });
+    w.visits.push({ pos: this.pos, key: noKey, vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, it: null, seg: true, end: 0 });
     return true;
   }
 
-  // skipSegmentElem adds the iteration of the segment that starts at start: its position is marked
-  // visited, as a walk that evaluated the iteration would have marked it, and a recording walk keeps
-  // the start.
-  skipSegmentElem(start: number): void {
+  // skipSegmentElem adds the iteration of the segment that starts at start, which examined [from,
+  // examined) and failed farthest at far with the expectations exp: its position is marked visited, as
+  // a walk that evaluated the iteration would have marked it, and a recording walk of a Document parse
+  // keeps the iteration with its own ranges.
+  skipSegmentElem(start: number, from: number, examined: number, far: number, exp: number[]): void {
     const w = this.walk();
     if (!w.on) return;
     if (w.slots === undefined || !w.slots.marked(start)) this.skipSlot(start, noKey, null);
-    if (w.recording && w.doc) w.starts.push(start);
+    if (w.recording && w.doc) {
+      this.alloc(objectBytes(5));
+      w.starts.push({ start, from, examined, far, exp });
+    }
   }
 
   // skipSegmentEnd ends the segment, whose last iteration ended at end, with the farthest failure far
@@ -5028,11 +5060,20 @@ export class Parser {
     v.end = end;
   }
 
-  // skipStart adds the start of the iteration that matched to a recording walk of a Document parse,
-  // which a Document run evaluated (SkipRecord.starts).
+  // skipStart adds the iteration that matched to a recording walk of a Document parse, which a
+  // Document run evaluated in the last visit (SkipRecord.starts): the visit gives it its ranges when it
+  // ends (skipClose).
   skipStart(start: number): void {
     const w = this.walk();
-    if (w.on && w.recording && w.doc) w.starts.push(start);
+    if (!w.on || !w.recording || !w.doc) return;
+    const it: IterElem = { start, from: start, examined: start, far: 0, exp: [] };
+    this.alloc(objectBytes(5));
+    w.starts.push(it);
+    const v = w.visits[w.visits.length - 1];
+    if (v === undefined || v.seg || v.pos !== start) {
+      throw new Error("internal error: an iteration that a Document run evaluated has no visit");
+    }
+    v.it = it;
   }
 
   // skipPut stores the record r of the position pos, for walks that start in env, in the slots of
@@ -9109,8 +9150,8 @@ export class DocumentParser extends TrackedParser {
   // resumeHit reports, in the walk of the run r, a walk of its run site that is the innermost walk in
   // progress, whether the run has its minimum and the walk takes the rest from a record of the position
   // (flow.resumeHit, skipHit); the run then takes each iteration of the record as an element, with its
-  // start, end and value and the examined input, farthest failure and expectations of the rest of the
-  // walk, pushes the values of a run that builds a list, and ends. From the first call on, the spans
+  // start, end and value and the input that it examined, its farthest failure and expectations, pushes
+  // the values of a run that builds a list, and ends. From the first call on, the spans
   // that the run takes are segments of the walk.
   override resumeHit(r: RunState): boolean {
     r.walk = true;
@@ -9122,11 +9163,12 @@ export class DocumentParser extends TrackedParser {
       throw new Error("internal error: a site record has not one start for each value");
     }
     for (let x = 0; x < n; x++) {
-      const start = sb!.a[rec.si + x]!;
-      const end = x + 1 < n ? sb!.a[rec.si + x + 1]! : rec.end;
+      const it = sb!.a[rec.si + x]!;
+      const start = it.start;
+      const end = x + 1 < n ? sb!.a[rec.si + x + 1]!.start : rec.end;
       const v = r.build ? rec.kids!.a[rec.ki + x]! : null;
       this.alloc(objectBytes(7));
-      (r.j >= 0 ? r.post : r.mid).push({ start, end, from: rec.from, examined: rec.examined, far: rec.far, exp: rec.exp, v });
+      (r.j >= 0 ? r.post : r.mid).push({ start, end, from: it.from, examined: it.examined, far: it.far, exp: it.exp, v });
       if (r.build) this.kidStack.push(v);
     }
     r.count += n;
@@ -9358,7 +9400,7 @@ export class DocumentParser extends TrackedParser {
       if (r.build) this.kidStack.push(el.v);
       if (w !== null && r.build) w.kids.push(el.v);
       if (seg) {
-        this.skipSegmentElem(el.start + shift);
+        this.skipSegmentElem(el.start + shift, el.from + shift, el.examined + shift, el.far + shift, el.exp);
         if (segVals) this.skipValue(el.v);
       }
     }
