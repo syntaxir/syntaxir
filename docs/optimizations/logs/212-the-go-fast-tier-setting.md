@@ -50,10 +50,12 @@ lowering of the fast tier in turn and checks that the parity checks fail.
 | Axis | Workloads | Result |
 |:--|:--|:--|
 | Errors, units, compute and depth limit decisions | The parity grammars, both position units | Equal with the setting on and off |
-| Time of Recognize | — | Not measured yet |
-| Size of the generated code | — | Not measured yet |
+| Time of Recognize | JSON 256 KiB, CSV 5,000 rows, XML 256 KiB (scoreboard inputs), one shared run, 10 rounds, GOMAXPROCS=1, Apple M5 Max | JSON 1.734 → 1.029 ms (0.59×), CSV 0.772 → 0.416 ms (0.54×); spread at most ±1.3% |
+| Time of Recognize, outside the subset | XML 256 KiB, the calculator as an Operators Rule (20,000 terms) | Unchanged (1.00×): XML's `misc_list` and the Operators Rule keep the exact tier |
+| Size of the generated code | JSON, CSV recognizers | `parser.go` 19.5 → 36.9 KB (JSON), 10.3 → 17.8 KB (CSV) |
 
 ## Decision
 
-An experiment, off in every profile, until a timed window measures Recognize with and without the
-copy on the scoreboard workloads.
+An experiment, off in every profile. The shared run above shows the gain on the grammars inside the
+subset. Moving it into a profile waits for an exclusive timed window on the scoreboard workloads,
+and for the record's later steps.
