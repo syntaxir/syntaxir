@@ -203,7 +203,7 @@ func (d *typedDocumentState) retainedBytes() uint64 {
 			n += uint64(unsafe.Sizeof(tmemoEntry{})) + e.sideBytes()
 		}
 	}
-	return saturatingAdd(n, runBytes(d.runs))
+	return saturatingAdd(n, trunBytes(d.runs))
 }
 
 // MemoryBytes returns the bytes of the values s has allocated.

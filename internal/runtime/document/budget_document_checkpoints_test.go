@@ -59,11 +59,15 @@ rule line = [a-z] #repeat(2) #atomic "\n"`)
 				if n.IsValid() || !errors.Is(err, context.Canceled) {
 					t.Fatalf("node=%v error=%v", n, err)
 				}
-				if stoppedAt < 32 || stoppedAt >= 599 {
+				// A reused span is one step, at which the cancellation is observed after the span: past
+				// the whole prefix of 500 lines before the edit, or the whole tail of 600 lines after the
+				// inserted line. The reference build of R190 takes a step for each element, so the
+				// cancellation falls within the span.
+				switch want := map[string]int{"prefix": 500, "shifted-tail": 600}[phase]; {
+				case state.FlatDocumentRuns && (stoppedAt < 32 || stoppedAt >= want):
 					t.Fatalf("canceled outside partial reuse: %d", stoppedAt)
-				}
-				if phase == "prefix" && stoppedAt >= 500 {
-					t.Fatalf("prefix was fully replayed before cancellation: %d", stoppedAt)
+				case !state.FlatDocumentRuns && stoppedAt != want:
+					t.Fatalf("canceled at %d resumed elements, want the whole span of %d", stoppedAt, want)
 				}
 				budgetDocumentAssertAborted(t, d)
 				if d.Text() != expectedText || d.ParseDefaults().Context != nil {

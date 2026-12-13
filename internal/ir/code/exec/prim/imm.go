@@ -34,8 +34,8 @@ type RunWalk struct {
 // and whether an element may read the current result of a growth that is open where it starts
 // (core.Repeat.Seeded).
 type Resume struct {
-	Site, Min, Max    int
-	Shiftable, Seeded bool
+	Site, Min, Max           int
+	Shiftable, Seeded, Build bool
 }
 
 // Slot is the immediate of setCapture and frameVal: a capture slot of a frame.

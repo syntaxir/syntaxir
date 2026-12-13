@@ -11,9 +11,11 @@ import (
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 )
 
-// resumeOps are the operations of the runs that a Document parse resumes.
-var resumeOps = []string{flow.OpResumeOn, flow.OpResumeStart, flow.OpResumeMore, flow.OpResumeNext,
-	flow.OpResumeBegin, flow.OpResumeEnd, flow.OpResumeFinish}
+// resumeOps are the operations of the runs that a Document parse resumes: a Node function takes the
+// elements it reuses by spans (flow.resumeTake) and builds its list from the run (flow.resumeList), and
+// a typed one keeps the value of each (flow.resumeNext).
+var resumeOps = []string{flow.OpResumeOn, flow.OpResumeStart, flow.OpResumeMore, flow.OpResumeTake, flow.OpResumeNext,
+	flow.OpResumeList, flow.OpResumeBegin, flow.OpResumeEnd, flow.OpResumeFinish}
 
 // resumeOptions are the options of a lowering that resumes runs.
 var resumeOptions = lowerdata.Options{Logical: true, Document: true, Node: true, Resume: true}
@@ -52,9 +54,10 @@ func lowerResume(t *testing.T, body core.Node, framed bool, opts lowerdata.Optio
 // TestLowerResume checks the lowering of a repetition that a Document parse resumes, in local and
 // framed functions, with and without a bound and as a scan site: with the options of a lowering for
 // Documents that resumes runs, of Node or of typed functions, the function runs the run's operations
-// around the element, once each where the engine calls them, and the iteration that keeps a reused
-// element continues without a step; with any of those options off, or for a repetition that is not
-// resumable, it has none of them.
+// around the element, once each where the engine calls them, a Node function taking spans and building
+// its list from the run where it builds one, and the iteration that keeps reused elements continues
+// without a step; with any of those options off, or for a repetition that is not resumable, it has none
+// of them.
 func TestLowerResume(t *testing.T) {
 	class := func() core.Node {
 		return &core.ClassNode{Class: &core.Class{Ranges: []core.Range{{Lo: 'a', Hi: 'z'}}}}
@@ -89,8 +92,16 @@ func TestLowerResume(t *testing.T) {
 				f, got := lowerResume(t, c.body(), c.framed, opts)
 				for _, op := range resumeOps {
 					want := 1
-					if op == flow.OpResumeEnd {
+					switch op {
+					case flow.OpResumeEnd:
 						want = 2 // the element matched, and the element failed
+					case flow.OpResumeTake:
+						want = map[bool]int{false: 1, true: 0}[typed]
+					case flow.OpResumeNext:
+						want = map[bool]int{false: 0, true: 1}[typed]
+					case flow.OpResumeList:
+						// Only a framed function builds the value of the repetition.
+						want = map[bool]int{true: 1, false: 0}[!typed && c.framed]
 					}
 					if n := strings.Count(got, op+"("); n != want {
 						t.Errorf("%s called %d times, want %d, in\n%s", op, n, want, got)
@@ -99,8 +110,8 @@ func TestLowerResume(t *testing.T) {
 				if strings.Contains(got, flow.OpScanReach+"(") && !strings.Contains(got, "!x") {
 					t.Errorf("a resuming walk is a walk of the scan site in\n%s", got)
 				}
-				// The iteration that keeps a reused element takes no step: the call of flow.resumeNext checks the
-				// limits in its place, and the iteration continues.
+				// The iteration that keeps reused elements takes no step: the call of flow.resumeTake or
+				// flow.resumeNext checks the limits in its place, and the iteration continues.
 				if strings.Contains(got, "loop loop.1 init") {
 					return
 				}
@@ -164,15 +175,23 @@ func TestLowerResumeRunSite(t *testing.T) {
 }
 
 // TestVerifyResume checks that the Flow verifier keeps the operations of runs in functions lowered for
-// Documents, Node or typed, and that a run starts at a positive site.
+// Documents, the span takes and run lists in Node functions and the hand-out of elements in typed ones,
+// and that a run starts at a positive site.
 func TestVerifyResume(t *testing.T) {
-	f, _ := lowerResume(t, resumable(0, -1), false, resumeOptions)
+	// lowerResume verifies the functions it lowers, Node and typed.
+	f, _ := lowerResume(t, resumable(0, -1), true, resumeOptions)
+	typed, _ := lowerResume(t, resumable(0, -1), true, typedResumeOptions)
 	a := flow.AttrsOf(flow.FuncOf(f))
 	a.Node = false
-	if err := flow.VerifyModule(f); err != nil {
-		t.Errorf("a typed function lowered for Documents: got %v", err)
+	if err := flow.VerifyModule(f); err == nil || !strings.Contains(err.Error(), "span take of a run") {
+		t.Errorf("a span take in a typed function: got %v", err)
 	}
-	a.Node, a.Document = true, false
+	a.Node = true
+	flow.AttrsOf(flow.FuncOf(typed)).Node = true
+	if err := flow.VerifyModule(typed); err == nil || !strings.Contains(err.Error(), "element hand-out of a run") {
+		t.Errorf("an element hand-out in a Node function: got %v", err)
+	}
+	a.Document = false
 	if err := flow.VerifyModule(f); err == nil || !strings.Contains(err.Error(), "outside a function lowered for Documents") {
 		t.Errorf("a function not lowered for Documents: got %v", err)
 	}
@@ -189,9 +208,10 @@ func TestVerifyResume(t *testing.T) {
 	}
 }
 
-// keepsWithoutStep finds, in the block b and the blocks in it, the iteration that keeps an element
-// that flow.resumeNext reused: the branch on the second result of the call, right after it. It
-// reports whether it found one and whether each such branch continues the loop without a step.
+// keepsWithoutStep finds, in the block b and the blocks in it, the iteration that keeps the elements
+// that flow.resumeTake or flow.resumeNext reused: the branch on the second result of the call, right
+// after it. It reports whether it found one and whether each such branch continues the loop without a
+// step.
 func keepsWithoutStep(b *code.Block) (found, ok bool) {
 	if b == nil {
 		return false, true
@@ -204,7 +224,7 @@ func keepsWithoutStep(b *code.Block) (found, ok bool) {
 			if len(s.Values) != 1 || len(s.Dst) != 2 || i+1 == len(b.Stmts) {
 				continue
 			}
-			if c, isCall := s.Values[0].(*code.Call); !isCall || c.Callee != flow.OpResumeNext {
+			if c, isCall := s.Values[0].(*code.Call); !isCall || c.Callee != flow.OpResumeNext && c.Callee != flow.OpResumeTake {
 				continue
 			}
 			br, isIf := b.Stmts[i+1].(*code.If)

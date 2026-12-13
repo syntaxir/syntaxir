@@ -13,7 +13,7 @@ func TestCacheControlsRetiredAndRunAccounting(t *testing.T) {
 	d.memo.Put(state.MemoKey{Rule: 1, Pos: 0}, live)
 	retired := d.memo.Alloc()
 	d.memo.Retire(retired)
-	d.runs = map[state.RunKey]*state.RunRecord{{Site: 1}: {Elems: make([]state.RunElem, 7, 11)}}
+	d.runs = map[state.RunKey]*state.RunRecord{{Site: 1}: {Elems: state.NewRunParts(make([]state.RunElem, 7))}}
 	got := d.CacheStats()
 	if got.LiveMemoEntries != 1 || got.RetiredMemoEntries != 1 || got.RepetitionElements != 7 || got.EstimatedBytes == 0 {
 		t.Fatalf("stats: %+v", got)

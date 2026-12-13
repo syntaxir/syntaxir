@@ -42,6 +42,7 @@ In a function lowered for a build with Documents, a read of the input in place, 
 If, and the If's alternative is the recording primitive, MatchLit, which the target takes when the parse is a
 Document's. Otherwise a Document parse would read input without recording how far it examined it.
 
-The operations of the runs that a Document parse resumes, ResumeOn, ResumeStart, ResumeMore, ResumeNext, ResumeBegin,
-ResumeEnd and ResumeFinish, appear only in a Node function lowered for a build with Documents, and the site of a
-ResumeStart is positive.
+The operations of the runs that a Document parse resumes, ResumeOn, ResumeStart, ResumeMore, ResumeNext, ResumeTake,
+ResumeList, ResumeBegin, ResumeEnd and ResumeFinish, appear only in a function lowered for a build with Documents, and
+the site of a ResumeStart is positive. ResumeTake and ResumeList, which take the values of a run by spans, appear only
+in a Node function, and ResumeNext, which hands out the value of each element, only in a typed one.
