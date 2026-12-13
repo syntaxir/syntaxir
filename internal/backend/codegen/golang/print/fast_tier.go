@@ -43,10 +43,12 @@ import (
 //   - nesting off enters no nesting level at the call of a rule on a cycle of calls.
 //   - door off calls a memoized rule as a plain one, without the memo.
 //   - storeEnd off stores the start of a match in the memo instead of its end.
-//   - silent off keeps the lookahead depth of a site's lookahead out of the host.
+//   - silent off keeps the lookahead depth out of the host.
+//   - wideRead off reads every character in place as one byte, multi-byte and invalid ones too.
+//   - fold off matches a literal of a case-insensitive match without folding the input.
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
-	"storeEnd": true, "silent": true,
+	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 }
 
 // fastFn is the lowered function of a rule's body copied and rewritten for the fast tier
@@ -468,7 +470,11 @@ func (fp *fastPrinter) target() *Target {
 		}
 		switch {
 		case c.Callee == prim.OpPeek:
-			return fmt.Sprintf("if pos < len(src) && src[pos] < 0x80 {\n%[1]s, %[2]s, %[3]s = rune(src[pos]), 1, true\n} else {\n%[1]s, %[2]s, %[3]s = p.FastPeek(pos)\n}", dst[0], dst[1], dst[2]), true
+			ascii := " && src[pos] < 0x80"
+			if !fastLowerings["wideRead"] {
+				ascii = ""
+			}
+			return fmt.Sprintf("if pos < len(src)"+ascii+" {\n%[1]s, %[2]s, %[3]s = rune(src[pos]), 1, true\n} else {\n%[1]s, %[2]s, %[3]s = p.FastPeek(pos)\n}", dst[0], dst[1], dst[2]), true
 		case fastHostCalls[c.Callee]:
 			s := "p.Pos = pos\n" + assign(fp.exact.op(c, args))
 			if !fastLowerings["sync"] {
@@ -524,7 +530,7 @@ func (fp *fastPrinter) op(c *code.Call, args []string) string {
 		if lit.Fold {
 			text = string(common.FoldedRunes([]rune(text)))
 		}
-		return fmt.Sprintf("p.FastLiteral(%s, pos, %t)", g.literal(text), lit.Fold)
+		return fmt.Sprintf("p.FastLiteral(%s, pos, %t)", g.literal(text), lit.Fold && fastLowerings["fold"])
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
 		if !guard.Fold && guard.Rune < utf8.RuneSelf {
