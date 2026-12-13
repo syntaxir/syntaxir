@@ -26,7 +26,7 @@ func budgetWitness(t *testing.T, src, in string) (budget *complexity.Budget, wor
 		t.Fatal(err)
 	}
 	if c.Class != complexity.ClassLinear || c.Budget == nil {
-		t.Fatalf("class %v, budget %v; want a Linear grammar with a budget", c.Class, c.Budget)
+		t.Fatalf("class %v, budget %v (%s); want a Linear grammar with a budget", c.Class, c.Budget, c.NoBudget)
 	}
 	p, err := enginetest.CompileSource(src, "")
 	if err != nil {
@@ -48,6 +48,28 @@ func budgetWitness(t *testing.T, src, in string) (budget *complexity.Budget, wor
 
 // bound is the budget b for an input of n position units.
 func bound(b *complexity.Budget, n int) uint64 { return b.PerUnit*uint64(n) + b.Fixed }
+
+// TestBudgetActionWitness checks the charge of an action against a parse: an action that joins
+// the text of its capture 40 times from the left builds 1 + 2 + ... + 40 times the input, less the
+// first operand, which the Compute Units count byte by byte (820,001 units on 1,000 letters). The
+// budget bounds it, and the mutant that charges 1 for each action does not.
+func TestBudgetActionWitness(t *testing.T) {
+	const n = 1000
+	src := "@start\nrule main = a:[a-z]* $$ => " + strings.TrimSuffix(strings.Repeat("text($a) + ", 40), " + ") + "\n"
+	in := strings.Repeat("a", n)
+	b, units := budgetWitness(t, src, in)
+	if units != 820001 {
+		t.Errorf("measured %d units, want 820001", units)
+	}
+	if units > bound(b, n) {
+		t.Errorf("measured %d units over the budget %d*n+%d = %d", units, b.PerUnit, b.Fixed, bound(b, n))
+	}
+	defer complexity.SetActionCharges(false)()
+	mb, _ := budgetWitness(t, src, in)
+	if units <= bound(mb, n) {
+		t.Errorf("the mutant budget %d*n+%d bounds the %d units: the witness does not tell it", mb.PerUnit, mb.Fixed, units)
+	}
+}
 
 // TestBudgetMemoWitness checks the evaluations of a memoized rule against a parse. r is called at
 // each position of item in a lookahead with a capture, in a lookahead without one, after both

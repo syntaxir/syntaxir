@@ -48,7 +48,10 @@ proof and not from measurements.
 For a grammar of the class Linear, with `K` the bound that the classification reports on the combinations of the values
 of variables with finite values, the units of a parse of `n` position units are at most
 
-`c * n + k`, with `c = K * sum over rules r of E(r) * B(r)` and `k = c + 2`.
+`c * n + k`, with `c = K * sum over rules r of E(r) * (B(r) + 2 * W * A(r))` and `k = c + 2`.
+
+`A(r)` and `W` are the charge of the actions of `r` for each byte of the input that they read and the bytes of a
+position unit ([The Charge of an Action](#the-charge-of-an-action)).
 
 `n` is the length of the input in the position unit of the parse, as it is for the default of `Compute`. The constants
 count a literal in bytes and a character, class or `.` as four, the widest UTF-8 encoding, which is at least what a
@@ -69,11 +72,12 @@ and the final syntax error of a failed parse (the first and the eighth rows of t
 | A call of a rule | 1, and 1 more for each variable of the callee's memo key if the callee is memoized |
 | A literal | its length in bytes, and 1 for the syntax error that a failed match can build |
 | A character, a class or `.` | 4, and 1 for the error |
-| A capture, a predicate, an inline action | 1 |
+| A capture, a predicate, a binding | 1, and the constant `k` of the charge of the predicate or the binding |
 | A recovery | 2: the syntax error that it builds, and the same error as one of the `P` errors that Lemma 14 charges once more at a take. Its skip expression is part of the body and counts as any other part |
 | In a grammar with a recovery: a call | 1 more, for the list of recovered errors that the call may record when it reuses a result (the `A` of Lemma 14) |
 | In a grammar with a recovery: the body of a rule | 1 more for the take at the store that ends its evaluation, and for an Operators Rule 1 more for each line (the `S` of Lemma 14) |
-| The action of the rule | 1 |
+| The action of the rule, and the action of each line of an Operators Rule at the line | the constant `k` of its charge |
+| Inside a repetition whose list an action reads | the charge `i` of each iteration, counted as a part of its body |
 | Inside a repetition | the events of its body count once more, for the iterations cover each position twice, and once more for each repetition that encloses it |
 
 `E(r)` is the evaluations of the body of `r` at one position, for each combination of the variables. `V(r)` is the
@@ -109,9 +113,80 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Growth steps of a cycle | one for each rule of the cycle, plus one | Lemma 5 |
 | Evaluations of a rule that is not memoized | as often as its call sites in its callers | Lemma 10 |
 | The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 |
-| A value that an action builds | at most linear in the spans of the captures it reads, counted 1 per node | Lemma 6 |
+| A value that an action builds | its charge `k + a * u + sum of i * it`, with `a` counted `2 * W` times for each position | Lemma 6 |
 | The width of a class | 4 | the UTF-8 encoding |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 |
+
+### The Charge of an Action
+
+(Amended 2026-12-13: the table first counted 1 for an action, a predicate and a binding, while the
+[Compute Units](../../../spec/runtime/parsing.md#compute-units) count each element of a list or a tuple and each byte of a string
+that they build. The Linear grammar `rule main = a:[a-z]* $$ => text($a) + text($a) + ...`, with 40 operands joined
+from the left, counts 820,001 units on 1,000 letters against a bound of `24 * n + 26`, 24,026.)
+
+Each action expression, the action of a rule, of an operand or an operator line, a predicate and a binding, has a
+**charge**: a bound on the units of one evaluation of it,
+
+`k + a * u + sum over the repetitions s of the rule of i_s * it_s`
+
+where `u` is the **read input** of the evaluation in bytes, as Lemma 6 defines it: the own span of the evaluation of the
+rule, and the own spans of the evaluations of the same recursion that it reaches through the values of calls on the
+recursion; and `it_s` is the number of iterations of the repetition `s` of the rule in the evaluation. `k`, `a` and
+`i_s` are constants of the grammar.
+
+The classifier derives the charge from the structure of the expression and the unit table. Each value that the
+expression reads or builds has a **size form** of the same shape for three quantities: its size (the bytes of a string,
+the elements of a list or a tuple), the bytes of its text, and a deep size that bounds every part that a member, an
+element, `.Value` or an index reaches and the sum of the deep sizes of the elements of a list.
+
+| Form | Units | Size |
+| --- | --- | --- |
+| `l + r` of strings | size of `l` plus size of `r` | the same |
+| a comparison of strings | the size of one operand, the smaller form | none |
+| `len` of a string value | its size | none |
+| `text(x)` | nothing, and its size in a stream | the bytes of the range of a node, or the size of a string |
+| `list`, `[]T{...}`, a tuple literal | 1 for each element | the number of elements |
+| `concat` | the sum of the sizes of its arguments | the same |
+| `map(xs, f)`, `filter(xs, f)` | 2 for each element of `xs`, and the charges of `f` summed over them | the elements of `xs` |
+| `foldl`, `foldr` over `xs` | 1 for each element of `xs`, and the charges of `f` summed over them | the values of the initial value and of `f` |
+| a struct, a constant, a scalar operation, a member, a cast, a conversion, a variable | nothing | a struct its fields |
+
+Each `+` counts the string it builds, so a left-associated chain of `m` operands of size `s` counts
+`(m * (m + 1) / 2 - 1) * s`: quadratic in the operands, which the grammar fixes, and linear in the input.
+
+The size of a capture comes from its match:
+
+- a match that holds no call on a recursion with the rule lies in the own span: its text is at most its bytes, a list
+  of a repetition has at most one element more than its bytes, and the value of a call has the form of the value of
+  the callee with each of its quantities bounded by the bytes of the match;
+- the list of a repetition of the rule that holds such a call has `it_s` elements;
+- the value of a call on the recursion has the form of the value of the callee one level down: the bytes of its own
+  span count in `u`, and the iterations of one of its repetitions too when each iteration consumes a byte outside the
+  calls on the recursion. A quantity that holds the value of a call on the recursion again has no size, nor do
+  `$lhs`, `$rhs` and `$value` of an Operators Rule.
+
+In `map`, `filter` and the folds over a list whose elements are distinct matches (a repetition, and `map`, `filter` and
+`concat` of such lists), the terms that the charge of the lambda reads from the element add up to those of the list, and
+its constant counts once for each element; over a list of `c` elements that the grammar bounds, the charge counts `c`
+times. A term that the lambda reads from outside it and that is not a constant has no such sum.
+
+**Placement.** The constant `k` counts in `B(r)` at the place of the expression, as any other part. `i_s` counts as a part
+of the body of `s`, once for each iteration. `A(r)`, the sum of the `a` of the expressions of `r`, counts once for
+each byte of read input that each evaluation of `r` reads, and the evaluations of `r` that read a byte are the `E(r)`
+evaluations at a position, times the cover 2: Lemma 6 counts the read input of a copy as activations of a scanning
+source (Lemma 4). A byte is a position unit of a byte parse and at most `W` of a code-point parse, with `W` the widest
+UTF-8 encoding of a character that a terminal the start rule reaches can consume: 1 for a grammar of ASCII terminals,
+and 4 with `.`, a negated class or `#ignorecase`.
+
+**Soundness.** By induction on the expression, its units are at most its charge, given the size forms of the values
+it reads, which hold by induction on the values. Over the evaluations that the parse keeps, a byte lies in the own
+span of one evaluation of each recursion, and an expression that reaches it through a chain of `d` calls on the
+recursion reads it from the evaluation `d` levels up, once; the levels are the terms of `a`. An iteration of `s`
+belongs to one evaluation, whose expressions read it once each. The evaluations that are repeated or abandoned are
+those that `E(r)` and the cover count for every part of the rule. A value that a recursion builds and copies again at
+each level has no size form: condition 4 makes such a grammar polynomial, as
+`rule e = ("(" x:e ")" => text($x) + "!") / ("a" => "a")` is. When the classifier finds a grammar Linear and a charge
+reads a quantity that has no size form, it derives no budget and reports the expression.
 
 The derivation applies to the class Linear only, where there is no string variable and `L = 0` in the theorem. A count
 that passes what a counter holds makes the bound absent, not wrong.
@@ -120,7 +195,10 @@ that passes what a counter holds makes the bound absent, not wrong.
 
 `sxir lint -classify` prints a line `budget: at most c * n + k compute units for an input of n position units`, and its
 JSON output has a member `budget` with `perUnit` and `fixed`. `lint.Classification.Budget` carries the same two numbers.
-All three are absent for a class other than Linear. They state that the bound is derived and is not the default.
+All three are absent for a class other than Linear. They state that the bound is derived and is not the default. For a
+Linear grammar whose charge of an action reads a value with no size form, the line is `budget: not derived:` with the
+expression, the JSON member `noBudget` and `lint.Classification.NoBudget` carry the same text, and the class stays
+Linear.
 
 ### The Default
 
@@ -162,6 +240,15 @@ The measured soundness of the bound (below) stays as a test after the switch.
 
 - The derivation has unit tests for each part of the table, with the memo key term checked against a grammar with and
   without a variable.
+- The charge of an action has unit tests for each form of the units table, and for a list of a repetition on a
+  recursion and a value with no size form. Two witnesses are parsed on the closure and the bytecode backends in both
+  position units: the joined text above, and the grammar of the amendment of `E(r)`. The budget bounds each, and the
+  mutant that charges 1 for each action, or that counts two evaluations of a memoized rule, does not.
+- A long-tier property test derives the budget of random Linear grammars with actions (joins of up to 128 operands,
+  lists, `map`, `filter`, `concat`, folds, comparisons and `len`, over a flat list and over nested parentheses whose
+  levels hold the lists of the levels below) and of JSON, and checks it against parses of valid and truncated random
+  inputs on both backends in both position units. With the mutant that charges 1 for each action, some of the grammars
+  with long joins exceed the budget.
 - The bound is at least the measured units of the Linear grammars of the logical-unit corpus on generated Go, in the
   units of record 076 (the benchmark package's soundness test): valid, truncated and damaged inputs, at several sizes, in both
   position units, for `Parse` and `ParseValue`. XML (unknown), chain (polynomial) and keyed (linear-env) have no budget.
@@ -188,6 +275,6 @@ The measured soundness of the bound (below) stays as a test after the switch.
 - The bound is on the units of record 076 and of the [Cost](../../../spec/runtime/parsing.md#cost) section that adopts
   them. A backend that still charges the earlier per-operation units can report `Used` above it; the report is true of
   a backend once it has adopted them, and the measured-soundness test (Validation) is its check on generated Go.
-- The bound is loose: it adds every part of every rule, and takes three evaluations for each variant, level and
-  combination of each rule.
+- The bound is loose: it adds every part of every rule, takes three evaluations for each variant, level and
+  combination of each rule, and charges each action by the largest value that its form allows.
 - It holds only if the constants of the table hold. Until the proof confirms them it is a report.

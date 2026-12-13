@@ -143,6 +143,10 @@ type Complexity struct {
 	// Budget is the bound on the compute units of a parse that the classifier derives for the
 	// class Linear (see Budget), and nil for any other class.
 	Budget *Budget
+	// NoBudget says why a grammar of the class Linear has no Budget when the charge of an action
+	// reads a value that has no size form (record 079, The Charge of an Action), and is empty
+	// otherwise.
+	NoBudget string
 }
 
 // ClassifyComplexityControlled classifies the cost of g from the start rule start ("" selects the default

@@ -157,13 +157,23 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		evals[name] = v
 		return v
 	}
+	ch := k.deriveCharges()
+	if ch.reason != "" {
+		c.NoBudget = ch.reason
+		return nil
+	}
+	// The charge of the actions of a rule for each byte of read input counts for each evaluation
+	// of the rule at a position, twice for the cover of a copy (Lemma 6 through Lemma 4), and W
+	// times for the bytes of a position unit.
+	perByte := mul(budgetCover, k.classWidth())
 	recovers := k.hasRecover()
 	var total uint64
 	for _, r := range k.rules {
 		if !k.reach[r.Name] {
 			continue
 		}
-		total = add(total, mul(evalsOf(r.Name, map[string]bool{}), k.bodyEvents(r, recovers)))
+		events := add(k.bodyEvents(r, recovers, ch), mul(perByte, ch.a[r.Name]))
+		total = add(total, mul(evalsOf(r.Name, map[string]bool{}), events))
 	}
 	if over {
 		return nil
@@ -240,20 +250,16 @@ func (k *classifier) hasRecover() bool {
 
 // bodyEvents returns the events of one evaluation of the body of r at one position, as the
 // units of record 076 count them: a call and the key of a call that the memo answers, the
-// advance of a terminal, a syntax error that a terminal or a recovery can build, and a value
-// that a capture, a predicate or an action builds. With recovers, the entries of recovered errors
+// advance of a terminal, a syntax error that a terminal or a recovery can build, a capture, and
+// the constant charges of ch: of the actions of the rule, of each predicate and binding, and of
+// each iteration of a repetition whose list an action reads, which counts as a part of its body.
+// The charge for each byte of read input is not among them (deriveBudget). With recovers, the entries of recovered errors
 // that the calls and the stores take count too (budgetRecoverList, budgetRecoverTake). The events
 // inside a repetition happen once for each iteration, and the iterations cover each position
 // budgetCover times (Lemma 4), so they count budgetCover times, once more for each enclosing
 // repetition.
-func (k *classifier) bodyEvents(r *core.Rule, recovers bool) uint64 {
+func (k *classifier) bodyEvents(r *core.Rule, recovers bool, ch *actionCharges) uint64 {
 	var total uint64
-	sat := func(a, b uint64) uint64 {
-		if a > math.MaxUint64-b {
-			return math.MaxUint64
-		}
-		return a + b
-	}
 	var node func(n core.Node) uint64
 	node = func(n core.Node) uint64 {
 		switch x := n.(type) {
@@ -277,24 +283,27 @@ func (k *classifier) bodyEvents(r *core.Rule, recovers bool) uint64 {
 			return uint64(len(x.Text)) + 1
 		case *core.ClassNode, *core.Any:
 			return budgetClassWidth + 1
-		case *core.Capture, *core.Pred, *core.BindNode:
+		case *core.Capture:
 			return 1
+		case *core.Pred, *core.BindNode:
+			return sat(1, ch.at[n])
+		case *core.Repeat:
+			// The charge of each iteration of the actions that read its list.
+			return ch.it[x]
 		}
 		return 0
 	}
 	core.Walk(r.Body, func(n core.Node) {
 		total = sat(total, node(n))
 		if rep, ok := n.(*core.Repeat); ok && !(rep.Max == 1) {
-			var inner uint64
+			inner := ch.it[rep]
 			core.Walk(rep.Body, func(y core.Node) { inner = sat(inner, node(y)) })
 			for range budgetCover - 1 {
 				total = sat(total, inner)
 			}
 		}
 	})
-	if k.ruleAction(r.Name) != nil {
-		total = sat(total, 1)
-	}
+	total = sat(total, ch.k[r.Name])
 	if recovers {
 		total = sat(total, budgetRecoverTake)
 	}
