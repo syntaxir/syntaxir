@@ -77,7 +77,7 @@ func CtxConfig() ref.Config {
 	for range 33 {
 		rules = append(rules, ref.CtxRule{Cycle: 3, Leader: true})
 	}
-	rules = append(rules, ref.CtxRule{Cycle: 3})
+	rules = append(rules, ref.CtxRule{Cycle: 3}, ref.CtxRule{Cycle: 1, Inserts: true})
 	return ref.Config{Rules: len(rules), CtxRules: rules}
 }
 
@@ -97,6 +97,9 @@ const (
 	ctxEdgeLead = 37
 	ctxWideLead = 38
 	ctxWide     = 39
+	// ctxInserting is a rule of the first cycle that inserts missing tokens, which makes the parses of
+	// the cases insert them.
+	ctxInserting = 40
 )
 
 // CtxCases returns the handwritten conformance cases of the dependency memo, in one module.
@@ -104,10 +107,9 @@ func CtxCases() []Case {
 	m := CtxModule()
 	var cs []Case
 	cfg := CtxConfig()
-	addWith := func(cfg ref.Config, name string, body func(b *code.Builder)) {
+	add := func(name string, body func(b *code.Builder)) {
 		cs = append(cs, Case{Module: m, Func: m.AddFunc(name, nil, nil, []string{"budget", "stream", "document"}, body), Config: cfg})
 	}
-	add := func(name string, body func(b *code.Builder)) { addWith(cfg, name, body) }
 	i, t, f := code.Int, code.BoolC(true), code.BoolC(false)
 	rule := func(n int64) code.Expr { return code.C(RuleOp, i(n)) }
 	eq := code.Eq
@@ -142,13 +144,7 @@ func CtxCases() []Case {
 		c3, _ := enter(b, "c3", ctxMember)
 		b.Assert(code.Not(code.C("ctx.active", c3)), "nor is a growth at another position")
 	})
-	// A rule of the cycle that inserts missing tokens, in a parse that inserts them: the last rule of
-	// insertCfg.
-	insertCfg := CtxConfig()
-	insertCfg.CtxRules = append(insertCfg.CtxRules, ref.CtxRule{Cycle: 1, Inserts: true})
-	insertCfg.Rules = len(insertCfg.CtxRules)
-	ctxInserting := int64(len(insertCfg.CtxRules) - 1)
-	addWith(insertCfg, "ctx_inserting_nowhere", func(b *code.Builder) {
+	add("ctx_inserting_nowhere", func(b *code.Builder) {
 		grow(b, ctxLeaderA, 0, true, 3, 7)
 		c, s := enter(b, "c", ctxInserting)
 		b.Assert(code.Not(code.C("ctx.found", s)), "a rule that inserts reads no seed")
@@ -812,6 +808,9 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 			b.SetReg(reg, code.Int(v))
 		}
 		pick := func(es []ctxEntry) ctxEntry { return es[rng.IntN(len(es))] }
+		// inserting turns some calls of the member of the first cycle into calls of the rule that inserts.
+		// It draws from a generator of its own, so that the cases draw the rest as they did without it.
+		inserting := rand.New(rand.NewPCG(uint64(n), 41))
 		ruleArg := func(r int64) (any, code.Expr) { return ref.RuleRef{Index: r}, code.C(RuleOp, code.Int(r)) }
 
 		// The handles the calls pass.
@@ -845,7 +844,7 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 		leaders := func() []int64 {
 			var ls []int64
 			for _, r := range cycle {
-				if r != ctxMember && r != ctxPlain && r != ctxOther && r != ctxWide {
+				if r != ctxMember && r != ctxPlain && r != ctxOther && r != ctxWide && r != ctxInserting {
 					ls = append(ls, r)
 				}
 			}
@@ -1079,6 +1078,9 @@ func RandomCtx(name string, rng *rand.Rand, n int) Case {
 					call(ref.CtxLookEndOp, []any{ok}, code.BoolC(ok))
 				case depth < 6:
 					r, key := cycle[rng.IntN(len(cycle))], rng.Int64N(2)
+					if r == ctxMember && inserting.IntN(4) == 0 {
+						r = ctxInserting
+					}
 					callBlock(depth, r, key)
 					if rng.IntN(2) == 0 {
 						// The same call again, which may reuse the result of the first.
