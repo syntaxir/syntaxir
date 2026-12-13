@@ -311,6 +311,13 @@ rule main = (item ";")* $$
 rule item = [a-z]+ ("=" [0-9]+)?
 `, opts: common.GenOptions{Document: true}, inputs: []string{strings.Repeat("ab;", 40), strings.Repeat("ab=1;cd;", 20), "ab;"},
 		entries: []string{flowConformDocument}},
+	// The same Document parsed for typed values, whose run hands out the values of the elements it
+	// reuses one at a time (flow.resumeNext).
+	{name: "typeddocument", src: `@start
+rule main = (item ";")* $$
+rule item = [a-z]+ ("=" [0-9]+)?
+`, opts: common.GenOptions{Document: true, Types: true}, inputs: []string{strings.Repeat("ab;", 40), strings.Repeat("ab=1;cd;", 20), "ab;"},
+		entries: []string{strings.ReplaceAll(flowConformDocument, "d.Parse()", "d.ParseValue()")}},
 	{name: "observe", src: `@start
 rule main = (kw / id)* $$
 rule kw = "if" / "else"
