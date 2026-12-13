@@ -8646,25 +8646,21 @@ export class DocumentParser extends TrackedParser {
     return { from, examined, far, exp };
   }
 
-  // runTakeSpan is run.takeSpan: it moves the n old elements of r from i by shift, and their values by
-  // valueShift, which is shift since offsets are positions here, and, for a repetition that builds a
-  // list, gathers their values on the stack for resumeList. A value moves in a copy, as a memo entry's
-  // does (documentMove), since it may be part of a result already returned; the copy needs no
-  // generation gen of the value's positions. The list holds the values, not the span: the lists of this
-  // runtime are arrays, which share no part with the record.
+  // runTakeSpan is run.takeSpan: it moves the values of the n old elements of r from i by valueShift,
+  // which is shift since offsets are positions here, and, for a repetition that builds a list, gathers
+  // them on the stack for resumeList. A value moves in a copy, as a memo entry's does (documentMove),
+  // since it may be part of a result already returned; the copy needs no generation gen of the value's
+  // positions. The list holds the values, not the span: the lists of this runtime are arrays, which
+  // share no part with the record. The positions of the elements stay as the old run recorded them,
+  // since the printed take reads them after the take and adds shift: the run moves the elements it took
+  // after the edit when it records them (runRecord). Only those move, by the edit's change in length:
+  // the reused prefix takes its elements where they are.
   runTakeSpan(r: RunState, i: number, n: number, shift: number, valueShift: number, gen: number): void {
-    void gen;
+    void [shift, gen];
     for (let x = i; x < i + n; x++) {
       const el = r.old[x]!;
       if (valueShift !== 0) {
         el.v = this.moveRunValue(el.v, valueShift);
-      }
-      if (shift !== 0) {
-        el.start += shift;
-        el.end += shift;
-        el.from += shift;
-        el.examined += shift;
-        el.far += shift;
       }
       if (r.build) this.kidStack.push(el.v);
     }
@@ -8699,6 +8695,17 @@ export class DocumentParser extends TrackedParser {
 
   // runRecord is run.record.
   runRecord(r: RunState): void {
+    if (r.j >= 0 && r.editDelta !== 0) {
+      // The elements after the edit that the run took move by the edit's change in length (runTakeSpan).
+      for (let x = r.j; x < r.j + r.t; x++) {
+        const el = r.old[x]!;
+        el.start += r.editDelta;
+        el.end += r.editDelta;
+        el.from += r.editDelta;
+        el.examined += r.editDelta;
+        el.far += r.editDelta;
+      }
+    }
     const elems = r.j < 0 ? r.old.slice(0, r.k).concat(r.mid) : r.old.slice(0, r.k).concat(r.mid, r.old.slice(r.j, r.j + r.t), r.post);
     this.alloc(objectBytes(2) + arrayBytes(elems.length));
     let t = this.runs.get(r.site);
