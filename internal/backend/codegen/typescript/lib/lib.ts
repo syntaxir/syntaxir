@@ -6416,9 +6416,11 @@ export class Parser {
   // nodesEqual reports whether two trees are equal, comparing at most budget.n pairs of distinct
   // nodes (false beyond: two results that are not shown equal get different identities, which costs
   // only reuse). Trees are equal by their values, as the engine compares them: fresh, which says
-  // whether the rule that made a node may still change it, is no part of its value.
+  // whether the rule that made a node may still change it, is no part of its value. One node held by
+  // both is equal without a look inside, but a list value or a tuple value, which has no identity in
+  // the language, compares by its parts even then.
   nodesEqual(a: Node | null, b: Node | null, budget: { n: number }): boolean {
-    if (a === b) {
+    if (a === b && (a === null || a.type !== typeListValue && a.type !== typeTupleValue)) {
       return true;
     }
     if (a === null || b === null) {

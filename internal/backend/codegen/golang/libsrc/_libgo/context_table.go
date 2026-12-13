@@ -821,12 +821,20 @@ func (p *Parser) elemsEqual(a *valueimpl.Data[valueimpl.Node], da int32, b *valu
 	}
 }
 
+// listOrTupleValue reports whether d is a list value or a tuple value, which the comparison of results
+// compares by its parts even where both results hold the same one.
+func listOrTupleValue(d *valueimpl.Data[valueimpl.Node]) bool {
+	s := valueimpl.ShapeOfKind(d.Kind(), d.Terminal())
+	return s == valueimpl.ShapeListValue || s == valueimpl.ShapeTupleValue
+}
+
 // nodesEqual reports whether two trees are equal, comparing at most *budget pairs of distinct nodes
 // (false beyond: two results that are not shown equal get different identities, which costs only
 // reuse). Trees are equal by their values: kinds, resolved positions, text, the terminal and labeled
-// flags, elements, whether flat or chunked, and fields; a box node equals only itself. Two values
-// that denote the same reference, the same stored node at the same distance, are one value, and the
-// comparison does not look inside. A shift object is not a pair: the comparison counts the pair of
+// flags, elements, whether flat or chunked, and fields; a box node equals only itself. Two nodes
+// that denote the same reference, the same stored node at the same distance, are one node, and the
+// comparison does not look inside; list values and tuple values, which have no identity in the
+// language, compare by their parts even then. A shift object is not a pair: the comparison counts the pair of
 // the nodes it denotes. Fresh, which says who may modify a node, is
 // no part of its value.
 func (p *Parser) nodesEqual(a, b *valueimpl.Node, budget *int) bool {
@@ -837,7 +845,7 @@ func (p *Parser) nodesEqual(a, b *valueimpl.Node, budget *int) bool {
 func (p *Parser) nodesEqualAt(a *valueimpl.Node, da int32, b *valueimpl.Node, db int32, budget *int) bool {
 	a, da = valueimpl.Follow(a, da)
 	b, db = valueimpl.Follow(b, db)
-	if a == b && da == db {
+	if a == b && da == db && (a == nil || !listOrTupleValue(D(a))) {
 		return true
 	}
 	if a == nil || b == nil {

@@ -79,8 +79,8 @@ type pinStruct struct {
 	T  pinTuple
 }
 
-func (v *pinStruct) TSpan() (int, int)         { return v.Start, v.End }
-func (v *pinStruct) TSetSpan(start, end int)   { v.Start, v.End = start, end }
+func (v *pinStruct) TSpan() (int, int)         { return v.Range() }
+func (v *pinStruct) TSetSpan(start, end int)   { v.Start, v.End = int32(start), int32(end) }
 func (v *pinStruct) TName() string             { return "P" }
 func (v *pinStruct) TText() (string, bool)     { return "", false }
 func (v *pinStruct) TKids() []any              { return nil }
@@ -89,24 +89,22 @@ func (v *pinStruct) TStruct() bool             { return true }
 func (v *pinStruct) TFresh() bool              { return false }
 func (v *pinStruct) TSetFresh(bool)            {}
 
-// TestValuesEqualIdentityPin pins a known divergence of the typed comparison from the node
-// comparison (issue 376: typed struct fields keep no identity of lists and tuples). Two results hold one
-// empty list value as the second element of the tuple field T, and each an empty list of its own as
-// the field Xs. The node comparison finds the list in the tuple one value and counts 4 pairs: the
-// struct, L, Xs and the tuple. The typed struct holds the tuple by value and the list as an empty slice, which keep
-// no identity, so the typed comparison visits the list again and counts 5. When the divergence is
-// fixed, this test fails: remove it and add the case to CanonicalPairCases.
-func TestValuesEqualIdentityPin(t *testing.T) {
+// TestValuesEqualSharedListsAndTuples checks that the node and typed comparisons count the same pairs
+// where two results hold one list value: a list value and a tuple value have no identity in the
+// language, so both comparisons visit them by their parts, even where the typed struct holds the
+// tuple by value and the list as an empty slice. Two results hold one empty list value as the second
+// element of the tuple field T, and each an empty list of its own as the field Xs: both count 5
+// pairs, the struct, L, Xs, the tuple and the list in it.
+func TestValuesEqualSharedListsAndTuples(t *testing.T) {
 	var p Parser
 	nodeResult := func(list *valueimpl.Node) *valueimpl.Node {
-		l := nodeOfData(&Data{Kind: MatchKind, Start: 0, End: 0, Terminal: true})
-		tuple := &Data{Kind: valueimpl.TupleValueKind, Start: 1, End: 1}
-		tuple.SetElems([]*valueimpl.Node{nil, list})
-		return nodeOfData(&Data{Kind: valueimpl.KindOf("P", ""), Start: 0, End: 1, Fields: valueimpl.Fields{
-			{Name: "L", Value: l}, {Name: "Xs", Value: nodeOfData(&Data{Kind: valueimpl.ListValueKind, Start: 1, End: 1})}, {Name: "T", Value: nodeOfData(tuple)},
-		}})
+		l := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 0, 0, valueimpl.FlagTerminal)))
+		tuple := nodeOfData(new(valueimpl.NewElems(valueimpl.TupleValueKind, 1, 1, []*valueimpl.Node{nil, list}, 0)))
+		return nodeOfData(new(valueimpl.NewData(valueimpl.KindOf("P", ""), 0, 1, 0).WithFields(valueimpl.Fields{
+			{Name: "L", Value: l}, {Name: "Xs", Value: nodeOfData(new(valueimpl.NewData(valueimpl.ListValueKind, 1, 1, 0)))}, {Name: "T", Value: tuple},
+		})))
 	}
-	list := nodeOfData(&Data{Kind: valueimpl.ListValueKind, Start: 1, End: 1})
+	list := nodeOfData(new(valueimpl.NewData(valueimpl.ListValueKind, 1, 1, 0)))
 	budget := canonicalPairCap
 	if !p.nodesEqual(nodeResult(list), nodeResult(list), &budget) {
 		t.Fatal("the node results differ")
@@ -120,7 +118,52 @@ func TestValuesEqualIdentityPin(t *testing.T) {
 		t.Fatal("the typed results differ")
 	}
 	typedPairs := canonicalPairCap - budget
-	if nodePairs != 4 || typedPairs != 5 {
-		t.Errorf("node comparison counts %d pairs and typed %d, the pinned divergence is 4 and 5: if they now agree, remove this pin", nodePairs, typedPairs)
+	if nodePairs != 5 || typedPairs != 5 {
+		t.Errorf("node comparison counts %d pairs and typed %d, want 5 for both", nodePairs, typedPairs)
+	}
+}
+
+// TestSharedListValueCrossesCap checks that a list value that both results hold counts its pairs
+// toward the cap, in the node and the typed comparison, while a node that both hold counts none: a
+// tuple node over one shared list value of 62 empty list values is 64 pairs and equal, of 63 such
+// elements 65 pairs and different, and a tuple node that holds one shared tuple node is 1 pair.
+func TestSharedListValueCrossesCap(t *testing.T) {
+	p := &TParser{Parser: &Parser{g: &grammar{}}}
+	for _, c := range []struct {
+		elems int
+		equal bool
+		pairs int
+	}{{62, true, 64}, {63, false, 65}} {
+		elems := make([]*valueimpl.Node, c.elems)
+		kids := make([]any, c.elems)
+		for i := range elems {
+			elems[i] = nodeOfData(new(valueimpl.NewData(valueimpl.ListValueKind, int32(i), int32(i), 0)))
+			kids[i] = &TSeq{Typ: TypeListValue, Span: sxirinput.Span{Start: int32(i), End: int32(i)}}
+		}
+		list := nodeOfData(new(valueimpl.NewElems(valueimpl.ListValueKind, 0, int32(c.elems), elems, 0)))
+		node := func() *valueimpl.Node {
+			return nodeOfData(new(valueimpl.NewElems(valueimpl.SeqKind, 0, int32(c.elems), []*valueimpl.Node{list}, 0)))
+		}
+		tlist := &TSeq{Typ: TypeListValue, Span: sxirinput.Span{End: int32(c.elems)}, Kids: kids}
+		typed := func() *TSeq { return p.NewNode("tuple", 0, c.elems, []any{tlist}) }
+		budget := canonicalPairCap
+		if got := p.nodesEqual(node(), node(), &budget); got != c.equal || canonicalPairCap-budget != c.pairs {
+			t.Errorf("%d elements: nodesEqual = %v after %d pairs, want %v after %d", c.elems, got, canonicalPairCap-budget, c.equal, c.pairs)
+		}
+		budget = canonicalPairCap
+		if got := p.valuesEqual(typed(), typed(), &budget); got != c.equal || canonicalPairCap-budget != c.pairs {
+			t.Errorf("%d elements: valuesEqual = %v after %d pairs, want %v after %d", c.elems, got, canonicalPairCap-budget, c.equal, c.pairs)
+		}
+	}
+	inner := shiftTuple(0, 2, nil, shiftLeaf(0, "a"), shiftLeaf(1, "b"))
+	outer := func() *valueimpl.Node { return shiftTuple(0, 2, nil, inner) }
+	budget := canonicalPairCap
+	if !p.nodesEqual(outer(), outer(), &budget) || canonicalPairCap-budget != 1 {
+		t.Errorf("a shared tuple node: %d pairs, want 1", canonicalPairCap-budget)
+	}
+	tinner := p.NewNode("tuple", 0, 2, []any{p.NewMatch(0, 1, "a", false)})
+	budget = canonicalPairCap
+	if !p.valuesEqual(p.NewNode("tuple", 0, 2, []any{tinner}), p.NewNode("tuple", 0, 2, []any{tinner}), &budget) || canonicalPairCap-budget != 1 {
+		t.Errorf("a shared typed tuple node: %d pairs, want 1", canonicalPairCap-budget)
 	}
 }
