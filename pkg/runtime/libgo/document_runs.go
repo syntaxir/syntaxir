@@ -109,6 +109,11 @@ type RunState struct {
 	// walk tells that the run is a walk of its run site, the innermost walk between its iterations, from
 	// the first ResumeHit on: the spans that it reuses are segments of the walk (runSegment).
 	walk bool
+	// tail holds the iterations of the rest of a walk of the run site that the run took from a site
+	// record (ResumeHit), shared with the record, and tailList their values in a run that builds a
+	// list: the run ends with them, after every other element.
+	tail     runParts
+	tailList runList
 	// scan is the walk of the scan site of a run whose repetition is one, from the first element that
 	// the run evaluates on (ResumeScan); nil before, and for a run of another repetition.
 	scan *runScan
@@ -269,9 +274,6 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
-	if r.walk {
-		p.SkipStart(start)
-	}
 	if r.scan.add(1, examined) && r.build {
 		r.scan.kids = append(r.scan.kids, v)
 	}
@@ -306,6 +308,7 @@ func (p *Parser) runRecord(r *RunState) {
 		tail, _ := rest.Split(r.T)
 		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, tail.Shift(r.EditDelta)), valueimpl.NewParts[runElem, ExpID](r.post))
 	}
+	elems = valueimpl.JoinParts(elems, r.tail)
 	rec := &runRecord{gen: p.gen, elems: elems}
 	if r.build {
 		rec.list = p.runListOf(r)
@@ -323,7 +326,7 @@ func (p *Parser) runRecord(r *RunState) {
 // ResumeList is for generated parsers; not a stable API.
 func (p *Parser) ResumeList(r *RunState, start, end int32) *valueimpl.Node {
 	var n *valueimpl.Node
-	if r.recorded || r.K > 0 || r.T > 0 {
+	if r.recorded || r.K > 0 || r.T > 0 || r.tail.Len() > 0 {
 		n = p.listOfRun(r, start, end)
 	} else {
 		n = p.NewBranch(ListKind, start, end, p.Kids(r.base))
@@ -350,10 +353,11 @@ func runBytes(runs map[runKey]*runRecord) uint64 {
 
 // ResumeHit reports, in the walk of the run r, a walk of its run site that is the innermost walk in
 // progress, whether the run has its minimum and the walk takes the rest from a record of the position
-// (flow.resumeHit, SkipHit); the run then takes each iteration of the record as an element, with its
-// start, end and value and the examined input, farthest failure and expectations of the rest of the
-// walk, pushes the values of a run that builds a list, and ends. From the first call on, the spans that
-// the run reuses are segments of the walk.
+// (flow.resumeHit, SkipHit); the run then takes the iterations of the rest of the walk that the record
+// holds as its last elements, with their starts, ends and values and the input that each examined, and
+// ends. It shares them with the record, which splits them off the walk that made it: the work is
+// logarithmic in that walk, whatever the number of iterations it takes. From the first call on, the
+// spans that the run reuses are segments of the walk.
 //
 // ResumeHit is for generated parsers; not a stable API.
 func (p *Parser) ResumeHit(r *RunState) bool {
@@ -361,52 +365,37 @@ func (p *Parser) ResumeHit(r *RunState) bool {
 	if r.Count < r.Min || !p.SkipHit() {
 		return false
 	}
-	rec := p.SkipHitRecord()
-	starts := rec.starts.slice()
-	var vals []*valueimpl.Node
-	if r.build {
-		vals = rec.vals.nodes.slice()
-		if len(vals) != len(starts) {
-			panic("internal error: libgo: a site record has not one start for each value")
-		}
+	r.tail, r.tailList = p.docRest()
+	if r.build && runListLen(r.tailList) != r.tail.Len() {
+		panic("internal error: libgo: a site record has not one value for each iteration")
 	}
-	for x, start := range starts {
-		end := rec.end
-		if x+1 < len(starts) {
-			end = starts[x+1]
-		}
-		r.addElem(r.J >= 0, runElem{start: start, end: end, from: rec.from, examined: rec.examined, far: rec.far, exp: rec.exp})
-		if r.build {
-			p.KidStack = append(p.KidStack, vals[x])
-		}
+	if !r.build {
+		r.tailList = nil
 	}
-	r.Count += len(starts)
+	r.Count += r.tail.Len()
 	r.Done = true
 	return true
 }
 
 // runSegment makes the n old elements of the run r from i, which it takes moved by shift offsets and
-// their values by valueShift positions, a segment of the walk of its run site: their positions are
-// marked visited, and a recording walk keeps their starts, values, end, farthest failure and examined
-// range, with which it records the rest of the walk from the positions it visited before (see "Run
-// Sites" in spec/runtime/parsing.md). The walk goes on after them.
+// their values by valueShift positions, a segment of the walk of its run site (SkipSegment): the walk
+// keeps the span of the old run and of its list whole, with the end, farthest failure and examined
+// range of the span, with which it records the rest of the walk from the positions it visited before
+// (see "Run Sites" in spec/runtime/parsing.md). The walk goes on after them.
 func (p *Parser) runSegment(r *RunState, i, n, shift, valueShift int) {
 	if !p.walk().on {
 		return
 	}
-	recording := p.SkipSegmentBegin()
-	var vals []*valueimpl.Node
-	if recording && r.build {
-		vals = p.runListValues(r.oldList, i, n, valueShift)
-	}
-	for x := 0; x < n; x++ {
-		p.SkipSegmentElem(r.oldAt(i+x).start + shift)
-		if vals != nil {
-			p.SkipValue(vals[x])
-		}
+	_, rest := r.old.Split(i)
+	span, _ := rest.Split(n)
+	var list runList
+	if r.build {
+		_, lrest := splitRunList(p, r.oldList, i)
+		list, _ = splitRunList(p, lrest, n)
+		list = p.shiftedList(list, valueShift)
 	}
 	s := r.spanSummary(i, n)
-	p.SkipSegmentEnd(r.oldAt(i+n-1).end+shift, s.Far+shift, s.Exp, s.From+shift, s.Examined+shift)
+	p.SkipSegment(span.Shift(shift), list, r.oldAt(i+n-1).end+shift, s.Far+shift, s.Exp, s.From+shift, s.Examined+shift)
 }
 
 // ResumeScan is flow.resumeScan, called before each element that the run r of a repetition that is the

@@ -205,7 +205,12 @@ type Parser struct {
 	// 2*site+1 inside them, and skip is the walk in progress (skip_walks.go).
 	skipTables []*skipSlots
 	skips      []skipWalk
-	skipN      int
+	// docSkips holds the Document state of each place of skips (docWalk), in Document parses only.
+	docSkips []docWalk
+	// docParts holds the Document parts of the records of skipTables, at the ordinals of the
+	// records (skipRecord.doc), in Document parses only.
+	docParts []docPart
+	skipN    int
 	// runCold holds what the walks of each run site did before the site turned hot (skip_walks.go).
 	runCold []runCold
 	// scan is the walk of a scan site of a Flow body that has reached ScanHotSpan characters

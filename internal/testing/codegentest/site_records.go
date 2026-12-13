@@ -92,6 +92,14 @@ rule M = ("ab" "c"?)*`
 //     spans reach its end, and take the characters after it from the record (resumeScan); its text
 //     fails to parse at "b", and scan ok is the same without it, whose parses succeed, so that the
 //     backends compare their trees after the takes;
+//   - runs past ends is runs with iterations that examine past their ends, as "x"? tests the
+//     character after "abcde": after the parse that takes the records, an edit puts an "x" right after
+//     a taken iteration, inside the range it examined and outside its characters, so that the iteration
+//     matches "abcdex" and its walk "!" after it, which an iteration that examined only its characters
+//     would not see;
+//   - scan in place replaces a character that a run took from the record of the scan site, in the
+//     parse right after the takes: the element of that character examined from its start, so the run
+//     that reaches it evaluates it again and stops at "!";
 //   - growths resumes the repetition of L, whose iterations grow F and so read seeds: L calls a rule of
 //     a left-recursion cycle, so it is no run site and keeps no walk records, and a Document run of it
 //     is not recorded, as one that read seeds is not;
@@ -114,6 +122,10 @@ rule D = "ab" D "!" / L`),
 		[]DocumentEdit{{20, 20, strings.Repeat("a", 30)}, {60, 60, strings.Repeat("a", 25)}, {20, 20, "aa"}, {42, 43, "a"}, {10, 12, ""}, {0, 0, "aaa"}, {30, 31, "!"}, {30, 31, "a"}, {41, 41, "b"}}, SiteRecordTakes{Scan: true}},
 	{"scan ok", "@start\nrule main = L \"c\" !.\nrule L = ([a]* \"!\" / [a])*", strings.Repeat("a", 40) + "c",
 		[]DocumentEdit{{20, 20, strings.Repeat("a", 30)}, {60, 60, strings.Repeat("a", 25)}, {20, 20, "aa"}, {42, 43, "a"}, {10, 12, ""}, {0, 0, "aaa"}, {30, 31, "!"}, {30, 31, "a"}}, SiteRecordTakes{Scan: true}},
+	{"runs past ends", "@start\nrule main = L \"y\"\nrule L = ((\"abcde\" \"x\"?)* \"!\" / \"abcde\" / \"x\")*", strings.Repeat("abcde", 40) + "y",
+		[]DocumentEdit{{0, 0, "abcde"}, {100, 100, "x!"}, {100, 102, ""}, {150, 150, "x!"}}, SiteRecordTakes{Walk: true, Run: true}},
+	{"scan in place", "@start\nrule main = L \"c\" !.\nrule L = ([a]* \"!\" / [a])*", strings.Repeat("a", 40) + "c",
+		[]DocumentEdit{{20, 20, strings.Repeat("a", 30)}, {60, 60, strings.Repeat("a", 25)}, {90, 91, "!"}, {90, 91, "a"}, {75, 76, "!"}}, SiteRecordTakes{Scan: true}},
 	{"growths", "@start\nrule main = A / B\nrule A = L \"x\"\nrule B = l:L !. => $l\nrule L = (F \";\")*\nrule F = F \"+\" \"a\" / \"a\"",
 		strings.Repeat("a+a;a;", 20),
 		[]DocumentEdit{{6, 6, "a+a;"}, {30, 34, ""}, {0, 0, "a;"}, {50, 50, "+a"}, {119, 119, "x"}, {119, 120, ""}}, SiteRecordTakes{}},

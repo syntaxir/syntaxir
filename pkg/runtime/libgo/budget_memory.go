@@ -157,7 +157,12 @@ func (p *Parser) heldBytes() uint64 {
 	n += uint64(cap(p.skipTables))*ptrBytes + uint64(cap(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
 	n += p.skipBytes
 	for _, w := range p.skips {
-		n += uint64(cap(w.visits))*uint64(unsafe.Sizeof(skipVisit{})) + uint64(w.valCap()+cap(w.starts.vals))*ptrBytes
+		n += uint64(cap(w.visits))*uint64(unsafe.Sizeof(skipVisit{})) + uint64(w.valCap())*ptrBytes
+	}
+	n += uint64(cap(p.docSkips)) * uint64(unsafe.Sizeof(docWalk{}))
+	for _, d := range p.docSkips {
+		n += uint64(cap(d.vis))*uint64(unsafe.Sizeof(docVisit{})) + uint64(cap(d.own))*uint64(unsafe.Sizeof(walkElem{})) +
+			uint64(cap(d.segs))*uint64(unsafe.Sizeof(walkSeg{}))
 	}
 	n += p.scanBytes()
 	for _, s := range p.skipTables {
@@ -166,6 +171,7 @@ func (p *Parser) heldBytes() uint64 {
 			n += uint64(len(s.recs)) * (intBytes + uint64(unsafe.Sizeof(skipRecord{})))
 		}
 	}
+	n += uint64(cap(p.docParts)) * uint64(unsafe.Sizeof(docPart{}))
 	if p.Inserting() {
 		// The insertions on the path, the sites they installed and the insertions that seeds hold.
 		m := p.missing

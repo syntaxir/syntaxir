@@ -290,6 +290,9 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("p.runHot(%d)", c.Imm.(prim.Site))
 	case prim.OpSkipKids:
 		return "p.skipKids()"
+	case prim.OpSkipList:
+		// The TypeScript runtime has no shared list yet: the list node of the walk's values.
+		return p.counted(fmt.Sprintf("new Node(\"list\", \"\", %s, p.pos, \"\", p.skipKids(), noFields, true, false)", args()[0]), "nodeBytes")
 	case prim.OpScanReach:
 		a := args()
 		return fmt.Sprintf("p.scanReach(%d, %s, %s)", c.Imm.(prim.Site), a[0], a[1])

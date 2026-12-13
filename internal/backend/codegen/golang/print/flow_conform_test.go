@@ -378,6 +378,16 @@ rule name = [a-z]+
 	// site that builds values and is keyed by a variable, through both forms of the parser.
 	{name: "runsites", src: codegentest.RunSiteGrammars[0].Src,
 		inputs: []string{strings.Repeat("x", 300) + "z", strings.Repeat("xxq", 100) + "y", strings.Repeat("xyq", 40), "xq"}},
+	// A run site that builds list nodes in a parser with Documents, whose Node functions end its hot
+	// walks with the list that shares the record's values (flow.skipList): in the plain parse, and in
+	// the Document parse, where the walks of the site outside a run turn hot as well.
+	{name: "documentrunsites", src: `@start
+rule main = (a "y" / "q" a / [x])* $$
+rule a = x+
+rule x = "x"
+`, opts: common.GenOptions{Document: true},
+		inputs:  []string{strings.Repeat("x", 300) + "z", strings.Repeat("xxq", 100) + "y", strings.Repeat("xyq", 40), "xq"},
+		entries: []string{flowConformParse, flowConformDocument}},
 	{name: "runvalues", src: runValueGrammar("two environments at one position"), opts: common.GenOptions{Types: true},
 		inputs:  []string{strings.Repeat("xxxq?xxxq!", 30), strings.Repeat("x", 200) + "q?" + strings.Repeat("x", 100) + "w!", "xxxq!"},
 		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
@@ -1308,6 +1318,20 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 	flow.OpSkipKids: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		if _, ok := listLen(firstResult(e)); !ok {
 			fail("returned %v, not a list", firstResult(e))
+		}
+		if e.PosAfter != e.Pos {
+			fail("moved the position from %d to %d", e.Pos, e.PosAfter)
+		}
+	},
+	flow.OpSkipList: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		start, ok := argInt(e, 0)
+		v, isStr := firstResult(e).(string)
+		var typ string
+		var from, to, kids int
+		if _, err := fmt.Sscanf(strings.ReplaceAll(v, ":", " "), "val %s %d %d %d", &typ, &from, &to, &kids); !isStr || err != nil || typ != "list" {
+			fail("returned %v, not a list node", firstResult(e))
+		} else if ok && (from != in.Position(start) || to != in.Position(e.PosAfter)) {
+			fail("returned a list over [%d, %d), not [%d, %d)", from, to, in.Position(start), in.Position(e.PosAfter))
 		}
 		if e.PosAfter != e.Pos {
 			fail("moved the position from %d to %d", e.Pos, e.PosAfter)

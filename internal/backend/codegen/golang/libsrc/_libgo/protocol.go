@@ -41,6 +41,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // of a run site begins the walk of the site at the first element it evaluates and calls ResumeHit,
 // which takes the rest of the run from a record that the walk reaches, in place of SkipHit; the values
 // of the elements it evaluates go to both the walk (SkipValue) and the run.
+// Generated code of a Node Document parse ends a walk of a run site that builds values with SkipList,
+// which returns the list node of the walk and shares the values of the record it took, in place of
+// building the node of SkipKids.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser

@@ -76,7 +76,9 @@ func TestGeneratedDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 
 // contextUnitsAgree runs a generated Go Document of grammar over text and edits, and an engine
 // Document on each engine backend, and compares their units, outcomes, counts and trees parse by
-// parse.
+// parse, and the runs that each parse recorded with the input that their elements examined, which
+// decide what the next parse reuses (document.RunRanges; the generated runtime renders them under
+// the test tag that codegentest.GoFlagsEnv sets).
 func contextUnitsAgree(t *testing.T, goBin, grammar, text string, edits []contextEdit) {
 	g, err := parseTest(grammar)
 	if err != nil {
@@ -129,7 +131,12 @@ func main() {
 			panic(jerr)
 		}
 		s := d.Stats()
-		fmt.Printf("%%d %%v %%d %%d %%s\n", n, err == nil, s.Evaluated, s.Reused, tree)
+		// The runs that the parse recorded, which the next parse resumes, under the test tag.
+		runs := "untagged"
+		if w, ok := any(d).(interface{ WitnessRuns() string }); ok {
+			runs = w.WitnessRuns()
+		}
+		fmt.Printf("%%d %%v %%d %%d %%s runs[%%s]\n", n, err == nil, s.Evaluated, s.Reused, tree, runs)
 	}
 	parse()
 	for _, e := range []struct {
@@ -176,7 +183,7 @@ func main() {
 				t.Fatal(jerr)
 			}
 			s := d.Stats()
-			want := fmt.Sprintf("%d %v %d %d %s", n, err == nil, s.Evaluated, s.Reused, tree)
+			want := fmt.Sprintf("%d %v %d %d %s runs[%s]", n, err == nil, s.Evaluated, s.Reused, tree, d.RunRanges())
 			if got[i] != want {
 				t.Errorf("%s, parse %d of %q:\ngenerated %s\nengine    %s", b, i, d.Text(), got[i], want)
 			}

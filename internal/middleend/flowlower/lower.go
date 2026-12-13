@@ -1339,7 +1339,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	list := l.decl("v", prim.TypeValue)
 	run.end(l, func(hot bool) {
 		if hot {
-			l.set(list, l.branch(true, use(start), call(flow.OpSkipKids, nil)))
+			l.set(list, l.skipList(start))
 			return
 		}
 		rr.list(l, list, start, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
@@ -2267,7 +2267,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	list := l.decl("v", prim.TypeValue)
 	run.end(l, func(hot bool) {
 		if hot {
-			l.set(list, l.branch(true, use(start), call(flow.OpSkipKids, nil)))
+			l.set(list, l.skipList(start))
 			return
 		}
 		rr.list(l, list, start, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
@@ -2362,6 +2362,16 @@ func (l *lowerer) match(start, text code.Expr) code.Expr {
 		return call(flow.OpNewTerminalNode, nil, start, text)
 	}
 	return call(flow.OpNewMatch, nil, start, text)
+}
+
+// skipList returns the list node of the values of a walk of a run site that ends, begun at start: in a
+// Node function lowered for Documents the list that shares the record's values (flow.skipList), else
+// the branch of the values of flow.skipKids.
+func (l *lowerer) skipList(start string) code.Expr {
+	if l.opts.Node && l.opts.Document {
+		return call(flow.OpSkipList, nil, use(start))
+	}
+	return l.branch(true, use(start), call(flow.OpSkipKids, nil))
 }
 
 // branch returns the node of the children kids from start, built for the runtime of the function.

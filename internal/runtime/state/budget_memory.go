@@ -138,7 +138,13 @@ func (p *Parser) heldBytes() uint64 {
 	n += uint64(cap(p.skipTables))*ptrBytes + uint64(cap(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
 	n += p.skipBytes
 	for i := range p.skips {
-		n += uint64(cap(p.skips[i].visits))*uint64(unsafe.Sizeof(skipVisit{})) + uint64(p.skips[i].valCap()+cap(p.skips[i].starts.vals))*ptrBytes
+		n += uint64(cap(p.skips[i].visits))*uint64(unsafe.Sizeof(skipVisit{})) + uint64(p.skips[i].valCap())*ptrBytes
+	}
+	n += uint64(cap(p.docSkips)) * uint64(unsafe.Sizeof(docWalk{}))
+	for i := range p.docSkips {
+		d := &p.docSkips[i]
+		n += uint64(cap(d.vis))*uint64(unsafe.Sizeof(docVisit{})) + uint64(cap(d.own))*uint64(unsafe.Sizeof(walkElem{})) +
+			uint64(cap(d.segs))*uint64(unsafe.Sizeof(walkSeg{}))
 	}
 	for _, s := range p.skipTables {
 		if s != nil {
@@ -146,6 +152,7 @@ func (p *Parser) heldBytes() uint64 {
 			n += uint64(len(s.recs)) * SkipRecordBytes
 		}
 	}
+	n += uint64(cap(p.docParts)) * uint64(unsafe.Sizeof(docPart{}))
 	if m := p.Missing; m != nil {
 		n += uint64(cap(m.Path))*uint64(unsafe.Sizeof(MissingTokenEvent{})) + m.seedBytes
 		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(MissingTokenSite{})+1)

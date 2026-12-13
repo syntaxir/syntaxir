@@ -17,11 +17,19 @@ var (
 )
 
 // siteRecordMutants change, one way each, what a Document run takes from a site record on each backend:
-// the start, end, examined range of the elements that a run takes from the record of a run site
-// (runTakeRecord, ResumeHit) or of a scan site (ResumeScan). A run that takes a record is recorded as
+// the start, end, examined range of the elements that a run takes from the record of a run site, which
+// are the iterations of the walk that the record shares with it (docSeqEnd, runTakeRecord, ResumeHit),
+// or from the record of a scan site (ResumeScan). A run that takes a record is recorded as
 // one that evaluated its iterations would be: the walks of the run sites that Documents resume have no
 // key, which elaboration checks, so a mutant that lets a repetition reading a variable be resumed
 // breaks that check.
+//
+// A mutant that narrows the input that a taken element examined (its examined end, or the start of
+// the range of a scan element) leaves the results and units of the parses of the cases alike, and
+// those of each single edit tried at every position after their takes. The runs that a parse
+// records hold the ranges, which the next parse reads, so the tests compare them: the engine's with those of a Document without site records, and
+// those of the generated Go and TypeScript parsers with the engine's (contextUnitsAgree,
+// tsDocumentParsesAgree).
 //
 // Two changes of the same code are not mutants, as no parse can tell them apart. An element taken
 // from the record of a run site that examines from its own start instead of the record's: each
@@ -37,15 +45,15 @@ var siteRecordMutants = []engineObservationMutant{
 	{name: "repetitions that call rules reading variables are resumed", edit: mutanttest.Edit{File: "internal/frontend/result.go",
 		Old: "rule == nil || len(rule.Vars) > 0 {", New: "rule == nil {"},
 		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "not free of the environment")}},
-	{name: "engine record elements start after their starts", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
-		Old: "RunElem{Start: start, end: end, From: rec.from,", New: "RunElem{Start: start + 1, end: end, From: rec.from,"},
+	{name: "engine record elements start after their starts", edit: mutanttest.Edit{File: "internal/runtime/state/skip_walks.go",
+		Old: "own = append(own, newWalkElem(v.pos, d.vis[i].end, v.from, v.examined,", New: "own = append(own, newWalkElem(v.pos+1, d.vis[i].end, v.from, v.examined,"},
 		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "starts at")}},
-	{name: "engine record elements end at their starts", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
-		Old: "RunElem{Start: start, end: end, From: rec.from,", New: "RunElem{Start: start, end: start, From: rec.from,"},
+	{name: "engine record elements end at their starts", edit: mutanttest.Edit{File: "internal/runtime/state/skip_walks.go",
+		Old: "own = append(own, newWalkElem(v.pos, d.vis[i].end, v.from, v.examined,", New: "own = append(own, newWalkElem(v.pos, v.pos, v.from, v.examined,"},
 		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "FAIL")}},
-	{name: "engine record elements examine up to their ends", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
-		Old: "From: rec.from, examined: rec.examined,", New: "From: rec.from, examined: end,"},
-		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "a parse from scratch")}},
+	{name: "engine record elements examine up to their ends", edit: mutanttest.Edit{File: "internal/runtime/state/skip_walks.go",
+		Old: "own = append(own, newWalkElem(v.pos, d.vis[i].end, v.from, v.examined,", New: "own = append(own, newWalkElem(v.pos, d.vis[i].end, v.from, d.vis[i].end,"},
+		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "not all of the")}},
 	{name: "engine scan record elements start after their characters", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
 		Old: "RunElem{Start: pos, end: pos + size, From: pos,", New: "RunElem{Start: pos + size, end: pos + size, From: pos,"},
 		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "starts at")}},
@@ -53,21 +61,21 @@ var siteRecordMutants = []engineObservationMutant{
 		Old: "end: pos + size, From: pos, examined: rec.examined}", New: "end: pos + size, From: pos + size, examined: rec.examined}"},
 		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "not all of the")}},
 
-	{name: "generated record elements end at their starts", edit: mutanttest.Edit{File: "pkg/runtime/libgo/document_runs.go",
-		Old: "end := rec.end\n\t\tif x+1 < len(starts) {\n\t\t\tend = starts[x+1]\n\t\t}\n", New: "end := start\n"},
+	{name: "generated record elements end at their starts", edit: mutanttest.Edit{File: "pkg/runtime/libgo/skip_walks.go",
+		Old: "own = append(own, newWalkElem(v.pos, d.vis[i].end, v.from, v.examined,", New: "own = append(own, newWalkElem(v.pos, v.pos, v.from, v.examined,"},
 		runs: []engineObservationRun{expecting(goSiteRecordsRun, "parse ")}},
-	{name: "generated record elements examine up to their ends", edit: mutanttest.Edit{File: "pkg/runtime/libgo/document_runs.go",
-		Old: "from: rec.from, examined: rec.examined, far: rec.far", New: "from: rec.from, examined: end, far: rec.far"},
+	{name: "generated record elements examine up to their ends", edit: mutanttest.Edit{File: "pkg/runtime/libgo/skip_walks.go",
+		Old: "own = append(own, newWalkElem(v.pos, d.vis[i].end, v.from, v.examined,", New: "own = append(own, newWalkElem(v.pos, d.vis[i].end, v.from, d.vis[i].end,"},
 		runs: []engineObservationRun{expecting(goSiteRecordsRun, "parse ")}},
 	{name: "generated scan record elements examine their characters only", edit: mutanttest.Edit{File: "pkg/runtime/libgo/document_runs.go",
 		Old: "runElem{start: start, end: end, from: start, examined: rec.examined})", New: "runElem{start: start, end: end, from: end, examined: rec.examined})"},
 		runs: []engineObservationRun{expecting(goSiteRecordsRun, "parse ")}},
 
 	{name: "typescript record elements end at their starts", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
-		Old: "const end = x + 1 < n ? sb!.a[rec.si + x + 1]! : rec.end;", New: "const end = start;"},
+		Old: "const end = x + 1 < n ? sb!.a[rec.si + x + 1]!.start : rec.end;", New: "const end = start;"},
 		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
 	{name: "typescript record elements examine up to their ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
-		Old: "push({ start, end, from: rec.from, examined: rec.examined, far: rec.far, exp: rec.exp, v });", New: "push({ start, end, from: rec.from, examined: end, far: rec.far, exp: rec.exp, v });"},
+		Old: "push({ start, end, from: it.from, examined: it.examined, far: it.far, exp: it.exp, v });", New: "push({ start, end, from: it.from, examined: end, far: it.far, exp: it.exp, v });"},
 		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
 	{name: "typescript scan record elements examine their characters only", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
 		Old: "push({ start, end, from: start, examined: rec.examined, far: 0, exp: [],", New: "push({ start, end, from: end, examined: rec.examined, far: 0, exp: [],"},

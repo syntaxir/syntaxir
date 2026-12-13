@@ -27,11 +27,31 @@ const (
 	SkipScanKeys     = skipScanKeys
 	SkipDocLate      = skipDocLate
 	SkipDocCold      = skipDocCold
+	SkipDocCopy      = skipDocCopy
+	SkipDocWhole     = skipDocWhole
 )
 
 // PruneSkipRecords drops the records of the positions before pos, where a stream that committed at pos
 // never parses again.
 func (p *Parser) PruneSkipRecords(pos int) { p.pruneSkipRecords(pos) }
+
+// walkElem is an iteration of a Document walk, as the runs of the engine keep it (docSeq).
+type walkElem = RunElem
+
+// walkParts are the iterations of a Document walk.
+type walkParts = RunParts
+
+// newWalkElem returns the iteration from start to end whose evaluation examined [from, examined), with
+// the farthest failure far and its expectations exp.
+func newWalkElem(start, end, from, examined, far int, exp []ExpID) walkElem {
+	return walkElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp}
+}
+
+// walkElemStart returns the start of the iteration e.
+func walkElemStart(e walkElem) int { return e.Start }
+
+// walkElemEnd returns the end of the iteration e.
+func walkElemEnd(e walkElem) int { return e.end }
 
 // recVals are the elements of a record: the nodes of the engine's values.
 type recVals = valSuffix[*valueimpl.Node]
@@ -64,6 +84,13 @@ func (w *skipWalk) valLink(r *skipRecord, vi int) {
 		r.vals = valSuffix[*valueimpl.Node]{w.vals.buf, i} // (an empty suffix keeps nothing alive)
 	}
 }
+
+// docList reports that the walk keeps the list of its values in its Document sequence (docSeq): a walk
+// of a Document parse that builds values.
+func (p *Parser) docList(w *skipWalk) bool { return p.docWalks() && w.build }
+
+// docVals returns the values of the walk's own iterations, for its Document sequence.
+func (w *skipWalk) docVals() []*valueimpl.Node { return w.vals.vals }
 
 // valCap returns the capacity of the elements of the walk, which the memory limit counts.
 func (w *skipWalk) valCap() int { return cap(w.vals.vals) }
@@ -198,17 +225,30 @@ func (p *Parser) SkipValue(v *valueimpl.Node) {
 }
 
 // SkipEndList ends a walk begun with SkipBeginList as SkipEnd does, and returns the list node of the
-// values of its iterations for the range from start to the current position (SkipKids), or nil if
-// build is false, dropping the gathered values uncharged.
+// values of its iterations, then those of the record it took, for the range from start to the current
+// position (flow.skipList), or nil if build is false, dropping the gathered values uncharged. In a
+// Document parse the list is that of the walk's sequence (docSeq), which shares the elements that the
+// walk took from a record and the spans that its run reused, so the work is linear in the walk's own
+// iterations and logarithmic in the rest; it is counted where the sequence is made. Elsewhere it is the
+// list of SkipKids. It charges nothing, as SkipKids.
 func (p *Parser) SkipEndList(start int, build bool) *valueimpl.Node {
-	if build {
-		kids := p.SkipKids()
-		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
-		nd.InitElems(kids)
-		return p.NewNode(nd)
+	if !build {
+		p.SkipEnd()
+		return nil
 	}
-	p.SkipEnd()
-	return nil
+	p.skipEnd()
+	w := p.walk()
+	var n *valueimpl.Node
+	if l, ok := p.walkSeq(); ok {
+		n = p.runListNode(l, start)
+	} else {
+		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+		nd.InitElems(endVals(p, &w.vals, p.Nodes))
+		n = p.NewNode(nd)
+	}
+	w.valEnd()
+	p.skipN--
+	return n
 }
 
 // SkipEndDrop is flow.skipEnd: it ends the walk as SkipEnd does and drops the values that a walk begun
@@ -220,11 +260,17 @@ func (p *Parser) SkipEndDrop() { p.SkipEndList(0, false) }
 // elements with the lists of other walks. Like Parser.Kids it charges nothing: the values that the parse
 // gathers, takes off, copies into records and drops are not an item of the cost
 // (spec/runtime/parsing.md#cost); each is moved a constant number of times for the iteration that
-// gathered it or the record that holds it.
+// gathered it or the record that holds it. A Document parse ends its walks with SkipEndList, which
+// shares the list of the walk's sequence; here it is copied out of it.
 func (p *Parser) SkipKids() []*valueimpl.Node {
 	p.skipEnd()
 	w := p.walk()
-	kids := endVals(p, &w.vals, p.Nodes)
+	var kids []*valueimpl.Node
+	if l, ok := p.walkSeq(); ok {
+		kids = runListAppend(p, p.Nodes(runListLen(l))[:0], l)
+	} else {
+		kids = endVals(p, &w.vals, p.Nodes)
+	}
 	w.valEnd()
 	p.skipN--
 	return kids

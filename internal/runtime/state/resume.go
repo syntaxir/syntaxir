@@ -154,7 +154,12 @@ type RunState struct {
 	// Walk tells that the run is a walk of its run site, the innermost walk between its iterations:
 	// the spans that it reuses are segments of the walk (runSegment), and the iterations that it
 	// evaluates are visits.
-	Walk         bool
+	Walk bool
+	// tail holds the iterations of the rest of a walk of the run site that the run took from a site
+	// record (ResumeHit), shared with the record, and tailList their values in a run that builds a
+	// list: the run ends with them, after every other element.
+	tail         RunParts
+	tailList     runList
 	gamma0, log0 int // for RunOpenGrowthsOnly: the growths open and the reads logged at the start
 	// scan is the walk of the scan site of a run whose repetition is one, from the first element that
 	// the run evaluates on (ResumeScan); nil before, and for a run of another repetition.
@@ -310,9 +315,6 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
-	if r.Walk {
-		p.SkipStart(start)
-	}
 	if w := r.scan; w != nil && !w.hit {
 		w.count++
 		w.examined = max(w.examined, examined)
@@ -365,6 +367,7 @@ func (p *Parser) runRecord(r *RunState) {
 		tail, _ := rest.Split(r.T)
 		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, tail.Shift(r.EditDelta)), NewRunParts(r.Post))
 	}
+	elems = valueimpl.JoinParts(elems, r.tail)
 	rec := &RunRecord{gen: p.Gen, Elems: elems}
 	if r.Build {
 		rec.List = p.runListOf(r)
@@ -502,60 +505,47 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 }
 
 // runSegment makes the n old elements of the run r from i, which it takes moved by shift offsets and
-// their values by valueShift positions, a segment of the walk of its run site: their positions are
-// marked visited, and a recording walk keeps their starts, values, end, farthest failure and examined
-// range, with which it records the rest of the walk from the positions it visited before (see "Run
-// Sites" in spec/runtime/parsing.md). The walk goes on after them.
+// their values by valueShift positions, a segment of the walk of its run site (SkipSegment): the walk
+// keeps the span of the old run and of its list whole, with the end, farthest failure and examined
+// range of the span, with which it records the rest of the walk from the positions it visited before
+// (see "Run Sites" in spec/runtime/parsing.md). The walk goes on after them.
 func (p *Parser) runSegment(r *RunState, i, n, shift, valueShift int) {
 	if !p.walk().on {
 		return
 	}
-	recording := p.SkipSegmentBegin()
-	var vals []*valueimpl.Node
-	if recording && r.Build {
-		vals = p.runListValues(r.old.List, i, n, valueShift)
-	}
-	for x := 0; x < n; x++ {
-		p.SkipSegmentElem(r.oldAt(i+x).Start + shift)
-		if vals != nil {
-			p.SkipValue(vals[x])
-		}
+	_, rest := r.old.Parts.Split(i)
+	span, _ := rest.Split(n)
+	var list runList
+	if r.Build {
+		_, lrest := splitRunList(p, r.old.List, i)
+		list, _ = splitRunList(p, lrest, n)
+		list = p.shiftedList(list, valueShift)
 	}
 	s := r.spanSummary(i, n)
-	p.SkipSegmentEnd(r.oldAt(i+n-1).end+shift, s.Far+shift, s.Exp, s.From+shift, s.Examined+shift)
+	p.SkipSegment(span.Shift(shift), list, r.oldAt(i+n-1).end+shift, s.Far+shift, s.Exp, s.From+shift, s.Examined+shift)
 }
 
-// runTakeRecord takes the record that the walk of the run r took (SkipHit) as the rest of the run:
-// each iteration of the rest of the walk is an element, with its start, end and value and the
-// examined range, farthest failure and expectations of the rest, and the run ends. The run stays
-// recordable exactly when its own evaluations are: the walk of a resumed run site is free of the
-// environment (elaboration checks it), so the record has no key; the site's expression calls no rule
-// of a left-recursion cycle, so no iteration read a seed; and the errors that an iteration recovered
-// come back with the take (SkipHit), so a run that takes them records nothing (runClean).
+// runTakeRecord takes the record that the walk of the run r took (SkipHit) as the rest of the run: the
+// iterations of the rest of the walk that the record holds are its last elements, with their starts,
+// ends and values and the input that each examined, and the run ends. It shares them with the record,
+// which splits them off the walk that made it: the work is logarithmic in that walk, whatever the number
+// of iterations it takes. The run stays recordable exactly when its own evaluations are: the walk of a
+// resumed run site is free of the environment (elaboration checks it), so the record has no key; the
+// site's expression calls no rule of a left-recursion cycle, so no iteration read a seed; and the errors
+// that an iteration recovered come back with the take (SkipHit), so a run that takes them records
+// nothing (runClean).
 func (p *Parser) runTakeRecord(r *RunState) {
-	rec := p.SkipHitRecord()
-	starts := rec.starts.slice()
-	var vals []*valueimpl.Node
-	if r.Build {
-		vals = rec.vals.slice()
-		if len(vals) != len(starts) {
-			panic("internal error: state: a site record has not one start for each value")
-		}
+	r.tail, r.tailList = p.docRest()
+	if r.Build && runListLen(r.tailList) != r.tail.Len() {
+		panic("internal error: state: a site record has not one value for each iteration")
 	}
-	for x, start := range starts {
-		end := rec.end
-		if x+1 < len(starts) {
-			end = starts[x+1]
-		}
-		p.runAddElem(r, r.J >= 0, RunElem{Start: start, end: end, From: rec.from, examined: rec.examined, far: rec.far, exp: rec.exp})
-		if r.Build {
-			p.KidStack = append(p.KidStack, vals[x])
-		}
+	if !r.Build {
+		r.tailList = nil
 	}
-	r.Count += len(starts)
+	r.Count += r.tail.Len()
 	r.Done = true
 	if st := p.tune.Stats; st != nil {
-		st.RunTakes.Add(int64(len(starts)))
+		st.RunTakes.Add(int64(r.tail.Len()))
 	}
 }
 

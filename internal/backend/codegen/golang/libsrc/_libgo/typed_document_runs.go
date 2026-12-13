@@ -1,6 +1,10 @@
 package libgo
 
-import "unsafe"
+import (
+	"unsafe"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // The repetition runs of a typed Document parse, which resumes them as a Node parse does
 // (document_runs.go): the printed compositions of the runs decide which recorded elements a
@@ -234,12 +238,15 @@ func (p *TParser) runSegment(r *TRunState, i, n, shift int) {
 	if !p.walk().on {
 		return
 	}
-	r.segVals = p.SkipSegmentBegin() && r.build
-	for _, el := range r.old[i : i+n] {
-		p.SkipSegmentElem(el.start + shift)
+	// The typed runs keep their elements in flat arrays, so the segment is laid out element by element.
+	elems := make([]runElem, n)
+	for x, el := range r.old[i : i+n] {
+		elems[x] = runElem{start: el.start, end: el.end, from: el.from, examined: el.examined, far: el.far, exp: el.exp}
 	}
 	s := r.spanSummary(i, n)
-	p.SkipSegmentEnd(r.old[i+n-1].end+shift, s.Far+shift, s.Exp, s.From+shift, s.Examined+shift)
+	p.SkipSegment(valueimpl.NewParts[runElem, ExpID](elems).Shift(shift), nil, r.old[i+n-1].end+shift, s.Far+shift, s.Exp, s.From+shift, s.Examined+shift)
+	w := p.walk()
+	r.segVals = w.on && w.recording && r.build
 }
 
 // runHandOut is run.handOut: it moves the next queued element of r in place, its value by copy
@@ -265,9 +272,6 @@ func (p *TParser) runHandOut(r *TRunState) any {
 
 // runAdd is run.add.
 func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any) {
-	if r.walk {
-		p.SkipStart(start)
-	}
 	if r.scan.add(1, examined) && r.build {
 		r.scan.tkids = append(r.scan.tkids, v)
 	}
@@ -318,27 +322,23 @@ func (p *TParser) ResumeHit(r *TRunState) bool {
 		return false
 	}
 	rec := p.SkipHitRecord()
-	starts := rec.starts.slice()
+	tail, _ := p.docRest()
 	var vals []any
 	if r.build {
 		vals = rec.vals.tvals.slice()
-		if len(vals) != len(starts) {
-			panic("internal error: libgo: a site record has not one start for each value")
+		if len(vals) != tail.Len() {
+			panic("internal error: libgo: a site record has not one value for each iteration")
 		}
 	}
-	for x, start := range starts {
-		end := rec.end
-		if x+1 < len(starts) {
-			end = starts[x+1]
-		}
+	for x, el := range tail.All() {
 		var v any
 		if r.build {
 			v = vals[x]
 			p.KidStack = append(p.KidStack, v)
 		}
-		r.addElem(r.J >= 0, trunElem{start: start, end: end, from: rec.from, examined: rec.examined, far: rec.far, exp: rec.exp, v: v})
+		r.addElem(r.J >= 0, trunElem{start: el.start, end: el.end, from: el.from, examined: el.examined, far: el.far, exp: el.exp, v: v})
 	}
-	r.Count += len(starts)
+	r.Count += tail.Len()
 	r.Done = true
 	return true
 }

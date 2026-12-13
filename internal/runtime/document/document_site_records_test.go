@@ -97,10 +97,14 @@ func TestDocumentSiteRecordsFirstParse(t *testing.T) {
 // visited position, as those of an ordinary parse do, counted more than a parse of the edited text from
 // scratch: A ";1" B ";" with A forty "ab" and B k of them, edited to A ";2" B ";". v1 makes the walks
 // without values of L reach the positions of the walk of M after the warm walks of the text before;
-// c1 reaches them at descending positions through D, each walk copying the suffix of the one before.
+// c1 reaches them at descending positions through D, each walk taking the suffix of the one before.
+// late tells that the mutant whose walks record late still counts more than the parse from scratch:
+// c1's excess was the copies of those suffixes, which a Document shares and counts nothing for, so
+// c1 holds the reparse to at most the parse from scratch only.
 var siteRecordWitnesses = []struct {
 	name, grammar string
 	k             []int
+	late          bool
 }{
 	{"v1", `@start
 rule main = Warm ";" Body ";" !.
@@ -109,7 +113,7 @@ rule L = ("ab" "")*
 rule Body = "1" R1 / "2" R2
 rule R1 = &(l:L "x") / "ab" &(l:L "x") / M
 rule R2 = &(l:L "x") / "ab" &(l:L "x") / "abab" &(L "x") / "ababab" &(L "x") / "abababab" &(l:L ";") M
-rule M = ("ab" "c"?)*`, []int{100, 1000}},
+rule M = ("ab" "c"?)*`, []int{100, 1000}, true},
 	{"c1", `@start
 rule main = Warm ";" Body ";" !.
 rule Warm = (&(L "x") "q" / "ab")*
@@ -118,7 +122,7 @@ rule Body = "1" R1 / "2" R2
 rule R1 = &(l:L "x") / "ab" &(l:L "x") / M
 rule R2 = &(l:L "x") / "ab" &(l:L "x") / "abab" &(d:D) M
 rule D = "ab" D "!" / L
-rule M = ("ab" "c"?)*`, []int{100, 400}},
+rule M = ("ab" "c"?)*`, []int{100, 400}, false},
 }
 
 // siteRecordWitnessText returns the text of siteRecordWitnesses for k and its edit.
@@ -128,7 +132,7 @@ func siteRecordWitnessText(k int) (string, input.TextEdit) {
 
 // TestDocumentSiteRecordWitnesses holds the reparse of each witness to at most the units of a parse
 // from scratch, with the same result, and the mutant whose Document walks record only from a visited
-// position to more.
+// position to more where the witness tells so (late).
 func TestDocumentSiteRecordWitnesses(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("built without budget controls")
@@ -162,7 +166,7 @@ func TestDocumentSiteRecordWitnesses(t *testing.T) {
 						}
 						over[mut] = u > fresh
 					}
-					if !over[state.SkipDocLate] && k == c.k[len(c.k)-1] {
+					if c.late && !over[state.SkipDocLate] && k == c.k[len(c.k)-1] {
 						t.Errorf("the mutant whose walks record from a visited position counts no more than a parse from scratch")
 					}
 				})

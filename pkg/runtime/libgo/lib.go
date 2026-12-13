@@ -1161,9 +1161,14 @@ type Parser struct {
 	// the bytes of the elements and errors that records hold, for the memory limit.
 	skipTables []*skipSlots
 	skips      []skipWalk
-	skipN      int
-	runCold    []runCold
-	skipBytes  uint64
+	// docSkips holds the Document state of each place of skips (docWalk), in Document parses only.
+	docSkips []docWalk
+	// docParts holds the Document parts of the records of skipTables, at the ordinals of the
+	// records (skipRecord.doc), in Document parses only.
+	docParts  []docPart
+	skipN     int
+	runCold   []runCold
+	skipBytes uint64
 	// scanTables are the records of the walks of scan sites by site, scanCold whether each site is hot,
 	// by 2*site, plus 1 in a lookahead, and scanWalk the walk that ScanReach reached (scan_sites.go).
 	scanTables []map[int]scanRecord

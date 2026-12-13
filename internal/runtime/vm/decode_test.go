@@ -55,3 +55,15 @@ func TestDecodeRegisterCounts(t *testing.T) {
 		}()
 	}
 }
+
+// TestDecodedOpsAboveInstructionSet checks that the operations of decoded instructions and the fused
+// operations take codes above every operation of the instruction set and within the byte of an
+// operation, so that no decoded code stands for two operations.
+func TestDecodedOpsAboveInstructionSet(t *testing.T) {
+	if n := len(bytecode.FlowShapes); n > int(opConstW) {
+		t.Fatalf("the instruction set has %d operations, past the first decoded operation %#x", n, opConstW)
+	}
+	if opResetCallJump < opConstW || int(opResetCallJump) > 0xff {
+		t.Fatalf("the last fused operation is %#x, outside [%#x, 0xff]", opResetCallJump, opConstW)
+	}
+}

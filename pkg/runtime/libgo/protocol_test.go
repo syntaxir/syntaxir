@@ -194,6 +194,9 @@ func (s *surface) typeName(obj *types.TypeName) {
 	}
 	named := obj.Type().(*types.Named)
 	tparams := s.typeParams(named.TypeParams())
+	for i := range named.TypeParams().Len() {
+		s.walk(named.TypeParams().At(i).Constraint())
+	}
 	if st, ok := named.Underlying().(*types.Struct); ok {
 		s.add(fmt.Sprintf("type %s%s struct{%s}", s.qualified(obj), tparams, strings.Join(s.fields(s.qualified(obj), st), "; ")))
 	} else {
@@ -309,7 +312,9 @@ func (s *surface) walk(t types.Type) {
 			s.walk(t.Term(i).Type())
 		}
 	case *types.TypeParam:
-		s.walk(t.Constraint())
+		// A type parameter's constraint is walked with the declaration that declares it (typeName,
+		// Signature): walking it here would not end for a constraint that names the parameter itself,
+		// such as E PartElem[E, X].
 	}
 }
 

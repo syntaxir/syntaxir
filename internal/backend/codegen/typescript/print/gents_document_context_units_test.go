@@ -53,16 +53,32 @@ var documentContextEdits = []contextEdit{
 }
 
 // documentContextScript parses a Document of TEXT, then after each edit of EDITS, and reports for
-// each parse its compute units, whether it succeeded, and the results it evaluated and reused.
+// each parse its compute units, whether it succeeded, and the results it evaluated and reused, and
+// the runs that it recorded, which the next parse resumes, as the engine's document.RunRanges renders
+// them: the key of each run, then the start of each element and the input [from, examined) that it
+// examined. The runs are internal to the library, which the script reads from the Document's memo.
 const documentContextScript = `
 {
   const { document } = createDocument(TEXT);
   const out: string[] = [];
+  const runRanges = (): string => {
+    const t = (document as any).memo.runs as Map<number, Map<number, { elems: { start: number; from: number; examined: number }[] }>> | null;
+    const lines: string[] = [];
+    if (t !== null) {
+      for (const [site, m] of t) {
+        for (const [start, run] of m) {
+          lines.push("{" + site + " " + start + "}:" + run.elems.map((e) => " " + e.start + "[" + e.from + "," + e.examined + ")").join(""));
+        }
+      }
+    }
+    lines.sort();
+    return lines.join("; ");
+  };
   const parse = () => {
     const r = { units: 0 };
     const res = document!.parse({ computeReport: r });
     const s = document!.stats();
-    out.push(r.units + " " + (res.error === null) + " " + s.evaluated + " " + s.reused);
+    out.push(r.units + " " + (res.error === null) + " " + s.evaluated + " " + s.reused + " runs[" + runRanges() + "]");
   };
   parse();
   for (const [start, end, text] of EDITS as [number, number, string][]) {
@@ -101,8 +117,8 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 }
 
 // tsDocumentParsesAgree holds a TypeScript Document of grammar over text and edits to the engine's
-// Document: each parse counts the same compute units, succeeds or fails alike, and evaluates and reuses
-// as many results.
+// Document: each parse counts the same compute units, succeeds or fails alike, evaluates and reuses as
+// many results, and records the same runs, whose elements examined the same input.
 func tsDocumentParsesAgree(t *testing.T, node, grammar, text string, edits []contextEdit) {
 	t.Helper()
 	g, err := parseTest(grammar)
@@ -127,7 +143,7 @@ func tsDocumentParsesAgree(t *testing.T, node, grammar, text string, edits []con
 		o.ComputeReport = &units
 		_, err := d.ParseWith(o)
 		s := d.Stats()
-		want = append(want, fmt.Sprintf("%d %v %d %d", units, err == nil, s.Evaluated, s.Reused))
+		want = append(want, fmt.Sprintf("%d %v %d %d runs[%s]", units, err == nil, s.Evaluated, s.Reused, d.RunRanges()))
 	}
 	quotedText, err := json.Marshal(text)
 	if err != nil {
