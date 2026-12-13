@@ -2751,6 +2751,11 @@ interface ValBuf {
   lo: number;
 }
 
+// CANONICAL_PAIR_CAP is the cap on the pairs of composites that a comparison of two results of
+// growth steps visits (spec/runtime/parsing.md, Evaluations of Rules; the Go runtime's
+// canonicalPairCap): a comparison that would visit one more finds the results different.
+const CANONICAL_PAIR_CAP = 64;
+
 // RUN_HOT_SPAN is the length of input that a walk of a run site may walk again, below the furthest
 // position that the walks of the site passed, before the site turns hot (the Go runtime's
 // RunHotSpan).
@@ -6465,7 +6470,7 @@ export class Parser {
     const ck = g.rule + "," + g.min + "," + e.end;
     const c = t.canon.get(ck);
     if (c !== undefined) {
-      const budget = { n: 64 };
+      const budget = { n: CANONICAL_PAIR_CAP };
       if ((!this.rangeKept() || c.e.examined === e.examined && c.e.from === e.from) && c.e.errs === null && this.nodesEqual(c.e.node ?? null, e.node ?? null, budget)) {
         return c;
       }
