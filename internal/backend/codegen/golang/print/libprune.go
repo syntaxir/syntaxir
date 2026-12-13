@@ -738,13 +738,14 @@ func typeSurface(src []byte, off func(token.Pos) int, s *goast.TypeSpec) string 
 
 // implicitMethods are the names of the methods that code outside the library can call through an
 // interface without naming them in the library or the parser: those of the interfaces of the
-// standard library that the library's types satisfy, and those of the interfaces of package core
-// (TestImplicitMethodsCoverCore).
+// standard library that the library's types satisfy, and those of the interfaces and type constraints
+// of package core and value/impl (TestImplicitMethodsCoverCore).
 var implicitMethods = map[string]bool{
 	"Error": true, "String": true, "GoString": true, "Format": true, "Unwrap": true, "Is": true, "As": true,
 	"MarshalJSON": true, "UnmarshalJSON": true, "MarshalText": true, "UnmarshalText": true,
 	"Len": true, "Less": true, "Swap": true, "Push": true, "Pop": true, "Read": true, "Write": true, "Close": true,
 	"LineCol": true, "Text": true, "Failure": true, "Recovered": true, "NewSide": true,
+	"Summarize": true, "Shifted": true,
 }
 
 func recvName(e goast.Expr) string {
