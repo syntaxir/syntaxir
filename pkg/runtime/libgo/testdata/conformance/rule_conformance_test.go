@@ -229,7 +229,7 @@ func ruleSuites() []conform.Suite {
 // ruleConformanceFailures runs the handwritten cases of the rules and seeds randomized cases of n calls
 // on s, and returns the failures and the number of cases that ran.
 func ruleConformanceFailures(s conform.Suite, seeds, n int) (fails []error, ran int) {
-	run := func(c conform.Case) {
+	run := func(c conform.Case) bool {
 		skipped, err := conform.Run(s, c)
 		if !skipped {
 			ran++
@@ -237,13 +237,18 @@ func ruleConformanceFailures(s conform.Suite, seeds, n int) (fails []error, ran 
 		if err != nil {
 			fails = append(fails, err)
 		}
+		return !skipped
 	}
 	for _, c := range conform.RuleCases() {
 		run(c)
 	}
-	for seed := range seeds {
+	// Seeds are drawn until seeds randomized cases ran, since a suite skips the cases it does not
+	// support, such as the Document cases of a suite without Documents (Suite.NoDocument).
+	for seed, random := 0, 0; random < seeds && seed < 4*seeds; seed++ {
 		rng := rand.New(rand.NewPCG(uint64(seed), 68))
-		run(conform.RandomRule(fmt.Sprint("random_", seed), rng, s.Ops, n, seed%3 == 2))
+		if run(conform.RandomRule(fmt.Sprint("random_", seed), rng, s.Ops, n, seed%3 == 2)) {
+			random++
+		}
 	}
 	return fails, ran
 }

@@ -38,6 +38,10 @@ var ExpOps = []string{
 // RecordOps are the operations of the expectation record alone, which randomized cases draw from.
 var RecordOps = ExpOps[:20]
 
+// ExpOpsWithoutEdits are ExpOps without the edits of the Document memo, for a memo that no Document
+// edits: the cases that move an entry by an edit do not run on it.
+var ExpOpsWithoutEdits = ExpOps[:len(ExpOps)-2]
+
 // ExpModule returns the declarations of Module with ExpOp and PlaceholderOp.
 func ExpModule() *code.Module {
 	m := Module()
@@ -221,6 +225,15 @@ func ExpCases() []Case {
 		b.Assert(code.And(code.Eq(code.C("memo.far", e), code.Int(9)), code.Eq(code.C("memo.expected", e), code.L("kept"))), "an entry keeps its expectations")
 		b.Do("memo.setExpected", e, code.Int(8), code.C("exp.empty"))
 		b.Assert(code.And(code.Eq(code.C("memo.far", e), code.Int(8)), code.Eq(code.C("memo.expected", e), code.C("exp.empty"))), "a later record replaces them")
+	})
+
+	add("exp_memo_entry_moved", ref.Config{}, func(b *code.Builder) {
+		k := []code.Expr{code.Int(0), code.Int(5), code.Int(0), code.C(ValuesOp, code.Int(0))}
+		b.Let("m", code.C("exp.isolate", code.Int(5)))
+		b.Do("exp.add", id(1))
+		b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
+		b.Let("kept", code.C("exp.copy", code.L("s")))
+		e := b.Let("e", code.C("memo.store", append(append([]code.Expr{}, k...), code.BoolC(true), code.Int(7), code.BoolC(false), noValue, noErrs, noDocOnly)...))
 		b.Do("memo.setExpected", e, code.Int(9), code.L("kept"))
 		// An edit before the entry moves it, and the far position of its expectations with it.
 		b.Do("memo.examine", e, code.BoolC(false), code.Int(10))
