@@ -89,6 +89,7 @@ method (*Chunked[N]) All() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) AppendTo(dst []*N, shift Shifter[N]) []*N
 method (*Chunked[N]) Backward() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) Cursor() ElemCursor[N]
+method (*Chunked[N]) Each(yield func(int, Ref[N]) bool) bool
 method (*Chunked[N]) Elem(i int) (*N, int32)
 method (*Chunked[N]) Len() int
 method (*Chunked[N]) Shifted(d int32) *Chunked[N]
@@ -105,6 +106,7 @@ method (*Data[N]) Backward() iter.Seq2[int, Ref[N]]
 method (*Data[N]) Box() any
 method (*Data[N]) Chunked() *Chunked[N]
 method (*Data[N]) Cursor() ElemCursor[N]
+method (*Data[N]) Each(yield func(int, Ref[N]) bool) bool
 method (*Data[N]) Elem(i int) (*N, int32)
 method (*Data[N]) FieldAt(i int) NodeField
 method (*Data[N]) FieldIndex(name string) int
@@ -142,6 +144,7 @@ method (*Data[N]) Text() string
 method (*Data[N]) chunkedAll() iter.Seq2[int, Ref[N]]
 method (*Data[N]) chunkedAppend(dst []*N, shift Shifter[N]) []*N
 method (*Data[N]) chunkedBackward() iter.Seq2[int, Ref[N]]
+method (*Data[N]) chunkedEach(yield func(int, Ref[N]) bool) bool
 method (*Data[N]) chunkedElem(i int) (*N, int32)
 method (*Data[N]) chunkedSet(i int, x *N, shift Shifter[N])
 method (*Data[N]) emptyPayload() bool
