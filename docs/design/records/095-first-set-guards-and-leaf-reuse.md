@@ -1,6 +1,6 @@
 # 095. First-Set Guards and Leaf Reuse
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -439,9 +439,9 @@ the plain parse counts the later walks of the hot site at about its threshold an
 would count about 41 units each and make none. A slot whose validity followed the state of the sites would
 duplicate the scan mechanism, which already makes such leaves cheap; the first-set table excludes the same sites.
 So `ws` of most grammars, a scan site, is no leaf. Before leaf reuse is built (step 3), the deterministic counters
-measure what remains: the evaluations of leaf rules without sites that a slot would answer, on the corpus. If they
-show no measurable benefit, whether leaf reuse is dropped is the owner's decision, which the leader brings
-with the measurement.
+measure what remains: the evaluations of leaf rules without sites that a slot would answer, on the corpus. Leaf
+reuse is built only if they show a real benefit; otherwise it is dropped, and the first-set guards stand alone
+(Decisions).
 
 A parse with the setting `leaf-reuse` keeps one **slot** per leaf rule: the position, success and end of the rule's
 last evaluation, its value, the compute units it counted, the storage it counted toward `Memory`, the farthest
@@ -715,6 +715,18 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   Rule), across a check point, without the units, and without the storage; a leaf with a scan site; a walk of a
   summary only with limit controls, killed by the outcome of the nesting limit without them (a memoized call on
   the way that a later call at the position finds answered, and so does not nest).
+
+## Decisions
+
+The owner approved the proposal as written:
+
+1. **First-set guards and line guards.** The guards of alternatives (`first-sets`) and the guards of the lines of
+   Operators Rules, record 087's mechanism C (`operator-dispatch`), are built with the two settings, on by default
+   once every backend agrees with the plain evaluation.
+2. **Leaf reuse on evidence.** Leaf reuse is kept only if the corpus measurement of the evaluations that a slot
+   would answer, leaving out the leaves with scan sites, run sites or skip-run sites, shows a real benefit.
+   Otherwise leaf reuse alone is dropped, as the owner approved for that outcome, and the rest of the record
+   stands.
 
 ## Limitations and Open Questions
 
