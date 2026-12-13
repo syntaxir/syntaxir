@@ -21,12 +21,12 @@ units is that bookkeeping, not the events. This record makes two proposals.
    but whether `Hotspot` may vary is an open question.
 2. **A grammar-derived default `Compute`.** This part evaluates replacing `max(2^20, 1024 * n)` with
    `max(2^20, 2 * c_G * n)` for grammars of the class Linear, where `c_G` is the per-unit constant of the derived
-   budget of [record 079](079-derived-compute-budget.md). The constant is computable today. On the corpus, the
-   proposal would loosen the default for JSON by 1.24 times, tighten it for the calculator by 3.2 times, and leave
-   it equal for the left-recursive calculator. Where the derived bound is sound and fits under the default, no parse
-   of a Linear grammar reaches the default, so a derived default for those grammars cannot cut what a hostile input
-   costs. Record 079's budget under-charges actions that copy text: a measured parse costs 34 times its budget,
-   and the budget is being corrected. Hostile inputs are expensive in grammars outside Linear, and the proposal
+   budget of [record 079](079-derived-compute-budget.md). The constant is computable today. With the budget corrected
+   to charge actions by what they build and memoized rules three evaluations, the proposal would loosen the default
+   for JSON by 3.4 times and for the left-recursive calculator by 1.7 times, and tighten it for the calculator by 2.1
+   times. JSON's bound no longer fits under today's default. Where the derived bound is sound and fits under the
+   default, no parse of a Linear grammar reaches the default, so a derived default for those grammars cannot cut
+   what a hostile input costs. Hostile inputs are expensive in grammars outside Linear, and the proposal
    leaves those grammars at 1024. This changes a normative default, so the owner decides. The record presents
    options and recommends keeping the default formula while adding the derived bound as a floor, so that grammars
    whose single evaluation costs more than the default are not falsely rejected. Not counting at all on the default
@@ -389,26 +389,29 @@ below the true bound rejects valid inputs.
 
 | Grammar | Class | `c_G` (budget per unit) | `2 * c_G` | Against today's 1024 |
 |:--|:--|--:|--:|--:|
-| JSON (`testdata/grammars/json`) | Linear | 634 (`k` = 636) | 1268 | looser by 1.24× |
+| JSON (`testdata/grammars/json`) | Linear | 1740 (`k` = 1742) | 3480 | looser by 3.40× |
 | CSV (`testdata/grammars/csv`) | Polynomial, n³ | none | — | stays |
 | XML (`testdata/grammars/xml`) | Unknown, witnessed n² | none | — | stays |
-| Calculator (`examples/calculator/calc.sxir`) | Linear | 162 (`k` = 164) | 324 | tighter by 3.2× |
-| Left-recursive calculator (`examples/calculator/calc_lr.sxir`) | Linear | 512 (`k` = 514) | 1024 | equal |
+| Calculator (`examples/calculator/calc.sxir`) | Linear | 240 (`k` = 242) | 480 | tighter by 2.13× |
+| Left-recursive calculator (`examples/calculator/calc_lr.sxir`) | Linear | 858 (`k` = 860) | 1716 | looser by 1.68× |
 
-The figures are the output of `sxir lint -classify -g <grammar>` at the base of this record (`8c25111a5`).
+The figures are the output of `sxir lint -classify -g <grammar>` with the corrected budget
+([Soundness](#soundness-of-the-derived-bound)), whose derivation is still under review and may move. Before the
+correction they were 634, 162 and 512.
 
-Measured soundness, from record 079: the largest measured units are 0.019 of the bound for JSON. The derived bound is
-loose, at 17 to 53 times the largest count, because it adds every part of every rule and takes `2K` evaluations for
-each.
+Measured soundness, from record 079: the largest measured units were 0.019 of the uncorrected bound for JSON, so
+about 0.007 of the corrected one (inferred from the ratio of the constants). The derived bound is loose because it
+adds every part of every rule and counts every evaluation that the lemmas allow. A normal JSON parse counts about
+2.4 units per byte.
 
 ### Soundness of the derived bound
 
-Record 079's budget is too small for grammars whose actions copy text. Such a grammar is rightly Linear: the copies
-cost in proportion to the captures they copy. But record 079's table charges an action 1 unit, while the unit table
+Record 079's budget, before its correction, was too small for grammars whose actions copy text. Such a grammar is rightly Linear: the copies
+cost in proportion to the captures they copy. But record 079's table charged an action 1 unit, while the unit table
 charges every element and byte that the action builds. The defect is that charge in the budget, not the class.
 
 Take a grammar whose start rule is `main = a:[a-z]* $$` with an action that joins 40 copies of `text($a)` by `+`,
-grouped to the left. The classifier rates it Linear with a budget of `24 * n + 26`. Each `+` builds a string of `k * n`
+grouped to the left. The uncorrected classifier rates it Linear with a budget of `24 * n + 26`. Each `+` builds a string of `k * n`
 bytes, for k from 2 to 40, so a parse of `n` letters counts about `819 * n` units in its action.
 
 Measured with `sxir parse -max-compute` on an input of 1,000 letters: the least limit that completes the parse is
@@ -417,12 +420,13 @@ Measured with `sxir parse -max-compute` on an input of 1,000 letters: the least 
 per letter is below 1024. With about 45 copies or more, the cost per letter passes 1024, and today's default would
 reject long valid inputs of this Linear grammar.
 
-The fix is in the budget. Record 079's table charges an action by the size of what it builds, as a multiple of the
-spans of the captures it reads. The classifier is being corrected that way, and the values in
-[Values on the corpus](#values-on-the-corpus) are updated from it before this record is accepted. Until then, the
-arguments below that assume a sound budget hold only for grammars whose actions build values of bounded size.
-Option C stays safe without it, because a floor never rejects more inputs than today. Options B and E depend on the
-corrected budget.
+The fix is in the budget, and it has two parts. An action is charged by the size of what it builds, as list or tuple
+elements and string bytes, a multiple of the spans of the captures it reads. A memoized or start rule counts the
+three evaluations per variant and binding level of Lemma 3, where the table counted two. With both, the classifier
+gives the copy grammar a budget of `4947 * n + 4949`, about 6 times the measured cost on 1,000 letters, and the
+corpus values in [Values on the corpus](#values-on-the-corpus) are the corrected ones. The correction is not yet
+reviewed, so these values may still move, and soundness remains to be confirmed by the proof. Option C stays safe
+without it, because a floor never rejects more inputs than today. Options B and E depend on the bound being sound.
 
 ### What a derived default can and cannot do
 
@@ -431,27 +435,31 @@ corrected budget.
   - The bound fits for every `n` exactly when `1024 * c_G + k_G ≤ 2^20`. The worst case is `n` = 1024, where the
     two parts of the default meet. Above it, the condition implies `c_G * n + k_G ≤ 1024 * n`. The condition
     `c_G ≤ 1024` alone is not enough, because `k_G` counts too.
-  - JSON gives 649,852 and the left-recursive calculator 524,802, both within 2^20 = 1,048,576.
-  - Lowering the default toward `2 * c_G * n` therefore stops no input that today's default lets through, and
-    raising it changes nothing. The derived default only matters where `c_G > 1024`, like the
-  grammar with 280 variables in record 079 that needs 6.57 million units on one character. There it raises the
-  default, and prevents a false rejection. Where the condition fails, today's default can reject a valid input.
+  - The calculator gives 245,002 and the left-recursive calculator 879,452, both within 2^20 = 1,048,576. JSON
+    gives 1,783,502 and does not fit: its bound passes today's default from `n` = 602 on.
+  - For grammars that fit, lowering the default toward `2 * c_G * n` stops no input that today's default lets
+    through, and raising it changes nothing. The derived default matters where the condition fails: JSON, and the
+    grammar with 280 variables in record 079 that needs 6.57 million units on one character. There it raises the
+    default to the bound. Where the condition fails, today's default is not shown to admit every valid input, and
+    a valid input whose cost passes it is rejected. For JSON that is a gap in the proof, not an observed rejection:
+    normal parses count about 2.4 units per byte, far below 1024.
 - **When the bounds of the Linear grammars fit under the default (the condition above), the cost of hostile inputs,
   40 to 430 times a normal parse before the limit stops them, comes from grammars outside Linear.** A Linear grammar
-  whose bound does not fit can also reach the default. Among the five corpus grammars, those are CSV (polynomial) and XML (unknown). The proposal
-  keeps 1024 for them. No constant of the grammar bounds their cost ([Classification](../../../spec/runtime/parsing.md#classification)),
+  whose bound does not fit, like JSON, is not shown to stay below the default, but its cost is still bounded by the
+  grammar. The grammars whose cost no constant bounds are, among the five corpus grammars, CSV (polynomial) and XML
+  (unknown). The proposal keeps 1024 for them. No constant of the grammar bounds their cost ([Classification](../../../spec/runtime/parsing.md#classification)),
   so a tighter default for them is a choice of headroom over measured normal costs, not a derivation.
 - **A tighter derivation would not change this.** A version of record 079's bound within 2 times the measured worst
   case would still sit above every parse of the grammar, by construction.
 
 ### Options for `Compute`
 
-- **A. Keep `max(2^20, 1024 * n)`.** It falsely rejects valid inputs of every grammar whose bound does not fit under
+- **A. Keep `max(2^20, 1024 * n)`.** It can falsely reject valid inputs of every grammar whose bound does not fit under
   it (the condition above). Examples are record 079's grammar with 280 variables, whose single evaluation exceeds
   2^20, and grammars whose actions copy text at more than 1024 units per position unit
   ([Soundness](#soundness-of-the-derived-bound)). Otherwise it never stops a valid parse of a Linear grammar.
 - **B. `max(2^20, 2 * c_G * n)` for Linear, 1024 otherwise (the proposal).**
-  - It loosens JSON and changes nothing for hostile inputs.
+  - It loosens JSON and the left-recursive calculator, and changes nothing for hostile inputs.
   - It applies an unconfirmed constant.
   - It also needs `k`: on short inputs, a grammar with a large `k` is rejected by `max(2^20, …)` without it.
 - **C. `max(2^20, 1024 * n, c_G * n + k_G)` for Linear, today's formula otherwise (recommended).**
@@ -476,7 +484,9 @@ corrected budget.
 - **E. No counting on the default path of a confirmed Linear grammar.** Record 092 keeps the counter "until the
   default compute limit is discharged statically".
   - When the bound is confirmed and fits under the default (the condition above), a parse that the bound covers
-    cannot reach the default. Such a parse, with the default `Compute`, no report and no context, needs no counter,
+    cannot reach the default. Under option C the default is never below the bound, so the condition holds for every
+    Linear start rule. Under A or D it holds only where `1024 * c_G + k_G ≤ 2^20`, which on the corpus excludes
+    JSON. Such a parse, with the default `Compute`, no report and no context, needs no counter,
     no checks and no folds: it runs the code of a parser without limit controls.
   - **Scope.** E is decided per start rule, since the class, the budget and the fit condition belong to a start
     rule. A grammar can have E for one start rule and not for another. The bound is of the parse of a whole input
@@ -500,7 +510,8 @@ corrected budget.
     8% even in record 092's hand-lowered parser, while block units leave the counter and the checks.
   - It needs the proof to confirm the bound, and a bound that is actually sound
     ([Soundness of the derived bound](#soundness-of-the-derived-bound)). It needs two lowerings of each function, or
-    the selection of record 092, which prints them. It serves only Linear grammars, three of the five on the corpus.
+    the selection of record 092, which prints them. It serves only Linear grammars: three of the five on the corpus with C, and two
+    (the calculators) with A or D.
   - It does not replace block units, which serve the other parses and the other classes. It can be combined with A,
     C or D.
 
@@ -611,11 +622,12 @@ All figures below are **inferred, not measured**.
 - **Fast tier.** No change to record 092's target, because it already planned block units. The gain is one
   implementation instead of two.
 - **TypeScript.** The same structure as Go, so a similar share is expected, unverified.
-- **Default limit, option C.** No change on the corpus. The three Linear grammars have `c_G` of at most 634, below
-  1024, and `k_G` below 2^20, and CSV and XML have no budget. It accepts only inputs that today's default falsely
-  rejects, in grammars whose bound passes 1024 per unit or 2^20 in all.
-- **Default limit, option B.** JSON's default would rise by 1.24 times, the calculator's would fall by 3.2 times, and
-  the left-recursive calculator's would not change. No input of these Linear grammars reaches either default if the
+- **Default limit, option C.** On the corpus only JSON changes. Its default rises to `1740 * n + 1742` from `n` = 602
+  on, up to 1.70 times today's for long inputs. The calculators fit (`c_G` of 240 and 858, `k_G` below 2^20) and
+  keep today's default, and CSV and XML have no budget. It accepts only inputs that today's default would reject
+  within the bound, in grammars whose bound passes 1024 per unit or 2^20 in all.
+- **Default limit, option B.** JSON's default would rise by 3.40 times and the left-recursive calculator's by 1.68
+  times, and the calculator's would fall by 2.13 times. No input of these Linear grammars reaches either default if the
   bound is sound. The hostile exposure of CSV and XML would not change.
 
 ## Implementation Sequence
@@ -635,9 +647,9 @@ All figures below are **inferred, not measured**.
 - The share of today's limit-control cost that each part removes is not measured. The window of step 6 measures it.
 - How TypeScript positions relate to position units under `CodePoints` needs to be checked against its printer
   before step 4.
-- The constant `c_G` is unconfirmed by the proof, and record 079's budget under-charges actions that copy text
-  ([Soundness](#soundness-of-the-derived-bound)). The corrected values replace the table before acceptance. Option C
-  does not depend on them for soundness. Options B and E do.
+- The constant `c_G` is unconfirmed by the proof, and the correction of record 079's budget that the table uses is
+  under review, so the values may move ([Soundness](#soundness-of-the-derived-bound)). Option C does not depend on
+  them for soundness. Options B and E do.
 - **`Hotspot` within the overshoot.** The specification does not say whether `Hotspot` of a `LimitCompute` error is
   the same on every backend and setting, or may vary with where in the overshoot the parse stops. This record assumes
   it may vary, like `Used`. If it must be identical, the profile must be ranked at the event where the counter first
