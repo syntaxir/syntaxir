@@ -38,12 +38,23 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // its text, and generated code matches a literal with U+FFFD, which also matches an invalid byte of
 // the input, with MatchLiteralReplacement and its forms, and says so in TerminalText.Replacement
 // for a literal of a terminal program; the library of an earlier version decided it from the
-// characters of the literal on every failure. The library declares only the current version.
-// Version 53 separates
-// the stored node, valueimpl.Node, which generated rule functions and the library build and hold by
-// pointer, from value.Node, the handle that programs read: the entry points of a generated parser
-// return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the
-// library implements no version before 53.
+// characters of the literal on every failure.
+// Version 70 lets a
+// generated parser run each Operators Rule through functions of its own, printed from the library's
+// Operators Rule compositions with the rule's table folded in, so the library exports the names that
+// those functions use: the activation records OperatorsRuleAttempt and OperatorsRuleCarry (and their
+// typed forms) with their fields, the Operators Rule registers of Parser and TParser (CutFailed,
+// NudBound, AfterEmpty, Carry or TCarry, Saved), the counts Mark.Recovered and Mark.Missing, and
+// the methods LineResult, OperatorsRuleBuild, TakeCarry, KeepCarry, BacktrackCarry, RecSince, RecAdd,
+// Inserting, NewestMissing, SetMissingActivation, ReplayMissing and MissingSince. They were the
+// library's own before, under unexported names, so the library implements no version before 70.
+// Version 70 also adds the field Parser.UntrackedInPlace, which a generated parser reads where a
+// literal that it compares in place misses: in a parse that reads its whole input in place
+// untracked, it records the literal's expectation itself instead of calling the library's match.
+// Version 53 separates the stored node, valueimpl.Node, which generated rule functions and the
+// library build and hold by pointer, from value.Node, the handle that programs read: the entry
+// points of a generated parser return value.Node, made by value.NodeOf, and the library's signatures
+// name *valueimpl.Node. The library declares only the current version.
 // Version 53 also gives values relative positions (record 082): a slot may hold a shift object, a
 // stored node of valueimpl.ShiftKind that stands for its target with every range increased by a
 // distance, and the entries of a chunked list carry the distance of each element, so the

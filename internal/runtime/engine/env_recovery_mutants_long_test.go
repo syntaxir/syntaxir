@@ -81,16 +81,16 @@ func TestRecoveryMutantsFail(t *testing.T) {
 		})
 		runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 			{"a growth step keeps the errors of the step before",
-				[]printedEdit{{"\t\t\t\tp.growAdopt(&g, v, p.recSince(rec))\n\t\t\t\tp.Recovered = p.Recovered[:rec]\n", "\t\t\t\tp.growAdopt(&g, v, p.recSince(rec))\n"}},
+				[]printedEdit{{"\t\t\t\tp.growAdopt(&g, v, p.RecSince(rec))\n\t\t\t\tp.Recovered = p.Recovered[:rec]\n", "\t\t\t\tp.growAdopt(&g, v, p.RecSince(rec))\n"}},
 				"^TestMissingTokensLeftRecursion$", core},
 			// The growth in a context drops the errors of each step after growKeepStep took them as a parameter.
 			{"a growth that grew keeps the errors of the step before",
-				[]printedEdit{{"\t\t\t\ts := p.growKeepStep(&g, v, ok, p.recSince(rec))\n\t\t\t\tp.Recovered = p.Recovered[:rec]\n", "\t\t\t\ts := p.growKeepStep(&g, v, ok, p.recSince(rec))\n"}},
+				[]printedEdit{{"\t\t\t\ts := p.growKeepStep(&g, v, ok, p.RecSince(rec))\n\t\t\t\tp.Recovered = p.Recovered[:rec]\n", "\t\t\t\ts := p.growKeepStep(&g, v, ok, p.RecSince(rec))\n"}},
 				"^TestLeftRecursionDependencyMemoUnexamined$", core},
 		})
 		runPrintedMutants(t, "internal/runtime/state/runtime.go", []printedMutant{
 			{"a growth step of the VM keeps the errors of the step before",
-				[]printedEdit{{"\t\tp.growAdopt(g, v, p.recSince(g.Rec))\n\t\tp.Recovered = p.Recovered[:g.Rec]\n", "\t\tp.growAdopt(g, v, p.recSince(g.Rec))\n"}},
+				[]printedEdit{{"\t\tp.growAdopt(g, v, p.RecSince(g.Rec))\n\t\tp.Recovered = p.Recovered[:g.Rec]\n", "\t\tp.growAdopt(g, v, p.RecSince(g.Rec))\n"}},
 				"^TestBudgetDiagnosticRecoveredLists$", []string{"syntaxir.dev/sxir/internal/runtime/vm"}},
 			{"a growth step of the VM in a context keeps the errors of the step before",
 				[]printedEdit{{"\ts := p.growKeepStep(g, v, ok, errs)\n\tp.Recovered = p.Recovered[:g.Rec]\n", "\ts := p.growKeepStep(g, v, ok, errs)\n"}},
@@ -98,7 +98,7 @@ func TestRecoveryMutantsFail(t *testing.T) {
 		})
 		runPrintedMutants(t, "internal/runtime/state/missing_token.go", []printedMutant{
 			{"a replay records the errors of the insertions it repeats",
-				[]printedEdit{{"\tif duplicate == nil {\n\t\tp.recAdd(errs)", "\tif true {\n\t\tp.recAdd(errs)"}},
+				[]printedEdit{{"\tif duplicate == nil {\n\t\tp.RecAdd(errs)", "\tif true {\n\t\tp.RecAdd(errs)"}},
 				"^TestMissingTokensLedgerSeedBudget$", core},
 		})
 	})

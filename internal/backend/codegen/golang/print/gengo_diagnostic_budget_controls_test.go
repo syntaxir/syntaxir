@@ -103,7 +103,7 @@ func TestDiagnosticSortingAndSnapshots(t *testing.T){
  if err:=catchFatal(t,func(){p.MergeExpected(0,ids);p.MergeExpected(0,ids)});err!=nil || p.Units!=0{t.Fatal("merged expectations counted",err,p.Units)}
  p=diagnosticParser(1)
  for range 320{p.PushRecovered(&SyntaxError{})}
- if err:=catchFatal(t,func(){p.X_recSince(0)});err!=nil || p.Units!=0{t.Fatal("recovered error lists counted",err,p.Units)}
+ if err:=catchFatal(t,func(){p.RecSince(0)});err!=nil || p.Units!=0{t.Fatal("recovered error lists counted",err,p.Units)}
 }
 func TestRecoveredPublicDiagnostics(t *testing.T){
  for _,unit:=range []PositionUnit{Bytes,CodePoints}{

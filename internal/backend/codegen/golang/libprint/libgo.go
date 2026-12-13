@@ -266,8 +266,8 @@ func goTarget(s goSpec) *print.Target {
 		exec.ExpID: "ExpID", exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.EditLog: "[]documentEdit",
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
 		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
-		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "operatorsRuleAttempt",
-		exec.Carry: "operatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
+		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
+		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
 	}
@@ -280,9 +280,9 @@ func goTarget(s goSpec) *print.Target {
 	}
 	libGoActionNames(names)
 	valueField, alloc, sides := "node", "p.memo.alloc()", "&p.memo.sides"
-	attemptType := "operatorsRuleAttempt"
+	attemptType := "OperatorsRuleAttempt"
 	// carry and carryType are the field of the carry of an Operators Rule activation and its type.
-	carry, carryType := "carry", "operatorsRuleCarry"
+	carry, carryType := "Carry", "OperatorsRuleCarry"
 	// created is the field of the nodes that action expressions and actions create.
 	created := "created"
 	rule := func(r string) string { return r }
@@ -293,7 +293,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "*tmemoEntry", "*TRunState"
 		handles[exec.Body] = "func(*TParser) (any, bool)"
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
-		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "toperatorsRuleAttempt", "toperatorsRuleCarry"
+		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "TOperatorsRuleAttempt", "TOperatorsRuleCarry"
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
@@ -304,8 +304,8 @@ func goTarget(s goSpec) *print.Target {
 		}
 		libGoActionNames(names)
 		valueField, alloc, sides = "val", "p.memoSlab.one()", "&p.memoSides"
-		attemptType, created = "toperatorsRuleAttempt", "Created"
-		carry, carryType = "tcarry", "toperatorsRuleCarry"
+		attemptType, created = "TOperatorsRuleAttempt", "Created"
+		carry, carryType = "TCarry", "TOperatorsRuleCarry"
 		rule = func(r string) string { return r + ".Rule" }
 		step = func(v string) string { return "nil, " + v }
 	}
@@ -337,7 +337,7 @@ func goTarget(s goSpec) *print.Target {
 		case "frame.markPos":
 			return a[0] + ".Pos"
 		case "frame.markRec":
-			return a[0] + ".recovered"
+			return a[0] + ".Recovered"
 		case "frame.markEnv":
 			return a[0] + ".env"
 		case "frame.markTrail":
@@ -366,9 +366,9 @@ func goTarget(s goSpec) *print.Target {
 			}
 			return ""
 		case "frame.save":
-			return fmt.Sprintf("p.saved = append(p.saved[:0], %s.Vals...)", a[0])
+			return fmt.Sprintf("p.Saved = append(p.Saved[:0], %s.Vals...)", a[0])
 		case "frame.restore":
-			return fmt.Sprintf("copy(%s.Vals, p.saved)", a[0])
+			return fmt.Sprintf("copy(%s.Vals, p.Saved)", a[0])
 		case "env.restore":
 			return "p.Env = " + a[0]
 		case "env.bind":
@@ -423,36 +423,37 @@ func goTarget(s goSpec) *print.Target {
 		case "opr.match":
 			return a[0] + ".M(p)"
 		case "opr.lineValue":
-			return fmt.Sprintf("p.lineResult(%s, %s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4])
+			return fmt.Sprintf("p.LineResult(%s, %s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4])
 		case "opr.build":
-			return fmt.Sprintf("p.operatorsRuleBuild(%s, &%s, %s, %s)", a[0], a[1], a[2], a[3])
+			return fmt.Sprintf("p.OperatorsRuleBuild(%s, &%s, %s, %s)", a[0], a[1], a[2], a[3])
 		case "opr.buildTyped":
-			return fmt.Sprintf("p.operatorsRuleBuild(%s, &%s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4])
+			return fmt.Sprintf("p.OperatorsRuleBuild(%s, &%s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4])
 		case "opr.attempt":
-			return fmt.Sprintf("%s{op: %s, frame: %s, v: %s, start: %s, end: p.Pos, env: p.Env, cut: %s, errs: %s}",
+			return fmt.Sprintf("%s{Op: %s, Frame: %s, V: %s, Start: %s, End: p.Pos, Env: p.Env, Cut: %s, Errs: %s}",
 				attemptType, a[0], a[1], a[2], a[3], a[4], a[5])
 		case "opr.found":
-			return a[0] + ".op != nil"
+			return a[0] + ".Op != nil"
 		case "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs":
-			return a[0] + "." + strings.TrimPrefix(c.Callee, "opr.")
+			f := strings.TrimPrefix(c.Callee, "opr.")
+			return a[0] + "." + strings.ToUpper(f[:1]) + f[1:]
 		case "opr.setCutFailed":
-			return "p.cutFailed = " + a[0]
+			return "p.CutFailed = " + a[0]
 		case "opr.cutFailed":
-			return "p.cutFailed"
+			return "p.CutFailed"
 		case "opr.setNudBound":
-			return "p.nudBound = " + a[0]
+			return "p.NudBound = " + a[0]
 		case "opr.nudBound":
-			return "p.nudBound"
+			return "p.NudBound"
 		case "opr.setAfterEmpty":
-			return "p.afterEmpty = " + a[0]
+			return "p.AfterEmpty = " + a[0]
 		case "opr.afterEmpty":
-			return "p.afterEmpty"
+			return "p.AfterEmpty"
 		case "opr.canTake":
 			return "p.canTakeCarry(" + a[0] + ")"
 		case "opr.take":
-			return "p.takeCarry(" + a[0] + ")"
+			return "p.TakeCarry(" + a[0] + ")"
 		case "opr.keep":
-			return fmt.Sprintf("p.keepCarry(%s, %s, %s)", a[0], a[1], a[2])
+			return fmt.Sprintf("p.KeepCarry(%s, %s, %s)", a[0], a[1], a[2])
 		case "opr.carry":
 			return "p." + carry
 		case "opr.setCarry":
@@ -460,11 +461,11 @@ func goTarget(s goSpec) *print.Target {
 		case "opr.clearCarry":
 			return "p." + carry + " = " + carryType + "{}"
 		case "opr.recordFailure":
-			return fmt.Sprintf("p.%[1]s.failOp, p.%[1]s.failMin = %[2]s, %[3]s", carry, a[0], a[1])
+			return fmt.Sprintf("p.%[1]s.FailOp, p.%[1]s.FailMin = %[2]s, %[3]s", carry, a[0], a[1])
 		case "opr.failed":
-			return fmt.Sprintf("p.%[1]s.failOp == %[2]s && p.%[1]s.failMin == %[3]s", carry, a[0], a[1])
+			return fmt.Sprintf("p.%[1]s.FailOp == %[2]s && p.%[1]s.FailMin == %[3]s", carry, a[0], a[1])
 		case "opr.backtrack":
-			return "p.backtrackCarry(" + a[0] + ")"
+			return "p.BacktrackCarry(" + a[0] + ")"
 		case "units.count":
 			if k, ok := c.Args[0].(*code.Const); ok && k.Value == uint64(1) {
 				return "p.Units++"
@@ -491,30 +492,30 @@ func goTarget(s goSpec) *print.Target {
 		// The missing-token mode (missing.go). Only a seed of a growth, a context result, holds insertions:
 		// a memo entry that a call in the mode reuses is one of a rule that cannot insert.
 		case "missing.active":
-			return "p.inserting()"
+			return "p.Inserting()"
 		case "missing.recompute":
 			return "p.insertsRule(" + rule(a[0]) + ")"
 		case "missing.mark":
 			return "p.MissingLen()"
 		case "missing.newest":
-			return "p.newestMissing()"
+			return "p.NewestMissing()"
 		case "missing.activation":
-			return "p.missingActivation()"
+			return "p.MissingActivation()"
 		case "missing.setActivation":
-			return "p.setMissingActivation(" + a[0] + ")"
+			return "p.SetMissingActivation(" + a[0] + ")"
 		case "missing.reset":
 			return "p.ResetMissing(" + a[0] + ")"
 		case "missing.replayResult":
-			return fmt.Sprintf("p.replayMissing(%s.ins, %[1]s.errs, true)", a[0])
+			return fmt.Sprintf("p.ReplayMissing(%s.ins, %[1]s.errs, true)", a[0])
 		case "frame.markMissing":
-			return a[0] + ".missing"
+			return a[0] + ".Missing"
 		case "opr.attemptMissing":
-			return fmt.Sprintf("%s{op: %s, frame: %s, v: %s, start: %s, end: p.Pos, env: p.Env, cut: %s, errs: %s, ins: p.missingSince(%s)}",
+			return fmt.Sprintf("%s{Op: %s, Frame: %s, V: %s, Start: %s, End: p.Pos, Env: p.Env, Cut: %s, Errs: %s, Ins: p.MissingSince(%s)}",
 				attemptType, a[0], a[1], a[2], a[3], a[4], a[5], a[6])
 		case "opr.replay":
 			// Outside the missing-token mode a candidate holds no insertion: its errors are recorded as
 			// rec.add records them.
-			return fmt.Sprintf("if p.inserting() {\np.replayMissing(%s.ins, %[1]s.errs, false)\n} else if !%[1]s.errs.none() {\np.recAdd(%[1]s.errs)\n}", a[0])
+			return fmt.Sprintf("if p.Inserting() {\np.ReplayMissing(%s.Ins, %[1]s.Errs, false)\n} else if !%[1]s.Errs.None() {\np.RecAdd(%[1]s.Errs)\n}", a[0])
 		case "rule.leader":
 			return a[0] + ".Leader"
 		case "rule.plain":
@@ -542,11 +543,11 @@ func goTarget(s goSpec) *print.Target {
 		case "rec.truncate":
 			return "p.Recovered = p.Recovered[:" + a[0] + "]"
 		case "rec.since":
-			return "p.recSince(" + a[0] + ")"
+			return "p.RecSince(" + a[0] + ")"
 		case "rec.add":
-			return "p.recAdd(" + a[0] + ")"
+			return "p.RecAdd(" + a[0] + ")"
 		case "rec.none":
-			return a[0] + ".none()"
+			return a[0] + ".None()"
 		case "exp.farthest":
 			return "p.farthest"
 		case "exp.recording":
@@ -752,13 +753,13 @@ func goTarget(s goSpec) *print.Target {
 	t.Negate = func(c *code.Call, a []string) (string, bool) {
 		switch c.Callee {
 		case "opr.found":
-			return a[0] + ".op == nil", true
+			return a[0] + ".Op == nil", true
 		case "opr.hasSkip":
 			return a[0] + ".OperatorsRule.Skip == nil", true
 		case "opr.infix":
 			return a[0] + `.Kind != "infix"`, true
 		case "rec.none":
-			return "!" + a[0] + ".none()", true
+			return "!" + a[0] + ".None()", true
 		case "memo.pinned":
 			return "!" + a[0] + ".pinned", true
 		}

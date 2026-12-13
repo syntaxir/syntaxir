@@ -404,6 +404,15 @@ that the used-features analysis of the plan finds, `within ts-library { speciali
 prints them into the parser's library. The library alone (`-lib only`) has no grammar: its pipeline starts at the
 library, with every feature requested, and runs `specialize` and `print-ts-lib`.
 
+A Go parser has a library of its own too: the functions of its Operators Rules. After the tables are lowered, the
+required step `go-operators` builds the library's Operators Rule compositions once for each Operators Rule of each
+table, over the rule's static table (its lines, its operators in declaration order and their constants), and requests
+them for the parser's features: Typed in a typed table, Missing when the parser has the insertion program, and Units
+when it has limit controls. `within go-library { specialize! }` makes the copies, which do not enter the memo of
+`specialize` (they are the parser's own), and `print-go` prints each rule's copies through the Go library's target,
+calling them from the rule's body. With the setting `go-static-operators` off the library has no request and every
+body calls the library's table interpreter.
+
 The Go library, the parse state of the engine and their conformance bindings are checked-in files that no grammar
 determines either; `go generate` in the library printer's package writes them through the Go library's route:
 

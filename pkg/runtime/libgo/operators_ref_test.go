@@ -19,7 +19,7 @@ import (
 func (p *Parser) refReset(m Mark) {
 	p.Pos = m.Pos
 	p.Env = m.env
-	p.Recovered = p.Recovered[:m.recovered]
+	p.Recovered = p.Recovered[:m.Recovered]
 	p.undoCaptures(m.Trail)
 	p.Trail = p.Trail[:m.Trail]
 }
@@ -35,9 +35,9 @@ func (p *Parser) refSkipTrivia(pr *OperatorsRule) {
 		p.refReset(m)
 		return
 	}
-	p.Recovered = p.Recovered[:m.recovered]
+	p.Recovered = p.Recovered[:m.Recovered]
 }
-func (p *Parser) refLongest(ops []*OperatorsRuleOp) (best operatorsRuleAttempt, cutFailed bool) {
+func (p *Parser) refLongest(ops []*OperatorsRuleOp) (best OperatorsRuleAttempt, cutFailed bool) {
 	m0 := p.Mark()
 	for _, op := range ops {
 		prevFrame, prevCut := p.Frame, p.Cut
@@ -49,9 +49,9 @@ func (p *Parser) refLongest(ops []*OperatorsRuleOp) (best operatorsRuleAttempt, 
 		if ok && p.Pos == m0.Pos && op.Kind != "infix" {
 			ok = false // an empty prefix or postfix match could be applied forever
 		}
-		if ok && (best.op == nil || p.Pos > best.end) {
-			best = operatorsRuleAttempt{op: op, frame: f, v: v, start: m0.Pos, end: p.Pos, env: p.Env, cut: cut,
-				errs: p.recSince(m0.recovered)}
+		if ok && (best.Op == nil || p.Pos > best.End) {
+			best = OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: m0.Pos, End: p.Pos, Env: p.Env, Cut: cut,
+				Errs: p.RecSince(m0.Recovered)}
 		}
 		if !ok && cut {
 			cutFailed = true
@@ -62,20 +62,20 @@ func (p *Parser) refLongest(ops []*OperatorsRuleOp) (best operatorsRuleAttempt, 
 		}
 		// reset undoes this candidate's captures; restore them. Nothing parses between saving
 		// and restoring, so one buffer per parser suffices. The copies charge nothing.
-		p.saved = append(p.saved[:0], f.Vals...)
+		p.Saved = append(p.Saved[:0], f.Vals...)
 		p.refReset(m0)
-		copy(f.Vals, p.saved)
+		copy(f.Vals, p.Saved)
 	}
 	return best, cutFailed
 }
-func (p *Parser) refApply(a *operatorsRuleAttempt) {
-	p.Pos, p.Env = a.end, a.env
-	if !a.errs.none() {
+func (p *Parser) refApply(a *OperatorsRuleAttempt) {
+	p.Pos, p.Env = a.End, a.Env
+	if !a.Errs.None() {
 		p.refApplyErrors(a)
 	}
 }
-func (p *Parser) refApplyErrors(a *operatorsRuleAttempt) {
-	p.recAdd(a.errs)
+func (p *Parser) refApplyErrors(a *OperatorsRuleAttempt) {
+	p.RecAdd(a.Errs)
 }
 func (p *Parser) refOperatorsRuleParse(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Depth++
@@ -91,10 +91,10 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 	// The right operand of an infix part that consumed no input does not apply an empty infix part
 	// at its start, which would begin the same expression again without end.
 	guard := -1
-	if p.afterEmpty {
+	if p.AfterEmpty {
 		guard = p.Pos
 	}
-	p.afterEmpty = false
+	p.AfterEmpty = false
 	lhs, bound, ok := p.refOperatorsRuleNud(r)
 	if !ok {
 		return nil, false
@@ -105,33 +105,33 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 	lastNone := -1
 	for {
 		m0 := p.Mark()
-		newest := p.newestMissing()
-		a, took := p.takeCarry(newest)
-		cutFailed := p.cutFailed
+		newest := p.NewestMissing()
+		a, took := p.TakeCarry(newest)
+		cutFailed := p.CutFailed
 		if !took {
 			p.refSkipTrivia(pr)
 			a, cutFailed = p.refLongest(pr.Led)
-			p.cutFailed = cutFailed
-			p.keepCarry(m0, a, newest)
+			p.CutFailed = cutFailed
+			p.KeepCarry(m0, a, newest)
 		}
-		if a.op == nil {
+		if a.Op == nil {
 			p.refReset(m0)
 			if cutFailed {
 				return nil, false
 			}
 			break
 		}
-		if a.op.Level <= min || a.op.Level > bound || a.op.Assoc == "none" && a.op.Level == lastNone {
+		if a.Op.Level <= min || a.Op.Level > bound || a.Op.Assoc == "none" && a.Op.Level == lastNone {
 			p.refReset(m0)
 			break
 		}
-		if m0.Pos == guard && a.end == m0.Pos {
+		if m0.Pos == guard && a.End == m0.Pos {
 			p.refReset(m0)
 			break
 		}
 		p.refApply(&a)
-		if a.op.Kind == "postfix" {
-			lhs = p.operatorsRuleBuild(r, &a, lhs, nil)
+		if a.Op.Kind == "postfix" {
+			lhs = p.OperatorsRuleBuild(r, &a, lhs, nil)
 			lastNone = -1
 			bound = math.MaxInt
 			if p.Pos == m0.Pos {
@@ -139,33 +139,33 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) 
 			}
 			continue
 		}
-		rmin := a.op.Level
-		if a.op.Assoc == "right" {
+		rmin := a.Op.Level
+		if a.Op.Assoc == "right" {
 			rmin--
 		}
-		p.afterEmpty = p.Pos == m0.Pos
-		if p.carry.failOp == a.op && p.carry.failMin == rmin {
-			if a.cut {
+		p.AfterEmpty = p.Pos == m0.Pos
+		if p.Carry.FailOp == a.Op && p.Carry.FailMin == rmin {
+			if a.Cut {
 				return nil, false
 			}
 			p.refReset(m0)
 			break
 		}
-		saved := p.carry
+		saved := p.Carry
 		rhs, ok := p.refOperatorsRuleParse(r, rmin)
 		if !ok {
-			p.carry = saved
-			p.carry.failOp, p.carry.failMin = a.op, rmin
-			if a.cut {
+			p.Carry = saved
+			p.Carry.FailOp, p.Carry.FailMin = a.Op, rmin
+			if a.Cut {
 				return nil, false
 			}
 			p.refReset(m0)
 			break
 		}
-		lhs = p.operatorsRuleBuild(r, &a, lhs, rhs)
+		lhs = p.OperatorsRuleBuild(r, &a, lhs, rhs)
 		lastNone = -1
-		if a.op.Assoc == "none" {
-			lastNone = a.op.Level
+		if a.Op.Assoc == "none" {
+			lastNone = a.Op.Level
 		}
 		// The right operand took the operators that bind tighter than rmin: the next one that does was
 		// refused by it, and cannot apply to this application as a whole.
@@ -182,17 +182,17 @@ func (p *Parser) refOperatorsRuleNud(r *Rule) (*valueimpl.Node, int, bool) {
 	pr := r.OperatorsRule
 	p.refSkipTrivia(pr)
 	m0 := p.Mark()
-	if a, cutFailed := p.refLongest(pr.Prefix); a.op != nil {
+	if a, cutFailed := p.refLongest(pr.Prefix); a.Op != nil {
 		p.refApply(&a)
-		rhs, ok := p.refOperatorsRuleParse(r, a.op.Level)
+		rhs, ok := p.refOperatorsRuleParse(r, a.Op.Level)
 		if ok {
-			return p.operatorsRuleBuild(r, &a, nil, rhs), a.op.Level, true
+			return p.OperatorsRuleBuild(r, &a, nil, rhs), a.Op.Level, true
 		}
-		if a.cut {
+		if a.Cut {
 			return nil, 0, false
 		}
 		p.refReset(m0)
-		p.backtrackCarry(m0.Pos)
+		p.BacktrackCarry(m0.Pos)
 	} else if cutFailed {
 		return nil, 0, false
 	}
@@ -204,7 +204,7 @@ func (p *Parser) refOperatorsRuleNud(r *Rule) (*valueimpl.Node, int, bool) {
 		cut := p.Cut
 		p.Frame, p.Cut = prevFrame, prevCut
 		if ok {
-			return p.lineResult(r, o, f, v, m0.Pos), math.MaxInt, true
+			return p.LineResult(r, o, f, v, m0.Pos), math.MaxInt, true
 		}
 		p.refReset(m0)
 		if cut {

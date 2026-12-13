@@ -52,6 +52,7 @@ pipeline program -> output {
                       class-runs
                       class-tables[class-tables]
                       inline-literals[inline-literals]
+                      literal-misses[literal-misses]
                       canonicalize![fold-constants,fold-branches,drop-after-exit,drop-unused-labels,splice-blocks]
                     }
                   }

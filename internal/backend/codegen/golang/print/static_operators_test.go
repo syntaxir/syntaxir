@@ -1,0 +1,378 @@
+package print_test
+
+import (
+	"fmt"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
+	"syntaxir.dev/sxir/internal/testing/childexec"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/compiletest"
+)
+
+// tableOperators generates the parser with every Operators Rule run through the library's table
+// interpreter: the setting go-static-operators off.
+var tableOperators = common.GenOptions{NoOpt: []string{gobackend.StaticOperators}}
+
+// staticEdgeCases are the grammars of the edges of the Operators Rules printed per rule
+// (go-static-operators) that the other operator cases lack: a cut in an operator line of a rule without
+// prefix operators, whose start reads the cut failure that the prefix operators clear (the static
+// form calls them even when there are none); a cut in an operand line; operands with captures and
+// without; a rule without trivia, one with trivia and one without led operators; and recovery and
+// insertion in the lines of a rule with every kind of operator.
+func staticEdgeCases() []codegentest.Case {
+	cases := []codegentest.Case{
+		{Name: "cut operator without prefix operators", Src: `rule main = e $$
+rule e = #operators {
+    operand [0-9]+
+    operand "(" e ")"
+    level { infix left "+" ^ "+" / "-" }
+    level { postfix "!" ^ "?" / "!" }
+}`, Inputs: []string{"1", "1++2", "1+2", "1-2", "1!?", "1!", "(1++2)-3", "1++", "(1+2)", "1!!?"}},
+		{Name: "cut operand", Src: `rule main = e $$
+rule e = #operators {
+    operand "[" ^ e "]"
+    operand [0-9]+
+    level { infix left "," }
+}`, Inputs: []string{"[1]", "[1", "1,[2,3]", "[", "1,", "[[1],2]"}},
+		{Name: "operands only", Src: `rule main = e ";" $$
+rule e = #operators {
+    skip [ ]*
+    operand x:[a-z]+ => text($x)
+    operand "(" y:main ")" => $y
+}`, Inputs: []string{"a;", " a ;", "(a;);", "1;", ";", "(;"}},
+		{Name: "every kind with recovery and insertion", Src: `@start
+rule main = e $$
+rule ws = [ ]*
+rule e = #operators {
+    skip ws
+    operand n:[0-9]+ => $n
+    operand "(" ws x:e ws ")" #missing => $x
+    operand "{" ws x:e ws "}" #recover(skip="}") => $x
+    level { infix right "?" ^ ws t:level(e, sum) ws ":" }
+    level sum { infix left "+" / "-" }
+    level { infix none "==" }
+    level { infix left "*" #missing }
+    level { prefix "-" / "!" }
+    level { postfix "!" / "[" ws e ws "]" }
+}`, Inputs: []string{"1", "1 + 2 * 3", "1 ? 2 : 3", "1 ? 2 + 3 : 4 ? 5 : 6", "1 == 2 == 3", "-!1!", "1[2][3]", "(1", "{1 + }", "{ 1 + 2 }", "1 2", "1 ?", "", "((1)", "{", "1 + {2 x} * 3"}},
+		// Operators of two levels that match the same text: the one declared first wins a tie, so the
+		// order of the unrolled operators shows in the values.
+		{Name: "operators of one length in declaration order", Src: `rule main = e $$
+rule e = #operators {
+    operand [0-9]
+    level low { infix left "+" }
+    level high { infix left [+*] }
+    level { prefix "-" }
+    level { prefix [-!] }
+}`, Inputs: []string{"1+2*3", "1*2+3", "1+2+3", "-1+2", "!1*-2", "-1"}},
+	}
+	alphabet := strings.Split("0123456789+-*!?:=,()[]{} ab;^", "")
+	rng := rand.New(rand.NewSource(550))
+	for i := range cases {
+		for range 30 {
+			var b strings.Builder
+			for range rng.Intn(14) {
+				b.WriteString(alphabet[rng.Intn(len(alphabet))])
+			}
+			cases[i].Inputs = append(cases[i].Inputs, b.String())
+		}
+	}
+	return cases
+}
+
+// staticCases are the cases of the comparisons of the Operators Rules printed per rule: the operator
+// cases of design record 087, the carry cases, the nullable operands, the whole-rule actions and
+// staticEdgeCases.
+func staticCases() []codegentest.Case {
+	cases := append(codegentest.OperatorCases(), codegentest.CarryCorpus()...)
+	cases = append(cases, codegentest.NullableOperandCases()...)
+	cases = append(cases, codegentest.OperatorsRuleWholeActionCases...)
+	return append(cases, staticEdgeCases()...)
+}
+
+// TestStaticOperatorsUnits compares the generated Go parsers, Node, recognizer and typed, with the
+// engine on staticCases, with the Operators Rules printed per rule and through the table interpreter:
+// results, expectations, errors and compute units; and the typed values of each form with those of
+// the other and of the engine.
+func TestStaticOperatorsUnits(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	cases := staticCases()
+	for _, v := range []struct {
+		name string
+		opts common.GenOptions
+	}{{"static", common.GenOptions{}}, {"table", tableOperators}} {
+		t.Run(v.name, func(t *testing.T) {
+			t.Parallel()
+			for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, v.opts, nil) {
+				t.Error(m)
+			}
+		})
+	}
+	t.Run("typed values", func(t *testing.T) {
+		t.Parallel()
+		codegentest.GeneratedTypesCorpus(t, goBin, cases, tableOperators)
+	})
+}
+
+// TestStaticOperatorsInsertion compares the generated Go parsers with the engine in the missing-token
+// mode on the cases with insertions, in both forms of the Operators Rules: results, errors and units,
+// and the typed values.
+func TestStaticOperatorsInsertion(t *testing.T) {
+	t.Parallel()
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	var cases []codegentest.Case
+	for _, c := range append(staticCases(), codegentest.NullableOperandInsertionCases()...) {
+		if strings.Contains(c.Src, "#missing") {
+			cases = append(cases, c)
+		}
+	}
+	if len(cases) < 3 {
+		t.Fatalf("%d cases with insertions", len(cases))
+	}
+	codegentest.EachMode(t, func(t *testing.T) {
+		for _, o := range []common.GenOptions{{}, tableOperators} {
+			for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, cases, o, 8, nil) {
+				t.Error(m)
+			}
+		}
+		for _, m := range codegentest.GeneratedTypesInsertionMismatches(t, goBin, cases, tableOperators, 8) {
+			t.Error(m)
+		}
+	})
+}
+
+// staticAgreeMain is the program of TestStaticOperatorsAgree: for each input of each case, in each
+// unit, it prints a line of the parse of each form (static, table) of the case's parser. The lines
+// hold the Node result and its units; the typed result's error and units; the result of ParseReader
+// over a reader of one byte at a time; the smallest Compute, Memory and Depth limits under which the
+// parse ends as it does without limits, and the error at the limit below; the trace of the rule calls
+// of the observed parse; the result in the missing-token mode when the grammar has insertions; and the
+// results, units and statistics of a Document's parse of the input, of an edit that deletes its first
+// unit, and of the edit that puts it back.
+const staticAgreeMain = `package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"testing/iotest"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
+	"syntaxir.dev/sxir/pkg/runtime/value"
+IMPORTS)
+
+type form struct {
+	parse    func(s string, opts ...sxirruntime.ParseOption) (value.Node, error)
+	value    func(s string, opts ...sxirruntime.ParseOption) error
+	reader   func(s string, opts ...sxirruntime.ParseOption) (value.Node, error)
+	document func(s string, opts ...sxirruntime.ParseOption) []string
+	missing  bool
+}
+
+var forms = [][2]form{
+FORMS}
+
+func result(n value.Node, err error) string {
+	b, _ := json.Marshal(map[string]any{"node": n, "err": fmt.Sprint(err)})
+	return string(b)
+}
+
+// smallest returns the smallest limit under which the parse ends as it does without limits, and the
+// error of the parse under the limit below it.
+func smallest(f form, s string, u sxirruntime.ParseOption, limits func(uint64) sxirruntime.Limits) string {
+	want := result(f.parse(s, u))
+	lo, hi := uint64(0), uint64(1)
+	for result(f.parse(s, u, sxirruntime.WithLimits(limits(hi)))) != want {
+		lo, hi = hi, hi*2
+		if hi > 1<<32 {
+			return "none"
+		}
+	}
+	for hi-lo > 1 {
+		mid := (lo + hi) / 2
+		if result(f.parse(s, u, sxirruntime.WithLimits(limits(mid)))) == want {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	_, err := f.parse(s, u, sxirruntime.WithLimits(limits(hi-1)))
+	var le *sxirruntime.LimitError
+	kind := "-"
+	if errors.As(err, &le) {
+		kind = fmt.Sprint(le.Kind)
+	}
+	return fmt.Sprintf("%d (%s)", hi, kind)
+}
+
+func line(f form, s string, bytes bool) string {
+	u := sxirruntime.WithUnit(CODEPOINTS)
+	if bytes {
+		u = sxirruntime.WithUnit(BYTES)
+	}
+	var b strings.Builder
+	var units uint64
+	n, err := f.parse(s, u, sxirruntime.WithComputeReport(&units))
+	fmt.Fprintf(&b, "parse %s units %d", result(n, err), units)
+	var vunits uint64
+	verr := f.value(s, u, sxirruntime.WithComputeReport(&vunits))
+	fmt.Fprintf(&b, " | value %v units %d", verr, vunits)
+	var runits uint64
+	rn, rerr := f.reader(s, u, sxirruntime.WithComputeReport(&runits))
+	fmt.Fprintf(&b, " | reader %s units %d", result(rn, rerr), runits)
+	fmt.Fprintf(&b, " | compute %s", smallest(f, s, u, func(l uint64) sxirruntime.Limits { return sxirruntime.Limits{Compute: l} }))
+	fmt.Fprintf(&b, " | memory %s", smallest(f, s, u, func(l uint64) sxirruntime.Limits { return sxirruntime.Limits{Memory: l} }))
+	fmt.Fprintf(&b, " | depth %s", smallest(f, s, u, func(l uint64) sxirruntime.Limits { return sxirruntime.Limits{Depth: l} }))
+	var events []instrument.TraceEvent
+	f.parse(s, u, sxirruntime.WithTrace(func(e instrument.TraceEvent) { events = append(events, e) }))
+	tr, _ := json.Marshal(events)
+	fmt.Fprintf(&b, " | trace %s", tr)
+	if f.missing {
+		var munits uint64
+		mn, merr := f.parse(s, u, sxirruntime.WithMissingTokens(8), sxirruntime.WithComputeReport(&munits))
+		fmt.Fprintf(&b, " | missing %s units %d", result(mn, merr), munits)
+	}
+	fmt.Fprintf(&b, " | document %s", strings.Join(f.document(s, u), "; "))
+	return b.String()
+}
+
+func main() {
+	var inputs [][]string
+	data, _ := os.ReadFile(os.Args[1])
+	json.Unmarshal(data, &inputs)
+	for i, in := range inputs {
+		for _, s := range in {
+			for _, bytes := range []bool{false, true} {
+				fmt.Printf("%d %q %v\n static %s\n table  %s\n", i, s, bytes, line(forms[i][0], s, bytes), line(forms[i][1], s, bytes))
+			}
+		}
+	}
+}
+`
+
+// staticAgreeForm is the source of a form of a case's parser, the package PKG, in staticAgreeMain.
+const staticAgreeForm = `{
+		parse:  PKG.Parse,
+		value:  func(s string, opts ...sxirruntime.ParseOption) error { _, err := PKG.ParseValue(s, opts...); return err },
+		reader: func(s string, opts ...sxirruntime.ParseOption) (value.Node, error) { return PKG.ParseReader(iotest.OneByteReader(strings.NewReader(s)), opts...) },
+		document: func(s string, opts ...sxirruntime.ParseOption) []string {
+			d, err := PKG.NewDocument(s, opts...)
+			if err != nil {
+				return []string{err.Error()}
+			}
+			var out []string
+			step := func() {
+				var units uint64
+				n, err := d.Parse(sxirruntime.WithComputeReport(&units))
+				st := d.Stats()
+				out = append(out, fmt.Sprintf("%s units %d evaluated %d reused %d", result(n, err), units, st.Evaluated, st.Reused))
+				_, verr := d.ParseValue()
+				out = append(out, fmt.Sprint(verr))
+			}
+			step()
+			if s != "" {
+				first := string([]rune(s)[:1])
+				end := 1
+				if d.Unit() == PKG.Bytes {
+					end = len(first)
+				}
+				d.Edit(0, end, "")
+				step()
+				d.Edit(0, 0, first)
+				step()
+			}
+			return out
+		},
+		missing: MISSING,
+	}`
+
+// TestStaticOperatorsAgree compares the parsers of staticCases generated with the Operators Rules
+// printed per rule and through the table interpreter, typed, with Documents and observability, on what
+// the comparisons with the engine leave out: reader parses, the smallest Compute, Memory and Depth
+// limits that a parse completes under and the error below them, the trace of an observed parse, the
+// missing-token mode, and a Document's parses and edits.
+func TestStaticOperatorsAgree(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	cases := staticCases()
+	if !codegentest.Long() {
+		// Every case runs in the long tier; the default tier keeps the edges and every third case.
+		var some []codegentest.Case
+		for i, c := range cases {
+			if i%3 == 0 || strings.Contains(c.Src, "#missing") || strings.Contains(c.Src, "^") {
+				some = append(some, c)
+			}
+		}
+		cases = some
+	}
+	dir := t.TempDir()
+	write := func(name, content string) {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", codegentest.GoMod("codegentest"))
+	var imports, forms strings.Builder
+	var inputs []string
+	for i, c := range cases {
+		g, err := compiletest.Parse(c.Src)
+		if err != nil {
+			t.Fatalf("%s: %v", c.Name, err)
+		}
+		missing := fmt.Sprint(strings.Contains(c.Src, "#missing"))
+		forms.WriteString("\t{")
+		for k, o := range []common.GenOptions{{}, tableOperators} {
+			pkg := fmt.Sprintf("p%d%c", i, "st"[k])
+			o.Start, o.Types, o.Document, o.Observability = "main", true, true, true
+			parser := codegentest.GeneratePackageIn(t, dir, "codegentest", pkg, g, o)
+			if static := strings.Contains(parser, "func operatorsParseOf"); static != (k == 0) {
+				t.Fatalf("%s: the parser of form %d prints the Operators Rules per rule: %v", c.Name, k, static)
+			}
+			fmt.Fprintf(&imports, "\t%s \"codegentest/%s\"\n", pkg, pkg)
+			forms.WriteString(strings.NewReplacer("PKG", pkg, "MISSING", missing).Replace(staticAgreeForm) + ", ")
+		}
+		forms.WriteString("},\n")
+		data := make([]string, len(c.Inputs))
+		for k, in := range c.Inputs {
+			data[k] = fmt.Sprintf("%q", in)
+		}
+		inputs = append(inputs, "["+strings.Join(data, ",")+"]")
+	}
+	write("main/main.go", strings.NewReplacer("IMPORTS", imports.String(), "FORMS", forms.String(),
+		"CODEPOINTS", "p0s.CodePoints", "BYTES", "p0s.Bytes").Replace(staticAgreeMain))
+	write("inputs.json", "["+strings.Join(inputs, ",")+"]")
+	cmd := childexec.Command(goBin, "run", "./main", "inputs.json")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go run: %v\n%s", err, codegentest.Clip(string(out), 4000))
+	}
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(lines)%3 != 0 || len(lines) == 0 {
+		t.Fatalf("unexpected output:\n%s", codegentest.Clip(string(out), 4000))
+	}
+	for k := 0; k < len(lines); k += 3 {
+		head, static, table := lines[k], strings.TrimPrefix(lines[k+1], " static "), strings.TrimPrefix(lines[k+2], " table  ")
+		if static != table {
+			t.Errorf("%s: the forms differ\n static %s\n table  %s", head, codegentest.Clip(static, 2000), codegentest.Clip(table, 2000))
+		}
+	}
+}

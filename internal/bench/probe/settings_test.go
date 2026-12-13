@@ -46,9 +46,11 @@ func TestSettingVariants(t *testing.T) {
 		}
 	}
 	// A variant is inactive where the profile turns off every flag that its flag needs: memory turns
-	// off both slab flags, which typed-output-bootstrap needs, and speed and size keep them.
+	// off both slab flags, which typed-output-bootstrap needs, and speed and size keep them; size turns
+	// off inline-literals, which literal-misses needs, and speed and memory keep it.
 	for _, v := range vs {
-		want := v.Profile == "memory" && v.Flag.Name == "typed-output-bootstrap"
+		want := v.Profile == "memory" && v.Flag.Name == "typed-output-bootstrap" ||
+			v.Profile == "size" && v.Flag.Name == "literal-misses"
 		if v.Inactive != want {
 			t.Errorf("%s in %s: inactive %v, want %v", v.Flag.Name, v.Profile, v.Inactive, want)
 		}

@@ -80,7 +80,7 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	chunks[0][nodeChunk-1].Vals = []*valueimpl.Node{captured}
 	slots[0][ptrChunk-1] = captured
 	p.Trail = append(p.Trail, undo{f: f, old: captured})
-	p.saved = append(p.saved, captured)
+	p.Saved = append(p.Saved, captured)
 	p.release()
 	for _, chunk := range chunks {
 		for _, f := range chunk {

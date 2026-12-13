@@ -8,23 +8,31 @@ import (
 	"syntaxir.dev/sxir/internal/testing/complexitytest"
 )
 
-// operatorsBoundMutation drops the bound of the Operators Rule loop from both parsers of the
-// embedded library, the untyped and the typed, and the carry of the activation, which keeps the
-// failure of a refused right operand too: a level then tries again every operator part that a level
-// ending at the same position refused.
+// operatorsBoundMutation drops the bound of the Operators Rule loop and the carry of the activation,
+// which keeps the failure of a refused right operand too: a level then tries again every operator part
+// that a level ending at the same position refused. It changes every loop that the parser prints per
+// rule (go-static-operators).
 var operatorsBoundMutation = [][2]string{
 	{"level <= min || level > bound ||", "level <= min || level > bound && false ||"},
-	{"level <= min || level > bound ||", "level <= min || level > bound && false ||"},
-	{"a, took := p.takeCarry(newest)", "a, took := p.takeCarry(-1)"},
-	{"a, took := p.takeCarry(newest)", "a, took := p.takeCarry(-1)"},
-	{"if p.carry.failOp == op && p.carry.failMin == rmin {", "if false {"},
-	{"if p.tcarry.failOp == op && p.tcarry.failMin == rmin {", "if false {"},
+	{"a, took := p.TakeCarry(newest)", "a, took := p.TakeCarry(-1)"},
+	{"if p.Carry.FailOp == op && p.Carry.FailMin == rmin {", "if false {"},
+}
+
+// operatorsBoundTableMutation is operatorsBoundMutation for the table form: the first replacement of
+// each text in the untyped interpreter of the embedded library, the second in the typed one, which
+// holds the typed carry.
+var operatorsBoundTableMutation = [][2]string{
+	operatorsBoundMutation[0], operatorsBoundMutation[0],
+	operatorsBoundMutation[1], operatorsBoundMutation[1],
+	operatorsBoundMutation[2],
+	{"if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {", "if false {"},
 }
 
 // TestOperatorsRefusedPartGeneratedLinear checks the cost contract of an Operators Rule that nests
-// in generated parsers: on the probe of complexitytest, the levels that end at one position do not
-// parse the right operand of a part that one of them refused again, so the spend is linear, and a
-// library without the bound of the loop and the carry makes it quadratic.
+// in generated parsers, in the form printed per rule and in the table form: on the probe of
+// complexitytest, the levels that end at one position do not parse the right operand of a part that
+// one of them refused again, so the spend is linear, and a loop without its bound and the carry makes
+// it quadratic.
 func TestOperatorsRefusedPartGeneratedLinear(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testOperatorsRefusedPartGeneratedLinear)
@@ -43,14 +51,23 @@ func testOperatorsRefusedPartGeneratedLinear(t *testing.T) {
 		}
 		return lo, hi
 	}
-	spends, _ := libSpends(t, goBin, controls, sizes, nil, "operators_exec.go", nil)
-	t.Logf("spends at %v: %v", sizes, spends)
-	if _, hi := slopes(spends[0]); hi > 1.2 {
-		t.Errorf("spends %v grow faster than linearly", spends[0])
-	}
-	spends, _ = libSpends(t, goBin, controls, sizes, nil, "operators_exec.go", operatorsBoundMutation)
-	t.Logf("spends without the bound and the carry: %v", spends)
-	if lo, _ := slopes(spends[0]); lo < 1.7 {
-		t.Errorf("without the bound and the carry: spends %v are not quadratic", spends[0])
+	for _, form := range []struct {
+		name   string
+		clean  spendBuild
+		mutant spendBuild
+	}{
+		{"printed per rule", spendBuild{}, spendBuild{file: "parser.go", mutation: operatorsBoundMutation, all: true}},
+		{"table", spendBuild{noOpt: tableOperators.NoOpt}, spendBuild{noOpt: tableOperators.NoOpt, file: "libgo/operators_exec.go", mutation: operatorsBoundTableMutation}},
+	} {
+		spends, _ := libSpends(t, goBin, controls, sizes, nil, form.clean)
+		t.Logf("%s: spends at %v: %v", form.name, sizes, spends)
+		if _, hi := slopes(spends[0]); hi > 1.2 {
+			t.Errorf("%s: spends %v grow faster than linearly", form.name, spends[0])
+		}
+		spends, _ = libSpends(t, goBin, controls, sizes, nil, form.mutant)
+		t.Logf("%s: spends without the bound and the carry: %v", form.name, spends)
+		if lo, _ := slopes(spends[0]); lo < 1.7 {
+			t.Errorf("%s: without the bound and the carry: spends %v are not quadratic", form.name, spends[0])
+		}
 	}
 }

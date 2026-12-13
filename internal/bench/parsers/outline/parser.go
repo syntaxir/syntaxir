@@ -655,6 +655,9 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 5)
+			goto L6
 		} else if _, ok = p.MatchLiteralLogical(lit6, " ", 5, false); !ok {
 			goto L6
 		}
@@ -788,6 +791,9 @@ func r8(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit9, "\n", 7, false); !ok {
 		goto fail
 	}
@@ -812,6 +818,9 @@ func r9(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit9, "\n", 7, false); !ok {
 		goto L4
 	}
@@ -1163,6 +1172,9 @@ func q6(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit9, "\n", 7, false); !ok {
 		goto L4
 	}
@@ -1221,6 +1233,9 @@ func q7(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit9, "\n", 7, false); !ok {
 		goto fail
 	}
@@ -1630,6 +1645,9 @@ func s4(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 5)
+			goto L6
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit6, " ", 5, false); !ok {
 			goto L6
 		}
@@ -1738,6 +1756,9 @@ func s8(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, "\n", 7, false); !ok {
 		goto fail
 	}
@@ -1762,6 +1783,9 @@ func s9(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto L4
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, "\n", 7, false); !ok {
 		goto L4
 	}

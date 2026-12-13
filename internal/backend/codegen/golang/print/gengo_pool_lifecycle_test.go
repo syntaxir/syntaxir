@@ -276,10 +276,10 @@ func TestTypedPoolUndoAndSaved(t *testing.T) {
 	p.Reset(m)
 	checkTrail(t, p)
 	// OperatorsRule's saved-capture scratch can shrink after a wider candidate.
-	p.X_saved = []any{&A{Text: strings.Repeat("a", 1024)}, &A{Text: "tail"}}
-	p.X_saved = append(p.X_saved[:0], nil)
+	p.Saved = []any{&A{Text: strings.Repeat("a", 1024)}, &A{Text: "tail"}}
+	p.Saved = append(p.Saved[:0], nil)
 	p.X_recycle()
-	for _, v := range p.X_saved[:cap(p.X_saved)] {
+	for _, v := range p.Saved[:cap(p.Saved)] {
 		if v != nil {
 			t.Error("saved capture tail survived recycling")
 		}

@@ -923,13 +923,13 @@ func (p *Parser) release() {
 	}
 	kids := keepStack(&b, p.KidStack, ptrBytes)
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(undo{})))
-	saved := keepStack(&b, p.saved, ptrBytes)
+	saved := keepStack(&b, p.Saved, ptrBytes)
 	exp := keepFlat(&b, p.exp, expIDBytes)
 	arena := keepFlat(&b, p.arena, expIDBytes)
 	idx := p.idx.keep(&b)
 	decInv := keepFlat(&b, p.decInv, 4)
 	*p = Parser{idx: idx, decInv: decInv, exp: exp, arena: arena, KidStack: kids,
-		Trail: trail, saved: saved, memo: memo, captureScratch: frames}
+		Trail: trail, Saved: saved, memo: memo, captureScratch: frames}
 	ppool.Put(p)
 }
 
@@ -1020,6 +1020,11 @@ type Parser struct {
 	// track reports that the parse tracks the examined end of each rule call (docExamined): a
 	// Document parse, which reuses results by it, or an observed parse, which reports it (setTracking).
 	track bool
+	// UntrackedInPlace reports that the parse reads its whole input in place (Src is not empty) and does
+	// not track the examined input (track is false): a literal that an in-place read of Src does not
+	// find there, and that has no U+FFFD (which an invalid byte decodes to), does not match, and its
+	// miss is only its expectation. setTracking and setSource keep it.
+	UntrackedInPlace bool
 	// deferMemo reports that the parse defers the memoization of a rule to its second call at a
 	// position (seen.defers): a parse of a whole input from scratch, neither a stream nor a Document
 	// parse (setDeferMemo).
@@ -1088,17 +1093,17 @@ type Parser struct {
 	Frame    *CaptureFrame
 	Trail    []undo
 	Cut      bool
-	// cutFailed reports that a candidate of the last longest failed after a cut. It sits next to
+	// CutFailed reports that a candidate of the last longest failed after a cut. It sits next to
 	// Cut, in the padding after it.
-	cutFailed bool
-	// afterEmpty reports that the next expression is the right operand of an infix operator applied
+	CutFailed bool
+	// AfterEmpty reports that the next expression is the right operand of an infix operator applied
 	// without consuming input. It sits in the same padding.
-	afterEmpty bool
-	// nudBound is the binding level above which no operator can follow the start of the expression
+	AfterEmpty bool
+	// NudBound is the binding level above which no operator can follow the start of the expression
 	// that the last start parsed.
-	nudBound int
-	// carry is the carry of the running activation of an Operators Rule (operatorsRuleCarry).
-	carry operatorsRuleCarry
+	NudBound int
+	// Carry is the carry of the running activation of an Operators Rule (OperatorsRuleCarry).
+	Carry OperatorsRuleCarry
 	memo  memoTable
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
@@ -1135,7 +1140,7 @@ type Parser struct {
 	fieldSlab      []valueimpl.NodeField
 	lines          []int // positions where lines start (MakeError)
 	ac             ActCtx
-	saved          []*valueimpl. // captures saved across a reset in longest
+	Saved          []*valueimpl. // captures saved across a reset in longest
 			Node
 	// skipTables are the records of the walks of skip-run and run sites, indexed by 2*site, plus 1
 	// in a lookahead; skips[:skipN] are the walks in progress, the innermost last, and runCold the
@@ -2527,14 +2532,14 @@ func (p *Parser) variable(slot int) any {
 
 // Mark is for generated parsers; not a stable API.
 type Mark struct {
-	Pos, Trail, recovered int
-	// missing is the number of insertions on the path of the missing-token mode (MissingLen).
-	missing int
+	Pos, Trail, Recovered int
+	// Missing is the number of insertions on the path of the Missing-token mode (MissingLen).
+	Missing int
 	env     *Env
 }
 
 func (p *Parser) Mark() Mark {
-	return Mark{Pos: p.Pos, env: p.Env, Trail: len(p.Trail), recovered: len(p.Recovered), missing: p.MissingLen()}
+	return Mark{Pos: p.Pos, env: p.Env, Trail: len(p.Trail), Recovered: len(p.Recovered), Missing: p.MissingLen()}
 }
 
 func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
@@ -2546,6 +2551,7 @@ func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
 // setSource makes s the input of p in the position unit u, read in place.
 func (p *Parser) setSource(s string, u sxirinput.PositionUnit) {
 	p.unit, p.Src, p.n, p.dec, p.decInv = u, s, len(s), "", p.decInv[:0]
+	p.UntrackedInPlace = p.Src != "" && !p.track
 	p.runOff, p.runEnd, p.runShift = 0, 0, 0
 	if u == sxirinput.Bytes {
 		p.WideMask = -1
@@ -3071,6 +3077,7 @@ func (p *Parser) setDeferMemo() {
 // setTracking sets track from the Document and the observation of the parse.
 func (p *Parser) setTracking() {
 	p.track = p.Document != nil || p.Observation != nil
+	p.UntrackedInPlace = p.Src != "" && !p.track
 }
 
 // invoke evaluates the body of r and makes the rule's value.
@@ -4022,65 +4029,73 @@ type OperatorsRuleOp struct {
 	Line  *OperatorsRuleLine
 }
 
-type operatorsRuleAttempt struct {
-	op         *OperatorsRuleOp
-	frame      *CaptureFrame
-	v          *valueimpl.Node
-	start, end int
-	env        *Env
-	cut        bool
-	errs       recEntry
-	// ins is the insertions of the match in the missing-token mode, which selecting it records again.
-	ins missingSeed
+// OperatorsRuleAttempt is the outcome of one operator part of an Operators Rule that the longest match
+// keeps (or the null attempt, with a nil Op): the operator Op, its capture frame and value, its range,
+// the environment after it, whether it passed a cut, and the recovered errors (Errs) and insertions
+// (Ins) that the match made, which selecting it records again.
+//
+// OperatorsRuleAttempt is for generated parsers; not a stable API.
+type OperatorsRuleAttempt struct {
+	Op         *OperatorsRuleOp
+	Frame      *CaptureFrame
+	V          *valueimpl.Node
+	Start, End int
+	Env        *Env
+	Cut        bool
+	Errs       recEntry
+	// Ins is the insertions of the match in the missing-token mode, which selecting it records again.
+	Ins missingSeed
 }
 
-// operatorsRuleCarry is the carry of an activation of an Operators Rule (Expressions That Repeat Cost
+// OperatorsRuleCarry is the carry of an activation of an Operators Rule (Expressions That Repeat Cost
 // in the parsing specification): the settled outcome a, with its cut failure, of the last iteration of
 // the loop that evaluated the skip and the operator parts, kept at pos, at depth, after the insertion
 // newest and in the environment env; and the failure of the right operand of failOp parsed with the
 // minimum failMin (failOp nil for none). The zero carry holds no outcome.
-type operatorsRuleCarry struct {
-	a                  operatorsRuleAttempt
+//
+// OperatorsRuleCarry is for generated parsers; not a stable API.
+type OperatorsRuleCarry struct {
+	a                  OperatorsRuleAttempt
 	pos, depth, newest int
 	env                *Env
 	cutFailed, valid   bool
-	failOp             *OperatorsRuleOp
-	failMin            int
+	FailOp             *OperatorsRuleOp
+	FailMin            int
 }
 
 // canTakeCarry reports whether the iteration of the loop that begins at the position, at the current
 // depth, after the insertion newest and in the current environment takes the carry (opr.canTake).
 func (p *Parser) canTakeCarry(newest int) bool {
-	c := &p.carry
+	c := &p.Carry
 	return c.valid && c.pos == p.Pos && p.Depth <= c.depth && c.newest == newest && c.env == p.Env
 }
 
-// takeCarry returns the carried match and true when the iteration of the loop that begins at the
+// TakeCarry returns the carried match and true when the iteration of the loop that begins at the
 // position, at the current depth, after the insertion newest and in the current environment takes the
 // carry, and restores its cut failure; otherwise the null attempt and false.
-func (p *Parser) takeCarry(newest int) (operatorsRuleAttempt, bool) {
+func (p *Parser) TakeCarry(newest int) (OperatorsRuleAttempt, bool) {
 	if !p.canTakeCarry(newest) {
-		return operatorsRuleAttempt{}, false
+		return OperatorsRuleAttempt{}, false
 	}
-	c := &p.carry
-	p.cutFailed = c.cutFailed
+	c := &p.Carry
+	p.CutFailed = c.cutFailed
 	return c.a, true
 }
 
-// keepCarry makes the outcome a of the iteration that began at m, after the insertion newest, the
+// KeepCarry makes the outcome a of the iteration that began at m, after the insertion newest, the
 // carry, with no recorded failure.
-func (p *Parser) keepCarry(m Mark, a operatorsRuleAttempt, newest int) {
-	p.carry = operatorsRuleCarry{a: a, pos: m.Pos, depth: p.Depth, newest: newest, env: m.env, cutFailed: p.cutFailed, valid: true}
+func (p *Parser) KeepCarry(m Mark, a OperatorsRuleAttempt, newest int) {
+	p.Carry = OperatorsRuleCarry{a: a, pos: m.Pos, depth: p.Depth, newest: newest, env: m.env, cutFailed: p.CutFailed, valid: true}
 }
 
-// backtrackCarry clears the carry when it was kept at a position after pos.
-func (p *Parser) backtrackCarry(pos int) {
-	if p.carry.valid && p.carry.pos > pos {
-		p.carry = operatorsRuleCarry{}
+// BacktrackCarry clears the carry when it was kept at a position after pos.
+func (p *Parser) BacktrackCarry(pos int) {
+	if p.Carry.valid && p.Carry.pos > pos {
+		p.Carry = OperatorsRuleCarry{}
 	}
 }
 
-func (p *Parser) lineResult(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *valueimpl.Node, start int) *valueimpl.Node {
+func (p *Parser) LineResult(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *valueimpl.Node, start int) *valueimpl.Node {
 	if r.Novalue {
 		return nil
 	}
@@ -4115,20 +4130,20 @@ func (p *Parser) convertOperator(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	return n
 }
 
-func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *valueimpl.Node) *valueimpl.Node {
+func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *valueimpl.Node) *valueimpl.Node {
 	p.use(featureOperators)
 	if r.Novalue {
 		return nil
 	}
 	// The range of the application, in positions: from the start of lhs, a node, or of the operator.
-	start, end := p.position(a.start), p.position(p.Pos)
+	start, end := p.position(a.Start), p.position(p.Pos)
 	if lhs != nil {
 		start = lhs.Start()
 	}
-	if a.op.Kind == "postfix" {
-		end = p.position(a.end)
+	if a.Op.Kind == "postfix" {
+		end = p.position(a.End)
 	}
-	l := a.op.Line
+	l := a.Op.Line
 	// The operator's value is its one element, or the node of its tuple, which has the line's
 	// captures. A span-valued line's operator is the match node of its range.
 	var opv *valueimpl.Node
@@ -4137,22 +4152,22 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 		// Where the action does not read the operator's value, nothing reads the node, and it is
 		// not built.
 		if !l.OpUnused {
-			opv = p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(a.start), End: p.At(a.end), Text: p.Text(a.start, a.end), Terminal: true, Fresh: true})
+			opv = p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(a.Start), End: p.At(a.End), Text: p.Text(a.Start, a.End), Terminal: true, Fresh: true})
 		}
 	} else {
-		opv, ok = p.ShapeSingle(l.Value, a.v, a.start)
+		opv, ok = p.ShapeSingle(l.Value, a.V, a.Start)
 	}
 	if !ok {
-		opv = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(a.start), End: p.At(a.end)})
+		opv = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(a.Start), End: p.At(a.End)})
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
-		opv = p.AttachCaptures(opv, l.Scope, a.frame, a.start, a.end)
+		opv = p.AttachCaptures(opv, l.Scope, a.Frame, a.Start, a.End)
 	}
 	if opv != nil {
 		D(opv).Fresh = false
 	}
 	if l.Action != nil {
-		c := p.useCtxAt(ActCtx{P: p, f: a.frame, start: start, end: end, cbase: len(p.created),
+		c := p.useCtxAt(ActCtx{P: p, f: a.Frame, start: start, end: end, cbase: len(p.created),
 			Op: UnboxNode(opv), Lhs: UnboxNode(lhs), Rhs: UnboxNode(rhs)})
 		v := c.result(l.Action, r.where())
 		if r.opKinds != nil {
@@ -4164,7 +4179,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	// kind, with those captures.
 	var kids []*valueimpl.Node
 	var fields valueimpl.Fields
-	switch a.op.Kind {
+	switch a.Op.Kind {
 	case "prefix":
 		kids = p.Nodes(2)
 		kids[0], kids[1] = opv, rhs

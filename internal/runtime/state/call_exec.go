@@ -176,7 +176,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		if p.Missing != nil {
 			p.ReplayMissing(p.MissingSeedEvents(seed), seed.Recs())
 		} else {
-			p.recAdd(seed.Recs())
+			p.RecAdd(seed.Recs())
 		}
 		return seed.Node, true, true
 	}
@@ -201,7 +201,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		if p.Missing != nil {
 			p.ReplayMissing(p.MissingSeedEvents(e), e.Recs())
 		} else {
-			p.recAdd(e.Recs())
+			p.RecAdd(e.Recs())
 		}
 		return e.Node, true, true
 	}
@@ -221,7 +221,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 			if p.Missing != nil {
 				p.ReplayMissing(p.MissingSeedEvents(held), held.Recs())
 			} else {
-				p.recAdd(held.Recs())
+				p.RecAdd(held.Recs())
 			}
 			return held.Node, true, true
 		}
@@ -277,7 +277,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			entry = p.entry(c.ctx)
 			entry.reset(MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), silent: p.Silent > 0})
 			entry.setVgen(p.Memo, p.Gen)
-			entry.SetRecs(p.Memo, p.recSince(rec))
+			entry.SetRecs(p.Memo, p.RecSince(rec))
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
 		entry.setPresent(p.Memo, entry.Present()|uint32(c.present))
@@ -301,7 +301,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			e = new(MemoEntry)
 			*e = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Positional: r.Positional}
 			e.setVgen(p.Memo, p.Gen)
-			e.SetRecs(p.Memo, p.recSince(rec))
+			e.SetRecs(p.Memo, p.RecSince(rec))
 		}
 		e.Far = int32(far)
 		e.SetExps(p.Memo, kept)
@@ -350,7 +350,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 					p.SpendN(uint64(len(p.Recovered) - rec))
 					p.CheckUnits()
 				}
-				s := p.growKeepStep(&g, v, ok, p.recSince(rec))
+				s := p.growKeepStep(&g, v, ok, p.RecSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				if !p.growGrew(&g, s) {
 					break
@@ -369,7 +369,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 					p.SpendN(uint64(len(p.Recovered) - rec))
 					p.CheckUnits()
 				}
-				p.growAdopt(&g, v, p.recSince(rec))
+				p.growAdopt(&g, v, p.RecSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				if p.Missing != nil {
 					p.ResetMissing(mm)
@@ -384,7 +384,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 		if p.Missing != nil {
 			p.ReplayMissing(p.MissingSeedEvents(best), best.Recs())
 		} else {
-			p.recAdd(best.Recs())
+			p.RecAdd(best.Recs())
 		}
 		bv = best.Node
 		bok = best.Ok

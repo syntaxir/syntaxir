@@ -517,9 +517,9 @@ func engineTarget() *print.Target {
 		case "rec.truncate":
 			return "p.Recovered = p.Recovered[:" + a[0] + "]"
 		case "rec.since":
-			return "p.recSince(" + a[0] + ")"
+			return "p.RecSince(" + a[0] + ")"
 		case "rec.add":
-			return "p.recAdd(" + a[0] + ")"
+			return "p.RecAdd(" + a[0] + ")"
 		case "missing.active":
 			return "p.Missing != nil"
 		case "missing.recompute":

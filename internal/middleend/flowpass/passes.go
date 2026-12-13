@@ -2,8 +2,11 @@ package flowpass
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -22,6 +25,7 @@ const (
 	PassClassRuns      = "class-runs"
 	PassClassTables    = "class-tables"
 	PassInlineLiterals = "inline-literals"
+	PassLiteralMisses  = "literal-misses"
 )
 
 // guardsFlag is the registry flag of the Core pass guards (corepass.PassGuards), which guarded-classes
@@ -127,6 +131,27 @@ var FormPasses = []*pipe.Pass[Unit, Unit]{
 		},
 		Run: run(PassInlineLiterals, func(fn *code.Func, _ *flow.Attrs, c *pipe.Ctx[Unit]) {
 			inlineLiterals(fn, c.Value(PassInlineLiterals), func(site any) bool { return c.Allow(PassInlineLiterals, site) }, cancel.New(c.Context()))
+		}),
+	}),
+	pipe.New(pipe.Def[Unit, Unit]{
+		Decl: pipe.Decl{
+			Name:       PassLiteralMisses,
+			After:      []string{PassInlineLiterals},
+			Obligation: "Where the parse reads its whole input in place and does not track what it examines (untrackedInPlace), a literal without U+FFFD that hasLit does not find does not match, and matchLit of it records only its expectation at the position: expect records the same, and the failure leaves as matchLit's does.",
+			Features:   []pipe.FeatureID{TargetFeature.ID()},
+			Params:     []string{PassInlineLiterals},
+			Patterns:   []string{PassLiteralMisses},
+		},
+		In: code.FlowStage, Out: code.FlowStage,
+		// It changes only what inline-literals wrote. A function lowered for Documents is one too: a
+		// parse that is not a Document's runs it and compares in place.
+		Applies: func(c *pipe.Ctx[Unit]) bool {
+			t := pipe.Feature(c, TargetFeature)
+			return t.LiteralMisses && t.InlineLiterals && c.Value(PassInlineLiterals) > 0 &&
+				funcIs(c, func(a *flow.Attrs) bool { return !a.Traced })
+		},
+		Run: run(PassLiteralMisses, func(fn *code.Func, _ *flow.Attrs, c *pipe.Ctx[Unit]) {
+			literalMisses(fn, func(site any) bool { return c.Allow(PassLiteralMisses, site) }, cancel.New(c.Context()))
 		}),
 	}),
 }
@@ -297,6 +322,47 @@ func inlineLiterals(fn *code.Func, max int, allow func(site any) bool, control *
 		}
 	}
 	block(fn.Body)
+}
+
+// literalMisses records the expectation of each literal that inline-literals compares in place, and
+// that has no U+FFFD, directly when the comparison misses in a parse that reads its whole input in
+// place and does not track it (flow.untrackedInPlace), and leaves as matchLit's failure does; elsewhere
+// matchLit stays the alternative. A literal with U+FFFD can match an invalid byte, which the comparison
+// in place does not find. Each such literal is one decision (allow, the pattern literal-misses, at its
+// If).
+func literalMisses(fn *code.Func, allow func(site any) bool, control *cancel.Control) {
+	code.Walk(fn.Body, func(st code.Stmt) {
+		control.Poll()
+		s, ok := st.(*code.If)
+		if !ok {
+			return
+		}
+		c, ok := s.Cond.(*code.Call)
+		if !ok || c.Callee != flow.OpHasLit || s.Else == nil || len(s.Else.Stmts) != 1 {
+			return
+		}
+		match, ok := s.Else.Stmts[0].(*code.If)
+		if !ok {
+			return
+		}
+		lit, k := inlineLiteral(match, math.MaxInt)
+		if k == 0 || strings.ContainsRune(lit.Text, utf8.RuneError) || match.Then == nil || len(match.Then.Stmts) != 1 || !allow(s) {
+			return
+		}
+		var leave code.Stmt
+		switch x := match.Then.Stmts[0].(type) {
+		case *code.Exit:
+			leave = &code.Exit{Label: x.Label}
+		case *code.Break:
+			leave = &code.Break{Label: x.Label}
+		default:
+			return
+		}
+		expect := &code.Do{Call: &code.Call{Callee: flow.OpExpect, Imm: prim.Expectation{Exp: lit.Exp}, Args: []code.Expr{code.R(prim.Pos)}}}
+		s.Else = &code.Block{Stmts: []code.Stmt{&code.If{Cond: &code.Call{Callee: flow.OpUntrackedInPlace},
+			Then: &code.Block{Stmts: []code.Stmt{expect, leave}},
+			Else: &code.Block{Stmts: []code.Stmt{match}}}}}
+	}, nil)
 }
 
 // inlineLiteral returns the literal that the If st matches, as the lowering writes a literal

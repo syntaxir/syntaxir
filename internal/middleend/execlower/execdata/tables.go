@@ -12,7 +12,7 @@ import (
 // Tables is the unit tables@exec, which the printers of the generating backends take: the tables of
 // one target that the parser runs, at the Exec stage, by name in the order of the backend's split, with
 // the plan of the program, the expectation table numbered from the Node and recognizer tables and, for
-// TypeScript, the library's compositions specialized for the parser (Library). The program and the
+// the library functions specialized for the parser (Library). The program and the
 // options that the printer reads besides them are those of the target.
 type Tables struct {
 	// Plan is the plan of the program, which holds what it was planned from, the routes of the calls
@@ -24,8 +24,10 @@ type Tables struct {
 	// Descs is the expectation table that the Node and recognizer tables record, after the fixed
 	// expectations, numbered from their lowered tables; nil for a backend that numbers it as it prints.
 	Descs []string
-	// Library is the TypeScript library's compositions, specialized for the features of the parser,
-	// which the TypeScript printer prints into the library of the parser; nil for another backend.
+	// Library is the library functions that the printer prints with the parser, specialized for its
+	// features: for TypeScript, the library's compositions, which it prints into the library of the
+	// parser; for Go, the functions built for the parser's Operators Rules, which it prints into the
+	// parser (golang.Operators). Nil for a backend without them.
 	Library *library.Library
 }
 

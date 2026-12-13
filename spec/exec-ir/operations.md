@@ -249,6 +249,7 @@ The operations of the component `rules`.
 | `op opr.hasSkip(r Rule) bool` | none | `0` | Reports whether the Operators Rule r skips trivia between its operands and operators. |
 | `op opr.skip(r Rule) bool noreturn` | writes rules, pos, silent, cut | `0 + 1*body` | Runs the trivia expression of the Operators Rule r and reports whether it matched; on failure the position is unspecified. Requires: opr.hasSkip(r). |
 | `op opr.match(l Line) (Value, bool) noreturn` | writes rules, pos, silent, cut | `0 + 1*body` | Runs the expression of the line l in the current frame and returns its value and success; on failure the position is unspecified. A cut in the expression sets the cut register. |
+| `op opr.runLine(r Rule) (Value, bool) noreturn` | writes rules, pos, silent, cut | `0 + 1*body` | Is opr.match of the line of the Operators Rule r that its immediate, an int, numbers: the operand lines in declaration order from 0, then the line of each operator by its number in declaration order, after the operand lines. A printer that knows the table of r runs the line's expression directly. Requires: r has the line. |
 
 ## Host
 

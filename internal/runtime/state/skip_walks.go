@@ -265,7 +265,7 @@ func (p *Parser) SkipHit() bool {
 		}
 	}
 	if r.errs != nil {
-		p.recAdd(*r.errs)
+		p.RecAdd(*r.errs)
 	}
 	w.hit, w.hitOK = r, true
 	return true
@@ -305,7 +305,7 @@ func (p *Parser) skipClose() {
 	v.far, v.exp = far, p.Keep(inner)
 	p.MergeExpected(far, inner)
 	v.from, v.examined = p.examinedRange()
-	v.errs = p.recSince(v.e0)
+	v.errs = p.RecSince(v.e0)
 	p.widenRange(w.savedFrom, w.savedExamined)
 	if p.skipMut(skipEarlyStore) {
 		p.putSkip(p.skipTable(), v.pos, v.key, skipRecord{end: p.Pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, bind: p.walkBind()})
@@ -372,7 +372,7 @@ func (p *Parser) skipEnd() {
 func (p *Parser) skipLink(w *skipWalk, r *skipRecord, v skipVisit, rest *recEntry) {
 	w.valLink(r, v.vi)
 	switch {
-	case v.errs.none():
+	case v.errs.None():
 		r.errs = rest
 	case rest == nil:
 		e := v.errs

@@ -84,7 +84,7 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 				if rng.Intn(8) == 0 {
 					e.setRecs(nil, recEntry{err: &sxirvalue.SyntaxError{}})
 				}
-				pinned[id], errs[id] = e.pinned, !e.recs().none()
+				pinned[id], errs[id] = e.pinned, !e.recs().None()
 				e.next, d.slots[pos] = d.slots[pos], e
 				want = append(want, r)
 				id++

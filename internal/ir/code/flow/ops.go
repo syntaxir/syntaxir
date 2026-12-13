@@ -115,6 +115,7 @@ const (
 	OpSkippedCalls      = "flow.skippedCalls"
 	OpSkipUnits         = "flow.skipUnits"
 	OpInDocument        = "flow.inDocument"
+	OpUntrackedInPlace  = "flow.untrackedInPlace"
 	OpRestore           = "flow.restore"
 	OpMergeExpected     = "flow.mergeExpected"
 	OpMergeRenamed      = "flow.mergeRenamed"
@@ -318,6 +319,8 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 		Contract: "Counts the units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: n, one for each call on the way, and the position units of the run of the trivia, the input from the position from to the current position, none of them of a memoized rule, and checks the counter. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
 	op(&code.Op{Name: OpInDocument, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). It counts no event and charges nothing."})
+	op(&code.Op{Name: OpUntrackedInPlace, Results: []code.Type{b}, Laws: []string{pure},
+		Contract: "Reports that the parse reads its whole input in place and does not track the input it examines: neither a stream nor a Document or observed parse. There a literal that flow.hasLit does not find at the position and that has no U+FFFD, which an invalid byte of the input decodes to, does not match, and flow.matchLit of it only records its expectation. It counts no event and charges nothing."})
 	op(&code.Op{Name: OpRestore, Params: []code.Param{P("pos", i), P("rec", i)}, Writes: []string{State, prim.Pos},
 		Contract: "Moves the position back to pos and drops the recovered errors after the first rec."})
 	op(&code.Op{Name: OpMergeExpected, NoReturn: true, Params: []code.Param{P("far", i), P("exps", expids)}, Writes: []string{State}, Cost: per(QMerge),

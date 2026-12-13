@@ -184,7 +184,7 @@ func TestEngineMissingConformanceDetectsBrokenEngine(t *testing.T) {
 			return []any{m.p.Missing != nil}
 		},
 		"missing.replay records the errors alone": func(m *missingMachine, args []any) []any {
-			m.p.recAdd(args[0].(*MemoEntry).Recs())
+			m.p.RecAdd(args[0].(*MemoEntry).Recs())
 			return nil
 		},
 		// The errors of tokens that are present are recorded again.
@@ -193,7 +193,7 @@ func TestEngineMissingConformanceDetectsBrokenEngine(t *testing.T) {
 			for _, ev := range m.p.MissingSeedEvents(e) {
 				m.p.installMissing(ev, true)
 			}
-			m.p.recAdd(e.Recs())
+			m.p.RecAdd(e.Recs())
 			return nil
 		},
 		"missing.active is true": func(m *missingMachine, args []any) []any { return []any{true} },

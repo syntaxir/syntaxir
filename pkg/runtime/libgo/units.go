@@ -307,7 +307,7 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	entry := p.memo.alloc()
 	entry.node, entry.next = nil, nil
 	entry.reset(memoSide{end: int32(start), silent: p.Silent > 0})
-	entry.setRecs(&p.memo.sides, p.recSince(len(p.Recovered)))
+	entry.setRecs(&p.memo.sides, p.RecSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
 	if !(p.Silent > 0) || entry.silent {
 		entry.far = int32(far)
@@ -360,7 +360,7 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	entry := p.memoSlab.one()
 	entry.val, entry.next = nil, nil
 	entry.reset(memoSide{end: int32(start), silent: p.Silent > 0})
-	entry.setRecs(&p.memoSides, p.recSince(len(p.Recovered)))
+	entry.setRecs(&p.memoSides, p.RecSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
 	if !(p.Silent > 0) || entry.silent {
 		entry.far = int32(far)

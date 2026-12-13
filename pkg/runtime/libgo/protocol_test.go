@@ -195,7 +195,7 @@ func (s *surface) typeName(obj *types.TypeName) {
 	named := obj.Type().(*types.Named)
 	tparams := s.typeParams(named.TypeParams())
 	if st, ok := named.Underlying().(*types.Struct); ok {
-		s.add(fmt.Sprintf("type %s%s struct{%s}", s.qualified(obj), tparams, strings.Join(s.fields(st), "; ")))
+		s.add(fmt.Sprintf("type %s%s struct{%s}", s.qualified(obj), tparams, strings.Join(s.fields(s.qualified(obj), st), "; ")))
 	} else {
 		s.add(fmt.Sprintf("type %s%s %s", s.qualified(obj), tparams, s.typ(named.Underlying())))
 		s.walk(named.Underlying())
@@ -214,12 +214,12 @@ func (s *surface) typeName(obj *types.TypeName) {
 	}
 }
 
-// fields lists the exported fields of st and walks their types. The exported fields and methods of
-// an unexported embedded struct are promoted, so generated code reaches them as members of st: they
-// are listed in its place. Such a struct has no exported methods; the listing stops if it gets one,
-// which would then need recording as a method of the embedding type, and it stops as well on an
-// unexported embedding of a type that is not named, such as a pointer, which it does not expand.
-func (s *surface) fields(st *types.Struct) []string {
+// fields lists the exported fields of st, the struct of the type named recv, and walks their types.
+// The exported fields and methods of an unexported embedded struct are promoted, so generated code
+// reaches them as members of the embedding type: the fields are listed in its place, and the methods
+// are recorded as methods of recv. The listing stops on an unexported embedding of a type that is not
+// named, such as a pointer, which it does not expand.
+func (s *surface) fields(recv string, st *types.Struct) []string {
 	var fs []string
 	for i := range st.NumFields() {
 		f := st.Field(i)
@@ -232,12 +232,19 @@ func (s *surface) fields(st *types.Struct) []string {
 				panic(fmt.Sprintf("protocol surface: the unexported embedded field %s is not of a named type (%s), whose promoted members the listing would need to record", f.Name(), f.Type()))
 			}
 			for j := range named.NumMethods() {
-				if named.Method(j).Exported() {
-					panic(fmt.Sprintf("protocol surface: promoted method %s of the unexported embedded %s is not recorded", named.Method(j).Name(), named.Obj().Name()))
+				m := named.Method(j)
+				if !m.Exported() {
+					continue
 				}
+				r := recv
+				if _, ok := m.Signature().Recv().Type().(*types.Pointer); ok {
+					r = "*" + recv
+				}
+				s.add(fmt.Sprintf("method (%s) %s%s", r, m.Name(), s.signature(m.Signature())))
+				s.walk(m.Signature())
 			}
 			if inner, ok := named.Underlying().(*types.Struct); ok {
-				fs = append(fs, s.fields(inner)...)
+				fs = append(fs, s.fields(recv, inner)...)
 			}
 			continue
 		}

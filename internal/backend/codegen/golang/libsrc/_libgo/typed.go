@@ -1143,7 +1143,7 @@ func (p *TParser) recycle() {
 	memo.firstCalls.reset(&b)
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(tundo{})))
 	kids := keepStack(&b, p.KidStack, anyBytes)
-	saved := keepStack(&b, p.saved, anyBytes)
+	saved := keepStack(&b, p.Saved, anyBytes)
 	free := p.free
 	for i := range free {
 		free[i] = keepStack(&b, free[i], ptrBytes) // the frames are the arena's: none outlives it
@@ -1153,7 +1153,7 @@ func (p *TParser) recycle() {
 	idx := q.idx.keep(&b)
 	*q = Parser{idx: idx, exp: exp, arena: arena}
 	q.memo = memo
-	*p = TParser{Parser: q, Trail: trail, KidStack: kids, saved: saved, memoSlots: memoSlots,
+	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
 		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free}
 }
 
@@ -1246,7 +1246,7 @@ type TParser struct {
 	Created  []TVal // struct values made by the action being evaluated
 	KidStack []any
 	ac       TActCtx
-	saved    []any
+	Saved    []any
 	// Scratch memory, kept for the next parse (recycle).
 	nodes    tarena[TSeq]
 	vals     tarena[any]
@@ -1281,17 +1281,18 @@ type TParser struct {
 	move  TMove
 	mover TMover
 	free  [8][]*TCaptureFrame // frames freed by FreeFrame, by size
-	// cutFailed reports that a candidate of the last longest failed after a cut. It is last, so
-	// that it moves no other field.
-	cutFailed bool
-	// afterEmpty reports that the next expression is the right operand of an infix operator applied
-	// without consuming input. It sits in the padding after cutFailed.
-	afterEmpty bool
-	// nudBound is the binding level above which no operator can follow the start of the expression
+	// CutFailed reports that a candidate of the last longest failed after a cut. It is last, so
+	// that it moves no other field. It and the next two shadow the fields of Parser of the same
+	// names: the typed Operators Rule functions and the typed carry read and write these.
+	CutFailed bool
+	// AfterEmpty reports that the next expression is the right operand of an infix operator applied
+	// without consuming input. It sits in the padding after CutFailed.
+	AfterEmpty bool
+	// NudBound is the binding level above which no operator can follow the start of the expression
 	// that the last start parsed.
-	nudBound int
-	// tcarry is the carry of the running activation of an Operators Rule (operatorsRuleCarry).
-	tcarry toperatorsRuleCarry
+	NudBound int
+	// TCarry is the carry of the running activation of an Operators Rule (TOperatorsRuleCarry).
+	TCarry TOperatorsRuleCarry
 }
 
 // TCaptureFrame is for generated parsers; not a stable API.
@@ -1319,7 +1320,7 @@ type tundo struct {
 }
 
 func (p *TParser) Mark() Mark {
-	return Mark{Pos: p.Pos, env: p.Env, Trail: len(p.Trail), recovered: len(p.Recovered), missing: p.MissingLen()}
+	return Mark{Pos: p.Pos, env: p.Env, Trail: len(p.Trail), Recovered: len(p.Recovered), Missing: p.MissingLen()}
 }
 
 // DropTrail discards undo history whose effects are already restored or whose
@@ -2550,58 +2551,63 @@ type TOperatorsRuleOp struct {
 	Line  *TOperatorsRuleLine
 }
 
-type toperatorsRuleAttempt struct {
-	op         *TOperatorsRuleOp
-	frame      *TCaptureFrame
-	v          any
-	start, end int
-	env        *Env
-	cut        bool
-	errs       recEntry
-	// ins is the insertions of the match in the missing-token mode, which selecting it records again.
-	ins missingSeed
+// TOperatorsRuleAttempt is OperatorsRuleAttempt in the typed library.
+//
+// TOperatorsRuleAttempt is for generated parsers; not a stable API.
+type TOperatorsRuleAttempt struct {
+	Op         *TOperatorsRuleOp
+	Frame      *TCaptureFrame
+	V          any
+	Start, End int
+	Env        *Env
+	Cut        bool
+	Errs       recEntry
+	// Ins is the insertions of the match in the missing-token mode, which selecting it records again.
+	Ins missingSeed
 }
 
-// toperatorsRuleCarry is the carry of an activation of an Operators Rule in the typed library
-// (operatorsRuleCarry).
-type toperatorsRuleCarry struct {
-	a                  toperatorsRuleAttempt
+// TOperatorsRuleCarry is the carry of an activation of an Operators Rule in the typed library
+// (OperatorsRuleCarry).
+//
+// TOperatorsRuleCarry is for generated parsers; not a stable API.
+type TOperatorsRuleCarry struct {
+	a                  TOperatorsRuleAttempt
 	pos, depth, newest int
 	env                *Env
 	cutFailed, valid   bool
-	failOp             *TOperatorsRuleOp
-	failMin            int
+	FailOp             *TOperatorsRuleOp
+	FailMin            int
 }
 
 // canTakeCarry is the canTakeCarry of the node library for the typed carry.
 func (p *TParser) canTakeCarry(newest int) bool {
-	c := &p.tcarry
+	c := &p.TCarry
 	return c.valid && c.pos == p.Pos && p.Depth <= c.depth && c.newest == newest && c.env == p.Env
 }
 
-// takeCarry is the takeCarry of the node library for the typed carry.
-func (p *TParser) takeCarry(newest int) (toperatorsRuleAttempt, bool) {
+// TakeCarry is the TakeCarry of the node library for the typed carry.
+func (p *TParser) TakeCarry(newest int) (TOperatorsRuleAttempt, bool) {
 	if !p.canTakeCarry(newest) {
-		return toperatorsRuleAttempt{}, false
+		return TOperatorsRuleAttempt{}, false
 	}
-	c := &p.tcarry
-	p.cutFailed = c.cutFailed
+	c := &p.TCarry
+	p.CutFailed = c.cutFailed
 	return c.a, true
 }
 
-// keepCarry is the keepCarry of the node library for the typed carry.
-func (p *TParser) keepCarry(m Mark, a toperatorsRuleAttempt, newest int) {
-	p.tcarry = toperatorsRuleCarry{a: a, pos: m.Pos, depth: p.Depth, newest: newest, env: m.env, cutFailed: p.cutFailed, valid: true}
+// KeepCarry is the KeepCarry of the node library for the typed carry.
+func (p *TParser) KeepCarry(m Mark, a TOperatorsRuleAttempt, newest int) {
+	p.TCarry = TOperatorsRuleCarry{a: a, pos: m.Pos, depth: p.Depth, newest: newest, env: m.env, cutFailed: p.CutFailed, valid: true}
 }
 
-// backtrackCarry is the backtrackCarry of the node library for the typed carry.
-func (p *TParser) backtrackCarry(pos int) {
-	if p.tcarry.valid && p.tcarry.pos > pos {
-		p.tcarry = toperatorsRuleCarry{}
+// BacktrackCarry is the BacktrackCarry of the node library for the typed carry.
+func (p *TParser) BacktrackCarry(pos int) {
+	if p.TCarry.valid && p.TCarry.pos > pos {
+		p.TCarry = TOperatorsRuleCarry{}
 	}
 }
 
-func (p *TParser) lineResult(r *TRule, l *TOperatorsRuleLine, f *TCaptureFrame, v any, start int) any {
+func (p *TParser) LineResult(r *TRule, l *TOperatorsRuleLine, f *TCaptureFrame, v any, start int) any {
 	if r.Novalue {
 		return nil
 	}
@@ -2625,26 +2631,26 @@ func (p *TParser) lineValue(r *TRule, l *TOperatorsRuleLine, f *TCaptureFrame, v
 	return v
 }
 
-// operatorsRuleBuild applies the operator of a to lhs, which starts at the offset lstart if it is not a
+// OperatorsRuleBuild applies the operator of a to lhs, which starts at the offset lstart if it is not a
 // node, and rhs. Besides the value it returns the offset where the value starts, as operatorsRuleNud
 // does.
-func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any, lstart int, rhs any) (any, int) {
+func (p *TParser) OperatorsRuleBuild(r *TRule, a *TOperatorsRuleAttempt, lhs any, lstart int, rhs any) (any, int) {
 	p.use(featureOperators)
 	if r.Novalue {
-		return nil, a.start
+		return nil, a.Start
 	}
 	// The range of the application, in positions: from the start of lhs, which starts at the offset
 	// lstart, or of the operator.
-	start, end := p.position(a.start), p.position(p.Pos)
+	start, end := p.position(a.Start), p.position(p.Pos)
 	if l := AsTval(lhs); l != nil {
 		start, _ = l.TSpan()
 	} else if lhs != nil {
 		start = p.position(lstart)
 	}
-	if a.op.Kind == "postfix" {
-		end = p.position(a.end)
+	if a.Op.Kind == "postfix" {
+		end = p.position(a.End)
 	}
-	l := a.op.Line
+	l := a.Op.Line
 	// The operator's value is its one element, or the node of its tuple, which has the line's
 	// captures. A span-valued line's operator is the match of its range.
 	var opv any
@@ -2653,22 +2659,22 @@ func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any
 		// Where the action does not read the operator's value, nothing reads the match, and it is
 		// not built.
 		if !l.OpUnused {
-			opv = p.NewMatch(a.start, a.end, p.Text(a.start, a.end), true)
+			opv = p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), true)
 		}
 	} else {
-		opv, ok = p.ShapeSingle(l.Value, a.v, a.start)
+		opv, ok = p.ShapeSingle(l.Value, a.V, a.Start)
 	}
 	if !ok {
-		opv = p.NewNode("tuple", a.start, a.end, nil)
+		opv = p.NewNode("tuple", a.Start, a.End, nil)
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
-		opv = p.AttachCaptures(opv, l.Scope, a.frame.Vals, a.start, a.end)
+		opv = p.AttachCaptures(opv, l.Scope, a.Frame.Vals, a.Start, a.End)
 	}
 	if n := AsTval(opv); n != nil {
 		n.TSetFresh(false)
 	}
 	if l.Action != nil {
-		c := p.useCtxAt(TActCtx{P: p, F: a.frame, Start: start, End: end, Cbase: len(p.Created),
+		c := p.useCtxAt(TActCtx{P: p, F: a.Frame, Start: start, End: end, Cbase: len(p.Created),
 			Op: opv, Lhs: lhs, Rhs: rhs})
 		v := c.Result(l.Action, r.where())
 		if r.OpNt != 0 {
@@ -2680,7 +2686,7 @@ func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any
 	// kind, with those captures.
 	var kids []any
 	var fields []tfield
-	switch a.op.Kind {
+	switch a.Op.Kind {
 	case "prefix":
 		kids = p.NewVals(2)
 		kids[0], kids[1] = opv, rhs

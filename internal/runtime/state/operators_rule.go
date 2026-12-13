@@ -196,7 +196,7 @@ func (p *Parser) BacktrackCarry(pos int) {
 // small: the common strict parse has neither.
 func (p *Parser) ApplyRecovered(a *OperatorsRuleAttempt) {
 	if p.Missing == nil {
-		p.recAdd(a.Errs)
+		p.RecAdd(a.Errs)
 	} else {
 		p.restoreMissing(a.missing, a.Errs, false)
 	}

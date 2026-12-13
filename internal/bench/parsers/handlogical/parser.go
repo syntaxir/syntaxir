@@ -169,6 +169,9 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 5)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit1, "<", 5, false); !ok {
 		goto fail
 	}
@@ -179,6 +182,9 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 6)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit2, ">", 6, false); !ok {
 		goto fail
 	}
@@ -189,6 +195,9 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit3, "</", 7, false); !ok {
 		goto fail
 	}
@@ -199,6 +208,9 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 6)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit2, ">", 6, false); !ok {
 		goto fail
 	}
@@ -275,6 +287,9 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 9)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit7, "[", 9, false); !ok {
 		goto fail
 	}
@@ -295,6 +310,9 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 10)
+			goto L9
 		} else if _, ok = p.MatchLiteralLogical(lit9, ",", 10, false); !ok {
 			goto L9
 		}
@@ -318,6 +336,9 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit10, "]", 11, false); !ok {
 		goto fail
 	}

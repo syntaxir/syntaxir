@@ -25,5 +25,9 @@ func init() {
 			Tradeoff:  "Code against calls: faster, with more code",
 			Mechanism: "M130", Record: 136, Backends: pass.GeneratedGo,
 			Witnesses: []string{"literals"}},
+		pass.Flag{Name: PassLiteralMisses, Kind: pass.KindFlowPass, Default: 1, Doc: "record the expectation of a literal that the in-place comparison misses directly, in a parse that reads its whole input in place untracked (Go)",
+			Tradeoff:  "A field test and the expectation against the library's literal match on every miss: a few more lines per literal compared in place",
+			Mechanism: "G560", Record: 220, Backends: pass.GeneratedGo, ActsWith: []string{PassInlineLiterals},
+			Witnesses: []string{"literals"}},
 	)
 }

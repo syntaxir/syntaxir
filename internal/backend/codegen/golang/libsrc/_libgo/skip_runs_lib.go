@@ -82,7 +82,7 @@ func (w *skipWalk) valEnd() {
 
 // skipOn reports whether the parse records skip runs: the library does outside the missing-token
 // mode, whose walks depend on the insertions before them, as the reference parser does.
-func (p *Parser) skipOn() bool { return !p.inserting() }
+func (p *Parser) skipOn() bool { return !p.Inserting() }
 
 // skipMut reports whether the parse breaks the part of the records that k names: the library breaks none.
 func (p *Parser) skipMut(int) bool { return false }

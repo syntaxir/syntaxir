@@ -55,6 +55,10 @@ func TestPrintableRejectsEachProperty(t *testing.T) {
 	}{
 		{"an operation the printer does not print", grammarFunc(&prim.Attrs{}, nil, do(prim.OpEval, prim.Action{})),
 			"the operation " + prim.OpEval},
+		// The miss of a literal compared in place is a form of the Go target only (flowpass.Target).
+		{"the test of an untracked in-place parse", grammarFunc(&prim.Attrs{}, nil,
+			&code.If{Cond: &code.Call{Callee: prim.OpUntrackedInPlace}, Then: &code.Block{}}),
+			"the operation " + prim.OpUntrackedInPlace},
 		{"an operation in a condition", grammarFunc(&prim.Attrs{}, nil,
 			&code.If{Cond: &code.Call{Callee: prim.OpUseCtx}, Then: &code.Block{}}),
 			"the operation " + prim.OpUseCtx},

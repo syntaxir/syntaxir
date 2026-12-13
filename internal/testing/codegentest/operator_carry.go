@@ -194,17 +194,41 @@ func CarryCorpus() []Case {
 
 // NoCarryLibPatch returns the patch of the library source (LibCopyWith) that never takes a carry nor
 // a recorded failure of a right operand: the library of a parse without the carry. It fails the test
-// if the library does not hold the code that the patch expects.
+// if the library does not hold the code that the patch expects. A parser that runs its Operators
+// Rules through functions of its own (the setting go-static-operators) holds the test of a recorded
+// failure itself, which NoCarryParserPatch takes out.
 func NoCarryLibPatch(t testing.TB) func(name, src string) string {
 	edits := map[string][][2]string{
-		"lib.go":   {{"\treturn c.valid && c.pos == p.Pos &&", "\treturn false && c.valid && c.pos == p.Pos &&"}},
-		"typed.go": {{"\treturn c.valid && c.pos == p.Pos &&", "\treturn false && c.valid && c.pos == p.Pos &&"}},
-		"operators_exec.go": {
-			{"if p.carry.failOp == op && p.carry.failMin == rmin {", "if false && p.carry.failOp == op && p.carry.failMin == rmin {"},
-			{"if p.tcarry.failOp == op && p.tcarry.failMin == rmin {", "if false && p.tcarry.failOp == op && p.tcarry.failMin == rmin {"},
-		},
+		"lib.go":            {{"\treturn c.valid && c.pos == p.Pos &&", "\treturn false && c.valid && c.pos == p.Pos &&"}},
+		"typed.go":          {{"\treturn c.valid && c.pos == p.Pos &&", "\treturn false && c.valid && c.pos == p.Pos &&"}},
+		"operators_exec.go": noRecordedFailure,
 	}
 	return LibEditsPatch(t, edits)
+}
+
+// noRecordedFailure are the edits of the library's Operators Rule compositions, as printed in the
+// library and in a parser, that never take a recorded failure of a right operand.
+var noRecordedFailure = [][2]string{
+	{"if p.Carry.FailOp == op && p.Carry.FailMin == rmin {", "if false && p.Carry.FailOp == op && p.Carry.FailMin == rmin {"},
+	{"if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {", "if false && p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {"},
+}
+
+// NoCarryParserPatch returns the mutation of the generated parsers (GeneratedParsersUnitsMismatches)
+// that never takes a recorded failure of a right operand in the functions of their Operators Rules;
+// with NoCarryLibPatch, the parse without the carry. It fails the test if a parser holds neither
+// form of the test.
+func NoCarryParserPatch(t testing.TB) func([]byte) []byte {
+	return func(src []byte) []byte {
+		s, n := string(src), 0
+		for _, e := range noRecordedFailure {
+			n += strings.Count(s, e[0])
+			s = strings.ReplaceAll(s, e[0], e[1])
+		}
+		if n == 0 {
+			t.Fatal("a generated parser holds no test of a recorded failure of a right operand")
+		}
+		return []byte(s)
+	}
 }
 
 // LibEditsPatch returns the patch of the library source (LibCopyWith) that replaces, in each file

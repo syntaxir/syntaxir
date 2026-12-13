@@ -122,7 +122,7 @@ func frameCleared(t *testing.T,p *sxirrt.Parser) {
  for _,chunk:=range p.X_captureScratch.X_frames {for _,f:=range chunk {if f.Vals!=nil {t.Fatal("released frame retains values")}}}
  for _,chunk:=range p.X_captureScratch.X_slots {for _,v:=range chunk {if v!=nil {t.Fatal("released slot retains values")}}}
  for _,u:=range p.Trail[:cap(p.Trail)] {if u.X_f!=nil || u.X_old!=nil {t.Fatal("released trail retains frame or value")}}
- for _,v:=range p.X_saved[:cap(p.X_saved)] {if v!=nil {t.Fatal("released saved captures retain a value")}}
+ for _,v:=range p.Saved[:cap(p.Saved)] {if v!=nil {t.Fatal("released saved captures retain a value")}}
 }
 func TestFrameResults(t *testing.T) {
  small,large,invalid:=frameInputs()
@@ -156,7 +156,7 @@ func TestFrameResults(t *testing.T) {
 func TestFrameAbortCleanup(t *testing.T) {
  var observed *sxirrt.Parser
  r:=&sxirrt.Rule{Name:"abort-test",Seen:-1,Scope:[]string{"x"},Body:func(p *sxirrt.Parser,_ int)(*sxirrt.StoredNode,bool){
-  observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{Text:"abandoned"}));p.X_saved=append(p.X_saved,p.Frame.Vals[0]);panic(sxirrt.X_fatal{fmt.Errorf("fixture abort")})
+  observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{Text:"abandoned"}));p.Saved=append(p.Saved,p.Frame.Vals[0]);panic(sxirrt.X_fatal{fmt.Errorf("fixture abort")})
  }}
  g:=sxirrt.NewGrammar(0);g.SetRules([]*sxirrt.Rule{r},0);g.Share(sxirGrammar)
  if _,err:=sxirrt.RunParse(r,"",nil);err==nil || err.Error()!="fixture abort" {t.Fatal("abort did not propagate")}

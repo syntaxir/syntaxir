@@ -29,13 +29,13 @@ func TestReportRecoveredOfLists(t *testing.T) {
 		}
 	}
 	push(1, 2)
-	p.recSince(0) // a call's list of the errors before the first report
+	p.RecSince(0) // a call's list of the errors before the first report
 	push(3)
 	report(1, 2, 3)
 	push(4, 5)
 	report(4, 5)
 	// A call that began before every report ends: its list holds the five errors delivered.
-	l := p.recSince(0)
+	l := p.RecSince(0)
 	if l.Len() != 5 || len(p.Recovered) != 1 {
 		t.Fatalf("list of %d errors, record of %d entries", l.Len(), len(p.Recovered))
 	}
@@ -44,12 +44,12 @@ func TestReportRecoveredOfLists(t *testing.T) {
 	report(6)
 	// A list over a partly delivered list and new errors.
 	push(7)
-	p.recSince(0)
+	p.RecSince(0)
 	report(7)
 	// Two lists that a call shares, the second recorded again (rec.add).
 	push(8, 9)
-	k := p.recSince(len(p.Recovered) - 2)
-	p.recAdd(k)
+	k := p.RecSince(len(p.Recovered) - 2)
+	p.RecAdd(k)
 	report(8, 9, 8, 9)
 	if want := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 8, 9}; !slices.Equal(errPositions(p.RecoveredErrors()), want) {
 		t.Fatalf("recovered %v, want %v", errPositions(p.RecoveredErrors()), want)

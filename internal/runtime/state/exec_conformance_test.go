@@ -177,11 +177,11 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		p.Recovered = p.Recovered[:args[0].(int64)]
 		return nil
 	case "rec.since":
-		return []any{m.handle(p.recSince(int(args[0].(int64))))}
+		return []any{m.handle(p.RecSince(int(args[0].(int64))))}
 	case "rec.add":
 		// The null handle is a list of no errors (ctx.errs): there is nothing to record.
 		if l, _ := args[0].(*errorList); l != nil {
-			p.recAdd(l.e)
+			p.RecAdd(l.e)
 		}
 		return nil
 	case "rec.none":
@@ -447,13 +447,13 @@ func TestRecSinceSharesTheListsItTakes(t *testing.T) {
 		m.p.Recovered = append(m.p.Recovered, ErrEntry(&value.SyntaxError{Pos: i}))
 	}
 	before := m.Used()
-	inner := m.p.recSince(0)
+	inner := m.p.RecSince(0)
 	if got := m.Used() - before; got != 0 || inner.list == nil || inner.list.n != 3 || len(inner.list.entries) != 3 {
 		t.Fatalf("taking 3 errors counted %d units and made %+v", got, inner.list)
 	}
 	m.p.Recovered = append(m.p.Recovered, ErrEntry(&value.SyntaxError{Pos: 3}))
 	before = m.Used()
-	outer := m.p.recSince(0)
+	outer := m.p.RecSince(0)
 	if got := m.Used() - before; got != 0 || outer.list == nil || outer.list.n != 4 || len(outer.list.entries) != 2 || outer.list.entries[0] != inner {
 		t.Fatalf("taking a list of 3 errors and one more error counted %d units and made %+v, want the 2 entries", got, outer.list)
 	}

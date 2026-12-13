@@ -126,7 +126,7 @@ func (m *ruleMachine) evaluate(index int64, p *Parser, level int) (*valueimpl.No
 // token whose site has not inserted for the activation that began at act at its position on the path
 // is put on the path, with its error recovered.
 func (m *rtMachine) insertScripted(p *Parser, e ref.Eval, act int) {
-	if !p.inserting() {
+	if !p.Inserting() {
 		return
 	}
 	for _, t := range e.Missing {

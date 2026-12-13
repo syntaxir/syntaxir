@@ -1,6 +1,7 @@
 package exec
 
 import (
+	"reflect"
 	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -173,6 +174,13 @@ the position is unspecified.`, Requires: `opr.hasSkip(r).`})
 		Writes: append([]string{Rules}, regs...), NoReturn: true, Cost: body,
 		Contract: `Runs the expression of the line l in the current frame and returns its value and success; on
 failure the position is unspecified. A cut in the expression sets the cut register.`})
+	m.AddOp(&code.Op{Name: "opr.runLine", Component: Rules, Params: r, Results: []code.Type{value, code.TBool},
+		Writes: append([]string{Rules}, regs...), NoReturn: true, Cost: body, Imm: "the number of the line",
+		ImmType: reflect.TypeFor[int](),
+		Contract: `Is opr.match of the line of the Operators Rule r that the immediate operand numbers: the operand
+lines in declaration order from 0, then the line of each operator by its number in declaration order,
+after the operand lines. A printer that knows the table of r runs the line's expression directly.`,
+		Requires: `r has the line.`})
 	m.AddOp(&code.Op{Name: "opr.lineValue", Component: Host, Params: append(r, code.P("l", line), code.P("f", frame),
 		code.P("v", value), code.P("start", code.TInt)), Results: []code.Type{value}, Reads: []string{Frames},
 		Writes: []string{Host}, NoReturn: true, Cost: body,

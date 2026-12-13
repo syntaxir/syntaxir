@@ -32,7 +32,7 @@ import (
 // pipeline of the compilation and printed from it (Printing).
 
 // FlowTarget is the forms of the Flow passes that Go prints: every one.
-var FlowTarget = flowpass.Target{Terminals: true, ClassRuns: true, ClassTables: true, GuardedClasses: true, InlineLiterals: true}
+var FlowTarget = flowpass.Target{Terminals: true, ClassRuns: true, ClassTables: true, GuardedClasses: true, InlineLiterals: true, LiteralMisses: true}
 
 // TableLabels are the names of the tables that a Go parser can have, in the order in which they are
 // built: the Node table, the recognizer, the typed table, the Node table, the recognizer and the typed
@@ -448,6 +448,7 @@ var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 		params.TypedOutputBootstrap, params.TypedChunkGrowth = storage(TypedOutputBootstrap), storage(TypedChunkGrowth)
 		// The count of the input is decided once for the parser.
 		params.LazyInputCount = c.Value(print.LazyInputCount) != 0 && c.Allow(print.LazyInputCount, nil)
+		params.StaticOperators = staticPrinter(t.Library)
 		files, err := print.Print(&d.Parser, params, t, h)
 		if err != nil {
 			return nil, pass.PreserveNone(), err

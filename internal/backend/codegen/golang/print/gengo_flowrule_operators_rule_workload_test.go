@@ -101,7 +101,7 @@ func TestOperatorsRuleWorkload(t *testing.T) {
 				if u.X_f != nil || u.X_old != nil || u.X_slot != 0 { t.Fatal("discarded undo retained") }
 			}
 			p.X_recycle()
-			for _, v := range p.X_saved[:cap(p.X_saved)] {
+			for _, v := range p.Saved[:cap(p.Saved)] {
 				if v != nil { t.Fatal("OperatorsRule saved captures retained after recycle") }
 			}
 		}

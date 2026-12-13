@@ -34,8 +34,8 @@ const recEntryBytes = uint64(unsafe.Sizeof(recEntry{}))
 // errListBytes is the size of a list without its entries, for the memory limit.
 const errListBytes = uint64(unsafe.Sizeof(errList{}))
 
-// none reports whether the entry holds no errors.
-func (e recEntry) none() bool { return e.err == nil && e.list == nil }
+// None reports whether the entry holds no errors.
+func (e recEntry) None() bool { return e.err == nil && e.list == nil }
 
 // len returns the number of errors of the entry.
 func (e recEntry) len() int {
@@ -138,10 +138,10 @@ func (c *core) recoveredErrors() []*sxirvalue.SyntaxError {
 	return appendRecErrors(make([]*sxirvalue.SyntaxError, 0, len(c.Recovered)), c.Recovered)
 }
 
-// recSince returns the errors recovered after the mark m (rec.since), charging one unit for each
+// RecSince returns the errors recovered after the mark m (rec.since), charging one unit for each
 // entry after it: none, the one entry after it, an error or a list, or a new list of the entries
 // after it, which then takes their place in the record. A mark after m is no longer valid.
-func (p *Parser) recSince(m int) recEntry {
+func (p *Parser) RecSince(m int) recEntry {
 	if len(p.Recovered) == m {
 		return recEntry{}
 	}
@@ -161,9 +161,9 @@ func (p *Parser) recSinceSlow(m int) recEntry {
 	return recEntry{list: l}
 }
 
-// recAdd records the errors of a result again, as one entry, at no cost (rec.add).
-func (c *core) recAdd(e recEntry) {
-	if !e.none() {
+// RecAdd records the errors of a result again, as one entry, at no cost (rec.add).
+func (c *core) RecAdd(e recEntry) {
+	if !e.None() {
 		c.Recovered = append(c.Recovered, e)
 	}
 }

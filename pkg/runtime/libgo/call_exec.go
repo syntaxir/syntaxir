@@ -66,10 +66,10 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			return nil, false
 		}
 		p.Pos = seed.end
-		if p.inserting() {
-			p.replayMissing(seed.ins, seed.errs, true)
+		if p.Inserting() {
+			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
-			p.recAdd(seed.errs)
+			p.RecAdd(seed.errs)
 		}
 		return seed.node, true
 	}
@@ -84,7 +84,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			return nil, false
 		}
 		p.Pos = int(e.end)
-		p.recAdd(e.recs())
+		p.RecAdd(e.recs())
 		return e.node, true
 	}
 	if c.ctx {
@@ -95,10 +95,10 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 				return nil, false
 			}
 			p.Pos = held.end
-			if p.inserting() {
-				p.replayMissing(held.ins, held.errs, true)
+			if p.Inserting() {
+				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
-				p.recAdd(held.errs)
+				p.RecAdd(held.errs)
 			}
 			return held.node, true
 		}
@@ -132,7 +132,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		entry.node, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
-		entry.setRecs(&p.memo.sides, p.recSince(rec))
+		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
 		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
@@ -146,7 +146,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 				p.PollUnits()
 			}
 		}
-		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
+		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
@@ -227,7 +227,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 						p.PollUnits()
 					}
 				}
-				s := p.growKeepStep(&g, v, nil, ok, p.recSince(rec))
+				s := p.growKeepStep(&g, v, nil, ok, p.RecSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				if !p.growGrew(&g, s) {
 					break
@@ -250,7 +250,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 						p.PollUnits()
 					}
 				}
-				p.growAdopt(&g, v, nil, p.recSince(rec))
+				p.growAdopt(&g, v, nil, p.RecSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				p.ResetMissing(mm)
 			}
@@ -258,10 +258,10 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 		best := p.growEnd(&g)
 		p.Recovered = p.Recovered[:rec]
 		p.ResetMissing(mm)
-		if p.inserting() {
-			p.replayMissing(best.ins, best.errs, true)
+		if p.Inserting() {
+			p.ReplayMissing(best.ins, best.errs, true)
 		} else {
-			p.recAdd(best.errs)
+			p.RecAdd(best.errs)
 		}
 		bv = best.node
 		bok = best.ok
@@ -435,10 +435,10 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			return nil, false
 		}
 		p.Pos = seed.end
-		if p.inserting() {
-			p.replayMissing(seed.ins, seed.errs, true)
+		if p.Inserting() {
+			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
-			p.recAdd(seed.errs)
+			p.RecAdd(seed.errs)
 		}
 		return seed.val, true
 	}
@@ -457,7 +457,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			return nil, false
 		}
 		p.Pos = int(e.end)
-		p.recAdd(e.recs())
+		p.RecAdd(e.recs())
 		return e.val, true
 	}
 	if c.ctx {
@@ -472,10 +472,10 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 				return nil, false
 			}
 			p.Pos = held.end
-			if p.inserting() {
-				p.replayMissing(held.ins, held.errs, true)
+			if p.Inserting() {
+				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
-				p.recAdd(held.errs)
+				p.RecAdd(held.errs)
 			}
 			return held.val, true
 		}
@@ -509,7 +509,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
-		entry.setRecs(&p.memoSides, p.recSince(rec))
+		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
 		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
@@ -526,7 +526,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 				p.PollUnits()
 			}
 		}
-		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
+		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
@@ -563,10 +563,10 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			return nil, false
 		}
 		p.Pos = seed.end
-		if p.inserting() {
-			p.replayMissing(seed.ins, seed.errs, true)
+		if p.Inserting() {
+			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
-			p.recAdd(seed.errs)
+			p.RecAdd(seed.errs)
 		}
 		return seed.val, true
 	}
@@ -585,7 +585,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			return nil, false
 		}
 		p.Pos = int(e.end)
-		p.recAdd(e.recs())
+		p.RecAdd(e.recs())
 		return e.val, true
 	}
 	if c.ctx {
@@ -600,10 +600,10 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 				return nil, false
 			}
 			p.Pos = held.end
-			if p.inserting() {
-				p.replayMissing(held.ins, held.errs, true)
+			if p.Inserting() {
+				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
-				p.recAdd(held.errs)
+				p.RecAdd(held.errs)
 			}
 			return held.val, true
 		}
@@ -637,7 +637,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
-		entry.setRecs(&p.memoSides, p.recSince(rec))
+		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
 		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
@@ -654,7 +654,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 				p.PollUnits()
 			}
 		}
-		p.ctxKeep(&c, r.Id, start, 0, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
+		p.ctxKeep(&c, r.Id, start, 0, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
@@ -699,7 +699,7 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 						p.PollUnits()
 					}
 				}
-				s := p.growKeepStep(&g, nil, v, ok, p.recSince(rec))
+				s := p.growKeepStep(&g, nil, v, ok, p.RecSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				if !p.growGrew(&g, s) {
 					break
@@ -722,7 +722,7 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 						p.PollUnits()
 					}
 				}
-				p.growAdopt(&g, nil, v, p.recSince(rec))
+				p.growAdopt(&g, nil, v, p.RecSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				p.ResetMissing(mm)
 			}
@@ -730,10 +730,10 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 		best := p.growEnd(&g)
 		p.Recovered = p.Recovered[:rec]
 		p.ResetMissing(mm)
-		if p.inserting() {
-			p.replayMissing(best.ins, best.errs, true)
+		if p.Inserting() {
+			p.ReplayMissing(best.ins, best.errs, true)
 		} else {
-			p.recAdd(best.errs)
+			p.RecAdd(best.errs)
 		}
 		bv = best.val
 		bok = best.ok
@@ -884,10 +884,10 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			return nil, false
 		}
 		p.Pos = seed.end
-		if p.inserting() {
-			p.replayMissing(seed.ins, seed.errs, true)
+		if p.Inserting() {
+			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
-			p.recAdd(seed.errs)
+			p.RecAdd(seed.errs)
 		}
 		return seed.node, true
 	}
@@ -912,7 +912,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			return nil, false
 		}
 		p.Pos = int(e.end)
-		p.recAdd(e.recs())
+		p.RecAdd(e.recs())
 		return e.node, true
 	}
 	if c.ctx {
@@ -933,10 +933,10 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 				return nil, false
 			}
 			p.Pos = held.end
-			if p.inserting() {
-				p.replayMissing(held.ins, held.errs, true)
+			if p.Inserting() {
+				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
-				p.recAdd(held.errs)
+				p.RecAdd(held.errs)
 			}
 			return held.node, true
 		}
@@ -972,7 +972,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		entry.node, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
-		entry.setRecs(&p.memo.sides, p.recSince(rec))
+		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
 		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
@@ -998,7 +998,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 				}
 			}
 		}
-		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
+		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
@@ -1113,10 +1113,10 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			return nil, false
 		}
 		p.Pos = seed.end
-		if p.inserting() {
-			p.replayMissing(seed.ins, seed.errs, true)
+		if p.Inserting() {
+			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
-			p.recAdd(seed.errs)
+			p.RecAdd(seed.errs)
 		}
 		return seed.val, true
 	}
@@ -1137,7 +1137,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			return nil, false
 		}
 		p.Pos = int(e.end)
-		p.recAdd(e.recs())
+		p.RecAdd(e.recs())
 		return e.val, true
 	}
 	if c.ctx {
@@ -1154,10 +1154,10 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 				return nil, false
 			}
 			p.Pos = held.end
-			if p.inserting() {
-				p.replayMissing(held.ins, held.errs, true)
+			if p.Inserting() {
+				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
-				p.recAdd(held.errs)
+				p.RecAdd(held.errs)
 			}
 			return held.val, true
 		}
@@ -1198,7 +1198,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
-		entry.setRecs(&p.memoSides, p.recSince(rec))
+		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
 		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
@@ -1218,7 +1218,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 				}
 			}
 		}
-		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
+		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
@@ -1258,7 +1258,7 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().None()) {
 			return false
 		}
 		delta := int(log[i].delta)
@@ -1306,7 +1306,7 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().None()) {
 			return false
 		}
 		delta := int(log[i].delta)
@@ -1354,7 +1354,7 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().None()) {
 			return false
 		}
 		delta := int(log[i].delta)
@@ -1402,7 +1402,7 @@ func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().None()) {
 			return false
 		}
 		delta := int(log[i].delta)

@@ -100,10 +100,10 @@ func confFact(kind string, n int, vals []any) {
 	e.Facts = append(e.Facts, f)
 }
 
-// confRecSince is recSince that records the entries the stored result takes.
+// confRecSince is RecSince that records the entries the stored result takes.
 func (p *Parser) confRecSince(m int) recEntry {
 	confFact("taken", len(p.Recovered)-m, nil)
-	return p.recSince(m)
+	return p.RecSince(m)
 }
 
 // confKeyFact records the key of a call of a memoized rule that reads the variables in slots.

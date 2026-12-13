@@ -22,6 +22,7 @@ const (
 	OpSkippedCalls      = "runtime.skippedCalls"
 	OpSkipUnits         = "runtime.skipUnits"
 	OpInDocument        = "runtime.inDocument"
+	OpUntrackedInPlace  = "runtime.untrackedInPlace"
 	OpObserveSkip       = "runtime.observeSkip"
 	OpRestore           = "runtime.restore"
 	OpMergeExpected     = "runtime.mergeExpected"
@@ -141,6 +142,7 @@ var imms = map[string]reflect.Type{
 	OpSkippedCalls:      reflect.TypeFor[SkippedCalls](),
 	OpSkipUnits:         nil,
 	OpInDocument:        nil,
+	OpUntrackedInPlace:  nil,
 	OpObserveSkip:       reflect.TypeFor[ObservedSkip](),
 	OpRestore:           nil,
 	OpMergeExpected:     nil,

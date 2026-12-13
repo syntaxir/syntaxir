@@ -54,6 +54,10 @@ type Library struct {
 	// backend that made them (common.FeatureSet), so that the printer of a parser prints it for the
 	// features that its library was specialized for, as the step that made the requests decided them.
 	Features uint64
+	// Private reports that the module is one library's own, such as the functions built for the rules
+	// of one parser, which no other library shares: specialize does not memoize its specializations,
+	// which no later compilation could reuse.
+	Private bool
 }
 
 // IR is the kind library. It has no printer: the specialized functions are printed by the library's
@@ -136,7 +140,7 @@ func verify(l *Library) error {
 // clone returns a copy of l that a pass may change without changing l: new requests and new
 // functions; the module, which no pass changes, is shared.
 func clone(l *Library) *Library {
-	c := &Library{Module: l.Module, Requests: make([]Request, len(l.Requests)), Features: l.Features}
+	c := &Library{Module: l.Module, Requests: make([]Request, len(l.Requests)), Features: l.Features, Private: l.Private}
 	for i, r := range l.Requests {
 		c.Requests[i] = r
 		c.Requests[i].On = slices.Clone(r.On)

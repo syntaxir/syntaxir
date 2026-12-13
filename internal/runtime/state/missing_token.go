@@ -225,7 +225,7 @@ func (p *Parser) restoreMissing(events []MissingTokenEvent, errs RecEntry, charg
 		}
 	}
 	if duplicate == nil {
-		p.recAdd(errs)
+		p.RecAdd(errs)
 		return
 	}
 	// The errors are recorded one by one, without those of the repeated insertions.

@@ -183,7 +183,7 @@ func (e *ctxResult) succeeded() bool { return e.ok }
 func (e *ctxResult) resultEnd() int { return e.end }
 
 // errFree reports whether the result recovered no errors.
-func (e *ctxResult) errFree() bool { return e.errs.none() }
+func (e *ctxResult) errFree() bool { return e.errs.None() }
 
 // examinedEnd and examinedFrom return the range of input that the result examined in a Document
 // parse; both are 0 in a parse that does not track it.

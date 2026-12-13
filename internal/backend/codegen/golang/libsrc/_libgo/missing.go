@@ -62,23 +62,21 @@ type missingState struct {
 }
 
 // MissingActivation returns the start of the innermost activation of an Operators Rule, which the
-// #missing sites of its lines insert for, 0 outside the missing-token mode (flow.activation).
+// #missing sites of its lines insert for, 0 outside the missing-token mode (flow.activation,
+// missing.activation).
 //
 // MissingActivation is for generated parsers; not a stable API.
-func (p *Parser) MissingActivation() int { return p.missingActivation() }
-
-// missingActivation is MissingActivation (missing.activation).
-func (p *Parser) missingActivation() int {
-	if !p.inserting() {
+func (p *Parser) MissingActivation() int {
+	if !p.Inserting() {
 		return 0
 	}
 	return p.missing.activation
 }
 
-// setMissingActivation begins the activation of an Operators Rule at start, or gives that of the caller
+// SetMissingActivation begins the activation of an Operators Rule at start, or gives that of the caller
 // back, in the missing-token mode (missing.setActivation).
-func (p *Parser) setMissingActivation(start int) {
-	if p.inserting() {
+func (p *Parser) SetMissingActivation(start int) {
+	if p.Inserting() {
 		p.missing.activation = start
 	}
 }
@@ -89,8 +87,8 @@ const missingTokenBytes = uint64(unsafe.Sizeof(missingToken{}))
 // missingSeed is the insertions that a seed of a growing leader made, which a reuse records again.
 type missingSeed []missingToken
 
-// inserting reports whether the parse runs in the missing-token mode.
-func (p *Parser) inserting() bool { return usedFeatures&featureMissing != 0 && p.missing != nil }
+// Inserting reports whether the parse runs in the missing-token mode.
+func (p *Parser) Inserting() bool { return usedFeatures&featureMissing != 0 && p.missing != nil }
 
 // SetInsertion makes each rule of rules run as the rule of the same position of ins, the table of the
 // insertion program of their grammar, in the parses with missing-token insertion enabled (forMissing).
@@ -132,7 +130,7 @@ func (p *Parser) startMissing(o parseOptions) {
 // missingReached returns the insertion sites reached and the insertions replayed so far
 // (missingState.reached), 0 outside the missing-token mode.
 func (p *Parser) missingReached() int {
-	if !p.inserting() {
+	if !p.Inserting() {
 		return 0
 	}
 	return p.missing.reached
@@ -142,16 +140,16 @@ func (p *Parser) missingReached() int {
 //
 // MissingLen is for generated parsers; not a stable API.
 func (p *Parser) MissingLen() int {
-	if !p.inserting() {
+	if !p.Inserting() {
 		return 0
 	}
 	return len(p.missing.path)
 }
 
-// newestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside the
+// NewestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside the
 // missing-token mode.
-func (p *Parser) newestMissing() int {
-	if !p.inserting() || len(p.missing.path) == 0 {
+func (p *Parser) NewestMissing() int {
+	if !p.Inserting() || len(p.missing.path) == 0 {
 		return 0
 	}
 	return p.missing.path[len(p.missing.path)-1].id
@@ -162,7 +160,7 @@ func (p *Parser) newestMissing() int {
 //
 // ResetMissing is for generated parsers; not a stable API.
 func (p *Parser) ResetMissing(n int) {
-	if !p.inserting() {
+	if !p.Inserting() {
 		return
 	}
 	s := p.missing
@@ -224,7 +222,7 @@ func (p *Parser) InsertMissingLogical(site, act int, exps []ExpID) (*sxirvalue.S
 
 // insertMissing is InsertMissing, which counts the error it builds if logical is set.
 func (p *Parser) insertMissing(site, act int, exps []ExpID, logical bool) (*sxirvalue.SyntaxError, bool) {
-	if !p.inserting() || p.Silent > 0 {
+	if !p.Inserting() || p.Silent > 0 {
 		return nil, false
 	}
 	p.missing.reached++
@@ -259,7 +257,7 @@ func (p *Parser) NewMissingNode(start int, expected string, e *sxirvalue.SyntaxE
 //
 // MissingScope is for generated parsers; not a stable API.
 func (p *Parser) MissingScope(msg ExpID) int {
-	if !p.inserting() {
+	if !p.Inserting() {
 		return 0
 	}
 	prev := p.missing.label
@@ -274,16 +272,16 @@ func (p *Parser) MissingScope(msg ExpID) int {
 //
 // MissingScopeEnd is for generated parsers; not a stable API.
 func (p *Parser) MissingScopeEnd(prev int) {
-	if p.inserting() {
+	if p.Inserting() {
 		p.missing.label = ExpID(prev)
 	}
 }
 
-// missingSince returns a copy of the insertions on the path after the first n, nil if there are none,
+// MissingSince returns a copy of the insertions on the path after the first n, nil if there are none,
 // counting one compute unit for each insertion it copies before it copies them (spec/runtime/parsing.md,
 // Compute Units).
-func (p *Parser) missingSince(n int) missingSeed {
-	if !p.inserting() {
+func (p *Parser) MissingSince(n int) missingSeed {
+	if !p.Inserting() {
 		return nil
 	}
 	s := p.missing
@@ -297,24 +295,24 @@ func (p *Parser) missingSince(n int) missingSeed {
 // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
 // of a growth, which the parse keeps: their bytes count against the memory limit.
 func (p *Parser) missingSeedOf(n int) missingSeed {
-	seed := p.missingSince(n)
+	seed := p.MissingSince(n)
 	if seed != nil {
 		p.missing.seedBytes += uint64(cap(seed)) * missingTokenBytes
 	}
 	return seed
 }
 
-// replayMissing records again the insertions seed that a reused result made and the errors errs that it
+// ReplayMissing records again the insertions seed that a reused result made and the errors errs that it
 // recovered. An insertion whose site already inserted at its position on the path is not put on it
 // again, and its error is left out: the errors are then recorded one by one. The restore counts one
 // compute unit per insertion of seed, and under such a duplicate one per error of errs, including those
 // left out (spec/runtime/parsing.md#compute-units). Recording an insertion again takes an attempt of the
 // limit if charge is set, as a reuse from the memo does; the selection of an operator candidate does
 // not, since the candidate's insertions took theirs.
-func (p *Parser) replayMissing(seed missingSeed, errs recEntry, charge bool) {
+func (p *Parser) ReplayMissing(seed missingSeed, errs recEntry, charge bool) {
 	if len(seed) == 0 {
-		if !errs.none() {
-			p.recAdd(errs)
+		if !errs.None() {
+			p.RecAdd(errs)
 		}
 		return
 	}
@@ -330,8 +328,8 @@ func (p *Parser) replayMissing(seed missingSeed, errs recEntry, charge bool) {
 		}
 	}
 	if dup == nil {
-		if !errs.none() {
-			p.recAdd(errs)
+		if !errs.None() {
+			p.RecAdd(errs)
 		}
 		return
 	}
@@ -347,7 +345,7 @@ func (p *Parser) replayMissing(seed missingSeed, errs recEntry, charge bool) {
 // insertsRule reports that the results of r depend on the insertions before them in this parse: r
 // contains #missing, directly or through the rules it calls, in the missing-token mode. Such a rule is
 // evaluated again at every call, in a context of left recursion as outside one.
-func (p *Parser) insertsRule(r *Rule) bool { return r.Missing && p.inserting() }
+func (p *Parser) insertsRule(r *Rule) bool { return r.Missing && p.Inserting() }
 
 // missingSilent reports that a call of r runs in a lookahead of the missing-token mode, where no site
 // inserts: a growth of r there has seeds of its own.

@@ -56,11 +56,11 @@ type oprListKey struct {
 	n     int
 }
 
-// oprAttemptBox is the handle of a match of an operator: an operatorsRuleAttempt or a
-// toperatorsRuleAttempt.
+// oprAttemptBox is the handle of a match of an operator: an OperatorsRuleAttempt or a
+// TOperatorsRuleAttempt.
 type oprAttemptBox struct{ a any }
 
-// oprCarryBox is the handle of the carry of an activation: an operatorsRuleCarry or a toperatorsRuleCarry.
+// oprCarryBox is the handle of the carry of an activation: an OperatorsRuleCarry or a TOperatorsRuleCarry.
 // The empty carry is the null handle.
 type oprCarryBox struct{ c any }
 
@@ -533,23 +533,23 @@ func (c oprConv) FromImpl(v reflect.Value) (any, bool) {
 			first = x[0]
 		}
 		return list(first, len(x), x), true
-	case operatorsRuleAttempt:
-		if x.op == nil {
+	case OperatorsRuleAttempt:
+		if x.Op == nil {
 			// The null attempt is no handle.
 			return nil, true
 		}
 		return &oprAttemptBox{x}, true
-	case toperatorsRuleAttempt:
-		if x.op == nil {
+	case TOperatorsRuleAttempt:
+		if x.Op == nil {
 			return nil, true
 		}
 		return &oprAttemptBox{x}, true
-	case operatorsRuleCarry:
+	case OperatorsRuleCarry:
 		if !x.valid {
 			return nil, true
 		}
 		return &oprCarryBox{x}, true
-	case toperatorsRuleCarry:
+	case TOperatorsRuleCarry:
 		if !x.valid {
 			return nil, true
 		}
@@ -714,13 +714,13 @@ func TestExecConformanceOprOperatorTypeIsChecked(t *testing.T) {
 					edit := func(call func(string, ...any) []any, args []any) []any {
 						switch r := args[0].(type) {
 						case *Rule:
-							if a := args[1].(*oprAttemptBox).a.(operatorsRuleAttempt); untyped(a.op.Line.Action != nil) && r.opKinds != nil {
+							if a := args[1].(*oprAttemptBox).a.(OperatorsRuleAttempt); untyped(a.Op.Line.Action != nil) && r.opKinds != nil {
 								kinds := r.opKinds
 								r.opKinds = nil
 								defer func() { r.opKinds = kinds }()
 							}
 						case *TRule:
-							if a := args[1].(*oprAttemptBox).a.(toperatorsRuleAttempt); untyped(a.op.Line.Action != nil) && r.OpNt != 0 {
+							if a := args[1].(*oprAttemptBox).a.(TOperatorsRuleAttempt); untyped(a.Op.Line.Action != nil) && r.OpNt != 0 {
 								nt := r.OpNt
 								r.OpNt = 0
 								defer func() { r.OpNt = nt }()

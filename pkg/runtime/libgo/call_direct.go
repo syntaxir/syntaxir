@@ -14,7 +14,7 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // observed and inserts no tokens.
 func (p *Parser) directCalls() bool {
 	return (usedFeatures&featureDocument == 0 || p.Document == nil) &&
-		(usedFeatures&featureObserve == 0 || p.Observation == nil) && !p.inserting()
+		(usedFeatures&featureObserve == 0 || p.Observation == nil) && !p.Inserting()
 }
 
 // StepCall calls the step rule r from the body of its leader at binding level 0, as Call calls a
@@ -72,7 +72,7 @@ func (p *Parser) LeftAnswer(r *Rule) (*valueimpl.Node, bool) {
 		return nil, false
 	}
 	p.Pos = seed.end
-	p.recAdd(seed.errs)
+	p.RecAdd(seed.errs)
 	return seed.node, true
 }
 
@@ -88,6 +88,6 @@ func (p *TParser) LeftAnswer(r *TRule) (any, bool) {
 		return nil, false
 	}
 	p.Pos = seed.end
-	p.recAdd(seed.errs)
+	p.RecAdd(seed.errs)
 	return seed.val, true
 }

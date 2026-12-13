@@ -22,7 +22,7 @@ var Specialization = pipe.New(pipe.Def[*library.Library, *library.Library]{
 		Obligation: "Each function of the library is the composition of its request specialized for the request's features."},
 	In: library.IR, Out: library.IR,
 	Run: func(_ *pipe.Ctx[*library.Library], l *library.Library) (*library.Library, pass.PreservedSet, error) {
-		fs, err := specialized(l.Module, l.Requests)
+		fs, err := specialized(l.Module, l.Requests, !l.Private)
 		if err != nil {
 			return nil, pass.PreserveNone(), err
 		}
@@ -55,8 +55,11 @@ type specKey struct {
 }
 
 // specialized returns the functions of the requests rs of the module m, each a copy that the caller
-// may change.
-func specialized(m *code.Module, rs []library.Request) ([]*code.Func, error) {
+// may change, memoized if memo.
+func specialized(m *code.Module, rs []library.Request, memo bool) ([]*code.Func, error) {
+	if !memo {
+		return specializeAll(m, rs)
+	}
 	var b strings.Builder
 	for _, r := range rs {
 		fmt.Fprintf(&b, "%q %q %q;", r.Fn, r.On, r.Name)
@@ -66,16 +69,9 @@ func specialized(m *code.Module, rs []library.Request) ([]*code.Func, error) {
 	fs, ok := specializations.funcs[k]
 	specializations.mu.Unlock()
 	if !ok {
-		fs = make([]*code.Func, len(rs))
-		for i, r := range rs {
-			f := m.Func(r.Fn)
-			if f == nil {
-				return nil, fmt.Errorf("specialize %s: the module %s has no composition %s", r.Name, m.Name, r.Fn)
-			}
-			var err error
-			if fs[i], err = specialize(m, f, r.Name, r.On); err != nil {
-				return nil, err
-			}
+		var err error
+		if fs, err = specializeAll(m, rs); err != nil {
+			return nil, err
 		}
 		specializations.mu.Lock()
 		if specializations.funcs == nil {
@@ -96,4 +92,20 @@ func specialized(m *code.Module, rs []library.Request) ([]*code.Func, error) {
 		out[i] = code.CloneFunc(f)
 	}
 	return out, nil
+}
+
+// specializeAll returns the specialized functions of the requests rs of the module m.
+func specializeAll(m *code.Module, rs []library.Request) ([]*code.Func, error) {
+	fs := make([]*code.Func, len(rs))
+	for i, r := range rs {
+		f := m.Func(r.Fn)
+		if f == nil {
+			return nil, fmt.Errorf("specialize %s: the module %s has no composition %s", r.Name, m.Name, r.Fn)
+		}
+		var err error
+		if fs[i], err = specialize(m, f, r.Name, r.On); err != nil {
+			return nil, err
+		}
+	}
+	return fs, nil
 }

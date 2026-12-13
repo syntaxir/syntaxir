@@ -136,20 +136,20 @@ func TestStreamCommitCountsWhatMemoHolds(t *testing.T) {
 		// that the prune discards, the record having dropped it as a backtrack does; only the record
 		// holds recordOnly.
 		e12 := built(1, 2)
-		kept := p.recSince(0)
+		kept := p.RecSince(0)
 		put(1500, kept, 2)
 		built(3, 4)
-		gone := p.recSince(1)
+		gone := p.RecSince(1)
 		p.Recovered = p.Recovered[:1]
 		put(100, gone, 3)
 		e56 := built(5, 6)
-		recordOnly := p.recSince(1)
+		recordOnly := p.RecSince(1)
 		single := RecEntry{}
 		single.err = e56[0]
 		put(1600, single, 1)
 		// skipOnly is held only by a skip record.
 		e78 := built(7, 8)
-		skipOnly := p.recSince(2)
+		skipOnly := p.RecSince(2)
 		p.Recovered = p.Recovered[:2]
 		s := &skipSlots{}
 		p.skipTables = []*skipSlots{s}

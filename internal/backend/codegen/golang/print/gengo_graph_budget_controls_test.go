@@ -220,7 +220,7 @@ func TestGraphOperatorsRuleSnapshots(t *testing.T){
   // Trying an operator and saving and restoring the 300 slots of the frame around the try count
   // nothing (the operators of an Operators Rule and its frames are no event), so the selection runs
   // whole under a limit of one unit.
-  p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p};var bestNode sxirrt.X_operatorsRuleAttempt;var bestTyped sxirrt.X_toperatorsRuleAttempt
+  p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p};var bestNode sxirrt.OperatorsRuleAttempt;var bestTyped sxirrt.TOperatorsRuleAttempt
   err:=graphFatal(func(){if typed{
    op:=&sxirrt.TOperatorsRuleOp{Kind:"prefix",Line:&sxirrt.TOperatorsRuleLine{Scope:names,M:func(p *sxirrt.TParser)(any,bool){for i,v:=range values{p.Frame.Vals[i]=v};p.Pos=1;return values[0],true}}}
    bestTyped=tp.X_longest([]*sxirrt.TOperatorsRuleOp{op})
@@ -229,7 +229,7 @@ func TestGraphOperatorsRuleSnapshots(t *testing.T){
    bestNode=p.X_longest([]*sxirrt.OperatorsRuleOp{op})
   }})
   if err!=nil || p.Pos!=0 || p.Frame!=nil || tp.Frame!=nil{t.Fatal("OperatorsRule selection changed state",err)}
-  if typed{if bestTyped.X_op==nil || bestTyped.X_end!=1 || !reflect.DeepEqual(bestTyped.X_frame.Vals,values){t.Fatal("typed OperatorsRule snapshot changed")}}else{if bestNode.X_op==nil || bestNode.X_end!=1 || !reflect.DeepEqual(bestNode.X_frame.Vals,nodes){t.Fatal("Node OperatorsRule snapshot changed")}}
+  if typed{if bestTyped.Op==nil || bestTyped.End!=1 || !reflect.DeepEqual(bestTyped.Frame.Vals,values){t.Fatal("typed OperatorsRule snapshot changed")}}else{if bestNode.Op==nil || bestNode.End!=1 || !reflect.DeepEqual(bestNode.Frame.Vals,nodes){t.Fatal("Node OperatorsRule snapshot changed")}}
   if p.Units!=0{t.Fatal("OperatorsRule selection counted",p.Units)}
  }
 }

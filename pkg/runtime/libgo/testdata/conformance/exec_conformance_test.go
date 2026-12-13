@@ -89,7 +89,7 @@ type recHandles map[recEntry]*errorList
 // handle returns the Errs handle of the entry e: the one of the entry for an error or a list, and a
 // new one for no errors, which has no identity of its own.
 func (h recHandles) handle(e recEntry) *errorList {
-	if e.none() {
+	if e.None() {
 		return &errorList{}
 	}
 	l := h[e]
@@ -152,17 +152,17 @@ func recovery(p *Parser, lists recHandles, o *code.Op, args []any) ([]any, bool)
 		p.Recovered = p.Recovered[:args[0].(int64)]
 		return nil, true
 	case "rec.since":
-		return []any{lists.handle(p.recSince(int(args[0].(int64))))}, true
+		return []any{lists.handle(p.RecSince(int(args[0].(int64))))}, true
 	case "rec.add":
 		// The null handle is a list of no errors (ctx.errs): there is nothing to record.
 		if l, _ := args[0].(*errorList); l != nil {
-			p.recAdd(l.e)
+			p.RecAdd(l.e)
 		}
 		return nil, true
 	case "rec.none":
 		// The null handle is a list of no errors (ctx.errs).
 		l, _ := args[0].(*errorList)
-		return []any{l == nil || l.e.none()}, true
+		return []any{l == nil || l.e.None()}, true
 	case "stream.settleErrors":
 		if p.Stream == nil {
 			p.Stream = &streamInput{}
@@ -768,7 +768,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		"since leaves the entries in place": {op: "rec.since", ops: rtRecoveryOps, call: func(m *rtMachine, args []any) []any {
 			mark := int(args[0].(int64))
 			if len(m.p.Recovered)-mark < 2 {
-				return []any{m.lists.handle(m.p.recSince(mark))}
+				return []any{m.lists.handle(m.p.RecSince(mark))}
 			}
 			after := m.p.Recovered[mark:]
 			l := &errList{entries: appendSpend(m.p, make([]recEntry, 0, len(after)), after)}
@@ -782,7 +782,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		"since copies the errors of the lists": {op: "rec.since", ops: rtRecoveryOps, free: rtRecoveryFree, controlled: true, want: "no event", call: func(m *rtMachine, args []any) []any {
 			mark := int(args[0].(int64))
 			if len(m.p.Recovered)-mark < 2 {
-				return []any{m.lists.handle(m.p.recSince(mark))}
+				return []any{m.lists.handle(m.p.RecSince(mark))}
 			}
 			l := &errList{}
 			for _, e := range appendRecErrors(nil, m.p.Recovered[mark:]) {
@@ -798,7 +798,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		"since wraps the one entry after its mark": {op: "rec.since", ops: rtRecoveryOps, call: func(m *rtMachine, args []any) []any {
 			mark := int(args[0].(int64))
 			if len(m.p.Recovered)-mark != 1 {
-				return []any{m.lists.handle(m.p.recSince(mark))}
+				return []any{m.lists.handle(m.p.RecSince(mark))}
 			}
 			l := &errList{entries: []recEntry{m.p.Recovered[mark]}, n: m.p.Recovered[mark].len()}
 			m.p.Recovered[mark] = recEntry{list: l}

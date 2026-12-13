@@ -700,7 +700,7 @@ func (p *Parser) GrowStepVM(g *GrowState, v *valueimpl.Node, ok bool) {
 			return
 		}
 		p.takeEntries(g.Rec)
-		p.growAdopt(g, v, p.recSince(g.Rec))
+		p.growAdopt(g, v, p.RecSince(g.Rec))
 		p.Recovered = p.Recovered[:g.Rec]
 		if p.Missing != nil {
 			p.ResetMissing(g.missing)
@@ -710,7 +710,7 @@ func (p *Parser) GrowStepVM(g *GrowState, v *valueimpl.Node, ok bool) {
 	var errs RecEntry
 	if ok {
 		p.takeEntries(g.Rec)
-		errs = p.recSince(g.Rec)
+		errs = p.RecSince(g.Rec)
 	}
 	s := p.growKeepStep(g, v, ok, errs)
 	p.Recovered = p.Recovered[:g.Rec]
@@ -732,7 +732,7 @@ func (p *Parser) GrowEndVM(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 		p.ResetMissing(g.missing)
 	}
 	if p.Missing == nil {
-		p.recAdd(best.Recs())
+		p.RecAdd(best.Recs())
 	} else {
 		p.ReplayMissing(p.MissingSeedEvents(best), best.Recs())
 	}

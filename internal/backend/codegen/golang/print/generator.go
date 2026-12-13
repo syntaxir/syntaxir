@@ -144,6 +144,12 @@ type Params struct {
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
 	Control *cancel.Control
+	// StaticOperators, if not nil, returns the source of the functions of the Operators Rule rule of
+	// the table labeled table and the name of its parse function, which its Body calls, or reports
+	// false for a rule without them, which runs the library's table interpreter. lines are the line
+	// functions of the rule by line number (opr.runLine), skip its trivia function or "", and slots the
+	// number of capture slots of each line, which the functions must have been built with.
+	StaticOperators func(table string, rule int, lines map[int]string, skip string, slots map[int]int) (src, parse string, ok bool, err error)
 }
 
 // NoNodeRules reports whether the Node table of a parser with the options o holds no rule bodies: a
@@ -1596,12 +1602,16 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	fmt.Fprintf(&b, "\t%s[%d].OperatorsRule = &%s{\n", g.tableVar(), r.ID, g.pick("OperatorsRule", "TOperatorsRule"))
 	// The lines of the rule's Core IR, in the order of e, if they are printed from Exec IR.
 	co := g.operatorsRuleOf(r)
+	// The functions of the lines by line number, with the number of capture slots of each, for the
+	// functions of the rule's own (Params.StaticOperators).
+	lines, slots, skip := map[int]string{}, map[int]int{}, ""
 	if e.Skip != nil {
 		s := check.NewScope()
 		m := g.operatorsRuleBody(plandata.Key{Use: plandata.OperatorsSkip, Rule: r.ID}, s)
 		if m == "" {
 			g.Unprintable("the skip of an Operators Rule of rule " + g.Cur.Name)
 		}
+		skip = m
 		fmt.Fprintf(&b, "\t\tSkip: %s,\n", m)
 	}
 	fmt.Fprintf(&b, "\t\tOperands: []*%s{\n", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"))
@@ -1610,7 +1620,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 		if co != nil {
 			l = co.Operands[i]
 		}
-		fmt.Fprintf(&b, "\t\t\t%s,\n", g.operatorsRuleLine(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}, o.Expr, o.Action, false, l))
+		fmt.Fprintf(&b, "\t\t\t%s,\n", g.operatorsRuleLine(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}, o.Expr, o.Action, false, l, lines, slots))
 	}
 	b.WriteString("\t\t},\n")
 	var prefix, led []string
@@ -1621,7 +1631,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 			if co != nil {
 				l = co.Ops[id].Line
 			}
-			s := fmt.Sprintf("{Id: %d, Kind: %q, Assoc: %q, Level: %d, Line: %s}", id, op.Kind, op.Assoc, i+1, g.operatorsRuleLine(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, op.Expr, op.Action, true, l))
+			s := fmt.Sprintf("{Id: %d, Kind: %q, Assoc: %q, Level: %d, Line: %s}", id, op.Kind, op.Assoc, i+1, g.operatorsRuleLine(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, op.Expr, op.Action, true, l, lines, slots))
 			id++
 			if op.Kind == ast.Prefix {
 				prefix = append(prefix, s)
@@ -1634,16 +1644,32 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	fmt.Fprintf(&b, "\t\tPrefix: []*%s{%s},\n", op, strings.Join(prefix, ",\n"))
 	fmt.Fprintf(&b, "\t\tLed: []*%s{%s},\n", op, strings.Join(led, ",\n"))
 	b.WriteString("\t}\n")
-	fmt.Fprintf(&b, "\t%s[%d].Body = func(p *%s, min int) (%s, bool) { return p.OperatorsRuleParse(%s[%d], min) }\n", g.tableVar(), r.ID, g.recv(), g.valType(), g.tableVar(), r.ID)
+	parse := ""
+	if h := g.params.StaticOperators; h != nil && co != nil {
+		src, name, ok, err := h(g.IRTable(), r.ID, lines, skip, slots)
+		if err != nil {
+			g.Unprintable(fmt.Sprintf("the functions of the Operators Rule %s: %v", g.Cur.Name, err))
+		}
+		if ok {
+			g.Methods.WriteString(src + "\n")
+			parse = name
+		}
+	}
+	if parse != "" {
+		fmt.Fprintf(&b, "\t%s[%d].Body = func(p *%s, min int) (%s, bool) { return %s(p, %s[%d], min) }\n", g.tableVar(), r.ID, g.recv(), g.valType(), parse, g.tableVar(), r.ID)
+	} else {
+		fmt.Fprintf(&b, "\t%s[%d].Body = func(p *%s, min int) (%s, bool) { return p.OperatorsRuleParse(%s[%d], min) }\n", g.tableVar(), r.ID, g.recv(), g.valType(), g.tableVar(), r.ID)
+	}
 	g.printedBody(r)
 	g.Init.WriteString(b.String())
 }
 
 // operatorsRuleLine returns the line of an Operators Rule with the expression e and the action; l is
-// its Core IR. Every line is printed from Exec IR, whose plan may select a matcher without the value of
+// its Core IR. It records the line's function in lines and its number of capture slots in slots, by the
+// line number of k. Every line is printed from Exec IR, whose plan may select a matcher without the value of
 // a span-valued line, so a line without its Core IR, which would lose the marks of that form, is not
 // printed.
-func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.ActionExpr, operator bool, l *core.OpLine) string {
+func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.ActionExpr, operator bool, l *core.OpLine, lines map[int]string, slots map[int]int) string {
 	if l == nil {
 		g.Unprintable("a line of an Operators Rule of rule " + g.Cur.Name + " without its Core IR")
 		return "nil"
@@ -1653,6 +1679,7 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 	if m == "" {
 		g.Unprintable("a line of an Operators Rule of rule " + g.Cur.Name)
 	}
+	lines[k.Line], slots[k.Line] = m, len(s.Names)
 	act := "nil"
 	if action != nil && !g.Cur.Novalue {
 		var locals map[string]string

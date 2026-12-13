@@ -597,6 +597,9 @@ func flowConformRun(t *testing.T, cases []flowConformCase, mut flowMutation) (ms
 			t.Fatalf("the hook of %s found %d places for %q in %s, not %d", h.what, hooked[h.file+"\x00"+h.old], h.old, h.file, h.n)
 		}
 	}
+	if hooked["\x00p.RecSince("] == 0 {
+		t.Fatal("no store of a result in the library calls p.RecSince for the hook of the entries it takes")
+	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoModAt("flowconf", lib)), 0o644); err != nil {
 		t.Fatal(err)
@@ -925,7 +928,7 @@ var flowFactHookList = []flowFactHook{
 }
 
 // flowFactHooks adds the hooks of flowFactHookList to the library file name, and records the entries a
-// stored result takes (recSince, which every store of a result calls) in every file but that of the
+// stored result takes (RecSince, which every store of a result calls) in every file but that of the
 // walks, whose records of iterations take entries that no unit counts. hooked counts the places found.
 func flowFactHooks(name, src string, hooked map[string]int) string {
 	for _, h := range flowFactHookList {
@@ -935,7 +938,8 @@ func flowFactHooks(name, src string, hooked map[string]int) string {
 		}
 	}
 	if name != "skip_walks.go" && name != "zz_probe.go" {
-		src = strings.ReplaceAll(src, "p.recSince(", "p.confRecSince(")
+		hooked["\x00p.RecSince("] += strings.Count(src, "p.RecSince(")
+		src = strings.ReplaceAll(src, "p.RecSince(", "p.confRecSince(")
 	}
 	return src
 }

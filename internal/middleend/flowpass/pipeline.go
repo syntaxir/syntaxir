@@ -58,6 +58,9 @@ type Target struct {
 	GuardedClasses bool
 	// InlineLiterals: hasLit, a literal compared in place before matchLit.
 	InlineLiterals bool
+	// LiteralMisses: untrackedInPlace, the expectation of a literal that hasLit does not find recorded
+	// without matchLit where the parse reads its whole input in place untracked.
+	LiteralMisses bool
 }
 
 // Bytecode is the target of the bytecode VM, which runs the Flow functions of the Node table with an
@@ -70,7 +73,9 @@ type Target struct {
 //     apply.
 //   - InlineLiterals: no instruction compares a literal in place. hasLit charges what matchLit
 //     charges for the match it reads and nothing for a miss, after which matchLit runs.
-var Bytecode = Target{Terminals: false, ClassRuns: false, ClassTables: false, GuardedClasses: false, InlineLiterals: false}
+//   - LiteralMisses: without hasLit there is no miss of it; untrackedInPlace charges nothing, and
+//     the expectation it records is the one matchLit records.
+var Bytecode = Target{Terminals: false, ClassRuns: false, ClassTables: false, GuardedClasses: false, InlineLiterals: false, LiteralMisses: false}
 
 // String returns the forms that t prints, by the names of the passes that make them, for the text
 // form of the feature.
@@ -80,7 +85,7 @@ func (t Target) String() string {
 		on   bool
 		name string
 	}{{t.Terminals, PassTerminals}, {t.ClassRuns, PassClassRuns}, {t.ClassTables, PassClassTables},
-		{t.GuardedClasses, PassGuardedClasses}, {t.InlineLiterals, PassInlineLiterals}} {
+		{t.GuardedClasses, PassGuardedClasses}, {t.InlineLiterals, PassInlineLiterals}, {t.LiteralMisses, PassLiteralMisses}} {
 		if f.on {
 			on = append(on, f.name)
 		}
@@ -107,6 +112,8 @@ func ParseTarget(s string) (Target, error) {
 			t.GuardedClasses = true
 		case PassInlineLiterals:
 			t.InlineLiterals = true
+		case PassLiteralMisses:
+			t.LiteralMisses = true
 		default:
 			return Target{}, fmt.Errorf("flow target: %q names no form", name)
 		}

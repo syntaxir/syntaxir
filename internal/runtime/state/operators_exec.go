@@ -203,8 +203,8 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 }
 
 // Longest tries every operator of l from the position and returns the longest match, the first
-// declared among equals, or the null attempt; it records whether a candidate failed after a cut in the
-// parser's cutFailed field (p.cutFailed in Go, this.cutFailed in TypeScript). The parse is left at the
+// declared among equals, or the null attempt; it records in the parser whether a candidate failed after a
+// cut (opr.cutFailed). The parse is left at the
 // position, with the captures of each candidate in its frame.
 //
 // Printed from Exec IR function longest of internal/ir/code/exec/compose, specialized for units, missing.
@@ -232,7 +232,7 @@ func (p *Parser) Longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
 				p.SpendN(uint64(len(p.Recovered) - m0.Recovered))
 				p.CheckUnits()
 			}
-			best = OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.recSince(m0.Recovered), missing: p.MissingEvents(m0.missing)}
+			best = OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered), missing: p.MissingEvents(m0.missing)}
 		}
 		if !matched && cut {
 			cutFailed = true
@@ -362,7 +362,7 @@ func (p *Parser) LongestStep(st *LongestState, v *valueimpl.Node, ok bool) (*Ope
 			p.SpendN(uint64(len(p.Recovered) - st.M0.Recovered))
 			p.CheckUnits()
 		}
-		st.Best = OperatorsRuleAttempt{Op: op, Frame: st.F, V: v, Start: st.M0.Pos, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.recSince(st.M0.Recovered), missing: p.MissingEvents(st.M0.missing)}
+		st.Best = OperatorsRuleAttempt{Op: op, Frame: st.F, V: v, Start: st.M0.Pos, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(st.M0.Recovered), missing: p.MissingEvents(st.M0.missing)}
 	}
 	if !matched && cut {
 		st.CutFailed = true

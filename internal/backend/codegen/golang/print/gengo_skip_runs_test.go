@@ -226,13 +226,23 @@ var skipRunMutations = map[string][][2]string{
 // results of the parses of the nested inputs with the nested recovery grammar of the skip-run tests.
 func skipRunSpends(t *testing.T, goBin string, controls []complexitytest.Control, sizes []int, nested []string, mutation string) (spends [][]uint64, results []string) {
 	t.Helper()
-	return libSpends(t, goBin, controls, sizes, nested, "skip_walks.go", skipRunMutations[mutation])
+	return libSpends(t, goBin, controls, sizes, nested, spendBuild{file: "libgo/skip_walks.go", mutation: skipRunMutations[mutation]})
 }
 
-// libSpends is skipRunSpends with the embedded library file libgo/file changed by the
-// replacements of mutation, each of which must find its text. Without nested inputs it builds the
+// spendBuild is how libSpends builds the controls: the optimizations turned off, and the generated
+// file whose path ends in file (an embedded library file such as libgo/skip_walks.go, or the parser's
+// parser.go) changed by the replacements of mutation, each of which must find its text. With all set,
+// each replacement replaces every occurrence of its text; otherwise the first.
+type spendBuild struct {
+	noOpt    []string
+	file     string
+	mutation [][2]string
+	all      bool
+}
+
+// libSpends is skipRunSpends with the controls built as b says. Without nested inputs it builds the
 // controls alone.
-func libSpends(t *testing.T, goBin string, controls []complexitytest.Control, sizes []int, nested []string, file string, mutation [][2]string) (spends [][]uint64, results []string) {
+func libSpends(t *testing.T, goBin string, controls []complexitytest.Control, sizes []int, nested []string, b spendBuild) (spends [][]uint64, results []string) {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name string, content []byte) {
@@ -256,26 +266,30 @@ func libSpends(t *testing.T, goBin string, controls []complexitytest.Control, si
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		pkg := fmt.Sprintf("g%d", i)
-		files, err := codegentest.Generate(t, g, common.GenOptions{Module: "skiplin/" + pkg, Package: pkg, Start: "main", Lib: common.LibEmbed})
+		files, err := codegentest.Generate(t, g, common.GenOptions{Module: "skiplin/" + pkg, Package: pkg, Start: "main", Lib: common.LibEmbed, NoOpt: b.noOpt})
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		mutated := false
 		for _, f := range files {
 			content := string(f.Content)
-			if strings.HasSuffix(f.Path, "libgo/"+file) {
+			if strings.HasSuffix(f.Path, b.file) {
 				mutated = true
-				for _, r := range mutation {
+				for _, r := range b.mutation {
 					if !strings.Contains(content, r[0]) {
-						t.Fatalf("mutation: %q not in libgo/%s", r[0], file)
+						t.Fatalf("mutation: %q not in %s", r[0], f.Path)
 					}
-					content = strings.Replace(content, r[0], r[1], 1)
+					n := 1
+					if b.all {
+						n = -1
+					}
+					content = strings.Replace(content, r[0], r[1], n)
 				}
 			}
 			write(pkg+"/"+f.Path, []byte(content))
 		}
-		if !mutated && len(mutation) > 0 {
-			t.Fatalf("%s: no libgo/%s to mutate", c.Name, file)
+		if !mutated && len(b.mutation) > 0 {
+			t.Fatalf("%s: no %s to mutate", c.Name, b.file)
 		}
 		var inputs []string // none for the nested recovery grammar, which only gives results
 		if i < len(controls) {

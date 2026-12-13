@@ -69,7 +69,7 @@ var (
 	// opsNode are the operations of the Node runtime: a typed function has none.
 	opsNode = map[string]string{OpNewTerminalNode: "terminal", OpTextValue: "text value", OpNewBranchNode: "branch", OpNewErrorNode: "error node", OpNewMissingNode: "missing node"}
 	// opsInPlace read the input in place: a traced function has none.
-	opsInPlace = map[string]string{OpHasLit: "an in-place literal read", OpMatchClass: "a class table read",
+	opsInPlace = map[string]string{OpHasLit: "an in-place literal read", OpUntrackedInPlace: "an in-place literal miss", OpMatchClass: "a class table read",
 		OpSkipTerminal: "a terminal program", OpSkipClasses: "a class run"}
 )
 

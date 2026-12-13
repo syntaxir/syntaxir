@@ -69,7 +69,7 @@ func (c *BudgetControl) attachMemory(p *Parser) {
 	c.memP = p
 	p.memUsed, p.memKept = 0, 0
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.frameSlab = nil, nil, nil, nil
-	p.KidStack, p.Trail, p.saved, p.exp, p.arena = nil, nil, nil, nil, nil
+	p.KidStack, p.Trail, p.Saved, p.exp, p.arena = nil, nil, nil, nil, nil
 	p.captureScratch = frameScratch{}
 }
 
@@ -82,7 +82,7 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	c.attachMemory(p.Parser)
 	c.memT = p
 	c.memExt, _ = ext.(memoryCounter)
-	p.Trail, p.KidStack, p.saved = nil, nil, nil
+	p.Trail, p.KidStack, p.Saved = nil, nil, nil
 }
 
 // checkMemory fails the parse when the memory count exceeds the limit.
@@ -143,7 +143,7 @@ func (p *Parser) heldBytes() uint64 {
 		// The environment in use, which a stream keeps after it returns the copies made before.
 		n += uint64(p.envDepth+1) * envNodeBytes
 	}
-	n += uint64(cap(p.KidStack)+cap(p.saved)+cap(p.created))*ptrBytes + uint64(cap(p.Recovered))*recEntryBytes
+	n += uint64(cap(p.KidStack)+cap(p.Saved)+cap(p.created))*ptrBytes + uint64(cap(p.Recovered))*recEntryBytes
 	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(undo{}))
 	n += uint64(cap(p.exp)) * expIDBytes
 	n += uint64(cap(p.gamma)) * uint64(unsafe.Sizeof(growRec{}))
@@ -166,7 +166,7 @@ func (p *Parser) heldBytes() uint64 {
 			n += uint64(len(s.recs)) * (intBytes + uint64(unsafe.Sizeof(skipRecord{})))
 		}
 	}
-	if p.inserting() {
+	if p.Inserting() {
 		// The insertions on the path, the sites they installed and the insertions that seeds hold.
 		m := p.missing
 		n += uint64(cap(m.path))*missingTokenBytes + m.seedBytes
@@ -179,7 +179,7 @@ func (p *Parser) heldBytes() uint64 {
 func (p *TParser) heldBytes() uint64 {
 	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
-	n += uint64(cap(p.KidStack)+cap(p.saved)) * anyBytes
+	n += uint64(cap(p.KidStack)+cap(p.Saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))
 	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(tundo{}))
 	return n

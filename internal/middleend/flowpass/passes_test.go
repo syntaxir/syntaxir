@@ -55,6 +55,12 @@ func forms(t *testing.T) (*core.Module, *core.Rule) {
 		choice(seq(class('a', 'z'), class('0', '9'), class('x', 'y'), lit("q")), seq(lit("r"), class('a', 'z'), class('0', '9'))),
 		class('m', 'n'),
 	)
+	return ruleWith(t, body)
+}
+
+// ruleWith returns the rule whose body is body, after the Core passes, and its module.
+func ruleWith(t *testing.T, body core.Node) (*core.Module, *core.Rule) {
+	t.Helper()
 	m := &core.Module{Exps: []string{"any character", "beginning of input", "end of input", "beginning of line", "end of line"}}
 	core.Walk(body, func(n core.Node) {
 		switch n := n.(type) {
@@ -79,7 +85,7 @@ func forms(t *testing.T) (*core.Module, *core.Rule) {
 }
 
 // all is a target with every form.
-var all = Target{Terminals: true, ClassRuns: true, ClassTables: true, GuardedClasses: true, InlineLiterals: true}
+var all = Target{Terminals: true, ClassRuns: true, ClassTables: true, GuardedClasses: true, InlineLiterals: true, LiteralMisses: true}
 
 // values gives class-tables one range, so that every class is a candidate, and inline-literals its
 // default.
@@ -141,6 +147,12 @@ func (e *testEnv) options(t *testing.T) RunOptions {
 func lower(t *testing.T, opts lowerdata.Options, env *testEnv) lowered {
 	t.Helper()
 	m, r := forms(t)
+	return lowerRule(t, m, r, opts, env)
+}
+
+// lowerRule is lower for the rule r of the module m.
+func lowerRule(t *testing.T, m *core.Module, r *core.Rule, opts lowerdata.Options, env *testEnv) lowered {
+	t.Helper()
 	opts.Guarded = flowplan.Guarded(m, opts)
 	f, err := flowlower.Lower(m, r, "r", opts)
 	if err != nil {
@@ -168,6 +180,7 @@ var marks = map[string]func(l lowered) bool{
 	PassClassRuns:      func(l lowered) bool { return strings.Contains(l.text, string(flow.OpSkipClasses)) },
 	PassClassTables:    func(l lowered) bool { return strings.Contains(l.text, string(flow.OpMatchClass)) },
 	PassInlineLiterals: func(l lowered) bool { return strings.Contains(l.text, string(flow.OpHasLit)) },
+	PassLiteralMisses:  func(l lowered) bool { return strings.Contains(l.text, string(flow.OpUntrackedInPlace)) },
 	PassGuardedClasses: func(l lowered) bool { return guardedAdvance(l.m) },
 }
 
@@ -206,7 +219,10 @@ func TestPassesDisable(t *testing.T) {
 	}
 	for _, off := range names {
 		l := lower(t, lowerdata.Options{}, &testEnv{Target: all, Flag: func(name string) bool { return name != off }})
-		want := slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n == off })
+		// literal-misses changes only what inline-literals wrote: without it, neither runs.
+		want := slices.DeleteFunc(slices.Clone(names), func(n string) bool {
+			return n == off || off == PassInlineLiterals && n == PassLiteralMisses
+		})
 		if !slices.Equal(l.ran, want) {
 			t.Errorf("without %s: ran %v, want %v", off, l.ran, want)
 		}
@@ -227,6 +243,9 @@ func TestPassesDisable(t *testing.T) {
 		}})
 		if marks[name](l) {
 			t.Errorf("%s at 0: its mark is still in\n%s", name, l.text)
+		}
+		if name == PassInlineLiterals && marks[PassLiteralMisses](l) {
+			t.Errorf("%s at 0: the mark of %s is in\n%s", name, PassLiteralMisses, l.text)
 		}
 	}
 	// guarded-classes needs the guards: without the Core pass it does not run.
@@ -249,12 +268,22 @@ func TestPassesTarget(t *testing.T) {
 		PassClassRuns:      {ClassRuns: true},
 		PassClassTables:    {ClassTables: true},
 		PassInlineLiterals: {InlineLiterals: true},
+		// literal-misses changes what inline-literals wrote, so its target has both forms.
+		PassLiteralMisses: {InlineLiterals: true, LiteralMisses: true},
 	}
 	for name, target := range only {
+		want := []string{name}
+		if name == PassLiteralMisses {
+			want = []string{PassInlineLiterals, PassLiteralMisses}
+		}
 		l := lower(t, lowerdata.Options{}, &testEnv{Target: target})
-		if !slices.Equal(l.ran, []string{name}) || !slices.Equal(shows(l), []string{name}) {
+		if !slices.Equal(l.ran, want) || !slices.Equal(shows(l), want) {
 			t.Errorf("target of %s: ran %v, shows %v", name, l.ran, shows(l))
 		}
+	}
+	// Without the form of inline-literals there is no comparison in place to miss.
+	if l := lower(t, lowerdata.Options{}, &testEnv{Target: Target{LiteralMisses: true}}); len(l.ran) != 0 {
+		t.Errorf("target of literal-misses alone: ran %v", l.ran)
 	}
 }
 
@@ -269,16 +298,30 @@ func TestPassesFunction(t *testing.T) {
 		want []string
 	}{
 		{"observed", lowerdata.Options{Observe: true}, testEnv{Observe: true, Target: all},
-			[]string{PassGuardedClasses, PassClassRuns, PassClassTables, PassInlineLiterals}},
-		{"document", lowerdata.Options{Document: true}, testEnv{Target: all}, []string{PassInlineLiterals}},
+			[]string{PassGuardedClasses, PassClassRuns, PassClassTables, PassInlineLiterals, PassLiteralMisses}},
+		{"document", lowerdata.Options{Document: true}, testEnv{Target: all}, []string{PassInlineLiterals, PassLiteralMisses}},
 		{"traced", lowerdata.Options{Traced: true, Observe: true}, testEnv{Observe: true, Target: all}, nil},
-		{"node", lowerdata.Options{Node: true}, testEnv{Target: all}, []string{PassGuardedClasses, PassInlineLiterals}},
+		{"node", lowerdata.Options{Node: true}, testEnv{Target: all}, []string{PassGuardedClasses, PassInlineLiterals, PassLiteralMisses}},
 	} {
 		env := c.env
 		l := lower(t, c.opts, &env)
 		if got := shows(l); !slices.Equal(got, c.want) {
 			t.Errorf("%s: shows %v, want %v:\n%s", c.name, got, c.want, l.text)
 		}
+	}
+}
+
+// TestLiteralMissesReplacement checks the literals whose miss literal-misses records directly: those
+// without U+FFFD, which an invalid byte of the input decodes to and an in-place comparison does not find;
+// a literal with it keeps matchLit as the only alternative of its comparison.
+func TestLiteralMissesReplacement(t *testing.T) {
+	m, r := ruleWith(t, seq(lit("a"), lit("b\uFFFD"), lit("cd")))
+	l := lowerRule(t, m, r, lowerdata.Options{}, &testEnv{Target: all})
+	if got := strings.Count(l.text, string(flow.OpHasLit)); got != 3 {
+		t.Fatalf("%d literals compared in place, want 3:\n%s", got, l.text)
+	}
+	if got := strings.Count(l.text, string(flow.OpUntrackedInPlace)); got != 2 {
+		t.Errorf("%d misses recorded directly, want 2 (the literals without U+FFFD):\n%s", got, l.text)
 	}
 }
 

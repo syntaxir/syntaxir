@@ -1926,6 +1926,9 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
 		p.Units += uint64(1 + 2&p.WideMask)
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 5)
+		goto L2
 	} else if _, ok = p.MatchLiteralLogical(lit1, "\ufeff", 5, false); !ok {
 		goto L2
 	}
@@ -2101,6 +2104,9 @@ L13:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "?>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 9)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit7, "?>", 9, false); !ok {
 		goto fail
 	}
@@ -2130,6 +2136,9 @@ func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -2140,6 +2149,9 @@ func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -2154,6 +2166,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -2164,6 +2179,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -2187,6 +2205,9 @@ func e14(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "1." {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 13)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit13, "1.", 13, false); !ok {
 		goto fail
 	}
@@ -2245,6 +2266,9 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -2255,6 +2279,9 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -2269,6 +2296,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -2279,6 +2309,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -2362,6 +2395,9 @@ func e19(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -2372,6 +2408,9 @@ func e19(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -2386,6 +2425,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -2396,6 +2438,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -2424,6 +2469,9 @@ func e22(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "yes" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 19)
+		goto L5
 	} else if _, ok = p.MatchLiteralLogical(lit20, "yes", 19, false); !ok {
 		goto L5
 	}
@@ -2438,6 +2486,9 @@ L4:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "no" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 20)
+		goto L7
 	} else if _, ok = p.MatchLiteralLogical(lit21, "no", 20, false); !ok {
 		goto L7
 	}
@@ -2459,6 +2510,9 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "<!--" {
 		p.Pos += 4
 		p.Units += 4
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 6)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit23, "<!--", 6, false); !ok {
 		goto fail
 	}
@@ -2469,6 +2523,9 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "-->" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 22)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit24, "-->", 22, false); !ok {
 		goto fail
 	}
@@ -2539,6 +2596,9 @@ func e27(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 24)
+			goto L13
 		} else if _, ok = p.MatchLiteralLogical(lit26, "-", 24, false); !ok {
 			goto L13
 		}
@@ -2588,6 +2648,9 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<?" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit28, "<?", 7, false); !ok {
 		goto fail
 	}
@@ -2772,6 +2835,9 @@ L10:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "?>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 9)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit7, "?>", 9, false); !ok {
 		goto fail
 	}
@@ -2842,6 +2908,9 @@ func e32(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 27)
+			goto L13
 		} else if _, ok = p.MatchLiteralLogical(lit30, "?", 27, false); !ok {
 			goto L13
 		}
@@ -2851,6 +2920,9 @@ func e32(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 28)
+			goto L15
 		} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 			goto L15
 		}
@@ -2920,6 +2992,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 30)
+		goto L9
 	} else if _, ok = p.MatchLiteralLogical(lit34, "[", 30, false); !ok {
 		goto L9
 	}
@@ -2930,6 +3005,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 31)
+		goto L9
 	} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 		goto L9
 	}
@@ -2943,6 +3021,9 @@ L10:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -3100,6 +3181,9 @@ func e42(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 35)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit40, "%", 35, false); !ok {
 		goto fail
 	}
@@ -3109,6 +3193,9 @@ func e42(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto fail
 	}
@@ -3211,6 +3298,9 @@ func e48(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -3221,6 +3311,9 @@ func e48(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -3235,6 +3328,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -3245,6 +3341,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -3341,6 +3440,9 @@ func e51(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -3351,6 +3453,9 @@ func e51(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -3365,6 +3470,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -3375,6 +3483,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -3485,6 +3596,9 @@ func e55(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -3592,6 +3706,9 @@ func e60(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "ANY" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 44)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit59, "ANY", 44, false); !ok {
 		goto fail
 	}
@@ -3611,6 +3728,9 @@ func e68(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -3647,6 +3767,9 @@ func e68(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L9
 		} else if _, ok = p.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L9
 		}
@@ -3696,6 +3819,9 @@ func e68(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == ")*" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 48)
+		goto L21
 	} else if _, ok = p.MatchLiteralLogical(lit66, ")*", 48, false); !ok {
 		goto L21
 	}
@@ -3710,6 +3836,9 @@ L20:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto L23
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto L23
 	}
@@ -3746,6 +3875,9 @@ func e70(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -3773,6 +3905,9 @@ func e70(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L9
 		} else if _, ok = p.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L9
 		}
@@ -3807,6 +3942,9 @@ func e70(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -3835,6 +3973,9 @@ func e73(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -3861,6 +4002,9 @@ func e73(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 50)
+			goto L9
 		} else if _, ok = p.MatchLiteralLogical(lit72, ",", 50, false); !ok {
 			goto L9
 		}
@@ -3890,6 +4034,9 @@ func e73(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -4065,6 +4212,9 @@ func e79(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -4268,6 +4418,9 @@ L8:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "ID" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 60)
+		goto L11
 	} else if _, ok = p.MatchLiteralLogical(lit90, "ID", 60, false); !ok {
 		goto L11
 	}
@@ -4342,6 +4495,9 @@ func e98(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -4368,6 +4524,9 @@ func e98(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L9
 		} else if _, ok = p.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L9
 		}
@@ -4397,6 +4556,9 @@ func e98(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -4414,6 +4576,9 @@ func e100(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -4440,6 +4605,9 @@ func e100(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L9
 		} else if _, ok = p.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L9
 		}
@@ -4469,6 +4637,9 @@ func e100(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -4573,6 +4744,9 @@ L4:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -4594,6 +4768,9 @@ func e105(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 35)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit40, "%", 35, false); !ok {
 		goto fail
 	}
@@ -4630,6 +4807,9 @@ L4:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -4650,6 +4830,9 @@ func e106(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -4660,6 +4843,9 @@ func e106(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -4674,6 +4860,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -4684,6 +4873,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -4874,6 +5066,9 @@ func e110(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -4962,6 +5157,9 @@ func e117(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 69)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit113, "<", 69, false); !ok {
 		goto fail
 	}
@@ -5010,6 +5208,9 @@ func e117(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "/>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 70)
+		goto L16
 	} else if _, ok = p.MatchLiteralLogical(lit115, "/>", 70, false); !ok {
 		goto L16
 	}
@@ -5024,6 +5225,9 @@ L15:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto L18
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto L18
 	}
@@ -5034,6 +5238,9 @@ L15:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 71)
+		goto L18
 	} else if _, ok = p.MatchLiteralLogical(lit116, "</", 71, false); !ok {
 		goto L18
 	}
@@ -5071,6 +5278,9 @@ L27:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto L18
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto L18
 	}
@@ -5116,6 +5326,9 @@ func e119(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -5126,6 +5339,9 @@ func e119(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -5140,6 +5356,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -5150,6 +5369,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L8
 	}
@@ -5378,6 +5600,9 @@ func e125(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 71)
+		goto L2
 	} else if _, ok = p.MatchLiteralLogical(lit116, "</", 71, false); !ok {
 		goto L2
 	}
@@ -5522,6 +5747,9 @@ func e127(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L13
 		} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 			goto L13
 		}
@@ -5531,6 +5759,9 @@ func e127(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 77)
+			goto L15
 		} else if _, ok = p.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
 			goto L15
 		}
@@ -5589,6 +5820,9 @@ func e130(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "]]>" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 78)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit129, "]]>", 78, false); !ok {
 		goto fail
 	}
@@ -5659,6 +5893,9 @@ func e131(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L13
 		} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 			goto L13
 		}
@@ -5668,6 +5905,9 @@ func e131(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 77)
+			goto L15
 		} else if _, ok = p.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
 			goto L15
 		}
@@ -5751,6 +5991,9 @@ func e135(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "&#x" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 81)
+		goto L5
 	} else if _, ok = p.MatchLiteralLogical(lit133, "&#x", 81, false); !ok {
 		goto L5
 	}
@@ -5785,6 +6028,9 @@ func e135(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L5
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L5
 	}
@@ -5799,6 +6045,9 @@ L4:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&#" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 83)
+		goto L9
 	} else if _, ok = p.MatchLiteralLogical(lit134, "&#", 83, false); !ok {
 		goto L9
 	}
@@ -5833,6 +6082,9 @@ L4:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L9
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L9
 	}
@@ -5856,6 +6108,9 @@ func e137(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 38 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 80)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit136, "&", 80, false); !ok {
 		goto fail
 	}
@@ -5865,6 +6120,9 @@ func e137(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto fail
 	}
@@ -5986,6 +6244,9 @@ func e141(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 21)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit140, "=", 21, false); !ok {
 		goto fail
 	}
@@ -6797,6 +7058,9 @@ func r80(p *rt.Parser) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "&#x" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 81)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit133, "&#x", 81, false); !ok {
 		goto L4
 	}
@@ -6831,6 +7095,9 @@ func r80(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L4
 	}
@@ -6845,6 +7112,9 @@ L3:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&#" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 83)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit134, "&#", 83, false); !ok {
 		goto L8
 	}
@@ -6879,6 +7149,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L8
 	}
@@ -6904,6 +7177,9 @@ func r81(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 38 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 80)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit136, "&", 80, false); !ok {
 		goto fail
 	}
@@ -6913,6 +7189,9 @@ func r81(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto fail
 	}
@@ -6931,6 +7210,9 @@ func e152(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
 		p.Units += uint64(1 + 2&p.WideMask)
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 5)
+		goto L2
 	} else if _, ok = p.MatchLiteralLogical(lit1, "\ufeff", 5, false); !ok {
 		goto L2
 	}
@@ -7020,6 +7302,9 @@ func e155(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 21)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit140, "=", 21, false); !ok {
 		goto fail
 	}
@@ -7036,6 +7321,9 @@ func e156(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "<!--" {
 		p.Pos += 4
 		p.Units += 4
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 6)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit23, "<!--", 6, false); !ok {
 		goto fail
 	}
@@ -7045,6 +7333,9 @@ func e156(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "-->" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 22)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit24, "-->", 22, false); !ok {
 		goto fail
 	}
@@ -7063,6 +7354,9 @@ func e157(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<?" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit28, "<?", 7, false); !ok {
 		goto fail
 	}
@@ -7246,6 +7540,9 @@ L10:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "?>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 9)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit7, "?>", 9, false); !ok {
 		goto fail
 	}
@@ -7316,6 +7613,9 @@ func e160(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -7325,6 +7625,9 @@ func e160(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -7339,6 +7642,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -7348,6 +7654,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -7373,6 +7682,9 @@ func e161(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -7382,6 +7694,9 @@ func e161(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -7396,6 +7711,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -7405,6 +7723,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -7429,6 +7750,9 @@ func e163(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -7465,6 +7789,9 @@ func e163(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L9
 		} else if _, ok = p.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L9
 		}
@@ -7514,6 +7841,9 @@ func e163(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == ")*" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 48)
+		goto L21
 	} else if _, ok = p.MatchLiteralLogical(lit66, ")*", 48, false); !ok {
 		goto L21
 	}
@@ -7528,6 +7858,9 @@ L20:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto L23
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto L23
 	}
@@ -7563,6 +7896,9 @@ func e165(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -7600,6 +7936,9 @@ func e165(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L7
 		} else if _, ok = p.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L7
 		}
@@ -7639,6 +7978,9 @@ func e165(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -7663,6 +8005,9 @@ func e167(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -7697,6 +8042,9 @@ func e167(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 50)
+			goto L7
 		} else if _, ok = p.MatchLiteralLogical(lit72, ",", 50, false); !ok {
 			goto L7
 		}
@@ -7729,6 +8077,9 @@ func e167(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -7809,6 +8160,9 @@ func e169(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -7818,6 +8172,9 @@ func e169(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -7832,6 +8189,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -7841,6 +8201,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -7866,6 +8229,9 @@ func e171(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 69)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit113, "<", 69, false); !ok {
 		goto fail
 	}
@@ -7926,6 +8292,9 @@ func e171(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "/>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 70)
+		goto L13
 	} else if _, ok = p.MatchLiteralLogical(lit115, "/>", 70, false); !ok {
 		goto L13
 	}
@@ -7940,6 +8309,9 @@ L12:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto L15
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto L15
 	}
@@ -7949,6 +8321,9 @@ L12:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 71)
+		goto L15
 	} else if _, ok = p.MatchLiteralLogical(lit116, "</", 71, false); !ok {
 		goto L15
 	}
@@ -7984,6 +8359,9 @@ L22:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto L15
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto L15
 	}
@@ -8009,6 +8387,9 @@ func e172(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -8018,6 +8399,9 @@ func e172(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -8032,6 +8416,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -8041,6 +8428,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -8211,6 +8601,9 @@ L6:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "?>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 9)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit7, "?>", 9, false); !ok {
 		goto fail
 	}
@@ -8244,6 +8637,9 @@ func q4(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -8253,6 +8649,9 @@ func q4(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -8267,6 +8666,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -8276,6 +8678,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -8302,6 +8707,9 @@ func q5(p *rt.Parser) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "1." {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 13)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit13, "1.", 13, false); !ok {
 		goto fail
 	}
@@ -8363,6 +8771,9 @@ func q6(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -8372,6 +8783,9 @@ func q6(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -8386,6 +8800,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -8395,6 +8812,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -8484,6 +8904,9 @@ func q8(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -8493,6 +8916,9 @@ func q8(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L4
 	}
@@ -8507,6 +8933,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -8516,6 +8945,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L6
 	}
@@ -8546,6 +8978,9 @@ func q9(p *rt.Parser) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "yes" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 19)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit20, "yes", 19, false); !ok {
 		goto L4
 	}
@@ -8560,6 +8995,9 @@ L3:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "no" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 20)
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit21, "no", 20, false); !ok {
 		goto L6
 	}
@@ -8637,6 +9075,9 @@ func q12(p *rt.Parser) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 24)
+			goto L12
 		} else if _, ok = p.MatchLiteralLogical(lit26, "-", 24, false); !ok {
 			goto L12
 		}
@@ -8737,6 +9178,9 @@ func q14(p *rt.Parser) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 27)
+			goto L12
 		} else if _, ok = p.MatchLiteralLogical(lit30, "?", 27, false); !ok {
 			goto L12
 		}
@@ -8746,6 +9190,9 @@ func q14(p *rt.Parser) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 28)
+			goto L14
 		} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 			goto L14
 		}
@@ -8815,6 +9262,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 30)
+		goto L5
 	} else if _, ok = p.MatchLiteralLogical(lit34, "[", 30, false); !ok {
 		goto L5
 	}
@@ -8824,6 +9274,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 31)
+		goto L5
 	} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 		goto L5
 	}
@@ -8837,6 +9290,9 @@ L6:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -8985,6 +9441,9 @@ func q18(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 35)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit40, "%", 35, false); !ok {
 		goto fail
 	}
@@ -8994,6 +9453,9 @@ func q18(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto fail
 	}
@@ -9199,6 +9661,9 @@ func q28(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -9310,6 +9775,9 @@ func q31(p *rt.Parser) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "ANY" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 44)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit59, "ANY", 44, false); !ok {
 		goto fail
 	}
@@ -9427,6 +9895,9 @@ func q38(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -9635,6 +10106,9 @@ L7:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "ID" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 60)
+		goto L10
 	} else if _, ok = p.MatchLiteralLogical(lit90, "ID", 60, false); !ok {
 		goto L10
 	}
@@ -9710,6 +10184,9 @@ func q44(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -9741,6 +10218,9 @@ func q44(p *rt.Parser) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L5
 		} else if _, ok = p.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L5
 		}
@@ -9771,6 +10251,9 @@ func q44(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -9790,6 +10273,9 @@ func q45(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -9821,6 +10307,9 @@ func q45(p *rt.Parser) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L5
 		} else if _, ok = p.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L5
 		}
@@ -9851,6 +10340,9 @@ func q45(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -9957,6 +10449,9 @@ L2:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -9982,6 +10477,9 @@ func q48(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 35)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit40, "%", 35, false); !ok {
 		goto fail
 	}
@@ -10015,6 +10513,9 @@ L2:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -10200,6 +10701,9 @@ func q52(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -10533,6 +11037,9 @@ func q62(p *rt.Parser) (*rt.StoredNode, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 71)
+		goto L2
 	} else if _, ok = p.MatchLiteralLogical(lit116, "</", 71, false); !ok {
 		goto L2
 	}
@@ -10675,6 +11182,9 @@ func q63(p *rt.Parser) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L12
 		} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 			goto L12
 		}
@@ -10684,6 +11194,9 @@ func q63(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 77)
+			goto L14
 		} else if _, ok = p.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
 			goto L14
 		}
@@ -10745,6 +11258,9 @@ func q64(p *rt.Parser) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "]]>" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 78)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit129, "]]>", 78, false); !ok {
 		goto fail
 	}
@@ -10816,6 +11332,9 @@ func q65(p *rt.Parser) (*rt.StoredNode, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L12
 		} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 			goto L12
 		}
@@ -10825,6 +11344,9 @@ func q65(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 77)
+			goto L14
 		} else if _, ok = p.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
 			goto L14
 		}
@@ -10876,6 +11398,9 @@ func q67(p *rt.Parser) (*rt.StoredNode, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "&#x" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 81)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit133, "&#x", 81, false); !ok {
 		goto L4
 	}
@@ -10910,6 +11435,9 @@ func q67(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L4
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L4
 	}
@@ -10924,6 +11452,9 @@ L3:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&#" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 83)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit134, "&#", 83, false); !ok {
 		goto L8
 	}
@@ -10958,6 +11489,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L8
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L8
 	}
@@ -10983,6 +11517,9 @@ func q68(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 38 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 80)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit136, "&", 80, false); !ok {
 		goto fail
 	}
@@ -10992,6 +11529,9 @@ func q68(p *rt.Parser) (*rt.StoredNode, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto fail
 	} else if _, ok = p.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto fail
 	}
@@ -11195,6 +11735,9 @@ func i0(p *rt.TParser) (any, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
 		p.Units += uint64(1 + 2&p.WideMask)
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 5)
+		goto L2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit1, "\ufeff", 5, false); !ok {
 		goto L2
 	}
@@ -11435,6 +11978,9 @@ L16:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "?>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 9)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, "?>", 9, false); !ok {
 		goto fail
 	}
@@ -11488,6 +12034,9 @@ func i4(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -11498,6 +12047,9 @@ func i4(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -11513,6 +12065,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -11523,6 +12078,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -11559,6 +12117,9 @@ func s5(p *rt.TParser) (any, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "1." {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 13)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit13, "1.", 13, false); !ok {
 		goto fail
 	}
@@ -11638,6 +12199,9 @@ func i6(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -11648,6 +12212,9 @@ func i6(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -11663,6 +12230,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -11673,6 +12243,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -11790,6 +12363,9 @@ func i8(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -11800,6 +12376,9 @@ func i8(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -11815,6 +12394,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -11825,6 +12407,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -11865,6 +12450,9 @@ func s9(p *rt.TParser) (any, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "yes" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 19)
+		goto L5
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit20, "yes", 19, false); !ok {
 		goto L5
 	}
@@ -11879,6 +12467,9 @@ L4:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "no" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 20)
+		goto L7
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit21, "no", 20, false); !ok {
 		goto L7
 	}
@@ -11924,6 +12515,9 @@ func i11(p *rt.TParser) (any, bool) {
 	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "<!--" {
 		p.Pos += 4
 		p.Units += 4
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 6)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit23, "<!--", 6, false); !ok {
 		goto fail
 	}
@@ -11934,6 +12528,9 @@ func i11(p *rt.TParser) (any, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "-->" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 22)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit24, "-->", 22, false); !ok {
 		goto fail
 	}
@@ -12015,6 +12612,9 @@ func s12(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 24)
+			goto L13
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit26, "-", 24, false); !ok {
 			goto L13
 		}
@@ -12085,6 +12685,9 @@ func i13(p *rt.TParser) (any, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<?" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 7)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit28, "<?", 7, false); !ok {
 		goto fail
 	}
@@ -12271,6 +12874,9 @@ L13:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "?>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 9)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, "?>", 9, false); !ok {
 		goto fail
 	}
@@ -12352,6 +12958,9 @@ func s14(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 27)
+			goto L13
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit30, "?", 27, false); !ok {
 			goto L13
 		}
@@ -12361,6 +12970,9 @@ func s14(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 28)
+			goto L15
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 			goto L15
 		}
@@ -12452,6 +13064,9 @@ L8:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 30)
+		goto L14
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit34, "[", 30, false); !ok {
 		goto L14
 	}
@@ -12462,6 +13077,9 @@ L8:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 31)
+		goto L14
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 		goto L14
 	}
@@ -12476,6 +13094,9 @@ L15:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -12680,6 +13301,9 @@ func s18(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 35)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit40, "%", 35, false); !ok {
 		goto fail
 	}
@@ -12689,6 +13313,9 @@ func s18(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto fail
 	}
@@ -12881,6 +13508,9 @@ func i22(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -12891,6 +13521,9 @@ func i22(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -12906,6 +13539,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -12916,6 +13552,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -13056,6 +13695,9 @@ func i25(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -13066,6 +13708,9 @@ func i25(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -13081,6 +13726,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -13091,6 +13739,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -13242,6 +13893,9 @@ func i28(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -13377,6 +14031,9 @@ func s31(p *rt.TParser) (any, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "ANY" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 44)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit59, "ANY", 44, false); !ok {
 		goto fail
 	}
@@ -13414,6 +14071,9 @@ func i32(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -13448,6 +14108,9 @@ func i32(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L9
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L9
 		}
@@ -13495,6 +14158,9 @@ func i32(p *rt.TParser) (any, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == ")*" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 48)
+		goto L21
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit66, ")*", 48, false); !ok {
 		goto L21
 	}
@@ -13509,6 +14175,9 @@ L20:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto L23
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto L23
 	}
@@ -13596,6 +14265,9 @@ func i33(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -13619,6 +14291,9 @@ func i33(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L10
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L10
 		}
@@ -13651,6 +14326,9 @@ func i33(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -13722,6 +14400,9 @@ func i34(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -13745,6 +14426,9 @@ func i34(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 50)
+			goto L10
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit72, ",", 50, false); !ok {
 			goto L10
 		}
@@ -13772,6 +14456,9 @@ func i34(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -14031,6 +14718,9 @@ func i38(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -14305,6 +14995,9 @@ L8:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "ID" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 60)
+		goto L11
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit90, "ID", 60, false); !ok {
 		goto L11
 	}
@@ -14397,6 +15090,9 @@ func i44(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -14420,6 +15116,9 @@ func i44(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L10
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L10
 		}
@@ -14447,6 +15146,9 @@ func i44(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -14498,6 +15200,9 @@ func i45(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 45)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit61, "(", 45, false); !ok {
 		goto fail
 	}
@@ -14521,6 +15226,9 @@ func i45(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 47)
+			goto L10
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit64, "|", 47, false); !ok {
 			goto L10
 		}
@@ -14548,6 +15256,9 @@ func i45(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 49)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit67, ")", 49, false); !ok {
 		goto fail
 	}
@@ -14706,6 +15417,9 @@ L11:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -14750,6 +15464,9 @@ func i48(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 35)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit40, "%", 35, false); !ok {
 		goto fail
 	}
@@ -14792,6 +15509,9 @@ L9:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -14839,6 +15559,9 @@ func i49(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -14849,6 +15572,9 @@ func i49(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -14864,6 +15590,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -14874,6 +15603,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -15103,6 +15835,9 @@ func i52(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto fail
 	}
@@ -15251,6 +15986,9 @@ func i55(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 69)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit113, "<", 69, false); !ok {
 		goto fail
 	}
@@ -15297,6 +16035,9 @@ func i55(p *rt.TParser) (any, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "/>" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 70)
+		goto L23
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit115, "/>", 70, false); !ok {
 		goto L23
 	}
@@ -15314,6 +16055,9 @@ L22:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto L25
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto L25
 	}
@@ -15324,6 +16068,9 @@ L22:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 71)
+		goto L25
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit116, "</", 71, false); !ok {
 		goto L25
 	}
@@ -15357,6 +16104,9 @@ L33:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 28)
+		goto L25
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
 		goto L25
 	}
@@ -15470,6 +16220,9 @@ func i57(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -15480,6 +16233,9 @@ func i57(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 11)
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit10, "\"", 11, false); !ok {
 		goto L6
 	}
@@ -15495,6 +16251,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -15505,6 +16264,9 @@ L5:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 39 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 12)
+		goto L10
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, "'", 12, false); !ok {
 		goto L10
 	}
@@ -15798,6 +16560,9 @@ func i62(p *rt.TParser) (any, bool) {
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 71)
+		goto L2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit116, "</", 71, false); !ok {
 		goto L2
 	}
@@ -15955,6 +16720,9 @@ func s63(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L13
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 			goto L13
 		}
@@ -15964,6 +16732,9 @@ func s63(p *rt.TParser) (any, bool) {
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 77)
+			goto L15
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
 			goto L15
 		}
@@ -16043,6 +16814,9 @@ func i64(p *rt.TParser) (any, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "]]>" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 78)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit129, "]]>", 78, false); !ok {
 		goto fail
 	}
@@ -16124,6 +16898,9 @@ func s65(p *rt.TParser) (any, bool) {
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 			p.Pos++
 			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L13
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit35, "]", 31, false); !ok {
 			goto L13
 		}
@@ -16133,6 +16910,9 @@ func s65(p *rt.TParser) (any, bool) {
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
 			p.Pos += 2
 			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 77)
+			goto L15
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
 			goto L15
 		}
@@ -16238,6 +17018,9 @@ func s67(p *rt.TParser) (any, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "&#x" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 81)
+		goto L5
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit133, "&#x", 81, false); !ok {
 		goto L5
 	}
@@ -16272,6 +17055,9 @@ func s67(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L5
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L5
 	}
@@ -16286,6 +17072,9 @@ L4:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&#" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 83)
+		goto L9
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit134, "&#", 83, false); !ok {
 		goto L9
 	}
@@ -16320,6 +17109,9 @@ L4:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L9
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L9
 	}
@@ -16352,6 +17144,9 @@ func s68(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 38 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 80)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit136, "&", 80, false); !ok {
 		goto fail
 	}
@@ -16361,6 +17156,9 @@ func s68(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto fail
 	}
@@ -16603,6 +17401,9 @@ func v76(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 21)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit140, "=", 21, false); !ok {
 		goto fail
 	}
@@ -16748,6 +17549,9 @@ func s80(p *rt.TParser) (any, bool) {
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "&#x" {
 		p.Pos += 3
 		p.Units += 3
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 81)
+		goto L4
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit133, "&#x", 81, false); !ok {
 		goto L4
 	}
@@ -16782,6 +17586,9 @@ func s80(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L4
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L4
 	}
@@ -16796,6 +17603,9 @@ L3:
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&#" {
 		p.Pos += 2
 		p.Units += 2
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 83)
+		goto L8
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit134, "&#", 83, false); !ok {
 		goto L8
 	}
@@ -16830,6 +17640,9 @@ L3:
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto L8
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto L8
 	}
@@ -16855,6 +17668,9 @@ func s81(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 38 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 80)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit136, "&", 80, false); !ok {
 		goto fail
 	}
@@ -16864,6 +17680,9 @@ func s81(p *rt.TParser) (any, bool) {
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
+	} else if p.UntrackedInPlace {
+		p.Expect(p.Pos, 36)
+		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit41, ";", 36, false); !ok {
 		goto fail
 	}

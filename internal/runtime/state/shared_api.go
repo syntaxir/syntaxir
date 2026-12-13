@@ -23,9 +23,6 @@ type ErrList = errList
 // ErrEntry returns the entry of the error e.
 func ErrEntry(e *value.SyntaxError) RecEntry { return RecEntry{err: e} }
 
-// None reports whether the entry holds no errors.
-func (e recEntry) None() bool { return e.none() }
-
 // Len returns the number of errors of the entry.
 func (e recEntry) Len() int { return e.len() }
 

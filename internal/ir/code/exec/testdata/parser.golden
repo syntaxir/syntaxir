@@ -2704,6 +2704,18 @@ op opr.match(l Line) (Value, bool)
     // Runs the expression of the line l in the current frame and returns its value and success; on
     // failure the position is unspecified. A cut in the expression sets the cut register.
 
+op opr.runLine(r Rule) (Value, bool)
+  component rules
+  writes rules, pos, silent, cut
+  noreturn
+  cost <= 0 + 1*body
+  contract:
+    // Is opr.match of the line of the Operators Rule r that the immediate operand numbers: the operand
+    // lines in declaration order from 0, then the line of each operator by its number in declaration order,
+    // after the operand lines. A printer that knows the table of r runs the line's expression directly.
+  requires:
+    // r has the line.
+
 op opr.lineValue(r Rule, l Line, f Frame, v Value, start int) Value
   component host
   reads frames

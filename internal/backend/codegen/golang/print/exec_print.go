@@ -73,6 +73,10 @@ type Target struct {
 	// application is the call fn(args): a target whose handle is not callable in Go (the engine's action expression
 	// program) says how it is run, once, for every application.
 	Apply func(fn string, args []string) string
+	// Call, if not nil, returns the Go expression of a call of the function name of the module, given
+	// its printed arguments, or reports false to print it as a call of the printed function (through
+	// the receiver, if any): a target whose functions are not methods says how they reach the parser.
+	Call func(name string, args []string) (string, bool)
 	// Name, if not nil, returns the name that a Go constant has for the int constant v that a call of
 	// the function callee takes as its argument number arg, or reports false to print the number.
 	Name func(callee string, arg int, v int64) (string, bool)
@@ -758,6 +762,11 @@ func (p *execPrinter) expr(x code.Expr, outer int) string {
 						args[i] = n
 					}
 				}
+			}
+		}
+		if p.t.Call != nil {
+			if s, ok := p.t.Call(x.Callee, args); ok {
+				return s
 			}
 		}
 		name := p.name(x.Callee)

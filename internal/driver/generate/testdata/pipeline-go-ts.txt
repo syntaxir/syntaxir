@@ -52,7 +52,7 @@ pipeline program -> []output {
                   flowlower!
                   resumable!
                   within module@flow {
-                    with flow-target=terminals,class-runs,class-tables,guarded-classes,inline-literals {
+                    with flow-target=terminals,class-runs,class-tables,guarded-classes,inline-literals,literal-misses {
                       func funcs@flow {
                         slot flow-passes {
                           terminals
@@ -60,6 +60,7 @@ pipeline program -> []output {
                           class-runs
                           class-tables[class-tables]
                           inline-literals[inline-literals]
+                          literal-misses[literal-misses]
                           canonicalize![fold-constants,fold-branches,drop-after-exit,drop-unused-labels,splice-blocks]
                         }
                       }
@@ -82,6 +83,10 @@ pipeline program -> []output {
                 }
               }
             }
+          }
+          go-operators![go-static-operators]
+          within go-library {
+            specialize!
           }
           print-go![method-sharing,literal-sharing,used-features,typed-object-slabs,typed-list-slabs,typed-output-bootstrap,typed-chunk-growth,spanless-values,direct-reads,lazy-input-count]
         }
@@ -135,6 +140,7 @@ pipeline program -> []output {
                           class-runs
                           class-tables[class-tables]
                           inline-literals[inline-literals]
+                          literal-misses[literal-misses]
                           canonicalize![fold-constants,fold-branches,drop-after-exit,drop-unused-labels,splice-blocks]
                         }
                       }

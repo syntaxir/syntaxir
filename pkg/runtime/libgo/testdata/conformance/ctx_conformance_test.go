@@ -192,7 +192,7 @@ func (c ctxConv) FromImpl(v reflect.Value) (any, bool) {
 		return c.m.keptHandle(x), true
 	case recEntry:
 		// A list of no errors has no identity of its own, as the model's null handle.
-		if x.none() {
+		if x.None() {
 			return nil, true
 		}
 		return c.m.lists.handle(x), true

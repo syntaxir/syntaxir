@@ -12,14 +12,14 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 //
 // Printed from Exec IR function operatorsParse of internal/ir/code/exec/compose, specialized for missing, units.
 func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*valueimpl.Node, bool) {
-	outer := p.carry
-	p.carry = operatorsRuleCarry{}
+	outer := p.Carry
+	p.Carry = OperatorsRuleCarry{}
 	{
-		act := p.missingActivation()
-		p.setMissingActivation(p.Pos)
+		act := p.MissingActivation()
+		p.SetMissingActivation(p.Pos)
 		v, ok := p.operatorsRuleLevel(r, min)
-		p.setMissingActivation(act)
-		p.carry = outer
+		p.SetMissingActivation(act)
+		p.Carry = outer
 		return v, ok
 	}
 }
@@ -51,10 +51,10 @@ func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*valueimpl.Node, bool) {
 func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 	var newest int
 	guard := -1
-	if p.afterEmpty {
+	if p.AfterEmpty {
 		guard = p.Pos
 	}
-	p.afterEmpty = false
+	p.AfterEmpty = false
 	lhs, ok := p.operatorsRuleNud(r)
 	if !ok {
 		return nil, false
@@ -64,47 +64,47 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 		return lhs, true
 	}
 	lastNone := -1
-	bound := p.nudBound
+	bound := p.NudBound
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		m0 := p.Mark()
 		start := m0.Pos
-		newest = p.newestMissing()
-		a, took := p.takeCarry(newest)
+		newest = p.NewestMissing()
+		a, took := p.TakeCarry(newest)
 		if !took {
 			p.skipTrivia(r)
 			a = p.longest(led)
-			p.keepCarry(m0, a, newest)
+			p.KeepCarry(m0, a, newest)
 		}
-		if a.op == nil {
-			failed := p.cutFailed
+		if a.Op == nil {
+			failed := p.CutFailed
 			p.Reset(m0)
 			if failed {
 				return nil, false
 			}
 			break
 		}
-		op := a.op
+		op := a.Op
 		level := op.Level
 		if level <= min || level > bound || (op.Assoc == "none") && level == lastNone {
 			p.Reset(m0)
 			break
 		}
-		if start == guard && a.end == start {
+		if start == guard && a.End == start {
 			p.Reset(m0)
 			break
 		}
-		p.Pos = a.end
-		p.Env = a.env
-		if p.inserting() {
-			p.replayMissing(a.ins, a.errs, false)
-		} else if !a.errs.none() {
-			p.recAdd(a.errs)
+		p.Pos = a.End
+		p.Env = a.Env
+		if p.Inserting() {
+			p.ReplayMissing(a.Ins, a.Errs, false)
+		} else if !a.Errs.None() {
+			p.RecAdd(a.Errs)
 		}
 		if op.Kind == "postfix" {
-			lhs = p.operatorsRuleBuild(r, &a, lhs, nil)
+			lhs = p.OperatorsRuleBuild(r, &a, lhs, nil)
 			lastNone = -1
 			bound = 1073741824
 			if p.Pos == start {
@@ -116,26 +116,26 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.afterEmpty = p.Pos == start
-		if p.carry.failOp == op && p.carry.failMin == rmin {
+		p.AfterEmpty = p.Pos == start
+		if p.Carry.FailOp == op && p.Carry.FailMin == rmin {
 			// The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).
 			p.Reset(m0)
 			break
 		}
-		saved := p.carry
+		saved := p.Carry
 		rhs, rok := p.operatorsRuleLevel(r, rmin)
 		if !rok {
-			p.carry = saved
-			p.carry.failOp, p.carry.failMin = op, rmin
+			p.Carry = saved
+			p.Carry.FailOp, p.Carry.FailMin = op, rmin
 		}
 		if !rok {
-			if a.cut {
+			if a.Cut {
 				return nil, false
 			}
 			p.Reset(m0)
 			break
 		}
-		lhs = p.operatorsRuleBuild(r, &a, lhs, rhs)
+		lhs = p.OperatorsRuleBuild(r, &a, lhs, rhs)
 		lastNone = -1
 		if op.Assoc == "none" {
 			lastNone = level
@@ -163,25 +163,25 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 	m0 := p.Mark()
 	start := m0.Pos
 	a := p.longest(r.OperatorsRule.Prefix)
-	if a.op != nil {
-		p.Pos = a.end
-		p.Env = a.env
-		if p.inserting() {
-			p.replayMissing(a.ins, a.errs, false)
-		} else if !a.errs.none() {
-			p.recAdd(a.errs)
+	if a.Op != nil {
+		p.Pos = a.End
+		p.Env = a.Env
+		if p.Inserting() {
+			p.ReplayMissing(a.Ins, a.Errs, false)
+		} else if !a.Errs.None() {
+			p.RecAdd(a.Errs)
 		}
-		rhs, rok := p.operatorsRuleLevel(r, a.op.Level)
+		rhs, rok := p.operatorsRuleLevel(r, a.Op.Level)
 		if rok {
-			p.nudBound = a.op.Level
-			return p.operatorsRuleBuild(r, &a, nil, rhs), true
+			p.NudBound = a.Op.Level
+			return p.OperatorsRuleBuild(r, &a, nil, rhs), true
 		}
-		if a.cut {
+		if a.Cut {
 			return nil, false
 		}
 		p.Reset(m0)
-		p.backtrackCarry(m0.Pos)
-	} else if p.cutFailed {
+		p.BacktrackCarry(m0.Pos)
+	} else if p.CutFailed {
 		return nil, false
 	}
 	for i = 0; i < len(r.OperatorsRule.Operands); i++ {
@@ -199,8 +199,8 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 		p.Frame = prevFrame
 		p.Cut = prevCut
 		if ok {
-			p.nudBound = 1073741824
-			return p.lineResult(r, o, f, v, start), true
+			p.NudBound = 1073741824
+			return p.LineResult(r, o, f, v, start), true
 		}
 		p.Reset(m0)
 		if cut {
@@ -211,13 +211,13 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 }
 
 // longest tries every operator of l from the position and returns the longest match, the first
-// declared among equals, or the null attempt; it records whether a candidate failed after a cut in the
-// parser's cutFailed field (p.cutFailed in Go, this.cutFailed in TypeScript). The parse is left at the
+// declared among equals, or the null attempt; it records in the parser whether a candidate failed after a
+// cut (opr.cutFailed). The parse is left at the
 // position, with the captures of each candidate in its frame.
 //
 // Printed from Exec IR function longest of internal/ir/code/exec/compose, specialized for missing, units.
-func (p *Parser) longest(l []*OperatorsRuleOp) operatorsRuleAttempt {
-	var best operatorsRuleAttempt
+func (p *Parser) longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
+	var best OperatorsRuleAttempt
 	var cutFailed bool
 	var i int
 	m0 := p.Mark()
@@ -237,14 +237,14 @@ func (p *Parser) longest(l []*OperatorsRuleOp) operatorsRuleAttempt {
 		p.Frame = prevFrame
 		p.Cut = prevCut
 		matched := ok && !(p.Pos == start && (op.Kind != "infix"))
-		if matched && ((best.op == nil) || p.Pos > best.end) {
-			if (len(p.Recovered) - m0.recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.recovered)
+		if matched && ((best.Op == nil) || p.Pos > best.End) {
+			if (len(p.Recovered) - m0.Recovered) > 0 {
+				p.Units += uint64(len(p.Recovered) - m0.Recovered)
 				if p.Units > p.UnitsCheck {
 					p.PollUnits()
 				}
 			}
-			best = operatorsRuleAttempt{op: op, frame: f, v: v, start: start, end: p.Pos, env: p.Env, cut: cut, errs: p.recSince(m0.recovered), ins: p.missingSince(m0.missing)}
+			best = OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered), Ins: p.MissingSince(m0.Missing)}
 		}
 		if !matched && cut {
 			cutFailed = true
@@ -252,12 +252,12 @@ func (p *Parser) longest(l []*OperatorsRuleOp) operatorsRuleAttempt {
 		if len(f.Vals) == 0 {
 			p.Reset(m0)
 		} else {
-			p.saved = append(p.saved[:0], f.Vals...)
+			p.Saved = append(p.Saved[:0], f.Vals...)
 			p.Reset(m0)
-			copy(f.Vals, p.saved)
+			copy(f.Vals, p.Saved)
 		}
 	}
-	p.cutFailed = cutFailed
+	p.CutFailed = cutFailed
 	return best
 }
 
@@ -277,8 +277,8 @@ func (p *Parser) skipTrivia(r *Rule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.ResetMissing(m.missing)
-		p.Recovered = p.Recovered[:m.recovered]
+		p.ResetMissing(m.Missing)
+		p.Recovered = p.Recovered[:m.Recovered]
 	}
 }
 
@@ -289,8 +289,8 @@ func (p *Parser) skipTrivia(r *Rule) {
 func (p *Parser) Reset(m Mark) {
 	p.Pos = m.Pos
 	p.Env = m.env
-	p.ResetMissing(m.missing)
-	p.Recovered = p.Recovered[:m.recovered]
+	p.ResetMissing(m.Missing)
+	p.Recovered = p.Recovered[:m.Recovered]
 	p.undoCaptures(m.Trail)
 	p.Trail = p.Trail[:m.Trail]
 }
@@ -303,14 +303,14 @@ func (p *Parser) Reset(m Mark) {
 //
 // Printed from Exec IR function operatorsParseTyped of internal/ir/code/exec/compose, specialized for missing, typed, units.
 func (p *TParser) OperatorsRuleParse(r *TRule, min int) (any, bool) {
-	outer := p.tcarry
-	p.tcarry = toperatorsRuleCarry{}
+	outer := p.TCarry
+	p.TCarry = TOperatorsRuleCarry{}
 	{
-		act := p.missingActivation()
-		p.setMissingActivation(p.Pos)
+		act := p.MissingActivation()
+		p.SetMissingActivation(p.Pos)
 		v, ok := p.operatorsRuleLevel(r, min)
-		p.setMissingActivation(act)
-		p.tcarry = outer
+		p.SetMissingActivation(act)
+		p.TCarry = outer
 		return v, ok
 	}
 }
@@ -342,10 +342,10 @@ func (p *TParser) operatorsRuleLevel(r *TRule, min int) (any, bool) {
 func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 	var newest int
 	guard := -1
-	if p.afterEmpty {
+	if p.AfterEmpty {
 		guard = p.Pos
 	}
-	p.afterEmpty = false
+	p.AfterEmpty = false
 	lhs, lstart, ok := p.operatorsRuleNud(r)
 	if !ok {
 		return nil, false
@@ -355,47 +355,47 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 		return lhs, true
 	}
 	lastNone := -1
-	bound := p.nudBound
+	bound := p.NudBound
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		m0 := p.Mark()
 		start := m0.Pos
-		newest = p.newestMissing()
-		a, took := p.takeCarry(newest)
+		newest = p.NewestMissing()
+		a, took := p.TakeCarry(newest)
 		if !took {
 			p.skipTrivia(r)
 			a = p.longest(led)
-			p.keepCarry(m0, a, newest)
+			p.KeepCarry(m0, a, newest)
 		}
-		if a.op == nil {
-			failed := p.cutFailed
+		if a.Op == nil {
+			failed := p.CutFailed
 			p.Reset(m0)
 			if failed {
 				return nil, false
 			}
 			break
 		}
-		op := a.op
+		op := a.Op
 		level := op.Level
 		if level <= min || level > bound || (op.Assoc == "none") && level == lastNone {
 			p.Reset(m0)
 			break
 		}
-		if start == guard && a.end == start {
+		if start == guard && a.End == start {
 			p.Reset(m0)
 			break
 		}
-		p.Pos = a.end
-		p.Env = a.env
-		if p.inserting() {
-			p.replayMissing(a.ins, a.errs, false)
-		} else if !a.errs.none() {
-			p.recAdd(a.errs)
+		p.Pos = a.End
+		p.Env = a.Env
+		if p.Inserting() {
+			p.ReplayMissing(a.Ins, a.Errs, false)
+		} else if !a.Errs.None() {
+			p.RecAdd(a.Errs)
 		}
 		if op.Kind == "postfix" {
-			lhs, lstart = p.operatorsRuleBuild(r, &a, lhs, lstart, nil)
+			lhs, lstart = p.OperatorsRuleBuild(r, &a, lhs, lstart, nil)
 			lastNone = -1
 			bound = 1073741824
 			if p.Pos == start {
@@ -407,26 +407,26 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 		if op.Assoc == "right" {
 			rmin--
 		}
-		p.afterEmpty = p.Pos == start
-		if p.tcarry.failOp == op && p.tcarry.failMin == rmin {
+		p.AfterEmpty = p.Pos == start
+		if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {
 			// The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).
 			p.Reset(m0)
 			break
 		}
-		saved := p.tcarry
+		saved := p.TCarry
 		rhs, rok := p.operatorsRuleLevel(r, rmin)
 		if !rok {
-			p.tcarry = saved
-			p.tcarry.failOp, p.tcarry.failMin = op, rmin
+			p.TCarry = saved
+			p.TCarry.FailOp, p.TCarry.FailMin = op, rmin
 		}
 		if !rok {
-			if a.cut {
+			if a.Cut {
 				return nil, false
 			}
 			p.Reset(m0)
 			break
 		}
-		lhs, lstart = p.operatorsRuleBuild(r, &a, lhs, lstart, rhs)
+		lhs, lstart = p.OperatorsRuleBuild(r, &a, lhs, lstart, rhs)
 		lastNone = -1
 		if op.Assoc == "none" {
 			lastNone = level
@@ -455,26 +455,26 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 	m0 := p.Mark()
 	start := m0.Pos
 	a := p.longest(r.OperatorsRule.Prefix)
-	if a.op != nil {
-		p.Pos = a.end
-		p.Env = a.env
-		if p.inserting() {
-			p.replayMissing(a.ins, a.errs, false)
-		} else if !a.errs.none() {
-			p.recAdd(a.errs)
+	if a.Op != nil {
+		p.Pos = a.End
+		p.Env = a.Env
+		if p.Inserting() {
+			p.ReplayMissing(a.Ins, a.Errs, false)
+		} else if !a.Errs.None() {
+			p.RecAdd(a.Errs)
 		}
-		rhs, rok := p.operatorsRuleLevel(r, a.op.Level)
+		rhs, rok := p.operatorsRuleLevel(r, a.Op.Level)
 		if rok {
-			p.nudBound = a.op.Level
-			x, xstart := p.operatorsRuleBuild(r, &a, nil, 0, rhs)
+			p.NudBound = a.Op.Level
+			x, xstart := p.OperatorsRuleBuild(r, &a, nil, 0, rhs)
 			return x, xstart, true
 		}
-		if a.cut {
+		if a.Cut {
 			return nil, 0, false
 		}
 		p.Reset(m0)
-		p.backtrackCarry(m0.Pos)
-	} else if p.cutFailed {
+		p.BacktrackCarry(m0.Pos)
+	} else if p.CutFailed {
 		return nil, 0, false
 	}
 	for i = 0; i < len(r.OperatorsRule.Operands); i++ {
@@ -492,8 +492,8 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		p.Frame = prevFrame
 		p.Cut = prevCut
 		if ok {
-			p.nudBound = 1073741824
-			return p.lineResult(r, o, f, v, start), start, true
+			p.NudBound = 1073741824
+			return p.LineResult(r, o, f, v, start), start, true
 		}
 		p.Reset(m0)
 		if cut {
@@ -504,13 +504,13 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 }
 
 // longest tries every operator of l from the position and returns the longest match, the first
-// declared among equals, or the null attempt; it records whether a candidate failed after a cut in the
-// parser's cutFailed field (p.cutFailed in Go, this.cutFailed in TypeScript). The parse is left at the
+// declared among equals, or the null attempt; it records in the parser whether a candidate failed after a
+// cut (opr.cutFailed). The parse is left at the
 // position, with the captures of each candidate in its frame.
 //
 // Printed from Exec IR function longest of internal/ir/code/exec/compose, specialized for missing, units.
-func (p *TParser) longest(l []*TOperatorsRuleOp) toperatorsRuleAttempt {
-	var best toperatorsRuleAttempt
+func (p *TParser) longest(l []*TOperatorsRuleOp) TOperatorsRuleAttempt {
+	var best TOperatorsRuleAttempt
 	var cutFailed bool
 	var i int
 	m0 := p.Mark()
@@ -530,14 +530,14 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) toperatorsRuleAttempt {
 		p.Frame = prevFrame
 		p.Cut = prevCut
 		matched := ok && !(p.Pos == start && (op.Kind != "infix"))
-		if matched && ((best.op == nil) || p.Pos > best.end) {
-			if (len(p.Recovered) - m0.recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.recovered)
+		if matched && ((best.Op == nil) || p.Pos > best.End) {
+			if (len(p.Recovered) - m0.Recovered) > 0 {
+				p.Units += uint64(len(p.Recovered) - m0.Recovered)
 				if p.Units > p.UnitsCheck {
 					p.PollUnits()
 				}
 			}
-			best = toperatorsRuleAttempt{op: op, frame: f, v: v, start: start, end: p.Pos, env: p.Env, cut: cut, errs: p.recSince(m0.recovered), ins: p.missingSince(m0.missing)}
+			best = TOperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered), Ins: p.MissingSince(m0.Missing)}
 		}
 		if !matched && cut {
 			cutFailed = true
@@ -545,12 +545,12 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) toperatorsRuleAttempt {
 		if len(f.Vals) == 0 {
 			p.Reset(m0)
 		} else {
-			p.saved = append(p.saved[:0], f.Vals...)
+			p.Saved = append(p.Saved[:0], f.Vals...)
 			p.Reset(m0)
-			copy(f.Vals, p.saved)
+			copy(f.Vals, p.Saved)
 		}
 	}
-	p.cutFailed = cutFailed
+	p.CutFailed = cutFailed
 	return best
 }
 
@@ -570,8 +570,8 @@ func (p *TParser) skipTrivia(r *TRule) {
 	if !ok {
 		p.Reset(m)
 	} else {
-		p.ResetMissing(m.missing)
-		p.Recovered = p.Recovered[:m.recovered]
+		p.ResetMissing(m.Missing)
+		p.Recovered = p.Recovered[:m.Recovered]
 	}
 }
 
@@ -582,8 +582,8 @@ func (p *TParser) skipTrivia(r *TRule) {
 func (p *TParser) Reset(m Mark) {
 	p.Pos = m.Pos
 	p.Env = m.env
-	p.ResetMissing(m.missing)
-	p.Recovered = p.Recovered[:m.recovered]
+	p.ResetMissing(m.Missing)
+	p.Recovered = p.Recovered[:m.Recovered]
 	p.undoCaptures(m.Trail)
 	p.DropTrail(m.Trail)
 }
