@@ -76,19 +76,35 @@ and the final syntax error of a failed parse (the first and the eighth rows of t
 | The action of the rule | 1 |
 | Inside a repetition | the events of its body count once more, for the iterations cover each position twice, and once more for each repetition that encloses it |
 
-`E(r)` is the evaluations of the body of `r` at one position and level, for each combination of the variables:
+`E(r)` is the evaluations of the body of `r` at one position, for each combination of the variables. `V(r)` is the
+variants of `r` that the memo keys apart: 2 when `r` can have a value-free twin (it has no action, is not an Operators
+Rule, has no `#stream` and is on no left-recursion cycle) and a rule calls it, and 1 otherwise. `l(r)` is the number of
+distinct binding levels of the calls of `r`, a call without a level counting as one.
 
 | Rule | Evaluations |
 | --- | --- |
-| Memoized, or the start rule | 2 |
-| In a left-recursion cycle of `m` rules | `2 * (m + 1)` |
+| Memoized, or the start rule | `3 * V(r) * l(r)` |
+| In a left-recursion cycle of `m` rules | `3 * l(r) * (m + 1)` |
 | Any other | the sum, over its call sites, of the evaluations of the rule that holds the site |
+
+(Amended 2026-12-13: the table first took 2 evaluations of a memoized rule, while Lemma 3 allows three for each variant,
+level and combination, the first of which may leave no result. In the Linear grammar
+
+```text
+rule main = item* [b]? $$
+rule item = &(x:r) &r (y:r "!")? (-r "!")? -r => 1
+rule r = "a" &"aaaa...a" s
+rule s = ""
+```
+
+with 100 letters in the lookahead of `r`, `r` is evaluated three times at each position for each of its two variants,
+and a parse of 1,000 letters counts 372,605 units against the former bound of `248 * n + 250`.)
 
 Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cost.md) and is to be confirmed by it:
 
 | Constant | Value | Lemma |
 | --- | --- | --- |
-| Evaluations of a memoized rule | 2 per combination, so `2K` in all | Lemma 3 |
+| Evaluations of a memoized rule | 3 per variant, binding level and combination, so `6K` for one level of a rule with a twin | Lemma 3 |
 | Cover of a repetition | 2: the spans of one scanning construct overlap only at their ends | Lemmas 4 and 13 |
 | Growth steps of a cycle | one for each rule of the cycle, plus one | Lemma 5 |
 | Evaluations of a rule that is not memoized | as often as its call sites in its callers | Lemma 10 |
@@ -123,15 +139,15 @@ rule e = t "+" e / t
 rule t = "(" e ")" #missing / "x"
 ```
 
-whose derived bound is `70 * n + 72`, a parse of `d` nested parentheses around `x` with an insertion limit of 1 inserts
+whose derived bound is `192 * n + 194`, a parse of `d` nested parentheses around `x` with an insertion limit of 1 inserts
 no token, and its units double with each level of `d`:
 
 | d | Bound | Units without insertion | Units with insertion |
 | --- | --- | --- | --- |
-| 4 | 702 | 46 | 186 |
-| 8 | 1,262 | 86 | 3,066 |
-| 12 | 1,822 | 126 | 49,146 |
-| 16 | 2,382 | 166 | 786,426 |
+| 4 | 1,922 | 46 | 186 |
+| 8 | 3,458 | 86 | 3,066 |
+| 12 | 4,994 | 126 | 49,146 |
+| 16 | 6,530 | 166 | 786,426 |
 
 Without insertion a `#missing` literal is an ordinary literal, and the bound covers it.
 The measured soundness of the bound (below) stays as a test after the switch.
@@ -172,5 +188,6 @@ The measured soundness of the bound (below) stays as a test after the switch.
 - The bound is on the units of record 076 and of the [Cost](../../../spec/runtime/parsing.md#cost) section that adopts
   them. A backend that still charges the earlier per-operation units can report `Used` above it; the report is true of
   a backend once it has adopted them, and the measured-soundness test (Validation) is its check on generated Go.
-- The bound is loose: it adds every part of every rule, and takes `2K` for each rule.
+- The bound is loose: it adds every part of every rule, and takes three evaluations for each variant, level and
+  combination of each rule.
 - It holds only if the constants of the table hold. Until the proof confirms them it is a report.
