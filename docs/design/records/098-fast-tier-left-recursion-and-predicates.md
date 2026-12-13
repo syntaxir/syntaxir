@@ -135,12 +135,12 @@ added:
   - a **base alternative**: an expression none of whose left calls reaches L.
 - Neither L nor any step rule contains `#recover`, a `#missing` literal, a predicate, a binding or a `#stream`
   repetition.
-- No `#cut` in L's body commits L's choice, that is, has that choice as its innermost enclosing choice within the
-  rule. Such a cut in an inline step alternative would end a step that fails after it without evaluating the later
-  alternatives, so `a = a "+" #cut "x" / "y"` on `y+z` evaluates no base alternative in its final step. A cut in a
-  step rule or under a nested choice commits only inside it
-  ([Cut](../../../spec/language/parser-expressions.md#cut)) and is lowered as record 092 lowers the expression.
-  The corpus has no cut in a leader's body.
+- `#cut` is outside the subset. Record 092 has no lowering of cuts, so under its subset rule an entry point that
+  reaches any `#cut` stays exact-only, in a leader's body or anywhere else. A lowering of cuts, if one is wanted later,
+  needs an amendment of its own, whose fixpoint treats a choice that a cut has committed as not absorbing the failures
+  after the cut. That amendment must also decide the growth: a cut that commits L's choice ends a step that fails after
+  it without evaluating the later alternatives, so `a = a "+" #cut "x" / "y"` on `y+z` evaluates no base alternative in
+  its final step. The corpus has no cut in a leader's body.
 - No step rule is a start rule. A parse that enters a step rule as its start rule makes the left call of L outside
   any growth of L, which is an ordinary call of L, and the step rule would need a second lowering.
 
@@ -417,7 +417,7 @@ The CSV grammar is in record 092's first subset under this reading:
 - It has no predicate, binding, variable, left recursion, Operators Rule or recovery.
 - `!$$` is a negative lookahead, which is in the subset.
 - No rule of it is memoized in an ordinary parse by record 092's policy. Once record 097 lands, its rules that call
-  no rule and are not scan-only, such as `field` and `eol`, store threshold entries for their long evaluations.
+  no rule and are not scan-only, such as `field`, store threshold entries for their long evaluations.
   Those are memo entries, which the fast tier keeps as it keeps the rest of the memo.
 
 Its record loop has no failure summary: a lookahead has none, and the start set treats `!$$` as nullable before every
@@ -504,8 +504,8 @@ inputs. The fuzzing runs in the long tier, with its seeds in the default tier.
 - a base alternative that walks a scan site that turns hot;
 - a base alternative that calls a rule that takes threshold entries, once record 097 lands, with an evaluation long
   enough to store one, so that the final step takes the entry;
-- a cut under a nested choice of a step rule, which is eligible, and a cut that commits the leader's choice, which is
-  not;
+- a cut in a step rule and a cut that commits the leader's choice, for which the generator must report the cut and
+  print no fast tier;
 - `a = "y" / a "x"`, whose base alternative comes first and whose steps count no left call;
 - a suffix that succeeds empty;
 - a right operand that calls L at a later position;
