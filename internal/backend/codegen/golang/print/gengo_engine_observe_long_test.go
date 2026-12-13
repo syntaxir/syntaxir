@@ -43,12 +43,6 @@ var (
 	tsOptionsRun   = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestGeneratedTSObservationOptions", ""}
 )
 
-// lookaheadOutcomeKill is the difference that a lookahead outcome identified without its examined end
-// makes on the case of examinedExtras made for it. Only a Document parse compares the examined ranges
-// of outcomes in a context (spec/runtime/parsing.md, Evaluations of Rules), so the difference shows in
-// the Document entry.
-const lookaheadOutcomeKill = `lookahead outcomes of a growth that differ only in their examined ends "a" bytes=false document closure: the first producer has enter of r2@0`
-
 func expecting(r engineObservationRun, want string) engineObservationRun { r.want = want; return r }
 
 var engineObservationMutants = []engineObservationMutant{
@@ -138,15 +132,35 @@ var engineObservationMutants = []engineObservationMutant{
 	{name: "typescript lookahead drops what it examined", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
 		Old: "this.docExamined = Math.max(this.lookExamined.pop()!, this.docExamined);", New: "this.docExamined = this.lookExamined.pop()!;"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
-	// A lookahead outcome taken for one of a different examined end skips the calls the lookahead makes;
-	// the expected difference is that of the case made for it (examinedExtras), on its first input.
-	{name: "typescript lookahead outcomes identified without their examined ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
-		Old: "return lo * 2 ** 31 + hi * 2 + (ok ? 1 : 0);", New: "return ok ? 1 : 0;"},
-		runs: []engineObservationRun{expecting(tsAgreementRun, lookaheadOutcomeKill)}},
+	// Lookahead outcomes and growing results told apart by their examined ranges are evaluated again
+	// where every parse reuses them (spec/runtime/parsing.md, Evaluations of Rules).
+	{name: "typescript lookahead outcomes identified with their examined ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "const val = this.obsOutcome(ok);", New: "const val = this.obsOutcome(ok) + 2 * (examined - f.pos);"},
+		runs: []engineObservationRun{expecting(tsAgreementRun, "?")}},
+	{name: "typescript seeds identified with their examined ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "if (c.e.errs === null && this.nodesEqual(", New: "if (c.e.examined === e.examined && c.e.from === e.from && c.e.errs === null && this.nodesEqual("},
+		runs: []engineObservationRun{expecting(tsAgreementRun, "?")}},
+	{name: "generated lookahead outcomes identified with their examined ends", edit: mutanttest.Edit{File: "pkg/runtime/libgo/context_table.go",
+		Old: "\tval := obsOutcome(ok)\n", New: "\tval := obsOutcome(ok) | uint64(examined-f.pos)<<1\n"},
+		runs: []engineObservationRun{expecting(agreementRun, "?")}},
+	// A Document records the ranges of the growing results and outcomes that a reuse compared: the hull
+	// of equal growing results, and the touches of a reuse.
+	{name: "typescript equal seeds keep their own examined ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "          c.e.examined = Math.max(c.e.examined, e.examined);\n", New: ""},
+		runs: []engineObservationRun{expecting(tsAgreementRun, "?")}},
+	{name: "typescript reuse records nothing of what it compared", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "  touchCompared(pos: number, gp: number, present: number, ds: Sdep[]): void {\n    if (!this.docRanges()) {", New: "  touchCompared(pos: number, gp: number, present: number, ds: Sdep[]): void {\n    if (true) {"},
+		runs: []engineObservationRun{expecting(tsAgreementRun, "?")}},
+	{name: "generated equal seeds keep their own examined ends", edit: mutanttest.Edit{File: "pkg/runtime/libgo/context_table.go",
+		Old: "c.e.widenExamined(e.examinedEnd(), e.examinedFrom())", New: "_ = e"},
+		runs: []engineObservationRun{expecting(agreementRun, "?")}},
+	{name: "generated reuse records nothing of what it compared", edit: mutanttest.Edit{File: "pkg/runtime/libgo/context_table.go",
+		Old: "if !p.docRanges() || p.ctxMut(ctxMutNoCompareTouch) {", New: "if true {"},
+		runs: []engineObservationRun{expecting(agreementRun, "?")}},
 	// examinedExtras reaches the last step of a growth taken from the context.
 	{name: "typescript growth step taken from the context records nothing", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
-		Old: "this.documentTouch(s.examined);", New: "void s;"},
-		runs: []engineObservationRun{expecting(tsAgreementRun, "examined ends of")}},
+		Old: "this.documentTouch(s.examined);\n      this.documentTouchFrom(s.from);\n      this.touchCompared(g.start,", New: "void s;\n      this.documentTouchFrom(s.from);\n      this.touchCompared(g.start,"},
+		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
 	// Two records of the examined end in a growth, in both libraries, are left without a mutant, as no parse
 	// can observe them: the touch of a jump's examined end (growMemoStep) and the maximum that recordJumps takes
 	// for it. A jump
@@ -157,13 +171,6 @@ var engineObservationMutants = []engineObservationMutant{
 	// takes one more step, as only a step that does not grow ends it, and that step reads the seed again,
 	// recording the same end through the replay of the seed. The touch keeps a jump a complete replay of
 	// the steps it stands for, as every other reuse is, at the cost of a maximum per step of a run.
-	{name: "typescript seeds identified without their examined ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
-		Old: "c.e.examined === e.examined && ", New: ""},
-		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
-	// As for TypeScript, the outcome taken skips the calls of the lookahead.
-	{name: "generated lookahead outcomes identified without their examined ends", edit: mutanttest.Edit{File: "pkg/runtime/libgo/context_table.go",
-		Old: "\tv = uint64(hi)<<1 | uint64(lo)<<31\n", New: "\tv = 0\n"},
-		runs: []engineObservationRun{expecting(agreementRun, lookaheadOutcomeKill)}},
 	// A growth in a context that takes every step from the context memo reuses memoized results: its call
 	// reports a memo hit and its Document counts the reuse (examinedExtras has a growth that does so in a
 	// recognizer and one that does so in a Document); a growth that evaluates a step does neither.

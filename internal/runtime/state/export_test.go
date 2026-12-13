@@ -51,7 +51,6 @@ const (
 	CtxStaleReplay      = ctxMutStaleReplay
 	CtxNoReplayObs      = ctxMutNoReplayObs
 	CtxCapDeps          = ctxMutCapDeps
-	CtxNarrowOutcome    = ctxMutNarrowOutcome
 	CtxConstWide        = ctxMutConstWide
 	CtxNoStepMemo       = ctxMutNoStepMemo
 	CtxNoJumpReplayDeps = ctxMutNoJumpReplayDeps
@@ -60,6 +59,9 @@ const (
 	CtxNoStepMergeExp   = ctxMutNoStepMergeExp
 	CtxNoJumpSeedRead   = ctxMutNoJumpSeedRead
 	CtxNoStepSeedRead   = ctxMutNoStepSeedRead
+	CtxOutcomeRanges    = ctxMutOutcomeRanges
+	CtxNoHull           = ctxMutNoHull
+	CtxNoCompareTouch   = ctxMutNoCompareTouch
 )
 
 const (

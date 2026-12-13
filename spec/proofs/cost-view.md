@@ -618,15 +618,13 @@ caller, as a call of a rule that is not memoized: the call, and the evaluation
 of the body when $P$ makes it. Let $D$ be the lookups and stores of these calls,
 which a parse from scratch does not make.
 
-$P$ also compares examined ranges in contexts of growths, which a parse from
-scratch does not ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)):
-it may evaluate again a call or a step that the parse from scratch takes as
-equal to an earlier result. Let $G^\rho$ and $V^\rho$ be the parses of $G$
-and of $V$ from scratch that compare them as $P$ does, and $C^\rho_V$ the cost
-of $V^\rho$. The proof above uses of the comparison only that a parse makes
-the same one in every growth run, so that the own cost of a growth run is a
-function of its key; it holds of $G^\rho$ and $V^\rho$ as it holds of the
-parses of $G$ and $V$.
+$P$ compares growing results and lookahead outcomes in contexts of growths
+without their examined ranges, as a parse from scratch does
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Let
+$G^\rho$ and $V^\rho$ be the parses of $G$ and of $V$ from scratch, and
+$C^\rho_V$ the cost of $V^\rho$. The proof above uses of the comparison only
+that a parse makes the same one in every growth run, so that the own cost of a
+growth run is a function of its key.
 
 By the [Documents](documents.md#theorem-document-parses-equal-fresh-parses)
 theorem and its proof, $P$ evaluates the expressions of the reference parse of

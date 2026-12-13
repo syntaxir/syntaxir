@@ -218,6 +218,7 @@ func (p *Parser) ctxLookup(c *CtxState, r *Rule, min int, kv KeyVals) *MemoEntry
 	if p.tune.MemoMut != CtxNoReplayLookup {
 		p.replayDeps(p.Pos, c.gp, c.present, s.deps)
 	}
+	p.touchCompared(p.Pos, c.gp, c.present, s.deps)
 	return s.e
 }
 

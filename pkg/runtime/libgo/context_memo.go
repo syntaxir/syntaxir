@@ -204,10 +204,18 @@ func (e *ctxResult) errFree() bool { return e.errs.None() }
 func (e *ctxResult) examinedEnd() int  { return e.examined }
 func (e *ctxResult) examinedFrom() int { return e.from }
 
-// rangeKept reports whether two results that examined different ranges differ: in a Document parse,
-// whose reuse after an edit depends on the ranges. Other parses, observed ones included, compare
-// growing results and outcomes without their ranges (spec/runtime/parsing.md, Evaluations of Rules).
-func (p *Parser) rangeKept() bool { return usedFeatures&featureDocument != 0 && p.Document != nil }
+// docRanges reports a Document parse, whose reuse after an edit depends on the examined ranges that
+// it records in contexts of growths. Every parse compares growing results and outcomes by value alone
+// (spec/runtime/parsing.md, Evaluations of Rules); a Document keeps the hull of the ranges of equal
+// growing results and of equal outcomes, and a reuse touches the current ranges of what it compared
+// (touchCompared).
+func (p *Parser) docRanges() bool { return usedFeatures&featureDocument != 0 && p.Document != nil }
+
+// widenExamined widens the examined range of the result to hold [from, examined).
+func (e *ctxResult) widenExamined(examined, from int) {
+	e.examined = max(e.examined, examined)
+	e.from = min(e.from, from)
+}
 
 // sameResult reports whether two results are equal, comparing at most *budget pairs of distinct
 // nodes and values (nodesEqual, valuesEqual).
@@ -265,6 +273,7 @@ func (p *Parser) ctxLookup(c *ctxCallState, rule, min int, env []any) *ctxResult
 	}
 	p.seedRead(c.gp)
 	p.replayDeps(p.Pos, c.gp, c.present, s.deps)
+	p.touchCompared(p.Pos, c.gp, c.present, s.deps)
 	return s.e
 }
 
