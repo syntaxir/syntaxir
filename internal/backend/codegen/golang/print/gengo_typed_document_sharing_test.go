@@ -438,18 +438,6 @@ func edit(t *testing.T, d *Document, letters *[]string, rng *rand.Rand) {
 	}
 }
 
-// same fails when the view v differs from want, the value of a parse from scratch, or MaterializeValue
-// of v differs from want.
-func same(t *testing.T, v PairView, want *Pair, what string) {
-	t.Helper()
-	if err := viewcheck.Check(v, want); err != nil {
-		t.Fatalf("%s: %v", what, err)
-	}
-	if m := MaterializeValue(v); !reflect.DeepEqual(m, want) {
-		t.Fatalf("%s: MaterializeValue %#v, want %#v", what, m, want)
-	}
-}
-
 // checkSlices fails when a materialized slice has spare capacity, which a later append could write.
 func checkSlices(t *testing.T, v reflect.Value, name string) {
 	t.Helper()
