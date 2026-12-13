@@ -40,7 +40,7 @@ cond	37	"ch == 84"
 cond	38	"ch == 85"
 cond	39	"ch == 89"
 cond	40	"ch == 92"
-grammar	lean,logical,lean boxed	"grammars/yaml"
+grammar	lean,logical,controlled document,lean boxed	"grammars/yaml"
 guard	1	10	0	0	0	""	5
 guard	1	20	0	0	0	""	5
 guard	1	29	1	0	0	"\"...\""	23
@@ -390,7 +390,7 @@ scope	62	65	e
 scope	62	84	e
 scope	77	8	e
 scope	80	8	e
-grammar	lean observable,controlled document	"grammars/yaml"
+grammar	lean observable	"grammars/yaml"
 guard	1	10	0	0	0	""	5
 guard	1	20	0	0	0	""	5
 guard	1	29	1	0	0	"\"...\""	23

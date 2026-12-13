@@ -412,10 +412,11 @@ func TestCoreTypedDecisionsFrozen(t *testing.T) {
 		return coreGenCases(t, mode, nil)
 	}, func(t *testing.T, mode coreGenMode, n *coreDecisionCounts) {
 		// The observing bodies of a build with observability are its traced copies, which record every
-		// read and so are not lean: they have no terminal programs, class runs or guarded classes. Nor
-		// has the form that charges budget steps, which only a Document or a stream with limit controls
-		// still prints; outside them the controlled form is the lean one with a counter of compute units.
-		lean := !budgetForm(mode.opts) && !mode.opts.Observability
+		// read and so are not lean: they have no terminal programs, class runs or guarded classes. The
+		// typed rules never print the form that charges budget steps: a Document parses Node values,
+		// so in a build with Documents too the typed rules are the lean form with a counter of compute
+		// units.
+		lean := !mode.opts.Observability
 		if n.guards == 0 || n.scans == 0 || n.scopes == 0 ||
 			(n.terminals > 0) != lean || (n.classRuns > 0) != lean || (n.guardedClasses > 0) != lean {
 			t.Errorf("counts %+v", n)
