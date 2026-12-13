@@ -7048,7 +7048,12 @@ export class Parser {
 
   // takeCarry reports whether the iteration of the loop that begins at the position, at the current
   // depth, after the insertion newest and in the current environment takes the carry, and restores its
-  // cut failure if so (opr.take).
+  // cut failure if so (opr.take). In a whole parse the restored flag is the one the parser holds already: it is
+  // read only when the carried match is none, a carry with no match is taken only by the round of an enclosing
+  // level that follows the keeping round with no operator part evaluated in between (the keeping round's level
+  // ends without parsing), and a carry whose round failed after a cut is never taken, since that failure leaves
+  // every level up to where the carry is restored, cleared or dropped (Operator Carries proof, Theorem). The
+  // restore is part of opr.take, which the conformance cases check operation by operation.
   takeCarry(newest: number): boolean {
     if (!this.canTakeCarry(newest)) {
       return false;
@@ -7065,7 +7070,11 @@ export class Parser {
   }
 
   // keepCarry makes the outcome a of the iteration that began at pos in the environment env, after the
-  // insertion newest, the carry, with no recorded failure (opr.keep).
+  // insertion newest, the carry, with no recorded failure (opr.keep). A recorded failure left in place would
+  // differ only at its own position: without a backtrack before that position or the end of the activation, no
+  // level parses past a right operand whose failure it recorded, so a round that keeps another carry runs at that
+  // position, where Lemma 4 of the Operator Carries proof makes the same failure hold again. The reset is part of
+  // opr.keep, which the conformance cases check operation by operation.
   keepCarry(pos: number, env: Env | null, a: OperatorsRuleAttempt | null, newest: number): void {
     this.carryA = a;
     this.carryPos = pos;
