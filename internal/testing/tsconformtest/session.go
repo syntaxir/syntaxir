@@ -14,7 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"syntaxir.dev/sxir/internal/backend/codegen/typescript"
+	"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
+	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
@@ -206,20 +209,37 @@ type Sources struct {
 	Harness string
 }
 
-// DefaultSources returns the sources of a session on the library lib.
+// DefaultSources returns the sources of a session on the library lib, which has the default settings of the
+// library's own code (typescript.LibSettingsFor).
 func DefaultSources(lib string) (Sources, error) {
-	p, err := Printed()
+	return SourcesFor(lib, typescript.LibSettingsFor(pass.Settings{}))
+}
+
+// SourcesFor returns the sources of a session on the library lib, which has the settings st of the library's
+// own code: the operations are printed as for the parsers of that library.
+func SourcesFor(lib string, st print.LibSettings) (Sources, error) {
+	p, err := Printed(st)
 	if err != nil {
 		return Sources{}, err
 	}
 	return Sources{Lib: lib, Printed: p.Source, Harness: harness}, nil
 }
 
-// Start starts Node on the library source lib, the printed code of the operations and the bindings of
-// this package. The process ends with the test.
+// Start starts Node on the library source lib, which has the default settings, the printed code of the
+// operations and the bindings of this package. The process ends with the test.
 func Start(t testing.TB, node, lib string) *Session {
 	t.Helper()
 	s, err := DefaultSources(lib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return StartSources(t, node, s)
+}
+
+// StartFor is Start on a library with the settings st (SourcesFor).
+func StartFor(t testing.TB, node, lib string, st print.LibSettings) *Session {
+	t.Helper()
+	s, err := SourcesFor(lib, st)
 	if err != nil {
 		t.Fatal(err)
 	}

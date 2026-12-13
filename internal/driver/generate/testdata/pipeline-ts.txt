@@ -83,7 +83,7 @@ pipeline program -> output {
         specialize!
       }
       ts-printable!
-      print-ts![method-sharing,literal-sharing,used-features,sparse-memo,ts-guarded-lengths,ts-shared-empty-fields,ts-frame-reuse,ts-pop-shrinks,ts-deep-calls,ts-owned-conversion,ts-packed-failures,ts-settled-limit,ts-growth-in-place,ts-lazy-fields]
+      print-ts![method-sharing,literal-sharing,used-features,sparse-memo,ts-guarded-lengths,ts-shared-empty-fields,ts-frame-reuse,ts-pop-shrinks,ts-deep-calls,ts-owned-conversion,ts-packed-failures,ts-settled-limit,ts-growth-in-place,ts-lazy-fields,ts-carry-fields]
     }
   }
 }

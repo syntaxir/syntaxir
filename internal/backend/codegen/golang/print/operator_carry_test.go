@@ -60,6 +60,8 @@ func TestOperatorCarryUnits(t *testing.T) {
 		{"a typed backtrack before the carry keeps it",
 			[][2]string{{"\t\tp.BacktrackCarry(m0.Pos)\n\t} else if p.CutFailed {\n\t\treturn nil, 0, false\n", "\t} else if p.CutFailed {\n\t\treturn nil, 0, false\n"}}, ""},
 		{"an equal binding makes a new environment", [][2]string{{"\tif p.Env.get(slot, p.envDepth) == val {", "\tif false && p.Env.get(slot, p.envDepth) == val {"}}, "lib.go"},
+		{"a carry is taken at a deeper nesting", [][2]string{{" && p.Depth <= c.depth && ", " && "}}, "lib.go"},
+		{"a typed carry is taken at a deeper nesting", [][2]string{{" && p.Depth <= c.depth && ", " && "}}, "typed.go"},
 	} {
 		if m.lib != "" {
 			// The binding is the library's in both forms.

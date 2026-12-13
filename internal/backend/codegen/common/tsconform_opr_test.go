@@ -31,7 +31,7 @@ func TestTypeScriptConformanceOpr(t *testing.T) {
 	}
 	for _, lib := range tsConformLibs(t) {
 		t.Run(lib.name, func(t *testing.T) {
-			runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib.src)}
+			runner := tsconformtest.Runner{Session: tsconformtest.StartFor(t, node, lib.src, lib.settings)}
 			res := tsOprRun(runner, withLibOptions(tsconformtest.Opr(), lib), seeds, 250)
 			if res.ran < seeds {
 				t.Fatalf("only %d cases ran", res.ran)

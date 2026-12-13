@@ -33,15 +33,26 @@ func printedOps() map[string][]string {
 	return out
 }
 
-var (
-	printedOnce sync.Once
-	printedSrc  print.OperationHarness
-	printedErr  error
-)
+var printed struct {
+	mu  sync.Mutex
+	out map[print.LibSettings]print.OperationHarness
+}
 
-// Printed returns the printed code of the operations of the families (print.OperationMethods), in the
-// classes PrintedParser, PrintedDocumentParser and PrintedObservedParser.
-func Printed() (print.OperationHarness, error) {
-	printedOnce.Do(func() { printedSrc, printedErr = print.OperationMethods(printedOps()) })
-	return printedSrc, printedErr
+// Printed returns the printed code of the operations of the families (print.OperationMethods) for a library
+// with the settings st, in the classes PrintedParser, PrintedDocumentParser and PrintedObservedParser.
+func Printed(st print.LibSettings) (print.OperationHarness, error) {
+	printed.mu.Lock()
+	defer printed.mu.Unlock()
+	if h, ok := printed.out[st]; ok {
+		return h, nil
+	}
+	h, err := print.OperationMethods(printedOps(), st)
+	if err != nil {
+		return h, err
+	}
+	if printed.out == nil {
+		printed.out = map[print.LibSettings]print.OperationHarness{}
+	}
+	printed.out[st] = h
+	return h, nil
 }

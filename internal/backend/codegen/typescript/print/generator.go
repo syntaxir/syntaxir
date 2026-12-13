@@ -130,7 +130,7 @@ func (tsg *Generator) generate(p *Parser) error {
 		if tsg.reachErr != nil {
 			return tsg.reachErr
 		}
-		if tsg.deepCalls {
+		if tsg.lib.DeepCalls {
 			tsg.deepRules()
 			if tsg.PrintErr != nil {
 				return tsg.PrintErr
@@ -293,7 +293,7 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 	}
 	features := common.FeatureSet(tsg.tables.Library.Features)
 	shake := tsg.Params.UsedFeatures && opts.Lib != common.LibImport && tsg.Params.Decide(common.UsedFeatures, common.LibraryShaking)
-	return tsFiles(opts, features, prog.Run.HasMissing, shake, tsg.tables.Library, tsg.libRefs(), out.String(), types)
+	return tsFiles(opts, features, prog.Run.HasMissing, shake, tsg.tables.Library, tsg.lib.refs(), out.String(), types)
 }
 
 // useSparseMemo reports whether the parser keeps the representation selector of its first-call table:
@@ -414,26 +414,8 @@ type Generator struct {
 	optionsType string
 	// sparseMemo is the parameter SparseMemo of the printing (Params).
 	sparseMemo bool
-	// guardedLengths is the parameter GuardedLengths of the printing (Params).
-	guardedLengths bool
-	// sharedEmptyFields is the parameter SharedEmptyFields of the printing (Params).
-	sharedEmptyFields bool
-	// frameReuse is the parameter FrameReuse of the printing (Params).
-	frameReuse bool
-	// popShrinks is the parameter PopShrinks of the printing (Params).
-	popShrinks bool
-	// deepCalls is the parameter DeepCalls of the printing (Params).
-	deepCalls bool
-	// ownedConversion is the parameter OwnedConversion of the printing (Params).
-	ownedConversion bool
-	// packedFailures is the parameter PackedFailures of the printing (Params).
-	packedFailures bool
-	// settledLimit is the parameter SettledLimit of the printing (Params).
-	settledLimit bool
-	// growthInPlace is the parameter GrowthInPlace of the printing (Params).
-	growthInPlace bool
-	// lazyFields is the parameter LazyFields of the printing (Params).
-	lazyFields bool
+	// lib are the settings of the library's own code (Params.LibSettings).
+	lib LibSettings
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -733,7 +715,7 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 		g.printErr(err)
 		return
 	}
-	if r.Rec && g.deepCalls {
+	if r.Rec && g.lib.DeepCalls {
 		g.deepGensRead = true
 	}
 	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue, g.plainMode(), g.deepGensName()+fmt.Sprintf("[%d]", r.ID)), 1)
@@ -977,43 +959,6 @@ func (g *Generator) runKeyName(site int) string {
 	return fmt.Sprintf("%sRunKey%d", g.Table, site)
 }
 
-// libRefs returns the reference forms that the library of the parser gets: those of the settings of the
-// library's own code that are off.
-func (tsg *Generator) libRefs() libRef {
-	var r libRef
-	if !tsg.guardedLengths {
-		r |= refBareLengths
-	}
-	if !tsg.sharedEmptyFields {
-		r |= refOwnFields
-	}
-	if !tsg.frameReuse {
-		r |= refOwnFrames
-	}
-	if !tsg.popShrinks {
-		r |= refBigShrinks
-	}
-	if !tsg.deepCalls {
-		r |= refNoDeep
-	}
-	if !tsg.ownedConversion {
-		r |= refCopiedConversions
-	}
-	if !tsg.packedFailures {
-		r |= refTupleFailures
-	}
-	if !tsg.settledLimit {
-		r |= refCountedLimit
-	}
-	if !tsg.growthInPlace {
-		r |= refAllocatedGrowths
-	}
-	if !tsg.lazyFields {
-		r |= refEagerFields
-	}
-	return r
-}
-
 // deepGensName returns the name of the table of the resumable bodies of the rules of the table being printed (deepRules), which
 // the plain functions of its recursive rules read.
 func (g *Generator) deepGensName() string { return g.plainPrefix() + "DeepGens" }
@@ -1021,7 +966,7 @@ func (g *Generator) deepGensName() string { return g.plainPrefix() + "DeepGens" 
 // plainMode returns the mode of the call of a plain rule's body in its template (tsTemplateTarget): a deep nesting
 // switches to the stack of generators of the driver where the rule has a resumable form.
 func (g *Generator) plainMode() tplMode {
-	if g.deepCalls {
+	if g.lib.DeepCalls {
 		return tplDeep
 	}
 	return tplPlain

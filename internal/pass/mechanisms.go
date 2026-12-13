@@ -110,6 +110,8 @@ var mechanisms = []Mechanism{
 		Scope: "The default compute limit of a TypeScript parse, from the length of the input that its parser prepared", Partial: On(BackendTypeScript)},
 	{ID: "G450", Title: "Lazy Field Records of TypeScript Nodes", Page: "G450-lazy-field-records.md",
 		Scope: "The fields of the nodes of a TypeScript parse: shared layouts of names, arrays of values, and records made on the first read", Partial: On(BackendTypeScript)},
+	{ID: "G470", Title: "Carry Fields of TypeScript Parsers", Page: "G470-carry-fields.md",
+		Scope: "The carries of the Operators Rules of a TypeScript parser: fields of the parser, and locals where the library saves a carry", Partial: On(BackendTypeScript)},
 	{ID: "G370", Title: "Pooled VM Frames Reset by Use", Page: "G370-pooled-frames-reset-by-use.md",
 		Scope: "Pooled frames of the Flow bodies of the iterative VM", Full: On(BackendIterativeVM)},
 	{ID: "G550", Title: "Operators Rules Printed per Rule", Page: "G550-operators-rules-printed-per-rule.md",

@@ -40,6 +40,7 @@ const (
 	refCountedLimit                         // ts-settled-limit off
 	refAllocatedGrowths                     // ts-growth-in-place off
 	refEagerFields                          // ts-lazy-fields off
+	refObjectCarries                        // ts-carry-fields off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -136,6 +137,134 @@ const fieldRecordBytes = objectBytes(2);
         return this.failed(where, f as string);
       }
 `, false},
+	{refObjectCarries, "ts-carry-fields", `  // The carry of the running activation of an Operators Rule (Expressions That Repeat Cost in the parsing
+  // specification) is held in these fields, carryPos -1 for none: the settled outcome carryA, with its cut
+  // failure carryCutFailed, of the last iteration of the loop that evaluated the skip and the operator
+  // parts, kept at carryPos, at carryDepth, after the insertion carryNewest and in the environment
+  // carryEnv; and the failure of the right operand of carryFailOp parsed with the minimum carryFailMin
+  // (carryFailOp null for none). With no carry, carryA, carryEnv and carryFailOp are null. Printed code
+  // saves a carry, and gives it back, as locals of these parts, so that keeping one allocates nothing.
+  carryA: OperatorsRuleAttempt | null = null;
+  carryPos = -1;
+  carryDepth = 0;
+  carryNewest = 0;
+  carryEnv: Env | null = null;
+  carryCutFailed = false;
+  carryFailOp: OperatorsRuleOp | null = null;
+  carryFailMin = 0;
+
+  // takeCarry reports whether the iteration of the loop that begins at the position, at the current
+  // depth, after the insertion newest and in the current environment takes the carry, and restores its
+  // cut failure if so (opr.take).
+  takeCarry(newest: number): boolean {
+    if (!this.canTakeCarry(newest)) {
+      return false;
+    }
+    this.cutFailed = this.carryCutFailed;
+    return true;
+  }
+
+  // canTakeCarry reports whether the iteration of the loop that begins at the position, at the current
+  // depth, after the insertion newest and in the current environment takes the carry (opr.canTake). No
+  // position is -1, so a parser with no carry takes none.
+  canTakeCarry(newest: number): boolean {
+    return this.carryPos === this.pos && this.depth <= this.carryDepth && this.carryNewest === newest && this.carryEnv === this.env;
+  }
+
+  // keepCarry makes the outcome a of the iteration that began at pos in the environment env, after the
+  // insertion newest, the carry, with no recorded failure (opr.keep).
+  keepCarry(pos: number, env: Env | null, a: OperatorsRuleAttempt | null, newest: number): void {
+    this.carryA = a;
+    this.carryPos = pos;
+    this.carryDepth = this.depth;
+    this.carryNewest = newest;
+    this.carryEnv = env;
+    this.carryCutFailed = this.cutFailed;
+    this.carryFailOp = null;
+    this.carryFailMin = 0;
+  }
+
+  // recordFailure records in the carry the failure of the right operand of op parsed with the minimum
+  // min (opr.recordFailure). A saved carry is held in locals of its own, so the fields are changed.
+  recordFailure(op: OperatorsRuleOp, min: number): void {
+    this.carryFailOp = op;
+    this.carryFailMin = min;
+  }
+
+  // dropCarry leaves the parser with no carry (opr.clearCarry).
+  dropCarry(): void {
+    this.carryA = null;
+    this.carryPos = -1;
+    this.carryEnv = null;
+    this.carryFailOp = null;
+  }
+
+  // backtrackCarry clears the carry when it was kept at a position after pos (opr.backtrack).
+  backtrackCarry(pos: number): void {
+    if (this.carryPos > pos) {
+      this.dropCarry();
+    }
+  }
+
+`, `  // carry is the carry of the running activation of an Operators Rule (OperatorsRuleCarry), null for
+  // none.
+  carry: OperatorsRuleCarry | null = null;
+
+  // takeCarry reports whether the iteration of the loop that begins at the position, at the current
+  // depth, after the insertion newest and in the current environment takes the carry, and restores its
+  // cut failure if so (opr.take).
+  takeCarry(newest: number): boolean {
+    if (!this.canTakeCarry(newest)) {
+      return false;
+    }
+    this.cutFailed = this.carry!.cutFailed;
+    return true;
+  }
+
+  // canTakeCarry reports whether the iteration of the loop that begins at the position, at the current
+  // depth, after the insertion newest and in the current environment takes the carry (opr.canTake).
+  canTakeCarry(newest: number): boolean {
+    const c = this.carry;
+    return c !== null && c.pos === this.pos && this.depth <= c.depth && c.newest === newest && c.env === this.env;
+  }
+
+  // keepCarry makes the outcome a of the iteration that began at pos in the environment env, after the
+  // insertion newest, the carry, with no recorded failure (opr.keep).
+  keepCarry(pos: number, env: Env | null, a: OperatorsRuleAttempt | null, newest: number): void {
+    this.carry = { a, pos, depth: this.depth, newest, env, cutFailed: this.cutFailed, failOp: null, failMin: 0 };
+  }
+
+  // recordFailure records in the carry the failure of the right operand of op parsed with the minimum
+  // min (opr.recordFailure). A carry may be saved and restored, so it is replaced, not changed.
+  recordFailure(op: OperatorsRuleOp, min: number): void {
+    this.carry = { ...this.carry!, failOp: op, failMin: min };
+  }
+
+  // backtrackCarry clears the carry when it was kept at a position after pos (opr.backtrack).
+  backtrackCarry(pos: number): void {
+    if (this.carry !== null && this.carry.pos > pos) {
+      this.carry = null;
+    }
+  }
+
+`, false},
+	{refObjectCarries, "ts-carry-fields", "export interface OperatorsRuleAttempt {", `// OperatorsRuleCarry is the carry of an activation of an Operators Rule (Expressions That Repeat Cost in
+// the parsing specification): the settled outcome a, with its cut failure, of the last iteration of the
+// loop that evaluated the skip and the operator parts, kept at pos, at depth, after the insertion newest
+// and in the environment env; and the failure of the right operand of failOp parsed with the minimum
+// failMin (failOp null for none).
+export interface OperatorsRuleCarry {
+  readonly a: OperatorsRuleAttempt | null;
+  readonly pos: number;
+  readonly depth: number;
+  readonly newest: number;
+  readonly env: Env | null;
+  readonly cutFailed: boolean;
+  readonly failOp: OperatorsRuleOp | null;
+  readonly failMin: number;
+}
+
+export interface OperatorsRuleAttempt {`, false},
 	{refOwnFrames, "ts-frame-reuse", `    const closed = this.closedFrames[n];
     if (closed !== undefined && closed.length > 0) {
       this.allocValue(arrayBytes(n));
@@ -187,7 +316,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, refs 
 	if fsys == nil {
 		return nil, fmt.Errorf("TypeScript generation needs the library source: set GenOptions.TSLib")
 	}
-	ms, err := tsMethodsFor(lib, refs&refNoDeep == 0, refs&refTupleFailures == 0)
+	ms, err := tsMethodsFor(lib, refs)
 	if err != nil {
 		return nil, err
 	}
@@ -279,16 +408,30 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, refs lib
 // LibSettings are the settings of the printer that act on the text of the library: the library alone
 // (LibOnly) and the library embedded in a parser are printed with them.
 type LibSettings struct {
-	GuardedLengths    bool // ts-guarded-lengths
-	SharedEmptyFields bool // ts-shared-empty-fields
-	FrameReuse        bool // ts-frame-reuse
-	PopShrinks        bool // ts-pop-shrinks
-	DeepCalls         bool // ts-deep-calls
-	OwnedConversion   bool // ts-owned-conversion
-	PackedFailures    bool // ts-packed-failures
-	SettledLimit      bool // ts-settled-limit
-	GrowthInPlace     bool // ts-growth-in-place
-	LazyFields        bool // ts-lazy-fields
+	// GuardedLengths prints and assembles truncate with a guard (ts-guarded-lengths); off, with the bare store.
+	GuardedLengths bool
+	// SharedEmptyFields lets a retyped node share the empty field list (ts-shared-empty-fields).
+	SharedEmptyFields bool
+	// FrameReuse lets a rule's invocation close its capture frame for a later frame (ts-frame-reuse).
+	FrameReuse bool
+	// PopShrinks lets truncate pop a shrink of at most four entries (ts-pop-shrinks).
+	PopShrinks bool
+	// DeepCalls prints the resumable forms of the rules that reach a recursive rule and the switch to them past a nesting
+	// (ts-deep-calls); off, the parser recurses on the host stack alone.
+	DeepCalls bool
+	// OwnedConversion converts a fresh node of a rule's value to its named node type in place (ts-owned-conversion).
+	OwnedConversion bool
+	// PackedFailures returns the value of an action expression and its failure as one value (ts-packed-failures).
+	PackedFailures bool
+	// SettledLimit sets the default compute limit from the length of the prepared input (ts-settled-limit).
+	SettledLimit bool
+	// GrowthInPlace reuses the records and states of left-recursion growths (ts-growth-in-place).
+	GrowthInPlace bool
+	// LazyFields makes the records of the fields of a node on the first read of fields (ts-lazy-fields).
+	LazyFields bool
+	// CarryFields holds the carry of an Operators Rule in fields of the parser and the printed code's locals
+	// (ts-carry-fields).
+	CarryFields bool
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -323,6 +466,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.LazyFields {
 		r |= refEagerFields
+	}
+	if !st.CarryFields {
+		r |= refObjectCarries
 	}
 	return r
 }

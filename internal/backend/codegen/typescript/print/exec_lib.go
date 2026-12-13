@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -109,9 +110,10 @@ var tsSpecs = []struct {
 }
 
 // tsClassTarget returns the target that prints the methods of the class c, in a library specialized for
-// the missing-token mode if missing is set (tsMissingTarget), with packed failures if packed is set
-// (tsPackedTarget).
-func tsClassTarget(c tsClass, missing, packed bool) *Target {
+// the missing-token mode if missing is set (tsMissingTarget), with the forms of the library's own code that
+// refs leaves: packed failures unless refs has refTupleFailures (tsPackedTarget), and carries in fields
+// unless it has refObjectCarries (tsCarryTarget).
+func tsClassTarget(c tsClass, missing bool, refs libRef) *Target {
 	t := tsTarget
 	switch c {
 	case tsDocClass:
@@ -124,8 +126,11 @@ func tsClassTarget(c tsClass, missing, packed bool) *Target {
 	if missing {
 		t = tsMissingTarget(t)
 	}
-	if packed {
+	if refs&refTupleFailures == 0 {
 		t = tsPackedTarget(t)
+	}
+	if refs&refObjectCarries == 0 {
+		t = tsCarryTarget(t)
 	}
 	return t
 }
@@ -145,6 +150,78 @@ func tsPackedTarget(base *Target) *Target {
 			return "new " + tsFailClass + "(" + base.Op(c, a) + ")"
 		}
 		return base.Op(c, a)
+	}
+	return &t
+}
+
+// tsCarryParts are the parts of a carry of an Operators Rule in a library with ts-carry-fields: the fields of
+// the parser named carry with the suffix of each part hold the carry of the running activation, and a carry
+// that the printed code saves is held in locals of the parts (Target.Parts).
+var tsCarryParts = []Part{{Suffix: "A", Type: "OperatorsRuleAttempt | null"}, {Suffix: "Pos", Type: "number"},
+	{Suffix: "Depth", Type: "number"}, {Suffix: "Newest", Type: "number"}, {Suffix: "Env", Type: "Env | null"},
+	{Suffix: "CutFailed", Type: "boolean"}, {Suffix: "FailOp", Type: "OperatorsRuleOp | null"}, {Suffix: "FailMin", Type: "number"}}
+
+// tsCarryNull is the null carry of the model (no carry kept) in the parts of tsCarryParts, for the
+// conformance harness (OperationMethods): the tuple of the parts of an empty carry, and the test of a tuple of
+// them, at the index of its first part, for one. A carry is empty when its position is -1, which dropCarry sets
+// and keepCarry replaces with the position of the parse.
+var tsCarryNull = partsNull{tuple: "[null, -1, 0, 0, null, false, null, 0]", test: "r[%d + 1] === -1"}
+
+// tsCarryTarget returns the target that prints the methods of base in a library with ts-carry-fields: the carry
+// of the running activation is held in the parser's fields (tsCarryParts), with carryPos -1 for none, and a saved
+// carry in the locals of its parts, so that no carry is an object of its own.
+func tsCarryTarget(base *Target) *Target {
+	t := *base
+	t.Parts = maps.Clone(base.Parts)
+	t.Parts[exec.Carry] = tsCarryParts
+	t.Op = func(c *code.Call, a []string) string {
+		switch c.Callee {
+		case "opr.clearCarry":
+			return "this.dropCarry()"
+		case "opr.failed":
+			// An empty carry records no failure: its failOp is null.
+			return fmt.Sprintf("(this.carryFailOp === %s && this.carryFailMin === %s)", a[0], a[1])
+		case "opr.carry", "opr.setCarry", "opr.take":
+			panic("core: " + c.Callee + " prints as statements under ts-carry-fields")
+		}
+		return base.Op(c, a)
+	}
+	t.Stmt = func(c *code.Call, a []string, dst []string, decl string) (string, bool) {
+		var lines []string
+		switch c.Callee {
+		case "opr.carry":
+			if decl == "" {
+				panic("core: opr.carry sets a local of parts that is not declared there")
+			}
+			if dst[0] == "_" {
+				return "", true
+			}
+			for _, q := range tsCarryParts {
+				lines = append(lines, fmt.Sprintf("%s %s%s = this.carry%s;", decl, dst[0], q.Suffix, q.Suffix))
+			}
+			return strings.Join(lines, "\n"), true
+		case "opr.setCarry":
+			for _, q := range tsCarryParts {
+				lines = append(lines, fmt.Sprintf("this.carry%s = %s%s;", q.Suffix, a[0], q.Suffix))
+			}
+			return strings.Join(lines, "\n"), true
+		case "opr.take":
+			took := dst[1]
+			if took == "_" {
+				panic("core: opr.take without its second result")
+			}
+			lhs := func(name string) string {
+				if decl != "" {
+					return decl + " " + name
+				}
+				return name
+			}
+			return fmt.Sprintf("%s = this.takeCarry(%s);\n%s = %s ? this.carryA : null;", lhs(took), a[0], lhs(dst[0]), took), true
+		}
+		if base.Stmt == nil {
+			return "", false
+		}
+		return base.Stmt(c, a, dst, decl)
 	}
 	return &t
 }
@@ -277,9 +354,10 @@ func LibraryRequests(fs common.FeatureSet) ([]library.Request, error) {
 }
 
 // tsMethodsFor returns the printed methods of the TypeScript library from lib, the specialized
-// compositions of the requests of LibraryRequests, with deep calls if deep is set (tsDeepTarget) and packed
-// failures if packed is set (tsPackedTarget).
-func tsMethodsFor(lib *library.Library, deep, packed bool) ([]tsMethod, error) {
+// compositions of the requests of LibraryRequests, in the forms of the library's own code that refs leaves
+// (tsClassTarget), with deep calls unless refs has refNoDeep (tsDeepTarget).
+func tsMethodsFor(lib *library.Library, refs libRef) ([]tsMethod, error) {
+	deep := refs&refNoDeep == 0
 	methods, _, err := libraryFuncs(lib)
 	if err != nil {
 		return nil, err
@@ -298,7 +376,7 @@ func tsMethodsFor(lib *library.Library, deep, packed bool) ([]tsMethod, error) {
 		// to the name that calls of the composition take (FuncName).
 		f := *lib.Funcs[i]
 		f.Name = s.fn
-		t := tsClassTarget(s.target, missing, packed)
+		t := tsClassTarget(s.target, missing, refs)
 		if deep {
 			t = tsDeepTarget(t)
 		}
@@ -326,7 +404,7 @@ func tsMethodsFor(lib *library.Library, deep, packed bool) ([]tsMethod, error) {
 		if err := checkLibraryCycles(lib, tsLevelCalls); err != nil {
 			return nil, err
 		}
-		gens, err := tsGenMethods(lib, packed)
+		gens, err := tsGenMethods(lib, refs)
 		if err != nil {
 			return nil, err
 		}
@@ -458,9 +536,9 @@ func tsResuming(lib *library.Library) (map[string]bool, error) {
 // rule (StreamParser.bodyGens) and the resumable forms of the methods it calls with yield*, and so
 // yields the units of input that they lack; every other operation is the method's own. The parser of
 // an observed stream, ObservedStreamParser, calls rules as the parser of an observed parse does: it
-// has the resumable forms of the calls of that parser (tsObservedGens), printed for its classes. With
-// packed set, a failure of an action expression is packed with the result it fails (tsPackedTarget).
-func tsGenMethods(lib *library.Library, packed bool) ([]tsMethod, error) {
+// has the resumable forms of the calls of that parser (tsObservedGens), printed for its classes, in
+// the forms of the library's own code that refs leaves (tsClassTarget).
+func tsGenMethods(lib *library.Library, refs libRef) ([]tsMethod, error) {
 	res, err := tsResuming(lib)
 	if err != nil {
 		return nil, err
@@ -471,11 +549,11 @@ func tsGenMethods(lib *library.Library, packed bool) ([]tsMethod, error) {
 		var base *Target
 		switch {
 		case s.target == tsBatchClass && res[s.fn]:
-			base = tsClassTarget(tsBatchClass, missing, packed)
+			base = tsClassTarget(tsBatchClass, missing, refs)
 		case tsObservedGens[s.name]:
-			base = tsClassTarget(tsDocClass, missing, packed)
+			base = tsClassTarget(tsDocClass, missing, refs)
 			if s.target == tsObsClass {
-				base = tsClassTarget(tsObsClass, missing, packed)
+				base = tsClassTarget(tsObsClass, missing, refs)
 			}
 			reaches := false
 			code.Walk(lib.Funcs[i].Body, nil, func(e code.Expr) {

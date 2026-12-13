@@ -84,6 +84,21 @@ rule e = #operators {
 }
 `
 
+// carryDeeper is an Operators Rule whose empty infix part applies where the levels around the prefix kept
+// their carry: its right operand begins at that position one level deeper, where no carry is taken, so the
+// postfix part calls its rule there again, which counts a unit. A parse that took the carry at the deeper
+// level would not count it.
+const carryDeeper = `@start
+rule main = e $$
+rule e = #operators {
+    operand "a"?
+    level { infix right "" }
+    level { prefix "-" }
+    level { postfix bang }
+}
+rule bang = "!"
+`
+
 // carryRefused is the example of Expressions That Repeat Cost in spec/runtime/parsing.md: the right
 // operand of each prefix "-" admits "*" and parses its right operand, which fails; the "^" level
 // around it takes the failure from the carry, which the loop restored after the right operand.
@@ -162,9 +177,9 @@ rule e = #operators {
 `
 
 // CarryCases are the parses of the carry tests: the calculator on the input of its benchmark, the
-// example of the specification, nested activations of one rule and of two rules, assignments that
-// change the environment and that keep it, a backtrack before the carry, and one after a right
-// operand that fails past a cut. The units are those of the parse in code points and in bytes alike.
+// example of the specification, nested activations of one rule and of two rules, a right operand
+// deeper than the carry, assignments that change the environment and that keep it, a backtrack before
+// the carry, and one after a right operand that fails past a cut. The units are those of the parse in code points and in bytes alike.
 func CarryCases() []CarryCase {
 	return []CarryCase{
 		{Name: "calculator", Src: CalcOps, Input: inputs.ArithInput(20000), Units: 229089, Repeated: 54930},
@@ -172,6 +187,7 @@ func CarryCases() []CarryCase {
 		{Name: "right operand that fails after a cut", Src: carryRefusedAfterCut, Input: strings.Repeat("a^-", 8) + "b*a!;", Units: 31, Repeated: 32},
 		{Name: "nested activations of one rule", Src: carrySelfCall, Input: strings.Repeat("-", 8) + "n!" + strings.Repeat("ab", 8) + "?", Units: 37},
 		{Name: "nested activations of one rule that fail", Src: carrySelfCall, Input: strings.Repeat("-", 8) + "n!" + strings.Repeat("ab", 8), Units: 173},
+		{Name: "right operand deeper than the carry", Src: carryDeeper, Input: "a", Units: 5},
 		{Name: "activations of two rules", Src: carryTwoRules, Input: "-----a", Units: 9},
 		{Name: "activations of two rules after a postfix", Src: carryTwoRules, Input: "--a?", Units: 8},
 		{Name: "activations of two rules with a call in a part", Src: carryTwoRulesCall, Input: "-----a", Units: 10},
@@ -247,9 +263,16 @@ func LibEditsPatch(t testing.TB, edits map[string][][2]string) func(name, src st
 }
 
 // NoCarryTS returns the mutation of the generated TypeScript parsers (TSParsersUnitsMismatches) that
-// never takes a carry nor a recorded failure of a right operand, and the check, to call after the
-// parsers ran, that it changed what it expects to.
-func NoCarryTS(t testing.TB) (mutate func(string) string, check func()) {
+// never takes a carry nor a recorded failure of a right operand, with the carry an object or, if fields is
+// set, the parser's fields (ts-carry-fields), and the check, to call after the parsers ran, that it changed
+// what it expects to.
+func NoCarryTS(t testing.TB, fields bool) (mutate func(string) string, check func()) {
+	if fields {
+		return TSEdits(t, [][2]string{
+			{"return this.carryPos === this.pos &&", "return false && this.carryPos === this.pos &&"},
+			{"(this.carryFailOp === ", "(false && this.carryFailOp === "},
+		})
+	}
 	return TSEdits(t, [][2]string{
 		{"return c !== null && c.pos === this.pos &&", "return false && c !== null && c.pos === this.pos &&"},
 		{"(this.carry !== null && this.carry.failOp === ", "(false && this.carry !== null && this.carry.failOp === "},

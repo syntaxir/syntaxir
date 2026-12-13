@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/compose"
 )
 
@@ -26,30 +27,30 @@ type OperationHarness struct {
 // the harness class Name extends Base, and the table Table calls its methods.
 type OperationClass struct {
 	Name, Base, Table string
-	target            *Target
+	class             tsClass
 }
 
 // OperationClasses are the classes that OperationMethods prints: the batch Parser (tsTarget), the
 // DocumentParser of a Document parse (tsDocTarget) and the ObservedParser of an observed parse without a
 // Document (tsObsTarget). An operation prints in each as in the library methods of that class.
 var OperationClasses = []OperationClass{
-	{Name: "PrintedParser", Base: "Parser", Table: "printedOps", target: tsTarget},
-	{Name: "PrintedDocumentParser", Base: "DocumentParser", Table: "printedDocOps", target: tsDocTarget},
-	{Name: "PrintedObservedParser", Base: "ObservedParser", Table: "printedObsOps", target: tsObsTarget},
+	{Name: "PrintedParser", Base: "Parser", Table: "printedOps", class: tsBatchClass},
+	{Name: "PrintedDocumentParser", Base: "DocumentParser", Table: "printedDocOps", class: tsDocClass},
+	{Name: "PrintedObservedParser", Base: "ObservedParser", Table: "printedObsOps", class: tsObsClass},
 }
 
-// opPartNames returns the suffixes of the parts that the TypeScript target holds a value of the handle type
-// in (Target.Parts), in the order of a tuple, or nil.
-func opPartNames(handle string) []string {
+// opPartNames returns the suffixes of the parts that the target t holds a value of the handle type in
+// (Target.Parts), in the order of a tuple, or nil.
+func opPartNames(t *Target, handle string) []string {
 	var out []string
-	for _, p := range tsTarget.Parts[handle] {
+	for _, p := range t.Parts[handle] {
 		out = append(out, p.Suffix)
 	}
 	return out
 }
 
-// OperationMethods prints the operations names with the TypeScript target of the generated parsers, for
-// each class of OperationClasses whose name keys its operations in names.
+// OperationMethods prints the operations names with the TypeScript target of the generated parsers whose
+// library has the settings st, for each class of OperationClasses whose name keys its operations in names.
 //
 // Each operation is a method of a class that extends the library's class, whose body is what the
 // printer prints for a call of the operation in a composition of that class. A value that the target
@@ -57,7 +58,7 @@ func opPartNames(handle string) []string {
 // in a tuple for the arguments and the results that the conformance harness exchanges. An operation the
 // target does not implement (its Op panics) is reported in Unprinted, with the operations that have no
 // printed form of their own (a variadic operation).
-func OperationMethods(names map[string][]string) (OperationHarness, error) {
+func OperationMethods(names map[string][]string, st LibSettings) (OperationHarness, error) {
 	m := compose.Build()
 	out := OperationHarness{Unprinted: map[string]map[string]string{}}
 	var src strings.Builder
@@ -66,6 +67,7 @@ func OperationMethods(names map[string][]string) (OperationHarness, error) {
 		if !ok {
 			continue
 		}
+		t := tsClassTarget(c.class, false, st.refs())
 		unprinted := map[string]string{}
 		out.Unprinted[c.Name] = unprinted
 		var methods, table strings.Builder
@@ -79,13 +81,13 @@ func OperationMethods(names map[string][]string) (OperationHarness, error) {
 				continue
 			}
 			name := "op_" + strings.NewReplacer(".", "_").Replace(n)
-			body, err := printOperation(m, o, c.target)
+			body, err := printOperation(m, o, t)
 			if err != nil {
 				unprinted[n] = err.Error()
 				continue
 			}
-			fmt.Fprintf(&methods, "  %s(%s): any {\n%s  }\n", name, strings.Join(opParams(o), ", "), body)
-			fmt.Fprintf(&table, "  %q: (P, a, c) => %s,\n", n, opAdapter(o, name))
+			fmt.Fprintf(&methods, "  %s(%s): any {\n%s  }\n", name, strings.Join(opParams(t, o), ", "), body)
+			fmt.Fprintf(&table, "  %q: (P, a, c) => %s,\n", n, opAdapter(t, o, name))
 		}
 		fmt.Fprintf(&src, "export class %s extends %s {\n%s}\n\n", c.Name, c.Base, methods.String())
 		fmt.Fprintf(&src, "export const %s: Record<string, (P: %s, a: any[], c: any) => any[]> = {\n%s};\n\n", c.Table, c.Name, table.String())
@@ -94,11 +96,19 @@ func OperationMethods(names map[string][]string) (OperationHarness, error) {
 	return out, nil
 }
 
-// opParams returns the parameters of the method of op.
-func opParams(o *code.Op) []string {
+// partsNull is the null of a handle type that a target holds in parts (Target.Parts) and the model has a
+// null value of: tuple is the tuple of the parts the printed code holds for it, and test, with the index of
+// the first part in the results r, tests a tuple of them for it.
+type partsNull struct{ tuple, test string }
+
+// opPartsNull are the nulls of the handle types held in parts that have one.
+var opPartsNull = map[string]partsNull{exec.Carry: tsCarryNull}
+
+// opParams returns the parameters of the method of op printed with the target t.
+func opParams(t *Target, o *code.Op) []string {
 	var ps []string
 	for i, p := range o.Params {
-		if parts := opPartNames(p.Type.Handle); parts != nil {
+		if parts := opPartNames(t, p.Type.Handle); parts != nil {
 			for _, s := range parts {
 				ps = append(ps, fmt.Sprintf("p%d%s: any", i, s))
 			}
@@ -137,7 +147,7 @@ func printOperation(m *code.Module, o *code.Op, t *Target) (body string, err err
 				break
 			}
 			names[i] = fmt.Sprintf("r%d", i)
-			if parts := opPartNames(r.Handle); parts != nil {
+			if parts := opPartNames(t, r.Handle); parts != nil {
 				for _, s := range parts {
 					rets = append(rets, names[i]+s)
 				}
@@ -185,15 +195,18 @@ func packedPair(o *code.Op) bool {
 	return len(o.Results) == 2 && o.Results[0].Handle == tsTarget.Packed && o.Results[1].Kind == code.KBool
 }
 
-// opAdapter returns the TypeScript function that calls the method name of op with the arguments of a
-// call of the conformance suite, a tuple for a value of several locals, and returns its results as
-// the suite takes them: a result of several locals as a tuple, and the pair of the packed handle and
+// opAdapter returns the TypeScript function that calls the method name of op, printed with the target t,
+// with the arguments of a call of the conformance suite, a tuple for a value of several locals, and returns its results as
+// the suite takes them: a result of several locals as a tuple (the null of the model as null, opPartsNull), and the pair of the packed handle and
 // a bool as the handle and the test of it.
-func opAdapter(o *code.Op, name string) string {
+func opAdapter(t *Target, o *code.Op, name string) string {
 	var args []string
 	for i, p := range o.Params {
 		arg := fmt.Sprintf("a[%d]", i)
-		if opPartNames(p.Type.Handle) != nil {
+		if opPartNames(t, p.Type.Handle) != nil {
+			if n, ok := opPartsNull[p.Type.Handle]; ok {
+				arg = fmt.Sprintf("(%s ?? %s)", arg, n.tuple)
+			}
 			args = append(args, "..."+arg)
 		} else {
 			args = append(args, fmt.Sprintf("c.in(%q, %s)", p.Type.Handle, arg))
@@ -209,8 +222,12 @@ func opAdapter(o *code.Op, name string) string {
 	slots := 0
 	var res []string
 	for _, r := range o.Results {
-		if parts := opPartNames(r.Handle); parts != nil {
-			res = append(res, fmt.Sprintf("c.out(%q, r.slice(%d, %d), %q, a)", r.Handle, slots, slots+len(parts), o.Name))
+		if parts := opPartNames(t, r.Handle); parts != nil {
+			tuple := fmt.Sprintf("r.slice(%d, %d)", slots, slots+len(parts))
+			if n, ok := opPartsNull[r.Handle]; ok {
+				tuple = fmt.Sprintf("(%s ? null : %s)", fmt.Sprintf(n.test, slots), tuple)
+			}
+			res = append(res, fmt.Sprintf("c.out(%q, %s, %q, a)", r.Handle, tuple, o.Name))
 			slots += len(parts)
 			continue
 		}

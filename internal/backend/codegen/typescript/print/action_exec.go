@@ -45,7 +45,7 @@ func (g *Generator) predicateFunc(i int, s *check.Scope) string {
 // actionResult returns the TypeScript type of the result of an action function (Action of the library): the value
 // or its failure with ts-packed-failures, and an array of the value and the failure, null if there is none, without.
 func (g *Generator) actionResult() string {
-	if g.packedFailures {
+	if g.lib.PackedFailures {
 		return "Value | " + tsFailClass
 	}
 	return "[Value, Value]"
@@ -68,7 +68,7 @@ func (g *Generator) leaf(name string, variable bool, s *check.Scope, locals map[
 // the scope s and the locals resolve.
 func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Target {
 	t := g.plainActionTarget(s, locals)
-	if g.packedFailures {
+	if g.lib.PackedFailures {
 		// A pair of a value and its failure is one value; the failure of a cast is an ActFailure.
 		op := t.Op
 		t.Failure, t.FailClass = action.Fail, tsFailClass

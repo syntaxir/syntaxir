@@ -57,7 +57,7 @@ func TestTypeScriptConformanceAction(t *testing.T) {
 		for _, fam := range tsActionFamilies {
 			for _, controlled := range []bool{false, true} {
 				t.Run(fmt.Sprint(lib.name, "/", fam.name, "/controlled=", controlled), func(t *testing.T) {
-					runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib.src)}
+					runner := tsconformtest.Runner{Session: tsconformtest.StartFor(t, node, lib.src, lib.settings)}
 					res := tsActionRun(runner, fam, controlled, lib, seeds, 120)
 					if res.ran < seeds {
 						t.Fatalf("only %d cases ran", res.ran)

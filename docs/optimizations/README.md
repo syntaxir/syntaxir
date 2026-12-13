@@ -77,6 +77,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G430](mechanisms/G430-growths-in-place.md) | Growths in Place in TypeScript Parsers | The records, states and seeds of the left-recursion growths of a TypeScript parser, and the context states of its calls of rules of a cycle | — | — | — | — | — | — | Partial | `ts-growth-in-place` |
 | [G440](mechanisms/G440-settled-default-limits.md) | Settled Default Limits of TypeScript Parses | The default compute limit of a TypeScript parse, from the length of the input that its parser prepared | — | — | — | — | — | — | Partial | `ts-settled-limit` |
 | [G450](mechanisms/G450-lazy-field-records.md) | Lazy Field Records of TypeScript Nodes | The fields of the nodes of a TypeScript parse: shared layouts of names, arrays of values, and records made on the first read | — | — | — | — | — | — | Partial | `ts-lazy-fields` |
+| [G470](mechanisms/G470-carry-fields.md) | Carry Fields of TypeScript Parsers | The carries of the Operators Rules of a TypeScript parser: fields of the parser, and locals where the library saves a carry | — | — | — | — | — | — | Partial | `ts-carry-fields` |
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [G550](mechanisms/G550-operators-rules-printed-per-rule.md) | Operators Rules Printed per Rule | Operators Rules of generated Go parsers | — | — | — | ✓ | ✓ | ✓ | — | `go-static-operators` |
 | [G560](mechanisms/G560-in-place-literal-misses.md) | In-Place Literal Misses | Literals compared in place by generated Go parsers, without U+FFFD | — | — | — | Partial | Partial | Partial | — | `literal-misses` |
@@ -150,6 +151,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `spanless-values` | A300 | printer | opt-in | typed Go | [177](logs/177-spanless-typed-values.md) |
+| `ts-carry-fields` | G470 | printer | experiment | TypeScript | [208](logs/208-carry-fields-of-typescript-parsers.md) |
 | `ts-deep-calls` | G350 | printer | adopted (speed, memory, size) | TypeScript | [192](logs/192-heap-stack-typescript-rule-calls.md) |
 | `ts-frame-reuse` | G330 | printer | adopted (speed, memory, size) | TypeScript | [190](logs/190-closed-capture-frames-of-typescript-rule-invocations.md) |
 | `ts-growth-in-place` | G430 | printer | experiment | TypeScript | [204](logs/204-growths-in-place-in-typescript-parsers.md) |

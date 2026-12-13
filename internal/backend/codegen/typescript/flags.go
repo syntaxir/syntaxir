@@ -1,6 +1,9 @@
 package typescript
 
-import "syntaxir.dev/sxir/internal/pass"
+import (
+	"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"
+	"syntaxir.dev/sxir/internal/pass"
+)
 
 // The parameters that only the TypeScript printer reads, which print-ts declares.
 const (
@@ -29,7 +32,37 @@ const (
 	GrowthInPlace = "ts-growth-in-place"
 	// LazyFields makes the records of the fields of a node only when its fields are read.
 	LazyFields = "ts-lazy-fields"
+	// CarryFields holds the carry of an Operators Rule in fields of the parser, which the printed code saves in locals.
+	CarryFields = "ts-carry-fields"
 )
+
+// libSettings returns the settings of the library's own code that the parameters give: each is on when its
+// value is not zero and the step may apply it (pipe.Ctx Value and Allow).
+func libSettings(value func(string) int, allow func(string) bool) print.LibSettings {
+	on := func(name string) bool { return value(name) != 0 && allow(name) }
+	return print.LibSettings{
+		GuardedLengths:    on(GuardedLengths),
+		SharedEmptyFields: on(SharedEmptyFields),
+		FrameReuse:        on(FrameReuse),
+		PopShrinks:        on(PopShrinks),
+		DeepCalls:         on(DeepCalls),
+		OwnedConversion:   on(OwnedConversion),
+		PackedFailures:    on(PackedFailures),
+		SettledLimit:      on(SettledLimit),
+		GrowthInPlace:     on(GrowthInPlace),
+		LazyFields:        on(LazyFields),
+		CarryFields:       on(CarryFields),
+	}
+}
+
+// LibSettingsFor returns the settings of the library's own code under the settings s, as the steps that print
+// the library and the parser give them when every decision is allowed.
+func LibSettingsFor(s pass.Settings) print.LibSettings {
+	return libSettings(s.Value, func(string) bool { return true })
+}
+
+// libParams are the parameters of the library's own code (libSettings).
+var libParams = []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls, OwnedConversion, PackedFailures, SettledLimit, GrowthInPlace, LazyFields, CarryFields}
 
 func init() {
 	pass.Register(
@@ -81,5 +114,9 @@ func init() {
 			Tradeoff:  "No record per field set and no array of records per node, against records made, and kept, on the first read of fields of a node",
 			Mechanism: "G450", Record: 206, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture actions", "struct literals"}},
+		pass.Flag{Name: CarryFields, Kind: pass.KindPrinter, Default: 0, Experiment: true, Doc: "a TypeScript parser holds the carry of an Operators Rule in fields of the parser, which the printed code saves in locals and gives back from them, instead of an object for each carry",
+			Tradeoff:  "No object for each iteration of the loop of an Operators Rule that matches its operators, against eight fields copied to locals where the carry is saved: at each activation and before each right operand",
+			Mechanism: "G470", Record: 208, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"capture frames", "capture actions", "equal bodies"}},
 	)
 }

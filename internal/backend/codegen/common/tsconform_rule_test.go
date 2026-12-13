@@ -39,7 +39,7 @@ func TestTypeScriptConformanceRule(t *testing.T) {
 		for _, controlled := range []bool{false, true} {
 			t.Run(fmt.Sprint(lib.name, "/controlled=", controlled), func(t *testing.T) {
 				s := tsRuleSuite(controlled)
-				runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib.src)}
+				runner := tsconformtest.Runner{Session: tsconformtest.StartFor(t, node, lib.src, lib.settings)}
 				res := tsRuleRun(runner, withLibOptions(tsconformtest.Rule(controlled), lib), s, seeds, 150)
 				if res.ran < seeds {
 					t.Fatalf("only %d cases ran", res.ran)

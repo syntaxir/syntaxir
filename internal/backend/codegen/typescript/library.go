@@ -103,25 +103,14 @@ func LibrarySource() (*library.Library, error) {
 var LibraryPrinting = pipe.New(pipe.Def[*library.Library, result.Output]{
 	Decl: pipe.Decl{Name: "print-ts-lib", Required: true, Obligation: "The file is the TypeScript library of the specialized compositions.",
 		Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-		Params:   []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls, OwnedConversion, PackedFailures, SettledLimit, GrowthInPlace, LazyFields}, Patterns: []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls, OwnedConversion, PackedFailures, SettledLimit, GrowthInPlace, LazyFields}},
+		Params:   libParams, Patterns: libParams},
 	In: library.IR, Out: result.IR,
 	Run: func(c *pipe.Ctx[*library.Library], l *library.Library) (result.Output, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
 		if !ok {
 			return nil, pass.PreserveNone(), fmt.Errorf("internal error: print-ts-lib runs for the target %s", pipe.Feature(c, codegen.TargetFeature).Backend())
 		}
-		files, err := print.LibFiles(target.Opts.TSLib, l, print.LibSettings{
-			GuardedLengths:    c.Value(GuardedLengths) != 0 && c.Allow(GuardedLengths, nil),
-			SharedEmptyFields: c.Value(SharedEmptyFields) != 0 && c.Allow(SharedEmptyFields, nil),
-			FrameReuse:        c.Value(FrameReuse) != 0 && c.Allow(FrameReuse, nil),
-			PopShrinks:        c.Value(PopShrinks) != 0 && c.Allow(PopShrinks, nil),
-			DeepCalls:         c.Value(DeepCalls) != 0 && c.Allow(DeepCalls, nil),
-			OwnedConversion:   c.Value(OwnedConversion) != 0 && c.Allow(OwnedConversion, nil),
-			PackedFailures:    c.Value(PackedFailures) != 0 && c.Allow(PackedFailures, nil),
-			SettledLimit:      c.Value(SettledLimit) != 0 && c.Allow(SettledLimit, nil),
-			GrowthInPlace:     c.Value(GrowthInPlace) != 0 && c.Allow(GrowthInPlace, nil),
-			LazyFields:        c.Value(LazyFields) != 0 && c.Allow(LazyFields, nil),
-		})
+		files, err := print.LibFiles(target.Opts.TSLib, l, libSettings(c.Value, func(name string) bool { return c.Allow(name, nil) }))
 		if err != nil {
 			return nil, pass.PreserveNone(), err
 		}

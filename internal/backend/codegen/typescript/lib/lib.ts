@@ -7030,9 +7030,21 @@ export class Parser {
   // without consuming input.
   afterEmpty = false;
 
-  // carry is the carry of the running activation of an Operators Rule (OperatorsRuleCarry), null for
-  // none.
-  carry: OperatorsRuleCarry | null = null;
+  // The carry of the running activation of an Operators Rule (Expressions That Repeat Cost in the parsing
+  // specification) is held in these fields, carryPos -1 for none: the settled outcome carryA, with its cut
+  // failure carryCutFailed, of the last iteration of the loop that evaluated the skip and the operator
+  // parts, kept at carryPos, at carryDepth, after the insertion carryNewest and in the environment
+  // carryEnv; and the failure of the right operand of carryFailOp parsed with the minimum carryFailMin
+  // (carryFailOp null for none). With no carry, carryA, carryEnv and carryFailOp are null. Printed code
+  // saves a carry, and gives it back, as locals of these parts, so that keeping one allocates nothing.
+  carryA: OperatorsRuleAttempt | null = null;
+  carryPos = -1;
+  carryDepth = 0;
+  carryNewest = 0;
+  carryEnv: Env | null = null;
+  carryCutFailed = false;
+  carryFailOp: OperatorsRuleOp | null = null;
+  carryFailMin = 0;
 
   // takeCarry reports whether the iteration of the loop that begins at the position, at the current
   // depth, after the insertion newest and in the current environment takes the carry, and restores its
@@ -7041,33 +7053,49 @@ export class Parser {
     if (!this.canTakeCarry(newest)) {
       return false;
     }
-    this.cutFailed = this.carry!.cutFailed;
+    this.cutFailed = this.carryCutFailed;
     return true;
   }
 
   // canTakeCarry reports whether the iteration of the loop that begins at the position, at the current
-  // depth, after the insertion newest and in the current environment takes the carry (opr.canTake).
+  // depth, after the insertion newest and in the current environment takes the carry (opr.canTake). No
+  // position is -1, so a parser with no carry takes none.
   canTakeCarry(newest: number): boolean {
-    const c = this.carry;
-    return c !== null && c.pos === this.pos && this.depth <= c.depth && c.newest === newest && c.env === this.env;
+    return this.carryPos === this.pos && this.depth <= this.carryDepth && this.carryNewest === newest && this.carryEnv === this.env;
   }
 
   // keepCarry makes the outcome a of the iteration that began at pos in the environment env, after the
   // insertion newest, the carry, with no recorded failure (opr.keep).
   keepCarry(pos: number, env: Env | null, a: OperatorsRuleAttempt | null, newest: number): void {
-    this.carry = { a, pos, depth: this.depth, newest, env, cutFailed: this.cutFailed, failOp: null, failMin: 0 };
+    this.carryA = a;
+    this.carryPos = pos;
+    this.carryDepth = this.depth;
+    this.carryNewest = newest;
+    this.carryEnv = env;
+    this.carryCutFailed = this.cutFailed;
+    this.carryFailOp = null;
+    this.carryFailMin = 0;
   }
 
   // recordFailure records in the carry the failure of the right operand of op parsed with the minimum
-  // min (opr.recordFailure). A carry may be saved and restored, so it is replaced, not changed.
+  // min (opr.recordFailure). A saved carry is held in locals of its own, so the fields are changed.
   recordFailure(op: OperatorsRuleOp, min: number): void {
-    this.carry = { ...this.carry!, failOp: op, failMin: min };
+    this.carryFailOp = op;
+    this.carryFailMin = min;
+  }
+
+  // dropCarry leaves the parser with no carry (opr.clearCarry).
+  dropCarry(): void {
+    this.carryA = null;
+    this.carryPos = -1;
+    this.carryEnv = null;
+    this.carryFailOp = null;
   }
 
   // backtrackCarry clears the carry when it was kept at a position after pos (opr.backtrack).
   backtrackCarry(pos: number): void {
-    if (this.carry !== null && this.carry.pos > pos) {
-      this.carry = null;
+    if (this.carryPos > pos) {
+      this.dropCarry();
     }
   }
 
@@ -9363,22 +9391,6 @@ export interface OperatorsRuleOp {
   assoc: string;
   level: number;
   line: OperatorsRuleLine;
-}
-
-// OperatorsRuleCarry is the carry of an activation of an Operators Rule (Expressions That Repeat Cost in
-// the parsing specification): the settled outcome a, with its cut failure, of the last iteration of the
-// loop that evaluated the skip and the operator parts, kept at pos, at depth, after the insertion newest
-// and in the environment env; and the failure of the right operand of failOp parsed with the minimum
-// failMin (failOp null for none).
-export interface OperatorsRuleCarry {
-  readonly a: OperatorsRuleAttempt | null;
-  readonly pos: number;
-  readonly depth: number;
-  readonly newest: number;
-  readonly env: Env | null;
-  readonly cutFailed: boolean;
-  readonly failOp: OperatorsRuleOp | null;
-  readonly failMin: number;
 }
 
 export interface OperatorsRuleAttempt {

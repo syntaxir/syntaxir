@@ -11,6 +11,8 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/backend/codegen/typescript"
+	"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	"syntaxir.dev/sxir/internal/pass"
@@ -27,9 +29,9 @@ import (
 type tsConformLibrary struct {
 	name string
 	src  string
-	// packed is set when the actions return their failures packed with their values (ts-packed-failures), so
-	// that the actions of the harness return them so too (the family option packedFailures).
-	packed bool
+	// settings are the settings of the library's own code, which the operations are printed for
+	// (tsconformtest.StartFor) and the bindings follow (withLibOptions).
+	settings print.LibSettings
 }
 
 var (
@@ -50,12 +52,20 @@ func tsConformLibs(t testing.TB) []tsConformLibrary {
 			return
 		}
 		on := map[string]int{}
+		var experiments pass.Settings
 		for _, f := range pass.Flags() {
 			if f.Experiment && f.Backends == pass.On(pass.BackendTypeScript) {
 				on[f.Name] = 1
+				if experiments, err = experiments.With(f.Name, 1); err != nil {
+					tsLibErr = err
+					return
+				}
 			}
 		}
-		for _, l := range []tsConformLibrary{{name: "default"}, {name: "experiments", packed: on["ts-packed-failures"] == 1}} {
+		for _, l := range []tsConformLibrary{
+			{name: "default", settings: typescript.LibSettingsFor(pass.Settings{})},
+			{name: "experiments", settings: typescript.LibSettingsFor(experiments)},
+		} {
 			o := common.GenOptions{Start: "main", NoOpt: []string{codegen.UsedFeatures}}
 			if l.name == "experiments" {
 				o.Opt = on
@@ -81,9 +91,10 @@ func tsConformLib(t testing.TB) string {
 	return tsConformLibs(t)[0].src
 }
 
-// withLibOptions returns the family f with the options that the bindings need for the library l.
+// withLibOptions returns the family f with the options that the bindings need for the library l: the actions
+// of a library with ts-packed-failures return their failures packed with their values (packedFailures).
 func withLibOptions(f tsconformtest.Family, l tsConformLibrary) tsconformtest.Family {
-	if l.packed {
+	if l.settings.PackedFailures {
 		f.Options = maps.Clone(f.Options)
 		if f.Options == nil {
 			f.Options = map[string]any{}
@@ -255,10 +266,6 @@ func TestTypeScriptConformanceMemoInput(t *testing.T) {
 // budget form, and the harness counts their units in the parser's counter of compute units. An observed parse without a Document keeps no start of the examined input and
 // no statistics.
 func TestTypeScriptConformancePrintedOps(t *testing.T) {
-	h, err := tsconformtest.Printed()
-	if err != nil {
-		t.Fatal(err)
-	}
 	classes := []struct {
 		name, reason string
 		want         []string
@@ -267,23 +274,30 @@ func TestTypeScriptConformancePrintedOps(t *testing.T) {
 		{"PrintedDocumentParser", "", nil},
 		{"PrintedObservedParser", "the Document operation", []string{"doc.evaluated", "doc.low", "doc.reused", "doc.touchFrom"}},
 	}
-	for _, c := range classes {
-		unprinted, ok := h.Unprinted[c.name]
-		if !ok {
-			t.Errorf("the printed operations have no class %s", c.name)
-			continue
+	// The operations print for the library of each form alike.
+	for _, lib := range tsConformLibs(t) {
+		h, err := tsconformtest.Printed(lib.settings)
+		if err != nil {
+			t.Fatal(err)
 		}
-		var got []string
-		for name, reason := range unprinted {
-			got = append(got, name)
-			if !strings.Contains(reason, c.reason) {
-				t.Errorf("%s: %s is not printed for a reason other than %q: %s", c.name, name, c.reason, reason)
+		for _, c := range classes {
+			unprinted, ok := h.Unprinted[c.name]
+			if !ok {
+				t.Errorf("%s: the printed operations have no class %s", lib.name, c.name)
+				continue
 			}
-		}
-		slices.Sort(got)
-		want := slices.Sorted(slices.Values(c.want))
-		if !slices.Equal(got, want) {
-			t.Errorf("%s: the operations that are not printed are\n%v\nwant\n%v", c.name, got, want)
+			var got []string
+			for name, reason := range unprinted {
+				got = append(got, name)
+				if !strings.Contains(reason, c.reason) {
+					t.Errorf("%s: %s: %s is not printed for a reason other than %q: %s", lib.name, c.name, name, c.reason, reason)
+				}
+			}
+			slices.Sort(got)
+			want := slices.Sorted(slices.Values(c.want))
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: %s: the operations that are not printed are\n%v\nwant\n%v", lib.name, c.name, got, want)
+			}
 		}
 	}
 }
