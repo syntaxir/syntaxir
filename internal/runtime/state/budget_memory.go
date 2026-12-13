@@ -100,6 +100,7 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 			used = limits.SaturatingAdd(used, p.Memo.ChargedBytes())
 		}
 		used = limits.SaturatingAdd(used, p.heldBytes())
+		used = limits.SaturatingAdd(used, limits.SaturatingMul(uint64(p.DepthPeak), p.Levels.Of(p)))
 	}
 	return used
 }

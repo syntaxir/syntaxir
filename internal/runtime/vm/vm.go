@@ -44,6 +44,9 @@ type Program struct {
 	step []bool
 	// inlined reports that the program runs the inlined family (state.Inlined).
 	inlined bool
+	// levels are the bytes of a level of the call stack of the program's parses
+	// (state.ProgramLevelBytes over the calls of the module, program.ModuleCalls).
+	levels state.LevelSizes
 	// flows holds, by rule ID, the decoded Flow body of the rule (Module.Flows), nil for a rule whose
 	// body is the expression of its Operators Rule.
 	flows []*xflow
@@ -83,7 +86,33 @@ type vmBodies func(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*
 // New prepares a module for execution with the recursive model, in the family f; action expressions are the
 // programs of its action expressions (LoadActions).
 func New(m *bytecode.Module, actionExprs []*state.ActionProgram, f state.Family) *Program {
-	return buildVMProgram(m, actionExprs, f, execBody)
+	vm := buildVMProgram(m, actionExprs, f, execBody)
+	for _, r := range vm.rules {
+		// Past the threshold (state.Parser.DeepAt) a body and a level run on the iterative model's
+		// heap stack, so that the host stack holds a bounded number of calls (design record 094).
+		r.Deep = iterateBody(vm, r)
+		if r.OperatorsRule != nil {
+			r.DeepLevel = iterateLevel(vm, r)
+		}
+	}
+	return vm
+}
+
+// Levels returns the bytes of a level of the call stack of the program's parses, which the memory
+// limit counts for each level of their deepest nesting (state.Parser.Levels).
+func (vm *Program) Levels() state.LevelSizes { return vm.levels }
+
+// moduleLevels returns the bytes of a level of the call stack of the parses of m
+// (state.ProgramLevelBytes) from the calls of its rules (program.ModuleCalls). A module that has
+// passed ValidateModule marks every rule on a cycle of calls recursive, so the analysis bounds a level.
+func moduleLevels(m *bytecode.Module) state.LevelSizes {
+	calls := program.ModuleCalls(m)
+	b, err := state.ProgramLevelBytes(len(m.Rules), func(i int) []int32 { return calls[i] },
+		func(i int) bool { return m.Rules[i].Rec }, func(i int) bool { return m.Rules[i].OperatorsRule >= 0 })
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
 // Rule returns the rule called name, or nil when the module has none.
@@ -155,6 +184,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 			vm.nodeKinds[i] = nodeTypes[s]
 		}
 	}
+	vm.levels = moduleLevels(m)
 	vtable := program.ModuleVarTable(m)
 	vm.vars = vtable
 	vm.actionExprs = actionExprs

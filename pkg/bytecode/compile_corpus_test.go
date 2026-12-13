@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/pkg/bytecode"
@@ -29,6 +30,28 @@ func TestModuleCompilesCorpus(t *testing.T) {
 		if !strings.Contains(m.Disassemble(), "RETURN") {
 			t.Errorf("%s: no RETURN", c.Name)
 		}
+	}
+}
+
+// TestModuleCallsAgree checks that the call graph of the run time (program.ModuleCalls), from which
+// the memory limit bounds a level of the call stack, is the graph on which the loader checks the
+// recursive marks: the two walk the module in copies of their own, since the walk reads the types of
+// this package. Every grammar of the corpus must agree, and some must call rules.
+func TestModuleCallsAgree(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	for _, c := range codegentest.GenCorpus(t) {
+		m := enginetest.MustCompile(t, c.Src).Module()
+		got, want := program.ModuleCalls(m), bytecode.CallGraph(m)
+		for i := range want {
+			if !slices.Equal(got[i], want[i]) {
+				t.Errorf("%s: rule %d: ModuleCalls %v, the loader's graph %v", c.Name, i, got[i], want[i])
+			}
+			calls += len(want[i])
+		}
+	}
+	if calls == 0 {
+		t.Fatal("no grammar of the corpus calls a rule")
 	}
 }
 

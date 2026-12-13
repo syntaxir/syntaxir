@@ -24,6 +24,19 @@ func iterateBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*va
 	}
 }
 
+// iterateLevel runs a level of the running activation of the Operators Rule of r with the iterative
+// model: the level frame takes the state of the activation (the carry, the missing-token activation,
+// the after-empty flag and the nud bound) from the parser, as operatorsRuleLevel does, and counts the
+// level against the nesting limit.
+func iterateLevel(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*valueimpl.Node, bool) {
+	return func(p *state.Parser, min int) (*valueimpl.Node, bool) {
+		mc := ivmMachineOf(p)
+		mc.flows, mc.streams = vm.flows, vm.streams
+		res := mc.iterate(vm, mc.operatorsRuleFrame(r, min))
+		return res.v, res.ok
+	}
+}
+
 // The iterative-model VM. It runs rule calls, left-recursion growth, Operators Rule expression loops, and
 // longest matching as state machines pushed on the VM stack (a slice of iframe) instead of using
 // host recursion. Each state machine calls the shared runtime used by the recursive model (the
@@ -207,7 +220,7 @@ func (mc *ivmMachine) plainCallFrame(r *state.Rule, min int) iframe {
 		ff.plain.begin(p, r)
 		return ff
 	}
-	f := reuse(&p.MemKept, &mc.pool.operatorsRuleCalls)
+	f := reuse(&mc.pool.operatorsRuleCalls)
 	*f = operatorsRuleCallFrame{r: r, min: min}
 	f.plain.begin(p, r)
 	return f
@@ -252,7 +265,7 @@ func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
 // as the calls of the recursive model do, so the frame returns the stack to its mark when it is
 // popped (releaseFrame), and the memory count holds the registers as it does for the recursive model.
 func (mc *ivmMachine) flowFrame(r *state.Rule, xf *xflow) *flowFrame {
-	ff := reuse(&mc.p.MemKept, &mc.pool.flows)
+	ff := reuse(&mc.pool.flows)
 	if frameResetByUse {
 		// A frame of the pool is zero (releaseFrame), so the run sets only what it starts with.
 		ff.r, ff.run.xf, ff.run.committed = r, xf, mc.p.TakeCommitCall()
@@ -336,34 +349,59 @@ type framePool struct {
 	flows              []*flowFrame
 }
 
-// reuse pops a frame from a free list, or allocates one. A new frame is charged to the memory
-// counter mem with two slots of the iterative stack, which bounds the stack's capacity: every
-// frame on the stack is distinct, and appending at most doubles the capacity it needs.
-func reuse[T any](mem *uint64, list *[]*T) *T {
+// reuse pops a frame from a free list, or allocates one. The memory limit counts the frames and the
+// stack by the levels of the nesting that they hold (state.Parser.Levels), as it counts the host
+// stack of the recursive backends, so that a parse counts the same whatever runs its levels.
+func reuse[T any](list *[]*T) *T {
 	if n := len(*list); n > 0 {
 		f := (*list)[n-1]
 		*list = (*list)[:n-1]
 		return f
 	}
-	*mem += uint64(unsafe.Sizeof(*new(T))) + 2*uint64(unsafe.Sizeof(iframe(nil)))
 	return new(T)
 }
 
+// callLevelBytes is state.CallLevelBytes, from the sizes of the frames of a call: a call frame and
+// the frame of the rule's body, with two slots each of the stack, which appending at most doubles.
+// operatorsLevelBytes is state.OperatorsLevelBytes, from the sizes of the frames of the entry of an
+// Operators Rule: the larger of the call frames of its rule (a call frame, or the frame of a plain
+// call), the frame of the expression, the frame of the beginning of the expression, the larger of
+// the frames of a longest match and of the skip, and the frame of the Flow body of a line, with two
+// slots each. A level within the activation holds the frame of the expression and at most the frames
+// that follow it. traceCallBytes is state.TraceCallBytes: the frame of a traced call and its two slots.
+const (
+	slotBytes           = unsafe.Sizeof(iframe(nil))
+	callLevelBytes      = unsafe.Sizeof(callFrame{}) + unsafe.Sizeof(flowFrame{}) + 4*slotBytes
+	operatorsLevelBytes = max(unsafe.Sizeof(callFrame{}), unsafe.Sizeof(operatorsRuleCallFrame{})) + unsafe.Sizeof(operatorsRuleFrame{}) +
+		unsafe.Sizeof(nudFrame{}) + max(unsafe.Sizeof(longestFrame{}), unsafe.Sizeof(skipFrame{})) + unsafe.Sizeof(flowFrame{}) + 10*slotBytes
+	traceCallBytes = unsafe.Sizeof(traceFrame{}) + 2*slotBytes
+)
+
+// The constants agree: either difference is negative otherwise, which no uintptr constant holds.
+const (
+	_ uintptr = state.CallLevelBytes - callLevelBytes
+	_ uintptr = callLevelBytes - state.CallLevelBytes
+	_ uintptr = state.OperatorsLevelBytes - operatorsLevelBytes
+	_ uintptr = operatorsLevelBytes - state.OperatorsLevelBytes
+	_ uintptr = state.TraceCallBytes - traceCallBytes
+	_ uintptr = traceCallBytes - state.TraceCallBytes
+)
+
 func (mc *ivmMachine) skipFrame(pr *state.OperatorsRule) *skipFrame {
-	f := reuse(&mc.p.MemKept, &mc.pool.skips)
+	f := reuse(&mc.pool.skips)
 	*f = skipFrame{pr: pr}
 	return f
 }
 
 func (mc *ivmMachine) longestFrame(ops []*state.OperatorsRuleOp) *longestFrame {
-	f := reuse(&mc.p.MemKept, &mc.pool.longests)
+	f := reuse(&mc.pool.longests)
 	*f = longestFrame{}
 	mc.p.LongestBegin(&f.st, ops)
 	return f
 }
 
 func (mc *ivmMachine) nudFrame(r *state.Rule) *nudFrame {
-	f := reuse(&mc.p.MemKept, &mc.pool.nuds)
+	f := reuse(&mc.pool.nuds)
 	*f = nudFrame{r: r}
 	return f
 }
@@ -373,7 +411,7 @@ func (mc *ivmMachine) nudFrame(r *state.Rule) *nudFrame {
 func (mc *ivmMachine) operatorsRuleFrame(r *state.Rule, min int) *operatorsRuleFrame {
 	p := mc.p
 	p.Enter()
-	f := reuse(&mc.p.MemKept, &mc.pool.operatorsRules)
+	f := reuse(&mc.pool.operatorsRules)
 	*f = operatorsRuleFrame{r: r, st: state.ExprState{Min: min}}
 	return f
 }
@@ -396,7 +434,6 @@ func (mc *ivmMachine) callFrame(r *state.Rule, min int, memoized bool) *callFram
 		mc.pool.calls = mc.pool.calls[:n-1]
 	} else {
 		f = &callFrame{}
-		mc.p.MemKept += uint64(unsafe.Sizeof(callFrame{})) + 2*uint64(unsafe.Sizeof(iframe(nil)))
 	}
 	*f = callFrame{r: r, min: min, memoized: memoized}
 	return f

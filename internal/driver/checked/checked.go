@@ -349,6 +349,12 @@ func (s *Source) Family(core any, f state.Family) ([]*state.Rule, error) {
 	return closure.Build(s.prog.Runtime(), s.prog.Checker(), core.(*closure.Module), f)
 }
 
+// Levels returns the bytes of a level of the call stack of the closure families built from the
+// module core that Core built (closure.Levels).
+func (s *Source) Levels(core any) (state.LevelSizes, error) {
+	return closure.Levels(core.(*closure.Module))
+}
+
 // Recognizer compiles the grammar again as a program that builds no tree, with the rule flags of
 // this one: the recognizer of the parser, or of the insertion program for an insertion program.
 func (s *Source) Recognizer() (state.Source, error) {

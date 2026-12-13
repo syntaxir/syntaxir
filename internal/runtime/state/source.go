@@ -34,6 +34,9 @@ type Source interface {
 	Core(ctx context.Context) (any, error)
 	// Family builds the rules of the closure family f from core, by ID.
 	Family(core any, f Family) ([]*Rule, error)
+	// Levels returns the bytes of a level of the call stack of the parses that the closure families
+	// built from core run (ProgramLevelBytes, Parser.Levels).
+	Levels(core any) (LevelSizes, error)
 	// Recognizer compiles the grammar again as a program that builds no tree, and Insertion as the
 	// program of the parses with missing-token insertion enabled, with the rule flags of insertion.
 	Recognizer() (Source, error)
