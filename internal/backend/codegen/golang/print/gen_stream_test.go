@@ -32,7 +32,7 @@ import (
 // callback. Diag records the committed recoveries with a diagnostic callback,
 // whose DiagStopAt-th call returns errDiagStop, and Limit sets a diagnostic
 // limit if LimitSet. Iterate pulls the elements with an iterator instead,
-// closing it where emit would stop.
+// closing it where emit would stop. MaxInput, if positive, is the input limit.
 type streamRun struct {
 	Case        int
 	Input       []byte // bytes: JSON would replace invalid UTF-8 in a string
@@ -47,6 +47,7 @@ type streamRun struct {
 	Limit       int
 	LimitSet    bool
 	Iterate     bool
+	MaxInput    int
 }
 
 // streamDiagVariants are the stream runs with diagnostic options and
@@ -54,6 +55,11 @@ type streamRun struct {
 var streamDiagVariants = []streamRun{{Diag: true}, {Diag: true, Chunk: 1, DiagStopAt: 1}, {Diag: true, NilEmit: true},
 	{LimitSet: true, Limit: 1}, {LimitSet: true, Limit: 0}, {LimitSet: true, Limit: 2, NilEmit: true},
 	{Iterate: true}, {Iterate: true, Chunk: 1, StopAt: 2}, {Iterate: true, Diag: true, LimitSet: true, Limit: 1}}
+
+// streamInputVariants are the stream runs with an input limit of a differential test: limits that
+// interrupt short inputs at each of their first units, read whole or a byte at a time.
+var streamInputVariants = []streamRun{{MaxInput: 1}, {MaxInput: 2, Chunk: 1}, {MaxInput: 2, Diag: true}, {MaxInput: 3, Chunk: 1},
+	{MaxInput: 4}, {MaxInput: 5, Chunk: 1, Iterate: true}}
 
 var (
 	errStreamRead = errors.New("read failed")
@@ -279,6 +285,10 @@ rule word = [a-z]+ #atomic`, Inputs: []string{"(ab)cd;", "(1)ab;", "(ab", "(1", 
 rule item = "xy" / "\n" !(.* "?") / "<"`, Inputs: []string{"xy\n<", "\n\n<x", "xy\n<\nxy?", "<\n"}},
 	{Name: "recovered errors after a line feed", Src: `rule main = item* #stream ";" !.
 rule item = ("b" #recover(skip=[^;]* ";")) / [^;]`, Inputs: []string{"a\nb;", "\nab\nc;", "a\n\nbx;b;", "ab\n;"}},
+	// A line start reads the unit before the position, which it demands: an input limit below it
+	// stops the parse there.
+	{Name: "line start under an input limit", Src: `rule main = "<" item* #stream
+rule item = (^ / .)+`, Inputs: []string{"<éa", "<a\nb", "<\n\né", "<"}},
 }
 
 // streamLeftRecursiveStarts are stream start rules on a left-recursion cycle. Growing the cycle would
@@ -402,6 +412,9 @@ func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codege
 			u = g%[1]d.Bytes
 		}
 		opts := []g%[1]d.ParseOption{g%[1]d.WithUnit(u)}
+		if v.MaxInput > 0 {
+			opts = append(opts, g%[1]d.WithLimits(g%[1]d.Limits{Input: uint64(v.MaxInput)}))
+		}
 		if diag != nil {
 			opts = append(opts, g%[1]d.WithDiagnosticCallback(func(e *g%[1]d.SyntaxError) error {
 				err := diag(e.Error())
@@ -430,7 +443,7 @@ func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codege
 		prog := mustCompile(t, c.Src, check.Options{})
 		for _, in := range c.Inputs {
 			for _, bytes := range []bool{false, true} {
-				variants := append([]streamRun{{Chunk: 0}, {Chunk: 1}, {Chunk: 2, EOFWithData: true}, {Chunk: 3, Fail: true}, {Chunk: 1, StopAt: 2}, {NilEmit: true}}, streamDiagVariants...)
+				variants := append(append([]streamRun{{Chunk: 0}, {Chunk: 1}, {Chunk: 2, EOFWithData: true}, {Chunk: 3, Fail: true}, {Chunk: 1, StopAt: 2}, {NilEmit: true}}, streamDiagVariants...), streamInputVariants...)
 				if len(in) > 1000 {
 					variants = []streamRun{{Chunk: 0}, {Chunk: 4093}, {Chunk: 7, StopAt: 1500}, {Iterate: true, Chunk: 4093, Diag: true, LimitSet: true, Limit: 3}}
 				}
@@ -477,6 +490,7 @@ type run struct {
 	Limit       int
 	LimitSet    bool
 	Iterate     bool
+	MaxInput    int
 }
 
 func main() {
@@ -572,6 +586,7 @@ func engineStream(prog *engine.Program, v streamRun) string {
 		}
 	}
 	o := engine.ParseOptions{Expectations: true, Unit: input.CodePoints, DiagnosticLimit: v.Limit, DiagnosticLimitSet: v.LimitSet}
+	o.Limits.Input = uint64(v.MaxInput)
 	if v.Bytes {
 		o.Unit = input.Bytes
 	}

@@ -405,7 +405,17 @@ rule fin = "!" #recover(skip=[^!()]* "!") / ""
 rule main = item* #stream "!"
 rule item = "xy" / "\n" !(.* "?") / "<"
 `, []string{"xy\n<", "\n\n<x", "xy\n<\nxy?", "<\n"}, nil},
+	// A line start reads the unit before the position, which it demands, so an input limit below it
+	// stops the parse there.
+	{"line start", `@start
+rule main = "<" item* #stream
+rule item = (^ / .)+
+`, []string{"<éa", "<a\nb", "<\n\né", "<"}, smallInputRuns},
 }
+
+// smallInputRuns are the options of the oracle cases with short inputs: the default limits, and input
+// limits that stop the streams at each of their first units.
+var smallInputRuns = []streamOptions{{}, {Input: 1}, {Input: 2}, {Input: 3}, {Input: 4}}
 
 // limitRuns are the options of the oracle cases without recoveries: the default limits, compute limits
 // that interrupt streams at their start, in their middle and near their end, and input limits.

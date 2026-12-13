@@ -988,16 +988,36 @@ func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build bo
 	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
-// streamAtLineStart reports whether a line starts at the position. The unit before it was read
-// when the parse advanced over it, and a commit keeps it in the window; a line feed is one byte, so
-// that byte decides it in either unit.
+// streamAtLineStart reports whether a line starts at the position. It reads the unit before the
+// position, so it demands the units up to the position, as every read of a unit demands the units
+// through it (streamDemandHeld). The unit was read when the parse advanced over it, and a commit keeps
+// it in the window; a line feed is one byte, so that byte decides it in either unit.
 func (p *Parser) streamAtLineStart() bool {
 	if p.Pos == 0 {
 		return true
 	}
+	p.streamDemandHeld(p.Pos)
 	s := p.Stream
 	i := p.Pos - 1
 	return i >= s.base && i < s.loaded() && s.bs[i-s.base] == '\n'
+}
+
+// streamDemandHeld demands the units before the offset end, a character boundary before which the
+// stream holds its input, as streamFill demands them but without reading: the check under the default
+// limit (unitsDemand), and the input limit, which fails if those units are more than it.
+func (p *Parser) streamDemandHeld(end int) {
+	s := p.Stream
+	u := end
+	if p.unit == sxirinput.CodePoints && end > p.posFast &&
+		(p.units.adaptive && defaultBudget(uint64(end)) > p.units.limit || s.maxInput > 0 && end > s.maxInput) {
+		// A character is at least one byte, so the units are at most end: they are counted only for a
+		// demand that end would raise the budget for or fail.
+		u = p.streamPosition(end)
+	}
+	p.unitsDemand(u)
+	if max := s.maxInput; max > 0 && u > max {
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: uint64(max), Requested: uint64(u)}})
+	}
 }
 
 // streamAtEnd is AtEnd on a stream. In code points the test examines the character at the position,
