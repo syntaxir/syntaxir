@@ -25,7 +25,8 @@ units is that bookkeeping, not the events. This record makes two proposals.
    proposal would loosen the default for JSON by 1.24 times, tighten it for the calculator by 3.2 times, and leave
    it equal for the left-recursive calculator. Where the derived bound is sound and fits under the default, no parse
    of a Linear grammar reaches the default, so a derived default for those grammars cannot cut what a hostile input
-   costs. The bound is not sound for grammars whose actions copy text: a measured parse costs 34 times its budget. Hostile inputs are expensive in grammars outside Linear, and the proposal
+   costs. Record 079's budget under-charges actions that copy text: a measured parse costs 34 times its budget,
+   and the budget is being corrected. Hostile inputs are expensive in grammars outside Linear, and the proposal
    leaves those grammars at 1024. This changes a normative default, so the owner decides. The record presents
    options and recommends keeping the default formula while adding the derived bound as a floor, so that grammars
    whose single evaluation costs more than the default are not falsely rejected. Not counting at all on the default
@@ -115,14 +116,22 @@ proof confirms its constants. This record examines whether that replacement serv
 
 A parser keeps the position counter `Units` and a **units anchor** `UnitsAt`, an offset into the input. Under
 `CodePoints` it also keeps two more counts:
-- `Adj`, the bytes before the position less the position units before it. For valid UTF-8 these are the
-  continuation bytes before the position. An invalid byte, which [Parsing](../../../spec/runtime/parsing.md) reads
-  as one position holding U+FFFD, adds 0.
+- `Adj`, an accumulator of the bytes less the position units that terminals have advanced over. For valid UTF-8,
+  that is the continuation bytes advanced over. An invalid byte, which [Parsing](../../../spec/runtime/parsing.md)
+  reads as one position holding U+FFFD, adds 0.
 - `AdjAt`, the value of `Adj` at the anchor.
 
-`Adj` is a function of the position, not an accumulator. Every mark that saves `Pos` saves `Adj` with it, and every
-restore sets both, as record 092 does for its `adj`. The position units between any two positions are then
-`ΔPos − ΔAdj`. That also serves the comparisons in position units of record 097.
+Only the difference `Adj − AdjAt` is ever read, within one interval between two folds, in which the position only
+moves forward over input. So `Adj` has no absolute meaning:
+- no mark, memo entry, record, slot or Document entry stores it;
+- no jump needs the `Adj` of its target;
+- nothing converts a position to it.
+
+A jump folds and then sets `AdjAt = Adj`, so its target contributes nothing to a span. This leaves the memo entries,
+the records and their `Memory` count unchanged. It does not interact with the (byte, unit) shift of record 082 or
+the lazy positions of record 088. The fast tier of record 092 saves and restores its `adj` with the position, which is
+a special case of the same rule: after the fold at the restore, any value with `AdjAt = Adj` gives the same span.
+Comparisons in position units that other mechanisms make, such as the threshold of record 097, do not use `Adj`.
 
 The **counter** of the parse, the sum that every check compares, is
 
@@ -148,7 +157,7 @@ before every terminal ([Streams](#where-the-decision-point-moves-and-why-outcome
 - **A fold** adds the span to `Units` and moves the anchor to the position: `Units += span; UnitsAt = Pos; AdjAt =
   Adj`. The counter does not change.
 - **The position moves only forward between folds.** Every operation that moves `Pos` without advancing over input
-  folds first, then sets `Pos` and `Adj`, then moves the anchor with them. This covers:
+  folds first, then sets `Pos`, then sets `UnitsAt = Pos` and `AdjAt = Adj`. This covers:
   - a restore after a failure, including the restores of a recovery;
   - a memo answer, and the end of a growth of left recursion that takes its grown result;
   - a reuse by a Document;
@@ -160,8 +169,8 @@ before every terminal ([Streams](#where-the-decision-point-moves-and-why-outcome
   Input that is advanced over again after a restore is counted again, as the unit table requires, because the
   restore folded what was advanced before it. For example, take `("é" "x" / "é" "y")` on `éy` under `CodePoints`:
   - The first alternative advances over `é`, with `Adj` = 1 and a span of 1, and fails at `x`.
-  - The restore folds 1 and sets `Pos` and `Adj` back to 0.
-  - The second alternative advances over `é` and `y`, a span of 3 − 1 = 2.
+  - The restore folds 1, sets `Pos` to 0, and sets `UnitsAt` = 0 and `AdjAt` = `Adj` = 1.
+  - The second alternative advances over `é` and `y`, with `Pos` = 3 and `Adj` = 2, a span of 3 − (2 − 1) = 2.
   - The total is 3 units, one for each terminal that advanced.
 - **Static events** add their units as constants: calls of rules that are not memoized, the call units of skipped
   alternatives, and the syntax error of a failed parse. Within a block, the pass merges them into one delta, added
@@ -215,8 +224,13 @@ It applies only to tables with logical compute units. A table without limit cont
   with its checks, as record 095 defines it. Only its constant part joins a delta.
 
 The pass is a transformation of the Exec stage and does not change the Flow stage, the unit table or the bytecode. It
-declares its obligation: the counter at every check, at every exit of a function, and at every fold equals the sum of
-the units of the events performed before it.
+declares its obligation: the pending delta is zero, so the counter equals the sum of the units of the events
+performed before it, at each of these points:
+- every check;
+- every call;
+- every fold;
+- every exit of a function;
+- every terminal of a table that a stream entry reaches.
 
 ### Where the decision point moves, and why outcomes stay the same
 
@@ -266,8 +280,8 @@ move. The fast tier never serves a finite `Memory` ([record 092](092-two-tier-ge
 - The work of a Document region (`budget.freeBegin` … `budget.freeEnd`) counts no event. The pass folds before such a
   region opens, and the region moves no position that the span would count.
 - Reuse of a result moves the position without advancing over input, so it folds first.
-- Leaf reuse tests the counter against `UnitsCheck` before it replays units. It reads the exact counter, because the
-  counter is exact everywhere.
+- Leaf reuse tests the counter against `UnitsCheck` before it replays units, at the start of a call, where the
+  pending delta is zero, so it reads the exact counter.
 
 **Streams.**
 - A check comes before each delivery, a commit and a callback with recovered errors, as today. The deliveries
@@ -308,8 +322,8 @@ like any other tier:
 
   After the fold, the parser's counter is exact and the span that the library computes is zero, so the library reads
   the same counter from either tier. When a library call moves the position itself, as a memo answer or the take of
-  a record does, the tier sets its local position and anchor to the position that the call returns, and adds no
-  units. This is the fold before a jump, with the fold made before the call.
+  a record does, the tier sets its local position and `UnitsAt` to the position that the call returns, sets its
+  local `AdjAt` to its local `Adj`, and adds no units. This is the fold before a jump, with the fold made before the call.
 - **What stays in the fast tier.** Dispatch decides by one byte where the exact tier evaluates in order, so the fast
   tier adds, at the selected case and at the failure exits of the selected alternative, the units of the alternatives
   it does not enter, from the failure summary of record 095. It also counts a shared leaf prefix as many times as the
@@ -386,8 +400,9 @@ each.
 
 ### Soundness of the derived bound
 
-The derived bound is not sound for grammars whose actions copy text. Record 079's table charges an action 1 unit,
-but the unit table charges every element and byte that the action builds.
+Record 079's budget is too small for grammars whose actions copy text. Such a grammar is rightly Linear: the copies
+cost in proportion to the captures they copy. But record 079's table charges an action 1 unit, while the unit table
+charges every element and byte that the action builds. The defect is that charge in the budget, not the class.
 
 Take a grammar whose start rule is `main = a:[a-z]* $$` with an action that joins 40 copies of `text($a)` by `+`,
 grouped to the left. The classifier rates it Linear with a budget of `24 * n + 26`. Each `+` builds a string of `k * n`
@@ -399,11 +414,12 @@ Measured with `sxir parse -max-compute` on an input of 1,000 letters: the least 
 per letter is below 1024. With about 45 copies or more, the cost per letter passes 1024, and today's default would
 reject long valid inputs of this Linear grammar.
 
-So a Linear grammar can have parses above its budget, and the default-limit arguments above hold only for grammars
-whose actions build values of bounded size. What this means for record 079's classifier and for the linear-cost proof,
-whose Lemma 6 bounds values "linear in the spans of the captures", is outside this record. It is raised as a question
-in [Limitations](#limitations-and-open-questions). Option C stays safe, because a floor never rejects more inputs than
-today. Options B and E depend on a sound bound.
+The fix is in the budget. Record 079's table charges an action by the size of what it builds, as a multiple of the
+spans of the captures it reads. The classifier is being corrected that way, and the values in
+[Values on the corpus](#values-on-the-corpus) are updated from it before this record is accepted. Until then, the
+arguments below that assume a sound budget hold only for grammars whose actions build values of bounded size.
+Option C stays safe without it, because a floor never rejects more inputs than today. Options B and E depend on the
+corrected budget.
 
 ### What a derived default can and cannot do
 
@@ -417,8 +433,9 @@ today. Options B and E depend on a sound bound.
     raising it changes nothing. The derived default only matters where `c_G > 1024`, like the
   grammar with 280 variables in record 079 that needs 6.57 million units on one character. There it raises the
   default, and prevents a false rejection. Where the condition fails, today's default can reject a valid input.
-- **The cost of hostile inputs, 40 to 430 times a normal parse before the limit stops them, comes from grammars
-  outside Linear.** Among the five corpus grammars, those are CSV (polynomial) and XML (unknown). The proposal
+- **When the bounds of the Linear grammars fit under the default (the condition above), the cost of hostile inputs,
+  40 to 430 times a normal parse before the limit stops them, comes from grammars outside Linear.** A Linear grammar
+  whose bound does not fit can also reach the default. Among the five corpus grammars, those are CSV (polynomial) and XML (unknown). The proposal
   keeps 1024 for them. No constant of the grammar bounds their cost ([Classification](../../../spec/runtime/parsing.md#classification)),
   so a tighter default for them is a choice of headroom over measured normal costs, not a derivation.
 - **A tighter derivation would not change this.** A version of record 079's bound within 2 times the measured worst
@@ -426,8 +443,10 @@ today. Options B and E depend on a sound bound.
 
 ### Options for `Compute`
 
-- **A. Keep `max(2^20, 1024 * n)`.** It is sound for every grammar whose single evaluation fits 2^20. It does not fix
-  the false rejection of record 079's example.
+- **A. Keep `max(2^20, 1024 * n)`.** It falsely rejects valid inputs of every grammar whose bound does not fit under
+  it (the condition above). Examples are record 079's grammar with 280 variables, whose single evaluation exceeds
+  2^20, and grammars whose actions copy text at more than 1024 units per position unit
+  ([Soundness](#soundness-of-the-derived-bound)). Otherwise it never stops a valid parse of a Linear grammar.
 - **B. `max(2^20, 2 * c_G * n)` for Linear, 1024 otherwise (the proposal).**
   - It loosens JSON and changes nothing for hostile inputs.
   - It applies an unconfirmed constant.
@@ -453,10 +472,19 @@ today. Options B and E depend on a sound bound.
   - It can be combined with C.
 - **E. No counting on the default path of a confirmed Linear grammar.** Record 092 keeps the counter "until the
   default compute limit is discharged statically".
-  - When the bound is confirmed and fits under the default (the condition above), a parse cannot reach the default.
-    A parse with the default `Compute`, no report and no context then needs no counter, no checks and no folds: it
-    runs the code of a parser without limit controls. Every other parse keeps the counter: an explicit `Compute`, a
-    `WithComputeReport`, a context, or a finite `Memory`.
+  - When the bound is confirmed and fits under the default (the condition above), a parse that the bound covers
+    cannot reach the default. Such a parse, with the default `Compute`, no report and no context, needs no counter,
+    no checks and no folds: it runs the code of a parser without limit controls.
+  - **Scope.** The bound is of the parse of a whole input from a start rule, so E serves only the batch entry points
+    on a whole input: `Parse`, `ParseValue` and `Recognize`. Every other parse keeps the counter:
+    - an explicit `Compute`, a `WithComputeReport`, a context, or a finite `Memory`;
+    - **streams.** Their default limit compares the events before each demand at `d` with the limit at `d`. E
+      would need a lemma on prefixes, that the events before a demand at `d` are at most `c_G * (d + 1) + k_G`,
+      which the proof does not state. Texts of a stream also cost the length of their result each time they are
+      read, which is the copy problem again;
+    - **Documents.** A Document parse is bound by Lemma 12 and its corollary, which are argued and not proved;
+    - **parses with missing-token insertion**, which are outside every class;
+    - **`ParsePrefix`** of a rule that is not a start rule, which the classification does not cover.
   - Its effect on the default path is larger than that of block units. It removes the whole cost of counting, about
     8% even in record 092's hand-lowered parser, while block units leave the counter and the checks.
   - It needs the proof to confirm the bound, and a bound that is actually sound
@@ -514,7 +542,8 @@ These are for the owner; the record proposes but does not decide.
 - **Pending deltas in locals, as in record 092, for the exact tier too.** Every call would have to add the pending
   delta first, because a callee may check. The library could not see the counter at a stream demand or a leaf reuse
   inside a block, so check 5 would need the grouped comparison generalized to whole blocks. The span invariant makes
-  the counter exact everywhere at the price of one fold per restore. Restores are on failure paths.
+  the counter exact at every check, call, demand and fold, at the price of one fold per restore. Restores are on
+  failure paths.
 - **Computing the bytes less positions of the span at a fold** instead of keeping `Adj`. It reads the span again
   under `CodePoints`, and it must decode invalid bytes as the terminals do. `Adj` costs nothing on ASCII input.
 - **A pass at the Flow stage**, the reserved `charge` slot of [the Flow passes](../pass-pipeline.md#the-flow-passes),
@@ -581,8 +610,9 @@ All figures below are **inferred, not measured**.
 ## Implementation Sequence
 
 1. This record, reviewed and the owner's decisions recorded.
-2. The pass `block-units` and its verifier at the Exec stage. The library gets `UnitsAt` and `Adj`, folding jumps
-   and counter-aware checks, which is a protocol bump. The Go exact tier prints the plan behind the setting.
+2. The pass `block-units` and its verifier at the Exec stage. The library gets `UnitsAt` and the accumulator `Adj`
+   with `AdjAt`, folds at every jump, and checks that compute the counter, which is a protocol bump. No memo entry,
+   record, slot or mark gains a field ([The counter](#the-counter)). The Go exact tier prints the plan behind the setting.
 3. The fast tier of record 092 moves onto the pass, and record 092 is amended.
 4. TypeScript prints the plan.
 5. The default limit as decided, with its spec text, the module constant and the protocol bump.
@@ -594,10 +624,9 @@ All figures below are **inferred, not measured**.
 - The share of today's limit-control cost that each part removes is not measured. The window of step 6 measures it.
 - How TypeScript positions relate to position units under `CodePoints` needs to be checked against its printer
   before step 4.
-- The constant `c_G` is unconfirmed by the proof, and the action copies above exceed it
-  ([Soundness](#soundness-of-the-derived-bound)). Option C does not depend on it for soundness. Options B and E do.
-  Whether the classifier should charge actions by the size of what they build, or rate such grammars outside Linear,
-  is a question for record 079 and the proof.
+- The constant `c_G` is unconfirmed by the proof, and record 079's budget under-charges actions that copy text
+  ([Soundness](#soundness-of-the-derived-bound)). The corrected values replace the table before acceptance. Option C
+  does not depend on them for soundness. Options B and E do.
 - **`Hotspot` within the overshoot.** The specification does not say whether `Hotspot` of a `LimitCompute` error is
   the same on every backend and setting, or may vary with where in the overshoot the parse stops. This record assumes
   it may vary, like `Used`. If it must be identical, the profile must be ranked at the event where the counter first
