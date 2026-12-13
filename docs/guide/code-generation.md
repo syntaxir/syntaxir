@@ -387,7 +387,7 @@ than `speed` has and nothing else, so `-opt` and `-no-opt` still apply after it:
 | --- | --- | --- | --- |
 | `speed` | nothing | The default: the fastest parse that does not cost generated code or memory out of proportion | |
 | `memory` | `typed-object-slabs` and `typed-list-slabs` off | Fewer bytes and less live heap in typed Go parsers, at the price of many more allocations | bytes allocated 0.886 and live heap 0.848 of `speed`'s, parse time 0.996; allocations rise 1.03 to 1.39 times for the typed grammars and 52 to 97 times for the JSON, CSV and XML parses; no grammar is more than 3.8% slower |
-| `size` | `inline-literals` off, `class-tables` at 5 | Smaller generated Go source and binaries | `parser.go` 0.912, stripped binary 0.986 and parse time 1.022 of `speed`'s; no grammar is more than 5.5% slower |
+| `size` | `inline-literals` off, `class-tables` at 5, `guard-helpers` and `construction-helpers` on | Smaller generated Go source and binaries | Before the two helper flags (record 136): `parser.go` 0.912, stripped binary 0.986 and parse time 1.022 of `speed`'s, no grammar more than 5.5% slower. With them, DuckDB's `parser.go` is 0.847 of `speed`'s (records 198 and 200); their parse time is measured with the profile's |
 
 No profile changes what a parser returns. The measurements are in [optimization record 136](../optimizations/logs/136-measured-effect-of-the-generation-flags.md).
 
