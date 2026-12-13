@@ -70,10 +70,11 @@ type Eval struct {
 	Captures []int64 `json:"captures"`
 }
 
-// CtxRule is the cycle of a rule and whether it is a leader.
+// CtxRule is the cycle of a rule, whether it is a leader and whether it inserts missing tokens.
 type CtxRule struct {
-	Cycle  int64 `json:"cycle"`
-	Leader bool  `json:"leader"`
+	Cycle   int64 `json:"cycle"`
+	Leader  bool  `json:"leader"`
+	Inserts bool  `json:"inserts"`
 }
 
 // OprOp is an operator of an Operators Rule.
@@ -331,7 +332,7 @@ func clip(s string) string {
 func ctxRules(rs []ref.CtxRule) []CtxRule {
 	var out []CtxRule
 	for _, r := range rs {
-		out = append(out, CtxRule{Cycle: r.Cycle, Leader: r.Leader})
+		out = append(out, CtxRule{Cycle: r.Cycle, Leader: r.Leader, Inserts: r.Inserts})
 	}
 	return out
 }
