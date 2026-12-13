@@ -1168,8 +1168,10 @@ neither does a parse whose walks all end at their first iteration, as when the
 base fails at the end of a list and the skip fails at once. The
 slots of a parse last for that parse: an [incremental document](documents.md)
 starts each parse without them, and its results examine what the walks behind
-them examined. A [stream](streaming.md) drops the slots of the positions
-before the input it commits, and a parse from a [reader](#reader-input) those
+them examined. In a parse of a document every walk records from its first
+iteration, as a walk of a [run site](#run-sites) does there. A
+[stream](streaming.md) drops the slots of the positions before the input it
+commits, and a parse from a [reader](#reader-input) those
 before the input it drops: a walk drops its marks and records there instead of
 storing them. Dropping them changes neither the result nor the units, since no
 walk looks one up there: a walk looks up the slot of the position it has
@@ -1329,9 +1331,15 @@ record gives what the rest of the walk would, and bounds the evaluations of a
 site's element.
 
 In a parse of an [incremental document](documents.md), every run site is hot
-from the start of the parse, in each lookahead state, so that its first walk
-already marks the positions that it visits: the walks that a call answered from
-an earlier parse would have made never decide when a site keeps records. Outside
+from the start of the parse, in each lookahead state, and every walk records
+from its first iteration, as if each position that it visits had been visited
+before: it records every position that it visits and looks up the slot of each
+after the minimum. So the walks that a call answered from an earlier parse would
+have made never decide when a site keeps records or where a walk starts to
+record, and the element of a site is evaluated at a position at most once by
+walks without values before a walk with values records it, and once by walks
+with values, besides the iterations up to the minimum and the last iteration of
+each walk. Outside
 a lookahead and a `skip`, a repetition that the document resumes
 ([Reuse Model](documents.md#reuse-model)) takes its iterations from the run
 record of the document wherever the document reuses them, and that takes

@@ -449,7 +449,8 @@ at least 16 iterations.
   [Run Sites](parsing.md#run-sites) and [Scan Sites](parsing.md#scan-sites)
   state.
 - *Records of sites.* A Document parse keeps the records of run sites and scan
-  sites from the start of the parse, every site hot before its first walk
+  sites from the start of the parse, every site hot before its first walk and
+  every walk of a run site or a skip run recording from its first iteration
   ([Run Sites](parsing.md#run-sites)). A walk that takes the record of a site
   gives its run the iterations of the rest of the walk that the record holds:
   their starts, ends and values, as the walk that made the record matched them,
