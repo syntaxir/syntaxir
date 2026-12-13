@@ -512,7 +512,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.Nodes(5)[:0]
 	x3 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 61 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit3, "=", 5, false); !ok {
@@ -535,7 +535,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	x7 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 58 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 58 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit4, ":", 6, false); !ok {
@@ -600,7 +600,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	x2 = append(x2, v23)
 	x24 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit5, ";", 7, false); !ok {
@@ -621,7 +621,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x7 []*rt.StoredNode
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 97 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(97, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 8)
 		p.SkipCall(rules[4], 8)
 		goto L4
@@ -633,7 +633,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	x7 = append(x7, v8)
 	x9 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 33 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 33 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit7, "!", 9, false); !ok {
@@ -648,12 +648,12 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L5:
 	p.Reset(x1)
 L4:
-	if !p.HasCharOrdinary(99, false) && p.Depth <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 99 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(99, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 10)
 		goto L13
 	}
 	x15 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 99 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 99 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit9, "c", 10, false); !ok {
@@ -679,7 +679,7 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x7 []*rt.StoredNode
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 97 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(97, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 8)
 		p.SkipCall(rules[4], 8)
 		goto L4
@@ -691,7 +691,7 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	x7 = append(x7, v8)
 	x9 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit11, ".", 11, false); !ok {
@@ -706,12 +706,12 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L5:
 	p.Reset(x1)
 L4:
-	if !p.HasCharOrdinary(98, false) && p.Depth <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 98 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(98, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 12)
 		goto L13
 	}
 	x15 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 98 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 98 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit12, "b", 12, false); !ok {
@@ -738,7 +738,7 @@ func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.Nodes(2)[:0]
 	x3 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 97 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 97 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit14, "a", 8, false); !ok {
@@ -985,7 +985,7 @@ func i1(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(5)[:0]
 	x3 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 61 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit3, "=", 5, false); !ok {
@@ -1008,7 +1008,7 @@ func i1(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x8 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 58 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 58 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit4, ":", 6, false); !ok {
@@ -1073,7 +1073,7 @@ func i1(p *rt.TParser) (any, bool) {
 	}
 	x2 = append(x2, v24)
 	x25 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit5, ";", 7, false); !ok {
@@ -1102,7 +1102,7 @@ func s2(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 97 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(97, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 8)
 		p.SkipCall(rules[4], 8)
 		goto L4
@@ -1114,7 +1114,7 @@ func s2(p *rt.TParser) (any, bool) {
 	}
 	x7 = append(x7, v8)
 	x9 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 33 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 33 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, "!", 9, false); !ok {
@@ -1129,12 +1129,12 @@ func s2(p *rt.TParser) (any, bool) {
 L5:
 	p.Pos = x1
 L4:
-	if !p.HasCharOrdinary(99, false) && p.Depth <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 99 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(99, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 10)
 		goto L13
 	}
 	x15 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 99 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 99 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, "c", 10, false); !ok {
@@ -1166,7 +1166,7 @@ func s3(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 97 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(97, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 8)
 		p.SkipCall(rules[4], 8)
 		goto L4
@@ -1178,7 +1178,7 @@ func s3(p *rt.TParser) (any, bool) {
 	}
 	x7 = append(x7, v8)
 	x9 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit11, ".", 11, false); !ok {
@@ -1193,12 +1193,12 @@ func s3(p *rt.TParser) (any, bool) {
 L5:
 	p.Pos = x1
 L4:
-	if !p.HasCharOrdinary(98, false) && p.Depth <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 98 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(98, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 12)
 		goto L13
 	}
 	x15 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 98 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 98 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit12, "b", 12, false); !ok {
@@ -1241,7 +1241,7 @@ func v4(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 97 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 97 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit14, "a", 8, false); !ok {

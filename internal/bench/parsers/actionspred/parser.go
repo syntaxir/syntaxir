@@ -475,13 +475,13 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}) {
 		goto fail
 	}
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit3, ";", 5, false); !ok {
 		goto fail
 	}
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 10 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit4, "\n", 6, false); !ok {
@@ -534,7 +534,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	v11 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.ScanKids(3, x3, x5, x4))
 	x2 = append(x2, v11)
 	x12 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit6, " ", 8, false); !ok {
@@ -715,13 +715,13 @@ func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}) {
 		goto fail
 	}
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit3, ";", 5, false); !ok {
 		goto fail
 	}
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 10 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit4, "\n", 6, false); !ok {
@@ -944,13 +944,13 @@ func i1(p *rt.TParser) (any, bool) {
 	}) {
 		goto fail
 	}
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit3, ";", 5, false); !ok {
 		goto fail
 	}
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 10 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 10 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit4, "\n", 6, false); !ok {
@@ -1018,7 +1018,7 @@ func s2(p *rt.TParser) (any, bool) {
 	v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.ScanKids(3, x3, x5, x4))
 	x2 = append(x2, v11)
 	x12 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit6, " ", 8, false); !ok {

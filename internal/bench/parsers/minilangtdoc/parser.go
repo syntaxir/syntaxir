@@ -2812,7 +2812,7 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var v2 *rt.StoredNode
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 123) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit4, "{", 5, false); !ok {
@@ -2825,7 +2825,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 125) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit5, "}", 6, false); !ok {
@@ -2848,7 +2848,7 @@ func e8(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x2 = p.Mark()
 	x3 = p.Isolate(p.Pos)
 	x9 = p.Mark()
-	if !(p.Document != nil) && (!p.HasChar(108, false) && p.Depth <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 7)
 		p.SkipUnits(2)
 		goto L12
@@ -2861,7 +2861,7 @@ func e8(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L13:
 	p.Reset(x9)
 L12:
-	if !(p.Document != nil) && (!p.HasChar(102, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 8)
 		p.SkipUnits(2)
 		goto L15
@@ -2874,7 +2874,7 @@ L12:
 L16:
 	p.Reset(x9)
 L15:
-	if !(p.Document != nil) && (!p.HasChar(105, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 9)
 		p.SkipCalls(9, rules[6], rules[33])
 		goto L18
@@ -2887,7 +2887,7 @@ L15:
 L19:
 	p.Reset(x9)
 L18:
-	if !(p.Document != nil) && (!p.HasChar(119, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 119 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(119, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 10)
 		p.SkipUnits(2)
 		goto L21
@@ -2900,7 +2900,7 @@ L18:
 L22:
 	p.Reset(x9)
 L21:
-	if !(p.Document != nil) && (!p.HasChar(114, false) && p.Depth <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 114 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(114, false)) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 11)
 		p.SkipUnits(2)
 		goto L24
@@ -2913,7 +2913,7 @@ L21:
 L25:
 	p.Reset(x9)
 L24:
-	if !(p.Document != nil) && (!p.HasChar(123, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(123, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 5)
 		p.SkipCall(rules[2], 5)
 		goto L27
@@ -2988,7 +2988,7 @@ L6:
 		goto L34
 	}
 	x38 = p.Mark()
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -3032,7 +3032,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 61) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit9, "=", 14, false); !ok {
@@ -3045,7 +3045,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -3067,7 +3067,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 61) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit9, "=", 14, false); !ok {
@@ -3076,7 +3076,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x3 = p.Mark()
 	p.Silent++
 	p.LookBegin(1)
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 61) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit9, "=", 14, false); !ok {
@@ -3097,7 +3097,7 @@ L4:
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -3156,7 +3156,7 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	x2 = p.Mark()
-	if !(p.Document != nil) && (!p.HasChar(105, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 9)
 		p.SkipCalls(9, rules[6], rules[33])
 		goto L5
@@ -3169,7 +3169,7 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L6:
 	p.Reset(x2)
 L5:
-	if !(p.Document != nil) && (!p.HasChar(123, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(123, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 5)
 		p.SkipCall(rules[2], 5)
 		goto L8
@@ -3233,7 +3233,7 @@ L5:
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -3261,7 +3261,7 @@ func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 40) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit16, "(", 15, false); !ok {
@@ -3281,7 +3281,7 @@ L7:
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 41) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit17, ")", 16, false); !ok {
@@ -3340,7 +3340,7 @@ func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if _, ok = p.Call(rules[31], 0); !ok {
 			goto L13
 		}
-		if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 44) {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit20, ",", 17, false); !ok {
@@ -3390,7 +3390,7 @@ func e22(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -3466,7 +3466,7 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if _, ok = p.Call(rules[31], 0); !ok {
 			goto L13
 		}
-		if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 44) {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit20, ",", 17, false); !ok {
@@ -3661,7 +3661,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	x4 = p.Mark()
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 46) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit28, ".", 26, false); !ok {
@@ -3708,7 +3708,7 @@ fail:
 func e31(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var v2 *rt.StoredNode
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 34) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit30, "\"", 27, false); !ok {
@@ -3718,7 +3718,7 @@ func e31(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	p.SetCapture(0, v2)
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 34) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit30, "\"", 27, false); !ok {
@@ -3794,11 +3794,11 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L16:
 		p.Reset(x11)
 	L15:
-		if !p.HasChar(92, false) && p.Depth <= p.MaxDepth {
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 92 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(92, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 29)
 			goto L17
 		}
-		if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 92) {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 92) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
@@ -3856,7 +3856,7 @@ func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v10 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Mark()
-	if !p.HasChar(116, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 22)
 		goto L4
 	}
@@ -3870,7 +3870,7 @@ func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L5:
 	p.Reset(x2)
 L4:
-	if !p.HasChar(102, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 23)
 		goto L6
 	}
@@ -3972,7 +3972,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L17:
 		p.Reset(x11)
 	L16:
-		if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 31)
 			goto L20
 		}
@@ -4158,7 +4158,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L15:
 		p.Reset(x10)
 	L14:
-		if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 31)
 			goto L16
 		}
@@ -4405,7 +4405,7 @@ func e54(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x2, x20, x21 int
 	var ok bool
 	x1, x2 = p.Pos, len(p.Recovered)
-	if !p.HasChar(108, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
 		goto L4
 	}
@@ -4419,7 +4419,7 @@ func e54(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L5:
 	p.Restore(x1, x2)
 L4:
-	if !p.HasChar(102, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 8)
 		goto L6
 	}
@@ -4433,7 +4433,7 @@ L4:
 L7:
 	p.Restore(x1, x2)
 L6:
-	if !p.HasChar(105, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 9)
 		goto L8
 	}
@@ -4447,7 +4447,7 @@ L6:
 L9:
 	p.Restore(x1, x2)
 L8:
-	if !p.HasChar(101, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 101 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(101, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 21)
 		goto L10
 	}
@@ -4461,7 +4461,7 @@ L8:
 L11:
 	p.Restore(x1, x2)
 L10:
-	if !p.HasChar(119, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 119 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(119, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 10)
 		goto L12
 	}
@@ -4472,7 +4472,7 @@ L10:
 L13:
 	p.Restore(x1, x2)
 L12:
-	if !p.HasChar(114, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 114 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(114, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 11)
 		goto L14
 	}
@@ -4483,7 +4483,7 @@ L12:
 L15:
 	p.Restore(x1, x2)
 L14:
-	if !p.HasChar(116, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 22)
 		goto L16
 	}
@@ -4497,7 +4497,7 @@ L14:
 L17:
 	p.Restore(x1, x2)
 L16:
-	if !p.HasChar(102, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 23)
 		goto L18
 	}
@@ -4609,7 +4609,7 @@ fail:
 func e69(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	var v2 *rt.StoredNode
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 40) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit16, "(", 15, false); !ok {
@@ -4622,7 +4622,7 @@ func e69(p *rt.Parser) (*rt.StoredNode, bool) {
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 41) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit17, ")", 16, false); !ok {
@@ -4637,7 +4637,7 @@ func e72(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	var x2 rt.Mark
 	var v3, v6 *rt.StoredNode
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 91) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit70, "[", 33, false); !ok {
@@ -4657,7 +4657,7 @@ L5:
 	if _, ok = p.Call(rules[31], 0); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 93) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit71, "]", 34, false); !ok {
@@ -4676,7 +4676,7 @@ func e75(p *rt.Parser) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 63) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit73, "?", 35, false); !ok {
@@ -4694,7 +4694,7 @@ func e75(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	x2 = append(x2, v7)
 	x8 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 58) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 58) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit74, ":", 36, false); !ok {
@@ -4738,7 +4738,7 @@ func e86(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasChar(61, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 61 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(61, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 39)
 		goto L3
 	}
@@ -4752,7 +4752,7 @@ func e86(p *rt.Parser) (*rt.StoredNode, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasChar(33, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 40)
 		goto L5
 	}
@@ -4766,7 +4766,7 @@ L3:
 L6:
 	p.Reset(x1)
 L5:
-	if !p.HasChar(60, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 41)
 		goto L7
 	}
@@ -4780,7 +4780,7 @@ L5:
 L8:
 	p.Reset(x1)
 L7:
-	if !p.HasChar(62, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 42)
 		goto L9
 	}
@@ -4794,11 +4794,11 @@ L7:
 L10:
 	p.Reset(x1)
 L9:
-	if !p.HasChar(60, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 43)
 		goto L11
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 60) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit84, "<", 43, false); !ok {
@@ -4808,11 +4808,11 @@ L9:
 L12:
 	p.Reset(x1)
 L11:
-	if !p.HasChar(62, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 44)
 		goto L13
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 62) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit85, ">", 44, false); !ok {
@@ -4833,11 +4833,11 @@ func e89(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasChar(43, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 43 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(43, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 45)
 		goto L3
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 43) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 43) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit87, "+", 45, false); !ok {
@@ -4847,11 +4847,11 @@ func e89(p *rt.Parser) (*rt.StoredNode, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasChar(45, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
 		goto L5
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 45) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit88, "-", 46, false); !ok {
@@ -4872,11 +4872,11 @@ func e93(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasChar(42, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(42, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 47)
 		goto L3
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 42) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 42) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit90, "*", 47, false); !ok {
@@ -4886,11 +4886,11 @@ func e93(p *rt.Parser) (*rt.StoredNode, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 48)
 		goto L5
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 47) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 47) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit91, "/", 48, false); !ok {
@@ -4900,11 +4900,11 @@ L3:
 L6:
 	p.Reset(x1)
 L5:
-	if !p.HasChar(37, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 37 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(37, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 49)
 		goto L7
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 37) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit92, "%", 49, false); !ok {
@@ -4925,11 +4925,11 @@ func e95(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasChar(45, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
 		goto L3
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 45) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit88, "-", 46, false); !ok {
@@ -4939,11 +4939,11 @@ func e95(p *rt.Parser) (*rt.StoredNode, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasChar(33, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 50)
 		goto L5
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 33) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 33) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit94, "!", 50, false); !ok {
@@ -4969,7 +4969,7 @@ func e96(p *rt.Parser) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 40) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit16, "(", 15, false); !ok {
@@ -4994,7 +4994,7 @@ L9:
 	}
 	x2 = append(x2, v11)
 	x12 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 41) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit17, ")", 16, false); !ok {
@@ -5016,7 +5016,7 @@ func e97(p *rt.Parser) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 91) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit70, "[", 33, false); !ok {
@@ -5034,7 +5034,7 @@ func e97(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	x2 = append(x2, v7)
 	x8 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 93) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit71, "]", 34, false); !ok {
@@ -5056,7 +5056,7 @@ func e98(p *rt.Parser) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.Nodes(3)[:0]
 	x3 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 46) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit28, ".", 26, false); !ok {
@@ -5091,7 +5091,7 @@ func e99(p *rt.TParser, _ int) (any, bool) {
 	x2 = p.Mark()
 	x3 = p.Isolate(p.Pos)
 	x9 = p.Mark()
-	if !(p.Document != nil) && (!p.HasChar(108, false) && p.Depth <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 7)
 		p.SkipUnits(2)
 		goto L12
@@ -5104,7 +5104,7 @@ func e99(p *rt.TParser, _ int) (any, bool) {
 L13:
 	p.Reset(x9)
 L12:
-	if !(p.Document != nil) && (!p.HasChar(102, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 8)
 		p.SkipUnits(2)
 		goto L15
@@ -5117,7 +5117,7 @@ L12:
 L16:
 	p.Reset(x9)
 L15:
-	if !(p.Document != nil) && (!p.HasChar(105, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 9)
 		p.SkipCalls(9, rules[6], rules[33])
 		goto L18
@@ -5130,7 +5130,7 @@ L15:
 L19:
 	p.Reset(x9)
 L18:
-	if !(p.Document != nil) && (!p.HasChar(119, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 119 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(119, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 10)
 		p.SkipUnits(2)
 		goto L21
@@ -5143,7 +5143,7 @@ L18:
 L22:
 	p.Reset(x9)
 L21:
-	if !(p.Document != nil) && (!p.HasChar(114, false) && p.Depth <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 114 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(114, false)) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 11)
 		p.SkipUnits(2)
 		goto L24
@@ -5156,7 +5156,7 @@ L21:
 L25:
 	p.Reset(x9)
 L24:
-	if !(p.Document != nil) && (!p.HasChar(123, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(123, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 5)
 		p.SkipCall(rules[2], 5)
 		goto L27
@@ -5231,7 +5231,7 @@ L6:
 		goto L34
 	}
 	x38 = p.Mark()
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -5432,7 +5432,7 @@ func i2(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 123) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit4, "{", 5, false); !ok {
@@ -5445,7 +5445,7 @@ func i2(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 125) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit5, "}", 6, false); !ok {
@@ -5542,7 +5542,7 @@ func i4(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 61) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, "=", 14, false); !ok {
@@ -5555,7 +5555,7 @@ func i4(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -5603,7 +5603,7 @@ func i5(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 61) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, "=", 14, false); !ok {
@@ -5612,7 +5612,7 @@ func i5(p *rt.TParser) (any, bool) {
 	x4, x5 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(1)
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 61) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, "=", 14, false); !ok {
@@ -5633,7 +5633,7 @@ L6:
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -5757,7 +5757,7 @@ func i7(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x3, x4 = p.Pos, len(p.Recovered)
-	if !(p.Document != nil) && (!p.HasChar(105, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 9)
 		p.SkipCalls(9, rules[6], rules[33])
 		goto L7
@@ -5770,7 +5770,7 @@ func i7(p *rt.TParser) (any, bool) {
 L8:
 	p.Restore(x3, x4)
 L7:
-	if !(p.Document != nil) && (!p.HasChar(123, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && ((p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(123, false)) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 5)
 		p.SkipCall(rules[2], 5)
 		goto L10
@@ -5895,7 +5895,7 @@ L7:
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -5953,7 +5953,7 @@ func i10(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 40) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "(", 15, false); !ok {
@@ -5973,7 +5973,7 @@ L10:
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 41) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit17, ")", 16, false); !ok {
@@ -6062,7 +6062,7 @@ func i11(p *rt.TParser) (any, bool) {
 		if _, ok = s31(p); !ok {
 			goto L15
 		}
-		if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 44) {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit20, ",", 17, false); !ok {
@@ -6150,7 +6150,7 @@ func i12(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 59) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, ";", 13, false); !ok {
@@ -6287,7 +6287,7 @@ fail:
 func e105(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v2 any
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 40) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "(", 15, false); !ok {
@@ -6300,7 +6300,7 @@ func e105(p *rt.TParser) (any, bool) {
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 41) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit17, ")", 16, false); !ok {
@@ -6315,7 +6315,7 @@ func e106(p *rt.TParser) (any, bool) {
 	var ok bool
 	var x2 rt.Mark
 	var v3, v6 any
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 91) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit70, "[", 33, false); !ok {
@@ -6335,7 +6335,7 @@ L5:
 	if _, ok = s31(p); !ok {
 		goto fail
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 93) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit71, "]", 34, false); !ok {
@@ -6354,7 +6354,7 @@ func e107(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 63) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit73, "?", 35, false); !ok {
@@ -6372,7 +6372,7 @@ func e107(p *rt.TParser) (any, bool) {
 	}
 	x2 = append(x2, v7)
 	x8 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 58) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 58) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit74, ":", 36, false); !ok {
@@ -6416,7 +6416,7 @@ func e110(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasChar(61, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 61 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(61, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 39)
 		goto L3
 	}
@@ -6430,7 +6430,7 @@ func e110(p *rt.TParser) (any, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasChar(33, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 40)
 		goto L5
 	}
@@ -6444,7 +6444,7 @@ L3:
 L6:
 	p.Reset(x1)
 L5:
-	if !p.HasChar(60, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 41)
 		goto L7
 	}
@@ -6458,7 +6458,7 @@ L5:
 L8:
 	p.Reset(x1)
 L7:
-	if !p.HasChar(62, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 42)
 		goto L9
 	}
@@ -6472,11 +6472,11 @@ L7:
 L10:
 	p.Reset(x1)
 L9:
-	if !p.HasChar(60, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 43)
 		goto L11
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 60) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit84, "<", 43, false); !ok {
@@ -6486,11 +6486,11 @@ L9:
 L12:
 	p.Reset(x1)
 L11:
-	if !p.HasChar(62, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 44)
 		goto L13
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 62) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit85, ">", 44, false); !ok {
@@ -6511,11 +6511,11 @@ func e111(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasChar(43, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 43 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(43, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 45)
 		goto L3
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 43) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 43) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit87, "+", 45, false); !ok {
@@ -6525,11 +6525,11 @@ func e111(p *rt.TParser) (any, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasChar(45, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
 		goto L5
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 45) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit88, "-", 46, false); !ok {
@@ -6550,11 +6550,11 @@ func e112(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasChar(42, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(42, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 47)
 		goto L3
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 42) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 42) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit90, "*", 47, false); !ok {
@@ -6564,11 +6564,11 @@ func e112(p *rt.TParser) (any, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 48)
 		goto L5
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 47) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 47) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit91, "/", 48, false); !ok {
@@ -6578,11 +6578,11 @@ L3:
 L6:
 	p.Reset(x1)
 L5:
-	if !p.HasChar(37, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 37 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(37, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 49)
 		goto L7
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 37) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 37) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit92, "%", 49, false); !ok {
@@ -6603,11 +6603,11 @@ func e113(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasChar(45, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
 		goto L3
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 45) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit88, "-", 46, false); !ok {
@@ -6617,11 +6617,11 @@ func e113(p *rt.TParser) (any, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasChar(33, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 50)
 		goto L5
 	}
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 33) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 33) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit94, "!", 50, false); !ok {
@@ -6647,7 +6647,7 @@ func e114(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 40) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "(", 15, false); !ok {
@@ -6672,7 +6672,7 @@ L9:
 	}
 	x2 = append(x2, v11)
 	x12 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 41) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit17, ")", 16, false); !ok {
@@ -6694,7 +6694,7 @@ func e115(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 91) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit70, "[", 33, false); !ok {
@@ -6712,7 +6712,7 @@ func e115(p *rt.TParser) (any, bool) {
 	}
 	x2 = append(x2, v7)
 	x8 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 93) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit71, "]", 34, false); !ok {
@@ -6734,7 +6734,7 @@ func e116(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.NewVals(3)[:0]
 	x3 = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 46) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit28, ".", 26, false); !ok {
@@ -6816,7 +6816,7 @@ func i15(p *rt.TParser) (any, bool) {
 		if _, ok = s31(p); !ok {
 			goto L15
 		}
-		if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 44) {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit20, ",", 17, false); !ok {
@@ -7090,7 +7090,7 @@ func ds20(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x4, x5 = p.Pos, len(p.Recovered)
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 46) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit28, ".", 26, false); !ok {
@@ -7161,7 +7161,7 @@ func i21(p *rt.TParser) (any, bool) {
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 34) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit30, "\"", 27, false); !ok {
@@ -7171,7 +7171,7 @@ func i21(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	k1 = v3
-	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 34) {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34) {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit30, "\"", 27, false); !ok {
@@ -7264,11 +7264,11 @@ func ds22(p *rt.TParser) (any, bool) {
 	L18:
 		p.Restore(x12, x13)
 	L17:
-		if !p.HasChar(92, false) && p.Depth <= p.MaxDepth {
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 92 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(92, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 29)
 			goto L19
 		}
-		if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 92) {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 92) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
@@ -7339,7 +7339,7 @@ func ds23(p *rt.TParser) (any, bool) {
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
 	x2, x3 = p.Pos, len(p.Recovered)
-	if !p.HasChar(116, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 22)
 		goto L5
 	}
@@ -7353,7 +7353,7 @@ func ds23(p *rt.TParser) (any, bool) {
 L6:
 	p.Restore(x2, x3)
 L5:
-	if !p.HasChar(102, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 23)
 		goto L7
 	}
@@ -7469,7 +7469,7 @@ func ds30(p *rt.TParser) (any, bool) {
 	L19:
 		p.Restore(x12, x13)
 	L18:
-		if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 31)
 			goto L22
 		}
@@ -7666,7 +7666,7 @@ func ds31(p *rt.TParser) (any, bool) {
 	L17:
 		p.Restore(x11, x12)
 	L16:
-		if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 31)
 			goto L18
 		}
@@ -7976,7 +7976,7 @@ func ds38(p *rt.TParser) (any, bool) {
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
-	if !p.HasChar(108, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(108, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
 		goto L4
 	}
@@ -7990,7 +7990,7 @@ func ds38(p *rt.TParser) (any, bool) {
 L5:
 	p.Restore(x1, x2)
 L4:
-	if !p.HasChar(102, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 8)
 		goto L6
 	}
@@ -8004,7 +8004,7 @@ L4:
 L7:
 	p.Restore(x1, x2)
 L6:
-	if !p.HasChar(105, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 105 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(105, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 9)
 		goto L8
 	}
@@ -8018,7 +8018,7 @@ L6:
 L9:
 	p.Restore(x1, x2)
 L8:
-	if !p.HasChar(101, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 101 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(101, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 21)
 		goto L10
 	}
@@ -8032,7 +8032,7 @@ L8:
 L11:
 	p.Restore(x1, x2)
 L10:
-	if !p.HasChar(119, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 119 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(119, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 10)
 		goto L12
 	}
@@ -8043,7 +8043,7 @@ L10:
 L13:
 	p.Restore(x1, x2)
 L12:
-	if !p.HasChar(114, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 114 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(114, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 11)
 		goto L14
 	}
@@ -8054,7 +8054,7 @@ L12:
 L15:
 	p.Restore(x1, x2)
 L14:
-	if !p.HasChar(116, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 22)
 		goto L16
 	}
@@ -8068,7 +8068,7 @@ L14:
 L17:
 	p.Restore(x1, x2)
 L16:
-	if !p.HasChar(102, false) && p.Depth <= p.MaxDepth {
+	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 23)
 		goto L18
 	}
