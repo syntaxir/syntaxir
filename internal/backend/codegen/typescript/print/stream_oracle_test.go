@@ -399,6 +399,12 @@ rule main = stmt* #stream fin
 rule stmt = "(" main ")" / ([a-z]+ "=" [0-9]+ ";") #recover(skip=[^;!()]* ";")
 rule fin = "!" #recover(skip=[^!()]* "!") / ""
 `, []string{"", "(a=1;b;)", "a;(b;(c=1;d;)e;)f;", "(a;(b;!)c;)", "x;(y;!z!)!", "(a=1;b;", longNested(60)}, recoverDiagnostics},
+	// A line feed just before a commit point, which the window keeps for a line start test, counts once
+	// in the line of a later error, however the input arrives.
+	{"line feed before a commit point", `@start
+rule main = item* #stream "!"
+rule item = "xy" / "\n" !(.* "?") / "<"
+`, []string{"xy\n<", "\n\n<x", "xy\n<\nxy?", "<\n"}, nil},
 }
 
 // limitRuns are the options of the oracle cases without recoveries: the default limits, compute limits

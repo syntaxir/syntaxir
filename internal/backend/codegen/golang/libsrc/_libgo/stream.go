@@ -84,7 +84,7 @@ type streamInput struct {
 	// lines holds the line starts once the whole input is loaded and
 	// nothing was discarded.
 	lines []int
-	// nlStarts holds the offsets after each newline in [base, nlScanned) of the window, in
+	// nlStarts holds the offsets after each newline in [lineRef, nlScanned) of the window, in
 	// ascending order; nlScanned is the offset up to which streamLineCol has scanned.
 	nlStarts  []int
 	nlScanned int
@@ -1137,7 +1137,9 @@ func (p *Parser) streamLineCol(pos int) (int, int) {
 	// A stream window: scan each byte once, whatever the order of the queries, and look the
 	// offset up in the line starts found so far. A line feed is one byte in either unit.
 	pos = max(min(pos, s.loaded()), s.lineRef)
-	s.nlScanned = max(s.nlScanned, s.base)
+	// The line starts at or before lineRef are in baseLine: the scan begins at lineRef, past the unit
+	// before it that the window keeps, whichever way baseLine was found.
+	s.nlScanned = max(s.nlScanned, s.lineRef)
 	for ; s.nlScanned < pos; s.nlScanned++ {
 		if s.bs[s.nlScanned-s.base] == '\n' {
 			s.nlStarts = append(s.nlStarts, s.nlScanned+1)

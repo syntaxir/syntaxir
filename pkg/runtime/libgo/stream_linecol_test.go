@@ -63,9 +63,10 @@ func TestStreamLineColMatchesScan(t *testing.T) {
 			p := streamWindow(text, unit, eof)
 			s := p.Stream
 			for q := 0; q < 100; q++ {
-				if !eof && rng.Intn(8) == 0 {
+				if rng.Intn(8) == 0 {
 					// A commit point at a boundary after the window's base discards the input before
-					// the unit before it.
+					// the unit before it, also once the stream has ended, when the first lines come from
+					// the table of the whole input.
 					var later []int
 					for _, b := range bounds {
 						if b > s.base+1 {

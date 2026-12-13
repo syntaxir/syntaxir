@@ -273,6 +273,12 @@ rule word = [a-z]+ #atomic`, Inputs: []string{"ab;1;cd;", "1;ab", "ab;;", ";"}},
 	{Name: "stream element with a cut and recovery", Src: `rule main = stmt* #stream $$
 rule stmt = ("(" #cut word ")") #recover(skip=[^)]* ")") / word ";"
 rule word = [a-z]+ #atomic`, Inputs: []string{"(ab)cd;", "(1)ab;", "(ab", "(1", "cd;(ab)", ";", ""}},
+	// A line feed just before a commit point, which the window keeps for a line start test: the line
+	// of a later error counts it once, whether the stream holds the whole input when it commits or not.
+	{Name: "line feed before a commit point", Src: `rule main = item* #stream "!"
+rule item = "xy" / "\n" !(.* "?") / "<"`, Inputs: []string{"xy\n<", "\n\n<x", "xy\n<\nxy?", "<\n"}},
+	{Name: "recovered errors after a line feed", Src: `rule main = item* #stream ";" !.
+rule item = ("b" #recover(skip=[^;]* ";")) / [^;]`, Inputs: []string{"a\nb;", "\nab\nc;", "a\n\nbx;b;", "ab\n;"}},
 }
 
 // streamLeftRecursiveStarts are stream start rules on a left-recursion cycle. Growing the cycle would
@@ -639,6 +645,9 @@ rule item I = c:[a-z] ";" => I{C: $c}`, "", []string{"<a;b;>", "<>", "<a;b"}},
 	{"inserted", `type S = { N node[string]; Semi node[string] | missing }
 rule main = item* #stream
 rule item S = n:[a-z]+ #atomic s:(";" #missing) => S{N: $n, Semi: $s}`, "bv.Value", []string{"ab;cd;", "ab cd;e", "a b c d e f g h i j", ""}},
+	// The line of an error after a line feed just before a commit point counts it once.
+	{"line feed before a commit point", `rule main = item* #stream
+rule item = "xy" / "\n" !(.* "?") / "<" ";"`, "bv.Value", []string{"xy\n<", "xy\n<;\n<", "\n\nxy"}},
 }
 
 // TestGeneratedTypedStreamMatchesBatch compares the elements that generated
