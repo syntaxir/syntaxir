@@ -88,8 +88,8 @@ every backend prints:
 The following count nothing:
 - `text` outside a stream;
 - scalar arithmetic, Boolean and member operations, and literals;
-- `len` of a node, which the library computes from the node's range or element count without charging. The
-  specification does not say this in words; [Open Questions](#open-questions-for-the-owner) asks for the sentence.
+- `len` of a node, a string node included, which the library computes from the node's range or element count.
+  [Decisions](#decisions), 1, puts this in the unit table.
 
 A recognition runs only the actions of the rules that a capture read by a predicate reaches, and builds their values
 as a parse does. So the predicates of a recognizer count their comparisons, and the actions those rules run count
@@ -497,9 +497,9 @@ and the typed parse after the typed stage. Timings belong to a window that the s
 1. **This record**, reviewed and accepted. Record 092 is amended as above.
 2. **Stage F1, after record 092's stage 3.** It admits `#stream` grammars in the batch entry points, and adds
    captures as offsets and the in-place fragment for `Recognize`. CSV and XML enter the fast tier. Its timed window
-   needs a log ID.
+   is log 222 of G480.
 3. **Stage F2.** The growth loop for eligible leaders in `Recognize`, with the inline form added to the shape. The
-   left-recursive calculator enters. Its timed window needs a log ID.
+   left-recursive calculator enters. Its timed window is log 223 of G480.
 4. **Stage F3, with record 092's stages 4 and 6.** Values of growths, and the evaluator path for predicates outside
    the fragment, with values built at the calls. The library gains an evaluation context over the fast tier's counter,
    which is a protocol change.
@@ -509,17 +509,14 @@ and the typed parse after the typed stage. Timings belong to a window that the s
 
 Each stage amends this record and lands on its own.
 
-## Open Questions for the Owner
+## Decisions
 
-1. **Units of `len` of a node.** The unit table charges "`len` of a string" by its bytes. Every backend prints the
-   same Exec IR function, which charges a string value and charges nothing for a node, a string node included, since
-   its length comes from the range in constant time. The specification does not say which applies to a string node.
-   - (a) State that `len` of a node, a string node included, counts no unit. This matches every backend today.
-   - (b) Charge a string node's length in bytes, as for a string. This changes every backend and makes a
-     constant-time operation count units linear in the text.
-
-   Recommendation: (a). The fast tier's fragment follows the exact tier either way, so this decides only the
-   specification's text, and with it the tests of the fragment.
+1. **Units of `len` of a node.** The unit table charged "`len` of a string" by its bytes and did not say whether that
+   covers a string node. `len` of a node, a string node included, counts no unit: its length comes from its range or
+   its element count in constant time, as the Exec IR function that every backend prints computes it. The
+   [Compute Units](../../../spec/runtime/parsing.md#compute-units) table states this. The alternative, charging a string
+   node's length in bytes, would have changed every backend and made a constant-time operation count units linear in
+   the text.
 
 ## Limitations
 
