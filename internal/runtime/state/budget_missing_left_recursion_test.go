@@ -60,15 +60,17 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		ctxOff    bool
 	}
 	type usage struct{ compute, memory uint64 }
+	// The memory counts the call stack of the two levels of the cycle of e and f, each with the call
+	// of g and, in missingProg, of h (state.ProgramLevelBytes): 2 levels of 2 or 3 calls.
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 21508},
-		{engine.Closure, true, 10, false}:            {43, 5084},
-		{engine.Closure, false, 0, true}:             {43, 23052},
-		{engine.Bytecode, false, 0, true}:            {43, 51660},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 53884},
-		{engine.Bytecode, false, 10, false}:          {43, 50116},
-		{engine.BytecodeIterative, false, 10, false}: {43, 51716},
-		{engine.Bytecode, true, 10, false}:           {43, 29612},
+		{engine.Closure, false, 10, false}:           {43, 28180},
+		{engine.Closure, true, 10, false}:            {43, 11756},
+		{engine.Closure, false, 0, true}:             {43, 27500},
+		{engine.Bytecode, false, 0, true}:            {43, 56108},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 56108},
+		{engine.Bytecode, false, 10, false}:          {43, 56788},
+		{engine.BytecodeIterative, false, 10, false}: {43, 56788},
+		{engine.Bytecode, true, 10, false}:           {43, 36284},
 	}
 	const source = "abb+a-a+a"
 	for r, w := range want {

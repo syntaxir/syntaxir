@@ -63,6 +63,10 @@ type Tuning struct {
 	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
 	// missed changes the result.
 	PoisonDropped bool
+	// DeepAt, when not nil, replaces the threshold of the host-recursive backends (Parser.DeepAt,
+	// DeepFrom): 0 runs every call of a cycle on the iterative VM's heap stack, and a value past the
+	// nesting limit none.
+	DeepAt *int
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.
@@ -115,4 +119,9 @@ func (p *Parser) Tuning() *Tuning { return &p.tune }
 
 // SetTuning sets the settings of the parse. The engine sets them from ParseOptions.Tune, which only
 // tests set, and the tests of this package set them on their own parsers.
-func (p *Parser) SetTuning(t Tuning) { p.tune = t }
+func (p *Parser) SetTuning(t Tuning) {
+	p.tune = t
+	if t.DeepAt != nil {
+		p.DeepAt = *t.DeepAt
+	}
+}
