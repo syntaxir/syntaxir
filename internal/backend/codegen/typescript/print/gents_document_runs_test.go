@@ -29,7 +29,8 @@ type documentRunsCase struct {
 // documentRunsCases exercise the resumption of runs: a long list edited before, inside and after its
 // elements; a run that resyncs only where an old element starts; a bounded repetition whose new
 // elements after the resumed old ones are recorded in the order of the text; and a long run whose
-// reused prefix observes a cancellation.
+// parses observe the signal at every check, the step of a reused span among them, and the last of
+// which is canceled.
 var documentRunsCases = []documentRunsCase{
 	{name: "list", grammar: `@start
 rule main = item ("," item)* $$
@@ -48,7 +49,7 @@ rule item = "a;" / "b;"`, Text: strings.Repeat("a;", 60),
 	{name: "cancel", grammar: `@start
 rule main = item* $$
 rule item = "a;" / "b;"`, Text: strings.Repeat("a;", 20*256),
-		Edits: [][3]any{{20 * 512, 20 * 512, "b;"}, {20 * 512, 20*512 + 2, ""}}, Signal: 4, resumes: 1},
+		Edits: [][3]any{{20 * 512, 20 * 512, "b;"}, {20 * 512, 20*512 + 2, ""}}, Signal: 2, resumes: 1},
 }
 
 // documentRunsScript runs the session CASE on the Document of the generated parser and prints, for each
@@ -147,6 +148,16 @@ func TestTSDocumentRuns(t *testing.T) {
 		code, err := codegentest.GenerateTSBundle(g, opts)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if c.Signal != 0 {
+			// A step that counts no unit, such as a reused span, observes the signal once every
+			// unitsCheckInterval steps; at an interval of one, the observations of each parse show
+			// every step.
+			const every, once = "const unitsCheckInterval = 256;", "const unitsCheckInterval = 1;"
+			if strings.Count(string(code), every) != 1 {
+				t.Fatalf("the bundle has %d copies of %q, want 1", strings.Count(string(code), every), every)
+			}
+			code = []byte(strings.Replace(string(code), every, once, 1))
 		}
 		data, err := json.Marshal(c)
 		if err != nil {
