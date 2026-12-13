@@ -275,6 +275,7 @@ in [Package Layering](layering.md), and the public packages are described in [Th
 | `internal/middleend/checkfacts` | The one mapping of the facts of the Core analyses to the front end: the checker's rule facts and site numbers, keyed by the grammar's rules and repetitions, with their errors at positions in the grammar; the Core passes read and produce Core IR only |
 | `internal/middleend/flowplan` | The plan of the functions of a rule table: their forms, fallbacks and frame layouts |
 | `internal/middleend/flowplan/plandata` | The data of planning, without pass code: a table's configuration and Core IR, its plan, and the table unit that carries the plan and the module of the table through its pipeline |
+| `internal/middleend/fastsubset` | The subset of the fast tier of generated Go parsers: which entry points get it, which predicates run in place and which captures are held as offsets |
 | `internal/middleend/flowlower` | Core IR to Code IR at the Flow stage |
 | `internal/middleend/flowlower/lowerdata` | The data that the lowering to the Flow stage takes, without pass code: the functions of a table, their forms and options |
 | `internal/middleend/actionlower` | Action expressions of Core IR (actions, predicates and binding values) to the Action module of a table, one function of the Action dialect for each action site, which every backend takes |
