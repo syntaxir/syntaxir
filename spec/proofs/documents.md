@@ -689,7 +689,7 @@ records, steps that a context keeps). Build $f$ class by class.
   of the class in $P$ map injectively into those of $O$, and $P$ evaluates at
   most its calls; $f$ maps each evaluated one to its image.
 
-*$O$ makes a call of every class that $P$ makes.* By induction on the depth of
+Next, $O$ makes a call of every class that $P$ makes, by induction on the depth of
 the call in $P$. The start call is the same in both. A call $c$ of $P$ is made
 within an expanded piece $y$ of $P$. If $y$ is the evaluation of an independent
 call, by induction $O$ evaluates a call of its class and makes the same calls,
