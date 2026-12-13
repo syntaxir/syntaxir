@@ -31,10 +31,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // that version, and the library refers to the new constant.
 
 // Protocol67 is declared because the library implements protocol version 67. Version 67 adds the
-// state of the fast tier of a generated parser (design record 092): Fast, with the counter, the check
-// count, the resolved depth limit and position unit, and its methods Poll, End and Err, and
-// StartFast, which resolves the options of a batch parse for the fast tier or reports that the exact
-// tier must run it. The rest of the interface is that of version 53, which the paragraphs below
+// fast tier of a generated parser (design record 092): FastRules, which copies a rule table for the
+// fast forms of its bodies, FastBail, with which a fast body abandons the parse, and RunFast, which
+// runs a batch parse with the fast copy of a rule on the parser state of the exact tier, or reports
+// that the exact tier must run it. The rest of the interface is that of version 53, which the paragraphs below
 // describe. Version 53 separates the stored node, valueimpl.Node, which generated rule functions
 // and the library build and hold by pointer, from value.Node, the handle that programs read: the entry points of a generated parser
 // return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the

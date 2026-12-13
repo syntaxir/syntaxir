@@ -23,6 +23,16 @@ import (
 // op returns the Go text of the call c of a primitive operation with the printed arguments args.
 func (p *primPrinter) op(c *code.Call, args []string) string {
 	g := p.g
+	if g.Fast {
+		// The fast tier leaves out the diagnostics of the plain evaluation, which count no unit, and
+		// bails out where the evaluation recovers an error, whose report needs them.
+		switch c.Callee {
+		case prim.OpExpect, prim.OpMergeExpected, prim.OpMergeRenamed:
+			return ""
+		case prim.OpAppendError:
+			return "FastBail()"
+		}
+	}
 	switch name := c.Callee; name {
 	// Statements.
 	case prim.OpStep:

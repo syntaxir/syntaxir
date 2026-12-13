@@ -119,6 +119,10 @@ const DirectReads = "direct-reads"
 // bound of them (Params.LazyInputCount). It is decided once for the parser.
 const LazyInputCount = "lazy-input-count"
 
+// FastTier is the parameter of the Go printer that gives Recognize a fast tier (design record 092,
+// Params.FastTier). It is decided once for the parser.
+const FastTier = "go-fast-tier"
+
 // directRead is a site of DirectReads: the number of the read among the reads that the printer printed.
 type directRead int
 
@@ -141,6 +145,11 @@ type Params struct {
 	// the point where the units pass the budget of a lower bound; off, the parser declares that it
 	// counts them before the parse (grammar.EagerInputCount).
 	LazyInputCount bool
+	// FastTier prints the fast copy of the recognizer table, whose bodies leave out the diagnostics of
+	// the plain evaluation, and lets Recognize run it first: a parse that it completes with success or
+	// that the compute limit or the context interrupts returns from it, and any other parse runs the
+	// exact tier (RunFast).
+	FastTier bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
 	Control *cancel.Control
@@ -261,6 +270,11 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 			return nil, nil, genGo.PrintErr
 		}
 	}
+	if rec != nil && genGo.params.FastTier {
+		if err := genGo.fastTable(prog, rec); err != nil {
+			return nil, nil, err
+		}
+	}
 	for _, t := range insertion {
 		// The tables of the insertion program, which the parses with missing-token insertion enabled
 		// run (SetInsertion).
@@ -374,7 +388,12 @@ func Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error) {
 	if rec != nil {
 		fmt.Fprintf(&out, "// Recognize checks that the whole input matches the rule %s without building a tree, and returns the\n", start.Name)
 		out.WriteString("// syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by\n// predicates are evaluated and can report runtime errors; other actions are skipped.\n")
-		fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\t_, err := RunParse(recRules[%d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
+		if genGo.params.FastTier {
+			// The fast tier first (RunFast), and the exact tier for a parse that it does not complete.
+			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\tif err, done := RunFast(recRules[%[1]d], input, opts); done {\n\t\treturn err\n\t}\n\t_, err := RunParse(recRules[%[1]d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
+		} else {
+			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\t_, err := RunParse(recRules[%d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
+		}
 		out.WriteString(readerDoc("RecognizeReader", "Recognize"))
 		fmt.Fprintf(&out, "func RecognizeReader(r io.Reader, opts ...ParseOption) error {\n\t_, err := RunParseSource(recRules[%d], ReaderInput(r), opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
 		out.WriteString(readerAtDoc("RecognizeReaderAt", "Recognize"))
@@ -788,7 +807,7 @@ func (g *Generator) rules() {
 			// recRuleFunc returns nil only if the printed form breaks the plan's decision, which fails
 			// the generation (Generator.PrintErr).
 			if d := g.recRuleFunc(r, spec); d != nil {
-				if g.hooks.LeanRoute != nil && !g.Traced {
+				if g.hooks.LeanRoute != nil && !g.copyPass() {
 					g.hooks.LeanRoute(g.Table, r)
 				}
 				flats[r] = d
@@ -799,7 +818,7 @@ func (g *Generator) rules() {
 			continue
 		}
 		if ok {
-			if g.hooks.FramedRoute != nil && !g.Traced {
+			if g.hooks.FramedRoute != nil && !g.copyPass() {
 				g.hooks.FramedRoute(g.Table, r)
 			}
 			bodies[r] = g.nodeFrameBody(r, spec, s)
@@ -817,7 +836,7 @@ func (g *Generator) rules() {
 			}
 		}
 	}
-	if g.Table == "rules" && !g.Traced {
+	if g.Table == "rules" && !g.copyPass() {
 		g.NodeScopes = make(map[*common.Rule][]string, len(all))
 		for _, r := range all {
 			g.NodeScopes[r] = append([]string(nil), scopes[r].Names...)
@@ -832,6 +851,11 @@ func (g *Generator) rules() {
 		}
 		fmt.Fprintf(init, "\t%s = %s(%s)\n", g.tableVar(), copyOf, g.Table)
 		fmt.Fprintf(&g.Methods, "// %s is the traced copy of %s, which an observed parse runs.\nvar %[1]s []*%[3]s\n\n", g.tableVar(), g.Table, g.pick("Rule", "TRule"))
+	} else if g.Fast {
+		// The fast copy of the recognizer table: the same rows with the bodies of the fast tier, which
+		// the statements after the table's own in the init function set.
+		fmt.Fprintf(init, "\t%s = FastRules(%s)\n", g.tableVar(), g.Table)
+		fmt.Fprintf(&g.Methods, "// %s is the fast copy of %s, which the fast tier of Recognize runs.\nvar %[1]s []*Rule\n\n", g.tableVar(), g.Table)
 	} else if g.Table == "trules" {
 		// The typed rules share the analysis results of the rules.
 		init.WriteString("\ttrules = NewTRules(rules)\n\tdefer tinit()\n")
@@ -955,7 +979,7 @@ func (g *Generator) rules() {
 		if pr, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 			g.Cur = r
 			g.operatorsRule(r, pr)
-			if r.Action != nil && !r.Novalue && !g.Traced {
+			if r.Action != nil && !r.Novalue && !g.copyPass() {
 				// The whole-rule action (a traced copy has it from its row), which the library runs on the folded value after each call.
 				locals := map[string]string{rprogram.OperatorsRuleValue: "c.Value"}
 				fmt.Fprintf(init, "\t%s[%d].Action = func(c *%s) (any, any) { %s }\n", g.Table, r.ID, g.ctxType(), g.actionBody(g.RuleSite(r), check.NewScope(), locals))
@@ -970,8 +994,8 @@ func (g *Generator) rules() {
 			fmt.Fprintf(init, "\t%s[%d].Body = %s\n", g.tableVar(), r.ID, bodies[r])
 			g.printedBody(r)
 		}
-		if g.Traced {
-			// A traced copy has the action of its row.
+		if g.copyPass() {
+			// A copy has the action of its row.
 		} else if r.Action != nil && g.typed() {
 			// A function of its own, which typedCall calls directly.
 			fmt.Fprintf(&g.Methods, "// The action of %s.\nfunc %s(c *TActCtx) (any, any) { %s }\n\n", r.Name, g.typedAction(r), g.actionBody(g.RuleSite(r), scopes[r], nil))
@@ -1001,7 +1025,7 @@ func (g *Generator) rules() {
 		s := check.NewScope()
 		body := g.streamBodyFunc(r, s)
 		if body != "" {
-			if g.hooks.StreamRoute != nil && !g.Traced {
+			if g.hooks.StreamRoute != nil && !g.copyPass() {
 				g.hooks.StreamRoute(g.Table, r)
 			}
 		} else {
@@ -1024,8 +1048,8 @@ func (g *Generator) rules() {
 		}
 	}
 	g.dropUnusedWrappers()
-	if g.Table != "rules" || g.Traced {
-		return // the recognizer and the traced copy share the struct fields
+	if g.Table != "rules" || g.copyPass() {
+		return // the recognizer and the copies share the struct fields
 	}
 	// Struct fields, used to detect references to undeclared fields at run time and to read the
 	// fields that a constructor left unset. The declarations are data that one loop of the init
@@ -1322,6 +1346,25 @@ func (g *Generator) tracedTables(prog, rec *common.Program, insertion []insertio
 	return traced, nil
 }
 
+// fastTable prints the fast copy of the recognizer table of the program rec (Fast), which the fast
+// tier of Recognize runs: the rows of the table with bodies printed from the same lowered table, whose
+// primitives leave out the diagnostics (primPrinter.op). It runs after the recognizer table, whose rows
+// the copy copies in the init function.
+func (g *Generator) fastTable(prog, rec *common.Program) error {
+	descs := len(g.Descs)
+	g.Fast = true
+	g.Prog, g.Table, g.plainCalled = rec, "recRules", nil
+	defer func() { g.Fast, g.Prog, g.Table, g.Exec = false, prog, "rules", nil }()
+	if err := g.useTable(); err != nil {
+		return err
+	}
+	g.rules()
+	if len(g.Descs) != descs {
+		return fmt.Errorf("internal error: the fast bodies record expectations that the recognizer table does not")
+	}
+	return cmp.Or(g.streamErr, g.tableErr, g.PrintErr)
+}
+
 // wrapperSpan is the span [start, end) of the methods of a plain rule's wrapper in generator.methods.
 type wrapperSpan struct {
 	r          *common.Rule
@@ -1366,16 +1409,20 @@ func (g *Generator) plainPrefix() string {
 
 // tableVar is the variable of the rule table being generated: the table of the kind Table, or its
 // traced copy in the traced pass.
-func (g *Generator) tableVar() string { return g.Table + g.TracedSuffix() }
+func (g *Generator) tableVar() string { return g.Table + g.CopySuffix() }
+
+// copyPass reports whether the generator prints a copy of a rule table, whose rows copy those of the
+// table: the traced pass (Traced) or the fast pass (Fast).
+func (g *Generator) copyPass() bool { return g.Traced || g.Fast }
 
 // ruleFunc names the generated function prefix<id> of the rule id, with the suffix of the traced
-// pass (TracedSuffix), which prints a copy of each function for observed parses. The functions of the
+// pass (CopySuffix), which prints a copy of each function for observed parses. The functions of the
 // typed table of the insertion program (insTrules) have the prefix m before.
 func (g *Generator) ruleFunc(prefix string, id int) string {
 	if g.Table == "insTrules" {
 		prefix = "m" + prefix
 	}
-	return prefix + strconv.Itoa(id) + g.TracedSuffix()
+	return prefix + strconv.Itoa(id) + g.CopySuffix()
 }
 
 // typedAction names the function of the action of the typed rule r, which the rows of the typed table

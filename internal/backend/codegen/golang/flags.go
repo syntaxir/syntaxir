@@ -61,5 +61,9 @@ func init() {
 			Tradeoff:  "No pass over the input before the parse, against one count of it when a parse spends more than 256 units per byte; the decision and the limit error are those of the exact count",
 			Mechanism: "G230", Record: 175, Backends: pass.GeneratedGo,
 			Witnesses: []string{"guards"}},
+		pass.Flag{Name: print.FastTier, Kind: pass.KindBackend, Experiment: true, Doc: "give Recognize a fast tier that parses without diagnostics first and runs the exact tier only for a parse it does not complete (Go)",
+			Tradeoff:  "A second copy of the recognizer's code against the work of the diagnostics on every successful parse; a failing parse runs twice",
+			Mechanism: "G480", Record: 212, Backends: pass.On(pass.BackendGoRecognizer),
+			Witnesses: []string{"class tables"}},
 	)
 }

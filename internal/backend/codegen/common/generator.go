@@ -33,9 +33,13 @@ type Generator struct {
 	Ordinary bool
 	Document bool
 	// Traced reports the traced pass of a Go parser generated with observability: it prints the copies
-	// of the rule tables that an observed parse runs (named with TracedSuffix), whose bodies report the
+	// of the rule tables that an observed parse runs (named with CopySuffix), whose bodies report the
 	// rule calls and record, in the primitives that read the input, how far each call examined it.
-	Traced   bool
+	Traced bool
+	// Fast reports the fast pass of a Go parser generated with go-fast-tier: it prints the copy of the
+	// recognizer table that the fast tier of Recognize runs (named with CopySuffix), whose bodies leave
+	// out the diagnostics of the plain evaluation (design record 092).
+	Fast     bool
 	PrintErr error // the first rule, line or stream body that the printer does not print, or the first internal error of the unread-variable check
 	// Only exact emitted bodies with the same signature share a helper. Rule
 	// wrappers, memo IDs, frame layouts and expectation IDs remain in the code.
@@ -330,21 +334,30 @@ func (g *Generator) Unprintable(what string) {
 
 // IRTable is the name of the table being generated in the dumps of the IR: "typed" for the typed
 // rules, as Core IR names it, "insTyped" for those of the insertion program, and the name of the table
-// otherwise; with TracedSuffix in the traced pass.
+// otherwise; with the suffix "Traced" in the traced pass, whose bodies are lowered of their own. The
+// fast pass prints its copy from the lowered table that it copies.
 func (g *Generator) IRTable() string {
+	suffix := ""
+	if g.Traced {
+		suffix = "Traced"
+	}
 	switch g.Table {
 	case "trules":
-		return "typed" + g.TracedSuffix()
+		return "typed" + suffix
 	case "insTrules":
-		return "insTyped" + g.TracedSuffix()
+		return "insTyped" + suffix
 	}
-	return g.Table + g.TracedSuffix()
+	return g.Table + suffix
 }
 
-// TracedSuffix is the suffix of the names that the traced pass allocates (Traced), and "" otherwise.
-func (g *Generator) TracedSuffix() string {
-	if g.Traced {
+// CopySuffix is the suffix of the names that a pass printing a copy of the rule tables allocates:
+// "Traced" in the traced pass (Traced), "Fast" in the fast pass (Fast), and "" otherwise.
+func (g *Generator) CopySuffix() string {
+	switch {
+	case g.Traced:
 		return "Traced"
+	case g.Fast:
+		return "Fast"
 	}
 	return ""
 }

@@ -147,21 +147,19 @@ below. Otherwise the entry point runs the exact tier, which is unchanged.
 
 ```go
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
-	if f, ok := rt.StartFast(recRules[0], input, opts); ok { // selection above, limits resolved once
-		q := fastParser{src: input, f: f}
-		if q.main() || q.f.Err() != nil { // accepted, or stopped by the context or the compute limit
-			return q.f.End() // the final check, the report of the units, and the error if any
-		}
-		// a bail-out: fall through
+	if err, done := rt.RunFast(recRules[0], input, opts); done { // accepted, or stopped by the context or the compute limit
+		return err
 	}
-	return exactRecognize(input, opts)
+	return rt.RunParse(recRules[0], input, opts...) // not selected, or a bail-out: the exact tier
 }
 ```
 
-The library of the generated parser holds the state that the fast tier shares with the exact tier's resolution of
-options: `rt.Fast`, with the counter `Units`, the count `Check` above which a check calls `Poll`, the resolved
-`MaxDepth` and position unit, and `End` and `Err`. A check is `if q.f.Units > q.f.Check && !q.f.Poll() { stop }`.
-This is a new library interface, protocol 67.
+The fast tier is a copy of the recognizer's rule table, `recRulesFast = rt.FastRules(recRules)`, whose bodies the
+generator prints from the same lowered table as the exact bodies. The copy runs on the parser state of the exact tier:
+`RunFast` resolves the options and prepares the input as the exact tier does, and parses with the copy of the rule
+through the exact tier's call protocol. The memo, the site records, the compute counter and its checks, the context,
+the depth limit and the memory accounting are therefore one implementation, which both tiers run. A body bails out
+with `rt.FastBail`. This is a new library interface, protocol 67.
 
 ### Soundness of the bail-out
 
@@ -226,10 +224,8 @@ change the units: a walk that takes a record counts none for the iterations and 
 keeps the records of the specification for every site that it walks, with the same sites, the same hot span `T`, the
 same slots and the same moments of recording, so that the units and the decision of the `Compute` limit are those of
 the exact tier.
-- There is one implementation of the records. The fast tier keeps them in the library's site state, which the exact
-  tier and the engine share, through value-free calls at the start, the iterations and the end of each walk. It
-  passes its position and its lookahead state at those calls, and builds no elements, expectations or examined
-  ranges for them.
+- There is one implementation of the records. The fast tier runs on the parser state of the exact tier, so its walks
+  make and take the records through the library's site state, which the exact tier and the engine share.
 - Skip-run sites are walked only by a `#recover` whose body has failed, which bails out, so the first stage never
   walks them. Run sites keyed by variables do not occur in the first stage's subset.
 - A shared prefix that walks a site is not shared, since its second evaluation may take a record that its first one
@@ -439,8 +435,8 @@ The control of G480 under record 080 is described below.
 ### Parsers without limit controls
 
 A parser generated with `-no-limits` counts no units: its fast tier has no counter, no compute checks and no context
-(the options reject a context and a finite `Compute` there, as today). `Check` is the largest `uint64`, so the checks
-that remain in shared code never call `Poll`.
+(the options reject a context and a finite `Compute` there, as today), as the exact tier, whose parser state it
+runs on.
 - It keeps the depth counter and the depth bail-out, and the UTF-8 bail-out.
 - It may share prefixes that call memoized rules, since it counts no units ([D3](#alternatives-considered)).
 
@@ -451,7 +447,8 @@ The differential tests run every corpus grammar both with and without limit cont
 - **Callers.** Only generated Go changes. No caller-visible behavior changes, except `Used` of a `LimitCompute` error,
   within the overshoot. [Optimization settings](../../../spec/runtime/optimization-settings.md) states this
   exception.
-- **Library.** The library interface grows by `rt.Fast` and `rt.StartFast`, which is protocol 67.
+- **Library.** The library interface grows by `rt.FastRules`, `rt.FastBail` and `rt.RunFast`, which is protocol
+  67.
 - **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. The setting
   `go-fast-tier` turned off prints the exact tier only and keeps today's size.
 - **Serialized formats, the VM and generated TypeScript.** No change.
@@ -463,17 +460,20 @@ The differential tests run every corpus grammar both with and without limit cont
 
 1. **This record**, reviewed and accepted.
 2. **The analysis of record 095**, with the items above.
-3. **The fast `Recognize`** behind the G480 control:
-   - selection, bail-out, lazy diagnostics, dispatch, shared leaf prefixes, scan loops, block units, checks,
-     context, nesting peak and the UTF-8 bail-out;
+3. **The fast `Recognize`, first stage**, behind the G480 control: selection, the copy of the recognizer table
+   without expectations on the exact tier's parser state, the bail-out at a recovery, and the parity tests. It keeps
+   the ordered evaluation, the units, the checks and the memo of the exact tier by construction, since the copy runs
+   the same parser state and the expectations count no units.
+4. **The fast `Recognize`, dispatch**, after the analysis of record 095:
+   - dispatch, shared leaf prefixes, scan loops, block units, nesting peak and the UTF-8 bail-out;
    - the differential tests;
    - a timed window for JSON, calculator, minilang and golang `Recognize`.
-4. **Typed `ParseValue`.**
-5. **Operators Rule** precedence climbing.
-6. **Positions and nodes** for `Parse`.
-7. **The default limit discharged** for Linear grammars, after record 079's proof.
-8. **TypeScript.**
-9. **Memo-door elision** in the fast tier.
+5. **Typed `ParseValue`.**
+6. **Operators Rule** precedence climbing.
+7. **Positions and nodes** for `Parse`.
+8. **The default limit discharged** for Linear grammars, after record 079's proof.
+9. **TypeScript.**
+10. **Memo-door elision** in the fast tier.
 
 Each step amends this record and lands on its own.
 
