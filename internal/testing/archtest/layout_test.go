@@ -95,6 +95,8 @@ var layout = []place{
 	{pkg: "internal/middleend/flowpass", target: "internal/middleend/flowpass"},
 	{pkg: "internal/middleend/flowplan", target: "internal/middleend/flowplan"},
 	{pkg: "internal/middleend/flowplan/plandata", target: "internal/middleend/flowplan/plandata"},
+	// The subset of the fast tier of generated Go parsers, an analysis of the Core IR of a table.
+	{pkg: "internal/middleend/fastsubset", target: "internal/middleend/fastsubset"},
 	// lower splits into Flow to Exec (internal/middleend/execlower) and action-expression
 	// lowering (internal/middleend/actionlower).
 	{pkg: "internal/middleend/execlower", target: "internal/middleend/execlower"},
