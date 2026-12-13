@@ -46,6 +46,15 @@ type RunSite struct {
 	Projected bool
 	Frame     int
 	Field     int
+	// Walk is the run site of the repetition (compiler.Repeat.Run), 0 for none, and KeyEnv tells that its
+	// records are keyed by the variables of its run key. A Document run of a run site is also a walk of
+	// the site (ResumeRepeat).
+	Walk   int
+	KeyEnv bool
+	// Scan is the scan site of the repetition (ir.Repeat.ScanSite, the site's second number for a
+	// repetition that builds a list), 0 for none: the elements that a run evaluates are a walk of it
+	// (ResumeScan).
+	Scan int
 }
 
 type RunKey struct{ Site, start int }
@@ -141,7 +150,28 @@ type RunState struct {
 	listMade, recorded bool
 	rec0, seedReads0   int
 	reached0           int // the insertion sites reached at the start (MissingTokenState.Reached)
+	// Walk tells that the run is a walk of its run site, the innermost walk between its iterations:
+	// the spans that it reuses are segments of the walk (runSegment), and the iterations that it
+	// evaluates are visits. unrecordable tells that it took a site record that a Document run does not
+	// record (skipRecord.unrecordable).
+	Walk, unrecordable bool
 	gamma0, log0       int // for RunOpenGrowthsOnly: the growths open and the reads logged at the start
+	// scan is the walk of the scan site of a run whose repetition is one, from the first element that
+	// the run evaluates on (ResumeScan); nil before, and for a run of another repetition.
+	scan *runScan
+}
+
+// runScan is the walk of a scan site that a run of a Document parse makes (see "Scan Sites" in
+// spec/runtime/parsing.md): it began at start with the first element that the run evaluated, and has
+// matched count characters, the elements that the run evaluated and the segments of elements that it
+// reused since, which examined input up to examined and, for a repetition that builds a list, have the
+// values kids. looked tells that the walk has looked for the record of its start, which it does once it
+// has matched ScanHotSpan characters, at a hot site (hot), and hit that it found one and took the rest of
+// the walk from it.
+type runScan struct {
+	site, start, count, examined int
+	looked, hot, hit             bool
+	kids                         []*valueimpl.Node
 }
 
 // runOld is the part of a run's state that belongs to the old run that it took over (runTakeHere,
@@ -259,6 +289,17 @@ func (r *RunState) spanSummary(i, n int) *valueimpl.PartSummary[ExpID] {
 // nor its list changes, and nothing is copied: the record that the run makes shares the span of parts
 // under one shift (runRecord), and its list the span of values (runListOf), which K, J and T locate.
 func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
+	if r.Walk {
+		p.runSegment(r, i, n, shift, valueShift)
+	}
+	if w := r.scan; w != nil && !w.hit {
+		// The span is a segment of the walk of the scan site.
+		w.count += n
+		w.examined = max(w.examined, r.spanSummary(i, n).Examined+shift)
+		if r.Build {
+			w.kids = append(w.kids, p.runListValues(r.old.List, i, n, valueShift)...)
+		}
+	}
 	if FlatDocumentRuns {
 		// The reference build takes a step for each reused element; the printed replay observed one.
 		for x := 1; x < n; x++ {
@@ -269,7 +310,21 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
-	el := RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp}
+	if r.Walk {
+		p.SkipStart(start)
+	}
+	if w := r.scan; w != nil && !w.hit {
+		w.count++
+		w.examined = max(w.examined, examined)
+		if r.Build {
+			w.kids = append(w.kids, v)
+		}
+	}
+	p.runAddElem(r, after, RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp})
+}
+
+// runAddElem adds the new element el to the run r, after the old elements after the edit if after.
+func (p *Parser) runAddElem(r *RunState, after bool, el RunElem) {
 	if after {
 		r.Post = append(r.Post, el)
 	} else {
@@ -279,7 +334,7 @@ func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far
 
 // runClean is run.clean.
 func (p *Parser) runClean(r *RunState) bool {
-	return len(p.Recovered) == r.rec0 && !p.readSeedIn(r) && !p.reachedInsertionIn(r)
+	return len(p.Recovered) == r.rec0 && !p.readSeedIn(r) && !p.reachedInsertionIn(r) && !r.unrecordable
 }
 
 // RunIgnoresInsertions records a run whose elements reached an insertion site (Tuning.RunMut).
@@ -345,11 +400,16 @@ func (p *Parser) readSeedIn(r *RunState) bool {
 // The values of the elements that the run evaluates are gathered on the stack of kids, as any
 // repetition gathers them; the spans of the old run that it reuses are taken whole (RunTake), and
 // the list of the run joins them to the evaluated values at the end (RunList).
+//
+// A run of a run site is a walk of the site too, as every site of a Document parse keeps records: the
+// spans that it reuses are segments of the walk, each element that it evaluates is a visit, and a
+// record that the walk reaches gives the rest of the run, after a span of the old run that applies.
 func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	start := p.Pos
 	var r RunState
 	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable)
 	r.Build = rs.Build
+	hot := false
 	var shared *Frame
 	if rs.Projected {
 		shared = p.NewFrame(rs.Frame)
@@ -357,6 +417,26 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	for p.RunMore(&r) {
 		if p.RunTake(&r) > 0 {
 			continue
+		}
+		if rs.Walk != 0 && !hot {
+			// The walk of the site begins at the first element that the run evaluates.
+			if hot = p.RunHot(rs.Walk); hot {
+				if rs.Build {
+					p.SkipBeginList(rs.Walk, rs.KeyEnv)
+				} else {
+					p.SkipBegin(rs.Walk, rs.KeyEnv)
+				}
+			}
+		}
+		if hot {
+			if p.ResumeHit(&r) {
+				break
+			}
+			p.SkipVisit()
+		}
+		if rs.Scan != 0 {
+			// The count of the run is r.Count, which takes the elements of a record (ResumeScan).
+			p.ResumeScan(&r, rs.Scan)
 		}
 		m0 := p.Mark()
 		prevCut, prevFrame := p.Cut, p.Frame
@@ -389,24 +469,161 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 			p.Reset(m0)
 			if cut {
 				p.TruncateKids(r.base)
+				if hot {
+					p.SkipEnd()
+				}
 				return nil, false
 			}
 			break
 		}
 		if rs.Build {
 			p.KidStack = append(p.KidStack, v)
+			if hot {
+				p.SkipValue(v)
+			}
 		}
 		if p.Pos == m0.Pos {
 			break
 		}
 	}
+	if hot {
+		p.SkipEnd()
+	}
 	if r.Count < rs.Min {
 		p.TruncateKids(r.base)
 		return nil, false
 	}
+	p.ScanFinish(&r)
 	p.RunFinish(&r)
 	if !rs.Build {
 		return nil, true
 	}
 	return p.RunList(&r, start), true
+}
+
+// runSegment makes the n old elements of the run r from i, which it takes moved by shift offsets and
+// their values by valueShift positions, a segment of the walk of its run site: their positions are
+// marked visited, and a recording walk keeps their starts, values, end, farthest failure and examined
+// range, with which it records the rest of the walk from the positions it visited before (see "Run
+// Sites" in spec/runtime/parsing.md). The walk goes on after them.
+func (p *Parser) runSegment(r *RunState, i, n, shift, valueShift int) {
+	if !p.walk().on {
+		return
+	}
+	recording := p.SkipSegmentBegin()
+	var vals []*valueimpl.Node
+	if recording && r.Build {
+		vals = p.runListValues(r.old.List, i, n, valueShift)
+	}
+	for x := 0; x < n; x++ {
+		p.SkipSegmentElem(r.oldAt(i+x).Start + shift)
+		if vals != nil {
+			p.SkipValue(vals[x])
+		}
+	}
+	s := r.spanSummary(i, n)
+	p.SkipSegmentEnd(r.oldAt(i+n-1).end+shift, s.Far+shift, s.Exp, s.From+shift, s.Examined+shift)
+}
+
+// runTakeRecord takes the record that the walk of the run r took (SkipHit) as the rest of the run:
+// each iteration of the rest of the walk is an element, with its start, end and value and the
+// examined range, farthest failure and expectations of the rest, and the run ends. A run that takes
+// a record that a Document run does not record is not recorded.
+func (p *Parser) runTakeRecord(r *RunState) {
+	rec := p.SkipHitRecord()
+	starts := rec.starts.slice()
+	var vals []*valueimpl.Node
+	if r.Build {
+		vals = rec.vals.slice()
+		if len(vals) != len(starts) {
+			panic("internal error: state: a site record has not one start for each value")
+		}
+	}
+	for x, start := range starts {
+		end := rec.end
+		if x+1 < len(starts) {
+			end = starts[x+1]
+		}
+		p.runAddElem(r, r.J >= 0, RunElem{Start: start, end: end, From: rec.from, examined: rec.examined, far: rec.far, exp: rec.exp})
+		if r.Build {
+			p.KidStack = append(p.KidStack, vals[x])
+		}
+	}
+	r.Count += len(starts)
+	r.Done = true
+	r.unrecordable = r.unrecordable || rec.unrecordable
+}
+
+// ResumeHit is flow.resumeHit: in the walk of the run r, a walk of its run site that is the innermost
+// walk in progress, it reports whether the run has its minimum and the walk takes the rest from a record
+// of the position (SkipHit), and the run then takes the iterations of the record as its rest
+// (runTakeRecord). From the first call on, the spans that the run reuses are segments of the walk.
+func (p *Parser) ResumeHit(r *RunState) bool {
+	r.Walk = true
+	if r.Count < r.Min || !p.SkipHit() {
+		return false
+	}
+	p.runTakeRecord(r)
+	return true
+}
+
+// ResumeScan is flow.resumeScan, called before each element that the run r of a repetition that is the
+// scan site evaluates: the walk of the
+// site begins at the first, and once it has matched ScanHotSpan characters, at a hot site, it looks for
+// the record of its start. A record that it finds moves the run to its end: the run takes the
+// characters that the walk had not matched as elements, with the values of the record, and evaluates the
+// next element, whose test fails there as it did when the walk was recorded. It returns the number of
+// elements that the run took. The lookup and the elements that the run takes count nothing.
+func (p *Parser) ResumeScan(r *RunState, site int) int {
+	w := r.scan
+	if w == nil {
+		r.scan = &runScan{site: site, start: p.Pos, examined: p.Pos}
+		return 0
+	}
+	if w.looked || w.count < p.tune.ScanHotSpan() {
+		return 0
+	}
+	w.looked = true
+	if w.hot = p.ScanHot(site); !w.hot {
+		return 0
+	}
+	rec, ok := p.ScanLookup(site, w.start)
+	if !ok {
+		return 0
+	}
+	w.hit = true
+	pos := p.Pos
+	p.ScanJump(rec)
+	var kids []*valueimpl.Node
+	if r.Build {
+		kids = rec.Kids()
+	}
+	for x := w.count; x < rec.Count(); x++ {
+		// A record holds no starts: each element is one character, which the run decodes again.
+		_, size, _, _ := p.Decode(pos)
+		p.runAddElem(r, r.J >= 0, RunElem{Start: pos, end: pos + size, From: pos, examined: rec.examined})
+		if r.Build {
+			p.KidStack = append(p.KidStack, kids[x])
+		}
+		pos += size
+		r.Count++
+	}
+	return max(rec.Count()-w.count, 0)
+}
+
+// ScanFinish ends the walk of the scan site of the run r of a repetition that matched: unless it took
+// the rest from a record, a walk that looked for one at a hot site records itself.
+func (p *Parser) ScanFinish(r *RunState) {
+	w := r.scan
+	if w == nil {
+		return
+	}
+	r.scan = nil
+	if w.looked && w.hot && !w.hit {
+		var kids []*valueimpl.Node
+		if r.Build {
+			kids = w.kids
+		}
+		p.ScanStore(w.site, w.start, w.examined, w.count, kids)
+	}
 }

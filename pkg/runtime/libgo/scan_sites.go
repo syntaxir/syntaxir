@@ -64,6 +64,11 @@ func (p *Parser) scanHot(site int) bool {
 		// The missing-token mode keeps no records of walks, as the reference parser does (skipOn).
 		return false
 	}
+	if p.Document != nil {
+		// Every scan site of a Document parse is hot from the start (spec/runtime/parsing.md, Scan
+		// Sites).
+		return true
+	}
 	i := 2 * site
 	if p.Silent > 0 {
 		i++
@@ -227,4 +232,87 @@ func (p *Parser) scanBytes() uint64 {
 		n += uint64(len(t)) * (intBytes + uint64(unsafe.Sizeof(scanRecord{})))
 	}
 	return n
+}
+
+// runScan is the walk of a scan site that a run of a Document parse makes (see "Scan Sites" in
+// spec/runtime/parsing.md): it began at start with the first element that the run evaluated, and has
+// matched count characters, the elements that the run evaluated and the segments of elements that it
+// reused since, which examined input up to examined and, for a repetition that builds a list, have the
+// values kids (tkids for a typed run). looked tells that the walk has looked for the record of its
+// start, which it does once it has matched scanHotSpan characters, at a hot site (hot), and hit that it
+// found one and took the rest of the walk from it.
+type runScan struct {
+	site, start, count, examined int
+	looked, hot, hit             bool
+	kids                         []*valueimpl.Node
+	tkids                        []any
+}
+
+// add adds n characters that examined input up to examined to the walk w, if it is in progress.
+func (w *runScan) add(n, examined int) bool {
+	if w == nil || w.hit {
+		return false
+	}
+	w.count += n
+	w.examined = max(w.examined, examined)
+	return true
+}
+
+// resumeScan is ResumeScan for the walk *pw of the run of the scan site site: it begins the walk, or
+// looks for the record of its start once the walk has matched scanHotSpan characters, at a hot site. It
+// returns the record that it found.
+func (p *Parser) resumeScan(pw **runScan, site int) (scanRecord, bool) {
+	p.use(featureScanSites)
+	w := *pw
+	if w == nil {
+		*pw = &runScan{site: site, start: p.Pos, examined: p.Pos}
+		return scanRecord{}, false
+	}
+	if w.looked || w.count < scanHotSpan {
+		return scanRecord{}, false
+	}
+	w.looked = true
+	if w.hot = p.scanHot(site); !w.hot || site >= len(p.scanTables) {
+		return scanRecord{}, false
+	}
+	rec, ok := p.scanTables[site][w.start]
+	if !ok {
+		return scanRecord{}, false
+	}
+	w.hit = true
+	return rec, true
+}
+
+// scanElems calls elem with the start and end of each character from the position to end, the
+// characters of a scan record that a run takes, and moves the position to end, the position of the
+// record. A record holds no starts: each element is one character, which the run decodes again.
+func (p *Parser) scanElems(end int, elem func(x, start, end int)) {
+	for x := 0; p.Pos < end; x++ {
+		_, size, _, _ := p.decodeChar()
+		elem(x, p.Pos, p.Pos+size)
+		p.Pos += size
+	}
+}
+
+// scanFinish ends the walk w of the scan site of a run that matched: unless it took the rest from a
+// record, a walk that looked for one at a hot site records itself.
+func (p *Parser) scanFinish(w *runScan, build bool) {
+	if w == nil || !w.looked || !w.hot || w.hit {
+		return
+	}
+	rec := scanRecord{end: p.Pos, count: w.count, examined: w.examined}
+	if build {
+		for _, k := range w.kids {
+			if k != nil {
+				D(k).SetFresh(false)
+			}
+		}
+		for _, k := range w.tkids {
+			if t := AsTval(k); t != nil {
+				t.TSetFresh(false)
+			}
+		}
+		rec.kids, rec.tkids = w.kids, w.tkids
+	}
+	p.scanStore(w.site, w.start, rec)
 }

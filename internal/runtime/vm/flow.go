@@ -713,11 +713,16 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			*at(w, r[0]), *at(w, r[1]) = k, b2i(k > 0)
 		case bytecode.FlowResumeList:
 			*at(n, r[0]) = p.RunList(*at(fr.u, r[1]), *at(w, r[2]))
+		case bytecode.FlowResumeHit:
+			*at(w, r[0]) = b2i(p.ResumeHit(*at(fr.u, r[1])))
+		case bytecode.FlowResumeScan:
+			*at(w, r[0]) = p.ResumeScan(*at(fr.u, r[1]), in.k)
 		case bytecode.FlowResumeBegin:
 			p.RunBegin(*at(fr.u, r[0]))
 		case bytecode.FlowResumeEnd:
 			p.RunEnd(*at(fr.u, r[0]), *at(w, r[1]) != 0, *at(n, r[2]))
 		case bytecode.FlowResumeFinish:
+			p.ScanFinish(*at(fr.u, r[0]))
 			p.RunFinish(*at(fr.u, r[0]))
 		default:
 			panic(fmt.Sprintf("internal error: vm: flow operation %d", in.op))

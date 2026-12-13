@@ -863,9 +863,15 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 	var rs *state.RunSite
 	if site != 0 {
 		rs = &state.RunSite{Id: site, M: m, Scope: elemScope, OwnScope: ownScope, Build: build, Min: min, Max: max, Shiftable: shiftable, Value: elemValue}
+		if run != 0 {
+			rs.Walk, rs.KeyEnv = run, !b.prog.EnvFree(run)
+		}
 	}
 	inID, inRec := in.ID, in.Rec
 	if scan != 0 && !stream && !ownScope && max < 0 && run == 0 {
+		if rs != nil {
+			rs.Scan = scan
+		}
 		return b.scanSiteList(m, elemValue, rs, min, build, scan)
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) {

@@ -43,7 +43,7 @@ func (p *Parser) scanSlots(site int) *skipSlots {
 
 // ScanHot reports whether the site keeps records in this parse.
 func (p *Parser) ScanHot(site int) bool {
-	return !p.tune.SkipOff && p.Missing == nil && p.RunHot(site)
+	return !p.tune.SkipOff && p.Missing == nil && (p.Runs != nil && !p.skipMut(skipDocCold) || p.RunHot(site))
 }
 
 // ScanLookup returns the record of the walk of the hot site that began at start, if there is one.

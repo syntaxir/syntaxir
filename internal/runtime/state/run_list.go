@@ -96,3 +96,10 @@ func (p *Parser) shiftedList(l runList, d int) runList {
 	}
 	return valueimpl.NewChunked(l.Shifted(int32(d)).AppendTo(nil, p.placeAt))
 }
+
+// runListValues returns the n values of l from i, placed valueShift further in positions.
+func (p *Parser) runListValues(l runList, i, n, valueShift int) []*valueimpl.Node {
+	_, rest := l.Split(i, p.placeAt)
+	span, _ := rest.Split(n, p.placeAt)
+	return span.Shifted(int32(valueShift)).AppendTo(nil, p.placeAt)
+}

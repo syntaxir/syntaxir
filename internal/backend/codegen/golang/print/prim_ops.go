@@ -189,6 +189,10 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.ResumeNext(%s)", args[0])
 	case prim.OpResumeTake:
 		return fmt.Sprintf("p.ResumeTake(%s)", args[0])
+	case prim.OpResumeHit:
+		return fmt.Sprintf("p.ResumeHit(%s)", args[0])
+	case prim.OpResumeScan:
+		return fmt.Sprintf("p.ResumeScan(%s, %d)", args[0], c.Imm.(prim.Site))
 	case prim.OpResumeList:
 		return fmt.Sprintf("p.ResumeList(%s, p.At(%s), p.At(p.Pos))", args[0], args[1])
 	case prim.OpHasLit:

@@ -322,6 +322,12 @@ func init() {
 		{Op: flowpkg.OpResumeList, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowResumeList, c, dst, nil)
 		}},
+		{Op: flowpkg.OpResumeHit, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowResumeHit, c, dst, nil)
+		}},
+		{Op: flowpkg.OpResumeScan, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowResumeScan, c, dst, int(c.Imm.(prim.Site)))
+		}},
 		{Op: flowpkg.OpResumeBegin, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowResumeBegin, c, dst, nil)
 		}},

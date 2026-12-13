@@ -60,6 +60,16 @@ type TRunState struct {
 	out, shift, valueShift  int
 	rec0, seedReads0        int
 	reached0                int // the insertion sites reached at the start (missingState.reached)
+	// build tells that the repetition builds a list. walk tells that the run is a walk of its run site,
+	// the innermost walk between its iterations, from the first ResumeHit on: the spans that it takes are
+	// segments of the walk (runSegment), and segVals that the walk keeps the values that runHandOut hands
+	// out of the span queued last. unrecordable tells that it took a site record that a Document run
+	// does not record.
+	build, walk, segVals, unrecordable bool
+	// scan is the walk of the scan site of a run whose repetition is one (Parser.ResumeScan), and
+	// scanVals tells that the walk keeps the values that runHandOut hands out of the span queued last.
+	scan     *runScan
+	scanVals bool
 }
 
 // ResumeOn reports whether a repetition resumes its run (flow.resumeOn): in a typed Document parse,
@@ -69,10 +79,11 @@ type TRunState struct {
 func (p *TParser) ResumeOn() bool { return p.truns != nil && p.Silent == 0 }
 
 // ResumeStart starts the run of the repetition site at the position (flow.resumeStart), as
-// Parser.ResumeStart does. A typed run hands out its values (ResumeNext), so build plays no part.
+// Parser.ResumeStart does. A typed run hands out its values (ResumeNext); build tells whether the
+// repetition builds a list, whose values a site record that the run takes holds (ResumeHit).
 //
 // ResumeStart is for generated parsers; not a stable API.
-func (p *TParser) ResumeStart(site, min, max int, shiftable, _ bool) *TRunState {
+func (p *TParser) ResumeStart(site, min, max int, shiftable, build bool) *TRunState {
 	var r *TRunState
 	if n := len(p.tfreeRuns); n > 0 {
 		r = p.tfreeRuns[n-1]
@@ -81,6 +92,7 @@ func (p *TParser) ResumeStart(site, min, max int, shiftable, _ bool) *TRunState 
 		r = new(TRunState)
 	}
 	p.runStart(r, site, min, max, shiftable)
+	r.build = build
 	return r
 }
 
@@ -89,6 +101,8 @@ func (p *TParser) ResumeStart(site, min, max int, shiftable, _ bool) *TRunState 
 //
 // ResumeFinish is for generated parsers; not a stable API.
 func (p *TParser) ResumeFinish(r *TRunState) {
+	p.scanFinish(r.scan, r.build)
+	r.scan = nil
 	p.runFinish(r)
 	clear(r.mid)
 	clear(r.post)
@@ -206,6 +220,26 @@ func (p *TParser) runTakeSpan(r *TRunState, i, n, shift, valueShift, _ int) {
 	}
 	r.out, r.shift, r.valueShift = i, shift, valueShift
 	r.Pending += n
+	r.segVals = false
+	if r.walk {
+		p.runSegment(r, i, n, shift)
+	}
+	r.scanVals = r.scan.add(n, r.spanSummary(i, n).Examined+shift) && r.build
+}
+
+// runSegment makes the n old elements of the run r from i, which it takes moved by shift offsets, a
+// segment of the walk of its run site, as Parser.runSegment does; the walk keeps the values that
+// runHandOut hands out, if it records.
+func (p *TParser) runSegment(r *TRunState, i, n, shift int) {
+	if !p.walk().on {
+		return
+	}
+	r.segVals = p.SkipSegmentBegin() && r.build
+	for _, el := range r.old[i : i+n] {
+		p.SkipSegmentElem(el.start + shift)
+	}
+	s := r.spanSummary(i, n)
+	p.SkipSegmentEnd(r.old[i+n-1].end+shift, s.Far+shift, s.Exp, s.From+shift, s.Examined+shift)
 }
 
 // runHandOut is run.handOut: it moves the next queued element of r in place, its value by copy
@@ -220,12 +254,28 @@ func (p *TParser) runHandOut(r *TRunState) any {
 	}
 	r.out++
 	r.Pending--
+	if r.segVals {
+		p.SkipValue(el.v)
+	}
+	if r.scanVals {
+		r.scan.tkids = append(r.scan.tkids, el.v)
+	}
 	return el.v
 }
 
 // runAdd is run.add.
 func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any) {
-	el := trunElem{start: start, end: end, from: from, examined: examined, far: far, exp: exp, v: v}
+	if r.walk {
+		p.SkipStart(start)
+	}
+	if r.scan.add(1, examined) && r.build {
+		r.scan.tkids = append(r.scan.tkids, v)
+	}
+	r.addElem(after, trunElem{start: start, end: end, from: from, examined: examined, far: far, exp: exp, v: v})
+}
+
+// addElem adds the new element el to the run r, after the old elements after the edit if after.
+func (r *TRunState) addElem(after bool, el trunElem) {
 	if after {
 		r.post = append(r.post, el)
 	} else {
@@ -235,7 +285,7 @@ func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, f
 
 // runClean is run.clean.
 func (p *TParser) runClean(r *TRunState) bool {
-	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0
+	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0 && !r.unrecordable
 }
 
 // runRecord is run.record.
@@ -255,5 +305,63 @@ func trunBytes(runs map[runKey]*trunRecord) uint64 {
 	for _, run := range runs {
 		n += uint64(unsafe.Sizeof(trunRecord{})) + uint64(cap(run.elems))*uint64(unsafe.Sizeof(trunElem{}))
 	}
+	return n
+}
+
+// ResumeHit is Parser.ResumeHit for a typed run: the values of the iterations that the run takes from the
+// record are pushed and kept in its elements.
+//
+// ResumeHit is for generated parsers; not a stable API.
+func (p *TParser) ResumeHit(r *TRunState) bool {
+	r.walk = true
+	if r.Count < r.Min || !p.SkipHit() {
+		return false
+	}
+	rec := p.SkipHitRecord()
+	starts := rec.starts.slice()
+	var vals []any
+	if r.build {
+		vals = rec.vals.tvals.slice()
+		if len(vals) != len(starts) {
+			panic("internal error: libgo: a site record has not one start for each value")
+		}
+	}
+	for x, start := range starts {
+		end := rec.end
+		if x+1 < len(starts) {
+			end = starts[x+1]
+		}
+		var v any
+		if r.build {
+			v = vals[x]
+			p.KidStack = append(p.KidStack, v)
+		}
+		r.addElem(r.J >= 0, trunElem{start: start, end: end, from: rec.from, examined: rec.examined, far: rec.far, exp: rec.exp, v: v})
+	}
+	r.Count += len(starts)
+	r.Done = true
+	r.unrecordable = r.unrecordable || rec.unrecordable
+	return true
+}
+
+// ResumeScan is Parser.ResumeScan for a typed run.
+//
+// ResumeScan is for generated parsers; not a stable API.
+func (p *TParser) ResumeScan(r *TRunState, site int) int {
+	rec, ok := p.resumeScan(&r.scan, site)
+	if !ok {
+		return 0
+	}
+	p.documentTouch(rec.examined)
+	n := rec.count - r.scan.count
+	p.scanElems(rec.end, func(x, start, end int) {
+		var v any
+		if r.build {
+			v = rec.tkids[r.scan.count+x]
+			p.KidStack = append(p.KidStack, v)
+		}
+		r.addElem(r.J >= 0, trunElem{start: start, end: end, from: start, examined: rec.examined, v: v})
+	})
+	r.Count += n
 	return n
 }
