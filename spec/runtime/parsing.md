@@ -1169,8 +1169,7 @@ base fails at the end of a list and the skip fails at once. The
 slots of a parse last for that parse: an [incremental document](documents.md)
 starts each parse without them, and its results examine what the walks behind
 them examined. In a parse of a document every walk records from its first
-iteration and looks up the slot of each position, below the minimum too, as a
-walk of a [run site](#run-sites) does there. A
+iteration, as a walk of a [run site](#run-sites) does there. A
 [stream](streaming.md) drops the slots of the positions before the input it
 commits, and a parse from a [reader](#reader-input) those
 before the input it drops: a walk drops its marks and records there instead of
@@ -1334,17 +1333,13 @@ site's element.
 In a parse of an [incremental document](documents.md), every run site is hot
 from the start of the parse, in each lookahead state, and every walk records
 from its first iteration, as if each position that it visits had been visited
-before: it records every position that it visits and looks up the slot of
-each, below the minimum too. A record there also holds the number of iterations
-of the rest of its walk, counted up to the minimum of the repetition, and a walk
-that takes a record before its minimum fails if its own iterations and those of
-the record stay below the minimum, as it would by evaluating them, and otherwise
-ends where the record ends. So neither the walks that a call answered from an
-earlier parse would have made nor the order of the walks decides when a site
-keeps records, where a walk starts to record or which walk evaluates a position:
-the element of a site is evaluated at a position at most once by walks without
-values before a walk with values records it, and once by walks with values.
-Outside
+before: it records every position that it visits and looks up the slot of each
+after the minimum. So the walks that a call answered from an earlier parse would
+have made never decide when a site keeps records or where a walk starts to
+record, and the element of a site is evaluated at a position at most once by
+walks without values before a walk with values records it, and once by walks
+with values, besides the iterations up to the minimum and the last iteration of
+each walk. Outside
 a lookahead and a `skip`, a repetition that the document resumes
 ([Reuse Model](documents.md#reuse-model)) takes its iterations from the run
 record of the document wherever the document reuses them, and that takes

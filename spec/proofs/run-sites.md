@@ -358,9 +358,7 @@ sites, in every kind of parse they run, and the generated parsers:
 - **Documents.** The records of a parse last for that parse: a parse of an
   [incremental document](../runtime/documents.md) starts without them, with
   every site hot before its first walk and every walk recording from its first
-  iteration and looking up every position, below the minimum too, where a
-  record that holds too few iterations makes the walk fail as evaluating them
-  would. A repetition that the document resumes
+  iteration. A repetition that the document resumes
   reuses the recorded iterations of the document where it can, and the
   iterations that it evaluates instead form a walk of the site from the first
   of them, in which the reused iterations are a segment
@@ -368,9 +366,8 @@ sites, in every kind of parse they run, and the generated parsers:
   that such a walk makes, since the reused iterations give what evaluating them
   would (Lemma 3 of the [Documents](documents.md#lemma-3-resumed-runs) proof):
   the rest of the walk from each visit is the same either way. A site that is
-  hot from the start only adds walks that keep records, a walk that records
-  from its first iteration only records more positions, and a lookup below the
-  minimum only takes records, so Lemmas 2 and 3 hold
+  hot from the start only adds walks that keep records, and a walk that records
+  from its first iteration only records more positions, so Lemmas 2 and 3 hold
   with the term for the walks before the site turns hot set to zero.
 
 - **Generated parsers.** Parsers generated as Go or TypeScript source keep
