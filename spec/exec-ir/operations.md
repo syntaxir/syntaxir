@@ -147,7 +147,7 @@ The operations of the component `growth`.
 
 | Declaration | State | Cost | Contract |
 |:--|:--|:--|:--|
-| `op ctx.enter(r Rule, min int) (Ctx, CtxResult) noreturn` | reads growth, rules; writes growth | `1 + 1*present` | Begins a memoized call of the rule at the position: returns its context state and, if the rule is a leader that grows at the position, its current seed, which the call reads (with the dependency on its identity); otherwise the null result. The context of a call of a rule of a left-recursive cycle is the growths of its cycle in progress at the position; another call has none. |
+| `op ctx.enter(r Rule, min int) (Ctx, CtxResult) noreturn` | reads growth, rules; writes growth | `1 + 1*present` | Begins a memoized call of the rule at the position: returns its context state and, if the rule is a leader that grows at the position, its current seed, which the call reads (with the dependency on its identity); otherwise the null result. The context of a call of a rule of a left-recursive cycle is the growths of its cycle in progress at the position; another call has none. A call of a rule that inserts missing tokens, in a parse that inserts them, records no dependencies in its context: its results depend on the insertions before it, so ctx.lookup answers it with nothing and its result goes nowhere (ctx.pop). |
 | `op ctx.found(s CtxResult) bool` | none | `0` | Reports whether s is a result, not the null result. |
 | `op ctx.ok(s CtxResult) bool` | reads growth | `0` | Returns whether the result s succeeded. |
 | `op ctx.value(s CtxResult) Value` | reads growth | `0` | Returns the value of the result s. |

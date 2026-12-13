@@ -50,7 +50,11 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 	leaders := map[int64]int{}
 	for i, cr := range cfg.CtxRules {
 		r := &Rule{}
-		r.ID, r.Cycle, r.Leader = i, int(cr.Cycle), cr.Leader
+		r.ID, r.Cycle, r.Leader, r.Missing = i, int(cr.Cycle), cr.Leader, cr.Inserts
+		if cr.Inserts && m.p.Missing == nil {
+			// A rule that inserts makes the parse insert missing tokens (ref.CtxRule).
+			m.p.StartMissing(1)
+		}
 		if cr.Leader && cr.Cycle != 0 {
 			// The growths have their bits from their numbers (growRec.growthBit), so that the model,
 			// whose growths from ref.CtxGrowthBits on have none, checks that width too.
