@@ -147,9 +147,9 @@ func writeGeneratedDocumentBenchmarkFixture(t testing.TB, dir string) {
 		}
 	}
 
-	for _, driver := range []struct{ name, parser, value, input, method, alternate, original, valid string }{
-		{"Node", "generateddocument", "p.Node", `strings.Repeat("é:0;", records)`, "Parse", "1", "0", "value.IsValid()"},
-		{"Typed", "typeddocument", "p.ListView[p.ItemView]", "typedBenchmarkInput(records)", "ParseValue", "4", "3", "value.Len() == records"},
+	for _, driver := range []struct{ name, parser, value, batch, input, method, alternate, original, valid, batchValid string }{
+		{"Node", "generateddocument", "p.Node", "p.Node", `strings.Repeat("é:0;", records)`, "Parse", "1", "0", "value.IsValid()", "batch.IsValid()"},
+		{"Typed", "typeddocument", "p.ListView[p.ItemView]", "[]*p.Item", "typedBenchmarkInput(records)", "ParseValue", "4", "3", "value.Len() == records", "len(batch) == records"},
 	} {
 		modes := `"none"`
 		setup := ""
@@ -167,7 +167,7 @@ func writeGeneratedDocumentBenchmarkFixture(t testing.TB, dir string) {
    defer func(){if mode=="trace"&&(traceCalls==0||traceScalar<0){b.Fatal("invalid event")}}()`
 			check = `if mode=="profile" && profile.Snapshot().Parses==0 {b.Fatal("profile was inactive")}`
 		}
-		code := strings.NewReplacer("FUNCTION", driver.name, "PARSER", driver.parser, "VALUE", driver.value, "INPUT", driver.input, "METHOD", driver.method, "ALTERNATE", driver.alternate, "ORIGINAL", driver.original, "VALID", driver.valid, "DEFAULTMODES", modes, "MODECHECK", modeCheck, "SETUP", setup, "CHECK", check).Replace(generatedDocumentObservationBenchmark)
+		code := strings.NewReplacer("FUNCTION", driver.name, "PARSER", driver.parser, "VALUE", driver.value, "BATCHVALID", driver.batchValid, "BATCH", driver.batch, "INPUT", driver.input, "METHOD", driver.method, "ALTERNATE", driver.alternate, "ORIGINAL", driver.original, "VALID", driver.valid, "DEFAULTMODES", modes, "MODECHECK", modeCheck, "SETUP", setup, "CHECK", check).Replace(generatedDocumentObservationBenchmark)
 		if err := writeGeneratedDocumentBenchmarkFile(dir, "observe_"+strings.ToLower(driver.name)+"_bench_test.go", []byte(code)); err != nil {
 			t.Fatal(err)
 		}

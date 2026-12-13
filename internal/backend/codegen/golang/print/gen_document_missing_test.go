@@ -62,9 +62,9 @@ func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 	for _, m := range generatedDocumentInsertionMismatches(t, goBin, lib, cases, true, false) {
 		t.Error(m)
 	}
-	// The typed Documents insert as the typed parses from scratch do. Their units are not the engine
-	// Document's: ParseValue keeps a typed memo of its own, which reuses fewer results.
-	for _, m := range generatedDocumentInsertionMismatches(t, goBin, lib, append(codegentest.TypedInsertionCases(), cases...), false, true) {
+	// The typed Documents insert as the typed parses from scratch do, and count the units of the
+	// engine's Document: ParseValue parses the Node result that its views read.
+	for _, m := range generatedDocumentInsertionMismatches(t, goBin, lib, append(codegentest.TypedInsertionCases(), cases...), true, true) {
 		t.Error("typed: " + m)
 	}
 	// The mutant records a run whatever its elements reached.
