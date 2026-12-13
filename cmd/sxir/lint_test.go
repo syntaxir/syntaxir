@@ -225,6 +225,17 @@ func TestLintClassify(t *testing.T) {
 	if !strings.Contains(out, "\"combinations\": 4") {
 		t.Errorf("counter: no combinations member\n%s", out)
 	}
+	// A linear class whose charge of an action reads a value with no size has no budget, and the
+	// output says why.
+	unsized := writeFile(t, "n.sxir", "@start\nrule main = v:e $$ => map($v, (x) => concat(x))\nrule e = \"(\" xs:e* \")\" => map($xs, (y) => y)\n")
+	out, err = runCLI(t, "", "lint", "-g", unsized, "-classify")
+	if want := unsized + ": the cost from start rule main is linear\n\tbudget: not derived: the charge of map($v, (x) => concat(x)) in rule main reads a value with no size\n"; out != want || err != nil {
+		t.Errorf("unsized: got %q %v, want %q", out, err, want)
+	}
+	out, _ = runCLI(t, "", "lint", "-g", unsized, "-classify", "-f", "json")
+	if !strings.Contains(out, "\"noBudget\": \"the charge of map(") || strings.Contains(out, "\"budget\"") {
+		t.Errorf("unsized: no noBudget member, or a budget\n%s", out)
+	}
 	unknown := writeFile(t, "u.sxir", "@start\nrule main = c $$\nrule a = c \"+\" / \"n\" / \"<\" [a-z]* \">\"\nrule c = \"(\" c \")\" \"y\" / \"(\" c \")\" \"z\" / a\n")
 	out, err = runCLI(t, "", "lint", "-g", unknown, "-classify")
 	if err != nil || !strings.HasPrefix(out, unknown+": the cost from start rule main is unknown\n\treason: ") || strings.Contains(out, "[super-linear]") {

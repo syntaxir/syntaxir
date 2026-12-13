@@ -99,6 +99,9 @@ type Classification struct {
 	// class Linear only, and nil for any other class. It is reported and is not applied as a
 	// default limit.
 	Budget *Budget
+	// NoBudget says why a grammar of the class Linear has no Budget: the charge of an action reads
+	// a value whose size the classification cannot bound. It is empty otherwise.
+	NoBudget string
 }
 
 // Budget bounds the compute units of a parse of a grammar of the class Linear: a parse of n
@@ -125,6 +128,7 @@ func Classify(ctx context.Context, g *ast.Grammar, start string) (*Classificatio
 	}
 	return &Classification{
 		Budget:          budget,
+		NoBudget:        c.NoBudget,
 		Class:           Class(c.Class),
 		Degree:          c.Degree,
 		WitnessedDegree: c.WitnessedDegree,
