@@ -56,7 +56,7 @@ sxir gen -g <grammar> [-lang go|ts|go,ts] [-module <import path>] [-pkg <package
 | `-stream` | `Stream` | Generate `ParseStream` (`createStream` in TypeScript); the start rule MUST contain a `#stream` repetition |
 | `-recognize` | `Recognize` | Generate recognition without a tree |
 | `-recognize-only` | `RecognizeOnly` | Go and TypeScript. Generate only recognition: no `Parse`, `ParseRule` or typed entry point (TypeScript: no `parse`, `parseRule`, `parseWithOptions` or `parseRuleWithOptions`). The parser is the smallest one that checks input. Rejected with `-types`, `-typed-only`, `-document` and `-stream` |
-| `-typed-only` | `TypedOnly` | Go and TypeScript; needs `-types`. Generate only the typed entry points: Go `ParseValue`, `ParseRuleValue` and their options; TypeScript `parseValue`, `parseValueWithOptions`, `parseRuleValue` and `parseRuleValueWithOptions`. There is no `Parse` or `ParseRule`, and `Recognize` stays with `-recognize`. Rejected with `-document`, `-stream` (Go only) and `-recognize-only`. A typed entry point that converts the Node of its rule keeps the unexported Node rule functions it runs (TypeScript: the Node rules that the start rule reaches) |
+| `-typed-only` | `TypedOnly` | Go and TypeScript; needs `-types`. Generate only the typed entry points: Go `ParseValue`, `ParseRuleValue` and their options; TypeScript `parseValue`, `parseValueWithOptions`, `parseRuleValue` and `parseRuleValueWithOptions`. There is no `Parse` or `ParseRule`, and `Recognize` stays with `-recognize`. Rejected with `-document`, `-stream` and `-recognize-only`. A typed entry point that converts the Node of its rule keeps the unexported Node rule functions it runs (TypeScript: the Node rules that the start rule reaches) |
 | `-expectations` | `Expectations` | Let a parse [record expectations](parsing.md#recording-expectations): what a syntax error expects and the messages of `@error`. The parser then has the table of expectations and a parse option `WithExpectations` (Go) or `expectations` (TypeScript); a parse records only when it passes the option, and otherwise a syntax error has the farthest position, an empty `Expected`, no `Messages` and the message `syntax error`. Without the flag the parser has no table and no option. A `Document` fixes the choice when it is created. It applies to every entry point, including the typed, `Document` and stream forms |
 | `-observability` | `Observability` | Generate tracing and profiling, specified in [Observability](observability.md) |
 | `-source-info` | the option `compiler.WithSourceInfo` | Make the parser record [source information](nodes.md#source-information): the rule of each node and the names of captures. Without it, `Node.Rule`, `Node.Field` and `Node.Fields` of a parsed node are empty and the outputs omit them |
@@ -327,8 +327,9 @@ A grammar type named like a declaration of `types.ts` (`Span`, `TNode`, `StringN
 `ListNode`, `RecoveredError`, `TypedParseResult`, `TypedValue` or `RuntimeNode`) makes generation
 fail, naming the type. In a grammar with `#missing`, `types.ts` also declares `Missing` and
 `ErrorValue = RecoveredError | Missing`, and generation fails, naming the type, if a grammar type
-has one of these names; other grammars may use them. Typed parsing by rule name is not available in
-TypeScript.
+has one of these names; other grammars may use them. `parseRuleValue` and `parseRuleValueWithOptions`
+parse by rule name as Go `ParseRuleValue` does: each start rule has an overload, so a rule name written
+as a literal narrows the result to the type of its rule.
 
 ### Reader Input
 
@@ -678,7 +679,6 @@ error of the JavaScript stack. The parse results, errors and logical units are t
 | Condition | Result |
 |:--|:--|
 | Invalid package name, unknown start rule, grammar errors | Error before output |
-| `-stream` with `-lang ts` | Generation fails |
 | `-g`, `-s`, `-pkg` or a generation option with `-lib only` | The command fails |
 | `-lib embed` without `-module`; `-lib import` with neither `-module` nor `-pkg` | The command fails |
 | An existing `parser.go`, `api.go`, `types/types.go` or library file in `-o` that sxir did not generate | The command fails before writing |

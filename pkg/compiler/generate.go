@@ -217,7 +217,7 @@ type TSConfig struct {
 	TypedOnly bool
 	// RecognizeOnly generates only recognize, which checks the input against the start rule: no
 	// parse, parseRule or typed entry point. The generated module is the smallest. It implies
-	// Recognize and cannot be combined with Types or Document.
+	// Recognize and cannot be combined with Types, TypedOnly, Document or Stream.
 	RecognizeOnly bool
 	// Document also generates createDocument, which makes a mutable Document of the start rule:
 	// edit changes its text, and parse returns what parse of the whole current text returns, as
