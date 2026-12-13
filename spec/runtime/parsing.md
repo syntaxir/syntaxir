@@ -479,7 +479,7 @@ without limit controls counts no units.
 | Event | Units |
 |:--|:--|
 | A call of a rule: every call, one that the memo or a growing seed answers included, a call of a value-free twin, the entry of the parse into its start rule and each step of a growing left-recursive rule that evaluates the rule's body | 1 |
-| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up, and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
+| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up, and the key of a walk of a [run site](#run-sites) keyed by variables, whether or not the site keeps records | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list and each byte of a string that it builds |
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
@@ -514,9 +514,13 @@ that it takes. Taking it is not a reuse of a stored result: the insertions
 copied into the carried attempt and its entries of recovered errors count once,
 where the level that evaluated the operator parts stores the attempt, and
 applying the attempt records them as the application of any attempt does. The key of a
-walk of a run site is counted once, when the walk starts, if the element of the
-site binds no variable of the key, so that the key keeps its values for the
-whole walk; otherwise it is counted at each lookup of the walk.
+walk of a run site keyed by variables is counted in every walk, whether or not
+the site keeps records, as the key of a call is counted whether or not the call
+looks it up: once, when the walk starts, if the element of the site binds no
+variable of the key, so that the key keeps its values for the whole walk;
+otherwise at each iteration after the minimum, with the values that the key
+holds there, whether or not the walk looks up a record. So whether and when a
+site turns hot changes no unit that a key counts.
 
 Every other piece of work is at most a constant of the grammar for each event,
 so it counts nothing:
