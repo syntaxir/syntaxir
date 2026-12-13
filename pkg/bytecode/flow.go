@@ -439,6 +439,15 @@ const (
 	// at the position: the values of the spans it took and of the elements it evaluated, in order,
 	// sharing the spans with its record (flow.resumeList).
 	FlowResumeList
+	// FlowResumeHit sets Dst[0] to whether the walk of the run Args[0], a walk of its run site, takes the
+	// rest from a record of the position, as FlowSkipHit does; the run then takes the iterations of the
+	// record as its rest (flow.resumeHit).
+	FlowResumeHit
+	// FlowResumeScan makes the element that the run Args[0] evaluates next an iteration of the walk of the
+	// scan site of the immediate, which looks for the record of its start once it has matched the scan hot
+	// span and, if it finds one, moves the run to the recorded end; it sets Dst[0] to the number of elements
+	// that the run took from the record (flow.resumeScan).
+	FlowResumeScan
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -660,6 +669,8 @@ var FlowShapes = [...]FlowShape{
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
 	FlowResumeList:        {Name: "RESUMELIST", Dst: 1, Args: 2, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{tu, ti}},
+	FlowResumeHit:         {Name: "RESUMEHIT", Dst: 1, Args: 1, DstTypes: []FlowType{tb}, ArgTypes: []FlowType{tu}},
+	FlowResumeScan:        {Name: "RESUMESCAN", Dst: 1, Args: 1, Imm: FlowImmScanSite, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{tu}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.

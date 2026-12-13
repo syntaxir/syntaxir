@@ -419,10 +419,22 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				continue
 			}
 		}
-		if x10 {
+		if x8 {
+			if !x10 {
+				x10 = p.RunHot(2)
+				if x10 {
+					p.RunBegin(2, false, false)
+				}
+			}
+			if x10 && p.ResumeHit(x9) {
+				break
+			}
+		} else if x10 {
 			if p.SkipHit() {
 				break
 			}
+		}
+		if x10 {
 			p.SkipVisit()
 		}
 		if p.Units > p.UnitsCheck {
@@ -547,10 +559,22 @@ L4:
 				continue
 			}
 		}
-		if x24 {
+		if x22 {
+			if !x24 {
+				x24 = p.RunHot(3)
+				if x24 {
+					p.RunBegin(3, false, false)
+				}
+			}
+			if x24 && p.ResumeHit(x23) {
+				break
+			}
+		} else if x24 {
 			if p.SkipHit() {
 				break
 			}
+		}
+		if x24 {
 			p.SkipVisit()
 		}
 		if p.Units > p.UnitsCheck {

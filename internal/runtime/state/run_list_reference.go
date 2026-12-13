@@ -60,3 +60,12 @@ func (p *Parser) RunList(r *RunState, start int) *valueimpl.Node {
 	}
 	return p.NewNode(nd)
 }
+
+// runListValues returns the n values of l from i, placed valueShift further in positions.
+func (p *Parser) runListValues(l runList, i, n, valueShift int) []*valueimpl.Node {
+	vals := make([]*valueimpl.Node, n)
+	for x, v := range l[i : i+n] {
+		vals[x] = p.placeAt(v, int32(valueShift))
+	}
+	return vals
+}

@@ -271,7 +271,7 @@ func TestFlowBodyEncoding(t *testing.T) {
 		data []byte
 		want string
 	}{
-		{"unknown operation", one(0x7f), "invalid flow operation"},
+		{"unknown operation", one(0xff), "invalid flow operation"},
 		{"constant of an unknown kind", one(byte(bytecode.FlowConst), 0, 9, 0), "invalid flow constant"},
 		{"boolean constant 2", one(byte(bytecode.FlowConst), 0, bytecode.ConstBool, 4), "invalid flow constant"},
 		{"nil constant 1", one(byte(bytecode.FlowConst), 0, bytecode.ConstNil, 2), "invalid flow constant"},
@@ -369,7 +369,7 @@ func TestFlowBodyValidation(t *testing.T) {
 		{"target", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[13].Target = len(f.Code) }, "invalid jump"},
 		{"target of no jump", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[15].Target = 1 }, "invalid jump"},
 		{"arguments", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[18].Args = f.Code[18].Args[:1] }, "RETURN at 18 with 0 destinations and 1 arguments"},
-		{"operation", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[15].Op = 0x7f }, "invalid flow operation"},
+		{"operation", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[15].Op = 0xff }, "invalid flow operation"},
 		{"end", func(m *bytecode.Module, f *bytecode.Flow) { f.Code = f.Code[:17] }, "does not end with JUMP or a return"},
 		{"empty", func(m *bytecode.Module, f *bytecode.Flow) { f.Code = nil }, "does not end with JUMP or a return"},
 		{"constant", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[0].Imm = "s" }, "invalid immediate"},
