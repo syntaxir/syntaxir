@@ -68,9 +68,12 @@ func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 		t.Error("typed: " + m)
 	}
 	// The mutant records a run whatever its elements reached.
-	const clean = "func runCleanOf[V any](p *Parser, r *RunStateOf[V]) bool {\n"
+	cleans := map[string]string{
+		"document_runs.go":       "func (p *Parser) runClean(r *RunState) bool {\n",
+		"typed_document_runs.go": "func (p *TParser) runClean(r *TRunState) bool {\n",
+	}
 	ignoring := codegentest.LibCopyWith(t, func(name, src string) string {
-		if name == "document_runs.go" {
+		if clean, ok := cleans[name]; ok {
 			return patch(name, src, clean, clean+"\tr.reached0 = p.missingReached()\n")
 		}
 		return everyRun(name, src)
