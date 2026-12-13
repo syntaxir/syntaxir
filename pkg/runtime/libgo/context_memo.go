@@ -496,9 +496,11 @@ func (p *Parser) growEnd(g *growState) ctxResult {
 // nodes and values, error and missing values, and the generated structs) and, in the Go fields of
 // a generated struct, each list (a slice) and each tuple, struct or node (a Go struct other than a
 // range). Pointers and interfaces only hold those values, and count nothing; a range is an
-// attribute of its composite. Two values that are one value, one pointer or the same elements of
-// one slice, are equal without a look inside. Whether a value is fresh, and the node that
-// publication made of a match cell, are no part of its value.
+// attribute of its composite. Two nodes that are one node, one pointer, are equal without a look
+// inside; list values and tuple values (a TSeq of TypeListValue or TypeTupleValue, a slice, a
+// generated tuple) compare by their parts even where both results hold the same one, which a slice
+// or a tuple held by value could not show. Whether a value is fresh, and the node that publication
+// made of a match cell, are no part of its value.
 //
 // The comparison is not nodesEqual itself because typed values are not nodes: they are the Go
 // values of the generated types, whose struct fields hold lists, tuples and structs of their own
@@ -517,7 +519,7 @@ func (p *Parser) valuesEqual(a, b any, budget *int) bool {
 
 // tvalsEqual is valuesEqual for two values of the typed library.
 func (p *Parser) tvalsEqual(a, b TVal, budget *int) bool {
-	if a == b {
+	if a == b && !tlistOrTupleValue(a) {
 		return true
 	}
 	if !p.comparePair(budget) {
@@ -564,6 +566,12 @@ func (p *Parser) tvalsEqual(a, b TVal, budget *int) bool {
 	return p.goFieldsEqual(va.Elem(), vb.Elem(), budget)
 }
 
+// tlistOrTupleValue reports whether n is a list value or a tuple value (listOrTupleValue).
+func tlistOrTupleValue(n TVal) bool {
+	x, ok := n.(*TSeq)
+	return ok && (x.Typ == TypeListValue || x.Typ == TypeTupleValue)
+}
+
 // spanType is the type of a range.
 var spanType = reflect.TypeFor[sxirinput.Span]()
 
@@ -591,11 +599,8 @@ func (p *Parser) goValuesEqual(a, b reflect.Value, budget *int) bool {
 		}
 		return p.goValuesEqual(a.Elem(), b.Elem(), budget)
 	case reflect.Pointer:
-		if a.Pointer() == b.Pointer() {
-			return true
-		}
 		if a.IsNil() || b.IsNil() {
-			return false
+			return a.IsNil() == b.IsNil()
 		}
 		if a.CanInterface() {
 			if x, ok := a.Interface().(TVal); ok {
@@ -604,6 +609,9 @@ func (p *Parser) goValuesEqual(a, b reflect.Value, budget *int) bool {
 		}
 		if publishedNode(a.Type().Elem()) {
 			// One composite, whose Value is its text or, for a tuple or list node, its elements.
+			if a.Pointer() == b.Pointer() {
+				return true
+			}
 			if !p.comparePair(budget) {
 				return false
 			}
@@ -617,9 +625,6 @@ func (p *Parser) goValuesEqual(a, b reflect.Value, budget *int) bool {
 		}
 		if a.IsNil() != b.IsNil() || a.Len() != b.Len() {
 			return false
-		}
-		if a.Len() > 0 && a.Pointer() == b.Pointer() {
-			return true
 		}
 		if !p.comparePair(budget) {
 			return false
@@ -686,9 +691,6 @@ func (p *Parser) goPartsEqual(a, b reflect.Value, budget *int) bool {
 		case fa.Kind() == reflect.Slice && fa.Type().Elem() != spanType:
 			if fa.IsNil() != fb.IsNil() || fa.Len() != fb.Len() {
 				return false
-			}
-			if fa.Len() > 0 && fa.Pointer() == fb.Pointer() {
-				continue
 			}
 			for j := range fa.Len() {
 				if !p.goValuesEqual(fa.Index(j), fb.Index(j), budget) {
