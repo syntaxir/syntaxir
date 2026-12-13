@@ -76,7 +76,8 @@
 # Deadlock freedom: every waiter is ranked by the key (start, seq). seq is a counter handed out
 # under flock, so no two waiters share a key and exactly one live waiter is first; all waiters
 # rank with the same function. A shared waiter that its memory reservation refused is not ranked
-# (scan), so it holds no turn while it waits in the machine's memory order. As a backstop, a waiter
+# (scan), so it holds no turn while it waits in the machine's memory order; an exclusive job, too,
+# no longer waits behind an older shared job that memory refused. As a backstop, a waiter
 # that sees the lock free while it waits for BENCHLOCK_STALL seconds (default 300) logs the stall to
 # benchlock-stalls.log and takes the lock, so the queue always makes progress even if the ranking
 # were wrong.
