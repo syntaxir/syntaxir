@@ -258,12 +258,12 @@ The measured soundness of the bound (below) stays as a test after the switch.
 
   | Grammar | Bound | Inputs | Largest measured / bound |
   | --- | --- | --- | --- |
-  | JSON | `634 * n + 636` | 68 | 0.019 |
-  | policy | `54 * n + 56` | 5 | 0.055 |
-  | recover | `136 * n + 138` | 53 | 0.058 |
+  | JSON | `1740 * n + 1742` | 68 | 0.007 |
+  | policy | `120 * n + 122` | 5 | 0.025 |
+  | recover | `369 * n + 371` | 53 | 0.022 |
 
-  The bound is 17 to 53 times the largest count. A bound with half the constants still holds on this corpus, so the
-  mutant divides them by 64 and must be exceeded by some parse of each grammar; this also fails a derivation that grows
+  The bound is 40 to 143 times the largest count. A bound with half the constants still holds on this corpus, so the
+  mutant divides them by 256 and must be exceeded by some parse of each grammar; this also fails a derivation that grows
   looser than that.
 - The lint package's test of missing-token insertion classifies the grammar above as Linear, checks that the units
   without insertion stay within the bound and that those with insertion grow by at least 15 times for four more levels
