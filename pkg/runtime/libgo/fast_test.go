@@ -160,3 +160,51 @@ func TestFastBail(t *testing.T) {
 		}
 	}
 }
+
+// panicContext panics with its value at the observation after cancelAt observations.
+type panicContext struct {
+	context.Context
+	done     chan struct{}
+	polls    int
+	cancelAt int
+	value    any
+}
+
+func (c *panicContext) Done() <-chan struct{} { return c.done }
+func (c *panicContext) Err() error {
+	c.polls++
+	if c.cancelAt > 0 && c.polls >= c.cancelAt {
+		panic(c.value)
+	}
+	return nil
+}
+
+// A panic of the caller's context, at the start or in the parse, reaches the caller with its own
+// value, as the exact tier raises it, and the units of the parse are reported.
+func TestFastContextPanic(t *testing.T) {
+	type mine struct{ n int }
+	catch := func(f func()) (x any) {
+		defer func() { x = recover() }()
+		f()
+		return nil
+	}
+	ctx := &panicContext{Context: context.Background(), done: make(chan struct{}), cancelAt: 1, value: mine{1}}
+	if x := catch(func() {
+		StartFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx)})
+	}); x != (mine{1}) {
+		t.Fatalf("start: recovered %#v", x)
+	}
+	ctx = &panicContext{Context: context.Background(), done: make(chan struct{}), value: mine{2}}
+	var units uint64
+	p, ok := StartFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx), sxirruntime.WithComputeReport(&units)})
+	if !ok {
+		t.Fatal("no fast tier")
+	}
+	ctx.cancelAt = ctx.polls + 1
+	if x := catch(func() { FinishFast(p, fastRun(300)) }); x != (mine{2}) {
+		t.Fatalf("parse: recovered %#v", x)
+	}
+	if units != 300 {
+		t.Errorf("reported %d units, want 300", units)
+	}
+}

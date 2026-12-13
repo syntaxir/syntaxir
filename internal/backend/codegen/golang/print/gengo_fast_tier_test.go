@@ -20,23 +20,29 @@ import (
 // alternative), memoized calls, a lookahead of a memoized rule, recursion through the memo (n) and a
 // plain rule on a cycle of calls (o), so that the units of a parse depend on the records of both
 // sites, on the memo and on the lookahead depth, and the nesting count and the checks of the counter
-// on the calls.
-const fastTierGrammar = `rule main = (a "y" / "q" a / w "!" / w "?" / w "." / &n n / r / [xz ])* $$
+// on the calls. A case-insensitive literal (k), a literal of U+FFFD (u), a multi-byte literal and a
+// negated class read the input past ASCII, where invalid bytes are characters of their own.
+const fastTierGrammar = `rule main = (a "y" / "q" a / w "!" / w "?" / w "." / &n n / r / k / u / "é" / "~" [^\n] / [xz ])* $$
 rule a = x+
 rule x = "x"
 rule w = [ab]*
 rule n = "(" n? ")" / "(" n? "]"
 rule r = o / "-"
 rule o = "<" r* ">"
+rule k = "select"i "!"
+rule u = "\uFFFD" ";"
 `
 
 // fastTierInputs are the inputs of fastTierGrammar: long walks that the alternatives restart, which
 // make the sites hot, nestings that the memo answers on a second alternative, nestings of the plain
-// rule, and inputs that fail at their start, in a run and at their end.
+// rule, case-insensitive matches, multi-byte and invalid input, and inputs that fail at their start,
+// in a run and at their end.
 func fastTierInputs() []string {
 	in := []string{"", "x", "q", "y", "!", "ab!", "xxy", "qxx", "ab?ab!z x", "()", "(()]", "((()])", "(", "(é)",
 		"<>", "<<>>", "<", "x<>(())", "<-<->->", strings.Repeat("<", 40) + strings.Repeat("-", 10) + strings.Repeat(">", 40),
-		strings.Repeat("<-", 30) + strings.Repeat(">", 30)}
+		strings.Repeat("<-", 30) + strings.Repeat(">", 30),
+		"SELECT!", "SeLeCt!", "select!", "selec!", "\xff;", "\uFFFD;", "\xef\xbf;", "\xef\xbf\xbd;", "é", "éx", "\xc3", "\xff",
+		"ab\xff!", "\xff;é(\xff)", "x\xc3\xa9SELECT!\xff;", "~é", "~\xff", "~é~a~\xc3\xa9", "~\U0001F600x", "~"}
 	for _, n := range []int{15, 16, 17, 40, 150} {
 		xs, ab := strings.Repeat("x", n), strings.Repeat("ab", n)
 		in = append(in, xs+"y", "q"+xs, xs, ab+"!", ab+"?", ab+".", ab+"?"+ab+".", ab, ab+"?"+ab+"!"+xs+"y q"+xs, xs+"q", ab+"x"+ab+"!", ab+"c",
@@ -217,6 +223,8 @@ func TestFastTierMutants(t *testing.T) {
 //   - Recognize returns the error of the exact tier and reports its compute units;
 //   - the fast tier itself (StartFast, FinishFast) completes every input that the exact tier accepts,
 //     and bails out on every input that it rejects;
+//   - on a rejected input of eu units, both tiers return the same error under the Compute limits
+//     eu and eu-1;
 //   - on an accepted input of eu units, under every Compute limit up to eu (eu and eu-1 only past
 //     4096 units), both tiers return the same error, with the same Used where the limit stops the
 //     parse, and the fast tier itself reports it: the checks of the fast tier, those of the host's
@@ -269,6 +277,16 @@ func TestFastTier(t *testing.T) {
 				t.Errorf("%q %v: the fast tier did not complete an accepted input: %v, done %v", in, unit, err, done)
 			case eerr != nil && done:
 				t.Errorf("%q %v: the fast tier completed a rejected input: %v", in, unit, err)
+			}
+			if eerr != nil && eu > 0 {
+				// A rejected input: the fast tier bails out, and both parsers decide the compute limit
+				// at its units and one below them alike.
+				for _, limit := range []uint64{eu, eu - 1} {
+					l := sxirruntime.WithLimits(sxirruntime.Limits{Compute: limit})
+					if ferr, eerr := Recognize(in, u, l), EXACT.Recognize(in, u, l); !same(ferr, eerr) {
+						t.Errorf("%q %v, compute limit %d of %d units: fast %v, exact %v", in, unit, limit, eu, ferr, eerr)
+					}
+				}
 			}
 			if eerr != nil || eu == 0 {
 				continue
