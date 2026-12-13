@@ -75,9 +75,11 @@
 #
 # Deadlock freedom: every waiter is ranked by the key (start, seq). seq is a counter handed out
 # under flock, so no two waiters share a key and exactly one live waiter is first; all waiters
-# rank with the same function. As a backstop, a waiter that sees the lock free while it waits for
-# BENCHLOCK_STALL seconds (default 300) logs the stall to benchlock-stalls.log and takes the lock,
-# so the queue always makes progress even if the ranking were wrong.
+# rank with the same function. A shared waiter that its memory reservation refused is not ranked
+# (scan), so it holds no turn while it waits in the machine's memory order. As a backstop, a waiter
+# that sees the lock free while it waits for BENCHLOCK_STALL seconds (default 300) logs the stall to
+# benchlock-stalls.log and takes the lock, so the queue always makes progress even if the ranking
+# were wrong.
 # shellcheck disable=SC2329  # the admission functions run through with_flock
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -154,7 +156,12 @@ printf '%s\n' "$recline" > "$rec"
 live() { sxir_bench_live "$@"; }
 # scan sets ahead to the number of live queued records ranked before this one by the key
 # (start, seq), and ahead_x to those of them that are not shared. The start= may be edited by
-# the integrator for train priority.
+# the integrator for train priority. A shared job that its memory reservation refused is not
+# ranked: it keeps its place in the machine's order of memory waiters (hack/memguard-lib.sh
+# mg_res_try, reserve/waiters/<pid>), which decides when it reserves, as testslot.sh does. Ranked,
+# it would hold its turn while it waits for the barrier, and the barrier's job, queued after it here,
+# would never reach its reservation: a cycle. An exclusive job ranks while it waits: it ignores the
+# barrier and waits only for the holders.
 scan() {
   local f w ft st t s c mine
   read -r _ t s _ <<< "$(sxir_run_fields "$rec")"
@@ -166,6 +173,7 @@ scan() {
     live "$w" "$ft" || { mkdir -p "$D/runs-stale"; mv -f "$f" "$D/runs-stale/" 2>/dev/null || true; continue; }
     read -r st t s c <<< "$(sxir_run_fields "$f")"
     [ "$st" = queued ] || continue
+    [ "$c" != shared ] || [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$w" ] || continue
     if [[ "$t $s" < "$mine" ]]; then
       ahead=$((ahead + 1))
       [ "$c" = shared ] || ahead_x=$((ahead_x + 1))

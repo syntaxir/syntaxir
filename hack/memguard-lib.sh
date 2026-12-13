@@ -259,8 +259,10 @@ mg_res_unlock() { exec 8>&-; }
 #
 # Lock order: a job's queue lock (the claim flock of testslot.sh, benchlock.lock) is taken before the
 # reservation lock, and nothing that waits is taken while the reservation lock is held. A waiter holds
-# nothing, so the waits point only at the holders, which run to their end, and at the barrier's job, the
-# oldest memory waiter, which waits only for the holders: no cycle.
+# nothing, its queue turn included: testslot.sh and benchlock.sh do not rank a waiter that its reservation
+# refused (an exclusive one aside, which ignores the barrier), so the jobs queued behind it, the barrier's job
+# among them, still reach their reservation. The waits point only at the holders, which run to their end,
+# and at the barrier's job, the oldest memory waiter, which waits only for the holders: no cycle.
 mg_res_try() {
   local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 cpus=0 other=0 n=$$ free want need fits=0
   local bpid= bclass= bypassed=0 sp sc sn a
