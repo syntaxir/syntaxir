@@ -1503,10 +1503,22 @@ L3:
 				continue
 			}
 		}
-		if x6 {
+		if x4 {
+			if !x6 {
+				x6 = p.RunHot(2)
+				if x6 {
+					p.RunBegin(2, false, false)
+				}
+			}
+			if x6 && p.ResumeHit(x5) {
+				break
+			}
+		} else if x6 {
 			if p.SkipHit() {
 				break
 			}
+		}
+		if x6 {
 			p.SkipVisit()
 		}
 		if p.Units > p.UnitsCheck {
@@ -1713,10 +1725,22 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				continue
 			}
 		}
-		if x4 {
+		if x2 {
+			if !x4 {
+				x4 = p.RunHot(3)
+				if x4 {
+					p.RunBegin(3, false, false)
+				}
+			}
+			if x4 && p.ResumeHit(x3) {
+				break
+			}
+		} else if x4 {
 			if p.SkipHit() {
 				break
 			}
+		}
+		if x4 {
 			p.SkipVisit()
 		}
 		if p.Units > p.UnitsCheck {
@@ -1893,10 +1917,22 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				continue
 			}
 		}
-		if x5 {
+		if x3 {
+			if !x5 {
+				x5 = p.RunHot(4)
+				if x5 {
+					p.RunBegin(4, true, false)
+				}
+			}
+			if x5 && p.ResumeHit(x4) {
+				break
+			}
+		} else if x5 {
 			if p.SkipHit() {
 				break
 			}
+		}
+		if x5 {
 			p.SkipVisit()
 		}
 		if p.Units > p.UnitsCheck {
@@ -1971,6 +2007,9 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
+			if x29 {
+				x27 = x27 + p.ResumeScan(x30, 10)
+			}
 			x33 = p.Mark()
 			if x29 {
 				p.ResumeBegin(x30)
@@ -2029,6 +2068,9 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		if x5 {
 			p.SkipValue(v41)
+			if x3 {
+				p.KidStack = append(p.KidStack, v41)
+			}
 		} else {
 			p.KidStack = append(p.KidStack, v41)
 		}
@@ -2047,7 +2089,16 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.ResumeFinish(x4)
 	}
 	if x5 {
-		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
+		if x3 {
+			p.SkipEnd()
+			if x3 {
+				v42 = p.ResumeList(x4, p.At(x1), p.At(p.Pos))
+			} else {
+				v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
+			}
+		} else {
+			v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
+		}
 	} else {
 		if !x3 {
 			if p.Pos-x1 >= rt.RunHotSpan {
@@ -2088,10 +2139,22 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				continue
 			}
 		}
-		if x3 {
+		if x1 {
+			if !x3 {
+				x3 = p.RunHot(4)
+				if x3 {
+					p.RunBegin(4, false, false)
+				}
+			}
+			if x3 && p.ResumeHit(x2) {
+				break
+			}
+		} else if x3 {
 			if p.SkipHit() {
 				break
 			}
+		}
+		if x3 {
 			p.SkipVisit()
 		}
 		if p.Units > p.UnitsCheck {

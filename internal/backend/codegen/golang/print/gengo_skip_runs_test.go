@@ -209,7 +209,7 @@ func main() {
 // they are.
 var skipRunMutations = map[string][][2]string{
 	"never record": {{
-		"if !w.recording && w.slots.marked(p.Pos) && !p.skipMut(skipNeverRecord) {",
+		"if !w.recording && (p.docWalks() && !p.skipMut(skipDocLate) || w.slots.marked(p.Pos)) && !p.skipMut(skipNeverRecord) {",
 		"if false {",
 	}},
 	"early store": {{

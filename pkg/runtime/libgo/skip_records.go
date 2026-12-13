@@ -20,6 +20,8 @@ const (
 	skipAnyList                 // a walk that builds values takes the records of value-free walks
 	skipKeyEnvObject            // the key holds the environment as an object besides the values of its variables
 	skipScanKeys                // a lookup steps through every record of the site before it takes the one of its key
+	skipDocLate                 // a walk of a Document parse records from a visited position only, as other walks do
+	skipDocCold                 // the sites of a Document parse turn hot as those of other parses do
 )
 
 // runKeySlots are the slots of the variables that key the records of a run site that is not free of the
@@ -50,6 +52,10 @@ type skipRecord struct {
 	from, examined int
 	state          uint8
 	list           bool
+	// unrecordable reports that an iteration of the rest of the walk did what a Document run does not
+	// record (a recovered error, a read of a growth's seed, a key of variables), so that a run that
+	// takes the record is not recorded. It sits in the padding before errBytes.
+	unrecordable bool
 	// errBytes is what skipBytes counts for the error entries that the record made (skipLink), none
 	// for those it shares with the record of the rest of its walk.
 	errBytes uint32
@@ -57,6 +63,10 @@ type skipRecord struct {
 	key, bind []any
 	vals      recVals
 	errs      *recEntry // nil for none, so that a record of no errors stays small
+	// starts holds the start of each iteration of the rest of the walk, the first at the record's
+	// position, in a Document parse (skipWalk.doc), so that a Document run that takes the record has
+	// each iteration's start, end and value; none outside a Document parse.
+	starts valSuffix[int]
 }
 
 // skipKey indexes the records: the position and the hash of the values of the variables of the key

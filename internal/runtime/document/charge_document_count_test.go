@@ -4,6 +4,7 @@ package document_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
@@ -17,7 +18,12 @@ import (
 // memoization of a rule at a position and evaluates the rule again at the next call there, and it
 // memoizes no transient rule, while a Document stores every evaluation and memoizes the transient rules
 // too. Every other grammar counts the same total in both.
-var documentCountsBelowFresh = map[string]bool{"left recursion": true, "deferred memoization": true, "transient rule": true}
+//
+// Past the 16 iterations and the 64 characters at which the sites of an ordinary parse turn hot, a
+// Document keeps the records of its sites from the start, so that a walk of a site at a position where
+// an earlier walk of the same site went, which the ordinary parse did not record, takes the record in a
+// Document. Two scan sites that walk the same text keep their records apart.
+var documentCountsBelowFresh = map[string]bool{"left recursion": true, "deferred memoization": true, "transient rule": true, "long nested run sites": true}
 
 var documentCountCases = []struct{ name, grammar, input string }{
 	{"literal", "rule main = \"abcd\"+", "abcdabcd"},
@@ -30,6 +36,10 @@ var documentCountCases = []struct{ name, grammar, input string }{
 	// body again only where the first call stored no result.
 	{"deferred memoization", "rule main = (r \"x\" / r \"y\") $$\nrule r = e \"!\"\nrule e = e \"a\" / \"a\"", "aaaa!y"},
 	{"transient rule", "rule main = (w \"x\" / w \"y\") $$\nrule w = \"a\"*", "aaaay"},
+	// Past the 16 iterations and the 64 characters at which the sites of an ordinary parse turn hot.
+	{"long run site", "rule main = (item \",\")* $$\nrule item = [a-z] [a-z]", strings.Repeat("ab,", 30)},
+	{"long scan site", "rule main = [a-z]* \"!\" / [a-z]* \"?\"", strings.Repeat("a", 80) + "?"},
+	{"long nested run sites", "rule main = (\"abcde\"* \"!\" / \"abcde\")* \"y\"", strings.Repeat("abcde", 20) + "y"},
 }
 
 // TestChargeDocumentDefaultCount compares the units that the first parse of a Document counts against

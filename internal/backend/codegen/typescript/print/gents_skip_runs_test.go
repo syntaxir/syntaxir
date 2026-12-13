@@ -31,7 +31,7 @@ func TestSkipRunsTSMatchEngine(t *testing.T) {
 // the walk leaves as they are.
 var tsSkipRunMutations = map[string][][2]string{
 	"never record": {{
-		"if (!w.recording && w.slots !== undefined && w.slots.marked(this.pos)) {",
+		"if (!w.recording && (w.doc || (w.slots !== undefined && w.slots.marked(this.pos)))) {",
 		"if (false) {",
 	}},
 	"early store": {{

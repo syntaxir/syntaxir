@@ -25,6 +25,8 @@ const (
 	SkipAnyList      = skipAnyList
 	SkipKeyEnvObject = skipKeyEnvObject
 	SkipScanKeys     = skipScanKeys
+	SkipDocLate      = skipDocLate
+	SkipDocCold      = skipDocCold
 )
 
 // PruneSkipRecords drops the records of the positions before pos, where a stream that committed at pos
@@ -111,6 +113,14 @@ func (p *Parser) position(off int) int { return off }
 
 // runHotSpan is the hot span of the run sites of the parse (Tuning.RunHotSpan).
 func (p *Parser) runHotSpan() int { return p.tune.RunHotSpan() }
+
+// docWalks reports whether the walks of the parse are those of a Document parse, which keep the starts
+// of their iterations and whose sites are hot from the start.
+func (p *Parser) docWalks() bool { return p.Runs != nil }
+
+// seedMark returns the count of the reads of growing seeds so far, which a walk compares across an
+// iteration (skipVisit.unrecordable).
+func (p *Parser) seedMark() int { return p.SeedReads }
 
 // noteHot counts a run site that turned hot.
 func (p *Parser) noteHot() {

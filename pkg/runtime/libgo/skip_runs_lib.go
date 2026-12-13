@@ -108,6 +108,14 @@ func (p *Parser) noteStored(pos int) {
 // runHotSpan is the hot span of the run sites of the parse: RunHotSpan.
 func (p *Parser) runHotSpan() int { return RunHotSpan }
 
+// docWalks reports whether the walks of the parse are those of a Document parse, which keep the starts
+// of their iterations and whose sites are hot from the start.
+func (p *Parser) docWalks() bool { return p.Document != nil }
+
+// seedMark returns the count of the reads of growing seeds so far, which a walk compares across an
+// iteration (skipVisit.unrecordable).
+func (p *Parser) seedMark() int { return p.seedReads }
+
 // noteHot records that a run site turned hot. The library counts nothing.
 func (p *Parser) noteHot() {}
 

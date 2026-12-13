@@ -54,6 +54,12 @@ func (p *Parser) runIndex(site int) int {
 // RunWalked, which does nothing when records are off or the parse inserts missing tokens. A walk of a
 // site that is not hot is an ordinary repetition, whose end the caller passes to RunWalked.
 func (p *Parser) RunHot(site int) bool {
+	if p.docWalks() && !p.skipMut(skipDocCold) {
+		// Every site of a Document parse keeps records from the start of the parse, so that its first
+		// parse costs no more units than a parse of the text alone ("Run Sites" in
+		// spec/runtime/parsing.md).
+		return p.skipOn()
+	}
 	i := p.runIndex(site)
 	return i < len(p.runCold) && p.runCold[i].hot
 }
@@ -94,6 +100,16 @@ type skipVisit struct {
 	key    walkKey
 	vi, e0 int
 	errs   recEntry
+	// si is the number of iteration starts collected before it (skipWalk.starts), and seed0 the reads
+	// of growing seeds before it (seedMark); unrecordable reports what skipRecord.unrecordable does
+	// for the iteration.
+	si, seed0    int
+	unrecordable bool
+	// seg reports a segment of iterations that a Document run reused instead of evaluating them
+	// (SkipSegmentBegin): the walk goes on after them, and the rest of the walk from its position
+	// is recorded nowhere, as the walk did not visit it. end is where its last iteration ended.
+	seg bool
+	end int
 }
 
 // skipWalk is a walk in progress. Walks nest: the element of a run site can call rules that walk
@@ -129,6 +145,10 @@ type skipWalk struct {
 	// makes (the walk's vals).
 	build bool
 	vals  skipVals
+	// doc reports that the walk is in a Document parse (docWalks), and starts are then the starts of
+	// the iterations of its recording visits and segments, which its records hold.
+	doc    bool
+	starts walkVals[int]
 }
 
 // walkKeyUnits returns the units of a walk's key with the values vals: one for each variable, and one
@@ -159,6 +179,8 @@ func (p *Parser) skipBegin(site int, build, keyEnv bool) {
 	w := p.walk()
 	w.build = build
 	w.valBegin()
+	w.doc = p.docWalks()
+	w.starts.vals, w.starts.placed = w.starts.vals[:0], false
 	w.on = p.skipOn()
 	if !w.on {
 		return
@@ -222,11 +244,13 @@ func (p *Parser) skipMarkPrev() {
 }
 
 // skipRecording reports whether the walk records from the current position on, which it starts to at
-// the first position that is not fresh.
+// the first position that is not fresh, or at once in a Document parse.
 func (p *Parser) skipRecording() bool {
 	w := p.walk()
 	p.recordFloor(p.Pos)
-	if !w.recording && w.slots.marked(p.Pos) && !p.skipMut(skipNeverRecord) {
+	// A walk of a Document parse records from its first iteration (spec/runtime/parsing.md, Run Sites);
+	// any other walk from its first position that is not fresh.
+	if !w.recording && (p.docWalks() && !p.skipMut(skipDocLate) || w.slots.marked(p.Pos)) && !p.skipMut(skipNeverRecord) {
 		p.skipMarkPrev()
 		w.recording = true
 	}
@@ -285,12 +309,70 @@ func (p *Parser) SkipVisit() {
 		return
 	}
 	p.skipClose()
-	w.visits = append(w.visits, skipVisit{pos: p.Pos, key: p.walkKey(), vi: w.valCount(), e0: len(p.Recovered)})
+	w.visits = append(w.visits, skipVisit{pos: p.Pos, key: p.walkKey(), vi: w.valCount(), e0: len(p.Recovered), si: len(w.starts.vals), seed0: p.seedMark()})
 	w.open = true
 	w.savedFrom, w.savedExamined = p.examinedRange()
 	p.isolateRange(p.Pos)
 	w.mk = p.Isolate(p.Pos)
 }
+
+// SkipSegmentBegin begins a segment of iterations of the walk that a Document run reuses instead of
+// evaluating them, at the current position, where the first of them starts. It ends the iteration
+// before, as a visit does, and reports whether the walk records, so that the caller hands it the values
+// of the segment (SkipValue) besides their starts (SkipSegmentElem). The walk goes on after the
+// segment, and records the rest of it from each position it visited recording with the segment's
+// iterations (see "Run Sites" in spec/runtime/parsing.md).
+func (p *Parser) SkipSegmentBegin() bool {
+	w := p.walk()
+	if !w.on {
+		return false
+	}
+	if !p.skipRecording() {
+		p.skipMarkPrev()
+		return false
+	}
+	p.skipClose()
+	w.visits = append(w.visits, skipVisit{pos: p.Pos, vi: w.valCount(), e0: len(p.Recovered), si: len(w.starts.vals), seg: true})
+	return true
+}
+
+// SkipSegmentElem adds the iteration of the segment that starts at start: its position is marked
+// visited, as a walk that evaluated the iteration would have marked it, and a recording walk keeps the
+// start. Marking and keeping count no unit.
+func (p *Parser) SkipSegmentElem(start int) {
+	w := p.walk()
+	if !w.on {
+		return
+	}
+	if s := p.skipTable(); !s.marked(start) {
+		p.putSkip(s, start, walkKey{}, skipRecord{state: skipVisited})
+	}
+	if w.recording && w.doc {
+		w.starts.vals = append(w.starts.vals, start)
+	}
+}
+
+// SkipSegmentEnd ends the segment, whose last iteration ended at end, with the farthest failure far
+// and its expectations exp and the input range [from, examined) that its iterations examined.
+func (p *Parser) SkipSegmentEnd(end, far int, exp []ExpID, from, examined int) {
+	w := p.walk()
+	if !w.on || !w.recording {
+		return
+	}
+	v := &w.visits[len(w.visits)-1]
+	v.far, v.exp, v.from, v.examined, v.end = far, exp, from, examined, end
+}
+
+// SkipStart adds the start of the iteration that matched to a recording walk of a Document parse,
+// which a Document run evaluated (skipRecord.starts).
+func (p *Parser) SkipStart(start int) {
+	if w := p.walk(); w.on && w.recording && w.doc {
+		w.starts.vals = append(w.starts.vals, start)
+	}
+}
+
+// SkipHitRecord returns the record that the walk took at its last SkipHit.
+func (p *Parser) SkipHitRecord() *skipRecord { return &p.walk().hit }
 
 // skipClose ends the running iteration, if any: it keeps its expectations and examined range and
 // records them as usual.
@@ -306,6 +388,7 @@ func (p *Parser) skipClose() {
 	p.MergeExpected(far, inner)
 	v.from, v.examined = p.examinedRange()
 	v.errs = p.RecSince(v.e0)
+	v.unrecordable = w.key != nil || p.seedMark() != v.seed0 || !v.errs.None()
 	p.widenRange(w.savedFrom, w.savedExamined)
 	if p.skipMut(skipEarlyStore) {
 		p.putSkip(p.skipTable(), v.pos, v.key, skipRecord{end: p.Pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, bind: p.walkBind()})
@@ -340,20 +423,31 @@ func (p *Parser) skipEnd() {
 	if w.build && (len(vs) > 0 || w.hitOK) {
 		w.valPlace(p, w.hitOK)
 	}
+	if w.doc && (len(vs) > 0 || w.hitOK) {
+		w.starts.buf, w.starts.lo = placeStarts(p, w.starts.vals, w.hit.starts, w.hitOK)
+		w.starts.placed = true
+	}
 	switch {
 	case w.hitOK:
 		next = w.hit
 	case len(vs) > 0:
-		// The last iteration failed or matched nothing: the walk ended at its start.
+		// The last iteration failed or matched nothing: the walk ended at its start. A segment that
+		// a Document run reused last ends the walk where its last iteration ended.
 		v := vs[len(vs)-1]
 		vs = vs[:len(vs)-1]
-		next = skipRecord{end: v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, list: w.build, bind: endBind}
+		end := v.pos
+		if v.seg {
+			end = v.end
+		}
+		next = skipRecord{end: end, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, list: w.build, bind: endBind, unrecordable: v.unrecordable}
 		p.skipLink(w, &next, v, nil)
-		p.skipPut(v.pos, v.key, next)
+		if !v.seg {
+			p.skipPut(v.pos, v.key, next)
+		}
 	}
 	for i := len(vs) - 1; i >= 0; i-- {
 		v := vs[i]
-		r := skipRecord{end: next.end, far: next.far, exp: next.exp, from: min(v.from, next.from), examined: max(v.examined, next.examined), state: skipRecorded, list: w.build, bind: endBind}
+		r := skipRecord{end: next.end, far: next.far, exp: next.exp, from: min(v.from, next.from), examined: max(v.examined, next.examined), state: skipRecorded, list: w.build, bind: endBind, unrecordable: v.unrecordable || next.unrecordable}
 		switch {
 		case v.far > next.far:
 			r.far, r.exp = v.far, v.exp
@@ -361,7 +455,9 @@ func (p *Parser) skipEnd() {
 			r.exp = mergeExp(v.exp, next.exp)
 		}
 		p.skipLink(w, &r, v, next.errs)
-		p.skipPut(v.pos, v.key, r)
+		if !v.seg {
+			p.skipPut(v.pos, v.key, r)
+		}
 		next = r
 	}
 	w.visits = vs[:0]
@@ -371,6 +467,9 @@ func (p *Parser) skipEnd() {
 // the iteration on, and the errors of the iteration before those of the rest, rest.
 func (p *Parser) skipLink(w *skipWalk, r *skipRecord, v skipVisit, rest *recEntry) {
 	w.valLink(r, v.vi)
+	if i := w.starts.lo + v.si; w.starts.placed && i < len(w.starts.buf.a) {
+		r.starts = valSuffix[int]{w.starts.buf, i}
+	}
 	switch {
 	case v.errs.None():
 		r.errs = rest
@@ -454,7 +553,7 @@ func (p *Parser) recountSkipBytes() {
 	var n uint64
 	bufs := make(map[any]struct{})
 	count := func(r *skipRecord) {
-		n += uint64(r.errBytes) + r.valBytes(bufs)
+		n += uint64(r.errBytes) + r.valBytes(bufs) + r.starts.bufBytes(bufs)
 	}
 	for _, s := range p.skipTables {
 		if s == nil {

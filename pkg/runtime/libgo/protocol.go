@@ -37,6 +37,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // whose list shares the spans with the record of the run (record 081); ResumeStart takes whether the
 // repetition builds a list. valueimpl gained the persistent element sequences of the records (Parts)
 // and ChunkedBuilder.
+// It also keeps the records of run sites in a Document parse: generated code of a resumed repetition
+// of a run site begins the walk of the site at the first element it evaluates and calls ResumeHit,
+// which takes the rest of the run from a record that the walk reaches, in place of SkipHit; the values
+// of the elements it evaluates go to both the walk (SkipValue) and the run.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser

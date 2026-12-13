@@ -1174,8 +1174,10 @@ neither does a parse whose walks all end at their first iteration, as when the
 base fails at the end of a list and the skip fails at once. The
 slots of a parse last for that parse: an [incremental document](documents.md)
 starts each parse without them, and its results examine what the walks behind
-them examined. A [stream](streaming.md) drops the slots of the positions
-before the input it commits, and a parse from a [reader](#reader-input) those
+them examined. In a parse of a document every walk records from its first
+iteration, as a walk of a [run site](#run-sites) does there. A
+[stream](streaming.md) drops the slots of the positions before the input it
+commits, and a parse from a [reader](#reader-input) those
 before the input it drops: a walk drops its marks and records there instead of
 storing them. Dropping them changes neither the result nor the units, since no
 walk looks one up there: a walk looks up the slot of the position it has
@@ -1310,7 +1312,9 @@ walk then costs its length, of which the part below the furthest position is
 shorter than the constant, so the walks of the site cost in total at most the
 input length plus the constant for each walk, however the walks alternate
 between positions. A site whose walks never go back, as a list that a parse
-reads once, keeps nothing.
+reads once, keeps nothing. A parse of an [incremental document](documents.md)
+is the exception: there every site keeps records from the start of the parse
+(below).
 Under [compute limits](#cancellation-and-compute-limits), testing whether a
 site keeps records and noting the end of a walk at a site that does not yet
 keep them are free, as marking a slot is.
@@ -1330,16 +1334,43 @@ sites of their own, and the walks in progress are a stack. Records never
 change the result of a parse, and they last for one parse, as those of skip
 runs do. The [Run Sites](../proofs/run-sites.md) proof shows that a reused
 record gives what the rest of the walk would, and bounds the evaluations of a
-site's element. In a parse of an [incremental document](documents.md) outside a
-lookahead, a run site that the document can resume is resumed as before.
+site's element.
+
+In a parse of an [incremental document](documents.md), every run site is hot
+from the start of the parse, in each lookahead state, and every walk records
+from its first iteration, as if each position that it visits had been visited
+before: it records every position that it visits and looks up the slot of each
+after the minimum. So the walks that a call answered from an earlier parse would
+have made never decide when a site keeps records or where a walk starts to
+record, and the element of a site is evaluated at a position at most once by
+walks without values before a walk with values records it, and once by walks
+with values, besides the iterations up to the minimum and the last iteration of
+each walk. Outside
+a lookahead and a `skip`, a repetition that the document resumes
+([Reuse Model](documents.md#reuse-model)) takes its iterations from the run
+record of the document wherever the document reuses them, and that takes
+precedence: at a position where the document reuses the next recorded
+iteration, the repetition reuses it and looks up no slot there. Each iteration that it
+evaluates instead is an iteration of a walk of the site, which begins at the
+first position where the repetition evaluates an iteration and marks, records
+and looks up slots as the walk of a hot site does. Iterations that the document
+reuses within such a walk are a segment of it, which marks their starts as
+visited, stores no record at them, and gives the rest of the walk from its
+first iteration what the reused iterations give: their ends and values, and
+over them together their farthest failure, expected items and examined range.
+The walk goes on after the segment, and a recording walk records its visits
+with the whole rest of the walk, the segment included. A repetition that the document does
+not resume is a walk of the site from its start. The iterations that a walk
+takes from a record reach the run record of the document as
+[Reuse Model](documents.md#reuse-model) states.
 
 Parsers generated as Go or TypeScript source keep the records of run sites as
 this section describes, with the same threshold for turning a site hot, the
 same keys and the same compute units for looking up and storing records,
-taking a record over and moving and copying the elements of lists. A generated
-[Document](documents.md) resumes no run: each walk of a run site in its parse
-walks as in a parse of the text alone, with the input it examines tracked as
-for a memoized call. A generated stream drops the records of the positions
+taking a record over and moving and copying the elements of lists, and their
+[Documents](documents.md) keep the records of run sites and resume runs as the
+paragraph above states, so a Document parse counts the same units on every
+backend. A generated stream drops the records of the positions
 before the input it commits, and a generated parse from a reader those before
 the input it drops, as for skip-run sites.
 
@@ -1420,9 +1451,16 @@ The elements of a record are shared with the lists of the walks that take them.
 They are final, as those of run sites are. A walk whose number of characters
 falls short of the repetition's minimum fails as it would without records.
 
-A scan site that a [document](documents.md) resumes is resumed as before: a
-repetition that is resumed neither looks up nor makes records. That affects only
-cost and reuse, since every record is exact (see the proof). The records of scan
+In a parse of an [incremental document](documents.md), every scan site is hot
+from the start of the parse, in each lookahead state, and a repetition that the
+document resumes takes its iterations from the run record of the document
+wherever the document reuses them, as for a [run site](#run-sites): the
+iterations that it evaluates instead are a walk of the scan site that begins at
+the first of them, which looks for the record of its start once it has matched
+`T` characters, and in which the iterations that the document reuses are a
+segment that gives the matched characters, the elements and the examined range
+that they give, the walk going on after it. That affects only cost and reuse, since every record
+is exact (see the proof). The records of scan
 sites last for one parse. A parse with missing-token insertion keeps no records
 of scan sites.
 

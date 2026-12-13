@@ -1468,30 +1468,38 @@ func (rr *resumeRun) finish(l *lowerer) {
 // records once the site is hot (flow.runHot); nil for any other repetition, whose methods then emit
 // what a plain repetition does. A walk tests hot once, when it begins: a hot walk is a walk of the
 // site (flow.runBegin), and a walk of a site that is not hot is an ordinary repetition that tells
-// the site where it walked (flow.runWalked). The engine's backends walk the same way.
+// the site where it walked (flow.runWalked). Every site of a Document parse is hot. A repetition that
+// resumes its run (rr) begins its walk of the site at the first element that it evaluates, and hot
+// then tells that the walk is in progress: the spans that its run reuses after that are segments of
+// the walk, a record that it reaches gives the rest of the run (flow.resumeHit), and the values of the
+// elements it evaluates go to both the walk and the run. The engine's backends walk the same way.
 type runSite struct {
 	n          *core.Repeat
 	hot, start string
 	rr         *resumeRun
+	build      bool
 }
 
 // runBegin begins the lowering of the repetition n, whose walk begins at the position, held in
 // start if not empty (the variable of a walk that builds a value). It returns nil if n is no run
-// site. A walk that resumes its run (rr) is no walk of the site: it is not hot and tells the site
-// nothing.
+// site.
 func (l *lowerer) runBegin(n *core.Repeat, build bool, start string, rr *resumeRun) *runSite {
 	if n.Run == 0 || n.Project != "" {
 		return nil
 	}
-	r := &runSite{n: n, hot: l.decl("x", prim.TypeBool), start: start, rr: rr}
+	r := &runSite{n: n, hot: l.decl("x", prim.TypeBool), start: start, rr: rr, build: build}
 	if start == "" {
 		r.start = l.decl("x", prim.TypeInt)
 		l.set(r.start, pos())
 	}
 	l.set(r.hot, rr.off(call(flow.OpRunHot, prim.Site(n.Run))))
-	walk := prim.RunWalk{Site: n.Run, Build: build, KeyEnv: !n.RunEnvFree}
-	l.emit(&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpRunBegin, walk)}}})
+	l.emit(&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpRunBegin, r.walk())}}})
 	return r
+}
+
+// walk returns the immediate of flow.runBegin for the walks of the site.
+func (r *runSite) walk() prim.RunWalk {
+	return prim.RunWalk{Site: r.n.Run, Build: r.build, KeyEnv: !r.n.RunEnvFree}
 }
 
 // visit emits the beginning of an iteration of a hot walk, after the charge of the iteration: from
@@ -1505,16 +1513,32 @@ func (r *runSite) visit(l *lowerer, count string, lp *code.Loop) {
 	if r.n.Min > 0 {
 		hit = []code.Stmt{&code.If{Cond: code.Bin(">=", use(count), num(r.n.Min)), Then: &code.Block{Stmts: hit}}}
 	}
+	if r.rr != nil {
+		// A repetition that resumes its run begins its walk at the first element it evaluates, and the
+		// run takes the rest from a record that the walk reaches (flow.resumeHit tests the minimum).
+		begin := &code.If{Cond: code.Not(use(r.hot)), Then: &code.Block{Stmts: []code.Stmt{
+			code.Assign(r.hot, call(flow.OpRunHot, prim.Site(r.n.Run))),
+			&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpRunBegin, r.walk())}}},
+		}}}
+		resumed := []code.Stmt{begin, &code.If{Cond: code.And(use(r.hot), call(flow.OpResumeHit, nil, use(r.rr.r))), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}}}
+		l.emit(&code.If{Cond: use(r.rr.on), Then: &code.Block{Stmts: resumed}, Else: &code.Block{Stmts: []code.Stmt{&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: hit}}}}})
+		hit = nil
+	}
 	visit := append(hit, l.charDemand()...)
 	l.emit(&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: append(visit, do(flow.OpSkipVisit, nil))}})
 }
 
-// push returns the statement that adds the value v of an iteration: plain, the statement keep.
+// push returns the statement that adds the value v of an iteration: plain, the statement keep; a hot
+// walk that resumes its run does both.
 func (r *runSite) push(keep code.Stmt, v code.Expr) code.Stmt {
 	if r == nil {
 		return keep
 	}
-	return &code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpSkipValue, nil, v)}}, Else: &code.Block{Stmts: []code.Stmt{keep}}}
+	hot := []code.Stmt{do(flow.OpSkipValue, nil, v)}
+	if r.rr != nil {
+		hot = append(hot, &code.If{Cond: use(r.rr.on), Then: &code.Block{Stmts: []code.Stmt{keep}}})
+	}
+	return &code.If{Cond: use(r.hot), Then: &code.Block{Stmts: hot}, Else: &code.Block{Stmts: []code.Stmt{keep}}}
 }
 
 // drop returns the statements that end a walk that fails: plain, the statement plain (none if nil).
@@ -1526,7 +1550,12 @@ func (r *runSite) drop(plain code.Stmt) []code.Stmt {
 	if r == nil {
 		return els
 	}
-	b := &code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpSkipEnd, nil)}}}
+	hot := []code.Stmt{do(flow.OpSkipEnd, nil)}
+	if r.rr != nil && els != nil {
+		// A walk that resumes its run drops the values it pushed for the run, too.
+		hot = append(hot, &code.If{Cond: use(r.rr.on), Then: &code.Block{Stmts: els}})
+	}
+	b := &code.If{Cond: use(r.hot), Then: &code.Block{Stmts: hot}}
 	if els != nil {
 		b.Else = &code.Block{Stmts: els}
 	}
@@ -1546,10 +1575,21 @@ func (r *runSite) end(l *lowerer, list func(hot bool)) {
 	b := &code.If{Cond: use(r.hot), Then: &code.Block{}, Else: &code.Block{}}
 	l.emit(b)
 	l.stack = append(l.stack, &b.Then.Stmts)
-	if list != nil {
-		list(true)
-	} else {
+	switch {
+	case list == nil:
 		l.emit(do(flow.OpSkipEnd, nil))
+	case r.rr != nil:
+		// A walk that resumes its run ends, and the run makes the list.
+		rb := &code.If{Cond: use(r.rr.on), Then: &code.Block{}, Else: &code.Block{}}
+		l.emit(rb)
+		l.stack = append(l.stack, &rb.Then.Stmts)
+		l.emit(do(flow.OpSkipEnd, nil))
+		list(false)
+		l.stack[len(l.stack)-1] = &rb.Else.Stmts
+		list(true)
+		l.stack = l.stack[:len(l.stack)-1]
+	default:
+		list(true)
 	}
 	l.stack[len(l.stack)-1] = &b.Else.Stmts
 	for _, st := range r.rr.unless(do(flow.OpRunWalked, prim.Site(r.n.Run), use(r.start))) {
@@ -1564,8 +1604,9 @@ func (r *runSite) end(l *lowerer, list func(hot bool)) {
 // scanSiteRepeat lowers the scan site n, a repetition of one character without a maximum or a scope of
 // its own, in a local or a framed function. A walk that matches ScanHotSpan characters takes the
 // rest from the record of its start or goes on (ScanReach), and records itself when it ends
-// (ScanEnd; ScanKids for a walk that builds a value, whose records are those of the next site). A
-// walk that resumes its run (resumeRun) is no walk of the site.
+// (ScanEnd; ScanKids for a walk that builds a value, whose records are those of the next site). In a
+// repetition that resumes its run (resumeRun), the elements that the run evaluates are a walk of the
+// site from the first of them on (flow.resumeScan), which flow.resumeFinish records.
 func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail string) code.Expr {
 	if n.Max >= 0 || n.Scope != nil || n.Project != "" {
 		panic("flow: a scan site has no maximum, no scope of its own and no projection")
@@ -1584,6 +1625,13 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	threshold := l.scanThreshold(n, site)
 	rr := l.resumeBegin(n, build)
 	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, build, lp) })
+	if rr != nil {
+		// The elements that the run evaluates are a walk of the site, which may take the elements of a
+		// record (flow.resumeScan).
+		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{
+			code.Assign(count, code.Bin("+", use(count), call(flow.OpResumeScan, prim.Site(site), use(rr.r)))),
+		}}})
+	}
 	m := l.mark(s, n.Body, true)
 	rr.begin(l)
 	f := l.label()

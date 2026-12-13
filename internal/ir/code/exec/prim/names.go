@@ -72,6 +72,8 @@ const (
 	OpResumeNext        = "runtime.resumeNext"
 	OpResumeTake        = "runtime.resumeTake"
 	OpResumeList        = "runtime.resumeList"
+	OpResumeHit         = "runtime.resumeHit"
+	OpResumeScan        = "runtime.resumeScan"
 	OpResumeBegin       = "runtime.resumeBegin"
 	OpResumeEnd         = "runtime.resumeEnd"
 	OpResumeFinish      = "runtime.resumeFinish"
@@ -194,6 +196,8 @@ var imms = map[string]reflect.Type{
 	OpResumeNext:        nil,
 	OpResumeTake:        nil,
 	OpResumeList:        nil,
+	OpResumeHit:         nil,
+	OpResumeScan:        reflect.TypeFor[Site](),
 	OpResumeBegin:       nil,
 	OpResumeEnd:         nil,
 	OpResumeFinish:      nil,

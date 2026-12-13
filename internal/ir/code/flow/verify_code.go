@@ -210,7 +210,7 @@ func (v *flowVerifier) call(c *code.Call) {
 		if w, _ := c.Imm.(prim.RunWalk); w.Site <= 0 {
 			v.fail("%s site %d", c.Callee, w.Site)
 		}
-	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeNext, OpResumeTake, OpResumeList, OpResumeBegin, OpResumeEnd, OpResumeFinish:
+	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeNext, OpResumeTake, OpResumeList, OpResumeHit, OpResumeScan, OpResumeBegin, OpResumeEnd, OpResumeFinish:
 		if !a.Document {
 			v.fail("%s outside a function lowered for Documents", c.Callee)
 		}

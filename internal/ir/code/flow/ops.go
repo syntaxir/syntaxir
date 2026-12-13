@@ -164,6 +164,8 @@ const (
 	OpResumeNext        = "flow.resumeNext"
 	OpResumeTake        = "flow.resumeTake"
 	OpResumeList        = "flow.resumeList"
+	OpResumeHit         = "flow.resumeHit"
+	OpResumeScan        = "flow.resumeScan"
 	OpResumeBegin       = "flow.resumeBegin"
 	OpResumeEnd         = "flow.resumeEnd"
 	OpResumeFinish      = "flow.resumeFinish"
@@ -514,6 +516,26 @@ the edit, and the values that the walk pushed for the elements it evaluated, in 
 the pushed values off the stack. A run that its record keeps, or that took elements, may share the list with the
 record; the memory count is that of the flat list.`,
 		Requires: "the run r was started for a repetition that builds a list (Resume.Build), with no other value pushed above the stack height at its start; flow.resumeFinish of r, if the run matched its minimum."})
+	op(&code.Op{Name: OpResumeHit, Params: []code.Param{P("r", run)}, Results: []code.Type{b}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true,
+		Cost: code.Cost{Const: 2, Terms: []code.CostTerm{{Coef: 3, Quantity: QMerge}, {Coef: 1, Quantity: QKey}}},
+		Contract: `In the walk of the run r, a walk of its run site, reports whether the walk has a record of the position,
+as flow.skipHit does, and takes the rest of the walk from it; the run then takes each iteration of the record as
+an element, with its start, end and value and the examined input, farthest failure and expectations of the rest
+of the walk, pushes the values of a run that builds a list, and ends. A run that takes a record that a Document
+run does not record (a recovered error, a read of a growth's seed, a key of variables) is not recorded. It
+charges the units of flow.skipHit and nothing for the elements it takes.`,
+		Requires: "the run r was started for a repetition with a run site (Resume.Walk) whose walk is the innermost one in progress; flow.resumeMore of r holds."})
+	withImm(op(&code.Op{Name: OpResumeScan, Params: []code.Param{P("r", run)}, Results: []code.Type{i}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true,
+		Cost: code.Cost{Const: 2},
+		Contract: `Makes the element that the run r of a repetition that is the scan site evaluates next an iteration of
+the walk of the site: the walk begins at the first such element, and the elements and the spans of elements
+that the run takes after it are iterations of the walk. Once the walk has matched ScanHotSpan characters, at a
+hot site with a record of its start it moves the position to the recorded end, and the run takes each
+character that the walk had not matched as an element, with the value of the record for a run that builds a
+list; the element that the run then evaluates fails there. It returns the number of elements that it took.
+flow.resumeFinish records a walk that looked for a record and found none. The lookup and the elements that the run takes charge nothing
+(spec/runtime/parsing.md#scan-sites).`,
+		Requires: "the run r was started for a repetition that is the scan site; flow.resumeMore of r holds."}), "the site (Site)", immOf[prim.Site]())
 	op(&code.Op{Name: OpResumeBegin, Params: []code.Param{P("r", run)}, Reads: pos, Writes: []string{State},
 		Contract: `Starts evaluating an element of the run r, after the step of its iteration: its examined input and its
 expectations are recorded apart from those of the enclosing call (runBegin).`})

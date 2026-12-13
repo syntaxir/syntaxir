@@ -55,6 +55,17 @@ type walkVals[T any] struct {
 // copying the tail charges a unit for each element: the cost of the grammar does not bound these
 // suffix copies (spec/runtime/parsing.md#run-sites).
 func placeVals[T any](p *Parser, vals []T, tail valSuffix[T], hit bool) (*valBuf[T], int) {
+	return placeSuffix(p, vals, tail, hit, true)
+}
+
+// placeStarts is placeVals for the starts of the iterations of a walk in a Document parse
+// (skipRecord.starts): they are no values of the grammar, so copying the tail charges no unit.
+func placeStarts(p *Parser, starts []int, tail valSuffix[int], hit bool) (*valBuf[int], int) {
+	return placeSuffix(p, starts, tail, hit, false)
+}
+
+// placeSuffix is placeVals, which charges the copy of the tail if charge.
+func placeSuffix[T any](p *Parser, vals []T, tail valSuffix[T], hit, charge bool) (*valBuf[T], int) {
 	place := func(dst []T) { copy(dst, vals) }
 	if !hit {
 		tail = valSuffix[T]{}
@@ -80,9 +91,12 @@ func placeVals[T any](p *Parser, vals []T, tail valSuffix[T], hit bool) (*valBuf
 	a := make([]T, slack+n+tl)
 	p.skipBytes += uint64(len(a)) * ptrBytes
 	place(a[slack:])
-	if tl > 0 {
+	switch {
+	case tl > 0 && charge:
 		p.suffixCopied(tl)
 		copySpend(p, a[slack+n:], tail.buf.a[tail.i:])
+	case tl > 0:
+		copy(a[slack+n:], tail.buf.a[tail.i:])
 	}
 	return &valBuf[T]{a: a, lo: slack}, slack
 }

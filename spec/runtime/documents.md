@@ -280,7 +280,11 @@ normative, and the same on every backend:
 - that a store never narrows the calls that the entry it finds answers;
 - the run records: which runs a parse records, with at least 16 iterations,
   and which recorded iterations a repetition resumes, at most once for each
-  record in a parse ([Reuse Model](#reuse-model)).
+  record in a parse ([Reuse Model](#reuse-model));
+- the records of run sites and scan sites, which a Document parse keeps from
+  the start of the parse, every site hot before its first walk, and which a
+  repetition uses where it reuses no recorded iteration
+  ([Reuse Model](#reuse-model)).
 
 These decisions are the whole of the reuse policy. They depend on the text, the
 edits and the parses since the Document was created, never on the backend,
@@ -427,7 +431,26 @@ at least 16 iterations.
   recorded iteration from j on examined only slots at or after b, it reuses
   those iterations shifted by δ, which requires δ = 0 or
   position-free iterations. After the reused iterations it goes on as a
-  repetition does.
+  repetition does. A recorded iteration takes precedence over the records of
+  the repetition's site: an iteration that the repetition evaluates instead is
+  an iteration of a walk of the site, as
+  [Run Sites](parsing.md#run-sites) and [Scan Sites](parsing.md#scan-sites)
+  state.
+- *Records of sites.* A Document parse keeps the records of run sites and scan
+  sites from the start of the parse, every site hot before its first walk and
+  every walk of a run site or a skip run recording from its first iteration
+  ([Run Sites](parsing.md#run-sites)). A walk that takes the record of a site
+  gives its run the iterations of the rest of the walk that the record holds:
+  their starts, ends and values, as the walk that made the record matched them,
+  and for each of them the examined range, the farthest failure and the
+  expected items of the whole rest of the walk from its start, which contain
+  those of the iteration. A run that took iterations from a record is recorded
+  only if the iterations that the record holds could have been recorded, under
+  the conditions of *Recording*, and its iterations count toward the 16 that a
+  record needs, the taken ones included. A later parse thus reuses an iteration
+  that came from a record of a site only together with every iteration after
+  it: before an edit only where the whole rest of the run examined only slots
+  before the edit, and after it where the rest examined only slots after it.
 
 ### Work of a Document Parse
 
@@ -621,9 +644,9 @@ Then, for a constant c:
    This is argued and checked by the tests on random edits, not proved: which
    calls a parse evaluates also depends on the state of that parse, the memo
    entries that it stores, the evaluations of a key that it keeps and the
-   records of its run sites with the walks that make a site keep them
-   ([Run Sites](parsing.md#run-sites)), and that state differs between P and
-   the parse from scratch.
+   records of its run sites and scan sites, which it keeps from the start of
+   the parse ([Run Sites](parsing.md#run-sites)), and that state differs
+   between P and the parse from scratch.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost

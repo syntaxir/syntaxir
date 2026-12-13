@@ -105,6 +105,29 @@ const flowConformDocument = `err = func() error {
 	return err
 }()`
 
+// flowConformDocumentFrom parses as a Document the text in with a character added in its middle, then
+// in after an edit that removes it, which is the parse recorded. The parse evaluates the elements at the
+// edit, where the earlier parse evaluated none at the same text.
+const flowConformDocumentFrom = `err = func() error {
+	at := len(in) / 2
+	for at > 0 && in[at-1] != ';' {
+		at--
+	}
+	d, err := NewDocument(in[:at]+"x"+in[at:], sxirruntime.WithExpectations())
+	if err != nil {
+		return err
+	}
+	if _, err := d.Parse(); err != nil {
+		return err
+	}
+	if err := d.Edit(at, at+1, ""); err != nil {
+		return err
+	}
+	rt.ConfReset()
+	_, err = d.Parse()
+	return err
+}()`
+
 const flowConformLong = "abcdefghijklmnopqrstuvwxyzabcdefghij"
 
 var flowConformCases = []flowConformCase{
@@ -311,6 +334,18 @@ rule main = (item ";")* $$
 rule item = [a-z]+ ("=" [0-9]+)?
 `, opts: common.GenOptions{Document: true}, inputs: []string{strings.Repeat("ab;", 40), strings.Repeat("ab=1;cd;", 20), "ab;"},
 		entries: []string{flowConformDocument}},
+	// A Document whose runs walk their sites from the start: the inner repetition of L is a run site
+	// whose runs look for the records of the walks of the site (flow.resumeHit), and the class
+	// repetitions of S are scan sites whose runs look for the records of their starts
+	// (flow.resumeScan). In the recorded parse, L is evaluated at the start of the second list of the
+	// first text and S at the start of the second text; the last alternative of main parses the texts
+	// with the added character.
+	{name: "documentsites", src: `@start
+rule main = (L ";" / S ";" / [a-z]+ ";")* $$
+rule L = ("abcde"* "!" / "abcde")+
+rule S = [a-z]* "!" / [a-z]* "?"
+`, opts: common.GenOptions{Document: true}, inputs: []string{strings.Repeat(strings.Repeat("abcde", 20)+";", 2) + strings.Repeat("a", 80) + "?;", strings.Repeat("a", 40) + "?;"},
+		entries: []string{flowConformDocumentFrom}},
 	// The same Document parsed for typed values, whose run hands out the values of the elements it
 	// reuses one at a time (flow.resumeNext).
 	{name: "typeddocument", src: `@start
