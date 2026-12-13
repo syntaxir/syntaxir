@@ -372,7 +372,7 @@ sites, in every kind of parse they run, and the generated parsers:
   that takes a record there shares the recorded suffix of values in persistent
   chunks instead of copying it ([Run Sites](../runtime/parsing.md#run-sites)),
   so the copies of [Values](#values) and of Lemma 7 cost nothing in a Document
-  parse: a take does constant work beyond the walk's own elements.
+  parse: a take does work logarithmic in the length of the list.
 
 - **Generated parsers.** Parsers generated as Go or TypeScript source keep
   the records of run sites as the engine does, with the same threshold, keys
