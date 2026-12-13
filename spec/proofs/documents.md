@@ -181,6 +181,27 @@ where the next starts.
      bound, counting the iterations of all parts, or evaluates the next
      iteration, as $\mathcal{R}$ does at that position.
 
+A run of the record may hold iterations that its walk took from the record
+of a run site or a scan site, or that the document reused within its walk
+([Records of sites](../runtime/documents.md#reuse-model)). Their starts, ends
+and values are those of evaluations of the element: by
+[Lemma 1 of the Run Sites proof](run-sites.md#lemma-1-exactness), and of the
+Skip Runs proof for scan sites, a taken record gives what the rest of the walk
+gives, iteration by iteration, and by this lemma applied to the earlier run, a
+reused segment gives what evaluating it gives. For each of them the record
+holds the farthest failure, the expected items and the range of the whole rest
+of its run from its start, which contain those of the iteration, as a hull and
+under $\cdot$. Such an iteration is reused only together with every recorded
+iteration after it, since the range of each later one is contained in its
+range: in part 1 only when the range of the whole rest ends at or before $a$,
+and in part 3 only when it lies at or after $b$. The farthest failure and the
+expected items of the rest are then exactly what the reused iterations from it
+on record in $\mathcal{R}$, and $\cdot$ is idempotent on a record and one
+that it contains, so reusing them records into the enclosing evaluation what
+the iterations record, and a range that contains theirs. The rest includes the
+failure of the iteration that ended the walk, which part 4 evaluates again and
+which records the same failure there.
+
 In each case the run visits the iterations that $\mathcal{R}$ visits, in the
 same order and with the same outcomes. An iteration that fails is not
 recorded, so the iteration that ends the repetition in $\mathcal{R}$ is
@@ -652,15 +673,22 @@ that needs it.
   its evaluation counts. But how often $P$ evaluates a call also depends on
   state that $P$ builds during the parse and that differs from that of the
   parse from scratch: the entries that it stores, the records of run sites and
-  scan sites, which a site keeps only once its walks in the same parse have
-  turned it hot ([Run Sites](../runtime/parsing.md#run-sites)), and the results
-  kept in contexts of growths, which a Document compares together with their
-  examined ranges ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
-  A walk inside a call that a kept entry answers in $P$ does not count toward
-  turning its site hot, so a later walk of that site may be evaluated in $P$
-  where the parse from scratch takes a record, though the walk that $P$ skipped
-  counted at least as much in the parse from scratch where the two walks start
-  at one position. No example is known in which $U$ exceeds $U_0$. A proof needs
+  scan sites, and the results kept in contexts of growths, which a Document
+  compares together with their examined ranges
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Every
+  site of $P$ is hot from the start of the parse and a resumed repetition walks
+  its site where it evaluates iterations
+  ([Run Sites](../runtime/parsing.md#run-sites)), so the state of each slot of
+  a site in $P$ is never behind the state that the parse from scratch has
+  reached: a walk that a kept entry or a resumed run spares $P$ cannot leave a
+  later walk unrecorded. Without that rule $U$ exceeds $U_0$. With the grammar
+  `main = L "y"`, `L = ("abcde"* "!" / "abcde")*` and the text of $k$ copies of
+  `abcde` followed by `y`, each iteration of `L` first walks `"abcde"*` to the
+  end of the text and fails on `!`. The parse from scratch turns that site hot
+  after its first walks and counts $25k - 27$ units for $k \ge 14$, while a
+  Document whose repetitions are resumed and never walk the site counts
+  $2.5 k^2 + O(k)$ in its first parse, 25,753 against 2,473 for $k = 100$.
+  The rule makes the first parse count at most $U_0$ there. A proof needs
   a simulation of the parse from scratch by $P$ that bounds these effects, or a
   rule of the specification that excludes them. This holds of the first parse
   of a Document too. It stores every evaluation and memoizes the transient

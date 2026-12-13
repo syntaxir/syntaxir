@@ -356,17 +356,23 @@ sites, in every kind of parse they run, and the generated parsers:
   again, since no walk returns before a commit, so Lemma 1 holds of the
   records that remain, and Lemmas 2 and 3 count fewer evaluations.
 - **Documents.** The records of a parse last for that parse: a parse of an
-  [incremental document](../runtime/documents.md) starts without them. A
-  repetition that the document resumes is not walked as a run site in that
-  parse, and runs as an ordinary repetition, which the lemmas do not need.
-  Every other site walks as in a fresh parse.
+  [incremental document](../runtime/documents.md) starts without them, with
+  every site hot before its first walk. A repetition that the document resumes
+  reuses the recorded iterations of the document where it can, and the
+  iterations that it evaluates instead form a walk of the site from the first
+  of them, in which the reused iterations are a segment
+  ([Run Sites](../runtime/parsing.md#run-sites)). Lemma 1 holds of the records
+  that such a walk makes, since the reused iterations give what evaluating them
+  would (Lemma 3 of the [Documents](documents.md#lemma-3-resumed-runs) proof):
+  the rest of the walk from each visit is the same either way. A site that is
+  hot from the start only adds walks that keep records, so Lemmas 2 and 3 hold
+  with the term for the walks before the site turns hot set to zero.
 
 - **Generated parsers.** Parsers generated as Go or TypeScript source keep
   the records of run sites as the engine does, with the same threshold, keys
   and records, in a batch parse, a typed parse (Go), a stream (Go), whose
-  records are dropped as above, and a Document, which resumes repetitions as
-  the engine's Document does: a walk that resumes its run is no walk of the
-  run site, and every other walk walks as in a fresh parse. The lemmas hold of them
+  records are dropped as above, and a Document, which resumes repetitions and
+  keeps the records of its sites as the engine's Document does. The lemmas hold of them
   as of the engine: they rest on what a walk records and reuses, which the
   generated runtimes do as the engine's walk operations do.
 
