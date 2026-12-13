@@ -17,9 +17,17 @@ import (
 // which declares no views, accepts them.
 func TestTypedViewNameCollisions(t *testing.T) {
 	t.Parallel()
+	codegentest.PinOrdinary(t)
+	// No type is named List, whose view would be the library's ListView: the name is reserved.
+	list, err := parseTest(`type List = { X string }
+rule main = t:"a" => List{X: text($t)}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := codegentest.GenerateCode(t, list, common.GenOptions{Package: "p", Start: "main", Types: true, Document: true}); err == nil || !strings.Contains(err.Error(), "type List is reserved") {
+		t.Errorf("List: error %v, want the reserved name", err)
+	}
 	for _, c := range []struct{ name, src, want string }{
-		{"List", `type List = { X string }
-rule main List = t:"a" => List{X: text($t)}`, "the type List has a view named ListView, which is the name of the view type that a parser with Documents declares for the views of lists (ListView); rename the type"},
 		{"TNodeOf", `type TNodeOf = { X string }
 rule main TNodeOf = t:"a" => TNodeOf{X: text($t)}`, "the type TNodeOf has a view named TNodeOfView, which is the name of the view type that a parser with Documents declares for the views of nodes of tuple and list values (TNodeOfView); rename the type"},
 		{"NewX beside X", `type Item = { X string }
@@ -71,7 +79,7 @@ rule pair (Item, int) = i:item "=" d:[0-9]+ #atomic " "* => ($i, len($d))`)
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	codegentest.GeneratePackage(t, dir, "views", g, common.GenOptions{Start: "main", Types: true, Document: true})
+	codegentest.GeneratePackageIn(t, dir, "typedviews", "views", g, common.GenOptions{Start: "main", Types: true, Document: true})
 	for name, text := range map[string]string{
 		"go.mod": codegentest.GoMod("typedviews"),
 		"views/views_test.go": `package views

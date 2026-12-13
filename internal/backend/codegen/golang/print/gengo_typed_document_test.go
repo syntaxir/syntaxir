@@ -74,12 +74,14 @@ func TestTypedDocumentResultAndOwnership(t *testing.T) {
 func TestTypedDocumentViewBudget(t *testing.T) {
  d, err := NewDocument("é")
  if err != nil { t.Fatal(err) }
- // The Node parse can reuse its result; the parse of ParseValue still counts its units against the
- // invocation's limit (the view of the result charges nothing), and an interrupted ParseValue
- // returns the zero view.
- if _, err := d.Parse(); err != nil { t.Fatal(err) }
+ // ParseValue is Parse and the view of its result, which charges nothing: it counts the units of the
+ // Node parse against the invocation's limit, and an interrupted ParseValue returns the zero view.
  if v, err := d.ParseValue(WithLimits(Limits{Compute: 1})); v.IsValid() || !errors.Is(err, ErrLimit) { t.Fatalf("parse budget: %v %v", v, err) }
  if v, err := d.ParseValue(); !v.IsValid() || !v.First().IsValid() || err != nil { t.Fatalf("retry after interruption: %v", err) }
+ // A reparse of the same text reuses the result as Parse does, within the same limit.
+ var parseUnits, valueUnits uint64
+ if _, err := d.Parse(sxirruntime.WithComputeReport(&parseUnits)); err != nil { t.Fatal(err) }
+ if _, err := d.ParseValue(sxirruntime.WithComputeReport(&valueUnits)); err != nil || valueUnits != parseUnits { t.Fatalf("reparse: %v, units %d, Parse %d", err, valueUnits, parseUnits) }
 }
 `,
 	} {

@@ -405,6 +405,7 @@ rule a A = [a-zé] #atomic`, []string{"()abcd", "(()(()))abcd", "((é))éaéa", 
 		write(pkg+"/reference/parser.go", string(reference))
 		test := strings.ReplaceAll(codegentest.TypedDocumentViewTests, "PACKAGE", pkg)
 		test = strings.ReplaceAll(test, "INPUTS", fmt.Sprintf("%#v", c.inputs))
+		test = strings.ReplaceAll(test, "DIRECTGAP", "false")
 		write(pkg+"/parser_test.go", test)
 	}
 	cmd := childexec.Command("go", "test", "./...")
