@@ -519,8 +519,9 @@ the site keeps records, as the key of a call is counted whether or not the call
 looks it up: once, when the walk starts, if the element of the site binds no
 variable of the key, so that the key keeps its values for the whole walk;
 otherwise at each iteration after the minimum, with the values that the key
-holds there, whether or not the walk looks up a record. So whether and when a
-site turns hot changes no unit that a key counts.
+holds there, whether or not the walk looks up a record. So the key of each
+walk, and of each iteration that a walk evaluates, counts the same whether or
+not its site keeps records.
 
 Every other piece of work is at most a constant of the grammar for each event,
 so it counts nothing:
