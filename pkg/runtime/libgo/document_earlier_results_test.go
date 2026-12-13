@@ -31,7 +31,9 @@ var earlierResultsSubjects = []earlierResultsSubject{
 			return string(b)
 		}},
 	{"ParseValue", func(d *minip.Document, opts ...sxirruntime.ParseOption) (any, error) { return d.ParseValue(opts...) },
-		func(_ *testing.T, v any) any { return deepCopy(reflect.ValueOf(v), map[uintptr]reflect.Value{}).Interface() }},
+		func(_ *testing.T, v any) any {
+			return deepCopy(reflect.ValueOf(v), map[uintptr]reflect.Value{}).Interface()
+		}},
 }
 
 // TestDocumentEarlierResultsKeepPositions checks that no parse of a generated Go Document changes a
