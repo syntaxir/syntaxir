@@ -120,8 +120,9 @@ comes last.
 
 ## Non-Goals
 
-- Reader inputs, streams, Documents, `ParsePrefix`, missing-token insertion, expectations, observation and a finite
-  `Memory` limit. They keep the exact tier, which serves them today.
+- Reader inputs, the stream entry points, Documents, `ParsePrefix`, missing-token insertion, expectations, observation
+  and a finite `Memory` limit. They keep the exact tier, which serves them today. The batch entry points of a grammar
+  with `#stream` keep the fast tier: there `#stream` is an ordinary repetition.
 - The VM and generated TypeScript. TypeScript gets the same lowering profile in a later stage. The VM is unchanged.
 - Changing the memo policy, the unit table or any other normative definition. The fast tier reproduces them.
 - A second analysis. The fast tier consumes the FIRST-set and failure-summary analysis of record 095, shared with
@@ -270,7 +271,8 @@ tier resolves the limit as the exact tier does, including any lazy count of the 
 The fast tier bails out:
 
 1. **On a fatal failure**, defined in [Fatal failures](#fatal-failures-and-position-restores). This covers a parse that
-   fails, the trailing end-of-input check, and an action or predicate run-time error.
+   fails, the trailing end-of-input check, and an action's run-time error. A predicate's run-time error is a failure
+   point like any other, and is fatal only where the fixpoint makes it fatal.
 2. **When the body of a `#recover` fails.** The recovery would fire, so its error is "the syntax error that would
    have ended the parse", which only the exact tier knows.
 3. **At the first invalid UTF-8 sequence that a terminal able to match U+FFFD examines.** Such terminals are a
@@ -375,7 +377,18 @@ this subset:
 - sequences, choices, options, repetitions, lookaheads and terminals;
 - calls of rules that are not left-recursive;
 - `#recover`, which bails out as above;
-- no Operators Rule, predicate, binding, variable or action whose evaluation the twin needs.
+- no Operators Rule, predicate, binding, variable or action whose evaluation the twin needs;
+- no `#cut`: this record defines no lowering for it, so an entry point that reaches a cut stays exact-only. Lowering
+  cuts needs an amendment of its own, whose fixpoint must not treat a choice committed by a cut as absorbing.
+
+Captures, `#atomic`, and the attributes `@error` and `@diagnostic` are within the subset. The attributes change only
+diagnostics, which the fast tier never reports. Captures change more than values: whether a call's value is used
+decides whether it evaluates the rule or its value-free twin, two rules with memo entries and counters of their own,
+so captures change the units. The fast tier calls the rule or the twin exactly where the exact tier does, from the same
+Exec-stage module, so its memo and units are the same.
+
+[Record 098](098-fast-tier-left-recursion-and-predicates.md) widens this subset with left recursion, and with
+predicates, bindings and variables.
 
 Other grammars keep the exact tier only, and the generator states the first construct outside the subset. Later
 stages widen the subset in this order: typed lowering for `ParseValue`, the Operators Rule, then positions and nodes
