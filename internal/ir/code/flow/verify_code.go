@@ -71,7 +71,7 @@ var (
 		OpResumeNext: "element hand-out of a run"}
 	// opsNode are the operations of the Node runtime: a typed function has none.
 	opsNode = map[string]string{OpNewTerminalNode: "terminal", OpTextValue: "text value", OpNewBranchNode: "branch", OpNewErrorNode: "error node", OpNewMissingNode: "missing node",
-		OpResumeTake: "span take of a run", OpResumeList: "list of a run"}
+		OpResumeTake: "span take of a run", OpResumeList: "list of a run", OpSkipList: "list of a walk"}
 	// opsInPlace read the input in place: a traced function has none.
 	opsInPlace = map[string]string{OpHasLit: "an in-place literal read", OpUntrackedInPlace: "an in-place literal miss", OpMatchClass: "a class table read",
 		OpSkipTerminal: "a terminal program", OpSkipClasses: "a class run"}
@@ -210,7 +210,7 @@ func (v *flowVerifier) call(c *code.Call) {
 		if w, _ := c.Imm.(prim.RunWalk); w.Site <= 0 {
 			v.fail("%s site %d", c.Callee, w.Site)
 		}
-	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeNext, OpResumeTake, OpResumeList, OpResumeHit, OpResumeScan, OpResumeBegin, OpResumeEnd, OpResumeFinish:
+	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeNext, OpResumeTake, OpResumeList, OpResumeHit, OpResumeScan, OpResumeBegin, OpResumeEnd, OpResumeFinish, OpSkipList:
 		if !a.Document {
 			v.fail("%s outside a function lowered for Documents", c.Callee)
 		}

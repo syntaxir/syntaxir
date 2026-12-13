@@ -43,11 +43,12 @@ type xins struct {
 	src    *bytecode.FlowInstr
 }
 
-// The operations of decoded instructions beyond those of bytecode.FlowOp: the polymorphic
-// operations of each bank, the writes of the null value, and the trap of an instruction no path
-// reaches. A decoded body has no FlowConst, FlowMove, FlowEq, FlowNe, FlowLt or FlowLe.
+// The operations of decoded instructions beyond those of bytecode.FlowOp, from 0xa0 on, above every
+// operation of the instruction set (TestDecodedOpsAboveInstructionSet): the polymorphic operations of
+// each bank, the writes of the null value, and the trap of an instruction no path reaches. A decoded
+// body has no FlowConst, FlowMove, FlowEq, FlowNe, FlowLt or FlowLe.
 const (
-	opConstW bytecode.FlowOp = 0x80 + iota // a word constant k into r[0]
+	opConstW bytecode.FlowOp = 0xa0 + iota // a word constant k into r[0]
 	opNop                                  // nothing: a write of a discarded destination
 	opTrap                                 // an instruction that no path reaches
 	opMoveW                                // r[1] into r[0], in the bank of the operation

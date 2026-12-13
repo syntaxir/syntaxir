@@ -14,6 +14,24 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // hot path on short inputs build their parsers against a copy of the library with a lower value.
 const RunHotSpan = 64
 
+// walkElem is an iteration of a Document walk, as the runs of a Node parse keep it (docSeq).
+type walkElem = runElem
+
+// walkParts are the iterations of a Document walk.
+type walkParts = runParts
+
+// newWalkElem returns the iteration from start to end whose evaluation examined [from, examined), with
+// the farthest failure far and its expectations exp.
+func newWalkElem(start, end, from, examined, far int, exp []ExpID) walkElem {
+	return walkElem{start: start, end: end, from: from, examined: examined, far: far, exp: exp}
+}
+
+// walkElemStart returns the start of the iteration e.
+func walkElemStart(e walkElem) int { return e.start }
+
+// walkElemEnd returns the end of the iteration e.
+func walkElemEnd(e walkElem) int { return e.end }
+
 // recVals are the elements of a record: nodes in a Node parse, tvals in a typed one.
 type recVals struct {
 	nodes valSuffix[*valueimpl.Node]
@@ -68,6 +86,13 @@ func (w *skipWalk) valLink(r *skipRecord, vi int) {
 		r.vals.tvals = valSuffix[any]{w.vals.tvals.buf, i}
 	}
 }
+
+// docList reports that the walk keeps the list of its values in its Document sequence (docSeq): a
+// Node walk of a Document parse that builds values. A typed one places them as other walks do.
+func (p *Parser) docList(w *skipWalk) bool { return p.docWalks() && w.build && !w.vals.typed }
+
+// docVals returns the values of the walk's own iterations, for its Document sequence.
+func (w *skipWalk) docVals() []*valueimpl.Node { return w.vals.nodes.vals }
 
 // valCap returns the capacity of the elements of the walk, which the memory limit counts.
 func (w *skipWalk) valCap() int { return cap(w.vals.nodes.vals) + cap(w.vals.tvals.vals) }
@@ -203,13 +228,42 @@ func (p *TParser) SkipValue(v any) {
 // with the lists of other walks. Like Kids it charges nothing: the values that the parse gathers,
 // takes off, places in records and drops are not an item of the cost (spec/runtime/parsing.md#cost);
 // each is moved a constant number of times for the iteration that gathered it or the record that holds it.
+// A Document parse ends its Node walks with SkipList, which shares the list of the walk's sequence; here
+// it is copied out of it.
 func (p *Parser) SkipKids() []*valueimpl.Node {
 	p.skipEnd()
 	w := p.walk()
-	kids := endVals(p, &w.vals.nodes, p.Nodes)
+	var kids []*valueimpl.Node
+	if l, ok := p.walkSeq(); ok {
+		kids = runListAppend(p, p.Nodes(runListLen(l))[:0], l)
+	} else {
+		kids = endVals(p, &w.vals.nodes, p.Nodes)
+	}
 	w.valEnd()
 	p.skipN--
 	return kids
+}
+
+// SkipList is flow.skipList: it ends a walk begun with build as SkipEnd does, and returns the list node
+// of the values of its iterations, then those of the record it took, over the range from start to the
+// current position. In a Document parse the list is that of the walk's sequence (docSeq), which shares
+// the elements that the walk took from a record and the spans that its run reused, so the work is
+// linear in the walk's own iterations and logarithmic in the rest; it is counted where the sequence is
+// made. Elsewhere it is the list of SkipKids. It charges nothing, as SkipKids.
+//
+// SkipList is for generated parsers; not a stable API.
+func (p *Parser) SkipList(start int32) *valueimpl.Node {
+	p.skipEnd()
+	w := p.walk()
+	var n *valueimpl.Node
+	if l, ok := p.walkSeq(); ok {
+		n = p.runListNode(l, start, int32(p.Pos))
+	} else {
+		n = p.NewBranch(ListKind, start, int32(p.Pos), endVals(p, &w.vals.nodes, p.Nodes))
+	}
+	w.valEnd()
+	p.skipN--
+	return n
 }
 
 // SkipKids is the Parser's SkipKids in a typed parse.

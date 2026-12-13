@@ -46,7 +46,7 @@ var printed = map[string]bool{
 	prim.OpInputDemand: true, prim.OpStreamStart: true, prim.OpEmitStream: true,
 	// Values.
 	prim.OpEnv: true, prim.OpFrame: true, prim.OpRecLen: true, prim.OpKidsLen: true, prim.OpSkipHit: true,
-	prim.OpRunHot: true, prim.OpSkipKids: true, prim.OpScanReach: true, prim.OpScanKids: true,
+	prim.OpRunHot: true, prim.OpSkipKids: true, prim.OpSkipList: true, prim.OpScanReach: true, prim.OpScanKids: true,
 	prim.OpResumeOn: true, prim.OpResumeStart: true, prim.OpResumeMore: true, prim.OpResumeTake: true, prim.OpResumeList: true, prim.OpResumeHit: true, prim.OpResumeScan: true,
 	prim.OpPeek: true, prim.OpMatchLit: true, prim.OpGuardFails: true, prim.OpGuardLitFails: true,
 	prim.OpInClass: true, prim.OpAtAnchor: true, prim.OpAtEnd: true, prim.OpCallRule: true, prim.OpCallOutline: true,

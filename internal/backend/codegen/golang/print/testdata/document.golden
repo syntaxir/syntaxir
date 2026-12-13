@@ -5,8 +5,8 @@
 # entries of the scope, drops stale ones and logs a summary per case. Review the diff: it is a regression freeze.
 corpus/0/../../examples/calculator/calc.sxir	4508de4168ae83d6d4a49ad3
 corpus/0/../../examples/calculator/calc_lr.sxir	2bf687ad7933a6760debbff8
-corpus/0/../../examples/minilang/minilang.sxir	3f643bd99681a26ef47f3cdc
-corpus/0/../../examples/outline/outline.sxir	ac2b4410d93427e9ee495bfa
+corpus/0/../../examples/minilang/minilang.sxir	1ad62e25b7dd53dc20a791c0
+corpus/0/../../examples/outline/outline.sxir	d8d6b5ca72c8cbd1008ec391
 corpus/0/LR cut inside optional	43f49a844240c6c683f943f0
 corpus/0/Operators Rule explicit default action	db095dc3b41fa8a7d57c8e5c
 corpus/0/Operators Rule operand with a cut in the recovered body	85144bc177c1982c04d0a47b
@@ -19,7 +19,7 @@ corpus/0/a failed action leaves nothing it gathered	0caba926c288d08700be3629
 corpus/0/a failed cast in a binding backtracks	c9e2343770075abd45b1339b
 corpus/0/a postfix part calling its rule after an empty operand	fcf95c58149e84e9014dfb45
 corpus/0/a postfix part calling its rule after an empty operand, with the rule declared first	a42aee52fdc0142a6f2777b6
-corpus/0/action environments	807b3bca961f2fd1768286bc
+corpus/0/action environments	75c2d6a157381500ec8f5c31
 corpus/0/alias constructors	6a24c16ab7e7fa56afe12caa
 corpus/0/alias singleton unions	307f05f95f60a451bf71e74a
 corpus/0/alias terminal	4103c6040af4ed997227c531
@@ -153,7 +153,7 @@ corpus/0/members that read two leaders	92123470d1541562eb37b7af
 corpus/0/memo entries are keyed by the variables the rule reads	89204875107e7905a0d9ba2f
 corpus/0/memo keyed by variables	d3513fb704bf02fcd56186da
 corpus/0/memoized rule with a cut called at one position	806edcc0d4c661ce817e6a69
-corpus/0/mutual leaders	fda0e4e5c71f4e9e3c188401
+corpus/0/mutual leaders	e9618ff8e9dc73290f8fb291
 corpus/0/named node type run-time conversions	17cb7f4b88546ab30ab03909
 corpus/0/named node types	60e9dbabfa7a1258083a6f18
 corpus/0/negative lookahead	a59ac4359d8fc2781917e7f9
@@ -227,10 +227,10 @@ corpus/0/testdata/typed/element_scope_recover.sxir	afb15b7c39c16694eacf6e50
 corpus/0/testdata/typed/errlist.sxir	97a38cde9a658fc678608e48
 corpus/0/testdata/typed/errlist2.sxir	9242e35400934613cdd0df1f
 corpus/0/testdata/typed/fields.sxir	91d6e39fc94bfa26c9fbe1c1
-corpus/0/testdata/typed/mix.sxir	07e934207d95cb732c9f2182
-corpus/0/testdata/typed/mixf.sxir	68644706e1462f75edc85611
-corpus/0/testdata/typed/operators_rule1.sxir	02aac896ddb80e26e0f15724
-corpus/0/testdata/typed/operators_rule1f.sxir	93a492d4a2cc75e3e37f4661
+corpus/0/testdata/typed/mix.sxir	953c4f0ae5902e4095e1ea57
+corpus/0/testdata/typed/mixf.sxir	c4c0c09389c8b952468412bc
+corpus/0/testdata/typed/operators_rule1.sxir	bb55d177390489c89f2e5fe8
+corpus/0/testdata/typed/operators_rule1f.sxir	1b2e8a17d8f3389a42ef9c78
 corpus/0/testdata/typed/order.sxir	61e2f234ca3dec4deff850c0
 corpus/0/testdata/typed/proj1.sxir	0a4ecb8962a4ff3ff9b99dc1
 corpus/0/testdata/typed/proj2.sxir	b06236eaf6af81a866d2a6fd
@@ -374,8 +374,8 @@ corpus/0/wide unbounded minimum 4294967296	dc22f98e217c2a4badad7964
 corpus/0/wide unbounded minimum 9223372036854775807	dc22f98e217c2a4badad7964
 corpus/1/../../examples/calculator/calc.sxir	4508de4168ae83d6d4a49ad3
 corpus/1/../../examples/calculator/calc_lr.sxir	2bf687ad7933a6760debbff8
-corpus/1/../../examples/minilang/minilang.sxir	3f643bd99681a26ef47f3cdc
-corpus/1/../../examples/outline/outline.sxir	ac2b4410d93427e9ee495bfa
+corpus/1/../../examples/minilang/minilang.sxir	1ad62e25b7dd53dc20a791c0
+corpus/1/../../examples/outline/outline.sxir	d8d6b5ca72c8cbd1008ec391
 corpus/1/LR cut inside optional	43f49a844240c6c683f943f0
 corpus/1/Operators Rule explicit default action	db095dc3b41fa8a7d57c8e5c
 corpus/1/Operators Rule operand with a cut in the recovered body	85144bc177c1982c04d0a47b
@@ -388,7 +388,7 @@ corpus/1/a failed action leaves nothing it gathered	0caba926c288d08700be3629
 corpus/1/a failed cast in a binding backtracks	c9e2343770075abd45b1339b
 corpus/1/a postfix part calling its rule after an empty operand	fcf95c58149e84e9014dfb45
 corpus/1/a postfix part calling its rule after an empty operand, with the rule declared first	a42aee52fdc0142a6f2777b6
-corpus/1/action environments	807b3bca961f2fd1768286bc
+corpus/1/action environments	75c2d6a157381500ec8f5c31
 corpus/1/alias constructors	6a24c16ab7e7fa56afe12caa
 corpus/1/alias singleton unions	307f05f95f60a451bf71e74a
 corpus/1/alias terminal	4103c6040af4ed997227c531
@@ -522,7 +522,7 @@ corpus/1/members that read two leaders	92123470d1541562eb37b7af
 corpus/1/memo entries are keyed by the variables the rule reads	89204875107e7905a0d9ba2f
 corpus/1/memo keyed by variables	d3513fb704bf02fcd56186da
 corpus/1/memoized rule with a cut called at one position	806edcc0d4c661ce817e6a69
-corpus/1/mutual leaders	fda0e4e5c71f4e9e3c188401
+corpus/1/mutual leaders	e9618ff8e9dc73290f8fb291
 corpus/1/named node type run-time conversions	17cb7f4b88546ab30ab03909
 corpus/1/named node types	60e9dbabfa7a1258083a6f18
 corpus/1/negative lookahead	a59ac4359d8fc2781917e7f9
@@ -596,10 +596,10 @@ corpus/1/testdata/typed/element_scope_recover.sxir	afb15b7c39c16694eacf6e50
 corpus/1/testdata/typed/errlist.sxir	97a38cde9a658fc678608e48
 corpus/1/testdata/typed/errlist2.sxir	9242e35400934613cdd0df1f
 corpus/1/testdata/typed/fields.sxir	91d6e39fc94bfa26c9fbe1c1
-corpus/1/testdata/typed/mix.sxir	07e934207d95cb732c9f2182
-corpus/1/testdata/typed/mixf.sxir	68644706e1462f75edc85611
-corpus/1/testdata/typed/operators_rule1.sxir	02aac896ddb80e26e0f15724
-corpus/1/testdata/typed/operators_rule1f.sxir	93a492d4a2cc75e3e37f4661
+corpus/1/testdata/typed/mix.sxir	953c4f0ae5902e4095e1ea57
+corpus/1/testdata/typed/mixf.sxir	c4c0c09389c8b952468412bc
+corpus/1/testdata/typed/operators_rule1.sxir	bb55d177390489c89f2e5fe8
+corpus/1/testdata/typed/operators_rule1f.sxir	1b2e8a17d8f3389a42ef9c78
 corpus/1/testdata/typed/order.sxir	61e2f234ca3dec4deff850c0
 corpus/1/testdata/typed/proj1.sxir	0a4ecb8962a4ff3ff9b99dc1
 corpus/1/testdata/typed/proj2.sxir	b06236eaf6af81a866d2a6fd
@@ -741,23 +741,23 @@ corpus/1/wide scan minimum 9223372036854775807	3cdcb63140a6418b6190f5c4
 corpus/1/wide unbounded minimum 2147483648	dc22f98e217c2a4badad7964
 corpus/1/wide unbounded minimum 4294967296	dc22f98e217c2a4badad7964
 corpus/1/wide unbounded minimum 9223372036854775807	dc22f98e217c2a4badad7964
-grammars/0/cel	3ea6d80201f04b9de002b715
+grammars/0/cel	87ca343cd8548211ad172e4f
 grammars/0/csv	783759e61a8e6ee45d0d1516
-grammars/0/cue	e31869672c61f8a8fd8ed9b6
-grammars/0/duckdb	079285115e0fe345565844c8
-grammars/0/golang	01ab235e1ffea3437e91d2d5
+grammars/0/cue	ebb6c7a6be7dee063caf9977
+grammars/0/duckdb	adae2d3008f746513d92dbd9
+grammars/0/golang	414e044663b2eb3d29bb5e3e
 grammars/0/json	6e207994414aebee12b252ee
-grammars/0/python	2131271be4a84c73c4b73656
-grammars/0/typescript	f54b2daf2fb0173770150cff
+grammars/0/python	586b0d2379c287ea169a0269
+grammars/0/typescript	db4735fd1b53aac099bc53f3
 grammars/0/xml	be9017e64d65823bee09cee0
-grammars/0/yaml	d72e058f4df7839edb662ab8
-grammars/1/cel	3ea6d80201f04b9de002b715
+grammars/0/yaml	745e6a295069a42e39af02c3
+grammars/1/cel	87ca343cd8548211ad172e4f
 grammars/1/csv	783759e61a8e6ee45d0d1516
-grammars/1/cue	e31869672c61f8a8fd8ed9b6
-grammars/1/duckdb	079285115e0fe345565844c8
-grammars/1/golang	01ab235e1ffea3437e91d2d5
+grammars/1/cue	ebb6c7a6be7dee063caf9977
+grammars/1/duckdb	adae2d3008f746513d92dbd9
+grammars/1/golang	414e044663b2eb3d29bb5e3e
 grammars/1/json	6e207994414aebee12b252ee
-grammars/1/python	2131271be4a84c73c4b73656
-grammars/1/typescript	f54b2daf2fb0173770150cff
+grammars/1/python	586b0d2379c287ea169a0269
+grammars/1/typescript	db4735fd1b53aac099bc53f3
 grammars/1/xml	be9017e64d65823bee09cee0
-grammars/1/yaml	d72e058f4df7839edb662ab8
+grammars/1/yaml	745e6a295069a42e39af02c3

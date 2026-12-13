@@ -52,16 +52,13 @@ type walkVals[T any] struct {
 // walk took a record, hit), are laid out. It writes vals in place before the tail where the buffer
 // has room there that no record refers to, and otherwise copies the tail with room to spare, so
 // that a walk that goes on to reach a record again finds it. Placing vals charges nothing (SkipKids);
-// copying the tail charges a unit for each element: the cost of the grammar does not bound these
-// suffix copies (spec/runtime/parsing.md#run-sites).
+// copying the tail charges a unit for each element outside a Document parse: the cost of the grammar
+// does not bound these suffix copies (spec/runtime/parsing.md#run-sites). A Document parse shares the
+// suffix (docSeq) and charges nothing for it, so a walk that still copies it there, one whose values
+// have no shared sequence yet, charges nothing either: the units of a parse do not depend on the
+// representation of its values.
 func placeVals[T any](p *Parser, vals []T, tail valSuffix[T], hit bool) (*valBuf[T], int) {
-	return placeSuffix(p, vals, tail, hit, true)
-}
-
-// placeStarts is placeVals for the starts of the iterations of a walk in a Document parse
-// (skipRecord.starts): they are no values of the grammar, so copying the tail charges no unit.
-func placeStarts(p *Parser, starts []int, tail valSuffix[int], hit bool) (*valBuf[int], int) {
-	return placeSuffix(p, starts, tail, hit, false)
+	return placeSuffix(p, vals, tail, hit, !p.docWalks())
 }
 
 // placeSuffix is placeVals, which charges the copy of the tail if charge.

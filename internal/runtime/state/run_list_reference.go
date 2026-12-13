@@ -41,6 +41,7 @@ func (p *Parser) runListOf(r *RunState) runList {
 		}
 		l = append(l, kids[len(r.Mid):]...)
 	}
+	l = append(l, r.tailList...)
 	r.list, r.listMade = l, true
 	return l
 }
@@ -49,7 +50,7 @@ func (p *Parser) runListOf(r *RunState) runList {
 // values off the stack of kids.
 func (p *Parser) RunList(r *RunState, start int) *valueimpl.Node {
 	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
-	if r.recorded || r.K > 0 || r.T > 0 {
+	if r.recorded || r.K > 0 || r.T > 0 || r.tail.Len() > 0 {
 		l := p.runListOf(r)
 		p.TruncateKids(r.base)
 		ks := p.Nodes(len(l))
@@ -68,4 +69,47 @@ func (p *Parser) runListValues(l runList, i, n, valueShift int) []*valueimpl.Nod
 		vals[x] = p.placeAt(v, int32(valueShift))
 	}
 	return vals
+}
+
+// newRunList returns the list of vals, which it copies.
+func newRunList(vals []*valueimpl.Node) runList { return append(runList(nil), vals...) }
+
+// joinRunList returns the list of the values of a, then those of b: a copy of both, unless one is empty.
+func joinRunList(_ *Parser, a, b runList) runList {
+	switch {
+	case len(a) == 0:
+		return b
+	case len(b) == 0:
+		return a
+	}
+	return append(append(make(runList, 0, len(a)+len(b)), a...), b...)
+}
+
+// splitRunList returns the values of l before i and from i.
+func splitRunList(_ *Parser, l runList, i int) (runList, runList) { return l[:i:i], l[i:] }
+
+// runListAppend appends the values of l to dst.
+func runListAppend(_ *Parser, dst []*valueimpl.Node, l runList) []*valueimpl.Node {
+	return append(dst, l...)
+}
+
+// runListNode returns the flat list node of a copy of l from start to the position.
+func (p *Parser) runListNode(l runList, start int) *valueimpl.Node {
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+	ks := p.Nodes(len(l))
+	copy(ks, l)
+	nd.InitElems(ks)
+	return p.NewNode(nd)
+}
+
+// shiftedList returns copies of the values of l placed d further in positions (placeAt).
+func (p *Parser) shiftedList(l runList, d int) runList {
+	if d == 0 {
+		return l
+	}
+	out := make(runList, len(l))
+	for x, v := range l {
+		out[x] = p.placeAt(v, int32(d))
+	}
+	return out
 }

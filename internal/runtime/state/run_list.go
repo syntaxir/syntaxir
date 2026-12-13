@@ -43,6 +43,7 @@ func (p *Parser) runListOf(r *RunState) runList {
 		l = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)
 		l = valueimpl.Join(l, valueimpl.NewChunked(kids[len(r.Mid):]), p.placeAt)
 	}
+	l = valueimpl.Join(l, r.tailList, p.placeAt)
 	r.list, r.listMade = l, true
 	return l
 }
@@ -55,7 +56,7 @@ func (p *Parser) runListOf(r *RunState) runList {
 // a Document has.
 func (p *Parser) RunList(r *RunState, start int) *valueimpl.Node {
 	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
-	if r.recorded || r.K > 0 || r.T > 0 {
+	if r.recorded || r.K > 0 || r.T > 0 || r.tail.Len() > 0 {
 		c := p.runListOf(r)
 		p.TruncateKids(r.base)
 		p.chargeNodes(c.Len())
@@ -102,4 +103,27 @@ func (p *Parser) runListValues(l runList, i, n, valueShift int) []*valueimpl.Nod
 	_, rest := l.Split(i, p.placeAt)
 	span, _ := rest.Split(n, p.placeAt)
 	return span.Shifted(int32(valueShift)).AppendTo(nil, p.placeAt)
+}
+
+// newRunList returns the list of vals, which it copies.
+func newRunList(vals []*valueimpl.Node) runList { return valueimpl.NewChunked(vals) }
+
+// joinRunList returns the list of the values of a, then those of b, which share their spans with them.
+func joinRunList(p *Parser, a, b runList) runList { return valueimpl.Join(a, b, p.placeAt) }
+
+// splitRunList returns the values of l before i and from i, which share their spans with l.
+func splitRunList(p *Parser, l runList, i int) (runList, runList) { return l.Split(i, p.placeAt) }
+
+// runListAppend appends the values of l to dst.
+func runListAppend(p *Parser, dst []*valueimpl.Node, l runList) []*valueimpl.Node {
+	return l.AppendTo(dst, p.placeAt)
+}
+
+// runListNode returns the list node of l from start to the position, which shares l's spans.
+func (p *Parser) runListNode(l runList, start int) *valueimpl.Node {
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+	if l.Len() > 0 {
+		nd.SetChunked(l)
+	}
+	return p.NewNode(nd)
 }
