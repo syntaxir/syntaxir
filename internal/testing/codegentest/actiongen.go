@@ -454,12 +454,12 @@ func (g *actionGen) boolAction(depth int, s scope) string {
 			return g.cast("bool", d, s)
 		case 1:
 			// Structured values and values of different kinds have no equality: the error says so, and
-			// how to compare them. The checker accepts the operands only if their Types are not known,
-			// like an element of a list that mixes Types.
-			return g.pick("(list(R{A: 1}, 1)[0] == list(R{A: 1}, 1)[0])", "(list(list(1), 1)[0] != list(list(1), 1)[0])",
-				"(list($x, 1)[0] == list($x, 1)[0])", "(list(($x, 1), 1)[0] == list(($x, 1), 1)[0])",
-				"(list(1, \"a\")[0] == list(1, \"a\")[1])", "(list(1, true)[1] != list(1, true)[0])",
-				"(list(1, \"a\")[1] == list(1, \"a\")[1])", "(list() != nil)", "(list(nil)[0] == list(nil)[0])")
+			// how to compare them. The checker accepts such operands only if their Types are not known,
+			// as after a cast to _, and the comparison checks them when it runs.
+			return g.pick("(list(R{A: 1}, 1)[0].(_) == list(R{A: 1}, 1)[0])", "(list(list(1), 1)[0].(_) != list(list(1), 1)[0])",
+				"(list($x, 1)[0].(_) == list($x, 1)[0])", "(list(($x, 1), 1)[0].(_) == list(($x, 1), 1)[0])",
+				"(list(1, \"a\")[0].(_) == list(1, \"a\")[1])", "(list(1, true)[1].(_) != list(1, true)[0])",
+				"(list(1, \"a\")[1].(_) == list(1, \"a\")[1])", "(list() != nil)", "(list(nil)[0] == list(nil)[0])")
 		case 6:
 			return "(" + g.indexed("[]bool", d, s) + ")[" + g.actionExpr("int", d, s) + "]"
 		case 7:

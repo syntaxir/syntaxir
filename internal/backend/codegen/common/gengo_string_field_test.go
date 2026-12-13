@@ -67,7 +67,7 @@ rule e = "!" => A{}`, Inputs: []string{"ab", "!", ""}}, true},
 		{codegentest.Case{Name: "string field shared with another type", Src: `type Out = { V string; N int; B bool }
 type A = { Text string }
 type B = { Text int }
-rule main = x:(a / b) $$ => Out{B: $x.Text == 1}
+rule main = x:(a / b) $$ => Out{B: $x.Text.(_) == 1}
 rule a = t:[a-z]+ #atomic => A{Text: text($t)}
 rule b = [0-9]+ => B{Text: 1}`, Inputs: []string{"ab", "12", ""}}, false},
 		{codegentest.Case{Name: "text struct comparisons", Src: textcompare.Grammar, Inputs: textcompare.Inputs}, true},
