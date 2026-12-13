@@ -16,7 +16,7 @@ import (
 // between forms at run time. With limit controls its bodies count compute units and neither charge
 // steps nor read a budget control, in a Document too; without limit controls no body charges, counts
 // or mentions a control. A Document calls no helper
-// that has an Ordinary form (NewNodeOrdinary, NextOrdinary, ...), which belongs to the forms outside
+// that has an Ordinary form (NewNodeOrdinary, PeekOrdinary, ...), which belongs to the forms outside
 // Documents.
 func TestGeneratedRuleBodiesHaveOneForm(t *testing.T) {
 	t.Parallel()

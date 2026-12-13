@@ -36,6 +36,8 @@ var hotInline = []string{
 	"(*Parser).PushRecovered",
 	"(*Parser).Restore",
 	"(*Parser).SetCapture",
+	// The read of an ASCII character in place, which the library's hot reads call before PeekOrdinary.
+	"(*Parser).asciiAt",
 	// The stored node of valueimpl, which a generated parser builds and reads.
 	"(*Node).End",
 	"(*Node).Rule",

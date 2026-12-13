@@ -195,7 +195,11 @@ func (p *TParser) skipTerminalChoice(t *TerminalProgram, pc int) bool {
 	size, peeked, more := 0, false, false
 	k := pc + 3
 	if slot := code[pc+2]; slot != TerminalNoTable && (p.Silent > 0 || start < p.farthest) {
-		ch, size, more = p.NextOrdinary()
+		if ch, more = p.asciiAt(); more {
+			size = 1
+		} else {
+			ch, size, more = p.PeekOrdinary()
+		}
 		peeked = true
 		if table := &t.tables[slot]; table.ok && more && uint32(ch) < 128 {
 			for _, at := range table.alts[table.at[ch]:table.at[ch+1]] {
@@ -210,7 +214,11 @@ func (p *TParser) skipTerminalChoice(t *TerminalProgram, pc int) bool {
 	for ; k < end; k += int(code[k+1]) {
 		if op := code[k]; op == TerminalGuard || op == TerminalGuardClass {
 			if !peeked {
-				ch, size, more = p.NextOrdinary()
+				if ch, more = p.asciiAt(); more {
+					size = 1
+				} else {
+					ch, size, more = p.PeekOrdinary()
+				}
 				peeked = true
 			}
 			if !more || !t.Classes[code[k+2]].Has(ch) {

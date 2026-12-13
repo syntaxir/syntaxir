@@ -118,7 +118,11 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L10:
 		p.Reset(x6)
 	L9:
-		_, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			_, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			_, size, ok = p.PeekOrdinary()
+		}
 		if !ok {
 			p.Expect(p.Pos, rt.IdAny)
 			goto L12
@@ -187,7 +191,11 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		v19 = p.NewTerminalOrdinary(p.At(x18), p.At(p.Pos), "\\")
 		x17 = append(x17, v19)
-		_, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			_, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			_, size, ok = p.PeekOrdinary()
+		}
 		if !ok {
 			p.Expect(p.Pos, rt.IdAny)
 			goto L15
@@ -204,7 +212,11 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L15:
 		p.Reset(x11)
 	L14:
-		x24, x35, x25 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x24, x35, x25 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x24, x35, x25 = p.PeekOrdinary()
+		}
 		if !(x25 && (!(x24 == 93 || x24 == 92 || x24 == 10))) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 7)
 			goto L26

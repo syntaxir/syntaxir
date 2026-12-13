@@ -779,7 +779,11 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 97 && ch <= 122) {
 			p.Expect(p.Pos, 16)
 			break
@@ -1256,7 +1260,11 @@ func s13(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 97 && ch <= 122) {
 			p.Expect(p.Pos, 16)
 			break

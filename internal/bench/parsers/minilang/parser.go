@@ -1512,7 +1512,11 @@ L6:
 			p.PollUnits()
 		}
 		x36 = p.Mark()
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || (ch == 59 || ch == 123 || ch == 125 || ch == 10) {
 			p.Expect(p.Pos, 12)
 			goto L37
@@ -2015,7 +2019,11 @@ L3:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x2)
-	ch, size, ok = p.NextOrdinary()
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		ch, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		ch, size, ok = p.PeekOrdinary()
+	}
 	if !ok || !(ch >= 97 && ch <= 122 || ch >= 65 && ch <= 90 || ch == 95) {
 		p.Expect(p.Pos, 19)
 		goto fail
@@ -2099,7 +2107,11 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 48 && ch <= 57) {
 			p.Expect(p.Pos, 25)
 			break
@@ -2130,7 +2142,11 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 48 && ch <= 57) {
 			p.Expect(p.Pos, 25)
 			break
@@ -2206,7 +2222,11 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x5 = p.Mark()
 		x7 = p.Mark()
-		x9, x16, x10 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x9, x16, x10 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x9, x16, x10 = p.PeekOrdinary()
+		}
 		if !(x10 && (!(x9 == 34 || x9 == 92 || x9 == 10))) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 28)
 			goto L11
@@ -2225,7 +2245,11 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
 			goto L14
 		}
-		_, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			_, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			_, size, ok = p.PeekOrdinary()
+		}
 		if !ok {
 			p.Expect(p.Pos, rt.IdAny)
 			goto L14
@@ -2335,7 +2359,11 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x5 = p.Mark()
 		x7 = p.Mark()
-		x10, x35, x11 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x10, x35, x11 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x10, x35, x11 = p.PeekOrdinary()
+		}
 		if !(x11 && (x10 == 32 || x10 == 9 || x10 == 13 || x10 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
 			goto L12
@@ -2368,7 +2396,11 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				p.PollUnits()
 			}
 			x25 = p.Mark()
-			ch, size, ok = p.NextOrdinary()
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
 			if !ok || (ch == 10) {
 				p.Expect(p.Pos, 32)
 				goto L26
@@ -3046,7 +3078,11 @@ func r31(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
 		x7, x8 = p.Pos, len(p.Recovered)
-		x10, x18, x11 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x10, x18, x11 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x10, x18, x11 = p.PeekOrdinary()
+		}
 		if !(x11 && (x10 == 32 || x10 == 9 || x10 == 13 || x10 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
 			goto L12
@@ -3071,7 +3107,11 @@ func r31(p *rt.Parser) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			ch, size, ok = p.NextOrdinary()
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
 			if !ok || (ch == 10) {
 				p.Expect(p.Pos, 32)
 				break
@@ -3443,7 +3483,11 @@ func r39(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ch rune
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	ch, size, ok = p.NextOrdinary()
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		ch, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		ch, size, ok = p.PeekOrdinary()
+	}
 	if !ok || !(ch >= 97 && ch <= 122 || ch >= 65 && ch <= 90 || ch >= 48 && ch <= 57 || ch == 95) {
 		p.Expect(p.Pos, 24)
 		goto fail
@@ -3649,7 +3693,11 @@ L5:
 			p.PollUnits()
 		}
 		x25 = p.Mark()
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || (ch == 59 || ch == 123 || ch == 125 || ch == 10) {
 			p.Expect(p.Pos, 12)
 			goto L26
@@ -3807,7 +3855,11 @@ L2:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x1)
-	ch, size, ok = p.NextOrdinary()
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		ch, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		ch, size, ok = p.PeekOrdinary()
+	}
 	if !ok || !(ch >= 97 && ch <= 122 || ch >= 65 && ch <= 90 || ch == 95) {
 		p.Expect(p.Pos, 19)
 		goto fail
@@ -4589,7 +4641,11 @@ func q19(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ch rune
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	ch, size, ok = p.NextOrdinary()
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		ch, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		ch, size, ok = p.PeekOrdinary()
+	}
 	if !ok || !(ch >= 97 && ch <= 122 || ch >= 65 && ch <= 90 || ch >= 48 && ch <= 57 || ch == 95) {
 		p.Expect(p.Pos, 24)
 		goto fail
@@ -4616,7 +4672,11 @@ func q20(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 48 && ch <= 57) {
 			p.Expect(p.Pos, 25)
 			break
@@ -4647,7 +4707,11 @@ func q20(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 48 && ch <= 57) {
 			p.Expect(p.Pos, 25)
 			break
@@ -4727,7 +4791,11 @@ func q22(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
 		x7, x8 = p.Pos, len(p.Recovered)
-		x10, x16, x11 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x10, x16, x11 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x10, x16, x11 = p.PeekOrdinary()
+		}
 		if !(x11 && (!(x10 == 34 || x10 == 92 || x10 == 10))) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 28)
 			goto L12
@@ -4746,7 +4814,11 @@ func q22(p *rt.Parser) (*rt.StoredNode, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
 			goto L15
 		}
-		_, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			_, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			_, size, ok = p.PeekOrdinary()
+		}
 		if !ok {
 			p.Expect(p.Pos, rt.IdAny)
 			goto L15
@@ -5048,7 +5120,11 @@ func q30(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
 		x7, x8 = p.Pos, len(p.Recovered)
-		x10, x18, x11 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x10, x18, x11 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x10, x18, x11 = p.PeekOrdinary()
+		}
 		if !(x11 && (x10 == 32 || x10 == 9 || x10 == 13 || x10 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
 			goto L12
@@ -5073,7 +5149,11 @@ func q30(p *rt.Parser) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			ch, size, ok = p.NextOrdinary()
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
 			if !ok || (ch == 10) {
 				p.Expect(p.Pos, 32)
 				break
@@ -5240,7 +5320,11 @@ L6:
 			p.PollUnits()
 		}
 		x36 = p.Mark()
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || (ch == 59 || ch == 123 || ch == 125 || ch == 10) {
 			p.Expect(p.Pos, 12)
 			goto L37
@@ -6810,7 +6894,11 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	ch, size, ok = p.NextOrdinary()
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		ch, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		ch, size, ok = p.PeekOrdinary()
+	}
 	if !ok || !(ch >= 97 && ch <= 122 || ch >= 65 && ch <= 90 || ch == 95) {
 		p.Expect(p.Pos, 19)
 		goto fail
@@ -6929,7 +7017,11 @@ func s20(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 48 && ch <= 57) {
 			p.Expect(p.Pos, 25)
 			break
@@ -6960,7 +7052,11 @@ func s20(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 48 && ch <= 57) {
 			p.Expect(p.Pos, 25)
 			break
@@ -7068,7 +7164,11 @@ func s22(p *rt.TParser) (any, bool) {
 		}
 		x5, x6 = p.Pos, len(p.Recovered)
 		x8, x9 = p.Pos, len(p.Recovered)
-		x11, x18, x12 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x11, x18, x12 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x11, x18, x12 = p.PeekOrdinary()
+		}
 		if !(x12 && (!(x11 == 34 || x11 == 92 || x11 == 10))) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 28)
 			goto L13
@@ -7087,7 +7187,11 @@ func s22(p *rt.TParser) (any, bool) {
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
 			goto L16
 		}
-		_, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			_, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			_, size, ok = p.PeekOrdinary()
+		}
 		if !ok {
 			p.Expect(p.Pos, rt.IdAny)
 			goto L16
@@ -7212,7 +7316,11 @@ func s30(p *rt.TParser) (any, bool) {
 		}
 		x5, x6 = p.Pos, len(p.Recovered)
 		x8, x9 = p.Pos, len(p.Recovered)
-		x12, x38, x13 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x12, x38, x13 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x12, x38, x13 = p.PeekOrdinary()
+		}
 		if !(x13 && (x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
 			goto L14
@@ -7245,7 +7353,11 @@ func s30(p *rt.TParser) (any, bool) {
 				p.PollUnits()
 			}
 			x27, x28 = p.Pos, len(p.Recovered)
-			ch, size, ok = p.NextOrdinary()
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
 			if !ok || (ch == 10) {
 				p.Expect(p.Pos, 32)
 				goto L29
@@ -7328,7 +7440,11 @@ func s31(p *rt.TParser) (any, bool) {
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
 		x7, x8 = p.Pos, len(p.Recovered)
-		x10, x18, x11 = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x10, x18, x11 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x10, x18, x11 = p.PeekOrdinary()
+		}
 		if !(x11 && (x10 == 32 || x10 == 9 || x10 == 13 || x10 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
 			goto L12
@@ -7353,7 +7469,11 @@ func s31(p *rt.TParser) (any, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			ch, size, ok = p.NextOrdinary()
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
 			if !ok || (ch == 10) {
 				p.Expect(p.Pos, 32)
 				break
@@ -7725,7 +7845,11 @@ func s39(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	ch, size, ok = p.NextOrdinary()
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		ch, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		ch, size, ok = p.PeekOrdinary()
+	}
 	if !ok || !(ch >= 97 && ch <= 122 || ch >= 65 && ch <= 90 || ch >= 48 && ch <= 57 || ch == 95) {
 		p.Expect(p.Pos, 24)
 		goto fail

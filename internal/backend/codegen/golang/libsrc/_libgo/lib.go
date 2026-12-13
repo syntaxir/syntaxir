@@ -2689,16 +2689,24 @@ func (p *Parser) Peek() (rune, int, bool) {
 	return r, size, true
 }
 
-// NextOrdinary is PeekOrdinary with the common case, an ASCII character read in place, written so
-// that the compiler inlines it (the named results keep it within the inlining budget).
-func (p *Parser) NextOrdinary() (r rune, size int, ok bool) {
+// asciiAt returns the character at the position where it is ASCII and the input is read in place,
+// which is the character and one unit wide in both position units. It reports false for any other
+// character, at the end of the input and in an input that is not read in place (a stream), where
+// PeekOrdinary reads. The compiler inlines it; a method that also holds the call of PeekOrdinary is
+// past the inlining budget, so a hot read calls the two in turn, as generated code prints them.
+func (p *Parser) asciiAt() (rune, bool) {
 	if p.Pos < len(p.Src) {
 		if c := p.Src[p.Pos]; c < utf8.RuneSelf {
-			return rune(c), 1, true
+			return rune(c), true
 		}
 	}
-	r, size, ok = p.PeekOrdinary()
-	return
+	return 0, false
+}
+
+// NextOrdinary is PeekOrdinary, under the name that generated code of this protocol version calls
+// where it was printed before the printer wrote the read in place with PeekOrdinary as its fallback.
+func (p *Parser) NextOrdinary() (rune, int, bool) {
+	return p.PeekOrdinary()
 }
 
 // PeekOrdinary is peek in an ordinary parse.

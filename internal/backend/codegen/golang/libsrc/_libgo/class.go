@@ -63,7 +63,7 @@ func (p *TParser) classSkip(c *Class, id ExpID) bool {
 			return false
 		}
 	}
-	ch, size, ok := p.NextOrdinary()
+	ch, size, ok := p.PeekOrdinary()
 	if !ok || !c.Has(ch) {
 		p.Expect(p.Pos, id)
 		return false

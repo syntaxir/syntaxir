@@ -254,16 +254,20 @@ func (p *primPrinter) peekText(ch, size, ok string) string {
 		}
 		return fmt.Sprintf("%s, %s, %s = p.Peek()\n", ch, size, ok)
 	}
-	// The inlined read and its fallback are one call of the library, which the compiler inlines.
-	if p.g.Ordinary {
-		return fmt.Sprintf("%s, %s, %s = p.NextOrdinary()\n", ch, size, ok)
-	}
-	guard := "p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80"
-	if p.document {
+	// The read of an ASCII character in place is printed here, with the library's read as its
+	// fallback. A library method that holds both is past the compiler's inlining budget: the test of
+	// the end of the input, the test for ASCII and the call of the fallback cost more than a
+	// function that inlines may.
+	guard, fallback := "p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80", "Peek"
+	switch {
+	case p.g.Ordinary:
+		// An ordinary parse records no examined range.
+		fallback = "PeekOrdinary"
+	case p.document:
+		// The read in place leaves a Document's examined range to Peek.
 		guard = "p.Document == nil && " + guard
 	}
-	// The inlined read of an ASCII character in place leaves a Document's examined range to Peek.
-	return fmt.Sprintf("if %s {\n%s, %s, %s = rune(p.Src[p.Pos]), 1, true\n} else {\n%[2]s, %[3]s, %[4]s = p.Peek()\n}\n", guard, ch, size, ok)
+	return fmt.Sprintf("if %s {\n%s, %s, %s = rune(p.Src[p.Pos]), 1, true\n} else {\n%[2]s, %[3]s, %[4]s = p.%[5]s()\n}\n", guard, ch, size, ok, fallback)
 }
 
 // directRead reports whether the read that the printer prints next is read in place: DirectReads is

@@ -398,7 +398,11 @@ L5:
 			p.PollUnits()
 		}
 		x17 = p.Mark()
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || (ch == 59) {
 			p.Expect(p.Pos, 7)
 			goto L18
@@ -496,7 +500,11 @@ func e9(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.PollUnits()
 		}
 		x4 = p.Mark()
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 97 && ch <= 122) {
 			p.Expect(p.Pos, 9)
 			goto L5
@@ -681,7 +689,11 @@ L5:
 			p.PollUnits()
 		}
 		x17 = p.Mark()
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || (ch == 59) {
 			p.Expect(p.Pos, 7)
 			goto L18
@@ -909,7 +921,11 @@ func s3(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
-		ch, size, ok = p.NextOrdinary()
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
 		if !ok || !(ch >= 97 && ch <= 122) {
 			p.Expect(p.Pos, 9)
 			goto L6
