@@ -47,13 +47,17 @@ func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (p *Parser
 		// The Input limit and a context that is already canceled interrupt the preparation or the
 		// start; the exact tier finds and reports them again.
 		if x := recover(); x != nil {
-			if _, stop := x.(fatal); !stop {
-				panic(x)
-			}
 			if p != nil {
 				p.release()
 			}
-			p, ok = nil, false
+			switch x := x.(type) {
+			case fatal:
+				p, ok = nil, false
+			case contextPanic:
+				panic(x.value) // the caller's panic, as the exact tier raises it again (recoverParse)
+			default:
+				panic(x)
+			}
 		}
 	}()
 	o = prepareText(o, input)
@@ -81,7 +85,8 @@ func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (p *Parser
 // the check at the end of the parse and the report of the units, and when a check or the nesting
 // limit stopped the parse with an interruption, which the exact tier would raise at the same point.
 // It reports false when the parse bails out: run failed, matched less than the input, or called
-// FastBail. Either way the host returns to the pool.
+// FastBail. A panic of the caller's context is raised again with its own value, after the report of
+// the units, as the exact tier raises it. Either way the host returns to the pool.
 //
 // FinishFast is for generated parsers; not a stable API.
 func FinishFast(p *Parser, run func(p *Parser, pos int) (int, bool)) (err error, done bool) {
@@ -94,7 +99,13 @@ func FinishFast(p *Parser, run func(p *Parser, pos int) (int, bool)) (err error,
 				err, done = x.err, true
 			case fastBail:
 				err, done = nil, false
+			case contextPanic:
+				// The caller's panic in its context, raised again as the exact tier raises it
+				// (recoverParse), after the report of the units that the exact tier defers.
+				p.reportUnits()
+				panic(x.value)
 			default:
+				p.reportUnits()
 				panic(x)
 			}
 		}
