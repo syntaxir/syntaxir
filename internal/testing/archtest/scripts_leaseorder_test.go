@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -282,4 +283,77 @@ func jobEvents(t *testing.T, run string) []string {
 	t.Helper()
 	b, _ := os.ReadFile(filepath.Join(run, "events"))
 	return strings.Split(strings.TrimSpace(string(b)), "\n")
+}
+
+// Two shared parts of one gate wait in benchlock.sh: the part that is the barrier (the oldest memory waiter,
+// which does not fit beside a holder) is queued after the other part (the integrator moved that part ahead
+// with start=, as a stall admission or a rerun can order them too), which fits but may not pass the barrier
+// (SXIR_MEM_BARRIER_BYPASS=0). The refused part must not hold its queue turn: with one shared slot, a
+// refused part that still ranked would keep the barrier's part from ever trying its reservation, and the two
+// would wait on each other with the holder gone and the budget free. The stall backstop is off, so that it
+// cannot hide the cycle.
+func TestARefusedSharedJobDoesNotHoldTheTurnOfTheBarrier(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=0",
+		"BENCHLOCK_CLASS=shared", "BENCHLOCK_SHARED=1", "BENCHLOCK_POLL=1", "BENCHLOCK_STALL=100000", "SXIR_MEM_CLASS=heavy")
+	run := t.TempDir()
+	work := filepath.Join(run, "work.sh")
+	write(t, work, "#!/usr/bin/env bash\necho \"start $2\" >> \"$1/events\"\nsleep 0.2\necho \"end $2\" >> \"$1/events\"\n", 0o755)
+	holder := exec.Command("sleep", "300")
+	if err := holder.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
+	reserve := filepath.Join(state, "mem", "reserve")
+	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
+	part := func(tag, gb string) *exec.Cmd {
+		c := exec.Command("bash", scriptPath(t, "benchlock.sh"), tag, work, run, tag)
+		c.Env = append(slices.Clone(env), "SXIR_MEM_RESERVE_GB="+gb)
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Process.Kill() })
+		return c
+	}
+	waitFor := func(what string, ok func() bool) {
+		t.Helper()
+		for begin := time.Now(); !ok(); time.Sleep(20 * time.Millisecond) {
+			if time.Since(begin) > 30*time.Second {
+				t.Fatalf("%s never happened: %v", what, jobEvents(t, run))
+			}
+		}
+	}
+	waiter := func(c *exec.Cmd) func() bool {
+		return func() bool {
+			_, err := os.Stat(filepath.Join(reserve, "waiters", fmt.Sprint(c.Process.Pid)))
+			return err == nil
+		}
+	}
+	big := part("g.test-long-print", "30")
+	waitFor("the big part's refusal", waiter(big))
+	small := part("g.test-long", "1")
+	rec := filepath.Join(state, "runs", fmt.Sprintf("g.test-long.%d", small.Process.Pid))
+	waitFor("the small part's record", func() bool { _, err := os.Stat(rec); return err == nil })
+	b, err := os.ReadFile(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := regexp.MustCompile(`start=\S+`).ReplaceAllString(string(b), "start=2000-01-01T00:00:00")
+	write(t, rec, moved, 0o644)
+	waitFor("the small part's refusal at the barrier", waiter(small))
+	_ = holder.Process.Kill()
+	_, _ = holder.Process.Wait()
+	for _, c := range []*exec.Cmd{big, small} {
+		if code := jobWait(t, c); code != 0 {
+			t.Fatalf("a part exited %d: %v", code, jobEvents(t, run))
+		}
+	}
+	ev := jobEvents(t, run)
+	if i, j := slices.Index(ev, "end g.test-long-print"), slices.Index(ev, "start g.test-long"); i < 0 || j < 0 || i > j {
+		t.Errorf("the barrier's part does not run before the part that it refused: %v", ev)
+	}
 }

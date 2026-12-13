@@ -136,7 +136,11 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   stopped reruns and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
   the barrier without counting as a pass; it waits only for the test slots to drain, as before.
   `queue-status.sh` lists the waiters in order.
-- Why this cannot deadlock. A waiting job holds nothing, so a wait points only at running holders,
+- Why this cannot deadlock. A waiting job holds nothing, its queue turn included: neither queue ranks
+  a job that its reservation refused (a timed job aside, which ignores the barrier), so the jobs
+  queued behind it in its own queue, the barrier's job among them, still try their reservation.
+  Otherwise a refused job ahead in `benchlock.sh` order would wait for the barrier while the
+  barrier's job, behind it in that order, waited for its turn. So a wait points only at running holders,
   which run to their end without waiting for memory, at the barrier job, which waits only for holders,
   or at queue order (windows, a first exclusive job, a slot holder that runs to its end). No job that
   waits holds anything that another waits for, so no cycle can form. The barrier makes the order
