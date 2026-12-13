@@ -919,6 +919,8 @@ var tsTarget = &Target{
 			return fmt.Sprintf("this.invoke(%s, %s)", a[0], a[1])
 		case "rule.invokePlain":
 			return fmt.Sprintf("this.invokePlainBody(%s, %s)", a[0], a[1])
+		case "rule.evaluating":
+			return "this.evaluating()"
 		case "rule.novalue":
 			return a[0] + ".novalue"
 		case "rule.body":

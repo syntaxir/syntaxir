@@ -1799,14 +1799,14 @@ func (p *TParser) Call(r *TRule, min int) (any, bool) {
 }
 
 func (p *TParser) invoke(r *TRule, min int) (any, bool) {
-	if p.TypedDocument != nil {
-		p.Document.stats.Evaluated++
-	}
 	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
 	if r.Rec {
 		p.Enter()
+	}
+	if p.TypedDocument != nil {
+		p.Document.stats.Evaluated++
 	}
 	start := p.Pos
 	p.Observation.Evaluated()
@@ -1835,14 +1835,14 @@ func (p *TParser) InvokePlain(r *TRule, min int) (any, bool) {
 
 // invokePlainBody is InvokePlain without observation.
 func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
-	if p.TypedDocument != nil {
-		p.Document.stats.Evaluated++
-	}
 	start, rec, trail, mm := p.Pos, len(p.Recovered), len(p.Trail), p.MissingLen()
 	prevEnv, prevCut := p.Env, p.Cut
 	p.Cut = false
 	if r.Rec {
 		p.Enter()
+	}
+	if p.TypedDocument != nil {
+		p.Document.stats.Evaluated++
 	}
 	p.Observation.Evaluated()
 	v, ok := r.Body(p, min)

@@ -163,8 +163,9 @@ in the order of their indexes (rule.id).`})
 	m.AddOp(&code.Op{Name: "rule.invoke", Component: Rules, Params: call, Results: result, Writes: append([]string{Rules}, regs...),
 		NoReturn: true, Cost: invoke,
 		Contract: `Runs the rule's body at the binding level min in a frame of its own and makes the rule's
-value; on failure the position is unspecified. The evaluation counts in the statistics of a Document
-parse, and that of a rule on a cycle of calls takes a nesting level while it runs. The unit of the call
+value; on failure the position is unspecified. The evaluation of a rule on a cycle of calls takes a
+nesting level while it runs, and the evaluation counts (rule.evaluating) once it has taken it, so that a
+call that the nesting limit stops counts no evaluation. The unit of the call
 is charged or counted before the nesting level is taken, so that a call that both the compute limit
 and the nesting limit stop stops on the compute limit.`})
 	m.AddOp(&code.Op{Name: "rule.invokePlain", Component: Rules, Params: call, Results: result, Writes: append([]string{Rules}, regs...),
@@ -180,6 +181,10 @@ the unit of the call comes before the nesting level, as in rule.invoke.`,
 body, from which rule.finish makes the rule's value; on failure the position is unspecified. It
 counts no unit of the call and takes no nesting level: the invocation around it does, as rule.invoke
 does.`})
+	m.AddOp(&code.Op{Name: "rule.evaluating", Component: Call, Writes: []string{Call},
+		Contract: `Counts an evaluation of a rule body: in the statistics of a Document parse, as doc.evaluated
+does, and in the observation of an observed parse; in any other parse it counts nothing. An invocation
+counts it after the rule has taken its nesting level and before the body runs.`})
 	m.AddOp(&code.Op{Name: "rule.finish", Component: Rules, Params: []code.Param{code.P("r", rule), code.P("f", code.THandle(Frame)),
 		code.P("v", value), code.P("start", code.TInt)}, Results: []code.Type{value}, Reads: []string{Frames, Pos}, Writes: []string{Rules},
 		NoReturn: true, Cost: body,

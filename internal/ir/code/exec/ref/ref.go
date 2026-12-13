@@ -562,6 +562,16 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 		return nil
 	case "depth.current":
 		return []any{m.depth}
+	case "rule.evaluating":
+		if m.cfg.Document {
+			m.doc.evaluated++
+		}
+		return nil
+	case "depth.check":
+		if m.depth >= m.cfg.MaxDepth {
+			panic(code.Interrupt{Reason: "nesting"})
+		}
+		return nil
 	case "env.lookup":
 		return []any{Datum{m.env.vals[args[0].(int64)]}}
 	case "env.bind":

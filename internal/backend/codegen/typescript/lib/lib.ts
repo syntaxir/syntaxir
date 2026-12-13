@@ -1573,15 +1573,20 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
     if (observed) p.observation = new Observation(traceOptions!, p);
     if ((usedFeatures & featureDocument) !== 0 && document !== null) {
       const d = p as DocumentParser;
-      const res = publishDocumentResult(result(d, d.call(r, 0)));
-      document.slots = d.slots;
-      document.entries = d.memoEntries;
-      document.runs = d.runs;
-      document.runGen = d.gen;
-      document.evaluated = d.evaluated;
-      document.reused = d.reused;
-      document.resumed = d.resumed;
-      return res;
+      try {
+        const res = publishDocumentResult(result(d, d.call(r, 0)));
+        document.slots = d.slots;
+        document.entries = d.memoEntries;
+        document.runs = d.runs;
+        document.runGen = d.gen;
+        return res;
+      } finally {
+        // The statistics are those of the parse however it ends: an interrupted parse counts its work
+        // up to the interruption, while its memo is dropped (below).
+        document.evaluated = d.evaluated;
+        document.reused = d.reused;
+        document.resumed = d.resumed;
+      }
     }
     return result(p, p.call(r, 0));
   } catch (x) {
@@ -6235,6 +6240,14 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
+  // evaluating counts an evaluation of a rule body (rule.evaluating), which an invocation calls once
+  // the rule has taken its nesting level, so that a call that the nesting limit stops evaluates
+  // nothing: in the observation of an observed parse, and in the statistics of a Document parse
+  // (DocumentParser).
+  evaluating(): void {
+    this.observation?.evaluated();
+  }
+
   // tooDeep fails the parse for exceeding the nesting limit.
   tooDeep(): never {
     throw new Fatal(new ParseInterruptionError("depth-limit", this.maxDepth, this.maxDepth, 1));
@@ -8144,22 +8157,11 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
     observePlain(name: string, body: (p: Parser) => R): R {
       const o = this.observation!;
       o.enter(name, this.pos, 0);
-      o.evaluated();
       const enclosing = this.docExaminedBegin();
       const v = body(this);
       const examined = this.docExaminedEnd(enclosing);
       o.exit(v !== undefined, this.pos, examined);
       return v;
-    }
-
-    override invoke(r: Rule, min: number): R {
-      this.observation!.evaluated();
-      return super.invoke(r, min);
-    }
-
-    override invokePlainBody(r: Rule, min: number): R {
-      this.observation!.evaluated();
-      return super.invokePlainBody(r, min);
     }
 
     // callBodyGen is the resumable form of call: the call reports its entry and its exit, with the end
@@ -8175,22 +8177,11 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       return v;
     }
 
-    override *invokeGen(r: Rule, min: number): Generator<number, R, void> {
-      this.observation!.evaluated();
-      return yield* super.invokeGen(r, min);
-    }
-
-    override *invokePlainBodyGen(r: Rule, min: number): Generator<number, R, void> {
-      this.observation!.evaluated();
-      return yield* super.invokePlainBodyGen(r, min);
-    }
-
     // observePlainGen is the resumable form of observePlain: the observed call of the resumable function
     // body of the plain rule name, which generated code calls directly in a stream without observation.
     *observePlainGen(name: string, body: LineGen): Generator<number, R, void> {
       const o = this.observation!;
       o.enter(name, this.pos, 0);
-      o.evaluated();
       const enclosing = this.docExaminedBegin();
       const v = yield* body(this);
       const examined = this.docExaminedEnd(enclosing);
@@ -8277,18 +8268,6 @@ export class DocumentParser extends TrackedParser {
     return v;
   }
 
-  override *invokeGen(r: Rule, min: number): Generator<number, R, void> {
-    this.evaluated++;
-    this.observation?.evaluated();
-    return yield* super.invokeGen(r, min);
-  }
-
-  override *invokePlainBodyGen(r: Rule, min: number): Generator<number, R, void> {
-    this.evaluated++;
-    this.observation?.evaluated();
-    return yield* super.invokePlainBodyGen(r, min);
-  }
-
   // The resumable forms of callDocument and callMemo, printed from Exec IR (internal/ir/code/exec/compose).
 
   *callDocumentGen(_r: Rule, _min: number): Generator<number, R, void> {
@@ -8303,16 +8282,10 @@ export class DocumentParser extends TrackedParser {
     return this.call(r, min);
   }
 
-  override invoke(r: Rule, min: number): R {
+  // evaluating counts an evaluation of a rule body in the statistics of the Document as well.
+  override evaluating(): void {
     this.evaluated++;
     this.observation?.evaluated();
-    return super.invoke(r, min);
-  }
-
-  override invokePlainBody(r: Rule, min: number): R {
-    this.evaluated++;
-    this.observation?.evaluated();
-    return super.invokePlainBody(r, min);
   }
 
   override contextReused(): void {

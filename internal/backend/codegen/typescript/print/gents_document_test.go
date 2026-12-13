@@ -421,9 +421,9 @@ for (const edit of [null, [3, 5, "xy"]]) {
 	}
 	const old = "this.evaluated++;\n    this.observation?.evaluated();"
 	got := run(func(src string) string {
-		// The plain and the resumable forms of invoke and invokePlainBody each count the evaluation.
-		if strings.Count(src, old) != 4 {
-			t.Fatalf("the library has %d copies of %q, want 4", strings.Count(src, old), old)
+		// The Document parser counts every evaluation in its one override of evaluating.
+		if strings.Count(src, old) != 1 {
+			t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, old), old)
 		}
 		return strings.ReplaceAll(src, old, "this.evaluated++;")
 	})

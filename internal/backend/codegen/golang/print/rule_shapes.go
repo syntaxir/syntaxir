@@ -95,17 +95,13 @@ type flatRule struct {
 // call the method also counts the unit of the call (callUnit): a call site calls it directly, without
 // the call protocol.
 func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
-	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument)
-	if g.Observability && !observeBody {
-		name = g.tracePlainWrapper(r, name)
+	if g.Observability && !(g.typed() && (!g.Plain(r) || g.directTypedDocument)) {
+		name = g.traceCallWrapper(r, name)
 	}
 	m := &g.Methods
 	fmt.Fprintf(m, "// %s, %s (body inlined)\nfunc %s(p *%s) (%s, bool) {\n", r.Name, comment, name, g.recv(), g.valType())
 	if call {
 		m.WriteString(g.callUnit("\tp", r))
-	}
-	if observeBody {
-		m.WriteString("p.Observation.Evaluated()\n")
 	}
 	restore := plain && d.fail
 	start, rec := d.start || restore, restore && g.recovers()
@@ -135,7 +131,7 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	if d.binds {
 		m.WriteString("\tprevEnv = p.Env\n")
 	}
-	m.WriteString(enterRec(r))
+	m.WriteString(enterRec(r) + g.observeEvaluated())
 	m.WriteString(d.body)
 	if d.succeed {
 		m.WriteString(leaveRec(r))

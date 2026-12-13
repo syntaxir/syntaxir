@@ -380,9 +380,10 @@ API.
   last parse: the reused memo results (`MemoHits`) and the elements of repetitions
   that it resumed (`ResumedElements`). `Parse` reuses and resumes them by the rules of
   the engine's [Reuse Model](documents.md#reuse-model), so its `Stats` equal the
-  engine's after the same grammar, text and edits. `ParseValue` keeps its own typed
-  memo and repetition records, which it reuses and resumes by the same rules, so the
-  `Stats` and the compute units after it are those after `Parse`. `Evaluated` counts the
+  engine's after the same grammar, text and edits, also after a parse that a limit
+  interrupts. `ParseValue` keeps its own typed memo and repetition records, which it
+  reuses and resumes by the same rules, so the `Stats` and the compute units after it
+  are those after `Parse`. `Evaluated` counts the
   bodies that the parse ran: a skip that makes the events of an evaluation without running it
   ([Evaluations of Rules](parsing.md#evaluations-of-rules)) counts its compute units and no
   evaluation, so a parse that observes or keeps every call can count more evaluations than one
@@ -424,8 +425,8 @@ and, with `-types`, `parseValue(options?)`.
   returns `{ evaluated, reused, memoHits, resumedElements }`, the rule evaluations,
   the reused results, and among them the memo hits and the resumed elements of
   repetitions of the last parse, which equal the Go `Stats` after `Parse` of the same
-  grammar, text and edits, and after `ParseValue`; `parseValue` converts the result of
-  such a parse.
+  grammar, text and edits, an interrupted parse included, and after `ParseValue`;
+  `parseValue` converts the result of such a parse.
 - A returned tree can share nodes with the results of later parses, so mutating it
   can change what they contain. A reused result whose position an edit moved is
   returned in copies, which leave earlier trees unchanged.

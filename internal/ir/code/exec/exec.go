@@ -323,6 +323,11 @@ ends with a nesting interruption.`})
 		Requires: `The depth is greater than zero.`})
 	m.AddOp(&code.Op{Name: "depth.current", Component: Depth, Results: []code.Type{code.TInt}, Reads: []string{Depth},
 		Contract: `Returns the depth.`})
+	m.AddOp(&code.Op{Name: "depth.check", Component: Depth, Reads: []string{Depth}, NoReturn: true,
+		Contract: `Ends the parse with the nesting interruption of depth.enter when depth.enter would end it: when the
+depth has reached the limit. It leaves the depth as it is. A call that counts the evaluation of a rule
+on a cycle of calls before an invocation that takes the nesting level itself (rule.run) checks it
+first, so that a call that the nesting limit stops counts no evaluation, as in rule.invoke.`})
 	addEnvironment(m, datum, scope, rule, values)
 	addRecovery(m, errs)
 	return m

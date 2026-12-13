@@ -1169,16 +1169,13 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			return
 		}
 		if g.Observability && g.Plain(r) && !g.directTypedDocument {
-			name = g.tracePlainWrapper(r, name)
+			name = g.traceCallWrapper(r, name)
 		}
 		fmt.Fprintf(m, "// %s, called as by invokePlain\nfunc %s(p *TParser) (any, bool) {\n", r.Name, name)
 		if call {
 			m.WriteString(g.callUnit("\tp", r))
 		}
-		m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
-		if g.Observability && (!g.Plain(r) || g.directTypedDocument) {
-			m.WriteString("p.Observation.Evaluated()\n")
-		}
+		m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r) + g.observeEvaluated())
 		fmt.Fprintf(m, "\tv, ok := %s(p, 0)\n%s\tp.Cut = prevCut\n\tp.DropTrail(trail)\n\tif ok {\n", body, leaveRec(r))
 		finish("EmptyTFrame")
 		m.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n\tp.Env = prevEnv\n\treturn v, ok\n}\n\n")
@@ -1187,7 +1184,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		if g.directTypedDocument {
 			name := g.ruleFunc("s", r.ID)
 			if g.Observability {
-				name = g.traceCallWrapper(r, name, false)
+				name = g.traceCallWrapper(r, name)
 			}
 			ds := g.ruleFunc("ds", r.ID)
 			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n return %[4]s(p)\n}\n", name, g.Table, r.ID, ds)
@@ -1200,7 +1197,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	// u<id>: the call. An unmemoized call of a rule without captures is plain.
 	name := g.ruleFunc("u", r.ID)
 	if g.Observability {
-		name = g.traceCallWrapper(r, name, false)
+		name = g.traceCallWrapper(r, name)
 	}
 	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser) (any, bool) {\n", r.Name, name)
 	// The invocation of a flat rule without captures is its plain method: the two bodies differ
@@ -1250,10 +1247,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if g.FreshFrame(r) {
 		open = "p.FreshFrame()"
 	}
-	fmt.Fprintf(m, "\tf := %s\n\tprevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)\n\tp.Frame, p.Cut = f, false\n%s\tstart := p.Pos\n\t_ = start\n", open, enterRec(r))
-	if g.Observability {
-		m.WriteString("p.Observation.Evaluated()\n")
-	}
+	fmt.Fprintf(m, "\tf := %s\n\tprevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)\n\tp.Frame, p.Cut = f, false\n%s%s\tstart := p.Pos\n\t_ = start\n", open, enterRec(r), g.observeEvaluated())
 	fmt.Fprintf(m, "\tv, ok := %s(p, 0)\n%s\tp.Frame, p.Cut = prevFrame, prevCut\n\tp.DropTrail(trail)\n\tif ok {\n", body, leaveRec(r))
 	finish("f")
 	m.WriteString("\t}\n\tp.Env = prevEnv\n\tp.FreeFrame(f)\n\treturn v, ok\n}\n\n")
@@ -1519,13 +1513,13 @@ func shaperLit(prog *common.Program, e ast.Expr) string {
 func (g *Generator) plainCall(r *common.Rule, body string) {
 	name := g.ruleFunc(g.plainPrefix(), r.ID)
 	if g.Observability {
-		name = g.tracePlainWrapper(r, name)
+		name = g.traceCallWrapper(r, name)
 	}
 	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s", r.Name, name, g.recv(), g.valType(), g.callUnit("p", r))
 	g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")
 	// A node body takes its frames from the parse's capture-frame stack and gives them back when the
 	// call ends, as invokePlain does; the typed parser's frames are its own (FreeFrame).
-	g.Methods.WriteString(g.pick("\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n", "\tprevEnv, prevCut := p.Env, p.Cut\n") + "\tp.Cut = false\n" + enterRec(r))
+	g.Methods.WriteString(g.pick("\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n", "\tprevEnv, prevCut := p.Env, p.Cut\n") + "\tp.Cut = false\n" + enterRec(r) + g.observeEvaluated())
 	fmt.Fprintf(&g.Methods, "\tv, ok := %s(p, 0)\n", body)
 	g.Methods.WriteString(leaveRec(r) + "\tp.Cut = prevCut\n" + g.pick("\tp.Trail = p.Trail[:trail]\n", "\tp.DropTrail(trail)\n") + "\tif ok {\n")
 	if r.Novalue {

@@ -15,6 +15,7 @@ function r2(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
     p.cut = prevCut;
@@ -40,6 +41,7 @@ function r3(p: Parser): R {
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
+    p.evaluating();
     let v = e9(p);
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -70,6 +72,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (yield* p.enter(e15, 0));
     p.depth--;
     p.cut = prevCut;
@@ -97,6 +100,7 @@ function r2(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
     p.cut = prevCut;
@@ -121,6 +125,7 @@ function r3(p: Parser): R {
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
+    p.evaluating();
     let v = e9(p);
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -147,6 +152,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (yield* p.enter(e15, 0));
     p.depth--;
     p.cut = prevCut;
@@ -178,6 +184,7 @@ function r2ObservedBody(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
     p.cut = prevCut;
@@ -203,6 +210,7 @@ function r3ObservedBody(p: Parser): R {
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
+    p.evaluating();
     let v = e8(p);
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -233,6 +241,7 @@ function* r2DeepGenObservedBody(p: Parser): Generator<number, R, void> {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (yield* p.enter(e13, 0));
     p.depth--;
     p.cut = prevCut;
@@ -264,6 +273,7 @@ function r2(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
     p.cut = prevCut;
@@ -289,6 +299,7 @@ function r3(p: Parser): R {
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
+    p.evaluating();
     let v = e9(p);
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -319,6 +330,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (yield* p.enter(e15, 0));
     p.depth--;
     p.cut = prevCut;
@@ -350,6 +362,7 @@ function q2(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (p.depth > p.deepAt && qDeepGens[2] !== null ? p.drive(qDeepGens[2]!(p, 0)) : e21(p));
     p.depth--;
     p.cut = prevCut;
@@ -375,6 +388,7 @@ function q3(p: Parser): R {
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
+    p.evaluating();
     let v = e23(p);
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -405,6 +419,7 @@ function* q2DeepGen(p: Parser): Generator<number, R, void> {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
+    p.evaluating();
     let v = (yield* p.enter(e28, 0));
     p.depth--;
     p.cut = prevCut;

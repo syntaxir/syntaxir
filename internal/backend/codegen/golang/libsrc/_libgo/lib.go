@@ -3013,15 +3013,15 @@ func (p *Parser) setTracking() {
 
 // invoke evaluates the body of r and makes the rule's value.
 func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
-	if p.Document != nil || p.Observation != nil {
-		p.evaluating()
-	}
 	frames := p.FrameTop()
 	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
 	if r.Rec {
 		p.Enter()
+	}
+	if p.Document != nil || p.Observation != nil {
+		p.evaluating()
 	}
 	start := p.Pos
 	v, ok := r.Body(p, min)
@@ -3051,14 +3051,14 @@ func (p *Parser) InvokePlain(r *Rule, min int) (*valueimpl.Node, bool) {
 
 // invokePlainBody is InvokePlain without observation.
 func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
-	if p.Document != nil || p.Observation != nil {
-		p.evaluating()
-	}
 	start, rec, trail, mm := p.Pos, len(p.Recovered), len(p.Trail), p.MissingLen()
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	if r.Rec {
 		p.Enter()
+	}
+	if p.Document != nil || p.Observation != nil {
+		p.evaluating()
 	}
 	v, ok := r.Body(p, min)
 	if r.Rec {
@@ -3079,7 +3079,8 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
 }
 
 // evaluating counts an evaluation of a rule body for the Document's statistics and the
-// observation.
+// observation. A rule on a cycle of calls has taken its nesting level by then, so a call that the
+// nesting limit stops evaluates nothing (spec/runtime/generated-parsers.md).
 func (p *Parser) evaluating() {
 	if usedFeatures&featureDocument != 0 && p.Document != nil {
 		p.Document.stats.Evaluated++

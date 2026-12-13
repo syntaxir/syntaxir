@@ -1083,6 +1083,11 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		{
 			mm := p.MissingLen()
 			if inv != nil {
+				if r.Rec {
+					if p.Depth >= p.MaxDepth {
+						p.TooDeep()
+					}
+				}
 				p.Document.stats.Evaluated++
 				v, ok = inv(p)
 			} else {
@@ -1171,6 +1176,11 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		{
 			mm := p.MissingLen()
 			if inv != nil {
+				if r.Rec {
+					if p.Depth >= p.MaxDepth {
+						p.TooDeep()
+					}
+				}
 				p.Document.stats.Evaluated++
 				v, ok = inv(p)
 			} else {

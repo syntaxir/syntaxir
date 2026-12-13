@@ -536,6 +536,17 @@ op depth.current() int
   contract:
     // Returns the depth.
 
+op depth.check()
+  component depth
+  reads depth
+  noreturn
+  cost <= 0
+  contract:
+    // Ends the parse with the nesting interruption of depth.enter when depth.enter would end it: when the
+    // depth has reached the limit. It leaves the depth as it is. A call that counts the evaluation of a rule
+    // on a cycle of calls before an invocation that takes the nesting level itself (rule.run) checks it
+    // first, so that a call that the nesting limit stops counts no evaluation, as in rule.invoke.
+
 op env.lookup(slot int) Datum
   component env
   reads env
@@ -763,8 +774,9 @@ op rule.invoke(r Rule, min int) (Value, bool)
   cost <= 1 + 1*body
   contract:
     // Runs the rule's body at the binding level min in a frame of its own and makes the rule's
-    // value; on failure the position is unspecified. The evaluation counts in the statistics of a Document
-    // parse, and that of a rule on a cycle of calls takes a nesting level while it runs. The unit of the call
+    // value; on failure the position is unspecified. The evaluation of a rule on a cycle of calls takes a
+    // nesting level while it runs, and the evaluation counts (rule.evaluating) once it has taken it, so that a
+    // call that the nesting limit stops counts no evaluation. The unit of the call
     // is charged or counted before the nesting level is taken, so that a call that both the compute limit
     // and the nesting limit stop stops on the compute limit.
 
@@ -791,6 +803,15 @@ op rule.body(r Rule, min int) (Value, bool)
     // body, from which rule.finish makes the rule's value; on failure the position is unspecified. It
     // counts no unit of the call and takes no nesting level: the invocation around it does, as rule.invoke
     // does.
+
+op rule.evaluating()
+  component call
+  writes call
+  cost <= 0
+  contract:
+    // Counts an evaluation of a rule body: in the statistics of a Document parse, as doc.evaluated
+    // does, and in the observation of an observed parse; in any other parse it counts nothing. An invocation
+    // counts it after the rule has taken its nesting level and before the body runs.
 
 op rule.finish(r Rule, f Frame, v Value, start int) Value
   component rules

@@ -185,15 +185,17 @@ func (m *Model) evaluate(index, level int64, count bool) (any, bool) {
 	m.rule.evals[index]++
 	start := m.regs["pos"].(int64)
 	m.rule.log = append(m.rule.log, fmt.Sprintf("body %s level=%d pos=%d", RuleName(index), level, start))
-	if count && m.cfg.Document {
-		m.doc.evaluated++
-	}
 	rec := m.spec(index).Rec
 	if rec {
 		m.depth++
 		if m.depth > m.cfg.MaxDepth {
 			panic(code.Interrupt{Reason: "nesting"})
 		}
+	}
+	// The evaluation counts once the rule has taken its nesting level: a call that the nesting limit
+	// stops evaluates nothing.
+	if count && m.cfg.Document {
+		m.doc.evaluated++
 	}
 	// The evaluation of a body is an activation of its rule, which begins at start.
 	m.perform(e, start, start, nil)
