@@ -143,3 +143,16 @@ func LibUnitNames(opts common.GenOptions) ([]string, error) {
 
 // SetCellsVProbe sets the probe on the printer's choice of string cells without a range (nil removes it).
 func SetCellsVProbe(f func(r *common.Rule, v, keeps bool) bool) { cellsVProbe = f }
+
+// SetFastLowering sets whether the fast tier's printer makes the lowering name (fastLowerings), for
+// TestFastTierMutants, and returns a function that restores the default.
+func SetFastLowering(name string, on bool) func() {
+	if _, ok := fastLowerings[name]; !ok {
+		panic("no lowering " + name)
+	}
+	fastLowerings[name] = on
+	return func() { fastLowerings[name] = true }
+}
+
+// FastLowerings returns the names of the fast tier's lowerings (fastLowerings).
+func FastLowerings() []string { return slices.Sorted(maps.Keys(fastLowerings)) }
