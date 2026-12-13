@@ -1,6 +1,6 @@
 # 097. Threshold Entries for Leaf Rules
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -23,7 +23,7 @@ removes the assumption. It also lets the classifier share calls of these rules w
 The policy is feasible on every backend. The engine has the entry, the lookup and the store, which it uses for these
 rules in a Document. The generated parsers emit memo code only for the rules that an ordinary parse memoizes, so
 they gain new code for these rules. The time is not measured. The policy changes the compute units and the `Memory`
-count of a parse, so it is a change of the specification, with the questions under [Decisions](#decisions).
+count of a parse, so it is a change of the specification; [Decisions](#decisions) settles its open questions.
 
 ## Motivation
 
@@ -401,35 +401,25 @@ adds an eighth of a byte for each position unit. The figures of a landing come f
    the experiment control.
 3. Generated Go and TypeScript, with their conformance tests.
 4. Measurement of entries, lookups and time against the base and against the experiment control.
-5. The classifier change and its cases, if Decision 3 takes it.
+5. The classifier change and its cases, after the policy has landed (Decision 3).
 
 ## Decisions
 
-Open for the owner. Each has a recommendation.
+The owner decided the questions of the proposal as recommended:
 
-### 1. The Threshold
-
-`T = 16` position units. Alternatives: 32 or 64, which save at most a third of the entries on the estimate for most
-rules and leave walks of up to 63 units repeated; or 16 characters, the unit of scan sites, at the cost of counting
-characters between two positions in a parse whose unit is the byte. **Recommended: 16 position units.**
-
-### 2. The Units of the Key
-
-For a threshold rule that reads variables, the key counts (a) at each call at a marked start and at each store, or
-(b) at every call, as for a rule that an ordinary parse memoizes. Under (b) every call of the Python trivia rule
-counts one more unit. **Recommended: (a).** It is exact on every backend, since the start table is normative, and it
-charges the key where a backend compares it.
-
-### 3. The Classifier Change
-
-Take the change of [The Classifier](#the-classifier) (a) with the policy, or (b) after the policy has landed and the
-proof's claims on nests are read with (R4′). **Recommended: (b).** The policy is needed for the grammars accepted
-today; the wider class is a gain that can wait.
-
-### 4. Control
-
-The policy and the start table are part of the language, on in every build, with one experiment control for the
-comparison, as [Control](#control) states. **Recommended: as stated.**
+1. **The threshold.** `T = 16` position units. Rejected: 32 or 64, which save at most a third of the entries on the
+   estimate for most rules and leave walks of up to 63 units repeated; and 16 characters, the unit of scan sites,
+   which needs a count of the characters between two positions in a parse whose unit is the byte.
+2. **The units of the key.** For a threshold rule that reads variables, the key counts at each call at a marked
+   start and at each store. It is exact on every backend, since the start table is normative, and it charges the key
+   where a backend compares it. Rejected: counting the key at every call, as for a rule that an ordinary parse
+   memoizes, which adds one unit to every call of the Python trivia rule.
+3. **The classifier change.** The change of [The Classifier](#the-classifier) follows after the policy has landed
+   and the proof's claims on nests are read with (R4′). The policy is needed for the grammars accepted today; the
+   wider class is a gain that can wait. Rejected: taking the change with the policy.
+4. **Control.** The policy and the start table are part of the language, on in every build, with one experiment
+   control for the comparison with memoizing at every call, as [Control](#control) states. Rejected: the policy as
+   an optimization setting, which would make the compute units depend on a setting.
 
 ## Limitations and Open Questions
 
