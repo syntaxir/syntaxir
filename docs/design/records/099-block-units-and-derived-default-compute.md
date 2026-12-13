@@ -251,6 +251,16 @@ like any other tier:
 - **The same plan.** The block deltas, the folds and the check points come from `block-units`. The fast tier keeps
   `Pos`, `UnitsAt` and `Adj` in locals and the exact tier in the parser. That is a choice of the printer, not of the
   plan.
+- **Folds where the position is local.** The library computes the counter from the parser's position, and it cannot
+  see a position that the tier keeps in a local. A tier that keeps the position in a local therefore folds:
+  - before every check;
+  - before every library call that reads the counter. These are the memo doors, the walks of run and scan sites,
+    and the bookkeeping of skipped alternatives.
+
+  After the fold, the parser's counter is exact and the span that the library computes is zero, so the library reads
+  the same counter from either tier. When a library call moves the position itself, as a memo answer or the take of
+  a record does, the tier sets its local position and anchor to the position that the call returns, and adds no
+  units. This is the fold before a jump, with the fold made before the call.
 - **What stays in the fast tier.** Dispatch decides by one byte where the exact tier evaluates in order, so the fast
   tier adds, at the selected case and at the failure exits of the selected alternative, the units of the alternatives
   it does not enter, from the failure summary of record 095. It also counts a shared leaf prefix as many times as the
