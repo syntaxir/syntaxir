@@ -3256,6 +3256,8 @@ const ctxLookKind = 2;
 // context.
 export const storeMemo = 1;
 export const storeCtx = 2;
+// storeNowhere drops the result of a call of a rule that inserts in a context (ctxEnter, ctxPop).
+export const storeNowhere = 3;
 
 // CtxResult is a result that a context keeps: a seed, the result of a growth step, or the result of
 // a call that read a seed. [from, examined) is the input it examined in a parse that tracks it
@@ -3286,14 +3288,16 @@ export interface CtxCall {
   gp: number;
   present: number;
   ctx: boolean;
+  // records reports a context that keeps the call's result: not that of a rule that inserts.
+  records: boolean;
   framed: boolean;
 }
 
 // noCtx is the context of a call where no growth is in progress, which nothing changes.
-export const noCtx: CtxCall = { gp: 0, present: 0, ctx: false, framed: false };
+export const noCtx: CtxCall = { gp: 0, present: 0, ctx: false, records: false, framed: false };
 
 export function newCtxCall(): CtxCall {
-  return { gp: 0, present: 0, ctx: false, framed: false };
+  return { gp: 0, present: 0, ctx: false, records: false, framed: false };
 }
 
 // memoAllows reports whether a result in the memo with the present set present answers a call in
@@ -5784,18 +5788,16 @@ export class Parser {
         return this.gamma[i]!.seed;
       }
     }
-    if (this.insertsRule(r)) {
-      // Its results depend on the insertions before them: none is kept in the context.
-      return null;
-    }
-    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };
+    // The results of a rule that inserts depend on the insertions before them: none is kept, in the
+    // context or in the memo (ctxPop).
+    this.entered = { gp, present: this.presentOf(gp), ctx: true, records: !this.insertsRule(r), framed: false };
     return null;
   }
 
   // ctxLookup returns the result kept in the context c for a call of rule at level min with the
   // variable values env, or null.
   ctxLookup(c: CtxCall, rule: number, min: number, env: Binding[] | null): CtxResult | null {
-    if (!c.ctx) {
+    if (!c.records) {
       return null;
     }
     const s = this.ctxFind(this.pos, c.gp, headKey(ctxCallKind, rule, min, c.present), c.present, env);
@@ -5810,7 +5812,7 @@ export class Parser {
 
   // ctxPush starts recording the dependencies of a call in the context c.
   ctxPush(c: CtxCall): void {
-    if (c.ctx) {
+    if (c.records) {
       this.pushFrame(this.pos, c.gp);
       c.framed = true;
     }
@@ -5818,9 +5820,13 @@ export class Parser {
 
   // ctxPop ends the dependencies of a call in the context c and returns how the call stores its
   // result: in the table of the context if it read a seed or made an observation or its present set
-  // has no word of bits (presentWide), and otherwise in the memo. The dependencies stay readable for
-  // ctxKeep until ctxDone.
+  // has no word of bits (presentWide), and otherwise in the memo; a call in a context that keeps no
+  // result of its rule (ctxEnter) stores it nowhere and counts nothing for it, as in the engine. The
+  // dependencies stay readable for ctxKeep until ctxDone.
   ctxPop(c: CtxCall): number {
+    if (c.ctx && !c.records) {
+      return storeNowhere;
+    }
     if (c.framed) {
       this.popped = this.popFrame().deps;
       if (c.present < 0) {

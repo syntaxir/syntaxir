@@ -108,8 +108,15 @@ func InsertionCases() []Case {
 			Inputs: []string{"let a;", "let a", "let alet b;", "lex a;let b", ";;"}},
 		{Name: "left recursion only through an insertion", Src: "rule main = a $$\nrule a = \"(\" #missing a \"x\" / \"y\"",
 			Inputs: []string{"y", "(yx", "yx", "yxx", "x", ""}},
+		{Name: InsertInContextCase.Name, Src: InsertInContextCase.Src, Inputs: InsertInContextCase.Inputs},
 	}
 }
+
+// InsertInContextCase calls r3, a rule that inserts, in the context of the growth of r3 by way of r2:
+// a context keeps no result of a rule that inserts, and its calls are stored nowhere and count nothing
+// for the errors they recover. With a limit of eight missing tokens, the parse of "" counts 28 units.
+var InsertInContextCase = Case{Name: "insertion in a context of a growth", Src: "rule main = r2\nrule r2 = r3\nrule r3 = r3 / \"a\" #missing / r2",
+	Inputs: []string{"", "a", "b", "aa"}}
 
 // TypedInsertionCases returns typed grammars with #missing: missing values in struct fields of the types
 // missing, node[string] | missing and error, in optional fields and lists, and in joins, an alias of a
