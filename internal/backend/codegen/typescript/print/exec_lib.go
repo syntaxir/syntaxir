@@ -54,11 +54,11 @@ var tsSpecs = []struct {
 	// runBegin and runEnd take other names, since runBegin is the walk of a run site.
 	{fn: "runStart", on: tsRunOn, name: "runStart", target: tsDocClass},
 	{fn: "runMore", on: tsRunOn, name: "runMore", target: tsDocClass},
-	{fn: "runReuse", on: tsRunOn, name: "runReuse", target: tsDocClass},
+	{fn: "runReplay", on: tsRunOn, name: "runReplay", target: tsDocClass},
 	{fn: "runPrefix", on: tsRunOn, name: "runPrefix", target: tsDocClass},
 	{fn: "runResync", on: tsRunOn, name: "runResync", target: tsDocClass},
 	{fn: "runTail", on: tsRunOn, name: "runTail", target: tsDocClass},
-	{fn: "runNext", on: tsRunOn, name: "runNext", target: tsDocClass},
+	{fn: "runTake", on: tsRunOn, name: "runTake", target: tsDocClass},
 	{fn: "runBegin", on: tsRunOn, name: "runElemBegin", target: tsDocClass},
 	{fn: "runEnd", on: tsRunOn, name: "runElemEnd", target: tsDocClass},
 	{fn: "runFinish", on: tsRunOn, name: "runFinish", target: tsDocClass},
@@ -1467,11 +1467,23 @@ func tsRunOp(callee string, a []string) (string, bool) {
 			return a[0] + "." + f.Name + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
+	elem := map[string]string{"oldStart": "start", "oldEnd": "end"}
 	if f, ok := elem[name]; ok {
 		return a[0] + ".old[" + a[1] + "]!." + f, true
 	}
+	// The summaries of a span of old elements, which the library scans: the records here are arrays,
+	// not the trees of the Go runtimes.
+	span := map[string]string{"spanExamined": "examined", "spanFrom": "from", "spanFar": "far", "spanKept": "exp"}
+	if f, ok := span[name]; ok {
+		return "this.runSpan(" + strings.Join(a, ", ") + ")." + f, true
+	}
 	switch name {
+	case "oldSeek":
+		return "this.runOldSeek(" + strings.Join(a, ", ") + ")", true
+	case "oldBar":
+		return "this.runOldBar(" + strings.Join(a, ", ") + ")", true
+	case "oldPast":
+		return "this.runOldPast(" + strings.Join(a, ", ") + ")", true
 	case "init":
 		return "this.runInit(" + strings.Join(a, ", ") + ")", true
 	case "takeHere":
@@ -1482,10 +1494,10 @@ func tsRunOp(callee string, a []string) (string, bool) {
 		return "this.runTakeLast(" + strings.Join(a, ", ") + ")", true
 	case "oldCount":
 		return a[0] + ".old.length", true
-	case "take":
-		return "this.runTake(" + strings.Join(a, ", ") + ")", true
+	case "takeSpan":
+		return "this.runTakeSpan(" + strings.Join(a, ", ") + ")", true
 	case "resumed":
-		return "this.reused++;\nthis.resumed++", true
+		return "this.reused += " + a[0] + ";\nthis.resumed += " + a[0], true
 	case "add":
 		return "this.runAdd(" + strings.Join(a, ", ") + ")", true
 	case "clean":

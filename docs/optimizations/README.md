@@ -15,7 +15,7 @@ Each stable ID uses a category letter and a three-digit number: `E` (value elisi
 The registry of optimizations in the compiler is the source of this index ([design record 080](../design/records/080-optimization-management.md)). The tables between the generated markers are written by `go generate ./internal/optcatalog` from the registry, the profiles and the records, and a test fails when they differ. Each mechanism is classified either as an optimization, which has a control and is listed under Optimization Mechanisms, or as an [implementation design](../design/implementation/README.md), which has no control and is described in the design pages; [Former Mechanism IDs](#former-mechanism-ids) maps the IDs that left the index.
 
 <!-- generated:counts -->
-Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 13. Optimization mechanisms with backends that no control reaches: 4. All are 0 at a release.
+Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 13. Optimization mechanisms with backends that no control reaches: 5. All are 0 at a release.
 <!-- /generated:counts -->
 
 ### Optimization Mechanisms
@@ -106,6 +106,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [R130](mechanisms/R130-document-snapshot-record-sharing.md) | Document Snapshot Record Sharing | Document snapshots of the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_sharing_reference` (reference) |
 | [R140](mechanisms/R140-share-document-snapshot-child-runs.md) | Document Snapshot Child Run Sharing | Child runs of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_child_chunks_reference` (reference) |
 | [R150](mechanisms/R150-cache-snapshot-child-run-descriptors.md) | Cached Snapshot Child Descriptors | Records of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | none yet |
+| [R190](mechanisms/R190-chunked-document-lists-and-run-records.md) | Chunked Document Lists and Run Records | Repetition runs that a Document resumes | ✓ | ✓ | ✓ | ✓ | — | — | Partial | `sxir_reference_flat_document_runs` (reference) |
 | [R230](mechanisms/R230-shifted-document-values.md) | Shifted Document Values | Values that a Document reuses | ✓ | ✓ | ✓ | ✓ | — | — | — | `sxir_reference_document_copies` (reference) |
 | [R160](mechanisms/R160-relative-snapshot-position-overlays.md) | Relative Snapshot Position Overlays | Document snapshots, when the tag is on | Experiment | Experiment | Experiment | — | — | — | — | experiment (off by default): `sxir_snapshot_position_overlays` turns it on |
 | [R200](mechanisms/R200-ascii-prefix-positions.md) | ASCII-Prefix Positions | Positions of offsets in the ASCII prefix of a code-point input | — | — | — | Partial | Partial | Partial | — | `sxir_reference_ascii_positions` (reference) |
@@ -206,6 +207,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_ascii_positions` | R200 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
 | `sxir_reference_index_ahead` | R210 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
 | `sxir_reference_position_cursor` | R220 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
+| `sxir_reference_flat_document_runs` | R190 | closure, recursive VM, iterative VM, Go Node | [171](logs/171-chunked-document-lists-and-run-records.md) |
 | `sxir_reference_document_copies` | R230 | closure, recursive VM, iterative VM, Go Node | [188](logs/188-shifted-document-values.md) |
 | `sxir_snapshot_sharing_reference` | R130 | closure, recursive VM, iterative VM | [097](logs/097-exact-document-snapshot-record-sharing.md) |
 | `sxir_snapshot_child_chunks_reference` | R140 | closure, recursive VM, iterative VM | [099](logs/099-share-document-snapshot-child-runs.md) |

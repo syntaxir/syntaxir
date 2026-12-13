@@ -1,4 +1,4 @@
-protocol 56
+protocol 58
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
@@ -26,6 +26,7 @@ const TypeTuple untyped string = "tuple"
 const TypeTupleValue untyped string = "(tuple)"
 const chunkMax untyped int = 32
 const chunkMin untyped int = 16
+const examinedPast partTest = 0
 const flagSide Flags = 64
 const flagValues Flags = 128
 const formBox Flags = 40
@@ -37,7 +38,9 @@ const formNone Flags = 0
 const formShift untyped int = 3
 const formTarget Flags = 56
 const formText Flags = 8
+const fromBelow partTest = 2
 const payloadMask Flags = 120
+const startAtLeast partTest = 1
 const typeBox untyped string = "(box)"
 const typeShift untyped string = "(shift)"
 func CaptureLocations(d *Data[Node]) []CaptureLocation
@@ -47,11 +50,13 @@ func ElementPath(d *Data[Node], x *Node) ([]int, bool)
 func ElementPathOf(n *Node, x *Node) ([]int, bool)
 func FlagIf(cond bool, f Flags) Flags
 func Follow(x *Node, d int32) (*Node, int32)
+func JoinParts[E PartElem[E, X], X comparable](a Parts[E, X], b Parts[E, X]) Parts[E, X]
 func Join[N any](a *Chunked[N], b *Chunked[N], shift Shifter[N]) *Chunked[N]
 func KindOf(typ string, rule string) *Kind
 func NewChunked[N any](elems []*N) *Chunked[N]
 func NewData(k *Kind, start int32, end int32, f Flags) Data[Node]
 func NewElems(k *Kind, start int32, end int32, elems []*Node, f Flags) Data[Node]
+func NewParts[E PartElem[E, X], X comparable](elems []E) Parts[E, X]
 func NewRuleKinds(rule string) RuleKinds
 func NewString(k *Kind, start int32, end int32, s string, f Flags) Data[Node]
 func NodeTypeKind(typ string, base int) *Kind
@@ -64,27 +69,50 @@ func Target(x *Node) *Node
 func Unbox(n *Node) any
 func checkLen(n int)
 func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N]
+func containsExp[X comparable](s []X, x X) bool
+func eachPart[E PartElem[E, X], X comparable](n *partNode[E, X], shift int, i *int, yield func(int, E) bool) bool
+func evenCut(n int) int
 func evenParts(n int) [][2]int
+func findPart[E PartElem[E, X], X comparable](n *partNode[E, X], from int, limit int, test partTest) int
+func fromLeaves[N any](level []*chunkNode[N]) *Chunked[N]
+func holds[X comparable](t partTest, s *PartSummary[X], limit int) bool
+func innerEntry[E PartElem[E, X], X comparable](kids []partEntry[E, X]) partEntry[E, X]
 func joinLeft[N any](a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N]
+func joinPartsLeft[E PartElem[E, X], X comparable](a partEntry[E, X], ha int, n partEntry[E, X], h int) []partEntry[E, X]
+func joinPartsRight[E PartElem[E, X], X comparable](n partEntry[E, X], h int, b partEntry[E, X], hb int) []partEntry[E, X]
 func joinRight[N any](n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub[N]
 func layoutKey(names []string) string
+func leafEntry[E PartElem[E, X], X comparable](elems []E) partEntry[E, X]
+func leafParts[E PartElem[E, X], X comparable](elems []E) Parts[E, X]
+func mergeParts[E PartElem[E, X], X comparable](x partEntry[E, X], y partEntry[E, X]) []partEntry[E, X]
 func merge[N any](x sub[N], y sub[N], shift Shifter[N]) []sub[N]
+func moveLimit(limit int, offset int) int
 func newHeapNode() *Node
 func newInnerAt[N any](kids []sub[N], base int32) *chunkNode[N]
 func newInner[N any](kids []*chunkNode[N]) *chunkNode[N]
 func newLeaf[N any](elems []*N) *chunkNode[N]
 func newSide(a SideAlloc) *Side
 func ofKids[N any](kids []sub[N], height int, base int32) *Chunked[N]
+func partsOfKids[E PartElem[E, X], X comparable](kids []partEntry[E, X], height int) Parts[E, X]
+func rangePart[E PartElem[E, X], X comparable](n *partNode[E, X], shift int, lo int, hi int) PartSummary[X]
+func reframeAll[E PartElem[E, X], X comparable](es []partEntry[E, X], d int) []partEntry[E, X]
 func replaceable(old Flags, f Flags) bool
+func rootedParts[E PartElem[E, X], X comparable](top []partEntry[E, X], height int) Parts[E, X]
 func rooted[N any](top []sub[N], height int) *Chunked[N]
 func setFieldIn(fs *Fields, name string, v any) (grown int)
 func shiftSlot[N any](x *N, d int32, shift Shifter[N]) *N
 func shiftSlots[N any](elems []*N, d int32, shift Shifter[N]) []*N
 func spareOf(n int, c int) uint16
 func splitKids[N any](kids []sub[N], base int32) []sub[N]
+func splitPartKids[E PartElem[E, X], X comparable](kids []partEntry[E, X]) []partEntry[E, X]
+func splitPart[E PartElem[E, X], X comparable](n *partNode[E, X], height int, i int) (Parts[E, X], Parts[E, X])
 func split[N any](s sub[N], height int, i int, shift Shifter[N]) (*Chunked[N], *Chunked[N])
 func subs[N any](n *chunkNode[N], d int32) []sub[N]
+func unionExp[X comparable](a []X, b []X) []X
 func writeAll(w io.Writer, data []byte) error
+method (*ChunkedBuilder[N]) Append(x *N)
+method (*ChunkedBuilder[N]) Finish() *Chunked[N]
+method (*ChunkedBuilder[N]) Len() int
 method (*Chunked[N]) All() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) AppendTo(dst []*N, shift Shifter[N]) []*N
 method (*Chunked[N]) AppendToAt(dst []*N, dist int32, shift Shifter[N]) []*N
@@ -95,7 +123,6 @@ method (*Chunked[N]) Len() int
 method (*Chunked[N]) Shifted(d int32) *Chunked[N]
 method (*Chunked[N]) Split(i int, shift Shifter[N]) (*Chunked[N], *Chunked[N])
 method (*Chunked[N]) With(i int, x *N, shift Shifter[N]) *Chunked[N]
-method (*Copies) At(x *Node, d int32, h *CopyHost) *Node
 method (*Data[N]) All() iter.Seq2[int, Ref[N]]
 method (*Data[N]) AllFields() iter.Seq2[string, any]
 method (*Data[N]) AppendElems(dst []*N, shift Shifter[N]) []*N
@@ -202,10 +229,24 @@ method (Data[N]) WithValues(vals []any) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
 method (LengthError) Error() string
+method (PartSummary[X]) Shifted(delta int) PartSummary[X]
+method (PartSummary[X]) Then(t PartSummary[X]) PartSummary[X]
+method (Parts[E, X]) All() iter.Seq2[int, E]
+method (Parts[E, X]) At(i int) E
+method (Parts[E, X]) FirstExaminedPast(from int, limit int) int
+method (Parts[E, X]) FirstFromBelow(from int, limit int) int
+method (Parts[E, X]) FirstStartAtLeast(from int, at int) int
+method (Parts[E, X]) Len() int
+method (Parts[E, X]) Range(from int, n int) PartSummary[X]
+method (Parts[E, X]) Shift(delta int) Parts[E, X]
+method (Parts[E, X]) Split(i int) (Parts[E, X], Parts[E, X])
+method (Parts[E, X]) Window(i int) (win []E, base int, owned bool)
+method (Parts[E, X]) find(from int, limit int, test partTest) int
+method (partEntry[E, X]) entries() int
+method (partEntry[E, X]) reframe(d int) partEntry[E, X]
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
+type ChunkedBuilder[N any] struct{leaves []*chunkNode[N]; cur []*N}
 type Chunked[N any] struct{root *chunkNode[N]; height int; dist int32}
-type Copies struct{copies map[Ref[Node]]*Node}
-type CopyHost struct{Node func(Data[Node]) *Node; Slots func(n int) []*Node; Fields func(n int) Fields; Step func()}
 type Data[N any] struct{p unsafe.Pointer; kind *Kind; n uint32; Start int32; End int32; spare uint16; flags Flags}
 type ElemCursor[N any] struct{leaf []*N; pos int; dist int32; path []cursorStep[N]}
 type FieldWrites struct{Grew int; GrewPairs int; GrewValues int; Pairs int}
@@ -216,6 +257,9 @@ type Kind struct{Type string; Rule string; Reserved int; Base int; layout []stri
 type LengthError int
 type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
+type PartElem[E any, X comparable] interface{Shifted(delta int) E; Summarize() PartSummary[X]}
+type PartSummary[X comparable] struct{Count int; Start int; LastStart int; From int; Examined int; Far int; Exp []X}
+type Parts[E PartElem[E, X], X comparable] struct{top partEntry[E, X]; height int}
 type Ref[N any] struct{Node *N; Dist int32}
 type RepresentationCounters struct{HeapSides uint64; BoxCells uint64; FieldGrowth uint64; ValuesConverted uint64}
 type RuleKinds struct{reserved [9]*Kind}
@@ -227,6 +271,9 @@ type StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; Values
 type chunkNode[N any] struct{size int; elems []*N; kids []*chunkNode[N]; dists []int32}
 type cursorStep[N any] struct{n *chunkNode[N]; d int32; next int}
 type fieldShifter struct{d int32; shift Shifter[Node]; slices map[sliceKey]any}
+type partEntry[E PartElem[E, X], X comparable] struct{node *partNode[E, X]; offset int; sum PartSummary[X]}
+type partNode[E PartElem[E, X], X comparable] struct{sum PartSummary[X]; elems []E; kids []partEntry[E, X]}
+type partTest uint8
 type sliceKey struct{first any; length int; capacity int}
 type sub[N any] struct{n *chunkNode[N]; d int32}
 var BoxKind *Kind

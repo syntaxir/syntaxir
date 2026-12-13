@@ -704,12 +704,15 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			run := &state.RunState{}
 			s := &vm.resumes[in.k]
 			p.RunStart(run, s.Site, s.Min, s.Max, s.Shiftable)
+			run.Build = s.Build
 			*at(fr.u, r[0]) = run
 		case bytecode.FlowResumeMore:
 			*at(w, r[0]) = b2i(p.RunMore(*at(fr.u, r[1])))
-		case bytecode.FlowResumeNext:
-			v, ok := p.RunNext(*at(fr.u, r[2]))
-			*at(n, r[0]), *at(w, r[1]) = v, b2i(ok)
+		case bytecode.FlowResumeTake:
+			k := p.RunTake(*at(fr.u, r[2]))
+			*at(w, r[0]), *at(w, r[1]) = k, b2i(k > 0)
+		case bytecode.FlowResumeList:
+			*at(n, r[0]) = p.RunList(*at(fr.u, r[1]), *at(w, r[2]))
 		case bytecode.FlowResumeBegin:
 			p.RunBegin(*at(fr.u, r[0]))
 		case bytecode.FlowResumeEnd:

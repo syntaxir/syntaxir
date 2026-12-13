@@ -311,13 +311,16 @@ func init() {
 		{Op: flowpkg.OpResumeStart, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			x := c.Imm.(prim.Resume)
 			// Every negative maximum is no bound, which the instruction encodes as -1.
-			return s.op(bytecode.FlowResumeStart, c, dst, bytecode.FlowResumeOf{Site: x.Site, Min: x.Min, Max: max(x.Max, -1), Shiftable: x.Shiftable})
+			return s.op(bytecode.FlowResumeStart, c, dst, bytecode.FlowResumeOf{Site: x.Site, Min: x.Min, Max: max(x.Max, -1), Shiftable: x.Shiftable, Build: x.Build})
 		}},
 		{Op: flowpkg.OpResumeMore, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowResumeMore, c, dst, nil)
 		}},
-		{Op: flowpkg.OpResumeNext, Sel: func(s *flowSel, c *code.Call, dst []int) error {
-			return s.op(bytecode.FlowResumeNext, c, dst, nil)
+		{Op: flowpkg.OpResumeTake, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowResumeTake, c, dst, nil)
+		}},
+		{Op: flowpkg.OpResumeList, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowResumeList, c, dst, nil)
 		}},
 		{Op: flowpkg.OpResumeBegin, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowResumeBegin, c, dst, nil)

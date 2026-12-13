@@ -62,7 +62,8 @@ func TestBudgetDocumentResyncSearchAndTailCountNothing(t *testing.T) {
 	}
 	for _, at := range []int{-1, 0, 1, 6, 510, 1024, 1025} {
 		p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
-		r := state.RunState{Old: elems, K: 3, J: -1, Max: -1, Shiftable: true, EditStart: -1, EditEnd: -1}
+		r := state.RunState{K: 3, J: -1, Max: -1, Shiftable: true, EditStart: -1, EditEnd: -1}
+		r.SetOld(elems, nil)
 		p.Pos = at
 		got := p.RunResync(&r)
 		if want := at >= 6 && at <= 1024 && at%2 == 0; got != want || got && r.J != at/2 {
@@ -74,7 +75,8 @@ func TestBudgetDocumentResyncSearchAndTailCountNothing(t *testing.T) {
 	}
 	// An element after the found one that examined input before the end of the edit stops the resync.
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
-	r := state.RunState{Old: elems, J: -1, Max: -1, Shiftable: true, EditStart: 50, EditEnd: 101}
+	r := state.RunState{J: -1, Max: -1, Shiftable: true, EditStart: 50, EditEnd: 101}
+	r.SetOld(elems, nil)
 	p.Pos = 400
 	if p.RunResync(&r) || p.Control.Used != 0 {
 		t.Fatalf("resynchronized over elements that examined the edit, charging %d", p.Control.Used)
@@ -90,11 +92,12 @@ func TestBudgetDocumentRunPublicationCountsNothing(t *testing.T) {
 		old[i].Start = i
 	}
 	mid[0].Start = 900
-	r := state.RunState{Key: state.RunKey{Site: 1}, Old: old, K: 128, J: -1, Mid: mid, Count: 129}
+	r := state.RunState{Key: state.RunKey{Site: 1}, K: 128, J: -1, Mid: mid, Count: 129}
+	r.SetOld(old, nil)
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
-	p.Runs = map[state.RunKey]*state.RunRecord{r.Key: {Elems: old}}
+	p.Runs = map[state.RunKey]*state.RunRecord{r.Key: {Elems: state.NewRunParts(old)}}
 	p.RunFinish(&r)
-	if p.Control.Used != 0 || len(p.Runs[r.Key].Elems) != 129 || p.Runs[r.Key].Elems[128].Start != 900 {
+	if p.Control.Used != 0 || p.Runs[r.Key].Elems.Len() != 129 || p.Runs[r.Key].Elems.At(128).Start != 900 {
 		t.Fatalf("recording charged %d or differs", p.Control.Used)
 	}
 }
@@ -140,7 +143,8 @@ func TestBudgetDocumentRunAssemblyMatchesOrdinarySplice(t *testing.T) {
 		for i := range old {
 			old[i].Start = i
 		}
-		r := state.RunState{Key: state.RunKey{Site: 1}, Old: old, K: 2, J: 4, T: 3, Mid: []state.RunElem{{Start: 900}}, Post: []state.RunElem{{Start: 901}, {Start: 902}}, Count: 8}
+		r := state.RunState{Key: state.RunKey{Site: 1}, K: 2, J: 4, T: 3, Mid: []state.RunElem{{Start: 900}}, Post: []state.RunElem{{Start: 901}, {Start: 902}}, Count: 8}
+		r.SetOld(old, nil)
 		p := &state.Parser{Runs: map[state.RunKey]*state.RunRecord{}}
 		p.SetTuning(state.Tuning{MinRec: 1}) // Keep the splice fixture small, independent of the recording heuristic.
 		if controlled {
@@ -148,7 +152,7 @@ func TestBudgetDocumentRunAssemblyMatchesOrdinarySplice(t *testing.T) {
 		}
 		p.RunFinish(&r)
 		var got []int
-		for _, el := range p.Runs[r.Key].Elems {
+		for _, el := range state.RunElems(p.Runs[r.Key].Elems) {
 			got = append(got, el.Start)
 		}
 		if !reflect.DeepEqual(got, []int{0, 1, 900, 4, 5, 6, 901, 902}) {
