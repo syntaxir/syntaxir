@@ -1,0 +1,67 @@
+<!-- generated:facts -->
+# G480: Two-Tier Go Recognize
+
+- **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
+- **Path scope**: Batch Recognize of a string by generated Go recognizers, without diagnostics, traces or a finite Memory limit
+- **An eligible subset, named under Scope, of**: Go recognizer
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `go-fast-tier` | setting (backend) | off | speed off, memory off, size off | experiment | Go recognizer | [212](../logs/212-the-go-fast-tier-setting.md) |
+<!-- /generated:facts -->
+
+A generated Go recognizer evaluates every rule through the call protocol of the exact tier: the
+position lives in the parser, each terminal that fails records what it expected at the farthest
+position, and each failure of a rule merges or renames those expectations. A parse that succeeds
+reports none of them, so a successful parse pays for the diagnostics and the protocol without using
+them.
+
+## Mechanism and Invariants
+
+With the setting on, the generator prints a second lowering of the recognizer's Exec-stage table,
+the fast tier ([design record 092](../../design/records/092-two-tier-generated-go-parsers.md)). Each
+rule reachable from the start rule gets a body and a call function that take the byte position as a
+local and return the end of the match with the outcome. The bodies read the input string directly,
+keep no expectations and no capture offsets, and leave out the operations of diagnostics. Recognize
+runs a batch parse of a string with the fast tier first. On any outcome other than success or an
+interruption, the exact tier parses the input again from its start.
+
+The fast tier runs on a host: a parser of the exact tier that `StartFast` takes from the pool and
+starts as the exact tier starts a parse. The host holds the compute counter and its checks, the
+nesting count and its limit, the lookahead depth, the memo and the records of skip runs, run sites
+and scan sites. The fast tier calls the host only at the memo doors of memoized rules (`FastDoor`,
+`FastStore`), at the walks of sites, and at the bookkeeping of skipped alternatives. It stores its
+position in the host before each such call and reads back a position that the call moves. It counts
+units into the host's counter at the events where the exact tier counts them, so the counter is exact
+at every check and at every host call. Both tiers therefore decide the compute and depth limits at
+the same events, with the same count. The fast tier reports its outcome only when the exact tier
+would report the same outcome: success, or an interruption by the compute limit, the depth limit or
+the context.
+
+## Scope
+
+The Recognize entry point of generated Go parsers, for grammars whose rules reachable from the start
+rule are within the fast tier's subset: sequences, choices, options, repetitions, lookaheads,
+terminals, calls of rules that are not left-recursive, and the walks of sites that build no values.
+Operators Rules, left recursion, line anchors, actions and other operations keep the exact tier
+only, and the generated Recognize names the first rule outside the subset in its comment. A call
+that asks for missing-token insertion, expectations, a trace or a profile, or that sets a finite
+Memory limit, runs the exact tier only. So do the typed and untyped parse entry points and the other
+backends.
+
+## Controls and Measurements
+
+The setting `go-fast-tier` is an experiment, off in every profile. With it off, the parser carries no
+fast tier and Recognize runs the exact tier. Record 212 holds the state and the measurements.
+
+## Evidence and Implementation
+
+Record [212](../logs/212-the-go-fast-tier-setting.md) opens the experiment. The printer of generated
+Go code prints the fast tier from the lowered recognizer table with a target of its own. The library
+of generated parsers holds the entry of the fast tier and its bail-out (`StartFast`, `FinishFast`,
+`FastBail`), the memo doors printed from the Exec IR of the call protocol, and the helpers of its
+terminals.
+
+Related mechanisms: none.
+
+[Optimization Catalog](../README.md)
