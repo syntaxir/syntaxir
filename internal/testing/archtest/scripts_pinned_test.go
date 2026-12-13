@@ -41,6 +41,20 @@ echo "hack=$(mg_hack_dir)"`)
 	if out != want {
 		t.Errorf("after the switch the library resolves\n%s\nwant\n%s", out, want)
 	}
+	// hack/memguard-lib.sh sourced on its own through the link, as a caller that does not resolve the path does.
+	if err := os.Remove(filepath.Join(dir, "cur")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("v1", filepath.Join(dir, "cur")); err != nil {
+		t.Fatal(err)
+	}
+	out = mustRun(t, dir, env, "bash", "-c", `set -e
+. "$D/cur/hack/memguard-lib.sh"
+ln -s v2 "$D/cur.new"; mv -h "$D/cur.new" "$D/cur" 2>/dev/null || mv -T "$D/cur.new" "$D/cur"
+echo "hack=$(mg_hack_dir)"`)
+	if want := "hack=" + filepath.Join(dir, "v1", "hack") + "\n"; out != want {
+		t.Errorf("after the switch hack/memguard-lib.sh resolves\n%s\nwant\n%s", out, want)
+	}
 
 	// testslot.sh and benchlock.sh source the library and rerun themselves from the directory they resolved at
 	// the start; no other path of theirs is taken from BASH_SOURCE.
