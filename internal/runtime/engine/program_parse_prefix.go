@@ -81,6 +81,7 @@ func (prog *Program) runPrefix(p *state.Parser, b Backend, start string) (result
 		return PrefixResult{}, err
 	}
 	p.Descs = prog.descs(b, state.FamilyOf(p))
+	p.Levels = prog.levels(b, state.FamilyOf(p))
 	stride := prog.NSeen
 	if be := prog.backend(b); be == Bytecode || be == BytecodeIterative {
 		stride = prog.vmFor(be, state.FamilyOf(p)).NumSeen()

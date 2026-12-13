@@ -354,7 +354,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 		{"^TestCompiledRecognitionRoundTrip$", ".", [][]funcEdit{
 			{{"ExprLed", "if p.Missing != nil || !st.A.Errs.None() {", "if p.Missing != nil {"}},
 			{{"operatorsRuleNud", "if p.Missing != nil || !a.Errs.None() {", "if p.Missing != nil {"}},
-			{{"operatorsRuleNud", "p.operatorsRuleLevel(r, a.Op.Level)", "p.operatorsRuleLevel(r, a.Op.Level-1)"}},
+			{{"operatorsRuleNud", "p.operatorsRuleLevelAt(r, a.Op.Level)", "p.operatorsRuleLevelAt(r, a.Op.Level-1)"}},
 			{{"NudRhs", "\tif st.A.Cut {\n\t\treturn nil, false, true\n\t}\n", ""}},
 			{{"NudRhs", "\tp.Reset(st.M0)\n", ""}},
 			{{"LongestStep", "((st.Best.Op == nil) || p.Pos > st.Best.End)", "true"}},
@@ -861,5 +861,48 @@ func TestMemoRecordMutantsFail(t *testing.T) {
 		{"a present set of a leader of 16 or more is lost", []printedEdit{{"\te.rare(t).present = s\n", "\t_ = e.rare(t)\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a cleared entry drops its records", []printedEdit{{"\t*e = MemoEntry{x: x}\n", "\t*e = MemoEntry{}\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a cleared entry keeps the edits of its last result", []printedEdit{{"\t\t*x = memoExt{rare: r}\n", ""}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+	})
+}
+
+// TestCallStackMemoryMutantsFail is the negative control of the counting of the call stack by the memory
+// limit: a count that leaves the levels of the nesting out, a level of one call whatever the grammar
+// holds, and an iterative VM that counts its frames besides, so that the count of a parse depends on
+// what runs its levels, must fail TestDeepHandoverMemory; a guard that skips a call without counting
+// the nesting the call would reach must fail TestGuardsLeaveTheNestingCounted.
+func TestCallStackMemoryMutantsFail(t *testing.T) {
+	runPrintedMutants(t, "internal/runtime/state/budget_memory.go", []printedMutant{
+		{"the levels of the nesting are not counted",
+			[]printedEdit{{"\t\tused = limits.SaturatingAdd(used, limits.SaturatingMul(uint64(p.DepthPeak), p.Levels.Of(p)))\n", ""}},
+			"^TestDeepHandoverMemory$", []string{"."}},
+	})
+	runPrintedMutants(t, "internal/runtime/state/runtime.go", []printedMutant{
+		{"a level counts one call whatever the grammar",
+			[]printedEdit{{"\treturn LevelSizes{Plain: plain, Traced: traced}, nil\n", "\t_, _ = plain, traced\n\treturn LevelSizes{Plain: CallLevelBytes, Traced: CallLevelBytes + TraceCallBytes}, nil\n"}},
+			"^TestDeepHandoverMemory$", []string{"."}},
+		{"a traced level counts no trace frame",
+			[]printedEdit{{"\treturn LevelSizes{Plain: plain, Traced: traced}, nil\n", "\t_ = traced\n\treturn LevelSizes{Plain: plain, Traced: plain}, nil\n"}},
+			"^TestDeepHandoverMemory$", []string{"."}},
+	})
+	checked := []string{"syntaxir.dev/sxir/internal/driver/checked"}
+	// The compiler keeps only the VM guards whose skip makes no call, so the guards of a compiled
+	// grammar skip no nesting; the test of the guards themselves binds what a module may carry.
+	vm := []string{"syntaxir.dev/sxir/internal/runtime/vm"}
+	runPrintedMutants(t, "internal/runtime/vm/flow.go", []printedMutant{
+		{"a class guard that skips leaves the nesting of the skipped call out",
+			[]printedEdit{{"\tp.SkipNesting(depth)\n\treturn true\n}\n\n// triviaSkips", "\treturn true\n}\n\n// triviaSkips"}},
+			"^TestGuardsRecordTheSkippedNesting$", vm},
+		{"a literal guard that skips leaves the nesting of the skipped call out",
+			[]printedEdit{{"\tp.SkipNesting(depth)\n\treturn true\n}\n\n// atAnchor", "\treturn true\n}\n\n// atAnchor"}},
+			"^TestGuardsRecordTheSkippedNesting$", vm},
+	})
+	runPrintedMutants(t, "internal/backend/closure/builder.go", []printedMutant{
+		{"a closure guard that skips leaves the nesting of the skipped call out",
+			[]printedEdit{{"\t\t\t\t\t\tp.SkipNesting(g.depth)\n", ""}},
+			"^TestGuardsLeaveTheNestingCounted$", checked},
+	})
+	runPrintedMutants(t, "internal/runtime/vm/ivm.go", []printedMutant{
+		{"the iterative VM counts its call frames too",
+			[]printedEdit{{"\t\tf = &callFrame{}\n", "\t\tf = &callFrame{}\n\t\tmc.p.MemKept += 64\n"}},
+			"^TestDeepHandoverMemory$", []string{"."}},
 	})
 }

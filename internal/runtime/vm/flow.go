@@ -811,10 +811,15 @@ func (vm *Program) scanClassCommit(p *state.Parser, w []int, in *xins, n, start,
 
 // guardFails reports whether the guard of the class class that adds the depth depth fails for the
 // character ch, read if ok (flow.guardFails): the character is not in the class and the alternative
-// would not nest too deep.
+// would not nest too deep. A guard that fails records the nesting of the evaluation it skips
+// (state.Parser.SkipNesting).
 func (vm *Program) guardFails(p *state.Parser, class int32, depth int, ch rune, ok bool) bool {
 	hit := ok && vm.has(p, class, ch)
-	return !hit && p.Depth+depth <= p.MaxDepth
+	if hit || p.Depth+depth > p.MaxDepth {
+		return false
+	}
+	p.SkipNesting(depth)
+	return true
 }
 
 // triviaSkips reports whether the guard through trivia x skips its alternative, and then makes the
@@ -826,7 +831,8 @@ func (vm *Program) guardFails(p *state.Parser, class int32, depth int, ch rune, 
 // class and of each term where the run stops, and leaves the position where it was. A run as long as
 // the hot span of scan sites at a scan site is walked as FlowScanReachAt and FlowScanEndAt walk it,
 // with the records and the state of the site; a shorter run touches no state of the site, so
-// counting its position units is its walk.
+// counting its position units is its walk. A skip records the nesting of the evaluation it skips
+// (state.Parser.SkipNesting).
 func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {
 		return false
@@ -879,6 +885,7 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 			expect(p, x.Terms[i].Expect)
 		}
 		p.Pos = start
+		p.SkipNesting(x.Depth)
 		return true
 	}
 	expect(p, x.Scan.Expect)
@@ -888,16 +895,22 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	run := p.Pos - start
 	p.Pos = start
 	p.SpendN(uint64(x.Calls + run))
+	p.SkipNesting(x.Depth)
 	return true
 }
 
 // litGuardFails reports whether the guard of a literal whose first character is ch, folded if fold,
 // that adds the depth depth fails (flow.guardLitFails): the input at the position does not begin
 // with the character, compared as the literal compares it (state.Parser.MatchChar), and the
-// alternative would not nest too deep.
+// alternative would not nest too deep. A guard that fails records the nesting of the evaluation it
+// skips (state.Parser.SkipNesting).
 func litGuardFails(p *state.Parser, ch rune, fold bool, depth int) bool {
 	_, hit := p.MatchChar(ch, fold)
-	return !hit && p.Depth+depth <= p.MaxDepth
+	if hit || p.Depth+depth > p.MaxDepth {
+		return false
+	}
+	p.SkipNesting(depth)
+	return true
 }
 
 // atAnchor reports whether the position is at the anchor of an immediate (flow.atAnchor).

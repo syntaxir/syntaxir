@@ -183,7 +183,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	} else {
 		runs = map[state.RunKey]*state.RunRecord{}
 	}
-	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
+	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, NoPlain: true, MaxDepth: depth, DeepAt: state.DeepFrom, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
 		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
 	p.Control = c
 	p.SetTuning(o.Tune)

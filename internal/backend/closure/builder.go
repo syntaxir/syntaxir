@@ -268,11 +268,13 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 				if g := &guards[i]; g.on && p.Missing == nil {
 					if !g.admits(p, &read) && p.Depth+g.depth <= p.MaxDepth && p.SkipGuarded(g.calls, g.exact) {
 						p.Expect(p.Pos, g.desc) // what the alternative would record
+						p.SkipNesting(g.depth)
 						continue
 					}
 				}
 				if trivia != nil {
 					if t := trivia[i]; t != nil && p.Missing == nil && p.Depth+t.depth <= p.MaxDepth && t.skips(p) {
+						p.SkipNesting(t.depth)
 						continue
 					}
 				}
