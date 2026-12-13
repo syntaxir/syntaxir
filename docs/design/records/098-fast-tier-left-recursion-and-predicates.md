@@ -1,6 +1,6 @@
 # 098. Fast Tier: Left Recursion, Predicates and Variables
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -447,7 +447,7 @@ The parts of this record are parts of the fast tier of G480 under the control `g
 The fast tier prints its own predicate forms, so the settings `text-dispatch` (G070) and `field-compare` (M120) shape
 only the exact tier.
 
-When this record is accepted, record 092 gains these amendments:
+Record 092 carries these amendments:
 - **Subset.** Its subset paragraph links here.
 - **Bail-out 1.** It covers an action's run-time error. A predicate's error is a failure point, which is fatal only
   where record 092's fixpoint makes it fatal.
@@ -458,6 +458,7 @@ When this record is accepted, record 092 gains these amendments:
   their own, so captures change the units. The fast tier calls the rule or the twin exactly where the exact tier
   does, from the same Exec-stage module, so its memo and units are the same. The XML and CSV claims of this record
   rely on this.
+- **Cuts.** Its subset excludes `#cut`, as [Left recursion](#left-recursion) states.
 
 ## Alternatives Considered
 
