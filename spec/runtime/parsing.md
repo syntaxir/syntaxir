@@ -892,8 +892,11 @@ exceptions are these.
   are equal and, in a parse of a Document, they have the same examined range;
   the comparison of values decides by visiting pairs of values depth first:
 
-  - two values that are one value, built once and held by both results, are
-    equal, and the comparison does not look inside them;
+  - two nodes that are one node, built once and held by both results, are
+    equal, and the comparison does not look inside them; a struct is a node.
+    A list value or a tuple value has no identity that the language observes,
+    so the comparison compares two of them by their parts, as below, even
+    when both results hold the same one;
   - nil, ints, strings and bools are equal when `==` finds them equal, and a
     box that holds another value is equal only to itself;
   - a node, a list, a tuple or a struct is a composite, and two composites

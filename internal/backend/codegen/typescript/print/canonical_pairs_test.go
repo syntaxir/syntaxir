@@ -20,7 +20,7 @@ func TestCanonicalPairUnitsTS(t *testing.T) {
 		t.Error(m)
 	}
 	mutate, check := codegentest.TSEdits(t, [][2]string{{"const CANONICAL_PAIR_CAP = 64;", "const CANONICAL_PAIR_CAP = 65;"}})
-	if len(codegentest.TSParsersUnitsMismatches(t, node, cases[2:], common.GenOptions{}, mutate)) == 0 {
+	if len(codegentest.TSParsersUnitsMismatches(t, node, cases[2:3], common.GenOptions{}, mutate)) == 0 {
 		t.Error("a parser whose comparison of results visits 65 pairs agrees with the engine")
 	}
 	check()
