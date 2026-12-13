@@ -41,9 +41,14 @@ func mulAdd(a, b, c uint64) (hi, lo uint64) {
 // The constants of the derivation (record 079). Each says the lemma of spec/proofs/linear-cost.md
 // that it comes from, and is to be confirmed by the proof.
 const (
-	// budgetMemoEvals is the evaluations of a memoized rule at one position and level, outside
-	// growths, for each combination of the variables (Lemma 3: at most 2K).
-	budgetMemoEvals = 2
+	// budgetMemoEvals is the evaluations of one variant of a memoized rule at one position and
+	// binding level, outside growths, for each combination of the variables (Lemma 3: at most
+	// three, the first of which may leave no result). A rule with a value-free twin has two
+	// variants, each evaluated as often (budgetVariants).
+	budgetMemoEvals = 3
+	// budgetVariants is the variants of a rule that has a value-free twin: the rule and its twin,
+	// which have memo entries of their own (Lemma 3).
+	budgetVariants = 2
 	// budgetCover is the times that the iterations of one repetition cover each position of
 	// the input (Lemma 4: the spans of a scanning construct overlap only at their ends, so each
 	// position lies in at most two of them).
@@ -70,6 +75,11 @@ const (
 	// stores at each of its attempts, so it counts as one more.
 	budgetRecoverTake = 1
 )
+
+// memoCountOn says whether the evaluations of a memoized rule count as Lemma 3 counts them: three
+// for each variant and binding level. The variable is a test hook: off is the mutant that counts
+// two, as the record first did (TestBudgetMemoWitness).
+var memoCountOn = true
 
 // deriveBudget returns the bound of the grammar from the start rule, or nil when it is not
 // derived: for a grammar that is not of the class Linear (the other classes depend on what no
@@ -114,11 +124,13 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		}
 		return a * b
 	}
-	// evals is the number of evaluations of the body of a rule at one position and level, for
-	// each combination of the variables. A rule that the memo answers, the start rule and a rule
-	// of a left-recursion cycle is evaluated at most budgetMemoEvals times (Lemma 3), and a rule
-	// of a cycle also once for each growth step of each rule of the cycle (Lemma 5). Any other rule
-	// is evaluated as often as the call sites of its callers evaluate it (Lemma 10).
+	// evals is the number of evaluations of the body of a rule at one position, for each
+	// combination of the variables. A rule that the memo answers, the start rule and a rule of a
+	// left-recursion cycle is evaluated at most budgetMemoEvals times for each variant and each
+	// binding level of its calls (Lemma 3), and a rule of a cycle also once for each growth step
+	// of each rule of the cycle (Lemma 5). Any other rule is evaluated as often as the call sites
+	// of its callers evaluate it (Lemma 10).
+	levels := k.callLevels()
 	evals := map[string]uint64{}
 	var evalsOf func(name string, active map[string]bool) uint64
 	evalsOf = func(name string, active map[string]bool) uint64 {
@@ -127,10 +139,14 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		}
 		var v uint64
 		switch {
+		case k.an.Cyclic[name] && !memoCountOn:
+			v = mul(2, add(1, cycleSize[k.an.Cycle[name]]))
 		case k.an.Cyclic[name]:
-			v = mul(budgetMemoEvals, add(1, cycleSize[k.an.Cycle[name]]))
+			v = mul(mul(budgetMemoEvals, max(levels[name], 1)), add(1, cycleSize[k.an.Cycle[name]]))
+		case (k.memo[name] || name == k.start || active[name]) && !memoCountOn:
+			v = 2
 		case k.memo[name] || name == k.start || active[name]:
-			v = budgetMemoEvals
+			v = mul(mul(budgetMemoEvals, k.variants(name, sites)), max(levels[name], 1))
 		default:
 			active[name] = true
 			for caller, n := range sites[name] {
@@ -157,6 +173,53 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		return nil
 	}
 	return &Budget{PerUnit: per, Fixed: add(per, budgetEntry), Combinations: max(c.Combinations, 1)}
+}
+
+// callLevels returns, for each rule, the number of distinct binding levels of the calls of it that
+// the rules the start rule reaches make, a call without a level counting as one level. The memo
+// keys a result by the level of its call (Lemma 3).
+func (k *classifier) callLevels() map[string]uint64 {
+	seen := map[string]map[int]bool{}
+	for _, r := range k.rules {
+		if !k.reach[r.Name] {
+			continue
+		}
+		core.Walk(r.Body, func(n core.Node) {
+			if c, ok := n.(*core.Call); ok {
+				callee := k.rules[c.Rule].Name
+				if seen[callee] == nil {
+					seen[callee] = map[int]bool{}
+				}
+				seen[callee][c.Level] = true
+			}
+		})
+	}
+	out := map[string]uint64{}
+	for name, ls := range seen {
+		out[name] = uint64(len(ls))
+	}
+	return out
+}
+
+// variants returns the variants of the rule name that the memo keys apart: two when a rule that
+// the start rule reaches calls it and it can have a value-free twin (it has no action, is not an
+// Operators Rule, has no #stream in its body and is on no left-recursion cycle; Evaluations of
+// Rules in spec/runtime/parsing.md), and one otherwise: only a call evaluates the twin.
+func (k *classifier) variants(name string, sites map[string]map[string]uint64) uint64 {
+	r := k.byName[name]
+	if r == nil || len(sites[name]) == 0 || k.ruleAction(name) != nil || isOperators(r.Body) || k.an.Cyclic[name] {
+		return 1
+	}
+	stream := false
+	core.Walk(r.Body, func(n core.Node) {
+		if _, ok := n.(*core.Stream); ok {
+			stream = true
+		}
+	})
+	if stream {
+		return 1
+	}
+	return budgetVariants
 }
 
 // hasRecover reports whether a rule that the start rule reaches holds a #recover. Only then can
