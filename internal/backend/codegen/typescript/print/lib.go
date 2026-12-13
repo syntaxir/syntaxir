@@ -96,9 +96,10 @@ export type Action = (c: Actx) => [Value, Value];`, false},
     const gp = this.gammaAt(this.pos, r.cycle);
     c.gp = gp;
 `, false},
-	{refAllocatedGrowths, "ts-growth-in-place", `    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };
+	{refAllocatedGrowths, "ts-growth-in-place", `    this.entered = { gp, present: this.presentOf(gp), ctx: true, records: !this.insertsRule(r), framed: false };
 `, `    c.ctx = true;
     c.present = this.presentOf(gp);
+    c.records = !this.insertsRule(r);
 `, false},
 	{refAllocatedGrowths, "ts-growth-in-place", `    // The record and the state of the growth are those of the last growth at its index: a growth is
     // begun for every call of a leader that misses.
