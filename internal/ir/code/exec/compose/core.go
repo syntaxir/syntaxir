@@ -40,6 +40,18 @@ const (
 	engineDoc
 )
 
+// The outcomes of fastDoor, which the libraries name with the same numbers.
+const (
+	// FastEvaluate: evaluate the body without storing its result.
+	FastEvaluate = iota
+	// FastStore: evaluate the body and store its result with fastStore.
+	FastStore
+	// FastMatched: the memo answers the call with a match, and the position is at its end.
+	FastMatched
+	// FastFailed: the memo answers the call with a failure.
+	FastFailed
+)
+
 // streamPruneWindow is the number of positions that a stream commits between prunings of the memo.
 const streamPruneWindow = 1024
 
@@ -444,6 +456,41 @@ nodes an observed parse too (tracked).`
 		})
 	callMemo.Doc = `callMemo is the memoized part of a rule call, for the rule r at binding level 0 invoked by inv:
 the rule is called at the position again, or its memoization is no longer deferred.`
+
+	// fastDoor and fastStore are call for the fast tier of a generated parser (design record 092),
+	// around a body that the generated code evaluates itself: the events of enter, the deferral of
+	// firstCall, the lookup and the store of the memo, from the same operations as call, without the
+	// bookkeeping that only the exact tier keeps. The fast tier's subset has no left recursion,
+	// Documents, observation, missing tokens, values, expectations or recovered errors (a recovery
+	// bails out), so the dependency contexts, the isolation of expectations, the records of recovered
+	// errors and the expectations of entries of call are empty in it, and its entries answer only its
+	// own calls: a bail-out drops its parser.
+	fastDoor := m.AddFunc("fastDoor", []Param{P("r", rule)}, []Type{TInt}, []string{exec.Budget, exec.Units}, func(b *Builder) {
+		enter(b)
+		b.Let("start", R(exec.Pos))
+		b.If(direct(), func(b *Builder) { b.Return(Int(FastEvaluate)) })
+		b.Let("env", C("env.key", r))
+		b.LetN([]string{"e", "found"}, C("memo.lookup", id, L("start"), Int(0), L("env"), BoolC(false)))
+		e := L("e")
+		b.If(And(L("found"), Bin("||", Not(C("memo.silent", e)), silent)), func(b *Builder) {
+			b.If(Not(C("memo.ok", e)), func(b *Builder) { b.Return(Int(FastFailed)) })
+			b.SetReg(exec.Pos, C("memo.end", e))
+			b.Return(Int(FastMatched))
+		})
+		b.Return(Int(FastStore))
+	})
+	fastDoor.Doc = `fastDoor enters a call of rule r at binding level 0 in the fast tier of a generated parser:
+it counts the call's unit and those of its key as call does, and returns FastEvaluate if the call
+evaluates the body unmemoized (the rule is not memoized or its memoization is deferred), FastStore if
+it evaluates the body and stores the result with fastStore, and FastMatched or FastFailed if the
+memo answers it, with the position at the end of a match.`
+	fastStore := m.AddFunc("fastStore", []Param{P("r", rule), P("start", TInt), P("ok", TBool)}, nil, []string{exec.Units}, func(b *Builder) {
+		b.Let("env", C("env.key", r))
+		b.Let("entry", C("memo.store", id, L("start"), Int(0), L("env"), L("ok"), R(exec.Pos), silent, Null(value), C("rec.since", C("rec.mark")), BoolC(false)))
+	})
+	fastStore.Doc = `fastStore stores the outcome ok of the evaluation of the body of rule r from start, which
+fastDoor returned FastStore for, with the position as its end (the end of a match, and for a
+failure the position before the restore), as call stores it.`
 
 	// step counts, in a parse that counts compute units, a step of a growth: one unit, checked.
 	step := func(b *Builder) {
