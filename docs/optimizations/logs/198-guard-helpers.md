@@ -25,7 +25,7 @@ characters, ranges or a message expectation, is printed as before.
 ## Reproduction
 
 ```sh
-go test -run 'TestGuardHelpers' ./internal/backend/codegen/golang/print
+go test -run 'TestSizeHelpersForms' ./internal/backend/codegen/golang/print
 go test -run 'TestOptimizationDisabledUnits/(guard-helpers|all)$' ./internal/backend/codegen/golang/print
 go test -run 'TestGuardRunes|TestRejectRunes|TestGuardCharOrdinary' ./pkg/runtime/libgo
 go build -gcflags=-m=2 ./pkg/runtime/libgo 2>&1 | grep -E 'inline \(\*Parser\)\.(GuardRunes|RejectRunes)'
@@ -45,4 +45,6 @@ go build -gcflags=-m=2 ./pkg/runtime/libgo 2>&1 | grep -E 'inline \(\*Parser\)\.
 On in the size profile and off in the others. The setting prints the same parser logic in less text, so
 it belongs with the profile that is named for size; whether its cost in time on the failure path of a
 guard stays within the rule of record 136 for the size profile (at most 3% as a geometric mean) is
-decided by the timing window of the size profile as a whole.
+decided by the timing window of the size profile as a whole. Until that window has measured the
+parse time, the flag stays in the size profile on trial: a window that finds the size profile slower than the
+rule allows removes it, and the record is then amended.

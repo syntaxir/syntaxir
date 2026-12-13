@@ -79,6 +79,8 @@ var optimizationTests = map[string]string{
 	"go-list-fields":         "TestTypedListFields",
 	"dispatch":               "",
 	"guards":                 "",
+	"guard-helpers":          "",
+	"construction-helpers":   "",
 	"guarded-classes":        "TestGuardedClassDisabledParity",
 	"scans":                  "",
 	"outline":                "TestOptimizationDisabledTSParity (internal/backend/codegen/typescript/print)",
@@ -270,8 +272,8 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"concat-fusion", "field-compare", "go-list-fields", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
-		"class-forms", "fused-fields", "ordinary-modules", "typed-direct-rules",
-		"direct-reads", "lazy-input-count", "literal-sharing", "method-sharing", "spanless-values", "ts-deep-calls", "ts-frame-reuse", "ts-guarded-lengths", "ts-literal-sharing", "ts-pop-shrinks", "ts-shared-empty-fields", "used-features",
+		"class-forms", "fused-fields", "ordinary-modules", "typed-direct-rules", "construction-helpers",
+		"direct-reads", "guard-helpers", "lazy-input-count", "literal-sharing", "method-sharing", "spanless-values", "ts-deep-calls", "ts-frame-reuse", "ts-guarded-lengths", "ts-literal-sharing", "ts-pop-shrinks", "ts-shared-empty-fields", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}
 	if got := pass.Names(); !slices.Equal(got, want) {

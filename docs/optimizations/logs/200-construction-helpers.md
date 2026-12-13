@@ -33,7 +33,7 @@ go build -gcflags=-m=2 ./pkg/runtime/libgo 2>&1 | grep -E 'inline \(\*TParser\)\
 
 | Axis | Workloads | Result |
 |:--|:--|:--|
-| Generated size | DuckDB `parser.go`, size profile, after `guard-helpers` | 1,619,557 B to 1,570,815 B (-48,742 B, -3.0%) |
+| Generated size | DuckDB `parser.go`, size profile, after `guard-helpers` | 1,619,557 B to 1,570,915 B (-48,642 B, -3.0%) |
 | Compute units, results | The ten language grammars and DuckDB | Equal with the setting on and off |
 | Inlining | `UseCtxFrom` | Inlines into the generated parser |
 | Inlining | `NewMatch...Text` | Does not inline: the call of `Text` and the cell's construction exceed the budget, so each token's cell is one call more than the printed form |
@@ -43,4 +43,6 @@ go build -gcflags=-m=2 ./pkg/runtime/libgo 2>&1 | grep -E 'inline \(\*TParser\)\
 
 On in the size profile and off in the others. The cell of a token costs one more call, which the size
 profile accepts if its time stays within the rule of record 136 (at most 3% as a geometric mean); the
-timing window of the size profile as a whole decides it.
+timing window of the size profile as a whole decides it. Until that window has measured the parse time,
+the flag stays in the size profile on trial: a window that finds the size profile slower than the
+rule allows removes it, and the record is then amended.

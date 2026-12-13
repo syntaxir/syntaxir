@@ -18,10 +18,10 @@ func TestSizeHelpersForms(t *testing.T) {
 	codegentest.EachMode(t, testSizeHelpersForms)
 }
 
-// foldedKeywords has the guards that the flag-parity corpus lacks: the first character of a
-// case-insensitive literal is a class of two single characters, which p.GuardRunes tests.
-const foldedKeywords = `rule main = (word / num / -" ")* $$
-rule word = "if"i / "else"i / "fn"
+// twoCharacterGuards has the guards that the flag-parity corpus lacks: the first characters of an
+// alternative are a class of two single characters, which p.GuardRunes tests.
+const twoCharacterGuards = `rule main = (pair / num / -" ")* $$
+rule pair = [ac] "x" / [eg] "z" / "k" "q"
 rule num = [0-9]+
 `
 
@@ -36,7 +36,7 @@ func testSizeHelpersForms(t *testing.T) {
 	}
 	for _, f := range forms {
 		on, off := map[string]bool{}, map[string]bool{}
-		cases := append(codegentest.FlagParityCases(), codegentest.Case{Name: "folded keywords", Src: foldedKeywords})
+		cases := append(codegentest.FlagParityCases(), codegentest.Case{Name: "two-character guards", Src: twoCharacterGuards})
 		for _, c := range cases {
 			g, err := parseTest(c.Src)
 			if err != nil {
@@ -65,10 +65,9 @@ func testSizeHelpersForms(t *testing.T) {
 			}
 		}
 		for _, call := range f.calls {
-			if call == "p.NewMatchOrdinaryTextV(" {
-				continue // only a parser whose values have no ranges prints it
-			}
-			if !on[call] {
+			// Only a parser whose values have no ranges prints NewMatchOrdinaryTextV, so the corpus
+			// need not show it with the flag on; with the flag off it is printed nowhere.
+			if !on[call] && call != "p.NewMatchOrdinaryTextV(" {
 				t.Errorf("%s on prints no %s anywhere in the corpus", f.flag, call)
 			}
 			if off[call] {

@@ -26,7 +26,7 @@ positions of a parse are equal with the setting on and off.
 
 Typed Go parsers: the context of an action printed with `UseCtx`, and the cell whose text is read from
 the start of the rule to the position, in each form of the cell (with and without ranges, ordinary
-reads). Contexts that carry a frame, cells of other texts, the Node library and logical units keep their
+reads). Contexts that carry a frame, cells of other texts and the Node library keep their
 full form. The engines and TypeScript are not affected.
 
 ## Controls and Measurements
