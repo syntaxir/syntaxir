@@ -316,7 +316,7 @@ func validate(g *Grammar, control *validationControl) error {
 		if v.Type().Elem().PkgPath() != astPackage {
 			// A node of another package is unsupported; the switch below reports it.
 		} else if field := headerLineBreak(f.node); field != "" {
-			return fail(field, "a header comment holds no line terminator (LF, CR or CRLF): the header of a declaration or field stands on one line")
+			return fail(field, "a header comment holds no line terminator (LF, CR or CRLF): the header of a declaration, an Operators Rule level or infix operator, or a field stands on one line")
 		} else if field := tooDeepComment(f.node, control); field != "" {
 			return fail(field, msgNestingTooDeep)
 		} else if field := invalidUTF8(f.node); field != "" {
@@ -384,8 +384,18 @@ func validate(g *Grammar, control *validationControl) error {
 				return fail("args", "a constructor takes named fields or one value, not both")
 			}
 		case *Grammar:
-			if len(n.File.Pkg.Attrs) > 0 && n.File.Pkg.Name == "" {
-				return fail("file.pkg.attrs", "declaration attributes of the package clause need a package name")
+			if pkg := &n.File.Pkg; pkg.Name == "" {
+				// Format writes no package clause without a name, so nothing of it would be written.
+				switch {
+				case len(pkg.Attrs) > 0:
+					return fail("file.pkg.attrs", "declaration attributes of the package clause need a package name")
+				case pkg.KeywordComments != "":
+					return fail("file.pkg.keywordComments", "comments of the package clause need a package name")
+				case len(pkg.KeywordDetachedComments) > 0:
+					return fail("file.pkg.keywordDetachedComments", "comments of the package clause need a package name")
+				case len(pkg.HeaderComments) > 0:
+					return fail("file.pkg.headerComments", "comments of the package clause need a package name")
+				}
 			}
 		case *RuleDef:
 			if n.DefaultAction && n.Action != nil {

@@ -10,7 +10,9 @@ import (
 
 // TestDeclarationHeaderCommentsJSON checks that comments inside a declaration
 // header, between its keyword and the end of the header, belong to the
-// declaration: they survive JSON and Format writes them after the keyword.
+// declaration, and those inside the header of an Operators Rule level or infix
+// operator to the level or operator: they survive JSON and Format writes them
+// after the keyword.
 func TestDeclarationHeaderCommentsJSON(t *testing.T) {
 	tests := []struct {
 		name, src string
@@ -26,6 +28,8 @@ func TestDeclarationHeaderCommentsJSON(t *testing.T) {
 		{"var", "var /* hv */ v /* hw */ int = 1\nrule r = \"a\"\n", []string{"/* hv */", "/* hw */"}},
 		{"var before =", "var v /* hx */ = 1\nvar w int /* hy */ = 2\nrule r = \"a\"\n", []string{"/* hx */", "/* hy */"}},
 		{"field", "type T = { A /* hf */ /* hg */ int ; B /* hh */ string }\nrule r = \"a\"\n", []string{"/* hf */", "/* hg */", "/* hh */"}},
+		{"level", "rule m = #operators {\n    operand \"a\"\n    level /* la */ sum /* lb */ {\n        infix left \"+\"\n    }\n}\n", []string{"/* la */", "/* lb */"}},
+		{"infix", "rule m = #operators {\n    operand \"a\"\n    level {\n        infix /* ia */ /* ib */ left \"+\"\n    }\n}\n", []string{"/* ia */", "/* ib */"}},
 		{"multi-line field", "type T = {\n\tA /* hf */ int\n\tB /* hg */ string\n}\nrule r = \"a\"\n", []string{"/* hf */", "/* hg */"}},
 	}
 	for _, tt := range tests {

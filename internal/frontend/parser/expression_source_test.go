@@ -1,10 +1,12 @@
 package parser_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/diagnostic"
+	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/driver/entry"
 	"syntaxir.dev/sxir/internal/frontend/parser"
 	"syntaxir.dev/sxir/internal/syntax/fmt"
@@ -324,6 +326,120 @@ func TestHeaderCommentsSerialized(t *testing.T) {
 			if _, err := entry.Compile(starttest.MarkAll(again), entry.Options{}); err == nil || !strings.HasSuffix(err.Error(), ": this "+tt.keyword+" header contains a comment: comments are not allowed inside statement headers") {
 				t.Errorf("%s %s: the formatted text gives %v, want %q\n%s", tt.name, frontend.name, err, want, fmt.Format(plain))
 			}
+		}
+	}
+}
+
+// TestHeaderCommentsFrontendParity checks that both frontends give each header the same header
+// comments, in source order, and that a header with several comments gives one error, at its
+// keyword: for the package clause, the declarations, an Operators Rule level, named or not, and an
+// infix operator, in a rule body alone and under #ignorecase.
+func TestHeaderCommentsFrontendParity(t *testing.T) {
+	level := func(g *ast.Grammar) *ast.OperatorsRuleLevel {
+		body := g.File.Decls[len(g.File.Decls)-1].(*ast.RuleDef).Expr
+		if a, ok := body.(*ast.Attributed); ok {
+			body = a.Expr
+		}
+		return body.(*ast.OperatorsRule).Levels[0]
+	}
+	headers := func(g *ast.Grammar) [][]string {
+		out := [][]string{g.File.Pkg.HeaderComments}
+		for _, d := range g.File.Decls {
+			switch d := d.(type) {
+			case *ast.TypeDef:
+				out = append(out, d.HeaderComments)
+			case *ast.TypeAlias:
+				out = append(out, d.HeaderComments)
+			case *ast.VarDef:
+				out = append(out, d.HeaderComments)
+			case *ast.RuleDef:
+				out = append(out, d.HeaderComments)
+			}
+		}
+		if l := level(g); l != nil {
+			out = append(out, l.HeaderComments)
+			for _, o := range l.Operators {
+				out = append(out, o.HeaderComments)
+			}
+		}
+		return out
+	}
+	for _, tt := range []struct {
+		name, src string
+		// want are the errors, each at the keyword of a header.
+		want []string
+	}{
+		{"declarations", "package /* p1 */ demo /* p2 */\ntype /* t1 */ T /* t2 */ = { A string }\ntype /* a1 */ U /* a2 */ ~ string\n" +
+			"var /* v1 */ x /* v2 */ int /* v3 */ = 1\nrule /* r1 */ main /* r2 */ string /* r3 */ = #operators {\n" +
+			"    operand \"a\"\n    level /* l1 */ sum /* l2 */ {\n        infix /* i1 */ /* i2 */ left \"+\"\n        prefix \"-\"\n    }\n} => ...\n",
+			[]string{"1:1: this package header", "2:1: this type header", "3:1: this type header", "4:1: this var header",
+				"5:1: this rule header", "7:5: this level header", "8:9: this infix header"}},
+		{"ignorecase", "rule main = #operators {\n    operand \"a\"\n    level /* l1 */ /* l2 */ {\n        infix /* i1 */ left \"x\"\n    }\n} #ignorecase\n",
+			[]string{"3:5: this level header", "4:9: this infix header"}},
+	} {
+		generated, err := parser.Parse(tt.src)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		reference, err := parser.ParseReference(tt.src)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		gh, rh := headers(generated), headers(reference)
+		if len(gh) != len(rh) {
+			t.Fatalf("%s: %d headers, %d on the reference frontend", tt.name, len(gh), len(rh))
+		}
+		for i := range gh {
+			if strings.Join(gh[i], "|") != strings.Join(rh[i], "|") {
+				t.Errorf("%s: header %d holds %q, %q on the reference frontend", tt.name, i, gh[i], rh[i])
+			}
+		}
+		for i, h := range gh {
+			// Every header of the cases but a prefix operator's holds comments, numbered in order.
+			for j, c := range h {
+				if !strings.HasSuffix(strings.TrimSpace(c), strconv.Itoa(j+1)) {
+					t.Errorf("%s: header %d holds %q out of order", tt.name, i, h)
+				}
+			}
+		}
+		for _, g := range []*ast.Grammar{generated, reference} {
+			_, err := entry.Compile(starttest.MarkAll(g), entry.Options{})
+			var got []string
+			if list, ok := err.(diagnostic.ErrorList); ok {
+				for _, e := range list {
+					got = append(got, e.Error())
+				}
+			}
+			if len(got) != len(tt.want) {
+				t.Fatalf("%s: errors %q, want %q", tt.name, got, tt.want)
+			}
+			for i := range got {
+				if !strings.HasPrefix(got[i], tt.want[i]+" contains a comment") {
+					t.Errorf("%s: error %q, want %q", tt.name, got[i], tt.want[i])
+				}
+			}
+		}
+	}
+}
+
+// TestPrefixHeaderCommentsDefaultValue checks that header comments given to a prefix operator,
+// which has no header, are rejected when compiling for default values too, where the grammar that
+// is validated is the one whose inline actions keep their places.
+func TestPrefixHeaderCommentsDefaultValue(t *testing.T) {
+	src := "rule main = #operators {\n    operand (\"a\" => 1)\n    level {\n        prefix \"-\"\n    }\n}\n"
+	for _, defaultValue := range []bool{false, true} {
+		g, err := parser.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts := entry.Options{Compile: check.Options{DefaultValue: defaultValue}}
+		if _, err := entry.Compile(starttest.MarkAll(g), opts); err != nil {
+			t.Fatalf("default value %v: %v", defaultValue, err)
+		}
+		g.File.Decls[0].(*ast.RuleDef).Expr.(*ast.OperatorsRule).Levels[0].Operators[0].HeaderComments = []string{" c "}
+		_, err = entry.Compile(starttest.MarkAll(g), opts)
+		if err == nil || !strings.Contains(err.Error(), "only an infix operator has a header") {
+			t.Errorf("default value %v: %v, want the prefix header rejected", defaultValue, err)
 		}
 	}
 }

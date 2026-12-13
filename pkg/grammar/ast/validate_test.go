@@ -381,3 +381,26 @@ func TestValidatePrefixPostfixHeader(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateNamelessPackageClause checks that a package clause without a name, which Format does
+// not write, has no attributes and no keyword, keyword detached or header comments, which would
+// not be written either; with a name, each is valid.
+func TestValidateNamelessPackageClause(t *testing.T) {
+	for _, tc := range []struct {
+		path string
+		set  func(p *Pkg)
+	}{
+		{"$.file.pkg.attrs", func(p *Pkg) { p.Attrs = []*Attribute{{Name: "linear"}} }},
+		{"$.file.pkg.keywordComments", func(p *Pkg) { p.KeywordComments = " c\n" }},
+		{"$.file.pkg.keywordDetachedComments", func(p *Pkg) { p.KeywordDetachedComments = []string{" c\n"} }},
+		{"$.file.pkg.headerComments", func(p *Pkg) { p.HeaderComments = []string{" c "} }},
+	} {
+		g := expressionGrammar(&Literal{Value: "a"})
+		tc.set(&g.File.Pkg)
+		assertValidationError(t, Validate(g), tc.path)
+		g.File.Pkg.Name = "p"
+		if err := Validate(g); err != nil {
+			t.Errorf("%s with a package name: %v", tc.path, err)
+		}
+	}
+}
