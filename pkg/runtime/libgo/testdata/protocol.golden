@@ -1,6 +1,10 @@
 protocol 67
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
+const FastEvaluate untyped int = 0
+const FastFailed untyped int = 3
+const FastMatched untyped int = 2
+const FastStore untyped int = 1
 const IdAny ExpID = 0
 const IdBeginInput ExpID = 1
 const IdBeginLine ExpID = 3
@@ -56,6 +60,8 @@ func BaseNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir
 func D(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *Data
 func DocumentParseConverted[T any](*documentState, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl, error) T) (T, error)
 func ElemNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+func FastBail()
+func FinishFast(*Parser, func(*Parser, int) (int, bool)) (error, bool)
 func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
 func IterateStream[T any](*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(T) error) error) (*StreamPull[T], error)
 func KindOf(string, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
@@ -90,7 +96,7 @@ func SetNodeField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetTInsertion([]*TRule, []*TRule)
-func StartFast(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (Fast, bool)
+func StartFast(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*Parser, bool)
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
 func TDeref[T any](*T) any
@@ -148,9 +154,6 @@ method (*Document) ResolveParseOptions([]syntaxir.dev/sxir/pkg/runtime.ParseOpti
 method (*Document) Stats() syntaxir.dev/sxir/pkg/runtime.ParseStats
 method (*Document) Text() string
 method (*Document) Unit() syntaxir.dev/sxir/pkg/runtime/input.PositionUnit
-method (*Fast) End() error
-method (*Fast) Err() error
-method (*Fast) Poll() bool
 method (*Parser) ActionBinary(int, any, any) (any, any)
 method (*Parser) ActionConforms(*FieldType, any) bool
 method (*Parser) ActionConvert(*nodeTypeKinds, any) (any, any)
@@ -191,6 +194,11 @@ method (*Parser) ErrorAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value
 method (*Parser) ExaminedBegin() int
 method (*Parser) ExaminedEnd(int) int
 method (*Parser) Expect(int, ExpID)
+method (*Parser) FastDoor(*Rule) int
+method (*Parser) FastHasChar(int, rune, bool) bool
+method (*Parser) FastLiteral([]rune, int, bool) (int, bool)
+method (*Parser) FastPeek(int) (rune, int, bool)
+method (*Parser) FastStore(*Rule, int, bool)
 method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FirstCall(*Rule) bool
 method (*Parser) FrameTop() FrameMark
@@ -520,7 +528,6 @@ type DocumentSliceKey struct{First any; Length int; Capacity int}
 type Env struct{}
 type ExpID int32
 type ExpMark struct{}
-type Fast struct{Units uint64; Check uint64; MaxDepth int; Unit syntaxir.dev/sxir/pkg/runtime/input.PositionUnit}
 type FieldType struct{Kind byte; Name string; Elem *FieldType; Alts []*FieldType; Text string}
 type FrameMark struct{}
 type Mark struct{Pos int; Trail int}

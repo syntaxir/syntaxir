@@ -1,164 +1,156 @@
 package libgo
 
 import (
-	"context"
-	"math"
-
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
-	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
-// Fast is the state that a parse in the fast tier of a generated parser (design record 092) keeps
-// beside its own position and values: the compute counter, the checks that compare it with the
-// compute limit and observe the context, and the depth limit, resolved from the options as the exact
-// tier resolves them. The fast tier counts the units of the plain evaluation in blocks; a check is
-// "if f.Units > f.Check && !f.Poll() { stop }", and the parse ends with End. A parse that bails out
-// abandons its Fast, and the entry point runs the exact tier with the same options, which resolves
-// and reports them again from the start.
-//
-// Fast is for generated parsers; not a stable API.
-type Fast struct {
-	// Units is the count of the units of the events performed, added by the generated code.
-	Units uint64
-	// Check is the count above which a check calls Poll: the compute limit, or the count before the
-	// next observation of the context if that comes first. It is the largest uint64 in a parser
-	// without limit controls.
-	Check uint64
-	// MaxDepth is the resolved Depth limit: the nesting of recursive rule calls that a parse may
-	// reach.
-	MaxDepth int
-	// Unit is the position unit of the parse, in which the input that terminals advance over counts.
-	Unit sxirinput.PositionUnit
+// The fast tier of a generated parser (design record 092) runs a batch parse of a string with
+// functions of its own, which keep the position in a local, and with a host: a Parser of the exact
+// tier, set up and started as the exact tier sets up and starts its parser, whose counter, checks,
+// nesting count, memo and site records the fast functions use. A parse that the fast tier cannot
+// complete as the exact tier would bails out, and the entry point parses again with the exact tier.
 
-	limit uint64 // the resolved compute limit; 0 sets none
-	// lazy is the input whose code points the parse has not counted, under a default limit that is
-	// the budget of a lower bound of them (lazyInputUnits).
-	lazy  lazyCount
-	ctx   context.Context // a context that can be canceled, or nil
-	obsAt uint64          // the count at which the next check observes the context
-	out   *uint64         // where the end of the invocation reports the count (WithComputeReport)
-	err   error           // the interruption that stopped the parse
-}
+// The outcomes of FastDoor, numbered as those of the composition fastDoor
+// (internal/ir/code/exec/compose).
+const (
+	// FastEvaluate: the call evaluates the body without storing its result.
+	FastEvaluate = iota
+	// FastStore: the call evaluates the body and stores its result with FastStore.
+	FastStore
+	// FastMatched: the memo answers the call with a match, and Pos is at its end.
+	FastMatched
+	// FastFailed: the memo answers the call with a failure.
+	FastFailed
+)
 
-// StartFast resolves the options opts of a batch parse of input by the grammar of r for the fast
-// tier. It reports false when the exact tier must run the parse: an option is invalid or the input
-// is over its Input limit (the exact tier reports either), the context is already canceled, or the
-// call asks for something that only the exact tier serves: missing-token insertion, expectations, a
-// trace or a profile, or a finite Memory limit. Otherwise f holds the resolved limits and context,
-// and nothing has been reported yet.
+// fastBail is the panic with which the fast tier bails out from inside its functions (FastBail).
+type fastBail struct{}
+
+// StartFast starts the host of a fast parse of input with the options opts by the grammar of r, a
+// rule of a recognizer table. It reports false when the exact tier must run the parse: an option is
+// invalid, the input is over its Input limit or the context is already canceled (the exact tier
+// reports each), or the call asks for something that only the exact tier serves: missing-token
+// insertion, expectations, a trace, a profile or other observation, or a finite Memory limit.
+// Otherwise the host is a parser of the pool, set up and started as the exact tier's parse of a
+// string sets up and starts its own (parseSpend), and FinishFast runs and ends the parse.
 //
 // StartFast is for generated parsers; not a stable API.
-func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (f Fast, ok bool) {
+func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (p *Parser, ok bool) {
 	o, err := ResolveOptions(r.g, opts)
 	if err != nil || o.missingTokens > 0 || o.expectations || o.observe.trace != nil || o.observe.profile != nil || o.observe.extras != nil {
-		return Fast{}, false
+		return nil, false
 	}
 	if m := o.limits.Memory; m != 0 && m != sxirruntime.Unlimited {
-		return Fast{}, false
+		return nil, false
 	}
 	defer func() {
-		// The Input limit and a context that is already canceled interrupt the preparation; the
-		// exact tier finds and reports them again.
+		// The Input limit and a context that is already canceled interrupt the preparation or the
+		// start; the exact tier finds and reports them again.
 		if x := recover(); x != nil {
 			if _, stop := x.(fatal); !stop {
 				panic(x)
 			}
-			f, ok = Fast{}, false
+			if p != nil {
+				p.release()
+			}
+			p, ok = nil, false
 		}
 	}()
 	o = prepareText(o, input)
-	f = Fast{MaxDepth: o.maxDepth, Unit: o.unit, Check: math.MaxUint64}
-	if !o.controls {
-		return f, true
+	if scratchPools {
+		p, _ = ppool.Get().(*Parser)
 	}
-	f.limit, f.lazy, f.out, f.obsAt = o.unitsLimit, o.lazyCount, o.computeOut, budgetCheckInterval
-	if ctx := o.unitsCtx; ctx != nil && ctx.Done() != nil {
-		f.ctx = ctx
+	if p == nil {
+		p = &Parser{}
 	}
-	f.setCheck()
-	return f, true
+	p.setGrammar(r.g)
+	p.setControl(o.control)
+	o.control.attachMemory(p)
+	p.setTracking()
+	p.setDeferMemo()
+	p.MaxDepth = o.maxDepth
+	p.setSource(input, o.unit)
+	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, nil)
+	p.Control.Check()
+	p.startUnits(o)
+	return p, true
 }
 
-// setCheck sets the count above which a check looks at the limit and the context.
-func (f *Fast) setCheck() {
-	c := uint64(math.MaxUint64)
-	if f.limit != 0 {
-		c = f.limit
-	}
-	if f.ctx != nil && f.obsAt-1 < c {
-		c = f.obsAt - 1
-	}
-	f.Check = c
-}
-
-// Poll is the slow path of a check, which the generated code makes when Units passes Check: once at
-// least 256 units have been counted since the last observation it observes the context, and then it
-// compares the count with the compute limit (spec/runtime/parsing.md, Checks and Interruptions). It
-// reports false when the parse must stop with Err: an error of the context, which wins, or the
-// compute limit exceeded. Both decide the invocation, since the count is the exact sum of the events
-// performed and only grows.
+// FinishFast runs the fast parse run on the host p that StartFast started, from offset 0, and ends
+// it. It reports done, with the outcome of the invocation, when run matched the whole input, after
+// the check at the end of the parse and the report of the units, and when a check or the nesting
+// limit stopped the parse with an interruption, which the exact tier would raise at the same point.
+// It reports false when the parse bails out: run failed, matched less than the input, or called
+// FastBail. Either way the host returns to the pool.
 //
-// Poll is for generated parsers; not a stable API.
-func (f *Fast) Poll() bool {
-	if f.ctx != nil && f.Units >= f.obsAt {
-		if !f.observe() {
-			return false
+// FinishFast is for generated parsers; not a stable API.
+func FinishFast(p *Parser, run func(p *Parser, pos int) (int, bool)) (err error, done bool) {
+	defer p.release()
+	defer func() {
+		if x := recover(); x != nil {
+			switch x := x.(type) {
+			case fatal:
+				p.reportUnits()
+				err, done = x.err, true
+			case fastBail:
+				err, done = nil, false
+			default:
+				panic(x)
+			}
 		}
+	}()
+	end, ok := run(p, 0)
+	if !ok || end != p.n {
+		return nil, false
 	}
-	if f.exceeded() {
-		return false
+	p.Pos = end
+	p.Control.Check()
+	p.endUnits(false)
+	if p.units.memo != nil {
+		p.reportMemo(p.memoLines())
 	}
-	f.setCheck()
-	return true
+	p.reportUnits()
+	return nil, true
 }
 
-// observe observes the context and starts the interval to the next observation again.
-func (f *Fast) observe() bool {
-	if f.ctx != nil {
-		if err := contextErr(f.ctx); err != nil {
-			f.err = err
-			return false
-		}
-	}
-	f.obsAt = f.Units + budgetCheckInterval
-	return true
-}
-
-// exceeded reports whether the count exceeds the compute limit, and sets the error if it does. A count
-// past a limit of a lower bound of the input's length first counts the input and sets the limit of
-// its length.
-func (f *Fast) exceeded() bool {
-	if f.limit == 0 || f.Units <= f.limit {
-		return false
-	}
-	if f.lazy.pending() {
-		f.limit = defaultBudget(f.lazy.count(f.ctx))
-		f.lazy = lazyCount{}
-		if f.Units <= f.limit {
-			return false
-		}
-	}
-	f.err = &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: f.limit, Used: f.Units}
-	return true
-}
-
-// End is the check at the end of a parse that the fast tier completed or stopped: it observes the
-// context whatever the interval, compares the count with the limit unless the parse already stopped,
-// stores the count in the report of WithComputeReport, and returns the error that ends the
-// invocation, nil for a success.
+// FastBail ends the fast parse in which it is called with a bail-out, so that the entry point
+// parses again with the exact tier (FinishFast).
 //
-// End is for generated parsers; not a stable API.
-func (f *Fast) End() error {
-	if f.err == nil && f.observe() {
-		f.exceeded()
-	}
-	if f.out != nil {
-		*f.out = f.Units
-	}
-	return f.err
+// FastBail is for generated parsers; not a stable API.
+func FastBail() { panic(fastBail{}) }
+
+// FastPeek is PeekOrdinary at the offset pos of the fast tier, for a character that the generated
+// code does not read in place.
+//
+// FastPeek is for generated parsers; not a stable API.
+func (p *Parser) FastPeek(pos int) (rune, int, bool) {
+	p.Pos = pos
+	return p.PeekOrdinary()
 }
 
-// Err is the interruption that stopped the parse, nil while none has.
+// FastLiteral matches the literal rs at the offset pos of the fast tier, as MatchLiteralLogical (or
+// MatchLiteralFoldLogical with fold) matches it but without an expectation: it counts the input it
+// advances over and returns the end of the match and true, or pos and false.
 //
-// Err is for generated parsers; not a stable API.
-func (f *Fast) Err() error { return f.err }
+// FastLiteral is for generated parsers; not a stable API.
+func (p *Parser) FastLiteral(rs []rune, pos int, fold bool) (int, bool) {
+	p.Pos = pos
+	for _, want := range rs {
+		size, ok := p.matchCharOrdinary(want, fold)
+		if !ok {
+			p.Pos = pos
+			return pos, false
+		}
+		p.Pos += size
+	}
+	p.Units += p.unitsIn(pos, p.Pos)
+	return p.Pos, true
+}
+
+// FastHasChar is HasCharOrdinary at the offset pos of the fast tier.
+//
+// FastHasChar is for generated parsers; not a stable API.
+func (p *Parser) FastHasChar(pos int, want rune, fold bool) bool {
+	p.Pos = pos
+	return p.HasCharOrdinary(want, fold)
+}
