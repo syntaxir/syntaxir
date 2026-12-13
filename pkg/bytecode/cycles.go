@@ -7,15 +7,15 @@ import "slices"
 // the cycle writes the register of: a step requires the position to have advanced past the one its
 // register holds, which the previous run of the step wrote, so the position strictly increases from
 // one run of the step to the next and the finite input bounds the runs. A cycle is also bounded when
-// every pass of it reuses an element of a run (RESUMENEXT) that the cycle does not start
-// (RESUMESTART): a run holds finitely many elements, and a RESUMENEXT bounds a cycle only if the next
+// every pass of it reuses elements of a run (RESUMETAKE) that the cycle does not start
+// (RESUMESTART): a run holds finitely many elements, and a RESUMETAKE bounds a cycle only if the next
 // instruction is a JUMPFALSE that tests its success and leaves the cycle when the run has no element
 // left. A loaded module has no unbounded cycle (ValidateModule), so a run of each of its bodies ends,
 // whatever the limits of the parse.
 //
 // The check is structural and conservative, on the strongly connected components of the body: in a
 // component, the steps whose register no other instruction of the component writes, and, if the
-// component has no RESUMESTART, the RESUMENEXTs whose JUMPFALSE leaves it, bound every cycle through
+// component has no RESUMESTART, the RESUMETAKEs whose JUMPFALSE leaves it, bound every cycle through
 // them. A component with none of these is unbounded; otherwise the check goes on in the components
 // of what remains without them. An execution that does not end eventually stays in a strongly
 // connected set of instructions, which lies in one component at each level of the check and passes
@@ -83,11 +83,11 @@ func (f *Flow) boundsByProgress(pc int, writers map[int]int) bool {
 		in.Dst[0] >= 0 && writers[in.Dst[0]] == 1
 }
 
-// boundsByRun reports whether the instruction pc is a RESUMENEXT whose success the next instruction
+// boundsByRun reports whether the instruction pc is a RESUMETAKE whose success the next instruction
 // tests with a JUMPFALSE that leaves the instructions member.
 func (f *Flow) boundsByRun(pc int, member map[int]bool) bool {
 	in := &f.Code[pc]
-	if in.Op != FlowResumeNext || pc+1 >= len(f.Code) || in.Dst[1] < 0 {
+	if in.Op != FlowResumeTake || pc+1 >= len(f.Code) || in.Dst[1] < 0 {
 		return false
 	}
 	next := &f.Code[pc+1]

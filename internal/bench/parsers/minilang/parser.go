@@ -7757,4 +7757,4 @@ fail:
 
 const _ = types.SXIRSchema_e938708adf359396
 
-const _ = rt.Protocol56
+const _ = rt.Protocol58

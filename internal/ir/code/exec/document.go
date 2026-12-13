@@ -117,6 +117,7 @@ func RunFields() []RunField {
 		f("k", code.TInt, "The number of old elements before the edit that the run reused."),
 		f("j", code.TInt, "The index of the first old element after the edit that the run reuses, or -1 before the run is back in step."),
 		f("t", code.TInt, "The number of old elements from j on that the run reused."),
+		f("pending", code.TInt, "The number of reused elements that the run took and has not yet handed to the repetition (run.handOut)."),
 		f("seek", code.TInt, "The old element at which the search for the old element after the edit that the run resyncs at resumes (runResync)."),
 		f("barred", code.TInt, "The number of old elements that the run cannot resync at: one past the last old element that the scan found to examine input before the end of the edit (runResync)."),
 		f("elemStart", code.TInt, "Where the element being evaluated started."),
@@ -127,7 +128,7 @@ func RunFields() []RunField {
 }
 
 // documentRuns adds to m the host operations of the repetition runs of a Document (spec/runtime/documents.md,
-// "Runs"). A backend calls the compositions of the runs (runStart, runMore, runNext, runBegin, runEnd,
+// "Runs"). A backend calls the compositions of the runs (runStart, runMore, runTake or runNext, runBegin, runEnd,
 // runFinish) where a repetition of a Document parse starts, reuses elements and evaluates its
 // element expression, which it runs itself, so that no operation runs grammar code. The operations hold
 // the records of runs and their elements; which record a run takes over, which elements it reuses, and
@@ -169,26 +170,54 @@ if that parse recorded it when the Document had had gen edits, removes it from t
 and reports whether it did.`})
 	host(&code.Op{Name: "run.oldCount", Params: []code.Param{r}, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of elements of the old run of r, 0 if it has none.`})
-	for _, a := range [][2]string{{"run.oldStart", "where it started"}, {"run.oldEnd", "where it ended"},
-		{"run.oldFrom", "the start of the input it examined"}, {"run.oldExamined", "the end of the input it examined, exclusive"},
-		{"run.oldFar", "the position of the expectations it recorded"}} {
+	for _, a := range [][2]string{{"run.oldStart", "where it started"}, {"run.oldEnd", "where it ended"}} {
 		host(&code.Op{Name: a[0], Params: []code.Param{r, i}, Results: []code.Type{code.TInt},
-			Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns, for the old element i of r, ` + a[1] + `, as of the edits that r took up to now.`})
+			Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns, for the old element i of r, ` + a[1] + `, as the parse that recorded it saw it, before any move by an edit.`})
 	}
-	host(&code.Op{Name: "run.oldKept", Params: []code.Param{r, i}, Results: []code.Type{code.THandle(Kept)},
-		Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns the expectations that the old element i of r recorded at run.oldFar(r, i).`})
-	host(&code.Op{Name: "run.take", Params: []code.Param{r, i, code.P("shift", code.TInt), code.P("valueShift", code.TInt), code.P("gen", code.TInt)},
-		Results: []code.Type{value}, Reads: []string{Runs, Host}, Writes: []string{Runs}, NoReturn: true,
-		Cost:     code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 2, Quantity: QMoved}}},
-		Requires: `0 <= i < run.oldCount(r); valueShift is 0 unless r is shiftable.`,
-		Contract: `Moves the old element i of r: its positions, examined input and far position move by shift offsets, and
-its value, which the parse that recorded it made when the Document had had gen edits, then stands
-valueShift positions further, placed as doc.move places the value of an entry. Returns its value. With
-both 0 it changes nothing.
-The cost is one step for placing the value; a target that copies also makes the two passes of doc.move
-over the value.`})
-	host(&code.Op{Name: "run.resumed", Writes: []string{Runs},
-		Contract: `Counts an element that the parse reused from a run, in the statistics of the Document (as doc.reused)
+	host(&code.Op{Name: "run.oldSeek", Params: []code.Param{r, code.P("from", code.TInt), code.P("at", code.TInt)}, Results: []code.Type{code.TInt},
+		Requires: `0 <= from <= run.oldCount(r).`,
+		Contract: `Returns the index of the first old element of r from the index from on that starts at or after at, or
+run.oldCount(r) when none does. The starts of the old elements increase.`})
+	host(&code.Op{Name: "run.oldBar", Params: []code.Param{r, code.P("from", code.TInt), code.P("limit", code.TInt)}, Results: []code.Type{code.TInt},
+		Requires: `0 <= from <= run.oldCount(r).`,
+		Contract: `Returns the index of the first old element of r from the index from on that examined input before limit (the
+start of its examined input is below limit), or -1 when none did.`})
+	host(&code.Op{Name: "run.oldPast", Params: []code.Param{r, code.P("from", code.TInt), code.P("limit", code.TInt)}, Results: []code.Type{code.TInt},
+		Requires: `0 <= from <= run.oldCount(r).`,
+		Contract: `Returns the index of the first old element of r from the index from on that examined input at or after
+limit (the end of its examined input, exclusive, is above limit), or run.oldCount(r) when none did.`})
+	span := []code.Param{r, i, code.P("n", code.TInt)}
+	for _, a := range [][2]string{{"run.spanExamined", "the greatest end of the input they examined, exclusive"},
+		{"run.spanFrom", "the least start of the input they examined"},
+		{"run.spanFar", "the greatest position at which one of them recorded expectations, meaningful only when run.spanKept holds some"}} {
+		host(&code.Op{Name: a[0], Params: span, Results: []code.Type{code.TInt},
+			Requires: `0 < n; 0 <= i; i + n <= run.oldCount(r).`,
+			Contract: `Returns, for the n old elements of r from i, ` + a[1] + `, as the parse that recorded them saw them, before any move by an edit.`})
+	}
+	host(&code.Op{Name: "run.spanKept", Params: span, Results: []code.Type{code.THandle(Kept)},
+		Requires: `0 < n; 0 <= i; i + n <= run.oldCount(r).`,
+		Contract: `Returns the expectations that the n old elements of r from i recorded at run.spanFar(r, i, n): those of each of
+them that recorded them there, each once, in the order the elements recorded them.`})
+	host(&code.Op{Name: "run.takeSpan", Params: []code.Param{r, i, code.P("n", code.TInt), code.P("shift", code.TInt), code.P("valueShift", code.TInt), code.P("gen", code.TInt)},
+		Reads: []string{Runs, Host}, Writes: []string{Runs}, NoReturn: true,
+		Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 2, Quantity: QMoved}}},
+		Requires: `0 < n; 0 <= i; i + n <= run.oldCount(r); valueShift is 0 unless r is shiftable; the old elements of r
+before i are those that r took before.`,
+		Contract: `Takes for r the n old elements of r from i, moved by shift offsets: their positions, examined input and far
+position. Their values, which the parse that recorded them made when the Document had had gen edits, then
+stand valueShift positions further. A target whose lists share the values of the old run takes the span whole:
+the list and the record of r share it with the old run under one shift (spec/runtime/documents.md, "Runs"). A
+target that hands the values out one at a time adds n to run.pending(r), so that run.handOut returns them after
+those it holds already, placed as doc.move places the value of an entry. It charges no unit. It observes
+nothing, except in the reference build of optimization R190, which observes the context once for each element
+after the first, as an element-wise replay does.
+The cost is one step for the span; a target that copies also makes the two passes of doc.move over each value.`})
+	host(&code.Op{Name: "run.handOut", Params: []code.Param{r}, Results: []code.Type{value}, Reads: []string{Runs, Host}, Writes: []string{Runs},
+		Requires: `0 < run.pending(r).`,
+		Contract: `Returns the value of the next of the elements that run.takeSpan took and this operation has not returned,
+placed as run.takeSpan describes, and subtracts 1 from run.pending(r).`})
+	host(&code.Op{Name: "run.resumed", Params: []code.Param{code.P("n", code.TInt)}, Writes: []string{Runs},
+		Contract: `Counts n elements that the parse reused from a run, in the statistics of the Document (as doc.reused)
 and in its count of resumed elements.`})
 	host(&code.Op{Name: "run.add", Writes: []string{Runs},
 		Params: []code.Param{r, code.P("after", code.TBool), code.P("start", code.TInt), code.P("end", code.TInt), code.P("from", code.TInt),

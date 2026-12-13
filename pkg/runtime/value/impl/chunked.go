@@ -114,6 +114,13 @@ func NewChunked[N any](elems []*N) *Chunked[N] {
 	for _, part := range evenParts(len(elems)) {
 		level = append(level, newLeaf(append([]*N(nil), elems[part[0]:part[1]]...)))
 	}
+	return fromLeaves(level)
+}
+
+// fromLeaves returns the list whose leaves are level, which holds at least one leaf, every one
+// within the fill, and builds the levels above them with every node as full as the fill allows to
+// be even.
+func fromLeaves[N any](level []*chunkNode[N]) *Chunked[N] {
 	height := 0
 	for len(level) > 1 {
 		next := make([]*chunkNode[N], 0, (len(level)+chunkMax-1)/chunkMax)
@@ -123,6 +130,51 @@ func NewChunked[N any](elems []*N) *Chunked[N] {
 		level, height = next, height+1
 	}
 	return &Chunked[N]{root: level[0], height: height}
+}
+
+// ChunkedBuilder builds a Chunked from elements appended one at a time, in constant amortized time
+// per element: it fills the last leaf and starts the next when that is full. The elements are
+// appended at distance 0. The zero value is an empty builder.
+type ChunkedBuilder[N any] struct {
+	leaves []*chunkNode[N] // the full leaves, in order
+	cur    []*N            // the elements of the leaf being filled
+}
+
+// Len returns the number of elements appended since the last Finish.
+func (b *ChunkedBuilder[N]) Len() int { return len(b.leaves)*chunkMax + len(b.cur) }
+
+// Append adds x after the elements appended so far.
+func (b *ChunkedBuilder[N]) Append(x *N) {
+	if b.cur == nil {
+		b.cur = make([]*N, 0, chunkMax)
+	}
+	b.cur = append(b.cur, x)
+	if len(b.cur) == chunkMax {
+		b.leaves = append(b.leaves, newLeaf(b.cur))
+		b.cur = nil
+	}
+}
+
+// Finish returns the list of the elements appended, or nil if there are none, and empties the
+// builder for reuse. The list takes over the leaves the builder filled, so it shares them with
+// nothing the builder holds afterwards. A last leaf below the fill takes elements from the leaf
+// before it, as Join does.
+func (b *ChunkedBuilder[N]) Finish() *Chunked[N] {
+	leaves, cur := b.leaves, b.cur
+	b.leaves, b.cur = nil, nil
+	switch {
+	case len(cur) == 0 && len(leaves) == 0:
+		return nil
+	case len(cur) == 0:
+	case len(cur) >= chunkMin || len(leaves) == 0:
+		leaves = append(leaves, newLeaf(cur))
+	default:
+		last := leaves[len(leaves)-1]
+		elems := append(append(make([]*N, 0, len(last.elems)+len(cur)), last.elems...), cur...)
+		h := evenCut(len(elems))
+		leaves = append(leaves[:len(leaves)-1], newLeaf(elems[:h:h]), newLeaf(elems[h:]))
+	}
+	return fromLeaves(leaves)
 }
 
 // Shifted returns the list c with every range of its elements increased by d. It shares every node
@@ -150,6 +202,11 @@ func evenParts(n int) [][2]int {
 	}
 	return parts
 }
+
+// evenCut returns where to cut n entries into two nodes of even fill, each above chunkMin, when they
+// do not fit in one node. Every tree of this package that joins nodes (Chunked, Parts) cuts through
+// it, and with the fill constants it is what they share.
+func evenCut(n int) int { return (n + 1) / 2 }
 
 // Len returns the number of elements of c.
 func (c *Chunked[N]) Len() int {
@@ -417,7 +474,7 @@ func merge[N any](x, y sub[N], shift Shifter[N]) []sub[N] {
 		if len(elems) <= chunkMax {
 			return []sub[N]{{newLeaf(elems), x.d}}
 		}
-		h := (len(elems) + 1) / 2
+		h := evenCut(len(elems))
 		return []sub[N]{{newLeaf(elems[:h:h]), x.d}, {newLeaf(elems[h:]), x.d}}
 	}
 	return splitKids(append(subs(x.n, x.d), subs(y.n, y.d)...), x.d)
@@ -429,7 +486,7 @@ func splitKids[N any](kids []sub[N], base int32) []sub[N] {
 	if len(kids) <= chunkMax {
 		return []sub[N]{{newInnerAt(kids, base), base}}
 	}
-	h := (len(kids) + 1) / 2
+	h := evenCut(len(kids))
 	return []sub[N]{{newInnerAt(kids[:h:h], base), base}, {newInnerAt(kids[h:], base), base}}
 }
 

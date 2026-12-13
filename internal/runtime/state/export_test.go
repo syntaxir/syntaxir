@@ -1,6 +1,9 @@
 package state
 
-import "syntaxir.dev/sxir/internal/runtime/program"
+import (
+	"syntaxir.dev/sxir/internal/runtime/program"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // The exports of the internal test helpers to the tests of package state_test, which compile action expressions
 // with the compiler side (actionlower) that imports this package.
@@ -37,3 +40,29 @@ func ShiftResult(p *Parser, e *MemoEntry, shift int32) {
 
 // EntryShift returns the shift that edits left on e, which shiftResult places.
 func EntryShift(e *MemoEntry) int32 { return e.shift() }
+
+// SetOld makes the elements elems, with the values vals if not nil, the old run of r, as the take of a
+// record does.
+func (r *RunState) SetOld(elems []RunElem, vals []*valueimpl.Node) {
+	r.old = &runOld{Parts: NewRunParts(elems), List: testRunList(vals)}
+}
+
+// OldElems returns the elements of the old run of r, nil if it has none.
+func (r *RunState) OldElems() []RunElem {
+	if r.old == nil {
+		return nil
+	}
+	return RunElems(r.old.Parts)
+}
+
+// RunElems returns the elements of p in order.
+func RunElems(p RunParts) []RunElem {
+	var out []RunElem
+	for _, e := range p.All() {
+		out = append(out, e)
+	}
+	return out
+}
+
+// RunValues returns the values of the list of the record r in order, placed at their positions.
+func RunValues(p *Parser, r *RunRecord) []*valueimpl.Node { return runValues(p, r.List) }

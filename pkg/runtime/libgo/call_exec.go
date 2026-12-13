@@ -1455,57 +1455,62 @@ func (p *Parser) runStart(r *RunState, site int, min int, max int, shiftable boo
 	p.runTakeLast(r, at, last)
 }
 
-// ResumeMore reports whether the run r may take another element: no reused element ended it, and it has
-// fewer than its maximum.
+// ResumeMore reports whether the run r may take another element: it has taken elements that it has not handed
+// out yet (runNext), or no reused element ended it and it has fewer than its maximum.
 //
 // Printed from Exec IR function runMore of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) ResumeMore(r *RunState) bool {
-	return !r.Done && (r.Max < 0 || r.Count < r.Max)
+	return r.Pending > 0 || !r.Done && (r.Max < 0 || r.Count < r.Max)
 }
 
-// runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
-// positions since the parse that recorded it when the
-// Document had had gen edits: it replays what evaluating the element did (the examined input, the
-// expectations, the position and the statistics) and returns its value, for the caller to keep.
+// runReplay replays the n old elements of the run r from i, moved by shift offsets and their values by valueShift
+// positions since the parse that recorded them when the Document had had gen edits: it replays what evaluating
+// them did (the examined input, the expectations, the position and the statistics) as one step, and takes them
+// for the run (run.takeSpan).
 //
-// Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *valueimpl.Node {
+// Printed from Exec IR function runReplay of internal/ir/code/exec/compose, specialized for document, units.
+func (p *Parser) runReplay(r *RunState, i int, n int, shift int, valueShift int, gen int) {
 	var fm uint64
 	_ = fm
 	p.poll()
-	v := p.runTake(r, i, shift, valueShift, gen)
-	p.documentTouch(r.old[i].examined)
-	p.documentTouchFrom(r.old[i].from)
-	k := r.old[i].exp
-	far := r.old[i].far
+	p.runTakeSpan(r, i, n, shift, valueShift, gen)
+	p.documentTouch(r.spanSummary(i, n).Examined + shift)
+	p.documentTouchFrom(r.spanSummary(i, n).From + shift)
+	k := r.spanSummary(i, n).Exp
+	far := r.spanSummary(i, n).Far + shift
 	if len(k) > 0 && far >= p.farthest {
 		p.MergeExpected(far, k)
 	}
-	p.Pos = r.old[i].end
-	p.Document.stats.Reused++
-	p.Document.stats.Resumed++
-	r.Count = r.Count + 1
-	r.Done = r.old[i].end == r.old[i].start || r.Max >= 0 && r.Count >= r.Max
-	return v
+	p.Document.stats.Reused += n
+	p.Document.stats.Resumed += n
+	last := i + n - 1
+	p.Pos = r.oldAt(last).end + shift
+	r.Count = r.Count + n
+	r.Done = r.oldAt(last).end == r.oldAt(last).start || r.Max >= 0 && r.Count >= r.Max
 }
 
-// runPrefix reuses the next old element of the run r if it examined only input before the edit since the
-// old run, whatever the edit's change in length, and returns its value and true; it returns false when the
-// reused prefix ends: at an element that examined input at or after the start of the edit, at the end of
-// the old run, after an element that ended the run, or at once when the old run is the one that the edit
+// runPrefix replays the old elements of the run r from k on that examined only input before the edit since the
+// old run, whatever the edit's change in length, up to what the run may take, and returns how many; it returns 0
+// when the reused prefix ends: at an element that examined input at or after the start of the edit, at the end
+// of the old run, after an element that ended the run, or at once when the old run is the one that the edit
 // moved here.
 //
 // Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) runPrefix(r *RunState) (*valueimpl.Node, bool) {
-	if r.Moved || r.Done || r.K >= len(r.old) {
-		return nil, false
+func (p *Parser) runPrefix(r *RunState) int {
+	var n int
+	if r.Moved || r.Done || r.K >= r.oldLen() {
+		return 0
 	}
-	if r.old[r.K].examined > r.EditStart {
-		return nil, false
+	n = r.oldPast(r.K, r.EditStart) - r.K
+	if r.Max >= 0 && n > r.Max-r.Count {
+		n = r.Max - r.Count
 	}
-	v := p.runReuse(r, r.K, 0, 0, 0)
-	r.K = r.K + 1
-	return v, true
+	if n <= 0 {
+		return 0
+	}
+	p.runReplay(r, r.K, n, 0, 0, 0)
+	r.K = r.K + n
+	return n
 }
 
 // runResync reports whether the run r is back in step with its old run after the edit: an old element
@@ -1515,8 +1520,7 @@ func (p *Parser) runPrefix(r *RunState) (*valueimpl.Node, bool) {
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) runResync(r *RunState) bool {
-	var q int
-	n := len(r.old)
+	n := r.oldLen()
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
@@ -1527,67 +1531,66 @@ func (p *Parser) runResync(r *RunState) bool {
 	if r.Seek < r.K {
 		r.Seek = r.K
 	}
-	for {
-		if r.Seek >= n || r.old[r.Seek].start >= at {
-			break
-		}
-		p.poll()
-		r.Seek = r.Seek + 1
-	}
-	if r.Seek == n || r.old[r.Seek].start != at {
+	p.poll()
+	r.Seek = r.oldSeek(r.Seek, at)
+	if r.Seek == n || r.oldAt(r.Seek).start != at {
 		return false
 	}
 	if r.Seek < r.Barred {
 		return false
 	}
-	for q = r.Seek; q < n; q++ {
-		p.poll()
-		if r.old[q].from < r.EditEnd {
-			r.Barred = q + 1
-			return false
-		}
+	p.poll()
+	q := r.oldBar(r.Seek, r.EditEnd)
+	if q >= 0 {
+		r.Barred = q + 1
+		return false
 	}
 	r.J = r.Seek
 	return true
 }
 
-// runTail reuses the next old element after the edit that runResync found the run r in step with, moved by
-// the edit, and returns its value and true; it returns false at the end of the old run or when the run may
-// take no more elements.
+// runTail replays the old elements after the edit that runResync found the run r in step with, from the next
+// on, moved by the edit, up to the end of the old run or what the run may take, and returns how many; it returns
+// 0 at the end of the old run or when the run may take no more elements.
 //
 // Printed from Exec IR function runTail of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) runTail(r *RunState) (*valueimpl.Node, bool) {
+func (p *Parser) runTail(r *RunState) int {
+	var n int
 	i := r.J + r.T
-	if r.J < 0 || i >= len(r.old) {
-		return nil, false
+	if r.J < 0 || i >= r.oldLen() {
+		return 0
 	}
-	if !p.ResumeMore(r) {
-		return nil, false
+	if r.Done || r.Max >= 0 && r.Count >= r.Max {
+		return 0
 	}
-	v := p.runReuse(r, i, r.EditDelta, r.EditShift, len(p.edits)-1)
-	r.T = r.T + 1
-	return v, true
+	n = r.oldLen() - i
+	if r.Max >= 0 && n > r.Max-r.Count {
+		n = r.Max - r.Count
+	}
+	p.runReplay(r, i, n, r.EditDelta, r.EditShift, len(p.edits)-1)
+	r.T = r.T + n
+	return n
 }
 
-// ResumeNext reuses the next element of the run r that the old run supplies, when runMore(r) holds, and returns
-// its value and true: first the reused prefix (runPrefix), then, once the run is back in step with the old
-// run after the edit (runResync), the old elements after it (runTail). It returns false when the
-// repetition evaluates its next element instead.
+// runTake takes the next span of old elements that the old run supplies to the run r, when runMore(r) holds,
+// and returns how many it took: first the reused prefix (runPrefix), then, once the run is back in step with the
+// old run after the edit (runResync), the old elements after it (runTail). It returns 0 when the repetition
+// evaluates its next element instead. The values of the elements it takes stay in the old run, from which the
+// list of the run takes them whole (run.takeSpan).
 //
-// Printed from Exec IR function runNext of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) ResumeNext(r *RunState) (*valueimpl.Node, bool) {
+// Printed from Exec IR function runTake of internal/ir/code/exec/compose, specialized for document, units.
+func (p *Parser) runTake(r *RunState) int {
 	if !r.Prefixed {
-		pv, pok := p.runPrefix(r)
-		if pok {
-			return pv, true
+		pn := p.runPrefix(r)
+		if pn > 0 {
+			return pn
 		}
 		r.Prefixed = true
 	}
 	if r.J < 0 && !p.runResync(r) {
-		return nil, false
+		return 0
 	}
-	tv, tok := p.runTail(r)
-	return tv, tok
+	return p.runTail(r)
 }
 
 // ResumeBegin starts evaluating an element of the run r: its examined input and its expectations are recorded
@@ -1677,57 +1680,62 @@ func (p *TParser) runStart(r *TRunState, site int, min int, max int, shiftable b
 	p.runTakeLast(r, at, last)
 }
 
-// ResumeMore reports whether the run r may take another element: no reused element ended it, and it has
-// fewer than its maximum.
+// ResumeMore reports whether the run r may take another element: it has taken elements that it has not handed
+// out yet (runNext), or no reused element ended it and it has fewer than its maximum.
 //
 // Printed from Exec IR function runMore of internal/ir/code/exec/compose, specialized for document, units.
 func (p *TParser) ResumeMore(r *TRunState) bool {
-	return !r.Done && (r.Max < 0 || r.Count < r.Max)
+	return r.Pending > 0 || !r.Done && (r.Max < 0 || r.Count < r.Max)
 }
 
-// runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
-// positions since the parse that recorded it when the
-// Document had had gen edits: it replays what evaluating the element did (the examined input, the
-// expectations, the position and the statistics) and returns its value, for the caller to keep.
+// runReplay replays the n old elements of the run r from i, moved by shift offsets and their values by valueShift
+// positions since the parse that recorded them when the Document had had gen edits: it replays what evaluating
+// them did (the examined input, the expectations, the position and the statistics) as one step, and takes them
+// for the run (run.takeSpan).
 //
-// Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, units.
-func (p *TParser) runReuse(r *TRunState, i int, shift int, valueShift int, gen int) any {
+// Printed from Exec IR function runReplay of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) runReplay(r *TRunState, i int, n int, shift int, valueShift int, gen int) {
 	var fm uint64
 	_ = fm
 	p.poll()
-	v := p.runTake(r, i, shift, valueShift, gen)
-	p.documentTouch(r.old[i].examined)
-	p.documentTouchFrom(r.old[i].from)
-	k := r.old[i].exp
-	far := r.old[i].far
+	p.runTakeSpan(r, i, n, shift, valueShift, gen)
+	p.documentTouch(r.spanSummary(i, n).Examined + shift)
+	p.documentTouchFrom(r.spanSummary(i, n).From + shift)
+	k := r.spanSummary(i, n).Exp
+	far := r.spanSummary(i, n).Far + shift
 	if len(k) > 0 && far >= p.farthest {
 		p.MergeExpected(far, k)
 	}
-	p.Pos = r.old[i].end
-	p.Document.stats.Reused++
-	p.Document.stats.Resumed++
-	r.Count = r.Count + 1
-	r.Done = r.old[i].end == r.old[i].start || r.Max >= 0 && r.Count >= r.Max
-	return v
+	p.Document.stats.Reused += n
+	p.Document.stats.Resumed += n
+	last := i + n - 1
+	p.Pos = r.oldAt(last).end + shift
+	r.Count = r.Count + n
+	r.Done = r.oldAt(last).end == r.oldAt(last).start || r.Max >= 0 && r.Count >= r.Max
 }
 
-// runPrefix reuses the next old element of the run r if it examined only input before the edit since the
-// old run, whatever the edit's change in length, and returns its value and true; it returns false when the
-// reused prefix ends: at an element that examined input at or after the start of the edit, at the end of
-// the old run, after an element that ended the run, or at once when the old run is the one that the edit
+// runPrefix replays the old elements of the run r from k on that examined only input before the edit since the
+// old run, whatever the edit's change in length, up to what the run may take, and returns how many; it returns 0
+// when the reused prefix ends: at an element that examined input at or after the start of the edit, at the end
+// of the old run, after an element that ended the run, or at once when the old run is the one that the edit
 // moved here.
 //
 // Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, units.
-func (p *TParser) runPrefix(r *TRunState) (any, bool) {
-	if r.Moved || r.Done || r.K >= len(r.old) {
-		return nil, false
+func (p *TParser) runPrefix(r *TRunState) int {
+	var n int
+	if r.Moved || r.Done || r.K >= r.oldLen() {
+		return 0
 	}
-	if r.old[r.K].examined > r.EditStart {
-		return nil, false
+	n = r.oldPast(r.K, r.EditStart) - r.K
+	if r.Max >= 0 && n > r.Max-r.Count {
+		n = r.Max - r.Count
 	}
-	v := p.runReuse(r, r.K, 0, 0, 0)
-	r.K = r.K + 1
-	return v, true
+	if n <= 0 {
+		return 0
+	}
+	p.runReplay(r, r.K, n, 0, 0, 0)
+	r.K = r.K + n
+	return n
 }
 
 // runResync reports whether the run r is back in step with its old run after the edit: an old element
@@ -1737,8 +1745,7 @@ func (p *TParser) runPrefix(r *TRunState) (any, bool) {
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, units.
 func (p *TParser) runResync(r *TRunState) bool {
-	var q int
-	n := len(r.old)
+	n := r.oldLen()
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
@@ -1749,67 +1756,82 @@ func (p *TParser) runResync(r *TRunState) bool {
 	if r.Seek < r.K {
 		r.Seek = r.K
 	}
-	for {
-		if r.Seek >= n || r.old[r.Seek].start >= at {
-			break
-		}
-		p.poll()
-		r.Seek = r.Seek + 1
-	}
-	if r.Seek == n || r.old[r.Seek].start != at {
+	p.poll()
+	r.Seek = r.oldSeek(r.Seek, at)
+	if r.Seek == n || r.oldAt(r.Seek).start != at {
 		return false
 	}
 	if r.Seek < r.Barred {
 		return false
 	}
-	for q = r.Seek; q < n; q++ {
-		p.poll()
-		if r.old[q].from < r.EditEnd {
-			r.Barred = q + 1
-			return false
-		}
+	p.poll()
+	q := r.oldBar(r.Seek, r.EditEnd)
+	if q >= 0 {
+		r.Barred = q + 1
+		return false
 	}
 	r.J = r.Seek
 	return true
 }
 
-// runTail reuses the next old element after the edit that runResync found the run r in step with, moved by
-// the edit, and returns its value and true; it returns false at the end of the old run or when the run may
-// take no more elements.
+// runTail replays the old elements after the edit that runResync found the run r in step with, from the next
+// on, moved by the edit, up to the end of the old run or what the run may take, and returns how many; it returns
+// 0 at the end of the old run or when the run may take no more elements.
 //
 // Printed from Exec IR function runTail of internal/ir/code/exec/compose, specialized for document, units.
-func (p *TParser) runTail(r *TRunState) (any, bool) {
+func (p *TParser) runTail(r *TRunState) int {
+	var n int
 	i := r.J + r.T
-	if r.J < 0 || i >= len(r.old) {
-		return nil, false
+	if r.J < 0 || i >= r.oldLen() {
+		return 0
 	}
-	if !p.ResumeMore(r) {
-		return nil, false
+	if r.Done || r.Max >= 0 && r.Count >= r.Max {
+		return 0
 	}
-	v := p.runReuse(r, i, r.EditDelta, r.EditShift, len(p.edits)-1)
-	r.T = r.T + 1
-	return v, true
+	n = r.oldLen() - i
+	if r.Max >= 0 && n > r.Max-r.Count {
+		n = r.Max - r.Count
+	}
+	p.runReplay(r, i, n, r.EditDelta, r.EditShift, len(p.edits)-1)
+	r.T = r.T + n
+	return n
 }
 
-// ResumeNext reuses the next element of the run r that the old run supplies, when runMore(r) holds, and returns
-// its value and true: first the reused prefix (runPrefix), then, once the run is back in step with the old
-// run after the edit (runResync), the old elements after it (runTail). It returns false when the
-// repetition evaluates its next element instead.
+// runTake takes the next span of old elements that the old run supplies to the run r, when runMore(r) holds,
+// and returns how many it took: first the reused prefix (runPrefix), then, once the run is back in step with the
+// old run after the edit (runResync), the old elements after it (runTail). It returns 0 when the repetition
+// evaluates its next element instead. The values of the elements it takes stay in the old run, from which the
+// list of the run takes them whole (run.takeSpan).
 //
-// Printed from Exec IR function runNext of internal/ir/code/exec/compose, specialized for document, units.
-func (p *TParser) ResumeNext(r *TRunState) (any, bool) {
+// Printed from Exec IR function runTake of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) runTake(r *TRunState) int {
 	if !r.Prefixed {
-		pv, pok := p.runPrefix(r)
-		if pok {
-			return pv, true
+		pn := p.runPrefix(r)
+		if pn > 0 {
+			return pn
 		}
 		r.Prefixed = true
 	}
 	if r.J < 0 && !p.runResync(r) {
-		return nil, false
+		return 0
 	}
-	tv, tok := p.runTail(r)
-	return tv, tok
+	return p.runTail(r)
+}
+
+// ResumeNext hands out the next element of the run r that the old run supplies, when runMore(r) holds, and returns
+// its value and true: the elements that runTake took, one at a time, taking the next span when none is left. It
+// returns false when the repetition evaluates its next element instead. A run whose list takes its spans whole
+// calls runTake instead.
+//
+// Printed from Exec IR function runNext of internal/ir/code/exec/compose, specialized for document, units.
+func (p *TParser) ResumeNext(r *TRunState) (any, bool) {
+	if r.Pending > 0 {
+		return p.runHandOut(r), true
+	}
+	if p.runTake(r) > 0 {
+		return p.runHandOut(r), true
+	}
+	return nil, false
 }
 
 // ResumeBegin starts evaluating an element of the run r: its examined input and its expectations are recorded

@@ -3,7 +3,9 @@
 package engine
 
 import (
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
 	"math/rand"
 	"strings"
 	"testing"
@@ -113,4 +115,35 @@ func chargedDocument(t *testing.T, prog *Program, b Backend, text string, used *
 		t.Fatal(err)
 	}
 	return d
+}
+
+// TestCompiledDocumentRunsRefuseEarlierISA checks that a runtime of an earlier instruction set refuses a
+// compiled Document module whose runs take spans: instruction set 53 gave opcode 89 a new meaning
+// (RESUMETAKE in place of RESUMENEXT) and added RESUMELIST, so a module of an earlier version must not
+// load, where its opcode 89 would be read with the meaning it has now.
+func TestCompiledDocumentRunsRefuseEarlierISA(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, `rule main = item* $$
+rule item = [a-z]+ #atomic ";"`)
+	ops := map[bytecode.FlowOp]int{}
+	for _, f := range prog.DocumentModule().Flows {
+		for _, in := range f.Code {
+			ops[in.Op]++
+		}
+	}
+	if ops[bytecode.FlowResumeTake] == 0 || ops[bytecode.FlowResumeList] == 0 {
+		t.Fatalf("the Document module takes no span or builds no list from its run:\n%s", prog.DocumentModule().Disassemble())
+	}
+	data, err := prog.Marshal("main", CompiledDocument)
+	if err != nil || data[isaOffset] != bytecode.ISAVersion {
+		t.Fatalf("Document runs ISA: %v", err)
+	}
+	if _, _, err := LoadProgram(data); err != nil {
+		t.Fatalf("the module of the current instruction set: %v", err)
+	}
+	data[isaOffset] = bytecode.ISAVersion - 1
+	binary.LittleEndian.PutUint32(data[len(data)-4:], crc32.ChecksumIEEE(data[:len(data)-4]))
+	if _, _, err := LoadProgram(data); err == nil || !strings.Contains(err.Error(), "compile the grammar again") {
+		t.Fatalf("a Document module of an earlier instruction set loaded: %v", err)
+	}
 }

@@ -298,11 +298,12 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return "p.resumeOn()"
 	case prim.OpResumeStart:
 		x := c.Imm.(prim.Resume)
-		return fmt.Sprintf("p.resumeStart(%d, %d, %d, %t)", x.Site, x.Min, x.Max, x.Shiftable)
+		return fmt.Sprintf("p.resumeStart(%d, %d, %d, %t, %t)", x.Site, x.Min, x.Max, x.Shiftable, x.Build)
 	case prim.OpResumeMore:
 		return fmt.Sprintf("p.resumeMore(%s)", args()[0])
-	case prim.OpResumeNext:
-		return fmt.Sprintf("p.resumeNext(%s)", args()[0])
+	case prim.OpResumeList:
+		a := args()
+		return fmt.Sprintf("p.resumeList(%s, %s)", a[0], a[1])
 	case prim.OpMatchLit:
 		lit := c.Imm.(prim.Lit)
 		if p.dry {
@@ -533,6 +534,22 @@ func (p *tsPrimPrinter) setText(s *code.Set, expr func(code.Expr) string, stmt b
 			return fmt.Sprintf("%s%s%s = p.isoIds%s", call, stmtSep(stmt), ids, end)
 		}
 		return call + end
+	}
+	if len(s.Dst) == 2 && name == prim.OpResumeTake {
+		// The number of elements that the run took, and whether it took any.
+		p.read(c.Args...)
+		x := fmt.Sprintf("p.resumeTake(%s)", expr(c.Args[0]))
+		nv, ov := local(s.Dst[0]), local(s.Dst[1])
+		nRead, okRead := p.isRead(nv), p.isRead(ov)
+		switch {
+		case nRead && okRead:
+			return fmt.Sprintf("%s = %s%s%s = %s > 0%s", nv, x, stmtSep(stmt), ov, nv, end)
+		case nRead:
+			return fmt.Sprintf("%s = %s%s", nv, x, end)
+		case okRead:
+			return fmt.Sprintf("%s = %s > 0%s", ov, x, end)
+		}
+		return x + end
 	}
 	if len(s.Dst) == 2 && name == prim.OpInsertMissing {
 		// The syntax error of the insertion, null where the site does not insert, and whether it

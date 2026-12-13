@@ -1274,7 +1274,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 		start, base = l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
 		l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: base}}, Values: []code.Expr{pos(), call(flow.OpKidsLen, nil)}})
 	}
-	rr := l.resumeBegin(n)
+	rr := l.resumeBegin(n, build)
 	run := l.runBegin(n, build, start, rr)
 	count := l.decl("x", prim.TypeInt)
 	l.set(count, num(0))
@@ -1338,11 +1338,11 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	}
 	list := l.decl("v", prim.TypeValue)
 	run.end(l, func(hot bool) {
-		var kids code.Expr = call(flow.OpKids, nil, use(base))
 		if hot {
-			kids = call(flow.OpSkipKids, nil)
+			l.set(list, l.branch(true, use(start), call(flow.OpSkipKids, nil)))
+			return
 		}
-		l.set(list, l.branch(true, use(start), kids))
+		rr.list(l, list, start, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
 	})
 	return use(list)
 }
@@ -1350,25 +1350,29 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 // resumeRun is the lowering of a repetition that a Document parse resumes (core.Repeat.Resume), as
 // the engine runs it: the variable of whether the walk resumes its run (flow.resumeOn), set once when
 // it begins, and of the run. A resuming walk first reuses the elements of the run that the record it
-// took over holds (flow.resumeNext), each charging no step, evaluates each other element between
-// flow.resumeBegin and flow.resumeEnd, and records the run if it matched (flow.resumeFinish); it is
-// no walk of a run or scan site. A walk that does not resume, outside a Document parse or inside a
-// lookahead or a skip expression, is the repetition's ordinary walk. nil for any other repetition,
-// whose methods then emit nothing.
+// took over holds, charging no step for them, evaluates each other element between flow.resumeBegin and
+// flow.resumeEnd, and records the run if it matched (flow.resumeFinish); it is no walk of a run or scan
+// site. A walk of a Node table takes the reused elements by spans (flow.resumeTake), pushes values only
+// for the elements it evaluates, and builds its list with flow.resumeList, which shares the spans with
+// the record; a walk of a typed table keeps the value of each reused element (flow.resumeNext). A walk
+// that does not resume, outside a Document parse or inside a lookahead or a skip expression, is the
+// repetition's ordinary walk. nil for any other repetition, whose methods then emit nothing.
 type resumeRun struct {
 	on, r string
+	take  bool // the walk takes spans (flow.resumeTake)
 }
 
 // resumeBegin begins the lowering of the repetition n at the position, before the walk of a run site
 // begins. It returns nil if the lowering does not resume n: a skip-run site keeps no run, as in the
-// engine. A projected repetition keeps the projected values of its elements in its run.
-func (l *lowerer) resumeBegin(n *core.Repeat) *resumeRun {
+// engine. build tells whether the walk builds a list. A projected repetition keeps the projected values of
+// its elements in its run.
+func (l *lowerer) resumeBegin(n *core.Repeat, build bool) *resumeRun {
 	if !l.opts.Resume || !l.opts.Document || n.Resume == 0 || n.Site != 0 {
 		return nil
 	}
-	rr := &resumeRun{on: l.decl("x", prim.TypeBool), r: l.decl("x", prim.TypeRun)}
+	rr := &resumeRun{on: l.decl("x", prim.TypeBool), r: l.decl("x", prim.TypeRun), take: l.opts.Node}
 	l.set(rr.on, call(flow.OpResumeOn, nil))
-	start := prim.Resume{Site: n.Resume, Min: n.Min, Max: n.Max, Shiftable: n.Shiftable}
+	start := prim.Resume{Site: n.Resume, Min: n.Min, Max: n.Max, Shiftable: n.Shiftable, Build: build}
 	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(rr.r, call(flow.OpResumeStart, start))}}})
 	return rr
 }
@@ -1391,10 +1395,27 @@ func (rr *resumeRun) unless(ss ...code.Stmt) []code.Stmt {
 }
 
 // next emits the beginning of an iteration of the loop lp, before its charge: a resuming walk stops
-// when its run may take no more elements, and keeps the next element that the run reuses, gathered
-// on the stack if build, and counted in count.
+// when its run may take no more elements, and counts in count the elements that the run reuses next: a
+// span of them, whose values flow.resumeList takes, or one element, whose value it gathers on the stack
+// if build.
 func (rr *resumeRun) next(l *lowerer, count string, build bool, lp *code.Loop) {
 	if rr == nil {
+		return
+	}
+	if rr.take {
+		n, ok := l.decl("x", prim.TypeInt), l.decl("x", prim.TypeBool)
+		take := []code.Stmt{code.Assign(count, code.Bin("+", use(count), use(n)))}
+		if lp.Init != nil {
+			// The loop counts the iterations up to the maximum, and this one takes n elements.
+			c := lp.Init.Dst[0].Name
+			take = append(take, code.Assign(c, code.Bin("+", use(c), code.Bin("-", use(n), num(1)))))
+		}
+		take = append(take, &code.Continue{Label: lp.Label})
+		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{
+			&code.If{Cond: code.Not(call(flow.OpResumeMore, nil, use(rr.r))), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}},
+			&code.Set{Dst: []code.Place{{Name: n}, {Name: ok}}, Values: []code.Expr{call(flow.OpResumeTake, nil, use(rr.r))}},
+			&code.If{Cond: use(ok), Then: &code.Block{Stmts: take}},
+		}}})
 		return
 	}
 	v, ok := l.decl("v", prim.TypeValue), l.decl("x", prim.TypeBool)
@@ -1423,6 +1444,17 @@ func (rr *resumeRun) end(l *lowerer, ok bool, v code.Expr) {
 	if rr != nil {
 		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpResumeEnd, nil, use(rr.r), code.BoolC(ok), v)}}})
 	}
+}
+
+// list emits the assignment to v of the list of the walk that began at start, plain for a walk that does
+// not take spans: flow.resumeList for a resuming walk that takes them.
+func (rr *resumeRun) list(l *lowerer, v, start string, plain code.Expr) {
+	if rr == nil || !rr.take {
+		l.set(v, plain)
+		return
+	}
+	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(v, call(flow.OpResumeList, nil, use(rr.r), use(start)))}},
+		Else: &code.Block{Stmts: []code.Stmt{code.Assign(v, plain)}}})
 }
 
 // finish emits the record of the run of a resuming walk that matched.
@@ -1550,7 +1582,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	}
 	l.countOf(n, count)
 	threshold := l.scanThreshold(n, site)
-	rr := l.resumeBegin(n)
+	rr := l.resumeBegin(n, build)
 	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, build, lp) })
 	m := l.mark(s, n.Body, true)
 	rr.begin(l)
@@ -1602,11 +1634,18 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	}
 	list := l.decl("v", prim.TypeValue)
 	scanned := code.Assign(list, l.branch(true, use(start), call(flow.OpScanKids, prim.Site(site), use(start), use(base), use(count))))
-	if rr == nil {
+	var resumed code.Expr
+	switch {
+	case rr == nil:
 		l.emit(scanned)
-	} else {
+	case rr.take:
+		resumed = call(flow.OpResumeList, nil, use(rr.r), use(start))
+	default:
 		// A resuming walk gathers its elements on the stack, as any repetition does.
-		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(list, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))}},
+		resumed = l.branch(true, use(start), call(flow.OpKids, nil, use(base)))
+	}
+	if resumed != nil {
+		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(list, resumed)}},
 			Else: &code.Block{Stmts: []code.Stmt{scanned}}})
 	}
 	return use(list)
@@ -1793,7 +1832,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	start, base, count := l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
 	l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: base}, {Name: count}}, Values: []code.Expr{pos(), call(flow.OpKidsLen, nil), num(0)}})
 	l.countOf(n, count)
-	rr := l.resumeBegin(n)
+	rr := l.resumeBegin(n, true)
 	lp := l.newLoop(n.Max, func(lp *code.Loop) { rr.next(l, count, true, lp) })
 	m := l.mark(es, n.Body, false)
 	l.clearScope(es, n.Body)
@@ -1829,7 +1868,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	}
 	rr.finish(l)
 	v := l.decl("v", prim.TypeValue)
-	l.set(v, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
+	rr.list(l, v, start, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
 	return use(v)
 }
 
@@ -2073,7 +2112,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		}
 	}
 	stream := n == l.streaming
-	rr := l.resumeBegin(n)
+	rr := l.resumeBegin(n, build)
 	var run *runSite
 	if !stream {
 		run = l.runBegin(n, build && field == "", start, rr)
@@ -2179,11 +2218,11 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	}
 	list := l.decl("v", prim.TypeValue)
 	run.end(l, func(hot bool) {
-		var kids code.Expr = call(flow.OpKids, nil, use(base))
 		if hot {
-			kids = call(flow.OpSkipKids, nil)
+			l.set(list, l.branch(true, use(start), call(flow.OpSkipKids, nil)))
+			return
 		}
-		l.set(list, l.branch(true, use(start), kids))
+		rr.list(l, list, start, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
 	})
 	return use(list)
 }

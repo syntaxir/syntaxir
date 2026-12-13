@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -130,6 +131,13 @@ func representation(t *testing.T, dir string) (int, string) {
 	for _, e := range entries {
 		n := e.Name()
 		if e.IsDir() || !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") {
+			continue
+		}
+		// The representation is that of the default build: a file of a reference build
+		// (sxir_reference_flat_document_runs) declares what another file declares in the default one.
+		if ok, err := build.Default.MatchFile(dir, n); err != nil {
+			t.Fatal(err)
+		} else if !ok {
 			continue
 		}
 		f, err := parser.ParseFile(fset, filepath.Join(dir, n), nil, 0)

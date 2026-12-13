@@ -32,7 +32,7 @@ func TestFlowUnboundedCycle(t *testing.T) {
 	}
 	start := bytecode.FlowInstr{Op: bytecode.FlowResumeStart, Dst: []int{1}, Imm: bytecode.FlowResumeOf{Site: 1}}
 	next := func(ok int) bytecode.FlowInstr {
-		return bytecode.FlowInstr{Op: bytecode.FlowResumeNext, Dst: []int{2, ok}, Args: []int{1}}
+		return bytecode.FlowInstr{Op: bytecode.FlowResumeTake, Dst: []int{2, ok}, Args: []int{1}}
 	}
 	end := bytecode.FlowInstr{Op: ret, Args: []int{0, 0}}
 	// st is the step of a loop whose register r holds the position of its last step.

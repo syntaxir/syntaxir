@@ -71,8 +71,9 @@ func TestTypedMoveSharing(t *testing.T) {
 			t.Fatalf("the entry of %T did not move", e.val)
 		}
 	}
-	run := &TRunState{old: []runElemOf[any]{{start: 1, end: 4, v: list}}}
-	element := p.runTake(run, 0, shift, shift, 0)
+	run := &TRunState{old: []trunElem{{start: 1, end: 4, v: list}}}
+	p.runTakeSpan(run, 0, 1, shift, shift, 0)
+	element := p.runHandOut(run)
 
 	cp, cl, cm := entries[0].val.(*movePair), entries[1].val.(*TSeq), entries[2].val.(*TMatch)
 	switch {

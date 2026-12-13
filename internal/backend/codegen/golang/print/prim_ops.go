@@ -179,11 +179,15 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "(p.Document != nil)" // parenthesized: a guard negates it
 	case prim.OpResumeStart:
 		x := c.Imm.(prim.Resume)
-		return fmt.Sprintf("p.ResumeStart(%d, %d, %d, %t)", x.Site, x.Min, x.Max, x.Shiftable)
+		return fmt.Sprintf("p.ResumeStart(%d, %d, %d, %t, %t)", x.Site, x.Min, x.Max, x.Shiftable, x.Build)
 	case prim.OpResumeMore:
 		return fmt.Sprintf("p.ResumeMore(%s)", args[0])
 	case prim.OpResumeNext:
 		return fmt.Sprintf("p.ResumeNext(%s)", args[0])
+	case prim.OpResumeTake:
+		return fmt.Sprintf("p.ResumeTake(%s)", args[0])
+	case prim.OpResumeList:
+		return fmt.Sprintf("p.ResumeList(%s, p.At(%s), p.At(p.Pos))", args[0], args[1])
 	case prim.OpHasLit:
 		return p.hasLit(c.Imm.(prim.Lit))
 	case prim.OpMatchLit:

@@ -86,16 +86,18 @@ const documentRunsScript = `
 `
 
 // documentRunsMutants change the resumption of runs in the TypeScript library in one way each: in the
-// methods printed from the run compositions (runReuse, runPrefix, runResync, runTail) or in the run
+// methods printed from the run compositions (runReplay, runPrefix, runResync, runTail) or in the run
 // records of DocumentParser. Each is the text replaced and its replacement.
 var documentRunsMutants = []struct{ name, old, new string }{
-	{"a reused element observes no signal", "    this.control?.step();\n    const v = this.runTake(", "    const v = this.runTake("},
-	{"a resumed element counts only as a memo hit", "    this.resumed++;\n", ""},
-	{"the reused prefix ignores the edit", "if (r.old[r.k]!.examined > r.editStart) {", "if (false) {"},
-	{"the reused tail does not move", "this.runReuse(r, i, r.editDelta,", "this.runReuse(r, i, 0,"},
+	{"a reused span observes no signal", "    this.control?.step();\n    this.runTakeSpan(", "    this.runTakeSpan("},
+	{"a resumed span counts only as memo hits", "this.resumed += n;", ""},
+	{"a reused span advances the count by one", "r.count = r.count + n", "r.count = r.count + 1"},
+	{"the reused prefix ignores the edit", "n = this.runOldPast(r, r.k, r.editStart) - r.k", "n = r.old.length - r.k"},
+	{"the reused tail does not move", "this.runReplay(r, i, n, r.editDelta,", "this.runReplay(r, i, n, 0,"},
 	{"a run resyncs at an old element that starts elsewhere", "r.seek === n || r.old[r.seek]!.start !== at", "r.seek === n"},
-	{"a moved element keeps the positions of its value", "      el.v = this.moveRunValue(el.v, valueShift);\n", ""},
-	{"a moved element moves in place", "      el.v = this.moveRunValue(el.v, valueShift);\n", "      moveNodeInPlace(el.v, valueShift);\n"},
+	{"a moved element keeps the positions of its value", "        el.v = this.moveRunValue(el.v, valueShift);\n", ""},
+	{"a moved element moves in place", "        el.v = this.moveRunValue(el.v, valueShift);\n", "        moveNodeInPlace(el.v, valueShift);\n"},
+	{"a taken span leaves its values out of the list", "      if (r.build) this.kidStack.push(el.v);\n", ""},
 	{"the elements after the edit are recorded before the old ones", "(after ? r.post : r.mid)", "(r.mid)"},
 	{"no run of the parse before is taken", "    r.old = rec.elems;\n    t!.delete(at);\n", ""},
 	{"no run is recorded", "    t.set(r.start, { gen: this.gen, elems });\n", ""},

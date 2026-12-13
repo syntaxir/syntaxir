@@ -22,17 +22,15 @@ targets a shift, and a distance of 0 gives the stored node itself. Identity is
 by reference, the stored node and the summed distance, so the two nodes that a
 parse from scratch builds at an insertion point are two references to one
 stored node. A hit places one shift that the memo entry keeps; a run places
-one per element it takes over after the edit. No stored node changes, so trees
+one distance on the part it takes over after the edit. No stored node changes, so trees
 of earlier parses keep their positions. A field read from a shifted node is read
 at the node's distance, including the nodes in a slice that a graph built by
 hand stores in a field.
 
-A run does not yet place the part it resumes after the edit under one distance
-on the entry of the chunked list that holds it: that needs the records of runs
-as trees of parts, stage 3 of
-[design record 081](../../design/records/081-incremental-list-actions.md#implementation-sequence).
-Until then a run places one shift per element it takes over, within the work
-that the resumed iterations already cost.
+A run places the part it resumes after the edit under one distance, on the
+entry of the chunked list that holds it
+([R190](R190-chunked-document-lists-and-run-records.md)), so the elements of
+that part are reached at the distance without a shift object each.
 
 ## Scope
 

@@ -140,12 +140,12 @@ func interruptAt(c *state.BudgetControl, k uint64) {
 // (spec/runtime/parsing.md#compute-units). A Flow body holds its run (RESUMESTART's state) only in a
 // register, which the machine that a Document keeps between parses clears (Machine.Keep): under a
 // limit of one unit and a canceled context that the next reservation would observe, the clear
-// completes and releases the reference to the run without changing the run's lists or their pointees.
+// completes and releases the reference to the run without changing the run's lists of new elements.
 func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
-	marker := value.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0))
-	r := &state.RunState{Old: []state.RunElem{{V: marker}}, Mid: make([]state.RunElem, 129), Post: []state.RunElem{{V: marker}}}
+	const marker = 7
+	r := &state.RunState{Mid: make([]state.RunElem, 129), Post: []state.RunElem{{Start: marker}}}
 	for i := range r.Mid {
-		r.Mid[i].V = marker
+		r.Mid[i].Start = marker
 	}
 	p := stateBudgetParser(runtime.Limits{Compute: 1})
 	interruptAt(p.Control, 1)
@@ -162,7 +162,7 @@ func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 			held = held || v == r
 		}
 	}
-	if p.Control.Used != 0 || held || r.Mid[128].V != marker || r.Post[0].V != marker || value.D(marker).Text() != "retained" {
+	if p.Control.Used != 0 || held || r.Mid[128].Start != marker || r.Post[0].Start != marker {
 		t.Fatalf("clear used %d units, kept the run %t or changed its lists", p.Control.Used, held)
 	}
 }

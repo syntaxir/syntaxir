@@ -65,9 +65,13 @@ var (
 		OpCtxFinish: "action context", OpEval: "action context",
 		// The Node runtime attaches the captures of a frame (attachFrame); the values of local
 		// variables are the typed runtime's form.
-		OpAttachCaptures: "capture values of local variables"}
+		OpAttachCaptures: "capture values of local variables",
+		// A typed run hands out the value of each element it reuses; a Node run takes spans and builds
+		// its list from the run.
+		OpResumeNext: "element hand-out of a run"}
 	// opsNode are the operations of the Node runtime: a typed function has none.
-	opsNode = map[string]string{OpNewTerminalNode: "terminal", OpTextValue: "text value", OpNewBranchNode: "branch", OpNewErrorNode: "error node", OpNewMissingNode: "missing node"}
+	opsNode = map[string]string{OpNewTerminalNode: "terminal", OpTextValue: "text value", OpNewBranchNode: "branch", OpNewErrorNode: "error node", OpNewMissingNode: "missing node",
+		OpResumeTake: "span take of a run", OpResumeList: "list of a run"}
 	// opsInPlace read the input in place: a traced function has none.
 	opsInPlace = map[string]string{OpHasLit: "an in-place literal read", OpMatchClass: "a class table read",
 		OpSkipTerminal: "a terminal program", OpSkipClasses: "a class run"}
@@ -206,7 +210,7 @@ func (v *flowVerifier) call(c *code.Call) {
 		if w, _ := c.Imm.(prim.RunWalk); w.Site <= 0 {
 			v.fail("%s site %d", c.Callee, w.Site)
 		}
-	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeNext, OpResumeBegin, OpResumeEnd, OpResumeFinish:
+	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeNext, OpResumeTake, OpResumeList, OpResumeBegin, OpResumeEnd, OpResumeFinish:
 		if !a.Document {
 			v.fail("%s outside a function lowered for Documents", c.Callee)
 		}
