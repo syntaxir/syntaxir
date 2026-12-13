@@ -1,0 +1,455 @@
+# 101. Per-Rule Printed Node Constructors
+
+- **Status**: Proposed
+- **Author**: @ornew
+- **Date**: 2026-12-14
+
+## Summary
+
+A generated Go parser ends every rule that succeeds by one call into its library, which makes the rule's value. That
+call decides, each time, from the rule's entry in the rule table, what to build: no value, the value of an action, a
+splice, a tuple of the body's elements or its one element, the captures attached as fields, the rule's name on the
+kind under source information, and the conversion to a named node type. An action runs through a closure in the rule
+table and a shared evaluation context, and its result goes through a search of the values that the action made.
+Every one of these decisions is a constant of the rule.
+
+The record proposes two changes, measured against what `Parse` spends today and after record 091:
+
+- **Rule ends and node constructors.** The end of a rule becomes a composition of Code IR at the Exec stage, which an
+  Exec pass specializes for each rule with the rule's constants. Each rule gets a printed **rule end** that does only
+  what the rule needs, and below it **node constructors** build a value of a static kind, form and field layout from
+  arguments alone. The values, the units and the storage requested are those of today, so `Memory` does not change.
+  The constructors are also what the fast tier of [record 092](092-two-tier-generated-go-parsers.md) needs to build
+  `Parse` values from its locals.
+- **Direct list building.** After record 091, a `Parse` allocates 1.3 to 1.9 times what `ParseValue` does, while the
+  values that the result holds would alone be 0.97 to 1.12 times. Most of the difference is lists that the parse
+  builds and then copies: the list of a repetition that an action concatenates, and a list that an action
+  concatenates whole into another. Direct list building leaves the elements of such a repetition on the parser's
+  working stack until the action takes them, and lets a concatenation of one list keep that list. It is defined once
+  for every backend, so each one drops the same storage and its `Memory` count goes down by exactly that storage.
+
+The measured cost that the rule ends remove is the dispatch of the end of a rule. The measured cost that carries the
+time of a `Parse`, beyond the parse's own code, is the preparation of fresh memory by the Go runtime and the stops of
+the collector, which follow the bytes allocated; record 091 and direct list building reduce those.
+
+## Motivation
+
+### Where Parse Spends
+
+Instructions are counted as in record 092: `/usr/bin/time -l` with GC off, 20 parses less the run of 0 parses, twice,
+at `e1684b5ee`. Bytes and allocations come from `runtime.MemStats` over 20 parses after one warm-up parse, at
+`8c25111a5`, and at `0474ba7e7`, the landing branch of record 091 with its four stages. The parsers are the committed
+benchmark parsers with their default controls; the inputs are the benchmark suite's generated inputs. No figure here
+is a timing.
+
+| Input | Bytes | `Parse` | `ParseValue` | `Recognize` | Standard library |
+|:--|--:|--:|--:|--:|--:|
+| JSON | 262,220 | 504 instr/byte | 344 | 189 | 261 (`encoding/json` into `any`) |
+| CSV | 211,425 | 315 | 270 | 99 | 58 (`encoding/csv`) |
+| XML | 262,163 | 540 | 371 | 229 | 294 (`encoding/xml` tokens) |
+| Calculator | 133,457 | 851 | 839 | 539 | 279 (`go/parser`) |
+
+What `Parse` spends beyond `Recognize` is 63% of its instructions on JSON, 69% on CSV, 58% on XML and 37% on the
+calculator.
+
+| Input | `Parse` bytes/input byte | After record 091 | Held by the result after record 091 | `ParseValue` | Standard library |
+|:--|--:|--:|--:|--:|--:|
+| JSON | 35.4 | 14.9 | 9.9 | 8.9 | 8.3 |
+| CSV | 26.6 | 11.3 | 7.8 | 8.0 | 5.7 |
+| XML | 45.3 | 18.6 | 10.7 | 9.6 | 9.7 |
+| Calculator | 70.0 | 27.3 | 23.3 | 21.6 | 18.1 |
+
+"Held by the result" is computed from a walk of the result, nodes at 32 bytes, struct fields at 16 and elements at 8,
+which is record 091's representation: JSON's result holds 57,755 nodes, 37,318 fields and 20,436 elements. Before
+record 091, a `Parse` allocates 3.2 to 4.7 times what `ParseValue` does. After it, 1.3 to 1.9 times, and the values
+the result holds would alone be 0.97 to 1.12 times. The rest, 15% of a calculator parse's bytes, 32 to 33% of a JSON
+or CSV parse's and 42% of an XML parse's, is storage that the result does not reach.
+
+A `Parse` of JSON makes 10,242 allocations, against 214 for `ParseValue`, both before and after record 091.
+
+### Allocation Sites
+
+By allocation site after record 091, from an alloc-space profile of the same parses (sampled every 4 KiB,
+21 parses), in shares of the bytes of a JSON parse:
+
+| Site | Share | Reached by the result |
+|:--|--:|:--|
+| String nodes of terminals | 30% | Mostly; the rest are terminals of alternatives that fail |
+| Struct nodes | 20% | Yes |
+| Struct field values | 19% | Yes, with the unused tail of each chunk |
+| Element lists | 13% | About a third: the elements are copied from the repetition's list into the working stack and out into a new list, twice |
+| List and tuple nodes that actions make | 8% | About two thirds: each JSON list is made twice, once by the rule that concatenates the elements and once by the rule that concatenates that list into its struct |
+| List nodes of repetitions | 6% | No: the action copies their elements |
+| One closure per concatenated argument | 4% | No |
+
+The last row is about 8,400 of the 10,242 allocations of a JSON parse: the library makes a closure of 16 bytes each
+time an action takes the elements of a list, which the compiler's escape analysis reports. It is a defect of the
+library, with no bearing on the values, and is fixed on its own ([Implementation Sequence](#implementation-sequence)).
+
+XML has the same rows with more repetitions: list nodes of repetitions are 14% of its bytes, list and tuple nodes that
+actions make 15%, element lists 10%. CSV spends 46% on terminals and 23% on element lists. On the calculator, an
+Operators Rule grammar without lists, 15% is not reached, mostly the tails of chunks and the values of failed operator
+attempts.
+
+### Time
+
+A CPU profile of 300 parses with the collector on, after record 091, spends 16 to 34% of its samples in the parse's own
+code, 26 to 32% preparing fresh memory for the allocator (`madvise` under span allocation) and 15 to 27% in the
+collector's start-the-world. The last two follow the bytes allocated, not the work of the parse.
+
+Within the parse's own samples, the end of a rule takes 31% on JSON, 38% on XML and 34% on CSV. Most of that is the
+work of the actions themselves, building structs and lists and copying list elements: 60 to 80% of the end of a rule.
+The dispatch around them, the fill of the evaluation context, the search of made values, the conversion of the range,
+the shaping of the scope and the conversion to a named node type, is the rest. The profiles hold 1.0 to 1.8 seconds of
+samples, so these shares are coarse, to about a tenth of their size.
+
+### What the End of a Rule Decides
+
+When a rule's body succeeds, the library's end of the rule takes the rule, its capture frame, the body's value and the
+start offset, and goes through these steps, each a test of the rule's entry in the rule table or of the value:
+
+1. At the top call of the start rule of a stream, no value.
+2. A rule without a value: none.
+3. A rule with an action: the evaluation context is filled in, the action's closure runs, and its result is checked.
+   A value that is not a node is boxed with the rule's range. A node that the action made itself, found by a search of
+   the values that the action recorded as made, takes the rule's range. The node is then no longer fresh. For an
+   Operators Rule, the folded value is passed in.
+4. A splice rule: the body's value, no longer fresh.
+5. Otherwise the value of the scope: the tuple of the body's elements or its one element, by the expression's static
+   shape. The non-nil captures are attached as fields, after wrapping the value in a tuple when it is not fresh or is
+   itself a capture. Under source information a fresh value takes the kind named by the rule, and the value is no
+   longer fresh.
+6. A rule with a named node type converts the value to that type, in place when the value is fresh and its own.
+
+Every branch except the tests of the value itself is fixed by the grammar. In the struct-building actions of JSON,
+for example, the action records the struct it makes and widens the struct's range over each field value, and the end
+of the rule then finds the struct among the recorded values and overwrites the range with the rule's. For a struct that
+is the action's result, both the widening and the search are dead.
+
+## Goals
+
+- **Rule ends that do only what the rule needs**, for every rule of a generated Go parser, and for generated
+  TypeScript through the same Exec-stage composition.
+- **Node constructors** that build a value of a static kind and form from arguments alone, for the rule ends and for
+  the fast tier of record 092.
+- **`Parse` allocating about what `ParseValue` allocates**: within the values that the result holds plus the
+  unavoidable values of failed alternatives and chunk tails, on the four inputs above.
+- **The same values** on every input and option set: equal by `value.Equal`, with the same kinds under source
+  information, the same ranges, captures and labels.
+- **The same compute units** and limit decisions, the same memo reports, the same action errors.
+- **`Memory` by storage**: unchanged by the rule ends; lower by exactly the dropped storage under direct list building,
+  by the same rule on every backend.
+- **No new observable behavior** beyond `Memory`: no entry point, option or default changes.
+
+## Non-Goals
+
+- **Node bytes.** [Record 091](091-node-value-representation.md) owns the node and field representation, and its
+  figures are taken here as landed.
+- **Typed values.** Typed Go prints its constructors per type already; [record 090](090-scratch-match-cells.md) owns its
+  match cells.
+- **Positions.** Lazy positions are record 100's. The constructors take offsets and convert them through the library,
+  in the one place that record 100 changes.
+- **Terminals of failed alternatives.** A terminal is built when it matches, before its alternative's outcome is known.
+  Building it later would need the alternative's outcome to decide when a value is made, which is a change to the
+  evaluation, not to construction.
+
+## Design
+
+### Rule Ends and Node Constructors
+
+**Node constructors** build one value:
+
+| Constructor | Arguments | Builds |
+|:--|:--|:--|
+| String | kind, start and end offsets, text | A terminal of the kind, fresh |
+| Elements | tuple or list kind, or a node type over one, start and end offsets, elements | A tuple or list node with the elements, fresh |
+| Struct | kind with its layout, number of fields | An empty struct of the kind with room for its fields |
+| Field by slot | struct, slot, value | The value at the slot of the layout, where the literal writes the layout in order; elsewhere the write by name of today |
+| Box | value, start and end offsets | A box node, as today |
+
+A constructor reads no parser state except the slabs and the conversion of offsets to positions. Its kind is a
+constant of the generated parser, resolved once when the grammar is loaded, as record 091 resolves struct kinds. Under
+source information a rule's named kind is a second constant, chosen by one test of the option.
+
+**Rule ends** are one per rule. Each is the composition of the end of a rule with the rule's constants folded in:
+
+| Rule | Its end |
+|:--|:--|
+| No value | Nothing; already printed so today for plain rules |
+| Start rule of a stream artifact | The test of the top call, then the end below |
+| Action whose result is a literal it makes (struct, list, tuple) | The action's function, called directly with the frame and the range as arguments. The result takes the rule's range and is no longer fresh. No record of made values, no search, and no widening of the result's own range, which the rule's range replaces. Widening stays for literals nested in fields |
+| Action whose result is a capture, a variable or a field read | The value, no longer fresh; a value that is not a node is boxed with the rule's range, as the general end does. The analog of [A310](../../optimizations/mechanisms/A310-direct-capture-actions.md) in the engines |
+| Action whose result is a scalar | The value boxed with the rule's range |
+| Action whose result only the run time can classify | The general handling of the result |
+| Splice | The value, no longer fresh |
+| Scope, tuple | The Elements constructor over the body's elements, by the static shape |
+| Scope, one element | The element, read through the general end's test of a flat value, and its slow read for chunked lists and shifted values |
+| With captures | The non-nil captures attached by the scope's static names; the tests of the value (nil, fresh, itself a capture) stay |
+| Named node type, body a terminal that the rule builds | The String constructor with the node type's kind, instead of a terminal converted in place |
+| Named node type, other bodies | The conversion of today |
+| Operators Rule | The general end, until record 092's Operators Rule stage lowers it |
+
+The units of an action are its function's own: its sized events, the elements that `hull` and `map` count, the items
+of a concatenation. A rule end adds none and drops none, since building a value counts nothing
+([Cost](../../../spec/runtime/parsing.md#cost)).
+
+### Where Rule Ends Live
+
+The end of a rule becomes a composition of the Exec dialect, like the call protocol, memoization and Documents, with a
+reference model and conformance cases. The general end that the library carries today becomes the composition with
+nothing folded, printed once into the library, for the forms that only the run time decides and for the Operators
+Rule.
+
+An Exec pass specializes the composition at each rule's end with the rule's constants: whether it has a value, its
+action site and the form of the action's result, splice, the static shape of its scope, the names of its scope, its
+named node type, and whether the body's value is a terminal that the rule builds. The form of an action's result is a
+fact of the Action module, which knows whether the result expression is a literal, a capture, a variable, a field read
+or a scalar. The Go and TypeScript printers print the specialized composition; neither has logic of its own for the end
+of a rule, and the Exec verifier checks the specialization like any other pass.
+
+### What the General End Keeps
+
+- The Operators Rule's end, which receives the folded value.
+- Values whose form only the run time knows: chunked lists of Documents
+  ([record 081](081-incremental-list-actions.md)), shifted values
+  ([record 082](082-relative-positions-of-reused-values.md)), and the tuple that a shared splice result copies.
+- The error values of recovery and of missing tokens, which the library builds. Rule ends pass them on as values.
+- Action results that the Action module cannot classify statically.
+
+### Direct List Building
+
+The JSON grammar builds each list as `concat(list($first), map($rest, (r) => r.$v))`, and its struct rules then take
+`concat($ms)`. Today:
+
+1. The loop of `rest` pushes each projected element on the parser's working stack, then copies them into a new element
+   list and makes a list node of it.
+2. The action copies `first` and the elements of `rest` onto the working stack, copies them into another element list
+   and makes the result's list node.
+3. The rule of the struct copies the elements of that list onto the working stack, into a third element list, and makes
+   a third list node.
+
+Only the third list reaches the result. Direct list building has two parts.
+
+**Stack-held repetitions.** A capture of a repetition is **stack-held** when:
+
+- the rule has an action, so its captures are not attached to its value;
+- the action reads the capture once, as an argument of a concatenation, directly or through a `map` that the loop
+  already applies to each element;
+- nothing else reads it: no predicate, binding or other expression of the action;
+- the parse is not a Document parse. A Document keeps the list of a repetition as a persistent value, which its
+  per-segment reuse of list actions needs ([record 081](081-incremental-list-actions.md)).
+
+The loop of a stack-held capture leaves its elements on the working stack and the capture holds their place: the
+segment's start and length. The concatenation copies the segment where it would copy the list's elements, and no
+element list or list node is made for it. The segment stays valid until the end of the rule: values that later
+expressions of the body push lie above it and are taken off before the action runs, a failure of the body restores the
+stack below it, and the action takes it off.
+
+**A concatenation of one list.** `concat(x)` where `x` is statically a list, not a tuple, makes a list with the
+elements of `x` and the range that covers them, which is `x` itself when `x` is not empty: the same kind, the same
+elements, the same range. It returns `x`. When `x` is nil or empty it makes the empty list at the start of the action's
+range, as today. Values are not changed after they are published, and a result that holds the same node twice already
+occurs when the memo answers two calls with one value, so sharing `x` is not observable.
+
+**Units.** Both parts keep every event that the plain evaluation counts: `map` counts the elements it visits and
+builds, the concatenation counts its items, and `hull` counts the elements of the list it makes. The counts are taken
+from the number of elements, which is the same in the segment and in the list.
+
+**Where it lives.** The conditions are facts of the Action module and of the captures of the rule's scope, computed
+once by an analysis that every backend takes. Each backend's runtime holds a capture as a segment of its working
+stack: the engines' parser state, the Go library and the TypeScript library. A rewrite in one backend only would make
+the engines, which are the reference for the values a parse builds, build them another way, and would need a copy for
+each host language.
+
+**Memory.** The working stack is counted by its capacity
+([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)). Its peak can grow by the segments that wait for their
+action, which the count includes. The element lists and list nodes that are no longer made are no longer counted. The
+count of a parse therefore goes down by the dropped storage, less any growth of the stack's capacity, by the same rule
+on every backend. That is the rule of record 091: the count follows the storage.
+
+### Storage of the Rule Ends
+
+**Same slabs, same requests.** Constructors take nodes from the parse's node slab, element lists from its pointer slab,
+and field values or pairs from the slab of the struct's form, with the same sizes as today: a struct literal requests
+its number of fields, a tuple its number of elements. The slabs are counted by capacity when a chunk is taken. The rule
+ends therefore change no `Memory` count of a generated parser, on any input, and the counters of storage that record
+091 pins equal between the engine and generated Go stay equal.
+
+**Nothing is rewound on backtracking.** A value built in an alternative that later fails is abandoned, not returned,
+and the specification counts abandoned storage. The memo and the seeds of left recursion keep values built inside
+alternatives that fail and reuse them later, so a rewind of the slabs to the start of a failed alternative would need a
+proof, per value, that nothing reaches it, and would change `Memory`. It is not proposed.
+
+**What survives.** Every value that a rule end builds can survive the rule: the caller, the memo and the growth of left
+recursion hold it. After direct list building, the intermediate values of the measured grammars are gone, and what the
+result does not reach is the terminals of failed alternatives and the tails of chunks.
+
+### Interaction with Other Records
+
+- **Record 092, the two tiers.** The rule ends are an exact-tier change first. The fast tier's `Parse` stage calls the
+  node constructors with the positions it keeps in locals, and prints its own rule ends from the same composition with
+  captures from locals instead of frames. The fast tier runs only with `Memory` unlimited and without Documents or
+  streams, so its rule ends fold those branches away, and stack-held repetitions apply to every parse it serves. A
+  bail-out abandons what the fast tier built, which nothing counts. The first stage of record 092 adds functions of its
+  own for the recognizer and leaves the exact tier's rule functions and the end of a rule alone, so the two changes do
+  not touch the same code.
+- **Documents.** A Document artifact prints rule ends with the Document parts of the composition kept: the stamps of
+  values, the per-segment reuse of list actions and the relative positions of reused values. A value that a Document
+  reuses is not rebuilt; a rule end runs only for a body that was evaluated. Stack-held repetitions do not apply.
+- **Streams.** The start rule's end keeps the test of the top call. Nodes come from the same chunks, which the stream's
+  count of node chunks follows, so the memory window of a stream is unchanged by the rule ends. A segment of the
+  working stack is taken off by its action before the element that contains it is delivered.
+- **Recovery and missing tokens.** A `#recover` that fires and a missing-token insertion produce values that the
+  library builds. Rule ends pass them on as values, and their identity per activation stays the library's. A recovery
+  inside a repetition restores the working stack as a failure does, so a stack-held segment keeps its elements.
+- **Left recursion.** Growth compares the values of successive attempts. The rule ends and direct list building build
+  equal values, so the comparisons and the growth decisions are unchanged. Each attempt evaluates its body anew, with
+  its own segments.
+- **Record 091.** The constructors use its node, side records and layouts. The Field by slot constructor is its
+  values-only write with the slot known statically.
+- **Record 100.** Offsets go to the library's conversion; lazy positions change that conversion only.
+
+### Controls
+
+Neither mechanism is a representation, so each has a control under
+[record 080](080-optimization-management.md).
+
+| Field | Rule ends | Direct list building |
+|:--|:--|:--|
+| Setting | `rule-ends`, kind `exec pass` | `direct-lists`, kind `action pass` |
+| Default | Off while the stage lands | Off while the stage lands |
+| Lifecycle state | Experiment, with its parity tests | Experiment, with its parity tests |
+| Expected values | On in `speed` and `memory`; `size` from the measured code size | On in every profile |
+| Objective | Speed of `Parse` | Bytes and allocations of `Parse`, and its speed |
+| Axes | Instructions retired, time, allocations, bytes, code size, compile time | Allocations, bytes, `Memory`, time |
+| Backends | Generated Go Node parsers, then generated TypeScript | Closure, recursive VM, iterative VM, generated Go Node, generated TypeScript |
+| Witnesses | The corpus grammars and the rule-end matrix of [Testing](#testing) | The corpus grammars whose actions concatenate repetitions |
+| Acts with | None | None |
+
+The fast tier of record 092 uses the constructors whether `rule-ends` is on or off, since its `Parse` stage has no
+general end of its own. The expected values are expectations; the record of each stage's window sets them.
+
+### Compatibility and Backend Support
+
+- **Callers.** Values, units and errors do not change. `Memory` does not change with `rule-ends`, and goes down with
+  `direct-lists`; a limit tuned to today's counts lets more parses finish.
+- **Library protocol.** The Go library gains the constructors that take a struct's slot and the segment captures, and
+  its general end of a rule becomes the printed composition. The protocol number changes once for each landing that
+  changes the library, and the generated parsers of the repository, the self-hosted grammar parser, the
+  specification's internal parsers, the embedded library copy, and the alpha-parsers and bench repositories are
+  regenerated against it.
+- **Generated code.** Grows by one rule end per valued rule; the action closures of the rule table become direct
+  functions. The window measures the net size.
+- **VM and closure engine.** Unchanged by `rule-ends`. They take `direct-lists` in their parser state.
+- **Typed Go.** Unchanged: its lists are typed slices that the generated code builds.
+- **TypeScript.** Rule ends from the same composition in their own stage; `direct-lists` in its library.
+- **Specification.** No normative text changes: the values, the units and the rule that `Memory` counts storage stay.
+
+### Implementation Sequence
+
+1. **The closure per concatenated argument**, removed in the Go library on its own: no change to values, units or
+   `Memory`, about 8,400 fewer allocations per JSON parse.
+2. **This record**, reviewed and accepted.
+3. **The composition.** The end of a rule as an Exec composition with its reference model and conformance cases. The
+   library's general end becomes its printed instance. No specialization yet, so generated parsers keep their behavior
+   and size; a protocol change.
+4. **Go rule ends and constructors** behind `rule-ends`: the constructors, the facts of the action's result form, the
+   specializing pass and the Go printing, with the parity tests and the rule-end matrix. Counted allocations, then a
+   timed window for `Parse` on JSON, CSV, XML and the calculator.
+5. **Direct list building** behind `direct-lists`, on every backend at once: the analysis, the segment captures in
+   each runtime, the concatenation of one list. Counted bytes, allocations and `Memory` on every backend, then a timed
+   window.
+6. **TypeScript rule ends**, printed from the same composition.
+7. **The fast tier's `Parse`**, record 092's stage, on the node constructors.
+
+Stages 4 and 5 are independent once stage 3 lands. Each stage amends this record when it lands.
+
+## Alternatives Considered
+
+- **Keep the general end and tune it.** Caching the rule's flags in one word and reordering the tests removes a few
+  branches. The action's closure, the evaluation context, the record of made values and the dead widening stay,
+  because they are what the general end is for.
+- **Specialize in the Go printer only.** Faster to build. The TypeScript library has the same general end and would
+  keep it, and two printers would carry two copies of the logic of the end of a rule, which the Exec stage exists to
+  hold once.
+- **Direct list building in the generated Go parsers only.** Only they would save the storage, the engines that are the
+  reference for the values would build them another way, and TypeScript would need its own copy.
+- **Fusing `concat(list($first), map($rest, …))` into the loop** so that the loop pushes `first` too and the action
+  takes the stack segment as its whole list. It saves one more copy of the elements, on the working stack, not in the
+  slabs, and holds only when the concatenation's arguments are captured in the body in their order. The stack-held
+  segment covers every order and keeps the copy, which allocates nothing.
+- **Rewind the slabs on backtracking.** Unsound without a reachability proof, since the memo and left recursion keep
+  values from failed alternatives, and it changes `Memory`, which counts abandoned storage.
+- **Exact-size allocations per value.** Fewer bytes at the tail of a slab, many more allocations and more work for the
+  collector. The slabs waste at most the tail of the last chunk.
+- **A region of the host's allocator per parse,** such as Go's experimental arenas. Freeing the region would free the
+  result, which the caller holds after the parse, and the experiment is not part of a standard Go build. The parse's
+  slabs are already its region, and the collector frees them with the result.
+- **Build the typed value, then convert it to a node.** Builds every value twice.
+
+## Testing
+
+The obligations, each with the test that proves it:
+
+- **Values.** For every row of the rule-end table, a grammar that exercises it: with and without captures, public and
+  not, values nil, fresh and not fresh, a capture returned as the result, a scalar result, a named node type over a
+  terminal and over a tuple, a splice, a stream start rule, an Operators Rule. `Parse` dumps with and without source
+  information, in both position units, are identical with each setting on and off, and identical to the closure engine.
+- **Stack-held segments.** Grammars where the capture is read twice, read by a predicate, read with source
+  information, used in a Document, held over a later repetition of the same rule, under a failure after the loop, under
+  a `#recover` inside the loop, and in a left-recursive rule; and concatenations of one list that is empty, nil, a
+  tuple and a list. Each compared on and off and with the closure engine.
+- **Corpus.** Every corpus grammar and input, `Parse` with and without source information, compared on and off by
+  dumps and `value.Equal`, in both library modes, on every backend that the setting reaches.
+- **Units.** `WithComputeReport` totals equal on and off, and the decision of a `Compute` limit set to the total and to
+  one less.
+- **Memory.** With `rule-ends`, the smallest `Memory` that lets each witness succeed is equal on and off, and the
+  counters of node, pointer and field chunks are equal. With `direct-lists`, the difference on and off equals the
+  dropped list nodes and element lists, less the growth of the working stack's capacity, which counters in each
+  runtime report, and the difference is the same on every backend.
+- **Memo.** Memo reports equal on and off.
+- **Action errors.** An action that fails at run time reports the same message and rule.
+- **Documents.** Edit sequences on the Document witnesses: dumps after each reparse, reuse statistics and `Memory`
+  equal on and off.
+- **Streams.** Delivered elements and the memory window equal on and off for `rule-ends`; the window no larger for
+  `direct-lists`.
+- **Fuzzing.** The generated-parser fuzzers with each setting on and off, in the long tier.
+- **Alpha-parsers.** Regenerated and checked against their inputs.
+
+## Performance and Results
+
+### Expected
+
+Inferred from the profiles above, not measured:
+
+- **Bytes.** Direct list building removes the list nodes of repetitions, the second list node of each concatenated
+  list, two of the three element lists, and their copies: about 20% of a JSON parse's bytes after record 091 and about
+  30% of an XML parse's. With record 091, a JSON `Parse` would then allocate about 11 to 12 bytes per input byte, 1.2 to
+  1.3 times `ParseValue`, the rest being the values of failed alternatives and chunk tails.
+- **Allocations.** The closure fix takes a JSON `Parse` from 10,242 allocations to about 1,800, and direct list
+  building takes away the element lists too large for the slab.
+- **Time.** The preparation of fresh memory and the collector's stops are 40 to 60% of the samples of a `Parse` with
+  the collector on, and both follow the bytes. The rule ends remove the dispatch of the end of a rule, the smaller part
+  of the third of the parse's own samples that the end of a rule takes.
+- **Rule ends and bytes.** None: the rule ends request the same storage.
+
+### Measurement Plan
+
+- Counted: bytes, allocations and `Memory`, each setting on and off, on the four inputs above and the board's
+  grammars.
+- Timed: a measuring window for `Parse` with each setting on and off, fresh process and warm, with the board's method.
+- Instructions retired on and off, with the method of record 092.
+- Generated code size on and off.
+
+## Limitations and Open Questions
+
+- **The scope of the record.** Direct list building carries the bytes, and the rule ends the dispatch; they share
+  witnesses and tests but no code. The record proposes both; they could be two records.
+- **The kind of the direct-lists setting.** Its analysis reads the Action module, and its effect is in each backend's
+  runtime; `action pass` is proposed.
+- **Other intermediate values.** The measured grammars build intermediate lists only. Grammars whose actions copy
+  structs or strings are not profiled here.
+- **The mechanism IDs and the protocol numbers** are allocated when the stages land.
+- **TypeScript's share** of the end of a rule is not profiled here.
+- **Unverified so far:** any timing; the instructions of the rule ends as opposed to the general end; code size; the
+  estimates of direct list building, which a prototype counts before stage 5 is adopted.
