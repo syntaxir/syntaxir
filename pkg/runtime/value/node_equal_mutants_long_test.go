@@ -18,19 +18,28 @@ import (
 // compares: with Equal blind to one of them, it fails.
 func TestEqualMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, "pkg/runtime/value")
-	abs, src := mutanttest.Source(t, "pkg/runtime/value/node_equal.go")
-	for _, m := range []struct{ name, old, new string }{
-		{"field names", "if f.Name != g.Name || !e.scalar(a, f.Value, b, g.Value) {", "if !e.scalar(a, f.Value, b, g.Value) {"},
-		{"elements", "e.push(x, e.elems[i])", "_, _ = x, i"},
+	root := codegentest.ModuleRoot()
+	for _, m := range []struct {
+		name string
+		edit mutanttest.Edit
+	}{
+		{"field names", mutanttest.Edit{File: "pkg/runtime/value/node_equal.go", Old: "if f.Name != g.Name || !e.scalar(a, f.Value, b, g.Value) {", New: "if !e.scalar(a, f.Value, b, g.Value) {"}},
+		{"elements", mutanttest.Edit{File: "pkg/runtime/value/node_equal.go", Old: "e.push(x, e.elems[i])", New: "_, _ = x, i"}},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			if strings.Count(string(src), m.old) != 1 {
-				t.Fatalf("node_equal.go has %q %d times, want once", m.old, strings.Count(string(src), m.old))
+			abs := filepath.Join(root, filepath.FromSlash(m.edit.File))
+			src, err := os.ReadFile(abs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text, err := m.edit.Apply(string(src))
+			if err != nil {
+				t.Fatal(err)
 			}
 			dir := t.TempDir()
 			mutated := filepath.Join(dir, "node_equal.go")
-			if err := os.WriteFile(mutated, []byte(strings.Replace(string(src), m.old, m.new, 1)), 0o644); err != nil {
+			if err := os.WriteFile(mutated, []byte(text), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			overlay, err := json.Marshal(map[string]map[string]string{"Replace": {abs: mutated}})
@@ -43,7 +52,7 @@ func TestEqualMutants(t *testing.T) {
 			}
 			// -vet=off: the verdict reads what the test reports, and vet would only analyze the mutated code again.
 			cmd := childexec.Command("go", "test", "-overlay="+overlayFile, "-count=1", "-vet=off", "-run", "^TestEqualComparesEachAspect$", "./pkg/runtime/value")
-			cmd.Dir = codegentest.ModuleRoot()
+			cmd.Dir = root
 			cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=-trimpath")
 			out, err := cmd.CombinedOutput()
 			if err == nil {
