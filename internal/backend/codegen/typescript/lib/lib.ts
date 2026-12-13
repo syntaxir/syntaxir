@@ -3257,7 +3257,7 @@ const ctxLookKind = 2;
 export const storeMemo = 1;
 export const storeCtx = 2;
 // storeNowhere drops the result of a call of a rule that inserts in a context (ctxEnter, ctxPop).
-export const storeNowhere = 3;
+export const storeNowhere = 0;
 
 // CtxResult is a result that a context keeps: a seed, the result of a growth step, or the result of
 // a call that read a seed. [from, examined) is the input it examined in a parse that tracks it
