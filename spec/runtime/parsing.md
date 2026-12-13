@@ -554,8 +554,10 @@ so it counts nothing:
 - the scalar operations of actions (arithmetic, Boolean and member operations
   and literals) and `text` outside a stream, whose result denotes a range of
   the input;
-- `len` of a node, a string node included, whose length is the end of its
-  range less its start in the position unit, or its number of elements;
+- `len` of a node, which takes constant time: for a string node, the length
+  of its range in the position unit, and for any other node, a tuple or a
+  list node, its number of elements
+  ([Built-In Functions](../language/actions.md#built-in-functions));
 - preparing the input (validating UTF-8, indexing code points, encoding it for
   a TypeScript host), which is linear in the input once and which the
   [`Input` limit](#default-limits) bounds;
