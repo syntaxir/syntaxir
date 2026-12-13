@@ -3,6 +3,7 @@ package libgo
 import (
 	"reflect"
 
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -211,9 +212,9 @@ func (e *ctxResult) examinedFrom() int { return e.from }
 func (p *Parser) rangeKept() bool { return usedFeatures&featureDocument != 0 && p.Document != nil }
 
 // sameResult reports whether two results are equal, comparing at most *budget pairs of distinct
-// nodes and values (nodesEqual, valuesEqual).
+// composites: the nodes of a node parse (nodesEqual) and the values of a typed parse (valuesEqual).
 func (p *Parser) sameResult(a, b *ctxResult, budget *int) bool {
-	return p.nodesEqual(a.node, b.node, budget) && p.valuesEqual(reflect.ValueOf(a.val), reflect.ValueOf(b.val), budget)
+	return p.nodesEqual(a.node, b.node, budget) && p.valuesEqual(a.val, b.val, budget)
 }
 
 // gkey returns the key of the growth's leader.
@@ -487,10 +488,88 @@ func (p *Parser) growEnd(g *growState) ctxResult {
 	return best
 }
 
-// valuesEqual reports whether two typed values are equal, comparing at most *budget values of
-// composite kinds (false beyond, and for kinds it does not compare: functions, channels, maps and
-// unsafe pointers).
-func (p *Parser) valuesEqual(a, b reflect.Value, budget *int) bool {
+// valuesEqual reports whether the values a and b of the typed library are equal by the rule of the
+// comparison of results (spec/runtime/parsing.md, Evaluations of Rules), which nodesEqual applies to
+// nodes: it counts with comparePair each pair of composites that it visits, so that a typed parse
+// finds the same results equal as the node parse of the same grammar and counts the same compute
+// units. The composites are the values of the typed library (TVal: string nodes, tuple and list
+// nodes and values, error and missing values, and the generated structs) and, in the Go fields of
+// a generated struct, each list (a slice) and each tuple, struct or node (a Go struct other than a
+// range). Pointers and interfaces only hold those values, and count nothing; a range is an
+// attribute of its composite. Two values that are one value, one pointer or the same elements of
+// one slice, are equal without a look inside. Whether a value is fresh, and the node that
+// publication made of a match cell, are no part of its value.
+//
+// The comparison is not nodesEqual itself because typed values are not nodes: they are the Go
+// values of the generated types, whose struct fields hold lists, tuples and structs of their own
+// Go types, so it reads them through reflection where nodesEqual reads a node's elements and
+// fields. What it compares, and the pairs it counts, are those of nodesEqual.
+func (p *Parser) valuesEqual(a, b any, budget *int) bool {
+	switch a.(type) {
+	case nil, int, string, bool:
+		return a == b
+	}
+	if ta, tb := AsTval(a), AsTval(b); ta != nil || tb != nil {
+		return ta != nil && tb != nil && p.tvalsEqual(ta, tb, budget)
+	}
+	return p.goValuesEqual(reflect.ValueOf(a), reflect.ValueOf(b), budget)
+}
+
+// tvalsEqual is valuesEqual for two values of the typed library.
+func (p *Parser) tvalsEqual(a, b TVal, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if !p.comparePair(budget) {
+		return false
+	}
+	switch x := a.(type) {
+	case *TMatch:
+		y, ok := b.(*TMatch)
+		return ok && x.Nt == y.Nt && x.start == y.start && x.end == y.end && x.Value == y.Value
+	case *TMatchV:
+		y, ok := b.(*TMatchV)
+		return ok && x.Nt == y.Nt && x.Value == y.Value
+	case *TError:
+		y, ok := b.(*TError)
+		return ok && x.TErrorValue == y.TErrorValue
+	case *TMissing:
+		y, ok := b.(*TMissing)
+		return ok && x.TMissingValue == y.TMissingValue
+	case *TSeq:
+		y, ok := b.(*TSeq)
+		if !ok || x.Typ != y.Typ || x.nt != y.nt || x.Span != y.Span || len(x.Kids) != len(y.Kids) || len(x.fields) != len(y.fields) {
+			return false
+		}
+		for i := range x.Kids {
+			if !p.valuesEqual(x.Kids[i], y.Kids[i], budget) {
+				return false
+			}
+		}
+		for i := range x.fields {
+			if x.fields[i].name != y.fields[i].name || !p.valuesEqual(x.fields[i].val, y.fields[i].val, budget) {
+				return false
+			}
+		}
+		return true
+	}
+	if !a.TStruct() || !b.TStruct() {
+		return false
+	}
+	// A generated struct: its Go fields are its range and its fields, in declaration order.
+	va, vb := reflect.ValueOf(a), reflect.ValueOf(b)
+	if va.Type() != vb.Type() || va.Kind() != reflect.Pointer {
+		return false
+	}
+	return p.goFieldsEqual(va.Elem(), vb.Elem(), budget)
+}
+
+// spanType is the type of a range.
+var spanType = reflect.TypeFor[sxirinput.Span]()
+
+// goValuesEqual is valuesEqual for two Go values of the same field of a generated struct, or for
+// other Go values that a typed result holds.
+func (p *Parser) goValuesEqual(a, b reflect.Value, budget *int) bool {
 	if !a.IsValid() || !b.IsValid() {
 		return a.IsValid() == b.IsValid()
 	}
@@ -504,15 +583,13 @@ func (p *Parser) valuesEqual(a, b reflect.Value, budget *int) bool {
 		return a.Int() == b.Int()
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
 		return a.Uint() == b.Uint()
-	case reflect.Float32, reflect.Float64:
-		return a.Float() == b.Float()
 	case reflect.String:
 		return a.String() == b.String()
-	}
-	if *budget--; *budget < 0 {
-		return false
-	}
-	switch a.Kind() {
+	case reflect.Interface:
+		if a.IsNil() || b.IsNil() {
+			return a.IsNil() == b.IsNil()
+		}
+		return p.goValuesEqual(a.Elem(), b.Elem(), budget)
 	case reflect.Pointer:
 		if a.Pointer() == b.Pointer() {
 			return true
@@ -520,34 +597,134 @@ func (p *Parser) valuesEqual(a, b reflect.Value, budget *int) bool {
 		if a.IsNil() || b.IsNil() {
 			return false
 		}
-		return p.valuesEqual(a.Elem(), b.Elem(), budget)
-	case reflect.Interface:
-		if a.IsNil() || b.IsNil() {
-			return a.IsNil() == b.IsNil()
+		if a.CanInterface() {
+			if x, ok := a.Interface().(TVal); ok {
+				return p.tvalsEqual(x, b.Interface().(TVal), budget)
+			}
 		}
-		return p.valuesEqual(a.Elem(), b.Elem(), budget)
+		if publishedNode(a.Type().Elem()) {
+			// One composite, whose Value is its text or, for a tuple or list node, its elements.
+			if !p.comparePair(budget) {
+				return false
+			}
+			return p.goPartsEqual(nodeFields(a.Elem()), nodeFields(b.Elem()), budget)
+		}
+		return p.goValuesEqual(a.Elem(), b.Elem(), budget)
 	case reflect.Slice:
+		if a.Type().Elem() == spanType {
+			// The ranges of the lists and tuples of a field, attributes of those composites.
+			return a.Len() == b.Len() && (a.Len() == 0 || a.Pointer() == b.Pointer() || slicesEqualSpans(a, b))
+		}
 		if a.IsNil() != b.IsNil() || a.Len() != b.Len() {
 			return false
 		}
 		if a.Len() > 0 && a.Pointer() == b.Pointer() {
 			return true
 		}
-		fallthrough
-	case reflect.Array:
+		if !p.comparePair(budget) {
+			return false
+		}
 		for i := range a.Len() {
-			if !p.valuesEqual(a.Index(i), b.Index(i), budget) {
+			if !p.goValuesEqual(a.Index(i), b.Index(i), budget) {
 				return false
 			}
 		}
 		return true
 	case reflect.Struct:
-		for i := range a.NumField() {
-			if !p.valuesEqual(a.Field(i), b.Field(i), budget) {
+		if a.Type() == spanType {
+			return a.Interface() == b.Interface()
+		}
+		if !p.comparePair(budget) {
+			return false
+		}
+		return p.goFieldsEqual(a, b, budget)
+	}
+	return false
+}
+
+// publishedNode reports whether t is the type of a node in the form that a struct field holds:
+// TNode or TValue, the type of the same name that the types package of a parser defines from it,
+// which keeps its fields but not its methods, or the named node type of a grammar, which embeds
+// one of those. Those are the structs, other than the values of the typed library (TVal), whose
+// first field is Value, followed by nothing or by the range, and the structs that embed only such a
+// struct.
+func publishedNode(t reflect.Type) bool {
+	if t.Kind() != reflect.Struct || t.NumField() == 0 || t.NumField() > 2 {
+		return false
+	}
+	if t.NumField() == 1 && t.Field(0).Anonymous {
+		return publishedNode(t.Field(0).Type)
+	}
+	if t.Field(0).Name != "Value" {
+		return false
+	}
+	return t.NumField() == 1 || t.Field(1).Anonymous && t.Field(1).Type == spanType
+}
+
+// nodeFields returns the struct of the fields Value and the range of the node v (publishedNode).
+func nodeFields(v reflect.Value) reflect.Value {
+	for v.NumField() == 1 && v.Type().Field(0).Anonymous {
+		v = v.Field(0)
+	}
+	return v
+}
+
+// goPartsEqual reports whether the Go fields of the structs a and b, of one type, are equal
+// (goValuesEqual), without counting the pair of the structs themselves, and with the elements of a
+// list or tuple that a field holds as parts of the struct: those of the Value of a node
+// (publishedNode).
+func (p *Parser) goPartsEqual(a, b reflect.Value, budget *int) bool {
+	for i := range a.NumField() {
+		fa, fb := a.Field(i), b.Field(i)
+		if fa.Kind() == reflect.Interface && !fa.IsNil() && !fb.IsNil() {
+			fa, fb = fa.Elem(), fb.Elem()
+		}
+		if fa.Type() != fb.Type() {
+			return false
+		}
+		switch {
+		case fa.Kind() == reflect.Slice && fa.Type().Elem() != spanType:
+			if fa.IsNil() != fb.IsNil() || fa.Len() != fb.Len() {
+				return false
+			}
+			if fa.Len() > 0 && fa.Pointer() == fb.Pointer() {
+				continue
+			}
+			for j := range fa.Len() {
+				if !p.goValuesEqual(fa.Index(j), fb.Index(j), budget) {
+					return false
+				}
+			}
+		case fa.Kind() == reflect.Struct && fa.Type() != spanType:
+			if !p.goFieldsEqual(fa, fb, budget) {
+				return false
+			}
+		default:
+			if !p.goValuesEqual(fa, fb, budget) {
 				return false
 			}
 		}
-		return true
 	}
-	return false
+	return true
+}
+
+// goFieldsEqual reports whether the Go fields of the structs a and b, of one type, are equal
+// (goValuesEqual), without counting the pair of the structs themselves.
+func (p *Parser) goFieldsEqual(a, b reflect.Value, budget *int) bool {
+	for i := range a.NumField() {
+		if !p.goValuesEqual(a.Field(i), b.Field(i), budget) {
+			return false
+		}
+	}
+	return true
+}
+
+// slicesEqualSpans reports whether two slices of ranges of equal lengths hold the same ranges.
+func slicesEqualSpans(a, b reflect.Value) bool {
+	for i := range a.Len() {
+		if a.Index(i).Interface() != b.Index(i).Interface() {
+			return false
+		}
+	}
+	return true
 }
