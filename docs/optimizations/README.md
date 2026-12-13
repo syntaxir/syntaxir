@@ -73,6 +73,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G340](mechanisms/G340-popped-small-shrinks.md) | Popped Small Shrinks of TypeScript Stacks | Truncations of the stacks of a TypeScript parse by at most four entries | — | — | — | — | — | — | Partial | `ts-pop-shrinks` |
 | [G350](mechanisms/G350-heap-stack-rule-calls.md) | Heap-Stack Rule Calls of Deep TypeScript Nesting | Rule calls of a TypeScript parser past a nesting | — | — | — | — | — | — | Partial | `ts-deep-calls` |
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
+| [G480](mechanisms/G480-two-tier-go-recognize.md) | Two-Tier Go Recognize | Batch Recognize of a string by generated Go recognizers, without diagnostics, traces or a finite Memory limit | — | — | — | — | Partial | — | — | `go-fast-tier` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
@@ -134,6 +135,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-tested-inits` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
 | `fused-fields` | A320 | backend | adopted (speed, memory, size) | closure, recursive VM, iterative VM | [179](logs/179-the-fused-fields-setting.md) |
+| `go-fast-tier` | G480 | backend | experiment | Go recognizer | [212](logs/212-the-go-fast-tier-setting.md) |
 | `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |

@@ -664,6 +664,58 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	return v, ok
 }
 
+// FastDoor enters a call of rule r at binding level 0 in the fast tier of a generated parser:
+// it counts the call's unit and those of its key as call does, and returns FastEvaluate if the call
+// evaluates the body unmemoized (the rule is not memoized or its memoization is deferred), FastStore if
+// it evaluates the body and stores the result with fastStore, and FastMatched or FastFailed if the
+// memo answers it, with the position at the end of a match.
+//
+// Printed from Exec IR function fastDoor of internal/ir/code/exec/compose, specialized for units.
+func (p *Parser) FastDoor(r *Rule) int {
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
+		p.KeyUnits(r)
+	}
+	start := p.Pos
+	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
+		return 0
+	}
+	env := p.memoEnv(r)
+	e := p.memoGet(r.Id, start, 0, env, false)
+	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+		found = false
+	}
+	if found && (!e.silent || p.Silent > 0) {
+		if !e.ok {
+			return 3
+		}
+		p.Pos = int(e.end)
+		return 2
+	}
+	return 1
+}
+
+// FastStore stores the outcome ok of the evaluation of the body of rule r from start, which
+// fastDoor returned FastStore for, with the position as its end (the end of a match, and for a
+// failure the position before the restore), as call stores it.
+//
+// Printed from Exec IR function fastStore of internal/ir/code/exec/compose, specialized for units.
+func (p *Parser) FastStore(r *Rule, start int, ok bool) {
+	env := p.memoEnv(r)
+	entry := p.memo.alloc()
+	entry.node, entry.next = nil, nil
+	entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+	entry.setVgen(&p.memo.sides, p.gen)
+	entry.setRecs(&p.memo.sides, p.recSince(len(p.Recovered)))
+	entry = p.memoPut(r.Id, start, 0, env, false, entry)
+}
+
 // grow grows the seed of a left-recursive leader from a failure: it evaluates the body again while
 // the match gets longer, and returns the last longer result. A growth in a context takes its steps
 // through the context, which may give them without evaluating the body. Outside a context, the form
