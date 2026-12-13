@@ -90,7 +90,7 @@ pipeline program -> []output {
           within go-library {
             specialize!
           }
-          print-go![method-sharing,literal-sharing,used-features,typed-object-slabs,typed-list-slabs,typed-output-bootstrap,typed-chunk-growth,spanless-values,direct-reads,lazy-input-count]
+          print-go![method-sharing,literal-sharing,used-features,typed-object-slabs,typed-list-slabs,typed-output-bootstrap,typed-chunk-growth,spanless-values,direct-reads,lazy-input-count,go-fast-tier]
         }
       }
     }
