@@ -368,7 +368,11 @@ sites, in every kind of parse they run, and the generated parsers:
   the rest of the walk from each visit is the same either way. A site that is
   hot from the start only adds walks that keep records, and a walk that records
   from its first iteration only records more positions, so Lemmas 2 and 3 hold
-  with the term for the walks before the site turns hot set to zero.
+  with the term for the walks before the site turns hot set to zero. A walk
+  that takes a record there shares the recorded suffix of values in persistent
+  chunks instead of copying it ([Run Sites](../runtime/parsing.md#run-sites)),
+  so the copies of [Values](#values) and of Lemma 7 cost nothing in a Document
+  parse: a take does constant work beyond the walk's own elements.
 
 - **Generated parsers.** Parsers generated as Go or TypeScript source keep
   the records of run sites as the engine does, with the same threshold, keys

@@ -427,7 +427,8 @@ The **cost** of a parse is the sum of the following:
 - the size of the values that actions and predicates build, and the strings
   whose length `len` measures;
 - the elements that a walk of a [run site](#run-sites) copies from the record
-  it takes behind its own values (its suffix copies).
+  it takes behind its own values (its suffix copies), outside a parse of an
+  [incremental document](documents.md), where a walk shares them instead.
 
 A **text value**, the result of `text` of a node, denotes a range of the
 input. In a parse of a whole input, in bytes or in code points and whether or
@@ -485,7 +486,7 @@ without limit controls counts no units.
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
 | `len` of a string, in either position unit | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
-| A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
+| A suffix copy of a [run site](#run-sites), outside a parse of an [incremental document](documents.md) | 1 for each element it copies |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
 | An entry of recovered errors taken where a result is stored (below) | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
@@ -1286,8 +1287,12 @@ Besides what a record of a skip-run site holds, it holds
   own elements and a recorded suffix copies the suffix, except where the
   sequence has room before the suffix that no record uses. A walk that takes
   a record before its first iteration has no elements of its own, and its
-  list is the recorded suffix, shared without a copy. The elements of a
-  record are final: no later step of the parse changes them. A rule and its
+  list is the recorded suffix, shared without a copy. In a parse of an
+  [incremental document](documents.md) the sequence is persistent, made of
+  chunks that lists share: a list made from its own elements and a recorded
+  suffix shares the suffix wherever the walk takes the record, so a walk
+  there makes no suffix copy and counts none, and the list is equal as a value
+  to the one that a copy would make. The elements of a record are final: no later step of the parse changes them. A rule and its
   [value-free twin](#evaluations-of-rules) walk the same sites, and a walk
   whose iterations have values takes no record that a walk without values
   made, which holds no elements; it records the position again. A record

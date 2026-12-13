@@ -454,7 +454,9 @@ at least 16 iterations.
   ([Run Sites](parsing.md#run-sites)). A walk that takes the record of a site
   gives its run the iterations of the rest of the walk that the record holds:
   their starts, ends and values, as the walk that made the record matched them,
-  and for each of them the examined range, the farthest failure and the
+  the values as a suffix that the list of the walk shares without a copy and
+  without a unit for it, in constant work for the take beyond the walk's own
+  elements, and for each of them the examined range, the farthest failure and the
   expected items of the whole rest of the walk from its start, which contain
   those of the iteration. A run that took iterations from a record is recorded
   only if the iterations that the record holds could have been recorded, under
