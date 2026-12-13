@@ -147,10 +147,10 @@ below. Otherwise the entry point runs the exact tier, which is unchanged.
 
 ```go
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
-	if f, ok := rt.StartFast(recRules[0], input, opts); ok { // selection above, limits resolved once
-		q := fastParser{src: input, f: f}
-		if q.main() || q.f.Err() != nil { // accepted, or stopped by the context or the compute limit
-			return q.f.End() // the final check, the report of the units, and the error if any
+	if p, ok := rt.StartFast(recRules[0], input, opts); ok { // selection above, the host taken and started
+		q := fastParser{src: input, p: p}
+		if err, done := rt.FinishFast(p, q.main); done { // accepted, or stopped by the context or the compute limit
+			return err // after the final check and the report of the units
 		}
 		// a bail-out: fall through
 	}
@@ -158,10 +158,43 @@ func Recognize(input string, opts ...sxirruntime.ParseOption) error {
 }
 ```
 
-The library of the generated parser holds the state that the fast tier shares with the exact tier's resolution of
-options: `rt.Fast`, with the counter `Units`, the count `Check` above which a check calls `Poll`, the resolved
-`MaxDepth` and position unit, and `End` and `Err`. A check is `if q.f.Units > q.f.Check && !q.f.Poll() { stop }`.
-This is a new library interface, protocol 67.
+**The host.** The fast tier's state is the generated `fastParser`: the input string, the byte position, `adj`, the
+lookahead depth, and `p`, the **host**. The host is a `*rt.Parser` of the exact tier, which `StartFast` takes from the
+library's pool and starts with the options it resolved, over the input prepared as the exact tier prepares it. The
+counter, its checks, the observation of the context, the default limit and the nesting limit are therefore those of
+the exact tier: one counter and one implementation of the checks, so the fast tier is exact by construction, and a
+pooled parser per parse is a cost that the exact tier already pays. The fast tier's code touches the host only here:
+
+1. **The counter.** The fast tier adds its units to `p.Units`, and a check is `if p.Units > p.UnitsCheck {
+   p.PollUnits() }` at the points of [Checks](#what-the-fast-tier-reproduces). It may hold the units of the current
+   block in a local, but `p.Units` equals the exact count of the events performed so far at every check and at every
+   host call of items 3 to 5, not only at the block's exits. Any form of the counter, such as one derived from the
+   position and folded at jumps, keeps that invariant.
+2. **Nesting.** The nesting count is the host's `p.Depth`, compared with its resolved `p.MaxDepth`. It counts the
+   entries that the exact tier counts: one for each evaluated body of a rule on a cycle of calls, none for a call
+   that the memo answers. The fast tier bails out as [Bail-outs](#bail-outs) states, and the exact tier then reports
+   `LimitDepth` at the same entry and count, or completes.
+3. **The memo doors.** A call of a memoized rule goes through `FastDoor` and `FastStore`: the value-free form of the
+   call protocol, printed by the library's printer from the same Exec IR function `call` that prints `Call`, for no
+   Document, observation, missing tokens, values, expectations, recovered errors or left-recursion context. They make
+   the call's unit, its key units, `FirstCall`, the lookup, the store policy and the three-evaluation bound as `Call`
+   makes them.
+4. **The walks of sites.** The library's `RunHot`, `RunBegin` (building nothing), `RunWalked`, `ScanReach` and
+   `ScanEnd`.
+5. **Skipped alternatives.** The memo bookkeeping of a skipped alternative, by the exact tier's guard emulation
+   (`SkipUnits`, `SkipCalls`), with no expectation.
+
+Before each host call of items 3 to 5, the fast tier stores its position into `p.Pos` and its lookahead depth into
+`p.Silent`, and after it reads `p.Pos` back. The lookahead depth is stored because the host keys state on it: an
+entry stored inside a lookahead answers only calls inside a lookahead, and each site keeps a separate hot state and
+records for its walks inside a lookahead. No other field of the host is read or written: no cells, frames, captures,
+expectations or recovered errors.
+
+A limit or context error that a check raises, in the fast tier's code or inside the host, ends the fast parse as an
+interruption, which `FinishFast` reports. Since the counter is exact at every check and the checks are the exact
+tier's, a `LimitCompute` error raised inside the host reports the `Used` that the exact tier reports at the same
+check. A bail-out returns the host to the pool, and the exact tier parses with a parser of its own. `StartFast`,
+`FinishFast`, `FastDoor` and `FastStore` are a new library interface, protocol 67.
 
 ### Soundness of the bail-out
 
@@ -282,8 +315,8 @@ The fast tier bails out:
    - The definition of invalid input, one position and one U+FFFD per invalid byte, therefore stays in one place, the
      exact tier.
 4. **Before any call whose nesting could exceed the `Depth` limit.**
-   - The fast tier keeps a nesting counter, added once per lowered function with the number of recursive entries the
-     function stands for.
+   - The nesting count is the host's `p.Depth` ([The host](#selection)). A lowered function adds at once the number
+     of recursive entries it stands for.
    - At each entry it compares the counter plus the function's **static peak** with the limit. The static peak is the
      largest number of further entries that the evaluation can have open at once before the next check of the counter.
    - The peak includes the entries of calls that fail and of alternatives that dispatch skips. The evaluation would
@@ -439,8 +472,8 @@ The control of G480 under record 080 is described below.
 ### Parsers without limit controls
 
 A parser generated with `-no-limits` counts no units: its fast tier has no counter, no compute checks and no context
-(the options reject a context and a finite `Compute` there, as today). `Check` is the largest `uint64`, so the checks
-that remain in shared code never call `Poll`.
+(the options reject a context and a finite `Compute` there, as today). The host's `UnitsCheck` is the largest
+`uint64`, so the checks that remain in shared code never call `PollUnits`.
 - It keeps the depth counter and the depth bail-out, and the UTF-8 bail-out.
 - It may share prefixes that call memoized rules, since it counts no units ([D3](#alternatives-considered)).
 
@@ -451,7 +484,8 @@ The differential tests run every corpus grammar both with and without limit cont
 - **Callers.** Only generated Go changes. No caller-visible behavior changes, except `Used` of a `LimitCompute` error,
   within the overshoot. [Optimization settings](../../../spec/runtime/optimization-settings.md) states this
   exception.
-- **Library.** The library interface grows by `rt.Fast` and `rt.StartFast`, which is protocol 67.
+- **Library.** The library interface grows by `rt.StartFast`, `rt.FinishFast`, `FastDoor` and `FastStore`, which
+  is protocol 67.
 - **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. The setting
   `go-fast-tier` turned off prints the exact tier only and keeps today's size.
 - **Serialized formats, the VM and generated TypeScript.** No change.
@@ -502,7 +536,10 @@ rejection is allowed only as a bail-out, and its rate is reported per grammar.
 **Parity by setting.** The parity tests generate each grammar with `go-fast-tier` on and off and compare, as the parity
 tests of other settings do. No run-time option chooses the tier.
 - They compare outcomes, errors and unit totals.
-- At a `LimitCompute` interruption they compare the decision and not `Used`, which may differ within the overshoot.
+- At a `LimitCompute` interruption they compare the decision, and `Used` when a check inside the host raised it;
+  elsewhere `Used` may differ within the overshoot.
+- A `Compute` limit equal to the total and one less, for an input whose limit is crossed inside a memo door.
+- A `Depth` limit equal to the peak nesting and one less, for a grammar whose recursion passes memoized calls.
 
 **Dispatch after a failed selected alternative.**
 - Grammar: `outer = x "z" / "a" "c"`, `x = A / B`, `A = "a" "b"`, `B = m "c"`, with `m` a memoized rule.
