@@ -31,10 +31,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // that version, and the library refers to the new constant.
 
 // Protocol87 is declared because the library implements protocol version 87. Version 87 adds the
-// state of the fast tier of a generated parser (design record 092): Fast, with the counter, the check
-// count, the resolved depth limit and position unit, and its methods Poll, End and Err, and
-// StartFast, which resolves the options of a batch parse for the fast tier or reports that the exact
-// tier must run it.
+// interface of the fast tier of a generated parser (design record 092): StartFast, which takes and
+// starts the host parser of a batch parse for the fast tier or reports that the exact tier must run
+// it; FinishFast, which runs the fast tier's start function on the host and ends the parse or
+// reports a bail-out; FastBail; the memo doors FastDoor and FastStore with their outcomes
+// FastEvaluate, FastStore, FastMatched and FastFailed; and the terminal helpers FastPeek,
+// FastLiteral and FastHasChar.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
