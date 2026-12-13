@@ -714,7 +714,7 @@ func TestRerunAfterAReservationStop(t *testing.T) {
 	needTools(t)
 	const gib = 1 << 30
 	const key = "go test ./internal/x"
-	known := func(peak int) int { return peak*5/4 + 256<<20 }
+	known := planMargin
 	cases := []struct {
 		name          string
 		history       int // the peak in the history after the stop, 0 for none
@@ -727,8 +727,8 @@ func TestRerunAfterAReservationStop(t *testing.T) {
 		{"a peak well below the budget", 6 * gib, 4 * gib, "heavy", "shared", known(6 * gib), false},
 		{"the bytes passed above the history", 1 * gib, 4 * gib, "heavy", "shared", known(4 * gib), false},
 		{"a light job", 2 * gib, 1 * gib, "light", "shared", known(2 * gib), false},
-		{"just below the budget", 25 * gib, 20 * gib, "heavy", "shared", known(25 * gib), false},
-		{"a peak whose margin reaches the budget", 26 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
+		{"just below the budget", 24 * gib, 20 * gib, "heavy", "shared", known(24 * gib), false},
+		{"a peak whose margin reaches the budget", 25 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
 		{"a peak above the budget", 40 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
 	}
 	script := `set -u

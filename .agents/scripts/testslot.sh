@@ -57,7 +57,7 @@
 # admission when fewer are, at least 2; the command's -p and GOMAXPROCS stay within it. A job that does not fit gives its slot back and takes the barrier, which at most
 # SXIR_MEM_BARRIER_BYPASS jobs that fit pass, none when it runs alone (hack/memguard-lib.sh mg_res_try). The
 # command runs with memguard wired in (hack/memguard.sh env) at its reservation: its test binaries and the
-# rest of the job (under a watch) count in the budget, SXIR_MEM_BUDGET_GB (default 32). A job that passes its
+# rest of the job (under a watch) count in the budget, SXIR_MEM_BUDGET_GB (default 44). A job that passes its
 # reservation is stopped (the peak goes into the history) and reruns (hack/memguard-lib.sh mg_rerun_how):
 # shared, reserving that peak with a margin, or alone when that reservation would reach the whole budget; a
 # stop for the budget itself, or a rerun alone that fails, exits 76 with the reason as the last line of its output. A go

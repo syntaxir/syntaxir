@@ -30,6 +30,10 @@ func reservePlan(t *testing.T, key, class, history, declared string) map[string]
 	return reservePlanWith(t, key, class, files, env...)
 }
 
+// planMargin is the reservation that hack/memguard.sh plan gives a planned peak (known, typical or rerun): 21/16 of
+// it (a quarter, and 5% more) plus 256 MiB, before the floor and the budget cap.
+func planMargin(peak int) int { return peak*21/16 + 256<<20 }
+
 // historyName is the name of the history file of a command key (hack/memguard-lib.sh mg_history_note).
 func historyName(key string) string {
 	sum := sha1.Sum([]byte(key))
@@ -64,7 +68,7 @@ func reservePlanWith(t *testing.T, key, class string, history map[string]string,
 }
 
 // TestMemguardPlanReservesTheHistory checks the reservation policy: a command with a history reserves its
-// peak with a margin (a quarter and 256 MiB), capped at the budget; a command without one, in an empty history,
+// peak with a margin (planMargin: 21/16 and 256 MiB), capped at the budget; a command without one, in an empty history,
 // reserves the whole budget when heavy and SXIR_MEM_LIGHT_GB when light; an alone job reserves the whole budget
 // whatever the history.
 func TestMemguardPlanReservesTheHistory(t *testing.T) {
@@ -77,8 +81,8 @@ func TestMemguardPlanReservesTheHistory(t *testing.T) {
 		{"heavy without history", "heavy", "", budget},
 		{"light without history", "light", "", fmt.Sprint(4 * gib)},
 		{"alone with history", "alone", fmt.Sprint(1 << 20), budget},
-		{"heavy with a small history", "heavy", fmt.Sprint(1 << 30), fmt.Sprint(1<<30*5/4 + 256<<20)},
-		{"light with a history", "light", fmt.Sprint(1 << 20), fmt.Sprint(1<<20*5/4 + 256<<20)},
+		{"heavy with a small history", "heavy", fmt.Sprint(1 << 30), fmt.Sprint(planMargin(1 << 30))},
+		{"light with a history", "light", fmt.Sprint(1 << 20), fmt.Sprint(planMargin(1 << 20))},
 		{"history above the budget", "heavy", fmt.Sprint(40 * gib), budget},
 	}
 	for _, c := range cases {
@@ -86,6 +90,16 @@ func TestMemguardPlanReservesTheHistory(t *testing.T) {
 		if got["res"] != c.res || got["budget"] != budget {
 			t.Errorf("%s: res=%s budget=%s, want res=%s budget=%s", c.name, got["res"], got["budget"], c.res, budget)
 		}
+	}
+}
+
+// TestMemguardPlanDefaultBudget pins the default memory budget of the machine's tests: without
+// SXIR_MEM_BUDGET_GB, the plan reads a budget of 44 GiB, and a heavy command without history reserves all of it.
+func TestMemguardPlanDefaultBudget(t *testing.T) {
+	const gib = 1 << 30
+	got := reservePlanWith(t, "go test ./internal/x", "heavy", nil, "SXIR_MEM_BUDGET_GB=")
+	if want := fmt.Sprint(44 * gib); got["budget"] != want || got["res"] != want {
+		t.Errorf("budget=%s res=%s, want both %s", got["budget"], got["res"], want)
 	}
 }
 
@@ -122,7 +136,7 @@ func TestMemguardPlanRerun(t *testing.T) {
 	const gib = 1 << 30
 	const key = "hack/gate.sh engine"
 	budget := fmt.Sprint(32 * gib)
-	known := func(peak int) string { return fmt.Sprint(peak*5/4 + 256<<20) }
+	known := func(peak int) string { return fmt.Sprint(planMargin(peak)) }
 	cases := []struct {
 		name, class, history, declared string
 		rerun                          int
@@ -178,7 +192,7 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 	const key = "go test ./internal/new"
 	const gateKey = "hack/gate.sh --base OUT code"
 	budget := fmt.Sprint(32 * gib)
-	margin := func(peak int) string { return fmt.Sprint(peak*5/4 + 256*mib) }
+	margin := func(peak int) string { return fmt.Sprint(planMargin(peak)) }
 	// classed returns history files of commands of the given kind ("gate" or "other") and class (none for a
 	// history without a class line) with the given peaks; the keys are named by prefix.
 	classed := func(kind, class, prefix string, ps ...int) map[string]string {
@@ -359,10 +373,10 @@ mg_history_cpu "$(printf 'bash -c a=1\ngo test ./x')" 200 4`
 		t.Fatalf("memguard.sh plan %q printed no res: %s", key, out)
 		return ""
 	}
-	if got, want := plan("go test ./internal/new"), fmt.Sprint(5*gib*5/4+256*mib); got != want {
+	if got, want := plan("go test ./internal/new"), fmt.Sprint(planMargin(5*gib)); got != want {
 		t.Errorf("a new command: res=%s, want the typical peak of the five histories, %s", got, want)
 	}
-	if got, want := plan("bash -c a=3\ngo test ./x"), fmt.Sprint(3*gib*5/4+256*mib); got != want {
+	if got, want := plan("bash -c a=3\ngo test ./x"), fmt.Sprint(planMargin(3*gib)); got != want {
 		t.Errorf("a known command of several lines: res=%s, want its own peak, %s", got, want)
 	}
 }

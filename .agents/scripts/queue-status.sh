@@ -93,7 +93,7 @@ for f in "$M"/reserve/holders/[0-9]*; do
     echo "  reserved ${rtag:-} pid ${rp}: $(awk -v b="${rb:-0}" 'BEGIN { printf "%.2f", b / 2^30 }') GB, ${rc:-0} threads, ${rcl:-} ($(res_state "$rp" "$rst"))"
   fi
 done
-mem_budget=${SXIR_MEM_BUDGET_GB:-32}
+mem_budget=${SXIR_MEM_BUDGET_GB:-44}
 echo "memory: $(awk -v b="$mem_used" -v t="$mem_budget" 'BEGIN { printf "%.2f of %s GB reserved", b / 2^30, t }'), ${mem_cpu} threads reserved"
 if [ -s "$M/reserve/barrier" ]; then
   read -r bp bst < "$M/reserve/barrier" || true

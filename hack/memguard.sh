@@ -19,7 +19,7 @@
 # polls less often (every 250 ms per binary, every 2 s per job). An environment that is wired
 # already (a nested call) is printed unchanged, except that a nested timed job drops the GOMEMLIMIT
 # that the outer guard set. Settings:
-#   SXIR_MEM_BUDGET_GB    the budget in GiB (default 32)
+#   SXIR_MEM_BUDGET_GB    the budget in GiB (default 44)
 #   SXIR_MEM_CAP_GB       the job's reservation in GiB, at most the budget (default the budget): the job's
 #                         own work is stopped above it, and its binaries and GOMEMLIMIT are planned within it
 #   SXIR_MEM_DIR          the memory directory of the machine: the ledger, the reservations and the stops
@@ -80,7 +80,7 @@ if [ "$mode" = share ]; then
 	q SXIR_CPU_BUDGET "$part"
 	exit 0
 fi
-budget=${SXIR_MEM_BUDGET_GB:-32}
+budget=${SXIR_MEM_BUDGET_GB:-44}
 case $budget in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_BUDGET_GB must be a positive number of GiB, not '$budget'" ;; esac
 awk -v b="$budget" 'BEGIN { exit !(b > 0) }' || die "SXIR_MEM_BUDGET_GB must be positive, not '$budget'"
 # The job's reservation (cap) is at most the budget: the binaries of a job are planned within it.
@@ -108,9 +108,9 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 # command's last runs: the threads each kept busy on average, in hundredths, and the threads it had), written
 # by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
 # alone (a job that must run alone: a timed run, or the rerun of a stopped job whose peak needs the whole budget).
-#   known:   res = peak * 5/4 + 256 MiB, at most the budget. The 5/4 covers the watch's one-second
-#            sampling and the run-to-run variation of a command; the 256 MiB covers the process start-up
-#            of a small job. A job that passes its reservation is stopped, and its peak goes into the
+#   known:   res = peak * 21/16 + 256 MiB, at most the budget. The 21/16 (a quarter, and 5% more)
+#            covers the watch's one-second sampling and the run-to-run variation of a command; the
+#            256 MiB covers the process start-up of a small job. A job that passes its reservation is stopped, and its peak goes into the
 #            history; it reruns shared with the reservation of that peak (rerun, below), and alone only
 #            when that reservation reaches the whole budget.
 #   unknown: heavy reserves the typical peak of its kind of command with the same margin, at least
@@ -200,12 +200,15 @@ if [ "$mode" = plan ]; then
 	# (and a gate) runs at most 3 binaries of GOMAXPROCS 4; a light job 4 threads; an alone job the whole
 	# CPU budget. Below it, the command's runs plan its threads (see above). The share it gets is chosen at
 	# admission, from the CPUs that are free then.
-	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" 'BEGIN {
+	# margin is the one margin of every planned peak (known, typical and rerun): 21/16 of it plus 256 MiB.
+	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" '
+	function margin(p) { return int(p * 21 / 16) + 256 * 2 ^ 20 }
+	BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
 		if (C == "alone") r = b
 		else if (D != "") { r = int(D * gib); if (r > b || r <= 0) r = b }
-		else if (P != "") { r = int(P * 5 / 4) + 256 * 2 ^ 20; if (r > b) r = b }
-		else if (Y != "") { r = int(Y * 5 / 4) + 256 * 2 ^ 20; f = int((C == "light" ? L : F) * gib); if (r < f) r = f; if (r > b) r = b }
+		else if (P != "") { r = margin(P); if (r > b) r = b }
+		else if (Y != "") { r = margin(Y); f = int((C == "light" ? L : F) * gib); if (r < f) r = f; if (r > b) r = b }
 		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
 		else r = b
 		m = C == "alone" ? T : (C == "light" ? 4 : 12); if (m > T) m = T

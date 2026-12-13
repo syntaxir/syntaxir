@@ -108,7 +108,7 @@ its base is at or before the merge base with `origin/main`, so the run must use 
 the tip covers less and is refused). The record names the levels as run-gate.sh was given them, so a run with `docs engine` covers a golden change (it is not `auto`, which run-gate.sh does not take). Renames count as the
 removal of the old path, so a file moved out of a golden path is still a golden change. The default tier alone does not pin these goldens.
 
-The gate keeps the machine's tests within a memory budget, `SXIR_MEM_BUDGET_GB` (GiB, default 32). `hack/memguard.sh`
+The gate keeps the machine's tests within a memory budget, `SXIR_MEM_BUDGET_GB` (GiB, default 44). `hack/memguard.sh`
 sets `GOFLAGS` so that every test binary starts through `internal/testing/memguard`, and the gate runs as a job under a
 watch that measures its other processes (the go command, compilers, linkers, scripts). Guards and watches write what
 they measure to one ledger for the machine; a binary starts only when the sum leaves room for it, and when the sum

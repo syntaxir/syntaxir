@@ -55,7 +55,7 @@
 #
 # Memory: every go command of the gate starts its binaries through memguard (hack/memguard.sh env, unless the
 # environment is wired already, as testslot.sh and benchlock.sh wire it), which keeps the machine's guarded work within
-# SXIR_MEM_BUDGET_GB (default 32): a binary starts only when there is room for it, and when the sum passes the budget
+# SXIR_MEM_BUDGET_GB (default 44): a binary starts only when there is room for it, and when the sum passes the budget
 # the largest part is stopped, a test binary with its goroutine stacks and "memory budget exceeded". go runs at most
 # -p binaries at once (the budget over SXIR_MEM_PER_TEST_GB, default 4, and the CPU bound below), and the shards of
 # internal/backend/codegen/golang/print count toward that number. That package's tests are a step of their own

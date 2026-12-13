@@ -30,7 +30,7 @@ passed over without being removed, so that it does not hold every waiter behind 
 
 Every job of `testslot.sh` and `benchlock.sh` (and so of `run-gate.sh` and `alpha-check.sh`),
 and every `hack/gate.sh` run, stays within one machine-wide memory budget,
-`SXIR_MEM_BUDGET_GB` (GiB, default 32). macOS gives an unprivileged user no kernel-enforced
+`SXIR_MEM_BUDGET_GB` (GiB, default 44). macOS gives an unprivileged user no kernel-enforced
 memory limit: `setrlimit` refuses `RLIMIT_AS`, `RLIMIT_DATA` and `RLIMIT_RSS`,
 `memorystatus_control` needs root, and launchd ignores the jetsam limits of a user agent. So the
 scripts enforce the budget themselves with `hack/memguard.sh`, `hack/memguard-lib.sh` and the
@@ -90,7 +90,7 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   A job waits, holding nothing, until both fit. The memory reservation is the peak that the command
   reached before (its history under `reserve/history/`, keyed by `mg_key` in `hack/memguard-lib.sh`: the
   command as typed, with the worktree paths written as `WT` and the output options' values dropped), plus
-  a quarter and 256 MiB, at most the budget. A heavy command without history reserves the typical peak
+  21/16 of it (a quarter, and 5% more) and 256 MiB, at most the budget. A heavy command without history reserves the typical peak
   of its kind with the same margin, at least `SXIR_MEM_DEFAULT_FLOOR_GB` (default 4): the
   `SXIR_MEM_DEFAULT_PCT` percentile (default 90) of the peaks of the heavy commands in the history (the
   history records each command's class; light and timed runs do not count), of the gates or of the other
@@ -110,7 +110,7 @@ includes compressed memory: plain RSS misses it, and it was what grew.
 - The cap and the rerun. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
   that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
   into the history, and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
-  rerun reserves its peak as a known command does (peak × 5/4 + 256 MiB, from the larger of the history's
+  rerun reserves its peak as a known command does (peak × 21/16 + 256 MiB, from the larger of the history's
   peak and the bytes it passed, in place of a declared reservation), so it reserves more than it passed.
   While that is less than the whole budget, the rerun is shared and runs beside the other jobs; a shared
   rerun that is stopped again reruns the same way, each time with more. When it reaches the whole budget,
