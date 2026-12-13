@@ -40,8 +40,12 @@ rule nested = "(" nested ")" / "a"`)
 				n, err := d.ParseWith(limits(mem))
 				return resultJSON(n, err), err
 			}
-			// The same Document and edit without the aborted parse, so that what the edit keeps
-			// counts on both sides.
+			// The same Document and edit without the aborted parse, so that what the edit adds
+			// counts on both sides. A fresh Document of the fixed text counts 1664 B less, on both
+			// backends: 24 B of edit history (the record of the one edit) and 1640 B of edit records
+			// of memo entries (memoExt, 24 B each). An entry stored after an edit records the edit
+			// count (setSeen), so the parse takes between 32 and 63 of them, in the first six chunks
+			// of the records: 24+48+96+192+384+896 = 1640 B. A Document without edits takes none.
 			parseFresh := func(mem uint64) (string, error) {
 				d, err := prog.NewDocumentWith("main", deep, limits(0))
 				if err != nil {

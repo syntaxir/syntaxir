@@ -34,9 +34,9 @@ func iterateBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*va
 // ivmMachine is the state of the iterative-model VM: the VM state it runs Flow bodies with, by
 // reference, the stack and the pool of its frames and the result of the last longest match. It
 // lives as long as its Machine, which a Document keeps from parse to parse; reset drops what one
-// parse left in it. It is the driver state of the VM (Machine.driver), which points back here. Every run of
-// the iterative loop on a machine shares it, whichever driver starts the run, so that the VM has one
-// stack of frames, one register file and one count of their memory (record 093).
+// parse left in it. It is the driver state of the VM (Machine.driver), which points back here.
+// Every run of the iterative loop on a machine shares it, whichever driver starts the run, so that
+// the VM has one stack of frames, one register file and one count of their memory (record 093).
 type ivmMachine struct {
 	*Machine
 	// stack is the VM stack. A run of the iterative loop (iterate) starts at its top and ends when
