@@ -97,8 +97,16 @@ string, a tuple or a list, so a cast to a type such as `node[int]` or
 
 Diagnostics and `RuleType` show the captures of a node beside its value, as in
 `node[(node[string], item), {"items": 1}]`, which locates the capture `items`
-at element 1 of the tuple. A node type written in a grammar has no captures; a
-node with captures is assignable to it when their values are.
+at element 1 of the tuple. The text locates each capture and does not show its
+type, which the checker records as well. A node type written in a grammar has no
+captures; a node with captures is assignable to it when their values are. A node
+type with captures, which only inference gives, such as the accumulator of
+`foldl` or a join of the types of captures, takes a node whose captures it locates
+alike: each capture is located at the same places, its type is assignable to the
+recorded type, and it is always made where the recorded one is. Two node types
+that differ only in the types of their captures join to one, which records for
+each capture the join of the two types, and may not be made where one of them may
+not be.
 
 `node` takes exactly one type argument: a bare `node` is an error ("node takes
 a type argument"), and `node[A, B]` is the error

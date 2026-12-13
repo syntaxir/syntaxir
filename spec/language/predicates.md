@@ -45,6 +45,23 @@ grammar-expression scope. Inside a repetition element, only captures from that
 iteration are visible; define a variable before the repetition to compare
 against a value from outside it.
 
+A Predicate Action runs where it stands, before the captures after it are made
+and after a failed alternative, an optional expression that did not match or a
+recovered expression has undone its own. So a capture that a Predicate Action
+reads is `nil` there unless one of its captures is made on every path to the
+predicate: earlier in the sequence, in every alternative of an earlier choice,
+or in a positive lookahead that matched. The type of such a capture in a
+predicate is the type it has in the scope ([Types of
+Captures](type-checking.md#types-of-captures)), taken without `nil` from its
+captures when it is made on every path to the predicate, and optional
+otherwise:
+
+```sxir
+rule a = (x:"a")? &{$x.Start >= 0} x:"b"  // error: $x is *node[string] in the predicate
+rule b = (x:"a")? &{$x == nil} x:"b"      // $x is nil on the input b
+rule c = "z" / y:"a" {$y.Start == 0} "c"  // $y is node[string] in its own alternative
+```
+
 ## Variables
 
 | Syntax | Meaning |

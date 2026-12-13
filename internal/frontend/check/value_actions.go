@@ -467,13 +467,29 @@ func (v *ValueInference) assignable(s, d Ty) bool {
 		if anyNode(d) {
 			return true
 		}
-		// A node type written in the grammar has no captures and takes nodes with any.
-		return (len(d.Caps) == 0 || types.SameCaps(sn.Caps, d.Caps)) && v.assignable(v.nodeValue(sn), v.nodeValue(d))
+		// A node type written in the grammar has no captures and takes nodes with any. An inferred
+		// one takes the nodes that locate the same captures, each of a type assignable to its own.
+		return (len(d.Caps) == 0 || v.capsAssignable(sn.Caps, d.Caps)) && v.assignable(v.nodeValue(sn), v.nodeValue(d))
 	}
 	if d == TyErr && s == TyMissing {
 		return true // a missing token is an error value
 	}
 	return s == d
+}
+
+// capsAssignable reports whether a node with the captures s is a node with the captures d: they
+// locate the same captures, and each capture of s has a type assignable to that of d, both as it
+// may be read and as it is when it is made, and is always made where d says so.
+func (v *ValueInference) capsAssignable(s, d []CapIndex) bool {
+	if !types.SameCaps(s, d) {
+		return false
+	}
+	for i := range s {
+		if s[i].Maybe && !d[i].Maybe || !v.assignable(s[i].T, d[i].T) || !v.assignable(setType(s[i]), setType(d[i])) {
+			return false
+		}
+	}
+	return true
 }
 
 // anyNode reports whether t is node[_], the type of every node.
@@ -693,7 +709,9 @@ func (v *ValueInference) actionExprType(t ast.ActionExpr, env *valueEnv) Ty {
 		elem := v.resolve(t.Elem)
 		for _, item := range t.Items {
 			it := v.actionExpr(item, env)
-			if elem != TyAny && v.unknown(it) || !v.assignable(it, elem) {
+			// An element that is not known is an error even in []_{...}; a part that is not
+			// known, also inside a node, needs a cast where elem is more specific than _ there.
+			if elem != TyAny && (v.unknown(it) || v.needsCast(it, elem)) || !v.assignable(it, elem) {
 				v.errorf(ActionExprPos(item, t.Diagnostic()), "cannot use %s as %s in list constructor%s", v.display(it), elem, v.castHint(it, elem))
 			}
 		}
@@ -819,23 +837,27 @@ func (v *ValueInference) kindsOf(t Ty, k *valueKinds, depth int) {
 	}
 }
 
-// checkComparison reports the operands of == or != that can never be compared: == and != compare
-// ints, strings and bools of one type, and any value with nil. An operand whose type is not
-// known statically, or that may be nil, is checked at run time.
+// checkComparison reports the operands of == or != that may not be comparable: == and != compare
+// ints, strings and bools of one type, and any value with nil, so every value other than nil that
+// one operand may have must be of the one scalar type of every such value of the other. Only an
+// operand of the type that is not known or of _, or nested too deep to follow, is checked at run
+// time.
 func (v *ValueInference) checkComparison(t *ast.Binary, l, r Ty) {
 	lk, rk := valueKinds{scalars: map[BasicTy]bool{}}, valueKinds{scalars: map[BasicTy]bool{}}
 	v.kindsOf(l, &lk, 0)
 	v.kindsOf(r, &rk, 0)
-	if lk.unknown || rk.unknown || lk.nilOK || rk.nilOK {
+	if lk.unknown || rk.unknown {
 		return
 	}
-	for s := range lk.scalars {
-		if rk.scalars[s] {
-			return
-		}
-	}
 	if len(lk.scalars) == 0 && !lk.structured || len(rk.scalars) == 0 && !rk.structured {
-		return // a side without values
+		return // a side that is only nil, or without values
+	}
+	if !lk.structured && !rk.structured && len(lk.scalars) == 1 && len(rk.scalars) == 1 {
+		for s := range lk.scalars {
+			if rk.scalars[s] {
+				return
+			}
+		}
 	}
 	hint := ""
 	if lk.structured || rk.structured {
@@ -1284,7 +1306,7 @@ func (v *ValueInference) call(t *ast.Call, env *valueEnv) Ty {
 			// The accumulator is stable when the body fits it, or when widening it adds nothing
 			// (a rule type that assignable compares by name does not always fit its own value).
 			widened := Vjoin(acc, body)
-			if fits || widened.String() == acc.String() {
+			if fits || types.Identical(widened, acc) {
 				converged = true
 				break
 			}
@@ -1297,7 +1319,7 @@ func (v *ValueInference) call(t *ast.Call, env *valueEnv) Ty {
 			}
 		}
 		body := v.actionExpr(l.Body, env.with(l.Params, []Ty{acc, elem}))
-		if !converged && !v.assignable(body, acc) && Vjoin(acc, body).String() != acc.String() {
+		if !converged && !v.assignable(body, acc) && !types.Identical(Vjoin(acc, body), acc) {
 			v.errorf(t.Diagnostic(), "%s: the accumulator type does not converge (the callback produces %s, which is not assignable to %s); cast the result of the callback", t.Func, body, acc)
 		}
 		return acc
@@ -1334,4 +1356,20 @@ func (v *ValueInference) call(t *ast.Call, env *valueEnv) Ty {
 		return ListTy{Elem: Vjoin(ts...)}
 	}
 	return TyAny
+}
+
+// madeBefore returns e for a predicate that runs where the captures named in made are certainly
+// made and no other: a name in made holds the value of one of its captures, and any other may be
+// nil.
+func (e *valueEnv) madeBefore(made map[string]bool) *valueEnv {
+	n := *e
+	n.caps = slices.Clone(e.caps)
+	for i, c := range n.caps {
+		if made[c.Name] {
+			n.caps[i].T, n.caps[i].Maybe, n.caps[i].Set = setType(c), false, nil
+		} else {
+			n.caps[i] = maybeCap(c)
+		}
+	}
+	return &n
 }

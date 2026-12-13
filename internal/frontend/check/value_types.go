@@ -409,8 +409,17 @@ func (v *ValueInference) ruleDef(rd *ast.RuleDef) Ty {
 
 // predicates types the action expressions of the predicates in e, which see the captures of env. A repetition
 // element with a scope of its own, and the body of an inline action, see their own captures before
-// those of the enclosing scope.
+// those of the enclosing scope. A predicate runs before the captures that follow it are made, and
+// after a failed alternative, optional expression or recovered expression has undone its captures:
+// a capture of its scope that is not made on every path to it may be nil there (predicatesAfter).
 func (v *ValueInference) predicates(e ast.Expr, env *valueEnv) {
+	v.predicatesAfter(e, env, nil)
+}
+
+// predicatesAfter is predicates for an expression e that runs after the captures named in made
+// have been made on every path to it. It returns the names that are made on every path through e
+// that matches.
+func (v *ValueInference) predicatesAfter(e ast.Expr, env *valueEnv, made map[string]bool) map[string]bool {
 	v.control.Poll()
 	inner := func(body ast.Expr) *valueEnv {
 		caps := tupleNode(v.elems(body)).Caps
@@ -419,6 +428,7 @@ func (v *ValueInference) predicates(e ast.Expr, env *valueEnv) {
 	}
 	switch e := e.(type) {
 	case *ast.Predicate:
+		env := env.madeBefore(made)
 		if a, ok := e.Action.(*ast.Bind); ok {
 			t := v.actionExpr(a.Value, env)
 			if d := v.Checker.Vars.Lookup(a.Name); d != nil {
@@ -433,50 +443,85 @@ func (v *ValueInference) predicates(e ast.Expr, env *valueEnv) {
 			v.actionExpr(e.Action, env)
 		}
 	case *ast.Repeat:
+		// The captures of an element with a scope of its own belong to its iteration.
 		if ElementScopedControlled(e.Expr, v.control) {
-			v.predicates(e.Expr, inner(e.Expr))
+			v.predicatesAfter(e.Expr, inner(e.Expr), nil)
 		} else {
-			v.predicates(e.Expr, env)
+			v.predicatesAfter(e.Expr, env, made)
 		}
 	case *ast.InlineAction:
-		v.predicates(e.Expr, inner(e.Expr))
+		v.predicatesAfter(e.Expr, inner(e.Expr), nil)
 	case *ast.Seq:
 		for _, it := range e.Items {
-			v.predicates(it, env)
+			made = v.predicatesAfter(it, env, made)
 		}
 	case *ast.Choice:
-		for _, alt := range e.Alts {
-			v.predicates(alt, env)
+		var out map[string]bool
+		for i, alt := range e.Alts {
+			m := v.predicatesAfter(alt, env, made)
+			if i == 0 {
+				out = m
+				continue
+			}
+			out = intersectMade(out, m)
 		}
+		return out
 	case *ast.Recovery:
-		v.predicates(e.Expr, env)
-		v.predicates(e.Skip, env)
+		v.predicatesAfter(e.Expr, env, made)
+		v.predicatesAfter(e.Skip, env, made)
 	case *ast.Group:
-		v.predicates(e.Expr, env)
+		return v.predicatesAfter(e.Expr, env, made)
 	case *ast.Optional:
-		v.predicates(e.Expr, env)
+		v.predicatesAfter(e.Expr, env, made)
 	case *ast.And:
-		v.predicates(e.Expr, env)
+		return v.predicatesAfter(e.Expr, env, made) // the captures of a positive lookahead are kept
 	case *ast.Not:
-		v.predicates(e.Expr, env)
+		v.predicatesAfter(e.Expr, env, made)
 	case *ast.Atomic:
-		v.predicates(e.Expr, env)
+		return v.predicatesAfter(e.Expr, env, made)
 	case *ast.Stream:
-		v.predicates(e.Expr, env)
+		return v.predicatesAfter(e.Expr, env, made)
 	case *ast.Discard:
-		v.predicates(e.Expr, env)
+		return v.predicatesAfter(e.Expr, env, made)
 	case *ast.Capture:
-		v.predicates(e.Expr, env)
+		made = v.predicatesAfter(e.Expr, env, made)
+		if !made[e.Name] {
+			made = maps.Clone(made)
+			if made == nil {
+				made = map[string]bool{}
+			}
+			made[e.Name] = true
+		}
 	case *ast.Attributed:
-		v.predicates(e.Expr, env)
+		out := v.predicatesAfter(e.Expr, env, made)
+		recovers := false
 		// An expression argument, such as the skip expression of #recover, is a scope of its own.
 		for _, a := range e.Attrs {
 			v.control.Poll()
+			recovers = recovers || a.Name == "recover"
 			for _, arg := range expressionArgs(v.control, a) {
 				v.predicates(arg, &valueEnv{caps: tupleNode(v.elems(arg)).Caps})
 			}
 		}
+		if !recovers {
+			return out // a recovered expression has not made its captures
+		}
 	}
+	return made
+}
+
+// intersectMade returns the names in both a and b.
+func intersectMade(a, b map[string]bool) map[string]bool {
+	var out map[string]bool
+	for name := range a {
+		if b[name] {
+			if out == nil {
+				out = map[string]bool{}
+			}
+			out[name] = true
+		}
+	}
+	return out
 }
 
 // ScopeValue is the value of e as the body of a scope: a rule body, an operand or a repetition
@@ -1058,6 +1103,9 @@ func (v *ValueInference) operatorsLines(rd *ast.RuleDef, pr *ast.OperatorsRule, 
 			tuples[len(ts)] = true
 			operators[len(ts)] = true
 			ts = append(ts, tupleNode(elems))
+			if checked {
+				v.checkResult(o, rd, ts[len(ts)-1])
+			}
 		}
 	}
 	return ts, tuples, operators

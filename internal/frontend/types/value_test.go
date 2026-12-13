@@ -9,11 +9,12 @@ import (
 )
 
 // vjoinReference is Vjoin as it was written when duplicates were found by printing every type with
-// fmt: the specification that the faster Vjoin must keep. The empty list type []_|_ below another
+// fmt: the specification that the faster Vjoin must keep. A duplicate gives the capture types of its
+// node types to the type it duplicates (mergeCapTypes). The empty list type []_|_ below another
 // type is removed after the duplicates, by the same rule as in Vjoin.
 func vjoinReference(ts ...Ty) Ty {
 	var alts []Ty
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	optional := false
 	var add func(t Ty)
 	add = func(t Ty) {
@@ -33,11 +34,15 @@ func vjoinReference(ts ...Ty) Ty {
 				return
 			}
 		}
-		key := fmt.Sprintf("%T %s", t, t)
-		if t == nil || t == TyBottom || seen[key] {
+		if t == nil || t == TyBottom {
 			return
 		}
-		seen[key] = true
+		key := fmt.Sprintf("%T %s", t, t)
+		if i, ok := seen[key]; ok {
+			alts[i] = mergeCapTypes(alts[i], t)
+			return
+		}
+		seen[key] = len(alts)
 		alts = append(alts, t)
 	}
 	for _, t := range ts {
@@ -185,15 +190,62 @@ func join(f func(...Ty) Ty, ts []Ty) (out Ty, panicked bool) {
 	return f(ts...), false
 }
 
-// TestVjoinDuplicates pins what counts as a duplicate: the same Go type with the same text.
+// TestVjoinDuplicates pins what counts as a duplicate: the same Go type with the same text. The text
+// of a node type locates its captures without their types, so the first takes the capture types of
+// the others: a join keeps every value of its arguments.
 func TestVjoinDuplicates(t *testing.T) {
-	a := NodeTy{Value: TyString, Caps: []CapIndex{{Name: "x", Paths: [][]int{{0}}}}}
-	b := NodeTy{Value: TyString, Caps: []CapIndex{{Name: "x", Paths: [][]int{{0}}, Maybe: true}}} // the same text
-	if got := Vjoin(a, b); !reflect.DeepEqual(got, a) {
-		t.Errorf("types that print alike are not joined to the first: %#v", got)
+	a := NodeTy{Value: TyString, Caps: []CapIndex{{Name: "x", Paths: [][]int{{0}}, T: TyStringNode}}}
+	b := NodeTy{Value: TyString, Caps: []CapIndex{{Name: "x", Paths: [][]int{{0}}, T: OptTy{TyInt}, Maybe: true, Set: TyInt}}} // the same text
+	want := NodeTy{Value: TyString, Caps: []CapIndex{{Name: "x", Paths: [][]int{{0}}, T: OptTy{JoinTy{[]Ty{TyStringNode, TyInt}}}, Maybe: true, Set: JoinTy{[]Ty{TyStringNode, TyInt}}}}}
+	for _, ts := range [][]Ty{{a, b}, {a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b}} {
+		if got := Vjoin(ts...); !reflect.DeepEqual(got, want) {
+			t.Errorf("Vjoin of %d node types that print alike = %#v, want %#v", len(ts), got, want)
+		}
+	}
+	// A node type that holds []_|_ below another gives it its capture types as well.
+	e := NodeTy{Value: ListTy{TyBottom}, Caps: []CapIndex{{Name: "x", Side: true, T: TyInt}}}
+	l := NodeTy{Value: ListTy{TyStringNode}, Caps: []CapIndex{{Name: "x", Side: true, T: TyString}}}
+	if got, want := Vjoin(e, l), (NodeTy{Value: ListTy{TyStringNode}, Caps: []CapIndex{{Name: "x", Side: true, T: JoinTy{[]Ty{TyString, TyInt}}}}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("Vjoin(%v, %v) = %#v, want %#v", e, l, got, want)
+	}
+	if !Identical(a, a) || Identical(a, b) || !Identical(Vjoin(a, b), want) {
+		t.Errorf("Identical does not tell node types apart by their capture types")
 	}
 	if got := Vjoin(RuleTy{"P"}, NamedTy{"P", 's'}); !reflect.DeepEqual(got, JoinTy{[]Ty{RuleTy{"P"}, NamedTy{"P", 's'}}}) {
 		t.Errorf("a rule and a type of one name are joined as one: %#v", got)
+	}
+}
+
+// foldTypes returns the type of the values of an Operators Rule whose operand is node[string] and
+// whose two infix lines without actions make tuple nodes, after the given number of rounds from the
+// operand alone: each round joins the operand with a node of each line whose parts and lhs and rhs
+// captures have the type of the previous round.
+func foldTypes(rounds int) Ty {
+	var self Ty = TyStringNode
+	for range rounds {
+		line := func() Ty {
+			return NodeTy{Value: TupleTy{[]Ty{self, TyStringNode, self}}, Caps: []CapIndex{
+				{Name: "lhs", Paths: [][]int{{0}}, T: self},
+				{Name: "op", Paths: [][]int{{1}}, T: TyStringNode},
+				{Name: "rhs", Paths: [][]int{{2}}, T: self},
+			}}
+		}
+		self = Vjoin(TyStringNode, line(), line())
+	}
+	return self
+}
+
+// TestVjoinNestedCaptures checks that Vjoin merges the capture types of nested node types whose
+// parts and captures share their types without walking a shared type once per path to it: two more
+// rounds of an Operators Rule fold allocate about four times as much, as printing the types does, not
+// the sixteen times as much of a walk of every path.
+func TestVjoinNestedCaptures(t *testing.T) {
+	allocs := func(rounds int) float64 {
+		return testing.AllocsPerRun(1, func() { foldTypes(rounds) })
+	}
+	small, large := allocs(6), allocs(8)
+	if large > 8*small {
+		t.Errorf("Vjoin over 8 rounds of a fold allocates %v times, over 6 rounds %v times", large, small)
 	}
 }
 

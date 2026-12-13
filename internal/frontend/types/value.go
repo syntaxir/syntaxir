@@ -241,22 +241,31 @@ func Vjoin(ts ...Ty) Ty {
 
 // dropEmptyBelow returns ts without the types that hold the empty list type []_|_ and are below
 // another type of ts, such as node[[]_|_] beside node[[]node[string]]: []_|_ is the least list
-// type, whose only value is the empty list.
+// type, whose only value is the empty list. The type above a dropped one takes the types of its
+// captures as well (mergeCapTypes).
 func dropEmptyBelow(ts []Ty) []Ty {
 	if !slices.ContainsFunc(ts, holdsEmptyList) {
 		return ts
 	}
-	var out []Ty
+	ts = slices.Clone(ts)
+	drop := make([]bool, len(ts))
 next:
 	for i, t := range ts {
 		if holdsEmptyList(t) {
 			for j, u := range ts {
-				if j != i && belowByEmpty(t, u) {
+				if j != i && !drop[j] && belowByEmpty(t, u) {
+					ts[j] = mergeCapTypes(u, t)
+					drop[i] = true
 					continue next
 				}
 			}
 		}
-		out = append(out, t)
+	}
+	var out []Ty
+	for i, t := range ts {
+		if !drop[i] {
+			out = append(out, t)
+		}
 	}
 	return out
 }
@@ -278,7 +287,9 @@ func holdsEmptyList(t Ty) bool {
 }
 
 // belowByEmpty reports whether t is u with []_|_ in place of some of its list types, so that the
-// values of t are values of u. It compares the other parts by their text.
+// values of t are values of u once u takes the types of the captures of t (mergeCapTypes). It
+// compares the other parts by their text, which locates the captures of a node type without
+// their types.
 func belowByEmpty(t, u Ty) bool {
 	switch t := t.(type) {
 	case ListTy:
@@ -313,7 +324,9 @@ type tyKey struct {
 	text string
 }
 
-// dedupTys returns ts without the types that an earlier type equals in its tyKey.
+// dedupTys returns ts without the types that an earlier type equals in its tyKey. The text of a
+// node type locates its captures but does not show their types, so the earlier type takes the
+// capture types of the later one (mergeCapTypes).
 func dedupTys(ts []Ty) []Ty {
 	if len(ts) > 32 {
 		return dedupTysMap(ts)
@@ -346,6 +359,7 @@ func dedupTys(ts []Ty) []Ty {
 				s, have = string(buf), true
 			}
 			if text(i, o) == s {
+				out[i] = mergeCapTypes(o, t)
 				dup = true
 				break
 			}
@@ -364,19 +378,96 @@ func dedupTys(ts []Ty) []Ty {
 
 // dedupTysMap is dedupTys for many types.
 func dedupTysMap(ts []Ty) []Ty {
-	seen := make(map[tyKey]struct{}, len(ts))
+	seen := make(map[tyKey]int, len(ts))
 	var out []Ty
 	var buf []byte
 	for _, t := range ts {
 		buf = AppendText(buf[:0], t)
 		k := tyKey{reflect.TypeOf(t), string(buf)}
-		if _, ok := seen[k]; ok {
+		if i, ok := seen[k]; ok {
+			out[i] = mergeCapTypes(out[i], t)
 			continue
 		}
-		seen[k] = struct{}{}
+		seen[k] = len(out)
 		out = append(out, t)
 	}
 	return out
+}
+
+// mergeCapTypes returns u where each node type whose captures t locates at the same places
+// (SameCaps) has the join of their capture types, so that a value of u or of t is a value of the
+// result. t has the shape of u, as when the two print the same text, except that t may have
+// []_|_ where u has a list type of other elements (belowByEmpty). A capture that one of them may
+// not make may not be made in the result.
+func mergeCapTypes(u, t Ty) Ty {
+	switch x := u.(type) {
+	case NodeTy:
+		y, ok := t.(NodeTy)
+		if !ok || x.Name != "" || y.Name != "" {
+			return u
+		}
+		x.Value = mergeCapTypes(x.Value, y.Value)
+		if len(x.Caps) > 0 && SameCaps(x.Caps, y.Caps) {
+			caps := slices.Clone(x.Caps)
+			for i := range caps {
+				caps[i] = mergeCap(caps[i], y.Caps[i])
+			}
+			x.Caps = caps
+		}
+		return x
+	case TupleTy:
+		y, ok := t.(TupleTy)
+		if !ok || len(x.Elems) != len(y.Elems) {
+			return u
+		}
+		elems := make([]Ty, len(x.Elems))
+		for i := range elems {
+			elems[i] = mergeCapTypes(x.Elems[i], y.Elems[i])
+		}
+		return TupleTy{elems}
+	case ListTy:
+		if y, ok := t.(ListTy); ok {
+			return ListTy{mergeCapTypes(x.Elem, y.Elem)}
+		}
+	case OptTy:
+		if y, ok := t.(OptTy); ok {
+			return OptTy{mergeCapTypes(x.Elem, y.Elem)}
+		}
+	case JoinTy:
+		y, ok := t.(JoinTy)
+		if !ok || len(x.Alts) != len(y.Alts) {
+			return u
+		}
+		alts := make([]Ty, len(x.Alts))
+		for i := range alts {
+			alts[i] = mergeCapTypes(x.Alts[i], y.Alts[i])
+		}
+		return JoinTy{alts}
+	}
+	return u
+}
+
+// mergeCap returns the capture a, which locates the same capture as b, with the join of their
+// types, as check.MergeCap joins them. Captures of equal types merge to themselves without a join:
+// the captures of the nested node types of an Operators Rule have the types of the node's parts, so
+// joining them would walk each part again for every capture that holds it, and the merge would cost
+// exponentially more than printing the types.
+func mergeCap(a, b CapIndex) CapIndex {
+	set := func(c CapIndex) Ty {
+		if c.Maybe {
+			return c.Set
+		}
+		return c.T
+	}
+	if a.Maybe == b.Maybe && reflect.DeepEqual(a.T, b.T) && reflect.DeepEqual(a.Set, b.Set) {
+		return a
+	}
+	r := a
+	r.T = Vjoin(a.T, b.T)
+	if a.Maybe || b.Maybe {
+		r.Maybe, r.Set = true, Vjoin(set(a), set(b))
+	}
+	return r
 }
 
 // AppendText appends t.String() to dst. It prints the composite types without building the text
@@ -424,6 +515,66 @@ func AppendText(dst []byte, t Ty) []byte {
 		return appendTyTerm(append(dst, '*'), u.Elem)
 	case ListTy:
 		return appendTyTerm(append(dst, "[]"...), u.Elem)
+	}
+	return append(dst, t.String()...)
+}
+
+// Identical reports whether a and b are the same type: they print the same text and their node
+// types have captures of the same types, which the text does not show.
+func Identical(a, b Ty) bool {
+	return reflect.TypeOf(a) == reflect.TypeOf(b) && string(appendKey(nil, a)) == string(appendKey(nil, b))
+}
+
+// appendKey appends the text of t to dst, with the types of the captures of each node type after
+// the node type.
+func appendKey(dst []byte, t Ty) []byte {
+	switch u := t.(type) {
+	case TupleTy:
+		dst = append(dst, '(')
+		for i, e := range u.Elems {
+			if i > 0 {
+				dst = append(dst, ", "...)
+			}
+			dst = appendKey(dst, e)
+		}
+		return append(dst, ')')
+	case NodeTy:
+		if u.Name != "" {
+			return append(dst, u.Name...)
+		}
+		dst = append(dst, "node["...)
+		dst = appendKey(dst, u.Value)
+		dst = append(dst, ", "...)
+		dst = append(dst, u.CapsText()...)
+		for _, c := range u.Caps {
+			dst = append(dst, " "...)
+			dst = strconv.AppendQuote(dst, c.Name)
+			dst = append(dst, ": "...)
+			dst = appendKey(dst, c.T)
+			if c.Maybe {
+				dst = append(dst, " set "...)
+				dst = appendKey(dst, c.Set)
+			}
+		}
+		return append(dst, ']')
+	case JoinTy:
+		dst = append(dst, '{')
+		for i, a := range u.Alts {
+			if i > 0 {
+				dst = append(dst, " | "...)
+			}
+			dst = appendKey(dst, a)
+		}
+		return append(dst, '}')
+	case OptTy:
+		return appendKey(append(dst, '*'), u.Elem)
+	case ListTy:
+		return appendKey(append(dst, "[]"...), u.Elem)
+	case RuleTy:
+		return append(append(dst, "rule "...), u.Name...)
+	}
+	if t == nil {
+		return append(dst, "<nil>"...)
 	}
 	return append(dst, t.String()...)
 }

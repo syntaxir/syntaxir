@@ -33,7 +33,10 @@ has the join of the types of its captures, since the last capture that matches
 gives its value; when at least one of those captures is always made, the join is
 taken without nil, and otherwise each capture that may not be made contributes nil,
 so the type is optional, `*T`. When `T` is the [type that is not
-known](#types-that-are-not-known), `*T` is that type itself.
+known](#types-that-are-not-known), `*T` is that type itself. A Predicate Action
+runs before the captures after it are made, so there a capture is optional
+unless one of its captures is made on every path to the predicate (see
+[Predicate Actions](predicates.md#predicate-actions)).
 
 ```sxir
 rule r = x:"a"? y:("b" / z:"c") // $x: *node[string], $y: node[string], $z: *node[string]
@@ -115,11 +118,12 @@ list is its `Value`; `[]_` and `[]any` take every list value; and an error
 value from recovery fits only a Type that admits `error`. A cast in a predicate that fails
 makes the predicate fail.
 
-The argument of `len` and `text` MUST be a string, a node or a recovered value (possibly `nil`);
+The argument of `text` MUST be a string, a node or a recovered value (possibly `nil`), and that of
+`len` one of those, a list or a tuple;
 the list arguments of `foldl`, `foldr`, `map`, `filter` and `concat` MUST be lists, and
 an error value (from [error recovery](pragmas.md#recover)) counts as an empty list.
 A function (`(acc, item) => ...`) can appear only as an argument of `foldl`,
-`foldr` or `map`, and it has the number of parameters those functions require.
+`foldr`, `map` or `filter`, and it has the number of parameters those functions require.
 
 ## Type Inference
 

@@ -381,10 +381,14 @@ Expression `name [a-z]` with a space is a name and a character class, and
 `nil`: `nil == nil` is true, and a node, struct, list or tuple is not equal to `nil`. Every other
 comparison is an error: a node, a list node, a struct, a tuple or a list compared with anything
 but `nil`, and two values of different types, such as a node and a string or an `int` and a
-`string`. A comparison that the static types show to be one is a compile-time error; a value whose
-type is not known statically, or that may be `nil`, is checked when the comparison runs, where it is
-a runtime action error, which follows the surrounding action as described in
-[Types and Errors](#types-and-errors). Nodes are not compared because
+`string`. A comparison is a compile-time error unless the static types show that it is none: every
+value other than `nil` that one operand may have is of the one type `int`, `string` or `bool` of
+every such value of the other, or one operand is only `nil`. So `$x == 1` is accepted for `$x` of
+type `*int` and rejected for `$x` of type `int | string` or `int | node[string]`. Only an operand of
+the type that is not known statically, of type `_`, or of a type nested deeper than the checker
+follows ([Types That Are Not Known](type-checking.md#types-that-are-not-known)) is checked when the
+comparison runs, where an error is a runtime action error, which follows the surrounding action as
+described in [Types and Errors](#types-and-errors). Nodes are not compared because
 neither their identity nor a range with a type says that two values are equal: whether two calls of
 a rule return one node depends on [memoization](../runtime/parsing.md#memoization), and results
 of one range can differ in their fields. Compare what a node matched with `text(x)`, its position
@@ -425,10 +429,10 @@ cast it first, as in `$n.([]_)`.
 
 #### `len`
 
-`len(x)` accepts a string, node, recovered value or `nil` and returns `int`. For a string, it
-returns the length in the selected position unit. For a string node, it
-returns the length of matched text in that unit. For a tuple or list node or a
-list value, it returns the number of elements. For `nil`, it returns `0`, and so it does for a recovered
+`len(x)` accepts a string, node, recovered value, list value, tuple value or `nil` and returns
+`int`. For a string, it returns the length in the selected position unit. For a string node, it
+returns the length of matched text in that unit. For a tuple or list node, a list value or a
+tuple value, it returns the number of elements. For `nil`, it returns `0`, and so it does for a recovered
 value, which has no value.
 
 The length of a node takes constant time: the matched text of a string node is

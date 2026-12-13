@@ -136,6 +136,7 @@ func ValueTypeCorpus(t *testing.T) []Case {
 	cases := GeneratedTypesCases(t)
 	cases = append(cases, TypedInsertionCorpus()...)
 	cases = append(cases, RecoveredCaptureCase)
+	cases = append(cases, TypeSoundnessCases()...)
 	cases = append(cases, TypedRecoveryCases...)
 	cases = append(cases, TypedOperatorsRuleBodyCases...)
 	cases = append(cases, NodeTypeCases()...)
@@ -152,8 +153,8 @@ func ValueTypeCorpus(t *testing.T) []Case {
 
 // ValueTypeCases returns the cases of ValueTypeCorpus that a check of the values of rules runs: in
 // the default tier those that witness the rows of the Go table of typed values (TypedRows.Cover),
-// which convert a value of every shape of type, and the recovered capture; in the long tier all of
-// them.
+// which convert a value of every shape of type, the recovered capture and TypeSoundnessCases; in
+// the long tier all of them.
 func ValueTypeCases(t *testing.T) []Case {
 	t.Helper()
 	corpus := ValueTypeCorpus(t)
@@ -161,8 +162,10 @@ func ValueTypeCases(t *testing.T) []Case {
 		return corpus
 	}
 	cases := GoTypedRows.Cover(t, corpus)
-	if !slices.ContainsFunc(cases, func(c Case) bool { return c.Name == RecoveredCaptureCase.Name }) {
-		cases = append(cases, RecoveredCaptureCase)
+	for _, c := range append([]Case{RecoveredCaptureCase}, TypeSoundnessCases()...) {
+		if !slices.ContainsFunc(cases, func(d Case) bool { return d.Name == c.Name }) {
+			cases = append(cases, c)
+		}
 	}
 	return cases
 }
