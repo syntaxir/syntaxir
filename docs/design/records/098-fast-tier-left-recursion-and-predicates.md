@@ -1,0 +1,532 @@
+# 098. Fast Tier: Left Recursion, Predicates and Variables
+
+- **Status**: Proposed
+- **Author**: @ornew
+- **Date**: 2026-12-13
+
+## Summary
+
+[Record 092](092-two-tier-generated-go-parsers.md) prints the fast tier for an entry point only when every rule that
+its start rule reaches is in the stage's subset. The subset leaves out two kinds of construct that whole grammars
+depend on:
+
+- **Left recursion.** A call of a left-recursive rule is outside it. The calculator written with left-recursive rules,
+  whose typed parse has the widest gap to the parser of the Go standard library on the performance board, never gets
+  a fast tier.
+- **Predicates, bindings and variables.** One predicate anywhere in a grammar keeps every entry point exact-only.
+  The XML grammar has three predicates over capture texts and nothing else outside the subset.
+
+This record widens the subset with three constructs. In each, the fast tier counts the same compute units, reaches the
+same outcome and builds the same value as the exact tier:
+
+- **Growth as a loop.** A leader whose cycle has the shape of record 083's direct left calls grows in a loop over
+  locals. The left call reads the current end from a local and counts the unit of a call that a growing seed answers.
+  Every other expression of a step is evaluated as record 092 lowers it, including the base alternatives of the
+  final step, which the memo state can make cost differently from the first step.
+- **Predicates in place.** Captures are pairs of offsets in locals. A predicate made of texts, lengths and comparisons
+  of captures, literals and integer arithmetic that cannot fail is printed in place, with its units computed from the
+  offsets. Other predicates go through the library's evaluator, over the values that the exact tier builds at the same
+  calls.
+- **Variables as scoped locals.** They are passed to the rules that read them, keyed in the memo and restored where a
+  failure is absorbed.
+
+The record also settles three points that record 092 leaves open:
+
+- the grammars with `#stream` keep the fast tier in their batch entry points;
+- a predicate that errs is a failure point and not a bail-out;
+- the parts of this record belong to the fast tier of mechanism G480 and have no control of their own.
+
+## Motivation
+
+### What the subset excludes
+
+Of the corpus grammars and the examples, only the left-recursive calculator has left recursion. Its two leaders
+`expr` and `term` grow over the operators of each precedence level, so every operand of the input passes through a
+growth. The exact tier answers each growth through the general growth protocol:
+- the growth state;
+- the context checks of the direct left call;
+- a memo store per growth;
+- expectations at every failure.
+
+The fast tier would replace all of that with a loop on locals, but the subset rules it out for the whole grammar.
+
+The XML grammar is in the subset except for three predicates:
+- `{text($e) == text($n)}`, the element type match of an end tag;
+- the reserved target of a processing instruction, an `&&` chain of eight `!=` comparisons with literals;
+- `{len($ns) == 0}` in mixed content.
+
+Each predicate reads only the range of a capture, or the number of iterations of a captured repetition, and builds no
+value.
+
+The other grammars of the corpus are blocked by Operators Rules (record 092, stage 5) and, for YAML and the outline
+example, also by variables. Predicates over capture texts appear in most of them, so admitting predicates per
+construct removes one blocker everywhere, though not the last one, except in XML.
+
+### What the specification already fixes
+
+The specification fixes every quantity that the fast tier must reproduce:
+- the compute units of a growth step, of a call that a growing seed answers, of a string comparison, of `len`, and of
+  a memo key with variables ([Compute Units](../../../spec/runtime/parsing.md#compute-units));
+- the stop rule of a growth
+  ([Left Recursion](../../../spec/language/parser-expressions.md#left-recursion));
+- the memo inside and outside the contexts of growths
+  ([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules));
+- the scoping of captures and variables ([Predicates and Variables](../../../spec/language/predicates.md)).
+
+Nothing in this record changes them. Its proof obligation is that each new lowering performs the events of the plain
+evaluation, or adds the units of events that it provably would perform.
+
+### Actions and predicates are charged today
+
+They are. The unit table charges the following, and the Go library charges them through the Exec IR functions that
+every backend prints:
+- each string comparison, by the length in bytes of the shorter operand;
+- `len` of a string value, by its length in bytes;
+- each element of a list and each byte of a string that an action, a predicate or a binding builds;
+- each element that `map`, `filter`, `foldl` and `foldr` visit.
+
+The following count nothing:
+- `text` outside a stream;
+- scalar arithmetic, Boolean and member operations, and literals;
+- `len` of a node, which the library computes from the node's range or element count without charging. The
+  specification does not say this in words; [Open Questions](#open-questions-for-the-owner) asks for the sentence.
+
+A recognition runs only the actions of the rules that a capture read by a predicate reaches, and builds their values
+as a parse does. So the predicates of a recognizer count their comparisons, and the actions those rules run count
+what they build.
+
+## Goals
+
+- **Same contract as record 092.** On every input and option set that selects the fast tier, it either bails out for
+  one of record 092's four reasons or returns the outcome, the value at the stage that builds values, the compute
+  units and the limit decisions of the exact tier.
+- **No new bail-out.** A construct that this record cannot lower makes the entry point exact-only, as record 092
+  states, and the generator names the construct. Nothing in this record is decided at run time by abandoning the
+  parse, so a grammar that it admits never pays a second parse on an accepted input.
+- **No new analysis.** The fast tier consumes record 083's shape of step rules, record 095's start sets and failure
+  summaries, and the Exec IR action lowering. It computes none of them itself.
+- **Per construct, not per entry.** Inside the subset, a predicate outside the in-place fragment costs the evaluator
+  call at that predicate only.
+
+## Non-Goals
+
+- Left recursion through an Operators Rule, through level-restricted calls, or through a cycle with several leaders,
+  and leaders that read variables. They keep the exact tier until a record shows a grammar that needs them.
+- Recovery, missing tokens, streams, Documents and observation, which record 092 leaves to the exact tier.
+- Any change of the specification's units, memo policy or growth rules.
+- The exact tier. Its direct left calls (M180) and literal text predicates (G070) are unchanged.
+
+## Design
+
+### Left recursion
+
+#### Eligible leaders
+
+A leader L is **eligible** when its cycle has the shape of mechanism C of record 083 (M180), with the inline form
+added:
+
+- L is a leader, reads no variables and is not nullable, and its body is a choice.
+- Each alternative of the body is one of these:
+  - a **step alternative**: either a call at level 0 of a step rule Bi, or a sequence whose first item is the left
+    call of L at level 0. A step rule is not memoized in an ordinary parse, is no leader, reads no variables and is
+    called from that alternative only, and its body is such a sequence. Either form may be captured. Its **suffix**
+    S, the rest of the sequence, makes no left call that reaches L.
+  - a **base alternative**: an expression none of whose left calls reaches L.
+- Neither L nor any step rule contains `#recover`, a `#missing` literal, a predicate, a binding or a `#stream`
+  repetition.
+
+The fast tier reads this shape from the Core IR whatever the value of the setting `direct-left-calls`, which keeps
+choosing only the exact tier's direct calls. Record 092 states the same independence for the analysis of record 095.
+The inline form is new: today the build marks only step rules, so the shape is extended where the build computes it,
+for the fast tier. The exact tier may adopt the inline form later, under its own measurement.
+
+A leader that is not eligible makes every entry point that reaches it exact-only.
+
+#### Lowering
+
+The lowered function of L keeps the memo door of the specification at its entry: a leader is memoized in every case,
+with the same key, call counters and store. On a miss, it grows in a loop over locals. The sketch below is for
+`Recognize`; a later stage adds the current value next to `cur`.
+
+```go
+// Growth of the eligible leader L at p, after a memo miss.
+units += 1                              // step 1, checked
+for each step alternative h in order {  // the left call fails in step 1
+	units += callUnit(h) + 1            // the call of Bi, if any, and the left call
+}
+cur, ok := base(p)                      // the base alternatives, as record 092 lowers a choice
+for ok {
+	units += 1                          // the next step, checked at the back-edge
+	end, grew := steps(cur)             // the step alternatives at cur, then the base alternatives at p
+	if !grew || end <= cur {
+		break                           // the stop rule: the current result is the value
+	}
+	cur = end
+}
+store(p, cur, ok)                       // a growth of a leader always stores
+```
+
+- **The left call** is a read of `cur`. It counts what the exact tier's direct answer counts: one unit, checked
+  because L is recursive, and the key of L, which holds no variable and so counts nothing. It moves no memo
+  counter. A leader stores every growth, so its counters decide nothing.
+- **The step alternatives** are evaluated in order at `cur`. Each counts the call of its step rule, if it has one,
+  and the left call, then evaluates its suffix S by record 092's lowering. Where record 095 gives S a start set and
+  a failure summary, the step alternatives form a decision on the character at `cur`, of the one-byte or leaf-prefix
+  class. An alternative that dispatch does not enter adds the call and left-call units and the units of the failure
+  summary of S, with the summary's memo bookkeeping.
+- **The base alternatives** are evaluated at `p` in every step whose step alternatives all fail, through the same
+  lowering, memo doors and site walks. In particular the final step evaluates them; it does not replay the units
+  that the first step counted for them.
+- **The body's order is kept.** A base alternative written before a step alternative is evaluated where the body
+  places it. If it succeeds, the step ends at its end, which is not past `cur`, and the growth stops.
+- **Checks** are those of the specification: at each step of the growth, at the entry of each step rule, which is on
+  a cycle, and at the points that record 092 lists inside the step.
+- **Nesting.** The static peak of the depth bail-out counts the entry of L, the entry of the step rule and the left
+  call. The left call does not nest in the exact tier, so counting it only makes the bail-out earlier, which is
+  conservative.
+- **Failures.** A failure inside a step alternative is absorbed by the next alternative or, after the last, by the
+  growth, which then stops. A failure of every alternative in step 1 is a failure of the call of L, which is fatal
+  or absorbed by the call sites of L as record 092's fixpoint decides. The restores are those of record 092. A step
+  alternative starts at `cur` and a base alternative at `p`.
+
+#### Units, outcome and value: proof sketch
+
+Fix an eligible L, a position p and an input, and compare the fast tier with the plain evaluation that the exact tier
+implements.
+
+**Lemma A1. Only the left calls read the growing result.**
+- A base alternative makes no left call that reaches L, so none of its calls is of L at p, directly or through left
+  calls.
+- In step 1 every left call fails, so no suffix is evaluated.
+- In a later step, the left call succeeds with the current result, whose end is past p because L is not nullable.
+  So the suffix starts after p, and every call in it is made at a position after p. Such a call of L finishes its
+  own growth, outside the growth at p
+  ([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)).
+
+**Lemma A2. The growth has no context besides the left calls.**
+- The rules of L's cycle are L and its step rules: a rule on the cycle is called by left calls from L, and only step
+  rules are, since the base alternatives' left calls do not reach L.
+- A step rule is not memoized, so it neither stores nor reuses a result.
+- Every other call at p is of a rule that is on no cycle of L, so it is in no context of the growth: the memo
+  answers and stores it as outside every growth.
+- A second growth of L's cycle at p would need a call of L at p that does not read the growing result, and Lemma A1
+  excludes it.
+
+So the kept results, the reused steps and the runs taken at once of the specification never apply. They apply only
+inside contexts with several growths of one cycle at a position.
+
+**Theorem A. The fast tier's growth makes the events of the plain evaluation in the same order.** The proof is by
+induction on the steps, with the hypothesis that `cur` is the end of the current result.
+- Each step counts its step unit.
+- The step alternatives count the call of the step rule and the left call. By Lemma A1, the left call answers from
+  the current result as the exact tier's direct answer does, with the same units.
+- The suffix and the base alternatives are evaluated by record 092's lowering. Record 092's own arguments give
+  their units, including dispatch with failure summaries and the memo bookkeeping of the calls that dispatch does
+  not enter. By Lemma A2 the memo state that those calls see and leave is the exact tier's.
+- The step's end is compared with `cur` by the stop rule of the language specification.
+- The exact tier's comparison of growing results by value only decides which equal result is kept, and counts no
+  unit.
+- The growth stores its result as every growth of a leader does.
+
+So the unit total, the memo after the growth, and the outcome and end of the call are the exact tier's.
+
+At the stage that builds values, the value of each step is the action of the step alternative over the same
+captures. Its left capture is the current value. The values are therefore equal by the same induction, under
+`value.Equal` or typed equality.
+
+**Why the final step evaluates the base alternatives.** Replaying the first step's units for the base alternatives,
+without the work, is not exact. In the left-recursive calculator, the base alternative of `term` is a call of
+`unary`, a memoized rule that is not a leader. At a position:
+- the first call of `unary` either leaves no result under the adaptive policy, in which case the final step
+  evaluates `unary` again and its inner calls meet a memo state that the first evaluation changed;
+- or it stores a result, in which case the final step counts one unit and the key.
+
+In neither case does the final step count what the first step counted. Scan sites and run sites give the same
+counterexample: the final step's walk can take the record that the first step's walk made. The verification below
+keeps this replay as a mutant that must fail.
+
+### Captures, predicates and variables
+
+#### Captures as offsets
+
+Inside the subset, a capture that a predicate can read is held as its start and end offsets in locals, together with
+the running count `adj` at both ends under `CodePoints`. A capture that did not match holds a marker that reads as
+`nil`. Captures follow the scoping of [Capture](../../../spec/language/parser-expressions.md#capture):
+- an iteration of a repetition has its own captures;
+- a later capture of the same name replaces an earlier one;
+- backtracking undoes the captures made after the point it returns to.
+
+The fast tier therefore saves and restores the offsets of the captures that a construct can make at exactly the
+constructs where it restores the position, the absorbing points of record 092's fixpoint. Holding a capture counts
+nothing, since the values that the parse builds are not events.
+
+A capture holds offsets only where its value is a node whose text is the input of its range and whose construction
+runs no action:
+- a terminal, a sequence, a repetition or an `#atomic` expression;
+- a call of a rule without an action whose body is such an expression, through any number of such calls.
+
+The memo identity of each call follows the exact tier's choice of the rule or its value-free twin, even where the fast
+tier builds neither value: the two are two rules with memo entries of their own.
+
+#### The in-place fragment
+
+A predicate is printed in place when it is a Boolean expression of this fragment:
+
+- `text($x)` and `len($x)` of a capture held as offsets;
+- `$x == nil` and `$x != nil`;
+- string, integer and Boolean literals;
+- `==`, `!=`, `<`, `<=`, `>` and `>=` on two strings or two integers, and on Booleans with `==` and `!=`;
+- `&&`, `||` and `!`;
+- integer `+`, `-`, `*` and unary `-`, which wrap, and `/` and `%` by a non-zero constant;
+- at the stage that adds variables, reads of scalar variables.
+
+Every operation in the fragment is total: no evaluation in it is an error. A predicate outside the fragment goes
+through the evaluator (below).
+
+- **Texts.** `text($x)` is the input from the start to the end offset, and the empty string for `nil`.
+- **Lengths.** `len($x)` is the end less the start in the position unit, which under `CodePoints` subtracts the
+  continuation bytes counted by `adj`. For a captured repetition it is the number of iterations, a local counter of
+  the repetition. For `nil` it is 0.
+- **Comparisons.** A comparison of two texts compares the input slices, such as `src[es:ee] == src[ns:ne]`.
+- **Literal sets.** A comparison of one text with several literals, joined by `||` or, negated, by `&&`, is the
+  shape of G070. It is printed as one dispatch on the text that finds the index k of the first literal that decides
+  the chain.
+
+**Units of the fragment.** The fragment builds no value. Its only events are the string comparisons that its
+evaluation performs, in its order and with its short-circuits.
+- Each comparison adds the length in bytes of the shorter operand, before its work, and is followed by a check, as
+  the specification requires of a sized event.
+- A literal dispatch adds the sum, over the literals up to k, of the shorter of the text's length and the literal's
+  length. The printer computes it from a table of the literal lengths.
+- `text` outside a stream, `len` of a node, integer operations and literals count nothing.
+
+The units therefore come from the offsets, without a call.
+
+**A false predicate** is a failure point under record 092's fixpoint. Where it is absorbed, the absorbing construct
+restores the position, `adj` and the capture offsets, so the evaluation continues as the exact tier's does. In XML,
+the element type match is absorbed: a mismatched end tag ends the content loop of the enclosing element, and the parse
+then fails at that element's end tag, which bails out.
+
+**Proof sketch, Theorem B1.** The proof is by structural induction on the fragment.
+- On the same capture values, the in-place expression and the evaluator's give the same result. `text`, `len`,
+  `nil` and the comparisons have the meanings of [Actions](../../../spec/language/actions.md). The evaluation order
+  and the short-circuits are those of the source.
+- A capture held as offsets has the value that the exact tier builds: a node of the same range, whose text is that
+  range and whose construction runs no action and counts nothing.
+- The in-place expression performs exactly the evaluator's string comparisons, so it adds the same units.
+- The fragment has no error branch, so the evaluator would never fail by an error where the in-place form succeeds.
+
+So the outcome of the predicate, its units and the state after it are the exact tier's.
+
+#### Predicates through the evaluator
+
+A predicate outside the fragment calls the library's evaluator of predicates. That evaluator is the code the exact
+tier runs, with an evaluation context whose counter is the fast tier's counter. Its captures are values, and that
+fixes when they are built:
+
+- **The values are built at the calls, as the exact tier builds them, not when the predicate reads them.** A
+  recognition builds, at the call, the values of the rules that a capture read by a predicate reaches, running their
+  actions. An action counts what it builds and aborts the parse on a run-time error, even on a path that is
+  abandoned later. A fast tier that built the value only when the predicate runs would leave out those units and
+  that error on every path where the predicate is not reached. "Materializing only what the predicate reads" holds
+  for *which* captures, the ones the specification lists, and not for *when*.
+- **The value lowering comes from the typed and Node stages of record 092.** So the evaluator path lands after
+  those stages. Before them, a predicate outside the fragment keeps the entry point exact-only.
+- **Errors.** An evaluator error in a predicate makes it fail, as a false result does
+  ([Predicate Actions](../../../spec/language/predicates.md#predicate-actions)). An action error aborts, which the
+  fast tier turns into a bail-out so that the exact tier reports it.
+
+**Proof sketch, Theorem B2.**
+- The evaluator and the actions run in the same order as in the exact tier, on equal values (the value stages'
+  equality).
+- They charge the same counter through the same code.
+
+So the units, the outcome, and an abort if there is one are the exact tier's.
+
+#### Variables as scoped locals
+
+A rule that reads variables, directly or through the rules it calls, receives their values as parameters of its
+lowered function. A binding makes a new local that the rest of its sequence reads. The specification's rules map onto
+locals as follows:
+
+- **Scope.** A callee reads its caller's bindings and the caller never sees the callee's. Parameters passed by value
+  give both.
+- **Backtracking.** The absorbing points of record 092's fixpoint restore the variables bound inside the construct,
+  together with the position. Bindings in an option or a loop element are copied out only when the construct
+  succeeds.
+- **Memo.** A memoized rule that reads variables has its entries keyed by their values, in the library's memo. A
+  call counts the key's units: one per variable and one per byte of each string value. The fast tier computes them
+  from its locals.
+- **Run sites keyed by variables.** They count the key when the walk starts, or at each lookup when the element binds
+  a variable of the key, through the library's site state.
+- **Errors.** An evaluation error of a binding's expression fails the predicate.
+- **Left recursion.** An eligible leader reads no variables. The compile-time rule on bindings before left calls is
+  unchanged.
+
+**Proof sketch, Theorem B3.** The fast tier's variable environment at each call equals the exact tier's, by the
+scoping and restore rules above. So the memo keys, their units, the predicates' results and the bindings' values are
+the same. Variables add no event of their own beyond keys and the values that bindings build, which the evaluator
+or the fragment charges as above.
+
+### `#stream` and the CSV grammar
+
+`Parse` and every other entry point that is not a stream treat `#stream` as an ordinary repetition
+([Streaming](../../../spec/runtime/streaming.md#grammar)). The static facts that `#stream` changes all come from the
+Exec-stage module that both tiers read:
+- a body with `#stream` has no value-free twin;
+- no text capture in a grammar with `#stream`;
+- a `#stream` repetition is no scan site.
+
+So the fast tier serves the batch entry points of a grammar with `#stream`. Only the stream entry points keep the
+exact tier, as record 092 states.
+
+The CSV grammar is in record 092's first subset under this reading:
+- It has no predicate, binding, variable, left recursion, Operators Rule or recovery.
+- `!$$` is a negative lookahead, which is in the subset.
+- No rule of it is memoized in an ordinary parse.
+
+Its record loop has no failure summary: a lookahead has none, and the start set treats `!$$` as nullable before every
+character. So the loop's exit is ordered: at the end of the input it evaluates the element, whose `!$$` fails at
+once and adds the unit of the call of `record`. A refinement of the start set for `!$$` would save that one test per
+input, which is not worth a change to record 095.
+
+### TypeScript
+
+TypeScript gets its fast tier in record 092's stage 8, and the subset of this record applies there unchanged: the
+proofs argue from the events of the specification, which are the same on every backend. Until then, generated
+TypeScript is unchanged.
+
+One difference matters when that stage lands. TypeScript strings are UTF-16, so the in-place comparison of two texts
+must compute the UTF-8 length of the shorter one for its units. The comparison reads those characters anyway, so this
+adds no asymptotic cost.
+
+### The control and record 092
+
+The parts of this record are parts of the fast tier of G480 under the control `go-fast-tier`, for the reasons record
+092 gives:
+- they change the code of the same functions;
+- they mean nothing without the fast tier's entry;
+- they are tested together against the exact tier.
+
+The fast tier prints its own predicate forms, so the settings `text-dispatch` (G070) and `field-compare` (M120) shape
+only the exact tier.
+
+When this record is accepted, record 092 gains these amendments:
+- **Subset.** Its subset paragraph links here.
+- **Bail-out 1.** It covers an action's run-time error. A predicate's error is a failure point, which is fatal only
+  where record 092's fixpoint makes it fatal.
+- **Non-goals.** "Streams" there means the stream entry points.
+- **Subset, clarified.** Captures, `#atomic`, and the attributes `@error` and `@diagnostic` are in it: on a successful
+  parse, captures change only values and the attributes only diagnostics, which the fast tier never reports. The XML and
+  CSV claims of this record rely on this.
+
+## Alternatives Considered
+
+- **Replay the first step's units for the base alternatives in the final step.** This is unsound wherever a base
+  alternative calls a memoized rule or walks a site (see [the proof](#units-outcome-and-value-proof-sketch)). The
+  left-recursive calculator is a counterexample. A replay restricted to base alternatives with no memoized call and
+  no site walk is exact, but the corpus has no such base alternative, so it is not built.
+- **Bail out at run time on a growth outside the shape.** A grammar with such a growth would parse every accepted
+  input twice. Static eligibility costs nothing at run time and names the construct.
+- **Lower general left recursion: several leaders, levels, contexts.** This needs the growth contexts, kept results
+  and step reuse of the specification in the fast tier, which is the exact tier's protocol again. No corpus grammar
+  needs it.
+- **Materialize captures for the evaluator when the predicate reads them.** This leaves out action units and aborts
+  on abandoned paths (see [Predicates through the evaluator](#predicates-through-the-evaluator)).
+- **One subset check per entry point for predicates, as today.** One predicate outside the fragment would keep a
+  whole grammar exact. A per-construct evaluator call costs only that predicate.
+- **Extend G070 to the exact tier under limit controls instead.** This would help the exact tier and leave the
+  fast tier's blocker in place. It is independent of this record and can follow with its own measurement.
+
+## Testing
+
+Each check compares against the exact tier: the outcome, the value at the stages that build values, the compute
+units (`WithComputeReport`) and the memo report (`SetMemoReport`). It runs with limit controls and with `-no-limits`,
+and in both position units. As in record 092, a fast-tier rejection is allowed only as a bail-out, and its rate is
+reported per grammar.
+
+**The left-recursive calculator.** The example's inputs, the equal-units corpus of record 083, and inputs generated by
+`pkg/sample`, with:
+- chains of each operator at the depth boundary (`Depth` at the peak and one less);
+- runs of blanks of 16 characters or more, so that the `ws` sites turn hot;
+- a `Compute` limit equal to the total and one less.
+
+**A growth corpus.** Small grammars that each exercise one case of the proof, each with generated and mutated
+inputs. The fuzzing runs in the long tier, with its seeds in the default tier.
+- direct left recursion in the inline form, `a = a "x" / "y"`;
+- step rules, as in the calculator;
+- step alternatives that dispatch skips, with suffixes that share a first byte and suffixes that do not;
+- a base alternative that calls a memoized rule that is not a leader, starting from a cold adaptive policy (the
+  `unary` case);
+- a base alternative that walks a scan site that turns hot;
+- a base alternative written before a step alternative;
+- a suffix that succeeds empty;
+- a right operand that calls L at a later position;
+- L called inside and outside a lookahead at one position;
+- leaders that are not eligible, for which the generator must report the construct and print no fast tier: several
+  leaders on one cycle, a predicate in a step rule, a nullable leader.
+
+**An independent outcome oracle.** The reference evaluator of record 077 reads the grammar through the frontend only.
+On the growth corpus it checks the outcome and the value of both tiers, so an error of the shared Core IR shape (a
+wrong eligible leader) cannot agree with itself.
+
+**XML and mismatched tags.** The corpus documents, and mutants of each of them:
+- end tags with one byte changed, with a letter's case flipped, cut short and extended, and with non-ASCII names
+  under both position units;
+- processing-instruction targets in all eight case variants of `xml`, and `xmlx`, `xm` and `x`;
+- mixed content as `(#PCDATA)` and `(#PCDATA)*`, with and without names.
+
+A predicate grammar adds a false comparison that is absorbed while the parse succeeds, which XML cannot produce, so
+that the restore of capture offsets is checked on an accepted input. It also adds texts longer than 4096 bytes, for
+the check after a sized event.
+
+**Mutants that must fail.**
+- the replay of the first step's units in the final step;
+- a left call that counts no unit;
+- a comparison that counts the longer operand;
+- a literal dispatch that counts every literal of the chain;
+- capture offsets not restored at an absorbing choice;
+- `len` under `CodePoints` without `adj`.
+
+**Instruction counts.** Record 092's method: instructions retired under `/usr/bin/time -l`, GC off, N=40 parses less
+N=0, repeated twice, through the benchmark queue. It measures `Recognize` of the calculator, XML and CSV in each tier,
+and the typed parse after the typed stage. Timings belong to a window that the stage's log records.
+
+## Implementation Sequence
+
+1. **This record**, reviewed and accepted. Record 092 is amended as above.
+2. **Stage F1, after record 092's stage 3.** It admits `#stream` grammars in the batch entry points, and adds
+   captures as offsets and the in-place fragment for `Recognize`. CSV and XML enter the fast tier. Its timed window
+   needs a log ID.
+3. **Stage F2.** The growth loop for eligible leaders in `Recognize`, with the inline form added to the shape. The
+   left-recursive calculator enters. Its timed window needs a log ID.
+4. **Stage F3, with record 092's stages 4 and 6.** Values of growths, and the evaluator path for predicates outside
+   the fragment, with values built at the calls. The library gains an evaluation context over the fast tier's counter,
+   which is a protocol change.
+5. **Stage F4, after record 092's stage 5.** Variables as scoped locals, keyed memo entries and run sites keyed by
+   variables. YAML and the outline example enter, and the variable-reading grammars that stage 5 admits.
+6. **TypeScript**, with record 092's stage 8.
+
+Each stage amends this record and lands on its own.
+
+## Open Questions for the Owner
+
+1. **Units of `len` of a node.** The unit table charges "`len` of a string" by its bytes. Every backend prints the
+   same Exec IR function, which charges a string value and charges nothing for a node, a string node included, since
+   its length comes from the range in constant time. The specification does not say which applies to a string node.
+   - (a) State that `len` of a node, a string node included, counts no unit. This matches every backend today.
+   - (b) Charge a string node's length in bytes, as for a string. This changes every backend and makes a
+     constant-time operation count units linear in the text.
+
+   Recommendation: (a). The fast tier's fragment follows the exact tier either way, so this decides only the
+   specification's text, and with it the tests of the fragment.
+
+## Limitations
+
+- **Unverified.**
+  - No part of this record is implemented.
+  - The proofs are sketches against the specification and the Go library's direct left calls; they are not checked by
+    a test.
+  - The effect on instructions and time is inferred, not measured.
+- **Calculator ratio.** The left-recursive calculator keeps the memo doors of its leaders and of the memoized rules
+  below them, `unary` among them, until record 092's elision stage. Its fast tier therefore stays above the Operators-Rule calculator's.
