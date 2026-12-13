@@ -110,9 +110,9 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowStreamStart},
 		{Op: bytecode.FlowEmitStream, Args: []int{0}},
 		{Op: bytecode.FlowResumeOn, Dst: []int{2}},
-		{Op: bytecode.FlowResumeStart, Dst: []int{4}, Imm: bytecode.FlowResumeOf{Site: 3, Min: 1, Max: -1, Shiftable: true}},
+		{Op: bytecode.FlowResumeStart, Dst: []int{4}, Imm: bytecode.FlowResumeOf{Site: 3, Min: 1, Max: -1, Shiftable: true, Build: true}},
 		{Op: bytecode.FlowResumeMore, Dst: []int{2}, Args: []int{4}},
-		{Op: bytecode.FlowResumeNext, Dst: []int{0, 2}, Args: []int{4}},
+		{Op: bytecode.FlowResumeTake, Dst: []int{1, 2}, Args: []int{4}},
 		{Op: bytecode.FlowResumeBegin, Args: []int{4}},
 		{Op: bytecode.FlowResumeEnd, Args: []int{4, 2, 0}},
 		{Op: bytecode.FlowResumeFinish, Args: []int{4}},
@@ -134,6 +134,7 @@ func flowModule() *bytecode.Module {
 			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Min: 2, Span: 1024}},
 		{Op: bytecode.FlowScanClassCommitIf, Dst: []int{5, -1, 6, 1}, Args: []int{1, 1, 1, 1, 2},
 			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Site: 5, Span: 3}},
+		{Op: bytecode.FlowResumeList, Dst: []int{0}, Args: []int{4, 1}},
 		{Op: bytecode.FlowReturn, Args: []int{0, 3}},
 	}}
 	return &bytecode.Module{
@@ -563,8 +564,8 @@ func TestFlowBodyDisassembly(t *testing.T) {
 		"    88  STREAMSTART \n",
 		"    89  EMITSTREAM r0\n",
 		"    90  RESUMEON   r2 =\n",
-		"    91  RESUMESTART r4 = resume=3 min=1 max=-1 shiftable=true\n",
-		"    93  RESUMENEXT r0,r2 = r4\n",
+		"    91  RESUMESTART r4 = resume=3 min=1 max=-1 shiftable=true build=true\n",
+		"    93  RESUMETAKE r1,r2 = r4\n",
 		"    95  RESUMEEND  r4 r2 r0\n",
 		"    97  MERGERENAMED r1 r6 ",
 		"   101  MINREACHED r2 = r1 r1\n",
@@ -581,6 +582,7 @@ func TestFlowBodyDisassembly(t *testing.T) {
 		" site=0 min=2 span=1024\n",
 		"   112  SCANCLASSCOMMITIF r5,_,r6,r1 = r1 r1 r1 r1 r2 ",
 		" site=5 min=0 span=3\n",
+		"   113  RESUMELIST r0 = r4 r1\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("disassembly has no %q:\n%s", want, got)

@@ -645,22 +645,21 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x3, x4 *rt.CaptureFrame
 	var x5, x9, ok bool
 	var x6 *rt.RunState
-	var v8, v13, v14 *rt.StoredNode
 	var x10 rt.Mark
+	var v13, v14 *rt.StoredNode
 	x1, x2 = p.Pos, len(p.KidStack)
 	x3 = p.NewFrame(len(scope2))
 	x5 = p.ResumeOn()
 	if x5 {
-		x6 = p.ResumeStart(1, 0, -1, true)
+		x6 = p.ResumeStart(1, 0, -1, true, true)
 	}
 	for {
 		if x5 {
 			if !p.ResumeMore(x6) {
 				break
 			}
-			v8, x9 = p.ResumeNext(x6)
+			_, x9 = p.ResumeTake(x6)
 			if x9 {
-				p.KidStack = append(p.KidStack, v8)
 				continue
 			}
 		}
@@ -701,7 +700,11 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if x5 {
 		p.ResumeFinish(x6)
 	}
-	v14 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
+	if x5 {
+		v14 = p.ResumeList(x6, p.At(x1), p.At(p.Pos))
+	} else {
+		v14 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
+	}
 	p.SetCapture(0, v14)
 	return nil, true
 }
@@ -1232,7 +1235,7 @@ fail:
 func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x3, x4 int
 	var ok, x7, x11 bool
-	var v2, v10, v15, v16 *rt.StoredNode
+	var v2, v15, v16 *rt.StoredNode
 	var x5, x6 *rt.CaptureFrame
 	var x8 *rt.RunState
 	var x12 rt.Mark
@@ -1244,16 +1247,15 @@ func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x5 = p.NewFrame(len(scope19))
 	x7 = p.ResumeOn()
 	if x7 {
-		x8 = p.ResumeStart(2, 0, -1, true)
+		x8 = p.ResumeStart(2, 0, -1, true, true)
 	}
 	for {
 		if x7 {
 			if !p.ResumeMore(x8) {
 				break
 			}
-			v10, x11 = p.ResumeNext(x8)
+			_, x11 = p.ResumeTake(x8)
 			if x11 {
-				p.KidStack = append(p.KidStack, v10)
 				continue
 			}
 		}
@@ -1306,7 +1308,11 @@ func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if x7 {
 		p.ResumeFinish(x8)
 	}
-	v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
+	if x7 {
+		v16 = p.ResumeList(x8, p.At(x3), p.At(p.Pos))
+	} else {
+		v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
+	}
 	p.SetCapture(1, v16)
 	return nil, true
 fail:
@@ -1364,7 +1370,7 @@ fail:
 func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x3, x4 int
 	var ok, x7, x11 bool
-	var v2, v10, v15, v16 *rt.StoredNode
+	var v2, v15, v16 *rt.StoredNode
 	var x5, x6 *rt.CaptureFrame
 	var x8 *rt.RunState
 	var x12 rt.Mark
@@ -1376,16 +1382,15 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x5 = p.NewFrame(len(scope24))
 	x7 = p.ResumeOn()
 	if x7 {
-		x8 = p.ResumeStart(3, 0, -1, true)
+		x8 = p.ResumeStart(3, 0, -1, true, true)
 	}
 	for {
 		if x7 {
 			if !p.ResumeMore(x8) {
 				break
 			}
-			v10, x11 = p.ResumeNext(x8)
+			_, x11 = p.ResumeTake(x8)
 			if x11 {
-				p.KidStack = append(p.KidStack, v10)
 				continue
 			}
 		}
@@ -1435,7 +1440,11 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if x7 {
 		p.ResumeFinish(x8)
 	}
-	v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
+	if x7 {
+		v16 = p.ResumeList(x8, p.At(x3), p.At(p.Pos))
+	} else {
+		v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
+	}
 	p.SetCapture(1, v16)
 	return nil, true
 fail:
@@ -1477,7 +1486,7 @@ L3:
 	p.Units += uint64(1 + (size-1)&p.WideMask)
 	x4 = p.ResumeOn()
 	if x4 {
-		x5 = p.ResumeStart(4, 0, -1, true)
+		x5 = p.ResumeStart(4, 0, -1, true, false)
 	}
 	x7 = p.Pos
 	x6 = !x4 && p.RunHot(2)
@@ -1489,7 +1498,7 @@ L3:
 			if !p.ResumeMore(x5) {
 				break
 			}
-			_, x10 = p.ResumeNext(x5)
+			_, x10 = p.ResumeTake(x5)
 			if x10 {
 				continue
 			}
@@ -1681,13 +1690,13 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x5, size int
 	var x2, x4, x8, x14, ok bool
 	var x3 *rt.RunState
-	var v19 *rt.StoredNode
 	var x9, x11 rt.Mark
 	var x13, ch rune
+	var v19 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.ResumeOn()
 	if x2 {
-		x3 = p.ResumeStart(5, 0, -1, true)
+		x3 = p.ResumeStart(5, 0, -1, true, false)
 	}
 	x5 = p.Pos
 	x4 = !x2 && p.RunHot(3)
@@ -1699,7 +1708,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if !p.ResumeMore(x3) {
 				break
 			}
-			_, x8 = p.ResumeNext(x3)
+			_, x8 = p.ResumeTake(x3)
 			if x8 {
 				continue
 			}
@@ -1858,17 +1867,17 @@ fail:
 }
 
 func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x2, size, x18, x22, x24, x26, x27, x28, x35 int
+	var x1, x2, size, x18, x22, x24, x26, x27, x28, x31, x35 int
 	var x3, x5, x8, x15, ok, x29, x32 bool
 	var x4, x30 *rt.RunState
-	var v7, v12, v19, v25, v31, v36, v37, v38, v39, v40, v41, v42 *rt.StoredNode
 	var x9, x11, x33 rt.Mark
+	var v12, v19, v25, v36, v37, v38, v39, v40, v41, v42 *rt.StoredNode
 	var x14, ch rune
 	var x23 []*rt.StoredNode
 	x1, x2 = p.Pos, len(p.KidStack)
 	x3 = p.ResumeOn()
 	if x3 {
-		x4 = p.ResumeStart(6, 0, -1, true)
+		x4 = p.ResumeStart(6, 0, -1, true, true)
 	}
 	x5 = !x3 && p.RunHot(4)
 	if x5 {
@@ -1879,9 +1888,8 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if !p.ResumeMore(x4) {
 				break
 			}
-			v7, x8 = p.ResumeNext(x4)
+			_, x8 = p.ResumeTake(x4)
 			if x8 {
-				p.KidStack = append(p.KidStack, v7)
 				continue
 			}
 		}
@@ -1947,17 +1955,16 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x26, x28, x27 = p.Pos, len(p.KidStack), 0
 		x29 = p.ResumeOn()
 		if x29 {
-			x30 = p.ResumeStart(7, 0, -1, true)
+			x30 = p.ResumeStart(7, 0, -1, true, true)
 		}
 		for {
 			if x29 {
 				if !p.ResumeMore(x30) {
 					break
 				}
-				v31, x32 = p.ResumeNext(x30)
+				x31, x32 = p.ResumeTake(x30)
 				if x32 {
-					x27++
-					p.KidStack = append(p.KidStack, v31)
+					x27 = x27 + x31
 					continue
 				}
 			}
@@ -2002,7 +2009,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.ResumeFinish(x30)
 		}
 		if x29 {
-			v38 = p.NewBranch(rt.ListKind, p.At(x26), p.At(p.Pos), p.Kids(x28))
+			v38 = p.ResumeList(x30, p.At(x26), p.At(p.Pos))
 		} else {
 			v38 = p.NewBranch(rt.ListKind, p.At(x26), p.At(p.Pos), p.ScanKids(10, x26, x28, x27))
 		}
@@ -2047,7 +2054,11 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				p.RunWalked(4, x1)
 			}
 		}
-		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
+		if x3 {
+			v42 = p.ResumeList(x4, p.At(x1), p.At(p.Pos))
+		} else {
+			v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
+		}
 	}
 	return v42, true
 }
@@ -2060,7 +2071,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x12, ch rune
 	x1 = p.ResumeOn()
 	if x1 {
-		x2 = p.ResumeStart(8, 0, -1, true)
+		x2 = p.ResumeStart(8, 0, -1, true, false)
 	}
 	x4 = p.Pos
 	x3 = !x1 && p.RunHot(4)
@@ -2072,7 +2083,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if !p.ResumeMore(x2) {
 				break
 			}
-			_, x7 = p.ResumeNext(x2)
+			_, x7 = p.ResumeTake(x2)
 			if x7 {
 				continue
 			}
@@ -3753,4 +3764,4 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	}
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol84

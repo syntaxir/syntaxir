@@ -34,15 +34,6 @@ func (p *Parser) shiftResult(e *MemoEntry) {
 	x.shift = 0
 }
 
-// shiftValue places the value v of a run element under shift, as shiftResult places the result of
-// a memo entry, and returns it.
-func (p *Parser) shiftValue(v *valueimpl.Node, shift int) *valueimpl.Node {
-	if v == nil {
-		return nil
-	}
-	return p.shiftStep(v, int32(shift))
-}
-
 // shiftStep places x under the distance d at one step of the Document's work. A poll that stops the
 // parse at the step leaves x as it was.
 func (p *Parser) shiftStep(x *valueimpl.Node, d int32) *valueimpl.Node {

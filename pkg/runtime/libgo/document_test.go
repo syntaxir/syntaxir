@@ -430,10 +430,10 @@ func TestDocumentMoveShiftsCancelOut(t *testing.T) {
 	}
 }
 
-// TestDocumentShiftIsOneStep checks that placing a shift, for a memo hit and for a run element, is
-// one step of the Document's work, as in the engine: a poll that stops the parse at the step leaves
-// the entry and its value as they were, the step counts no unit, and a value-less entry or element
-// takes no step.
+// TestDocumentShiftIsOneStep checks that placing a shift, for a memo hit, is one step of the
+// Document's work, as in the engine: a poll that stops the parse at the step leaves the entry and its
+// value as they were, the step counts no unit, and a value-less entry takes no step; a span of run
+// elements takes none of its own.
 func TestDocumentShiftIsOneStep(t *testing.T) {
 	if !documentShifts {
 		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
@@ -472,12 +472,27 @@ func TestDocumentShiftIsOneStep(t *testing.T) {
 	}
 	empty := &memoEntry{memoSide: docSide(3)}
 	p.documentMove(empty)
-	r := &RunState{old: []runElem{{start: 4, end: 5}, {start: 5, end: 6, v: root}}}
-	if v := p.runTake(r, 0, 2, 2, 0); v != nil || p.units.polls != 1 {
-		t.Fatalf("a value-less entry and element took %d steps", p.units.polls-1)
+	if p.units.polls != 1 {
+		t.Fatalf("a value-less entry took %d steps", p.units.polls-1)
 	}
-	if v := p.runTake(r, 1, 2, 2, 0); p.units.polls != 2 || v.Start() != 3 || r.old[1].start != 7 {
-		t.Fatalf("a run element took %d steps, reads at %d", p.units.polls-1, v.Start())
+	// A span of run elements is taken whole: its list shares the span under one shift, so taking it
+	// takes no step beyond the one of its replay (runReplay), and the reference build of R190 one for
+	// each element after the first.
+	r := &RunState{old: valueimpl.NewParts[runElem, ExpID]([]runElem{{start: 4, end: 5}, {start: 5, end: 6}, {start: 6, end: 8}})}
+	p.runTakeSpan(r, 0, 3, 2, 2, 0)
+	want := uint64(1)
+	if flatDocumentRuns {
+		want += 2
+	}
+	if p.units.polls != want || p.Units != 0 || r.old.At(2).start != 6 {
+		t.Fatalf("a span of 3 run elements took %d steps and %d units, its last element starts at %d", p.units.polls-1, p.Units, r.old.At(2).start)
+	}
+	// The replay of the span (runReplay) is the step that the span takes, at which a cancellation is
+	// observed, whatever the span's length.
+	before := p.units.polls
+	p.runReplay(r, 0, 3, 0, 0, 0)
+	if got := p.units.polls - before; got != want || p.Units != 0 || r.Count != 3 || p.Pos != 8 {
+		t.Fatalf("the replay of a span of 3 run elements took %d steps and %d units, counted %d elements and ended at %d", got, p.Units, r.Count, p.Pos)
 	}
 }
 

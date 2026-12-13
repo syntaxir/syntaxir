@@ -344,6 +344,7 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		w.Int(x.Min)
 		w.Int(x.Max)
 		w.Bool(x.Shiftable)
+		w.Bool(x.Build)
 	case FlowImmBind:
 		x, ok := v.(FlowBindOf)
 		if !ok {
@@ -741,7 +742,7 @@ func (r *Decoder) flowImm(k FlowImm) any {
 	case FlowImmRunWalk:
 		return FlowRunWalkOf{Site: int(r.int32()), Build: r.Bool(), KeyEnv: r.Bool()}
 	case FlowImmResume:
-		return FlowResumeOf{Site: int(r.int32()), Min: r.Int(), Max: r.Int(), Shiftable: r.Bool()}
+		return FlowResumeOf{Site: int(r.int32()), Min: r.Int(), Max: r.Int(), Shiftable: r.Bool(), Build: r.Bool()}
 	case FlowImmBind:
 		return FlowBindOf{Var: int(r.int32()), Action: int(r.int32())}
 	case FlowImmCount, FlowImmStr, FlowImmSlot, FlowImmScope, FlowImmRunSite, FlowImmScanSite, FlowImmAction, FlowImmRule:

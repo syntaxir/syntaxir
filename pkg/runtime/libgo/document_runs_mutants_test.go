@@ -8,17 +8,19 @@ import (
 )
 
 // runMutants change the resumption of repetition runs in a Document parse in one way each: in the
-// compositions printed into call_exec.go (runReuse, runPrefix, runResync, runTail) or in the run
-// records of document_runs.go.
+// compositions printed into call_exec.go (runReplay, runPrefix, runResync, runTail), in the run records
+// of document_runs.go or in the lists of the runs of run_list.go.
 var runMutants = []goMutant{
-	{"a reused element observes no context", "call_exec.go", "runReuse", "p.poll()\n\tv := p.runTake", "v := p.runTake"},
-	{"a resumed element counts only as a memo hit", "call_exec.go", "runReuse", "p.Document.stats.Resumed++\n", ""},
-	{"the reused prefix ignores the edit", "call_exec.go", "runPrefix", "if r.old[r.K].examined > r.EditStart {", "if false {"},
-	{"the reused tail does not move", "call_exec.go", "runTail", "p.runReuse(r, i, r.EditDelta,", "p.runReuse(r, i, 0,"},
-	{"a run resyncs at an old element that starts elsewhere", "call_exec.go", "runResync", "r.Seek == n || r.old[r.Seek].start != at", "r.Seek == n"},
-	{"a resumed element after the edit keeps the positions of its value", "document_runs.go", "runTake", "el.v = p.placeStep(el.v, int32(valueShift))\n", ""},
-	{"a value-less resumed element takes a step", "document_runs.go", "runTake", "if valueShift != 0 && el.v != nil {", "if valueShift != 0 {"},
-	{"the elements after the edit are recorded before the old ones", "document_runs.go", "runAdd", "r.add(after,", "r.add(false,"},
+	{"a reused span observes no context", "call_exec.go", "runReplay", "p.poll()\n\tp.runTakeSpan", "p.runTakeSpan"},
+	{"a resumed span counts only as memo hits", "call_exec.go", "runReplay", "p.Document.stats.Resumed += n\n", ""},
+	{"a reused span advances the count by one", "call_exec.go", "runReplay", "r.Count = r.Count + n", "r.Count = r.Count + 1"},
+	{"the reused prefix ignores the edit", "call_exec.go", "runPrefix", "n = r.oldPast(r.K, r.EditStart) - r.K", "n = r.oldLen() - r.K"},
+	{"the reused tail does not move", "call_exec.go", "runTail", "p.runReplay(r, i, n, r.EditDelta,", "p.runReplay(r, i, n, 0,"},
+	{"a run resyncs at an old element that starts elsewhere", "call_exec.go", "runResync", "r.Seek == n || r.oldAt(r.Seek).start != at", "r.Seek == n"},
+	{"the elements after the edit are recorded before the old ones", "document_runs.go", "runAdd", "if after {", "if false {"},
+	{"the list drops the reused prefix", "run_list.go", "runListOf", "l, _ := r.oldList.Split(r.K, p.placeAt)", "l, _ := r.oldList.Split(0, p.placeAt)"},
+	{"the list drops the span taken after the edit", "run_list.go", "runListOf", "l = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)", "_ = tail"},
+	{"the span taken after the edit keeps the positions of its values", "run_list.go", "shiftedList", "return l.Shifted(int32(d))", "return l"},
 }
 
 // TestDocumentRunMutants is the proof that the run tests of document_runs_test.go, with the step

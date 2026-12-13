@@ -21,7 +21,9 @@ func runTestRules(started func()) *Rule {
 
 // runTestRulesOf returns the rule main = item{0,max} item* $$ (main = item* $$ for max -1), whose first
 // repetition resumes its run in a Document parse and whose second does not, with item the ordered choice
-// of the literals alts.
+// of the literals alts. Its value is the list of the first repetition, which, as in a generated Node
+// parse, takes the elements it reuses by spans (ResumeTake) and gathers the values of those it evaluates
+// on the stack, and, for max >= 0, a sequence of that list and the list of the second repetition.
 func runTestRulesOf(started func(), alts []string, max int) *Rule {
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
 	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
@@ -38,20 +40,19 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 		if started != nil {
 			started()
 		}
-		start := p.Pos
-		var children []*valueimpl.Node
+		start, base, count := p.Pos, len(p.KidStack), 0
 		on := p.ResumeOn()
 		var r *RunState
 		if on {
-			r = p.ResumeStart(1, 0, max, true)
+			r = p.ResumeStart(1, 0, max, true, true)
 		}
-		for max < 0 || len(children) < max {
+		for max < 0 || count < max {
 			if on {
 				if !p.ResumeMore(r) {
 					break
 				}
-				if v, ok := p.ResumeNext(r); ok {
-					children = append(children, v)
+				if n, ok := p.ResumeTake(r); ok {
+					count += n
 					continue
 				}
 			}
@@ -67,24 +68,35 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 				p.Reset(m)
 				break
 			}
-			children = append(children, v)
+			p.KidStack = append(p.KidStack, v)
+			count++
 		}
+		var list *valueimpl.Node
 		if on {
 			p.ResumeFinish(r)
+			list = p.ResumeList(r, p.At(start), p.At(p.Pos))
+		} else {
+			list = p.NewBranch(ListKind, p.At(start), p.At(p.Pos), p.Kids(base))
 		}
-		for max >= 0 {
-			m := p.Mark()
-			v, ok := p.Call(item, 0)
-			if !ok {
-				p.Reset(m)
-				break
+		if max >= 0 {
+			rest := p.Pos
+			for {
+				m := p.Mark()
+				v, ok := p.Call(item, 0)
+				if !ok {
+					p.Reset(m)
+					break
+				}
+				p.KidStack = append(p.KidStack, v)
 			}
-			children = append(children, v)
+			second := p.NewBranch(ListKind, p.At(rest), p.At(p.Pos), p.Kids(base))
+			p.KidStack = append(p.KidStack, list, second)
+			list = p.NewBranch(SeqKind, p.At(start), p.At(p.Pos), p.Kids(base))
 		}
 		if !p.AtEnd() {
 			return nil, false
 		}
-		return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0).WithElems(children)), true
+		return list, true
 	}
 	return main
 }
@@ -215,10 +227,12 @@ func (c *countingContext) Err() error {
 	return nil
 }
 
-// A resumed run counts no unit, but each reused element is a step at which the parse observes its
-// context (budget.poll): a cancellation ends a parse that only reuses the prefix of a long run, within
-// an interval of elements, and not only at the checks at the start and the end of the parse, although
-// the reused elements do not advance the counter.
+// A resumed run counts no unit, but each span of reused elements is a step at which the parse observes
+// its context (budget.poll): a cancellation ends a parse that only reuses the prefix of a long run at
+// that step, and not only at the checks at the start and the end of the parse, although the reused
+// elements do not advance the counter. The reference build of R190 (flatDocumentRuns), which takes the
+// elements of a span one at a time, observes the context once for each element, about once each
+// interval of reused elements.
 func TestDocumentResumedRunObservesCancellation(t *testing.T) {
 	// The preparation of the input observes the context too: count only the observations of the
 	// parse of main.
@@ -236,7 +250,6 @@ func TestDocumentResumedRunObservesCancellation(t *testing.T) {
 	if err := d.edit(2*n, 2*n, "b;"); err != nil {
 		t.Fatal(err)
 	}
-	// A parse that reuses the prefix polls the context about once each interval of reused elements.
 	ctx = &countingContext{Context: context.Background()}
 	o := parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth, context: ctx, controls: true}
 	if _, err := d.parse(o); err != nil {
@@ -245,20 +258,32 @@ func TestDocumentResumedRunObservesCancellation(t *testing.T) {
 	if d.stats.Resumed < n-1 {
 		t.Fatalf("resumed %d of %d elements", d.stats.Resumed, n)
 	}
-	if ctx.calls < n/int(budgetCheckInterval) {
-		t.Fatalf("the context was observed %d times over %d resumed elements", ctx.calls, d.stats.Resumed)
+	// The reference build observes the context about once each interval of the reused elements; the
+	// default build takes the reused prefix as one span, one step (TestDocumentShiftIsOneStep), and
+	// observes it at the steps of the elements it evaluates.
+	least := 1
+	if flatDocumentRuns {
+		least = n / int(budgetCheckInterval)
 	}
-	// The same parse with a context that is canceled at its fourth observation in main ends with the
-	// cancellation, before the end of the reused prefix.
+	if ctx.calls < least {
+		t.Fatalf("the context was observed %d times over %d resumed elements, want at least %d", ctx.calls, d.stats.Resumed, least)
+	}
+	// The same parse with a context that is canceled at an observation in main ends with the
+	// cancellation: at the first observation, or, in the reference build, at the fourth, within the
+	// reused prefix.
 	if err := d.edit(2*n, 2*n+2, ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx = &countingContext{Context: context.Background(), cancelAt: 4}
+	cancelAt := 1
+	if flatDocumentRuns {
+		cancelAt = 4
+	}
+	ctx = &countingContext{Context: context.Background(), cancelAt: cancelAt}
 	o.context = ctx
 	if _, err := d.parse(o); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled parse = %v", err)
 	}
-	if ctx.calls != 4 {
+	if ctx.calls != cancelAt {
 		t.Fatalf("the parse went on after the cancellation: %d observations", ctx.calls)
 	}
 }

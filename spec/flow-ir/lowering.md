@@ -187,9 +187,11 @@ node of the gathered values.
   a record or records itself (`flow.scanReach`, `flow.scanEnd`, `flow.scanKids`)
   ([Scan Sites](../runtime/parsing.md#scan-sites)).
 - A repetition that a Document parse **resumes**, lowered with Resume, decides once whether the walk resumes its run
-  (`flow.resumeOn`); a resuming walk reuses the elements of the run that its record holds (`flow.resumeNext`), evaluates
-  each other element between `flow.resumeBegin` and `flow.resumeEnd`, and records the run when it matched
-  (`flow.resumeFinish`). A walk that does not resume is the repetition's ordinary walk.
+  (`flow.resumeOn`); a resuming walk reuses the elements of the run that its record holds, by spans in a Node function
+  (`flow.resumeTake`, which advances the count of a bounded repetition by the span) and one at a time in a typed one
+  (`flow.resumeNext`), evaluates each other element between `flow.resumeBegin` and `flow.resumeEnd`, and records the
+  run when it matched (`flow.resumeFinish`). A Node repetition that builds a list builds it from the run
+  (`flow.resumeList`), which shares the spans it took with the record. A walk that does not resume is the repetition's ordinary walk.
 - A **projected** repetition ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)) gathers, for each
   element, the value that the capture it projects takes there; in a framed function it makes one frame for its
   elements and clears it for each (`flow.clearVals`). Its element builds no value of its own, so the calls in it outside

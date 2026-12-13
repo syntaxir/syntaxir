@@ -1,9 +1,66 @@
 package libgo
 
+import "unsafe"
+
 // The repetition runs of a typed Document parse, which resumes them as a Node parse does
 // (document_runs.go): the printed compositions of the runs decide which recorded elements a
 // repetition reuses, so that a typed Document reuses the elements that the engine reuses. The values
-// of the elements are values of the typed library, which move by copy (TMove).
+// of the elements are values of the typed library, which move by copy (TMove), so a typed run keeps
+// its elements and their values in flat arrays, takes a span by queuing it, and hands out its values
+// one at a time (ResumeNext), moving each element in place as it hands it out.
+
+// trunRecord is a run of a repetition of a typed Document parse in the parse of the generation gen.
+type trunRecord struct {
+	gen   uint32
+	elems []trunElem
+}
+
+// trunElem is an element of a recorded run of a typed Document parse.
+type trunElem struct {
+	start, end     int
+	from, examined int // the input range [from, examined) the element examined
+	far            int // the position of the expectations exp
+	exp            []ExpID
+	v              any
+}
+
+// shift moves the positions of the element by shift.
+func (el *trunElem) shift(shift int) {
+	el.start += shift
+	el.end += shift
+	el.from += shift
+	el.examined += shift
+	el.far += shift
+}
+
+// TRunState is a run of a repetition in progress in a typed Document parse. Its exported fields are
+// the fields of the Run record of the Exec IR (exec.RunFields), as those of RunState.
+//
+// TRunState is for generated parsers; not a stable API.
+type TRunState struct {
+	Min, Max                      int
+	Shiftable, Done, Moved        bool
+	Prefixed                      bool
+	Count                         int
+	EditStart, EditEnd, EditDelta int
+	EditShift                     int
+	// The run is old[:K], then the new elements mid, then old[J:J+T] (the elements after the edit,
+	// moved), then the new elements post.
+	K, J, T int
+	// Pending is the number of elements from out on that runTakeSpan queued and runHandOut has not
+	// handed out; they move by shift offsets and their values by valueShift positions as they are.
+	Pending                 int
+	Seek, Barred            int
+	ElemStart               int
+	OuterExamined, OuterLow int
+	Mark                    ExpMark
+	key                     runKey
+	old                     []trunElem // the run that this one takes over, updated in place
+	mid, post               []trunElem
+	out, shift, valueShift  int
+	rec0, seedReads0        int
+	reached0                int // the insertion sites reached at the start (missingState.reached)
+}
 
 // ResumeOn reports whether a repetition resumes its run (flow.resumeOn): in a typed Document parse,
 // outside a lookahead.
@@ -12,10 +69,10 @@ package libgo
 func (p *TParser) ResumeOn() bool { return p.truns != nil && p.Silent == 0 }
 
 // ResumeStart starts the run of the repetition site at the position (flow.resumeStart), as
-// Parser.ResumeStart does.
+// Parser.ResumeStart does. A typed run hands out its values (ResumeNext), so build plays no part.
 //
 // ResumeStart is for generated parsers; not a stable API.
-func (p *TParser) ResumeStart(site, min, max int, shiftable bool) *TRunState {
+func (p *TParser) ResumeStart(site, min, max int, shiftable, _ bool) *TRunState {
 	var r *TRunState
 	if n := len(p.tfreeRuns); n > 0 {
 		r = p.tfreeRuns[n-1]
@@ -41,37 +98,162 @@ func (p *TParser) ResumeFinish(r *TRunState) {
 
 // runInit is run.init.
 func (p *TParser) runInit(r *TRunState, site, min, max int, shiftable bool) {
-	runInitOf(p.Parser, r, site, min, max, shiftable)
+	const maxInt = int(^uint(0) >> 1)
+	*r = TRunState{key: runKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, J: -1,
+		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.seedReads,
+		reached0: p.missingReached(), mid: r.mid[:0], post: r.post[:0]}
 }
 
 // runTakeHere is run.takeHere.
-func (p *TParser) runTakeHere(r *TRunState) bool { return takeHere(p.truns, r) }
+func (p *TParser) runTakeHere(r *TRunState) bool {
+	rec := p.truns[r.key]
+	if rec == nil {
+		return false
+	}
+	r.old = rec.elems
+	return true
+}
 
 // runTakeLast is run.takeLast.
 func (p *TParser) runTakeLast(r *TRunState, at, gen int) bool {
-	return takeLast(p.tlastRuns, r, at, gen)
+	key := runKey{r.key.site, at}
+	rec := p.tlastRuns[key]
+	if rec == nil || int(rec.gen) != gen {
+		return false
+	}
+	r.old = rec.elems
+	delete(p.tlastRuns, key)
+	return true
 }
 
-// runTake is run.take: it moves the old element i of r by shift offsets, its value by copy (TMove)
-// by valueShift positions.
-func (p *TParser) runTake(r *TRunState, i, shift, valueShift, _ int) any {
-	el := &r.old[i]
-	if valueShift != 0 {
-		el.v = p.tmove(el.v, valueShift)
+// oldLen is run.oldCount.
+func (r *TRunState) oldLen() int { return len(r.old) }
+
+// oldAt returns the old element i of r.
+func (r *TRunState) oldAt(i int) *trunElem { return &r.old[i] }
+
+// oldSeek is run.oldSeek, a scan from from.
+func (r *TRunState) oldSeek(from, at int) int {
+	for from < len(r.old) && r.old[from].start < at {
+		from++
 	}
-	if shift != 0 {
-		el.shift(shift)
+	return from
+}
+
+// oldBar is run.oldBar, a scan from from.
+func (r *TRunState) oldBar(from, limit int) int {
+	for i := from; i < len(r.old); i++ {
+		if r.old[i].from < limit {
+			return i
+		}
 	}
+	return -1
+}
+
+// oldPast is run.oldPast, a scan from from.
+func (r *TRunState) oldPast(from, limit int) int {
+	for from < len(r.old) && r.old[from].examined <= limit {
+		from++
+	}
+	return from
+}
+
+// tspanSummary is the summary of a span of old elements of a typed run (spanSummary).
+type tspanSummary struct {
+	From, Examined, Far int
+	Exp                 []ExpID
+}
+
+// spanSummary returns the summary of the n old elements of r from i, read element by element: the
+// greatest examined end, the least start, and the expectations at the farthest position, merged in the
+// order of the elements.
+func (r *TRunState) spanSummary(i, n int) tspanSummary {
+	s := tspanSummary{From: r.old[i].from, Examined: r.old[i].examined}
+	for _, el := range r.old[i : i+n] {
+		s.From, s.Examined = min(s.From, el.from), max(s.Examined, el.examined)
+		switch {
+		case len(el.exp) == 0:
+		case len(s.Exp) == 0 || el.far > s.Far:
+			s.Far, s.Exp = el.far, el.exp
+		case el.far == s.Far:
+			for _, x := range el.exp {
+				if !containsExpID(s.Exp, x) {
+					s.Exp = append(s.Exp[:len(s.Exp):len(s.Exp)], x)
+				}
+			}
+		}
+	}
+	return s
+}
+
+func containsExpID(s []ExpID, x ExpID) bool {
+	for _, y := range s {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}
+
+// runTakeSpan is run.takeSpan: it queues the n old elements of r from i, which move by shift offsets
+// and their values by valueShift positions as runHandOut hands them out. A run takes a span only when it
+// has handed out every element it queued before.
+func (p *TParser) runTakeSpan(r *TRunState, i, n, shift, valueShift, _ int) {
+	if flatDocumentRuns {
+		for x := 1; x < n; x++ {
+			p.poll()
+		}
+	}
+	r.out, r.shift, r.valueShift = i, shift, valueShift
+	r.Pending += n
+}
+
+// runHandOut is run.handOut: it moves the next queued element of r in place, its value by copy
+// (TMove), and returns its value.
+func (p *TParser) runHandOut(r *TRunState) any {
+	el := &r.old[r.out]
+	if r.valueShift != 0 {
+		el.v = p.tmove(el.v, r.valueShift)
+	}
+	if r.shift != 0 {
+		el.shift(r.shift)
+	}
+	r.out++
+	r.Pending--
 	return el.v
 }
 
 // runAdd is run.add.
 func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any) {
-	r.add(after, start, end, from, examined, far, exp, v)
+	el := trunElem{start: start, end: end, from: from, examined: examined, far: far, exp: exp, v: v}
+	if after {
+		r.post = append(r.post, el)
+	} else {
+		r.mid = append(r.mid, el)
+	}
 }
 
 // runClean is run.clean.
-func (p *TParser) runClean(r *TRunState) bool { return runCleanOf(p.Parser, r) }
+func (p *TParser) runClean(r *TRunState) bool {
+	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0
+}
 
 // runRecord is run.record.
-func (p *TParser) runRecord(r *TRunState) { p.truns[r.key] = recordOf(r, p.gen) }
+func (p *TParser) runRecord(r *TRunState) {
+	var elems []trunElem
+	if r.J < 0 {
+		elems = append(r.old[:r.K], r.mid...)
+	} else {
+		elems = append(append(append(append(make([]trunElem, 0, r.K+len(r.mid)+r.T+len(r.post)), r.old[:r.K]...), r.mid...), r.old[r.J:r.J+r.T]...), r.post...)
+	}
+	p.truns[r.key] = &trunRecord{gen: p.gen, elems: elems}
+}
+
+// trunBytes returns the bytes of the run records of a typed Document parse.
+func trunBytes(runs map[runKey]*trunRecord) uint64 {
+	var n uint64
+	for _, run := range runs {
+		n += uint64(unsafe.Sizeof(trunRecord{})) + uint64(cap(run.elems))*uint64(unsafe.Sizeof(trunElem{}))
+	}
+	return n
+}

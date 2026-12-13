@@ -211,7 +211,7 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 	case FlowRunWalkOf:
 		parts = append(parts, fmt.Sprintf("site=%d build=%t keyenv=%t", x.Site, x.Build, x.KeyEnv))
 	case FlowResumeOf:
-		parts = append(parts, fmt.Sprintf("resume=%d min=%d max=%d shiftable=%t", x.Site, x.Min, x.Max, x.Shiftable))
+		parts = append(parts, fmt.Sprintf("resume=%d min=%d max=%d shiftable=%t build=%t", x.Site, x.Min, x.Max, x.Shiftable, x.Build))
 	case FlowBindOf:
 		parts = append(parts, fmt.Sprintf("var=%d action=%d", x.Var, x.Action))
 	case FlowGuardOf:

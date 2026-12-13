@@ -280,11 +280,12 @@ const (
 	// FlowResumeMore sets Dst[0] to whether the run Args[0] may take another element: no reused
 	// element ended it, and it has fewer than its maximum (flow.resumeMore).
 	FlowResumeMore
-	// FlowResumeNext reuses the next element of the run Args[0] that its record holds, replaying what
-	// evaluating it did, and sets Dst[0] to its value and Dst[1] to true; Dst[1] is false when the
-	// repetition evaluates its element instead. A reuse polls the budget controls without charging
-	// (flow.resumeNext).
-	FlowResumeNext
+	// FlowResumeTake takes the next span of elements of the run Args[0] that its record holds,
+	// replaying what evaluating them did, and sets Dst[0] to how many and Dst[1] to true; Dst[1] is
+	// false, and Dst[0] 0, when the repetition evaluates its element instead. The values of the span
+	// stay in the run for FlowResumeList. A take polls the budget controls without charging
+	// (flow.resumeTake).
+	FlowResumeTake
 	// FlowResumeBegin starts evaluating an element of the run Args[0], after the charge of its
 	// iteration (flow.resumeBegin).
 	FlowResumeBegin
@@ -434,6 +435,10 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowResumeList sets Dst[0] to the list of the run Args[0], begun at the int Args[1], that ends
+	// at the position: the values of the spans it took and of the elements it evaluated, in order,
+	// sharing the spans with its record (flow.resumeList).
+	FlowResumeList
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -618,7 +623,7 @@ var FlowShapes = [...]FlowShape{
 	FlowResumeOn:          {Name: "RESUMEON", Dst: 1, DstTypes: []FlowType{tb}},
 	FlowResumeStart:       {Name: "RESUMESTART", Dst: 1, Imm: FlowImmResume, DstTypes: []FlowType{tu}},
 	FlowResumeMore:        {Name: "RESUMEMORE", Dst: 1, Args: 1, DstTypes: []FlowType{tb}, ArgTypes: []FlowType{tu}},
-	FlowResumeNext:        {Name: "RESUMENEXT", Dst: 2, Args: 1, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tu}},
+	FlowResumeTake:        {Name: "RESUMETAKE", Dst: 2, Args: 1, DstTypes: []FlowType{ti, tb}, ArgTypes: []FlowType{tu}},
 	FlowResumeBegin:       {Name: "RESUMEBEGIN", Args: 1, ArgTypes: []FlowType{tu}},
 	FlowResumeEnd:         {Name: "RESUMEEND", Args: 3, ArgTypes: []FlowType{tu, tb, tn}},
 	FlowResumeFinish:      {Name: "RESUMEFINISH", Args: 1, ArgTypes: []FlowType{tu}},
@@ -654,6 +659,7 @@ var FlowShapes = [...]FlowShape{
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
+	FlowResumeList:        {Name: "RESUMELIST", Dst: 1, Args: 2, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{tu, ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.
@@ -791,11 +797,11 @@ type FlowRunWalkOf struct {
 
 // FlowResumeOf is the immediate of FlowResumeStart: the repetition, numbered from 1 among those of
 // the grammar that a Document parse resumes, the least and the most elements of the repetition (Max
-// -1 for no bound), and whether the values of its elements hold no position, so that a run may reuse
-// old elements that an edit moved.
+// -1 for no bound), whether the values of its elements hold no position, so that a run may reuse
+// old elements that an edit moved, and whether the repetition builds a list (FlowResumeList).
 type FlowResumeOf struct {
-	Site, Min, Max int
-	Shiftable      bool
+	Site, Min, Max   int
+	Shiftable, Build bool
 }
 
 // FlowBindOf is the immediate of FlowBind: the variable, an index of Module.Vars, and its action expression, an

@@ -558,17 +558,22 @@ func events(p *Parser, f func()) uint64 {
 	return (p.Control.Used - used) - (p.Control.Doc - doc)
 }
 
-// tailWork returns the units of work of the Document that run.tail does to take, after the last of
-// the gen edits, an element with the value v of the run that the parse before recorded.
-func tailWork(edits []DocEdit, gen uint32, v *valueimpl.Node) uint64 {
+// tailWork returns the units of work of the Document and the steps (budget.poll) that run.tail does to
+// take, after the last of the gen edits, the n elements of the run that the parse before recorded, with
+// their values, and how many it took.
+func tailWork(edits []DocEdit, gen uint32, n int) (doc, polls uint64, took int) {
 	p := docParser()
 	p.Edits, p.Gen = edits, gen
 	ed := edits[gen-1]
-	r := RunState{Old: oldRun(1, nil), J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta, EditShift: ed.Delta}
-	r.Old[0].V = v
-	doc := p.Control.Doc
-	p.RunTail(&r)
-	return p.Control.Doc - doc
+	r := RunState{J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta, EditShift: ed.Delta}
+	vals := make([]*valueimpl.Node, n)
+	for i := range vals {
+		vals[i] = nodes.Ptr(nodes.Data{Start: int32(2 * i), End: int32(2*i + 2)})
+	}
+	r.SetOld(oldRun(n, nil), vals)
+	d, since := p.Control.Doc, p.Control.SinceCheck
+	took = p.RunTail(&r)
+	return p.Control.Doc - d, p.Control.SinceCheck - since, took
 }
 
 // The operations of runs count no event (spec/runtime/documents.md, "Work of a Document Parse"): what
@@ -578,16 +583,18 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	t.Parallel()
 	exp := []ExpID{1, 2, 3}
 	run := func(old []RunElem, e DocEdit) RunState {
-		return RunState{Old: old, J: -1, Max: -1, EditStart: e.Start, EditEnd: e.End, EditDelta: e.Delta, EditShift: e.Delta}
+		r := RunState{J: -1, Max: -1, EditStart: e.Start, EditEnd: e.End, EditDelta: e.Delta, EditShift: e.Delta}
+		r.SetOld(old, nil)
+		return r
 	}
 	t.Run("run.start and run.begin", func(t *testing.T) {
 		p := docParser()
-		p.LastRuns = map[RunKey]*RunRecord{{Site: 1}: {Elems: oldRun(1000, nil)}}
+		p.LastRuns = map[RunKey]*RunRecord{{Site: 1}: {Elems: NewRunParts(oldRun(1000, nil))}}
 		p.Edits, p.Gen = []DocEdit{{Start: 100, End: 101}}, 1
 		p.LastRuns[RunKey{Site: 1}].gen = 0
 		var r RunState
-		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true); p.RunBegin(&r) }); got != 0 || len(r.Old) != 1000 {
-			t.Fatalf("charged %d, took over %d elements", got, len(r.Old))
+		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true); p.RunBegin(&r) }); got != 0 || r.OldLen() != 1000 {
+			t.Fatalf("charged %d, took over %d elements", got, r.OldLen())
 		}
 		if _, ok := p.LastRuns[RunKey{Site: 1}]; ok {
 			t.Fatal("the record of the parse before can be taken again")
@@ -597,8 +604,8 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		p := docParser()
 		r := run(oldRun(2, exp), DocEdit{Start: 2, End: 3})
 		if got := events(p, func() {
-			if _, ok := p.RunPrefix(&r); !ok {
-				t.Fatal("the element examined only input before the edit")
+			if n := p.RunPrefix(&r); n != 1 {
+				t.Fatalf("took %d elements of the prefix, want the one that examined only input before the edit", n)
 			}
 		}); got != 0 {
 			t.Fatalf("charged %d", got)
@@ -607,8 +614,8 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 			t.Fatalf("replayed far %d, %d items, reused %d, resumed %d, at %d", p.Farthest, len(p.Exp)-p.ExpBase, p.Stats.Reused, p.Resumed, p.Pos)
 		}
 		if got := events(p, func() {
-			if _, ok := p.RunPrefix(&r); ok {
-				t.Fatal("the element examined the edit")
+			if n := p.RunPrefix(&r); n != 0 {
+				t.Fatalf("took %d elements that examined the edit", n)
 			}
 		}); got != 0 {
 			t.Fatalf("end of prefix charged %d", got)
@@ -629,42 +636,102 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 			}
 		}
 	})
-	t.Run("run.tail shifts the element", func(t *testing.T) {
-		if !DocumentShifts {
-			t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
-		}
+	t.Run("run.tail takes the elements after the edit moved", func(t *testing.T) {
 		p := docParser()
 		p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: 2}}, 1
 		r := run(oldRun(1, exp), p.Edits[0])
 		r.J = 0
-		v := nodes.Ptr(nodes.Data{Start: 0, End: 0})
-		r.Old[0].V = v
 		if got := events(p, func() {
-			if _, ok := p.RunTail(&r); !ok {
-				t.Fatal("the element is after the edit")
+			if n := p.RunTail(&r); n != 1 {
+				t.Fatalf("took %d elements after the edit, want 1", n)
 			}
 		}); got != 0 {
 			t.Fatalf("charged %d", got)
 		}
-		// The element moves to 2 through 4, so its expectations merge at 4.
-		if s := r.Old[0].V.Start(); s != 2 || valueimpl.Target(r.Old[0].V) != v || nodes.D(v).Start != 0 || p.Farthest != 4 || p.Pos != 4 {
-			t.Fatalf("the empty value is at %d, far %d, position %d", s, p.Farthest, p.Pos)
+		// The element moves to 2 through 4, so its expectations merge at 4; the old run, which the
+		// record of this run shares under the shift of the edit, does not change.
+		if p.Farthest != 4 || p.Pos != 4 || r.T != 1 || r.OldElems()[0].Start != 0 {
+			t.Fatalf("far %d, position %d, %d taken, the old element starts at %d", p.Farthest, p.Pos, r.T, r.OldElems()[0].Start)
 		}
 	})
-	t.Run("run.tail shifts a value at one step", func(t *testing.T) {
-		if !DocumentShifts {
-			t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
-		}
-		// The element was recorded in the parse after the second edit: the take places it under the
-		// shift of the third, at one step of the Document's work whatever the value holds, and changes
-		// no node of it.
+	t.Run("run.tail takes a span at one step whatever its length", func(t *testing.T) {
+		// The elements were recorded in the parse after the second edit: the take shares the span
+		// under the shift of the third at one step, whatever the span holds, and does no work of the
+		// Document on the values, which the list of the run places under the shift whole (runListOf).
+		// The reference build of R190 takes a step for each element.
 		edits := []DocEdit{{Start: 0, End: 0, Delta: 1}, {Start: 0, End: 0, Delta: 1}, {Start: 0, End: 0, Delta: 2}}
-		child := nodes.Ptr(nodes.Data{Start: 10, End: 15})
-		v := nodes.Ptr(nodes.Data{Start: 10, End: 20}.WithElems([]*valueimpl.Node{child}))
-		got, base := tailWork(edits, 3, v), tailWork(edits, 3, nil)
-		if got-base != 1 || nodes.D(v).Start != 10 || nodes.D(child).End != 15 {
-			t.Fatalf("the shift did %d units of work of the Document, want 1; the value is stored at %d, its child ends at %d",
-				got-base, nodes.D(v).Start, nodes.D(child).End)
+		doc1, polls1, took1 := tailWork(edits, 3, 1)
+		doc, polls, took := tailWork(edits, 3, 1000)
+		wantPolls := polls1
+		if FlatDocumentRuns {
+			wantPolls += 999
+		}
+		if took1 != 1 || took != 1000 || doc != doc1 || doc1 != 0 || polls != wantPolls {
+			t.Fatalf("a span of 1000 took %d elements, %d units of work of the Document and %d steps; a span of 1 took %d, %d and %d",
+				took, doc, polls, took1, doc1, polls1)
+		}
+	})
+	t.Run("run.list shares the span after the edit under its shift", func(t *testing.T) {
+		// A run of 40 elements that takes the prefix before an insertion at 20, evaluates one element
+		// there and takes the rest after it: its list reads the old values after the edit at their moved
+		// positions, and no stored node changes.
+		const n = 40
+		p := docParser()
+		p.Edits, p.Gen = []DocEdit{{Start: 20, End: 20, Delta: 2}}, 1
+		vals := make([]*valueimpl.Node, n)
+		for i := range vals {
+			vals[i] = nodes.Ptr(nodes.Data{Start: int32(2 * i), End: int32(2*i + 2)})
+		}
+		// The record of the parse before the edit.
+		p.LastRuns = map[RunKey]*RunRecord{{Site: 1}: {Elems: NewRunParts(oldRun(n, nil)), List: testRunList(vals)}}
+		var r RunState
+		p.RunStart(&r, 1, 0, -1, true)
+		r.Build = true
+		taken := 0
+		for p.RunMore(&r) {
+			if k := p.RunTake(&r); k > 0 {
+				taken += k
+				continue
+			}
+			p.RunBegin(&r)
+			if p.Pos >= 2*n+2 {
+				// The end of the text: the element fails and the repetition ends.
+				p.RunEnd(&r, false, nil)
+				break
+			}
+			if p.Pos != 20 {
+				t.Fatalf("the run evaluated an element at %d, after taking %d old elements", p.Pos, taken)
+			}
+			// The element at the insertion, which examined it; the run is back in step after it.
+			v := nodes.Ptr(nodes.Data{Start: int32(p.Pos), End: int32(p.Pos + 2)})
+			p.Pos += 2
+			p.RunEnd(&r, true, v)
+			p.KidStack = append(p.KidStack, v)
+		}
+		p.RunFinish(&r)
+		list := p.RunList(&r, 0)
+		// The start of each element as a reader sees it: the stored node's, plus the distance of its
+		// place in the list and of a shift object that holds it.
+		var starts []int
+		for _, r := range nodes.D(list).All() {
+			t, d := valueimpl.Follow(r.Node, r.Dist)
+			starts = append(starts, int(nodes.D(t).Start+d))
+		}
+		if taken != n || len(starts) != n+1 {
+			t.Fatalf("took %d old elements, the list has %d values; want %d and %d", taken, len(starts), n, n+1)
+		}
+		for i, s := range starts {
+			if s != 2*i {
+				t.Fatalf("value %d of the list starts at %d, want %d", i, s, 2*i)
+			}
+		}
+		for i, v := range vals {
+			if nodes.D(v).Start != int32(2*i) {
+				t.Fatalf("the stored value %d moved to %d", i, nodes.D(v).Start)
+			}
+		}
+		if rec := p.Runs[r.Key]; rec == nil || rec.Elems.Len() != n+1 || len(RunValues(p, rec)) != n+1 {
+			t.Fatalf("the run was not recorded with its %d elements and values", n+1)
 		}
 	})
 	t.Run("run.end records the element and its kept expected items", func(t *testing.T) {
@@ -684,11 +751,13 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	})
 	t.Run("run.finish", func(t *testing.T) {
 		p := docParser()
-		r := RunState{Old: oldRun(100, nil), K: 40, J: 60, T: 30, Mid: oldRun(5, nil), Post: oldRun(7, nil), Count: 82}
-		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || len(p.Runs[r.Key].Elems) != 40+5+30+7 {
+		r := RunState{K: 40, J: 60, T: 30, Mid: oldRun(5, nil), Post: oldRun(7, nil), Count: 82}
+		r.SetOld(oldRun(100, nil), nil)
+		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || p.Runs[r.Key].Elems.Len() != 40+5+30+7 {
 			t.Fatalf("charged %d", got)
 		}
-		r = RunState{Old: oldRun(100, nil), K: minRecordedLen - 1, J: -1, Count: minRecordedLen - 1, Key: RunKey{Site: 2}}
+		r = RunState{K: minRecordedLen - 1, J: -1, Count: minRecordedLen - 1, Key: RunKey{Site: 2}}
+		r.SetOld(oldRun(100, nil), nil)
 		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || p.Runs[r.Key] != nil {
 			t.Fatalf("a short run charged %d or was recorded", got)
 		}
@@ -697,7 +766,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	// matches no input and builds nothing, so the resumed run counts nothing at all.
 	t.Run("a resumed run counts nothing for its reuse and its iterations", func(t *testing.T) {
 		p := docParser()
-		p.Runs[RunKey{Site: 1}] = &RunRecord{Elems: oldRun(1000, nil)}
+		p.Runs[RunKey{Site: 1}] = &RunRecord{Elems: NewRunParts(oldRun(1000, nil)), List: testRunList(make([]*valueimpl.Node, 1000))}
 		evaluated := 0
 		rs := &RunSite{Id: 1, Min: 0, Max: -1, Build: true, M: func(p *Parser) (*valueimpl.Node, bool) { evaluated++; return nil, false },
 			Value: func(_ *Parser, v *valueimpl.Node, _ int) *valueimpl.Node { return v }}

@@ -32,8 +32,8 @@ type RunWalk struct {
 // (core.Repeat.Resume), its bounds (Max < 0 is unbounded), and whether the values of its elements
 // contain no position values, so that reused elements may move with an edit (core.Repeat.Shiftable).
 type Resume struct {
-	Site, Min, Max int
-	Shiftable      bool
+	Site, Min, Max   int
+	Shiftable, Build bool
 }
 
 // Slot is the immediate of setCapture and frameVal: a capture slot of a frame.

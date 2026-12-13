@@ -91,11 +91,11 @@ var engineDocumentSpecs = []goSpec{
 	{fn: "memoAdvance", on: []string{exec.Document}, name: "AdvanceEntry", plain: true},
 	{fn: "runStart", on: runOn, name: "RunStart"},
 	{fn: "runMore", on: runOn, name: "RunMore"},
-	{fn: "runReuse", on: runOn, name: "runReuse"},
+	{fn: "runReplay", on: runOn, name: "runReplay"},
 	{fn: "runPrefix", on: runOn, name: "RunPrefix"},
 	{fn: "runResync", on: runOn, name: "RunResync"},
 	{fn: "runTail", on: runOn, name: "RunTail"},
-	{fn: "runNext", on: runOn, name: "RunNext"},
+	{fn: "runTake", on: runOn, name: "RunTake"},
 	{fn: "runBegin", on: runOn, name: "RunBegin"},
 	{fn: "runEnd", on: runOn, name: "RunEnd"},
 	{fn: "runFinish", on: runOn, name: "RunFinish"},
@@ -879,11 +879,25 @@ func engineRunOp(callee string, a []string) (string, bool) {
 			return a[0] + "." + strings.ToUpper(f.Name[:1]) + f.Name[1:] + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "Start", "oldEnd": "end", "oldFrom": "From", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
+	elem := map[string]string{"oldStart": "Start", "oldEnd": "end"}
 	if f, ok := elem[name]; ok {
-		return a[0] + ".Old[" + a[1] + "]." + f, true
+		return a[0] + ".oldAt(" + a[1] + ")." + f, true
 	}
 	switch name {
+	case "oldSeek":
+		return a[0] + ".oldSeek(" + a[1] + ", " + a[2] + ")", true
+	case "oldBar":
+		return a[0] + ".oldBar(" + a[1] + ", " + a[2] + ")", true
+	case "oldPast":
+		return a[0] + ".oldPast(" + a[1] + ", " + a[2] + ")", true
+	case "spanExamined":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Examined", true
+	case "spanFrom":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").From", true
+	case "spanFar":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Far", true
+	case "spanKept":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Exp", true
 	case "init":
 		return "p.RunInit(" + strings.Join(a, ", ") + ")", true
 	case "takeHere":
@@ -893,11 +907,11 @@ func engineRunOp(callee string, a []string) (string, bool) {
 	case "takeLast":
 		return "p.runTakeLast(" + strings.Join(a, ", ") + ")", true
 	case "oldCount":
-		return "len(" + a[0] + ".Old)", true
-	case "take":
-		return "p.runTake(" + strings.Join(a, ", ") + ")", true
+		return a[0] + ".OldLen()", true
+	case "takeSpan":
+		return "p.runTakeSpan(" + strings.Join(a, ", ") + ")", true
 	case "resumed":
-		return "p.Stats.Reused++\np.Resumed++", true
+		return "p.Stats.Reused += " + a[0] + "\np.Resumed += " + a[0], true
 	case "add":
 		return "p.runAdd(" + strings.Join(a, ", ") + ")", true
 	case "clean":
