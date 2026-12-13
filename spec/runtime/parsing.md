@@ -483,7 +483,7 @@ without limit controls counts no units.
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list and each byte of a string that it builds |
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
-| `len` of a string, in either position unit | The length in bytes of the string |
+| `len` of a string value, in either position unit; `len` of a node, a string node included, counts nothing (below) | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
 | A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
@@ -548,6 +548,8 @@ so it counts nothing:
 - the scalar operations of actions (arithmetic, Boolean and member operations
   and literals) and `text` outside a stream, whose result denotes a range of
   the input;
+- `len` of a node, a string node included, whose length is the end of its
+  range less its start in the position unit, or its number of elements;
 - preparing the input (validating UTF-8, indexing code points, encoding it for
   a TypeScript host), which is linear in the input once and which the
   [`Input` limit](#default-limits) bounds;
