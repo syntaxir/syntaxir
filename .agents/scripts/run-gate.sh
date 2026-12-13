@@ -12,6 +12,10 @@
 # beside a gate's long step while their reservations fit. A step that memory stopped exits 76, with the reason at
 # the end of the log. Each step runs at nice 15 within the CPU budget (SXIR_CPU_BUDGET: -p times GOMAXPROCS; see
 # machine-load.md).
+# A worktree whose hack/gate.sh predates the jobs per step (it does not read GATE_STEP_WRAP) would run every step
+# outside the queue under that scheme, so its gate runs as one guarded job instead: a code gate through testslot.sh,
+# a heavier one through benchlock.sh under <tag> in its shared class, reserving SXIR_GATE_RESERVE_GB (default 15 GiB).
+# run-gate.sh then prints a note to rebase the worktree onto main, which gives each step its own reservation.
 # Node: lib.sh puts $HOME/.nodenv/shims on PATH when it exists. The code and heavier levels run TypeScript tests, so
 # they stop before any step when no node of Node.js 22.18 or later is on PATH (SKIP_NODE=1 skips those tests).
 # Defaults: worktree = the current one, tag = the worktree directory name, base = origin/main.
@@ -56,12 +60,19 @@ log=$sxir_state/gates/$tag.log; sum=$sxir_state/gates/$tag.sum
 rm -f "$sum"
 # shellcheck disable=SC2016  # the inner script expands its own arguments
 run=(bash -c 'cd "$1" && shift && exec "$@"' _ "$wt" env GATE_NICE=15 "$wt/hack/gate.sh" --base "$base" --summary "$sum" "$@")
-case $class in
-  docs) wrap=(env SXIR_MEM_CLASS=light) ;;
-  code) wrap=(env GATE_STEP_WRAP="$here/testslot.sh" GATE_STEP_TAG="$tag") ;;
-  heavy) wrap=(env GATE_STEP_WRAP="$here/benchlock.sh" GATE_STEP_TAG="$tag") ;;
+steps=1
+grep -q GATE_STEP_WRAP "$wt/hack/gate.sh" || steps=
+case $class:$steps in
+  docs:*) wrap=(env SXIR_MEM_CLASS=light) ;;
+  code:1) wrap=(env GATE_STEP_WRAP="$here/testslot.sh" GATE_STEP_TAG="$tag") ;;
+  heavy:1) wrap=(env GATE_STEP_WRAP="$here/benchlock.sh" GATE_STEP_TAG="$tag") ;;
+  code:) wrap=("$here/testslot.sh") ;;
+  heavy:) wrap=(env SXIR_MEM_RESERVE_GB="${SXIR_GATE_RESERVE_GB:-15}" BENCHLOCK_CLASS=shared "$here/benchlock.sh" "$tag") ;;
   *) die "internal: class $class" ;;
 esac
+if [ "$class" != docs ] && [ -z "$steps" ]; then
+  echo "run-gate: note: $wt/hack/gate.sh predates the jobs per step, so the gate runs as one job; rebase onto main to give each step its own reservation"
+fi
 echo "run-gate: $* in $wt (class $class), log $log"
 tip=$(git -C "$wt" rev-parse HEAD)
 bsha=$(git -C "$wt" rev-parse -q --verify "$base^{commit}" 2>/dev/null || true)

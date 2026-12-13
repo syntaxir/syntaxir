@@ -121,7 +121,9 @@ run every step through `benchlock.sh` (the shared class, for the code, engine, f
 (the code level) instead of holding the machine for the whole gate. The gate itself reserves no memory, so a targeted
 test or a docs gate runs beside a gate's long step while their reservations fit. The gate holds a shared slot only
 for the steps that run; an exclusive (timed) job can start between two steps, and a step then waits for it. A run
-outside `run-gate.sh` keeps the whole-gate job (`hack/memguard-lib.sh` `mg_run`). The tests of the affected packages
+outside `run-gate.sh` keeps the whole-gate job (`hack/memguard-lib.sh` `mg_run`), and so does a worktree whose `hack/gate.sh`
+predates the steps as jobs: `run-gate.sh` then runs its gate as one job and notes that a rebase onto main gives each step its own
+reservation. The tests of the affected packages
 are two steps, `test-long` and `test-long-print` (`test` and `test-print` in the default tier): the longest package,
 `internal/backend/codegen/golang/print`, runs in its own step, so that neither job holds the memory of both and the
 queue runs them side by side only while both fit.

@@ -106,6 +106,7 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   A job may declare its reservation instead (`SXIR_MEM_RESERVE_GB`, GiB); the history does not count then.
   A gate reserves no memory of its own: `run-gate.sh` runs each gate step as a job of its own (`hack/gate.sh`
   `GATE_STEP_WRAP`), with the step's history reservation, so a targeted test or a docs gate runs beside a gate's long step.
+  A worktree whose `hack/gate.sh` predates the steps as jobs still runs its gate as one job, with a note to rebase onto main.
 - The cap and the rerun. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
   that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
   into the history, and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
