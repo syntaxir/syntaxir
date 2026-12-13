@@ -14,7 +14,10 @@ package codegentest
 //     where the declared type of the rule has _;
 //   - predicates that read a capture before it may be made, after a failed alternative and after
 //     it is made, whose outcomes decide the parse;
-//   - comparisons of an optional int with an int and of a node with nil.
+//   - comparisons of an optional int with an int and of a node with nil;
+//   - a foldl whose accumulator captures k with a value of a type that is not known and takes nodes
+//     that capture k with a node;
+//   - comparisons of the values of recovered expressions, which may be errors, with nil.
 func TypeSoundnessCases() []Case {
 	const g = "rule g = (\"(\" x:g \")\" => list(list($x[0]))) / (\"a\" => list(1))\n"
 	return []Case{
@@ -36,5 +39,11 @@ func TypeSoundnessCases() []Case {
 		{Name: "type soundness: comparisons with nil",
 			Src:    "rule main = x:n? y:(n / \"s\") => ($x == 1, $y == nil, $x != nil)\nrule n = [0-9] => 1\n",
 			Inputs: []string{"5s", "s", "55", "5"}},
+		{Name: "type soundness: foldl over a capture of a type that is not known",
+			Src:    "rule main = i:(&(k:g) g) xs:(&(k:\"y\") \"y\")* => foldl($i, $xs, (acc, e) => e).$k\n" + g,
+			Inputs: []string{"a", "ay", "(a)yy"}},
+		{Name: "type soundness: comparisons of recovered values with nil",
+			Src:    "rule main = x:(\"a\" #recover(skip=\"b\")) y:(n #recover(skip=\"c\")) => ($x == nil, $y != nil)\nrule n = [0-9] => 1\n",
+			Inputs: []string{"a5", "b5", "ac", "bc"}},
 	}
 }

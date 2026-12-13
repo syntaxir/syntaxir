@@ -86,9 +86,9 @@ func (v *ValueInference) resolve(t ast.TypeExpr) Ty {
 }
 
 // uncertain reports whether a value of type t may be one the value types do not know yet (tyAny),
-// so that a typed location checks it at run time.
+// in its parts or in the captures of a node, so that a typed location checks it at run time.
 func (v *ValueInference) uncertain(t Ty) bool {
-	return v.containsBasic(t, 0, false, true)
+	return v.containsBasic(t, 0, false, true, true)
 }
 
 // needsCast reports whether a value of type t, which is assignable to target, may still not fit it
@@ -101,8 +101,8 @@ func (v *ValueInference) needsCast(t, target Ty) bool {
 // where target is more specific than _ (or unknown) at its place. A join needs it where one of its
 // types does, and a value fits a join, or an optional type, without it where it fits one of its
 // types without it. A node fits node[_] whatever its value, an unnamed node fits a node type without
-// a name where its value fits the type's value, and lists, optional values and tuples fit where
-// their elements do.
+// a name where its value fits the type's value and its captures fit the type's captures
+// (capsNeedCast), and lists, optional values and tuples fit where their elements do.
 func (v *ValueInference) needsCastAt(t, target Ty, depth int) bool {
 	if depth > 32 || !v.uncertain(t) {
 		return depth > 32
@@ -146,7 +146,10 @@ func (v *ValueInference) needsCastAt(t, target Ty, depth int) bool {
 		}
 	case NodeTy:
 		if n, ok := s.(NodeTy); ok && n.Name == "" && target.Name == "" {
-			return !anyNode(target) && v.needsCastAt(v.nodeValue(n), v.nodeValue(target), depth+1)
+			if anyNode(target) {
+				return false
+			}
+			return v.needsCastAt(v.nodeValue(n), v.nodeValue(target), depth+1) || v.capsNeedCast(n.Caps, target.Caps, depth+1)
 		}
 	}
 	return true
@@ -155,7 +158,7 @@ func (v *ValueInference) needsCastAt(t, target Ty, depth int) bool {
 // narrowable reports whether a value of type t, which does not fit a location, may do so once it
 // is cast: its type is not known (tyAny) or not specific (tyTop) in some part.
 func (v *ValueInference) narrowable(t Ty) bool {
-	return v.containsBasic(t, 0, true, true)
+	return v.containsBasic(t, 0, true, true, false)
 }
 
 // castHint is the hint appended to the message about a value of type t that does not fit a
@@ -163,7 +166,7 @@ func (v *ValueInference) narrowable(t Ty) bool {
 func (v *ValueInference) castHint(t Ty, target any) string {
 	// A type that nests without end, as the type of a recursive rule does, is known: only a part
 	// of type _ or unknown makes the hint true.
-	if !v.narrowable(t) || !v.containsBasic(t, 0, true, false) {
+	if !v.narrowable(t) || !v.containsBasic(t, 0, true, false, false) {
 		return ""
 	}
 	// No cast helps a value whose known parts cannot be the target's.
@@ -256,9 +259,10 @@ func (v *ValueInference) couldFitAll(ss, ts []Ty, depth int) bool {
 	return true
 }
 
-// containsBasic reports whether t has a part of type tyAny, or also of tyTop if top is set. A
-// type nested deeper than the limit is taken to have such a part if deep is set.
-func (v *ValueInference) containsBasic(t Ty, depth int, top, deep bool) bool {
+// containsBasic reports whether t has a part of type tyAny, or also of tyTop if top is set, where the
+// parts of a node are those of its value and, if caps is set, the types of its captures. A type
+// nested deeper than the limit is taken to have such a part if deep is set.
+func (v *ValueInference) containsBasic(t Ty, depth int, top, deep, caps bool) bool {
 	if depth > 32 {
 		return deep
 	}
@@ -266,15 +270,20 @@ func (v *ValueInference) containsBasic(t Ty, depth int, top, deep bool) bool {
 	case BasicTy:
 		return t == TyAny || top && t == TyTop
 	case ListTy:
-		return v.containsBasic(t.Elem, depth+1, top, deep)
+		return v.containsBasic(t.Elem, depth+1, top, deep, caps)
 	case OptTy:
-		return v.containsBasic(t.Elem, depth+1, top, deep)
+		return v.containsBasic(t.Elem, depth+1, top, deep, caps)
 	case NodeTy:
-		return v.containsBasic(t.Value, depth+1, top, deep)
+		if caps && slices.ContainsFunc(t.Caps, func(c CapIndex) bool {
+			return v.containsBasic(c.T, depth+1, top, deep, caps) || c.Maybe && v.containsBasic(c.Set, depth+1, top, deep, caps)
+		}) {
+			return true
+		}
+		return v.containsBasic(t.Value, depth+1, top, deep, caps)
 	case JoinTy:
-		return slices.ContainsFunc(t.Alts, func(a Ty) bool { return v.containsBasic(a, depth+1, top, deep) })
+		return slices.ContainsFunc(t.Alts, func(a Ty) bool { return v.containsBasic(a, depth+1, top, deep, caps) })
 	case TupleTy:
-		return slices.ContainsFunc(t.Elems, func(a Ty) bool { return v.containsBasic(a, depth+1, top, deep) })
+		return slices.ContainsFunc(t.Elems, func(a Ty) bool { return v.containsBasic(a, depth+1, top, deep, caps) })
 	}
 	return false
 }
@@ -490,6 +499,21 @@ func (v *ValueInference) capsAssignable(s, d []CapIndex) bool {
 		}
 	}
 	return true
+}
+
+// capsNeedCast reports whether the captures s of a node need a cast to be the captures d of a node
+// type: a capture of a type that is not known where d's capture is more specific, when it is made
+// or not. A node type without captures asks nothing of them (assignable).
+func (v *ValueInference) capsNeedCast(s, d []CapIndex, depth int) bool {
+	if len(d) == 0 || !types.SameCaps(s, d) {
+		return false
+	}
+	for i := range s {
+		if v.needsCastAt(s[i].T, d[i].T, depth) || v.needsCastAt(setType(s[i]), setType(d[i]), depth) {
+			return true
+		}
+	}
+	return false
 }
 
 // anyNode reports whether t is node[_], the type of every node.
@@ -802,7 +826,7 @@ const comparisonHint = "nodes and other structured values cannot be compared; us
 type valueKinds struct {
 	scalars    map[BasicTy]bool // int, string and bool
 	nilOK      bool             // nil, also as an optional value
-	structured bool             // a node, struct, list or tuple
+	structured bool             // a node, struct, list, tuple or error
 	unknown    bool             // not known statically: checked at run time
 }
 
@@ -826,11 +850,11 @@ func (v *ValueInference) kindsOf(t Ty, k *valueKinds, depth int) {
 			k.scalars[u] = true
 		case TyNil:
 			k.nilOK = true
-		case TyNode:
-			k.structured = true
 		case TyBottom:
-		default: // unknown and _
+		case TyAny, TyTop:
 			k.unknown = true
+		default: // node, and the error of a recovered expression
+			k.structured = true
 		}
 	default:
 		k.structured = true

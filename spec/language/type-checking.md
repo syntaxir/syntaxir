@@ -211,7 +211,10 @@ compile-time error even when `T` is `_`. A part of a type counts as well: a list
 of elements of the type that is not known is not assignable to `[]int`, while
 a part where the declared Type has `_` needs no cast: a node whose value has
 such a part is assignable to `node[_]`, and a tuple `(x, 1)` whose `x` is of the
-type that is not known to `(_, int)`.
+type that is not known to `(_, int)`. The type of a capture of a node counts as a
+part too where the target records the capture, as the inferred accumulator of
+`foldl` and `foldr` does: a node whose capture `k` may hold a value of the type that
+is not known does not fit an accumulator whose `k` holds a `node[string]`.
 
 The checker follows a type into its lists, optional types, nodes, joins and
 tuples to 32 levels. A type nested deeper is taken to have a part of the type

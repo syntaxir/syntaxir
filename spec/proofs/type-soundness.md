@@ -261,8 +261,10 @@ The proof cites the following rules, and no other rule about types or values.
   and the elements that list functions read; when the operation runs, an
   operand of another kind raises a run-time action error. For assignability
   (T3), `unknown` is assignable only to `_` and `unknown`, as `_` is, and a type
-  with a part `unknown` only where the target has `_` or `unknown`; a type
-  nested deeper than the checker follows is taken to have such a part. A value
+  with a part `unknown` only where the target has `_` or `unknown`, where the
+  parts of a node type are those of its value and the types of the captures that
+  the target records; a type nested deeper than the checker follows is taken to
+  have such a part. A value
   of type `_`
   is accepted only by `==`, `!=` and a cast
   ([Types That Are Not Known](../language/type-checking.md#types-that-are-not-known)).
