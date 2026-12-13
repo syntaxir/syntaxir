@@ -62,7 +62,8 @@ and find.
   constant, in every parse that the classes cover.
 - Entries and lookups only where an evaluation went far.
 - The same value, positions, errors and expectations as without the entries.
-- Compute units and a `Memory` count that are exact and the same on every backend and at every optimization setting.
+- Compute units that are exact and the same on every backend and at every optimization setting, and a `Memory`
+  count that is exact and, within one backend, the same at every optimization setting.
 
 ## Non-Goals
 
@@ -155,10 +156,20 @@ setting says, and the policy, its entries and its units are the same with `plain
 The **start table** is one bit for each position unit of the input, shared by the threshold rules of the parse. A
 store of a threshold entry at a start sets the bit of that start. A call looks up only where the bit is set.
 
-The table is normative and the same on every backend, because it is storage that the `Memory` count includes. A
-parse takes it into use at its first store of a threshold entry, at one byte for each eight position units of the
-input, rounded up, and a parse that stores no entry has no table. In a stream and in a parse from a reader, the
-table covers the input that the parse holds, and the bits before the input that it drops are dropped with it.
+The table is normative, because it is storage that the `Memory` count includes. Counts depend on the backend, but
+within one backend they do not depend on the optimization settings
+([record 080](080-optimization-management.md)), and the marked starts decide the compute units of keys, which are the
+same everywhere. A filter that a backend or a setting chose would break both. So every backend keeps the table, and
+no setting removes it.
+
+A parse that knows the length of its input takes the table into use at its first store of a threshold entry, at one
+byte for each eight position units of the input, rounded up. A parse that stores no entry has no table. A stream
+and a parse from a reader do not know the length at the first store. There the table covers the input that the
+parse holds: from the first store on, it has one byte for each eight position units from the first unit that the
+parse holds to the last that it has read, rounded up. It grows when the parse reads input, by exactly the bytes
+that the units read add, and the bytes before the input that the parse drops are returned with that input. `Memory`
+counts those bytes as it counts the input that a reader parse holds, with no capacity beyond them, so the count is
+exact for a given artifact, input and options.
 
 An **entry exists** at a start for a call when the memo of the parse holds a threshold entry of the rule at that
 start which the parse has not dropped. A stream drops the entries before the input that it commits, with the rest
@@ -195,10 +206,10 @@ that property in several places. Each is read as follows.
 |:--|:--|
 | The value-free twin and the text capture | Unchanged: the rule is not memoized in an ordinary parse. A text capture still evaluates the twin, which is a threshold rule. |
 | The key of a call "of a rule that an ordinary parse memoizes, whether or not the call looks it up" | Does not apply. The key counts as [Compute Units](#compute-units) states. |
-| The skip of an alternative by the next character, which counts the calls on the way and the keys of the memoized ones | A threshold rule on the way is passed as an unmemoized rule where its start is not marked. At a marked start the parser evaluates the alternative. The evaluation that a skip stands for consumes no input and enters no repetition, so it is not long and stores nothing. |
+| The skip of an alternative by the next character, which counts the calls on the way and the keys of the memoized ones | A threshold rule on the way is passed as an unmemoized rule where its start is not marked. At a marked start the skip counts the key of a threshold rule that reads variables, as the evaluation would; no entry can answer the call and nothing is stored, because the evaluation that a skip stands for consumes no input and enters no repetition, so it is never long. |
 | The skip through leading trivia | No threshold rule is on the way: every rule on the way but the last calls a rule, and the last is a scan rule, which is scan-only. |
-| The constant skip of record 095 | A summary that calls a threshold rule is not a constant skip. |
-| Leaf reuse of record 095 | A threshold rule is not a leaf of that record, so no slot answers it: a reuse would leave out the entry that the evaluation stores, and the units would depend on the setting. Record 095 states the exclusion in its definition of a leaf. |
+| The constant skip of record 095 | A summary that calls a threshold rule that reads variables is not a constant skip, since the key counts at marked starts only. A threshold rule that reads no variable leaves the summary constant. |
+| Leaf reuse of record 095 | A threshold rule is not a leaf of that record, so no slot answers it: a reuse would leave out the entry that the evaluation stores, and the units would depend on the setting. This is a requirement on record 095: its definition of a leaf excludes threshold rules. |
 | Lemma 10 of the linear cost proof, the rules that are not memoized | A threshold rule is among them. Each call evaluates the body at most once, and an entry answers some calls instead, so the count of the lemma holds. |
 | "Not memoized at the call" in the conditions | A threshold rule is not memoized at the call. The exceptions of [The Classifier](#the-classifier) name it. |
 | Counted rules and condition 3 | Unchanged: the rule is not memoized. |
@@ -271,21 +282,20 @@ the scan-only `ws = [ ]*`.
 | Case | Grammar | Today | With `ws = [ ]*` | With the change |
 |:--|:--|:--|:--|:--|
 | 1 | `e = "(" e? (ws ")")?` | Degree 2 | Linear | The oracle |
-| 2 | `e = "(" (e ws "x" / e) / "."` | Unknown | To be run | The oracle |
-| 3 | `e = "(" f / "x"`, `f = e g`, `g = (ws ")")?` | Degree 2 | To be run | The oracle |
+| 2 | `e = "(" (e ws "x" / e) / "."` | Unknown | Linear | The oracle |
+| 3 | `e = "(" f / "x"`, `f = e g`, `g = (ws ")")?` | Degree 2 | Linear | The oracle |
 | 4 | `e = "(" e? ("b" ws ")")?` | Degree 2 | Linear | The oracle |
 | 5 | An Operators Rule `x` with `skip ws`, the operands `"(" x?` and `"a"` and an infix `"+"` | Unknown | Unknown | Unknown |
-| 6 | `main = (A / "(")* $$`, `A = "(" X ws "x"`, `X = "(" X / ""` | Degree 2 | To be run | Unchanged |
-| 7 | `main = (&(X ws "x") .)* $$`, `X = "a" X / ""` | Degree 2 | To be run | Unchanged |
-| 8 | `E = E A T ws "x" / E A / "a"`, `A = "a"`, `T = "a" T / ""` | Unknown | To be run | Unchanged |
-| 9 | `E = !(X ws "x") E "a" / "a"`, `X = "a" X / ""` | Unknown, degree 2 witnessed | To be run | Unchanged |
+| 6 | `main = (A / "(")* $$`, `A = "(" X ws "x"`, `X = "(" X / ""` | Degree 2 | Degree 2 | Unchanged |
+| 7 | `main = (&(X ws "x") .)* $$`, `X = "a" X / ""` | Degree 2 | Degree 2 | Unchanged |
+| 8 | `E = E A T ws "x" / E A / "a"`, `A = "a"`, `T = "a" T / ""` | Unknown | Unknown | Unchanged |
+| 9 | `E = !(X ws "x") E "a" / "a"`, `X = "a" X / ""` | Unknown, degree 2 witnessed | Unknown, degree 2 witnessed | Unchanged |
 
 Cases 1 to 4 are rejected because the call of `ws` is not shared in a nest; case 4 is the nest in which the call
 follows a literal that the levels share. Case 5 is no oracle: it is Unknown with a scan-only `ws` as well, so it
-stays only as a case that the change must not turn Linear. Cases 6 to 9 are expected to keep their class, since the
-unit that fails in each begins with a character that its continuation also begins with, before any call of `ws`;
-case 9 also evaluates `ws` inside a lookahead at the position of a growth. The cells marked "to be run" are filled
-by the classifier when the cases are added.
+stays only as a case that the change must not turn Linear. Cases 6 to 9 keep their class with a scan-only `ws`, so
+the change leaves them as they are: the unit that fails in each begins with a character that its continuation also begins with, before any call of `ws`;
+case 9 also evaluates `ws` inside a lookahead at the position of a growth.
 
 The classifier change is separate from the policy: the policy alone closes the gap of the proof for the grammars
 that the classifier accepts today (Decision 3).
@@ -360,8 +370,9 @@ adds an eighth of a byte for each position unit. The figures of a landing come f
 - **Look up after `T` units, inside the evaluation.** A scan site does this within one repetition. For a whole rule
   body it means leaving an evaluation from inside, with the captures, bindings and expectations made so far, on
   every backend. The lookup at the start gives the same bound without it.
-- **A start filter that each backend chooses.** A backend that keeps no filter would count less `Memory` than one
-  that keeps it, and `Memory` is the same on every backend. So the table is part of the policy.
+- **A start filter that each backend chooses.** Within one backend, `Memory` must not depend on the optimization
+  settings, and the starts that a filter marks decide the units of keys. A filter that a backend or a setting chose
+  would break one or the other. So the table is part of the policy.
 - **A threshold on the examined range or on the compute units.** Both measure the work more directly. An ordinary
   parse keeps neither on every backend, and the units are not counted without limit controls.
 - **A wider scan-only class.** Letting the element of a run site hold a repetition would cover some trivia rules,
@@ -374,9 +385,9 @@ adds an eighth of a byte for each position unit. The figures of a landing come f
 - Conformance tests of the policy on each backend, in ordinary parses and streams: the evaluations of a threshold
   rule at each start equal those that the policy leaves, with a mutant of the test for long, one of the store and
   one of the start table.
-- Equality of results, errors, expectations, compute units and `Memory` across the backends, with `plain-calls` on
-  and off, on the corpus and on the cases above, at inputs around the threshold (15, 16 and 17 units, in bytes and
-  in code points).
+- Equality of results, errors, expectations and compute units across the backends, and of `Memory` within each
+  backend across the optimization settings, with `plain-calls` on and off, on the corpus and on the cases above, at
+  inputs around the threshold (15, 16 and 17 units, in bytes and in code points).
 - A Document parse of the same inputs keeps no threshold entry.
 - The classifier cases of the table.
 - A scaling test of case 1 with the threshold rule `ws`: the evaluations of `ws` that no entry answers stay constant
