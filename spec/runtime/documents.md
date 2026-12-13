@@ -455,8 +455,10 @@ at least 16 iterations.
   s + δ for the start s of a recorded iteration j such that every
   recorded iteration from j on examined only slots at or after b, it reuses
   those iterations shifted by δ, which requires δ = 0 or
-  position-free iterations, as an entry requires to be shifted. After the reused iterations it goes on as a
-  repetition does. A recorded iteration takes precedence over the records of
+  position-free iterations, as an entry requires to be shifted. Its list
+  shares the values of each span of reused iterations, those before the edit
+  and those after it, in work logarithmic in the length of the list for each
+  span. After the reused iterations it goes on as a repetition does. A recorded iteration takes precedence over the records of
   the repetition's site: an iteration that the repetition evaluates instead is
   an iteration of a walk of the site, as
   [Run Sites](parsing.md#run-sites) and [Scan Sites](parsing.md#scan-sites)
@@ -470,8 +472,10 @@ at least 16 iterations.
   the values as a suffix that the list of the walk shares without a copy and
   without a unit for it, in work logarithmic in the length of the list for each
   take, and for each of them the examined range, the farthest failure and the
-  expected items of the whole rest of the walk from its start, which contain
-  those of the iteration. A run that took iterations from a record is recorded
+  expected items of the iterations of the rest of the walk from its start,
+  which contain those of the iteration; the attempt that ended the walk is not
+  among them, and a run that reuses the iterations to the end evaluates that
+  attempt again. A run that took iterations from a record is recorded
   only if the iterations that the record holds could have been recorded, under
   the conditions of *Recording*, and its iterations count toward the 16 that a
   record needs, the taken ones included. A later parse thus reuses an iteration
