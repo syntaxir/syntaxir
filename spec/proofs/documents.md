@@ -673,9 +673,12 @@ that needs it.
   its evaluation counts. But how often $P$ evaluates a call also depends on
   state that $P$ builds during the parse and that differs from that of the
   parse from scratch: the entries that it stores, the records of run sites and
-  scan sites, and the results kept in contexts of growths, which a Document
-  compares together with their examined ranges
-  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Every
+  scan sites, and the results kept in contexts of growths. A Document compares
+  growing results and lookahead outcomes by value alone, as the parse from
+  scratch does ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)):
+  with their examined ranges compared too, it counts more, as with the grammar
+  `main = R0 !.`, `R0 = !R1 / R1 R0`, `R1 = &R1 R0 / "b"` and the text `bb`,
+  70 units against 67. Every
   site of $P$ is hot from the start of the parse and a resumed repetition walks
   its site where it evaluates iterations
   ([Run Sites](../runtime/parsing.md#run-sites)), so the state of each slot of
@@ -694,8 +697,7 @@ that needs it.
   of a Document too. It stores every evaluation and memoizes the transient
   rules, where the ordinary parse defers the first memoization of a rule at a
   position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
-  which makes it count less, but it also compares the growing results of left
-  recursion with their examined ranges, which can make it reuse less.
+  which makes it count less.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another

@@ -93,9 +93,13 @@ evaluating it, under these conditions:
   and a lookahead state at least the state of the result, as (L) allows for an
   entry, from it only if each growth that it read is open with an
   equal current result and each observed lookahead has the same observation,
-  as a result kept in the same way gives it. In a parse that records examined
-  ranges, equal current results have equal ranges too, and the same
-  observations equal ranges of the lookaheads. Only a lookahead that leaves
+  as a result kept in the same way gives it, whatever their examined ranges.
+  In a parse that records examined ranges, a current result that
+  $\mathcal{M}$ found equal to an earlier one of the growth stands for both,
+  with the hull of their ranges; an observation that $\mathcal{M}$ keeps has
+  the range of the evaluation of the lookahead that made it; and a call or a
+  step answered from a kept result takes the hull of its range with the
+  ranges of the current results and observations that it reads now. Only a lookahead that leaves
   nothing after it but whether its expression matched is observed: a negative
   lookahead, or a positive one whose expression makes no capture and binds no
   variable outside the rules that it calls. The growths that another
@@ -121,19 +125,21 @@ $\mathcal{M}$. A test of equality of two current results that only ever
 claims equality for equal results, such as one that compares identities given
 to equal results, is an instance too: it can only make $\mathcal{M}$ reuse less.
 
-**Parses that compare no range.** Examined ranges enter the comparisons of
-(D) only in a [Document](../runtime/documents.md) parse, as
-[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) states.
-Every other parse, on every backend and whether it is
-[observed](../runtime/observability.md) or not, may in (D) take two
-observations to be the same when the expressions of both lookaheads matched
-or both failed, and two current results to be equal whatever their ranges. Lemma 4 asks nothing of ranges and gives
-$y$ its outcome all the same: an observed lookahead leaves nothing
-after it but whether its expression matched, and its range enters only the
-range of the call around it. For such a parse the proof below holds
-with the ranges left out, that is, with soundness, Lemma 3, Lemma 4 and the
-invariant reduced to outcomes, dropping (I2). The cases of the theorem derive
-outcomes only from outcomes, so (I1), and with it the theorem, holds unchanged.
+**Parses that record no range.** Examined ranges enter no comparison of (D)
+in any parse, on any backend, whether it is
+[observed](../runtime/observability.md) or not
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)): two
+observations are the same when the expressions of both lookaheads matched or
+both failed, and two current results are equal whatever their ranges. Lemma 4
+asks nothing of ranges and gives $y$ its outcome all the same: an observed
+lookahead leaves nothing after it but whether its expression matched, and its
+range enters only the range of the call around it. Only a
+[Document](../runtime/documents.md) parse records ranges for later parses, and
+it keeps the hulls that (D) states. For a parse that records no range the
+proof below holds with the ranges left out, that is, with soundness, Lemma 3,
+Lemma 4 and the invariant reduced to outcomes, dropping (I2). The cases of the
+theorem derive outcomes only from outcomes, so (I1), and with it the theorem,
+holds unchanged.
 
 **Scope.** The proof covers a parse that no limit stops: no
 [nesting limit](../runtime/parsing.md#limits), cancellation, compute limit or
@@ -502,12 +508,14 @@ following.
    $\mathcal{R}$ is contained in the hull of the range of $x'$ in
    $\mathcal{R}$ and of the ranges in $\mathcal{R}$ of the current results and
    observed lookaheads that $x$ reads. Each of these is contained in the range
-   of $x'$ in $\mathcal{M}$, which $\mathcal{M}$ gives $x$: the first by (I2)
-   for $x'$, and the others by (I2) for the evaluations that gave them in
-   $\mathcal{M}$, whose ranges are those of the current results and
-   observations that $x'$ read, which the range of $x'$ contains, since a
-   caller takes the hull with each range that it records. So (I2) holds for
-   $x$. A step of a growth answered in the same way has by Lemma 4 the outcome
+   that $\mathcal{M}$ gives $x$, the hull of the range of $x'$ and of the
+   ranges of the current results and observations that $x$ reads (D): the
+   first by (I2) for $x'$; an observation by (I2) for the evaluation of the
+   lookahead that made it, whose range it has; and a current result by (I2)
+   for the evaluation that gave it in $\mathcal{M}$, the step of the growth
+   that $\mathcal{R}$ takes it from, whose range the hull of the result
+   contains when $\mathcal{M}$ found the step equal to an earlier result. So
+   (I2) holds for $x$. A step of a growth answered in the same way has by Lemma 4 the outcome
    that evaluating it gives, or one that agrees with it in state $1$, and by
    the same argument a range that its range in $\mathcal{M}$ contains. In a
    run of steps of a growth of $L$ taken at once, from current
