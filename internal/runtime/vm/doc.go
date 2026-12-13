@@ -5,9 +5,9 @@
 // as frames on a stack of its own. Both return a Program whose rules the parser of package state
 // runs; Machine is the backend state that a parse keeps beside the parser.
 //
-// NewMachine, Machine.Registers, KeptRegisterBytes and Machine.Parser are exported for the tests of package document,
-// which check how a Document keeps the VM state between parses; the engine itself needs only
-// New, NewIterative and Program.
+// NewMachine, Machine.Registers, KeptRegisterBytes, Machine.Parser and Machine.StackCap are
+// exported for the tests of package document, which check how a Document keeps the VM state
+// between parses; the engine itself needs only New, NewIterative and Program.
 //
 // The VM shares the runtime of package state with the closure backend, which is the reference execution
 // path, and must agree with it.
