@@ -35,10 +35,12 @@ go test -tags sxir_long -run 'TestBackendClaims$/go-fast-tier' ./internal/testin
 
 The library tests check which calls the fast tier serves and how it ends. The parity tests generate a
 recognizer with the setting on and one with it off. They run them on a grammar with hot scan and run
-sites, memoized calls, a lookahead of a memoized rule and recursion through the memo, on the corpus
+sites, memoized calls, a lookahead of a memoized rule, recursion through the memo and a plain
+recursive rule, case-insensitive, multi-byte and U+FFFD literals over invalid input, on the corpus
 grammars inside the subset with their examples, and on the cases of the scan-site, run-site and
 skip-run analyses. In both position units, each input gives the same error and the same compute
-units. The fast tier completes every input that the exact tier accepts and none that it rejects. On an
+units, and on a rejected input both decide the compute limit at its units and one below them alike.
+The fast tier completes every input that the exact tier accepts and none that it rejects. On an
 accepted input, both parsers return the same error under every compute limit up to its units (the
 units and one below them on long inputs), and under the depth limit of its deepest nesting and one
 below it. The fast tier reports those interruptions itself. Under a finite Memory limit the fast tier
