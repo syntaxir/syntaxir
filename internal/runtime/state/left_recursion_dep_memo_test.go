@@ -268,11 +268,12 @@ func TestLeftRecursionDependencyMemoDefaultBudget(t *testing.T) {
 }
 
 // TestLeftRecursionDependencyMemoUnexamined checks that leaving the examined range out of the
-// identities of growth steps and the outcomes of lookaheads, as every parse but a Document's does
+// identities of growth steps and the outcomes of lookaheads, as every parse does
 // (spec/runtime/parsing.md, Evaluations of Rules), changes only what is evaluated: the random
-// grammars give the results of evaluating every call in a context again, and on mutual leaders an
-// observed parse takes fewer steps than one that keeps them apart by their examined ranges
-// (engine.ParseOptions.ContextMemoExamined), as a Document parse does.
+// grammars give the results of evaluating every call in a context again, and on mutual leaders a
+// parse that records examined ranges (engine.ParseOptions.ContextMemoExamined), as a Document parse
+// does, takes as many steps as one that does not, and fewer than one that tells growing results
+// apart by their examined ranges (state.CtxSeedRanges).
 func TestLeftRecursionDependencyMemoUnexamined(t *testing.T) {
 	t.Parallel()
 	seeds := 200
@@ -308,15 +309,17 @@ func TestLeftRecursionDependencyMemoUnexamined(t *testing.T) {
 	}
 	prog := enginetest.MustCompile(t, "rule main = a $$\nrule a = a \"x\" / b \"y\" / \"n\"\nrule b = b \"z\" / a \"w\" / \"m\"")
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-		evals := func(examined bool) int {
+		evals := func(examined bool, mutation int) int {
 			var pr instrument.Profile
-			if _, err := prog.ParseWith("", "mzy", engine.ParseOptions{Backend: b, Profiles: []*instrument.Profile{&pr}, ContextMemoExamined: examined}); err != nil {
+			o := engine.ParseOptions{Backend: b, Profiles: []*instrument.Profile{&pr}, ContextMemoExamined: examined, Tune: state.Tuning{MemoMut: mutation}}
+			if _, err := prog.ParseWith("", "mzy", o); err != nil {
 				t.Fatalf("%s: %v", b, err)
 			}
 			return pr.Snapshot().Evals
 		}
-		if loose, strict := evals(false), evals(true); loose >= strict {
-			t.Errorf("%s: %d evaluations without examined ranges, %d with them", b, loose, strict)
+		plain, recorded, apart := evals(false, 0), evals(true, 0), evals(true, state.CtxSeedRanges)
+		if recorded != plain || apart <= recorded {
+			t.Errorf("%s: %d evaluations without examined ranges, %d recording them, %d telling growing results apart by them", b, plain, recorded, apart)
 		}
 	}
 }

@@ -40,7 +40,7 @@ var documentContextEdits = []contextEdit{
 
 // engineOnly matches what the JSON form of an engine tree has and a generated Go tree does not: the
 // rule name of a node and the paths of its captures.
-var engineOnly = regexp.MustCompile(`,"rule":"[a-z0-9]+"|,"captures":\{("[a-z]+":\{"path":\[[0-9,]*\]\},?)*\}`)
+var engineOnly = regexp.MustCompile(`,"rule":"[A-Za-z0-9_]+"|,"captures":\{("[a-z]+":\{"path":\[[0-9,]*\]\},?)*\}`)
 
 // TestGeneratedDocumentContextUnitsAgreeWithEngine holds generated Go Documents whose results grow
 // in the contexts of other growths to the engine's Documents over a series of edits: each parse

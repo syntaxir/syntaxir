@@ -1,8 +1,8 @@
 package codegentest
 
 // GrowthCompareWitnesses are grammars and texts whose first Document parse counted more compute units
-// than a parse of the text from scratch while a Document compared growing results (m2) or lookahead
-// outcomes (m1) in contexts of growths with their examined ranges. Every parse compares them by value
+// than a parse of the text from scratch while a Document compared growing results (m1) or lookahead
+// outcomes (m1, m2) in contexts of growths with their examined ranges. Every parse compares them by value
 // alone, so the first parse counts at most the units of the parse from scratch. Edits change the texts
 // before, inside and after the growths, and back.
 var GrowthCompareWitnesses = []struct {

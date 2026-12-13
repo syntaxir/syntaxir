@@ -66,8 +66,8 @@ func TestDocumentGrowthComparesByValue(t *testing.T) {
 		name, witness string
 		mutation      int
 	}{
-		{"growing results with ranges", "m2", state.CtxSeedRanges},
-		{"outcomes with ranges", "m1", state.CtxOutcomeRanges},
+		{"growing results with ranges", "m1", state.CtxSeedRanges},
+		{"outcomes with ranges", "m2", state.CtxOutcomeRanges},
 	} {
 		t.Run("control comparing "+c.name, func(t *testing.T) {
 			t.Parallel()
@@ -203,8 +203,10 @@ func TestDocumentGrowthCompareRandom(t *testing.T) {
 }
 
 // TestDocumentGrowthCompareRandomControls checks that the search of TestDocumentGrowthCompareRandom
-// detects each part of the comparison by value: with the part broken, some Document parse counts more
-// units than the parse from scratch or returns another result.
+// detects each part of the comparison by value that changes what a Document reuses: with the part
+// broken, some Document parse counts more units than the parse from scratch or returns another result.
+// The hull of the examined ranges of equal growing results and the touch of compared ranges change
+// only the ranges that the memo records, which the document package checks against a reference.
 func TestDocumentGrowthCompareRandomControls(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -213,8 +215,6 @@ func TestDocumentGrowthCompareRandomControls(t *testing.T) {
 	}{
 		{"growing results with ranges", state.CtxSeedRanges},
 		{"outcomes with ranges", state.CtxOutcomeRanges},
-		{"growing results without the hull", state.CtxNoHull},
-		{"reuses without the touches of compared ranges", state.CtxNoCompareTouch},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
