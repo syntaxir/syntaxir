@@ -653,15 +653,19 @@ Let $P$ be a parse of a Document of its text $t$ that completes, without
 missing-token insertion and without a drop of what the Document retains for its
 memory limit, and let $O$ be the ordinary parse of $t$ from scratch whose units
 are $U_0$. Every call of $P$ and of $O$ is the counterpart of a call of the
-reference parse $\mathcal{R}$ (Theorem). Call a call **independent** when it
+reference parse $\mathcal{R}$ (Theorem), so a call has a **place**: the node of
+$\mathcal{R}$ that it is the counterpart of. Call a call **independent** when it
 reads no growth open at its start, and let its **class** be its key with its
 lookahead state. Call a piece of evaluation of a parse **expanded** when the
 parse evaluates it rather than answering it: the evaluation of a call, an
-iteration of a repetition, a step of a growth. Then there is a map $f$ from the
-expanded evaluations of independent calls of $P$ to those of $O$ that is
-injective and keeps the class, and an evaluation $x$ of $P$ and $f(x)$ make the
-same calls, each with the same class, in the same order, outside the iterations
-of repetitions, the walks of sites and the growths within them.
+iteration of a repetition, a step of a growth. Then every expanded evaluation of
+an independent call of $P$ that lies within no iteration of a repetition and
+no growth has its place expanded in $O$ too. So the
+identity on places maps the expanded evaluations of such calls of $P$
+injectively to those of $O$, keeps the class, and an evaluation $x$ of $P$ and
+its image make the same calls, each with the same class, in the same order,
+outside the iterations of repetitions, the walks of sites and the growths
+within them.
 
 *Proof.* By [Lemma 1 of the memoization proof](memoization.md#lemma-1-context),
 an independent call's evaluation in $\mathcal{R}$ is a function of its class
@@ -670,46 +674,67 @@ evaluates an expanded call as $\mathcal{R}$ does, apart from the calls within
 it that the parse answers, which it still makes. So two expanded evaluations of
 one class make the same calls in the same order, outside the pieces that a
 parse can answer or take whole (iterations that a run resumes, walks that take
-records, steps that a context keeps). Build $f$ class by class.
+records, steps that a context keeps). Of two lookahead states, an entry stored
+outside every lookahead answers the calls of its key in both and an entry
+stored within one answers those within one
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so
+answering is transitive: an entry that answers a call of class $\kappa$ answers
+every call that an entry of class $\kappa$ answers.
 
-- *A rule that an ordinary parse memoizes.* $P$ stores the result of every
-  call that it evaluates outside every context of growths
-  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and
-  within one parse a stored entry answers every later call of its class, as a
-  store never narrows what the entry of its key answers (the proof of Lemma 5;
-  no edit, lag or drop happens within a parse that completes without the
-  memory limit). So $P$ evaluates at most one call of each class. $O$ starts
-  with an empty memo and stores only results that it evaluated, so the first
-  call of a class that $O$ makes is evaluated. It remains to show that $O$
-  makes a call of every class that $P$ makes; then $f$ maps the one
-  evaluation of $P$ to the first of $O$.
-- *A transient rule*, which only a Document memoizes. $O$ evaluates every call
-  of it. Each call of $P$ is made within an expanded evaluation $y$ of $P$, at
-  a place in it, and $f(y)$ makes the same call at the same place, so the calls
-  of the class in $P$ map injectively into those of $O$, and $P$ evaluates at
-  most its calls; $f$ maps each evaluated one to its image.
+*Closure.* Say that an entry **covers** a class $\lambda$ when the evaluation
+of its class in $\mathcal{R}$ makes, at some depth, a call of class $\lambda$ of
+a rule that an ordinary parse memoizes, outside the growths within it. At every
+moment of $P$, every entry that a lookup of $P$ would return answers, with each
+class that it covers, an entry that a lookup of $P$ would return too. For an
+entry that $P$ stores this holds when it stores it: the evaluation evaluated or
+answered each call within it, outside the iterations that it took from records
+or resumed, and stored the result of each one that it evaluated
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)); an
+iteration taken from a record or resumed was evaluated by an earlier walk or
+parse at the same position, with the same calls (Lemma 1 of the
+[Run Sites](run-sites.md#lemma-1-exactness) proof, Lemma 3), and the entries of
+those calls are covered by induction on the order in which the entries were
+stored, across the parses since the last drop of the memo. Within a parse that
+completes without the memory limit no entry leaves the memo, and a store never
+narrows what the entry of its key answers (the proof of Lemma 5). Between
+parses an entry leaves only by an edit that reaches it (case 1 of Lemma 5) or
+with the whole memo. The range that an evaluation examines contains the ranges
+of the calls within it and those of the records it takes, and an evaluation is
+position-free only if the calls within it are
+([Reuse Model](../runtime/documents.md#reuse-model)), so an edit that drops the
+entry of a covered class drops the covering entry too. An entry of a transient
+rule may miss its lookup (case 3 of Lemma 5), and the covered classes are of
+rules that an ordinary parse memoizes for that reason.
 
-Next, $O$ makes a call of every class that $P$ makes, by induction on the depth of
-the call in $P$. The start call is the same in both. A call $c$ of $P$ is made
-within an expanded piece $y$ of $P$. If $y$ is the evaluation of an independent
-call, by induction $O$ evaluates a call of its class and makes the same calls,
-$c$ among them. If $y$ is an iteration of a repetition at a position, the
-iteration is evaluated in $O$ too, or taken there from a record of a skip run,
-a run site or a scan site, or from no record at all: a record of $O$ was made
-by a walk of $O$ that evaluated the iteration at that position in the same
-state, which made the same calls (Lemma 1 of the
-[Run Sites](run-sites.md#lemma-1-exactness) proof). If $y$ is a step of a growth
-or a call in a context, the growth is started by an independent call of a
-leader, of which $O$ evaluates a call of the same class by induction, whose
-growth takes the same steps with the same current results (the memoization
-theorem, item 5); a step or call that $O$ answers from a result kept in the
-context was evaluated earlier in that growth with the same dependencies, and
-made the same calls. $\square$
+*Places.* Let $x$ be an expanded evaluation, as in the statement,
+of a call of $P$ at place $n$, and let the claim hold for the places before $n$
+in the order of $\mathcal{R}$. The piece of $P$ that makes the call is the
+expanded evaluation of a call above it, at a place before $n$ and within no
+iteration or growth either, so by induction $O$ evaluates that call and makes
+the call at $n$ too. If the rule is
+transient, $O$ evaluates every call of it. Otherwise, let $O$ answer the call
+at $n$: from an entry that $O$ stored at a place $m$ before $n$, whose class
+$\mu$ answers that of $n$. If $P$ makes a call at $m$, it evaluates it and
+stores an entry of class $\mu$, or answers it from an entry, and either answers
+the call at $n$ by transitivity, as no entry leaves the memo of $P$. If $P$
+makes no call at $m$, then $P$ answers a call at a place $a$ above $m$ from an
+entry, or takes an iteration above $m$ from a record or resumes it, whose
+evaluation in $\mathcal{R}$ makes the call at $m$; by *Closure* an entry of $P$
+answers $\mu$ from then on, and so the call at $n$. Either way $P$ answers the
+call at $n$, against the choice of $x$. $\square$
+
+The same argument fails if an entry can leave the memo while an entry that
+covers it stays: a parse that answers the covering entry and later evaluates a
+call that the covered entry would answer evaluates where the parse from scratch,
+which evaluated the covering call and stored the covered entry, answers. A rule
+that made an entry absent once it lagged behind a number of edits, counted from
+the parse that stored or last found it, did that, since finding an entry does
+not find the entries that it covers.
 
 So for the units that a parse counts outside the iterations of the walks of
 sites and outside the growths, Lemma 8 gives $P$ at most those of $O$: an
 expanded evaluation counts the events of its body and the call and key of each
-call that it makes, answered or not, which are the same in $x$ and $f(x)$, and
+call that it makes, answered or not, which are the same in $x$ and its image, and
 a call that is answered counts its call and key in both. A run that $P$ resumes
 only leaves iterations out. What remains of item 1 is the walks and the growths
 ([Open Parts](#open-parts)).
@@ -735,48 +760,52 @@ named by the item of
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 that needs it.
 
-- **Item 1, $U \le U_0$.** Lemma 8 shows it for the units outside the walks of
-  sites and the growths: $P$ evaluates no class of independent calls more often
-  than the parse from scratch, with the same events in each evaluation. Two
-  parts remain. *Walks:* every site of $P$ is hot from the start, so $P$
-  evaluates the element at a slot at most twice, and the parse from scratch
-  evaluates it at least as often as the first two hot walks that cover the
-  slot; but a walk that takes a record after its own iterations counts one unit
-  for each element of the suffix, and one that takes it at its start counts
-  none, so the slots of $P$ and of the parse from scratch do not compare one by
-  one, and a proof needs to charge the copies of $P$ to the walks that the parse
-  from scratch makes inside the calls that $P$ answers. *Growths:* the same
-  count as Lemma 8 for the calls and steps in contexts, within each first growth
-  at a position, whose kept results last only for it. Lemma 5 shows which calls $P$
-  evaluates again, and each call that a kept entry answers counts at most what
-  its evaluation counts. But how often $P$ evaluates a call also depends on
-  state that $P$ builds during the parse and that differs from that of the
-  parse from scratch: the entries that it stores, the records of run sites and
-  scan sites, and the results kept in contexts of growths. A Document compares
-  growing results and lookahead outcomes by value alone, as the parse from
-  scratch does ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)):
-  with their examined ranges compared too, it counts more, as with the grammar
-  `main = R0 !.`, `R0 = !R1 / R1 R0`, `R1 = &R1 R0 / "b"` and the text `bb`,
-  70 units against 67. Every
-  site of $P$ is hot from the start of the parse and a resumed repetition walks
-  its site where it evaluates iterations
-  ([Run Sites](../runtime/parsing.md#run-sites)), so the state of each slot of
-  a site in $P$ is never behind the state that the parse from scratch has
-  reached: a walk that a kept entry or a resumed run spares $P$ cannot leave a
-  later walk unrecorded. Without that rule $U$ exceeds $U_0$. With the grammar
-  `main = L "y"`, `L = ("abcde"* "!" / "abcde")*` and the text of $k$ copies of
-  `abcde` followed by `y`, each iteration of `L` first walks `"abcde"*` to the
-  end of the text and fails on `!`. The parse from scratch turns that site hot
-  after its first walks and counts $25k - 27$ units for $k \ge 14$, while a
-  Document whose repetitions are resumed and never walk the site counts
+- **Item 1, $U \le U_0$.** Lemma 8 shows it for the units outside the
+  iterations of repetitions and the growths: every call that $P$ evaluates
+  there, the parse from scratch evaluates at the same place, with the same
+  events. Two parts remain.
+
+  *Walks.* Every site of $P$ is hot from the start and every walk records from
+  its first iteration, so $P$ evaluates the element at a slot at most once by
+  walks without values before a walk with values records it and once by walks
+  with values, besides the iterations up to the minimum and the last iteration
+  of each walk, and the parse from scratch evaluates it at least as often as the
+  first two walks that cover the slot. That the evaluations then compare slot
+  by slot, with *Closure* in the proof of Lemma 8 for the walks within calls
+  that $P$ answers, is not written out. The copies do not compare: a walk that takes a record after its own iterations counts
+  one unit for each element of the suffix, and one that takes it at its start
+  counts none, while the iterations that the suffix holds may have cost less to
+  evaluate. An iteration that matches no input costs nothing to evaluate in its
+  element and one unit to copy. With the grammar `main = R0 !.`,
+  `R0 = R0 "a" (R2)? / !!R0 R2 / "a"`, `R1 = R1 / (("a")?)+`, `R2 = !R1` and
+  the text of $n$ copies of `a`, the walks of `(("a")?)+` at each step of the
+  growth of `R0` take records in their middle, and the first parse of a
+  Document counts 821 units against 792 for $n = 32$, $n - 3$ more for each
+  $n$ tried up to 64, all of it in copies. A proof needs the copies of $P$
+  charged to evaluations of the parse from scratch, or a rule of the
+  specification that removes the charge.
+
+  *Growths.* The same count as Lemma 8 for the calls and steps in contexts,
+  within each first growth at a position, whose kept results last only for it.
+  A Document compares growing results and lookahead outcomes by value alone, as
+  the parse from scratch does
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)): with
+  their examined ranges compared too, it counts more, as with the grammar
+  `main = R0 !.`, `R0 = !R1 / R1 R0`, `R1 = &R1 R0 / "b"` and the text `bb`, 70
+  units against 67.
+
+  That every site of $P$ is hot from the start, and that a resumed repetition
+  walks its site where it evaluates iterations
+  ([Run Sites](../runtime/parsing.md#run-sites)), is needed: a walk that a kept
+  entry or a resumed run spares $P$ must not leave a later walk unrecorded.
+  Without that rule $U$ exceeds $U_0$. With the grammar `main = L "y"`,
+  `L = ("abcde"* "!" / "abcde")*` and the text of $k$ copies of `abcde`
+  followed by `y`, each iteration of `L` first walks `"abcde"*` to the end of
+  the text and fails on `!`. The parse from scratch turns that site hot after
+  its first walks and counts $25k - 27$ units for $k \ge 14$, while a Document
+  whose repetitions are resumed and never walk the site counts
   $2.5 k^2 + O(k)$ in its first parse, 25,753 against 2,473 for $k = 100$.
-  The rule makes the first parse count at most $U_0$ there. A proof needs
-  a simulation of the parse from scratch by $P$ that bounds these effects, or a
-  rule of the specification that excludes them. This holds of the first parse
-  of a Document too. It stores every evaluation and memoizes the transient
-  rules, where the ordinary parse defers the first memoization of a rule at a
-  position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
-  which makes it count less.
+  The rule makes the first parse count at most $U_0$ there.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
