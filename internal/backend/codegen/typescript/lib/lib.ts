@@ -4302,11 +4302,32 @@ export class Parser {
   // records, null for a site free of the environment (SkipWalk.key).
   runBegin(site: number, build: boolean, key: RunKey | null): void {
     this.walkBegin(site, build, key);
-    if (key !== null && key.bind.length === 0 && this.walk().on) {
-      // The element binds no variable of the key, so the key keeps its values for the whole walk:
-      // it is counted once, when the walk starts (spec/runtime/parsing.md, Compute Units).
+    if (key !== null) {
+      this.runKeyCount(key, false);
+    }
+  }
+
+  // runKeyCount counts the key of a walk of a run site keyed by the variables, as a walk that keeps
+  // records and one that does not alike: at the start of the walk (iteration false) if the element
+  // binds no variable of the key, which then keeps its values for the whole walk, and otherwise before
+  // each iteration after the minimum (iteration true), with the values the key holds there, whether or
+  // not the walk looks up a record (spec/runtime/parsing.md, Compute Units).
+  runKeyCount(key: RunKey, iteration: boolean): void {
+    if ((key.bind.length > 0) === iteration) {
       this.walkKeyUnits(this.envValues(key.vars));
     }
+  }
+
+  // runKeyBegin counts the key of a walk of a run site, keyed by the variables, that is not hot, when
+  // the walk starts: the key of a walk is counted whether or not its site keeps records (runKeyCount).
+  runKeyBegin(key: RunKey): void {
+    this.runKeyCount(key, false);
+  }
+
+  // runKeyStep counts the key of a walk of a run site, keyed by the variables, that is not hot, before
+  // an iteration after the minimum, as skipHit does in a walk that keeps records (runKeyCount).
+  runKeyStep(key: RunKey): void {
+    this.runKeyCount(key, true);
   }
 
   // walkKeyUnits counts the units of a walk's key with the values vals: one for each variable, and
@@ -4399,16 +4420,14 @@ export class Parser {
   // walk then stops.
   skipHit(): boolean {
     const w = this.walk();
+    if (w.key !== null) {
+      this.runKeyCount(w.key, true);
+    }
     if (!w.on || !this.skipRecords()) {
       return false;
     }
     this.skipClose();
     const k = this.walkKey();
-    if (w.key !== null && w.key.bind.length > 0) {
-      // The element binds variables of the key, whose values may differ at each position: the key
-      // is counted at each lookup (spec/runtime/parsing.md, Compute Units).
-      this.walkKeyUnits(k.vals);
-    }
     const r = w.slots?.get(this.pos, k);
     if (r === undefined || (w.build && !r.list)) {
       return false;

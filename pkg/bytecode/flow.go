@@ -434,6 +434,12 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowRunKeyBegin counts the key of a walk of the run site of the immediate, keyed by the
+	// variables, that is not hot, when the walk starts (flow.runKeyBegin).
+	FlowRunKeyBegin
+	// FlowRunKeyStep counts the key of a walk of the run site of the immediate, keyed by the
+	// variables, that is not hot, before an iteration after the minimum (flow.runKeyStep).
+	FlowRunKeyStep
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -653,6 +659,8 @@ var FlowShapes = [...]FlowShape{
 	FlowCallIf:            {Name: "CALLIF", Dst: 2, Args: 1, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
+	FlowRunKeyBegin:       {Name: "RUNKEYBEGIN", Imm: FlowImmRunSite},
+	FlowRunKeyStep:        {Name: "RUNKEYSTEP", Imm: FlowImmRunSite},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
 }
 

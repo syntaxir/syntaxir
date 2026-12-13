@@ -1,4 +1,4 @@
-protocol 53
+protocol 73
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -261,6 +261,8 @@ method (*Parser) ResumeStart(int, int, int, bool) *RunState
 method (*Parser) RewindFrames(FrameMark)
 method (*Parser) RunBegin(int, bool, bool)
 method (*Parser) RunHot(int) bool
+method (*Parser) RunKeyBegin(int)
+method (*Parser) RunKeyStep(int)
 method (*Parser) RunWalked(int, int)
 method (*Parser) ScanEnd(int, int, int)
 method (*Parser) ScanKids(int, int, int, int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node

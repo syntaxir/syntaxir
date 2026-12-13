@@ -1458,13 +1458,19 @@ func (l *lowerer) runBegin(n *core.Repeat, build bool, start string, rr *resumeR
 	}
 	l.set(r.hot, rr.off(call(flow.OpRunHot, prim.Site(n.Run))))
 	walk := prim.RunWalk{Site: n.Run, Build: build, KeyEnv: !n.RunEnvFree}
-	l.emit(&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpRunBegin, walk)}}})
+	begin := &code.If{Cond: use(r.hot), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpRunBegin, walk)}}}
+	if walk.KeyEnv {
+		// A walk that is not hot counts the key as a hot one does (flow.runKeyBegin).
+		begin.Else = &code.Block{Stmts: rr.unless(do(flow.OpRunKeyBegin, prim.Site(n.Run)))}
+	}
+	l.emit(begin)
 	return r
 }
 
-// visit emits the beginning of an iteration of a hot walk, after the charge of the iteration: from
-// the minimum on, the walk takes the rest from the record of the position, if there is one, and
-// leaves the loop lp; otherwise the iteration is a visit of the walk.
+// visit emits the beginning of an iteration of a walk, after the charge of the iteration. In a hot
+// walk, from the minimum on, the walk takes the rest from the record of the position, if there is
+// one, and leaves the loop lp; otherwise the iteration is a visit of the walk. A walk of a site keyed
+// by the variables that is not hot counts the key from the minimum on (flow.runKeyStep).
 func (r *runSite) visit(l *lowerer, count string, lp *code.Loop) {
 	if r == nil {
 		return
@@ -1474,7 +1480,16 @@ func (r *runSite) visit(l *lowerer, count string, lp *code.Loop) {
 		hit = []code.Stmt{&code.If{Cond: code.Bin(">=", use(count), num(r.n.Min)), Then: &code.Block{Stmts: hit}}}
 	}
 	visit := append(hit, l.charDemand()...)
-	l.emit(&code.If{Cond: use(r.hot), Then: &code.Block{Stmts: append(visit, do(flow.OpSkipVisit, nil))}})
+	b := &code.If{Cond: use(r.hot), Then: &code.Block{Stmts: append(visit, do(flow.OpSkipVisit, nil))}}
+	if !r.n.RunEnvFree {
+		// A walk that is not hot counts the key where a hot one looks up a record (flow.runKeyStep).
+		step := []code.Stmt{do(flow.OpRunKeyStep, prim.Site(r.n.Run))}
+		if r.n.Min > 0 {
+			step = []code.Stmt{&code.If{Cond: code.Bin(">=", use(count), num(r.n.Min)), Then: &code.Block{Stmts: step}}}
+		}
+		b.Else = &code.Block{Stmts: r.rr.unless(step...)}
+	}
+	l.emit(b)
 }
 
 // push returns the statement that adds the value v of an iteration: plain, the statement keep.

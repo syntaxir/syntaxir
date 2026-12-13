@@ -293,8 +293,8 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		x.k = in.Imm.(bytecode.FlowKeepOf).UTF8
 	case bytecode.FlowNewVals, bytecode.FlowInClass, bytecode.FlowAtAnchor, bytecode.FlowLiteralText,
 		bytecode.FlowStr, bytecode.FlowSetCapture, bytecode.FlowNewFrame, bytecode.FlowFrameVal,
-		bytecode.FlowAttachFrame, bytecode.FlowRunHot, bytecode.FlowRunWalked, bytecode.FlowScanReach,
-		bytecode.FlowScanEnd, bytecode.FlowScanReachAt, bytecode.FlowScanEndAt, bytecode.FlowScanKids,
+		bytecode.FlowAttachFrame, bytecode.FlowRunHot, bytecode.FlowRunWalked, bytecode.FlowRunKeyBegin,
+		bytecode.FlowRunKeyStep, bytecode.FlowScanReach, bytecode.FlowScanEnd, bytecode.FlowScanReachAt, bytecode.FlowScanEndAt, bytecode.FlowScanKids,
 		bytecode.FlowPred, bytecode.FlowStreamOn, bytecode.FlowTextValue, bytecode.FlowScanHot:
 		x.k = in.Imm.(int)
 	case bytecode.FlowTriviaGuard, bytecode.FlowTriviaGuardJump:

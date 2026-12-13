@@ -145,6 +145,26 @@ func walkKeyUnits(vals []any) uint64 {
 	return n
 }
 
+// countRunKey counts the key of a walk of a site keyed by the variables, as a walk that keeps records
+// and one that does not alike: at the start of the walk (iteration false) if the element binds no
+// variable of the key, which then keeps its values for the whole walk, and otherwise before each
+// iteration after the minimum (iteration true), with the values the key holds there, whether or not
+// the walk looks up a record (spec/runtime/parsing.md#compute-units).
+func (p *Parser) countRunKey(key *runKeySlots, iteration bool) {
+	if (len(key.bind) > 0) != iteration || p.skipMut(skipIgnoreEnv) || !p.countsWalkKeys() {
+		return
+	}
+	p.countWalkKey(walkKeyUnits(p.envSlotValues(key.vars)))
+}
+
+// RunKeyBegin counts the key of a walk of the run site, keyed by the variables, that is not hot, when
+// the walk starts: the key of a walk is counted whether or not its site keeps records (countRunKey).
+func (p *Parser) RunKeyBegin(site int) { p.countRunKey(p.runKeyOf(site), false) }
+
+// RunKeyStep counts the key of a walk of the run site, keyed by the variables, that is not hot, before
+// an iteration after the minimum, as SkipHit does in a walk that keeps records (countRunKey).
+func (p *Parser) RunKeyStep(site int) { p.countRunKey(p.runKeyOf(site), true) }
+
 // walk returns the walk in use, the innermost one in progress.
 func (p *Parser) walk() *skipWalk { return &p.skips[p.skipN-1] }
 
@@ -161,17 +181,13 @@ func (p *Parser) skipBegin(site int, build, keyEnv bool) {
 	w.build = build
 	w.valBegin()
 	w.on = p.skipOn()
-	if !w.on {
-		return
-	}
 	w.key = nil
 	if keyEnv {
 		w.key = p.runKeyOf(site)
-		if len(w.key.bind) == 0 && !p.skipMut(skipIgnoreEnv) && p.countsWalkKeys() {
-			// The element binds no variable of the key, so the key keeps its values for the whole
-			// walk: it is counted once, when the walk starts (spec/runtime/parsing.md#compute-units).
-			p.countWalkKey(walkKeyUnits(p.envSlotValues(w.key.vars)))
-		}
+		p.countRunKey(w.key, false)
+	}
+	if !w.on {
+		return
 	}
 	i := p.runIndex(site)
 	w.table, w.slots = i, nil
@@ -196,7 +212,7 @@ func (p *Parser) skipTable() *skipSlots {
 
 // walkKey returns the key of the walk at the current position: the values of the variables of the key
 // and their hash for a site keyed by them, none otherwise. Reading and hashing the values are no event
-// (hashWalkKey may charge budget steps); skipBegin or SkipHit counts the key (countWalkKey).
+// (hashWalkKey may charge budget steps); skipBegin or SkipHit counts the key (countRunKey).
 func (p *Parser) walkKey() walkKey {
 	k := p.walk().key
 	if k == nil || p.skipMut(skipIgnoreEnv) {
@@ -239,17 +255,15 @@ func (p *Parser) skipRecording() bool {
 // then stops.
 func (p *Parser) SkipHit() bool {
 	w := p.walk()
+	if w.key != nil {
+		p.countRunKey(w.key, true)
+	}
 	if !w.on || !p.skipRecording() {
 		return false
 	}
 	p.skipClose()
 	p.skipStep()
 	k := p.walkKey()
-	if w.key != nil && len(w.key.bind) > 0 && p.countsWalkKeys() {
-		// The element binds variables of the key, whose values may differ at each position: the key
-		// is counted at each lookup (spec/runtime/parsing.md#compute-units).
-		p.countWalkKey(walkKeyUnits(k.vals))
-	}
 	p.recordFloor(p.Pos)
 	r := p.getSkip(w.slots, p.Pos, k)
 	if r.state != skipRecorded || w.build && !r.list && !p.skipMut(skipAnyList) {

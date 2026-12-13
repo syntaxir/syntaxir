@@ -198,7 +198,7 @@ func (v *flowVerifier) stmt(s code.Stmt) {
 func (v *flowVerifier) call(c *code.Call) {
 	a := v.a
 	switch c.Callee {
-	case OpScanEnd, OpSkipBegin, OpRunHot, OpRunWalked, OpScanHot:
+	case OpScanEnd, OpSkipBegin, OpRunHot, OpRunWalked, OpRunKeyBegin, OpRunKeyStep, OpScanHot:
 		if site, _ := c.Imm.(prim.Site); site <= 0 {
 			v.fail("%s site %d", c.Callee, site)
 		}

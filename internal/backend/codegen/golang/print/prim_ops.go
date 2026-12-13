@@ -103,6 +103,10 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		// A walk of fewer than RunHotSpan bytes has fewer than RunHotSpan characters, which RunWalked
 		// ignores, so the call is left out for it; RunWalked checks the length in characters.
 		return fmt.Sprintf("if p.Pos-%s >= RunHotSpan {\np.RunWalked(%d, %s)\n}", args[0], c.Imm.(prim.Site), args[0])
+	case prim.OpRunKeyBegin:
+		return fmt.Sprintf("p.RunKeyBegin(%d)", c.Imm.(prim.Site))
+	case prim.OpRunKeyStep:
+		return fmt.Sprintf("p.RunKeyStep(%d)", c.Imm.(prim.Site))
 	case prim.OpScanEnd:
 		return fmt.Sprintf("p.ScanEnd(%d, %s, %s)", c.Imm.(prim.Site), args[0], args[1])
 	case prim.OpResumeBegin:

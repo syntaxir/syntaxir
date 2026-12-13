@@ -331,6 +331,12 @@ func init() {
 		{Op: flowpkg.OpRunWalked, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowRunWalked, c, dst, int(c.Imm.(prim.Site)))
 		}},
+		{Op: flowpkg.OpRunKeyBegin, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowRunKeyBegin, c, dst, int(c.Imm.(prim.Site)))
+		}},
+		{Op: flowpkg.OpRunKeyStep, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowRunKeyStep, c, dst, int(c.Imm.(prim.Site)))
+		}},
 		{Op: flowpkg.OpSkipVisit, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowSkipVisit, c, dst, nil)
 		}},

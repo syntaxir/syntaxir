@@ -855,6 +855,8 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x3 = p.RunHot(1)
 	if x3 {
 		p.RunBegin(1, false, true)
+	} else {
+		p.RunKeyBegin(1)
 	}
 	x5 = 0
 	for {
@@ -865,6 +867,8 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				}
 			}
 			p.SkipVisit()
+		} else if x5 >= 1 {
+			p.RunKeyStep(1)
 		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1731,4 +1735,4 @@ fail:
 
 const _ = types.SXIRSchema_2468c80cbc1a0865
 
-const _ = rt.Protocol53
+const _ = rt.Protocol73

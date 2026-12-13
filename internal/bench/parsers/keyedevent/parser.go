@@ -547,6 +547,8 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x11 = p.RunHot(1)
 	if x11 {
 		p.RunBegin(1, true, true)
+	} else {
+		p.RunKeyBegin(1)
 	}
 	for {
 		if x11 {
@@ -554,6 +556,8 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				break
 			}
 			p.SkipVisit()
+		} else {
+			p.RunKeyStep(1)
 		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1008,6 +1012,8 @@ func i1(p *rt.TParser) (any, bool) {
 	x12 = p.RunHot(1)
 	if x12 {
 		p.RunBegin(1, true, true)
+	} else {
+		p.RunKeyBegin(1)
 	}
 	for {
 		if x12 {
@@ -1015,6 +1021,8 @@ func i1(p *rt.TParser) (any, bool) {
 				break
 			}
 			p.SkipVisit()
+		} else {
+			p.RunKeyStep(1)
 		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1341,4 +1349,4 @@ func s6(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_174cc691e5b9b3a8
 
-const _ = rt.Protocol53
+const _ = rt.Protocol73

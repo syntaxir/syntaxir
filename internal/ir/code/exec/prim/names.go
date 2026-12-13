@@ -34,6 +34,8 @@ const (
 	OpSkipEnd           = "runtime.skipEnd"
 	OpRunBegin          = "runtime.runBegin"
 	OpRunWalked         = "runtime.runWalked"
+	OpRunKeyBegin       = "runtime.runKeyBegin"
+	OpRunKeyStep        = "runtime.runKeyStep"
 	OpSkipValue         = "runtime.skipValue"
 	OpScanEnd           = "runtime.scanEnd"
 	OpEmitStream        = "runtime.emitStream"
@@ -153,6 +155,8 @@ var imms = map[string]reflect.Type{
 	OpSkipEnd:           nil,
 	OpRunBegin:          reflect.TypeFor[RunWalk](),
 	OpRunWalked:         reflect.TypeFor[Site](),
+	OpRunKeyBegin:       reflect.TypeFor[Site](),
+	OpRunKeyStep:        reflect.TypeFor[Site](),
 	OpSkipValue:         nil,
 	OpScanEnd:           reflect.TypeFor[Site](),
 	OpEmitStream:        nil,

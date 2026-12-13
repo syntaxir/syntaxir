@@ -22,6 +22,8 @@ import (
 //     lookaheads that walk the same site first, and through a chain of calls;
 //   - nested comments longer than the hot span of run sites, whose walks restart below the furthest
 //     position of the site, some shorter than the span and some longer;
+//   - run sites keyed by a variable that the element reads or binds, whose walks count the key
+//     whether or not the site keeps records;
 //   - a shared leading call of a memoized rule whose memoization is deferred (Mechanism B);
 //   - a nullable leader, and a leader that the declaration order moves to the intermediary rule
 //     (Mechanism C refuses both);
@@ -98,6 +100,20 @@ rule op = "→→" / "←" / "⇒" / "≤" / "≥" / "≠" / "∧" / "∨" / "¬
 		{Name: "nested comments at a hot run site", Src: `rule main = b* $$
 rule b = "/*" (b / !"*/" .)* "*/"
 `, Inputs: nestedCommentInputs()},
+		{Name: "run site keyed by a variable it reads", Src: `var s string = "abcdefghij"
+@start
+rule main = (("x" { s != "" })* "y" "!" / "x")* "y" $$
+`, Inputs: keyedRunInputs()},
+		{Name: "run site keyed by a variable it binds", Src: `var s string = "abcdefghij"
+@start
+rule main = (("x" { s := s })* "y" "!" / "x")* "y" $$
+`, Inputs: keyedRunInputs()},
+		{Name: "keyed run site in a lookahead", Src: `var s string = "abcdefghij"
+@start
+rule main = (I ",")* !.
+rule I = { s := "abcdefghij" } &E [xy]+
+rule E = ("x" { len(s) > 0 })* "y"
+`, Inputs: []string{"", "xxy,", strings.Repeat("xxy,", 10), strings.Repeat("x", 70) + "y,", "xxy", "x,"}},
 		{Name: "trivia beside lookaheads", Src: `rule main = (&(ws "x") ws "a" / &(ws "y") ws "b" / ws "c" / ws "d" / ws "f" / &(ws "e") ws "e")* ws $$
 rule ws = [ ]*
 `, Inputs: hotRuns("e", "f", "a", "b", "z")},
@@ -226,6 +242,18 @@ func nestedCommentInputs() []string {
 	}
 	for _, in := range ins[:13] {
 		ins = append(ins, strings.ReplaceAll(in, "a", "日"))
+	}
+	return ins
+}
+
+// keyedRunInputs are inputs of the grammars whose run site is keyed by a variable: runs of "x" and a
+// "y", on which main walks the site again one position further at each iteration, shorter and
+// longer than the hot span of run sites (64), so that the key counts in walks that keep records and
+// in walks that do not.
+func keyedRunInputs() []string {
+	var ins []string
+	for _, n := range []int{0, 1, 3, 63, 64, 70, 140} {
+		ins = append(ins, strings.Repeat("x", n)+"y", strings.Repeat("x", n)+"y!")
 	}
 	return ins
 }

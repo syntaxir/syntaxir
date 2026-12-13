@@ -126,6 +126,8 @@ const (
 	OpSkipEnd           = "flow.skipEnd"
 	OpRunBegin          = "flow.runBegin"
 	OpRunWalked         = "flow.runWalked"
+	OpRunKeyBegin       = "flow.runKeyBegin"
+	OpRunKeyStep        = "flow.runKeyStep"
 	OpSkipValue         = "flow.skipValue"
 	OpScanEnd           = "flow.scanEnd"
 	OpEmitStream        = "flow.emitStream"
@@ -341,7 +343,8 @@ flow.skipEnd. Beginning a walk charges nothing (spec/runtime/parsing.md#skip-run
 iterations that follow are its visits, until flow.skipEnd or flow.skipKids. With Build its iterations have
 values, which flow.skipValue adds and flow.skipKids gathers in a list; with KeyEnv its records are kept for
 the position and the values of the variables of the site's key, otherwise for the position alone. Beginning
-a walk charges nothing (spec/runtime/parsing.md#run-sites).`,
+a walk charges nothing but, with KeyEnv, the key when the element of the site binds none of its variables, as
+flow.runKeyBegin counts it in a walk that is not hot (spec/runtime/parsing.md#run-sites, #compute-units).`,
 		Requires: "flow.runHot of the site holds."}),
 		"the walk (RunWalk)", immOf[prim.RunWalk]())
 	op(&code.Op{Name: OpSkipVisit, NoReturn: true, Reads: pos, Writes: []string{State}, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}}},
@@ -367,6 +370,20 @@ RunHotSpan or more of the input below it, turns the site hot; the furthest posit
 position. A walk shorter than RunHotSpan changes nothing. Noting the end of a walk at a site that is not
 hot is free (spec/runtime/parsing.md#run-sites).`,
 		Requires: "start is at most the position."}), "the site (Site)", immOf[prim.Site]())
+	withImm(op(&code.Op{Name: OpRunKeyBegin, Writes: []string{State},
+		Contract: `Counts the key of a walk of the run site, keyed by the variables, that is not hot (flow.runHot),
+when the walk starts, if the element of the site binds no variable of the key: 1 unit for each variable of
+the key and 1 for each byte of each string value among them. A hot walk counts it when it begins
+(flow.runBegin), so the units of the key do not depend on whether the site keeps records
+(spec/runtime/parsing.md#compute-units).`,
+		Requires: "the site is keyed by the variables."}), "the site (Site)", immOf[prim.Site]())
+	withImm(op(&code.Op{Name: OpRunKeyStep, Writes: []string{State},
+		Contract: `Counts the key of a walk of the run site, keyed by the variables, that is not hot (flow.runHot),
+before an iteration after the minimum, if the element of the site binds a variable of the key: 1 unit for
+each variable of the key and 1 for each byte of each string value among them, with the values the key holds
+at the position. A hot walk counts it in flow.skipHit, whether or not it looks up a record
+(spec/runtime/parsing.md#compute-units).`,
+		Requires: "the site is keyed by the variables."}), "the site (Site)", immOf[prim.Site]())
 	withImm(op(&code.Op{Name: OpScanEnd, Params: []code.Param{P("start", i), P("count", i)}, Reads: pos, Writes: []string{State},
 		NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Ends a walk of the value-free scan site that began at start and matched count characters, at least
@@ -418,7 +435,10 @@ position for its key; it then takes the rest of the walk from the record, which 
 end, records the recorded expectations again, binds the variables that the element of a keyed run site
 binds to the recorded values, and the walk stops. A walk begun with Build takes no record without values.
 In a recording walk it charges a unit for the lookup and one more when the slot is recorded
-(spec/runtime/parsing.md#skip-runs), besides the expectations and the key.`})
+(spec/runtime/parsing.md#skip-runs), besides the expectations and the key. In every walk of a site keyed
+by the variables whose element binds one of them, it first counts the key at the position, whether or not
+the walk looks up a record, as flow.runKeyStep counts it in a walk that is not hot
+(spec/runtime/parsing.md#compute-units).`})
 	withImm(op(&code.Op{Name: OpRunHot, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: `Reports whether the walks of the run site keep records, separately inside and outside lookaheads. A
 walk of a site that is not hot is an ordinary repetition, which flow.runWalked ends. Testing whether the

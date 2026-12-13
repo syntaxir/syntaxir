@@ -858,8 +858,11 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 	elemValue := scopeValueOf(n.Body.Attrs().Shape)
 	// A run site walks as a plain repetition until its walks overlap, and keeps records after.
 	var hot state.Matcher
+	// A walk of a run site keyed by the variables counts the key whether or not the site is hot.
+	runKey := false
 	if run != 0 {
 		hot = b.runRepeat(min, m, elemValue, elemScope, ownScope, build, run)
+		runKey = !b.prog.EnvFree(run)
 	}
 	var rs *state.RunSite
 	if site != 0 {
@@ -876,6 +879,9 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		if run != 0 && p.RunHot(run) {
 			return hot(p)
 		}
+		if runKey {
+			p.RunKeyBegin(run)
+		}
 		start := p.Pos
 		base := len(p.KidStack) // collect the element values
 		if stream && p.StreamsIn(inID, inRec) {
@@ -886,6 +892,9 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		}
 		count := 0
 		for n := 0; max < 0 || n < max; n++ {
+			if runKey && count >= min {
+				p.RunKeyStep(run)
+			}
 			m0 := p.Mark()
 			prevCut, prevFrame := p.Cut, p.Frame
 			p.Cut = false
