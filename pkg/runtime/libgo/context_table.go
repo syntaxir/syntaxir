@@ -774,7 +774,7 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 		if p.ctxMut(ctxMutNoCanonical) {
 			return c.e, c.id
 		}
-		budget := 64
+		budget := canonicalPairCap
 		if (!p.rangeKept() || c.e.examinedEnd() == e.examinedEnd() && c.e.examinedFrom() == e.examinedFrom()) && c.e.errFree() && p.sameResult(c.e, e, &budget) {
 			return c.e, c.id
 		}
@@ -784,6 +784,23 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 	}
 	t.canon[ck] = canonRec{e: e, id: id}
 	return e, id
+}
+
+// canonicalPairCap is the cap on the pairs of composites that a comparison of two results of growth
+// steps visits (spec/runtime/parsing.md, Evaluations of Rules): a comparison that would visit one
+// more finds the results different.
+const canonicalPairCap = 64
+
+// comparePair counts a pair of composites that a comparison of results visits against the cap that
+// *budget has left, and reports whether the comparison may visit it. It is the one place of the
+// rule: nodesEqualAt and the typed library's valuesEqual count each pair they visit here, before
+// they compare it.
+func (p *Parser) comparePair(budget *int) bool {
+	if *budget--; *budget < 0 {
+		return false
+	}
+	p.spendMemo()
+	return true
 }
 
 // elemsEqual reports whether the elements of a, reached at the distance da, and those of b, reached
@@ -826,10 +843,9 @@ func (p *Parser) nodesEqualAt(a *valueimpl.Node, da int32, b *valueimpl.Node, db
 	if a == nil || b == nil {
 		return false
 	}
-	if *budget--; *budget < 0 {
+	if !p.comparePair(budget) {
 		return false
 	}
-	p.spendMemo()
 	xa, xb := D(a), D(b)
 	if xa.Kind != xb.Kind || xa.Start+da != xb.Start+db || xa.End+da != xb.End+db || xa.Text != xb.Text ||
 		xa.Terminal != xb.Terminal || xa.Labeled != xb.Labeled ||
