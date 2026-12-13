@@ -297,6 +297,9 @@ move. The fast tier never serves a finite `Memory` ([record 092](092-two-tier-ge
     demand for `c` must compare 2^20 − 1 with the limit, and the literal then fails with a syntax error. Counting
     the matched `ab` would end the parse with `LimitCompute`.
   - A class or `.` demands before it advances, so its start is the position.
+  - The matcher's own movement of `Pos` while it compares, and its reset of `Pos` to the start of the literal after a
+    mismatch, are internal to the terminal. They are neither a jump nor a fold. `Adj` and the span change only when a
+    terminal has matched, and the matcher leaves `Pos` at the start of the literal when the literal fails.
   - Inside a terminal the grouped comparison of check 5 is therefore not needed either. Every demand compares the
     events before the terminal, which are the events before the demand.
 - The emission of an element observes the context before and after its callback, as today.
@@ -475,9 +478,17 @@ corrected budget.
   - When the bound is confirmed and fits under the default (the condition above), a parse that the bound covers
     cannot reach the default. Such a parse, with the default `Compute`, no report and no context, needs no counter,
     no checks and no folds: it runs the code of a parser without limit controls.
-  - **Scope.** The bound is of the parse of a whole input from a start rule, so E serves only the batch entry points
-    on a whole input: `Parse`, `ParseValue` and `Recognize`. Every other parse keeps the counter:
+  - **Scope.** E is decided per start rule, since the class, the budget and the fit condition belong to a start
+    rule. A grammar can have E for one start rule and not for another. The bound is of the parse of a whole input
+    from that start rule, so E serves only the batch entry points on a whole input of known length:
+    - `Parse`, `ParseValue` and `Recognize` on a string;
+    - their reader forms with a size (`ParseReaderAt`, `ParseValueReaderAt`, `RecognizeReaderAt`). These take the
+      default `Compute` of the size and decide limits as for the string ([Reader
+      Input](../../../spec/runtime/parsing.md#reader-input)).
+
+    Every other parse keeps the counter:
     - an explicit `Compute`, a `WithComputeReport`, a context, or a finite `Memory`;
+    - **reader parses of chunks** (`ParseReader`), which take the rules of a stream;
     - **streams.** Their default limit compares the events before each demand at `d` with the limit at `d`. E
       would need a lemma on prefixes, that the events before a demand at `d` are at most `c_G * (d + 1) + k_G`,
       which the proof does not state. Texts of a stream also cost the length of their result each time they are
