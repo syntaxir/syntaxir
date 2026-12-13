@@ -294,8 +294,8 @@ the scan-only `ws = [ ]*`.
 Cases 1 to 4 are rejected because the call of `ws` is not shared in a nest; case 4 is the nest in which the call
 follows a literal that the levels share. Case 5 is no oracle: it is Unknown with a scan-only `ws` as well, so it
 stays only as a case that the change must not turn Linear. Cases 6 to 9 keep their class with a scan-only `ws`, so
-the change leaves them as they are: the unit that fails in each begins with a character that its continuation also begins with, before any call of `ws`;
-case 9 also evaluates `ws` inside a lookahead at the position of a growth.
+the change leaves them as they are: the unit that fails in each begins with a character that its continuation also
+begins with, before any call of `ws`; case 9 also evaluates `ws` inside a lookahead at the position of a growth.
 
 The classifier change is separate from the policy: the policy alone closes the gap of the proof for the grammars
 that the classifier accepts today (Decision 3).
