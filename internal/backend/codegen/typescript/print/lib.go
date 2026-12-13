@@ -58,6 +58,23 @@ var libSwitches = []struct {
 	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
 	{refBigShrinks, "ts-pop-shrinks", "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n", "", false},
 	{refCopiedConversions, "ts-owned-conversion", "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n", "", false},
+	{refCopiedConversions, "ts-owned-conversion", `// convertOwned gives v, a node that nothing else holds, the named node type typ in place, as
+// convertNode would give it to a copy: the node keeps its range and content and is no longer fresh.
+// It has no rule name, as a copy has none: a fresh node takes the name of its rule only when settle
+// ends its freshness. It reports false, and leaves v as it is, if v is not a string, tuple or list
+// node.
+function convertOwned(typ: string, v: Node): boolean {
+  const base = nodeShape(v);
+  if (base > shapeList) {
+    return false;
+  }
+  v.type = typ;
+  v.base = base;
+  v.fresh = false;
+  return true;
+}
+
+`, "", false},
 	{refTupleFailures, "ts-packed-failures", `// Action evaluates an action expression: it returns the value, or the failure that ends the evaluation.
 export type Action = (c: Actx) => Value | ActFailure;`, `// Action evaluates an action expression: it returns the value and the failure that ends the evaluation, null if
 // there is none.

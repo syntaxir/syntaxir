@@ -348,8 +348,9 @@ export function retypeNode(v: Node, typ: string): Node {
 }
 
 // convertOwned gives v, a node that nothing else holds, the named node type typ in place, as
-// convertNode would give it to a copy: the node keeps its range and content, takes no rule name and
-// is no longer fresh. It reports false, and leaves v as it is, if v is not a string, tuple or list
+// convertNode would give it to a copy: the node keeps its range and content and is no longer fresh.
+// It has no rule name, as a copy has none: a fresh node takes the name of its rule only when settle
+// ends its freshness. It reports false, and leaves v as it is, if v is not a string, tuple or list
 // node.
 function convertOwned(typ: string, v: Node): boolean {
   const base = nodeShape(v);
@@ -358,7 +359,6 @@ function convertOwned(typ: string, v: Node): boolean {
   }
   v.type = typ;
   v.base = base;
-  v.rule = "";
   v.fresh = false;
   return true;
 }

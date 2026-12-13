@@ -15,9 +15,9 @@ import (
 // of their loop, of the conformance suite on the TypeScript library. The generated parser prints every one
 // of these operations inline over the library's descriptors, which the bindings of the harness mirror.
 
-func tsOprRun(r tsconformtest.Runner, seeds, n int) tsConformResult {
+func tsOprRun(r tsconformtest.Runner, f tsconformtest.Family, seeds, n int) tsConformResult {
 	s := conform.Suite{Name: "typescript operators", Ops: tsconformtest.OprSuiteOps}
-	return tsConformRunCases(r, tsconformtest.Opr(), s, conform.OprCases(), seeds, func(seed int) conform.Case {
+	return tsConformRunCases(r, f, s, conform.OprCases(), seeds, func(seed int) conform.Case {
 		rng := rand.New(rand.NewPCG(uint64(seed), 7))
 		return conform.RandomOpr(fmt.Sprint("random_", seed), rng, tsconformtest.OprSuiteOps, n, conform.OprConfig())
 	})
@@ -29,12 +29,16 @@ func TestTypeScriptConformanceOpr(t *testing.T) {
 	if testing.Short() {
 		seeds = 30
 	}
-	runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, tsConformLib(t))}
-	res := tsOprRun(runner, seeds, 250)
-	if res.ran < seeds {
-		t.Fatalf("only %d cases ran", res.ran)
+	for _, lib := range tsConformLibs(t) {
+		t.Run(lib.name, func(t *testing.T) {
+			runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib.src)}
+			res := tsOprRun(runner, withLibOptions(tsconformtest.Opr(), lib), seeds, 250)
+			if res.ran < seeds {
+				t.Fatalf("only %d cases ran", res.ran)
+			}
+			tsReport(t, res)
+		})
 	}
-	tsReport(t, res)
 }
 
 // TestTypeScriptConformanceOprDetectsMutants is the negative control of TestTypeScriptConformanceOpr. The
@@ -76,7 +80,7 @@ func TestTypeScriptConformanceOprDetectsMutants(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			runner := tsconformtest.Runner{Session: tsconformtest.StartSources(t, node, tsPrintedSources(t, m))}
-			res := tsOprRun(runner, 150, 250)
+			res := tsOprRun(runner, tsconformtest.Opr(), 150, 250)
 			if len(res.fails) == 0 {
 				t.Fatalf("the suite did not notice: %d cases ran", res.ran)
 			}
@@ -100,7 +104,7 @@ func TestTypeScriptConformanceOprDetectsLibraryMutants(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, tsMutate(t, m))}
-			res := tsOprRun(runner, 60, 250)
+			res := tsOprRun(runner, tsconformtest.Opr(), 60, 250)
 			if len(res.fails) == 0 {
 				t.Fatalf("the suite did not notice: %d cases ran", res.ran)
 			}

@@ -2,6 +2,7 @@ package common_test
 
 import (
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
+	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"syntaxir.dev/sxir/internal/testing/tsconformtest"
@@ -21,15 +23,25 @@ import (
 // library, by trace replay (internal/testing/tsconformtest): the cases and randomized sequences of
 // the suite that run on generated Go run here against the library's own functions.
 
+// tsConformLibrary is a source of the whole TypeScript library for the conformance suites.
+type tsConformLibrary struct {
+	name string
+	src  string
+	// packed is set when the actions return their failures packed with their values (ts-packed-failures), so
+	// that the actions of the harness return them so too (the family option packedFailures).
+	packed bool
+}
+
 var (
 	tsLibOnce sync.Once
-	tsLibSrc  string
+	tsLibs    []tsConformLibrary
 	tsLibErr  error
 )
 
-// tsConformLib returns the source of the whole TypeScript library as a bundle: with the used features
-// off, so that it holds the functions that no parser of its grammar uses.
-func tsConformLib(t testing.TB) string {
+// tsConformLibs returns the sources of the whole TypeScript library as bundles: with the used features off, so
+// that each holds the functions that no parser of its grammar uses, as by default and with every experiment of
+// the TypeScript printer on, which the suites of the code that the experiments change run too.
+func tsConformLibs(t testing.TB) []tsConformLibrary {
 	t.Helper()
 	tsLibOnce.Do(func() {
 		g, err := parseTest("@start\nrule main = \"a\"\n")
@@ -37,13 +49,48 @@ func tsConformLib(t testing.TB) string {
 			tsLibErr = err
 			return
 		}
-		code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", NoOpt: []string{codegen.UsedFeatures}})
-		tsLibSrc, tsLibErr = string(code), err
+		on := map[string]int{}
+		for _, f := range pass.Flags() {
+			if f.Experiment && f.Backends == pass.On(pass.BackendTypeScript) {
+				on[f.Name] = 1
+			}
+		}
+		for _, l := range []tsConformLibrary{{name: "default"}, {name: "experiments", packed: on["ts-packed-failures"] == 1}} {
+			o := common.GenOptions{Start: "main", NoOpt: []string{codegen.UsedFeatures}}
+			if l.name == "experiments" {
+				o.Opt = on
+			}
+			code, err := codegentest.GenerateTSBundle(g, o)
+			if err != nil {
+				tsLibErr = err
+				return
+			}
+			l.src = string(code)
+			tsLibs = append(tsLibs, l)
+		}
 	})
 	if tsLibErr != nil {
 		t.Fatal(tsLibErr)
 	}
-	return tsLibSrc
+	return tsLibs
+}
+
+// tsConformLib returns the source of the whole TypeScript library as by default (tsConformLibs).
+func tsConformLib(t testing.TB) string {
+	t.Helper()
+	return tsConformLibs(t)[0].src
+}
+
+// withLibOptions returns the family f with the options that the bindings need for the library l.
+func withLibOptions(f tsconformtest.Family, l tsConformLibrary) tsconformtest.Family {
+	if l.packed {
+		f.Options = maps.Clone(f.Options)
+		if f.Options == nil {
+			f.Options = map[string]any{}
+		}
+		f.Options["packedFailures"] = true
+	}
+	return f
 }
 
 // tsConformResult is what a run of the cases of a suite found.

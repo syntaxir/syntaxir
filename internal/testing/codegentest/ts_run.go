@@ -144,6 +144,10 @@ if (isMainThread) {
     return Buffer.from(out).toString("base64");
   };
   const typedJSON = ` + TSTypedValueJSON + `;
+  // errText is the text of the error of a parse as the engine writes it: the message of the compute
+  // limit of a TypeScript parse names its kind (ParseInterruptionError), the engine's the parse's.
+  const errText = (m, e) => e instanceof m.ParseInterruptionError && e.kind === "compute-limit"
+    ? e.message.replace(/^compute-limit exceeded: /, "parse compute limit exceeded: ") : e.message;
   const inputs = JSON.parse(readFileSync(workerData.inputs, "utf8"));
   // The limit of missing tokens, an option only when there is one: a grammar without #missing takes none.
   const missing = workerData.missing > 0 ? { missingTokens: workerData.missing } : {};
@@ -177,9 +181,9 @@ if (isMainThread) {
           }
           writeSync(out, JSON.stringify({
             node: m.marshal(r.node),
-            err: r.error === null ? null : r.error.message,
+            err: r.error === null ? null : errText(m, r.error),
             str: r.node === null ? "" : bytesOf(r.node.toString()),
-            rec: rec === null ? "<nil>" : rec.message,
+            rec: rec === null ? "<nil>" : errText(m, rec),
             units: workerData.units ? used.units + "/" + (typed ? usedValue.units : "-") : "",
             val,
             verr,
@@ -670,7 +674,7 @@ func TSParsersOutputs(t *testing.T, node string, cases []Case, opts common.GenOp
 // runs many mutations of the same parsers generates them once.
 func TSOutputs(t *testing.T, node string, cases []Case, bundles [][]byte, mutate func(string) string) string {
 	t.Helper()
-	out, _, stopped := TSOutputsWithin(t, node, cases, bundles, mutate, 0)
+	out, _, stopped := TSOutputsWithin(t, node, cases, bundles, mutate, 0, false)
 	if stopped {
 		t.Fatal("node: stopped before the test's deadline")
 	}
@@ -678,11 +682,12 @@ func TSOutputs(t *testing.T, node string, cases []Case, bundles [][]byte, mutate
 }
 
 // TSOutputsWithin is TSOutputs with the run of Node bounded by limit (none if limit <= 0) and by
-// the test's deadline, as ChildContext bounds it. It also returns how long Node ran, and whether
+// the test's deadline, as ChildContext bounds it, and with units, the compute units of each parse in
+// its line (TSHarness), for parsers generated with limit controls. It also returns how long Node ran, and whether
 // it was stopped at the bound (a stop at the test's deadline fails the test instead), in which case the results are those written by then. A mutation
 // may make the parsers take exponential time; its negative control bounds the run and counts a
 // stop as a difference.
-func TSOutputsWithin(t *testing.T, node string, cases []Case, bundles [][]byte, mutate func(string) string, limit time.Duration) (string, time.Duration, bool) {
+func TSOutputsWithin(t *testing.T, node string, cases []Case, bundles [][]byte, mutate func(string) string, limit time.Duration, units bool) (string, time.Duration, bool) {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name, content string) {
@@ -715,7 +720,11 @@ func TSOutputsWithin(t *testing.T, node string, cases []Case, bundles [][]byte, 
 	// the wait for one.
 	ctx, cancel := ChildContext(t, 0)
 	defer cancel()
-	cmd := childexec.CommandWithin(ctx, limit, ErrChildBound, node, "harness.mjs", "inputs.json", "out.jsonl")
+	args := []string{"harness.mjs", "inputs.json", "out.jsonl"}
+	if units {
+		args = append(args, "units")
+	}
+	cmd := childexec.CommandWithin(ctx, limit, ErrChildBound, node, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = ChildWaitDelay
 	runOut, runErr := cmd.CombinedOutput()

@@ -1,10 +1,10 @@
 # 205. Settled Default Limits of TypeScript Parses
 
-- **Status**: Implemented; pending the timed run
+- **Status**: Experiment
 - **Date**: 2026-12-12
 - **Mechanisms**: [G440](../mechanisms/G440-settled-default-limits.md), [G110](../mechanisms/G110-one-pass-code-point-preparation.md)
 - **Flags**: `ts-settled-limit`
-- **Decides**: `ts-settled-limit` adopted
+- **Decides**: `ts-settled-limit` experiment
 
 ## Problem and Mechanism
 
@@ -36,7 +36,7 @@ of G110, the build tag `sxir_reference_input_preparation`.
 ## Reproduction
 
 Each bundle of the TypeScript benchmarks (`sxir gen -lang ts -types -recognize`, the grammars and inputs of
-`tsWorkloads` in `bench/workloads_export_test.go`) parsed its input on this revision and on the previous one; the
+the TypeScript workloads of the benchmarks) parsed its input on this revision and on the previous one; the
 results, written with `marshal`, have the same SHA-256.
 
 `go test ./internal/backend/codegen/typescript/print -run 'TestSettledLimit'` pins the forms of the library on and off,
@@ -66,4 +66,5 @@ and its adaptive rise.
 
 ## Decision and Limits
 
-On by default pending the timed run (`-base`, 20 rounds), which decides its adoption.
+An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
+adoption; adopting it turns its default on.

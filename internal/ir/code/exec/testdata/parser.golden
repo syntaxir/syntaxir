@@ -1320,7 +1320,7 @@ op grow.end(g Grow) CtxResult
     // grow.adoptStep adopted last, or the failed seed if none was; it may be that same result or a copy of it, which is not
     // specified, as no operation changes a result.
   requires:
-    // g is the innermost growth, and no step of g is being evaluated.
+    // g is the innermost growth, and no step of g is being evaluated. The handle g is not used after it: an implementation may reuse it for a later growth.
 
 op obs.memoHit()
   component observe

@@ -31,21 +31,22 @@ func tsRuleRun(r tsconformtest.Runner, f tsconformtest.Family, s conform.Suite, 
 
 func TestTypeScriptConformanceRule(t *testing.T) {
 	node := tooltest.RequireNode(t)
-	lib := tsConformLib(t)
 	seeds := 300
 	if testing.Short() {
 		seeds = 30
 	}
-	for _, controlled := range []bool{false, true} {
-		t.Run(fmt.Sprint("controlled=", controlled), func(t *testing.T) {
-			s := tsRuleSuite(controlled)
-			runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib)}
-			res := tsRuleRun(runner, tsconformtest.Rule(controlled), s, seeds, 150)
-			if res.ran < seeds {
-				t.Fatalf("only %d cases ran", res.ran)
-			}
-			tsReport(t, res)
-		})
+	for _, lib := range tsConformLibs(t) {
+		for _, controlled := range []bool{false, true} {
+			t.Run(fmt.Sprint(lib.name, "/controlled=", controlled), func(t *testing.T) {
+				s := tsRuleSuite(controlled)
+				runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib.src)}
+				res := tsRuleRun(runner, withLibOptions(tsconformtest.Rule(controlled), lib), s, seeds, 150)
+				if res.ran < seeds {
+					t.Fatalf("only %d cases ran", res.ran)
+				}
+				tsReport(t, res)
+			})
+		}
 	}
 }
 

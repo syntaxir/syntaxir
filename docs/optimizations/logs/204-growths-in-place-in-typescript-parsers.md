@@ -1,10 +1,10 @@
 # 204. Growths in Place in TypeScript Parsers
 
-- **Status**: Implemented; pending the timed run
+- **Status**: Experiment
 - **Date**: 2026-12-12
 - **Mechanisms**: [G430](../mechanisms/G430-growths-in-place.md)
 - **Flags**: `ts-growth-in-place`
-- **Decides**: `ts-growth-in-place` adopted
+- **Decides**: `ts-growth-in-place` experiment
 
 ## Problem and Mechanism
 
@@ -22,9 +22,10 @@ With `ts-growth-in-place`:
 - A step that grows a growth outside a context overwrites the seed in place. No table of a context keeps such a seed,
   and the seed it replaces is no longer a valid result (the contract of `grow.adopt`), as in the Go library. The seeds
   of a growth in a context stay new objects: a table can keep them, and equal results share one (canonical seeds).
-- `ctxEnter` makes a context state only for a call in a context, where another growth of the rule's cycle is in
-  progress at the position. Every other call has `noCtx`: the state of a call outside a context is read only for
-  whether it is in one, so it is the same as `noCtx` whatever index it holds.
+- The entry of a memoized call of a rule of a cycle makes a context state only for a call in a context, where
+  another growth of the rule's cycle is in progress at the position. Every other call has `noCtx`: the state of a
+  call outside a context is read only for whether it is in one, so it is the same as `noCtx` whatever index it
+  holds.
 
 With `ts-growth-in-place` off, each of them is a new object, the reference form.
 
@@ -36,10 +37,11 @@ With `ts-growth-in-place` off, each of them is a new object, the reference form.
 
 ## Reproduction
 
-The bundles of the TypeScript benchmarks (`sxir gen -lang ts -types -recognize`, the grammars and inputs of
-`tsWorkloads` in `bench/workloads_export_test.go`), on this revision and the previous one, counted the calls of
-`growBegin`, `growAdopt` and `ctxEnter` in one `parse` of each input, and whether each entered call was in a context;
-the objects follow from them. The results, written with `marshal`, have the same SHA-256 on both revisions.
+The bundles of the TypeScript benchmarks (`sxir gen -lang ts -types -recognize`, the grammars and inputs of the
+TypeScript workloads of the benchmarks), on this revision and the previous one, counted the growths that began, the
+seeds adopted and the memoized calls of rules of a cycle entered in one `parse` of each input, and whether each
+entered call was in a context; the objects follow from them. The results, written with `marshal`, have the same
+SHA-256 on both revisions.
 
 `go test ./internal/backend/codegen/typescript/print -run 'TestGrowthInPlace'` pins the forms of the library on and off,
 and runs a grammar with two leaders of one cycle, a growth outside a context at the index where one grew in a
@@ -70,5 +72,6 @@ keeps past their growths are no more than those of its deepest nesting.
 
 ## Decision and Limits
 
-On by default pending the timed run (`-base`, 20 rounds), which decides its adoption. The memo entries of the calls are unchanged: they are the larger allocation of the memoized calls,
-and their layout is the layout of the Document memo as well.
+An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
+adoption; adopting it turns its default on. The memo entries of the calls are unchanged: they are the larger
+allocation of the memoized calls, and their layout is the layout of the Document memo as well.

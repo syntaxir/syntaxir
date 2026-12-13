@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-growth-in-place` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [204](../logs/204-growths-in-place-in-typescript-parsers.md) |
+| `ts-growth-in-place` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [204](../logs/204-growths-in-place-in-typescript-parsers.md) |
 <!-- /generated:facts -->
 
 A TypeScript parser reuses the records and states of its left-recursion growths, grows the seed of a growth outside a
@@ -34,6 +34,6 @@ Arith_LeftRec workload the growths make 21,340 objects instead of 155,204. Time 
 
 Record [204](../logs/204-growths-in-place-in-typescript-parsers.md). Source owners: the growths and the context entry of
 the TypeScript library, and the printing of `ctx.enter` in the TypeScript backend. The Go library writes its records
-in place in the same way (`pkg/runtime/libgo/context_memo.go`).
+in place in the same way (the context memo of the Go library).
 
 [Optimization Catalog](../README.md)

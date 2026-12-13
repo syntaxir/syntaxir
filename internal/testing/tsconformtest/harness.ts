@@ -64,18 +64,23 @@ const oprShapers: Record<OprLineSpec["shape"], number> = {
 // oprTypeName is the named node type of the operators of the rule i, if they have one.
 const oprTypeName = (i: number): string => "Op" + i;
 
+// actionResult is what an action returns for the value v without a failure: v itself where the library packs a
+// failure with the value (the option packedFailures, ts-packed-failures), otherwise the pair of v and no failure.
+// The type of an action follows the library, so the result is cast.
+const actionResult = (packed: boolean, v: p.Node | null): never => (packed ? v : [v, null]) as never;
+
 // oprProbe is the action of a line (ref.OprLineSpec): a node of the range of its input whose elements are the
 // locals op, lhs and rhs and whose fields are the captures of its frame.
-const oprProbe: p.Action = (c: p.Actx) => {
+const oprProbe = (packed: boolean): p.Action => (c: p.Actx) => {
   const fields: p.NodeField[] = [];
   c.f.forEach((v, k) => {
     if (v !== null) fields.push({ name: "c" + k, value: v });
   });
   const kids = [c.op, c.lhs, c.rhs] as (p.Node | null)[];
-  return [new p.Node("tuple", "", c.start, c.end, "", kids, fields, false, false), null];
+  return actionResult(packed, new p.Node("tuple", "", c.start, c.end, "", kids, fields, false, false));
 };
 // oprNullProbe is the action of a line with ref.OprLineSpec.NullAction: it returns the null value.
-const oprNullProbe: p.Action = () => [null, null];
+const oprNullProbe = (packed: boolean): p.Action => () => actionResult(packed, null);
 // OprExprSpec is one evaluation of the grammar code of an Operators Rule (ref.OprExpr).
 interface OprExprSpec {
   ok: boolean;
@@ -611,11 +616,13 @@ class OprM extends Exec {
     (this.P as { frame: p.Frame | null }).frame = null;
     (this.P as { sourceInfo: boolean }).sourceInfo = cfg.sourceInfo ?? false;
     this.fieldNames = cfg.fieldNames ?? [];
+    const packed = options?.packedFailures === true;
+    const probe = oprProbe(packed), nullProbe = oprNullProbe(packed);
     this.rules = (cfg.oprs ?? []).map((s, i) => {
       const r = p.mkRule(i, "r" + i, [], 0, false, false, -1, s.novalue, []);
       if (s.opType) r.opNodeType = oprTypeName(i);
       const line = (l: OprLineSpec) => ({ scope: Array.from({ length: l.scope }, (_, k) => "c" + k), m: this.scripted(l.expr ?? []),
-        action: l.nullAction ? oprNullProbe : l.action ? oprProbe : null, value: oprShapers[l.shape], freshFrame: l.fresh === true,
+        action: l.nullAction ? nullProbe : l.action ? probe : null, value: oprShapers[l.shape], freshFrame: l.fresh === true,
         span: l.shape === "span", opUnused: l.opUnused === true });
       const op = (o: OprOpSpec): p.OperatorsRuleOp => ({ id: 0, kind: o.kind, assoc: o.assoc, level: o.level, line: line(o.line) });
       const list = (os: OprOpSpec[]): p.OperatorsRuleOp[] => ((os ?? []).length === 0 ? this.noOprs : os.map(op));

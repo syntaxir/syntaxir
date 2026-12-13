@@ -16,11 +16,11 @@ const settledLine = "if (control !== null && control.settle(this.n)) {"
 
 // TestSettledLimitTS pins the setting ts-settled-limit: with it on, the default compute limit of a parse starts
 // at its floor and the parser settles it from the length of the input it prepared; with it off, the options
-// count the input before the parse, as the reference form does.
+// count the input before the parse, as the reference form does, and as by default.
 func TestSettledLimitTS(t *testing.T) {
 	t.Parallel()
-	on := libOnlyText(t, common.GenOptions{})
-	off := libOnlyText(t, common.GenOptions{NoOpt: []string{"ts-settled-limit"}})
+	on := libOnlyText(t, settledOn)
+	off := libOnlyText(t, common.GenOptions{})
 	counted := "g.controlled ? defaultBudget(inputUnits(input, unit)) : 0;"
 	if strings.Contains(on, counted) || !strings.Contains(off, counted) {
 		t.Error("the options count the input for the default compute limit with the setting on, or do not with it off")
@@ -32,6 +32,9 @@ func TestSettledLimitTS(t *testing.T) {
 		t.Errorf("the parser settles the default compute limit %d times; want 1", strings.Count(on, settledLine))
 	}
 }
+
+// settledOn turns the experiment ts-settled-limit on.
+var settledOn = common.GenOptions{Opt: map[string]int{"ts-settled-limit": 1}}
 
 // settledGrammar charges each "!" by the length of the text before it, so its longer inputs pass or exceed the
 // default compute limit by the length of the input: the characters of c are outside the Basic Multilingual Plane, so
@@ -48,13 +51,13 @@ var settledMutants = []struct{ name, old, new string }{
 }
 
 // TestSettledLimitDetectsMutants is the negative control of the settled default compute limit: the parsers of
-// the corpus, with limit controls, give the results of the engine, the errors of the compute limit included,
+// the corpus, with limit controls and the setting on, give the results of the engine, the errors of the compute limit included,
 // and with the library changed in one way each they do not.
 func TestSettledLimitDetectsMutants(t *testing.T) {
 	t.Parallel()
 	node := tooltest.RequireNode(t)
 	cases := []codegentest.Case{{Name: "settled limit", Src: settledGrammar, Inputs: settledInputs}}
-	opts := common.GenOptions{}
+	opts := settledOn
 	if got := codegentest.TSParsersMismatches(t, node, cases, opts, nil); len(got) != 0 {
 		t.Fatalf("the unchanged parsers differ from the engine's results:\n%s", got[0])
 	}

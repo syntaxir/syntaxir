@@ -23,8 +23,20 @@ var tsModes = []struct {
 	{"limits", common.GenOptions{}},
 }
 
+// tsExperiments turns on every experiment of the TypeScript printer: the settings that are off in
+// every profile until their timed run decides them.
+func tsExperiments() map[string]int {
+	on := map[string]int{}
+	for _, f := range pass.Flags() {
+		if f.Experiment && f.Backends == pass.On(pass.BackendTypeScript) {
+			on[f.Name] = 1
+		}
+	}
+	return on
+}
+
 // TestOptimizationDisabledTSParity compares TypeScript parsers generated with an optimization off,
-// or with the opt-in literal sharing on, with the engine of the default settings, in every mode of
+// or with the opt-in literal sharing or an experiment on (each alone and all together), with the engine of the default settings, in every mode of
 // tsModes, and in the mode with limit controls also their units.
 func TestOptimizationDisabledTSParity(t *testing.T) {
 	t.Parallel()
@@ -52,17 +64,18 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"method-sharing", []string{"method-sharing"}, nil},
 		{"sparse-memo", []string{"sparse-memo"}, nil},
 		{"ts-guarded-lengths", []string{"ts-guarded-lengths"}, nil},
-		{"ts-lazy-fields", []string{"ts-lazy-fields"}, nil},
+		{"ts-lazy-fields", nil, map[string]int{"ts-lazy-fields": 1}},
 		{"ts-shared-empty-fields", []string{"ts-shared-empty-fields"}, nil},
 		{"ts-frame-reuse", []string{"ts-frame-reuse"}, nil},
 		{"ts-pop-shrinks", []string{"ts-pop-shrinks"}, nil},
 		{"ts-deep-calls", []string{"ts-deep-calls"}, nil},
-		{"ts-owned-conversion", []string{"ts-owned-conversion"}, nil},
-		{"ts-packed-failures", []string{"ts-packed-failures"}, nil},
-		{"ts-settled-limit", []string{"ts-settled-limit"}, nil},
-		{"ts-growth-in-place", []string{"ts-growth-in-place"}, nil},
+		{"ts-owned-conversion", nil, map[string]int{"ts-owned-conversion": 1}},
+		{"ts-packed-failures", nil, map[string]int{"ts-packed-failures": 1}},
+		{"ts-settled-limit", nil, map[string]int{"ts-settled-limit": 1}},
+		{"ts-growth-in-place", nil, map[string]int{"ts-growth-in-place": 1}},
 		{"all", all, nil},
 		{"ts-literal-sharing", nil, map[string]int{"ts-literal-sharing": 1}},
+		{"ts-experiments", nil, tsExperiments()},
 	}
 	// The grammars of design record 083 hold the shapes of its settings, which the parity cases lack.
 	cases := append(codegentest.FlagParityCases(), codegentest.EqualUnitsCases()...)

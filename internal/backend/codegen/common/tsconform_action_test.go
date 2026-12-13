@@ -31,9 +31,9 @@ var tsActionFamilies = []tsActionFamily{
 	{"made", conform.MadeOps, conform.MadeCases, conform.RandomMade},
 }
 
-func tsActionRun(r tsconformtest.Runner, fam tsActionFamily, controlled bool, seeds, n int) tsConformResult {
+func tsActionRun(r tsconformtest.Runner, fam tsActionFamily, controlled bool, lib tsConformLibrary, seeds, n int) tsConformResult {
 	s := conform.Suite{Name: fmt.Sprint("typescript ", fam.name, " (controlled=", controlled, ")"), Ops: append(append([]string{}, fam.ops...), budgetOps(controlled)...), Free: tsActionFree(controlled)}
-	return tsConformRunCases(r, tsconformtest.Action(controlled), s, fam.cases(), seeds, func(seed int) conform.Case {
+	return tsConformRunCases(r, withLibOptions(tsconformtest.Action(controlled), lib), s, fam.cases(), seeds, func(seed int) conform.Case {
 		return fam.random(fmt.Sprint("random_", seed), rand.New(rand.NewPCG(uint64(seed), 13)), n)
 	})
 }
@@ -49,21 +49,22 @@ func tsActionFree(controlled bool) []string {
 
 func TestTypeScriptConformanceAction(t *testing.T) {
 	node := tooltest.RequireNode(t)
-	lib := tsConformLib(t)
 	seeds := 300
 	if testing.Short() {
 		seeds = 30
 	}
-	for _, fam := range tsActionFamilies {
-		for _, controlled := range []bool{false, true} {
-			t.Run(fmt.Sprint(fam.name, "/controlled=", controlled), func(t *testing.T) {
-				runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib)}
-				res := tsActionRun(runner, fam, controlled, seeds, 120)
-				if res.ran < seeds {
-					t.Fatalf("only %d cases ran", res.ran)
-				}
-				tsReport(t, res)
-			})
+	for _, lib := range tsConformLibs(t) {
+		for _, fam := range tsActionFamilies {
+			for _, controlled := range []bool{false, true} {
+				t.Run(fmt.Sprint(lib.name, "/", fam.name, "/controlled=", controlled), func(t *testing.T) {
+					runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib.src)}
+					res := tsActionRun(runner, fam, controlled, lib, seeds, 120)
+					if res.ran < seeds {
+						t.Fatalf("only %d cases ran", res.ran)
+					}
+					tsReport(t, res)
+				})
+			}
 		}
 	}
 }
@@ -89,7 +90,7 @@ func TestTypeScriptConformanceActionDetectsMutants(t *testing.T) {
 			runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, tsMutate(t, m))}
 			detected := false
 			for _, fam := range tsActionFamilies {
-				res := tsActionRun(runner, fam, m.controlled, 150, 120)
+				res := tsActionRun(runner, fam, m.controlled, tsConformLibs(t)[0], 150, 120)
 				if len(res.fails) > 0 {
 					detected = true
 					t.Logf("detected: %v", strings.SplitN(res.fails[0].Error(), "\ncase:", 2)[0])
@@ -117,7 +118,7 @@ func TestTypeScriptConformanceActionDetectsMutants(t *testing.T) {
 			t.Parallel()
 			runner := tsconformtest.Runner{Session: tsconformtest.StartSources(t, node, tsPrintedSources(t, m))}
 			for _, fam := range tsActionFamilies {
-				res := tsActionRun(runner, fam, false, 150, 120)
+				res := tsActionRun(runner, fam, false, tsConformLibs(t)[0], 150, 120)
 				if len(res.fails) > 0 {
 					t.Logf("detected: %v", strings.SplitN(res.fails[0].Error(), "\ncase:", 2)[0])
 					return

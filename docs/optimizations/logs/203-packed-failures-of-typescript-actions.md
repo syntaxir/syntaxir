@@ -1,10 +1,10 @@
 # 203. Packed Failures of TypeScript Actions
 
-- **Status**: Implemented; pending the timed run
+- **Status**: Experiment
 - **Date**: 2026-12-12
 - **Mechanisms**: [G420](../mechanisms/G420-packed-action-failures.md)
 - **Flags**: `ts-packed-failures`
-- **Decides**: `ts-packed-failures` adopted
+- **Decides**: `ts-packed-failures` experiment
 
 ## Problem and Mechanism
 
@@ -36,7 +36,7 @@ With `ts-packed-failures` off, the printer and the library keep the arrays, the 
 
 A copy of each bundle, generated with `sxir gen -lang ts -types -recognize`, counted the arrays that its actions and
 the compositions that can fail return, in one `parse` of each input of the TypeScript benchmarks
-(`internal/bench/inputs`, the sizes of `tsWorkloads` in `bench/workloads_export_test.go`). The result of each parse,
+(`internal/bench/inputs`, at the sizes of the TypeScript workloads of the benchmarks). The result of each parse,
 written with `marshal`, has the same SHA-256 with the setting on as on the previous revision.
 
 `go test ./internal/backend/codegen/typescript/print -run 'TestPackedFailures'` pins the forms of the bundle and the
@@ -75,4 +75,5 @@ outlives a call, and it costs one type test where the field cost a read and a wr
 
 ## Decision and Limits
 
-On by default pending the timed run (`-base`, 20 rounds), which decides its adoption.
+An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
+adoption; adopting it turns its default on.

@@ -34,18 +34,19 @@ func tsCtxRun(r tsconformtest.Runner, f tsconformtest.Family, s conform.Suite, s
 
 func TestTypeScriptConformanceCtx(t *testing.T) {
 	node := tooltest.RequireNode(t)
-	lib := tsConformLib(t)
 	seeds := 300
 	if testing.Short() {
 		seeds = 30
 	}
-	for _, controlled := range []bool{false, true} {
-		t.Run(fmt.Sprint("controlled=", controlled), func(t *testing.T) {
-			s := tsCtxSuite(controlled)
-			runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib)}
-			res := tsCtxRun(runner, tsconformtest.Ctx(controlled), s, seeds, 150)
-			tsReport(t, res)
-		})
+	for _, lib := range tsConformLibs(t) {
+		for _, controlled := range []bool{false, true} {
+			t.Run(fmt.Sprint(lib.name, "/controlled=", controlled), func(t *testing.T) {
+				s := tsCtxSuite(controlled)
+				runner := tsconformtest.Runner{Session: tsconformtest.Start(t, node, lib.src)}
+				res := tsCtxRun(runner, withLibOptions(tsconformtest.Ctx(controlled), lib), s, seeds, 150)
+				tsReport(t, res)
+			})
+		}
 	}
 }
 
@@ -56,7 +57,7 @@ func TestTypeScriptConformanceCtxDetectsMutants(t *testing.T) {
 	mutants := []tsMutant{
 		{name: "a result answers a call in any context", sig: "memoAllows(c: CtxCall", old: "(c.present & ~present) === 0", new: "true"},
 		{name: "a result that read a seed goes to the memo", sig: "ctxPop(c: CtxCall", old: "if (d.kind !== depShadow) {", new: "if (false) {"},
-		{name: "a leader reading its seed notes nothing", sig: "ctxEnter(c: CtxCall", old: "this.noteSeedRead(i);", new: ""},
+		{name: "a leader reading its seed notes nothing", sig: "ctxEnter(r: Rule", old: "this.noteSeedRead(i);", new: ""},
 		{name: "a step of the same end is longer", sig: "growLonger(g: GrowState", old: "this.pos > best.end", new: "this.pos >= best.end"},
 		{name: "a kept result is stored without its dependencies", sig: "ctxKeep(c: CtxCall", old: "this.stored(this.popped)", new: "this.stored(noDeps)"},
 		{name: "a lookup replays no dependencies", sig: "ctxLookup(c: CtxCall", old: "this.replayDeps(this.pos, c.gp, c.present, s.deps);", new: ""},

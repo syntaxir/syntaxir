@@ -1,10 +1,10 @@
 # 206. Lazy Field Records of TypeScript Nodes
 
-- **Status**: Implemented; pending the timed run
+- **Status**: Experiment
 - **Date**: 2026-12-12
 - **Mechanisms**: [G450](../mechanisms/G450-lazy-field-records.md), [G310](../mechanisms/G310-shared-empty-field-lists.md)
 - **Flags**: `ts-lazy-fields`
-- **Decides**: `ts-lazy-fields` adopted
+- **Decides**: `ts-lazy-fields` experiment
 
 ## Problem and Mechanism
 
@@ -36,7 +36,7 @@ the form: the array of values on, and with it the array of records and a record 
 ## Reproduction
 
 Each bundle of the TypeScript benchmarks (`sxir gen -lang ts -types -recognize`, the grammars and inputs of
-`tsWorkloads` in `bench/workloads_export_test.go`) parsed its input on this revision and on the previous one; the
+the TypeScript workloads of the benchmarks) parsed its input on this revision and on the previous one; the
 results, written with `marshal`, have the same SHA-256, and the `fields` of every node of the results deep-equal the
 records of the previous revision, and a second read of `fields` returns the same array. The records were counted by
 instrumenting the bundles' library.
@@ -74,4 +74,5 @@ layout, which is immutable, so no node's fields change another's.
 
 ## Decision and Limits
 
-On by default pending the timed run (`-base`, 20 rounds), which decides its adoption.
+An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
+adoption; adopting it turns its default on.

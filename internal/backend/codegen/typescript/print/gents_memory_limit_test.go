@@ -99,40 +99,43 @@ console.log(String(count(400) - count(200)));
 
 // The values that actions build are counted whichever path builds them: a list, a tuple, a struct
 // and a converted node each add, per item, the bytes of the size model over an action that returns
-// the matched node.
+// the matched node, with the records of fields made as fields are set, as by default, and on their
+// first read (ts-lazy-fields).
 func TestGeneratedTSMemoryLimitValues(t *testing.T) {
 	t.Parallel()
 	const decls = "type S = node[string]\ntype P = { A node[string] }\n"
-	count := func(t *testing.T, action string) int {
+	count := func(t *testing.T, action string, opt map[string]int) int {
 		g, err := parseTest(decls + "rule main = item* !.\nrule item = w:[a-z] \" \" => " + action)
 		if err != nil {
 			t.Fatal(err)
 		}
-		out := codegentest.RunTSGrammarScriptWith(t, g, memoryGrowthScript, common.GenOptions{Start: "main"})
+		out := codegentest.RunTSGrammarScriptWith(t, g, memoryGrowthScript, common.GenOptions{Start: "main", Opt: opt})
 		v, err := strconv.Atoi(strings.TrimSpace(out))
 		if err != nil {
 			t.Fatalf("output %q", out)
 		}
 		return v
 	}
-	base := count(t, "$w")
-	// The bytes per item by the size model: a Node is 112 bytes, an array of n elements 48 + 8n (32
+	lazy := map[string]int{"ts-lazy-fields": 1}
+	// The bytes per item by the size model: a Node is 136 bytes, an array of n elements 48 + 8n (32
 	// when empty), and an object of k fields 24 + 8k.
 	for _, c := range []struct {
 		name, action string
+		opt          map[string]int
 		perItem      int
 	}{
-		{"list", "list($w)", 112 + 56},            // the list node and its child list
-		{"tuple", "($w, $w)", 112 + 64},           // the tuple node and its child list
-		{"struct", "P{A: $w}", 112 + 48 + 8 + 40}, // the node, its field array, slot and record
-		{"convert", "S{$w}", 112 + 8 + 32 + 32},   // the copy of the node with its child and field lists
+		{"list", "list($w)", nil, 136 + 56},                         // the list node and its child list
+		{"tuple", "($w, $w)", nil, 136 + 64},                        // the tuple node and its child list
+		{"struct", "P{A: $w}", nil, 136 + 2*(48+8) + 40},            // the node, its arrays of values and of records, and its record
+		{"struct with lazy fields", "P{A: $w}", lazy, 136 + 48 + 8}, // the node and its array of values
+		{"convert", "S{$w}", nil, 136 + 32 + 32},                    // the copy of the node with its child and value lists
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			// The count also takes the peak of the working stacks, sampled at the polls, which come
 			// every 256 compute units: where they fall relative to the peak moves the count by up to
 			// a few hundred bytes of stack slots, which is at most a byte for each of the 200 items,
 			// so the bytes per item, rounded to the nearest, may be one off.
-			got := (count(t, c.action) - base + 100) / 200
+			got := (count(t, c.action, c.opt) - count(t, "$w", c.opt) + 100) / 200
 			if got < c.perItem-1 || got > c.perItem+1 {
 				t.Fatalf("%s adds %d bytes per item over returning the node, want %d (within one)", c.action, got, c.perItem)
 			}

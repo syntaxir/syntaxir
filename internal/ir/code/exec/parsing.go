@@ -430,7 +430,7 @@ records the errors of the seed, as rec.add does or, in the missing-token mode, a
 does. The result is the last seed of the growth, in a context or not: the one that grow.adopt or
 grow.adoptStep adopted last, or the failed seed if none was; it may be that same result or a copy of it, which is not
 specified, as no operation changes a result.`,
-		Requires: `g is the innermost growth, and no step of g is being evaluated.`})
+		Requires: `g is the innermost growth, and no step of g is being evaluated. The handle g is not used after it: an implementation may reuse it for a later growth.`})
 
 	m.AddOp(&code.Op{Name: "obs.memoHit", Component: Obs, Writes: []string{Obs}, Features: []string{Observe},
 		Contract: `Counts a reuse of a memo entry in the observation, if the parse is observed.`})

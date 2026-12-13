@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-owned-conversion` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [202](../logs/202-owned-conversions-of-typescript-nodes.md) |
+| `ts-owned-conversion` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [202](../logs/202-owned-conversions-of-typescript-nodes.md) |
 <!-- /generated:facts -->
 
 A TypeScript parser gives a fresh node of a rule's value the rule's named node type in place instead of copying it, as
@@ -16,8 +16,8 @@ the Go parsers do.
 ## Mechanism and Invariants
 
 The library's `finish` makes the value of a rule without an action or a splice, and when that is a fresh string, tuple
-or list node, `convertOwned` sets its type name and the shape it had (`base`), drops its rule name and ends its
-freshness. A fresh node is the one the rule made, which no other value refers to until the rule ends. Any other
+or list node, the conversion in place sets its type name and the shape it had (`base`) and ends its freshness; the node
+has no rule name yet, as a copy has none. A fresh node is the one the rule made, which no other value refers to until the rule ends. Any other
 value is copied. Every node records its shape in `base`, so a node becomes one of a named node type without a change
 of its class.
 
@@ -34,6 +34,6 @@ measured in a window.
 ## Evidence and Implementation
 
 Record [202](../logs/202-owned-conversions-of-typescript-nodes.md). Source owners: the library assembly and `finish`
-and `convertOwned` in the TypeScript backend.
+and the conversion in place in the TypeScript backend.
 
 [Optimization Catalog](../README.md)

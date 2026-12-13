@@ -38,7 +38,8 @@ func depMemoTSCases(t *testing.T, seeds int) []codegentest.Case {
 // engine's results for grammars whose leaders grow inside the growth of other leaders of their
 // cycle at one position, where the dependency memo reuses results by the seeds they read and the
 // lookaheads they observed; with source information, the values also tell apart step results that
-// differ only in the rules that produced them.
+// differ only in the rules that produced them. With ts-growth-in-place on, the growths reuse their
+// records and states in place.
 func TestGeneratedTSLeftRecursionDependencyMemo(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -47,6 +48,7 @@ func TestGeneratedTSLeftRecursionDependencyMemo(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	codegentest.TSParsersCorpus(t, node, depMemoTSCases(t, 60), common.GenOptions{})
 	codegentest.TSParsersCorpus(t, node, depMemoTSCases(t, 20), common.GenOptions{SourceInfo: true})
+	codegentest.TSParsersCorpus(t, node, depMemoTSCases(t, 20), common.GenOptions{SourceInfo: true, Opt: map[string]int{"ts-growth-in-place": 1}})
 }
 
 // TestGeneratedTSLeftRecursionDependencyMemoLinear checks that generated TypeScript parsers of

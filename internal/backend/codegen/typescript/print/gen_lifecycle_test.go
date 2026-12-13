@@ -3,6 +3,7 @@ package print_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -10,6 +11,9 @@ import (
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
+// TestGeneratedTSActionTracking checks that the nodes an action makes are tracked only while it runs, whether it
+// returns a value, returns a failure or throws: with the actions' results as arrays of the value and the failure,
+// as by default, and packed (ts-packed-failures).
 func TestGeneratedTSActionTracking(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -20,13 +24,42 @@ func TestGeneratedTSActionTracking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main"})
-	if err != nil {
-		t.Fatal(err)
+	for _, form := range []struct {
+		name           string
+		opt            map[string]int
+		value, failure string
+	}{
+		{"arrays", nil, "[v, null]", `[null, "failed"]`},
+		{"packed", map[string]int{"ts-packed-failures": 1}, "v", `new ActFailure("failed")`},
+	} {
+		t.Run(form.name, func(t *testing.T) {
+			t.Parallel()
+			code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", Opt: form.opt})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Execute in the generated module so private library state can be inspected
+			// without adding test hooks to its public API.
+			script := strings.NewReplacer("VALUE", form.value, "FAILURE", form.failure).Replace(actionTrackingScript)
+			code = append(code, []byte(script)...)
+			dir := t.TempDir()
+			for name, contents := range map[string][]byte{
+				"parser.ts": code, "package.json": []byte(`{"type":"module"}`),
+			} {
+				if err := os.WriteFile(filepath.Join(dir, name), contents, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if out, err := tooltest.NodeCombinedOutput(t, node, dir, "parser.ts"); err != nil {
+				t.Fatalf("generated TS tracking: %v\n%s", err, out)
+			}
+		})
 	}
-	// Execute in the generated module so private library state can be inspected
-	// without adding test hooks to its public API.
-	code = append(code, []byte(`
+}
+
+// actionTrackingScript is the script of TestGeneratedTSActionTracking, with VALUE and FAILURE the results that an
+// action returns for the value v and for the failure "failed".
+const actionTrackingScript = `
 for (const unit of [CodePoints, Bytes]) {
   const p = new Parser(G, "aaaa", unit, nseen, G.maxDepth);
   const n = p.call(rules[0]!, 0);
@@ -36,7 +69,7 @@ for (const unit of [CodePoints, Bytes]) {
   for (const v of [null, 1]) {
     p.created = [n];
     const c = p.useCtx(emptyFrame, 0, 4, null, null, null);
-    c.result(() => { p.created.push(n); return [v, null]; }, "test");
+    c.result(() => { p.created.push(n); return VALUE; }, "test");
     if (p.created.length !== 1 || p.created[0] !== n) throw new Error("result tracking cleanup");
   }
   // A returned failure ends the parse with the evaluation error of the action.
@@ -44,7 +77,7 @@ for (const unit of [CodePoints, Bytes]) {
     p.created = [n];
     const c = p.useCtx(emptyFrame, 0, 4, null, null, null);
     let msg = "";
-    try { c.result(() => { p.created.push(n); return [null, "failed"]; }, "test"); }
+    try { c.result(() => { p.created.push(n); return FAILURE; }, "test"); }
     catch (x) { msg = String((x as { err?: Error }).err?.message); }
     if (msg !== "action in test: failed") throw new Error("returned failure: " + msg);
     if (p.created.length !== 1 || p.created[0] !== n) throw new Error("failure tracking cleanup");
@@ -56,19 +89,7 @@ for (const unit of [CodePoints, Bytes]) {
   catch (x) { if (x !== failure) throw x; }
   if (p.created.length !== 1 || p.created[0] !== n) throw new Error("throw tracking cleanup");
 }
-`)...)
-	dir := t.TempDir()
-	for name, contents := range map[string][]byte{
-		"parser.ts": code, "package.json": []byte(`{"type":"module"}`),
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), contents, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if out, err := tooltest.NodeCombinedOutput(t, node, dir, "parser.ts"); err != nil {
-		t.Fatalf("generated TS tracking: %v\n%s", err, out)
-	}
-}
+`
 
 func TestGeneratedTSEnvironmentBindings(t *testing.T) {
 	t.Parallel()

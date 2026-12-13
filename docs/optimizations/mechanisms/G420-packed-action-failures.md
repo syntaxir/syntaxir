@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-packed-failures` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [203](../logs/203-packed-failures-of-typescript-actions.md) |
+| `ts-packed-failures` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [203](../logs/203-packed-failures-of-typescript-actions.md) |
 <!-- /generated:facts -->
 
 A TypeScript parser returns the value of an action expression, or of a composition of its library that can fail, and

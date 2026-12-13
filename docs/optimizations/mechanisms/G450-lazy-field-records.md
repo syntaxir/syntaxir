@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-lazy-fields` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [206](../logs/206-lazy-field-records-of-typescript-nodes.md) |
+| `ts-lazy-fields` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [206](../logs/206-lazy-field-records-of-typescript-nodes.md) |
 <!-- /generated:facts -->
 
 A node of a TypeScript parse keeps its fields as a shared layout of names and an array of values, and makes the
@@ -32,8 +32,8 @@ TypeScript benchmarks makes no records. Time is not yet measured in a window.
 
 ## Evidence and Implementation
 
-Record [206](../logs/206-lazy-field-records-of-typescript-nodes.md). Source owners: `Node`, `setField` and
-`extendLayout` in the TypeScript library.
+Record [206](../logs/206-lazy-field-records-of-typescript-nodes.md). Source owners: `Node`, the setting of
+fields and the layouts of field names in the TypeScript library.
 
 Related mechanisms: [G310](G310-shared-empty-field-lists.md).
 

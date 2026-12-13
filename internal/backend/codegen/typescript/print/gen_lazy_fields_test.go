@@ -13,17 +13,20 @@ import (
 
 // TestLazyFieldsTS pins the setting ts-lazy-fields: with it on, a node keeps its fields as a shared layout of names
 // and an array of values and makes the records of fields on their first read; with it off, a node makes the records
-// as its fields are set, as in the reference form.
+// as its fields are set, as in the reference form, and as by default.
 func TestLazyFieldsTS(t *testing.T) {
 	t.Parallel()
-	on := libOnlyText(t, common.GenOptions{})
-	off := libOnlyText(t, common.GenOptions{NoOpt: []string{"ts-lazy-fields"}})
+	on := libOnlyText(t, lazyFieldsOn(common.GenOptions{}))
+	off := libOnlyText(t, common.GenOptions{})
 	for _, c := range []struct {
 		text    string
 		on, off bool
 	}{
 		{"n.layout = extendLayout(n.layout, name);", true, true},
-		{"  } else {\n    n.cache = fieldRecords(n);\n  }", false, true},
+		{"function keepFieldRecords(_n: Node): void {}\n", true, false},
+		{"function keepFieldRecords(n: Node): void {\n  n.cache = fieldRecords(n);\n}\n", false, true},
+		{"const fieldArrays = 1;\nconst fieldRecordBytes = 0;\n", true, false},
+		{"const fieldArrays = 2;\nconst fieldRecordBytes = objectBytes(2);\n", false, true},
 	} {
 		if strings.Contains(on, c.text) != c.on || strings.Contains(off, c.text) != c.off {
 			t.Errorf("%q: in the library on %v, off %v; want %v and %v", c.text, strings.Contains(on, c.text), strings.Contains(off, c.text), c.on, c.off)
@@ -31,9 +34,15 @@ func TestLazyFieldsTS(t *testing.T) {
 	}
 }
 
+// lazyFieldsOn turns the experiment ts-lazy-fields on in the options.
+func lazyFieldsOn(o common.GenOptions) common.GenOptions {
+	o.Opt = map[string]int{"ts-lazy-fields": 1}
+	return o
+}
+
 // lazyFieldsGrammar has nodes whose fields share a first name and differ in the second (x then y, x then z), so
 // that a layout is extended by two names, and a field set twice (s in a repetition).
-const lazyFieldsGrammar = `type P struct { K string; V string }
+const lazyFieldsGrammar = `type P = { K string; V string }
 @start
 rule main = (e:entry -" "*)* $$
 rule entry = x:"a" y:"b" / x:"a" z:"c" / p:pair / l:list
@@ -69,8 +78,8 @@ var lazyFieldsOperatorInputs = []string{"", "1", "1+2", "1+2+3", "-1", "1!", "-1
 
 // lazyFieldsScript parses texts with a Document, reads the fields of every node of each result, edits the text
 // in front of what it read and parses again. It fails unless every node returns the same array of fields on each
-// read, each record holds exactly a name and the value the node gives for that name, and the names follow the
-// order of the fields.
+// read, each record holds exactly a name and the value the node gives for that name, the names follow the order of
+// the fields, and a field set again holds its new value in the node and in its record.
 const lazyFieldsScript = `
 const walk = (n, seen, f) => {
   if (!(n instanceof Node) || seen.has(n)) return;
@@ -100,14 +109,23 @@ for (const s of texts) {
   const d = made.document;
   let r = d.parse();
   if (r.error !== null) throw r.error;
-  total += check(r.value, s);
+  total += check(r.node, s);
   for (const ins of ["ab ", "ac ", "[q] "]) {
     if (d.edit(0, 0, ins) !== null) throw new Error("edit rejected");
     r = d.parse();
     if (r.error !== null) throw r.error;
-    total += check(r.value, ins + s);
+    total += check(r.node, ins + s);
   }
+  // A field set again holds the new value, in the node and in the record that a read made before.
+  walk(r.node, new Set(), n => {
+    for (const f of n.fields) {
+      setField(n, f.name, "again");
+      if (n.field(f.name) !== "again") throw new Error(s + ": the field " + f.name + " set again holds another value than the node");
+    }
+  });
+  check(r.node, s + " set again");
 }
+if (total === 0) throw new Error("no node was checked");
 console.log("checked " + total);
 `
 
@@ -118,35 +136,38 @@ var lazyFieldsMutants = []struct {
 	script         bool
 }{
 	{"a layout extended by another name returns the last extension", "if (l.last !== null && l.lastName === name) {", "if (l.last !== null) {", false},
-	{"setting a field again leaves its value", "    n.vals[i] = v;\n", "", false},
-	{"an infix application has the fields of a postfix one", "        layout = infixLayout;\n", "        layout = postfixLayout;\n", false},
+	{"setting a field again leaves its value", "    n.vals[i] = v;\n", "", true},
+	{"an infix application names its fields in another order", "        layout = infixLayout;\n", "        layout = extendLayout(prefixLayout, \"lhs\");\n", false},
 	{"a node of a named node type has no fields", "  setFields(n, layout, vals);\n  n.base = base;\n", "  n.base = base;\n", false},
 	{"the records of fields are made on every read", "      this.cache = c;\n", "", true},
 	{"a moved node keeps the records of the node it copies", "      c.cache = null;\n", "", true},
 }
 
-// TestLazyFieldsDetectsMutants is the negative control of the lazy fields: the parsers of the corpus give the
-// results of the engine and the reads of the script hold, and with the library changed in one way each they do
-// not.
+// TestLazyFieldsDetectsMutants is the negative control of the lazy fields: the parsers of the corpus, with the
+// setting on, give the results of the engine and the reads of the script hold, and with the library changed in
+// one way each they do not.
 func TestLazyFieldsDetectsMutants(t *testing.T) {
 	t.Parallel()
 	node := tooltest.RequireNode(t)
 	cases := []codegentest.Case{{Name: "lazy fields", Src: lazyFieldsGrammar, Inputs: lazyFieldsInputs},
 		{Name: "operator tuples", Src: lazyFieldsOperatorGrammars[0], Inputs: lazyFieldsOperatorInputs},
 		{Name: "operators of a named node type", Src: lazyFieldsOperatorGrammars[1], Inputs: lazyFieldsOperatorInputs}}
-	opts := common.GenOptions{}
+	// The fields of a node are in the results of the parsers with source information, which names the captures.
+	modes := []common.GenOptions{lazyFieldsOn(common.GenOptions{}), lazyFieldsOn(common.GenOptions{NoLimitControls: true, SourceInfo: true})}
 	g, err := parseTest(lazyFieldsGrammar)
 	if err != nil {
 		t.Fatal(err)
 	}
-	docOpts := common.GenOptions{Start: "main", Document: true}
+	docOpts := lazyFieldsOn(common.GenOptions{Start: "main", Document: true})
 	// runScript runs lazyFieldsScript on the library that mutate changes and reports whether its reads held.
 	runScript := func(t *testing.T, mutate func(string) string) bool {
 		t.Helper()
 		return lazyFieldsScriptHolds(t, g, docOpts, mutate)
 	}
-	if got := codegentest.TSParsersMismatches(t, node, cases, opts, nil); len(got) != 0 {
-		t.Fatalf("the unchanged parsers differ from the engine's results:\n%s", got[0])
+	for _, opts := range modes {
+		if got := codegentest.TSParsersMismatches(t, node, cases, opts, nil); len(got) != 0 {
+			t.Fatalf("the unchanged parsers differ from the engine's results:\n%s", got[0])
+		}
 	}
 	if !runScript(t, nil) {
 		t.Fatal("the reads of the script fail on the unchanged library")
@@ -166,7 +187,9 @@ func TestLazyFieldsDetectsMutants(t *testing.T) {
 			if m.script {
 				caught = !runScript(t, mutate)
 			} else {
-				caught = len(codegentest.TSParsersMismatches(t, node, cases, opts, mutate)) != 0
+				for _, opts := range modes {
+					caught = caught || len(codegentest.TSParsersMismatches(t, node, cases, opts, mutate)) != 0
+				}
 			}
 			if !found.Load() {
 				t.Fatalf("the generated code has no text to change: the control proves nothing")
@@ -183,7 +206,7 @@ func TestLazyFieldsDetectsMutants(t *testing.T) {
 // other than a failed read fails t.
 func lazyFieldsScriptHolds(t *testing.T, g *ast.Grammar, opts common.GenOptions, mutate func(string) string) bool {
 	t.Helper()
-	script := "try {\n" + lazyFieldsScript + "\n} catch (e) {\n  console.log(\"failed: \" + e.message);\n}\n"
+	script := "import { createDocument, CodePoints, Node, setField } from \"./parser.ts\";\ntry {\n" + lazyFieldsScript + "\n} catch (e) {\n  console.log(\"failed: \" + e.message);\n}\n"
 	out := codegentest.RunTSGrammarScriptBundle(t, g, script, opts, func(g *ast.Grammar, opts common.GenOptions) ([]byte, error) {
 		code, err := codegentest.GenerateTSBundle(g, opts)
 		if err != nil || mutate == nil {
