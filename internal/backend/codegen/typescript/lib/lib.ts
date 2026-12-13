@@ -5804,6 +5804,7 @@ export class Parser {
     }
     this.seedReads++;
     this.replayDeps(this.pos, c.gp, c.present, s.deps);
+    this.touchCompared(this.pos, c.gp, c.present, s.deps);
     return s.e;
   }
 
@@ -6148,7 +6149,12 @@ export class Parser {
     for (let x = link; x !== null; x = x.next) {
       if (x.env === null && slot.env === null || sameValues(x.env, slot.env)) {
         // Replace the result in place: the other kind of context (inside or outside a lookahead)
-        // evaluated it again.
+        // evaluated it again. A Document keeps the hull of the ranges of an equal outcome, which the
+        // reuses that compared the earlier one may not have touched.
+        if (slot.e === null && x.e === null && x.id === slot.id && this.docRanges()) {
+          slot.examined = Math.max(slot.examined, x.examined);
+          slot.from = Math.min(slot.from, x.from);
+        }
         const nx = x.next;
         Object.assign(x, slot);
         x.next = nx;
@@ -6180,28 +6186,49 @@ export class Parser {
     return this.track ? this.docLow : 0;
   }
 
-  // rangeKept reports whether two results that examined different ranges differ: in a Document parse
-  // (inDocument), whose reuse after an edit depends on the ranges. Other parses, observed ones
-  // included, compare growing results and outcomes without their ranges (spec/runtime/parsing.md,
-  // Evaluations of Rules).
-  rangeKept(): boolean {
-    return this.inDocument;
+  // docRanges reports a Document parse (inDocument), whose reuse after an edit depends on the examined
+  // ranges that it records in contexts of growths. Every parse compares growing results and outcomes
+  // by value alone (spec/runtime/parsing.md, Evaluations of Rules); a Document keeps the hull of the ranges of equal growing results and of equal outcomes, and a reuse
+  // touches the current ranges of what it compared (touchCompared).
+  docRanges(): boolean {
+    return this.inDocument && this.track;
   }
 
-  // obsOutcome encodes the outcome of a lookahead at pos whose expression matched if ok and whose
-  // examined range is [from, examined) (pos in a parse that does not compare ranges, rangeKept): equal values are
-  // equal outcomes with equal examined ranges. An outcome whose range reaches 2^30 units or more from
-  // pos, or that does not hold pos, gets an interned number, as in the Go runtime; so does one that
-  // reaches 2^22 units or more before pos, whose encoding would not fit in a safe integer. Interned outcomes are negative and below obsNone.
-  obsOutcome(ok: boolean, pos: number, examined: number, from: number): number {
-    const hi = examined - pos;
-    const lo = pos - from;
-    const wide = hi < 0 || lo < 0 || hi >= 2 ** 30 || lo >= 2 ** 30;
-    if (wide || lo >= 2 ** 22) {
-      const key = "o" + (ok ? 1 : 0) + "," + hi + "," + lo;
-      return obsNone - this.intern(key);
+  // touchCompared touches, in a Document parse, the current ranges of the growing results and the
+  // lookahead outcomes that the stored dependencies ds of a result reused at pos in the context
+  // gamma[gp:] with the present set present compare: since they are compared by value alone, an equal
+  // one may have examined more than the one the result saw (spec/runtime/documents.md, Reuse Model).
+  // Touches count no units.
+  touchCompared(pos: number, gp: number, present: number, ds: Sdep[]): void {
+    if (!this.docRanges()) {
+      return;
     }
-    return lo * 2 ** 31 + hi * 2 + (ok ? 1 : 0);
+    for (const d of ds) {
+      if (d.kind === depObs) {
+        const s = this.ctxFind(pos, gp, headKey(ctxLookKind, d.site, 0, present), present, null);
+        if (s !== null) {
+          this.documentTouch(s.examined);
+          this.documentTouchFrom(s.from);
+        }
+      } else {
+        // The seeds of a context are of growths outside a lookahead of the missing-token mode
+        // (replayDeps).
+        const i = this.gammaFind(gp, d.rule, d.min, false);
+        if (i >= 0) {
+          const e = this.gamma[i]!.seed;
+          this.documentTouch(e.examined);
+          this.documentTouchFrom(e.from);
+        }
+      }
+    }
+  }
+
+  // obsOutcome encodes the outcome of a lookahead whose expression matched if ok. Outcomes are
+  // compared by value alone, whatever ranges they examined (spec/runtime/parsing.md, Evaluations of
+  // Rules), so the outcome is whether it matched: 1 or 0, the encoding of the Go runtime for an
+  // outcome of the empty range at its position.
+  obsOutcome(ok: boolean): number {
+    return ok ? 1 : 0;
   }
 
   // lookBegin starts a lookahead of the given site. In a context at the current position, the
@@ -6240,13 +6267,13 @@ export class Parser {
       return;
     }
     const { f, deps: ds } = this.popFrame();
+    // The identity of an outcome holds no range; a Document keeps the range in the slot,
+    // for the reuses that compare the outcome (touchCompared).
     let examined = f.pos;
     let from = f.pos;
     if (this.track) {
-      if (this.rangeKept()) {
-        examined = this.docExamined;
-        from = this.docLow;
-      }
+      examined = this.docExamined;
+      from = this.docLow;
       this.docExamined = Math.max(this.lookExamined.pop()!, this.docExamined);
       this.docLow = Math.min(this.lookFrom.pop()!, this.docLow);
     }
@@ -6261,10 +6288,13 @@ export class Parser {
       this.mergeDeps(ds);
       return;
     }
-    const val = this.obsOutcome(ok, f.pos, examined, from);
+    const val = this.obsOutcome(ok);
     const present = this.presentOf(f.gp);
     const sd = this.stored(ds);
-    this.ctxStore(f.pos, f.gp, headKey(ctxLookKind, site, 0, present), sd, newSlot(null, val, null), 0);
+    const slot = newSlot(null, val, null);
+    slot.examined = examined;
+    slot.from = from;
+    this.ctxStore(f.pos, f.gp, headKey(ctxLookKind, site, 0, present), sd, slot, 0);
     const out: Dep[] = [{ kind: depObs, idx: site, d: f.depth, val }];
     for (const d of ds) {
       out.push(d.kind === depSeed ? { kind: depShadow, idx: d.idx, d: f.depth, val: d.val } : d);
@@ -6350,6 +6380,7 @@ export class Parser {
         // (recordJumps), so this touch only keeps the jump a complete replay of its steps.
         this.documentTouch(j.examined);
         this.documentTouchFrom(j.from);
+        this.touchCompared(g.start, g.gp, g.present, j.deps);
         this.setSeed(g, j.end, j.id);
         continue;
       }
@@ -6365,6 +6396,7 @@ export class Parser {
       // far it examined.
       this.documentTouch(s.examined);
       this.documentTouchFrom(s.from);
+      this.touchCompared(g.start, g.gp, g.present, s.deps);
       if (!this.growGrew(g, s.e)) {
         return s.e!;
       }
@@ -6627,8 +6659,7 @@ export class Parser {
 
   // canonicalSeed returns the identity of the result e of a growth step, the same as an earlier
   // equal result's of the leader at the position, whose result it then returns instead of e. Results
-  // are equal when they examined the same range (where the parse compares ranges, rangeKept) and
-  // nodesEqual shows them equal.
+  // are equal when nodesEqual shows them equal, whatever ranges they examined.
   canonicalSeed(g: GrowState, e: CtxResult): { e: CtxResult; id: number } {
     const id = this.nextSeedID();
     if (!e.ok || e.errs !== null) {
@@ -6643,7 +6674,13 @@ export class Parser {
     const c = t.canon.get(ck);
     if (c !== undefined) {
       const budget = { n: 64 };
-      if ((!this.rangeKept() || c.e.examined === e.examined && c.e.from === e.from) && c.e.errs === null && this.nodesEqual(c.e.node ?? null, e.node ?? null, budget)) {
+      if (c.e.errs === null && this.nodesEqual(c.e.node ?? null, e.node ?? null, budget)) {
+        // In a Document the earlier result takes the hull of both examined ranges, so that every
+        // reuse of the shared result touches what either examined.
+        if (this.docRanges()) {
+          c.e.examined = Math.max(c.e.examined, e.examined);
+          c.e.from = Math.min(c.e.from, e.from);
+        }
         return c;
       }
     }

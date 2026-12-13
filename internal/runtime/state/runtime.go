@@ -195,9 +195,8 @@ type Parser struct {
 	// ContextMemoOff evaluates again every call of a rule of a left-recursion cycle in a context
 	// and every step of a growth there, instead of reusing a result (ParseOptions.ContextMemoOff).
 	ContextMemoOff bool
-	// ContextMemoExamined puts the examined range into the identities of growth steps and the
-	// outcomes of lookaheads in a context of a parse that reads no Document, as a Document parse
-	// does (ParseOptions.ContextMemoExamined, rangeKept).
+	// ContextMemoExamined makes a parse that reads no Document record examined ranges in contexts of
+	// growths as a Document parse does (ParseOptions.ContextMemoExamined, docRanges).
 	ContextMemoExamined bool
 	// keptSeedResults are the results that read a seed, for CtxKeepSeedResults.
 	keptSeedResults []keptSeedResult

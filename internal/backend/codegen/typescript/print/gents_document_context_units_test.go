@@ -78,7 +78,9 @@ const documentContextScript = `
 // contexts of other growths to the engine's Documents over a series of edits: each parse counts the
 // same compute units and evaluates and reuses as many results. The units of a parse depend on which
 // step results the comparison finds equal; the cases with long numbers put runs of 16 digits or more,
-// which a parse records, into the steps. TestLibNodesEqualComparesValues holds the comparison itself.
+// which a parse records, into the steps; the witnesses of the comparison by value
+// (codegentest.GrowthCompareWitnesses) compare growing results and outcomes that examined different
+// ranges. TestLibNodesEqualComparesValues holds the comparison itself.
 func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	for _, c := range []struct {
@@ -89,6 +91,8 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 		{"values", codegentest.GrowthValuesGrammar, codegentest.GrowthValuesText, codegentest.GrowthValuesEdits},
 		{"scan", longNumbersGrammar + "\nrule num = [0-9]+", longNumbersText, longNumbersEdits},
 		{"run", longNumbersGrammar + "\nrule num = digit+\nrule digit = [0-9]", longNumbersText, longNumbersEdits},
+		{"by value m1", codegentest.GrowthCompareWitnesses[0].Grammar, codegentest.GrowthCompareWitnesses[0].Text, codegentest.GrowthCompareWitnesses[0].Edits},
+		{"by value m2", codegentest.GrowthCompareWitnesses[1].Grammar, codegentest.GrowthCompareWitnesses[1].Text, codegentest.GrowthCompareWitnesses[1].Edits},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g, err := parseTest(c.grammar)

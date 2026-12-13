@@ -53,7 +53,6 @@ const (
 	CtxNoReplayObs      = ctxMutNoReplayObs
 	CtxCapDeps          = ctxMutCapDeps
 	CtxNarrowPresent    = ctxMutNarrowPresent
-	CtxNarrowOutcome    = ctxMutNarrowOutcome
 	CtxStrictMissing    = ctxMutStrictMissing
 	CtxStoreInserts     = ctxMutStoreInserts
 	CtxConstWide        = ctxMutConstWide
@@ -66,6 +65,11 @@ const (
 	CtxNoStepMergeExp   = ctxMutNoStepMergeExp
 	CtxNoJumpSeedRead   = ctxMutNoJumpSeedRead
 	CtxNoStepSeedRead   = ctxMutNoStepSeedRead
+	CtxSeedRanges       = ctxMutSeedRanges
+	CtxOutcomeRanges    = ctxMutOutcomeRanges
+	CtxNoHull           = ctxMutNoHull
+	CtxNoCompareTouch   = ctxMutNoCompareTouch
+	CtxNoShare          = ctxMutNoShare
 )
 
 // growRec is a growth in progress: the leader's key, its current seed and the seed's identity.
@@ -141,12 +145,19 @@ func (e *MemoEntry) errFree() bool { return e.Recs().None() }
 func (e *MemoEntry) examinedEnd() int  { return int(e.Examined) }
 func (e *MemoEntry) examinedFrom() int { return int(e.From) }
 
-// rangeKept reports whether two results that examined different ranges differ: in a Document parse
-// (MemoAll), whose reuse after an edit depends on the ranges, and in a parse with
-// ContextMemoExamined, which tests check the dependency memo with. Other parses, observed ones
-// included, compare growing results and outcomes without their ranges (spec/runtime/parsing.md,
-// Evaluations of Rules).
-func (p *Parser) rangeKept() bool { return p.MemoAll || p.ContextMemoExamined }
+// docRanges reports a parse that records examined ranges in contexts of growths: a Document parse
+// (MemoAll), whose reuse after an edit depends on them, and a parse with ContextMemoExamined, which
+// tests check that bookkeeping with. Every parse compares growing results and outcomes by value alone
+// (spec/runtime/parsing.md, Evaluations of Rules); one that records ranges keeps the hull of the
+// ranges of equal growing results and of equal outcomes, and a reuse touches the current ranges of
+// what it compared (touchCompared).
+func (p *Parser) docRanges() bool { return p.MemoAll || p.ContextMemoExamined }
+
+// widenExamined widens the examined range of the result to hold [from, examined).
+func (e *MemoEntry) widenExamined(examined, from int) {
+	e.Examined = max(e.Examined, uint32(examined))
+	e.From = min(e.From, int32(from))
+}
 
 // sameResult reports whether two results are equal, comparing at most *budget pairs of nodes
 // (nodesEqual).

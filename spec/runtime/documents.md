@@ -351,10 +351,20 @@ range [p, p). For an evaluation at p, l ≤ p ≤ h. Every failure that an
 evaluation records is at a slot that it examined. The range is sound: every
 slot whose content can change the outcome of the evaluation lies in it, so
 an edit that changes only slots outside it leaves that outcome as it was.
-Every Document records l and h exactly, except that a call at p that reuses
-a result kept in a left-recursion context records p − 1 as examined when that
-result examined a slot before p, instead of the slots it examined there: those
-slots lie inside the growth that made the result, which the call examines too.
+Every Document records l and h exactly, except in two cases. A call at p that
+reuses a result kept in a left-recursion context records p − 1 as examined when
+that result examined a slot before p, instead of the slots it examined there:
+those slots lie inside the growth that made the result, which the call examines
+too. And a growing result that the parse found equal to an earlier result of
+its context stands for both with the hull of their examined ranges
+([Evaluations of Rules](parsing.md#evaluations-of-rules)), so a call that reads
+it, or that reuses a result kept in the context that read it, records that
+hull, which can hold slots that only another growth of that context examined.
+A call or a step that reuses a result kept in a context records, besides the
+range of that result, the ranges of the growing results and lookahead outcomes
+that it compared, as they are there now. These make a range larger, never
+smaller, and keep it sound
+([Memoization](../proofs/memoization.md#theorem-memoization-never-changes-the-result)).
 
 **Position-free evaluations.** An evaluation is **position-free** when no
 action or predicate in it, or in a call within it, reads a position (the

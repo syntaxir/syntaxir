@@ -47,7 +47,8 @@ var engineOnly = regexp.MustCompile(`,"rule":"[a-z0-9]+"|,"captures":\{("[a-z]+"
 // counts the same compute units, evaluates and reuses as many results, and returns the same tree.
 // The units of a parse depend on which step results the comparison finds equal, which takes their
 // whole values, positions included, and nothing else of a node: not how many edits the node has
-// moved with.
+// moved with. The witnesses of the comparison by value (codegentest.GrowthCompareWitnesses) compare
+// growing results and outcomes that examined different ranges.
 func TestGeneratedDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 	t.Parallel()
 	goBin := skipRunsGoBin(t)
@@ -64,6 +65,16 @@ func TestGeneratedDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 		}
 		contextUnitsAgree(t, goBin, codegentest.GrowthValuesGrammar, codegentest.GrowthValuesText, edits)
 	})
+	for _, w := range codegentest.GrowthCompareWitnesses {
+		t.Run("by value "+w.Name, func(t *testing.T) {
+			t.Parallel()
+			var edits []contextEdit
+			for _, e := range w.Edits {
+				edits = append(edits, contextEdit{e.Start, e.End, e.Text})
+			}
+			contextUnitsAgree(t, goBin, w.Grammar, w.Text, edits)
+		})
+	}
 }
 
 // contextUnitsAgree runs a generated Go Document of grammar over text and edits, and an engine

@@ -68,9 +68,12 @@ type ParseOptions struct {
 	// Tune holds the test-only settings of the parse (Tuning). Only tests set it, and
 	// the zero value selects the defaults.
 	Tune Tuning
-	// ContextMemoExamined puts the examined range into the identities of growth steps and the
-	// outcomes of lookaheads in a context, as a Document parse does (Parser.ContextMemoExamined): with
-	// it, tests check the dependency memo of a parse that compares ranges without a Document.
+	// ContextMemoExamined makes a parse that reads no Document record examined ranges in contexts of
+	// growths as a Document parse does (Parser.ContextMemoExamined): equal growing results keep the
+	// hull of their ranges, outcomes keep theirs, and a reuse also records the current ranges of what
+	// it compared. Like every parse it compares growing results and outcomes by value alone, so it
+	// reuses what any parse reuses and counts the same units; with it, tests check the ranges that
+	// Documents rely on without a Document.
 	ContextMemoExamined bool
 }
 

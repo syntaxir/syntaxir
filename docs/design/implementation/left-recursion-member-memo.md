@@ -22,6 +22,14 @@ way and records runs of steps that read only its own seed as jumps. Leaders grow
 grows at its position at the call's binding level reads the seed. No dependent result reaches the memo of a Document, so later parses reuse only
 results that depend on the rule, the position and the variables. The transient policy applies to members.
 
+Growing results and outcomes are compared by value alone, whatever input they examined. A Document parse records the
+examined ranges apart from the identities: a growing result found equal to an earlier one keeps the hull of their
+ranges, a kept outcome keeps the range of the evaluation that made it, and a reuse of a kept result also records the
+current ranges of the growing results and outcomes that it compared. A test-only parse option of the engine makes a
+parse that reads no Document record ranges in the same way. It compares by value as every parse does, so it reuses what
+an ordinary parse reuses and counts the same compute units; tests use it to check the ranges that Documents rely on
+without a Document.
+
 ## Scope
 
 All backends, and Documents. A transient member, one called from a single place, is not memoized in ordinary parses.

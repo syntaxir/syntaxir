@@ -541,7 +541,7 @@ so it counts nothing:
 - finding and keeping the results of left-recursion contexts and the steps of
   growths, with their dependencies, taking the steps that a context keeps,
   one at a time or as a run, instead of evaluating the body, and comparing
-  growing results, outcomes and examined ranges;
+  growing results and outcomes;
 - the values that the parse builds rather than an action: terminals,
   sequences, tuples and lists of the grammar's expressions, the nodes that wrap
   captured values and the values of recovered errors, with their messages;
@@ -830,12 +830,16 @@ exceptions are these.
   does not look at the growths.
   Otherwise it reuses a result computed in a context of the same growths only
   if every growing result that it read is equal to the one there now and every
-  such lookahead has the same outcome. In a parse of a
-  [Document](documents.md), whose reuse after an edit depends on them, equal
-  growing results and equal outcomes also need equal examined ranges, on
-  every backend; every other parse, an observed one included, compares them
-  without their ranges, so observing a parse changes neither what it reuses
-  nor its compute units. A
+  such lookahead has the same outcome. Every parse, a parse of a
+  [Document](documents.md) and an observed one included, compares growing
+  results and outcomes without their examined ranges, so neither a Document
+  nor observing a parse changes what a parse reuses or its compute units. A
+  growing result that a parse finds equal to an earlier one stands for both,
+  with the hull of their examined ranges (below), and a kept outcome of a
+  lookahead has the examined range of the evaluation that made it. A call or
+  a step that reuses a kept result examines, besides the range of that
+  result, the ranges of the growing results and outcomes that it compared, as
+  they are there now. A
   result that read a growing result is kept only until the first growth of
   its context ends, and never enters the memo of a later parse.
   A lookahead counts as observed by its outcome only if nothing else of it
@@ -888,8 +892,10 @@ exceptions are these.
   same growing result; otherwise the result of the step becomes the result
   recorded for its end. A step that fails or recovers an error is equal to no
   other result. Two results with the same end are equal when their values
-  are equal and, in a parse of a Document, they have the same examined range;
-  the comparison of values decides by visiting pairs of values depth first:
+  are equal, whatever ranges they examined; the result that stands for both
+  examined the hull of their examined ranges, which a call that reads it
+  examines. The comparison of values decides by visiting pairs of values depth
+  first:
 
   - two values that are one value, built once and held by both results, are
     equal, and the comparison does not look inside them;

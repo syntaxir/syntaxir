@@ -71,7 +71,7 @@ func ordinary(p *engine.Parser, input string, b engine.Backend) parseFunc {
 }
 
 // document is the first parse of a new Document of input on b: a parse from scratch that memoizes
-// as a Document does and compares the examined ranges of results in left-recursion contexts.
+// as a Document does and records the examined ranges of results in left-recursion contexts.
 func document(p *engine.Parser, input string, b engine.Backend) parseFunc {
 	return func(budget uint64) error {
 		d, err := p.NewDocument(input, engine.WithBackend(b))
@@ -118,11 +118,12 @@ func StepsLenient(p *engine.Parser, input string, b engine.Backend, cap uint64) 
 }
 
 // DocumentStepsLenient is StepsLenient for the first parse of a new Document of input, which
-// reuses nothing. It measures what only a Document parse does: it memoizes the rules that an
-// ordinary parse leaves unmemoized and compares the examined ranges of growing results and
-// lookahead outcomes in left-recursion contexts (spec/runtime/parsing.md, Evaluations of Rules).
-func DocumentStepsLenient(p *engine.Parser, input string, b engine.Backend, cap uint64) (Cost, error) {
-	return steps(document(p, input, b), cap, 256)
+// reuses nothing, with the test-only settings tune (zero for none). It measures what only a
+// Document parse does: it memoizes the rules that an ordinary parse leaves unmemoized and records
+// the examined ranges of growing results and lookahead outcomes in left-recursion contexts, which
+// it compares by value as every parse does (spec/runtime/parsing.md, Evaluations of Rules).
+func DocumentStepsLenient(p *engine.Parser, input string, b engine.Backend, cap uint64, tune state.Tuning) (Cost, error) {
+	return steps(document(p.WithTuning(tune), input, b), cap, 256)
 }
 
 // isSyntaxError reports whether err is a syntax error of the input or the list of errors that a

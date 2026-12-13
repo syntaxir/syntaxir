@@ -329,7 +329,7 @@ func TestObservedExaminedEndsAreExact(t *testing.T) {
 // grammar 2136 with cuts takes one in a Document too, which counts it as a reuse.
 func examinedExtras() []codegentest.Case {
 	unit := strings.Repeat("a", 40) + "c" + strings.Repeat("a", 9) + "e" + strings.Repeat("a", 20) + "d"
-	return []codegentest.Case{
+	cases := []codegentest.Case{
 		{Name: "lookahead of a member at a growth start", Src: `rule main = e $$
 rule e = e "+" m / m
 rule m = &(e "x" t) e "x" / t
@@ -359,6 +359,12 @@ rule r1 = r2 &"c" / (r3 "a" / "b" r0) / !"c" / "b"
 rule r2 = !r2 r1? / ("a" &"c" / r3 !#cut) / "a"
 rule r3 = !"a" #cut "b" / r0 / "b"`, Inputs: []string{"a"}},
 	}
+	// The witnesses of the comparison by value, whose growing results (m2) and outcomes (m1) are equal
+	// with different examined ranges.
+	for _, w := range codegentest.GrowthCompareWitnesses {
+		cases = append(cases, codegentest.Case{Name: "growth compared by value " + w.Name, Src: w.Grammar, Inputs: []string{w.Text}})
+	}
+	return cases
 }
 
 // entryActions tells which Value Actions an entry of the probe runs: recognition runs only those

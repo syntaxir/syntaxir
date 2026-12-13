@@ -123,7 +123,6 @@ type ctxTable struct {
 // The kinds of keys that intern holds.
 const (
 	internPresent = iota
-	internOutcome
 )
 
 // pushFrame starts recording the dependencies of an evaluation at pos, in the context of the
@@ -345,7 +344,6 @@ const (
 	ctxMutNoReplayObs                 // a reuse passes on only the seeds its observations read where they were made
 	ctxMutCapDeps                     // a result with more than maxCtxDeps dependencies is not stored
 	ctxMutNarrowPresent               // a context whose present set needs more than a word records nothing
-	ctxMutNarrowOutcome               // a lookahead whose examined range needs more than a word is not stored
 	ctxMutStrictMissing               // a parse with missing-token insertion keeps no result in a context
 	ctxMutStoreInserts                // rules that insert tokens keep their results in contexts too
 	ctxMutConstWide                   // all present sets of growths without bits have one identity
@@ -358,15 +356,17 @@ const (
 	ctxMutNoStepMergeExp              // a memoized step passes on none of its expectations
 	ctxMutNoJumpSeedRead              // a jump does not count as a read of the seed of the growth
 	ctxMutNoStepSeedRead              // a memoized step does not count as a read of the seed of the growth
+	ctxMutSeedRanges                  // a Document compares growing results with their examined ranges
+	ctxMutOutcomeRanges               // a Document compares lookahead outcomes with their examined ranges
+	ctxMutNoHull                      // an equal growing result keeps its own examined range, not the hull
+	ctxMutNoCompareTouch              // a reuse does not touch the ranges of what it compared
+	ctxMutNoShare                     // equal step results get different identities without comparing them
 )
 
 // The values of an observation other than outcomes (obsOutcome).
 const (
 	obsNone    uint64 = 1 << 63       // no outcome is memoized
 	obsIgnored uint64 = 1<<63 | 1<<62 // every outcome under ctxMutIgnoreObs
-	// obsWide tags the identity that intern gives an outcome whose examined range does not fit in
-	// the bits of a word.
-	obsWide uint64 = 1<<63 | 1<<60
 )
 
 // presentWide returns the identity of the present set of the context gamma[gp:]: its words of bits,
@@ -393,8 +393,8 @@ func (p *Parser) presentWide(gp int) presentSet {
 }
 
 // intern returns the identity of key: tag with a number from 1 that no other key has while a growth
-// is in progress. The identities are those of present sets and outcomes too large for a word
-// (presentWide, obsWide); they appear only in the context tables and dependencies of growths in
+// is in progress. The identities are those of present sets too large for a word (presentWide); they
+// appear only in the context tables and dependencies of growths in
 // progress, so the parser forgets them and numbers again from 1 when the last growth ends
 // (the end of growth). The numbers stay below 2^31, as more keys would not fit in memory, so a tag
 // above them leaves them intact in a present set of either width. Like the chunks of the allocators,
@@ -499,30 +499,14 @@ func (p *Parser) replayObs(buf []dep, pos, gp int, present presentSet, site, dep
 	return buf
 }
 
-// obsOutcome encodes the outcome of a lookahead at pos, whose expression matched if ok and examined
-// [from, examined): equal values are equal outcomes with equal examined ranges. An outcome whose
-// range reaches 2^30 units or more from pos gets an interned identity (obsWide). ok2 is false only
-// under the engine's mutant that narrows outcomes (ctxMutNarrowOutcome), for such an outcome.
-func (p *Parser) obsOutcome(ok bool, pos, examined, from int) (v uint64, ok2 bool) {
-	hi, lo := examined-pos, pos-from
-	if hi < 0 || lo < 0 || hi >= 1<<30 || lo >= 1<<30 {
-		if p.ctxMut(ctxMutNarrowOutcome) {
-			return obsWide, false
-		}
-		key := make([]byte, 2, 18)
-		key[0] = internOutcome
-		if ok {
-			key[1] = 1
-		}
-		key = binary.LittleEndian.AppendUint64(key, uint64(hi))
-		key = binary.LittleEndian.AppendUint64(key, uint64(lo))
-		return p.intern(key, obsWide), true
-	}
-	v = uint64(hi)<<1 | uint64(lo)<<31
+// obsOutcome encodes the outcome of a lookahead whose expression matched if ok. Outcomes are compared by
+// value alone, whatever ranges they examined (spec/runtime/parsing.md, Evaluations of Rules), so the
+// outcome is whether it matched.
+func obsOutcome(ok bool) uint64 {
 	if ok {
-		v |= 1
+		return 1
 	}
-	return v, true
+	return 0
 }
 
 // obsValue returns the outcome memoized for the lookahead site at pos in the current context
@@ -543,6 +527,12 @@ func (p *Parser) obsValue(pos, gp int, present presentSet, site int32) uint64 {
 		return obsNone
 	}
 	return s.id
+}
+
+// lookSlot returns the slot of the outcome memoized for the lookahead site at pos in the current
+// context, or nil.
+func (p *Parser) lookSlot(pos, gp int, present presentSet, site int32) *ctxSlot {
+	return p.ctxFind(pos, gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, nil)
 }
 
 // obsFree returns the outcome memoized for the lookahead site at pos in the current context, or
@@ -686,7 +676,11 @@ func (p *Parser) ctxStore(pos, gp int, h ctxHeadKey, ds []sdep, slot *ctxSlot) {
 		p.spendMemo()
 		if x.env == nil && slot.env == nil || p.memoKeyEqual(x.env, slot.env) {
 			// Replace the result in place: the other kind of context (inside or outside a lookahead)
-			// evaluated it again.
+			// evaluated it again. A parse that records ranges keeps the hull of the ranges of an equal outcome, which
+			// the reuses that compared the earlier one may not have touched.
+			if h.kind == ctxLook && p.docRanges() && x.id == slot.id && !p.ctxMut(ctxMutNoHull) {
+				slot.examined, slot.from = max(slot.examined, x.examined), min(slot.from, x.from)
+			}
 			nx := x.next
 			*x = *slot
 			x.next = nx
@@ -754,11 +748,45 @@ func (p *Parser) nextSeedID() uint64 {
 	return p.seedSeq + failSeed
 }
 
+// seedRangesKept reports that growing results that examined different ranges differ: never, as
+// every parse compares them by value alone (spec/runtime/parsing.md, Evaluations of Rules), but
+// under the engine's mutant that compares their ranges where a parse records them.
+func (p *Parser) seedRangesKept() bool { return p.docRanges() && p.ctxMut(ctxMutSeedRanges) }
+
+// outcomeRangesKept is seedRangesKept for lookahead outcomes, under a mutant of its own.
+func (p *Parser) outcomeRangesKept() bool { return p.docRanges() && p.ctxMut(ctxMutOutcomeRanges) }
+
+// touchCompared touches, in a parse that records ranges (docRanges), the current ranges of the growing results and the
+// lookahead outcomes that the stored dependencies ds of a result reused at pos in the context
+// gamma[gp:] with the present set present compare: since they are compared by value alone, an equal
+// one may have examined more than the one the result saw (spec/runtime/documents.md, Reuse Model).
+// Touches count no units. Other parses do not depend on examined ranges and skip it.
+func (p *Parser) touchCompared(pos, gp int, present presentSet, ds []sdep) {
+	if !p.docRanges() || p.ctxMut(ctxMutNoCompareTouch) {
+		return
+	}
+	for _, d := range ds {
+		switch d.kind {
+		case depSeed, depShadow:
+			if i := p.gammaFind(gp, growKey{rule: d.rule, min: d.min, ms: d.ms}); i >= 0 {
+				if s := p.gamma[i].seed; s != nil {
+					p.touchRange(s.examinedEnd(), s.examinedFrom())
+				}
+			}
+		case depObs:
+			if s := p.lookSlot(pos, gp, present, d.site); s != nil {
+				p.touchRange(s.examined, s.from)
+			}
+		}
+	}
+}
+
 // canonicalSeed returns the identity of the result e of a growth step of the leader g at pos, in the
 // context of the growths gamma[gp:] there: the same as an earlier equal result's, whose result it
 // then returns instead of e. Only a successful result without errors is shared; results are equal
-// when they examined the same range (where the parse compares ranges, rangeKept) and sameResult shows
-// them equal.
+// when sameResult shows them equal, whatever ranges they examined. In a parse that records ranges
+// (docRanges), the earlier result takes the hull of both examined ranges, so that every reuse of the
+// shared result touches what either examined.
 func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint64) {
 	id := p.nextSeedID()
 	if !e.succeeded() || !e.errFree() {
@@ -770,12 +798,15 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 	}
 	ck := canonKey{g: g, end: e.resultEnd()}
 	p.spendMemo()
-	if c, ok := t.canon[ck]; ok {
+	if c, ok := t.canon[ck]; ok && !p.ctxMut(ctxMutNoShare) {
 		if p.ctxMut(ctxMutNoCanonical) {
 			return c.e, c.id
 		}
 		budget := 64
-		if (!p.rangeKept() || c.e.examinedEnd() == e.examinedEnd() && c.e.examinedFrom() == e.examinedFrom()) && c.e.errFree() && p.sameResult(c.e, e, &budget) {
+		if (!p.seedRangesKept() || c.e.examinedEnd() == e.examinedEnd() && c.e.examinedFrom() == e.examinedFrom()) && c.e.errFree() && p.sameResult(c.e, e, &budget) {
+			if p.docRanges() && !p.ctxMut(ctxMutNoHull) {
+				c.e.widenExamined(e.examinedEnd(), e.examinedFrom())
+			}
 			return c.e, c.id
 		}
 	}
@@ -942,14 +973,16 @@ func (p *Parser) lookEnd(ok bool) {
 		p.mergeDeps(ds)
 		return
 	}
-	if !p.rangeKept() {
-		examined, from = f.pos, f.pos
+	// The identity of an outcome holds no range; a parse that records ranges keeps it in the slot, for
+	// the reuses that compare the outcome (touchCompared).
+	val := obsOutcome(ok)
+	if p.outcomeRangesKept() {
+		val |= uint64(examined-f.pos)<<1 | uint64(f.pos-from)<<31
 	}
-	val, keep := p.obsOutcome(ok, f.pos, examined, from)
 	present := p.present(f.gp)
 	sd, _ := p.stored(ds)
-	if keep && p.recordsIn(present) {
-		p.ctxStore(f.pos, f.gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, sd, &ctxSlot{id: val})
+	if p.recordsIn(present) {
+		p.ctxStore(f.pos, f.gp, ctxHeadKey{kind: ctxLook, id: site, present: present}, sd, &ctxSlot{id: val, examined: examined, from: from})
 	}
 	out := make([]dep, 0, len(ds)+1)
 	out = append(out, dep{kind: depObs, idx: site, d: int32(f.depth), val: val})

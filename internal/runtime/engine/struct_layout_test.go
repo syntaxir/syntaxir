@@ -56,9 +56,10 @@ func TestStructLayoutsOfTwoGrammars(t *testing.T) {
 // the other leader within each step, and three leaders that read each other's seeds through
 // lookaheads. A growth step finds an earlier result equal to its own by comparing the values, the
 // structs included (canonicalSeed). evals and hits are the evaluations and memo answers of a parse
-// without and with the examined ranges in the identities (ContextMemoExamined), the same on every
-// backend and the same as those of the revision before struct fields were held as values in their
-// layout's order.
+// without and with the examined ranges recorded as a Document records them (ContextMemoExamined),
+// the same on every backend. Both compare growth steps by value, so recording the ranges changes
+// neither count; without it they are those of the revision before struct fields were held as
+// values in their layout's order.
 var structContextCases = []struct {
 	name, src, input string
 	evals, hits      [2]int
@@ -66,19 +67,20 @@ var structContextCases = []struct {
 	{"lookahead regrowth", `rule main = S $$
 rule S T = (&R q:S "q" => T{A: N{$q.A}, B: $q.B + 1}) / (y:"y" => T{A: N{$y}, B: 0})
 rule R T = (r:R ("q" / "r") => T{A: N{$r.A}, B: $r.B + 1}) / (s:S "t" => T{A: N{$s.A}, B: 7}) / (y:"y" => T{A: N{$y}, B: 0})`,
-		"yqqqqqq", [2]int{95, 107}, [2]int{46, 52}},
+		"yqqqqqq", [2]int{95, 95}, [2]int{46, 46}},
 	{"three leaders", `rule main = S $$
 rule S T = (&R s:S "q" => T{A: N{$s.A}, B: $s.B + 1}) / (y:"y" => T{A: N{$y}, B: 0})
 rule R T = (&T2 r:R "q" => T{A: N{$r.A}, B: $r.B + 1}) / (y:"y" => T{A: N{$y}, B: 0})
 rule T2 T = (t:T2 "q" => T{A: N{$t.A}, B: $t.B + 1}) / (s:S "z" => T{A: N{$s.A}, B: 9}) / (y:"y" => T{A: N{$y}, B: 0})`,
-		"yqqqqqq", [2]int{134, 146}, [2]int{68, 74}},
+		"yqqqqqq", [2]int{134, 134}, [2]int{68, 68}},
 }
 
 // TestStructContextMemoHits checks that a struct value held as values in its layout's order is the
 // same value for the dependency memo as before (structContextCases), on every backend, and that the
 // VMs answer as many calls with their structs built as name and value pairs: the struct literals
-// build pairs when their kinds carry no layout. A memo that does not compare growth steps by value
-// answers another number of calls, the control that the counts depend on the comparison.
+// build pairs when their kinds carry no layout. A memo that gives equal growth steps different
+// identities evaluates more calls, the control that the counts depend on the comparison finding the
+// structs equal.
 func TestStructContextMemoHits(t *testing.T) {
 	t.Parallel()
 	const types = "type T = { A node[string]; B int }\ntype N = node[string]\n"
@@ -131,8 +133,8 @@ func TestStructContextMemoHits(t *testing.T) {
 				}
 			}
 		}
-		if s := run(values, Bytecode, c.input, true, state.Tuning{MemoMut: state.CtxNoCanonical}); s.Evals == c.evals[1] && s.MemoHits == c.hits[1] {
-			t.Errorf("%s: as many evaluations and memo answers without comparing growth steps by value", c.name)
+		if s := run(values, Bytecode, c.input, true, state.Tuning{MemoMut: state.CtxNoShare}); s.Evals <= c.evals[1] {
+			t.Errorf("%s: %d evaluations without sharing equal growth steps, want more than %d", c.name, s.Evals, c.evals[1])
 		}
 	}
 }

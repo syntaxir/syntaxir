@@ -33,6 +33,7 @@ func (p *Parser) growMemoStep(g *growth) *ctxRes {
 			// The step after the jump reads the seed it lands on, whose examined range is the jump's
 			// (recordJumps), so this touch only keeps the jump a complete replay of its steps.
 			p.touchRange(j.examined, j.from)
+			p.touchCompared(g.start, g.gp, g.present, j.deps)
 			p.setSeed(g, j.end, j.id)
 			continue
 		}
@@ -55,6 +56,7 @@ func (p *Parser) growMemoStep(g *growth) *ctxRes {
 		// step of a growth, which does not grow, can be taken from the context, and nothing else
 		// records how far it examined.
 		p.touchRange(s.examined, s.from)
+		p.touchCompared(g.start, g.gp, g.present, s.deps)
 		if !p.growGrew(g, s.e) {
 			return s.e
 		}
