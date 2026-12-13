@@ -110,6 +110,8 @@ type lintClassification struct {
 	// Budget is the bound on the compute units of a parse that a linear class derives: at most
 	// perUnit * n + fixed units for an input of n position units. It is a report, not the default.
 	Budget *lintBudget `json:"budget,omitempty"`
+	// NoBudget says why a linear class has no budget.
+	NoBudget string `json:"noBudget,omitempty"`
 	// Witnesses are the polynomial and exponential causes, which an unknown class can have too.
 	Witnesses []lintCause `json:"witnesses"`
 	// Reasons are the conditions for linear cost that the classifier cannot establish.
@@ -155,6 +157,7 @@ func lintClassificationOf(c *complexity.Complexity) *lintClassification {
 	if c.Budget != nil {
 		out.Budget = &lintBudget{c.Budget.PerUnit, c.Budget.Fixed}
 	}
+	out.NoBudget = c.NoBudget
 	return out
 }
 
@@ -174,6 +177,9 @@ func printClassification(w io.Writer, path, start string, c *lintClassification)
 	fmt.Fprintf(w, "%s: the cost from start rule %s is %s\n", path, start, class)
 	if b := c.Budget; b != nil {
 		fmt.Fprintf(w, "\tbudget: at most %d * n + %d compute units for an input of n position units (derived; not applied as the default limit)\n", b.PerUnit, b.Fixed)
+	}
+	if c.NoBudget != "" {
+		fmt.Fprintf(w, "\tbudget: not derived: %s\n", c.NoBudget)
 	}
 	for _, list := range []struct {
 		what   string

@@ -1,6 +1,9 @@
 package complexity
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestBudgetDerivation(t *testing.T) {
 	for _, c := range []struct {
@@ -31,8 +34,9 @@ func TestBudgetDerivation(t *testing.T) {
 		// evaluated three times, as main evaluates it three times and calls it once (Lemma 10):
 		// 9 + 51.
 		{"recovery with a call", "@start\nrule main = a $$\nrule a = (\"x\" #recover(skip=[^;]* \";\"))\n", 60},
-		// Two captures, two literals and the action: 1 + 2 + 1 + 2 + 1, evaluated three times.
-		{"captures and action", "@start\nrule main = x:\"a\" y:\"b\" => x\n", 21},
+		// Two captures and two literals: 1 + 2 + 1 + 2, evaluated three times. The action returns
+		// a capture and builds nothing, so its charge is 0.
+		{"captures and action", "@start\nrule main = x:\"a\" y:\"b\" => x\n", 18},
 	} {
 		got := classifySource(t, c.src)
 		if got.Class != ClassLinear {
@@ -96,5 +100,63 @@ func TestBudgetMemoKey(t *testing.T) {
 	}
 	if want := plain.Budget.PerUnit + 15; keyed.Budget.PerUnit != want*uint64(keyed.Combinations) {
 		t.Errorf("keyed per unit %d with K = %d, want %d times K (plain %d)", keyed.Budget.PerUnit, keyed.Combinations, want, plain.Budget.PerUnit)
+	}
+}
+
+// TestBudgetActionCharges checks the charge of actions (record 079, The Charge of an Action). In
+// each grammar main is evaluated three times at a position, and its body is a capture (1) of a
+// class under a repetition (5, twice), 11 in all; W is 1, so a charge of a per byte of read input
+// adds 2 * a.
+func TestBudgetActionCharges(t *testing.T) {
+	for _, c := range []struct {
+		name, action string
+		per          uint64
+	}{
+		// Each + builds the string of its operands: 2 bytes per byte of input.
+		{"join", "text($a) + text($a)", 3 * (11 + 2*2)},
+		// A join from the left builds the inner string again: 2 + 3 bytes per byte.
+		{"left join", "(text($a) + text($a)) + text($a)", 3 * (11 + 2*5)},
+		// A list of two elements builds 2, whatever the input.
+		{"list", "list($a, $a)", 3 * (11 + 2)},
+		// A comparison of two strings examines the bytes of one of them.
+		{"comparison", "text($a) == text($a)", 3 * (11 + 2*1)},
+		// len of a string counts its bytes.
+		{"len", "len(text($a))", 3 * (11 + 2*1)},
+		// text is free outside a stream.
+		{"text", "text($a)", 3 * 11},
+	} {
+		got := classifySource(t, "@start\nrule main = a:[a-z]* $$ => "+c.action+"\n")
+		if got.Budget == nil || got.Budget.PerUnit != c.per {
+			t.Errorf("%s: budget %+v (%s), want per unit %d", c.name, got.Budget, got.NoBudget, c.per)
+		}
+	}
+	// map over the list of a repetition visits 2 per element and builds an element of 1 + the bytes
+	// of x: a list of at most one element more than its bytes gives 2(u + 1) + u + (u + 1), so the
+	// constant 3 counts once for each evaluation and 4 per byte; the body is the capture of xs (1),
+	// and the capture of x (1), the class (5) and "," (2) twice for the repetition: 1 + 8 + 8.
+	got := classifySource(t, "@start\nrule main = xs:(x:[a-z] \",\")* $$ => map($xs, (e) => text(e.$x) + \"!\")\n")
+	if want := uint64(3 * (17 + 3 + 2*4)); got.Budget == nil || got.Budget.PerUnit != want {
+		t.Errorf("map: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
+	}
+	// A character of two bytes makes W 2.
+	got = classifySource(t, "@start\nrule main = a:[a-zé]* $$ => text($a) + text($a)\n")
+	if want := uint64(3 * (11 + 2*2*2)); got.Budget == nil || got.Budget.PerUnit != want {
+		t.Errorf("wide: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
+	}
+}
+
+// TestBudgetActionOnRecursion checks the charge of an action that reads the lists of a recursion:
+// the list of a repetition that calls the rule has an element for each iteration, which the
+// charge of the iteration counts, and a level reads the value of the level below once.
+func TestBudgetActionOnRecursion(t *testing.T) {
+	got := classifySource(t, "@start\nrule main = v:l $$ => $v\nrule l = \"(\" xs:l* \")\" => concat($xs)\n")
+	if got.Class != ClassLinear || got.Budget == nil {
+		t.Fatalf("class %v, budget %+v (%s)", got.Class, got.Budget, got.NoBudget)
+	}
+	// A value that holds the lists of the levels below again has no size: no budget, and the
+	// class stays Linear.
+	got = classifySource(t, "@start\nrule main = v:e $$ => map($v, (x) => concat(x))\nrule e = \"(\" xs:e* \")\" => map($xs, (y) => y)\n")
+	if got.Class != ClassLinear || got.Budget != nil || !strings.Contains(got.NoBudget, "map($v, (x) => concat(x))") {
+		t.Errorf("class %v, budget %+v, reason %q", got.Class, got.Budget, got.NoBudget)
 	}
 }
