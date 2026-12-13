@@ -410,7 +410,7 @@ func (d *Document) ParseValue(opts ...ParseOption) (%[1]s, error) {
 			if rootType == viewNode {
 				node = "v"
 			}
-			body = fmt.Sprintf("\tn := %s\n\tif !n.IsValid() {\n\t\tvar zero %s\n\t\treturn zero\n\t}\n\ta := &astConv{}\n\treturn %s\n", node, g, t.conv(st, "ViewSlot(n)"))
+			body = fmt.Sprintf("\tn := %s\n\tif !n.IsValid() {\n\t\tvar zero %s\n\t\treturn zero\n\t}\n%s", node, g, returnConv(t.conv(st, "ViewSlot(n)")))
 		}
 		fmt.Fprintf(&entries, `// MaterializeValue returns the plain typed value of the view v of a Document's result, converted
 // from the Node of the view. The value shares nothing with the Document.
@@ -752,6 +752,18 @@ func (t *TypedGen) goType(x types.Ty) string {
 
 // conv returns a Go expression of type goType(x) converting the value v (an expression of
 // type any or *StoredNode). Typed values are allocated by the converter a (astConv).
+// readsConverter matches a conversion that calls a method of the converter a.
+var readsConverter = regexp.MustCompile(`\ba\.`)
+
+// returnConv returns the function body that returns the conversion conv. It declares the converter a
+// only where conv reads it: a scalar, an optional scalar and the unit convert without it.
+func returnConv(conv string) string {
+	if readsConverter.MatchString(conv) {
+		return "\ta := &astConv{}\n\treturn " + conv + "\n"
+	}
+	return "\treturn " + conv + "\n"
+}
+
 func (t *TypedGen) conv(x types.Ty, v string) string {
 	switch x := x.(type) {
 	case types.BasicTy:

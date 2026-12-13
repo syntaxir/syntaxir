@@ -164,6 +164,10 @@ func check(v, p reflect.Value, path string) error {
 			return checkJoin(v, valid, p.Elem(), path)
 		}
 		p = p.Elem()
+	} else if m, ok := vt.MethodByName("Materialize"); ok && m.Type.Out(0).Kind() == reflect.Interface && !isNil(p) {
+		// A join view whose plain value lost its interface type, as a root does that Check takes as
+		// any: p is the member.
+		return checkJoin(v, valid, p, path)
 	}
 	name := vt.Name()
 	switch {

@@ -345,8 +345,9 @@ func TestCollision(t *testing.T) {
  d, err := NewDocument("a")
  if err != nil { t.Fatal(err) }
  got, err := d.ParseValue()
- var typed *types.ErrDocumentBusy = got
- if err != nil || typed.Text != "a" { t.Fatal(got, err) }
+ var view ErrDocumentBusyView = got
+ var typed *types.ErrDocumentBusy = MaterializeValue(view)
+ if err != nil || view.Text() != "a" || typed.Text != "a" { t.Fatal(typed, err) }
  var inner error
  d.ParseValue(sxirruntime.WithTrace(func(sxirinstrument.TraceEvent) { if inner == nil { _, inner = d.ParseValue(WithLimits(Limits{Depth: Unlimited})) } }))
  if !errors.Is(inner, ErrDocumentBusy) { t.Fatal("busy Document checked options first", inner) }

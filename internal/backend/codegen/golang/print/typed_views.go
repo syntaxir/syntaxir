@@ -198,7 +198,7 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string, []s
 	materialize := func(w *strings.Builder, typ string, x types.Ty) {
 		g := t.goType(x)
 		conv := t.conv(x, "ViewSlot(v.n)")
-		fmt.Fprintf(w, "// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value\n// shares nothing with the Document.\nfunc (v %[1]s) Materialize() %[2]s {\n\tif !v.n.IsValid() {\n\t\tvar zero %[2]s\n\t\treturn zero\n\t}\n\ta := &astConv{}\n\treturn %[3]s\n}\n\n", typ, g, conv)
+		fmt.Fprintf(w, "// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value\n// shares nothing with the Document.\nfunc (v %[1]s) Materialize() %[2]s {\n\tif !v.n.IsValid() {\n\t\tvar zero %[2]s\n\t\treturn zero\n\t}\n%[3]s}\n\n", typ, g, returnConv(conv))
 	}
 	var w strings.Builder
 	// Structs.
