@@ -15,26 +15,33 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
-// fastTierGrammar has a hot scan site (w, restarted by its alternatives), a run site (a, a repetition
-// of calls restarted by an alternative), memoized calls, a lookahead, a skipped alternative and
-// recursion through a memoized rule (n), so that the units of a parse depend on the records of both
-// sites, on the memo and on the lookahead depth, and the nesting count on the memo.
-const fastTierGrammar = `rule main = (a "y" / "q" a / w "!" / w "?" / &n n / [xz ])* $$
+// fastTierGrammar has a hot scan site (w, which three alternatives walk from one start, so that the
+// third takes the walk's end from its record), a run site (a, a repetition of calls restarted by an
+// alternative), memoized calls, a lookahead of a memoized rule, recursion through the memo (n) and a
+// plain rule on a cycle of calls (o), so that the units of a parse depend on the records of both
+// sites, on the memo and on the lookahead depth, and the nesting count and the checks of the counter
+// on the calls.
+const fastTierGrammar = `rule main = (a "y" / "q" a / w "!" / w "?" / w "." / &n n / r / [xz ])* $$
 rule a = x+
 rule x = "x"
 rule w = [ab]*
 rule n = "(" n? ")" / "(" n? "]"
+rule r = o / "-"
+rule o = "<" r* ">"
 `
 
 // fastTierInputs are the inputs of fastTierGrammar: long walks that the alternatives restart, which
-// make the sites hot, nestings that the memo answers on a second alternative, and inputs that fail at
-// their start, in a run and at their end.
+// make the sites hot, nestings that the memo answers on a second alternative, nestings of the plain
+// rule, and inputs that fail at their start, in a run and at their end.
 func fastTierInputs() []string {
-	in := []string{"", "x", "q", "y", "!", "ab!", "xxy", "qxx", "ab?ab!z x", "()", "(()]", "((()])", "(", "(é)"}
+	in := []string{"", "x", "q", "y", "!", "ab!", "xxy", "qxx", "ab?ab!z x", "()", "(()]", "((()])", "(", "(é)",
+		"<>", "<<>>", "<", "x<>(())", "<-<->->", strings.Repeat("<", 40) + strings.Repeat("-", 10) + strings.Repeat(">", 40),
+		strings.Repeat("<-", 30) + strings.Repeat(">", 30)}
 	for _, n := range []int{15, 16, 17, 40, 150} {
 		xs, ab := strings.Repeat("x", n), strings.Repeat("ab", n)
-		in = append(in, xs+"y", "q"+xs, xs, ab+"!", ab+"?", ab, ab+"?"+ab+"!"+xs+"y q"+xs, xs+"q", ab+"x"+ab+"!", ab+"c",
-			strings.Repeat("(", n)+strings.Repeat(")", n), strings.Repeat("(", n)+strings.Repeat("]", n), strings.Repeat("(", n)+"]"+strings.Repeat(")", n-1))
+		in = append(in, xs+"y", "q"+xs, xs, ab+"!", ab+"?", ab+".", ab+"?"+ab+".", ab, ab+"?"+ab+"!"+xs+"y q"+xs, xs+"q", ab+"x"+ab+"!", ab+"c",
+			strings.Repeat("(", n)+strings.Repeat(")", n), strings.Repeat("(", n)+strings.Repeat("]", n), strings.Repeat("(", n)+"]"+strings.Repeat(")", n-1),
+			strings.Repeat("<", n)+strings.Repeat(">", n), strings.Repeat("<", n)+strings.Repeat(">", n-1))
 	}
 	return in
 }
@@ -110,13 +117,14 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 			t.Fatal(err)
 		}
 	}
-	entry := regexp.MustCompile(`StartFast\(recRules\[(\d+)\], input, opts\); ok \{\n\t*if err, done := FinishFast\(p, (fast\d+)\)`)
+	entry := regexp.MustCompile(`StartFast\(recRules\[(\d+)\], input, opts\); ok \{\n\t*if err, done := (?:rt\.)?FinishFast\(p, (fast\d+)\)`)
 	for i, c := range cases {
 		g, err := parseTest(c.src)
 		if err != nil {
 			t.Fatal(err)
 		}
-		fast, exact := fmt.Sprintf("f%d", i), fmt.Sprintf("e%d", i)
+		// The names of the packages are not those of generated functions (e1 is a rule body's).
+		fast, exact := fmt.Sprintf("fastcase%d", i), fmt.Sprintf("exactcase%d", i)
 		// The grammars of the fixtures without an @start rule start at main.
 		startRule := ""
 		if !strings.Contains(c.src, "@start") {
@@ -128,11 +136,13 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 			if pkg == fast && c.mutant != "" {
 				restore = print.SetFastLowering(c.mutant, false)
 			}
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: startRule, RecognizeOnly: true, Lib: common.LibImport, Opt: opt})
+			// GenerateRaw, not GenerateCode: a parser that asks for expectations runs the exact tier only.
+			files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: pkg, Start: startRule, RecognizeOnly: true, Lib: common.LibImport, KeepComments: true, Opt: opt})
 			restore()
 			if err != nil {
 				t.Fatal(err)
 			}
+			code := codegentest.MergeGenerated(files)
 			switch {
 			case pkg == exact && strings.Contains(string(code), "StartFast"):
 				t.Fatalf("%s: the parser without go-fast-tier runs the fast tier", c.name)
@@ -167,7 +177,7 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 	}
 	var failed []string
 	for i, c := range cases {
-		if regexp.MustCompile(`(?m)^FAIL\tfixture/f` + fmt.Sprint(i) + `\t`).Match(out) {
+		if regexp.MustCompile(`(?m)^FAIL\tfixture/fastcase` + fmt.Sprint(i) + `\t`).Match(out) {
 			failed = append(failed, c.name)
 		}
 	}
