@@ -149,6 +149,8 @@ func (p *primPrinter) execTarget() *Target {
 func (p *primPrinter) target() *Target {
 	return &Target{
 		Control: p.g.params.Control,
+		// A logical parse charges and polls each character, so its scan loops keep their reads.
+		Scan: p.g.Ordinary && !p.g.Traced && !p.g.Logical,
 		Reg: func(name string) string {
 			return map[string]string{prim.Pos: "p.Pos", prim.Cut: "p.Cut"}[name]
 		},

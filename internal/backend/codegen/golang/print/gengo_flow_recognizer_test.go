@@ -78,16 +78,21 @@ func invertClassTests(code []byte) []byte {
 // guardFirstCharacter matches the first-character guard of a literal alternative in generated code
 // (the Flow operation guardLitFails, printed as a call of HasChar or its ordinary or traced form),
 // with the helper, the character it tests and whether it folds case.
-var guardFirstCharacter = regexp.MustCompile(`if !p\.(HasChar\w*)\((\d+), (true|false)\) && p\.Depth`)
+var guardFirstCharacter = regexp.MustCompile(`\((?:p\.Document == nil && )?uint\(p\.Pos\) < uint\(len\(p\.Src\)\) && p\.Src\[p\.Pos\] < 0x80 && p\.Src\[p\.Pos\] != (\d+) \|\| .*? && !p\.HasChar\w*\((\d+), (true|false)\)\) && p\.Depth`)
 
 // shiftGuardFirstCharacters changes the character of every literal guard to the next one, as a printer
-// would if it read the first set of an alternative one character off. An alternative whose first
-// character is skipped by the guard is then never tried, so the parity test must reject it.
+// would if it read the first set of an alternative one character off: the byte compared in place and the
+// character of the library's comparison both move. An alternative whose first character is skipped by the
+// guard is then never tried, so the parity test must reject it.
 func shiftGuardFirstCharacters(code []byte) []byte {
 	return guardFirstCharacter.ReplaceAllFunc(code, func(m []byte) []byte {
 		sub := guardFirstCharacter.FindSubmatch(m)
-		c, _ := strconv.Atoi(string(sub[2]))
-		return []byte(fmt.Sprintf("if !p.%s(%d, %s) && p.Depth", sub[1], c+1, sub[3]))
+		c, _ := strconv.Atoi(string(sub[1]))
+		next := strconv.Itoa(c + 1)
+		s := string(m)
+		s = strings.Replace(s, "!= "+string(sub[1])+" ||", "!= "+next+" ||", 1)
+		s = strings.Replace(s, "("+string(sub[2])+", "+string(sub[3])+")", "("+next+", "+string(sub[3])+")", 1)
+		return []byte(s)
 	})
 }
 
@@ -264,7 +269,7 @@ rule sq = "'" [^']* "'" / [uU] "&'" [^']* "'"
 // generated code.
 var (
 	guardCondition = regexp.MustCompile(`if !\((x\d+ && \([^\n]*?\))\) && p\.Depth`)
-	literalGuard   = regexp.MustCompile(`if !p\.(HasChar\w*\(\d+, (?:true|false)\)) && p\.Depth`)
+	literalGuard   = regexp.MustCompile(`\((?:p\.Document == nil && )?uint\(p\.Pos\) < uint\(len\(p\.Src\)\) && p\.Src\[p\.Pos\] < 0x80 && p\.Src\[p\.Pos\] != \d+ \|\| .*? && !p\.(HasChar\w*\(\d+, (?:true|false)\))\) && p\.Depth`)
 	variableName   = regexp.MustCompile(`x\d+`)
 )
 

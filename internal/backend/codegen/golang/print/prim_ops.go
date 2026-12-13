@@ -205,6 +205,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("!(%s && (%s)) && %s", args[1], chIdent.ReplaceAllString(cond, args[0]), depthLimit(guard.Depth))
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
+		if !g.Traced && !guard.Fold && guard.Rune >= 0 && guard.Rune < utf8.RuneSelf {
+			return fmt.Sprintf("(%s) && %s", p.guardLitFailsInPlace(guard.Rune), depthLimit(guard.Depth))
+		}
 		return fmt.Sprintf("!p.%s(%d, %t) && %s", g.helper("HasChar"), guard.Rune, guard.Fold, depthLimit(guard.Depth))
 	case prim.OpCallRule:
 		x := c.Imm.(prim.RuleCall)
@@ -348,7 +351,7 @@ func (p *primPrinter) hasLit(lit prim.Lit) string {
 	}
 	var cond string
 	if t := lit.Text; len(t) == 1 {
-		cond = fmt.Sprintf("p.Pos < len(p.Src) && p.Src[p.Pos] == %d", t[0])
+		cond = fmt.Sprintf("%s && p.Src[p.Pos] == %d", p.inputInPlace(), t[0])
 	} else {
 		cond = fmt.Sprintf("p.Pos+%d <= len(p.Src) && p.Src[p.Pos:p.Pos+%[1]d] == %q", len(t), t)
 	}
@@ -356,6 +359,23 @@ func (p *primPrinter) hasLit(lit prim.Lit) string {
 		return "p.Document == nil && (" + cond + ")"
 	}
 	return cond
+}
+
+// inputInPlace is the condition that the position is in the input read in place, Parser.Src. The
+// unsigned comparison lets the compiler drop the bounds check of the read that follows it.
+func (p *primPrinter) inputInPlace() string {
+	return "uint(p.Pos) < uint(len(p.Src))"
+}
+
+// guardLitFailsInPlace returns the condition that the guard of the ASCII character r fails, read in
+// place (HasChar's answer): an ASCII byte at the position decides it, and any other case (a non-ASCII
+// byte, the end of the input in place, or a Document) is left to the library's HasChar.
+func (p *primPrinter) guardLitFailsInPlace(r rune) string {
+	in := p.inputInPlace() + " && p.Src[p.Pos] < 0x80"
+	if p.document {
+		in = "p.Document == nil && " + in
+	}
+	return fmt.Sprintf("%s && p.Src[p.Pos] != %d || !(%s) && !p.%s(%d, false)", in, r, in, p.g.helper("HasChar"), r)
 }
 
 // negate returns the negation of the call c of a primitive operation with the printed arguments args.

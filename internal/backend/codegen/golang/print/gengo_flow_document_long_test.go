@@ -45,7 +45,7 @@ func TestFlowNodeDocumentMutants(t *testing.T) {
 	}{
 		{"multi-character literal reads", func(s string) string { return strings.ReplaceAll(s, `p.Document == nil && (p.Pos+`, `(p.Pos+`) }},
 		{"single-character literal reads", func(s string) string {
-			return strings.ReplaceAll(s, `p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] ==`, `(p.Pos < len(p.Src) && p.Src[p.Pos] ==`)
+			return strings.ReplaceAll(s, `p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] ==`, `(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] ==`)
 		}},
 		{"peeks", func(s string) string {
 			return strings.ReplaceAll(s, `if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {`, `if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {`)
