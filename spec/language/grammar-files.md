@@ -809,6 +809,11 @@ parsed, formatted and serialized, but semantic checking or compilation rejects t
 as unsupported. Compilation does not change the caller's AST, and a compiled parser
 keeps a copy of the grammar it was compiled from, so a later change to the caller's
 AST does not change the parser. `Grammar.Clone()` returns an independent copy.
+Compilation, the generators and the checks read an AST as the tree that it denotes. Two ASTs
+that differ only in the formatter's layout (`SourceInfo.Layout` and the other source state
+that JSON omits), in a list or map that is nil in one and empty in the other, or in a subtree
+that one shares between several places and the other copies at each, give the same errors
+and, when they compile, parsers and generated code that give the same results.
 
 ### Literal Matching Values
 
