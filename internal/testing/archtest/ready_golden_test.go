@@ -149,10 +149,11 @@ func (r *goldenRepo) mustNotExist(path string) {
 	}
 }
 
-// TestReadyRefusesGoldenChangeWithoutFullGate checks that ready.sh refuses a branch that changes a golden path
-// (hack/gate-paths.sh) until a passing gate has been recorded for its tip, from a base that covers the branch's
-// range since main, and that run-gate.sh writes that record only after a passing run.
-func TestReadyRefusesGoldenChangeWithoutFullGate(t *testing.T) {
+// TestReadyRefusesGoldenChangeWithoutLongTierGate checks that ready.sh refuses a branch that changes a golden path
+// (hack/gate-paths.sh) until a passing gate that runs the long tier of the affected packages (engine, full or all)
+// has been recorded for its tip, from a base that covers the branch's range since main, and that run-gate.sh writes
+// that record only after a passing run.
+func TestReadyRefusesGoldenChangeWithoutLongTierGate(t *testing.T) {
 	t.Run("refused without a record, and the message names the gate", func(t *testing.T) {
 		r := newGoldenRepo(t)
 		r.branch("fix/golden-check")
@@ -160,7 +161,7 @@ func TestReadyRefusesGoldenChangeWithoutFullGate(t *testing.T) {
 		r.commit("Change a golden input")
 		r.push("fix/golden-check")
 		out := r.readyRefused("Refs #1", "test run: exit 0")
-		if !strings.Contains(out, "run-gate.sh -w") || !strings.Contains(out, " full") {
+		if !strings.Contains(out, "run-gate.sh -w") || !strings.Contains(out, " engine ") {
 			t.Fatalf("refusal does not name the gate command:\n%s", out)
 		}
 	})
@@ -180,11 +181,18 @@ func TestReadyRefusesGoldenChangeWithoutFullGate(t *testing.T) {
 		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs \n")
 		r.readyRefused("Refs #1", "checks")
 
+		// The code level runs the default tier only, which does not pin the goldens.
+		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs code \n")
+		r.readyRefused("Refs #1", "checks")
+
 		// The shape of the bypass: a gate over the empty range from the tip itself.
 		r.writeRecord("fix/golden-check", "tip="+tip+" base="+tip+" levels=full \n")
 		r.readyRefused("Refs #1", "checks")
 
-		// A record that covers the range from main at the tip, with "docs engine", is accepted.
+		// A record that covers the range from main at the tip, with engine (the level a lane runs for a golden
+		// change), is accepted.
+		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=engine \n")
+		r.readyOK("Refs #1", "checks")
 		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs engine \n")
 		r.readyOK("Refs #1", "checks")
 		if line := r.mustExist(filepath.Join(r.state, "landing-train.md")); !strings.Contains(line, "READY fix/golden-check") {

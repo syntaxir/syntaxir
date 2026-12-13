@@ -32,7 +32,8 @@ else
   range=origin/main
 fi
 "$here/../../hack/check-commits.sh" "$range" HEAD
-# A change to the golden paths (hack/gate-paths.sh) needs a passing full gate on this exact tip, whose base covers the
+# A change to the golden paths (hack/gate-paths.sh) needs a passing gate that runs the long tier of the affected
+# packages (engine, which a lane runs for it; full or all count too) on this exact tip, whose base covers the
 # branch's range since main: run-gate.sh writes that record (sxir_gate_record) with the tip, the base and the levels.
 # The range is origin/main's merge base with the tip, whatever --base says, so a stacked branch cannot hide its
 # parent's golden changes. --no-renames lists a file moved out of a golden path as changed too.
@@ -56,7 +57,7 @@ if [ -n "$touched" ]; then
     git merge-base --is-ancestor "$rbase" "$mb" 2>/dev/null; then
     :
   else
-    die "the change touches golden paths ($(echo "$touched" | tr "\n" " ")) and no passing full gate on $(git rev-parse --short=9 "$sha") from a base at or before $(git rev-parse --short=9 "$mb") is recorded in $rec. Run: .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) full  (then ready.sh again)"
+    die "the change touches golden paths ($(echo "$touched" | tr "\n" " ")) and no passing engine gate (or full or all: a gate that runs the long tier of the affected packages) on $(git rev-parse --short=9 "$sha") from a base at or before $(git rev-parse --short=9 "$mb") is recorded in $rec. Run: .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) engine  (then ready.sh again)"
   fi
 fi
 mkdir -p "$sxir_state"
