@@ -2150,6 +2150,19 @@ func (p *TParser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (
 	return p.NewMatch(start, p.Pos, p.LiteralText(start, text), true), true
 }
 
+// MatchLiteralReplacement is MatchLiteral for a literal that has U+FFFD (see
+// Parser.MatchLiteralReplacement).
+func (p *TParser) MatchLiteralReplacement(rs []rune, text string, desc ExpID, build bool) (any, bool) {
+	start := p.Pos
+	if _, ok := p.Parser.MatchLiteralReplacement(rs, text, desc, false); !ok {
+		return nil, false
+	}
+	if !build {
+		return nil, true
+	}
+	return p.NewMatch(start, p.Pos, p.LiteralText(start, text), true), true
+}
+
 // MatchLiteralFold is MatchLiteral for a case-insensitive literal (see Parser.MatchLiteralFold).
 func (p *TParser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (any, bool) {
 	start := p.Pos
@@ -2166,6 +2179,18 @@ func (p *TParser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (any, bool
 func (p *TParser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build bool) (any, bool) {
 	start := p.Pos
 	if _, ok := p.Parser.MatchLiteralOrdinary(rs, text, desc, false); !ok {
+		return nil, false
+	}
+	if !build {
+		return nil, true
+	}
+	return p.NewMatchOrdinary(start, p.Pos, p.LiteralText(start, text), true), true
+}
+
+// MatchLiteralReplacementOrdinary is MatchLiteralReplacement in an ordinary parse.
+func (p *TParser) MatchLiteralReplacementOrdinary(rs []rune, text string, desc ExpID, build bool) (any, bool) {
+	start := p.Pos
+	if _, ok := p.Parser.MatchLiteralReplacementOrdinary(rs, text, desc, false); !ok {
 		return nil, false
 	}
 	if !build {

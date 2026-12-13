@@ -1401,7 +1401,7 @@ const sparseMemo = true
 type memoSide struct {
 	x    *memoExt
 	envp *any
-	// exp is the expectation at far when form says so (memoExps).
+	// exp is the expectation at far when form says so (memoExps), and zero otherwise.
 	exp  ExpID
 	envN uint32
 	end  int32
@@ -1578,11 +1578,21 @@ func (m *memoSide) shift() int32 {
 	return m.x.shift
 }
 
-// setVgen sets the edits that the positions of the entry account for to g (a store at g edits).
+// setVgen sets the edits that the positions of the entry account for to g (a store at g edits). The
+// common store, at no edit in an entry without a record of edits, changes nothing and is decided
+// here, so that it inlines into the store.
 func (m *memoSide) setVgen(s *memoSides, g uint32) {
 	if g != 0 || m.x != nil {
-		m.ext(s).vgen = g
+		m.setVgenExt(s, g)
 	}
+}
+
+// setVgenExt is setVgen in the record of edits of the entry, which it takes from s if the entry has
+// none.
+//
+//go:noinline
+func (m *memoSide) setVgenExt(s *memoSides, g uint32) {
+	m.ext(s).vgen = g
 }
 
 // presentSet returns the present set of the entry: the set of leaders (growRec.leaderBit) that grew
@@ -1596,8 +1606,21 @@ func (m *memoSide) presentSet() uint32 {
 	return uint32(m.present)
 }
 
-// setPresentSet sets the present set of the entry to p.
+// setPresentSet sets the present set of the entry to p. The common store, of a set below bit 16 in
+// an entry whose set is not in the rare part, is done here, so that it inlines into the store;
+// setPresentSetRare does the rest.
 func (m *memoSide) setPresentSet(s *memoSides, p uint32) {
+	if p <= 0xffff && m.form&memoWidePresent == 0 {
+		m.present = uint16(p)
+		return
+	}
+	m.setPresentSetRare(s, p)
+}
+
+// setPresentSetRare is setPresentSet for a set that the rare part holds or held.
+//
+//go:noinline
+func (m *memoSide) setPresentSetRare(s *memoSides, p uint32) {
 	if p <= 0xffff {
 		m.present = uint16(p)
 		if m.form&memoWidePresent != 0 {
@@ -1624,8 +1647,19 @@ func (m *memoSide) recs() recEntry {
 }
 
 // setRecs sets the errors recovered in the call to rs, taking the rare part from s if the entry has
-// none.
+// none. The common store, of no error in an entry without a record of edits (so without a rare
+// part), changes nothing and is decided here, so that it inlines into the store; setRecsRare does
+// the rest.
 func (m *memoSide) setRecs(s *memoSides, rs recEntry) {
+	if rs != (recEntry{}) || m.x != nil {
+		m.setRecsRare(s, rs)
+	}
+}
+
+// setRecsRare is setRecs for errors to record or an entry that may have a rare part.
+//
+//go:noinline
+func (m *memoSide) setRecsRare(s *memoSides, rs recEntry) {
 	if rs.err == nil && rs.list == nil && m.rareOrNil() == nil {
 		return
 	}
@@ -1653,8 +1687,19 @@ func (m *memoSide) exps() []ExpID {
 }
 
 // setExps sets the expectations at far to x, taking the rare part from s for a set of more than one
-// if the entry has none.
+// if the entry has none. The store of no expectation in an entry that has none and no record of
+// edits (so no rare part) changes nothing, since exp is zero whenever form names no expectation, and
+// is decided here, so that it inlines into the store; setExpsSome does the rest.
 func (m *memoSide) setExps(s *memoSides, x []ExpID) {
+	if len(x) != 0 || m.x != nil || m.form&memoExps != 0 {
+		m.setExpsSome(s, x)
+	}
+}
+
+// setExpsSome is setExps for expectations to store or to replace.
+//
+//go:noinline
+func (m *memoSide) setExpsSome(s *memoSides, x []ExpID) {
 	if r := m.rareOrNil(); r != nil {
 		r.expp, r.expN = nil, r.expN&sideErrList
 	}
@@ -2703,12 +2748,6 @@ func (p *Parser) asciiAt() (rune, bool) {
 	return 0, false
 }
 
-// NextOrdinary is PeekOrdinary, under the name that generated code of this protocol version calls
-// where it was printed before the printer wrote the read in place with PeekOrdinary as its fallback.
-func (p *Parser) NextOrdinary() (rune, int, bool) {
-	return p.PeekOrdinary()
-}
-
 // PeekOrdinary is peek in an ordinary parse.
 func (p *Parser) PeekOrdinary() (rune, int, bool) {
 	if p.Stream != nil {
@@ -2752,6 +2791,18 @@ func (p *Parser) HasCharOrdinary(want rune, fold bool) bool {
 		return p.Src[p.Pos] == byte(want)
 	}
 	return p.hasCharOrdinarySlow(want, fold)
+}
+
+// HasByteOrdinary is HasCharOrdinary for an ASCII character compared without folding, which the
+// generated code names by its byte: the test of the input read in place is then all that the
+// call leaves at its site.
+//
+// HasByteOrdinary is for generated parsers; not a stable API.
+func (p *Parser) HasByteOrdinary(want byte) bool {
+	if p.Pos < len(p.Src) {
+		return p.Src[p.Pos] == want
+	}
+	return p.hasCharOrdinarySlow(rune(want), false)
 }
 
 // hasCharOrdinarySlow is HasCharOrdinary for a folded or multi-byte character, past the input read in
@@ -3370,9 +3421,38 @@ func (p *Parser) LiteralText(start int, text string) string {
 	return text
 }
 
+// MatchLiteral matches the literal text, whose characters are rs, at the position. The literal has
+// no U+FFFD, so it matches only where the input holds its text unit by unit; the generated code
+// matches a literal that has one with MatchLiteralReplacement.
 func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	if p.Stream != nil {
-		return p.streamMatchLiteral(rs, text, desc, build)
+		return p.streamMatchLiteral(rs, text, desc, build, false)
+	}
+	start := p.Pos
+	if !p.hasLiteralPrefix(text) {
+		if p.track {
+			p.documentTouchLiteral(text)
+		}
+		p.Expect(start, desc)
+		return nil, false
+	}
+	p.Pos += len(text)
+	p.documentTouch(p.Pos)
+	if !build {
+		return nil, true
+	}
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+}
+
+// MatchLiteralReplacement is MatchLiteral for a literal that has U+FFFD. In bytes an invalid byte
+// of the input matches that character as its valid encoding does, at another size, so where the
+// input does not hold the text of the literal the characters are compared one by one
+// (matchReplacementLiteral).
+//
+// MatchLiteralReplacement is for generated parsers; not a stable API.
+func (p *Parser) MatchLiteralReplacement(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+	if p.Stream != nil {
+		return p.streamMatchLiteral(rs, text, desc, build, true)
 	}
 	start := p.Pos
 	if !p.hasLiteralPrefix(text) {
@@ -3435,14 +3515,11 @@ func foldASCIIRune(r rune) rune {
 	return r
 }
 
-// matchReplacementLiteral is the cold path for raw-byte mismatches. An
-// invalid input byte and valid U+FFFD decode alike, but occupy different sizes.
+// matchReplacementLiteral matches a literal that has U+FFFD where the input does not hold its text:
+// it compares the characters one by one, since an invalid input byte and a valid U+FFFD decode
+// alike, but occupy different sizes.
 func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
-	if !p.literalHasReplacement(rs) {
-		p.Expect(start, desc)
-		return nil, false
-	}
 	for _, want := range rs {
 		size, ok := p.MatchChar(want, false)
 		if !ok {
@@ -3461,7 +3538,26 @@ func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, bui
 // MatchLiteralOrdinary is MatchLiteral in an ordinary parse.
 func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	if p.Stream != nil {
-		return p.streamMatchLiteral(rs, text, desc, build)
+		return p.streamMatchLiteral(rs, text, desc, build, false)
+	}
+	start := p.Pos
+	if !strings.HasPrefix(p.Src[p.Pos:], text) {
+		p.Expect(start, desc)
+		return nil, false
+	}
+	p.Pos += len(text)
+	if !build {
+		return nil, true
+	}
+	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+}
+
+// MatchLiteralReplacementOrdinary is MatchLiteralReplacement in an ordinary parse.
+//
+// MatchLiteralReplacementOrdinary is for generated parsers; not a stable API.
+func (p *Parser) MatchLiteralReplacementOrdinary(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+	if p.Stream != nil {
+		return p.streamMatchLiteral(rs, text, desc, build, true)
 	}
 	start := p.Pos
 	if !strings.HasPrefix(p.Src[p.Pos:], text) {

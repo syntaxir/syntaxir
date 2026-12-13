@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -227,10 +226,6 @@ func (p *Parser) spendMemo() {}
 
 // abortParse ends the parse with the error err.
 func abortParse(err error) { panic(fatal{err: err}) }
-
-func (p *Parser) literalHasReplacement(rs []rune) bool {
-	return slices.Contains(rs, utf8.RuneError)
-}
 
 func (p *Parser) hasLiteralPrefix(text string) bool {
 	return strings.HasPrefix(p.Src[p.Pos:], text)

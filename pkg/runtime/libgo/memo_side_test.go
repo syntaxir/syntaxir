@@ -66,7 +66,8 @@ func docSide(shift int32) memoSide {
 // kept in its records included, from an entry that has no record yet: the edits it accounts for, the
 // errors, a set of more than one expectation and a present set of a leader of 16 or more; and that
 // clearing the entry, as retire and a new store do, reads every part as zero again while it keeps
-// its records for the next result, which then takes no new chunk.
+// its records for the next result, which then takes no new chunk; and that a store of nothing over a
+// result leaves no part of it.
 func TestMemoSideKeepsItsRecords(t *testing.T) {
 	var sides memoSides
 	err := &sxirvalue.SyntaxError{}
@@ -111,6 +112,12 @@ func TestMemoSideKeepsItsRecords(t *testing.T) {
 					if had != nil && sides.bytes != bytes {
 						t.Fatalf("a cleared entry took new records: %d bytes, %d before", sides.bytes, bytes)
 					}
+					// A store of nothing over a result replaces every part of it.
+					m.setVgen(&sides, 0)
+					m.setRecs(&sides, recEntry{})
+					m.setExps(&sides, nil)
+					m.setPresentSet(&sides, 0)
+					check(m, 0, recEntry{}, nil, 0)
 				}
 			}
 		}

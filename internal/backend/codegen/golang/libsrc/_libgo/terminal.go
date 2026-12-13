@@ -60,12 +60,23 @@ type terminalTable struct {
 const maxTerminalTableEntries = 0xffff
 
 // TerminalText is a literal of a TerminalProgram, as the generated code passes it to
-// MatchLiteral.
+// MatchLiteral, or to MatchLiteralReplacement if Replacement says that it has U+FFFD.
 //
 // TerminalText is for generated parsers; not a stable API.
 type TerminalText struct {
-	Runes []rune
-	Text  string
+	Runes       []rune
+	Text        string
+	Replacement bool
+}
+
+// matchTerminalText matches the literal lit of a TerminalProgram, or records id at its start.
+func (p *TParser) matchTerminalText(lit *TerminalText, id ExpID) bool {
+	if lit.Replacement {
+		_, ok := p.Parser.MatchLiteralReplacementOrdinary(lit.Runes, lit.Text, id, false)
+		return ok
+	}
+	_, ok := p.Parser.MatchLiteralOrdinary(lit.Runes, lit.Text, id, false)
+	return ok
 }
 
 // Prepare builds the dispatch tables of the choices of t from the classes of their guards and
@@ -141,8 +152,7 @@ func (p *TParser) skipTerminal(t *TerminalProgram, pc int) bool {
 		return p.ClassFast(c) || p.classSkip(c, ExpID(code[pc+3]))
 	case TerminalLiteral:
 		lit := &t.Literals[code[pc+2]]
-		_, ok := p.Parser.MatchLiteralOrdinary(lit.Runes, lit.Text, ExpID(code[pc+3]), false)
-		return ok
+		return p.matchTerminalText(lit, ExpID(code[pc+3]))
 	case TerminalSeq:
 		return p.skipTerminalSeq(t, pc+2, pc+int(code[pc+1]))
 	case TerminalChoice:

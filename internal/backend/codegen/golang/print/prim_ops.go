@@ -198,7 +198,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		} else {
 			desc = p.desc(lit.Exp)
 		}
-		return fmt.Sprintf("%s.%s(%s, %q, %d, false)", p.matcher(), p.helper("MatchLiteral"), name, lit.Text, desc)
+		return fmt.Sprintf("%s.%s(%s, %q, %d, false)", p.matcher(), p.helper(literalMatcher(lit.Text)), name, lit.Text, desc)
 	case prim.OpGuardFails:
 		guard := c.Imm.(prim.Guard)
 		cond := NegateCondition(classReject(grammarClass(p.class(guard.Class))))

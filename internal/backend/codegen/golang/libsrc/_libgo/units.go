@@ -409,6 +409,23 @@ func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build b
 	return v, ok
 }
 
+// MatchLiteralReplacementLogical is MatchLiteralLogical for a literal that has U+FFFD
+// (MatchLiteralReplacement).
+//
+// MatchLiteralReplacementLogical is for generated parsers; not a stable API.
+func (p *Parser) MatchLiteralReplacementLogical(rs []rune, text string, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
+	start := p.Pos
+	if p.track {
+		v, ok = p.MatchLiteralReplacementTraced(rs, text, desc, build)
+	} else {
+		v, ok = p.MatchLiteralReplacementOrdinary(rs, text, desc, build)
+	}
+	if ok {
+		p.Units += p.unitsIn(start, p.Pos)
+	}
+	return v, ok
+}
+
 // MatchLiteralFoldLogical is MatchLiteralFoldOrdinary, or MatchLiteralFoldTraced in a parse that
 // tracks the examined input, that counts the input it advances over.
 //
@@ -499,7 +516,7 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 	case TerminalLiteral:
 		lit := &t.Literals[code[pc+2]]
 		start := p.Pos
-		_, ok := p.Parser.MatchLiteralOrdinary(lit.Runes, lit.Text, ExpID(code[pc+3]), false)
+		ok := p.matchTerminalText(lit, ExpID(code[pc+3]))
 		if ok {
 			p.Units += p.unitsIn(start, p.Pos)
 		}

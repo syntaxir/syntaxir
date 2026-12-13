@@ -38,6 +38,13 @@ var hotInline = []string{
 	"(*Parser).SetCapture",
 	// The read of an ASCII character in place, which the library's hot reads call before PeekOrdinary.
 	"(*Parser).asciiAt",
+	// The guard of an alternative on its first character, an ASCII character compared in place.
+	"(*Parser).HasByteOrdinary",
+	// The stores of a memoized result, whose common cases change no side record.
+	"(*memoSide).setExps",
+	"(*memoSide).setPresentSet",
+	"(*memoSide).setRecs",
+	"(*memoSide).setVgen",
 	// The stored node of valueimpl, which a generated parser builds and reads.
 	"(*Node).End",
 	"(*Node).Rule",

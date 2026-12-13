@@ -2,8 +2,10 @@ package print
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/typescript/tsprim"
@@ -725,7 +727,7 @@ func (p *tsPrimPrinter) litConst(lit prim.Lit) string {
 	val := litText(lit)
 	v, shared := p.g.LiteralName(val)
 	if !shared {
-		p.decl(v, fmt.Sprintf("const %s: Lit = { text: %s, cps: %s, bytes: %s };\n", v, TsString(val), TsInts([]rune(val)), TsInts([]byte(val))))
+		p.decl(v, fmt.Sprintf("const %s: Lit = { text: %s, cps: %s, bytes: %s, replacement: %t };\n", v, TsString(val), TsInts([]rune(val)), TsInts([]byte(val)), slices.Contains([]rune(val), utf8.RuneError)))
 	}
 	return v
 }

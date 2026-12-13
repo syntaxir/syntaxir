@@ -110,7 +110,7 @@ for (const unit of [CodePoints, Bytes]) {
     const dsLit = mkRule(1, "lit", [], 0, true, false, -1, true, []);
     dsLit.docMemo = true;
     const cps = Array.from(literal).map((c) => c.codePointAt(0)!);
-    const lit: Lit = { text: literal, cps, bytes: Array.from(encodeUTF8(literal)) };
+    const lit: Lit = { text: literal, cps, bytes: Array.from(encodeUTF8(literal)), replacement: cps.includes(0xfffd) };
     dsLit.body = (p: Parser) => p.matchLiteral(lit, 0, true);
     const root = mkRule(0, "main", [], 0, true, false, -1, true, []);
     root.docMemo = true;

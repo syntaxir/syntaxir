@@ -844,13 +844,33 @@ func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bo
 	if p.Stream == nil {
 		return p.MatchLiteral(rs, text, desc, build)
 	}
+	return p.streamMatchLiteralTraced(rs, text, desc, build, false)
+}
+
+// MatchLiteralReplacementTraced is MatchLiteralReplacement in a traced rule body.
+//
+// MatchLiteralReplacementTraced is for generated parsers; not a stable API.
+func (p *Parser) MatchLiteralReplacementTraced(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+	if p.Stream == nil {
+		return p.MatchLiteralReplacement(rs, text, desc, build)
+	}
+	return p.streamMatchLiteralTraced(rs, text, desc, build, true)
+}
+
+// streamMatchLiteralTraced is MatchLiteralTraced on a stream, and MatchLiteralReplacementTraced with
+// replacement, which says that the literal has U+FFFD.
+func (p *Parser) streamMatchLiteralTraced(rs []rune, text string, desc ExpID, build, replacement bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	if p.unit == sxirinput.Bytes {
 		for i := 0; i < len(text); i++ {
 			if c, ok := p.streamByte(p.Pos); !ok || c != text[i] {
 				p.documentTouch(p.Pos + 1)
 				p.Pos = start
-				return p.matchReplacementLiteralTraced(rs, text, desc, build)
+				if replacement {
+					return p.matchReplacementLiteralTraced(rs, text, desc, build)
+				}
+				p.Expect(start, desc)
+				return nil, false
 			}
 			p.Pos++
 		}
@@ -877,10 +897,6 @@ func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bo
 // matchReplacementLiteralTraced is matchReplacementLiteral on a stream in a traced rule body.
 func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
-	if !p.literalHasReplacement(rs) {
-		p.Expect(start, desc)
-		return nil, false
-	}
 	for _, want := range rs {
 		size, ok := p.MatchCharTraced(want, false)
 		if !ok {
@@ -958,15 +974,19 @@ func (p *Parser) streamByte(i int) (byte, bool) {
 	return s.bs[i-s.base], true
 }
 
-// streamMatchLiteral is MatchLiteral on a stream. It reads only as far as the
-// literal matches.
-func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+// streamMatchLiteral is MatchLiteral on a stream, and MatchLiteralReplacement with replacement,
+// which says that the literal has U+FFFD. It reads only as far as the literal matches.
+func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build, replacement bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	if p.unit == sxirinput.Bytes {
 		for i := 0; i < len(text); i++ {
 			if c, ok := p.streamByte(p.Pos); !ok || c != text[i] {
 				p.Pos = start
-				return p.matchReplacementLiteral(rs, text, desc, build)
+				if replacement {
+					return p.matchReplacementLiteral(rs, text, desc, build)
+				}
+				p.Expect(start, desc)
+				return nil, false
 			}
 			p.Pos++
 		}

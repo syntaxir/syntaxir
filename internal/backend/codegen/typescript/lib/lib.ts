@@ -2918,6 +2918,8 @@ export interface Lit {
   text: string;
   cps: number[];
   bytes: number[];
+  // replacement says that the literal has U+FFFD, which in bytes also matches an invalid byte.
+  replacement: boolean;
 }
 
 // utf8Byte returns byte k of the n-byte UTF-8 encoding of the code point r.
@@ -6403,18 +6405,18 @@ export class Parser {
   // The terminals count the input they advance over (Parser.units).
 
   // matchLiteral matches the literal at the position. A literal that fails leaves the position where
-  // it was, also after matching a part of its text (flow.matchLit); so do matchLiteralFold and
-  // matchReplacementLiteral.
+  // it was, also after matching a part of its text (flow.matchLit); so do matchLiteralFold,
+  // matchLiteralDiffers and matchReplacementLiteral.
   matchLiteral(lit: Lit, desc: number, build: boolean): R {
     const start = this.pos;
     if (this.unit === Bytes) {
       const b = lit.bytes;
       if (this.pos + b.length > this.n) {
-        return this.matchReplacementLiteral(lit, desc, build);
+        return this.matchLiteralDiffers(lit, desc, build);
       }
       for (let i = 0; i < b.length; i++) {
         if (this.bs[this.pos + i] !== b[i]) {
-          return this.matchReplacementLiteral(lit, desc, build);
+          return this.matchLiteralDiffers(lit, desc, build);
         }
       }
       this.pos += b.length;
@@ -6458,13 +6460,22 @@ export class Parser {
     return new Node("string", "", start, this.pos, this.text(start, this.pos), noNodes, noFields, true, true);
   }
 
-  // Keep replacement decoding off the successful byte-comparison path.
-  matchReplacementLiteral(lit: Lit, desc: number, build: boolean): R {
-    const start = this.pos;
-    if (!lit.cps.includes(0xfffd)) {
-      this.expect(start, desc);
+  // matchLiteralDiffers ends the match of a literal in bytes where the input does not hold its
+  // bytes: only a literal that has U+FFFD (lit.replacement, which the generator sets) can still
+  // match, an invalid byte of the input, so every other literal fails here.
+  matchLiteralDiffers(lit: Lit, desc: number, build: boolean): R {
+    if (!lit.replacement) {
+      this.expect(this.pos, desc);
       return undefined;
     }
+    return this.matchReplacementLiteral(lit, desc, build);
+  }
+
+  // matchReplacementLiteral matches a literal that has U+FFFD in bytes where the input does not
+  // hold its bytes: it compares the characters one by one, which keeps the decoding off the
+  // successful comparison of the bytes.
+  matchReplacementLiteral(lit: Lit, desc: number, build: boolean): R {
+    const start = this.pos;
     for (const want of lit.cps) {
       const size = this.matchChar(want, false);
       if (size < 0) {
@@ -7231,7 +7242,7 @@ export class StreamParser extends Parser {
       for (let k = 0; k < b.length; k++) {
         this.demanded(start + k + 1);
         if (start + k >= this.n || this.bs[i + k] !== b[k]) {
-          return this.matchReplacementLiteral(lit, desc, build);
+          return this.matchLiteralDiffers(lit, desc, build);
         }
       }
       this.pos += b.length;

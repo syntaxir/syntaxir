@@ -60,6 +60,9 @@ func (g *Generator) terminalTable(p prim.TerminalProgram) (string, bool) {
 			if litItems[i] == "" {
 				val := p.Lits[i]
 				litItems[i] = fmt.Sprintf("{Runes: %s, Text: %q}", g.literal(val), val)
+				if literalMatcher(val) == "MatchLiteralReplacement" {
+					litItems[i] = fmt.Sprintf("{Runes: %s, Text: %q, Replacement: true}", g.literal(val), val)
+				}
 			}
 		case prim.RefExp:
 			code[r.At] = uint16(ids[i])

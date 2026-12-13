@@ -1,4 +1,4 @@
-protocol 53
+protocol 74
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -191,6 +191,7 @@ method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/val
 method (*Parser) FirstCall(*Rule) bool
 method (*Parser) FrameTop() FrameMark
 method (*Parser) FreshFrame() *CaptureFrame
+method (*Parser) HasByteOrdinary(byte) bool
 method (*Parser) HasChar(rune, bool) bool
 method (*Parser) HasCharOrdinary(rune, bool) bool
 method (*Parser) HasCharTraced(rune, bool) bool
@@ -220,6 +221,10 @@ method (*Parser) MatchLiteralFoldOrdinary([]rune, ExpID, bool) (*syntaxir.dev/sx
 method (*Parser) MatchLiteralFoldTraced([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) MatchLiteralLogical([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) MatchLiteralOrdinary([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralReplacement([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralReplacementLogical([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralReplacementOrdinary([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralReplacementTraced([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) MatchLiteralTraced([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) MergeExpected(int, []ExpID)
 method (*Parser) MissingActivation() int
@@ -236,7 +241,6 @@ method (*Parser) NewNodeElems(Data, []*syntaxir.dev/sxir/pkg/runtime/value/impl.
 method (*Parser) NewNodeOrdinary(Data) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewTerminal(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewTerminalOrdinary(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) NextOrdinary() (rune, int, bool)
 method (*Parser) Nodes(int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) OpenFrame(int, bool) *CaptureFrame
 method (*Parser) OperatorsRuleParse(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
@@ -394,6 +398,8 @@ method (*TParser) MatchAnyOrdinary(bool) (any, bool)
 method (*TParser) MatchLiteral([]rune, string, ExpID, bool) (any, bool)
 method (*TParser) MatchLiteralFold([]rune, ExpID, bool) (any, bool)
 method (*TParser) MatchLiteralOrdinary([]rune, string, ExpID, bool) (any, bool)
+method (*TParser) MatchLiteralReplacement([]rune, string, ExpID, bool) (any, bool)
+method (*TParser) MatchLiteralReplacementOrdinary([]rune, string, ExpID, bool) (any, bool)
 method (*TParser) NewFrame(int) *TCaptureFrame
 method (*TParser) NewMatch(int, int, string, bool) *TMatch
 method (*TParser) NewMatchOrdinary(int, int, string, bool) *TMatch
@@ -557,7 +563,7 @@ type TSeq struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Typ string; Kids []an
 type TVal interface{TField(string) (any, bool); TFresh() bool; TKids() []any; TName() string; TSetFresh(bool); TSetSpan(int, int); TSpan() (int, int); TStruct() bool; TText() (string, bool)}
 type TValue[T any] struct{Value T}
 type TerminalProgram struct{Code []uint16; Classes []*Class; Literals []TerminalText}
-type TerminalText struct{Runes []rune; Text string}
+type TerminalText struct{Runes []rune; Text string; Replacement bool}
 type TypedDocumentCloneBase struct{Control *BudgetControl; Values map[any]any; Slices map[DocumentSliceKey]any; Tasks []TypedDocumentCloneTask}
 type TypedDocumentCloneTask struct{Source any; Target any}
 type budgetControlSetter interface{SetBudgetControl(*BudgetControl)}

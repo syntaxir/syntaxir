@@ -105,7 +105,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x4 = p.Mark()
 		x6 = p.Mark()
-		if !p.HasCharOrdinary(91, false) && p.Depth <= p.MaxDepth {
+		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
 			p.SkipUnits(1)
 			goto L9
@@ -161,7 +161,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.Nodes(3)[:0]
 	x3 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 91 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit3, "[", 5, false); !ok {
@@ -176,14 +176,14 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x9 = p.Mark()
 		x11 = p.Mark()
-		if !p.HasCharOrdinary(92, false) && p.Depth <= p.MaxDepth {
+		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 92 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(92, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 6)
 			goto L14
 		}
 		x16 = p.Pos
 		x17 = p.Nodes(2)[:0]
 		x18 = p.Pos
-		if p.Pos < len(p.Src) && p.Src[p.Pos] == 92 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 92 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit4, "\\", 6, false); !ok {
@@ -243,7 +243,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	v31 = p.NewBranchOrdinary(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6))
 	x2 = append(x2, v31)
 	x32 = p.Pos
-	if p.Pos < len(p.Src) && p.Src[p.Pos] == 93 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit6, "]", 8, false); !ok {
@@ -275,4 +275,4 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol53
+const _ = rt.Protocol74

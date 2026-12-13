@@ -30,11 +30,20 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol53 is declared because the library implements protocol version 53. Version 53 separates
+// Protocol74 is declared because the library implements protocol version 74. Version 74 adds
+// HasByteOrdinary, which generated code calls for the guard of an alternative on an ASCII first
+// character compared without folding, and removes NextOrdinary, whose read generated code writes in
+// place with PeekOrdinary behind it. It also changes what MatchLiteral and its Ordinary, Traced and
+// Logical forms mean: they match a literal without U+FFFD and fail where the input does not hold
+// its text, and generated code matches a literal with U+FFFD, which also matches an invalid byte of
+// the input, with MatchLiteralReplacement and its forms, and says so in TerminalText.Replacement
+// for a literal of a terminal program; the library of an earlier version decided it from the
+// characters of the literal on every failure. The library declares only the current version.
+// Version 53 separates
 // the stored node, valueimpl.Node, which generated rule functions and the library build and hold by
 // pointer, from value.Node, the handle that programs read: the entry points of a generated parser
 // return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the
-// library implements no version before 53. The library declares only the current version.
+// library implements no version before 53.
 // Version 53 also gives values relative positions (record 082): a slot may hold a shift object, a
 // stored node of valueimpl.ShiftKind that stands for its target with every range increased by a
 // distance, and the entries of a chunked list carry the distance of each element, so the
@@ -91,7 +100,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol53 = 53
+const Protocol74 = 74
 
 // The node representation of protocol version 53, which value/impl must serve.
 const _ = valueimpl.Protocol53

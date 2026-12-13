@@ -11,9 +11,12 @@ import (
 // the record itself, in one way each.
 var memoSideMutants = []goMutant{
 	{"a stored entry without a record loses its edits", "lib.go", "setVgen", "if g != 0 || m.x != nil {", "if m.x != nil {"},
-	{"the errors of an entry without a rare part are lost", "lib.go", "setRecs", "if rs.err == nil && rs.list == nil && m.rareOrNil() == nil {", "if m.rareOrNil() == nil {"},
-	{"a set of several expectations is lost", "lib.go", "setExps", "r.expp, r.expN = unsafe.SliceData(x), r.expN&sideErrList|uint32(len(x))", "_ = r"},
-	{"a present set of a leader of 16 or more is lost", "lib.go", "setPresentSet", "m.rareOf(s).present = p", "_ = m.rareOf(s)"},
+	{"the errors of an entry without a rare part are lost", "lib.go", "setRecsRare", "if rs.err == nil && rs.list == nil && m.rareOrNil() == nil {", "if m.rareOrNil() == nil {"},
+	{"the errors of an entry stay when it stores none", "lib.go", "setRecs", "if rs != (recEntry{}) || m.x != nil {", "if rs != (recEntry{}) {"},
+	{"a set of several expectations is lost", "lib.go", "setExpsSome", "r.expp, r.expN = unsafe.SliceData(x), r.expN&sideErrList|uint32(len(x))", "_ = r"},
+	{"the expectations of an entry stay when it stores none", "lib.go", "setExps", "if len(x) != 0 || m.x != nil || m.form&memoExps != 0 {", "if len(x) != 0 {"},
+	{"a present set of a leader of 16 or more is lost", "lib.go", "setPresentSetRare", "m.rareOf(s).present = p", "_ = m.rareOf(s)"},
+	{"a present set of a leader of 16 or more stays under a smaller one", "lib.go", "setPresentSet", "if p <= 0xffff && m.form&memoWidePresent == 0 {", "if p <= 0xffff {"},
 	{"a cleared entry drops its records", "lib.go", "clear", "*m = memoSide{x: x}", "*m = memoSide{}"},
 	{"a cleared entry keeps the edits of its last result", "lib.go", "clear", "*x = memoExt{rare: r}", "_ = r"},
 }
