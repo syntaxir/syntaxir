@@ -228,6 +228,14 @@ func printEngineSpecs(u file, specs []goSpec) (string, error) {
 		if s.plain {
 			t.Recv = ""
 		}
+		// The function keeps its own name where its calls name another (operatorsLevel).
+		calls := t.FuncName
+		t.FuncName = func(name string) string {
+			if name == s.fn {
+				return s.name
+			}
+			return calls(name)
+		}
 		src, err := print.Func(m, f, t)
 		if err != nil {
 			return "", err
@@ -262,6 +270,9 @@ func engineTarget() *print.Target {
 			names[s.fn] = s.name
 		}
 	}
+	// A level of an Operators Rule runs past the threshold on the iterative VM's heap stack on the
+	// host-recursive backends (design record 094).
+	names["operatorsLevel"] = "operatorsRuleLevelAt"
 	goActionNames(names)
 	t.Handle = func(name string) string { return handles[name] }
 	t.FuncName = func(name string) string { return names[name] }

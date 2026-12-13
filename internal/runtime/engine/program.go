@@ -65,7 +65,9 @@ type closureFamily struct {
 	built atomic.Bool
 	mu    sync.Mutex
 	rules []*state.Rule
-	err   error
+	// levels are the bytes of a level of the call stack of the family's parses (Source.Levels).
+	levels state.LevelSizes
+	err    error
 }
 
 // New returns the program that runs the program compiled from a grammar that src is the compiler

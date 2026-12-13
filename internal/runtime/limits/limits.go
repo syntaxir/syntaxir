@@ -64,6 +64,14 @@ func ReachesInterval(used, requested, interval uint64) bool {
 	return used >= interval || requested >= interval-used
 }
 
+// SaturatingMul returns a*b, or the largest uint64 when the product overflows.
+func SaturatingMul(a, b uint64) uint64 {
+	if a != 0 && b > math.MaxUint64/a {
+		return math.MaxUint64
+	}
+	return a * b
+}
+
 // SaturatingAdd returns a+b, or the largest uint64 when the sum overflows.
 func SaturatingAdd(a, b uint64) uint64 {
 	if math.MaxUint64-a < b {

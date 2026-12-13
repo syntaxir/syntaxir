@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync"
 
+	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/pkg/runtime"
@@ -128,6 +129,18 @@ type Parser struct {
 	// call cycle has depth 0). The parse is aborted when it exceeds MaxDepth.
 	Depth    int
 	MaxDepth int
+	// DepthPeak is the deepest nesting of the parse so far. The memory limit counts the call stack of
+	// the parse by it: Levels for each level of DepthPeak, whatever runs a level, the host stack or
+	// the iterative VM's heap stack.
+	DepthPeak int
+	// Levels are the bytes of a level of the call stack of the program that runs the parse
+	// (ProgramLevelBytes), which the parse sets with the rule it starts.
+	Levels LevelSizes
+	// DeepAt is the nesting past which a host-recursive backend runs the body of a recursive rule
+	// (Rule.Deep) and a level of an Operators Rule (Rule.DeepLevel) on the iterative VM's heap stack
+	// instead of the host stack (design record 094). Every parse starts with DeepFrom; only tests
+	// move it (Tuning.DeepAt).
+	DeepAt int
 	// Created holds the struct nodes built by the action being evaluated (from EvalCtx.Cbase).
 	Created []*valueimpl.Node
 	// MemoAll requests memoizing transient rules (rule.transient) too (used by Document).
@@ -418,6 +431,13 @@ type Rule struct {
 	// Body matches the body of the rule at the current position and returns its node; min is the
 	// binding level of the call (see Call).
 	Body func(p *Parser, min int) (*valueimpl.Node, bool)
+	// Deep runs the body as Body does, on the iterative VM's heap stack: a call that the parse enters
+	// past DeepAt runs it instead of Body. It is nil on a backend that keeps no call on the host stack.
+	Deep func(p *Parser, min int) (*valueimpl.Node, bool)
+	// DeepLevel runs a level of the running activation of the rule's Operators Rule at binding level
+	// min, as operatorsRuleLevel does, on the iterative VM's heap stack: a level that the parse enters
+	// past DeepAt runs there. It is nil where Deep is, and for a rule without an Operators Rule.
+	DeepLevel func(p *Parser, min int) (*valueimpl.Node, bool)
 	// NodeKinds and OpKinds are the kinds of nodeType and opNodeType.
 	NodeKinds, OpKinds *nodes.NodeTypeKinds
 	OperatorsRule      *OperatorsRule
@@ -758,8 +778,28 @@ func (p *Parser) GrowEndVM(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 // invoke evaluates the rule body and builds the value with the action or the CST rules.
 func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 	st := p.InvokeBegin(r)
-	v, ok := r.Body(p, min)
+	v, ok := p.body(r, min)
 	return p.InvokeEnd(r, &st, v, ok)
+}
+
+// body runs the body of r: on the iterative VM's heap stack (Rule.Deep) when the call nests past the
+// threshold DeepAt and the backend keeps its calls on the host stack, and with Rule.Body otherwise.
+func (p *Parser) body(r *Rule, min int) (*valueimpl.Node, bool) {
+	if p.Depth > p.DeepAt && r.Deep != nil {
+		return r.Deep(p, min)
+	}
+	return r.Body(p, min)
+}
+
+// operatorsRuleLevelAt runs a level of the running activation of the Operators Rule of r at binding
+// level min: on the iterative VM's heap stack (Rule.DeepLevel) when the parse is past the threshold
+// DeepAt and the backend keeps its levels on the host stack, and with operatorsRuleLevel otherwise.
+// The printed protocol calls it wherever the compositions call a level (operatorsLevel).
+func (p *Parser) operatorsRuleLevelAt(r *Rule, min int) (*valueimpl.Node, bool) {
+	if p.Depth > p.DeepAt && r.DeepLevel != nil {
+		return r.DeepLevel(p, min)
+	}
+	return p.operatorsRuleLevel(r, min)
 }
 
 // InvokePlain is an unmemoized call of a rule without captures: invoke with the steps of
@@ -774,7 +814,7 @@ func (p *Parser) InvokePlain(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Enter()
 	}
 	p.Stats.Evaluated++
-	v, ok := r.Body(p, min)
+	v, ok := p.body(r, min)
 	if r.Rec {
 		p.Depth--
 	}
@@ -964,9 +1004,78 @@ func (p *Parser) Fail(format string, args ...any) {
 // limit.
 func (p *Parser) Enter() {
 	p.Depth++
+	if p.Depth > p.DepthPeak {
+		p.deeper()
+	}
+}
+
+// SkipNesting records the nesting that an evaluation skipped by a first-character guard would have
+// reached, depth levels below the current one, as its deepest: the guard skips only an evaluation
+// that stays within the nesting limit and fails, so the skip leaves the memory count as the evaluation
+// would have left it, and the count does not depend on the guards, the dispatch or the backend.
+func (p *Parser) SkipNesting(depth int) {
+	if n := p.Depth + depth; n > p.DepthPeak {
+		p.DepthPeak = n
+	}
+}
+
+// deeper is Enter past the deepest nesting of the parse so far, which is never past the limit.
+func (p *Parser) deeper() {
 	if p.Depth > p.MaxDepth {
 		p.tooDeep()
 	}
+	p.DepthPeak = p.Depth
+}
+
+// CallLevelBytes is what a call of a rule holds on the call stack that the memory limit counts
+// (ProgramLevelBytes): the call frame and the frame of the rule's body of the iterative VM, which holds
+// the calls of every engine backend past the threshold, and two slots of its stack for each.
+// OperatorsLevelBytes is what the entry of an Operators Rule holds: its call frame, the frames of its
+// activation's expression, of the beginning of the expression, of the longest match of its operators
+// or of its skip, and of the Flow body of a line, and two slots of the stack for each. A level within
+// the activation holds a subset of those frames. TraceCallBytes is what a call holds besides in a
+// traced parse: the frame that reports the call, and its two slots. The package vm checks the three
+// against the sizes of its frames.
+const (
+	CallLevelBytes      = 1112
+	OperatorsLevelBytes = 2112
+	TraceCallBytes      = 56
+)
+
+// LevelSizes are the bytes of a level of the call stack of a program (ProgramLevelBytes): Plain for
+// an untraced parse and Traced for a traced one, whose calls each hold a frame more.
+type LevelSizes struct{ Plain, Traced uint64 }
+
+// Of returns the bytes of a level of the parse p.
+func (l LevelSizes) Of(p *Parser) uint64 {
+	if p.Tr != nil {
+		return l.Traced
+	}
+	return l.Plain
+}
+
+// ProgramLevelBytes returns the bytes of a level of the call stack of a program of n rules for the
+// memory limit (limits.LevelBytes, design record 094): calls returns the rules that rule i may call,
+// rec reports that rule i is on a cycle of calls, and operators that its body is an Operators Rule.
+// A call of a rule on a cycle of calls and the entry of an Operators Rule start a level, which holds
+// that call and the calls it makes through the other rules until the next level. The error reports
+// a cycle of calls among rules not marked recursive, which a valid program does not have.
+func ProgramLevelBytes[E ~int | ~int32](n int, calls func(i int) []E, rec, operators func(i int) bool) (LevelSizes, error) {
+	starts := func(i int) bool { return rec(i) || operators(i) }
+	size := func(extra uint64) func(i int) uint64 {
+		return func(i int) uint64 {
+			if operators(i) {
+				return OperatorsLevelBytes + extra
+			}
+			return CallLevelBytes + extra
+		}
+	}
+	plain, ok := limits.LevelBytes(n, calls, starts, size(0))
+	traced, _ := limits.LevelBytes(n, calls, starts, size(TraceCallBytes))
+	if !ok {
+		return LevelSizes{}, fmt.Errorf("internal error: rules that are not recursive call each other in a cycle")
+	}
+	return LevelSizes{Plain: plain, Traced: traced}, nil
 }
 
 //go:noinline

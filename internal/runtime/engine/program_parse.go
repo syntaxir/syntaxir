@@ -151,6 +151,9 @@ func (prog *Program) buildFamilyRules(fam *closureFamily, f state.Family, c *sta
 	if err == nil {
 		fam.rules, err = prog.src.Family(m, f)
 	}
+	if err == nil {
+		fam.levels, err = prog.src.Levels(m)
+	}
 	returned = true
 	fam.err = err
 	fam.built.Store(true)
@@ -291,6 +294,15 @@ func (prog *Program) descs(b Backend, f state.Family) []string {
 	return prog.DescTable
 }
 
+// levels returns the bytes of a level of the call stack of the parses of backend b in the family f
+// (state.Parser.Levels; call it after rule has prepared it).
+func (prog *Program) levels(b Backend, f state.Family) state.LevelSizes {
+	if be := prog.backend(b); be == Bytecode || be == BytecodeIterative {
+		return prog.vmFor(be, f).Levels()
+	}
+	return prog.families[f].levels
+}
+
 // recoverParse turns an aborted parse (fatal) into an error. Runtime faults in bytecode
 // execution are reported as errors caused by an invalid module.
 func recoverParse(x any, b Backend, err *error) {
@@ -322,6 +334,7 @@ func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *valueimpl
 		return nil, err
 	}
 	p.Descs = prog.descs(b, state.FamilyOf(p))
+	p.Levels = prog.levels(b, state.FamilyOf(p))
 	stride := prog.NSeen
 	if be := prog.backend(b); be == Bytecode || be == BytecodeIterative {
 		stride = prog.vmFor(be, state.FamilyOf(p)).NumSeen()
@@ -455,6 +468,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 		p.NodeChunks = 0 // No callback: collect the ordinary repetition instead.
 	}
 	p.Descs = active.descs(o.Backend, optionsFamily(o))
+	p.Levels = active.levels(o.Backend, optionsFamily(o))
 	if o.Traced() {
 		p.SetTrace(o.Trace, o.Profiles)
 		p.SelectTrace(o.TraceSelection)

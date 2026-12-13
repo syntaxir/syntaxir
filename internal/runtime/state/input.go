@@ -83,6 +83,11 @@ func (o ParseOptions) Traced() bool {
 	return o.Trace != nil || len(o.Profiles) > 0
 }
 
+// DeepFrom is the nesting past which a host-recursive backend hands a call to the iterative VM
+// (Parser.DeepAt): the host stack of a parse holds at most about DeepFrom nested calls, as the Go
+// library of generated parsers keeps at most as many before its resumable forms (design record 094).
+const DeepFrom = 128
+
 // DefaultMaxDepth is the default limit on call nesting depth, on every backend
 // (limits.DefaultMaxDepth).
 const DefaultMaxDepth = limits.DefaultMaxDepth
@@ -303,7 +308,7 @@ func newTextInputIn(s string, unit input.PositionUnit, offsets bool, sc *scratch
 
 // NewParser returns a parser of the input s; offsets is as for NewTextInput.
 func NewParser(prog *SharedProgram, s string, unit input.PositionUnit, offsets bool) *Parser {
-	return &Parser{Prog: prog, Input: NewTextInput(s, unit, offsets), Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth}
+	return &Parser{Prog: prog, Input: NewTextInput(s, unit, offsets), Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth, DeepAt: DeepFrom}
 }
 
 // scratch holds the buffers of a whole-input parse that nothing refers to once it returns: the
@@ -340,7 +345,7 @@ func AcquirePooledParser(prog *SharedProgram) *Parser {
 	if sc == nil {
 		sc = &scratch{}
 	}
-	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], runCold: sc.cold, frameStack: sc.frames}
+	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, DeepAt: DeepFrom, KidStack: sc.kids[:0], runCold: sc.cold, frameStack: sc.frames}
 	p.Scratch = sc
 	return p
 }
@@ -452,7 +457,7 @@ func NewStreamParser(prog *SharedProgram, r io.Reader, unit input.PositionUnit) 
 }
 
 func NewControlledStreamParser(prog *SharedProgram, r io.Reader, unit input.PositionUnit, control *BudgetControl) *Parser {
-	p := &Parser{Prog: prog, Input: Input{Unit: unit, Control: control, BaseLine: 1, BaseCol: 1, Stream: true}, Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth}
+	p := &Parser{Prog: prog, Input: Input{Unit: unit, Control: control, BaseLine: 1, BaseCol: 1, Stream: true}, Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth, DeepAt: DeepFrom}
 	if BudgetControlsEnabled && control != nil {
 		r = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
 	}
