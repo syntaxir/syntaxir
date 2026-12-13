@@ -57,6 +57,9 @@ var goSpecs = []goSpec{
 	{fn: "keep", on: []string{exec.Units}, name: "Keep"},
 	{fn: "call", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "callBody"},
 	{fn: "callMemo", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemo"},
+	// The memo doors of the rule calls of the fast tier of a generated recognizer (design record 092).
+	{fn: "fastDoor", on: []string{exec.Units}, name: "FastDoor"},
+	{fn: "fastStore", on: []string{exec.Units}, name: "FastStore"},
 	{fn: "grow", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "grow"},
 	// The observed calls and plain invocations of both libraries, which their callers take in an
 	// observed parse.
@@ -805,6 +808,10 @@ p.lastKept = p.arena[off:len(p.arena):len(p.arena)]
 			return fmt.Sprintf("%s, %s%sp.docExamined, p.docLow\np.docExamined, p.docLow = %s, %s", dst[0], dst[1], op, a[0], a[0]), true
 		case "memo.store":
 			e := dst[0]
+			if e == "_" {
+				// An entry that nothing reads still takes the statements of the store.
+				e, op = "entry", " := "
+			}
 			// The entry keeps its records for the new result (memoSide.reset). The positions of the
 			// entry, and of the nodes of its value, are those of the current text (documentMove).
 			return fmt.Sprintf("%[1]s%[2]s%[3]s\n%[1]s.%[4]s, %[1]s.next = %[5]s, nil\n%[1]s.reset(memoSide{ok: %[6]s, end: int32(%[7]s), silent: %[8]s})\n%[1]s.setVgen(%[9]s, p.gen)\n%[1]s.setRecs(%[9]s, %[10]s)\n%[1]s = p.memoPut(%[11]s, %[12]s, %[1]s)",
