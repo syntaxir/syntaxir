@@ -60,12 +60,15 @@ func (p *Parser) RunHot(site int) bool {
 
 // RunWalked ends the walk of a run site that was not hot, which began at start and ended at the
 // current position. A walk that began below the furthest position that the walks of the site passed
-// walks input again, and the site turns hot when it walks the hot span of it below that position.
+// walks input again, and the site turns hot when it walks the hot span of it below that position. A
+// walk shorter than the hot span leaves the site as it is: the furthest position is that of the walks
+// of at least that length ("Run Sites" in spec/runtime/parsing.md).
 func (p *Parser) RunWalked(site, start int) { p.walked(site, start, p.runHotSpan()) }
 
 // walked is RunWalked for a site whose walks turn it hot at span characters below the furthest position.
+// Only a walk of at least span characters moves the furthest position or turns the site hot.
 func (p *Parser) walked(site, start, span int) {
-	if !p.skipOn() {
+	if !p.skipOn() || p.position(p.Pos)-p.position(start) < span {
 		return
 	}
 	i := p.runIndex(site)

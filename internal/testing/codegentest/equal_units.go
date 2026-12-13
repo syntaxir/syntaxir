@@ -20,6 +20,8 @@ import (
 //   - runs of trivia around the hot span of their scan site, before several failing alternatives,
 //     whose skips must walk the site as the scan does (its records and state), also beside
 //     lookaheads that walk the same site first, and through a chain of calls;
+//   - nested comments longer than the hot span of run sites, whose walks restart below the furthest
+//     position of the site, some shorter than the span and some longer;
 //   - a shared leading call of a memoized rule whose memoization is deferred (Mechanism B);
 //   - a nullable leader, and a leader that the declaration order moves to the intermediary rule
 //     (Mechanism C refuses both);
@@ -93,6 +95,9 @@ rule op = "→→" / "←" / "⇒" / "≤" / "≥" / "≠" / "∧" / "∨" / "¬
 			"\u3000\u3000é", "𝄞", "→𝄞", "«𝄞\xf0\x9d»", "x\xe6\x97", "\xc0\xaf",
 			"→→ ≤≥≠ ∀∃", "α′β 😀§", "⊂\xff", "≤\u3000⇒", "#αé5 #ωÿ0", "#αé", "#αa5", "#\xff", "§α §", "§\xff"},
 			multiByteRuns("é", "x", "→𝄞", "≤")...)},
+		{Name: "nested comments at a hot run site", Src: `rule main = b* $$
+rule b = "/*" (b / !"*/" .)* "*/"
+`, Inputs: nestedCommentInputs()},
 		{Name: "trivia beside lookaheads", Src: `rule main = (&(ws "x") ws "a" / &(ws "y") ws "b" / ws "c" / ws "d" / ws "f" / &(ws "e") ws "e")* ws $$
 rule ws = [ ]*
 `, Inputs: hotRuns("e", "f", "a", "b", "z")},
@@ -198,6 +203,29 @@ func hotRuns(items ...string) []string {
 			all.WriteString(run)
 		}
 		ins = append(ins, all.String(), " "+it+strings.Repeat(" ", 20)+it)
+	}
+	return ins
+}
+
+// nestedCommentInputs are inputs of nested comments longer than the hot span of run sites (64), on
+// which the walks of the run site inside a comment restart below the furthest position of the walks
+// before them, some shorter than the hot span and some longer: a walk shorter than the span must
+// leave the furthest position of the site as it is ("Run Sites" in spec/runtime/parsing.md). The
+// texts are seeded, and the same texts with a character of three bytes for "a" make walks that are
+// longer than the span in bytes but not in characters.
+func nestedCommentInputs() []string {
+	ins := []string{"/*/* a/**//* /**/  /*/*/**//*/*/*/* /* a/**/ a/**//*/**//*/*/**//**/"}
+	pieces := []string{"/*", "*/", "/*", "*/", " ", "a", "/", "*"}
+	rng := rand.New(rand.NewSource(64))
+	for range 24 {
+		var b strings.Builder
+		for b.Len() < 70+rng.Intn(60) {
+			b.WriteString(pieces[rng.Intn(len(pieces))])
+		}
+		ins = append(ins, b.String())
+	}
+	for _, in := range ins[:13] {
+		ins = append(ins, strings.ReplaceAll(in, "a", "日"))
 	}
 	return ins
 }
