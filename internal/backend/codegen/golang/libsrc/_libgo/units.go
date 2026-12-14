@@ -23,6 +23,17 @@ import (
 // the end of the parse. The charges of the budget control are not made: the control of such a parse
 // holds the memory limit only, which the checks observe.
 
+// Block units (design record 099): a parser generated with the optimization block-units
+// (grammar.BlockUnits) keeps the units of the input that terminals advance over in the position
+// instead of adding them at each terminal. The counter is then Units + Pos - Adj (unitsNow): Units is
+// its base, which every other event adds to as before; Adj is, in code points, the bytes less the
+// position units of the input that terminals have advanced over, which a terminal over a multi-byte
+// character adds to (termUnits). A move of the position that advances over no input (Jump) folds the
+// distance into the base, so that the counter does not change. Only checks read the counter, so a
+// check sees the same count as under per-event counting, and the decision of the compute limit is the
+// same. The checks fall where the generated code places them, so a parse stopped by the limit may
+// stop at another check, within the overshoot.
+
 // unitsState is the state of the counter of a parse with logical units.
 type unitsState struct {
 	on    bool
@@ -64,7 +75,11 @@ func (p *Parser) startUnits(o parseOptions) {
 		p.UnitsCheck = math.MaxUint64
 		return
 	}
-	p.Units = 0
+	p.blockUnits = p.g.BlockUnits
+	p.Units, p.Adj, p.litAt = 0, 0, 0
+	if p.blockUnits {
+		p.Units = uint64(p.Adj - p.Pos)
+	}
 	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.unitsAdaptive, lazy: o.lazyCount, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
 	p.units.mem = p.Control.memoryControl()
 	if p.units.ctx != nil {
@@ -105,21 +120,83 @@ func (p *Parser) observeUnits() {
 	if p.units.mem != nil {
 		p.units.mem.checkMemory()
 	}
-	p.units.obsAt = p.Units + budgetCheckInterval
+	p.units.obsAt = p.unitsNow() + budgetCheckInterval
 }
+
+// unitsNow is the counter of logical units: Units, or under block units the base Units with the
+// position and Adj (Block Units).
+func (p *Parser) unitsNow() uint64 {
+	if p.blockUnits {
+		return p.Units + uint64(p.Pos-p.Adj)
+	}
+	return p.Units
+}
+
+// unitsOver reports whether the counter is past UnitsCheck, the test of a check.
+func (p *Parser) unitsOver() bool {
+	return p.unitsNow() > p.UnitsCheck
+}
+
+// Jump moves the position to pos without advancing over input: a backtrack, the end of a memoized
+// answer or a reused result. Under block units it folds the distance into the base of the counter,
+// which therefore does not change.
+//
+// Jump is for generated parsers; not a stable API.
+func (p *Parser) Jump(pos int) {
+	if p.blockUnits {
+		p.Units += uint64(p.Pos - pos)
+	}
+	p.Pos = pos
+}
+
+// termUnits counts the input that a terminal advanced over, from start to the position: its position
+// units, which under block units the position already holds but for the bytes past the units in code
+// points, which go to Adj.
+func (p *Parser) termUnits(start int) {
+	u := p.unitsIn(start, p.Pos)
+	if p.blockUnits {
+		p.Adj += p.Pos - start - int(u)
+		return
+	}
+	p.Units += u
+}
+
+// termWidth is termUnits for one character of size bytes that the terminal advanced over.
+func (p *Parser) termWidth(size int) {
+	u := p.width(size)
+	if p.blockUnits {
+		p.Adj += size - int(u)
+		return
+	}
+	p.Units += u
+}
+
+// litBegin starts a literal of a stream under block units, whose demands compare the counter before
+// it (unitsDemand), and returns the literal that it was in, for litEnd.
+func (p *Parser) litBegin() int {
+	at := p.litAt
+	if p.blockUnits && p.Stream != nil {
+		p.litAt = p.Pos + 1
+	}
+	return at
+}
+
+// litEnd ends the literal that litBegin started.
+func (p *Parser) litEnd(at int) { p.litAt = at }
 
 // unitsExceeded stops the parse if the count exceeds the compute limit. A count past a limit of a
 // lower bound of the input's length first counts the input and sets the limit of its length.
 func (p *Parser) unitsExceeded() {
-	if p.units.limit != 0 && p.Units > p.units.limit {
+	n := p.unitsNow()
+	if p.units.limit != 0 && n > p.units.limit {
 		if p.units.lazy.pending() {
 			p.units.limit = defaultBudget(p.units.lazy.count(p.units.ctx))
 			p.units.lazy = lazyCount{}
-			if p.Units <= p.units.limit {
+			if n <= p.units.limit {
 				return
 			}
 		}
-		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit, Used: p.Units, Hotspot: p.Observation.hotspot()}})
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit, Used: n, Hotspot: p.Observation.hotspot()}})
 	}
 }
 
@@ -135,7 +212,7 @@ func (p *Parser) PollUnits() {
 		p.UnitsCheck = math.MaxUint64
 		return
 	}
-	if p.units.observes() && p.Units >= p.units.obsAt {
+	if p.units.observes() && p.unitsNow() >= p.units.obsAt {
 		p.observeUnits()
 	}
 	p.unitsExceeded()
@@ -162,7 +239,7 @@ func (p *Parser) poll() {
 // action raises, which leaves the parse without its end check.
 func (p *Parser) reportUnits() {
 	if p.units.out != nil {
-		*p.units.out = p.Units
+		*p.units.out = p.unitsNow()
 	}
 }
 
@@ -190,7 +267,17 @@ func (p *Parser) unitsDemand(n int) {
 	if !p.units.adaptive || n <= 0 {
 		return
 	}
-	if p.Units > p.UnitsCheck {
+	if p.litAt > 0 && p.litAt-1 < p.Pos {
+		// Under block units the position holds the part of the literal matched so far, which the
+		// literal counts only when it has matched.
+		pos := p.Pos
+		p.Pos = p.litAt - 1
+		over := p.unitsOver()
+		p.Pos = pos
+		if over {
+			p.PollUnits()
+		}
+	} else if p.unitsOver() {
 		p.PollUnits()
 	}
 	if b := defaultBudget(uint64(n)); b > p.units.limit {
@@ -213,7 +300,7 @@ func (p *Parser) unitsSized(n int) {
 		return
 	}
 	p.Units += uint64(n)
-	if p.Units > p.UnitsCheck {
+	if p.unitsOver() {
 		p.PollUnits()
 	}
 }
@@ -236,7 +323,7 @@ func (p *Parser) valueUnits(n int) bool {
 // SkipUnits is for generated parsers; not a stable API.
 func (p *Parser) SkipUnits(n uint64) {
 	p.Units += n
-	if p.Units > p.UnitsCheck {
+	if p.unitsOver() {
 		p.PollUnits()
 	}
 }
@@ -246,6 +333,11 @@ func (p *Parser) SkipUnits(n uint64) {
 //
 // SkipRunUnits is for generated parsers; not a stable API.
 func (p *Parser) SkipRunUnits(n uint64, from int) {
+	if p.blockUnits {
+		// The terminals of the run of the trivia advanced over it, which counted it.
+		p.SkipUnits(n)
+		return
+	}
 	p.SkipUnits(n + p.unitsIn(from, p.Pos))
 }
 
@@ -282,7 +374,7 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	}
 	r := rules[0]
 	p.Units++
-	if r.Rec && p.Units > p.UnitsCheck {
+	if r.Rec && p.unitsOver() {
 		p.PollUnits()
 	}
 	if !r.Memo {
@@ -335,7 +427,7 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	}
 	r := rules[0]
 	p.Units++
-	if r.Rec && p.Units > p.UnitsCheck {
+	if r.Rec && p.unitsOver() {
 		p.PollUnits()
 	}
 	if !r.Memo {
@@ -373,7 +465,7 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 // rule is on a cycle of the call graph (rec), as the call protocol does.
 func (p *Parser) callUnit(rec bool) {
 	p.Units++
-	if rec && p.Units > p.UnitsCheck {
+	if rec && p.unitsOver() {
 		p.PollUnits()
 	}
 }
@@ -397,14 +489,15 @@ func (p *Parser) KeyUnits(r *Rule) {
 //
 // MatchLiteralLogical is for generated parsers; not a stable API.
 func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
-	start := p.Pos
+	start, lit := p.Pos, p.litBegin()
 	if p.track {
 		v, ok = p.MatchLiteralTraced(rs, text, desc, build)
 	} else {
 		v, ok = p.MatchLiteralOrdinary(rs, text, desc, build)
 	}
+	p.litEnd(lit)
 	if ok {
-		p.Units += p.unitsIn(start, p.Pos)
+		p.termUnits(start)
 	}
 	return v, ok
 }
@@ -414,14 +507,15 @@ func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build b
 //
 // MatchLiteralFoldLogical is for generated parsers; not a stable API.
 func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
-	start := p.Pos
+	start, lit := p.Pos, p.litBegin()
 	if p.track {
 		v, ok = p.MatchLiteralFoldTraced(rs, desc, build)
 	} else {
 		v, ok = p.MatchLiteralFoldOrdinary(rs, desc, build)
 	}
+	p.litEnd(lit)
 	if ok {
-		p.Units += p.unitsIn(start, p.Pos)
+		p.termUnits(start)
 	}
 	return v, ok
 }
@@ -438,7 +532,7 @@ func (p *Parser) MatchAnyLogical(build bool) (v *valueimpl.Node, ok bool) {
 		v, ok = p.MatchAnyOrdinary(build)
 	}
 	if ok {
-		p.Units += p.unitsIn(start, p.Pos)
+		p.termUnits(start)
 	}
 	return v, ok
 }
@@ -448,7 +542,7 @@ func (p *Parser) MatchAnyLogical(build bool) (v *valueimpl.Node, ok bool) {
 // ClassFastLogical is for generated parsers; not a stable API.
 func (p *TParser) ClassFastLogical(c *Class) bool {
 	if p.ClassFast(c) {
-		p.Units++
+		p.termWidth(1)
 		return true
 	}
 	return false
@@ -460,7 +554,7 @@ func (p *TParser) ClassFastLogical(c *Class) bool {
 func (p *TParser) ClassSkipLogical(c *Class, id ExpID) bool {
 	start := p.Pos
 	if p.ClassSkip(c, id) {
-		p.Units += p.unitsIn(start, p.Pos)
+		p.termUnits(start)
 		return true
 	}
 	return false
@@ -473,7 +567,7 @@ func (p *TParser) ClassSkipLogical(c *Class, id ExpID) bool {
 func (p *TParser) ClassesSkipLogical(steps []ClassStep) bool {
 	start := p.Pos
 	ok := p.ClassesSkip(steps)
-	p.Units += p.unitsIn(start, p.Pos)
+	p.termUnits(start)
 	return ok
 }
 
@@ -492,7 +586,7 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 		c := t.Classes[code[pc+2]]
 		start := p.Pos
 		if p.ClassFast(c) || p.classSkip(c, ExpID(code[pc+3])) {
-			p.Units += p.unitsIn(start, p.Pos)
+			p.termUnits(start)
 			return true
 		}
 		return false
@@ -501,7 +595,7 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 		start := p.Pos
 		_, ok := p.Parser.MatchLiteralOrdinary(lit.Runes, lit.Text, ExpID(code[pc+3]), false)
 		if ok {
-			p.Units += p.unitsIn(start, p.Pos)
+			p.termUnits(start)
 		}
 		return ok
 	case TerminalSeq:
@@ -511,7 +605,7 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 	case TerminalOptional:
 		start := p.Pos
 		if !p.skipTerminalL(t, pc+2) {
-			p.Pos = start
+			p.Jump(start)
 		}
 		return true
 	case TerminalNot:
@@ -519,7 +613,7 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 		p.Silent++
 		ok := p.skipTerminalL(t, pc+2)
 		p.Silent--
-		p.Pos = start
+		p.Jump(start)
 		return !ok
 	}
 	panic("sxir: unknown terminal operation")
@@ -549,7 +643,7 @@ func (p *TParser) skipTerminalChoiceL(t *TerminalProgram, pc int) bool {
 				if p.skipTerminalAltL(t, pc+int(at), size) {
 					return true
 				}
-				p.Pos = start
+				p.Jump(start)
 			}
 			k = pc + int(table.end)
 		}
@@ -570,7 +664,7 @@ func (p *TParser) skipTerminalChoiceL(t *TerminalProgram, pc int) bool {
 		} else if p.skipTerminalL(t, k) {
 			return true
 		}
-		p.Pos = start
+		p.Jump(start)
 	}
 	return false
 }
@@ -579,7 +673,7 @@ func (p *TParser) skipTerminalAltL(t *TerminalProgram, pc, size int) bool {
 	code := t.Code
 	if code[pc] == TerminalGuardClass {
 		p.Pos += size
-		p.Units += p.width(size)
+		p.termWidth(size)
 		return p.skipTerminalSeqL(t, pc+4, pc+int(code[pc+1]))
 	}
 	return p.skipTerminalL(t, pc+4)
