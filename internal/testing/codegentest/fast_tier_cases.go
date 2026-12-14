@@ -3,8 +3,8 @@ package codegentest
 import "strings"
 
 // FastTierCase is a grammar of the tests of the fast tier's predicates, captures and streams (design
-// record 098, stage F1), with the inputs to compare the fast tier with the exact tier and the engine
-// on. Exact lists the constructs that keep the Recognize of its start rule exact-only, by their names
+// record 098, stage F1), with the inputs to compare the fast tier with the exact tier on, and the
+// exact tier with the engine. Exact lists the constructs that keep the Recognize of its start rule exact-only, by their names
 // in the analysis of the subset (internal/middleend/fastsubset, Construct), each once; none for an
 // entry point that gets the fast tier.
 type FastTierCase struct {
@@ -33,9 +33,20 @@ const (
 //   - len of a captured sequence, of a call of a rule whose body is a sequence, and of an #atomic
 //     sequence, which give 2, 2 and 5 on "abcde" split as "ab" "cde": only the last is in place;
 //   - len of a list node that a rule returns, whose iterations its caller does not count;
+//   - len, text and nil tests of a rule whose value is converted to a named node type;
 //   - len of a list node of a run site's walk that takes a record, which counts the elements of
 //     the record;
-//   - nil tests in the frames of the iterations of a repetition, each of which starts unset;
+//   - nil tests in the frames of the iterations of a repetition, each of which starts unset, and
+//     in the frame of a projected repetition, which is cleared for each iteration;
+//   - nil tests of captures that matched empty, a list node and an #atomic string node, which are
+//     not nil;
+//   - a capture set inside a lookahead and read after it;
+//   - restores of the captures of an outer frame after nested repetition frames, at a failure that
+//     a choice absorbs, and at a mark nested in another;
+//   - texts of captures over invalid UTF-8, which hold U+FFFD for each invalid byte, compared with
+//     each other and with literals;
+//   - len of a list node of a hot one-character scan site, which several alternatives walk from
+//     one start, with walks of 15, 16 and 17 characters and walks that take a record;
 //   - captures whose value building runs an action, at depth or inline, which the fast tier cannot
 //     hold as offsets, and an action outside every capture that a predicate reads, which it skips;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
@@ -62,6 +73,36 @@ rule word = [a-zé]+
 rule main = ps:(a:word ("=" b:word)? {$b == nil || text($b) != text($a)} ";")* $$
 rule word = [a-zé]+
 `, Inputs: []string{"x=z;z;", "x=y;", "x=x;", "x;y;", "x=y;z=z;", "é=e;é;", "", "x="}}},
+		{Case: Case{Name: "nil test in the frame of a projected repetition", Src: `@start
+rule main = ps:(a:word ("=" b:word)? {$b == nil || text($b) != text($a)} ";")* $$ => map($ps, (p) => p.$a)
+rule word = [a-zé]+
+`, Inputs: []string{"x=y;y;", "x=y;", "x=x;", "x;y;", "a=b;b;", "a=b;c=c;", "é=e;é;", ""}}},
+		{Case: Case{Name: "nil test of an empty match", Src: `@start
+rule main = xs:"a"* {$xs != nil} y:(("b"*) #atomic) {$y != nil} $$
+`, Inputs: []string{"", "a", "b", "ab", "aabb", "ba"}}},
+		{Case: Case{Name: "capture in a lookahead", Src: `@start
+rule main = &(x:word) word ("=" y:word {text($y) == text($x)})? ";" $$
+rule word = [a-zé]+
+`, Inputs: []string{"ab;", "ab=ab;", "ab=a;", "é=é;", "é=e;", ";", ""}}},
+		{Case: Case{Name: "restore after nested repetition frames", Src: `@start
+rule main = (a:word ":" (b:word "=" (e:word {text($e) != "q"} "+")* d:word {text($b) != text($d)} ",")* "!" / c:word ":" (word "=" (word "+")* word ",")* ";") {$a == nil || text($a) != "z"} $$
+rule word = [a-z]+
+`, Inputs: []string{"z:y=x,!", "z:y=x,;", "a:y=x,!", "z:y=q+x,;", "z:y=y,;", "z:y=p+x,y=x,!", "z:y=p+x,y=x,;", "z:;", "z:!", ""}}},
+		{Case: Case{Name: "restore at a nested mark", Src: `@start
+rule main = (a:word "=" ("+" b:word)? {text($a) == "k" || $b != nil} ";" / word "!")* $$
+rule word = [a-z]+
+`, Inputs: []string{"k=;", "k=+b;", "x=;", "x=+b;", "k=;x!k=+y;", ""}}},
+		{Case: Case{Name: "invalid UTF-8 in a compared capture", Src: `@start
+rule main = "<" n:name ">" "</" e:name {text($e) == text($n)} ">" ("!" k:name {text($k) == "\uFFFD" || text($k) == "a"})? $$
+rule name = [^<>/!]+
+`, Inputs: []string{"<\xff></\uFFFD>", "<\uFFFD></\xff>", "<\xff></\xff>", "<a\xffb></a\uFFFDb>", "<\xff></x>", "<\xc3></\xc3>", "<\xc3></\uFFFD>",
+			"<é></\xc3\xa9>", "<\xc3\xa9></\xc3>", "<a></a>!\xff", "<a></a>!\uFFFD", "<a></a>!a", "<a></a>!\xffa", "<a></b>"}}},
+		{Case: Case{Name: "len of a list node of a hot scan site", Src: `@start
+rule main = (l "y" / l "z" / l "w" / l "v" / "u")* $$
+rule l = xs:[x]* {len($xs) >= 20}
+`, Inputs: []string{"", "u", strings.Repeat("x", 15) + "v", strings.Repeat("x", 16) + "v", strings.Repeat("x", 17) + "w", strings.Repeat("x", 16) + "y",
+			strings.Repeat("x", 19) + "v", strings.Repeat("x", 20) + "v", strings.Repeat("x", 21) + "w", strings.Repeat("x", 100) + "v", strings.Repeat("x", 100) + "y",
+			strings.Repeat("x", 40) + "vu" + strings.Repeat("x", 40) + "w", strings.Repeat("x", 16) + "vu" + strings.Repeat("x", 30) + "v"}}},
 		{Case: Case{Name: "len of a list node of a hot run site", Src: `@start
 rule main = (l "y" / "x" l "z" / "xx" l "w" / "xxx" l "v" / "u")* $$
 rule l = xs:x* {len($xs) >= 20}
@@ -72,6 +113,11 @@ rule x = "x"
 rule main = w:word {len($w) == 3} ("," v:word {len($v) >= 2})* $$
 rule word = ([a-zé]+) #atomic
 `, Inputs: []string{"abc", "éab", "ééé", "ab", "éa", "abcd", "abc,abc", "abc,éé", "éab,ab", "abc,é", "abc,éa", "ééé,a", ""}}},
+		{Case: Case{Name: "rule of a named node type", Src: `type N = node[string]
+@start
+rule main = w:word {len($w) == 2} "," (v:word / "-") {$v == nil || text($v) != text($w)} $$
+rule word N = ([a-zé]+) #atomic
+`, Inputs: []string{"ab,-", "éa,-", "abc,-", "ab,cd", "ab,ab", "éa,éa", "éa,é", "ab", ""}}},
 		{Case: Case{Name: "len of a list node of a rule", Src: `@start
 rule main = w:word {len($w) == 3} $$
 rule word = [a-zé]+
