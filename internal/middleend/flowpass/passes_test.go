@@ -1,11 +1,13 @@
 package flowpass
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/flow"
@@ -403,5 +405,48 @@ func TestGuardsFlagNamesTheCorePass(t *testing.T) {
 	}
 	if _, ok := pass.Lookup(guardsFlag); !ok {
 		t.Errorf("no flag %q is registered", guardsFlag)
+	}
+}
+
+// TestLiteralMissesNeedsTheMiss checks that literal-misses rewrites only a literal whose match leaves
+// exactly where matchLit misses (if _, ok = matchLit(lit); !ok { exit }), and leaves any other form,
+// which recording the expectation and leaving would not reproduce, as it is.
+func TestLiteralMissesNeedsTheMiss(t *testing.T) {
+	lit := prim.Lit{Text: "ab", Exp: 1}
+	form := func(init *code.Set, cond code.Expr, then []code.Stmt, els *code.Block) *code.Func {
+		match := &code.If{Init: init, Cond: cond, Then: &code.Block{Stmts: then}, Else: els}
+		return &code.Func{Name: "f", Body: &code.Block{Stmts: []code.Stmt{&code.If{
+			Cond: &code.Call{Callee: flow.OpHasLit, Imm: lit},
+			Then: &code.Block{Stmts: []code.Stmt{&code.Do{Call: &code.Call{Callee: flow.OpAdvanceLit, Imm: lit}}}},
+			Else: &code.Block{Stmts: []code.Stmt{match}}}}}}
+	}
+	set := func(ok string) *code.Set {
+		return &code.Set{Dst: []code.Place{{}, {Name: ok}}, Values: []code.Expr{&code.Call{Callee: flow.OpMatchLit, Imm: lit}}}
+	}
+	exit := []code.Stmt{&code.Exit{Label: "fail"}}
+	for _, tc := range []struct {
+		name string
+		fn   *code.Func
+		want bool
+	}{
+		{"leaves on the miss", form(set("ok"), code.Not(code.L("ok")), exit, nil), true},
+		{"leaves on the match", form(set("ok"), code.L("ok"), exit, nil), false},
+		{"tests another local", form(set("ok"), code.Not(code.L("other")), exit, nil), false},
+		{"keeps the text of the match", form(&code.Set{Dst: []code.Place{{Name: "n"}, {Name: "ok"}}, Values: []code.Expr{&code.Call{Callee: flow.OpMatchLit, Imm: lit}}}, code.Not(code.L("ok")), exit, nil), false},
+		{"does more than leave", form(set("ok"), code.Not(code.L("ok")), append([]code.Stmt{&code.Comment{Text: "x"}}, exit...), nil), false},
+		{"has an else", form(set("ok"), code.Not(code.L("ok")), exit, &code.Block{}), false},
+	} {
+		literalMisses(tc.fn, func(any) bool { return true }, cancel.New(context.Background()))
+		got := false
+		code.Walk(tc.fn.Body, func(st code.Stmt) {
+			if s, ok := st.(*code.If); ok {
+				if c, ok := s.Cond.(*code.Call); ok && c.Callee == flow.OpUntrackedInPlace {
+					got = true
+				}
+			}
+		}, nil)
+		if got != tc.want {
+			t.Errorf("%s: rewritten %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

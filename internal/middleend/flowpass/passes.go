@@ -346,7 +346,7 @@ func literalMisses(fn *code.Func, allow func(site any) bool, control *cancel.Con
 			return
 		}
 		lit, k := inlineLiteral(match, math.MaxInt)
-		if k == 0 || strings.ContainsRune(lit.Text, utf8.RuneError) || match.Then == nil || len(match.Then.Stmts) != 1 || !allow(s) {
+		if k == 0 || strings.ContainsRune(lit.Text, utf8.RuneError) || !leavesOnMiss(match) || !allow(s) {
 			return
 		}
 		var leave code.Stmt
@@ -363,6 +363,24 @@ func literalMisses(fn *code.Func, allow func(site any) bool, control *cancel.Con
 			Then: &code.Block{Stmts: []code.Stmt{expect, leave}},
 			Else: &code.Block{Stmts: []code.Stmt{match}}}}}
 	}, nil)
+}
+
+// leavesOnMiss reports whether the If match of a literal leaves exactly where matchLit misses, as the
+// lowering writes it: its condition is the negation of the result ok of matchLit that its Init sets,
+// and its branch is a single exit or break. Any other form keeps matchLit (the literal is left as it
+// is), since recording the expectation and leaving would then not be what the miss does.
+func leavesOnMiss(match *code.If) bool {
+	if match.Init == nil || len(match.Init.Dst) != 2 || match.Init.Dst[0].Name != "" || match.Init.Dst[1].Name == "" || match.Init.Dst[1].Reg {
+		return false
+	}
+	not, ok := match.Cond.(*code.Unary)
+	if !ok || not.Op != "!" {
+		return false
+	}
+	if l, ok := not.X.(*code.Local); !ok || l.Name != match.Init.Dst[1].Name {
+		return false
+	}
+	return match.Then != nil && len(match.Then.Stmts) == 1 && match.Else == nil
 }
 
 // inlineLiteral returns the literal that the If st matches, as the lowering writes a literal

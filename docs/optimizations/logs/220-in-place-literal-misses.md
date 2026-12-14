@@ -64,9 +64,11 @@ generated parsers are compared with the engine with the setting on and off: valu
 and exact compute units in Node and typed parsers, Documents and reader parses, on literals with and
 without U+FFFD and inputs with invalid bytes
 (`internal/backend/codegen/golang/print/literal_misses_test.go`). A library that lets a Document parse
-take the branch fails that comparison, and so does a pass that gives a literal with U+FFFD the branch,
-which the pass test `TestLiteralMissesReplacement` also excludes. Each literal compared in place grows by
-a field test, the expectation and a jump.
+take the branch fails that comparison. The pass test `TestLiteralMissesReplacement` requires that a
+literal with U+FFFD keeps the match, and `TestLiteralMissesNeedsTheMiss` that the pass rewrites only a
+match that leaves exactly where it misses. A pass that gave a literal with U+FFFD the branch failed the
+comparison with the engine in a one-off run on a copy; that mutant is not part of the suite. Each
+literal compared in place grows by a field test, the expectation and a jump.
 
 ## Decision and Limits
 
