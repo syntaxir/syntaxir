@@ -97,8 +97,15 @@ rule w = [a-z]+ #atomic`, []string{"{(len($0:a) == 1)} a:string"}, ""},
 		{"literal", `rule main = a:"é" {len($a) == 1} $$`, []string{"{(len($0:a) == 1)} a:string"}, ""},
 		{"list node", `rule main = a:"x"* {len($a) == 1} $$`, []string{"{(len($0:a) == 1)} a:list"}, ""},
 		{"list node of a rule", `rule main = a:w {len($a) == 1} $$
-rule w = [a-z]+`, []string{"{(len($0:a) == 1)} a:list"}, ""},
-		{"nil test", `rule main = a:"x"? {$a != nil} $$`, []string{"{($0:a != <nil>)} a:none"}, ""},
+rule w = [a-z]+`, nil, "no repetition of the capture itself"},
+		{"text of a list node of a rule", `rule main = a:w {text($a) == "x"} $$
+rule w = [a-z]+`, []string{"{(text($0:a) == \"x\")} a:none"}, ""},
+		{"nil test", `rule main = (a:"x" / "y") {$a != nil} $$`, []string{"{($0:a != <nil>)} a:none"}, ""},
+		{"nil test of an option", `rule main = a:"x"? {$a != nil} $$`, nil, "the nil test of $a"},
+		{"text of an option", `rule main = a:"x"? {text($a) == "x"} $$`, nil, "text of $a"},
+		{"text of a tuple", `rule main = a:("x" "y") {text($a) == "xy"} $$`, nil, "text of $a"},
+		{"text of an element", `rule main = a:e {text($a) == "x"} $$
+rule e = "x" -" "`, nil, "text of $a"},
 		{"captures in two alternatives", `rule main = (a:"x" / a:"yz") {len($a) == 1} $$`, []string{"{(len($0:a) == 1)} a:string a:string"}, ""},
 		{"iteration scope", `rule main = (a:"x"+ {len($a) > 1})* $$`, []string{"{(len($0:a) > 1)} a:list"}, ""},
 		{"captures of different kinds", `rule main = (a:"x" / a:"y"*) {len($a) == 1} $$`, nil, "differ in kind"},
