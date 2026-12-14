@@ -62,12 +62,64 @@ func TestFastTierParity(t *testing.T) {
 		t.Skip("builds and runs generated parsers")
 	}
 	cases := []fastTierCase{{name: "sites", src: fastTierGrammar, inputs: fastTierInputs(), fast: true}}
-	for _, name := range []string{"json", "csv"} {
+	for _, name := range []string{"json", "csv", "xml"} {
 		cases = append(cases, corpusFastTierCase(t, name, true))
+	}
+	xml := &cases[len(cases)-1]
+	xml.inputs = append(xml.inputs, xmlPredicateInputs()...)
+	if failed := runFastTierFixture(t, cases); len(failed) > 0 {
+		t.Fatalf("fast tier fixture: %v failed", failed)
+	}
+}
+
+// TestFastTierPredicates checks the fast tier of the captures and predicates (design record 098,
+// stage F1) against the exact tier on the grammars of codegentest.FastTierCases: a grammar whose
+// constructs are all in the subset has a fast tier, and one with a construct outside keeps
+// Recognize exact-only and names a construct outside in its code.
+func TestFastTierPredicates(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds and runs generated parsers")
+	}
+	var cases []fastTierCase
+	for _, c := range codegentest.FastTierCases() {
+		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs, fast: len(c.Exact) == 0, off: c.Exact})
 	}
 	if failed := runFastTierFixture(t, cases); len(failed) > 0 {
 		t.Fatalf("fast tier fixture: %v failed", failed)
 	}
+}
+
+// xmlPredicateInputs are the mutants of XML documents that reach its predicates (design record 098):
+// end tags with one byte changed, with a letter's case flipped, cut short and extended, with
+// non-ASCII names; processing-instruction targets in the eight case variants of xml, and xmlx, xm
+// and x; and mixed content as (#PCDATA) and (#PCDATA)*, with and without names.
+func xmlPredicateInputs() []string {
+	in := []string{"<a><b></b></a>", "<book><title>t</title></book>"}
+	for _, end := range []string{"book", "boOk", "Book", "bool", "boo", "books", "bóok", "b"} {
+		in = append(in, "<book><title>t</title></"+end+">", "<book><title>t</title></book><x></"+end+">")
+	}
+	for _, name := range []string{"é", "éa", "aé", strings.Repeat("é", 3000)} {
+		in = append(in, "<"+name+"></"+name+">", "<"+name+"></"+name[:len(name)-1]+">", "<"+name+"></"+name+"e>")
+	}
+	var targets []string
+	for i := range 8 {
+		t := []byte("xml")
+		for j := range 3 {
+			if i&(1<<j) != 0 {
+				t[j] -= 'a' - 'A'
+			}
+		}
+		targets = append(targets, string(t))
+	}
+	for _, t := range append(targets, "xmlx", "xm", "x") {
+		in = append(in, "<?"+t+" d?><a/>", "<a><?"+t+" d?></a>")
+	}
+	for _, m := range []string{"(#PCDATA)", "(#PCDATA)*", "(#PCDATA|b)*", "(#PCDATA|b)", "( #PCDATA | b | c )*", "(#PCDATA | b)"} {
+		in = append(in, "<!DOCTYPE a [<!ELEMENT a "+m+">]><a/>")
+	}
+	return in
 }
 
 // fastTierCase is a grammar of a fast-tier fixture with its inputs. With fast set, the recognizer must
@@ -81,6 +133,9 @@ type fastTierCase struct {
 	// mutant, if set, is the lowering of the fast tier (print.FastLowerings) that the fast
 	// recognizer is printed without.
 	mutant string
+	// off, if set, are the constructs outside the subset of a recognizer without a fast tier, one
+	// of which its code names.
+	off []string
 }
 
 // corpusFastTierCase returns the case of the corpus grammar name of testdata/grammars, with its
@@ -160,6 +215,8 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 				t.Fatalf("%s: the parser with go-fast-tier has no fast tier", c.name)
 			case !strings.Contains(string(code), "Recognize has no fast tier: "):
 				t.Fatalf("%s: the parser with go-fast-tier has no fast tier and does not say why", c.name)
+			case len(c.off) > 0 && !slices.ContainsFunc(c.off, func(o string) bool { return strings.Contains(string(code), "Recognize has no fast tier: "+o) }):
+				t.Fatalf("%s: the parser with go-fast-tier has no fast tier and names none of %q", c.name, c.off)
 			}
 			write(pkg+"/parser.go", string(code))
 		}
@@ -196,9 +253,21 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 	return failed
 }
 
-// TestFastTierMutants checks that TestFastTierParity detects each lowering of the fast tier's
-// printer left out (print.FastLowerings): the recognizer of the grammar of sites printed without
-// it fails the checks of fixtureFastTier.
+// fastTierMutantCases are the cases of codegentest.FastTierCases that show the lowerings of the
+// captures and predicates left out; the others are shown by the grammar of sites.
+var fastTierMutantCases = map[string]string{
+	"restore":    "absorbed false comparison",
+	"setFlag":    "absorbed false comparison",
+	"frameReset": "nil test in the frames of a repetition",
+	"walkCount":  "len of a list node of a hot run site",
+	"shorter":    "literal set",
+	"positions":  "len of a string node under CodePoints",
+}
+
+// TestFastTierMutants checks that TestFastTierParity and TestFastTierPredicates detect each
+// lowering of the fast tier's printer left out (print.FastLowerings): the recognizer of the grammar
+// of sites, or of the case of fastTierMutantCases, printed without it fails the checks of
+// fixtureFastTier.
 func TestFastTierMutants(t *testing.T) {
 	// The lowerings are switched for the whole package while a mutant is printed, so this test does
 	// not run in parallel with the others, which run after it.
@@ -206,9 +275,21 @@ func TestFastTierMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs generated parsers")
 	}
+	byName := map[string]codegentest.FastTierCase{}
+	for _, c := range codegentest.FastTierCases() {
+		byName[c.Name] = c
+	}
 	var cases []fastTierCase
 	for _, name := range print.FastLowerings() {
-		cases = append(cases, fastTierCase{name: name, src: fastTierGrammar, inputs: fastTierInputs(), fast: true, mutant: name})
+		c := fastTierCase{name: name, src: fastTierGrammar, inputs: fastTierInputs(), fast: true, mutant: name}
+		if n, ok := fastTierMutantCases[name]; ok {
+			f, ok := byName[n]
+			if !ok || len(f.Exact) > 0 {
+				t.Fatalf("the case %q of the mutant %s is not a case of the fast tier", n, name)
+			}
+			c.src, c.inputs = f.Src, f.Inputs
+		}
+		cases = append(cases, c)
 	}
 	failed := runFastTierFixture(t, cases)
 	for _, c := range cases {
