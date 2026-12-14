@@ -1,0 +1,57 @@
+package libgo_test
+
+import (
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
+)
+
+// posMutants change the position index of the Go library (pos_index.go), the chunk index of a
+// Document's text (document_text.go) and the decoded offset of a text (budget.go) in one way each.
+var posMutants = []struct {
+	name, file, head, fn, old, new string
+}{
+	{"a valid-block mask for a block with an ill-formed character", "pos_index.go", "func (x *posIndex) ", "validBlock", "if e > len(s) || !utf8.ValidString(s[i:e]) {", "if e > len(s) {"},
+	{"the carry is dropped across a block's end", "pos_index.go", "func (x *posIndex) ", "validBlock", "x.next = e", "x.next = end"},
+	{"an ill-formed lead announces a carry", "pos_index.go", "func ", "seqLen", "case c < 0xC2:", "case c < 0xC0:"},
+	{"a conversion keeps the invalid flag in the count", "pos_index.go", "func (x *posIndex) ", "at", "int(x.counts[b]&posCountMask)", "int(x.counts[b])"},
+	{"a conversion builds a block past the one it needs", "pos_index.go", "func (x *posIndex) ", "position", "x.count(b)", "x.count(b + 1)"},
+	{"an observer's conversion raises the counted bound", "pos_index.go", "func (x *posIndex) ", "observedPosition", "x.build(b)", "x.count(b)"},
+	{"a conversion of the parse does not raise the counted bound", "pos_index.go", "func (x *posIndex) ", "position", "x.count(b)", "x.build(b)"},
+	{"a validity test builds without counting", "pos_index.go", "func (x *posIndex) ", "valid", "x.ensure(end - 1)", "x.build((end - 1) >> posBlockBits)"},
+	{"the inverse builds without counting", "pos_index.go", "func (x *posIndex) ", "offset", "x.ensure(b << posBlockBits)", "_ = b"},
+	{"the ASCII prefix extends over blocks that only an observer built", "pos_index.go", "func (x *posIndex) ", "count", "x.ascii>>posBlockBits < x.counted", "x.ascii>>posBlockBits < len(x.counts)"},
+	{"the ASCII prefix takes an invalid block", "pos_index.go", "func (x *posIndex) ", "count", "x.counts[k]&posInvalid != 0 || ", ""},
+	{"the ASCII prefix takes a block whose last byte leads a carried character", "pos_index.go", "func (x *posIndex) ", "count", " || x.src[end-1] >= utf8.RuneSelf", ""},
+	{"a trace converts as the parse does", "lib.go", "func (p *Parser) ", "observedPosition", "return p.idx.observedPosition(off)", "return p.idx.position(off)"},
+	{"a node in a counted block takes the index's slow path", "lib.go", "func (p *Parser) ", "atSlow", "return int32(p.idx.at(off))", "return int32(p.idx.at(off + 1))"},
+	{"the lead bytes of a word are gathered in reverse", "pos_index.go", "func ", "leadMask", "0x0102040810204080", "0x8040201008040201"},
+	{"a decoded offset counts from the block's start", "budget.go", "func (p *Parser) ", "decodedOffset", "p.idx.firstStart(off)", "off >> posBlockBits << posBlockBits"},
+	{"a chunk's block counts from the text's start", "document_text.go", "func (c *docChunk) ", "indexChunk", "chars := 0", "chars := c.start"},
+	{"a chunk position ignores its mask", "document_text.go", "func (c *docChunk) ", "position", "&(1<<uint(rel&(posBlock-1))-1)", "&(1<<uint(rel&(posBlock-1)))"},
+	{"an edit keeps the block count of the chunks it rewrites", "document_text.go", "func (d *documentState) ", "editText", "d.blocks -= chunkBlocks(cs[lo:hi])", ""},
+}
+
+// TestPosIndexMutants is the proof that the index tests (pos_index_test.go), the Document text tests
+// and the decoded text tests hold the position index: with the source of each mutant, one fails.
+func TestPosIndexMutants(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	if testing.Short() {
+		t.Skip("runs the tests on mutated sources")
+	}
+	for _, m := range posMutants {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+			overlay := mutatedLib(t, m.file, m.head, m.fn, m.old, m.new)
+			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
+			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestPosIndex|TestLeadMask|TestPosIndexCounted|TestDecodedTextAfterCarry|TestObservedPositionCountsNothing|TestTextInPlace|TestPositionIndexOnDemand|TestDocumentEditSplicesText|TestDocumentEditTextEdges)$").CombinedOutput()
+			if err == nil {
+				t.Fatalf("the index tests pass with the mutant %q:\n%s", m.name, out)
+			}
+			if !strings.Contains(string(out), "--- FAIL: Test") {
+				t.Fatalf("the mutant %q fails no test:\n%s", m.name, out)
+			}
+		})
+	}
+}
