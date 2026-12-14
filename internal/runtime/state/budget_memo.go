@@ -119,15 +119,15 @@ func (p *Parser) memoKeyEqual(l, r []any) bool {
 	return true
 }
 
-// bindControlled is Bind under budget controls, which counts the memory of the levels+1 nodes that a
-// rebind copies on the path to the slot. A binding is no event: it counts no compute unit.
+// bindControlled is Bind under budget controls. The levels+1 nodes that a rebind copies on the path to
+// the slot come from the chunks of the parser, which MemUsed counts as they are taken (envChunks). A
+// binding is no event: it counts no compute unit.
 func (p *Parser) bindControlled(slot int, val any) {
 	if p.rawValueEqual(p.Env.Get(slot, p.envLevels), val) {
 		return
 	}
 	// Saved environments are immutable; only publish a completed path.
-	p.Env = p.Env.Set(slot, p.envLevels, p.binding(val))
-	p.chargeValueBytes(int(uint64(p.envLevels+1) * envNodeBytes))
+	p.Env = p.Env.Set(p, slot, p.envLevels, p.binding(val))
 }
 
 // walksMemo reports whether the memo lookups and stores take the walk that drops the entries that lag

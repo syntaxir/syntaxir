@@ -79,13 +79,15 @@ type Parser struct {
 	Diagnostic     func(*value.SyntaxError) error
 	DiagnosticTail StreamDiagnosticTail
 
-	Env       *Env   // predicate variables
-	envLevels int    // the depth of Env (Prog.envLevels)
-	initEnv   *Env   // the initial environment of the variables (Parser.SeedVars), or nil
-	Frame     *Frame // current capture frame
-	Trail     []Undo // capture writes to undo on backtracking
-	Cut       bool   // whether a cut has been passed in the current alternative
-	Memo      *MemoTable
+	Env       *Env // predicate variables
+	envLevels int  // the depth of Env (Prog.envLevels)
+	initEnv   *Env // the initial environment of the variables (Parser.SeedVars), or nil
+	// envs are the chunks of the environment nodes that the rebinds of the parse copy (envChunks).
+	envs  envChunks
+	Frame *Frame // current capture frame
+	Trail []Undo // capture writes to undo on backtracking
+	Cut   bool   // whether a cut has been passed in the current alternative
+	Memo  *MemoTable
 
 	// While silent is positive (inside a lookahead), expectations are not recorded.
 	Silent   int
@@ -315,7 +317,8 @@ type Undo struct {
 }
 
 // Bind rebinds the variable in slot i. Binding the value it has already is a no-op. Saved
-// environments are persistent, so a rebind copies the path to the slot (see Env).
+// environments are persistent, so a rebind copies the path to the slot (see Env), from the chunks of
+// the parser (envChunks).
 func (p *Parser) Bind(slot int, val any) {
 	if BudgetControlsEnabled && p.Control != nil {
 		p.bindControlled(slot, val)
@@ -325,7 +328,7 @@ func (p *Parser) Bind(slot int, val any) {
 	if p.Env.Get(slot, p.envLevels) == val {
 		return
 	}
-	p.Env = p.Env.Set(slot, p.envLevels, p.binding(val))
+	p.Env = p.Env.Set(p, slot, p.envLevels, p.binding(val))
 }
 
 // binding returns what a slot holds once the assignment of val binds it: in a Document parse, a string

@@ -77,6 +77,7 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	c.memP = p
 	p.MemUsed, p.MemKept = 0, 0
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
+	p.envs = envChunks{}
 	if p.Scratch != nil {
 		p.KidStack = nil
 		p.frameStack = frameStack{}
@@ -121,8 +122,9 @@ func (p *Parser) heldBytes() uint64 {
 	n += uint64(cap(p.looks))*uint64(unsafe.Sizeof(lookRec{})) + uint64(cap(p.obsGuard))*4
 	n += uint64(cap(p.keptSeedResults)) * uint64(unsafe.Sizeof(keptSeedResult{}))
 	n += uint64(cap(p.ctxs)) * ptrBytes
-	if p.Env != p.initEnv {
-		// The environment in use, which a stream keeps after it returns the copies made before.
+	if p.Input.Stream && p.Env != p.initEnv {
+		// The environment in use, which a stream keeps after it returns the chunks of the copies made
+		// before. A batch parse counts it with those chunks (envChunks).
 		n += uint64(p.envLevels+1) * envNodeBytes
 	}
 	if sl := p.streamLines; sl != nil {

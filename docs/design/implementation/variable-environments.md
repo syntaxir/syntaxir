@@ -13,16 +13,18 @@ the state of rule scopes and backtracking. Binding a scalar equal to the current
 snapshots and memo keys still keep the values their contracts need. This bounds the history of bindings, not the size
 of user values.
 
-**Storage of the copies in generated Go.** The library of generated Go parsers takes the nodes that a replacement
+**Storage of the copies.** The engine and the library of generated Go parsers take the nodes that a replacement
 copies from chunks of the parse, one for each node shape: the leaves of one to four variables, each one node with its
-values, and the nodes and value lists of wider leaves and of the levels above. A chunk grows by doubling and then with
-the nodes allocated before it, by the ratio of the typed value chunks, so the allocations of a parse grow with the
-logarithm of its replacements, not with their number. The chunks are never reused within a parse, since an
+values, and the nodes and value lists of wider leaves and of the levels above. A chunk grows by doubling. In generated
+Go it then grows with the nodes allocated before it, by the ratio of the typed value chunks, so the allocations of a
+parse grow with the logarithm of its replacements, not with their number; the engine's chunks stop at a fixed size, as
+its node chunks do. The chunks are never reused within a parse, since an
 environment stays referenced after the parse has moved on: by a saved position (`Mark`), by the carried outcome and the
 attempts of an operator line, and by the environment that a rule scope restores when it returns. A memo key holds the
 values of the variables, not their nodes. A retained node keeps at most its chunk. The `Memory` count counts
 the chunks it takes. A stream starts new chunks where its commits let go of the node chunks, so a chunk does not chain the
-elements it delivered to the parser. The engine allocates each copied node on its own and counts each replacement.
+elements it delivered to the parser, and counts the environment in use apart from them. So does a parse of the engine
+whose memory limit counts from zero.
 
 ## Scope
 
@@ -43,7 +45,7 @@ Do not infer a universal reduction of allocation or time.
 Evidence records: [069](../../optimizations/logs/069-bound-persistent-variable-binding-histories.md),
 [128](../../optimizations/logs/128-indexed-variable-environments.md).
 
-Packages: `internal/runtime/state` (lookup and replacement), `pkg/runtime/libgo` (the environments of generated Go
+Packages: `internal/runtime/state` (lookup, replacement and the engine's chunks), `pkg/runtime/libgo` (the environments of generated Go
 parsers) and the TypeScript library.
 
 Related: [memo chains](memo-chains.md), [variable read components](variable-read-components.md).

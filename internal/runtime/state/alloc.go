@@ -29,6 +29,8 @@ func (p *Parser) splitChunks() {
 			letGo += p.Control.values
 		}
 		p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
+		// The environment in use stays referenced (heldBytes counts it); later rebinds take new chunks.
+		p.envs = envChunks{}
 		// The chunks let go of hold the elements delivered so far: their bytes are returned,
 		// except those of the chunks kept (the expectation chunk in use here, the backend's in
 		// SplitChunks). The capture-frame stack is a working stack, counted by its capacity.
@@ -321,6 +323,7 @@ func (p *Parser) StartStreamChunks() {
 	p.MemKept += uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes + p.MemUsed
 	p.MemUsed = 0
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
+	p.envs = envChunks{}
 	if p.Backend != nil {
 		p.Backend.SplitChunks()
 		p.MemKept -= min(p.MemKept, p.MemUsed)

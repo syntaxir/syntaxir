@@ -81,11 +81,13 @@ what they count, so both allocate each error on its own as before. The texts of 
 
 A warm parse whose scratch exceeds the 16 MiB that a parser keeps allocates the rest again, so warm counts at four
 times the XML, Arith_LeftRec, Minilang and Recovery inputs jump: XML allocates 188 / 266 / 671 objects warm. The cold
-counts, which the metric uses, have no such step. The engine's environments still allocate each copied node on its own.
+counts, which the metric uses, have no such step. The engine takes the nodes of its rebinds from chunks
+too: without them, the objects that it allocates for more input on Outline were 1.51 to 2.03 times those of the generated
+parser, past the 1.5 bound of `TestEngineAllocations`; with them, 1.05 to 1.11.
 
 ## Decision and Limits
 
 Adopted as the storage of the generated Go library. The metric rows bound the doubling ratio by the linear ceiling and
 the growth of the other objects by 32 per doubling; the target's doubling ratio of about 1.0 holds only once the
 chunks are geometric, past the measured sizes. Revisit the scratch budget if warm parses of inputs of several MiB
-matter, and the engine's environments with the engine's allocations.
+matter.
