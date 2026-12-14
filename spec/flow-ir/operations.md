@@ -47,7 +47,7 @@ or a suffix copy, and nothing else.
 | `flow.dropCreated` | c ctx |  |  | Drops the structs made since the context c began. |
 | `flow.unfresh` | x value |  |  | Marks the node x, if x is one, as no longer owned by its maker. |
 | `flow.reset` | m mark |  |  | Returns to the parser state of the mark m: the position and the parts that flow.markState named. Undoing the captures written after m charges nothing, as the composition reset does ([Compositions](../exec-ir/compositions.md)). |
-| `flow.setCapture` | x value |  | `slot` | Sets the capture slot of the current frame to x. |
+| `flow.setCapture` | x value |  | `captured` | Sets the capture slot of the current frame to x. |
 | `flow.clearVals` | f frame |  |  | Sets the values of the frame f to nil. |
 | `flow.dropTrail` | m mark |  |  | Drops the trail entries recorded since the mark m. |
 | `flow.freeFrame` | f frame |  |  | Returns the frame f to the runtime. |
@@ -148,6 +148,10 @@ name without the package. The immediates are the following; a listing prints eac
 - `runwalk`: a run site, whether its iterations have values, and whether its records are keyed by the values of the
   variables of the site's key rather than by the position alone.
 - `slot`: a capture slot of a frame.
+- `captured`: a capture slot of a frame, and the local that holds the position where the match of the capture began,
+  which the capture matched up to the current position; none where the value set is not the match of a capture there
+  (the captures that a value carries, set in a frame of their own). The backends that build values read the slot
+  alone; the fast tier of a generated Go parser holds the slot as the range of the match.
 - `expectation`: an expectation of the grammar, and whether it is the message of a failed `@error`.
 - `expid`: an expectation of the grammar, by its index in the expectations of the module's
   [tables](functions.md#tables). The other immediates name an expectation the same way.
