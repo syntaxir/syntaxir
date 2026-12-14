@@ -337,16 +337,16 @@ answers does not nest, so whether a parse reaches the nesting limit can depend o
 
 ## Lemma 6 (Shared Attempts Count Once)
 
-In $\mathcal{P}$, the insertions of missing tokens copied into an attempt and the entries of recovered errors taken
-into it are counted once, where the round that computed the settled outcome stores the attempt, and a level that
+In $\mathcal{P}$, the insertions of missing tokens copied into an attempt are counted once, and the entries of
+recovered errors taken into it are taken once, where the round that computed the settled outcome stores the attempt, and a level that
 takes the carry counts nothing for them, whether or not it applies the attempt. A level that applies the attempt
 records its insertions and errors on its path, as the application of an attempt does in $\mathcal{R}$.
 
 *Proof.* A round that takes the carry evaluates no part and stores no attempt; it makes its checks with the attempt
 that the carry holds, which is not a reuse of a stored result in the sense of [Compute
-Units](../runtime/parsing.md#compute-units). The rows of Compute Units for an insertion copied where a result is
-stored and for an entry of recovered errors taken where a result is stored therefore apply once, at the round that
-stored the attempt. Applying the attempt records its insertions and errors as the application in $\mathcal{R}$
+Units](../runtime/parsing.md#compute-units). The row of Compute Units for an insertion copied where a result is
+stored therefore applies once, at the round that stored the attempt, and the take of the entries of recovered
+errors, which counts no unit, is made once there too. Applying the attempt records its insertions and errors as the application in $\mathcal{R}$
 records those of its own attempt, which is the same by item 4 of Lemma 5. $\square$
 
 So the levels that end at one position share one evaluation of the `skip` and the operator parts there, and one

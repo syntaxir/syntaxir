@@ -31,7 +31,7 @@ unit, an input $t$ and a recording mode. Three parses are compared:
   depth 1 builds no value and stores no result: it evaluates its body, but
   neither the action of $S$ nor the conversion of its value to the node type
   of $S$, and it takes no entries of recovered errors as a call that stores
-  its result does. Every other call of $S$ builds its value and stores its
+  its result does, which counts no unit either way. Every other call of $S$ builds its value and stores its
   result as the store policy says;
 - the parse $\mathcal{B}_s$, which is $\mathcal{B}$ with the store policy of a
   stream: every evaluation of a memoized rule but that of the call of $S$ at
@@ -40,9 +40,8 @@ unit, an input $t$ and a recording mode. Three parses are compared:
 The outermost call of $\mathcal{B}$ is that of $S$ at depth 1, and its action
 and conversion would be the last steps of the parse. So $\mathcal{B}$ takes
 the steps of `Parse` up to the end of the body of $S$, and ends as `Parse`
-ends whenever that action and conversion succeed, apart from the value, their
-compute units and the units of the entries that `Parse` takes where it stores
-the result of that call. $\mathcal{B}$ and $\mathcal{B}_s$ are both instances of
+ends whenever that action and conversion succeed, apart from the value and
+their compute units. $\mathcal{B}$ and $\mathcal{B}_s$ are both instances of
 the memoized parse $\mathcal{M}$ of the
 [memoization proof](memoization.md#setting), whose storing is free under its
 conditions, with the outermost call built as above: no evaluation reads the
@@ -112,7 +111,7 @@ it uses them.
   it evaluates neither the action of $S$ nor the conversion of its value, and
   counts none of their compute units. The top call counts the units of its call
   and of its key as every call does, but it stores no memo entry, so it takes
-  no entries of recovered errors and counts no unit for them ([Entry Points](../runtime/streaming.md#entry-points),
+  no entries of recovered errors, which counts no unit either way ([Entry Points](../runtime/streaming.md#entry-points),
   [Compute Units](../runtime/parsing.md#compute-units)).
 - **(X) Texts.** In a stream, `text` of a node other than a string node whose
   range begins at or after the commit point is the input of the range; one
@@ -437,9 +436,8 @@ $\mathcal{B}_s$, not of $\mathcal{B}$: an ordinary parse leaves no result for
 the first evaluation of a memoized rule at a position, which a later call
 evaluates again, while a stream stores every result
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Neither
-counts the units of the action of $S$ at the top call, nor those of the
-entries of recovered errors that `Parse` takes where it stores the result of
-that call when $S$ is memoized; `Parse` counts both.
+counts the units of the action of $S$ at the top call, which `Parse`
+counts.
 The default compute limit of a stream also differs from that of a batch parse
 ([Default Limits](../runtime/parsing.md#default-limits)). So a compute limit
 can stop one of the two parses and not the other.
@@ -700,15 +698,10 @@ are lower bounds
 ([Recovered Errors](../runtime/streaming.md#recovered-errors)).
 
 Part 4. The two streams take the same steps (Lemma 7), so they perform the
-same events, except where an event depends on the entries of the record:
-taking entries where a result is stored counts one unit for each entry taken
-([Compute Units](../runtime/parsing.md#compute-units)). An evaluation that
-begins after an emission and stores its result takes the entries recorded
-since it began, which are the same in both streams. The evaluations that
-began before an emission and are still open are the call of $S$ at depth 1,
-the path and $\rho$ (Lemma 1), and none of them stores a result (Lemma 2,
-*With a diagnostic limit*): the entries that a limit forgets are taken by no
-evaluation. The callback and the tail are no events (U). $\square$
+same events. Taking the entries of the record where a result is stored counts
+no unit ([Compute Units](../runtime/parsing.md#compute-units)), so the entries
+that a limit forgets change no unit. The callback and the tail are no events
+(U). $\square$
 
 The callback of a stream that fails has received recoveries that the outcome
 of the batch parse does not report, because a failed parse returns only its

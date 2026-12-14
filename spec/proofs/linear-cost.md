@@ -15508,9 +15508,11 @@ without the limit.
 *Proof.* The units of Compute of a parse are those of the steps that $C$ counts,
 those of the recovered errors, which $C$ does not count, the extra units of
 decoding the characters of the text, and the Document units. The theorem bounds
-the first by a constant times $K (L + 1) \hat{n}$. Lemma 14
-bounds the second by a constant times $C$, and so by the same bound: they are
-the units that the takes charge, and no list moves in a Document. Decoding a
+the first by a constant times $K (L + 1) \hat{n}$. The second are the syntax
+errors that recoveries build, one for each recovery, which is a step that $C$
+counts, so they are at most $C$ and within the same bound; taking the entries
+of recovered errors counts no unit, and Lemma 14 bounds its work, with no list
+moving in a Document. Decoding a
 character charges at most three units beyond the examination of the input that
 $C$ counts for it
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
@@ -15547,10 +15549,11 @@ that reuses recorded or that stores took. A **list** is an error alone, or the
 entries that one store took; it never changes once made, and entries anywhere
 may share it. A **take** of the entries after a mark $m$, made where a memo
 entry, a result of a growth or an attempt of an Operators Rule is stored,
-charges one unit for each entry after $m$. When there is none it gives an empty
+does work in proportion to the entries after $m$ and counts no unit
+([Compute Units](../runtime/parsing.md#compute-units)). When there is none it gives an empty
 list, when there is one it gives that entry, and otherwise it makes a list of
 the entries after $m$ and puts it in their place. Recording a list that is not
-empty adds it as one entry, an empty one not at all, and charges nothing. A
+empty adds it as one entry, an empty one not at all. A
 step of a growth takes the entries after the mark where the growth began, and a
 growth that ends removes the entries after that mark and records the list of
 its result; backtracking and a stream that forgets delivered errors only remove
@@ -15562,8 +15565,8 @@ counted where it occurs.
 
 **Lemma 14.** In every parse:
 
-1. the units that the takes charge add up to at most $P + A + S$, and so do
-   the entries of the lists that they make;
+1. the entries that the takes go through add up to at most $P + A + S$, and so
+   do the entries of the lists that they make;
 2. a list of $k \ge 1$ errors, an error counted as often as it occurs, has an
    unrolled size of at most $2k - 1$, and listing $k$ recovered errors visits
    at most $2k$ lists.
@@ -15571,13 +15574,13 @@ counted where it occurs.
 *Proof.* (1) Let $\Phi$ be the number of entries, 0 at the start of the parse
 and never negative. Recording an error, and recording a list that is not
 empty, add one entry each, and nothing else adds one. A take
-with $s$ entries after its mark charges $s$ units. With $s \le 1$ it leaves the
-entries as they are and charges at most 1. With $s \ge 2$ it puts one entry in
-place of $s$, so that $\Phi$ falls by $s - 1$, and it charges
-$1 + (s - 1)$. The falls of $\Phi$ add up to at most its rises, which are at
-most $P + A$, so the charges add up to at most $S + P + A$. A list that
-a take makes holds the $s$ entries it charged for, so its entries add up
-to the same bound.
+with $s$ entries after its mark goes through $s$ entries. With $s \le 1$ it
+leaves the entries as they are and goes through at most 1. With $s \ge 2$ it
+puts one entry in place of $s$, so that $\Phi$ falls by $s - 1$, and it goes
+through $1 + (s - 1)$. The falls of $\Phi$ add up to at most its rises, which
+are at most $P + A$, so the takes go through at most $S + P + A$ entries. A
+list that a take makes holds the $s$ entries it went through, so its entries
+add up to the same bound.
 
 (2) By induction on the order in which the lists are made. An error is a list
 of $k = 1$ with unrolled size $1 = 2k - 1$. A list that a take makes holds
@@ -15598,14 +15601,15 @@ recovered errors does not move after an edit. It stays if it examined only
 input before the edit, and otherwise stops being valid, so a list holds its
 errors at the positions where they were made.
 
-**Units of recovered errors.** By [Cost](../runtime/parsing.md#cost), a recovery records its error,
+**Work of recovered errors.** By [Cost](../runtime/parsing.md#cost), a recovery records its error,
 a call that reuses a memo entry, a result of a growth or an attempt of an
 Operators Rule records the list of that result, a store of one of them takes
 the entries after the mark where its evaluation began, and a growth that ends
 replaces the entries recorded since it began by the list of its result. Each
 of these is part of a step that $C$ counts with at least one unit: a recovery,
-a call, a store, or a growth step. So by the lemma the units that the takes
-charge and the entries of their lists are at most a constant times $C$, and
+a call, a store, or a growth step. So by the lemma the work of the takes, which
+counts no unit, and the entries of their lists are at most a constant times
+$C$, and
 listing the errors of the outcome visits at most twice as many lists as there
 are errors, which Lemma 16 bounds by the input. The lemma does not cover the missing-token mode, which records the
 errors of every reused result one by one.
@@ -15632,20 +15636,10 @@ rule item = ("a" ";") #recover(skip=[^;]* ";")
 
 on `b;` repeated $n$ times with `,` between, each seed holds the errors of all
 the items before it. A target that stored a copy of the errors in each entry or
-seed, and appended the copy again at each reuse, would charge in proportion to
-$n$ at each of $n$ positions. The least budget of Compute that completes a
-parse, for each item, is:
-
-| Target | First grammar, $n = 250$ to $4000$ | Leader, $n = 250$ to $4000$ |
-| --- | --- | --- |
-| Engine, closures | 148.6 to 152.6 | 43.0 to 44.1 |
-| Engine, bytecode | 160.6 to 164.6 | 48.0 to 49.1 |
-| Engine, iterative bytecode | 159.6 to 163.6 | 48.0 to 49.1 |
-| Generated Go | 162.6 to 166.5 | 48.0 to 49.1 |
-| Generated TypeScript | 178 | 77 |
-
-The TypeScript cells hold at all three of $n = 250$, 1,000 and 4,000, where the
-runtime was measured. At $n = 4000$, 8,000 and 16,000, the engine on its three
+seed, and appended the copy again at each reuse, would do work and allocate
+memory in proportion to $n$ at each of $n$ positions. Since a take counts no
+unit, the compute units of these parses do not show that work; the memory that
+a parse allocates does. At $n = 4000$, 8,000 and 16,000, the engine on its three
 backends and the generated Go runtime complete every parse of both grammars
 under the default limits, and on each of them the memory that a parse
 allocates about doubles with $n$. For the first grammar it is 10.9, 23.7 and
