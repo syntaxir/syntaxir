@@ -1126,10 +1126,14 @@ type Parser struct {
 
 	// Result slabs, the stack that gathers repetition children, and the reused
 	// evaluation context.
-	nodeSlab  []valueimpl.Node
-	ptrSlab   []*valueimpl.Node
-	KidStack  []*valueimpl.Node
-	frameSlab []CaptureFrame // per-parse reference allocation only
+	nodeSlab []valueimpl.Node
+	// nodeSlabShift is log2 of the node slab length in nodeChunk units: 0 for an ordinary parse, and
+	// nodeChunkBits in a Document, whose parses take one node at a time (design I2 of the hostile-stability
+	// memo). It is set once, by the constructor of the parse, so the node constructors need no check.
+	nodeSlabShift uint8
+	ptrSlab       []*valueimpl.Node
+	KidStack      []*valueimpl.Node
+	frameSlab     []CaptureFrame // per-parse reference allocation only
 	// Capture slots are private scratch, separate from returned child lists.
 	captureScratch frameScratch
 	fieldSlab      []valueimpl.NodeField
@@ -1928,8 +1932,9 @@ type CaptureFrame struct{ Vals []*valueimpl.Node }
 var EmptyFrame = &CaptureFrame{}
 
 const (
-	nodeChunk = 256
-	ptrChunk  = 1024
+	nodeChunkBits = 8
+	nodeChunk     = 1 << nodeChunkBits
+	ptrChunk      = 1024
 )
 
 // NewNode returns a copy of v allocated from the node slab, charging a unit for a value that an action expression
@@ -1963,8 +1968,8 @@ func (p *Parser) blankNode() *valueimpl.Node { return p.buildNode(Data{}) }
 // parse builds are not an item of the cost (spec/runtime/parsing.md#cost).
 func (p *Parser) buildNode(v Data) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.nodeSlabShift)
+		p.memUsed += uint64(nodeChunk*nodeBytes) >> p.nodeSlabShift
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
 		}
@@ -1991,8 +1996,8 @@ func (p *Parser) NewNodeElems(v Data, elems []*valueimpl.Node) *valueimpl.Node {
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.nodeSlabShift)
+		p.memUsed += uint64(nodeChunk*nodeBytes) >> p.nodeSlabShift
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
 		}
@@ -2014,8 +2019,8 @@ func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
 // NewTerminalOrdinary is NewTerminal in an ordinary parse.
 func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.nodeSlabShift)
+		p.memUsed += uint64(nodeChunk*nodeBytes) >> p.nodeSlabShift
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
 		}
@@ -2032,8 +2037,8 @@ func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.N
 // would take it over the inlining budget.
 func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.nodeSlabShift)
+		p.memUsed += uint64(nodeChunk*nodeBytes) >> p.nodeSlabShift
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
 		}
@@ -2049,8 +2054,8 @@ func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*v
 // NewBranchOrdinary is NewBranch in an ordinary parse.
 func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.nodeSlabShift)
+		p.memUsed += uint64(nodeChunk*nodeBytes) >> p.nodeSlabShift
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
 		}
@@ -2068,7 +2073,7 @@ func (p *Parser) Nodes(n int) []*valueimpl.Node {
 	if n == 0 {
 		return []*valueimpl.Node{}
 	}
-	if n > ptrChunk/4 {
+	if n > ptrChunk/4 || p.Document != nil {
 		p.memUsed += uint64(n) * ptrBytes
 		return make([]*valueimpl.Node, n)
 	}
@@ -2084,7 +2089,7 @@ func (p *Parser) Nodes(n int) []*valueimpl.Node {
 // fields returns an empty field list with capacity n from a chunk. Appending beyond n
 // reallocates, so neighbouring lists in the chunk are never overwritten.
 func (p *Parser) fields(n int) valueimpl.Fields {
-	if n > nodeChunk/4 {
+	if n > nodeChunk/4 || p.Document != nil {
 		p.memUsed += uint64(n) * fieldBytes
 		return make(valueimpl.Fields, 0, n)
 	}

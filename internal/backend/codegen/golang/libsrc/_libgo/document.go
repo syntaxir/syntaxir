@@ -474,7 +474,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 		// ResetHistory.
 		d.resetHistory()
 	}
-	p := &Parser{unit: d.unit, MaxDepth: o.maxDepth}
+	p := &Parser{unit: d.unit, MaxDepth: o.maxDepth, nodeSlabShift: nodeChunkBits}
 	p.setControl(o.control)
 	p.setGrammar(d.root.g)
 	p.Expectations = o.expectations

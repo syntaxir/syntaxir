@@ -75,7 +75,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 			d.State.dropTypedMemo()
 		}
 	}()
-	p := &TParser{Parser: &Parser{Document: d.State}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
+	p := &TParser{Parser: &Parser{Document: d.State, nodeSlabShift: nodeChunkBits}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
 	if mover != nil {
 		// The copies of the moves of the parse are its own (TMove).
 		defer mover.TMoveForget()
