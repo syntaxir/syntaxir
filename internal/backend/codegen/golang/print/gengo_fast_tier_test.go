@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -88,6 +89,26 @@ func TestFastTierPredicates(t *testing.T) {
 	}
 	if failed := runFastTierFixture(t, cases); len(failed) > 0 {
 		t.Fatalf("fast tier fixture: %v failed", failed)
+	}
+}
+
+// TestFastTierCasesMatchEngine checks the exact tier on the grammars of codegentest.FastTierCases
+// against the engine: the generated parsers' results and compute units, those of Recognize
+// included, are the engine's. With TestFastTierPredicates, which checks the fast tier against the
+// exact tier, it compares the fast tier with the engine on these grammars.
+func TestFastTierCasesMatchEngine(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds and runs generated parsers")
+	}
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	var cases []codegentest.Case
+	for _, c := range codegentest.FastTierCases() {
+		cases = append(cases, c.Case)
+	}
+	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {
+		t.Error(m)
 	}
 }
 
@@ -184,51 +205,63 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The names of the packages are not those of generated functions (e1 is a rule body's).
-		fast, exact := fmt.Sprintf("fastcase%d", i), fmt.Sprintf("exactcase%d", i)
 		// The grammars of the fixtures without an @start rule start at main.
 		startRule := ""
 		if !strings.Contains(c.src, "@start") {
 			startRule = "main"
 		}
-		start, run := "", ""
-		for pkg, opt := range map[string]map[string]int{fast: {print.FastTier: 1}, exact: nil} {
-			restore := func() {}
-			if pkg == fast && c.mutant != "" {
-				restore = print.SetFastLowering(c.mutant, false)
-			}
-			// GenerateRaw, not GenerateCode: a parser that asks for expectations runs the exact tier only.
-			files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: pkg, Start: startRule, RecognizeOnly: true, Lib: common.LibImport, KeepComments: true, Opt: opt})
-			restore()
-			if err != nil {
-				t.Fatal(err)
-			}
-			code := codegentest.MergeGenerated(files)
-			switch {
-			case pkg == exact && strings.Contains(string(code), "StartFast"):
-				t.Fatalf("%s: the parser without go-fast-tier runs the fast tier", c.name)
-			case pkg == exact:
-			case entry.Match(code):
-				m := entry.FindSubmatch(code)
-				start, run = string(m[1]), string(m[2])
-			case c.fast:
-				t.Fatalf("%s: the parser with go-fast-tier has no fast tier", c.name)
-			case !strings.Contains(string(code), "Recognize has no fast tier: "):
-				t.Fatalf("%s: the parser with go-fast-tier has no fast tier and does not say why", c.name)
-			case len(c.off) > 0 && !slices.ContainsFunc(c.off, func(o string) bool { return strings.Contains(string(code), "Recognize has no fast tier: "+o) }):
-				t.Fatalf("%s: the parser with go-fast-tier has no fast tier and names none of %q", c.name, c.off)
-			}
-			write(pkg+"/parser.go", string(code))
-		}
 		var inputs strings.Builder
 		for _, in := range c.inputs {
 			fmt.Fprintf(&inputs, "\t%q,\n", in)
 		}
-		fixture := fixtureFastTier
-		if run == "" {
-			fixture = fixtureExactOnly
+		// Each case is generated with limit controls and without them (the ordinary form, whose
+		// parses have no control).
+		for _, ordinary := range []bool{false, true} {
+			// The names of the packages are not those of generated functions (e1 is a rule body's).
+			fast, exact := fmt.Sprintf("fastcase%d", i), fmt.Sprintf("exactcase%d", i)
+			if ordinary {
+				fast, exact = "ord"+fast, "ord"+exact
+			}
+			start, run := "", ""
+			for pkg, opt := range map[string]map[string]int{fast: {print.FastTier: 1}, exact: nil} {
+				restore := func() {}
+				if pkg == fast && c.mutant != "" {
+					restore = print.SetFastLowering(c.mutant, false)
+				}
+				// GenerateRaw, not GenerateCode: a parser that asks for expectations runs the exact tier only.
+				files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: pkg, Start: startRule, RecognizeOnly: true, Lib: common.LibImport, KeepComments: true, Opt: opt, NoLimitControls: ordinary})
+				restore()
+				if err != nil {
+					t.Fatal(err)
+				}
+				code := codegentest.MergeGenerated(files)
+				switch {
+				case pkg == exact && strings.Contains(string(code), "StartFast"):
+					t.Fatalf("%s: the parser without go-fast-tier runs the fast tier", c.name)
+				case pkg == exact:
+				case entry.Match(code):
+					m := entry.FindSubmatch(code)
+					start, run = string(m[1]), string(m[2])
+				case c.fast:
+					t.Fatalf("%s: the parser with go-fast-tier has no fast tier", c.name)
+				case !strings.Contains(string(code), "Recognize has no fast tier: "):
+					t.Fatalf("%s: the parser with go-fast-tier has no fast tier and does not say why", c.name)
+				case len(c.off) > 0 && !slices.ContainsFunc(c.off, func(o string) bool { return strings.Contains(string(code), "Recognize has no fast tier: "+o) }):
+					t.Fatalf("%s: the parser with go-fast-tier has no fast tier and names none of %q", c.name, c.off)
+				}
+				write(pkg+"/parser.go", string(code))
+			}
+			fixture := fixtureFastTier
+			switch {
+			case run == "" && ordinary:
+				fixture = fixtureExactOnlyOrdinary
+			case run == "":
+				fixture = fixtureExactOnly
+			case ordinary:
+				fixture = fixtureFastTierOrdinary
+			}
+			write(fast+"/fast_test.go", strings.NewReplacer("PKG", fast, "EXACT", exact, "START", start, "RUN", run, "ACCEPTS", fmt.Sprint(c.fast), "INPUTS", inputs.String()).Replace(fixture))
 		}
-		write(fast+"/fast_test.go", strings.NewReplacer("PKG", fast, "EXACT", exact, "START", start, "RUN", run, "ACCEPTS", fmt.Sprint(c.fast), "INPUTS", inputs.String()).Replace(fixture))
 	}
 	write("go.mod", codegentest.GoMod("fixture"))
 	cmd := childexec.Command("go", "test", "-count=1", "./...")
@@ -240,7 +273,7 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 	}
 	var failed []string
 	for i, c := range cases {
-		if regexp.MustCompile(`(?m)^FAIL\tfixture/fastcase` + fmt.Sprint(i) + `\t`).Match(out) {
+		if regexp.MustCompile(`(?m)^FAIL\tfixture/(?:ord)?fastcase` + fmt.Sprint(i) + `\t`).Match(out) {
 			failed = append(failed, c.name)
 		}
 	}
@@ -262,6 +295,16 @@ var fastTierMutantCases = map[string]string{
 	"walkCount":  "len of a list node of a hot run site",
 	"shorter":    "literal set",
 	"positions":  "len of a string node under CodePoints",
+	// Under limit controls, the dispatch counts none of the comparisons that the chain counts;
+	// without them, it must hold every literal.
+	"dispatchUncontrolled": "literal set",
+	"dispatchLiterals":     "literal set",
+	"decodedText":          "invalid UTF-8 in a compared capture",
+	"restoreMark":          "restore at a nested mark",
+	"clearFrame":           "nil test in the frame of a projected repetition",
+	"scanEnd":              "len of a list node of a hot scan site",
+	"scanThreshold":        "len of a list node of a hot scan site",
+	"hitCount":             "len of a list node of a hot scan site",
 }
 
 // TestFastTierMutants checks that TestFastTierParity and TestFastTierPredicates detect each
@@ -301,7 +344,11 @@ func TestFastTierMutants(t *testing.T) {
 
 // fixtureFastTier checks a recognizer with a fast tier against the exact one, on each input in both
 // position units:
-//   - Recognize returns the error of the exact tier and reports its compute units;
+//   - Recognize returns the error of the exact tier, reports its compute units and leaves its memo
+//     (SetMemoReport);
+//   - without a compute limit, a report or a context, where the parse has no limit control,
+//     Recognize returns the error of the exact tier and leaves its memo, and the fast tier itself
+//     completes the inputs that the exact tier accepts and only those;
 //   - the fast tier itself (StartFast, FinishFast) completes every input that the exact tier accepts,
 //     and bails out on every input that it rejects;
 //   - on a rejected input of eu units, both tiers return the same error under the Compute limits
@@ -347,10 +394,32 @@ func TestFastTier(t *testing.T) {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			u := sxirruntime.WithUnit(unit)
 			var fu, eu uint64
+			var fm, em string
+			libgo.SetMemoReport(&fm)
 			ferr := Recognize(in, u, sxirruntime.WithComputeReport(&fu))
+			libgo.SetMemoReport(&em)
 			eerr := EXACT.Recognize(in, u, sxirruntime.WithComputeReport(&eu))
+			libgo.SetMemoReport(nil)
 			if !same(ferr, eerr) || fu != eu {
 				t.Errorf("%q %v: fast %v (%d units), exact %v (%d units)", in, unit, ferr, fu, eerr, eu)
+			}
+			if fm != em {
+				t.Errorf("%q %v: the memo of the fast tier\n%s\nthe memo of the exact tier\n%s", in, unit, fm, em)
+			}
+			// No compute limit, report or context: the parse has no limit control, and a literal set
+			// is tested at once.
+			unlimited := sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited})
+			fm, em = "", ""
+			libgo.SetMemoReport(&fm)
+			ferrU := Recognize(in, u, unlimited)
+			libgo.SetMemoReport(&em)
+			eerrU := EXACT.Recognize(in, u, unlimited)
+			libgo.SetMemoReport(nil)
+			if !same(ferrU, eerrU) || !same(eerrU, eerr) || fm != em {
+				t.Errorf("%q %v, no limit control: fast %v, exact %v, with controls %v\nthe memo of the fast tier\n%s\nthe memo of the exact tier\n%s", in, unit, ferrU, eerrU, eerr, fm, em)
+			}
+			if err, done := fastOnly(in, u, unlimited); eerr == nil != (done && err == nil) {
+				t.Errorf("%q %v, no limit control: the fast tier reported %v, done %v, for %v of the exact tier", in, unit, err, done, eerr)
 			}
 			err, done := fastOnly(in, u)
 			switch {
@@ -426,6 +495,53 @@ func TestFastTier(t *testing.T) {
 }
 `
 
+// fixtureFastTierOrdinary checks a recognizer with a fast tier generated without limit controls
+// against the exact one, on each input in both position units: Recognize returns the error of the
+// exact tier, and the fast tier itself completes the inputs that the exact tier accepts and only
+// those.
+const fixtureFastTierOrdinary = `package PKG
+
+import (
+	"fmt"
+	"testing"
+
+	"fixture/EXACT"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/libgo"
+)
+
+var inputs = []string{
+INPUTS}
+
+func TestFastTierOrdinary(t *testing.T) {
+	completed := 0
+	for _, in := range inputs {
+		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+			u := sxirruntime.WithUnit(unit)
+			ferr, eerr := Recognize(in, u), EXACT.Recognize(in, u)
+			if fmt.Sprint(ferr) != fmt.Sprint(eerr) {
+				t.Errorf("%q %v: fast %v, exact %v", in, unit, ferr, eerr)
+			}
+			var err error
+			done := false
+			if p, ok := libgo.StartFast(recRules[START], in, []sxirruntime.ParseOption{u}); ok {
+				err, done = libgo.FinishFast(p, RUN)
+			}
+			if eerr == nil != (done && err == nil) {
+				t.Errorf("%q %v: the fast tier reported %v, done %v, for %v of the exact tier", in, unit, err, done, eerr)
+			}
+			if eerr == nil {
+				completed++
+			}
+		}
+	}
+	if ACCEPTS && completed == 0 {
+		t.Fatal("no input was accepted: the checks of the fast tier are void")
+	}
+}
+`
+
 // fixtureExactOnly checks a recognizer printed with go-fast-tier that has no fast tier: Recognize
 // returns what the exact recognizer returns.
 const fixtureExactOnly = `package PKG
@@ -448,6 +564,29 @@ func TestExactOnly(t *testing.T) {
 		eerr := EXACT.Recognize(in, sxirruntime.WithComputeReport(&eu))
 		if fmt.Sprint(ferr) != fmt.Sprint(eerr) || fu != eu {
 			t.Errorf("%q: %v (%d units), exact %v (%d units)", in, ferr, fu, eerr, eu)
+		}
+	}
+}
+`
+
+// fixtureExactOnlyOrdinary is fixtureExactOnly for recognizers generated without limit controls,
+// which report no compute units.
+const fixtureExactOnlyOrdinary = `package PKG
+
+import (
+	"fmt"
+	"testing"
+
+	"fixture/EXACT"
+)
+
+var inputs = []string{
+INPUTS}
+
+func TestExactOnly(t *testing.T) {
+	for _, in := range inputs {
+		if ferr, eerr := Recognize(in), EXACT.Recognize(in); fmt.Sprint(ferr) != fmt.Sprint(eerr) {
+			t.Errorf("%q: %v, exact %v", in, ferr, eerr)
 		}
 	}
 }
