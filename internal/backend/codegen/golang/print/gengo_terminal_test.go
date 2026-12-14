@@ -91,9 +91,10 @@ func TestTerminalProgramGeneration(t *testing.T) {
 		if strings.Contains(string(reference), "SkipTerminal") {
 			t.Errorf("%s: the reference has a terminal program", c.Name)
 		}
-		// Documents keep the straight-line code, which records the input that each expression
-		// examines; parsers with limit controls run the programs through the form that counts the
-		// input they advance over.
+		// Documents parse Node values with the straight-line Node bodies, which record the input
+		// that each expression examines; only the typed bodies of ParseValue hold programs. Parsers
+		// with limit controls run the programs through the form that counts the input they advance
+		// over.
 		for _, opts := range []common.GenOptions{{}, {Document: true}, {NoLimitControls: true, Document: true}} {
 			opts.Package, opts.Module, opts.Start, opts.Types, opts.Lib = "terminal", "example.com/generated", "main", true, common.LibImport
 			files, err := codegentest.Generate(t, g, opts)
@@ -101,7 +102,7 @@ func TestTerminalProgramGeneration(t *testing.T) {
 				t.Fatal(err)
 			}
 			src := string(codegentest.MergeGenerated(files))
-			if opts.Document && strings.Contains(src, "SkipTerminal") || !opts.NoLimitControls && strings.Contains(src, "p.SkipTerminal(") {
+			if opts.Document && strings.Contains(nodeBodies(src), "SkipTerminal") || !opts.NoLimitControls && strings.Contains(src, "p.SkipTerminal(") {
 				t.Errorf("%s: terminal program that counts nothing with %+v", c.Name, opts)
 			}
 		}
@@ -178,7 +179,8 @@ func TestTerminalProgramEligibility(t *testing.T) {
 		// record every read, hold none (checked below).
 		{"observability", "rule main = -" + choice16 + " $$\n", common.GenOptions{NoLimitControls: true, Observability: true}, true},
 		{"budget controls", "rule main = -" + choice16 + " $$\n", common.GenOptions{}, false},
-		{"document", "rule main = -" + choice16 + " $$\n", common.GenOptions{NoLimitControls: true, Document: true}, false},
+		// Documents parse Node values; only the typed bodies of ParseValue hold programs (checked below).
+		{"document", "rule main = -" + choice16 + " $$\n", common.GenOptions{NoLimitControls: true, Document: true}, true},
 		{"disabled", "rule main = -" + choice16 + " $$\n", common.GenOptions{NoLimitControls: true, NoOpt: []string{"terminals"}}, false},
 		// The typed body of a left-recursive rule is a frame body, which keeps straight-line code.
 		{"left recursion", "rule main = e $$\nrule e = e -" + choice16 + " [0-9] / [0-9]\n", common.GenOptions{NoLimitControls: true}, false},
@@ -201,6 +203,12 @@ func TestTerminalProgramEligibility(t *testing.T) {
 		code := string(codegentest.MergeGenerated(files))
 		if got := strings.Contains(code, "SkipTerminal("); got != c.want {
 			t.Errorf("%s: lowered %v, want %v", c.name, got, c.want)
+		}
+		if (opts.Document || opts.Stream) && nodeBodies(code) == "" {
+			t.Errorf("%s: no Node body found", c.name)
+		}
+		if (opts.Document || opts.Stream) && strings.Contains(nodeBodies(code), "SkipTerminal(") {
+			t.Errorf("%s: a Node body holds a terminal program", c.name)
 		}
 		if c.want && !regexp.MustCompile(`(?m)^var (terminal\d+)Data = \w+\.TerminalProgram\{Code: .*\n^var (terminal\d+) = (terminal\d+)Data\.Prepare\(\)$`).MatchString(code) {
 			t.Errorf("%s: the program is not static data prepared at initialization", c.name)
@@ -286,3 +294,18 @@ func TestDepthChecks(t *testing.T) {
 		t.Errorf("no depth increments found")
 	}
 }
+
+// nodeBodies returns the functions of the generated source src (imported library) that parse with
+// the Node parser: the bodies that Documents and streaming parses run.
+func nodeBodies(src string) string {
+	var b strings.Builder
+	for _, f := range strings.Split(src, "\nfunc ")[1:] {
+		if nodeBody.MatchString(f) {
+			b.WriteString(f)
+		}
+	}
+	return b.String()
+}
+
+// nodeBody matches the start of a function that takes the Node parser as p.
+var nodeBody = regexp.MustCompile(`^\w+\(p \*rt\.Parser\b`)

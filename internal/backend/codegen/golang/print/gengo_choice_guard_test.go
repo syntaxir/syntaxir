@@ -83,9 +83,10 @@ func TestGuardedClassDisabledParity(t *testing.T) {
 	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), guardedClassCases(), common.GenOptions{NoOpt: []string{"guarded-classes"}}, 0)
 }
 
-// TestGuardedClassEligibility checks that parsers that spend budget for reading (Documents) keep the
-// class reading and testing the character again, and that a parser with compute units, whose class
-// consumes the guard's character, counts the units of the character it advances over.
+// TestGuardedClassEligibility checks that the Node bodies of Documents, which record the input that
+// each expression examines, keep the class reading and testing the character again while the typed
+// bodies of ParseValue consume it, and that a parser with compute units, whose class consumes the
+// guard's character, counts the units of the character it advances over.
 func TestGuardedClassEligibility(t *testing.T) {
 	t.Parallel()
 	for _, c := range guardedClassCases() {
@@ -94,15 +95,20 @@ func TestGuardedClassEligibility(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, opts := range []common.GenOptions{{NoLimitControls: true, TypedOnly: true}, {TypedOnly: true}, {Types: true}, {NoLimitControls: true, Types: true, Document: true}} {
-			want := !opts.Document
 			opts.Package, opts.Module, opts.Start, opts.Types, opts.Lib = "guarded", "example.com/generated", "main", true, common.LibImport
 			files, err := codegentest.Generate(t, g, opts)
 			if err != nil {
 				t.Fatal(err)
 			}
 			src := string(codegentest.MergeGenerated(files))
-			if got := strings.Contains(src, "p.Pos += x"); got != want {
-				t.Errorf("%s (limit controls %v, document %v): a class consumes the guard's character: %v, want %v", c.Name, !opts.NoLimitControls, opts.Document, got, want)
+			if !strings.Contains(src, "p.Pos += x") {
+				t.Errorf("%s (limit controls %v, document %v): no class consumes the guard's character", c.Name, !opts.NoLimitControls, opts.Document)
+			}
+			if opts.Document && nodeBodies(src) == "" {
+				t.Errorf("%s: no Node body found", c.Name)
+			}
+			if opts.Document && strings.Contains(nodeBodies(src), "p.Pos += x") {
+				t.Errorf("%s: a class of a Node body of a Document consumes the guard's character", c.Name)
 			}
 			if !opts.NoLimitControls {
 				for _, m := range guardAdvance.FindAllStringSubmatch(src, -1) {
