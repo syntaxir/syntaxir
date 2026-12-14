@@ -1,6 +1,7 @@
 # 102. Typed Lowering
 
-- **Status**: Proposed (2026-12-14: the owner decided the control, Decision 1; the other questions are open)
+- **Status**: Accepted (2026-12-14: accepted after review, with [Decisions](#decisions) 1 to 5; the owner decided the
+  control, Decision 1)
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -180,6 +181,14 @@ Typed lowering has two halves, one in each segment that owns the facts it needs.
   passes of the slots (`text-dispatch`, `field-compare`, `go-struct-call`, `go-list-fields`) do not select;
   `action-finish` runs on it as on the others. This follows `go-in-place!`, which adds the in-place function of each
   rule's action beside it as a module step.
+
+  - **Two input forms.** `concat-fusion` is a parameter of `actionlower`, so the unrewritten output comes fused or
+    unfused. The typed variant counts the same units from either form, as the dynamic functions do.
+  - **Ranges from actions.** Whether a rule's value may be a `range<E>` (Selection rule 4) depends on a post-plan fact:
+    whether the rule has a memo door. The action half does not know it, so a variant whose result is a list read only
+    for its elements leaves the elements on the stack and returns their range. When the rule turns out memoized, or
+    its value boxed, the rule half adds the `tval.take` after the call of the variant, which makes the list in
+    exact-size storage and cuts the stack to the range's mark.
 - **The selection** is a named analysis, `typed-selection`, that decides the representation of every register of the
   typed table ([Representation Selection](#representation-selection)). Its pre-plan inputs are the checker's types,
   the readers of each register in actions and rule bodies, the shared Core facts of rule ends and `direct-lists`, and
@@ -786,6 +795,12 @@ value (shared job, no window) and in the window that follows its train.
      against the generated parser of the same commit, with a skeleton-residue control (see
      [Performance](#performance-and-results)). Its instructions per value are the go/no-go of the record, and they fix
      the acceptance figures of stages 2 and 3.
+     - It measures the JSON grammar only, in the form of the excerpt: flat rules, memo doors, offsets and scratch
+       stacks. It has no framed body, Operators Rule or island, so it says nothing about their boundaries.
+     - The split memo door does not exist yet. The prototype calls today's `CallMemo` through an adapter that boxes
+       the lowered result, so its door cost is an upper bound on that of the split door.
+     - Its parity test compares values and unit totals with the generated parser, also at `Compute` stops inside the
+       loop of `members`, where the three sized events of the excerpt follow the loop.
 1. **Typed registers.**
    - Value and stack types and the `tval` component in Exec IR, with the verifier, the reference semantics and the
      conformance cases.
@@ -860,7 +875,8 @@ value (shared job, no window) and in the window that follows its train.
   - outcomes, errors with positions, lines and messages, and expectations;
   - unit totals with `WithComputeReport`;
   - typed values by typed equality;
-  - in both position units, with and without limit controls, with `spanless-values`, and with both library modes.
+  - in both position units, with and without limit controls, with `spanless-values`, with `concat-fusion` on and
+    off, and with both library modes.
 
   At a `LimitCompute` stop the decision and `Used` are both compared, since the checks do not move.
 - **Against the conversion route.** `typed-direct-rules` off converts the Node result of the same grammar. The lowered
@@ -917,8 +933,8 @@ value (shared job, no window) and in the window that follows its train.
   18. an interleaved stack range read without `tval.gather`;
   19. the reset of the scratch stacks at the start of a pooled parse left out, killed by the limit-stop case;
   20. the `made` flag ignored: a `foldl` result that the action did not make given the rule's range;
-21. a success cut placed after the first take instead of after the last, killed by the `Pair` case;
-22. a successful positive lookahead that cuts a stack whose range a capture of it holds.
+  21. a success cut placed after the first take instead of after the last, killed by the `Pair` case;
+  22. a successful positive lookahead that cuts a stack whose range a capture of it holds.
 
 ## Performance and Results
 
