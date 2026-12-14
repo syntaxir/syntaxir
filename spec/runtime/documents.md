@@ -389,6 +389,15 @@ length of the text by δ, a memo entry with recorded range [l, h) is:
   is 0;
 - dropped otherwise.
 
+At an insertion (a = b), an entry at a with the empty range [a, a) that the
+second case would shift is both kept unchanged and shifted: after the edit an
+entry answers its call at a and another at a + δ, as a parse from scratch
+evaluates the call at both ends of the inserted text. Two entries that an edit
+brings to one position under one key, such as those at a and at b of a
+deletion, answer the same calls there, and one of them stays, joined as a store
+joins an entry with the one under its key
+([Evaluations of Rules](parsing.md#evaluations-of-rules)).
+
 An edit that drops an entry drops every entry whose evaluation contained it,
 since the examined range of an evaluation contains those of the evaluations
 within it, an evaluation that is position-free contains only position-free

@@ -775,7 +775,10 @@ $[l', h') \subseteq [l, h)$ the range of the contained entry: if the
 containing entry stays, $h' \le h \le a$ and the contained entry stays; if it
 moves, $l' \ge l \ge b$, the contained entry recovered no error and is
 position-free or $\delta = 0$, and it moves, unless $h' \le a$ kept it in
-place, which with $l' \ge b \ge a \ge h' \ge l'$ is the third case. Lemma 9
+place, which with $l' \ge b \ge a \ge h' \ge l'$ is the third case. Where an
+edit brings two entries to one position under one key, the one that stays is
+joined as a store joins them, and answers every class that either answered,
+as in (C4). Lemma 9
 constructs $\psi$ of (C9), apart from the cases that it leaves open.
 
 **Statement.** Let (S1) to (S5) and (C1) to (C8) hold. Then:
@@ -992,7 +995,7 @@ that needs it.
 
 - **Item 1, $U \le U_0$.** Lemma 8 proves it from conditions (C1) to (C9),
   under restrictions (S1) to (S5); (S3) is the exception that item 1 states
-  for the variants that a chain removes. These conditions do not hold yet:
+  for the variants that a chain removes. The conditions below do not all hold yet:
 
   *(C2), entries of recovered errors.* A store counts one unit for each entry
   of recovered errors that it takes
@@ -1004,16 +1007,17 @@ that needs it.
   from scratch 22. The units of these entries must not depend on whether a
   result is stored.
 
-  *(C6), an entry with an empty range at an insertion point.* An entry at $a$
-  with the range $[a, a)$ is kept in place by an insertion at $a$, while an
-  entry at $a$ whose range starts at $a$ and is not empty moves, and loses at
-  its new position the entries of the calls within it at its start that
-  examined nothing. With `main = &lam &lam d (a "!" / &lam lam "x") ... $$`,
-  the group `d (a "!" / &lam lam "x")` written eight times, `a = lam "x"`,
-  `lam` sixty calls of `eps = ""`, `d = [0-9]*`, the text of eight copies of
-  `0x`, and the insertion of `5` before each `x`, the parse after the edits
-  counts 1,019 units and the parse from scratch 675. Such an entry must stay
-  usable at both positions.
+  *(C6), an entry with an empty range at an insertion point.* Without the
+  rule that keeps such an entry at both ends of an insertion, an entry at $a$
+  with the range $[a, a)$ would stay in place, while an entry at $a$ whose
+  range starts at $a$ and is not empty moves and loses, at its new position, the
+  entries of the calls within it at its start that examined nothing. With
+  `main = &lam &lam d (a "!" / &lam lam "x") ... $$`, the group
+  `d (a "!" / &lam lam "x")` written eight times, `a = lam "x"`, `lam` sixty
+  calls of `eps = ""`, `d = [0-9]*`, the text of eight copies of `0x`, and the
+  insertion of `5` before each `x`, the parse after the edits would count
+  1,019 units against 675 from scratch; with the rule it counts 59. This
+  condition holds where the implementations follow *Entries under edits*.
 
   *(C8), a walk without values that takes a record with values.* A record
   with values serves a walk without, while an entry of a rule answers no call
