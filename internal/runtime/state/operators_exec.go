@@ -228,10 +228,6 @@ func (p *Parser) Longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
 		p.Cut = prevCut
 		matched := ok && !(p.Pos == start && (op.Kind != program.OpInfix))
 		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.SpendN(uint64(len(p.Recovered) - m0.Recovered))
-				p.CheckUnits()
-			}
 			best = OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.recSince(m0.Recovered), missing: p.MissingEvents(m0.missing)}
 		}
 		if !matched && cut {
@@ -358,10 +354,6 @@ func (p *Parser) LongestStep(st *LongestState, v *valueimpl.Node, ok bool) (*Ope
 	p.Cut = st.PrevCut
 	matched := ok && !(p.Pos == st.M0.Pos && (op.Kind != program.OpInfix))
 	if matched && ((st.Best.Op == nil) || p.Pos > st.Best.End) {
-		if (len(p.Recovered) - st.M0.Recovered) > 0 {
-			p.SpendN(uint64(len(p.Recovered) - st.M0.Recovered))
-			p.CheckUnits()
-		}
 		st.Best = OperatorsRuleAttempt{Op: op, Frame: st.F, V: v, Start: st.M0.Pos, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.recSince(st.M0.Recovered), missing: p.MissingEvents(st.M0.missing)}
 	}
 	if !matched && cut {

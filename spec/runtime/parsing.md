@@ -487,7 +487,6 @@ without limit controls counts no units.
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
 | A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
-| An entry of recovered errors taken where a result is stored (below) | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
 | The recovered errors of a reused result whose insertions include one already on the path (of the same site, [activation](../language/pragmas.md#missing) and position), which a parse with missing-token insertion therefore records one by one, leaving out the errors of those insertions (below) | 1 for each error of the result, those left out included |
 | A text value in a [stream](streaming.md) (`text` of a node) | 1 for each position unit of its result: the text that a string node holds, or for another node the input of its range ([Positions and Text](streaming.md#positions-and-text)) |
@@ -511,7 +510,7 @@ the failure of a right operand that the carry of its evaluation holds
 ([Expressions That Repeat Cost](#expressions-that-repeat-cost)) neither performs
 nor counts the events of the `skip`, the operator parts or the right operand
 that it takes. Taking it is not a reuse of a stored result: the insertions
-copied into the carried attempt and its entries of recovered errors count once,
+copied into the carried attempt count once,
 where the level that evaluated the operator parts stores the attempt, and
 applying the attempt records them as the application of any attempt does. The key of a
 walk of a run site is counted once, when the walk starts, if the element of the
@@ -578,7 +577,8 @@ error or a list of entries, and a list never changes once made:
   is stored, the entries recorded since its evaluation began are taken as its
   list: none give an empty list, one is taken as it is, an error or a list, and
   two or more become a new list that takes their place in the sequence; taking
-  them counts one unit for each entry taken;
+  them counts no unit, so that the units of an evaluation do not depend on
+  whether its result is stored;
 - a call that reuses such a result records its list as one entry, and an
   empty list not at all, and a growth that ends puts the list of its result in
   place of the entries recorded since it began in the same way; neither
@@ -588,7 +588,8 @@ error or a list of entries, and a list never changes once made:
   errors it has delivered,
   and listing the errors of the outcome counts no unit.
 
-The entries taken add up to at most a constant times the cost
+The work of taking the entries is bounded all the same: the entries taken add
+up to at most a constant times the cost
 ([linear cost proof](../proofs/linear-cost.md#lemma-14-shared-recovered-errors)),
 except in a parse with missing-token insertion, which records the errors of
 every reused result one by one; the syntax errors that it builds are events,

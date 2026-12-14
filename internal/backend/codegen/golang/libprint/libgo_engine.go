@@ -462,8 +462,6 @@ func engineTarget() *print.Target {
 			return "p.CheckUnits()"
 		case "units.key":
 			return "p.ChargeKey(" + a[0] + ")"
-		case "rec.entries":
-			return "len(p.Recovered) - " + a[0]
 		case "rule.cyclic":
 			// Every count of the engine is checked (units.count), so every call is treated as one that
 			// checks.

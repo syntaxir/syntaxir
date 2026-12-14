@@ -336,9 +336,10 @@ ends with a nesting interruption.`})
 // addRecovery adds the operations of the recovered-error list. The list is a sequence of entries,
 // each an error that rec.push recorded or a list that rec.add recorded or rec.since put in place of
 // the entries after its mark. A list is immutable and shared: rec.since makes one of the entries
-// after its mark, at a cost of one step for each, which a parse that counts compute units counts as
-// the entries taken (rec.entries), and rec.add records one as one entry, which costs nothing, so a
-// list of any length is replayed for a constant. Recording an error costs nothing, because making it
+// after its mark, at a cost of one step for each, which no compute unit counts: the entries taken add
+// up to at most a constant times the units of the parse (spec/runtime/parsing.md, Compute Units).
+// rec.add records a list as one entry, which costs nothing, so a list of any length is replayed for a
+// constant. Recording an error costs nothing, because making it
 // is the event that the parse counts. The errors of a list keep the positions they were
 // made at: no list moves, since an entry of a Document whose evaluation recovered an error does not
 // move after an edit (memo.advance). It stays if it examined only input before the edit, and otherwise
@@ -361,8 +362,6 @@ exactly when rec.count at its end differs from rec.count at its start.`})
 	m.AddOp(&code.Op{Name: "rec.inherit", Component: Rec, Writes: []string{Rec}, Features: []string{Document},
 		Contract: `Counts in rec.count a result that the parse reuses instead of evaluating and whose evaluation
 recovered an error: a memo entry (memo.recovered) or an element of a run (run.oldRecovered).`})
-	m.AddOp(&code.Op{Name: "rec.entries", Component: Rec, Params: mark, Results: []code.Type{code.TInt}, Reads: []string{Rec},
-		Contract: `Returns the number of entries after the mark: those that rec.since takes as its list.`, Requires: atMost})
 	m.AddOp(&code.Op{Name: "rec.truncate", Component: Rec, Params: mark, Writes: []string{Rec},
 		Contract: `Drops the entries after the mark, and with them their errors.`, Requires: atMost})
 	m.AddOp(&code.Op{Name: "rec.since", Component: Rec, Params: mark, Results: []code.Type{errs}, Reads: []string{Rec},

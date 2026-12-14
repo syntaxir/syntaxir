@@ -3,9 +3,7 @@
 package vm
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -20,9 +18,12 @@ import (
 )
 
 // TestBudgetDiagnosticRecoveredLists checks the lists of recovered errors under the controls: a
-// snapshot (rec.since) copies the entries after its mark, charging each, and an interruption
-// publishes no part of it; a replay (rec.add) records the list as one entry, sharing it, at no
-// charge, so it has no copy to interrupt and runs only to completion.
+// snapshot (rec.since) takes the entries after its mark into one list, and a replay (rec.add)
+// records the list as one entry, sharing it. Neither counts a unit
+// (spec/runtime/parsing.md#compute-units), so neither is a point where a limit or a cancellation
+// interrupts the parse: a snapshot completes under the least limit of the operation around it, and
+// under a context that cancels at its first check. A replay has nothing to interrupt and runs only to
+// completion.
 func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 	for _, name := range []string{"memo replay", "memo snapshot", "LR snapshot", "LR replay", "OperatorsRule snapshot", "iterative OperatorsRule snapshot", "OperatorsRule replay"} {
 		for _, mode := range []string{"complete", "budget", "cancel"} {
@@ -46,11 +47,9 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 				p.Memo.Slots = make([]*state.MemoEntry, 1)
 				r := &state.Rule{ID: 7}
 				key := state.MemoKey{Rule: 7}
-				steps := uint64(len(records))
-				if replay {
-					steps = 0
-				}
-				var run, completed, aborted func()
+				// The units of the operation, none of them for the snapshot or the replay.
+				steps := uint64(0)
+				var run, completed func()
 				assertReplay := func() {
 					if len(p.Recovered) != 2 || p.Recovered[0] != state.ErrEntry(prefix) || p.Recovered[1].List() != list.List() {
 						t.Fatal("recovered replay changed the prefix or did not share the list")
@@ -69,7 +68,6 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 						p.PushRecovered(e)
 					}
 				}
-				aborted = func() {}
 				switch name {
 				case "memo replay":
 					p.Memo.Slots[0] = &state.MemoEntry{Rule: 7, Ok: true, End: 1, Node: retained}
@@ -99,14 +97,8 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 							t.Fatal("the snapshot did not take the place of the records")
 						}
 					}
-					aborted = func() {
-						if p.Memo.Slots[0] != nil {
-							t.Fatal("partial memo snapshot published")
-						}
-					}
 				case "LR snapshot":
 					g := p.GrowBegin(key, &state.Rule{})
-					seed := g.Best
 					p.Pos = 1
 					pushRecords()
 					steps++ // the growth step
@@ -119,11 +111,6 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 						assertSnapshot(g.Best.Recs())
 						if s, _ := p.GrowingSeed(key); s != g.Best || len(p.Recovered) != 1 {
 							t.Fatal("LR publication state differs")
-						}
-					}
-					aborted = func() {
-						if s, _ := p.GrowingSeed(key); s != seed {
-							t.Fatal("partial LR seed published")
 						}
 					}
 				case "LR replay":
@@ -155,40 +142,25 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 							t.Fatal("OperatorsRule winner or rollback differs")
 						}
 					}
-					aborted = func() {
-						if best.Op != nil || ivmMachineOf(p).attempt.Op != nil {
-							t.Fatal("partial OperatorsRule winner returned")
-						}
-					}
 				case "OperatorsRule replay":
 					run = func() { p.ApplyRecovered(&state.OperatorsRuleAttempt{End: 1, Errs: list}) }
 					completed = assertReplay
 				}
-				if mode == "complete" {
-					// A limit of 0 is no limit; a free replay runs under a limit of one unit.
+				switch mode {
+				case "complete":
+					p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 20})
+				case "budget":
+					// The least limit: the units of the operation and none for the snapshot. A limit
+					// of 0 is no limit, so a free operation runs under a limit of one unit.
 					p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: max(steps, 1)})
-				} else if mode == "budget" {
-					// Less than the copy itself, so failure cannot be at a later put.
-					p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 319})
-				} else {
+				default:
 					p.Control = state.NewBudgetControl(newPollingContext(1), runtime.Limits{})
 				}
 				err := catchFatal(t, run)
-				if mode == "complete" {
-					if err != nil || p.Control.Used != steps {
-						t.Fatalf("copy error=%v steps=%d want%d", err, p.Control.Used, steps)
-					}
-					completed()
-				} else {
-					want := runtime.ErrLimit
-					if mode == "cancel" {
-						want = context.Canceled
-					}
-					if !errors.Is(err, want) {
-						t.Fatalf("copy interruption=%v want%v", err, want)
-					}
-					aborted()
+				if err != nil || p.Control.Used != steps {
+					t.Fatalf("%s: error=%v, %d units, want %d", mode, err, p.Control.Used, steps)
 				}
+				completed()
 				after, _ := json.Marshal(records)
 				if string(before) != string(after) || records[0] != a || nodes.D(retained).Text != "retained" || nodes.D(retained).Fields[0].Value != "stable" {
 					t.Fatal("copy changed retained errors, alias pointers or Node")

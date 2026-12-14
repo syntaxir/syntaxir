@@ -476,8 +476,6 @@ func goTarget(s goSpec) *print.Target {
 			return "p.KeyUnits(" + rule(a[0]) + ")"
 		case "rule.cyclic":
 			return a[0] + ".Rec"
-		case "rec.entries":
-			return "len(p.Recovered) - " + a[0]
 		case "seen.defers":
 			// Set once at the start of a parse: a stream or a Document parse memoizes on the first call.
 			return "p.deferMemo"

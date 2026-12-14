@@ -14,8 +14,8 @@ import (
 
 // Logical compute units (design record 076): a parser generated with them (Generator.Logical)
 // counts the logical events of a parse in Parser.Units. The call protocol (Call, InvokePlain and
-// the printed compositions they run) adds the calls of rules, their keys, the steps of growths and
-// the entries of recovered errors taken; the generated code adds the calls it makes directly and the
+// the printed compositions they run) adds the calls of rules, their keys and the steps of growths;
+// the generated code adds the calls it makes directly and the
 // input that terminals advance over; the library adds what its matchers advance over and the other
 // sized events (values built, string comparisons, the syntax error built). The counter is compared
 // with the compute limit, and the context and the memory count are observed, only at checks: on

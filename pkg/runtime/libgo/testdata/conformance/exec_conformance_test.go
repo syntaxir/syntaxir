@@ -397,8 +397,8 @@ var (
 	// where the call counts it (KeyUnits).
 	rtEnvFree = []string{"env.lookup", "env.bind", "env.key"}
 	// rtRecoveryOps are the operations of the recovered errors that the library implements as specified,
-	// and rtRecoveryFree those that count no compute unit: the entries a stored result takes are counted
-	// where it is stored.
+	// and rtRecoveryFree those that count no compute unit, which is all of them: taking the entries of a
+	// stored result counts nothing.
 	rtRecoveryOps  = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
 	rtRecoveryFree = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
 )

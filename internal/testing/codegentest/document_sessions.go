@@ -110,6 +110,13 @@ rule b = x:((e "zz") #recover(skip=[^;]+ ";")) => $x
 rule e = "k"
 rule d = [0-9]+`, Text: "0" + strings.Repeat("kq;", 20) + "x",
 		Steps: []DocumentStep{parse, edit(0, 1, "11"), parse, edit(5, 6, "rr"), parse}},
+	// Each call of b is a first call at its position, which only the Document stores, taking the entry
+	// of the error that b recovered: taking it counts no unit, on every target.
+	{Name: "recovered taken", Grammar: `@start
+rule main = b b b $$
+rule b = x:((e "zz") #recover(skip=[^;]+ ";")) => $x
+rule e = "k"`, Text: "kq;kq;kq;",
+		Steps: []DocumentStep{parse, edit(0, 0, "kq;"), parse}},
 	// The edits at the end replace a unit with itself: 128 of them leave every entry before them
 	// valid, with 128 edits to apply; one more makes each of them lag.
 	{Name: "lag 128", Grammar: documentListGrammar, Text: "a,12,bc,3,d",

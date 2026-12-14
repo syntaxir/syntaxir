@@ -629,16 +629,6 @@ op rec.inherit()
     // Counts in rec.count a result that the parse reuses instead of evaluating and whose evaluation
     // recovered an error: a memo entry (memo.recovered) or an element of a run (run.oldRecovered).
 
-op rec.entries(mark int) int
-  component recovered
-  reads recovered
-  cost <= 0
-  contract:
-    // Returns the number of entries after the mark: those that rec.since takes as its list.
-  requires:
-    // mark is a mark of the list: a result of rec.mark at most its current length, and no
-    // rec.since with a smaller mark has run since rec.mark returned it.
-
 op rec.truncate(mark int)
   component recovered
   writes recovered

@@ -238,12 +238,6 @@ func (p *Parser) longest(l []*OperatorsRuleOp) operatorsRuleAttempt {
 		p.Cut = prevCut
 		matched := ok && !(p.Pos == start && (op.Kind != "infix"))
 		if matched && ((best.op == nil) || p.Pos > best.end) {
-			if (len(p.Recovered) - m0.recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
-				}
-			}
 			best = operatorsRuleAttempt{op: op, frame: f, v: v, start: start, end: p.Pos, env: p.Env, cut: cut, errs: p.recSince(m0.recovered), ins: p.missingSince(m0.missing)}
 		}
 		if !matched && cut {
@@ -531,12 +525,6 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) toperatorsRuleAttempt {
 		p.Cut = prevCut
 		matched := ok && !(p.Pos == start && (op.Kind != "infix"))
 		if matched && ((best.op == nil) || p.Pos > best.end) {
-			if (len(p.Recovered) - m0.recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
-				}
-			}
 			best = toperatorsRuleAttempt{op: op, frame: f, v: v, start: start, end: p.Pos, env: p.Env, cut: cut, errs: p.recSince(m0.recovered), ins: p.missingSince(m0.missing)}
 		}
 		if !matched && cut {

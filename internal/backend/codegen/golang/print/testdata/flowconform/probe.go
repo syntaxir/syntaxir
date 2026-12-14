@@ -77,7 +77,6 @@ type ConfEvent struct {
 //   - "key": the key of a call of a memoized rule, with the values of its variables;
 //   - "walkStart" and "walkLookup": the key of a keyed run walk where the walk starts and where it
 //     looks a position up, with N 1 if the element binds a variable of the key, else 0;
-//   - "taken": N recovered entries taken into a result that is stored;
 //   - "step": a growth step of a left-recursive rule;
 //   - "call": N calls that a skip makes in place of the alternative it skips;
 //   - "suffix": N elements of a record's suffix copied.
@@ -98,12 +97,6 @@ func confFact(kind string, n int, vals []any) {
 	}
 	e := confStack[len(confStack)-1]
 	e.Facts = append(e.Facts, f)
-}
-
-// confRecSince is recSince that records the entries the stored result takes.
-func (p *Parser) confRecSince(m int) recEntry {
-	confFact("taken", len(p.Recovered)-m, nil)
-	return p.recSince(m)
 }
 
 // confKeyFact records the key of a call of a memoized rule that reads the variables in slots.

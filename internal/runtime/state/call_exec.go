@@ -271,10 +271,6 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 		store = p.ctxPop(&c)
 	}
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.SpendN(uint64(len(p.Recovered) - rec))
-			p.CheckUnits()
-		}
 		var entry *MemoEntry
 		if r.Leader {
 			entry, p.grown = p.grown, nil
@@ -299,10 +295,6 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			}
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.SpendN(uint64(len(p.Recovered) - rec))
-			p.CheckUnits()
-		}
 		var e *MemoEntry
 		if r.Leader {
 			e = p.leaderEntry()
@@ -355,10 +347,6 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				if !ok {
 					p.Recovered = p.Recovered[:rec]
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.SpendN(uint64(len(p.Recovered) - rec))
-					p.CheckUnits()
-				}
 				s := p.growKeepStep(&g, v, ok, p.recSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				if !p.growGrew(&g, s) {
@@ -373,10 +361,6 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				v, ok := p.invoke(r, min)
 				if !p.growLonger(&g, ok) {
 					break
-				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.SpendN(uint64(len(p.Recovered) - rec))
-					p.CheckUnits()
 				}
 				p.growAdopt(&g, v, p.recSince(rec))
 				p.Recovered = p.Recovered[:rec]

@@ -31,8 +31,7 @@ func (p *Parser) valueUnits(n int) bool {
 
 // spendValue is the member of the shared mechanisms (value_spend.go) that charges the work on values
 // done in chunks. In the engine that work is no event, so it counts nothing: the events among it are
-// counted where they happen (valueUnits, and the entries of recovered errors that a store takes,
-// rec.entries).
+// counted where they happen (valueUnits).
 func (p *Parser) spendValue(int) {}
 
 // spendMemo is the member of the shared mechanisms (context_table.go) that charges a step of the
@@ -140,14 +139,5 @@ func (p *Parser) FreeBegin(on bool) uint64 {
 func (p *Parser) FreeEnd(mark uint64) {
 	if mark != noFree && BudgetControlsEnabled && p.Control != nil {
 		p.Control.FreeEnd(mark)
-	}
-}
-
-// takeEntries counts the entries recorded after the mark m that recSince takes as the list of a
-// stored result, one unit for each (spec/runtime/parsing.md#compute-units), as rec.entries does for
-// the printed compositions. The iterative VM's growth calls it where the printed growth counts them.
-func (p *Parser) takeEntries(m int) {
-	if n := len(p.Recovered) - m; n > 0 {
-		p.SpendN(uint64(n))
 	}
 }

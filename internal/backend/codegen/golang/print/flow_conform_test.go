@@ -924,18 +924,14 @@ var flowFactHookList = []flowFactHook{
 		"\tall := appendRecErrors(nil, []recEntry{errs})\n\tconfFact(\"replayedError\", len(all), nil)\n", 1},
 }
 
-// flowFactHooks adds the hooks of flowFactHookList to the library file name, and records the entries a
-// stored result takes (recSince, which every store of a result calls) in every file but that of the
-// walks, whose records of iterations take entries that no unit counts. hooked counts the places found.
+// flowFactHooks adds the hooks of flowFactHookList to the library file name. hooked counts the places
+// found.
 func flowFactHooks(name, src string, hooked map[string]int) string {
 	for _, h := range flowFactHookList {
 		if h.file == name {
 			hooked[h.file+"\x00"+h.old] += strings.Count(src, h.old)
 			src = strings.ReplaceAll(src, h.old, h.new)
 		}
-	}
-	if name != "skip_walks.go" && name != "zz_probe.go" {
-		src = strings.ReplaceAll(src, "p.recSince(", "p.confRecSince(")
 	}
 	return src
 }
@@ -970,7 +966,7 @@ func flowFactUnits(e *flowEvent) int {
 			if f.N == 1 {
 				n += flowKeyUnits(f.Vals)
 			}
-		case "taken", "step", "call", "suffix", "insertion", "replayedError":
+		case "step", "call", "suffix", "insertion", "replayedError":
 			n += f.N
 		default:
 			panic("flow probe: fact " + f.Kind)
@@ -994,9 +990,9 @@ const flowUnbounded = 1 << 30
 //     flow.insertMissing for the error of an insertion, where it inserts or the limit of missing
 //     tokens ends the parse;
 //   - flow.callRule counts its call, one unit, and the facts of the protocol of the call: the key of
-//     a memoized rule, the steps of a growing left-recursive rule, the entries of recovered errors
-//     that a stored result takes, the insertions that it copies and that a reused result records
-//     again, and the errors that a reused result records one by one;
+//     a memoized rule, the steps of a growing left-recursive rule, the insertions that a stored
+//     result copies and that a reused result records again, and the errors that a reused result
+//     records one by one;
 //   - flow.skippedCalls counts the calls that the skip makes, and their keys;
 //   - flow.runBegin, flow.skipHit and flow.skipKids count the keys and the suffix copies of run walks;
 //   - every other operation makes no event and counts nothing.

@@ -43,16 +43,6 @@ const (
 // streamPruneWindow is the number of positions that a stream commits between prunings of the memo.
 const streamPruneWindow = 1024
 
-// takeEntries counts the entries of recovered errors after mark that rec.since takes as the list of
-// a stored result, one unit for each (spec/runtime/parsing.md, Compute Units), and checks the counter
-// after them as after a sized event. It is for functions specialized for exec.Units.
-func takeEntries(b *Builder, mark Expr) {
-	b.If(Bin(">", C("rec.entries", mark), Int(0)), func(b *Builder) {
-		b.Do("units.count", Conv(TU64, C("rec.entries", mark)))
-		b.Do("units.check")
-	})
-}
-
 // Build returns the module of the operations and the compositions, verified.
 func Build() *Module {
 	m := exec.Parser()
@@ -94,13 +84,6 @@ func Build() *Module {
 			})
 		})
 	}
-	// take counts, in a parse that counts compute units, the entries of recovered errors after the
-	// mark rec that rec.since takes where a result is stored: one unit for each, checked as a sized
-	// event.
-	take := func(b *Builder, rec Expr) {
-		b.If(F(exec.Units), func(b *Builder) { takeEntries(b, rec) })
-	}
-
 	// leave returns the result of the call c from the call protocol.
 	leave := func(c *Call) func(b *Builder) {
 		return func(b *Builder) {
@@ -319,34 +302,18 @@ func Build() *Module {
 		if doc == nodeDoc || doc == typedDoc {
 			docOpen(b, doc)
 		}
-		// The entries of recovered errors that the stored result of a rule that only a Document parse
-		// memoizes takes are Document work, like the rest of its memo protocol, which a parse from scratch
-		// does not make: a parse that counts compute units counts them only for the other rules, as the
-		// engine's call leaves them out of the reported units.
-		takeCounted := take
-		if doc == nodeDoc || doc == typedDoc {
-			var docOnly Expr = C("rule.docOnlyMemo", r)
-			if doc == nodeDoc {
-				docOnly = And(C("doc.active"), docOnly)
-			}
-			takeCounted = func(b *Builder, rec Expr) {
-				b.If(Not(docOnly), func(b *Builder) { take(b, rec) })
-			}
-		}
 		b.LetN([]string{"far", "inner"}, C("exp.unisolate", L("m")))
 		b.Let("kept", C("keep", L("inner")))
 		b.Let("store", C("ctx.pop", c))
 		b.IfElse(Eq(L("store"), C("ctx.storeMemo")), func(b *Builder) {
 			// The store keeps an entry computed outside a lookahead that a result computed inside one
 			// would narrow; the present set of the context joins that of the entry kept either way.
-			takeCounted(b, L("rec"))
 			entry := b.Let("entry", C("memo.store", id, L("start"), level, L("env"), L("ok"), R(exec.Pos), silent,
 				L("v"), C("rec.since", L("rec")), C("rule.docOnlyMemo", r)))
 			b.Do("memo.setPresent", entry, c)
 			b.If(Bin("||", Not(silent), C("memo.silent", entry)), func(b *Builder) { recordEntry(b, entry, doc) })
 		}, func(b *Builder) {
 			b.If(Eq(L("store"), C("ctx.storeCtx")), func(b *Builder) {
-				takeCounted(b, L("rec"))
 				b.Do("ctx.keep", c, r, L("start"), level, L("env"), L("ok"), R(exec.Pos), silent, L("v"),
 					C("rec.since", L("rec")), L("far"), L("kept"))
 			})
@@ -468,7 +435,6 @@ the rule is called at the position again, or its memoization is no longer deferr
 			step(b)
 			b.LetN([]string{"v", "ok"}, C("rule.invoke", r, L("min")))
 			b.If(Not(C("grow.longer", g, L("ok"))), func(b *Builder) { b.Break("m") })
-			take(b, L("rec"))
 			b.Do("grow.adopt", g, L("v"), C("rec.since", L("rec")))
 			b.Do("rec.truncate", L("rec"))
 			reset(b)
@@ -490,7 +456,6 @@ the rule is called at the position again, or its memoization is no longer deferr
 				b.LetN([]string{"v", "ok"}, C("rule.invoke", r, L("min")))
 				// A step that failed holds no errors: the ones it recovered are dropped first.
 				b.If(Not(L("ok")), func(b *Builder) { b.Do("rec.truncate", L("rec")) })
-				take(b, L("rec"))
 				s := b.Let("s", C("grow.keepStep", g, L("v"), L("ok"), C("rec.since", L("rec"))))
 				b.Do("rec.truncate", L("rec"))
 				b.If(Not(C("grow.grew", g, s)), func(b *Builder) { b.Break("l") })

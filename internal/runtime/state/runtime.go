@@ -699,7 +699,6 @@ func (p *Parser) GrowStepVM(g *GrowState, v *valueimpl.Node, ok bool) {
 			g.done = true
 			return
 		}
-		p.takeEntries(g.Rec)
 		p.growAdopt(g, v, p.recSince(g.Rec))
 		p.Recovered = p.Recovered[:g.Rec]
 		if p.Missing != nil {
@@ -709,7 +708,6 @@ func (p *Parser) GrowStepVM(g *GrowState, v *valueimpl.Node, ok bool) {
 	}
 	var errs RecEntry
 	if ok {
-		p.takeEntries(g.Rec)
 		errs = p.recSince(g.Rec)
 	}
 	s := p.growKeepStep(g, v, ok, errs)

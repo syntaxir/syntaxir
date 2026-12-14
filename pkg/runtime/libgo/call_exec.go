@@ -122,12 +122,6 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-		}
 		entry := p.memo.alloc()
 		entry.node, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
@@ -140,12 +134,6 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			entry.setExps(&p.memo.sides, kept)
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-		}
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
@@ -221,12 +209,6 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				if !ok {
 					p.Recovered = p.Recovered[:rec]
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
-						p.PollUnits()
-					}
-				}
 				s := p.growKeepStep(&g, v, nil, ok, p.recSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				if !p.growGrew(&g, s) {
@@ -243,12 +225,6 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				v, ok := p.invoke(r, min)
 				if !p.growLonger(&g, ok) {
 					break
-				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
-						p.PollUnits()
-					}
 				}
 				p.growAdopt(&g, v, nil, p.recSince(rec))
 				p.Recovered = p.Recovered[:rec]
@@ -499,12 +475,6 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-		}
 		entry := p.memoSlab.one()
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
@@ -521,12 +491,6 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			}
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-		}
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
@@ -628,12 +592,6 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-		}
 		entry := p.memoSlab.one()
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
@@ -650,12 +608,6 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			}
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-		}
 		p.ctxKeep(&c, r.Id, start, 0, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
@@ -695,12 +647,6 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 				if !ok {
 					p.Recovered = p.Recovered[:rec]
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
-						p.PollUnits()
-					}
-				}
 				s := p.growKeepStep(&g, nil, v, ok, p.recSince(rec))
 				p.Recovered = p.Recovered[:rec]
 				if !p.growGrew(&g, s) {
@@ -717,12 +663,6 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 				v, ok := p.invoke(r, min)
 				if !p.growLonger(&g, ok) {
 					break
-				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
-						p.PollUnits()
-					}
 				}
 				p.growAdopt(&g, nil, v, p.recSince(rec))
 				p.Recovered = p.Recovered[:rec]
@@ -966,14 +906,6 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
-			if (len(p.Recovered) - rec) > 0 {
-				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
-				}
-			}
-		}
 		entry := p.memo.alloc()
 		entry.node, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
@@ -1001,14 +933,6 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		}
 	} else if store == storeCtx {
-		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
-			if (len(p.Recovered) - rec) > 0 {
-				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
-				}
-			}
-		}
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
@@ -1201,14 +1125,6 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
-			if (len(p.Recovered) - rec) > 0 {
-				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
-				}
-			}
-		}
 		entry := p.memoSlab.one()
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
@@ -1229,14 +1145,6 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			}
 		}
 	} else if store == storeCtx {
-		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
-			if (len(p.Recovered) - rec) > 0 {
-				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
-				}
-			}
-		}
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)

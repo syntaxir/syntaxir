@@ -21,13 +21,11 @@ type tsMethod struct {
 // tsSpecs are the methods of the TypeScript library that the compositions replace. The methods of the
 // Parser class that run rule bodies have resumable forms too, which the StreamParser class, the parser
 // of a stream, takes (tsGenMethods). A parser with limit controls counts logical compute units (exec.Units): the call
-// protocol counts the calls, their keys, the steps of growths and the entries of recovered errors it
-// takes. The batch Parser's callBody observes nothing: the parsers of observed and Document parses
+// protocol counts the calls, their keys and the steps of growths. The batch Parser's callBody observes nothing: the parsers of observed and Document parses
 // override call, and count the entry of the call there (Parser.enterCall). The methods of tsDocClass
 // belong to the DocumentParser class, the parser of a Document parse: its call takes callDocument,
 // which memoizes the rules that the Document memoizes and records the input that each call examined.
-// The work of a Document is free, so its methods count only the entries of recovered errors that the
-// memoized call takes. memoAdvance applies the pending edits of the Document to an entry that a lookup
+// The work of a Document is free, so its methods count nothing. memoAdvance applies the pending edits of the Document to an entry that a lookup
 // finds; advanceEntry, the same form, belongs to the DocumentMemo class, which applies the edits to
 // the entries at an edit and to an entry that a store joins. callTracked, of tsObsClass, is the
 // memoized call of the ObservedParser class, which records how far each call examined the input
@@ -899,8 +897,6 @@ var tsTarget = &Target{
 			return "this.keyUnits(" + a[0] + ")"
 		case "rule.cyclic":
 			return a[0] + ".rec"
-		case "rec.entries":
-			return "this.recovered.length - " + a[0]
 		case "seen.defers":
 			return "this.deferMemo"
 		case "seen.first":

@@ -55,7 +55,7 @@ repetition does not change the outcome, and the parse counts none of the
 action's [compute units](parsing.md#compute-units). The top call counts the
 units of its call and of its key as every call does, but it stores no memo
 entry, so it takes no entries of recovered errors where an ordinary parse
-stores the result of its start rule, and counts no unit for them. A call of the start rule
+stores the result of its start rule; taking them counts no unit either way. A call of the start rule
 inside the stream, which does not stream, builds its value as in an ordinary
 parse. The start rule MUST contain a streaming repetition; otherwise
 `ParseStream` returns the error `rule main has no #stream repetition` (with the

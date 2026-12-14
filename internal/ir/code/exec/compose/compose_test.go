@@ -249,8 +249,6 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return nil
 	case "rule.cyclic":
 		return []any{args[0].(*trule).cyclic}
-	case "rec.entries":
-		return []any{int64(len(m.rec)) - args[0].(int64)}
 	case "seen.defers":
 		return []any{true}
 	case "rule.seen":
@@ -1369,10 +1367,10 @@ var unitsForms = []struct {
 }
 
 // TestCallUnits checks the compute units that the call protocol counts (spec/runtime/parsing.md,
-// Compute Units): one for every call, a reused one and an unmemoized one included, one for each step
-// of a growth and one for each entry of recovered errors taken where a result is stored. It charges
-// no budget, and it checks the counter at the entry of a rule on a cycle of the call graph, at each
-// step of a growth and after the entries it takes, and nowhere else.
+// Compute Units): one for every call, a reused one and an unmemoized one included, and one for each
+// step of a growth; the entries of recovered errors taken where a result is stored count none. It
+// charges no budget, and it checks the counter at the entry of a rule on a cycle of the call graph and
+// at each step of a growth, and nowhere else.
 func TestCallUnits(t *testing.T) {
 	for _, c := range unitsForms {
 		t.Run(c.name, func(t *testing.T) {
@@ -1408,15 +1406,15 @@ func TestCallUnits(t *testing.T) {
 					m.advance(1)
 					return "v", true
 				}}
-				// The stored entry takes the two errors; its reuse records them as one entry and counts
-				// only the call.
+				// The stored entry takes the two errors, which counts nothing; its reuse records them as one
+				// entry and counts only the call.
 				callAt(t, mod, m, f, r, 0)
-				if m.units != 3 || m.checks != 1 {
-					t.Errorf("after the evaluation: units %d, checks %d; want 3 and 1", m.units, m.checks)
+				if m.units != 1 || m.checks != 0 {
+					t.Errorf("after the evaluation: units %d, checks %d; want 1 and 0", m.units, m.checks)
 				}
 				callAt(t, mod, m, f, r, 0)
-				if m.units != 4 || r.runs != 1 {
-					t.Errorf("after the reuse: units %d, evaluations %d; want 4 and 1", m.units, r.runs)
+				if m.units != 2 || r.runs != 1 {
+					t.Errorf("after the reuse: units %d, evaluations %d; want 2 and 1", m.units, r.runs)
 				}
 			})
 			t.Run("growth", func(t *testing.T) {

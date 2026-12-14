@@ -165,9 +165,7 @@ function refLongest(p: Parser, ops: OperatorsRuleOp[]): OperatorsRuleAttempt | n
       ok = false; // an empty prefix or postfix match could be applied forever
     }
     if (ok && (best === null || p.pos > best.end)) {
-      // The copy of the errors the candidate recovered counts a unit for each (the suffix copies).
-      p.units += p.recovered.length - m0rec;
-      if (p.units > p.unitsCheck) p.pollUnits();
+      // Taking the errors the candidate recovered counts no unit.
       best = {
         op,
         frame: f,

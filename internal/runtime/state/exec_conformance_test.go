@@ -296,7 +296,8 @@ var (
 	// counted where the call counts it (units.key).
 	engineEnvFree = []string{"env.lookup", "env.bind", "env.key"}
 	// recoveryOps are the operations of the recovered errors, and recoveryFree those that count no
-	// compute unit: the entries a stored result takes are counted where it is stored (rec.entries).
+	// compute unit, which is all of them: a recovery counts the syntax error it builds where it builds
+	// it, and taking the entries of a stored result counts nothing.
 	recoveryOps  = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
 	recoveryFree = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
 )
@@ -447,8 +448,7 @@ func TestSettlingKeepsASmallScratch(t *testing.T) {
 // TestRecSinceSharesTheListsItTakes holds rec.since to its representation: the errors after a mark
 // become one shared list of the entries after it, a list that an earlier call made staying one entry
 // of the new list, whatever the number of its errors, so that a list of any length is taken for the
-// number of its entries. Taking them counts nothing itself: the call protocol counts the entries
-// taken (rec.entries) before it calls rec.since (spec/runtime/parsing.md#compute-units).
+// number of its entries. Taking them counts no unit (spec/runtime/parsing.md#compute-units).
 func TestRecSinceSharesTheListsItTakes(t *testing.T) {
 	if !BudgetControlsEnabled {
 		t.Skip("the reference build counts nothing")

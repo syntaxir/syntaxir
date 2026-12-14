@@ -61,14 +61,14 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 	}
 	type usage struct{ compute, memory uint64 }
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 39940},
-		{engine.Closure, true, 10, false}:            {43, 5084},
-		{engine.Closure, false, 0, true}:             {43, 41484},
-		{engine.Bytecode, false, 0, true}:            {43, 70092},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 72332},
-		{engine.Bytecode, false, 10, false}:          {43, 68548},
-		{engine.BytecodeIterative, false, 10, false}: {43, 70156},
-		{engine.Bytecode, true, 10, false}:           {43, 29612},
+		{engine.Closure, false, 10, false}:           {38, 39940},
+		{engine.Closure, true, 10, false}:            {38, 5084},
+		{engine.Closure, false, 0, true}:             {38, 41484},
+		{engine.Bytecode, false, 0, true}:            {38, 70092},
+		{engine.BytecodeIterative, false, 0, true}:   {38, 72332},
+		{engine.Bytecode, false, 10, false}:          {38, 68548},
+		{engine.BytecodeIterative, false, 10, false}: {38, 70156},
+		{engine.Bytecode, true, 10, false}:           {38, 29612},
 	}
 	const source = "abb+a-a+a"
 	for r, w := range want {
@@ -95,48 +95,32 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 	}
 }
 
-// TestBudgetCallEndChargesErrorsAfterExpectations pins where a limit interrupts the end of a
-// memoized call: the call keeps its expectations (Keep) before it copies its recovered errors into
-// its entry, so a limit that the copy reaches leaves the expectations kept and no entry stored.
-// The total does not depend on the order; the point of the interruption does. The call counts its
-// three entries at once, so every limit below three interrupts it there.
-func TestBudgetCallEndChargesErrorsAfterExpectations(t *testing.T) {
+// TestBudgetCallEndTakesErrorsForNoUnit pins the end of a memoized call that takes the entries of
+// its recovered errors into its entry: taking them counts no compute unit
+// (spec/runtime/parsing.md#compute-units), so the units of the call do not depend on whether its
+// result is stored, and no limit interrupts the call between keeping its expectations (Keep) and
+// storing its entry. Under the least limit the call keeps its expectations, stores its entry with the
+// errors as one list, and counts nothing.
+func TestBudgetCallEndTakesErrorsForNoUnit(t *testing.T) {
 	t.Parallel()
-	end := func(limit uint64) (err error, kept, stored bool) {
-		p := &state.Parser{Memo: state.NewMemoTable(), MemoAll: true, Expectations: true}
-		r := &state.Rule{}
-		r.ID, r.Memo = 1, true
-		st := &state.CallState{}
-		p.CallBegin(r, 0, st)
-		p.Expect(0, 7)
-		p.Recovered = append(p.Recovered, state.ErrEntry(&value.SyntaxError{}), state.ErrEntry(&value.SyntaxError{}), state.ErrEntry(&value.SyntaxError{}))
-		p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: limit})
-		err = statetest.CatchFatal(t, func() { p.CallEnd(r, st, nil, true) })
-		_, stored = p.Memo.Get(state.MemoKey{Rule: r.ID})
-		return err, len(p.LastKept) == 1, stored
+	p := &state.Parser{Memo: state.NewMemoTable(), MemoAll: true, Expectations: true}
+	r := &state.Rule{}
+	r.ID, r.Memo = 1, true
+	st := &state.CallState{}
+	p.CallBegin(r, 0, st)
+	p.Expect(0, 7)
+	p.Recovered = append(p.Recovered, state.ErrEntry(&value.SyntaxError{}), state.ErrEntry(&value.SyntaxError{}), state.ErrEntry(&value.SyntaxError{}))
+	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1})
+	if err := statetest.CatchFatal(t, func() { p.CallEnd(r, st, nil, true) }); err != nil {
+		t.Fatalf("the end of the call under a limit of 1: %v", err)
 	}
-	keptOnly := 0
-	for limit := uint64(1); ; limit++ {
-		err, kept, stored := end(limit)
-		if err == nil {
-			if !kept || !stored {
-				t.Fatalf("the call ended under a limit of %d without keeping or storing its result", limit)
-			}
-			break
-		}
-		if !errors.Is(err, runtime.ErrLimit) {
-			t.Fatalf("limit %d: %v", limit, err)
-		}
-		if kept && !stored {
-			keptOnly++
-		}
-		if stored && !kept {
-			t.Fatalf("limit %d: the entry was stored before the expectations were kept", limit)
-		}
+	if _, stored := p.Memo.Get(state.MemoKey{Rule: r.ID}); !stored || len(p.LastKept) != 1 {
+		t.Fatalf("the call ended without keeping its expectations (%d kept) or storing its entry (%v)", len(p.LastKept), stored)
 	}
-	// The three entries that the call takes are counted after Keep and before the store, so each
-	// limit below three, 1 and 2, interrupts the call between them.
-	if keptOnly != 2 {
-		t.Fatalf("%d limits interrupt the call after it keeps its expectations and before it stores its entry, want 2", keptOnly)
+	if p.Control.Used != 0 {
+		t.Fatalf("taking three entries counted %d units, want 0", p.Control.Used)
+	}
+	if len(p.Recovered) != 1 {
+		t.Fatalf("the record holds %d entries after the store, want the one list that took their place", len(p.Recovered))
 	}
 }

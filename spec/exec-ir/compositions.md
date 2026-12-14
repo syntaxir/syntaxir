@@ -13,9 +13,8 @@ The call protocol of a rule: deferred memoization, the memo with its reuse condi
 Specialized for `units`, a call counts the [compute units](../runtime/parsing.md#compute-units) of the protocol: one
 for the call, whether the memo answers it or not, with a check of the counter if the rule is on a cycle of the call
 graph (`rule.cyclic`); the key of a rule that a parse from scratch memoizes (`units.key`); one for each step of a
-growth, with a check; and one for each entry of recovered errors taken where a result is stored (`rec.entries`
-before `rec.since`), with a check. It makes none of the charges of `budget`: keeping and merging expectations and the
-Document's own work count nothing. The loops of an Operators Rule check the counter at each back-edge, and
+growth, with a check. It makes none of the charges of `budget`: keeping and merging expectations, taking the entries
+of recovered errors where a result is stored (`rec.since`) and the Document's own work count nothing. The loops of an Operators Rule check the counter at each back-edge, and
 `streamEmit` checks it before it delivers an element and before it commits.
 
 | Declaration | Meaning |
