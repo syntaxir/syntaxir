@@ -16,6 +16,13 @@
 // that building its value runs no action at any depth (Offsets). A predicate that reads a capture
 // that cannot be held so, or that has any other form, is outside the fragment: in stage F1 it keeps
 // the entry point exact-only, since the evaluator path of record 098 comes with stage F3.
+//
+// The offsets stand for the value only where the value is a node over the whole match of the
+// capture, never nil once the capture is set: a string node or a list node (Shape). So text($x) and
+// the nil tests read only such captures; a capture of an option, a sequence or a rule whose value is
+// an element of its match keeps its predicate outside the fragment. len($x) of a list node is the
+// iteration count of the repetition, which the function that runs it counts: so it is in place only
+// for a capture of a repetition itself, not of a rule that returns one.
 package fastsubset
 
 import (
@@ -76,7 +83,8 @@ type Verdict struct {
 // Eligible reports whether the entry point gets the fast tier.
 func (v Verdict) Eligible() bool { return len(v.Blockers) == 0 }
 
-// LenKind is how len($x) of a capture held as offsets is computed in place.
+// LenKind is how len($x) of a capture held as offsets is computed in place, and the shape of the
+// value of a capture (Shape).
 type LenKind uint8
 
 const (
@@ -110,7 +118,7 @@ type Analysis struct {
 	// reads.
 	InPlace map[*core.Pred][]*core.Capture
 	// Offsets holds the captures that an in-place predicate reads, which the fast tier holds as
-	// offsets, with how len of each is computed.
+	// offsets, with how len of each is computed: LenNone for a capture whose len no predicate takes.
 	Offsets map[*core.Capture]LenKind
 }
 
@@ -338,11 +346,31 @@ func (f *fragmentCheck) slot(t core.ActionExpr) []*core.Capture {
 			f.fail("building $%s runs an action", ref.Name)
 			return nil
 		}
+		if c.Project != "" {
+			f.fail("$%s is a projected repetition", ref.Name)
+			return nil
+		}
 		if !slices.Contains(f.caps, c) {
 			f.caps = append(f.caps, c)
 		}
 	}
 	return caps
+}
+
+// whole reports whether each capture of caps, which slot returned, has a value that its offsets stand
+// for, a node over its whole match that is never nil (Shape), for the operation op; it sets the
+// reason if not, or if caps is nil.
+func (f *fragmentCheck) whole(caps []*core.Capture, op string) bool {
+	if caps == nil {
+		return false
+	}
+	for _, c := range caps {
+		if Shape(f.a.m, c) == LenNone {
+			f.fail("%s of $%s, whose value is no string node or list node", op, c.Name)
+			return false
+		}
+	}
+	return true
 }
 
 // expr returns the kind of t in the fragment, or kindNone with the reason set.
@@ -369,7 +397,7 @@ func (f *fragmentCheck) expr(t core.ActionExpr) kind {
 		}
 		switch t.Func {
 		case "text":
-			if f.slot(t.Args[0]) == nil {
+			if !f.whole(f.slot(t.Args[0]), "text") {
 				return kindNone
 			}
 			return kindString
@@ -380,9 +408,12 @@ func (f *fragmentCheck) expr(t core.ActionExpr) kind {
 			}
 			var k LenKind
 			for i, c := range caps {
-				l := f.a.lenKind(c)
+				l := Shape(f.a.m, c)
 				if l == LenNone {
 					return f.fail("len of $%s, whose value is no string node or list node", c.Name)
+				}
+				if _, direct := c.Body.(*core.Repeat); l == LenList && (!direct || c.Text) {
+					return f.fail("len of $%s, a list node that no repetition of the capture itself builds, whose iterations the fast tier does not count", c.Name)
 				}
 				if i > 0 && l != k {
 					return f.fail("len of $%s, whose captures differ in kind", c.Name)
@@ -415,13 +446,13 @@ func (f *fragmentCheck) binary(t *core.Binary) kind {
 	// $x == nil and $x != nil compare a capture, not its value.
 	if t.Op == "==" || t.Op == "!=" {
 		if isNil(t.R) {
-			if f.slot(t.L) == nil {
+			if !f.whole(f.slot(t.L), "the nil test") {
 				return kindNone
 			}
 			return kindBool
 		}
 		if isNil(t.L) {
-			if f.slot(t.R) == nil {
+			if !f.whole(f.slot(t.R), "the nil test") {
 				return kindNone
 			}
 			return kindBool
@@ -477,18 +508,24 @@ func (a *Analysis) runsAction(c *core.Capture, actions []bool) bool {
 	return runs
 }
 
-// lenKind returns how len of the capture c is computed in place, from its captured expression.
-func (a *Analysis) lenKind(c *core.Capture) LenKind {
+// Shape returns the shape of the value of the capture c of a rule of m, from its captured expression:
+// LenString for a string node, LenList for a list node, and LenNone for any other value, or one that
+// may be nil.
+func Shape(m *core.Module, c *core.Capture) LenKind {
 	if c.Text {
 		return LenString
 	}
-	return a.valueLen(c.Body, map[int]bool{})
+	if c.Project != "" {
+		return LenNone
+	}
+	return valueLen(m, c.Body, map[int]bool{})
 }
 
-// valueLen returns the LenKind of the value of n: a string node for a literal, a class, ., an
-// #atomic expression, or a call of a rule without an action whose body's value is one, through any
-// number of such calls; a list node for a repetition. visiting guards against a cycle of calls.
-func (a *Analysis) valueLen(n core.Node, visiting map[int]bool) LenKind {
+// valueLen returns the shape of the value of n: a string node for a literal, a class, ., an #atomic
+// expression, or a call of a rule without an action whose body's value is one, through any number
+// of such calls; a list node for a repetition, directly or through such calls. visiting guards
+// against a cycle of calls.
+func valueLen(m *core.Module, n core.Node, visiting map[int]bool) LenKind {
 	switch x := n.(type) {
 	case *core.Lit, *core.ClassNode, *core.Any, *core.Text:
 		return LenString
@@ -497,15 +534,15 @@ func (a *Analysis) valueLen(n core.Node, visiting map[int]bool) LenKind {
 	case *core.Stream:
 		return LenList
 	case *core.Call:
-		return a.ruleLen(x.Rule, visiting)
+		return ruleLen(m, x.Rule, visiting)
 	}
 	return LenNone
 }
 
 // ruleLen returns the LenKind of the value of the rule id: that of its body when the rule has no
 // action and its value is its body's value, unwrapped.
-func (a *Analysis) ruleLen(id int, visiting map[int]bool) LenKind {
-	r := a.m.Rules[id]
+func ruleLen(m *core.Module, id int, visiting map[int]bool) LenKind {
+	r := m.Rules[id]
 	if r == nil || visiting[id] || r.Policy.NoValue {
 		return LenNone
 	}
@@ -521,5 +558,5 @@ func (a *Analysis) ruleLen(id int, visiting map[int]bool) LenKind {
 	}
 	visiting[id] = true
 	defer delete(visiting, id)
-	return a.valueLen(r.Body, visiting)
+	return valueLen(m, r.Body, visiting)
 }
