@@ -4,7 +4,11 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/diagnostic"
+	"syntaxir.dev/sxir/internal/frontend/desugar"
+	"syntaxir.dev/sxir/internal/frontend/parser"
 	"syntaxir.dev/sxir/internal/frontend/types"
+	"syntaxir.dev/sxir/internal/testing/starttest"
+	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
 // checkedValueTypes returns the value types of the rules of src and the errors of their actions,
@@ -159,5 +163,51 @@ func TestTypeSoundnessAccepted(t *testing.T) {
 				t.Errorf("rule %s has type %v, want %s", tc.rule, got, tc.want)
 			}
 		})
+	}
+}
+
+// nestedInCaptures returns a node type nested n deep in node types whose value is a tuple of the
+// inner node type and whose capture l holds it as well, so that 2^n paths lead to leaf: through a
+// capture one level shallower than through the value, as in the types the checker infers.
+func nestedInCaptures(n int, leaf types.Ty) types.Ty {
+	t := types.Ty(types.NodeTy{Value: leaf})
+	for range n {
+		t = types.NodeTy{Value: types.TupleTy{Elems: []types.Ty{t}}, Caps: []types.CapIndex{{Name: "l", Paths: [][]int{{0}}, T: t}}}
+	}
+	return t
+}
+
+// TestCaptureTypesSearchedOnce checks that the checks that follow the types of captures (uncertain
+// and needsCast) do not follow every path to the parts of nested node types: a nesting 15 deep
+// instead of 8, with 2^7 times as many paths to the innermost parts, takes at most 16 times as many
+// visits of types, where every path must be searched to find nothing.
+func TestCaptureTypesSearchedOnce(t *testing.T) {
+	g, err := parser.Parse("rule s = \"s\"")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := Check(starttest.MarkAll(g), Options{}, nil, desugar.InlineNames{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := newValueInference(m.Checker(), nil, map[*ast.FieldAccess]bool{}, newValueRecord())
+	visits := func(n int) (uncertain, needsCast int) {
+		known := newKnownParts()
+		if v.uncertainIn(nestedInCaptures(n, types.TyString), known) {
+			t.Fatalf("depth %d: a node type of strings is uncertain", n)
+		}
+		uncertain = known.searched
+		unknown := nestedInCaptures(n, types.TyAny)
+		known = newKnownParts()
+		if !v.uncertainIn(unknown, known) || v.needsCastAt(unknown, unknown, 0, known) {
+			t.Fatalf("depth %d: a node type of unknown parts is not uncertain or needs a cast to itself", n)
+		}
+		return uncertain, known.searched
+	}
+	u8, n8 := visits(8)
+	u15, n15 := visits(15)
+	t.Logf("visits: uncertain %d and %d, needsCast %d and %d", u8, u15, n8, n15)
+	if u15 > 16*u8 || n15 > 16*n8 {
+		t.Errorf("visits grow from depth 8 to 15 as a walk of every path does: uncertain %d to %d, needsCast %d to %d", u8, u15, n8, n15)
 	}
 }

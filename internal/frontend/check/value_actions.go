@@ -88,13 +88,46 @@ func (v *ValueInference) resolve(t ast.TypeExpr) Ty {
 // uncertain reports whether a value of type t may be one the value types do not know yet (tyAny),
 // in its parts or in the captures of a node, so that a typed location checks it at run time.
 func (v *ValueInference) uncertain(t Ty) bool {
-	return v.containsBasic(t, 0, false, true, true)
+	return v.uncertainIn(t, newKnownParts())
+}
+
+// uncertainIn is uncertain with the answers known of the parts.
+func (v *ValueInference) uncertainIn(t Ty, known *knownParts) bool {
+	return v.containsBasic(t, 0, false, true, known)
+}
+
+// knownParts records, for a capture's type (the T or Set of the capture held in one slot of a
+// node type's captures) or a rule's type, the greatest depth at which containsBasic found no part
+// of the type that is not known in it, in a search of uncertain, and for a capture's type and the
+// capture type of a target (capPair), the greatest depth at which needsCastAt found no need of a
+// cast. The captures of a node type have
+// the types of the node's parts, so a node type nested in captures n deep holds 2^n paths to its
+// innermost parts: the record makes the search linear in them. A search from a smaller depth stops
+// at the limit later, so it finds no such part either, and the record answers it. searched counts
+// the types that the searches visited, which the tests bound.
+type knownParts struct {
+	depth    map[any]int
+	searched int
+}
+
+// newKnownParts returns an empty record.
+func newKnownParts() *knownParts {
+	return &knownParts{depth: map[any]int{}}
+}
+
+// capSlot names the type of the capture held in one slot of a node type's captures: its T, or its
+// Set when set is true. A type is not changed once it is built, so the slot holds the same type
+// for the whole search.
+type capSlot struct {
+	c   *CapIndex
+	set bool
 }
 
 // needsCast reports whether a value of type t, which is assignable to target, may still not fit it
 // because t is not known well enough where target is more specific: the value must be cast.
 func (v *ValueInference) needsCast(t, target Ty) bool {
-	return v.uncertain(t) && v.needsCastAt(t, target, 0)
+	known := newKnownParts()
+	return v.uncertainIn(t, known) && v.needsCastAt(t, target, 0, known)
 }
 
 // needsCastAt follows t and target down to the parts of t that are not known: a part needs the cast
@@ -103,8 +136,9 @@ func (v *ValueInference) needsCast(t, target Ty) bool {
 // types without it. A node fits node[_] whatever its value, an unnamed node fits a node type without
 // a name where its value fits the type's value and its captures fit the type's captures
 // (capsNeedCast), and lists, optional values and tuples fit where their elements do.
-func (v *ValueInference) needsCastAt(t, target Ty, depth int) bool {
-	if depth > 32 || !v.uncertain(t) {
+func (v *ValueInference) needsCastAt(t, target Ty, depth int, known *knownParts) bool {
+	known.searched++
+	if depth > 32 || !v.uncertainIn(t, known) {
 		return depth > 32
 	}
 	if b, ok := target.(BasicTy); ok {
@@ -113,7 +147,7 @@ func (v *ValueInference) needsCastAt(t, target Ty, depth int) bool {
 	s := v.Expand(t)
 	if j, ok := s.(JoinTy); ok {
 		for _, a := range j.Alts {
-			if v.needsCastAt(a, target, depth+1) {
+			if v.needsCastAt(a, target, depth+1, known) {
 				return true
 			}
 		}
@@ -122,23 +156,23 @@ func (v *ValueInference) needsCastAt(t, target Ty, depth int) bool {
 	switch target := target.(type) {
 	case JoinTy:
 		for _, a := range target.Alts {
-			if v.assignable(s, a) && !v.needsCastAt(s, a, depth+1) {
+			if v.assignable(s, a) && !v.needsCastAt(s, a, depth+1, known) {
 				return false
 			}
 		}
 	case OptTy:
 		if o, ok := s.(OptTy); ok {
-			return v.needsCastAt(o.Elem, target.Elem, depth+1)
+			return v.needsCastAt(o.Elem, target.Elem, depth+1, known)
 		}
-		return v.needsCastAt(s, target.Elem, depth+1)
+		return v.needsCastAt(s, target.Elem, depth+1, known)
 	case ListTy:
 		if l, ok := s.(ListTy); ok {
-			return v.needsCastAt(l.Elem, target.Elem, depth+1)
+			return v.needsCastAt(l.Elem, target.Elem, depth+1, known)
 		}
 	case TupleTy:
 		if u, ok := s.(TupleTy); ok && len(u.Elems) == len(target.Elems) {
 			for i := range u.Elems {
-				if v.needsCastAt(u.Elems[i], target.Elems[i], depth+1) {
+				if v.needsCastAt(u.Elems[i], target.Elems[i], depth+1, known) {
 					return true
 				}
 			}
@@ -149,7 +183,7 @@ func (v *ValueInference) needsCastAt(t, target Ty, depth int) bool {
 			if anyNode(target) {
 				return false
 			}
-			return v.needsCastAt(v.nodeValue(n), v.nodeValue(target), depth+1) || v.capsNeedCast(n.Caps, target.Caps, depth+1)
+			return v.needsCastAt(v.nodeValue(n), v.nodeValue(target), depth+1, known) || v.capsNeedCast(n.Caps, target.Caps, depth+1, known)
 		}
 	}
 	return true
@@ -158,7 +192,7 @@ func (v *ValueInference) needsCastAt(t, target Ty, depth int) bool {
 // narrowable reports whether a value of type t, which does not fit a location, may do so once it
 // is cast: its type is not known (tyAny) or not specific (tyTop) in some part.
 func (v *ValueInference) narrowable(t Ty) bool {
-	return v.containsBasic(t, 0, true, true, false)
+	return v.containsBasic(t, 0, true, true, nil)
 }
 
 // castHint is the hint appended to the message about a value of type t that does not fit a
@@ -166,7 +200,7 @@ func (v *ValueInference) narrowable(t Ty) bool {
 func (v *ValueInference) castHint(t Ty, target any) string {
 	// A type that nests without end, as the type of a recursive rule does, is known: only a part
 	// of type _ or unknown makes the hint true.
-	if !v.narrowable(t) || !v.containsBasic(t, 0, true, false, false) {
+	if !v.narrowable(t) || !v.containsBasic(t, 0, true, false, nil) {
 		return ""
 	}
 	// No cast helps a value whose known parts cannot be the target's.
@@ -260,31 +294,73 @@ func (v *ValueInference) couldFitAll(ss, ts []Ty, depth int) bool {
 }
 
 // containsBasic reports whether t has a part of type tyAny, or also of tyTop if top is set, where the
-// parts of a node are those of its value and, if caps is set, the types of its captures. A type
-// nested deeper than the limit is taken to have such a part if deep is set.
-func (v *ValueInference) containsBasic(t Ty, depth int, top, deep, caps bool) bool {
+// parts of a node are those of its value and, if known is not nil, the types of its captures. A
+// type nested deeper than the limit is taken to have such a part if deep is set. known, which
+// needs deep, records the types of captures and rules found without such a part (knownParts).
+func (v *ValueInference) containsBasic(t Ty, depth int, top, deep bool, known *knownParts) bool {
+	if known != nil {
+		known.searched++
+	}
 	if depth > 32 {
 		return deep
 	}
-	switch t := v.Expand(t).(type) {
+	r, isRule := t.(RuleTy)
+	if isRule && known != nil {
+		if d, ok := known.depth[r]; ok && depth <= d {
+			return false
+		}
+	}
+	found := v.containsBasicIn(v.Expand(t), depth, top, deep, known)
+	if isRule && known != nil && !found {
+		known.depth[r] = max(known.depth[r], depth)
+	}
+	return found
+}
+
+// containsBasicIn is containsBasic on the parts of t, which Expand returned.
+func (v *ValueInference) containsBasicIn(t Ty, depth int, top, deep bool, known *knownParts) bool {
+	switch t := t.(type) {
 	case BasicTy:
 		return t == TyAny || top && t == TyTop
 	case ListTy:
-		return v.containsBasic(t.Elem, depth+1, top, deep, caps)
+		return v.containsBasic(t.Elem, depth+1, top, deep, known)
 	case OptTy:
-		return v.containsBasic(t.Elem, depth+1, top, deep, caps)
+		return v.containsBasic(t.Elem, depth+1, top, deep, known)
 	case NodeTy:
-		if caps && slices.ContainsFunc(t.Caps, func(c CapIndex) bool {
-			return v.containsBasic(c.T, depth+1, top, deep, caps) || c.Maybe && v.containsBasic(c.Set, depth+1, top, deep, caps)
-		}) {
+		// The value first: it holds the parts that the captures hold, deeper, so the captures
+		// that follow find their types recorded.
+		if v.containsBasic(t.Value, depth+1, top, deep, known) {
 			return true
 		}
-		return v.containsBasic(t.Value, depth+1, top, deep, caps)
+		if known == nil {
+			return false
+		}
+		for i := range t.Caps {
+			c := &t.Caps[i]
+			if v.capContainsBasic(capSlot{c, false}, c.T, depth+1, top, deep, known) ||
+				c.Maybe && v.capContainsBasic(capSlot{c, true}, c.Set, depth+1, top, deep, known) {
+				return true
+			}
+		}
+		return false
 	case JoinTy:
-		return slices.ContainsFunc(t.Alts, func(a Ty) bool { return v.containsBasic(a, depth+1, top, deep, caps) })
+		return slices.ContainsFunc(t.Alts, func(a Ty) bool { return v.containsBasic(a, depth+1, top, deep, known) })
 	case TupleTy:
-		return slices.ContainsFunc(t.Elems, func(a Ty) bool { return v.containsBasic(a, depth+1, top, deep, caps) })
+		return slices.ContainsFunc(t.Elems, func(a Ty) bool { return v.containsBasic(a, depth+1, top, deep, known) })
 	}
+	return false
+}
+
+// capContainsBasic is containsBasic on the type t of the capture in slot, answered from known
+// where a search from the same or a greater depth found no such part.
+func (v *ValueInference) capContainsBasic(slot capSlot, t Ty, depth int, top, deep bool, known *knownParts) bool {
+	if d, ok := known.depth[slot]; ok && depth <= d {
+		return false
+	}
+	if v.containsBasic(t, depth, top, deep, known) {
+		return true
+	}
+	known.depth[slot] = max(known.depth[slot], depth)
 	return false
 }
 
@@ -504,15 +580,38 @@ func (v *ValueInference) capsAssignable(s, d []CapIndex) bool {
 // capsNeedCast reports whether the captures s of a node need a cast to be the captures d of a node
 // type: a capture of a type that is not known where d's capture is more specific, when it is made
 // or not. A node type without captures asks nothing of them (assignable).
-func (v *ValueInference) capsNeedCast(s, d []CapIndex, depth int) bool {
+func (v *ValueInference) capsNeedCast(s, d []CapIndex, depth int, known *knownParts) bool {
 	if len(d) == 0 || !types.SameCaps(s, d) {
 		return false
 	}
 	for i := range s {
-		if v.needsCastAt(s[i].T, d[i].T, depth) || v.needsCastAt(setType(s[i]), setType(d[i]), depth) {
+		if v.capNeedsCast(capPair{&s[i], &d[i], false}, s[i].T, d[i].T, depth, known) ||
+			v.capNeedsCast(capPair{&s[i], &d[i], true}, setType(s[i]), setType(d[i]), depth, known) {
 			return true
 		}
 	}
+	return false
+}
+
+// capPair names the types of the captures held in a slot of a node type's captures and in the
+// slot of the target's captures that it must fit: their Ts, or their Set types when set is true.
+type capPair struct {
+	s, d *CapIndex
+	set  bool
+}
+
+// capNeedsCast is needsCastAt on the types t and target of the captures in pair, answered from
+// known where a search from the same or a greater depth found that they need no cast: a search
+// from a smaller depth stops at the limit later, so it finds no need either. As for uncertain
+// (knownParts), the captures repeat the node's parts, which needsCastAt has followed in the value.
+func (v *ValueInference) capNeedsCast(pair capPair, t, target Ty, depth int, known *knownParts) bool {
+	if d, ok := known.depth[pair]; ok && depth <= d {
+		return false
+	}
+	if v.needsCastAt(t, target, depth, known) {
+		return true
+	}
+	known.depth[pair] = max(known.depth[pair], depth)
 	return false
 }
 
