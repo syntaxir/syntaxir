@@ -132,7 +132,7 @@ func LowerOutline(m *core.Module, r *core.Rule, n core.Node, slots []core.Slot, 
 	return verified(lowerFunc(m, core.ActionSitesOf(m), newTables(m), lowerdata.Func{Form: lowerdata.Outline, Rule: r, Name: name, Body: n, Slots: slots, Build: build}, opts))
 }
 
-func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, n core.Node, slots []core.Slot, build, stream, outline bool, name string, opts lowerdata.Options) (*code.Module, error) {
+func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, n core.Node, slots []core.Slot, line *core.OpLine, build, stream, outline bool, name string, opts lowerdata.Options) (*code.Module, error) {
 	if !FramedBody(n) {
 		return nil, fmt.Errorf("a body of rule %s is not lowered to a framed function", r.Name)
 	}
@@ -165,6 +165,14 @@ func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core
 		} else {
 			l.set(l.act, pos())
 		}
+	}
+	if g, ok := opts.LineGuarded[line]; ok && line != nil {
+		// The guard of a line is tested at the head of its function, which is the match of the line's
+		// body: where it rejects, the match fails with the events of the summary, and the runtime
+		// around the function closes the line's frame and entry as after an evaluated failure.
+		var ch, more string
+		l.guardPeek(line.Guard, &ch, &more, nil)
+		l.guardSkip(line.Guard, n, len(g.Calls) > 0, g.Outside, ch, more, l.at.Fail)
 	}
 	v := l.node(n, newScope(slots), build, l.at.Fail)
 	if l.dead {
@@ -1153,55 +1161,13 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 			bs = l.open(skip)
 			l.failIf(nil, call(flow.OpTriviaSkips, l.tab.trivia(a.Trivia)), skip)
 		} else if guard {
-			// The alternative is skipped when the next character cannot begin it, and the guard examines
-			// what the alternative would examine there. The guard of a literal compares the literal's first
-			// character as the literal does (flow.guardLitFails), reading no further than the first byte
-			// that differs. The guard of a class decodes the character, and one read serves the guards
-			// of all of them.
-			if !a.Guard.Lit && ch == "" {
-				if ch == "" {
-					ch, more = l.decl("x", prim.TypeRune), l.decl("x", prim.TypeBool)
-				}
-				p := peek(ch, "", more)
-				if form != nil {
-					form.Peeks = append(form.Peeks, p.(*code.Set))
-				}
-				l.demandChar()
-				l.emit(p)
-			}
+			l.guardPeek(a.Guard, &ch, &more, form)
 			if a.GuardedClass {
 				guarded = leadingClass(a.Body)
 			}
 			skip := l.label()
 			bs = l.open(skip)
-			pre := []code.Stmt{do(flow.OpExpect, prim.Expectation{Exp: prim.ExpID(a.Guard.Exp)}, pos())}
-			if len(skipped) > 0 {
-				pre = append(pre, do(flow.OpSkippedCalls, prim.SkippedCalls{Summary: l.tab.summary(a.Guard.Fail)}))
-			}
-			if l.opts.Observe {
-				if o, ok := l.observedSkip(a.Body); ok {
-					pre = append(pre, do(flow.OpObserveSkip, o))
-				}
-			}
-			var fails code.Expr
-			if a.Guard.Lit {
-				fails = call(flow.OpGuardLitFails, l.tab.guard(a.Guard))
-			} else {
-				fails = call(flow.OpGuardFails, l.tab.guard(a.Guard), use(ch), use(more))
-			}
-			if outside {
-				// A Document parse evaluates the alternative without the guard (docMemoized).
-				fails = code.And(code.Not(call(flow.OpInDocument, nil)), fails)
-			}
-			if l.opts.Inserts {
-				// A literal that may insert its text matches where the next character cannot begin it.
-				fails = code.And(code.Not(call(flow.OpInserting, nil)), fails)
-			}
-			if a.Guard.Lit {
-				// The guard of a literal reads the character that the literal begins with, at the choice.
-				l.demandChar()
-			}
-			l.failIf(nil, fails, skip, pre...)
+			l.guardSkip(a.Guard, a.Body, len(skipped) > 0, outside, ch, more, skip)
 		}
 		f := l.label()
 		bf := l.open(f)
@@ -1224,6 +1190,62 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 		return null()
 	}
 	return use(v)
+}
+
+// guardPeek reads the next character for the guard f of a class, unless an earlier guard of the same
+// choice read it into ch and more already: one read serves the guards of all the classes of a choice,
+// and the read is a peek of the choice's form, if it has one. The guard of a literal reads nothing
+// here (guardSkip).
+func (l *lowerer) guardPeek(f *core.First, ch, more *string, form *flow.ChoiceForm) {
+	if f.Lit || *ch != "" {
+		return
+	}
+	*ch, *more = l.decl("x", prim.TypeRune), l.decl("x", prim.TypeBool)
+	p := peek(*ch, "", *more)
+	if form != nil {
+		form.Peeks = append(form.Peeks, p.(*code.Set))
+	}
+	l.demandChar()
+	l.emit(p)
+}
+
+// guardSkip exits to skip, making the events of the failure of body, where the guard f, the First of
+// body, rejects the next character: body, an alternative or the body of a line, is skipped when the
+// next character cannot begin it, and the guard examines what body would examine there. The guard of a
+// literal compares the literal's first character as the literal does (flow.guardLitFails), reading no
+// further than the first byte that differs; the guard of a class tests the character that guardPeek
+// read into ch and more (flow.guardFails). The skip records the expectation of f, makes the effects of
+// the calls on the way where calls (flow.skippedCalls) and reports the skip to an observed parse. Only
+// a parse that is not a Document's takes the guard where outside (flow.inDocument).
+func (l *lowerer) guardSkip(f *core.First, body core.Node, calls, outside bool, ch, more, skip string) {
+	pre := []code.Stmt{do(flow.OpExpect, prim.Expectation{Exp: prim.ExpID(f.Exp)}, pos())}
+	if calls {
+		pre = append(pre, do(flow.OpSkippedCalls, prim.SkippedCalls{Summary: l.tab.summary(f.Fail)}))
+	}
+	if l.opts.Observe {
+		if o, ok := l.observedSkip(body); ok {
+			pre = append(pre, do(flow.OpObserveSkip, o))
+		}
+	}
+	var fails code.Expr
+	if f.Lit {
+		fails = call(flow.OpGuardLitFails, l.tab.guard(f))
+	} else {
+		fails = call(flow.OpGuardFails, l.tab.guard(f), use(ch), use(more))
+	}
+	if outside {
+		// A Document parse evaluates body without the guard (docMemoized).
+		fails = code.And(code.Not(call(flow.OpInDocument, nil)), fails)
+	}
+	if l.opts.Inserts {
+		// A literal that may insert its text matches where the next character cannot begin it.
+		fails = code.And(code.Not(call(flow.OpInserting, nil)), fails)
+	}
+	if f.Lit {
+		// The guard of a literal reads the character that the literal begins with.
+		l.demandChar()
+	}
+	l.failIf(nil, fails, skip, pre...)
 }
 
 // shapeOne converts the value x of n, matched from start, to its value where it takes one

@@ -132,7 +132,7 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 // line builds a line of an Operators Rule.
 func (b *Builder) line(l *ir.OpLine) (*state.OperatorsRuleLine, error) {
 	b.scope = scopeOf(l.Scope, l.FreshFrame)
-	pl := &state.OperatorsRuleLine{Scope: b.scope, M: b.node(l.Body), Key: l, Span: l.Span, OpUnused: l.OpUnused}
+	pl := &state.OperatorsRuleLine{Scope: b.scope, M: b.lineGuard(l.Guard, b.node(l.Body)), Key: l, Span: l.Span, OpUnused: l.OpUnused}
 	pl.Value, pl.Single, pl.Shape = scopeValueOf(l.Shape), check.SingleMode(l.Shape.Mode), shaper(l.Shape)
 	if l.Action != nil {
 		t, err := b.actionProgram(b.sites.Of(l))
@@ -241,13 +241,7 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 		if build {
 			ms[i] = singleMatcher(alt.Body.Attrs().Shape, ms[i])
 		}
-		guards[i] = b.guard(alt.Guard)
-		if alt.Guard != nil {
-			guards[i].exact = alt.Guard.Chain
-			for _, id := range alt.Guard.Fail.ChainCalls() {
-				guards[i].calls = append(guards[i].calls, b.rule(id))
-			}
-		}
+		guards[i] = b.skipGuard(alt.Guard)
 		guarded = guarded || guards[i].on
 	}
 	// The guards through trivia skip only in the inlined family, which runs no Document and no
@@ -347,6 +341,39 @@ func (g *firstGuard) admits(p *state.Parser, read *state.ChoiceRead) bool {
 	}
 	ch, ok := read.Char(p)
 	return ok && g.accept(p, ch)
+}
+
+// skipGuard returns the guard f of an alternative or of a line, which may be nil, with the calls
+// that its skip makes the effects of (firstGuard.calls).
+func (b *Builder) skipGuard(f *ir.First) firstGuard {
+	g := b.guard(f)
+	if f != nil {
+		g.exact = f.Chain
+		for _, id := range f.Fail.ChainCalls() {
+			g.calls = append(g.calls, b.rule(id))
+		}
+	}
+	return g
+}
+
+// lineGuard returns the match m of the body of a line of an Operators Rule behind the line's guard f
+// (ir.OpLine.Guard), or m itself where the line has none. The guard is tested at the head of the
+// match, as the guard of an alternative is: where it rejects the next character, the match fails
+// with what the evaluation of the body would record, and the runtime of the rule closes the line's
+// frame and entry as after an evaluated failure.
+func (b *Builder) lineGuard(f *ir.First, m state.Matcher) state.Matcher {
+	g := b.skipGuard(f)
+	if !g.on {
+		return m
+	}
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
+		var read state.ChoiceRead
+		if p.Missing == nil && !g.admits(p, &read) && p.Depth+g.depth <= p.MaxDepth && p.SkipGuarded(g.calls, g.exact) {
+			p.Expect(p.Pos, g.desc) // what the body would record
+			return nil, false
+		}
+		return m(p)
+	}
 }
 
 // guard returns the test of the next character that the alternative guarded by f needs. The guard

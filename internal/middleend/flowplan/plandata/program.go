@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 	"syntaxir.dev/sxir/internal/pass/pipe"
 )
 
@@ -198,7 +199,7 @@ var (
 func printCores(w io.Writer, c *Cores) {
 	for _, u := range c.Units {
 		fmt.Fprintf(w, "unit %s table=%s\n", u.Label, u.Table)
-		if len(u.IR.Opts.Outlined) == 0 && len(u.IR.Opts.Guarded) == 0 {
+		if len(u.IR.Opts.Outlined) == 0 && len(u.IR.Opts.Guarded) == 0 && len(u.IR.Opts.LineGuarded) == 0 {
 			continue
 		}
 		m := u.IR.M
@@ -215,27 +216,17 @@ func printCores(w io.Writer, c *Cores) {
 				}
 				if ch, ok := n.(*core.Choice); ok {
 					for i, a := range ch.Alts {
-						g, ok := u.IR.Opts.Guarded[a]
-						if !ok {
-							continue
+						if g, ok := u.IR.Opts.Guarded[a]; ok {
+							lines = append(lines, guardLine("guard", childPath(path, i), g))
 						}
-						line := "    guard " + childPath(path, i)
-						if len(g.Calls) > 0 {
-							calls := make([]string, len(g.Calls))
-							for j, k := range g.Calls {
-								calls[j] = strconv.Itoa(k)
-							}
-							line += " calls=" + strings.Join(calls, ",")
-						}
-						if g.Outside {
-							line += " outside"
-						}
-						lines = append(lines, line+"\n")
 					}
 				}
 				var kids []core.Node
 				if o, ok := n.(*core.OperatorsRule); ok {
-					for _, l := range o.Lines() {
+					for i, l := range o.Lines() {
+						if g, ok := u.IR.Opts.LineGuarded[l]; ok {
+							lines = append(lines, guardLine("line-guard", childPath(path, i), g))
+						}
 						kids = append(kids, l.Body)
 					}
 				} else {
@@ -257,6 +248,23 @@ func printCores(w io.Writer, c *Cores) {
 			}
 		}
 	}
+}
+
+// guardLine returns the line of the listing of a kept guard of the kind at path: the calls whose
+// effects its skip makes, and whether only parses that are not a Document's take it.
+func guardLine(kind, path string, g lowerdata.Guard) string {
+	line := "    " + kind + " " + path
+	if len(g.Calls) > 0 {
+		calls := make([]string, len(g.Calls))
+		for j, k := range g.Calls {
+			calls[j] = strconv.Itoa(k)
+		}
+		line += " calls=" + strings.Join(calls, ",")
+	}
+	if g.Outside {
+		line += " outside"
+	}
+	return line + "\n"
 }
 
 // childPath returns the path of the child i of the node at path (printCores).
