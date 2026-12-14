@@ -961,7 +961,12 @@ that has none: a lookahead, a predicate, a binding, an action, a cut, an
 anchor, an expression with an `@` attribute or the pragma `#recover`,
 `#missing` or `#stream`, a call whose body's outcome is a success, and a
 repetition that is a [skip-run site](#skip-runs), a [run site](#run-sites) or a
-[scan site](#scan-sites). The outcome of a sequence ends at the first item that
+[scan site](#scan-sites). Nor has an outcome on whose way an expression
+succeeds and builds a value that is used, or writes a capture: the evaluation
+keeps the storage of that value or capture after the failure, and a skip that
+took none would count less memory. A sequence whose value is used takes the
+storage of its elements only once its first item succeeds, so a sequence whose
+first item fails takes none. The outcome of a sequence ends at the first item that
 fails, so the items after it are not examined: `("-" / "+")? [0-9] e` has the
 first set `-`, `+` and the digits, whatever `e` is. An outcome is a fixed
 sequence of events at the position, the same for every character outside the

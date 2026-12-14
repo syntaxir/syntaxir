@@ -3,24 +3,34 @@ l_yaml_stream null=true cyclic=false cycle=0 leader=false member=false rec=false
   alt 51:11/0 first=-
   alt 51:11/1 first=-
   alt 52:7/0 first="..."@0
+    summary '.' fail=l_document_suffix(c_document_end("...")) calls=2 depth=0 lits="."
   alt 52:7/1 first=-
 l_document_prefix null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 57:26/0 first="\u{feff}"@0
+    summary '\ufeff' fail="\u{feff}" calls=0 depth=0 lits="\ufeff"
   alt 57:26/1 first=-
 l_document_suffix null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="..."@0
+  summary '.' fail=c_document_end("...") calls=1 depth=0 lits="."
 c_directives_end null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="---"@0
+  summary '-' fail="---" calls=0 depth=0 lits="-"
 c_document_end null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="..."@0
+  summary '.' fail="..." calls=0 depth=0 lits="."
 c_forbidden null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 64:23/0 first="---"@0
+    summary '-' fail="---" calls=0 depth=0 lits="-"
   alt 64:23/1 first="..."@0
+    summary '.' fail="..." calls=0 depth=0 lits="."
   alt 64:39/0 first=[\r\n \t]@0
+    summary [\u000d\u000a\u0020\u0009] fail=[\r\n \t] calls=0 depth=0 decodes
   alt 64:39/1 first=-
 l_any_document null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 67:32/0 first=-
   alt 67:32/1 first="---"@0
+    summary '-' fail=l_explicit_document(c_directives_end("---")) calls=2 depth=0 frames lits="-"
   alt 67:32/2 first=-
 l_directive_document null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 l_explicit_document null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first="---"@0
+  summary '-' fail=c_directives_end("---") calls=1 depth=0 lits="-"
 explicit_root null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 76:28/0 first=-
   alt 76:28/1 first=-
@@ -28,44 +38,78 @@ l_bare_document null=false cyclic=false cycle=0 leader=false member=false rec=fa
 bare_root null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
 document_end null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 l_directive null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="%"@0
+  summary '%' fail="%" calls=0 depth=0 lits="%"
   alt 88:37/0 first="YAML"@0
+    summary 'Y' fail=ns_yaml_directive(yaml_name("YAML")) calls=2 depth=0 frames lits="Y"
   alt 88:37/1 first="TAG"@0
+    summary 'T' fail=ns_tag_directive(tag_name("TAG")) calls=2 depth=0 frames lits="T"
   alt 88:37/2 first=-
 ns_yaml_directive null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="YAML"@0
+  summary 'Y' fail=yaml_name("YAML") calls=1 depth=0 lits="Y"
 yaml_name null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="YAML"@0
+  summary 'Y' fail="YAML" calls=0 depth=0 lits="Y"
 ns_yaml_version null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 ns_tag_directive null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="TAG"@0
+  summary 'T' fail=tag_name("TAG") calls=1 depth=0 lits="T"
 tag_name null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="TAG"@0
+  summary 'T' fail="TAG" calls=0 depth=0 lits="T"
 tag_handle null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '!' fail=c_tag_handle("!" "!!" "!") calls=1 depth=0 lits="!"
 ns_tag_prefix null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [!#-+\u002d-;=?-Z_a-z~] fail="!" ns_tag_char("%" [0-9a-zA-Z\-#;/?:@&=+$_.~*\'()]) calls=1 depth=0 decodes lits="!%"
   alt 103:28/0 first="!"@0
+    summary '!' fail="!" calls=0 depth=0 lits="!"
   alt 103:28/1 first=-
+    summary [#-+\u002d-;=?-Z_a-z~] fail=ns_tag_char("%" [0-9a-zA-Z\-#;/?:@&=+$_.~*\'()]) calls=1 depth=0 decodes lits="%"
 ns_reserved_directive null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 108:7/0 first="YAML"@0
+    summary 'Y' fail="YAML" calls=0 depth=0 lits="Y"
   alt 108:7/1 first="TAG"@0
+    summary 'T' fail="TAG" calls=0 depth=0 lits="T"
 ns_directive_name null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 ns_directive_parameter null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 c_ns_properties null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
+  summary [!&] fail=c_ns_tag_property("!<" c_tag_handle("!" "!!" "!") "!") c_ns_anchor_property("&") calls=3 depth=0 lits="!&"
   alt 118:5/0 first=-
+    summary '!' fail=c_ns_tag_property("!<" c_tag_handle("!" "!!" "!") "!") calls=2 depth=0 lits="!"
   alt 118:5/1 first="&"@0
+    summary '&' fail=c_ns_anchor_property("&") calls=1 depth=0 lits="&"
 c_ns_tag_property null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary '!' fail="!<" c_tag_handle("!" "!!" "!") "!" calls=1 depth=0 lits="!"
   alt 121:31/0 first="!<"@0
+    summary '!' fail="!<" calls=0 depth=0 lits="!"
   alt 121:31/1 first=-
+    summary '!' fail=c_tag_handle("!" "!!" "!") calls=1 depth=0 lits="!"
   alt 121:31/2 first="!"@0
+    summary '!' fail="!" calls=0 depth=0 lits="!"
 c_tag_handle null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '!' fail="!" "!!" "!" calls=0 depth=0 lits="!"
   alt 123:21/0 first="!"@0
+    summary '!' fail="!" calls=0 depth=0 lits="!"
   alt 123:21/1 first="!!"@0
+    summary '!' fail="!!" calls=0 depth=0 lits="!"
   alt 123:21/2 first="!"@0
+    summary '!' fail="!" calls=0 depth=0 lits="!"
 c_ns_anchor_property null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="&"@0
+  summary '&' fail="&" calls=0 depth=0 lits="&"
 c_ns_alias_node null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="*"@0
+  summary '*' fail="*" calls=0 depth=0 lits="*"
 ns_anchor_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff,\[\]{}]@0
+  summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff,[\u005d{}] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff,\[\]{}] calls=0 depth=0 decodes
 ns_uri_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [!#-;=?-[\u005d_a-z~] fail="%" [0-9a-zA-Z\-#;/?:@&=+$,_.!~*\'()\[\]] calls=0 depth=0 decodes lits="%"
   alt 131:20/0 first="%"@0
+    summary '%' fail="%" calls=0 depth=0 lits="%"
   alt 131:20/1 first=[0-9a-zA-Z\-#;/?:@&=+$,_.!~*\'()\[\]]@0
+    summary [0-9a-zA-Z\u002d#;/?:@&=+$,_.!~*'()[\u005d] fail=[0-9a-zA-Z\-#;/?:@&=+$,_.!~*\'()\[\]] calls=0 depth=0 decodes
 ns_tag_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [#-+\u002d-;=?-Z_a-z~] fail="%" [0-9a-zA-Z\-#;/?:@&=+$_.~*\'()] calls=0 depth=0 decodes lits="%"
   alt 132:20/0 first="%"@0
+    summary '%' fail="%" calls=0 depth=0 lits="%"
   alt 132:20/1 first=[0-9a-zA-Z\-#;/?:@&=+$_.~*\'()]@0
+    summary [0-9a-zA-Z\u002d#;/?:@&=+$_.~*'()] fail=[0-9a-zA-Z\-#;/?:@&=+$_.~*\'()] calls=0 depth=0 decodes
 ns_hex_digit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[0-9a-fA-F]@0
+  summary [0-9a-fA-F] fail=[0-9a-fA-F] calls=0 depth=0 decodes
 s_l_block_node null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 144:5/0 first=-
   alt 144:5/1 first=-
@@ -76,16 +120,19 @@ s_l_block_node null=false cyclic=false cycle=0 leader=false member=false rec=tru
   alt 144:90/0 first=-
   alt 144:90/1 first=-
   alt 144:102/0 first=[#\r\n]@0
+    summary [#\u000d\u000a] fail=[#\r\n] calls=0 depth=0 decodes
   alt 144:102/1 first=-
   alt 144:120/0 first=-
   alt 144:120/1 first=-
   alt 144:120/2 first=-
 s_l_flow_in_block null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 152:19/0 first=-
+    summary [\u0020\u0009] fail=[ \t] calls=0 depth=0 decodes
   alt 152:19/1 first=-
   alt 153:8/0 first=-
   alt 153:8/1 first=-
   alt 153:41/0 first=-
+    summary [\u0009-\u000a\u000d\u0020] fail=[ \t] b_break("\r\n" "\r" "\n") calls=1 depth=0 decodes lits="\n\r"
   alt 153:41/1 first=-
 flow_out_node null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 plain_out_node null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
@@ -107,29 +154,37 @@ block_sequence_start null=true cyclic=false cycle=0 leader=false member=false re
 block_collection_properties null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
 block_collection_property null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=false missing=false first=-
   alt 185:36/0 first=-
+    summary '!' fail=c_ns_tag_property("!<" c_tag_handle("!" "!!" "!") "!") calls=2 depth=0 lits="!"
   alt 185:36/1 first="&"@0
+    summary '&' fail=c_ns_anchor_property("&") calls=1 depth=0 lits="&"
 seq_space null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
   alt 189:48/0 first=-
   alt 189:48/1 first=-
 l_block_sequence null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 c_l_block_seq_entry null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first="-"@0
+  summary '-' fail="-" calls=0 depth=0 lits="-"
 s_l_block_indented null=true cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 200:33/0 first=-
   alt 200:33/1 first=-
   alt 200:33/2 first=-
 compact_collection null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
   alt 201:74/0 first="-"@2
+    summary '-'+2 fail=ns_l_compact_sequence(c_l_block_seq_entry("-")) calls=2 depth=2 frames lits="-"
   alt 201:74/1 first=-
 ns_l_compact_sequence null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first="-"@1
+  summary '-'+1 fail=c_l_block_seq_entry("-") calls=1 depth=1 frames lits="-"
 l_block_mapping null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 ns_l_compact_mapping null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 ns_l_block_map_entry null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 216:34/0 first="?"@2
+    summary '?'+2 fail=c_l_block_map_explicit_entry(c_l_block_map_explicit_key("?")) calls=2 depth=2 frames lits="?"
   alt 216:34/1 first=-
 c_l_block_map_explicit_entry null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first="?"@1
+  summary '?'+1 fail=c_l_block_map_explicit_key("?") calls=1 depth=1 frames lits="?"
   alt 219:37/0 first=-
   alt 219:37/1 first=-
 c_l_block_map_explicit_key null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first="?"@0
+  summary '?' fail="?" calls=0 depth=0 lits="?"
 l_block_map_explicit_value null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 ns_l_block_map_implicit_entry null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
   alt 229:8/0 first=-
@@ -141,6 +196,7 @@ ns_s_block_map_implicit_key null=false cyclic=false cycle=0 leader=false member=
   alt 236:45/1 first=-
 plain_key_node null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 c_l_block_map_implicit_value null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=":"@0
+  summary ':' fail=":" calls=0 depth=0 lits=":"
   alt 241:50/0 first=-
   alt 241:50/1 first=-
 block_out_node null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
@@ -148,31 +204,45 @@ block_out_node null=false cyclic=false cycle=0 leader=false member=false rec=tru
   alt 245:5/1 first=-
 s_l_block_scalar null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 268:9/0 first="|"@0
+    summary '|' fail="|" calls=0 depth=0 lits="|"
   alt 268:9/1 first=">"@0
+    summary '>' fail=">" calls=0 depth=0 lits=">"
   alt 268:33/0 first="1"@0
+    summary '1' fail="1" calls=0 depth=0 lits="1"
   alt 268:33/1 first="2"@0
+    summary '2' fail="2" calls=0 depth=0 lits="2"
   alt 268:33/2 first="3"@0
+    summary '3' fail="3" calls=0 depth=0 lits="3"
   alt 268:33/3 first="4"@0
+    summary '4' fail="4" calls=0 depth=0 lits="4"
   alt 268:33/4 first="5"@0
+    summary '5' fail="5" calls=0 depth=0 lits="5"
   alt 268:33/5 first="6"@0
+    summary '6' fail="6" calls=0 depth=0 lits="6"
   alt 268:33/6 first="7"@0
+    summary '7' fail="7" calls=0 depth=0 lits="7"
   alt 268:33/7 first="8"@0
+    summary '8' fail="8" calls=0 depth=0 lits="8"
   alt 268:33/8 first="9"@0
+    summary '9' fail="9" calls=0 depth=0 lits="9"
   alt 268:33/9 first=-
   alt 268:260/0 first=-
   alt 268:260/1 first=-
   alt 268:432/0 first=-
+    summary [\u000a\u000d] fail=b_break("\r\n" "\r" "\n") calls=1 depth=0 lits="\n\r"
   alt 268:432/1 first=-
 s_separate_n1 null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
 block_scalar_properties null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 l_block_content null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
   alt 277:73/0 first=-
+    summary [\u000a\u000d] fail=b_break("\r\n" "\r" "\n") calls=1 depth=0 lits="\n\r"
   alt 277:73/1 first=-
 l_nb_literal_text null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=false missing=false first=-
   alt 280:71/0 first=-
   alt 280:71/1 first=-
 l_empty_block null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=false missing=false first=-
   alt 283:59/0 first=-
+    summary [\u000a\u000d] fail=b_break("\r\n" "\r" "\n") calls=1 depth=0 lits="\n\r"
   alt 283:59/1 first=-
 l_trail_comments null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
 ns_flow_node null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
@@ -180,6 +250,7 @@ ns_flow_node null=false cyclic=false cycle=0 leader=false member=false rec=true 
   alt 294:27/1 first=-
 ns_flow_yaml_node null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 297:32/0 first="*"@0
+    summary '*' fail=c_ns_alias_node("*") calls=1 depth=0 lits="*"
   alt 297:32/1 first=-
   alt 297:32/2 first=-
 c_flow_json_node null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
@@ -189,6 +260,7 @@ c_flow_json_node null=false cyclic=false cycle=0 leader=false member=false rec=t
   alt 299:31/3 first=-
 properties_node null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 properties_separate null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
+  summary [!&] fail=c_ns_properties(c_ns_tag_property("!<" c_tag_handle("!" "!!" "!") "!") c_ns_anchor_property("&")) calls=4 depth=0 frames lits="!&"
 e_node null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 e_node_comments null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 c_flow_sequence null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
@@ -206,8 +278,10 @@ c_flow_mapping null=false cyclic=false cycle=0 leader=false member=false rec=tru
 ns_s_flow_map_entries null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 ns_flow_map_entry null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
   alt 337:31/0 first="?"@1
+    summary '?'+1 fail=flow_map_explicit("?") calls=1 depth=1 frames lits="?"
   alt 337:31/1 first=-
 flow_map_explicit null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first="?"@0
+  summary '?' fail="?" calls=0 depth=0 lits="?"
 ns_flow_map_explicit_entry null=true cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
   alt 340:40/0 first=-
   alt 340:40/1 first=-
@@ -222,6 +296,7 @@ ns_flow_map_yaml_key_entry null=false cyclic=false cycle=0 leader=false member=f
 separate_value null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 c_ns_flow_map_empty_key_entry null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=-
 c_ns_flow_map_separate_value null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=":"@0
+  summary ':' fail=":" calls=0 depth=0 lits=":"
   alt 354:65/0 first=-
   alt 354:65/1 first=-
 separated_flow_node null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
@@ -230,11 +305,13 @@ c_ns_flow_map_json_key_entry null=false cyclic=false cycle=0 leader=false member
   alt 357:75/1 first=-
 adjacent_value null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 c_ns_flow_map_adjacent_value null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=false missing=false first=":"@0
+  summary ':' fail=":" calls=0 depth=0 lits=":"
   alt 360:50/0 first=-
   alt 360:50/1 first=-
 optionally_separated_flow_node null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 ns_flow_pair null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
   alt 365:32/0 first="?"@1
+    summary '?'+1 fail=flow_map_explicit("?") calls=1 depth=1 frames lits="?"
   alt 365:32/1 first=-
 ns_flow_pair_entry null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
   alt 368:32/0 first=-
@@ -258,72 +335,113 @@ ns_plain_safe null=false cyclic=false cycle=0 leader=false member=false rec=fals
   alt 387:22/0 first=-
   alt 387:22/1 first=-
 ns_plain_safe_in null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff,\[\]{}]@0
+  summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff,[\u005d{}] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff,\[\]{}] calls=0 depth=0 decodes
 ns_plain_one_out null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 398:6/0 first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff\-?:,\[\]{}#&*!|>\'"%@`]@0
+    summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff\u002d?:,[\u005d{}#&*!|>'"%@`] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff\-?:,\[\]{}#&*!|>\'"%@`] calls=0 depth=0 decodes
   alt 398:6/1 first=[\-?:]@0
+    summary [\u002d?:] fail=[\-?:] calls=0 depth=0 decodes
 nb_ns_plain_in_line_out null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 402:6/0 first=-
+    summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:] calls=0 depth=0 decodes
   alt 402:6/1 first=":"@0
+    summary ':' fail=":" calls=0 depth=0 lits=":"
   alt 402:6/2 first=-
+    summary [\u0020\u0009] fail=[ \t] calls=0 depth=0 decodes
   alt 402:94/0 first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#]@0
+    summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#] calls=0 depth=0 decodes
   alt 402:94/1 first=":"@0
+    summary ':' fail=":" calls=0 depth=0 lits=":"
 ns_plain_multi_out null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=false missing=false first=-
   alt 408:34/0 first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#]@0
+    summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#] calls=0 depth=0 decodes
   alt 408:34/1 first=":"@0
+    summary ':' fail=":" calls=0 depth=0 lits=":"
 ns_plain_one_in null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 414:6/0 first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff\-?:,\[\]{}#&*!|>\'"%@`]@0
+    summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff\u002d?:,[\u005d{}#&*!|>'"%@`] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff\-?:,\[\]{}#&*!|>\'"%@`] calls=0 depth=0 decodes
   alt 414:6/1 first=[\-?:]@0
+    summary [\u002d?:] fail=[\-?:] calls=0 depth=0 decodes
 nb_ns_plain_in_line_in null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 418:6/0 first=-
+    summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:,[\u005d{}] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:,\[\]{}] calls=0 depth=0 decodes
   alt 418:6/1 first=":"@0
+    summary ':' fail=":" calls=0 depth=0 lits=":"
   alt 418:6/2 first=-
+    summary [\u0020\u0009] fail=[ \t] calls=0 depth=0 decodes
   alt 418:110/0 first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#,\[\]{}]@0
+    summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#,[\u005d{}] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#,\[\]{}] calls=0 depth=0 decodes
   alt 418:110/1 first=":"@0
+    summary ':' fail=":" calls=0 depth=0 lits=":"
 ns_plain_multi_in null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
   alt 422:34/0 first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#,\[\]{}]@0
+    summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#,[\u005d{}] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff:#,\[\]{}] calls=0 depth=0 decodes
   alt 422:34/1 first=":"@0
+    summary ':' fail=":" calls=0 depth=0 lits=":"
 c_double_quoted null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 double_quoted null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=true missing=false first="\""@0
+  summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 432:6/0 first=-
   alt 432:6/1 first=-
 nb_double_one_line null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 436:28/0 first=-
+    summary [^\u0000-\u0008\u000a-\u001f"\u005c] fail=[^\x00-\b\n-\x1f"\\] calls=0 depth=0 decodes
   alt 436:28/1 first="\\"@0
+    summary '\\' fail=c_ns_esc_char("\\") calls=1 depth=0 lits="\\"
 c_ns_esc_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="\\"@0
+  summary '\\' fail="\\" calls=0 depth=0 lits="\\"
   alt 438:28/0 first=[0abt\tnvfre "/\\N_LP]@0
+    summary [0abt\u0009nvfre\u0020"/\u005cN_LP] fail=[0abt\tnvfre "/\\N_LP] calls=0 depth=0 decodes
   alt 438:28/1 first="x"@0
+    summary 'x' fail="x" calls=0 depth=0 lits="x"
   alt 438:28/2 first="u"@0
+    summary 'u' fail="u" calls=0 depth=0 lits="u"
   alt 438:28/3 first="U"@0
+    summary 'U' fail="U" calls=0 depth=0 lits="U"
 nb_double_multi_line null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
   alt 445:22/0 first=-
   alt 445:22/1 first=-
 nb_ns_double_in_line null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 449:30/0 first=-
+    summary [^\u0000-\u0020"\u005c] fail=[^\x00- "\\] calls=0 depth=0 decodes
   alt 449:30/1 first="\\"@0
+    summary '\\' fail=c_ns_esc_char("\\") calls=1 depth=0 lits="\\"
   alt 449:30/2 first=-
+    summary [\u0020\u0009] fail=[ \t] calls=0 depth=0 decodes
 ns_double_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [!#-\u10ffff] fail=[^\x00- "\\] c_ns_esc_char("\\") calls=1 depth=0 decodes lits="\\"
   alt 451:23/0 first=[^\x00- "\\]@0
+    summary [^\u0000-\u0020"\u005c] fail=[^\x00- "\\] calls=0 depth=0 decodes
   alt 451:23/1 first="\\"@0
+    summary '\\' fail=c_ns_esc_char("\\") calls=1 depth=0 lits="\\"
 s_double_break null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
   alt 454:23/0 first=-
   alt 454:23/1 first=-
 c_single_quoted null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=true missing=false first=-
 single_quoted null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=c,n memo=true transient=true missing=false first="'"@0
+  summary '\'' fail="'" calls=0 depth=0 lits="'"
   alt 460:6/0 first=-
   alt 460:6/1 first=-
 nb_single_one_line null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 464:28/0 first=-
   alt 464:28/1 first="''"@0
+    summary '\'' fail="''" calls=0 depth=0 lits="'"
 nb_single_multi_line null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
   alt 469:21/0 first=-
   alt 469:21/1 first=-
 nb_ns_single_in_line null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 473:30/0 first=-
+    summary [^\u0000-\u0020'] fail=[^\x00- \'] calls=0 depth=0 decodes
   alt 473:30/1 first="''"@0
+    summary '\'' fail="''" calls=0 depth=0 lits="'"
   alt 473:30/2 first=-
+    summary [\u0020\u0009] fail=[ \t] calls=0 depth=0 decodes
 ns_single_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [!-\u10ffff] fail=[^\x00- \'] "''" calls=0 depth=0 decodes lits="'"
   alt 475:23/0 first=[^\x00- \']@0
+    summary [^\u0000-\u0020'] fail=[^\x00- \'] calls=0 depth=0 decodes
   alt 475:23/1 first="''"@0
+    summary '\'' fail="''" calls=0 depth=0 lits="'"
 s_flow_folded null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=false missing=false first=-
 l_empty_flow null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=false missing=false first=-
   alt 483:38/0 first=-
@@ -334,6 +452,7 @@ s_separate null=true cyclic=false cycle=0 leader=false member=false rec=false po
   alt 489:5/1 first=-
 s_separate_lines null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=false missing=false first=-
   alt 494:25/0 first=-
+    summary [\u0020\u0009] fail=[ \t] calls=0 depth=0 decodes
   alt 494:25/1 first=-
   alt 494:25/2 first=-
 s_separate_in_line null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
@@ -347,15 +466,25 @@ s_l_comments null=true cyclic=false cycle=0 leader=false member=false rec=false 
 s_b_comment null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 l_comment null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 c_nb_comment_text null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="#"@0
+  summary '#' fail="#" calls=0 depth=0 lits="#"
 b_comment null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 509:18/0 first="\r\n"@0
+    summary '\r' fail="\r\n" calls=0 depth=0 lits="\r"
   alt 509:18/1 first="\r"@0
+    summary '\r' fail="\r" calls=0 depth=0 lits="\r"
   alt 509:18/2 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 509:18/3 first=-
 s_indent null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=n memo=true transient=true missing=false first=-
 b_break null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [\u000a\u000d] fail="\r\n" "\r" "\n" calls=0 depth=0 lits="\n\r"
   alt 520:16/0 first="\r\n"@0
+    summary '\r' fail="\r\n" calls=0 depth=0 lits="\r"
   alt 520:16/1 first="\r"@0
+    summary '\r' fail="\r" calls=0 depth=0 lits="\r"
   alt 520:16/2 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
 ns_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff]@0
+  summary [^\u0000-\u0020\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff] fail=[^\x00- \x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff] calls=0 depth=0 decodes
 nb_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[^\x00-\b\n-\x1f\x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff]@0
+  summary [^\u0000-\u0008\u000a-\u001f\u007f-\u0084\u0086-\u009f\ufeff\ufffe\uffff] fail=[^\x00-\b\n-\x1f\x7f-\u0084\u0086-\u009f\ufeff\ufffe\uffff] calls=0 depth=0 decodes

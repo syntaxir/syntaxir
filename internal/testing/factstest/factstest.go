@@ -138,6 +138,9 @@ func (t Terminal) String() string {
 type Alt struct {
 	Line, Col, Index int
 	First            Terminal
+	// Summary is the first set and failure summary of the alternative (core.First), "" when it has
+	// none or the summaries are not rendered (CoreSummaries).
+	Summary string
 }
 
 // Rule holds the facts of one rule.
@@ -167,7 +170,9 @@ type Rule struct {
 	// parsing, and reaching a #missing insertion.
 	Memo, Transient, Missing bool
 	First                    Terminal
-	Alts                     []Alt
+	// Summary is Alt.Summary for the rule's body.
+	Summary string
+	Alts    []Alt
 }
 
 // Render returns the facts of the rules as text, one line per rule followed by one line per
@@ -223,8 +228,14 @@ func Render(rules []Rule) string {
 			flag("ins-member", r.InsMember)
 		}
 		b.WriteString(" first=" + r.First.String() + "\n")
+		if r.Summary != "" {
+			b.WriteString("  summary " + r.Summary + "\n")
+		}
 		for _, a := range r.Alts {
 			b.WriteString("  alt " + strconv.Itoa(a.Line) + ":" + strconv.Itoa(a.Col) + "/" + strconv.Itoa(a.Index) + " first=" + a.First.String() + "\n")
+			if a.Summary != "" {
+				b.WriteString("    summary " + a.Summary + "\n")
+			}
 		}
 	}
 	return b.String()
@@ -315,6 +326,22 @@ func lineDiff(want, got string) string {
 // are not value-free twins, in the form Render writes. The module is built with its origin map
 // (core.Module.Origin), whose expressions name the choices of the alternatives.
 func CoreRules(m *core.Module, f *corepass.Facts) []Rule {
+	return coreRules(m, f, false)
+}
+
+// CoreSummaries is CoreRules with the first set and failure summary of every rule body and
+// alternative that has one (core.First), which depend on the sites that the module numbers.
+func CoreSummaries(m *core.Module, f *corepass.Facts) []Rule {
+	return coreRules(m, f, true)
+}
+
+func coreRules(m *core.Module, f *corepass.Facts, summaries bool) []Rule {
+	summary := func(n core.Node) string {
+		if fs := n.Attrs().First; summaries && fs != nil {
+			return core.FirstString(m, fs) + " fail=" + core.FailString(m, fs.Fail)
+		}
+		return ""
+	}
 	twin := map[int]bool{}
 	for _, r := range m.Rules {
 		if r.Twin != nil {
@@ -322,7 +349,9 @@ func CoreRules(m *core.Module, f *corepass.Facts) []Rule {
 		}
 	}
 	terminal := func(n core.Node) Terminal {
-		if f := n.Attrs().First; f != nil {
+		// The pin holds the first terminal (First.Chain); the first sets of other failures depend on
+		// the sites that the typed module numbers and are checked with the guards (corepass).
+		if f := n.Attrs().First; f != nil && f.Chain {
 			return Terminal{Exp: m.Exps[f.Exp], Depth: f.Depth}
 		}
 		return Terminal{}
@@ -335,7 +364,7 @@ func CoreRules(m *core.Module, f *corepass.Facts) []Rule {
 		x := f.Rules[r.ID]
 		rule := Rule{Name: r.Name, Nullable: x.Nullable, Cyclic: x.Cyclic(), Cycle: x.Cycle, Leader: x.Leader,
 			Member: x.Member, InsCycle: x.CycleIns, InsLeader: x.LeaderIns, InsMember: x.MemberIns, Rec: x.Rec, Positional: x.Positional, Vars: x.Vars,
-			Memo: x.Memo, Transient: x.Transient, Missing: x.Missing, First: terminal(r.Body)}
+			Memo: x.Memo, Transient: x.Transient, Missing: x.Missing, First: terminal(r.Body), Summary: summary(r.Body)}
 		if x.Recovering >= 0 {
 			rule.Recovering = m.Rules[x.Recovering].Name
 		}
@@ -346,7 +375,7 @@ func CoreRules(m *core.Module, f *corepass.Facts) []Rule {
 			}
 			pos := m.Origin.Of(c).(*ast.Choice).Diagnostic()
 			for i, alt := range c.Alts {
-				rule.Alts = append(rule.Alts, Alt{Line: pos.Line, Col: pos.Col, Index: i, First: terminal(alt.Body)})
+				rule.Alts = append(rule.Alts, Alt{Line: pos.Line, Col: pos.Col, Index: i, First: terminal(alt.Body), Summary: summary(alt.Body)})
 			}
 		})
 		out = append(out, rule)

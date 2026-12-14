@@ -83,7 +83,7 @@ func dispatch(ir *plandata.TableIR, control *cancel.Control) *plandata.TableIR {
 //     the effects of the calls it passes over.
 //   - Without logical units and without Documents, every guard is kept: the skip makes nothing that
 //     the parse would observe.
-//   - Otherwise a guard is kept when core.GuardCalls describes the calls that evaluating the
+//   - Otherwise a guard is kept when core.Fail.ChainCalls describes the calls that evaluating the
 //     alternative makes before it fails at its first terminal, and, with lowerdata.GuardsEvent, only
 //     when there are none. Under logical units the skip makes the effects of these calls
 //     (flow.skippedCalls). In a lowering for Documents a Document parse does not take a guard whose
@@ -131,7 +131,7 @@ func guardOf(m *core.Module, o lowerdata.Options, a *core.Alt) (lowerdata.Guard,
 	if o.Logical && o.Guards == lowerdata.GuardsKeep || !o.Logical && !o.Document {
 		return lowerdata.Guard{}, true
 	}
-	calls, ok := core.GuardCalls(m, a.Body)
+	calls, ok := a.Guard.Fail.ChainCalls(), a.Guard.Chain
 	if !ok || len(calls) > 0 && o.Logical && o.Guards == lowerdata.GuardsEvent {
 		return lowerdata.Guard{}, false
 	}

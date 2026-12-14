@@ -10,71 +10,115 @@ after_boundary null=true cyclic=false cycle=0 leader=false member=false rec=fals
 inline_line_boundary null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 inline_block_boundary null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 46:47/0 first=-
+    summary [\u000a\u000d] fail=nl("\r\n" [\r\n]) calls=1 depth=0 decodes lits="\r"
   alt 46:47/1 first=-
+    summary '/' fail=comment_start("//" "/*") calls=1 depth=0 lits="/"
   alt 46:47/2 first=-
 ambiguous_block_boundary null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 newline_boundary null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 54:36/0 first=-
+    summary '/'+1 fail=first_trailing(line_group(line_comment("//")) block_comment("/*")) calls=4 depth=1 frames lits="/"
   alt 54:36/1 first=-
 first_trailing null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '/'+1 fail=line_group(line_comment("//")) block_comment("/*") calls=3 depth=1 frames lits="/"
   alt 60:5/0 first="//"@0
+    summary '/' fail=line_group(line_comment("//")) calls=2 depth=0 frames lits="/"
   alt 60:5/1 first="/*"@1
+    summary '/'+1 fail=block_comment("/*") calls=1 depth=1 frames lits="/"
 remaining null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 62:34/0 first=-
   alt 62:34/1 first=-
 scope_tail null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 next_boundary null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 67:56/0 first=-
+    summary '/'+1 fail=leading_group(comment(line_group(line_comment("//")) block_comment("/*"))) calls=5 depth=1 frames lits="/"
   alt 67:56/1 first=-
 empty_comment null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 detached_group null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '/'+1 fail=line_group(line_comment("//")) block_comment("/*") calls=3 depth=1 frames lits="/"
   alt 71:5/0 first="//"@0
+    summary '/' fail=line_group(line_comment("//")) calls=2 depth=0 frames lits="/"
   alt 71:5/1 first="/*"@1
+    summary '/'+1 fail=block_comment("/*") calls=1 depth=1 frames lits="/"
 leading_group null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '/'+1 fail=comment(line_group(line_comment("//")) block_comment("/*")) calls=4 depth=1 frames lits="/"
 line_flush null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 74:31/0 first=-
+    summary [\u000a\u000d] fail=nl("\r\n" [\r\n]) calls=1 depth=0 decodes lits="\r"
   alt 74:31/1 first="/*"@0
+    summary '/' fail="/*" calls=0 depth=0 lits="/"
   alt 74:31/2 first=-
 block_flush null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 75:32/0 first=-
+    summary [\u000a\u000d] fail=nl("\r\n" [\r\n]) calls=1 depth=0 decodes lits="\r"
   alt 75:32/1 first=-
+    summary '/' fail=comment_start("//" "/*") calls=1 depth=0 lits="/"
   alt 75:32/2 first=-
   alt 75:47/0 first=-
+    summary [\u000a\u000d] fail=nl("\r\n" [\r\n]) calls=1 depth=0 decodes lits="\r"
   alt 75:47/1 first=-
+    summary '/' fail=comment_start("//" "/*") calls=1 depth=0 lits="/"
   alt 75:47/2 first=-
 next_token null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 76:21/0 first=-
+    summary [\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028-\u2029\u202f\u205f\u3000] fail=space(horizontal_char([ \t\v\f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]) nl("\r\n" [\r\n])) calls=3 depth=0 decodes lits="\r"
   alt 76:21/1 first=-
+    summary '/' fail=comment_start("//" "/*") calls=1 depth=0 lits="/"
   alt 76:21/2 first=-
 scope_end null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 77:18/0 first=")"@0
+    summary ')' fail=")" calls=0 depth=0 lits=")"
   alt 77:18/1 first="]"@0
+    summary ']' fail="]" calls=0 depth=0 lits="]"
   alt 77:18/2 first="}"@0
+    summary '}' fail="}" calls=0 depth=0 lits="}"
   alt 77:18/3 first=-
 comment_start null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '/' fail="//" "/*" calls=0 depth=0 lits="/"
   alt 78:22/0 first="//"@0
+    summary '/' fail="//" calls=0 depth=0 lits="/"
   alt 78:22/1 first="/*"@0
+    summary '/' fail="/*" calls=0 depth=0 lits="/"
 comment null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary '/'+1 fail=line_group(line_comment("//")) block_comment("/*") calls=3 depth=1 frames lits="/"
   alt 79:28/0 first="//"@0
+    summary '/' fail=line_group(line_comment("//")) calls=2 depth=0 frames lits="/"
   alt 79:28/1 first="/*"@1
+    summary '/'+1 fail=block_comment("/*") calls=1 depth=1 frames lits="/"
 line_group null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="//"@0
+  summary '/' fail=line_comment("//") calls=1 depth=0 frames lits="/"
 line_comment null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="//"@0
+  summary '/' fail="//" calls=0 depth=0 lits="/"
 block_comment null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="/*"@0
+  summary '/' fail="/*" calls=0 depth=0 lits="/"
 block_star null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="*"@0
+  summary '*' fail="*" calls=0 depth=0 lits="*"
 block_line null=true cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 block_piece null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 89:32/0 first="/*"@2
+    summary '/'+2 fail=nested_piece(block_comment("/*")) calls=2 depth=2 frames lits="/"
   alt 89:32/1 first=-
 nested_piece null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="/*"@1
+  summary '/'+1 fail=block_comment("/*") calls=1 depth=1 frames lits="/"
 character_piece null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 91:41/0 first=-
+    summary [\u000a\u000d] fail=nl("\r\n" [\r\n]) calls=1 depth=0 decodes lits="\r"
   alt 91:41/1 first="*/"@0
+    summary '*' fail="*/" calls=0 depth=0 lits="*"
   alt 91:41/2 first="/*"@0
+    summary '/' fail="/*" calls=0 depth=0 lits="/"
 nl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [\u000a\u000d] fail="\r\n" [\r\n] calls=0 depth=0 decodes lits="\r"
   alt 92:11/0 first="\r\n"@0
+    summary '\r' fail="\r\n" calls=0 depth=0 lits="\r"
   alt 92:11/1 first=[\r\n]@0
+    summary [\u000d\u000a] fail=[\r\n] calls=0 depth=0 decodes
 horizontal null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 horizontal_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[ \t\v\f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]@0
+  summary [\u0020\u0009\u000b\u000c\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000] fail=[ \t\v\f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000] calls=0 depth=0 decodes
 space null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028-\u2029\u202f\u205f\u3000] fail=horizontal_char([ \t\v\f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]) nl("\r\n" [\r\n]) calls=2 depth=0 decodes lits="\r"
   alt 95:14/0 first=[ \t\v\f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]@0
+    summary [\u0020\u0009\u000b\u000c\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000] fail=horizontal_char([ \t\v\f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]) calls=1 depth=0 decodes
   alt 95:14/1 first=-
+    summary [\u000a\u000d] fail=nl("\r\n" [\r\n]) calls=1 depth=0 decodes lits="\r"

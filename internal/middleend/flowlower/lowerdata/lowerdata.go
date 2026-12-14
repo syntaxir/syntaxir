@@ -61,7 +61,7 @@ type LogicalGuards uint8
 
 const (
 	// GuardsExact keeps a guard when skipping the alternative can leave the state that evaluating
-	// it leaves: when core.GuardCalls describes the calls of the alternative, whose effects the skip
+	// it leaves: when core.Fail.ChainCalls describes the calls of the alternative, whose effects the skip
 	// makes (flow.skippedCalls). Every other guard is left out, and the alternative is tried. In a
 	// lowering for Documents (Document) a Document parse does not take a guard whose skip passes over
 	// a call of a rule that it memoizes (flow.inDocument), with or without logical units; the other

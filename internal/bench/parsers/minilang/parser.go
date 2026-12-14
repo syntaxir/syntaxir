@@ -2352,7 +2352,6 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			goto L16
 		}
 		x18 = p.Pos
-		x19 = p.Nodes(2)[:0]
 		x20 = p.Pos
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
 			p.Pos += 2
@@ -2361,6 +2360,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			goto L17
 		}
 		v21 = p.NewTerminalOrdinary(p.At(x20), p.At(p.Pos), "//")
+		x19 = p.Nodes(2)[:0]
 		x19 = append(x19, v21)
 		x22, x24, x23 = p.Pos, len(p.KidStack), 0
 		for {
@@ -2546,7 +2546,6 @@ func e66(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	var v4, v6, v7, v9, v10 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 63 {
 		p.Pos++
@@ -2555,6 +2554,7 @@ func e66(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "?")
+	x2 = p.Nodes(4)[:0]
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -2839,7 +2839,6 @@ func e87(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v4, v7, v10, v11, v13, v14 *rt.StoredNode
 	var x6 rt.Mark
 	x1 = p.Pos
-	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 40 {
 		p.Pos++
@@ -2848,6 +2847,7 @@ func e87(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "(")
+	x2 = p.Nodes(4)[:0]
 	x2 = append(x2, v4)
 	x6 = p.Mark()
 	if v10, ok = p.Call(rules[15], 0); !ok {
@@ -2886,7 +2886,6 @@ func e88(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	var v4, v6, v7, v9, v10 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 91 {
 		p.Pos++
@@ -2895,6 +2894,7 @@ func e88(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "[")
+	x2 = p.Nodes(4)[:0]
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -2926,7 +2926,6 @@ func e89(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	var v4, v5, v7, v8 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(3)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
 		p.Pos++
@@ -2935,6 +2934,7 @@ func e89(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), ".")
+	x2 = p.Nodes(3)[:0]
 	x2 = append(x2, v4)
 	if v5, ok = r30(p); !ok {
 		goto fail
@@ -6286,7 +6286,6 @@ func e120(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v4, v6, v7, v9, v10 any
 	x1 = p.Pos
-	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 63 {
 		p.Pos++
@@ -6295,6 +6294,7 @@ func e120(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "?", true)
+	x2 = p.NewVals(4)[:0]
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(trules[14], 0); !ok {
 		goto fail
@@ -6579,7 +6579,6 @@ func e127(p *rt.TParser) (any, bool) {
 	var v4, v7, v10, v11, v13, v14 any
 	var x6 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 40 {
 		p.Pos++
@@ -6588,6 +6587,7 @@ func e127(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "(", true)
+	x2 = p.NewVals(4)[:0]
 	x2 = append(x2, v4)
 	x6 = p.Mark()
 	if v10, ok = u15(p); !ok {
@@ -6626,7 +6626,6 @@ func e128(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v4, v6, v7, v9, v10 any
 	x1 = p.Pos
-	x2 = p.NewVals(4)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 91 {
 		p.Pos++
@@ -6635,6 +6634,7 @@ func e128(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "[", true)
+	x2 = p.NewVals(4)[:0]
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(trules[14], 0); !ok {
 		goto fail
@@ -6666,7 +6666,6 @@ func e129(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v4, v5, v7, v8 any
 	x1 = p.Pos
-	x2 = p.NewVals(3)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
 		p.Pos++
@@ -6675,6 +6674,7 @@ func e129(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, ".", true)
+	x2 = p.NewVals(3)[:0]
 	x2 = append(x2, v4)
 	if v5, ok = s30(p); !ok {
 		goto fail
@@ -7229,7 +7229,6 @@ func s30(p *rt.TParser) (any, bool) {
 			goto L18
 		}
 		x20 = p.Pos
-		x21 = p.NewVals(2)[:0]
 		x22 = p.Pos
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
 			p.Pos += 2
@@ -7238,6 +7237,7 @@ func s30(p *rt.TParser) (any, bool) {
 			goto L19
 		}
 		v23 = p.NewMatchOrdinary(x22, p.Pos, "//", true)
+		x21 = p.NewVals(2)[:0]
 		x21 = append(x21, v23)
 		x24, x26, x25 = p.Pos, len(p.KidStack), 0
 		for {

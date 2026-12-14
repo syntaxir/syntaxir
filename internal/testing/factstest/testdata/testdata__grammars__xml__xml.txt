@@ -1,163 +1,295 @@
 main null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 misc_list null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 misc null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '<' fail=comment("<!--") pi("<?") calls=2 depth=0 frames lits="<"
   alt 80:18/0 first="<!--"@0
+    summary '<' fail=comment("<!--") calls=1 depth=0 frames lits="<"
   alt 80:18/1 first="<?"@0
+    summary '<' fail=pi("<?") calls=1 depth=0 frames lits="<"
 xml_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="<?xml"@0
+  summary '<' fail="<?xml" calls=0 depth=0 lits="<"
 version_info null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 87:37/0 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 87:37/1 first="'"@0
+    summary '\'' fail="'" calls=0 depth=0 lits="'"
 version_num null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="1."@0
+  summary '1' fail="1." calls=0 depth=0 lits="1"
 encoding_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 90:39/0 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 90:39/1 first="'"@0
+    summary '\'' fail="'" calls=0 depth=0 lits="'"
 enc_name null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[A-Za-z]@0
+  summary [A-Za-z] fail=[A-Za-z] calls=0 depth=0 decodes
 sd_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 93:35/0 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 93:35/1 first="'"@0
+    summary '\'' fail="'" calls=0 depth=0 lits="'"
 yes_no null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [ny] fail="yes" "no" calls=0 depth=0 lits="ny"
   alt 94:22/0 first="yes"@0
+    summary 'y' fail="yes" calls=0 depth=0 lits="y"
   alt 94:22/1 first="no"@0
+    summary 'n' fail="no" calls=0 depth=0 lits="n"
 eq null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 comment null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="<!--"@0
+  summary '<' fail="<!--" calls=0 depth=0 lits="<"
 comment_text null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 100:31/0 first=-
   alt 100:31/1 first="-"@0
+    summary '-' fail="-" calls=0 depth=0 lits="-"
 pi null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="<?"@0
+  summary '<' fail="<?" calls=0 depth=0 lits="<"
 pi_data null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 111:25/0 first=-
   alt 111:25/1 first="?"@0
+    summary '?' fail="?" calls=0 depth=0 lits="?"
 doctype null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="<!DOCTYPE"@0
+  summary '<' fail="<!DOCTYPE" calls=0 depth=0 lits="<"
 int_subset null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [%<] fail=element_decl("<!ELEMENT") attlist_decl("<!ATTLIST") entity_decl(ge_decl("<!ENTITY") pe_decl("<!ENTITY")) notation_decl("<!NOTATION") pi("<?") comment("<!--") pe_ref("%") calls=9 depth=0 frames lits="%<"
   alt 122:18/0 first="<!ELEMENT"@0
+    summary '<' fail=element_decl("<!ELEMENT") calls=1 depth=0 frames lits="<"
   alt 122:18/1 first="<!ATTLIST"@0
+    summary '<' fail=attlist_decl("<!ATTLIST") calls=1 depth=0 frames lits="<"
   alt 122:18/2 first=-
+    summary '<' fail=entity_decl(ge_decl("<!ENTITY") pe_decl("<!ENTITY")) calls=3 depth=0 frames lits="<"
   alt 122:18/3 first="<!NOTATION"@0
+    summary '<' fail=notation_decl("<!NOTATION") calls=1 depth=0 frames lits="<"
   alt 122:18/4 first="<?"@0
+    summary '<' fail=pi("<?") calls=1 depth=0 frames lits="<"
   alt 122:18/5 first="<!--"@0
+    summary '<' fail=comment("<!--") calls=1 depth=0 frames lits="<"
   alt 122:18/6 first="%"@0
+    summary '%' fail=pe_ref("%") calls=1 depth=0 lits="%"
 pe_ref null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="%"@0
+  summary '%' fail="%" calls=0 depth=0 lits="%"
 external_id null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [PS] fail=system_id("SYSTEM") public_id("PUBLIC") calls=2 depth=0 frames lits="PS"
   alt 127:31/0 first="SYSTEM"@0
+    summary 'S' fail=system_id("SYSTEM") calls=1 depth=0 frames lits="S"
   alt 127:31/1 first="PUBLIC"@0
+    summary 'P' fail=public_id("PUBLIC") calls=1 depth=0 frames lits="P"
 system_id null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="SYSTEM"@0
+  summary 'S' fail="SYSTEM" calls=0 depth=0 lits="S"
 public_id null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="PUBLIC"@0
+  summary 'P' fail="PUBLIC" calls=0 depth=0 lits="P"
 system_literal null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary ["'] fail="\"" "'" calls=0 depth=0 lits="\"'"
   alt 131:23/0 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 131:23/1 first="'"@0
+    summary '\'' fail="'" calls=0 depth=0 lits="'"
 system_dq null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 system_sq null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 pubid_literal null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary ["'] fail="\"" "'" calls=0 depth=0 lits="\"'"
   alt 135:22/0 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 135:22/1 first="'"@0
+    summary '\'' fail="'" calls=0 depth=0 lits="'"
 pubid_dq null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 pubid_sq null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 element_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="<!ELEMENT"@0
+  summary '<' fail="<!ELEMENT" calls=0 depth=0 lits="<"
 content_spec null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [(AE]+1 fail=kw_empty("EMPTY") kw_any("ANY") mixed("(") choice("(") sequence("(") calls=5 depth=1 frames lits="(AE"
   alt 142:33/0 first="EMPTY"@0
+    summary 'E' fail=kw_empty("EMPTY") calls=1 depth=0 lits="E"
   alt 142:33/1 first="ANY"@0
+    summary 'A' fail=kw_any("ANY") calls=1 depth=0 lits="A"
   alt 142:33/2 first="("@0
+    summary '(' fail=mixed("(") calls=1 depth=0 frames lits="("
   alt 142:33/3 first="("@1
+    summary '('+1 fail=choice("(") calls=1 depth=1 frames lits="("
   alt 142:33/4 first="("@1
+    summary '('+1 fail=sequence("(") calls=1 depth=1 frames lits="("
 kw_empty null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="EMPTY"@0
+  summary 'E' fail="EMPTY" calls=0 depth=0 lits="E"
 kw_any null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="ANY"@0
+  summary 'A' fail="ANY" calls=0 depth=0 lits="A"
 mixed null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
   alt 147:52/0 first=")*"@0
+    summary ')' fail=")*" calls=0 depth=0 lits=")"
   alt 147:52/1 first=")"@0
+    summary ')' fail=")" calls=0 depth=0 lits=")"
 choice null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 sequence null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 cp null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [(:A-Z_a-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\u10000-\ueffff]+1 fail=name_particle(name([a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff])) choice("(") sequence("(") calls=4 depth=1 decodes frames lits="("
   alt 157:20/0 first=[a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]@0
+    summary [a-zA-Z_:\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\u10000-\ueffff] fail=name_particle(name([a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff])) calls=2 depth=0 decodes frames
   alt 157:20/1 first="("@1
+    summary '('+1 fail=choice("(") calls=1 depth=1 frames lits="("
   alt 157:20/2 first="("@1
+    summary '('+1 fail=sequence("(") calls=1 depth=1 frames lits="("
 name_particle null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]@0
+  summary [a-zA-Z_:\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\u10000-\ueffff] fail=name([a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]) calls=1 depth=0 decodes
 occurrence null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[*+?]@0
+  summary [*+?] fail=[*+?] calls=0 depth=0 decodes
 attlist_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="<!ATTLIST"@0
+  summary '<' fail="<!ATTLIST" calls=0 depth=0 lits="<"
 att_def null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]@0
+  summary [a-zA-Z_:\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\u10000-\ueffff] fail=name([a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]) calls=1 depth=0 decodes
   alt 168:28/0 first=-
+    summary '#' fail=kw_required("#REQUIRED" "#IMPLIED") calls=1 depth=0 lits="#"
   alt 168:28/1 first=-
+    summary ["-#'] fail=kw_fixed("#FIXED") att_value("\"" "'") calls=2 depth=0 frames lits="\"#'"
 kw_required null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '#' fail="#REQUIRED" "#IMPLIED" calls=0 depth=0 lits="#"
   alt 170:29/0 first="#REQUIRED"@0
+    summary '#' fail="#REQUIRED" calls=0 depth=0 lits="#"
   alt 170:29/1 first="#IMPLIED"@0
+    summary '#' fail="#IMPLIED" calls=0 depth=0 lits="#"
 kw_fixed null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="#FIXED"@0
+  summary '#' fail="#FIXED" calls=0 depth=0 lits="#"
 att_type null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [(CEIN] fail=kw_type("CDATA" "IDREFS" "IDREF" "ID" "ENTITY" "ENTITIES" "NMTOKENS" "NMTOKEN") notation_type("NOTATION") enumeration("(") calls=3 depth=0 frames lits="(CEIN"
   alt 173:25/0 first=-
+    summary [CEIN] fail=kw_type("CDATA" "IDREFS" "IDREF" "ID" "ENTITY" "ENTITIES" "NMTOKENS" "NMTOKEN") calls=1 depth=0 lits="CEIN"
   alt 173:25/1 first="NOTATION"@0
+    summary 'N' fail=notation_type("NOTATION") calls=1 depth=0 frames lits="N"
   alt 173:25/2 first="("@0
+    summary '(' fail=enumeration("(") calls=1 depth=0 frames lits="("
 kw_type null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [CEIN] fail="CDATA" "IDREFS" "IDREF" "ID" "ENTITY" "ENTITIES" "NMTOKENS" "NMTOKEN" calls=0 depth=0 lits="CEIN"
   alt 174:25/0 first="CDATA"@0
+    summary 'C' fail="CDATA" calls=0 depth=0 lits="C"
   alt 174:25/1 first="IDREFS"@0
+    summary 'I' fail="IDREFS" calls=0 depth=0 lits="I"
   alt 174:25/2 first="IDREF"@0
+    summary 'I' fail="IDREF" calls=0 depth=0 lits="I"
   alt 174:25/3 first="ID"@0
+    summary 'I' fail="ID" calls=0 depth=0 lits="I"
   alt 174:25/4 first="ENTITY"@0
+    summary 'E' fail="ENTITY" calls=0 depth=0 lits="E"
   alt 174:25/5 first="ENTITIES"@0
+    summary 'E' fail="ENTITIES" calls=0 depth=0 lits="E"
   alt 174:25/6 first="NMTOKENS"@0
+    summary 'N' fail="NMTOKENS" calls=0 depth=0 lits="N"
   alt 174:25/7 first="NMTOKEN"@0
+    summary 'N' fail="NMTOKEN" calls=0 depth=0 lits="N"
 notation_type null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="NOTATION"@0
+  summary 'N' fail="NOTATION" calls=0 depth=0 lits="N"
 enumeration null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 entity_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '<' fail=ge_decl("<!ENTITY") pe_decl("<!ENTITY") calls=2 depth=0 frames lits="<"
   alt 187:31/0 first="<!ENTITY"@0
+    summary '<' fail=ge_decl("<!ENTITY") calls=1 depth=0 frames lits="<"
   alt 187:31/1 first="<!ENTITY"@0
+    summary '<' fail=pe_decl("<!ENTITY") calls=1 depth=0 frames lits="<"
 ge_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="<!ENTITY"@0
+  summary '<' fail="<!ENTITY" calls=0 depth=0 lits="<"
   alt 189:28/0 first=-
+    summary ["'] fail=entity_value("\"" "'") calls=1 depth=0 frames lits="\"'"
   alt 189:28/1 first=-
+    summary [PS] fail=external_id(system_id("SYSTEM") public_id("PUBLIC")) calls=3 depth=0 frames lits="PS"
 pe_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="<!ENTITY"@0
+  summary '<' fail="<!ENTITY" calls=0 depth=0 lits="<"
   alt 192:34/0 first=-
+    summary ["'] fail=entity_value("\"" "'") calls=1 depth=0 frames lits="\"'"
   alt 192:34/1 first=-
+    summary [PS] fail=external_id(system_id("SYSTEM") public_id("PUBLIC")) calls=3 depth=0 frames lits="PS"
 entity_value null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary ["'] fail="\"" "'" calls=0 depth=0 lits="\"'"
   alt 196:21/0 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 196:21/1 first="'"@0
+    summary '\'' fail="'" calls=0 depth=0 lits="'"
 entity_dq null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 197:32/0 first=-
+    summary ['-\ud7ff\u0020-!#-$\u000a\u0009\u000d\ue000-\ufffd\u10000-\u10ffff] fail=[\'-\ud7ff -!#-$\n\t\r\ue000-�𐀀-\U0010ffff] calls=0 depth=0 decodes
   alt 197:32/1 first=-
+    summary '&' fail=reference(char_ref("&#x" "&#") entity_ref("&")) calls=3 depth=0 lits="&"
 entity_sq null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 198:32/0 first=-
+    summary [(-\ud7ff\u0020-$\u000a\u0009\u000d\ue000-\ufffd\u10000-\u10ffff] fail=[(-\ud7ff -$\n\t\r\ue000-�𐀀-\U0010ffff] calls=0 depth=0 decodes
   alt 198:32/1 first=-
+    summary '&' fail=reference(char_ref("&#x" "&#") entity_ref("&")) calls=3 depth=0 lits="&"
 notation_decl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="<!NOTATION"@0
+  summary '<' fail="<!NOTATION" calls=0 depth=0 lits="<"
 notation_id null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [PS] fail=system_id("SYSTEM") public_notation("PUBLIC") calls=2 depth=0 frames lits="PS"
   alt 202:31/0 first="SYSTEM"@0
+    summary 'S' fail=system_id("SYSTEM") calls=1 depth=0 frames lits="S"
   alt 202:31/1 first="PUBLIC"@0
+    summary 'P' fail=public_notation("PUBLIC") calls=1 depth=0 frames lits="P"
 public_notation null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="PUBLIC"@0
+  summary 'P' fail="PUBLIC" calls=0 depth=0 lits="P"
 element null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="<"@0
+  summary '<' fail="<" calls=0 depth=0 lits="<"
   alt 210:41/0 first="/>"@0
+    summary '/' fail="/>" calls=0 depth=0 lits="/"
   alt 210:41/1 first=">"@0
+    summary '>' fail=">" calls=0 depth=0 lits=">"
 attribute null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]@0
+  summary [a-zA-Z_:\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\u10000-\ueffff] fail=name([a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]) calls=1 depth=0 decodes
 att_value null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary ["'] fail="\"" "'" calls=0 depth=0 lits="\"'"
   alt 215:18/0 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 215:18/1 first="'"@0
+    summary '\'' fail="'" calls=0 depth=0 lits="'"
 att_dq null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 216:26/0 first=-
+    summary [=-\ud7ff'-;\u0020-!#-%\u000a\u0009\u000d\ue000-\ufffd\u10000-\u10ffff] fail=[=-\ud7ff\'-; -!#-%\n\t\r\ue000-�𐀀-\U0010ffff] calls=0 depth=0 decodes
   alt 216:26/1 first=-
+    summary '&' fail=reference(char_ref("&#x" "&#") entity_ref("&")) calls=3 depth=0 lits="&"
 att_sq null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 217:26/0 first=-
+    summary [=-\ud7ff(-;\u0020-%\u000a\u0009\u000d\ue000-\ufffd\u10000-\u10ffff] fail=[=-\ud7ff(-; -%\n\t\r\ue000-�𐀀-\U0010ffff] calls=0 depth=0 decodes
   alt 217:26/1 first=-
+    summary '&' fail=reference(char_ref("&#x" "&#") entity_ref("&")) calls=3 depth=0 lits="&"
 content null=true cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 content_item null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 221:29/0 first=-
   alt 221:29/1 first=-
 markup null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 224:32/0 first="<"@1
+    summary '<'+1 fail=element("<") calls=1 depth=1 frames lits="<"
   alt 224:32/1 first=-
+    summary '&' fail=reference(char_ref("&#x" "&#") entity_ref("&")) calls=3 depth=0 lits="&"
   alt 224:32/2 first="<!--"@0
+    summary '<' fail=comment("<!--") calls=1 depth=0 frames lits="<"
   alt 224:32/3 first="<![CDATA["@0
+    summary '<' fail=cdsect("<![CDATA[") calls=1 depth=0 frames lits="<"
   alt 224:32/4 first="<?"@0
+    summary '<' fail=pi("<?") calls=1 depth=0 frames lits="<"
 char_data null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 226:29/0 first=-
   alt 226:29/1 first="]"@0
+    summary ']' fail="]" calls=0 depth=0 lits="]"
 cdsect null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="<![CDATA["@0
+  summary '<' fail="<![CDATA[" calls=0 depth=0 lits="<"
 cdata null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 229:23/0 first=-
   alt 229:23/1 first="]"@0
+    summary ']' fail="]" calls=0 depth=0 lits="]"
 reference null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary '&' fail=char_ref("&#x" "&#") entity_ref("&") calls=2 depth=0 lits="&"
   alt 233:18/0 first=-
+    summary '&' fail=char_ref("&#x" "&#") calls=1 depth=0 lits="&"
   alt 233:18/1 first="&"@0
+    summary '&' fail=entity_ref("&") calls=1 depth=0 lits="&"
 char_ref null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '&' fail="&#x" "&#" calls=0 depth=0 lits="&"
   alt 234:26/0 first="&#x"@0
+    summary '&' fail="&#x" calls=0 depth=0 lits="&"
   alt 234:26/1 first="&#"@0
+    summary '&' fail="&#" calls=0 depth=0 lits="&"
 entity_ref null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="&"@0
+  summary '&' fail="&" calls=0 depth=0 lits="&"
 name null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]@0
+  summary [a-zA-Z_:\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\u10000-\ueffff] fail=[a-zA-Z_:À-ÖØ-öø-˿Ͱ-ͽͿ-\u1fff\u200c-\u200d⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff] calls=0 depth=0 decodes
 name_char null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[a-zA-Z0-9_:.\-·À-ÖØ-öø-ͽͿ-\u1fff\u200c-\u200d‿-⁀⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff]@0
+  summary [a-zA-Z0-9_:.\u002d\u00b7\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u037d\u037f-\u1fff\u200c-\u200d\u203f-\u2040\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\u10000-\ueffff] fail=[a-zA-Z0-9_:.\-·À-ÖØ-öø-ͽͿ-\u1fff\u200c-\u200d‿-⁀⁰-\u218fⰀ-\u2fef、-\ud7ff豈-﷏ﷰ-�𐀀-\U000effff] calls=0 depth=0 decodes
 nmtoken null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 s null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 ws null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-

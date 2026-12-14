@@ -32,7 +32,7 @@ type TriviaGuard struct {
 func (g *TriviaGuard) Depth() int { return g.Terms[0].Depth }
 
 // TriviaGuardOf returns the guard through leading trivia of an alternative whose body is n, or nil if
-// n has none. The way follows what GuardCalls follows (the first item of a sequence, a capture, a
+// n has none. The way follows what a chain guard follows (First.Chain) (the first item of a sequence, a capture, a
 // text, a discard, a terminal region, the call of a rule) to a sequence whose first item is the
 // call of a scan rule and whose second item is the terminal, possibly inside a capture, a text, a
 // discard or a terminal region: a literal that is not empty, a class, or a choice of those. Every

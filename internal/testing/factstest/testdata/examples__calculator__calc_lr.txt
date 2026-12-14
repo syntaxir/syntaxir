@@ -4,20 +4,27 @@ expr null=false cyclic=true cycle=1 leader=true member=false rec=true positional
   alt 23:18/1 first=-
 add null=false cyclic=true cycle=1 leader=false member=true rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 24:31/0 first="+"@0
+    summary '+' fail="+" calls=0 depth=0 lits="+"
   alt 24:31/1 first="-"@0
+    summary '-' fail="-" calls=0 depth=0 lits="-"
 term null=false cyclic=true cycle=2 leader=true member=false rec=true positional=false recovering=- vars=- memo=false transient=false missing=false first=-
   alt 26:18/0 first=-
   alt 26:18/1 first=-
 mul null=false cyclic=true cycle=2 leader=false member=true rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 27:31/0 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 27:31/1 first="/"@0
+    summary '/' fail="/" calls=0 depth=0 lits="/"
   alt 27:31/2 first="%"@0
+    summary '%' fail="%" calls=0 depth=0 lits="%"
 unary null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 29:19/0 first=-
   alt 29:19/1 first=-
 neg null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 30:24/0 first="-"@0
+    summary '-' fail="-" calls=0 depth=0 lits="-"
   alt 30:24/1 first="+"@0
+    summary '+' fail="+" calls=0 depth=0 lits="+"
 power null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 33:19/0 first=-
   alt 33:19/1 first=-
@@ -25,6 +32,8 @@ pow null=false cyclic=false cycle=0 leader=false member=false rec=true positiona
 primary null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 36:27/0 first=-
   alt 36:27/1 first="("@1
+    summary '('+1 fail=group("(") calls=1 depth=1 frames lits="("
 group null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 number null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 ws null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-

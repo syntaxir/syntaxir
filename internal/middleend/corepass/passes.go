@@ -151,7 +151,12 @@ func guards(n core.Node) int {
 		return guarded
 	case *core.Choice:
 		for _, a := range x.Alts {
-			a.Guard = a.Body.Attrs().First
+			// The guards of one terminal reached through calls (First.Chain); the pass first-sets
+			// guards the other alternatives whose outcome is a failure.
+			a.Guard = nil
+			if f := a.Body.Attrs().First; f != nil && f.Chain {
+				a.Guard = f
+			}
 			a.GuardedClass = a.Guard != nil && leadingClassNode(a.Body) != nil
 			if a.Guard != nil {
 				guarded++

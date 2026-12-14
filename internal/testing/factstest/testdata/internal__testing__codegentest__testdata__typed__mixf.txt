@@ -6,9 +6,11 @@ pair null=false cyclic=false cycle=0 leader=false member=false rec=false positio
 item null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=bad vars=- memo=true transient=false missing=false first=-
   alt 11:16/0 first=-
   alt 11:16/1 first="<"@1
+    summary '<'+1 fail=item2("<") calls=1 depth=1 frames lits="<"
   alt 11:16/2 first=-
 item1 null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=bad vars=- memo=true transient=true missing=false first=-
 item2 null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=bad vars=- memo=true transient=true missing=false first="<"@0
+  summary '<' fail="<" calls=0 depth=0 lits="<"
 bad null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=bad vars=- memo=true transient=true missing=false first=-
 name null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 digits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-

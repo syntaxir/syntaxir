@@ -3438,10 +3438,10 @@ func e68(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x4 = p.NewFrame(len(scope63))
 		p.Frame = x4
 		x10 = p.Pos
-		x11 = p.Nodes(1)[:0]
 		if _, ok = r74(p); !ok {
 			goto L9
 		}
+		x11 = p.Nodes(1)[:0]
 		if p.Pos < len(p.Src) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1
@@ -8844,10 +8844,10 @@ func i32(p *rt.TParser) (any, bool) {
 		x7 = p.Pos
 		k8 = nil
 		x10 = p.Pos
-		x11 = p.NewVals(1)[:0]
 		if _, ok = s74(p); !ok {
 			goto L9
 		}
+		x11 = p.NewVals(1)[:0]
 		if p.Pos < len(p.Src) && p.Src[p.Pos] == 124 {
 			p.Pos++
 			p.Units += 1

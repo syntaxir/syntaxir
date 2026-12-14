@@ -4252,7 +4252,6 @@ func e437(p *rt.TParser, _ int) (any, bool) {
 	var x21 *sxirvalue.SyntaxError
 	x1 = p.Mark()
 	x2 = p.Isolate(p.Pos)
-	_ = p.NewVals(0)[:0]
 	x10 = p.Pos
 	p.Silent++
 	p.LookBegin(166)
@@ -4272,6 +4271,7 @@ L11:
 	p.Pos = x10
 	goto L5
 L12:
+	_ = p.NewVals(0)[:0]
 	x13 = p.Isolate(p.Pos)
 	goto L16
 L16:
@@ -4745,11 +4745,11 @@ func i6(p *rt.TParser) (any, bool) {
 		k9 = nil
 		cut11 = false
 		x12 = p.Pos
-		x13 = p.NewVals(2)[:0]
 		if v15, ok = u114(p); !ok {
 			goto L10
 		}
 		k8 = v15
+		x13 = p.NewVals(2)[:0]
 		x13 = append(x13, v15)
 		if v17, ok = u80(p); !ok {
 			goto L10
@@ -7475,11 +7475,11 @@ func i79(p *rt.TParser) (any, bool) {
 		k9 = nil
 		cut11 = false
 		x12 = p.Pos
-		x13 = p.NewVals(2)[:0]
 		if v15, ok = u114(p); !ok {
 			goto L10
 		}
 		k8 = v15
+		x13 = p.NewVals(2)[:0]
 		x13 = append(x13, v15)
 		if v17, ok = u80(p); !ok {
 			goto L10
@@ -8268,11 +8268,11 @@ func e459(p *rt.TParser) (any, bool) {
 	var v4, v6, v9 any
 	var x7 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	if v4, ok = u199(p); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v4)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	x5 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 58 {
@@ -8318,7 +8318,6 @@ func e461(p *rt.TParser) (any, bool) {
 		goto L4
 	}
 	x6 = p.Pos
-	x7 = p.NewVals(1)[:0]
 	x8 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 38 {
 		p.Pos++
@@ -8327,6 +8326,7 @@ func e461(p *rt.TParser) (any, bool) {
 		goto L5
 	}
 	v9 = p.NewMatchOrdinary(x8, p.Pos, "&", true)
+	x7 = p.NewVals(1)[:0]
 	x7 = append(x7, v9)
 	x10 = p.Mark()
 	p.Silent++
@@ -8383,7 +8383,6 @@ func e462(p *rt.TParser) (any, bool) {
 	var v4, v7 any
 	var x5 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(1)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
@@ -8392,6 +8391,7 @@ func e462(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "-", true)
+	x2 = p.NewVals(1)[:0]
 	x2 = append(x2, v4)
 	x5 = p.Mark()
 	p.Silent++
@@ -8449,12 +8449,12 @@ func e468(p *rt.TParser) (any, bool) {
 	var v4, v8, v12, v16, v17 any
 	var x5, x7, x14 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit467, "#atomic", 163, false); !ok {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "#atomic", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	x5 = p.Mark()
 	p.Silent++
@@ -8522,12 +8522,12 @@ func e470(p *rt.TParser) (any, bool) {
 	var v4, v8, v12, v16, v17 any
 	var x5, x7, x14 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit469, "#stream", 164, false); !ok {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "#stream", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	x5 = p.Mark()
 	p.Silent++
@@ -8595,12 +8595,12 @@ func e472(p *rt.TParser) (any, bool) {
 	var v4, v9 any
 	var x5, x7 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(1)[:0]
 	x3 = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit471, "#missing", 165, false); !ok {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "#missing", true)
+	x2 = p.NewVals(1)[:0]
 	x2 = append(x2, v4)
 	x5 = p.Mark()
 	p.Silent++
@@ -8646,12 +8646,12 @@ func e473(p *rt.TParser) (any, bool) {
 	var v4, v9 any
 	var x5, x7 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(1)[:0]
 	x3 = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit195, "#ignorecase", 102, false); !ok {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "#ignorecase", true)
+	x2 = p.NewVals(1)[:0]
 	x2 = append(x2, v4)
 	x5 = p.Mark()
 	p.Silent++
@@ -8697,12 +8697,12 @@ func e475(p *rt.TParser) (any, bool) {
 	var v4, v8, v9 any
 	var x5 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit474, "#repeat", 166, false); !ok {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "#repeat", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	x5 = p.Mark()
 	p.Silent++
@@ -8736,12 +8736,12 @@ func e477(p *rt.TParser) (any, bool) {
 	var v4, v8, v9 any
 	var x5 rt.Mark
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit476, "#recover", 167, false); !ok {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "#recover", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	x5 = p.Mark()
 	p.Silent++
@@ -8799,7 +8799,6 @@ func s87(p *rt.TParser) (any, bool) {
 	var v4, v11 any
 	var x12 rt.ExpMark
 	start, rec = p.Pos, len(p.Recovered)
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 35 {
 		p.Pos++
@@ -8808,6 +8807,7 @@ func s87(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "#", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	x5, x6 = p.Pos, len(p.Recovered)
 	p.Silent++
@@ -9554,7 +9554,6 @@ func s104(p *rt.TParser) (any, bool) {
 	var ok bool
 	var x6 rt.ExpMark
 	start, rec = p.Pos, len(p.Recovered)
-	_ = p.NewVals(0)[:0]
 	x3 = p.Pos
 	p.Silent++
 	p.LookBegin(119)
@@ -9574,6 +9573,7 @@ L4:
 	p.Pos = x3
 	goto fail
 L5:
+	_ = p.NewVals(0)[:0]
 	x6 = p.Isolate(p.Pos)
 	goto L9
 L9:
@@ -10196,7 +10196,6 @@ func v113(p *rt.TParser) (any, bool) {
 	start, rec = p.Pos, len(p.Recovered)
 	prevEnv = p.Env
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 40 {
 		p.Pos++
@@ -10205,6 +10204,7 @@ func v113(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, "(", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
 		return any(true), nil
@@ -10579,10 +10579,10 @@ func i117(p *rt.TParser) (any, bool) {
 		x9, x10 = p.Pos, len(p.Recovered)
 		k11 = nil
 		x13 = p.Pos
-		x14 = p.NewVals(2)[:0]
 		if _, ok = u179(p); !ok {
 			goto L12
 		}
+		x14 = p.NewVals(2)[:0]
 		x15 = p.Pos
 		if p.Pos < len(p.Src) && p.Src[p.Pos] == 44 {
 			p.Pos++
@@ -13404,7 +13404,6 @@ L4:
 		goto L8
 	}
 	x10 = p.Pos
-	x11 = p.NewVals(1)[:0]
 	x12 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
@@ -13413,6 +13412,7 @@ L4:
 		goto L9
 	}
 	v13 = p.NewMatchOrdinary(x12, p.Pos, "-", true)
+	x11 = p.NewVals(1)[:0]
 	x11 = append(x11, v13)
 	x14 = p.Mark()
 	p.Silent++
@@ -13510,7 +13510,6 @@ func e496(p *rt.TParser) (any, bool) {
 		goto L4
 	}
 	x6 = p.Pos
-	x7 = p.NewVals(1)[:0]
 	x8 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
@@ -13519,6 +13518,7 @@ func e496(p *rt.TParser) (any, bool) {
 		goto L5
 	}
 	v9 = p.NewMatchOrdinary(x8, p.Pos, "-", true)
+	x7 = p.NewVals(1)[:0]
 	x7 = append(x7, v9)
 	x10 = p.Mark()
 	p.Silent++
@@ -13549,7 +13549,6 @@ L4:
 		goto L14
 	}
 	x16 = p.Pos
-	x17 = p.NewVals(1)[:0]
 	x18 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 33 {
 		p.Pos++
@@ -13558,6 +13557,7 @@ L4:
 		goto L15
 	}
 	v19 = p.NewMatchOrdinary(x18, p.Pos, "!", true)
+	x17 = p.NewVals(1)[:0]
 	x17 = append(x17, v19)
 	x20 = p.Mark()
 	p.Silent++
@@ -13596,7 +13596,6 @@ func e497(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v4, v6, v7 any
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
 		p.Pos++
@@ -13605,6 +13604,7 @@ func e497(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, ".", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	if _, ok = u179(p); !ok {
 		goto fail
@@ -13626,7 +13626,6 @@ func e498(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v4, v6, v7 any
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
 		p.Pos++
@@ -13635,6 +13634,7 @@ func e498(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, ".", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	if _, ok = u179(p); !ok {
 		goto fail
@@ -13658,7 +13658,6 @@ func e499(p *rt.TParser) (any, bool) {
 	var x6 rt.ExpMark
 	var x8 []rt.ExpID
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
 		p.Pos++
@@ -13667,6 +13666,7 @@ func e499(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v4 = p.NewMatchOrdinary(x3, p.Pos, ".", true)
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v4)
 	if _, ok = u179(p); !ok {
 		goto fail
@@ -15603,7 +15603,6 @@ func s176(p *rt.TParser) (any, bool) {
 	var ok bool
 	var x6 rt.ExpMark
 	start, rec = p.Pos, len(p.Recovered)
-	_ = p.NewVals(0)[:0]
 	x3 = p.Pos
 	p.Silent++
 	p.LookBegin(153)
@@ -15626,6 +15625,7 @@ L4:
 	p.Pos = x3
 	goto fail
 L5:
+	_ = p.NewVals(0)[:0]
 	x6 = p.Isolate(p.Pos)
 	goto L9
 L9:
@@ -18284,10 +18284,10 @@ func i225(p *rt.TParser) (any, bool) {
 		x7, x8 = p.Pos, len(p.Recovered)
 		k9 = nil
 		x11 = p.Pos
-		x12 = p.NewVals(1)[:0]
 		if _, ok = u311(p); !ok {
 			goto L10
 		}
+		x12 = p.NewVals(1)[:0]
 		if v14, ok = u254(p); !ok {
 			goto L10
 		}
@@ -19506,11 +19506,11 @@ func i242(p *rt.TParser) (any, bool) {
 		x13, x14 = p.Pos, len(p.Recovered)
 		k15 = nil
 		x17 = p.Pos
-		x18 = p.NewVals(1)[:0]
 		if v20, ok = u244(p); !ok {
 			goto L16
 		}
 		k15 = v20
+		x18 = p.NewVals(1)[:0]
 		x18 = append(x18, v20)
 		x22 = p.Pos
 		x21 = p.RunHot(29)
@@ -19981,10 +19981,10 @@ func i252(p *rt.TParser) (any, bool) {
 		x10, x11 = p.Pos, len(p.Recovered)
 		k12 = nil
 		x14 = p.Pos
-		x15 = p.NewVals(1)[:0]
 		if _, ok = u311(p); !ok {
 			goto L13
 		}
+		x15 = p.NewVals(1)[:0]
 		if v17, ok = u253(p); !ok {
 			goto L13
 		}
@@ -20205,11 +20205,11 @@ func i254(p *rt.TParser) (any, bool) {
 		k12 = nil
 		k13 = nil
 		x15 = p.Pos
-		x16 = p.NewVals(2)[:0]
 		if v18, ok = s260(p); !ok {
 			goto L14
 		}
 		k12 = v18
+		x16 = p.NewVals(2)[:0]
 		x16 = append(x16, v18)
 		if _, ok = u311(p); !ok {
 			goto L14
@@ -20719,14 +20719,13 @@ L7:
 		x18, x19 = p.Pos, len(p.Recovered)
 		k20 = nil
 		x22 = p.Pos
-		x23 = p.NewVals(1)[:0]
 		x24, x25 = p.Pos, len(p.Recovered)
 		x26 = k20
 		x30 = p.Pos
-		x31 = p.NewVals(1)[:0]
 		if _, ok = s322(p); !ok {
 			goto L29
 		}
+		x31 = p.NewVals(1)[:0]
 		if v33, ok = u274(p); !ok {
 			goto L29
 		}
@@ -20744,13 +20743,13 @@ L7:
 			goto L36
 		}
 		x38 = p.Pos
-		x39 = p.NewVals(1)[:0]
 		if p.Pos < len(p.Src) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false); !ok {
 			goto L37
 		}
+		x39 = p.NewVals(1)[:0]
 		if v41, ok = u273(p); !ok {
 			goto L37
 		}
@@ -20775,6 +20774,7 @@ L7:
 		k20 = x26
 		goto L21
 	L28:
+		x23 = p.NewVals(1)[:0]
 		x23 = append(x23, v27)
 		for {
 			if p.Units > p.UnitsCheck {

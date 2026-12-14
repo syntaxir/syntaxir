@@ -1858,7 +1858,6 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			goto L20
 		}
 		x22 = p.Pos
-		x23 = p.Nodes(2)[:0]
 		x24 = p.Pos
 		if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//") {
 			p.Pos += 2
@@ -1867,6 +1866,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			goto L21
 		}
 		v25 = p.NewTerminal(p.At(x24), p.At(p.Pos), "//")
+		x23 = p.Nodes(2)[:0]
 		x23 = append(x23, v25)
 		x26, x28, x27 = p.Pos, len(p.KidStack), 0
 		x29 = p.ResumeOn()
@@ -2555,7 +2555,6 @@ func e75(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	var v4, v6, v7, v9, v10 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
 	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 63) {
 		p.Pos++
@@ -2564,6 +2563,7 @@ func e75(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "?")
+	x2 = p.Nodes(4)[:0]
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -2848,7 +2848,6 @@ func e96(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v4, v7, v10, v11, v13, v14 *rt.StoredNode
 	var x6 rt.Mark
 	x1 = p.Pos
-	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
 	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 40) {
 		p.Pos++
@@ -2857,6 +2856,7 @@ func e96(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "(")
+	x2 = p.Nodes(4)[:0]
 	x2 = append(x2, v4)
 	x6 = p.Mark()
 	if v10, ok = p.Call(rules[15], 0); !ok {
@@ -2895,7 +2895,6 @@ func e97(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	var v4, v6, v7, v9, v10 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(4)[:0]
 	x3 = p.Pos
 	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 91) {
 		p.Pos++
@@ -2904,6 +2903,7 @@ func e97(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "[")
+	x2 = p.Nodes(4)[:0]
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -2935,7 +2935,6 @@ func e98(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	var v4, v5, v7, v8 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(3)[:0]
 	x3 = p.Pos
 	if p.Document == nil && (p.Pos < len(p.Src) && p.Src[p.Pos] == 46) {
 		p.Pos++
@@ -2944,6 +2943,7 @@ func e98(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), ".")
+	x2 = p.Nodes(3)[:0]
 	x2 = append(x2, v4)
 	if v5, ok = p.Call(rules[30], 0); !ok {
 		goto fail

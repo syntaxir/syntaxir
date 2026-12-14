@@ -6,7 +6,7 @@
 // expectations and character classes, the checked types, the declared variables and the call
 // graph. A rule's body is a tree of Nodes; each node carries Attrs: whether its value is wanted,
 // its value shape and the budget it spends, set when it is built, and whether it is nullable, its
-// first terminal and a summary of its effects, computed by Analyze. Actions, predicates and
+// first set and failure summary (First) and a summary of its effects, computed by Analyze. Actions, predicates and
 // bindings are action expressions, whose names are resolved to capture slots, lambda parameters, Operators
 // Rule locals and variables, and which carry their checked types.
 //
@@ -70,6 +70,10 @@ type VarDecl struct {
 
 // ExpID identifies an expectation of the module (Module.Exps).
 type ExpID int
+
+// ExpAny is the expectation of any character, which `.` records: the first of the fixed expectations
+// that begin the expectation table of every module.
+const ExpAny ExpID = 0
 
 // Rule is a rule of a module.
 type Rule struct {
@@ -147,6 +151,8 @@ type Policy struct {
 	Seen int
 	// Vars are the variables the rule or its callees read.
 	Vars []string
+	// Leaf reports a leaf rule (LeafRules), which Analyze computes on the numbered module.
+	Leaf bool
 }
 
 // FinishKind selects how a rule makes its value.

@@ -52,7 +52,7 @@ func (p *Parser) docOnlyMemo(r *Rule) bool {
 // SkipGuarded reports whether a choice may skip an alternative whose guard rejects the next
 // character, and counts the units of the skip. calls are the calls that the evaluation of the
 // alternative makes before it fails at its first terminal, outermost first, and exact reports
-// whether they are known (core.GuardCalls). Under limit controls and in a Document parse (MemoAll),
+// whether they are known (core.Fail.ChainCalls). Under limit controls and in a Document parse (MemoAll),
 // a skip must leave the memo, and under limit controls the compute units, as the evaluation leaves
 // them (spec/runtime/parsing.md#evaluations-of-rules), so that neither depends on whether a skip
 // happened, nor a Document's memo and statistics on its limits. A skip whose calls are known and

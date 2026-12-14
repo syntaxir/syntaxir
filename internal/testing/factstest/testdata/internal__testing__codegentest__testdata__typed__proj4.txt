@@ -1,3 +1,6 @@
 main null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
   alt 2:25/0 first="a"@0
+    summary 'a' fail="a" calls=0 depth=0 lits="a"
   alt 2:25/1 first="b"@0
+    summary 'b' fail="b" calls=0 depth=0 lits="b"

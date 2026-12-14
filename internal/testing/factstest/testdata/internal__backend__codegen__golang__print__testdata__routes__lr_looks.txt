@@ -2,7 +2,11 @@ main null=false cyclic=false cycle=0 leader=false member=false rec=false positio
 e null=false cyclic=true cycle=1 leader=true member=false rec=true positional=false recovering=- vars=- memo=false transient=false missing=false first=-
   alt 3:17/0 first=-
   alt 3:17/1 first="("@0
+    summary '(' fail=_e_2("(") calls=1 depth=0 frames lits="("
   alt 3:17/2 first=[0-9]@0
+    summary [0-9] fail=_e_3([0-9]) calls=1 depth=0 decodes frames
 _e_1 null=false cyclic=true cycle=1 leader=false member=true rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 _e_2 null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 _e_3 null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[0-9]@0
+  summary [0-9] fail=[0-9] calls=0 depth=0 decodes

@@ -16,7 +16,7 @@ import (
 
 // dispatchGrammar has guards whose skips pass over no call (the literals of x and u), over calls of
 // memoized rules (inner, called by x, item and outer at one position), and, with guardPick, a guard
-// that core.GuardCalls does not describe.
+// that is no chain (core.First.Chain).
 const dispatchGrammar = `@start
 rule main = (x / u / item / z)* $$
 rule x = inner ";" / "e"
@@ -29,9 +29,8 @@ rule inner = "a" tail
 rule tail = [a-z]*
 `
 
-// guardPick gives the alternative pick ";" of z a guard by hand. Its path enters a choice, where
-// core.GuardCalls does not describe the calls, and the Core pass guards gives no such guard (the
-// alternative has no First): the dispatch is still defined for it, and keeps it only where the skip
+// guardPick gives the alternative pick ";" of z a guard by hand that is no chain (core.First.Chain):
+// its path enters a choice, and the Core pass guards gives no such guard: the dispatch is still defined for it, and keeps it only where the skip
 // needs to make nothing.
 func guardPick(t *testing.T, m *core.Module) {
 	t.Helper()
@@ -67,7 +66,7 @@ func guardedAlts(m *core.Module) []*core.Alt {
 }
 
 // The pass dispatch keeps every guard where the skip makes nothing that the parse observes, makes the
-// calls that core.GuardCalls describes under logical units, keeps only the guards whose skip makes
+// calls of a chain under logical units, keeps only the guards whose skip makes
 // none of them under lowerdata.GuardsEvent and every guard, with no calls, under
 // lowerdata.GuardsKeep, and leaves a guard over a call of a memoized rule to the parses that are not
 // a Document's.
@@ -82,7 +81,7 @@ func TestGuardedFollowsTheOptions(t *testing.T) {
 	described := 0
 	withCalls := 0
 	for _, a := range all {
-		calls, ok := core.GuardCalls(m, a.Body)
+		calls, ok := a.Guard.Fail.ChainCalls(), a.Guard.Chain
 		if ok {
 			described++
 			if len(calls) > 0 {
@@ -91,7 +90,7 @@ func TestGuardedFollowsTheOptions(t *testing.T) {
 		}
 	}
 	if described == len(all) || withCalls == 0 {
-		t.Fatalf("the grammar needs a guard that GuardCalls does not describe and one whose skip makes calls (%d of %d described, %d with calls)", described, len(all), withCalls)
+		t.Fatalf("the grammar needs a guard that is no chain and one whose skip makes calls (%d of %d described, %d with calls)", described, len(all), withCalls)
 	}
 	for _, tc := range []struct {
 		name string
@@ -109,7 +108,7 @@ func TestGuardedFollowsTheOptions(t *testing.T) {
 			got := flowplan.Guarded(m, tc.o)
 			outsides := 0
 			for _, a := range all {
-				calls, described := core.GuardCalls(m, a.Body)
+				calls, described := a.Guard.Fail.ChainCalls(), a.Guard.Chain
 				g, kept := got[a]
 				if want := tc.keep(calls, described); kept != want {
 					t.Errorf("guard %v: kept %v, want %v", a.Guard, kept, want)

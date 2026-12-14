@@ -1,4 +1,8 @@
 main null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [(x]+1 fail=_t("x" "(") calls=1 depth=1 lits="(x"
 _t null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [(x] fail="x" "(" calls=0 depth=0 lits="(x"
   alt 2:11/0 first="x"@0
+    summary 'x' fail="x" calls=0 depth=0 lits="x"
   alt 2:11/1 first="("@0
+    summary '(' fail="(" calls=0 depth=0 lits="("

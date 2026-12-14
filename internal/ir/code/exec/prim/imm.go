@@ -47,7 +47,7 @@ type Expectation struct {
 }
 
 // SkippedCalls is the immediate of skippedCalls: the rules that the alternative a guard skips
-// calls before it fails at its first terminal, outermost first (core.GuardCalls), and the
+// calls before it fails at its first terminal, outermost first (core.Fail.ChainCalls), and the
 // expectation of that terminal, the guard's.
 type SkippedCalls struct {
 	Rules []int

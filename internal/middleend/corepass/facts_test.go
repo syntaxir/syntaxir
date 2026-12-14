@@ -36,7 +36,7 @@ func TestFactsGolden(t *testing.T) {
 				r.Policy = core.Policy{}
 			}
 			f := corepass.Compute(m, nil)
-			factstest.Golden(t, path, factstest.Render(factstest.CoreRules(m, f)))
+			factstest.Golden(t, path, factstest.Render(factstest.CoreSummaries(m, f)))
 			if err := checkUnnumberedNullable(m, f); err != nil {
 				t.Error(err)
 			}

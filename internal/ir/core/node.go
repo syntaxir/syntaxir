@@ -42,21 +42,32 @@ type base struct{ attrs Attrs }
 // Attrs returns the attributes of the node.
 func (b *base) Attrs() *Attrs { return &b.attrs }
 
-// First is the terminal a node must match first: if the next character is not the first code
-// point of a literal (Lit) or a member of Class, the node fails at once, recording only Exp at
-// the current position, after entering Depth calls of recursive rules on the way.
+// First is what a node must begin with (design record 095): the set of characters that can begin it,
+// and its failure where the next character is not in the set or none remains, the events of which
+// are fixed (Fail).
 type First struct {
-	// Lit reports a literal, whose first code point is Rune; otherwise Class is the class.
-	Lit  bool
-	Rune rune
-	// Fold reports that the literal is case-insensitive and Rune an ASCII lower-case letter: the
-	// first character is Rune or its upper-case form.
+	// Lit reports that the set is the first code point of one literal, Rune; Fold that the literal is
+	// case-insensitive and Rune an ASCII lower-case letter, so that its upper-case form is in the set
+	// too. Otherwise Class is the set: a class of the module where the node begins with that one
+	// class, and otherwise a class of the set alone, of sorted positive ranges, which is in no node
+	// of the module and whose Exp is never recorded.
+	Lit   bool
+	Rune  rune
 	Fold  bool
 	Class *Class
-	// Exp is the expectation the node records when the next character cannot begin it: that of
-	// the literal or the class.
-	Exp   ExpID
+	// Exp is the first expectation that the failure records (Fail.Exps[0]): for a chain, that of the
+	// one terminal.
+	Exp ExpID
+	// Depth is the peak number of nested calls of recursive rules on the way to the failure: Fail.Depth
+	// for the First of a node, and for a term of a guard through trivia (TriviaGuard) the same count on
+	// the way to that term.
 	Depth int
+	// Chain reports a first terminal: the set is one literal or class that the node reaches through
+	// the first item of sequences, captures, texts, discards, terminal regions and calls, and the
+	// failure is the chain of those calls ending in its expectation (Fail.IsChain).
+	Chain bool
+	// Fail is the failure of the node outside the set.
+	Fail *Fail
 }
 
 // Effect is one kind of effect a node may have.
@@ -145,9 +156,9 @@ type Choice struct {
 // Alt is an alternative of a choice.
 type Alt struct {
 	Body Node
-	// Guard, if not nil, is the first terminal of Body: the alternative is skipped, recording
-	// Guard.Exp, when the next character is not in Guard.Class and the nesting limit allows
-	// Guard.Depth more levels.
+	// Guard, if not nil, is the First of Body: the alternative is skipped, making the events of
+	// Guard.Fail, when the next character is not in the set and the nesting limit allows Guard.Depth
+	// more levels.
 	Guard *First
 	// GuardedClass reports that Body begins with the guard's class (Body is the class, or a
 	// sequence whose first item is), so that a guard that read the character can consume it. The

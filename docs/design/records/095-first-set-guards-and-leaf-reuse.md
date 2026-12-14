@@ -144,6 +144,19 @@ whose body can succeed outside its set, and a repetition that is a skip-run site
 walks keep records. The outcome stops at the first item of a sequence that fails, so what follows it is not
 constrained: `("-" / "+")? [0-9] rest` has the set `-+0-9` whatever `rest` is.
 
+Nor has an outcome whose way takes storage that its failure does not give back: an expression that succeeds before
+the failure and builds a value (a repetition of no iteration, an empty literal, a text or a terminal region, a sequence once its first item has succeeded) or writes a capture. A sequence that builds its value
+takes the storage of its elements once its first item succeeds, on every backend, so one whose first item fails
+takes nothing. Such storage is counted toward `Memory` and kept after the failure, so a skip that made none would
+change the count. On the corpus grammars (the module of the default compilation), 5783 of the 5790 alternatives
+whose outcome is a failure keep their first set, all 5208 guards of a first terminal, and 128 of the 130 line bodies
+of Operators Rules. Storage events in the summary, replayed by every backend, were rejected for that share: the rule
+keeps the summary independent of how each backend stores values.
+
+A failure counts its calls up to 2^30 and has no first set beyond: the calls can double with each rule
+(`r_i <- r_{i+1}? r_{i+1}`), and the count saturates rather than overflow. This bounds an integer, not the cost of a
+skip.
+
 The outcome is a fixed sequence of events: it depends on the grammar only, not on which character outside the set
 comes next, because every terminal that it reaches fails there without consuming input. No action, predicate or
 binding runs, so no value is built that counts units and no run-time error can happen. An alternative has a **first
@@ -259,8 +272,8 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
 
 ### Guards
 
-The pass `guards` sets `Alt.Guard` to `First` where the summary is a chain of calls ending in one expectation, which
-are exactly today's guards. A new Core pass, `first-sets`, runs after `trivia-guards` and gives its guard to every
+The pass `guards` sets `Alt.Guard` to `First` where the summary is a chain of calls ending in one expectation: the
+guards of today, less those whose chain passes an inlined call (a `Nest`), whose scope no summary describes. A new Core pass, `first-sets`, runs after `trivia-guards` and gives its guard to every
 other alternative whose outcome is a failure and that has neither a guard nor a guard through trivia (the guard
 through trivia stays the more precise one). With `first-sets` off the module is the one of today. The pass `dispatch`
 decides, per lowering, what the skip makes, by the summary:
@@ -422,9 +435,13 @@ lines with calls on the way take the summaries' skip instead of being always tri
 
 A **leaf rule** is a rule that no ordinary parse memoizes (`!Policy.Memo || Policy.Transient`), that is not a
 leader, not on a cycle of the call graph (`!Policy.Rec`), reads no variable (`Policy.Vars` empty), has no
-`#recover`, `#missing` or `#stream` in its body, has no repetition that is a scan site, a run site or a skip-run
-site in its body, is no Operators Rule, and calls only leaf rules. A value-free twin is a rule of its own, a leaf
-by the same conditions. The analysis marks them `Policy.Leaf`.
+`#recover`, `#missing` or `#stream` in its body, has no unbounded repetition (a scan included) in its body, is no
+Operators Rule, and calls only leaf rules. A value-free twin is a rule of its own, a leaf by the same conditions.
+The analysis marks them `Policy.Leaf`. The unbounded repetitions cover the scan, run and skip-run sites, and also
+the threshold rules (record 097): a rule that is not scan-only and whose body has an unbounded repetition, a
+`#recover` or an Operators Rule, such as `w = ("  " @error("pair"))*`, which has no site. A threshold rule stores a
+memo entry after a long evaluation, which a reuse would leave out, so the units would depend on the setting
+`leaf-reuse`.
 
 `Policy.Leaf` and every fact derived from `First` are computed on the numbered module, after the sites are numbered
 (the build of the Core IR numbers them before the analysis runs), never on the structural module of the checks, on
@@ -641,7 +658,8 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
    of the line); the VMs take every summary, raising the level peak by `Depth` and replaying the recursive VM's
    register requests.
 3. Leaf reuse in the closure, the generated libraries (protocol 71) and the VMs (instruction-set version 57), after
-   the measurement of the leaf share.
+   the measurement of the leaf share, which counts the leaves without unbounded repetitions (Leaf Reuse) and
+   decides whether leaf reuse is built (Decisions).
 4. Differential tests and mutants; deterministic counts; logs 217 and 218.
 
 ## Alternatives Considered
@@ -697,6 +715,11 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   the engine, the Go library (default and reference build) and the TypeScript library: the `Memory` count and the
   outcome of a memory limit at it, one below and one above, with `first-sets` on and off, are equal. A mutant whose
   replaced body takes no frame is killed by it.
+- Storage on the way: an alternative whose guard skips a call of a rule that builds a sequence and fails at its first
+  item, taken many times, on the closure, both VMs, the generated Go parser (untyped and typed) and the TypeScript
+  parser: the smallest `Memory` limit under which the parse succeeds is equal with the guards on and off. A mutant
+  that takes the storage of a sequence before its first item is killed by it on the closure and on the Flow lowering
+  that the VMs and the printers read.
 - Deepest nesting: a constant skip at the deepest nesting that the parse has reached so far, whose summary enters
   a call, and a `SkipFail` skip whose way nests calls of recursive rules, run with a memory limit placed between
   the count with the setting on and the count without the replay (a mutant that leaves out the requests of the
@@ -726,7 +749,8 @@ The owner approved the proposal as written:
 2. **Leaf reuse on evidence.** Leaf reuse is kept only if the corpus measurement of the evaluations that a slot
    would answer, leaving out the leaves with scan sites, run sites or skip-run sites, shows a real benefit.
    Otherwise leaf reuse alone is dropped, as the owner approved for that outcome, and the rest of the record
-   stands.
+   stands. A leaf has no unbounded repetition (Leaf Reuse), so no threshold rule (record 097) is a leaf; the
+   measurement counts the leaves by that definition.
 
 ## Limitations and Open Questions
 

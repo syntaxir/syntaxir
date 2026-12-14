@@ -1,5 +1,7 @@
 main null=false cyclic=false cycle=0 leader=false member=false rec=false positional=true recovering=- vars=- memo=true transient=true missing=false first=-
 kv null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 one null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="@"@0
+  summary '@' fail=pair("@") calls=1 depth=0 frames lits="@"
 pair null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="@"@0
+  summary '@' fail="@" calls=0 depth=0 lits="@"
 name null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
