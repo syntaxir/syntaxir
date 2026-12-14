@@ -14,12 +14,11 @@ it was loaded from. It also shows that encoding a grammar as JSON and decoding
 the text gives back the grammar, up to the formatter's layout, which JSON does
 not hold, so that the decoded grammar compiles to a parser that parses as the
 first one does, and that decoding and encoding again gives the same JSON.
+Finally it shows that the text that formatting writes for a grammar parses back
+to the same grammar.
 
-**Status.** The theorems on compiled grammars and on JSON are proved from the
-rules of the specification that they cite. The round trip of
-[formatting](../language/grammar-files.md#formatting) is open: the
-specification does not yet define the text that formatting writes, and the
-theorem on it needs that definition.
+**Status.** The theorems are proved from the rules of the specification that
+they cite.
 
 ## Setting
 
@@ -285,10 +284,240 @@ a comment in a header reads the header comments of the nodes, which JSON keeps
 ([Rule Declaration Statements](../language/grammar-files.md#rule-declaration-statements)). So compiling $D(J(g))$ gives
 the result of compiling $g$. $\square$
 
+## Formatting
+
+The text that `grammar.Format` writes is defined by
+[Formatted Text](../language/grammar-files.md#formatted-text), which also
+defines when two ASTs are **the same grammar**, $g \approx h$. That relation is
+JSON-equality with three more changes: it leaves out the source positions and
+the owned comments, removes groups, and identifies the placeholder forms, a
+predicate of one statement and a negated constant with the forms they stand
+for. Header comments are compared as they are. Write $F(g)$ for the text of a
+valid AST $g$ and $L(t)$ for the AST that `grammar.Load` returns for a text $t$.
+
+The proof uses the following rules of the specification.
+
+- **(F) Formatted text.** $F(g)$ is the written forms of the nodes of $g$, as
+  the tables of [Formatted Text](../language/grammar-files.md#formatted-text)
+  give them, with white space and comments between their tokens. Every comment
+  it writes is one comment token, and it writes a line break only between
+  statements, inside a delimiter that the expression opens, and after a line
+  comment there. A header comment is written as `/*`, its text and `*/`.
+- **(V) Validation.** In a valid AST every name is an identifier and not
+  `true`, `false` or `nil` where it would be read as a constant; every string is
+  valid UTF-8; a character class has at least one range, each of Unicode scalar
+  values with `Lo` not above `Hi`; repetition bounds are nonnegative with the
+  maximum not below the minimum, or unbounded; a `Seq`, a `Choice` and an
+  `Attributed` are not empty; an Operators Rule, a `Block`, a `Bind` and a
+  pragma attribute stand only where the syntax has a place for them; an infix
+  operator has an associativity, and a prefix or postfix operator has none;
+  a header comment holds no line terminator and is the content of one block
+  comment: `/*`, its text and `*/` is one comment token; the text of each
+  comment token of the layout is one comment, or the comments of its run
+  separated by spaces and tabs; and the text $F(g)$ nests no deeper
+  than the limits of the parser
+  ([Validation of a Grammar AST](../language/grammar-files.md#validation-of-a-grammar-ast)).
+- **(S1) Tokens.** The lexer forms the longest token at each position and skips
+  white space and comments; a block comment ends at its matching `*/` and a line
+  comment at the line terminator. The punctuation tokens of two or more
+  characters are those of [Punctuation](../language/lexical.md#punctuation)
+  ([Lexical Structure](../language/lexical.md)).
+- **(S2) Statements.** A file is its package clause and declarations, each
+  begun by its contextual word at the start of a statement; a line break or `;`
+  ends a statement, and an expression crosses a line only inside a delimiter
+  that it opens ([Structure](../language/grammar-files.md#structure)).
+- **(S3) Rule expressions.** Postfix operators bind tightest and apply from left
+  to right, then the prefix operators, which stack, then sequence, then choice
+  ([Precedence](../language/parser-expressions.md#precedence)). An attribute
+  name follows `@` or `#` directly, its argument list follows the name directly,
+  and a group after an attribute or pragma without arguments, separated from it,
+  is the next expression ([Adjacency](../language/lexical.md#adjacency)).
+  `#cut` is not a postfix operator.
+- **(S4) Attribute arguments.** An argument is `nil`, an integer, a string
+  literal, `true` or `false`, or a rule expression; a case-sensitive string
+  literal alone is a string, and an argument that begins with `true`, `false` or
+  `nil` is that constant ([Grammar JSON](../language/grammar-files.md#grammar-json)).
+- **(S5) Action expressions.** The binary operators bind as the
+  [operator table](../language/actions.md#operator-precedence-and-types) gives,
+  from the left, and comparisons do not chain; the unary operators bind tighter
+  and the postfix forms tightest. `(x)` is a group, `(x,)` and `(x, y)` are
+  tuples, and a parameter list followed by `=>` is a lambda, whose body extends
+  as far as an expression can. A `[` is an index only directly after a name, a
+  capture reference, `)` or `]` ([Operators](../language/syntax.md#operators)).
+  An integer literal is decimal digits, and a negative value is the unary `-` of
+  its magnitude, except the minimum `int`, which is one literal
+  ([Integer Literals](../language/lexical.md#integer-literals)).
+- **(S6) Types.** `&` binds tighter than `|`, `[]` and `*` are prefixes,
+  `(T)` is a group and `(T,)` a tuple ([Type System](../language/types.md)).
+- **(S7) Nodes.** Reading a written form of the tables builds the node of its
+  row, with the exceptions that steps 4 to 6 of the definition identify
+  ([Formatted Text](../language/grammar-files.md#formatted-text)).
+
+## Lemma 3 (the Formatted Text Lexes to Its Tokens)
+
+For every valid AST $g$, the lexer reads $F(g)$ as the sequence of tokens of the
+written forms of $g$, skips every comment that $F(g)$ holds as one comment, and
+finds a line break between two tokens only where (F) allows one.
+
+*Proof.* Each token of a written form is a token by (V): a name is an
+identifier; a string literal escapes the quote, the backslash, LF, CR, tab and
+every character that is not printable, so it holds no raw LF and ends at its
+closing quote, and each of its characters is a scalar value; a character class
+has a range, escapes `-`, `[`, `]`, `^` and `\` and every character that would
+end it or a line, so it reads back with its ranges; an integer is decimal
+digits; and punctuation is written as itself. Comments are single comment
+tokens by (F), and they are separated from the tokens around them by white
+space, so neither a `/` nor a `*` of a token joins a comment marker.
+
+It remains that no two tokens written together form one longer token (S1).
+Tokens are written together only in these places: a capture name and its `:`;
+a prefix operator and its operand; an operand and a `*`, `+` or `?` after it;
+`@` or `#` and a name, and a name and its `(`; a string literal and its `i`;
+`$` and a name; an expression and `.` or `[` after it; and a delimiter or a
+comma with its neighbors. A longer token across such a boundary would be one of
+`--`, `&&`, `!=`, `:=`, `*/`, `//`, `/*`, `[]`, `_|_`, `^^`, `$$` or a capture
+reference `$name`. The written forms put a space between two
+prefix operators that would form `--` or `&&` (the `And`, `Not`, `Discard` and
+`Unary` rows); no operand begins with `=`, so `!` and `:` do not form `!=` or
+`:=`; no operand begins with `/` or `|`, and a choice writes its `/` between
+spaces, so `*/`, `//`, `/*` and `_|_` do not form; a character class has at
+least one range and an index holds an expression, so their `[` does not meet
+`]`; two anchors are written apart as items of a sequence; and the anchor `$`
+is followed by a space or by a postfix operator, never by a name. An identifier is
+followed by a character of an identifier only after a space, so names, integers
+and the suffix `i` keep their ends: the `i` of a literal that ignores case is
+followed by a space or by punctuation. So the tokens are those of the written
+forms, in order. The line breaks are those that (F) writes. $\square$
+
+## Lemma 4 (the Formatted Text Reads Back as the Grammar)
+
+For every valid AST $g$, `grammar.Load` accepts $F(g)$, and $L(F(g)) \approx g$.
+
+*Proof.* By Lemma 3 the parser reads the tokens of the written forms, with line
+breaks only where (F) allows them, which by (S2) leaves the statements as the
+written forms divide them, and by (V) within the nesting limits of the parser. It
+remains to show that each written form reads as the node it was written for, up
+to $\approx$. Show by induction on the height of a node $n$ that its written
+form in its context, followed by any token that the written forms of its parent
+put after it, reads as one phrase of that context whose node is $n$ up to
+$\approx$.
+
+*Rule expressions.* By (S3) a phrase of a context is read by the precedence of
+the four kinds: a choice is sequences separated by `/`, a sequence is prefix
+operands, a prefix operand is prefix operators before a suffix operand, and a
+suffix operand is a primary form followed by postfix operators applied from the
+left. Take $n$ of kind $k$ in a context $c$.
+
+- If $k$ is looser than $c$, the form is $(\,w\,)$ with $w$ the form of $n$ in
+  the context of a choice; it reads as a primary group whose body, by the
+  induction on the same node in the loosest context, reads as $n$, and step 3
+  removes the group.
+- Otherwise the form is written bare. A choice in the context of a choice is
+  its alternatives, each a sequence phrase by induction, and it ends at the
+  token after it, which is `)`, `,`, `=>` or the end of the statement, none of
+  which continues a choice. A sequence ends at `/` or at a token that ends a
+  choice, as no item begins with them. A prefix form is its operator and an
+  operand phrase, which ends where the next item begins. A suffix form is a
+  primary followed by its postfix operators: a postfix node is written as its
+  operand followed by its operator, and the operand, of the kind of a suffix
+  operand or in parentheses, is read first, so a chain of postfix operators
+  reads back as the chain of postfix nodes, innermost first. The one chain that
+  would merge is an attribute list followed by another, which reads as one list;
+  the `Attributed` row writes an attributed operand of an `Attributed` in
+  parentheses. `#cut` does not continue a chain (S3), and an attribute or pragma
+  without arguments followed by a separate group leaves the group to the next
+  item (S3).
+- The primary forms are distinct by their first token: a string literal, a
+  character class, `.`, `_`, `_|_`, an anchor, `#cut`, a name (a reference, or
+  `level(` written together for a level call, while a reference followed by a
+  separate group is not one), `(` (a group, or an inline action when a `=>`
+  follows the body at its top), and `{` (a predicate).
+
+A sequence of one item is written with `_` after it and reads as the sequence of
+the item and `Top`, and a choice of one alternative as the choice of it and
+`Bottom`, which step 4 identifies. A repetition reads back with its bounds from
+`*`, `+` or the canonical `#repeat` form ([Repetition](../language/parser-expressions.md#repetition)).
+
+*Attribute arguments.* By (S4) an argument that is `nil`, an integer, a string
+literal, `true` or `false` reads back as that value. A rule expression argument
+reads as a rule expression by the case above. It is written in parentheses
+exactly when it would otherwise read as a string (a case-sensitive literal alone)
+or as a constant (a text that begins with a reference named `true`, `false` or
+`nil`); the parentheses read back as a group, which step 3 removes. A literal
+that ignores case carries its `i` and is a rule expression.
+
+*Action expressions.* By (S5) a phrase in the context $p$ is read by the
+operator table. A binary node of precedence $q$ is written bare only in a
+context at or below $q$; its left operand is written in the context $q$, which
+by induction is a phrase of precedence at least $q$ (at least $q + 1$ for a
+comparison), and its right operand in the context $q + 1$. Read from the left,
+the operator of $n$ is therefore the last operator at precedence $q$ outside
+parentheses, which is how left association groups the phrase, and a comparison
+does not meet another. A unary node is its operator before an operand of
+precedence 6 or more. The postfix forms follow their operand of precedence 7: a
+field access, a cast, a call or an index. An index follows its operand directly,
+and the operand ends in a name, a capture reference, `)` or `]`, or is put in
+parentheses by the `Binary` `[]` row: the forms that end otherwise are an
+integer, a string, a constructor, a list constructor and a lambda, which that
+row puts in parentheses, and a unary, binary or negative integer form, which is
+looser than 7. A lambda is written bare only in the context 0, where its body
+ends at the `,`, `)`, `}` or `;` after it. A tuple of one element carries its
+comma and is not a group. A negative integer constant is written as `-` and its
+magnitude, which reads back as the negation of the magnitude, and step 6
+identifies the two; the minimum `int` is one literal. A predicate of one action
+reads back with that action, and a `Block` of one statement in a predicate is
+identified with its statement by step 5.
+
+*Types.* By (S6), a join or a meet is written in parentheses where its operator
+would bind into another phrase: as the element of `[]` or `*`, and as the
+operand of a join or a meet, except a meet in a join, where `&` binds tighter.
+The parentheses read back as a group, and step 3 removes it. A tuple of one type
+carries its comma.
+
+*Declarations.* The declarations begin with their contextual words at the start
+of a statement (S2). A header comment is written after its keyword or after a
+field name as `/*`, its text and `*/` (F), which by (V) is one block comment
+without a line terminator whose content is the text. The parser keeps the
+content of each comment of a header, in order, as the header comments of its
+declaration, level, operator or field, so they read back as they are. A type of a variable or rule
+declaration ends at the `=` after it, and a rule body, an operator line and an
+operand line end at their `=>` or at the end of the line. An infix operator
+carries its associativity, and the other operators carry none, by (V), so the
+word after `prefix` or `postfix` is the first token of the expression.
+
+By (S7) each form read in this way builds the node of its row, with the nodes of
+its children in their places. The other differences between $g$ and the AST read
+back are the source positions, the owned comments and the layout, which
+step 1 leaves out, and the collections and sharing of step 2. So
+$L(F(g)) \approx g$. $\square$
+
+## Theorem 4 (Formatting Keeps the Grammar)
+
+For every valid AST $g$, `grammar.Load` accepts `grammar.Format(g)` and returns
+the same grammar as $g$.
+
+*Proof.* Lemma 4. $\square$
+
+Formatting a grammar that was read from text therefore gives back that grammar,
+and formatting the result again gives the same grammar, since $\approx$ is an
+equivalence and the theorem applies to the AST read back, which is valid
+([Validation of a Grammar AST](../language/grammar-files.md#validation-of-a-grammar-ast)).
+
 ## What the Proof Does Not Show
 
-- The round trip of [formatting](../language/grammar-files.md#formatting),
-  which the status above leaves open.
+- That formatting keeps the owned comments of a grammar with their owners.
+  Theorem 4 compares the trees without them.
+- That compiling the grammar that the formatted text parses back to gives the
+  parser of the first grammar. The two are the same grammar, which leaves out
+  the source positions and the owned comments, and the specification states that
+  compilation removes groups, but no rule of it says that compilation reads a
+  placeholder or a negated constant as the form it stands for, or that its errors
+  do not depend on positions.
+- That `grammar.Format` writes the text of
+  [Formatted Text](../language/grammar-files.md#formatted-text) and that the
+  parser builds the nodes that its tables give, which (F) and (S7) take from the
+  specification; the round-trip tests check both for random valid ASTs and for
+  every grammar of the repository.
 - That every file a compiler writes passes the checks of loading, which (P3)
   assumes; the conformance tests check it for the grammars they compile.
 - That the bytecode backends give the results of the closure backend.
