@@ -185,6 +185,11 @@ handle NudState of suspended
 handle ExprState of suspended
   // The record of the suspended loop of an expression.
 
+handle Summary of rules
+  // A failure summary of the grammar: the events, in order, that the evaluation of
+  // an expression makes at a position where the next character cannot begin it. A summary enters no
+  // left-recursion leader and no Operators Rule, and starts the walk of no site.
+
 handle Seq of value
   // The elements of a list or a tuple, as seq.items returns them.
 
@@ -3319,6 +3324,80 @@ op oprExpr.setSaved(st ExprState, x Carry)
   cost <= 0
   contract:
     // Sets the field saved of the record st to x.
+
+op fail.steps(f Summary) int
+  component rules
+  cost <= 0
+  contract:
+    // Returns the number of the steps of f.
+
+op fail.kind(f Summary, i int) int
+  component rules
+  cost <= 0
+  contract:
+    // Returns the kind of step i of f: 0 for an expectation recorded at the position, 1 for a capture frame
+    // that a repetition element with a scope of its own takes, 2 for a call of a rule.
+  requires:
+    // 0 <= i < fail.steps(f).
+
+op fail.exp(f Summary, i int) ExpID
+  component rules
+  cost <= 0
+  contract:
+    // Returns the expectation of step i of f.
+  requires:
+    // 0 <= i < fail.steps(f). Step i is an expectation.
+
+op fail.rule(f Summary, i int) Rule
+  component rules
+  cost <= 0
+  contract:
+    // Returns the rule that step i of f calls.
+  requires:
+    // 0 <= i < fail.steps(f). Step i is a call.
+
+op fail.body(f Summary, i int) Summary
+  component rules
+  cost <= 0
+  contract:
+    // Returns the summary of the failure of the body of the rule that step i of f calls.
+  requires:
+    // 0 <= i < fail.steps(f). Step i is a call.
+
+op fail.slots(f Summary, i int) int
+  component rules
+  cost <= 0
+  contract:
+    // Returns the number of slots of the frame of step i of f.
+  requires:
+    // 0 <= i < fail.steps(f). Step i is a frame.
+
+op fail.fresh(f Summary, i int) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether the frame of step i of f is a frame of its own although it has no slots, as
+    // rule.freshFrame reports for a rule.
+  requires:
+    // 0 <= i < fail.steps(f). Step i is a frame.
+
+op fail.examined(f Summary) int
+  component rules
+  reads pos
+  cost <= 0
+  contract:
+    // Returns the end of the input that the terminals of f examine at the position: one past the character
+    // there where one of them decodes it, and otherwise one past the furthest unit that their literals compare
+    // as a literal compares its first character, up to the first unit that differs; the position itself at
+    // the end of the input. A guard read that input already, so the operation reads no more.
+
+op rule.rec(r Rule) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether a call of the rule counts toward the nesting limit: the invocation of the rule
+    // takes a nesting level (depth.enter) while it runs. A target may take every rule as on a cycle of calls
+    // (rule.cyclic) and still enter levels only for these.
 
 op val.kind(x Datum) int
   component value

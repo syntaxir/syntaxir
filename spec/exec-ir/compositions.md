@@ -39,6 +39,28 @@ Document's own work count nothing. The loops of an Operators Rule check the coun
 | `func body(r Rule, min int) (Value, bool) [document, missing, budget, units]` | A rule call on the tracked path without observation: the Document call in a Document parse, and otherwise the unmemoized call while the rule's memoization is deferred and the memoized call after. |
 | `func tracked(r Rule, min int) (Value, bool) [document, observe]` | A rule call in an observed or Document parse: the observed call in an observed parse, and otherwise the call without observation. |
 
+## Skips
+
+The skip of a guard: the events that the evaluation of an alternative or a line would make where its guard rejects
+the next character, made from the failure summary of the evaluation without evaluating it. Each call on the summary's way runs the call protocol of the
+form it would run in, at binding level 0, with the rule's body replaced by the walk of the call's own summary
+(`skipBody`): it counts its unit and its key, checks the units and the nesting limit, marks a first call seen, looks
+up the memo and the contexts of left recursion, isolates its expectations and stores its failure where the
+evaluation's call does. A skip reports no event of observation of the calls it passes over: its caller reports
+each of them once.
+
+| Declaration | Meaning |
+|:--|:--|
+| `func skipFail(f Summary) [typed]` | Makes, at the position, the events of the failure summary f in order: each expectation (`expect`), each capture frame of a repetition element as the evaluation takes it, and the skip of each call (`skipCall`, or `skipTyped` for typed values). The position does not move. The walk recurses along the summary, whose depth the grammar bounds. |
+| `func skipBody(r Rule, f Summary, open bool) [document]` | The invocation of rule r with the evaluation of its body left out: it opens the frame of the rule's scope if open, enters a nesting level for a rule that counts toward the nesting limit (`rule.rec`), records the input that the terminals of f examine, makes the events of f, and leaves the level and closes the frame as the invocation does on a failure. It does not count the body as evaluated. |
+| `func skipCall(r Rule, f Summary) (Value, bool) [document, missing, budget, units]` | The skip of a call of rule r whose body fails with the summary f, for nodes: `body` at binding level 0 with the body replaced by `skipBody`. |
+| `func skipMemoized(r Rule, f Summary) (Value, bool) [document, missing, budget, units]` | `memoized` at binding level 0 with the body replaced by `skipBody`. |
+| `func skipDocument(r Rule, f Summary) (Value, bool) [document, missing, budget, units]` | `document` at binding level 0 with the body replaced by `skipBody`. |
+| `func skipTyped(r Rule, f Summary) (Value, bool) [document, missing, typed, budget, units]` | The skip of a call for typed values: `call` at binding level 0 with the body replaced by `skipBody`. |
+| `func skipTypedDocument(r Rule, f Summary) (Value, bool) [document, missing, typed, budget, units]` | `typedDocument` at binding level 0 with the body replaced by `skipBody`. |
+| `func engineSkip(r Rule, f Summary) (Value, bool) [document, observe, missing, budget, units]` | `engineCall` at binding level 0 with the body replaced by `skipBody`, without the traced path. |
+| `func engineSkipDoc(r Rule, f Summary) (Value, bool) [document, observe, missing, budget, units]` | `engineCallDoc` at binding level 0 with the body replaced by `skipBody`. |
+
 ## Expectations
 
 Recording an expectation, keeping a set and merging a set at a position.

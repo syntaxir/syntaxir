@@ -82,6 +82,7 @@ handle type may be callable: its values are code that [an application](../code-i
 | `NodeType` | `value` | A named node type, to which a conversion converts a value. |
 | `Err` | `recovered` | A syntax error that a recovery made. |
 | `Body` | `rules` | The invocation of a rule's body that a generated call passes. |
+| `Summary` | `rules` | A failure summary of the grammar: the events, in order, that the evaluation of an expression makes at a position where the next character cannot begin it. A summary enters no left-recursion leader and no Operators Rule, and starts the walk of no site. |
 | `ExpMark` | `expected` | The record that an isolation set aside. |
 | `ExpSet` | `expected` | The expectations an isolation recorded, which a target may keep where the record grows next: valid as exp.setAt requires. |
 | `ExpID` | `expected` | An expectation: the identifier of a description or message of the grammar. |

@@ -181,11 +181,13 @@ func Build() *Module {
 	hit := func(b *Builder, v, ok Expr) { b.Return(v, ok, BoolC(true)) }
 	// replay returns through exit the result s that the context of the call at start keeps (a seed if
 	// seed is set), applied as the call that it records would have, as reuse applies a memo entry:
-	// observed reports the reuse, the Document bookkeeping extends the examined input of the call to the
+	// observed, unless nil, reports the reuse, the Document bookkeeping extends the examined input of the call to the
 	// result's, and the expectations of a result that is not a seed are merged. A result does not move
 	// after an edit: it lives within one parse.
 	replay := func(b *Builder, s Expr, seed bool, doc docMode, observed Expr, exit func(b *Builder, v, ok Expr)) {
-		b.If(observed, func(b *Builder) { b.Do("obs.memoHit") })
+		if observed != nil {
+			b.If(observed, func(b *Builder) { b.Do("obs.memoHit") })
+		}
 		tracking(b, doc, func(b *Builder) {
 			b.Do("doc.touch", C("ctx.examined", s))
 			inDocument(b, doc, func(b *Builder) {
@@ -202,6 +204,9 @@ func Build() *Module {
 			func(b *Builder) { b.Do("rec.add", C("ctx.errs", s)) })
 		exit(b, C("ctx.value", s), BoolC(true))
 	}
+	// skipping is set while the skips of record 095 are built (skipCall): a skip reports no event of
+	// observation of the calls it passes over beyond the one that skipFail's caller reports.
+	skipping := false
 	// reuse returns through exit a result that the call at start may reuse: the seed of the rule if it
 	// grows at the position; the entry stored for the call, if the leaders growing at the position
 	// allow it and, when it was computed in a silent context, the call is in one too; or the result
@@ -214,10 +219,14 @@ func Build() *Module {
 	// finish restores from oldExamined and oldLow.
 	reuse := func(b *Builder, level Expr, doc docMode, exit func(b *Builder, v, ok Expr)) {
 		b.Let("env", C("env.key", r))
-		// The node call that leaves observed parses to the tracked path reports no reuse itself.
+		// The node call that leaves observed parses to the tracked path reports no reuse itself, and the
+		// skip of a call reports none: it reports the call it passes over instead (skipFail).
 		var observed Expr = F(exec.Observe)
 		if doc == typedTrack {
 			observed = observedHere
+		}
+		if skipping {
+			observed = nil
 		}
 		cs := b.LetN([]string{"c", "seed"}, C("ctx.enter", r, level))
 		c := cs[0]
@@ -235,7 +244,9 @@ func Build() *Module {
 		// In the missing-token mode, a result of a rule that can insert is evaluated again.
 		reusable = And(reusable, Not(And(F(exec.Missing), C("missing.recompute", r))))
 		b.If(reusable, func(b *Builder) {
-			b.If(observed, func(b *Builder) { b.Do("obs.memoHit") })
+			if observed != nil {
+				b.If(observed, func(b *Builder) { b.Do("obs.memoHit") })
+			}
 			// A Document parse tracks the examined end, so its bookkeeping nests in the tracking: a parse
 			// that tracks nothing tests once, as before a parse could track without a Document.
 			tracking(b, doc, func(b *Builder) {
@@ -401,6 +412,21 @@ func Build() *Module {
 		return Bin("||", And(Not(C("rule.memo", r)), Not(C("rule.leader", r))), C("firstCall", r))
 	}
 	invoke := func(b *Builder) { b.SetN(pair, C("rule.invoke", r, L("min"))) }
+	// The skips of the guards (record 095) make the call protocol of each call on a failure's way with
+	// the rule's body replaced by the walk of its summary f (skipBody): skipped is that replacement of
+	// invoke, which opens the rule's frame if open, and skipDirect that of the unmemoized call, which
+	// opens none for a plain rule, as rule.invokePlain opens none.
+	skipped := func(open bool) func(b *Builder) {
+		return func(b *Builder) {
+			b.Do("skipBody", r, L("f"), BoolC(open))
+			b.Set("v", Null(value))
+			b.Set("ok", BoolC(false))
+		}
+	}
+	skipDirect := func(b *Builder) {
+		b.IfElse(C("rule.plain", r), skipped(false), skipped(true))
+		ret(b)
+	}
 
 	firstCall := m.AddFunc("firstCall", []Param{P("r", rule)}, []Type{TBool}, nil, func(b *Builder) {
 		b.Let("s", C("rule.seen", r))
@@ -545,6 +571,7 @@ itself, or the node call of the tracked path without observation.`
 	observedPlain.Doc = `observedPlain is the plain invocation of rule r at binding level min in an observed parse: it
 reports the invocation to the observation as observed reports a call.`
 	addInvoke(m)
+	addSkip(m)
 	callUnmemoized := m.AddFunc("unmemoized", []Param{P("r", rule), P("min", TInt)}, result, []string{exec.Missing}, func(b *Builder) {
 		b.Var("v", value)
 		b.Var("ok", TBool)
@@ -678,23 +705,33 @@ dependencies send it, and restores the state from before the call.`
 	// engineBody builds the call of the engine. With doc, it is the call of a Document parse, where
 	// what a parse from scratch does not do is Document work; without it, the call of any other
 	// parse, which pays nothing for that work and hands a Document parse to the first.
-	engineBody := func(doc bool) func(b *Builder) {
+	engineBody := func(doc, skip bool) func(b *Builder) {
 		return func(b *Builder) {
 			locals(b)
 			b.Var("hit", TBool)
 			b.Var("direct", TBool)
+			if skip {
+				b.Let("min", Int(0))
+			}
 			work := func(b *Builder, on Expr, body func(b *Builder)) { body(b) }
 			if doc {
 				b.Var("fm", TU64)
 				work = docWork
 			} else {
 				b.If(C("doc.active"), func(b *Builder) {
-					b.SetN(pair, C("engineCallDoc", r, L("min")))
+					if skip {
+						b.SetN(pair, C("engineSkipDoc", r, L("f")))
+					} else {
+						b.SetN(pair, C("engineCallDoc", r, L("min")))
+					}
 					ret(b)
 				})
 			}
-			// The traced path makes this call again, which charges it, so it charges nothing here.
-			engineTracked(b)
+			// The traced path makes this call again, which charges it, so it charges nothing here. A skip
+			// is not traced: the call it passes over is reported by the skip's caller.
+			if !skip {
+				engineTracked(b)
+			}
 			enter(b)
 			b.Let("start", R(exec.Pos))
 			// The memo protocol (the deferral, the begin and the end of the call) of a rule that only a
@@ -706,22 +743,30 @@ dependencies send it, and restores the state from before the call.`
 				b.Set("direct", Bin("||", And(Not(C("rule.memo", r)), Not(C("rule.leader", r))), C("firstCall", r)))
 			})
 			b.If(L("direct"), func(b *Builder) {
-				unmemoized(b)
+				if skip {
+					skipDirect(b)
+				} else {
+					unmemoized(b)
+				}
 			})
 			b.Let("st", C("call.state"))
 			work(b, C("rule.docOnlyMemo", r), func(b *Builder) {
 				b.SetN([]Place{{Name: "v"}, {Name: "ok"}, {Name: "hit"}}, C("callBegin", r, L("min"), st))
 			})
 			b.If(L("hit"), ret)
-			b.IfElse(C("rule.leader", r), func(b *Builder) { b.SetN(pair, C("grow", r, L("min"))) }, invoke)
+			if skip {
+				skipped(true)(b)
+			} else {
+				b.IfElse(C("rule.leader", r), func(b *Builder) { b.SetN(pair, C("grow", r, L("min"))) }, invoke)
+			}
 			work(b, C("rule.docOnlyMemo", r), func(b *Builder) {
 				b.SetN(pair, C("callEnd", r, st, L("v"), L("ok")))
 			})
 			ret(b)
 		}
 	}
-	engineCallDoc := m.AddFunc("engineCallDoc", []Param{P("r", rule), P("min", TInt)}, result, engine, engineBody(true))
-	engineCall := m.AddFunc("engineCall", []Param{P("r", rule), P("min", TInt)}, result, engine, engineBody(false))
+	engineCallDoc := m.AddFunc("engineCallDoc", []Param{P("r", rule), P("min", TInt)}, result, engine, engineBody(true, false))
+	engineCall := m.AddFunc("engineCall", []Param{P("r", rule), P("min", TInt)}, result, engine, engineBody(false, false))
 	engineCall.Doc = `engineCall calls rule r at binding level min in the engine: unmemoized while its
 memoization is deferred, and otherwise between the begin and the end of the split call protocol,
 growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
@@ -730,6 +775,97 @@ engineCallDoc instead, which is decided by one test of a field that the parse se
 Document work and no Compute limit counts it: the memo
 protocol (its deferral, the begin and the end of the call) of a rule that a parse from scratch does
 not memoize.`
+
+	// The skips of the calls on the way of a failure (record 095), one for each form of the call
+	// protocol: the call protocol of the form at binding level 0 with the body replaced by the walk of
+	// the summary f. A skip is not traced or observed itself.
+	summary := THandle(exec.Summary)
+	skipParams := []Param{P("r", rule), P("f", summary)}
+	skipping = true
+	engineSkipDoc := m.AddFunc("engineSkipDoc", skipParams, result, engine, engineBody(true, true))
+	engineSkip := m.AddFunc("engineSkip", skipParams, result, engine, engineBody(false, true))
+	engineSkip.Doc = `engineSkip is engineCall at binding level 0 with the body of rule r replaced by the walk of the
+summary f of its failure (skipBody): the skip of a call that the evaluation of a failure skipped by a
+guard makes. It is not traced; a parse that reads a Document makes the skip of engineSkipDoc instead.`
+	engineSkipDoc.Doc = `engineSkipDoc is engineCallDoc at binding level 0 with the body of rule r replaced by the walk of
+the summary f of its failure, as engineSkip is engineCall.`
+	skipMemoized := m.AddFunc("skipMemoized", skipParams, result,
+		[]string{exec.Document, exec.Missing, exec.Budget, exec.Units}, func(b *Builder) {
+			locals(b)
+			b.Var("fm", TU64)
+			b.Let("min", Int(0))
+			b.Let("start", R(exec.Pos))
+			docOpen(b, nodeDoc)
+			reuse(b, L("min"), nodeDoc, func(b *Builder, v, ok Expr) { docClose(b); exit(b, v, ok) })
+			docClose(b)
+			evaluate(b, L("min"), nodeDoc, skipped(true))
+			finish(b, L("min"), nodeDoc)
+		})
+	skipMemoized.Doc = `skipMemoized is memoized at binding level 0 with the body of rule r replaced by the walk of the
+summary f of its failure.`
+	skipDocument := m.AddFunc("skipDocument", skipParams, result,
+		[]string{exec.Document, exec.Missing, exec.Budget, exec.Units}, func(b *Builder) {
+			locals(b)
+			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", R(exec.Pos)))
+			b.Protect(func(b *Builder) {
+				b.If(Not(C("rule.docMemo", r)), skipDirect)
+				b.SetN(pair, C("skipMemoized", r, L("f")))
+				ret(b)
+			}, func(b *Builder) { b.Do("doc.leave", L("oldExamined"), L("oldLow")) })
+		})
+	skipDocument.Doc = `skipDocument is document at binding level 0 with the body of rule r replaced by the walk of the
+summary f of its failure.`
+	skipCall := m.AddFunc("skipCall", skipParams, result, []string{exec.Document, exec.Missing, exec.Budget, exec.Units}, func(b *Builder) {
+		locals(b)
+		enter(b)
+		b.If(And(F(exec.Document), C("doc.active")), leave(C("skipDocument", r, L("f"))))
+		b.If(direct(), skipDirect)
+		b.SetN(pair, C("skipMemoized", r, L("f")))
+		ret(b)
+	})
+	skipCall.Doc = `skipCall is the skip of a call of rule r, whose body fails with the summary f, in the node
+library: the call protocol of body at binding level 0, the call of every parse that observes nothing,
+with the body replaced by the walk of f (skipBody). Each call on the way counts its unit and its key,
+checks the units and the nesting limit, marks a first call seen, looks up the memo and the contexts of
+left recursion, isolates its expectations and stores its failure where the evaluation's call does.`
+	skipTypedDocument := m.AddFunc("skipTypedDocument", skipParams, result,
+		[]string{exec.Document, exec.Missing, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
+			locals(b)
+			b.Var("fm", TU64)
+			b.Let("min", Int(0))
+			enter(b)
+			b.Let("start", R(exec.Pos))
+			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", L("start")))
+			b.Protect(func(b *Builder) {
+				b.If(Not(C("rule.docMemo", r)), func(b *Builder) {
+					skipped(true)(b)
+					ret(b)
+				})
+				docOpen(b, typedDoc)
+				reuse(b, L("min"), typedDoc, func(b *Builder, v, ok Expr) { docClose(b); exit(b, v, ok) })
+				docClose(b)
+				evaluate(b, L("min"), typedDoc, skipped(true))
+				finish(b, L("min"), typedDoc)
+			}, func(b *Builder) { b.Do("doc.leave", L("oldExamined"), L("oldLow")) })
+		})
+	skipTypedDocument.Doc = `skipTypedDocument is typedDocument at binding level 0 with the body of rule r replaced by the
+walk of the summary f of its failure.`
+	skipTyped := m.AddFunc("skipTyped", skipParams, result,
+		[]string{exec.Document, exec.Missing, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
+			locals(b)
+			b.Let("min", Int(0))
+			b.If(And(F(exec.Document), C("doc.active")), leave(C("skipTypedDocument", r, L("f"))))
+			enter(b)
+			b.Let("start", R(exec.Pos))
+			b.If(direct(), skipDirect)
+			reuse(b, L("min"), typedTrack, exit)
+			evaluate(b, L("min"), typedTrack, skipped(true))
+			finish(b, L("min"), typedTrack)
+		})
+	skipTyped.Doc = `skipTyped is the skip of a call of rule r, whose body fails with the summary f, in the typed
+library: call at binding level 0 with the body replaced by the walk of f, as skipCall is in the node
+library.`
+	skipping = false
 
 	body := m.AddFunc("body", []Param{P("r", rule), P("min", TInt)}, result, []string{exec.Document, exec.Missing, exec.Budget, exec.Units}, func(b *Builder) {
 		enter(b)
