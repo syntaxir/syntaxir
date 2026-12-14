@@ -18,8 +18,11 @@ type documentCopies struct{ valueimpl.Copies }
 // control of relative positions (record 082), a copy of x with its ranges resolved, made from the
 // parse's storage, so that a copied node counts as a node toward the memory limit. Each node it
 // copies, and each element and field of one, is a step of the Document's work beyond the one of
-// shiftStep.
+// shiftStep: the copy runs in a region of Document work, as shiftStep does, so that the copies a run
+// makes of the spans it reuses (shiftedList, and the leaves that splitting and joining its list
+// places) count no compute unit either.
 func (p *Parser) placeAt(x *valueimpl.Node, d int32) *valueimpl.Node {
+	defer p.FreeEnd(p.FreeBegin(true))
 	return p.copies.At(x, d, &valueimpl.CopyHost{
 		Node:   func(d nodes.Data) *valueimpl.Node { return p.NewNode(d) },
 		Slots:  p.Nodes,
