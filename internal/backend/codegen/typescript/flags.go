@@ -15,7 +15,7 @@ const (
 	GuardedLengths = "ts-guarded-lengths"
 	// SharedEmptyFields lets a node converted to a named type share the empty field list of its source.
 	SharedEmptyFields = "ts-shared-empty-fields"
-	// FrameReuse closes the capture frame of a rule's invocation for a later frame of its size.
+	// FrameReuse takes a capture frame given back to the stack of frames again for a later frame of its size.
 	FrameReuse = "ts-frame-reuse"
 	// PopShrinks pops a shrink of a stack of at most four entries instead of storing its length.
 	PopShrinks = "ts-pop-shrinks"
@@ -82,8 +82,8 @@ func init() {
 			Tradeoff:  "One array less per conversion of a node without fields, against a field list that two nodes share until one of them sets a field",
 			Mechanism: "G310", Record: 185, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture frames", "typed text fields"}},
-		pass.Flag{Name: FrameReuse, Kind: pass.KindPrinter, Default: 1, Doc: "a rule's invocation in a TypeScript parser closes its capture frame, which a later frame of its size reuses",
-			Tradeoff:  "One array less per invocation of a rule with captures, against a pool of closed frames that the parser keeps (at most 256 of a size) and the emptying of each frame at its close",
+		pass.Flag{Name: FrameReuse, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript parser takes a capture frame given back to its stack of frames again for a later frame of its size",
+			Tradeoff:  "One array less per frame of a rule, a repetition element or an operator line once the stack holds one of its size, against the frames of the most open at once kept until the parse ends",
 			Mechanism: "G330", Record: 190, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture frames", "recovery"}},
 		pass.Flag{Name: PopShrinks, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript parser pops a shrink of a stack of at most four entries instead of storing the length of the array",
