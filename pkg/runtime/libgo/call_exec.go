@@ -367,6 +367,15 @@ func (p *Parser) Keep(s []ExpID) []ExpID {
 	}
 	return last
 copy:
+	if p.Document != nil {
+		// A Document parse keeps each set in an array of its own length: a set held by a memo entry or an
+		// error must not pin the arena chunk of the sets before it. Memory counts the bytes of the set, as
+		// it counts the bytes of a node of a Document parse (nodeSlabShift); the arena charged whole chunks.
+		k := appendSpend(p, make([]ExpID, 0, n), s)
+		p.memUsed += uint64(n) * expIDBytes
+		p.lastKept = k
+		return k
+	}
 	if cap(p.arena)-len(p.arena) < len(s) {
 		// A new chunk; the previous one lives while sets in it remain.
 		p.arena = make([]ExpID, 0, max(1024, len(s)))
