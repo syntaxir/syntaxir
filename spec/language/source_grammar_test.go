@@ -468,10 +468,10 @@ func TestSource(t *testing.T){
    switch x:=d.(type){
    case *types.TypeDef:
     if x==nil||x.SourceSpan==nil{t.Fatalf("fixture %d: missing type syntax span",i)}
-    start,end=x.SourceSpan.Start,x.SourceSpan.End
+    start,end=x.SourceSpan.Range()
    case *types.TypeAlias:
     if x==nil||x.SourceSpan==nil{t.Fatalf("fixture %d: missing type syntax span",i)}
-    start,end=x.SourceSpan.Start,x.SourceSpan.End
+    start,end=x.SourceSpan.Range()
    default:
     continue
    }
