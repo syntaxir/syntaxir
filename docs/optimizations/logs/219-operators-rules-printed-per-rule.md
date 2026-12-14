@@ -81,12 +81,14 @@ differ by less than 0.2%), for the calculator on `ArithInput(20000)` and minilan
 
 The static form is compared with the engine, and with the setting off, on the Operators Rule cases. The
 comparison covers values, errors, expectations and exact compute units in Node and typed parsers, the
-missing-token mode, reader parses, Documents, observed parses and the memory limit
-(`internal/backend/codegen/golang/print/static_operators_test.go`). In the long tier, each of four mutants
-of the printed functions must make these comparisons fail: unrolled operators out of declaration order
-(operators of two levels that match the same text), a start that leaves out its prefix operators, a
-right-associative operator folded to the left, and a check of the compute units left out of an unrolled
-line, which is shown by counting every such check as a unit in both forms
+missing-token mode, reader parses, Documents, observed parses and the memory limit, and the recognition
+of recognize-only parsers in the missing-token mode, which insert tokens through the recognizer's tables
+alone (`internal/backend/codegen/golang/print/static_operators_test.go`). In the long tier, each of five
+mutants of the printed functions must make these comparisons fail: unrolled operators out of declaration
+order (operators of two levels that match the same text), a start that leaves out its prefix operators, a
+right-associative operator folded to the left, a check of the compute units left out of an unrolled line,
+which is shown by counting every such check as a unit in both forms, and functions specialized without
+the insertion events in a recognize-only parser
 (`internal/backend/codegen/golang/print/static_operators_mutants_long_test.go`). The carry's mutants run
 in both forms (`internal/backend/codegen/golang/print/operator_carry_test.go`). A generated file grows by
 six or seven functions per Operators Rule and table.

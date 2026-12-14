@@ -129,15 +129,7 @@ func TestStaticOperatorsUnits(t *testing.T) {
 func TestStaticOperatorsInsertion(t *testing.T) {
 	t.Parallel()
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	var cases []codegentest.Case
-	for _, c := range append(staticCases(), codegentest.NullableOperandInsertionCases()...) {
-		if strings.Contains(c.Src, "#missing") {
-			cases = append(cases, c)
-		}
-	}
-	if len(cases) < 3 {
-		t.Fatalf("%d cases with insertions", len(cases))
-	}
+	cases := staticInsertionCases(t)
 	codegentest.EachMode(t, func(t *testing.T) {
 		for _, o := range []common.GenOptions{{}, tableOperators} {
 			for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, cases, o, 8, nil) {
@@ -148,6 +140,39 @@ func TestStaticOperatorsInsertion(t *testing.T) {
 			t.Error(m)
 		}
 	})
+}
+
+// TestStaticOperatorsRecognizeOnly compares the recognize-only parsers of the cases with insertions,
+// in both forms of the Operators Rules, with the engine's recognition in the missing-token mode: the
+// error and the units. A recognize-only parser inserts tokens through the recognizer's tables alone,
+// so the functions printed per rule must make the insertion events for those tables too.
+func TestStaticOperatorsRecognizeOnly(t *testing.T) {
+	t.Parallel()
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	cases := staticInsertionCases(t)
+	codegentest.EachMode(t, func(t *testing.T) {
+		for _, o := range []common.GenOptions{{}, tableOperators} {
+			for _, m := range codegentest.GeneratedRecognizersMismatches(t, goBin, cases, o, 8, nil) {
+				t.Errorf("%v: %s", o.NoOpt, m)
+			}
+		}
+	})
+}
+
+// staticInsertionCases returns the cases of staticCases and of the nullable operand insertions whose
+// grammars insert tokens (#missing).
+func staticInsertionCases(t *testing.T) []codegentest.Case {
+	t.Helper()
+	var cases []codegentest.Case
+	for _, c := range append(staticCases(), codegentest.NullableOperandInsertionCases()...) {
+		if strings.Contains(c.Src, "#missing") {
+			cases = append(cases, c)
+		}
+	}
+	if len(cases) < 3 {
+		t.Fatalf("%d cases with insertions", len(cases))
+	}
+	return cases
 }
 
 // staticAgreeMain is the program of TestStaticOperatorsAgree: for each input of each case, in each

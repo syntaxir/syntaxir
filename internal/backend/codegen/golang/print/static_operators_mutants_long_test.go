@@ -223,3 +223,48 @@ func TestStaticOperatorsMutants(t *testing.T) {
 		t.Error("parsers whose first unrolled operator line makes no check of the compute units count the checks of the table interpreter")
 	}
 }
+
+// withoutMissing is the mutant of the functions printed per rule that are specialized without the
+// insertion events: no missing-token activation, no insertions kept in an attempt or replayed, and no
+// rewind of the insertions after the trivia.
+func withoutMissing(src string) (string, int) {
+	return staticFuncEdit(src, staticOperatorsFuncs, func(fn []string) []string {
+		var out []string
+		for _, l := range fn {
+			switch {
+			case strings.Contains(l, "p.MissingActivation()"), strings.Contains(l, "p.SetMissingActivation("),
+				strings.Contains(l, "p.ResetMissing("):
+				continue
+			case strings.Contains(l, "p.NewestMissing()"):
+				l = strings.Replace(l, "p.NewestMissing()", "0", 1)
+			case strings.Contains(l, "p.ReplayMissing(a.Ins, a.Errs, false)"):
+				l = strings.Replace(l, "p.ReplayMissing(a.Ins, a.Errs, false)", "p.RecAdd(a.Errs)", 1)
+			}
+			out = append(out, strings.Replace(l, ", Ins: p.MissingSince(m0.Missing)}", "}", 1))
+		}
+		return out
+	})
+}
+
+// TestStaticOperatorsRecognizeOnlyMutant is the negative control of TestStaticOperatorsRecognizeOnly:
+// recognize-only parsers whose functions printed per rule are specialized without the insertion
+// events must differ from the engine in the missing-token mode.
+func TestStaticOperatorsRecognizeOnlyMutant(t *testing.T) {
+	t.Parallel()
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	var mu sync.Mutex
+	edited := 0
+	mutate := func(code []byte) []byte {
+		s, n := withoutMissing(string(code))
+		mu.Lock()
+		edited += n
+		mu.Unlock()
+		return []byte(s)
+	}
+	if len(codegentest.GeneratedRecognizersMismatches(t, goBin, staticInsertionCases(t), common.GenOptions{}, 8, mutate)) == 0 {
+		t.Error("recognize-only parsers without the insertion events in the functions printed per rule agree with the engine")
+	}
+	if edited == 0 {
+		t.Fatal("the mutant changes no printed function")
+	}
+}

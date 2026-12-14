@@ -81,8 +81,10 @@ var Operators = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 		if err != nil {
 			return nil, pass.PreserveNone(), err
 		}
+		// A parser that inserts tokens in any of its tables (the Node rules, or the recognizer's alone
+		// in a parser generated with -recognize only) prints the functions with the insertion events.
 		var on []string
-		if d.Ins != nil {
+		if d.Ins != nil || d.InsRec != nil {
 			on = append(on, exec.Missing)
 		}
 		if !d.Opts.NoLimitControls {
