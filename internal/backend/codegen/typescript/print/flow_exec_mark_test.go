@@ -62,7 +62,7 @@ func markInIfFunc(t *testing.T, resetInIf bool) *code.Module {
 	then := []code.Stmt{
 		code.Assign("x1", &code.Call{Callee: flow.OpMarkState, Imm: prim.StateMark{Trail: true, Env: true}}),
 		&code.Set{Dst: []code.Place{{Name: prim.Pos, Reg: true}}, Values: []code.Expr{code.Int(7)}},
-		do(flow.OpSetCapture, prim.Slot(0), code.Null(code.THandle(prim.TValue))),
+		do(flow.OpSetCapture, prim.Captured{}, code.Null(code.THandle(prim.TValue))),
 	}
 	var body []code.Stmt
 	if resetInIf {
