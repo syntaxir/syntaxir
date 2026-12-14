@@ -63,12 +63,17 @@ var Dispatching = pipe.New(pipe.Def[*plandata.Cores, *plandata.Cores]{
 // (Guarded), or ir itself when no alternative keeps its guard. ir is unchanged. It polls control,
 // which may be nil, for each node of the module.
 func dispatch(ir *plandata.TableIR, control *cancel.Control) *plandata.TableIR {
-	g := guarded(ir.M, ir.Opts, control)
-	if len(g) == 0 {
+	g, lines := guarded(ir.M, ir.Opts, control), lineGuarded(ir.M, ir.Opts, control)
+	if len(g) == 0 && len(lines) == 0 {
 		return ir
 	}
 	out := *ir
-	out.Opts.Guarded = g
+	if len(g) > 0 {
+		out.Opts.Guarded = g
+	}
+	if len(lines) > 0 {
+		out.Opts.LineGuarded = lines
+	}
 	return &out
 }
 
@@ -113,6 +118,34 @@ func guarded(m *core.Module, o lowerdata.Options, control *cancel.Control) map[*
 	return out
 }
 
+// LineGuarded returns the operand lines and operator lines of the Operators Rules of the module m that
+// keep their guard (core.OpLine.Guard) when m is lowered with the options o, with what the skip of
+// each makes, by the rules of Guarded for an alternative without a guard through trivia.
+func LineGuarded(m *core.Module, o lowerdata.Options) map[*core.OpLine]lowerdata.Guard {
+	return lineGuarded(m, o, nil)
+}
+
+// lineGuarded is LineGuarded, polling control, which may be nil, for each node of m.
+func lineGuarded(m *core.Module, o lowerdata.Options, control *cancel.Control) map[*core.OpLine]lowerdata.Guard {
+	out := map[*core.OpLine]lowerdata.Guard{}
+	for _, r := range m.Rules {
+		if r == nil {
+			continue
+		}
+		core.Walk(r.Body, func(n core.Node) {
+			control.Poll()
+			if x, ok := n.(*core.OperatorsRule); ok {
+				for _, l := range x.Lines() {
+					if g, keep := firstGuardOf(m, o, l.Guard); keep {
+						out[l] = g
+					}
+				}
+			}
+		})
+	}
+	return out
+}
+
 // guardOf reports whether the alternative a keeps its guard in a lowering with the options o, and what
 // its skip makes (Guarded).
 func guardOf(m *core.Module, o lowerdata.Options, a *core.Alt) (lowerdata.Guard, bool) {
@@ -125,13 +158,19 @@ func guardOf(m *core.Module, o lowerdata.Options, a *core.Alt) (lowerdata.Guard,
 		}
 		return lowerdata.Guard{Trivia: true, Outside: o.Document}, true
 	}
-	if a.Guard == nil || o.Guards == lowerdata.GuardsNone {
+	return firstGuardOf(m, o, a.Guard)
+}
+
+// firstGuardOf reports whether a guard f of an alternative or of a line, which may be nil, is kept in
+// a lowering with the options o, and what its skip makes (Guarded).
+func firstGuardOf(m *core.Module, o lowerdata.Options, f *core.First) (lowerdata.Guard, bool) {
+	if f == nil || o.Guards == lowerdata.GuardsNone {
 		return lowerdata.Guard{}, false
 	}
 	if o.Logical && o.Guards == lowerdata.GuardsKeep || !o.Logical && !o.Document {
 		return lowerdata.Guard{}, true
 	}
-	calls, ok := a.Guard.Fail.ChainCalls(), a.Guard.Chain
+	calls, ok := f.Fail.ChainCalls(), f.Chain
 	if !ok || len(calls) > 0 && o.Logical && o.Guards == lowerdata.GuardsEvent {
 		return lowerdata.Guard{}, false
 	}

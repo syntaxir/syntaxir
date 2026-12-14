@@ -218,6 +218,14 @@ before it fails (`flow.skippedCalls`), and under Observe reports the skip.
   (`flow.inDocument`): a Document parse evaluates the alternative, so that its memo records what the parse examined.
 - In a table that inserts, a guard is taken only in a parse that does not insert missing tokens (`flow.inserting`).
 
+An operand line, a prefix line or an operator line of an Operators Rule may have a guard too (`OpLine.Guard`), the
+first set of its body; the skip line has none. Whether a table keeps it is the option LineGuarded, chosen by the rules
+above for an alternative. The function of a line that keeps its guard tests it at its head, as the guard of an
+alternative is tested, and where it fails, makes what the skip of an alternative makes and fails: the guard replaces
+only the match of the line's body. The frame of the line, its entry and the carry of an earlier match are the
+runtime's, around the function, and run as they do for a match that fails; a carried match does not call the
+function.
+
 An alternative may also keep a guard through leading trivia (`Alt.Trivia`): the way to its first terminal passes calls
 whose last calls a scan rule, a repetition of one class. Every table lowers the guard as one operation,
 `flow.triviaSkips`, whose immediate holds the calls on the way, the class, the scan site of the repetition if it is one,

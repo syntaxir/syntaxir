@@ -37,6 +37,10 @@ type Func struct {
 	// gathering it, when the invocation streams (StreamOn), and gathers it otherwise. The function is the
 	// body of the start rule that ParseStream runs.
 	Stream bool
+	// Line is, for the framed function of an operand line or an operator line of an Operators Rule, the
+	// line, whose guard the function tests at its head where the lowering keeps it (LineGuarded); nil
+	// for any other function.
+	Line *core.OpLine
 	// Fallback is, for a flat function, the function that the table runs in its place if the
 	// function is refused (Unit.Refuse), or nil if the rule has none.
 	Fallback *Func
@@ -134,6 +138,13 @@ type Options struct {
 	// the next character cannot begin it, making what its Guard says. Every other alternative is tried.
 	// Empty, no alternative is guarded.
 	Guarded map[*core.Alt]Guard
+	// LineGuarded holds the lines of the Operators Rules of the module that keep their guard
+	// (core.OpLine.Guard), which the pass dispatch chooses as it chooses Guarded: the function of such a
+	// line skips the match of the line's body when the next character cannot begin it, making what its
+	// Guard says, and fails. The line's frame, its entry and the carry of an earlier match are the
+	// runtime's, around the function, and run as they do for an evaluated match. Empty, every line
+	// matches its body.
+	LineGuarded map[*core.OpLine]Guard
 	// TextRanges reports that the typed functions of an ordinary parse hold the text slots of their
 	// rules as the ranges of their matches (TextRange). False, every text capture builds the value of
 	// the rule it reads (core.Capture.Of).
@@ -155,7 +166,8 @@ func (o Options) TextRange(s core.Slot) bool {
 	return o.TextRanges && s.Text && !o.Node && !o.Document && !o.Traced && !o.Observe
 }
 
-// Guard is what the skip of an alternative that keeps its guard makes (Options.Guarded).
+// Guard is what the skip of an alternative or of a line that keeps its guard makes (Options.Guarded,
+// Options.LineGuarded).
 type Guard struct {
 	// Calls are the rules whose calls the skip makes under logical units, in order (flow.skippedCalls):
 	// the calls that evaluating the alternative would make before it fails at its first terminal.

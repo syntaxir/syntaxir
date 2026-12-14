@@ -190,11 +190,11 @@ func operators(cr *core.Rule, r *plandata.Rule, rule string, e *ast.OperatorsRul
 	// that the build made value-free.
 	line := func(k plandata.Key, l *core.OpLine, x ast.Expr) {
 		if l != nil && flowlower.LineOK(x) && flowlower.FramedBody(l.Body) {
-			name := fmt.Sprintf("%s/line%d", rule, k.Line)
+			name, guarded := fmt.Sprintf("%s/line%d", rule, k.Line), l
 			if k.Use == plandata.OperatorsSkip {
-				name = rule + "/skip"
+				name, guarded = rule+"/skip", nil
 			}
-			add(&plandata.FuncSpec{Key: k, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: name, Body: l.Body, Slots: l.Scope, Build: l.Want}})
+			add(&plandata.FuncSpec{Key: k, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: name, Body: l.Body, Slots: l.Scope, Build: l.Want, Line: guarded}})
 		}
 	}
 	if e.Skip != nil {
