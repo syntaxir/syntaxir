@@ -129,9 +129,11 @@ const fastFrameConflict = "?"
 type fastFrameTracker struct {
 	v *fastValuer
 	// made holds the locals that hold a frame that the function made; saved, the frame that each
-	// local that saved the current frame (frame()) holds.
-	made  map[string]bool
-	saved map[string]string
+	// local that saved the current frame (frame()) holds, and savedAt the one statement that saves
+	// it.
+	made    map[string]bool
+	saved   map[string]string
+	savedAt map[string]*code.Set
 	// exits, breaks and continues hold the frames with which the exits, breaks and continues to
 	// each label leave.
 	exits, breaks, continues map[string][]string
@@ -155,7 +157,7 @@ func (*fastFrameTracker) join(fs ...string) (string, bool) {
 // function, not the order of its statements, and fails when one is reached with different frames:
 // the predicate would then read slots that the exact tier does not.
 func (v *fastValuer) frames() {
-	ff := &fastFrameTracker{v: v, made: map[string]bool{}, saved: map[string]string{},
+	ff := &fastFrameTracker{v: v, made: map[string]bool{}, saved: map[string]string{}, savedAt: map[string]*code.Set{},
 		exits: map[string][]string{}, breaks: map[string][]string{}, continues: map[string][]string{}}
 	ff.block(v.f.Body, "", true)
 	for c, f := range v.frameOf {
@@ -225,9 +227,18 @@ func (ff *fastFrameTracker) stmt(st code.Stmt, cur string) (string, bool) {
 		ff.exprs(cur, s.Values...)
 		return cur, false
 	case *code.Protect:
-		cur, live := ff.block(s.Body, cur, true)
-		ff.block(s.Finally, cur, live)
-		return cur, live
+		// The cleanup runs after the body however it ends, its exits and returns included, so it
+		// may not depend on the frame: it holds no operation on frames or captures and no
+		// predicate.
+		code.Walk(s.Finally, nil, func(e code.Expr) {
+			if c, ok := e.(*code.Call); ok {
+				switch c.Callee {
+				case prim.OpFrame, prim.OpSetFrame, prim.OpNewFrame, prim.OpClearVals, prim.OpSetCapture, prim.OpPred:
+					ff.v.fail("the operation %s in a cleanup", strings.TrimPrefix(c.Callee, "runtime."))
+				}
+			}
+		})
+		return ff.block(s.Body, cur, true)
 	case *code.Set:
 		ff.exprs(cur, s.Values...)
 		for i, x := range s.Values {
@@ -237,12 +248,18 @@ func (ff *fastFrameTracker) stmt(st code.Stmt, cur string) (string, bool) {
 			}
 			switch c.Callee {
 			case prim.OpFrame:
-				// A local that saves the frame at several points holds one frame only if they agree.
-				f, ok := ff.saved[s.Dst[i].Name]
+				// A local saves the frame at one statement only; on the paths that reach it again (a
+				// loop) it holds one frame only if they agree.
+				name := s.Dst[i].Name
+				if at, ok := ff.savedAt[name]; ok && at != s {
+					ff.v.fail("a local that saves the frame at two points")
+				}
+				ff.savedAt[name] = s
+				f, ok := ff.saved[name]
 				if !ok {
 					f = cur
 				}
-				ff.saved[s.Dst[i].Name], _ = ff.join(f, cur)
+				ff.saved[name], _ = ff.join(f, cur)
 			case prim.OpNewFrame:
 				ff.made[s.Dst[i].Name] = true
 			}
