@@ -301,7 +301,6 @@ var fastTierMutantCases = map[string]string{
 	"dispatchLiterals":     "literal set",
 	"decodedText":          "invalid UTF-8 in a compared capture",
 	"restoreMark":          "restore at a nested mark",
-	"clearFrame":           "nil test in the frame of a projected repetition",
 	"scanEnd":              "len of a list node of a hot scan site",
 	"scanThreshold":        "len of a list node of a hot scan site",
 	"hitCount":             "len of a list node of a hot scan site",
@@ -345,7 +344,7 @@ func TestFastTierMutants(t *testing.T) {
 // fixtureFastTier checks a recognizer with a fast tier against the exact one, on each input in both
 // position units:
 //   - Recognize returns the error of the exact tier, reports its compute units and leaves its memo
-//     (SetMemoReport);
+//     (SetMemoReport), less the diagnostics of the entries (memo);
 //   - without a compute limit, a report or a context, where the parse has no limit control,
 //     Recognize returns the error of the exact tier and leaves its memo, and the fast tier itself
 //     completes the inputs that the exact tier accepts and only those;
@@ -366,6 +365,7 @@ const fixtureFastTier = `package PKG
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"testing"
 
 	"fixture/EXACT"
@@ -388,6 +388,14 @@ func fastOnly(in string, opts ...sxirruntime.ParseOption) (error, bool) {
 
 func same(a, b error) bool { return fmt.Sprint(a) == fmt.Sprint(b) }
 
+// diagnostics are the farthest failure and the expectations of a memo entry, which the fast tier
+// does not record (it builds no expectation records) and which only the error of a failed parse
+// reads, which the exact tier builds when it parses again.
+var diagnostics = regexp.MustCompile(" far \\d+ expected \\[[^\\]]*\\]")
+
+// memo returns a memo report without the diagnostics of its entries.
+func memo(report string) string { return diagnostics.ReplaceAllString(report, "") }
+
 func TestFastTier(t *testing.T) {
 	completed := 0
 	for _, in := range inputs {
@@ -403,7 +411,7 @@ func TestFastTier(t *testing.T) {
 			if !same(ferr, eerr) || fu != eu {
 				t.Errorf("%q %v: fast %v (%d units), exact %v (%d units)", in, unit, ferr, fu, eerr, eu)
 			}
-			if fm != em {
+			if memo(fm) != memo(em) {
 				t.Errorf("%q %v: the memo of the fast tier\n%s\nthe memo of the exact tier\n%s", in, unit, fm, em)
 			}
 			// No compute limit, report or context: the parse has no limit control, and a literal set
@@ -415,7 +423,7 @@ func TestFastTier(t *testing.T) {
 			libgo.SetMemoReport(&em)
 			eerrU := EXACT.Recognize(in, u, unlimited)
 			libgo.SetMemoReport(nil)
-			if !same(ferrU, eerrU) || !same(eerrU, eerr) || fm != em {
+			if !same(ferrU, eerrU) || !same(eerrU, eerr) || memo(fm) != memo(em) {
 				t.Errorf("%q %v, no limit control: fast %v, exact %v, with controls %v\nthe memo of the fast tier\n%s\nthe memo of the exact tier\n%s", in, unit, ferrU, eerrU, eerr, fm, em)
 			}
 			if err, done := fastOnly(in, u, unlimited); eerr == nil != (done && err == nil) {

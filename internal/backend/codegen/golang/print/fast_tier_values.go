@@ -23,8 +23,7 @@ import (
 //     frame: the start and the end of the capture's match, the iteration count of a captured
 //     repetition and whether the slot is set. The frame current at each capture and predicate is
 //     found by the control flow of the function, and one reached in different frames is outside
-//     the subset (frames). A new frame (newFrame) and the clearing of the frame of a projected
-//     repetition for each iteration (clearVals) unset them, and a mark that restores the captures
+//     the subset (frames). A new frame (newFrame) unsets them, and a mark that restores the captures
 //     (markState with the trail) saves them, which its reset restores;
 //   - the effects of the value operations on the records of sites: the end of a walk of a scan site
 //     that builds its elements (scanKids) is that of the value-free walk (scanEnd), and the walks of
@@ -602,15 +601,11 @@ func (v *fastValuer) do(s *code.Do) []code.Stmt {
 	case prim.OpSetCapture:
 		return v.setCapture(c)
 	case prim.OpClearVals:
-		if !fastLowerings["clearFrame"] {
-			return nil
-		}
-		l, ok := c.Args[0].(*code.Local)
-		if !ok {
-			v.fail("a cleared frame that is no local")
-			return nil
-		}
-		return v.unset(l.Name)
+		// A frame is cleared only for a projected repetition whose value is built, which a
+		// recognizer builds only for a capture that an action reads; fastsubset keeps reads of
+		// projected captures out of the fast tier.
+		v.fail("the clearing of a frame (clearVals)")
+		return nil
 	case prim.OpSkipValue:
 		// The element of the iteration, which the fast tier does not build: a nil takes its place.
 		c.Args = nil
@@ -620,8 +615,7 @@ func (v *fastValuer) do(s *code.Do) []code.Stmt {
 		if m, ok := c.Args[0].(*code.Local); ok && v.trail[m.Name] && fastLowerings["restore"] {
 			// The reset restores the slots of every frame, as the trail does. A predicate reads only
 			// those of the frame current at the reset before they are set again: a frame entered
-			// after the mark is opened (newFrame) or cleared (clearVals) again before a predicate
-			// reads it.
+			// after the mark is opened again (newFrame) before a predicate reads it.
 			mark := m.Name
 			if !fastLowerings["restoreMark"] {
 				for _, o := range v.marks {
@@ -781,9 +775,8 @@ func (v *fastValuer) built(name string, x code.Expr) []code.Stmt {
 	return nil
 }
 
-// unset returns the statements that make the slots of the frame that the function holds unset: at
-// a new frame, and at each element of a projected repetition, whose frame is made once and
-// cleared for each element (clearVals).
+// unset returns the statements that make the slots of the frame that the function holds unset, at
+// a new frame.
 func (v *fastValuer) unset(frame string) []code.Stmt {
 	var out []code.Stmt
 	for _, s := range v.slots {
