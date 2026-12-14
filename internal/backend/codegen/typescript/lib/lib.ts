@@ -1189,11 +1189,6 @@ export type Frame = (Node | null)[];
 
 export const emptyFrame: Frame = [];
 
-// A closed frame is kept (Parser.closedFrames) only if it has at most maxClosedSlots slots, and at most
-// maxClosedFrames are kept of a size: the frames of a deep recursion do not stay after it.
-const maxClosedSlots = 16;
-const maxClosedFrames = 256;
-
 export interface Rule {
   id: number;
   name: string;
@@ -3457,12 +3452,13 @@ export class Parser {
   env: Env | null = null;
   envDepth = 0; // the depth of env (Grammar.envDepth)
   frame: Frame = emptyFrame;
-  // closedFrames[n] are the frames of n slots that freeFrame closed, all empty, for slotFrame to give out.
-  // openFrames[n] counts the frames of n slots that slotFrame gave out and freeFrame has not closed, and
-  // peakFrames[n] the most of them at once in the parse, the capacity that the memory limit counts.
-  openFrames: number[] = [];
-  peakFrames: number[] = [];
-  closedFrames: Frame[][] = [];
+  // The stack of capture frames (takeFrame, rewindFrames): stackFrames[n] are the frames of n slots that the
+  // parse made, of which the first stackTops[n] are open and the rest empty for later frames of their size, and
+  // frameSizes are the sizes of the open frames in the order they were taken, so that its length is the mark of
+  // the frames taken so far (frame.top).
+  stackFrames: Frame[][] = [];
+  stackTops: number[] = [];
+  frameSizes: number[] = [];
   trail: { f: Frame; slot: number; old: Node | null }[] = [];
   cut = false;
 
@@ -3634,7 +3630,7 @@ export class Parser {
   // visits of the walks (skipHeld), and, in a parse that inserts missing tokens, the insertions on the
   // path, the sites they installed and the insertions that seeds hold.
   heldBytes(): number {
-    const slots = this.kidStack.length + this.saved.length + this.trail.length + this.exp.length + this.isoStack.length +
+    const slots = this.kidStack.length + this.saved.length + this.trail.length + this.frameSizes.length + this.exp.length + this.isoStack.length +
       this.recovered.length + this.gamma.length + this.depFrames.length + this.deps.length + this.popped.length +
       this.ctxs.length + this.looks.length + this.lookExamined.length + this.lookFrom.length + this.obsGuard.length + this.scanCold.length + this.runCold.length;
     let n = 8 * slots + this.skipHeld() + this.gamma.length * growHeldBytes + this.depFrames.length * objectBytes(4);
@@ -4148,72 +4144,65 @@ export class Parser {
     return envGet(this.env!, slot, this.envDepth);
   }
 
+  // newFrame returns a frame of n slots for the captures of a scope: the shared emptyFrame for none, which
+  // is never written, and otherwise a frame taken from the stack (takeFrame).
   newFrame(n: number): Frame {
     if (n === 0) {
-      return emptyFrame; // never written, so shared
+      return emptyFrame;
     }
-    return this.slotFrame(n);
+    return this.takeFrame(n);
   }
 
   // openFrame returns a frame of n slots as newFrame does, except that a frame of no slots is one of
   // its own if fresh (freshFrame). fresh is false for n > 0, and is read only for n = 0.
   openFrame(n: number, fresh: boolean | undefined): Frame {
-    if (n === 0) {
-      return fresh === true ? this.slotFrame(0) : emptyFrame;
-    }
-    return this.slotFrame(n);
+    return n === 0 && fresh !== true ? emptyFrame : this.takeFrame(n);
   }
 
   // freshFrame returns a frame of no slots of its own, rather than the shared emptyFrame, for a scope
   // whose frames the setting empty-scopes leaves fresh.
   freshFrame(): Frame {
-    return this.slotFrame(0);
+    return this.takeFrame(0);
   }
 
-  // slotFrame allocates a frame of n slots, a closed one of that size if there is one (freeFrame).
-  // The frames of each size form a working stack, counted by its capacity: the most frames of the size
-  // open at once (openFrames, peakFrames), so that a frame that freeFrame closed and slotFrame gives out
-  // again is counted once.
-  slotFrame(n: number): Frame {
-    const open = (this.openFrames[n] ?? 0) + 1;
-    this.openFrames[n] = open;
-    if (open > (this.peakFrames[n] ?? 0)) {
-      this.peakFrames[n] = open;
-      this.alloc(arrayBytes(n));
+  // takeFrame opens a frame of n slots, or a fresh frame of none: it takes the next frame of the size from the
+  // stack of frames (stackFrames), which is empty, and makes one only when every frame of the size the parse
+  // made is open. The frames of each size form a working stack, counted by its capacity: the most frames of the
+  // size open at once in the parse, so that a frame given back and taken again is counted once.
+  takeFrame(n: number): Frame {
+    this.frameSizes.push(n);
+    let fs = this.stackFrames[n];
+    if (fs === undefined) {
+      fs = [];
+      this.stackFrames[n] = fs;
+      this.stackTops[n] = 0;
     }
-    const closed = this.closedFrames[n];
-    if (closed !== undefined && closed.length > 0) {
-      return closed.pop()!;
+    const i = this.stackTops[n]!;
+    this.stackTops[n] = i + 1;
+    if (i < fs.length) {
+      return fs[i]!;
     }
+    this.alloc(arrayBytes(n));
     const f: Frame = new Array(n);
     // Opening a frame counts no units: captures are no event of the parse.
     f.fill(null);
+    fs.push(f);
     return f;
   }
 
-  // freeFrame ends the frame f of a rule's invocation (frame.close), which nothing refers to any more:
-  // a trail entry refers to f only if it was pushed while f was the current frame, which is between the
-  // opening of f and the end of its body, so after the trail had the length that the invocation took at its
-  // start; the invocation truncated the trail to that length and made the caller's frame current before
-  // it closes f, and the value of the rule holds the captures, not the frame. The frame, emptied, serves a
-  // later frame of its size, which the capacity counted for its size already holds (slotFrame).
-  freeFrame(f: Frame): void {
-    if (f === emptyFrame) {
-      return;
-    }
-    const n = f.length;
-    this.openFrames[n]!--;
-    if (n === 0 || n > maxClosedSlots) {
-      return;
-    }
-    let closed = this.closedFrames[n];
-    if (closed === undefined) {
-      closed = [];
-      this.closedFrames[n] = closed;
-    }
-    if (closed.length < maxClosedFrames) {
-      f.fill(null);
-      closed.push(f);
+  // rewindFrames is frame.rewind: it gives back the frames taken after the mark m, the length of frameSizes when
+  // frame.top took it, and empties them, so that a frame taken again has no captures and the stack keeps no
+  // value alive. Nothing refers to those frames any more: a call rewinds when it ends, after it has cut the
+  // trail back to where it began, so that no trail entry names one of them, made its caller's frame current
+  // again and built its value, which copies the captures it keeps; a stream rewinds the frames of the elements
+  // it has delivered (StreamParser.streamRelease). A mark above the top gives nothing back.
+  rewindFrames(m: number): void {
+    const sizes = this.frameSizes;
+    while (sizes.length > m) {
+      const n = sizes.pop()!;
+      const i = this.stackTops[n]! - 1;
+      this.stackTops[n] = i;
+      this.stackFrames[n]![i]!.fill(null);
     }
   }
 
@@ -7931,10 +7920,14 @@ export class StreamParser extends Parser {
   streamStart(): void {
     this.values = 0;
     this.trailFloor = this.trail.length;
+    this.frameFloor = this.frameSizes.length;
   }
 
   // trailFloor is the length of the trail when the repetition began (streamStart); a release truncates to it.
   trailFloor = 0;
+  // frameFloor is the mark of the frames taken when the repetition began (streamStart), to which a release
+  // gives the frames back.
+  frameFloor = 0;
 
   // streamCheck is stream.check: it observes the signal, then the memory count, around a delivery.
   streamCheck(): void {
@@ -8018,10 +8011,14 @@ export class StreamParser extends Parser {
   // below it are those that the start rule's call made before its repetition began, which its own end
   // drops. The mark of every invocation that encloses a release is at most the floor (that is the start
   // rule's call at depth 1, which is the only one that streams, and it began before its repetition), so
-  // no invocation ends with a mark above the trail, and no entry of a frame that a rule closes survives
-  // its end (frame.close, freeFrame).
+  // no invocation ends with a mark above the trail, and no entry of a frame given back survives the
+  // rewind (rewindFrames). The same holds of the frames: the start rule's call took its frames below
+  // frameFloor, so the release gives back only those of the elements and of the calls they made.
   streamRelease(): void {
     truncate(this.trail, this.trailFloor);
+    // The frames taken since the repetition began are those of the committed elements and of the calls they
+    // made, which have returned: the frames that the start rule's call took before are below the floor.
+    this.rewindFrames(this.frameFloor);
     // The values built since the last release belong to the elements delivered since: a stream hands
     // them over, but a memo entry or skip record that a prune keeps may still reference them, so the
     // count keeps them until a prune discards every holder stored by now (releaseRetired).

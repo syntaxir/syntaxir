@@ -873,14 +873,13 @@ var tsTarget = &Target{
 		case "frame.set":
 			return fmt.Sprintf("this.setCapture(%s, %s)", a[0], a[1])
 		case "frame.close":
-			// The library keeps the closed frames of each size for frame.open (freeFrame).
-			return "this.freeFrame(" + a[0] + ")"
+			// The frames are on the parser's stack of frames: a frame that frame.close ends stays there until
+			// the rewind of the call that took it, which follows the close in every composition.
+			return ""
 		case "frame.top":
-			// The library ends each frame by frame.close, so it keeps no mark of the frames opened.
-			return "0"
+			return "this.frameSizes.length"
 		case "frame.rewind":
-			// Nothing to end; the mark is read so that its local counts as used.
-			return "void " + a[0]
+			return "this.rewindFrames(" + a[0] + ")"
 		case "frame.open":
 			if k, ok := c.Args[1].(*code.Const); !ok || k.Value != false {
 				return "this.openFrame(" + a[0] + ", " + a[1] + ")"
