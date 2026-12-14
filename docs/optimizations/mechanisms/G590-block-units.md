@@ -22,9 +22,10 @@ The counter keeps the units of the advanced input in the position. It is `Units 
 - `Units` is the base, which every event other than the input of a terminal adds to as before: a
   call, a key, an entry of a recovered error, a sized event.
 - `Pos` is the byte offset, which a terminal advances.
-- `Adj` is, in code points, the bytes less the position units of the input that terminals advanced
-  over: a terminal over a character of k bytes adds k - 1. It stays 0 in the `Bytes` unit and on
-  ASCII input.
+- `Adj` is the bytes that the position advanced over and that count no unit. In code points a
+  terminal over a character of k bytes adds k - 1. A literal that fails after matching part of its
+  input, and leaves the position there, adds that part. In the `Bytes` unit only
+  failed literals add to it.
 
 A terminal adds nothing to `Units`. Every other move of the position (a backtrack, the end of a
 memoized answer, a reused record of a walk, the return to the start of a growth, a guard's return to

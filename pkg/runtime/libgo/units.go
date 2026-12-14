@@ -26,9 +26,9 @@ import (
 // Block units (design record 099): a parser generated with the optimization block-units
 // (grammar.BlockUnits) keeps the units of the input that terminals advance over in the position
 // instead of adding them at each terminal. The counter is then Units + Pos - Adj (unitsNow): Units is
-// its base, which every other event adds to as before; Adj is, in code points, the bytes less the
-// position units of the input that terminals have advanced over, which a terminal over a multi-byte
-// character adds to (termUnits). A move of the position that advances over no input (Jump) folds the
+// its base, which every other event adds to as before; Adj is the bytes of the input that the position
+// advanced over and that count no unit: in code points the bytes past the units of a terminal's input
+// (termUnits), and the part of a failed literal matched before it failed. A move of the position that advances over no input (Jump) folds the
 // distance into the base, so that the counter does not change. Only checks read the counter, so a
 // check sees the same count as under per-event counting, and the decision of the compute limit is the
 // same. The checks fall where the generated code places them, so a parse stopped by the limit may
@@ -75,7 +75,7 @@ func (p *Parser) startUnits(o parseOptions) {
 		p.UnitsCheck = math.MaxUint64
 		return
 	}
-	p.blockUnits = p.g.BlockUnits
+	p.blockUnits = p.g != nil && p.g.BlockUnits
 	p.Units, p.Adj, p.litAt = 0, 0, 0
 	if p.blockUnits {
 		p.Units = uint64(p.Adj - p.Pos)
@@ -493,6 +493,10 @@ func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build b
 	p.litEnd(lit)
 	if ok {
 		p.termUnits(start)
+	} else if p.blockUnits {
+		// A literal that fails may leave the position inside it. It counts nothing, so under block
+		// units the bytes it advanced over go to Adj, and the move back to its start keeps the counter.
+		p.Adj += p.Pos - start
 	}
 	return v, ok
 }
@@ -511,6 +515,10 @@ func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (v *
 	p.litEnd(lit)
 	if ok {
 		p.termUnits(start)
+	} else if p.blockUnits {
+		// A literal that fails may leave the position inside it. It counts nothing, so under block
+		// units the bytes it advanced over go to Adj, and the move back to its start keeps the counter.
+		p.Adj += p.Pos - start
 	}
 	return v, ok
 }
