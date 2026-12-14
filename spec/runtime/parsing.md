@@ -3450,14 +3450,17 @@ for it, which can be below the limit at that check; when that comparison and
 the comparison of the check's own counter with the limit at the check both
 reject, the comparison for the demand decides `Limit`. `Requested` is zero: a
 check covers many events, so no request failed. `Used` may differ between
-backends within the overshoot; the decision does not.
+backends and optimization settings within the overshoot; the decision does
+not.
 
 A `LimitError` of kind `LimitCompute` also has `Hotspot`, the rule that the
 [profile](observability.md) of the parse ranks first when the limit is exceeded:
 the rule with the highest `MaxEvals`, the most evaluating calls at one position
 and level, at least 2; a tie goes to the rule with more `Repeats`, then to the
 first name in order. Every backend records the profile while the parse runs and
-ranks it this way. `Hotspot` is empty when the parse has no profile and when no
+ranks it this way, when a check finds the limit exceeded, so that `Hotspot`, like
+`Used`, may differ between backends and optimization settings within the
+overshoot. `Hotspot` is empty when the parse has no profile and when no
 rule evaluated twice at one position and level; a profile that earlier parses
 also filled ranks all of them. The message of the error names it
 (`, hotspot rule R`). It is not the rule that the parse was evaluating when the
