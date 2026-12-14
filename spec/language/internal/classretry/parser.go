@@ -91,6 +91,7 @@ func init() {
 	rules[0].Body = e2
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
+	sxirGrammar.BlockUnits = true
 }
 
 func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -100,7 +101,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	x1, x2 = p.Pos, len(p.KidStack)
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x4 = p.Mark()
@@ -125,7 +126,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x13 = p.Pos
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		v14 = p.NewTerminalOrdinary(p.At(x13), p.At(p.Pos), p.Text(x13, p.Pos))
 		v7 = v14
 		goto L8
@@ -159,7 +160,6 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x3 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 91 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit3, "[", 5, false); !ok {
 		goto fail
 	}
@@ -167,7 +167,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x2 = append(x2, v4)
 	x5, x6 = p.Pos, len(p.KidStack)
 	for x8 = 0; x8 < 1000000; x8++ {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x9 = p.Mark()
@@ -181,7 +181,6 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x18 = p.Pos
 		if p.Pos < len(p.Src) && p.Src[p.Pos] == 92 {
 			p.Pos++
-			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit4, "\\", 6, false); !ok {
 			goto L15
 		}
@@ -194,7 +193,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x20 = p.Pos
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		v21 = p.NewTerminalOrdinary(p.At(x20), p.At(p.Pos), p.Text(x20, p.Pos))
 		x17 = append(x17, v21)
 		v22 = p.NewBranchOrdinary(rt.SeqKind, p.At(x16), p.At(p.Pos), x17)
@@ -211,7 +210,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x28 = p.Pos
 		p.Pos += x35
-		p.Units += uint64(1 + (x35-1)&p.WideMask)
+		p.Adj += (x35 - 1) &^ p.WideMask
 		v29 = p.NewTerminalOrdinary(p.At(x28), p.At(p.Pos), p.Text(x28, p.Pos))
 		v12 = v29
 		goto L13
@@ -233,7 +232,6 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x32 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 93 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit6, "]", 8, false); !ok {
 		goto fail
 	}
@@ -256,7 +254,7 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	if ok {
 		v = p.Finish(rules[1], rt.EmptyFrame, v, start)
 	} else {
-		p.Pos = start
+		p.Jump(start)
 	}
 	p.Env = prevEnv
 	p.RewindFrames(frames)

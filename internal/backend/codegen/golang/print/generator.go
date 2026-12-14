@@ -114,6 +114,11 @@ type Parser struct {
 // Each printed read is one site of it (Params.Decide), a directRead.
 const DirectReads = "direct-reads"
 
+// BlockUnits is the parameter of the Go printer that keeps the units of the input that terminals
+// advance over in the position under logical units (Params.BlockUnits). It is decided once for the
+// parser.
+const BlockUnits = "block-units"
+
 // LazyInputCount is the parameter of the Go printer that lets a parse in code points under the default
 // compute budget count the code points of its input only when its units pass the budget of a lower
 // bound of them (Params.LazyInputCount). It is decided once for the parser.
@@ -141,6 +146,12 @@ type Params struct {
 	// the point where the units pass the budget of a lower bound; off, the parser declares that it
 	// counts them before the parse (grammar.EagerInputCount).
 	LazyInputCount bool
+	// BlockUnits prints a parser with logical units whose counter keeps the units of the input that
+	// terminals advance over in the position (libgo, Block Units): a terminal adds no unit, every
+	// other move of the position folds into the counter (Parser.Jump), and a check reads the counter
+	// from the position. Off, each terminal adds its units. It acts on a parser with limit controls
+	// only.
+	BlockUnits bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
 	Control *cancel.Control
@@ -308,6 +319,9 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	}
 	if prog.Run.HasMissing {
 		genGo.Init.WriteString("\tsxirGrammar.HasMissing = true\n")
+	}
+	if genGo.blockUnits() {
+		genGo.Init.WriteString("\tsxirGrammar.BlockUnits = true\n")
 	}
 	if !opts.NoLimitControls && !params.LazyInputCount {
 		genGo.Init.WriteString("\tsxirGrammar.EagerInputCount = true\n")
@@ -675,7 +689,21 @@ func (g *Generator) restoreRec(pos, rec string) string {
 	case g.recovers():
 		return fmt.Sprintf("p.Restore(%s, %s)", pos, rec)
 	}
-	return fmt.Sprintf("p.Pos = %s", pos)
+	return g.move(pos)
+}
+
+// blockUnits reports whether the parser counts logical units in blocks (Params.BlockUnits).
+func (g *Generator) blockUnits() bool {
+	return g.Logical && g.params.BlockUnits
+}
+
+// move returns the statement that moves the position to pos without advancing over input: an
+// assignment, or the parser's Jump under block units, which keeps the counter.
+func (g *Generator) move(pos string) string {
+	if g.blockUnits() {
+		return "p.Jump(" + pos + ")"
+	}
+	return "p.Pos = " + pos
 }
 
 // recoveryFacts are what the rules of a program can append to p.Recovered with: a recovery

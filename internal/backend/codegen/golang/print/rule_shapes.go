@@ -149,7 +149,7 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		if rec {
 			m.WriteString("\tp.Restore(start, rec)\n")
 		} else if restore {
-			m.WriteString("\tp.Pos = start\n")
+			m.WriteString("\t" + g.move("start") + "\n")
 		}
 		if d.binds {
 			m.WriteString("\tp.Env = prevEnv\n")

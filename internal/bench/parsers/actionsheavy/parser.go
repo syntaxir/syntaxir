@@ -538,6 +538,7 @@ func init() {
 	recRules[0].Body = e11
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
+	sxirGrammar.BlockUnits = true
 	sxirRecGrammar.Share(sxirGrammar)
 	trules = rt.NewTRules(rules)
 	defer tinit()
@@ -551,7 +552,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v7, v8, v9 *rt.StoredNode
 	x2, x3 = p.Pos, len(p.KidStack)
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x5 = p.Mark()
@@ -599,7 +600,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			}
 			p.SkipVisit()
 		}
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x6 = p.Mark()
@@ -640,13 +641,11 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	p.SetCapture(0, v10)
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit3, ";", 5, false); !ok {
 		goto fail
 	}
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 10 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit4, "\n", 6, false); !ok {
 		goto fail
 	}
@@ -666,7 +665,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x2 = p.Nodes(2)[:0]
 	x4, x6, x5 = p.Pos, len(p.KidStack), 0
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x7 = p.Mark()
@@ -677,7 +676,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x9 = p.Pos
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		v10 = p.NewTerminalOrdinary(p.At(x9), p.At(p.Pos), p.Text(x9, p.Pos))
 		v11 = p.ScopeValue(sh1, v10, x7.Pos)
 		p.KidStack = append(p.KidStack, v11)
@@ -700,7 +699,6 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x13 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit6, " ", 8, false); !ok {
 		goto fail
 	}
@@ -717,7 +715,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x2 int
 	var ok bool
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x2 = p.Pos
@@ -729,7 +727,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L3:
-		p.Pos = x2
+		p.Jump(x2)
 		break
 	}
 	if !p.AtEndOrdinary() {
@@ -763,7 +761,7 @@ func q1(p *rt.Parser) (*rt.StoredNode, bool) {
 			}
 			p.SkipVisit()
 		}
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x4 = p.Pos
@@ -776,7 +774,7 @@ func q1(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		continue
 	L5:
-		p.Pos = x4
+		p.Jump(x4)
 		break
 	}
 	if x3 < 1 {
@@ -794,20 +792,18 @@ func q1(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit3, ";", 5, false); !ok {
 		goto fail
 	}
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 10 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit4, "\n", 6, false); !ok {
 		goto fail
 	}
 	v = nil
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -821,7 +817,7 @@ func q2(p *rt.Parser) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = 0
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		ch, size, ok = p.NextOrdinary()
@@ -830,7 +826,7 @@ func q2(p *rt.Parser) (*rt.StoredNode, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		x2++
 		if x2 == 16 {
 			x2 = p.ScanReach(2, x1, x2)
@@ -844,14 +840,13 @@ func q2(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit6, " ", 8, false); !ok {
 		goto fail
 	}
 	v = nil
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -863,7 +858,7 @@ func u0(p *rt.TParser) (any, bool) {
 	start := p.Pos
 	v, ok := i0(p)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 	}
 	return v, ok
 }
@@ -876,7 +871,7 @@ func i0(p *rt.TParser) (any, bool) {
 	start = p.Pos
 	x3, x4 = p.Pos, len(p.KidStack)
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x6 = p.Pos
@@ -890,7 +885,7 @@ func i0(p *rt.TParser) (any, bool) {
 		}
 		continue
 	L7:
-		p.Pos = x6
+		p.Jump(x6)
 		break
 	}
 	v10 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4))
@@ -924,7 +919,7 @@ func u1(p *rt.TParser) (any, bool) {
 	start := p.Pos
 	v, ok := i1(p)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 	}
 	return v, ok
 }
@@ -950,7 +945,7 @@ func i1(p *rt.TParser) (any, bool) {
 			}
 			p.SkipVisit()
 		}
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x7 = p.Pos
@@ -969,7 +964,7 @@ func i1(p *rt.TParser) (any, bool) {
 		}
 		continue
 	L8:
-		p.Pos = x7
+		p.Jump(x7)
 		break
 	}
 	if x6 < 1 {
@@ -991,13 +986,11 @@ func i1(p *rt.TParser) (any, bool) {
 	k1 = v11
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit3, ";", 5, false); !ok {
 		goto fail
 	}
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 10 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit4, "\n", 6, false); !ok {
 		goto fail
 	}
@@ -1231,7 +1224,7 @@ func u2(p *rt.TParser) (any, bool) {
 	start := p.Pos
 	v, ok := i2(p)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 	}
 	return v, ok
 }
@@ -1247,7 +1240,7 @@ func i2(p *rt.TParser) (any, bool) {
 	x2 = p.NewVals(2)[:0]
 	x5, x7, x6 = p.Pos, len(p.KidStack), 0
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x8 = p.Pos
@@ -1258,7 +1251,7 @@ func i2(p *rt.TParser) (any, bool) {
 		}
 		x10 = p.Pos
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		v11 = p.NewMatchOrdinary(x10, p.Pos, p.Text(x10, p.Pos), true)
 		v12 = p.ScopeValue(sh1, v11, x8)
 		p.PushKid(v12)
@@ -1268,7 +1261,7 @@ func i2(p *rt.TParser) (any, bool) {
 		}
 		continue
 	L9:
-		p.Pos = x8
+		p.Jump(x8)
 		break
 	}
 	if x6 < 1 {
@@ -1281,7 +1274,6 @@ func i2(p *rt.TParser) (any, bool) {
 	x14 = p.Pos
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
 		p.Pos++
-		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit6, " ", 8, false); !ok {
 		goto fail
 	}

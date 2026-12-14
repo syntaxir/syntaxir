@@ -417,7 +417,7 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.
-var printingParams = append(slices.Clone(codegen.Params), TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth, SpanlessValues, print.DirectReads, print.LazyInputCount)
+var printingParams = append(slices.Clone(codegen.Params), TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth, SpanlessValues, print.DirectReads, print.LazyInputCount, print.BlockUnits)
 
 // Printing is the step print-go: it prints the files of the Go parser of the target of the pipeline
 // (codegen.TargetFeature) from its tables at the Exec stage, with the Go printer, which receives the
@@ -448,6 +448,8 @@ var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 		params.TypedOutputBootstrap, params.TypedChunkGrowth = storage(TypedOutputBootstrap), storage(TypedChunkGrowth)
 		// The count of the input is decided once for the parser.
 		params.LazyInputCount = c.Value(print.LazyInputCount) != 0 && c.Allow(print.LazyInputCount, nil)
+		// So is the form of the counter of logical units, which every function and the library share.
+		params.BlockUnits = c.Value(print.BlockUnits) != 0 && d.Parser.Opts.LogicalUnits() && c.Allow(print.BlockUnits, nil)
 		files, err := print.Print(&d.Parser, params, t, h)
 		if err != nil {
 			return nil, pass.PreserveNone(), err
