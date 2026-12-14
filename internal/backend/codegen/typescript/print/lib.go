@@ -280,26 +280,11 @@ export interface OperatorsRuleCarry {
 }
 
 export interface OperatorsRuleAttempt {`},
-	// Without the reuse a closed frame is not kept and a frame is always a new one. The frames are counted
-	// alike either way (slotFrame), so the setting changes no limit.
-	{refOwnFrames, "ts-frame-reuse", `    const closed = this.closedFrames[n];
-    if (closed !== undefined && closed.length > 0) {
-      return closed.pop()!;
-    }
-`, ""},
-	{refOwnFrames, "ts-frame-reuse", `    if (n === 0 || n > maxClosedSlots) {
-      return;
-    }
-    let closed = this.closedFrames[n];
-    if (closed === undefined) {
-      closed = [];
-      this.closedFrames[n] = closed;
-    }
-    if (closed.length < maxClosedFrames) {
-      f.fill(null);
-      closed.push(f);
-    }
-`, ""},
+	// Without the reuse a frame given back is not taken again: each frame taken is a new one, in the place
+	// of the one given back. The frames are counted alike either way (takeFrame), so the setting changes no
+	// limit.
+	{refOwnFrames, "ts-frame-reuse", "    if (i < fs.length) {\n      return fs[i]!;\n    }\n",
+		"    if (i < fs.length) {\n      const g: Frame = new Array(n);\n      g.fill(null);\n      fs[i] = g;\n      return g;\n    }\n"},
 }
 
 // tsExportDecl matches an exported declaration of the library.
@@ -441,7 +426,7 @@ type LibSettings struct {
 	GuardedLengths bool
 	// SharedEmptyFields lets a retyped node share the empty field list (ts-shared-empty-fields).
 	SharedEmptyFields bool
-	// FrameReuse lets a rule's invocation close its capture frame for a later frame (ts-frame-reuse).
+	// FrameReuse lets a frame given back to the stack of frames be taken again (ts-frame-reuse).
 	FrameReuse bool
 	// PopShrinks lets truncate pop a shrink of at most four entries (ts-pop-shrinks).
 	PopShrinks bool

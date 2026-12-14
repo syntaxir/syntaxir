@@ -47,7 +47,7 @@ func tsFrameFree(controlled bool) []string {
 	if !controlled {
 		return nil
 	}
-	return []string{"frame.open", "frame.undo", "frame.save", "frame.restore"}
+	return []string{"frame.open", "frame.undo", "frame.drop", "frame.save", "frame.restore"}
 }
 
 func budgetOps(controlled bool) []string {
@@ -67,10 +67,14 @@ func TestTypeScriptConformanceFrameDetectsMutants(t *testing.T) {
 		{name: "a write does not go on the trail", sig: "setCapture(slot: number", old: "this.trail.push({ f: this.frame, slot, old: this.frame[slot]! });", new: ""},
 		{name: "a write trails the new value", sig: "setCapture(slot: number", old: "old: this.frame[slot]!", new: "old: v"},
 		{name: "a write is not made", sig: "setCapture(slot: number", old: "this.frame[slot] = v;", new: ""},
-		{name: "a new frame has no empty slots", sig: "slotFrame(n: number", old: "f.fill(null);", new: "f.fill(emptyFrame as unknown as null);"},
-		{name: "a frame of no slots is not shared", sig: "openFrame(n: number", old: "fresh === true ? this.slotFrame(0) : emptyFrame", new: "this.slotFrame(0)"},
-		{name: "a fresh frame is the shared one", sig: "openFrame(n: number", old: "fresh === true ? this.slotFrame(0) : emptyFrame", new: "emptyFrame"},
-		{name: "a new frame counts a unit for each of its slots", sig: "slotFrame(n: number", old: "f.fill(null);", new: "this.units += n;\n    f.fill(null);", charges: true},
+		{name: "a new frame has no empty slots", sig: "takeFrame(n: number", old: "f.fill(null);", new: "f.fill(emptyFrame as unknown as null);"},
+		{name: "a frame of no slots is not shared", sig: "openFrame(n: number", old: "n === 0 && fresh !== true ? emptyFrame : this.takeFrame(n)", new: "this.takeFrame(n)"},
+		{name: "a fresh frame is the shared one", sig: "openFrame(n: number", old: "n === 0 && fresh !== true ? emptyFrame : this.takeFrame(n)", new: "n === 0 ? emptyFrame : this.takeFrame(n)"},
+		{name: "a new frame counts a unit for each of its slots", sig: "takeFrame(n: number", old: "f.fill(null);", new: "this.units += n;\n    f.fill(null);", charges: true},
+		{name: "a rewind passes a current frame", sig: "rewindFrames(m: number)", old: "while (sizes.length > m) {", new: "while (sizes.length > Math.max(m - 1, 0)) {"},
+		{name: "a rewind leaves the frames it gives back filled", sig: "rewindFrames(m: number)", old: "this.stackFrames[n]![i]!.fill(null);", new: ""},
+		{name: "a frame is taken from another size", sig: "takeFrame(n: number)", old: "let fs = this.stackFrames[n];", new: "let fs = this.stackFrames[n === 1 ? 2 : n];"},
+		{name: "a frame taken again is the top one", sig: "takeFrame(n: number)", old: "return fs[i]!;", new: "return fs[fs.length - 1]!;"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
