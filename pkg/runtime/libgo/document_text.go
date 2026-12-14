@@ -25,19 +25,19 @@ import (
 // joins or indexes the text again. No text that a parse returns aliases the buffer.
 
 // docChunk is a piece of the text of a Document: the units [start, start+n) of the text, at the offset
-// off, as the string s. In CodePoints, unless s is ASCII, counts and starts are the blocks of the
-// position index of s (posIndex), from its first byte: for the block b of the bytes [64b, 64b+64) of
-// s, the code points of s before it and the mask of the bytes at which one starts. The chunk holds
+// off, as the string s. In CodePoints, unless s is ASCII, index holds the blocks of the position
+// index of s (posIndex), from its first byte, in one allocation: for each of the nb blocks of the
+// bytes [64b, 64b+64) of s, the mask of the bytes at which a code point starts (index[b]), then the
+// code points of s before each block, two 32-bit counts to a word (blockCount). The chunk holds
 // normalized UTF-8 cut at character boundaries, so no block carries a character into the next from the
-// chunk's start or is invalid, and every mask is the complement of the continuation bytes. Both are nil
-// in Bytes and when s is ASCII, where offsets equal indexes.
+// chunk's start or is invalid, and every mask is the complement of the continuation bytes. index is
+// nil in Bytes and when s is ASCII, where offsets equal indexes.
 type docChunk struct {
-	s      string
-	off    int
-	start  int
-	n      int
-	counts []uint32
-	starts []uint64
+	s     string
+	off   int
+	start int
+	n     int
+	index []uint64
 }
 
 // docChunkTarget is the number of units of a chunk, between docChunkTarget and twice that
@@ -51,15 +51,15 @@ const (
 // byteAt returns the byte offset in c.s of its unit i (0 <= i <= c.n): the last block whose count is
 // at most i, by a binary search, then the select of the character in its mask.
 func (c *docChunk) byteAt(i int) int {
-	if c.counts == nil {
+	if c.index == nil {
 		return i
 	}
 	if i == c.n {
 		return len(c.s)
 	}
-	b := sort.Search(len(c.counts), func(k int) bool { return int(c.counts[k]) > i }) - 1
-	m := c.starts[b]
-	for k := i - int(c.counts[b]); k > 0; k-- {
+	b := sort.Search(c.blocks(), func(k int) bool { return c.blockCount(k) > i }) - 1
+	m := c.index[b]
+	for k := i - c.blockCount(b); k > 0; k-- {
 		m &= m - 1
 	}
 	return b<<posBlockBits + bits.TrailingZeros64(m)
@@ -67,25 +67,34 @@ func (c *docChunk) byteAt(i int) int {
 
 // position returns the unit of c at its byte offset rel (0 <= rel <= len(c.s)), a character boundary.
 func (c *docChunk) position(rel int) int {
-	if c.counts == nil {
+	if c.index == nil {
 		return rel
 	}
 	if rel >= len(c.s) {
 		return c.n
 	}
 	b := rel >> posBlockBits
-	return int(c.counts[b]) + bits.OnesCount64(c.starts[b]&(1<<uint(rel&(posBlock-1))-1))
+	return c.blockCount(b) + bits.OnesCount64(c.index[b]&(1<<uint(rel&(posBlock-1))-1))
+}
+
+// blocks returns the number of blocks of c's text.
+func (c *docChunk) blocks() int { return (len(c.s) + posBlock - 1) >> posBlockBits }
+
+// blockCount returns the code points of c's text before its block b.
+func (c *docChunk) blockCount(b int) int {
+	return int(uint32(c.index[c.blocks()+b>>1] >> (32 * uint(b&1))))
 }
 
 // indexChunk builds the blocks of c, whose text is valid UTF-8 that starts at a character boundary.
 func (c *docChunk) indexChunk() {
-	nb := (len(c.s) + posBlock - 1) >> posBlockBits
-	c.counts, c.starts = make([]uint32, nb), make([]uint64, nb)
+	nb := c.blocks()
+	c.index = make([]uint64, nb+(nb+1)/2)
 	chars := 0
 	for b := range nb {
 		start := b << posBlockBits
 		m := leadMask(c.s, start, min(start+posBlock, len(c.s)))
-		c.counts[b], c.starts[b] = uint32(chars), m
+		c.index[b] = m
+		c.index[nb+b>>1] |= uint64(chars) << (32 * uint(b&1))
 		chars += bits.OnesCount64(m)
 	}
 }
@@ -95,7 +104,7 @@ func (d *documentState) setText(text string) {
 	n := d.unitsOf(text)
 	d.length = n
 	d.chunks = cutChunks(make([]docChunk, 0, n/docChunkTarget+1), text, 0, 0, n)
-	d.lastChunk, d.blocks = 0, chunkBlocks(d.chunks)
+	d.lastChunk, d.indexWords = 0, chunkIndexWords(d.chunks)
 	d.buf, d.text, d.textOK = nil, text, true
 	d.setASCII()
 }
@@ -120,7 +129,7 @@ func (d *documentState) source() string {
 func (d *documentState) setASCII() {
 	d.ascii = len(d.source()) + 1
 	for i := range d.chunks {
-		if d.chunks[i].counts != nil {
+		if d.chunks[i].index != nil {
 			d.ascii = d.chunks[i].off
 			break
 		}
@@ -303,7 +312,7 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	cs := d.chunks
 	if len(cs) == 0 {
 		d.chunks = cutChunks(cs, replacement, 0, 0, k)
-		d.lastChunk, d.blocks = 0, chunkBlocks(d.chunks)
+		d.lastChunk, d.indexWords = 0, chunkIndexWords(d.chunks)
 		d.spliceBuf(0, 0, replacement)
 		d.setASCII()
 		return 0, 0
@@ -340,7 +349,7 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	if count > 0 {
 		np = max(1, count/docChunkTarget)
 	}
-	d.blocks -= chunkBlocks(cs[lo:hi])
+	d.indexWords -= chunkIndexWords(cs[lo:hi])
 	if delta := np - (hi - lo); delta > 0 {
 		cs = slices.Grow(cs, delta)[:len(cs)+delta]
 		copy(cs[hi+delta:], cs[hi:len(cs)-delta])
@@ -349,7 +358,7 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 		clear(cs[len(cs)+delta:])
 		cs = cs[:len(cs)+delta]
 	}
-	d.blocks += chunkBlocks(cutChunks(cs[lo:lo], s, atOff, at, count))
+	d.indexWords += chunkIndexWords(cutChunks(cs[lo:lo], s, atOff, at, count))
 	d.chunks = cs
 	d.lastChunk = lo
 	d.spliceBuf(soff, eoff, replacement)
@@ -378,11 +387,11 @@ func (d *documentState) spliceBuf(soff, eoff int, replacement string) {
 	d.buf = b[:n]
 }
 
-// chunkBlocks returns the number of the index blocks of the chunks cs.
-func chunkBlocks(cs []docChunk) int {
+// chunkIndexWords returns the number of the words of the index blocks of the chunks cs.
+func chunkIndexWords(cs []docChunk) int {
 	n := 0
 	for i := range cs {
-		n += len(cs[i].counts)
+		n += len(cs[i].index)
 	}
 	return n
 }

@@ -98,15 +98,15 @@ func checkDocumentText(t *testing.T, d *documentState, want []rune) {
 		if c.start != at || c.off != off || c.n != utf8.RuneCountInString(c.s) || c.n == 0 || c.n > 2*docChunkTarget+docChunkMin {
 			t.Fatalf("chunk %d of %d: start %d (want %d), offset %d (want %d), %d code points, %d bytes", i, len(d.chunks), c.start, at, c.off, off, c.n, len(c.s))
 		}
-		if (c.counts == nil) != (len(c.s) == c.n) {
-			t.Fatalf("chunk %d: blocks %v for %d bytes of %d code points", i, c.counts != nil, len(c.s), c.n)
+		if (c.index == nil) != (len(c.s) == c.n) {
+			t.Fatalf("chunk %d: blocks %v for %d bytes of %d code points", i, c.index != nil, len(c.s), c.n)
 		}
-		if c.counts != nil {
+		if c.index != nil {
 			// The blocks equal those of the chunk's text built from scratch: an edit keeps no
 			// stale block of a chunk it rewrites.
 			fresh := docChunk{s: c.s, n: c.n}
 			fresh.indexChunk()
-			if !slices.Equal(c.counts, fresh.counts) || !slices.Equal(c.starts, fresh.starts) {
+			if !slices.Equal(c.index, fresh.index) {
 				t.Fatalf("chunk %d: blocks differ from those built from its text", i)
 			}
 		}
@@ -122,14 +122,17 @@ func checkDocumentText(t *testing.T, d *documentState, want []rune) {
 		}
 		at += c.n
 		off += len(c.s)
-		offs += len(c.counts)
+		offs += len(c.index)
+		if nb := c.blocks(); c.index != nil && len(c.index) != nb+(nb+1)/2 {
+			t.Fatalf("chunk %d: %d index words for %d blocks", i, len(c.index), nb)
+		}
 		text.WriteString(c.s)
 	}
 	if at != len(want) || text.String() != string(want) {
 		t.Fatalf("the chunks hold %d code points, want %d", at, len(want))
 	}
-	if offs != d.blocks {
-		t.Fatalf("%d blocks counted, want %d", d.blocks, offs)
+	if offs != d.indexWords {
+		t.Fatalf("%d index words counted, want %d", d.indexWords, offs)
 	}
 }
 
