@@ -121,6 +121,12 @@ rule w = s:"x" => $s`, nil, "runs an action"},
 		{"division by a capture", `rule main = a:"x"* {1 / len($a) == 1} $$`, nil, "operator /"},
 		{"division by zero", `rule main = a:"x"* {len($a) / 0 == 1} $$`, nil, "operator /"},
 		{"not a Boolean", `rule main = a:"x" {text($a)} $$`, nil, "not a Boolean"},
+		{"rule converted to a node type", `rule main = a:w {len($a) == 1} $$
+type N = node[string]
+rule w N = [a-z]+ #atomic`, []string{"{(len($0:a) == 1)} a:string"}, ""},
+		{"nil test of a rule converted to a node type", `rule main = (a:w / "y") {$a != nil} $$
+type N = node[string]
+rule w N = [a-z]+ #atomic`, []string{"{($0:a != <nil>)} a:none"}, ""},
 		{"member", `rule main = a:("x" b:"y") {text($a.$b) == "y"} $$`, nil, "is not a capture"},
 	}
 	for _, c := range cases {
