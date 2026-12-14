@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/flow"
 	"syntaxir.dev/sxir/internal/ir/core"
@@ -20,8 +21,11 @@ import (
 // recognizer whose captures read by predicates run no action (fastsubset). It keeps:
 //   - the slots that the in-place predicates of the function read, as offsets in locals of their
 //     frame: the start and the end of the capture's match, the iteration count of a captured
-//     repetition and whether the slot is set. A new frame clears them, and a mark that restores the
-//     captures (markState with the trail) saves them, which its reset restores;
+//     repetition and whether the slot is set. The frame current at each capture and predicate is
+//     found by the control flow of the function, and one reached in different frames is outside
+//     the subset (frames). A new frame (newFrame) and the clearing of the frame of a projected
+//     repetition for each iteration (clearVals) unset them, and a mark that restores the captures
+//     (markState with the trail) saves them, which its reset restores;
 //   - the effects of the value operations on the records of sites: the end of a walk of a scan site
 //     that builds its elements (scanKids) is that of the value-free walk (scanEnd), and the walks of
 //     run sites that build values keep their elements, one nil for each iteration, whose number is
@@ -30,7 +34,8 @@ import (
 //     local fastKids, which gives the iteration count of a list.
 //
 // A predicate is printed in place from its Core action expression over the offsets (fastPred), with
-// the units of its string comparisons. A function that reads a value the fast tier does not hold is
+// the units of its string comparisons; one that compares the text of a capture with literals
+// dispatches on the text without limit controls, as the exact tier does (predExpr). A function that reads a value the fast tier does not hold is
 // outside the subset.
 
 // fastKids is the local of the fast tier that counts the elements gathered on the stack.
@@ -57,6 +62,16 @@ func fastOffsets(s fastSlot) (start, end, count, set string) {
 type fastPred struct {
 	pred  *core.Pred
 	frame string
+	// dispatch, if not nil, is the text dispatch of the predicate, which the exact tier's lowering
+	// of it holds (G070, actionpass.TextDispatch).
+	dispatch *fastDispatch
+}
+
+// fastDispatch is the text dispatch of a predicate that compares the text of the slot with the
+// literals lits, in the order of the exact tier's dispatch (action.Membership).
+type fastDispatch struct {
+	slot int
+	lits []string
 }
 
 // fastValuer rewrites the copy of one lowered function (fastValues).
@@ -70,8 +85,9 @@ type fastValuer struct {
 	need map[fastSlot]fastsubset.LenKind
 	// slots are the slots of need in a fixed order.
 	slots []fastSlot
-	// trail holds the marks that restore the captures.
+	// trail holds the marks that restore the captures; marks, the same in the order of the function.
 	trail map[string]bool
+	marks []string
 	// counts are the locals of the iteration counts of list values, by the value's local.
 	counts map[string]string
 	preds  map[*code.Call]*fastPred
@@ -106,54 +122,218 @@ func (g *Generator) fastValues(f *code.Func, sub *fastsubset.Analysis) (map[*cod
 	return v.preds, v.need, v.why
 }
 
-// scan follows the current frame through f and records the slots that the predicates read.
-func (v *fastValuer) scan() {
-	cur := ""
-	saved, made := map[string]string{}, map[string]bool{}
-	code.Walk(v.f.Body, func(st code.Stmt) {
-		switch s := st.(type) {
-		case *code.Set:
-			for i, x := range s.Values {
-				c, ok := x.(*code.Call)
-				if !ok || i >= len(s.Dst) {
-					continue
-				}
-				switch c.Callee {
-				case prim.OpFrame:
-					saved[s.Dst[i].Name] = cur
-				case prim.OpNewFrame:
-					made[s.Dst[i].Name] = true
-				}
-			}
-		case *code.Do:
-			if s.Call.Callee != prim.OpSetFrame {
-				return
-			}
-			l, ok := s.Call.Args[0].(*code.Local)
-			switch {
-			case !ok:
-				v.fail("a frame that is no local")
-			case made[l.Name]:
-				cur = l.Name
-			default:
-				f, ok := saved[l.Name]
-				if !ok {
-					v.fail("a frame that the function did not save")
-				}
-				cur = f
-			}
+// fastFrameConflict is the frame of a point that paths reach with different current frames.
+const fastFrameConflict = "?"
+
+// fastFrameFlow follows the current frame through the control flow of a function (fastValuer.frames):
+// a frame is a local that newFrame made, "" the frame that the function was called in, or
+// fastFrameConflict. A point that two paths reach with different frames takes fastFrameConflict.
+type fastFrameFlow struct {
+	v *fastValuer
+	// made holds the locals that hold a frame that the function made; saved, the frame that each
+	// local that saved the current frame (frame()) holds.
+	made  map[string]bool
+	saved map[string]string
+	// exits, breaks and continues hold the frames with which the exits, breaks and continues to
+	// each label leave.
+	exits, breaks, continues map[string][]string
+}
+
+// join returns the frame of a point that paths with the frames fs reach, and whether one reaches it.
+func (*fastFrameFlow) join(fs ...string) (string, bool) {
+	out, live := "", false
+	for _, f := range fs {
+		switch {
+		case !live:
+			out, live = f, true
+		case f != out:
+			out = fastFrameConflict
 		}
-	}, func(e code.Expr) {
-		c, ok := e.(*code.Call)
-		if !ok {
+	}
+	return out, live
+}
+
+// frames finds the frame current at each call of pred and setCapture by the control flow of the
+// function, not the order of its statements, and fails when one is reached with different frames:
+// the predicate would then read slots that the exact tier does not.
+func (v *fastValuer) frames() {
+	ff := &fastFrameFlow{v: v, made: map[string]bool{}, saved: map[string]string{},
+		exits: map[string][]string{}, breaks: map[string][]string{}, continues: map[string][]string{}}
+	ff.block(v.f.Body, "", true)
+	for c, f := range v.frameOf {
+		if f == fastFrameConflict {
+			v.fail("a %s reached in different frames", strings.TrimPrefix(c.Callee, "runtime."))
 			return
 		}
-		switch c.Callee {
-		case prim.OpSetCapture:
-			v.frameOf[c] = cur
-		case prim.OpPred:
-			v.frameOf[c] = cur
-			v.pred(c, cur)
+	}
+}
+
+// block follows the frame through b, entered with the frame cur if live, and returns the frame
+// with which control leaves its end or an exit to its label.
+func (ff *fastFrameFlow) block(b *code.Block, cur string, live bool) (string, bool) {
+	if b == nil {
+		return cur, live
+	}
+	if b.Label != "" {
+		ff.exits[b.Label] = nil
+	}
+	for _, st := range b.Stmts {
+		if live {
+			cur, live = ff.stmt(st, cur)
+		}
+	}
+	if b.Label == "" {
+		return cur, live
+	}
+	in := ff.exits[b.Label]
+	if live {
+		in = append(in, cur)
+	}
+	return ff.join(in...)
+}
+
+// stmt follows the frame through st, entered with the frame cur.
+func (ff *fastFrameFlow) stmt(st code.Stmt, cur string) (string, bool) {
+	switch s := st.(type) {
+	case *code.Block:
+		return ff.block(s, cur, true)
+	case *code.If:
+		if s.Init != nil {
+			ff.exprs(cur, s.Init.Values...)
+		}
+		ff.exprs(cur, s.Cond)
+		t, tl := ff.block(s.Then, cur, true)
+		e, el := ff.block(s.Else, cur, true)
+		var in []string
+		if tl {
+			in = append(in, t)
+		}
+		if el {
+			in = append(in, e)
+		}
+		return ff.join(in...)
+	case *code.Loop:
+		return ff.loop(s, cur)
+	case *code.Exit:
+		ff.exits[s.Label] = append(ff.exits[s.Label], cur)
+		return cur, false
+	case *code.Break:
+		ff.breaks[s.Label] = append(ff.breaks[s.Label], cur)
+		return cur, false
+	case *code.Continue:
+		ff.continues[s.Label] = append(ff.continues[s.Label], cur)
+		return cur, false
+	case *code.Return:
+		ff.exprs(cur, s.Values...)
+		return cur, false
+	case *code.Protect:
+		cur, live := ff.block(s.Body, cur, true)
+		ff.block(s.Finally, cur, live)
+		return cur, live
+	case *code.Set:
+		ff.exprs(cur, s.Values...)
+		for i, x := range s.Values {
+			c, ok := x.(*code.Call)
+			if !ok || i >= len(s.Dst) {
+				continue
+			}
+			switch c.Callee {
+			case prim.OpFrame:
+				// A local that saves the frame at several points holds one frame only if they agree.
+				f, ok := ff.saved[s.Dst[i].Name]
+				if !ok {
+					f = cur
+				}
+				ff.saved[s.Dst[i].Name], _ = ff.join(f, cur)
+			case prim.OpNewFrame:
+				ff.made[s.Dst[i].Name] = true
+			}
+		}
+		return cur, true
+	case *code.Let:
+		ff.exprs(cur, s.Value)
+		return cur, true
+	case *code.Do:
+		ff.exprs(cur, s.Call)
+		if s.Call.Callee != prim.OpSetFrame {
+			return cur, true
+		}
+		l, ok := s.Call.Args[0].(*code.Local)
+		switch {
+		case !ok:
+			ff.v.fail("a frame that is no local")
+		case ff.made[l.Name]:
+			return l.Name, true
+		default:
+			f, ok := ff.saved[l.Name]
+			if !ok {
+				ff.v.fail("a frame that the function did not save")
+			}
+			return f, true
+		}
+		return cur, true
+	case *code.Assert:
+		ff.exprs(cur, s.Cond)
+		return cur, true
+	}
+	return cur, true
+}
+
+// loop follows the frame through the loop s, entered with the frame cur: its body is followed again
+// with the frames that its continues and its end bring back until they agree.
+func (ff *fastFrameFlow) loop(s *code.Loop, cur string) (string, bool) {
+	if s.Init != nil {
+		ff.exprs(cur, s.Init.Values...)
+	}
+	entry := cur
+	for {
+		ff.breaks[s.Label], ff.continues[s.Label], ff.exits[s.Label] = nil, nil, nil
+		ff.exprs(entry, s.Cond)
+		end, live := ff.block(s.Body, entry, true)
+		back := append([]string{entry}, ff.continues[s.Label]...)
+		if live {
+			back = append(back, end)
+		}
+		if s.Post != nil {
+			ff.exprs(entry, s.Post.Values...)
+		}
+		next, _ := ff.join(back...)
+		if next == entry {
+			break
+		}
+		entry = next
+	}
+	out := append(ff.breaks[s.Label], ff.exits[s.Label]...)
+	if s.Cond != nil {
+		out = append(out, entry)
+	}
+	return ff.join(out...)
+}
+
+// exprs records the frame cur at the calls of pred and setCapture in xs.
+func (ff *fastFrameFlow) exprs(cur string, xs ...code.Expr) {
+	for _, x := range xs {
+		if x == nil {
+			continue
+		}
+		code.Walk(&code.Block{Stmts: []code.Stmt{&code.Return{Values: []code.Expr{x}}}}, nil, func(e code.Expr) {
+			if c, ok := e.(*code.Call); ok && (c.Callee == prim.OpSetCapture || c.Callee == prim.OpPred) {
+				ff.v.frameOf[c] = cur
+			}
+		})
+	}
+}
+
+// scan finds the frame current at each call of pred and setCapture (frames) and records the slots
+// that the predicates read.
+func (v *fastValuer) scan() {
+	v.frames()
+	if v.why != "" {
+		return
+	}
+	code.Walk(v.f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == prim.OpPred {
+			v.pred(c, v.frameOf[c])
 		}
 	})
 	slices.SortFunc(v.slots, func(a, b fastSlot) int {
@@ -228,7 +408,18 @@ func (v *fastValuer) pred(c *code.Call, cur string) {
 		v.fail("the predicate {%s}, over the captures of a local function", core.ActionExprString(p.Action))
 		return
 	}
-	v.preds[c] = &fastPred{pred: p, frame: cur}
+	fp := &fastPred{pred: p, frame: cur}
+	if _, f := v.g.SiteFunc(x.Action, false); f != nil && dispatches(f) {
+		// The exact tier tests the text against the literals at once in a parse without limit
+		// controls; the fast tier must do the same, with the same literals.
+		slot, lits, ok := literalSet(p.Action)
+		if !ok || !slices.Equal(lits, dispatchLits(f)) {
+			v.fail("the predicate {%s}, whose text dispatch the fast tier does not print", core.ActionExprString(p.Action))
+			return
+		}
+		fp.dispatch = &fastDispatch{slot: slot, lits: lits}
+	}
+	v.preds[c] = fp
 	for _, k := range caps {
 		s := fastSlot{cur, k.Slot}
 		l, seen := v.need[s]
@@ -253,7 +444,7 @@ var fastDropped = map[string]bool{
 	prim.OpNewNode: true, prim.OpShapeSingle: true, prim.OpShapeCapture: true, prim.OpScopeValue: true,
 	prim.OpAttachCaptures: true, prim.OpAttachFrame: true, prim.OpFrame: true, prim.OpNewFrame: true,
 	prim.OpFrameVal: true, prim.OpConvertResult: true, prim.OpIsolate: true, prim.OpUnisolate: true,
-	prim.OpSetFrame: true, prim.OpDeclareNames: true, prim.OpClearVals: true, prim.OpMergeExpected: true,
+	prim.OpSetFrame: true, prim.OpDeclareNames: true, prim.OpMergeExpected: true,
 	prim.OpDropTrail: true, prim.OpFreeFrame: true, prim.OpUnfresh: true, prim.OpExpect: true,
 }
 
@@ -393,6 +584,16 @@ func (v *fastValuer) do(s *code.Do) []code.Stmt {
 		return []code.Stmt{assign([]string{fastKids}, v.expr(c.Args[0]))}
 	case prim.OpSetCapture:
 		return v.setCapture(c)
+	case prim.OpClearVals:
+		if !fastLowerings["clearFrame"] {
+			return nil
+		}
+		l, ok := c.Args[0].(*code.Local)
+		if !ok {
+			v.fail("a cleared frame that is no local")
+			return nil
+		}
+		return v.unset(l.Name)
 	case prim.OpSkipValue:
 		// The element of the iteration, which the fast tier does not build: a nil takes its place.
 		c.Args = nil
@@ -400,12 +601,31 @@ func (v *fastValuer) do(s *code.Do) []code.Stmt {
 	case prim.OpReset:
 		out := []code.Stmt{s}
 		if m, ok := c.Args[0].(*code.Local); ok && v.trail[m.Name] && fastLowerings["restore"] {
-			names, _ := v.all()
-			var saved []code.Expr
-			for _, n := range names {
-				saved = append(saved, local(m.Name+"_"+n))
+			// The reset restores the slots of every frame, as the trail does. A predicate reads only
+			// those of the frame current at the reset before they are set again: a frame entered
+			// after the mark is opened (newFrame) or cleared (clearVals) again before a predicate
+			// reads it.
+			mark := m.Name
+			if !fastLowerings["restoreMark"] {
+				for _, o := range v.marks {
+					if o != m.Name {
+						mark = o
+						break
+					}
+				}
 			}
-			out = append(out, assign(names, saved...))
+			var names []string
+			var saved []code.Expr
+			for _, s := range v.slots {
+				a, b, cn, d := fastOffsets(s)
+				for _, n := range []string{a, b, cn, d} {
+					names = append(names, n)
+					saved = append(saved, local(mark+"_"+n))
+				}
+			}
+			if len(names) > 0 {
+				out = append(out, assign(names, saved...))
+			}
 		}
 		return out
 	}
@@ -507,7 +727,10 @@ func (v *fastValuer) value(d code.Place, x code.Expr) (code.Expr, []code.Stmt) {
 			saved = append(saved, d.Name+"_"+n)
 			cur = append(cur, local(n))
 		}
-		v.trail[d.Name] = true
+		if !v.trail[d.Name] {
+			v.trail[d.Name] = true
+			v.marks = append(v.marks, d.Name)
+		}
 		return x, []code.Stmt{assign(saved, cur...)}
 	}
 	return v.expr(x), nil
@@ -525,16 +748,7 @@ func (v *fastValuer) built(name string, x code.Expr) []code.Stmt {
 	switch c.Callee {
 	case prim.OpNewFrame:
 		// The frame's slots start unset.
-		var out []code.Stmt
-		for _, s := range v.slots {
-			if s.frame == name && fastLowerings["frameReset"] {
-				a, b, cn, d := fastOffsets(s)
-				for i, n := range []string{a, b, cn, d} {
-					out = append(out, assign([]string{n}, []code.Expr{code.Int(0), code.Int(0), code.Int(0), code.BoolC(false)}[i]))
-				}
-			}
-		}
-		return out
+		return v.unset(name)
 	case prim.OpNewBranchNode:
 		if c.Imm.(prim.List) {
 			return v.list(name, c.Args[1])
@@ -548,6 +762,22 @@ func (v *fastValuer) built(name string, x code.Expr) []code.Stmt {
 	}
 	v.fail("the value of the operation %s", strings.TrimPrefix(c.Callee, "runtime."))
 	return nil
+}
+
+// unset returns the statements that make the slots of the frame that the function holds unset: at
+// a new frame, and at each element of a projected repetition, whose frame is made once and
+// cleared for each element (clearVals).
+func (v *fastValuer) unset(frame string) []code.Stmt {
+	var out []code.Stmt
+	for _, s := range v.slots {
+		if s.frame == frame && fastLowerings["frameReset"] {
+			a, b, cn, d := fastOffsets(s)
+			for i, n := range []string{a, b, cn, d} {
+				out = append(out, assign([]string{n}, []code.Expr{code.Int(0), code.Int(0), code.Int(0), code.BoolC(false)}[i]))
+			}
+		}
+	}
+	return out
 }
 
 // list rewrites the gathering of the elements kids of the list value name: it keeps the count of
@@ -577,9 +807,21 @@ func (v *fastValuer) list(name string, kids code.Expr) []code.Stmt {
 	case prim.OpScanKids:
 		// The walk ends as the value-free walk of the site does (Parser.ScanKids, Parser.ScanEnd).
 		start, base, n := v.expr(c.Args[0]), v.expr(c.Args[1]), v.expr(c.Args[2])
-		end := &code.If{Cond: code.Lt(code.Int(flow.ScanHotSpan-1), n), Then: &code.Block{Stmts: []code.Stmt{
+		threshold := int64(flow.ScanHotSpan - 1)
+		if !fastLowerings["scanThreshold"] {
+			threshold++
+		}
+		end := &code.If{Cond: code.Lt(code.Int(threshold), n), Then: &code.Block{Stmts: []code.Stmt{
 			&code.Do{Call: &code.Call{Callee: prim.OpScanEnd, Imm: c.Imm, Args: []code.Expr{start, n}}}}}}
-		return append([]code.Stmt{end}, count(n, base)...)
+		var out []code.Stmt
+		if fastLowerings["scanEnd"] {
+			out = append(out, end)
+		}
+		if !fastLowerings["hitCount"] {
+			// The elements that the walk matched itself, which leave out those of a record it took.
+			return append(out, count(code.Bin("-", local(fastKids), base), base)...)
+		}
+		return append(out, count(n, base)...)
 	case prim.OpSkipKids:
 		// The elements of the walk, one for each iteration, those of its records included.
 		if !v.counting {
@@ -655,7 +897,28 @@ func (v *fastValuer) locals() {
 // of evaluation.
 func (fp *fastPrinter) predExpr(p *fastPred) string {
 	s, _ := fp.actionExpr(p.pred.Action, p.frame)
-	return s
+	if p.dispatch == nil {
+		return s
+	}
+	slot, lits := p.dispatch.slot, p.dispatch.lits
+	// A predicate that compares the text of one capture with literals tests, as the exact tier's
+	// text dispatch does (G070, actionpass.TextDispatch), the text against the literals at once in
+	// a parse without limit controls, which counts no unit of the comparisons, and evaluates the
+	// comparisons as written otherwise, each counting its units.
+	start, end, _, _ := fastOffsets(fastSlot{p.frame, slot})
+	var cases []string
+	for _, l := range lits {
+		cases = append(cases, strconv.Quote(l))
+	}
+	if !fastLowerings["dispatchLiterals"] && len(cases) > 1 {
+		cases = cases[:len(cases)-1]
+	}
+	cond := "p.Control == nil"
+	if !fastLowerings["dispatchUncontrolled"] {
+		cond = "true"
+	}
+	return fmt.Sprintf("func() bool {\nif %s {\nswitch %s {\ncase %s:\nreturn true\n}\nreturn false\n}\nreturn %s\n}()",
+		cond, fastText(start, end), strings.Join(cases, ", "), s)
 }
 
 // actionExpr returns the Go text of the expression t of the in-place fragment over the slots of the
@@ -677,7 +940,7 @@ func (fp *fastPrinter) actionExpr(t core.ActionExpr, frame string) (string, stri
 		switch {
 		case t.Func == "text":
 			// The text of the range is the text of its node: the input, decoded as the node's is.
-			return fmt.Sprintf("p.Text(%s, %s)", start, end), "string"
+			return fastText(start, end), "string"
 		case fp.lenOf(frame, ref.Slot) == fastsubset.LenList:
 			return count, "int"
 		case !fastLowerings["positions"]:
@@ -698,6 +961,79 @@ func (fp *fastPrinter) actionExpr(t core.ActionExpr, frame string) (string, stri
 // lenOf returns how len of the slot of the frame is computed.
 func (fp *fastPrinter) lenOf(frame string, slot int) fastsubset.LenKind {
 	return fp.lens[fastSlot{frame, slot}]
+}
+
+// dispatches reports whether the lowered action expression f tests the text of a capture against
+// literals at once in a parse without limit controls (action.uncontrolled).
+func dispatches(f *code.Func) bool {
+	found := false
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == action.OpActionUncontrolled {
+			found = true
+		}
+	})
+	return found
+}
+
+// dispatchLits returns the literals that the text dispatch of the lowered action expression f tests
+// the text against (action.textIn).
+func dispatchLits(f *code.Func) []string {
+	var lits []string
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == action.OpActionTextIn {
+			lits = c.Imm.([]string)
+		}
+	})
+	return lits
+}
+
+// literalSet reports whether t compares the text of one capture with string literals,
+// text($x) == "a" || text($x) == "b" || ..., as the exact tier's text dispatch takes a predicate
+// (actionlower's textMembership): it returns the slot and the distinct literals in the order
+// written.
+func literalSet(t core.ActionExpr) (slot int, lits []string, ok bool) {
+	slot = -1
+	var walk func(x core.ActionExpr) bool
+	walk = func(x core.ActionExpr) bool {
+		b, isBin := x.(*core.Binary)
+		if isBin && b.Op == "||" {
+			return walk(b.L) && walk(b.R)
+		}
+		if !isBin || b.Op != "==" {
+			return false
+		}
+		for _, side := range [][2]core.ActionExpr{{b.L, b.R}, {b.R, b.L}} {
+			call, isCall := side[0].(*core.Builtin)
+			c, isConst := side[1].(*core.Const)
+			if !isCall || call.Func != "text" || len(call.Args) != 1 || !isConst {
+				continue
+			}
+			ref, isRef := call.Args[0].(*core.SlotRef)
+			lit, isStr := c.Value.(string)
+			if !isRef || !isStr || slot >= 0 && ref.Slot != slot {
+				return false
+			}
+			slot = ref.Slot
+			if !slices.Contains(lits, lit) {
+				lits = append(lits, lit)
+			}
+			return true
+		}
+		return false
+	}
+	if !walk(t) {
+		return 0, nil, false
+	}
+	return slot, lits, true
+}
+
+// fastText returns the Go text of the text of the capture whose match runs from the offset start to
+// the offset end: the decoded text, with U+FFFD for each invalid byte (Parser.Text).
+func fastText(start, end string) string {
+	if !fastLowerings["decodedText"] {
+		return fmt.Sprintf("p.Src[%s:%s]", start, end)
+	}
+	return fmt.Sprintf("p.Text(%s, %s)", start, end)
 }
 
 // binaryExpr returns the Go text of the binary operation t and its kind.

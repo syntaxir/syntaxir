@@ -60,10 +60,24 @@ import (
 //   - walkCount off counts none of the elements of a walk of a run site that builds values.
 //   - shorter off counts a string comparison by its longer operand.
 //   - positions off takes len of a string node as the bytes of its range, not its positions.
+//   - dispatchUncontrolled off tests a literal set at once under limit controls too, counting none
+//     of its comparisons.
+//   - dispatchLiterals off leaves the last literal of a literal set out of its dispatch.
+//   - decodedText off reads the text of a capture as its bytes in the input, not as its decoded
+//     text, which takes U+FFFD for each invalid byte.
+//   - clearFrame off leaves the slots of the frame of a projected repetition set from one
+//     iteration to the next (clearVals).
+//   - restoreMark off restores the slots at a reset from the first other mark of the function.
+//   - scanEnd off leaves out the end of a walk of a scan site that builds a list (ScanEnd).
+//   - scanThreshold off ends such a walk as a long one from 17 elements, not 16.
+//   - hitCount off counts the elements of such a walk that a record completed by those it
+//     matched itself, not by the record's count.
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
+	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
+	"restoreMark": true, "clearFrame": true, "scanEnd": true, "scanThreshold": true, "hitCount": true,
 }
 
 // fastFn is the lowered function of a rule's body copied and rewritten for the fast tier
