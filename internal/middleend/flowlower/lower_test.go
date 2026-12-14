@@ -286,7 +286,7 @@ func r() (value, bool) {
             }
             v14 = flow.newMatch(x13, flow.str(["a"]))
             v15 = flow.shapeCapture([{Elems:false K:0 Mode:0 Tuple:false Shared:false}], v14, x12)
-            flow.setCapture([slot 0], v15)
+            flow.setCapture([slot 0 from x12], v15)
             flow.setFrame(x8)
             flow.declareNames([[x] declared])
             flow.dropTrail(x10)
@@ -352,7 +352,7 @@ func r() (value, bool) {
     }
     v4 = flow.newMatch(x3, flow.str(["a"]))
     v5 = flow.shapeCapture([{Elems:false K:0 Mode:0 Tuple:false Shared:false}], v4, x2)
-    flow.setCapture([slot 0], v5)
+    flow.setCapture([slot 0 from x2], v5)
     cut1 = true
     $cut = cut1
     return null(value), true

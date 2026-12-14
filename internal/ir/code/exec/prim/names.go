@@ -163,7 +163,7 @@ var imms = map[string]reflect.Type{
 	OpDropCreated:       nil,
 	OpUnfresh:           nil,
 	OpReset:             nil,
-	OpSetCapture:        reflect.TypeFor[Slot](),
+	OpSetCapture:        reflect.TypeFor[Captured](),
 	OpClearVals:         nil,
 	OpDropTrail:         nil,
 	OpFreeFrame:         nil,

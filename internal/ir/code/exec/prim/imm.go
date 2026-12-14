@@ -36,8 +36,19 @@ type Resume struct {
 	Shiftable      bool
 }
 
-// Slot is the immediate of setCapture and frameVal: a capture slot of a frame.
+// Slot is the immediate of frameVal: a capture slot of a frame.
 type Slot int
+
+// Captured is the immediate of setCapture: the capture slot, and the local that holds the position
+// at which the match of the capture began, which the capture matched up to the position; empty
+// where the value set is not the match of a capture there (the captures that a value carries, set
+// in a frame of their own). The backends that build values store the value and leave Start out; the
+// fast tier of generated Go parsers, which builds none, holds the slot as the range from Start to
+// the position (design record 098).
+type Captured struct {
+	Slot  Slot
+	Start string
+}
 
 // Expectation is the immediate of expect: the expectation, and whether it is the message of a
 // failed @error.
@@ -195,6 +206,11 @@ func ImmString(imm any) string {
 		return fmt.Sprintf("site %d build=%t key-env=%t", x.Site, x.Build, x.KeyEnv)
 	case Slot:
 		return fmt.Sprintf("slot %d", int(x))
+	case Captured:
+		if x.Start != "" {
+			return fmt.Sprintf("slot %d from %s", int(x.Slot), x.Start)
+		}
+		return fmt.Sprintf("slot %d", int(x.Slot))
 	case Expectation:
 		if x.Message {
 			return fmt.Sprintf("exp %d message", x.Exp)
