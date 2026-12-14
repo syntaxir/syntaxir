@@ -35,13 +35,14 @@ const logicalPoll = "if p.Units > p.UnitsCheck {\np.PollUnits()\n}"
 // transient rules, which only Documents memoize, only count their units.
 func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 	g := p.g
+	calls, exp, _ := g.Tables().Chain(x.Summary)
 	memo := false
-	for _, k := range x.Rules {
+	for _, k := range calls {
 		pol := g.Core().Rules[k].Policy
 		memo = memo || pol.Memo && !pol.Transient
 	}
 	if !memo {
-		return fmt.Sprintf("p.SkipUnits(%d)", len(x.Rules))
+		return fmt.Sprintf("p.SkipUnits(%d)", len(calls))
 	}
 	// The typed library makes the memo effects from the rows of the Node table, as the entries of
 	// typed rules do (FirstCall).
@@ -49,14 +50,14 @@ func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 	if g.typed() {
 		table = g.nodeRows()
 	}
-	rules := make([]string, len(x.Rules))
-	for i, k := range x.Rules {
+	rules := make([]string, len(calls))
+	for i, k := range calls {
 		rules[i] = fmt.Sprintf("%s[%d]", table, g.RuleOf(k).ID)
 	}
 	if len(rules) == 1 {
-		return fmt.Sprintf("p.SkipCall(%s, %s)", rules[0], p.exp(x.Exp))
+		return fmt.Sprintf("p.SkipCall(%s, %s)", rules[0], p.exp(exp))
 	}
-	return fmt.Sprintf("p.SkipCalls(%s, %s)", p.exp(x.Exp), strings.Join(rules, ", "))
+	return fmt.Sprintf("p.SkipCalls(%s, %s)", p.exp(exp), strings.Join(rules, ", "))
 }
 
 // pickLogical returns the name of the library method name, or of its logical form under logical

@@ -21,6 +21,8 @@ import (
 type tables struct {
 	t       *prim.Tables
 	classes map[*core.Class]prim.ClassID
+	// summaries holds the IDs of the failure summaries in t.Summaries, by their Core failure.
+	summaries map[*core.Fail]prim.SummaryID
 	// outlines holds the outlined calls by number, and calls their numbers.
 	outlines []outlineCall
 	calls    map[outlineKey]int
@@ -75,6 +77,33 @@ func (tb *tables) guard(f *core.First) prim.Guard {
 		g.Class = tb.class(f.Class)
 	}
 	return g
+}
+
+// summary returns the ID of the failure summary of f, adding it and the bodies of its calls to the
+// tables on first use. The bodies of the calls of a rule are one failure (core.FailStep), so they
+// are one summary; a body is added before the summaries that call it.
+func (tb *tables) summary(f *core.Fail) prim.SummaryID {
+	if id, ok := tb.summaries[f]; ok {
+		return id
+	}
+	steps := make([]prim.SummaryStep, len(f.Steps))
+	for i, st := range f.Steps {
+		switch {
+		case st.Frame != nil:
+			steps[i] = prim.SummaryStep{Kind: prim.SummaryFrame, Slots: st.Frame.Slots, Fresh: st.Frame.Fresh}
+		case st.Rule >= 0:
+			steps[i] = prim.SummaryStep{Kind: prim.SummaryCall, Rule: st.Rule, Body: tb.summary(st.Body)}
+		default:
+			steps[i] = prim.SummaryStep{Kind: prim.SummaryExp, Exp: prim.ExpID(st.Exp)}
+		}
+	}
+	if tb.summaries == nil {
+		tb.summaries = map[*core.Fail]prim.SummaryID{}
+	}
+	id := prim.SummaryID(len(tb.t.Summaries))
+	tb.t.Summaries = append(tb.t.Summaries, prim.Summary{Steps: steps, Decodes: f.Decodes, Lits: slices.Clone(f.Lits)})
+	tb.summaries[f] = id
+	return id
 }
 
 // trivia returns the immediate of the guard through trivia g.
