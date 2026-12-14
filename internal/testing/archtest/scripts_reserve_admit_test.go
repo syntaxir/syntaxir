@@ -111,7 +111,9 @@ func hold(t *testing.T, mem, pid, start, bytes, threads, class string) {
 const gbytes = 1 << 30
 
 // TestReserveGivesTheThreadsThatAreFree checks the CPU share: a job gets its class maximum when that many
-// threads are free, the free threads when fewer are, and it is refused below 2 free threads.
+// threads are free, the free threads when fewer are, and it is refused below 2 free threads. A heavy job takes no
+// thread of the reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, 2 of 14): the heavy holders and it hold at most
+// 12 together; a light job takes threads from the whole budget.
 func TestReserveGivesTheThreadsThatAreFree(t *testing.T) {
 	pid, start := liveJob(t)
 	base := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14"}
@@ -120,11 +122,13 @@ func TestReserveGivesTheThreadsThatAreFree(t *testing.T) {
 		max              string
 	}{
 		{"no holder: the class maximum", "", "admitted cpu=12", "12"},
-		{"12 threads free of 14 after 2 held: the maximum is 12", "2", "admitted cpu=12", "12"},
-		{"12 held: the 2 free threads", "12", "admitted cpu=2", "12"},
+		{"12 threads free of 14 after 2 held: 10 outside the reserve", "2", "admitted cpu=10", "12"},
+		{"10 held: the 2 free threads outside the reserve", "10", "admitted cpu=2", "12"},
+		{"12 held: the 2 free threads are the reserve, refused", "12", "refused: the reservations hold 12 of the 14 CPU threads, leaving 0 to heavy jobs besides the 2 kept for light jobs", "12"},
 		{"13 held: one thread free is refused", "13", "refused:", "12"},
 		{"light maximum of 4 with 10 held: 4 free is the maximum", "10", "admitted cpu=4", "4"},
-		{"light maximum of 4 with 12 held: 2 free", "12", "admitted cpu=2", "4"},
+		{"light maximum of 4 with 12 held: the 2 threads of the reserve", "12", "admitted cpu=2", "4"},
+		{"light maximum of 4 with 13 held: one thread free is refused", "13", "refused:", "4"},
 	}
 	for _, c := range cases {
 		mem := t.TempDir()
@@ -154,11 +158,13 @@ func TestReserveAdmitsAtPlanOnlyWithThePlannedThreads(t *testing.T) {
 		name, held, max, want string
 	}{
 		{"no holder: the plan", "", "12", "admitted cpu=12"},
-		{"2 held: the 12 free threads are the plan", "2", "12", "admitted cpu=12"},
-		{"3 held: 11 free of a plan of 12 waits", "3", "12", "refused: the reservations hold 3 of the 14 CPU threads, leaving 11, and this job needs at least 12, the threads of its plan (SXIR_CPU_AT_PLAN=1)"},
-		{"12 held: 2 free of a plan of 4 waits", "12", "4", "refused:"},
-		{"10 held: 4 free is a plan of 4", "10", "4", "admitted cpu=4"},
-		{"12 held: 2 free is a plan of 2", "12", "2", "admitted cpu=2"},
+		{"2 held: 10 free outside the reserve of a plan of 12 waits", "2", "12", "refused: the reservations hold 2 of the 14 CPU threads, leaving 10 to heavy jobs besides the 2 kept for light jobs (SXIR_CPU_LIGHT_RESERVE), and this job needs at least 12, the threads of its plan (SXIR_CPU_AT_PLAN=1)"},
+		{"2 held: the 10 free threads outside the reserve are a plan of 10", "2", "10", "admitted cpu=10"},
+		{"3 held: 9 free of a plan of 12 waits", "3", "12", "refused: the reservations hold 3 of the 14 CPU threads, leaving 9 to heavy jobs besides the 2 kept for light jobs (SXIR_CPU_LIGHT_RESERVE), and this job needs at least 12, the threads of its plan (SXIR_CPU_AT_PLAN=1)"},
+		{"10 held: 2 free outside the reserve of a plan of 4 waits", "10", "4", "refused:"},
+		{"8 held: 4 free outside the reserve is a plan of 4", "8", "4", "admitted cpu=4"},
+		{"10 held: 2 free outside the reserve is a plan of 2", "10", "2", "admitted cpu=2"},
+		{"12 held: the 2 free threads of the reserve are no heavy plan of 2", "12", "2", "refused:"},
 	}
 	for _, c := range cases {
 		mem := t.TempDir()
@@ -177,13 +183,13 @@ func TestReserveAdmitsAtPlanOnlyWithThePlannedThreads(t *testing.T) {
 			}
 		}
 	}
-	// Without SXIR_CPU_AT_PLAN the same job starts with the 11 free threads.
+	// Without SXIR_CPU_AT_PLAN the same job starts with the 9 free threads outside the reserve.
 	mem := t.TempDir()
 	hold(t, mem, pid, start, strconv.Itoa(1*gbytes), "3", "heavy")
 	p := base
 	p.max, p.env = "12", nil
-	if got := admit(t, mem, p); got != "admitted cpu=11" {
-		t.Errorf("a job without SXIR_CPU_AT_PLAN with 11 threads free of 12 planned: got %q, want admitted cpu=11", got)
+	if got := admit(t, mem, p); got != "admitted cpu=9" {
+		t.Errorf("a job without SXIR_CPU_AT_PLAN with 9 threads free outside the reserve of 12 planned: got %q, want admitted cpu=9", got)
 	}
 }
 
@@ -279,7 +285,9 @@ func TestReserveBoundsThePassesOfTheBarrier(t *testing.T) {
 	hold(t, mem, pid, start, strconv.Itoa(4*gbytes), "2", "heavy")
 	waiter, wstart := liveJob(t)
 	barrierOf(t, mem, waiter, wstart, "heavy")
-	small := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14"}
+	// A heavy job: a light one passes a heavy barrier in the reserve of the light jobs without counting
+	// (TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve).
+	small := admitParams{class: "heavy", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14"}
 	for i := 1; i <= 4; i++ {
 		if got := admit(t, mem, small); !strings.HasPrefix(got, "admitted") {
 			t.Fatalf("pass %d of a job that fits: got %q", i, got)

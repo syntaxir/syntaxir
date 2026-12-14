@@ -85,12 +85,13 @@ for f in "$D"/slots/queue/[0-9]*; do
 done
 M=${SXIR_MEM_DIR:-$D/mem}
 res_state() { if [ -n "${1:-}" ] && sxir_holder_alive "$1" "${2:-}"; then echo live; else echo gone; fi; }
-mem_used=0; mem_cpu=0
+mem_used=0; mem_cpu=0; mem_heavy=0
 for f in "$M"/reserve/holders/[0-9]*; do
   [ -f "$f" ] || continue
   read -r rp rb rc rtag rcl rst < "$f" || true
   if [ -n "${rp:-}" ] && sxir_holder_alive "$rp" "${rst:-}"; then
     mem_used=$((mem_used + ${rb:-0})); mem_cpu=$((mem_cpu + ${rc:-0}))
+    [ "${rcl:-}" = light ] || mem_heavy=$((mem_heavy + ${rc:-0}))
     echo "  reserved ${rtag:-} pid ${rp}: $(awk -v b="${rb:-0}" 'BEGIN { printf "%.2f", b / 2^30 }') GB, ${rc:-0} threads, ${rcl:-} ($(res_state "$rp" "$rst"))"
   fi
 done
@@ -104,6 +105,13 @@ case $cpu_total in '' | *[!0-9-]*) cpu_total=$((ncpu - 4)) ;; esac
 echo "memory: $(awk -v b="$mem_used" -v t="$mem_budget" 'BEGIN { printf "%.2f of %s GB reserved", b / 2^30, t }'), ${mem_cpu} of ${cpu_total} CPU threads reserved"
 if [ "$mem_cpu" -ge $((cpu_total - 1)) ] && [ "$cpu_total" -ge 2 ]; then
   echo "  CPU: $((cpu_total - mem_cpu)) of the ${cpu_total} threads free; a job needs at least 2, so no job starts until a holder ends"
+fi
+# The reserve of the light jobs as hack/memguard-lib.sh mg_res_try applies it.
+cpu_rsv=${SXIR_CPU_LIGHT_RESERVE:-2}
+case $cpu_rsv in '' | *[!0-9]*) cpu_rsv=2 ;; esac
+[ $((cpu_total - cpu_rsv)) -ge 2 ] || cpu_rsv=0
+if [ "$cpu_rsv" -gt 0 ]; then
+  echo "  CPU reserve: heavy jobs hold ${mem_heavy} of the $((cpu_total - cpu_rsv)) threads they may hold; the last ${cpu_rsv} are kept for light jobs"
 fi
 if [ -s "$M/reserve/barrier" ]; then
   read -r bp bst < "$M/reserve/barrier" || true
