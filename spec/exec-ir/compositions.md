@@ -47,12 +47,13 @@ form it would run in, at binding level 0, with the rule's body replaced by the w
 (`skipBody`): it counts its unit and its key, checks the units and the nesting limit, marks a first call seen, looks
 up the memo and the contexts of left recursion, isolates its expectations and stores its failure where the
 evaluation's call does. A skip reports no event of observation of the calls it passes over: its caller reports
-each of them once.
+each of them once. A summary calls no leader of left recursion and no Operators Rule, so a skip grows no seed.
 
 | Declaration | Meaning |
 |:--|:--|
-| `func skipFail(f Summary) [typed]` | Makes, at the position, the events of the failure summary f in order: each expectation (`expect`), each capture frame of a repetition element as the evaluation takes it, and the skip of each call (`skipCall`, or `skipTyped` for typed values). The position does not move. The walk recurses along the summary, whose depth the grammar bounds. |
-| `func skipBody(r Rule, f Summary, open bool) [document]` | The invocation of rule r with the evaluation of its body left out: it opens the frame of the rule's scope if open, enters a nesting level for a rule that counts toward the nesting limit (`rule.rec`), records the input that the terminals of f examine, makes the events of f, and leaves the level and closes the frame as the invocation does on a failure. It does not count the body as evaluated. |
+| `func skipFail(f Summary) [observe, typed]` | Makes, at the position, the events of the failure summary f in order: each expectation (`expect`), each capture frame of a repetition element as the evaluation takes it, and the skip of each call (`skipCall`, or `skipTyped` for typed values, within `skipObserved` in an observed parse). The position does not move. The walk recurses along the summary, whose depth the grammar bounds. |
+| `func skipObserved(r Rule, f Summary) [document, observe, typed]` | The skip of a call in an observed parse: the skip without observation within the measure of the call's examined end that `observed` takes, so that the input the call examined, which a memo entry it stores records, starts at the position as in the evaluation. It reports nothing to the observation. |
+| `func skipBody(r Rule, s Summary, open bool) (Value, bool) [document]` | The invocation of rule r with the evaluation of its body left out: it opens the frame of the rule's scope if open, current while the walk runs, enters a nesting level for a rule that counts toward the nesting limit (`rule.rec`), records the input that the terminals of f examine, makes the events of f, and leaves the level and closes the frame as the invocation does on a failure, whose result it returns. It does not count the body as evaluated. |
 | `func skipCall(r Rule, f Summary) (Value, bool) [document, missing, budget, units]` | The skip of a call of rule r whose body fails with the summary f, for nodes: `body` at binding level 0 with the body replaced by `skipBody`. |
 | `func skipMemoized(r Rule, f Summary) (Value, bool) [document, missing, budget, units]` | `memoized` at binding level 0 with the body replaced by `skipBody`. |
 | `func skipDocument(r Rule, f Summary) (Value, bool) [document, missing, budget, units]` | `document` at binding level 0 with the body replaced by `skipBody`. |
@@ -207,12 +208,13 @@ row includes what its backends print into packages of their own.
 | engineCall |  |  | `[document, missing, units]` |  |
 | body | `[document, missing, units]` |  |  |  |
 | tracked | `[document, observe]` |  |  |  |
-| skipFail | `[]` | `[typed]` | `[]` |  |
-| skipBody | `[document]` | `[document]` | `[document]` |  |
-| skipCall | `[document, missing, units]` |  |  |  |
-| skipMemoized | `[document, missing, units]` |  |  |  |
-| skipDocument | `[document, missing, units]` |  |  |  |
-| skipTyped |  | `[document, missing, typed, units]` |  |  |
+| skipFail | `[observe]` | `[observe, typed]` | `[]` | `[]` |
+| skipObserved | `[document, observe]` | `[document, observe, typed]` |  |  |
+| skipBody | `[]` | `[]` | `[]` | `[]` |
+| skipCall | `[document, missing, units]` |  |  | `[document, missing, units]` |
+| skipMemoized | `[document, missing, units]` |  |  | `[document, missing, units]` |
+| skipDocument | `[document, missing, units]` |  |  | `[document, missing, units]` |
+| skipTyped |  | `[document, missing, typed, units]` |  | `[missing, units]` |
 | skipTypedDocument |  | `[document, missing, typed, units]` |  |  |
 | engineSkip |  |  | `[document, missing, units]` |  |
 | engineSkipDoc |  |  | `[document, missing, units]` |  |

@@ -379,9 +379,10 @@ for (const [s, e, r] of [[0, 1, "s"], [4, 5, "x"]]) {
 	}
 	const old = "this.documentTouch(e!.examined);\n      if (e!.from < e!.pos) {"
 	got := run(func(src string) string {
-		// The plain form of callDocument and its resumable form (Parser.drive) each hold the call.
-		if strings.Count(src, old) != 2 {
-			t.Fatalf("the library has %d copies of %q, want 2", strings.Count(src, old), old)
+		// The plain form of callDocument and its resumable form (Parser.drive) each hold the call, and
+		// so does the skip of a call that a guard passes over (DocumentParser.skipMemo).
+		if strings.Count(src, old) != 3 {
+			t.Fatalf("the library has %d copies of %q, want 3", strings.Count(src, old), old)
 		}
 		return strings.ReplaceAll(src, old, "if (e!.from < e!.pos) {")
 	})

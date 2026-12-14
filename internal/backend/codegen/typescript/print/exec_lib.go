@@ -62,6 +62,18 @@ var tsSpecs = []struct {
 	{fn: "runBegin", on: tsRunOn, name: "runElemBegin", target: tsDocClass},
 	{fn: "runEnd", on: tsRunOn, name: "runElemEnd", target: tsDocClass},
 	{fn: "runFinish", on: tsRunOn, name: "runFinish", target: tsDocClass},
+	// The skips of the guards (record 095): the walk of a failure summary and the skip of each call on
+	// its way, the call protocol of each form of the call with the body replaced. skipFail calls skipCall,
+	// which each class dispatches as it dispatches call (tsTarget.FuncName): the batch Parser to
+	// skipCallBody, the twin of callBody, the observed parser to skipCallTracked within the measure of
+	// the call's examined end, and DocumentParser to skipDocument.
+	{fn: "skipFail", name: "skipFail"},
+	{fn: "skipBody", name: "skipBody"},
+	{fn: "skipTyped", on: []string{exec.Missing, exec.Units}, name: "skipCallBody"},
+	{fn: "skipDocument", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipDocument", target: tsDocClass},
+	{fn: "skipMemoized", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipMemo", target: tsDocClass},
+	{fn: "skipCall", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipCallTracked", target: tsObsClass},
+	{fn: "skipMemoized", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipTracked", target: tsObsClass},
 	{fn: "grow", on: []string{exec.Missing, exec.Units}, name: "grow"},
 	// The invocation of a rule's body (rule.invoke and rule.invokePlain), whose units the caller counts.
 	{fn: "invoke", name: "invoke"},
@@ -245,6 +257,11 @@ var tsLevelCalls = map[string]bool{"operatorsLevel": true}
 // is that of the values, which the check reads without recursion into them (a named type is compared by name).
 var tsTypeRecursion = map[string]bool{"conforms": true, "valueConforms": true, "elemsConform": true, "tupleConform": true}
 
+// tsSummaryRecursion are the compositions that recurse along a failure summary (record 095), not along the input: the
+// walk of a summary and the skips of the calls on its way, whose depth the grammar bounds, as a summary never enters a
+// call of a rule already on its way.
+var tsSummaryRecursion = map[string]bool{"skipFail": true}
+
 // checkLibraryCycles reports an internal error if the compositions of the library lib call one another on a cycle that
 // no call of breaks cuts: a recursion of the library's own methods, not through the call of a rule, that the heap stack
 // would not run, so that a deep nesting would grow the host stack.
@@ -252,7 +269,7 @@ func checkLibraryCycles(lib *library.Library, breaks map[string]bool) error {
 	calls := map[string][]string{}
 	for i, s := range tsSpecs {
 		code.Walk(lib.Funcs[i].Body, nil, func(e code.Expr) {
-			if c, ok := e.(*code.Call); ok && c.Fn == nil && !breaks[c.Callee] && !tsTypeRecursion[c.Callee] {
+			if c, ok := e.(*code.Call); ok && c.Fn == nil && !breaks[c.Callee] && !tsTypeRecursion[c.Callee] && !tsSummaryRecursion[c.Callee] {
 				calls[s.fn] = append(calls[s.fn], c.Callee)
 			}
 		})
@@ -738,7 +755,7 @@ var tsTarget = &Target{
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
 			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
 			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null",
-			action.NodeType: "string", action.FType: "FieldType",
+			action.NodeType: "string", action.FType: "FieldType", exec.Summary: "Summary",
 		}[name]
 	},
 	Zero: func(name string) string {
@@ -746,6 +763,10 @@ var tsTarget = &Target{
 		return map[string]string{exec.Kept: "noExp"}[name]
 	},
 	FuncName: func(name string) string {
+		if name == "skipCall" {
+			// The skip of a call is dispatched by the class of the parser (Parser.skipCall).
+			return "skipCall"
+		}
 		for _, s := range tsSpecs {
 			if s.fn == name {
 				return s.name
@@ -1019,6 +1040,21 @@ var tsTarget = &Target{
 			return "this.seenFirst(" + a[0] + ", " + a[1] + ")"
 		case "rule.slots":
 			return a[0] + ".scope.length"
+		case "rule.rec":
+			return a[0] + ".rec"
+		case "fail.steps":
+			return a[0] + ".steps.length"
+		case "fail.kind", "fail.exp", "fail.slots", "fail.fresh":
+			return a[0] + ".steps[" + a[1] + "]!." + strings.TrimPrefix(c.Callee, "fail.")
+		case "fail.rule", "fail.body":
+			return a[0] + ".steps[" + a[1] + "]!." + strings.TrimPrefix(c.Callee, "fail.") + "!"
+		case "fail.examined":
+			return "this.failExamined(" + a[0] + ".decodes, " + a[0] + ".lits)"
+		case "doc.tracking":
+			return "this.track"
+		case "doc.touch":
+			// The batch parser records nothing; the parsers that track the examined input override it.
+			return "this.documentTouch(" + a[0] + ")"
 		case "rule.freshFrame":
 			return a[0] + ".freshFrame"
 		case "rule.memo", "rule.leader", "rule.id", "rule.seen":
@@ -1374,6 +1410,13 @@ var tsObsTarget = func() *Target {
 			panic("tsgen: the Document operation " + c.Callee + " in a method of an observed parse")
 		}
 		return tsDocTarget.Op(c, a)
+	}
+	// The skip of a memoized call is the observed parser's own (skipTracked), as callTracked is.
+	t.FuncName = func(name string) string {
+		if name == "skipMemoized" {
+			return "skipTracked"
+		}
+		return tsDocTarget.FuncName(name)
 	}
 	// An observed parse without a Document has no edits to apply to the entries it finds.
 	t.Stmt = func(c *code.Call, a []string, dst []string, decl string) (string, bool) {

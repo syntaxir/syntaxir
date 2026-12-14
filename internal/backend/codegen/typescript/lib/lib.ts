@@ -1195,6 +1195,34 @@ export const emptyFrame: Frame = [];
 const maxClosedSlots = 16;
 const maxClosedFrames = 256;
 
+// The kinds of the steps of a failure summary (SummaryStep.kind).
+export const SummaryExp = 0;
+export const SummaryFrame = 1;
+export const SummaryCall = 2;
+
+// Summary is a failure summary of a grammar (design record 095): the events, in order, that the
+// evaluation of an alternative, a line or a call makes where the next character cannot begin it, which
+// a guard makes without the evaluation (Parser.skipFail). decodes tells that its first terminals decode
+// the character at the position, and lits holds otherwise the first character of each literal among
+// them, which fix the input that they examine (Parser.failExamined).
+export interface Summary {
+  steps: readonly SummaryStep[];
+  decodes: boolean;
+  lits: readonly number[];
+}
+
+// SummaryStep is a step of a Summary: an expectation (exp), a capture frame of slots slots, fresh if
+// it is a frame of its own although it has none, or a call of rule whose body fails with the summary
+// body.
+export interface SummaryStep {
+  kind: number;
+  exp: number;
+  rule: Rule | null;
+  body: Summary | null;
+  slots: number;
+  fresh: boolean;
+}
+
 export interface Rule {
   id: number;
   name: string;
@@ -4051,6 +4079,65 @@ export class Parser {
   enterCall(r: Rule): void {
     this.callUnit(r.rec);
     if (r.leader || r.memo && !this.insertsRule(r)) this.keyUnits(r);
+  }
+
+  // skipCall makes the skip of a call of rule r whose body fails with the summary f (skipFail). The
+  // parsers of Document and observed parses override it, as they override call.
+  skipCall(r: Rule, f: Summary): R {
+    return this.skipCallBody(r, f);
+  }
+
+  // skipCallBody is the skip of a call of rule r whose body fails with the summary f: the call protocol
+  // of callBody at binding level 0 with the body replaced by the walk of f (skipBody).
+  skipCallBody(r: Rule, f: Summary): R {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // skipFail makes, at the position, the events of the failure summary f in order: each expectation,
+  // each capture frame of a repetition element and the skip of each call (skipCall).
+  // Its text is printed from Exec IR (internal/ir/code/exec/compose).
+  skipFail(f: Summary): void {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // skipBody is the invocation of rule r with its body, whose failure has the summary f, left out.
+  // Its text is printed from Exec IR (internal/ir/code/exec/compose).
+  skipBody(r: Rule, f: Summary, open: boolean): void {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // failExamined returns the end of the input that the first terminals of a failure summary examine
+  // at the position (fail.examined), as the terminals of a parse that tracks the examined input record
+  // it: the end of the decoded character if decodes, and otherwise the furthest end that comparing the
+  // first character of each literal of lits examines (matchChar). It records nothing.
+  failExamined(decodes: boolean, lits: readonly number[]): number {
+    if (decodes) return this.charExamined();
+    let end = this.pos;
+    for (const want of lits) {
+      end = Math.max(end, this.unit !== Bytes || want === 0xfffd ? this.charExamined() : this.bytesExamined(want));
+    }
+    return end;
+  }
+
+  // charExamined returns the end of the input that reading the character at the position examines
+  // (peek): the units that decoding it examines, or the unit at the end of the input.
+  charExamined(): number {
+    const i = this.pos - this.base;
+    if (this.pos >= this.n || this.unit !== Bytes || this.bs[i]! < 0x80) return this.pos + 1;
+    decodeRune(this.bs, i, this.n - this.base);
+    return this.base + decodedEnd(this.bs, i, this.n - this.base, decodedSize);
+  }
+
+  // bytesExamined returns the end of the input that comparing the UTF-8 encoding of want with the input
+  // byte by byte examines (matchChar): up to the first byte that differs.
+  bytesExamined(want: number): number {
+    const n = want < 0x80 ? 1 : want < 0x800 ? 2 : want < 0x10000 ? 3 : 4;
+    for (let k = 0; k < n; k++) {
+      const i = this.pos + k;
+      const b = i < this.n ? this.bs[i - this.base]! : -1;
+      if (b !== (n === 1 ? want : utf8Byte(want, n, k))) return i + 1;
+    }
+    return this.pos + n;
   }
 
   // skipUnits counts the n units of the events that the alternative a guard skips would make before
@@ -8571,6 +8658,28 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
     callTracked(r: Rule, min: number): R {
       throw new Error("the printed method replaces this one");
     }
+
+    // A skip measures the examined input of each call it passes over as the call does, and reports
+    // nothing to the observation: the skip's caller reports the calls.
+    override skipCall(r: Rule, f: Summary): R {
+      const enclosing = this.docExaminedBegin();
+      const v = this.skipCallTracked(r, f);
+      this.docExaminedEnd(enclosing);
+      return v;
+    }
+
+    // skipCallTracked is the skip of a call of rule r whose body fails with the summary f: the call
+    // protocol of the call without observation at binding level 0 with the body replaced by the walk of
+    // f (skipBody).
+    skipCallTracked(r: Rule, f: Summary): R {
+      throw new Error("the printed method replaces this one");
+    }
+
+    // skipTracked is callTracked at binding level 0 with the body of rule r replaced by the walk of the
+    // summary f of its failure.
+    skipTracked(r: Rule, f: Summary): R {
+      throw new Error("the printed method replaces this one");
+    }
   }
   return Observed;
 }
@@ -9072,6 +9181,24 @@ export class DocumentParser extends TrackedParser {
   // memoization is no longer deferred, with the observation of a reuse and, in a Document parse, the
   // bookkeeping of how far each call examined the input.
   callMemo(r: Rule, min: number): R {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // A skip in a Document parse passes over each call as call does, without observation.
+  override skipCall(r: Rule, f: Summary): R {
+    this.enterCall(r);
+    return this.skipDocument(r, f);
+  }
+
+  // skipDocument is callDocument at binding level 0 with the body of rule r replaced by the walk of the
+  // summary f of its failure.
+  skipDocument(r: Rule, f: Summary): R {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // skipMemo is callMemo at binding level 0 with the body of rule r replaced by the walk of the
+  // summary f of its failure.
+  skipMemo(r: Rule, f: Summary): R {
     throw new Error("the printed method replaces this one");
   }
 }

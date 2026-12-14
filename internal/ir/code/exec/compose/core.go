@@ -399,6 +399,11 @@ func Build() *Module {
 	// otherwise evaluates the body with run, dropping the errors recovered, and in the missing-token mode
 	// the tokens inserted, by a failure.
 	evaluate := func(b *Builder, level Expr, doc docMode, run func(b *Builder)) {
+		if skipping {
+			// A failure summary calls no leader of left recursion (core.Fail), so a skip grows nothing.
+			undoing(b, run, func(b *Builder) { b.Do("rec.truncate", L("rec")) })
+			return
+		}
 		b.IfElse(C("rule.leader", r), func(b *Builder) {
 			b.SetN(pair, C("grow", r, level))
 		}, func(b *Builder) {
@@ -418,9 +423,7 @@ func Build() *Module {
 	// opens none for a plain rule, as rule.invokePlain opens none.
 	skipped := func(open bool) func(b *Builder) {
 		return func(b *Builder) {
-			b.Do("skipBody", r, L("f"), BoolC(open))
-			b.Set("v", Null(value))
-			b.Set("ok", BoolC(false))
+			b.SetN(pair, C("skipBody", r, L("f"), BoolC(open)))
 		}
 	}
 	skipDirect := func(b *Builder) {
