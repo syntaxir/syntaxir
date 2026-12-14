@@ -664,7 +664,9 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		doc, polls, took := tailWork(edits, 3, 1000)
 		wantPolls := polls1
 		if FlatDocumentRuns {
-			wantPolls += 999
+			// The count of steps since the last check starts again at each check, one in every
+			// BudgetCheckInterval steps, and tailWork starts it at 0.
+			wantPolls = (polls1 + 999) % BudgetCheckInterval
 		}
 		if took1 != 1 || took != 1000 || doc != doc1 || doc1 != 0 || polls != wantPolls {
 			t.Fatalf("a span of 1000 took %d elements, %d units of work of the Document and %d steps; a span of 1 took %d, %d and %d",
