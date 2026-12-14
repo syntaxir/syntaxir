@@ -570,10 +570,28 @@ Each stage amends this record and lands on its own.
    node's length in bytes, would have changed every backend and made a constant-time operation count units linear in
    the text.
 
+## Stage F1 as Implemented
+
+Stage F1 implements the captures and the in-place fragment in the Go printer, with these choices of form:
+- **Start of a capture.** `setCapture` names the local of the position where the capture's match began, as an
+  immediate of the operation, so the exact tier's liveness and printed code are unchanged
+  ([operations](../../../spec/flow-ir/operations.md)). A slot is four locals of its frame: start, end, iteration
+  count and whether it is set.
+- **Widths.** `len` of a string node is the difference of the positions of its two offsets, computed by the host from
+  the byte offsets, rather than a running `adj`.
+- **Shapes.** `text` and the nil test need a capture whose value is a string node or a list node over the whole
+  match, and `len` of a list node needs a repetition of the capture itself, whose iterations the fast tier counts;
+  other captures go through the evaluator at stage F3.
+- **Literal sets.** A comparison chain with several literals is printed as its chain of comparisons, each counting
+  its shorter operand, not as one dispatch. The units are equal; the dispatch, and its mutant that counts every
+  literal, remain to be done.
+- **Sites.** The walks of scan and run sites that build values keep their effects on the records: a run site's walk
+  gathers one nil element per iteration, whose number is the count of its list.
+
 ## Limitations
 
 - **Unverified.**
-  - No part of this record is implemented.
+  - Stages F2 to F4 and TypeScript are not implemented.
   - The proofs are sketches against the specification and the Go library's direct left calls; they are not checked by
     a test.
   - The effect on instructions and time is inferred, not measured.
