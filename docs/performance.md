@@ -481,6 +481,30 @@ reproducible on one machine, Go release and target, but they are not times and d
 a shared machine run the command through the heavy-job queue. They are not a deterministic metric, since another
 machine or Go release counts differently.
 
+### Typed Lowering Censuses
+
+`bench/typed-census` takes the two stage-0 censuses of design record 102 on the witnesses of typed lowering: the
+benchmark workloads (JSON, CSV, XML, the two calculators, minilang) with their benchmark inputs, and the corpus
+grammars of `testdata/grammars` with their sample inputs. It generates each parser with `-types` and observability and
+runs the program `internal/bench/typedcensus` on the inputs.
+
+- **Boundary crossings.** Each rule of the typed table is classed by the function that the generated parser prints
+  for it: a memo door (its call goes through `CallMemo`), a framed body, an Operators Rule, or flat. The calls of each
+  rule come from the rule profile of an observed `ParseValue` (`WithProfile`). A row gives the calls of each class over
+  all rule calls, and the hits of the memo doors. A rule and its value-free twin share a name in the profile and count
+  together.
+- **Dead values.** The typed values that a `ParseValue` takes from its result storage (structs and nodes), less those
+  that its result reaches (`internal/bench/valuecount`). The command reads the result storage through a hook that it
+  adds to its copy of the generated parser.
+
+```bash
+go run ./bench/typed-census                     # every witness
+go run ./bench/typed-census -workloads json -rules # with the calls of each rule
+```
+
+Inputs that `ParseValue` rejects count nothing and are reported. The counts are deterministic; run the command through
+the heavy-job queue, since it generates and builds a parser per witness.
+
 ### Position Unit Measurement
 
 Baseline `e2a6da0` (main), Go 1.27.1, Apple M3 Max (darwin/arm64, `GOMAXPROCS=16`), run under the benchmark lock. Ten
