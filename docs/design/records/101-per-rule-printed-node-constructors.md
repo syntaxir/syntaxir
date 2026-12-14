@@ -524,6 +524,9 @@ Inferred from the profiles above, not measured:
 5. **Direct list building is a Core analysis**, a setting of kind `pass`: it marks the repetition and the concatenation,
    and the Action and Flow lowerings both read the mark, as they read the projection of a repetition. Rejected: an
    action pass or a flow pass, neither of which can make a choice that both lowerings must obey.
+6. **Rule ends are a setting of kind `flow pass`**: they are the Flow lowering's finish extended to framed functions.
+   Rejected: an Exec composition specialized by an Exec pass
+   ([Alternatives Considered](#alternatives-considered)).
 
 ## Limitations and Open Questions
 
