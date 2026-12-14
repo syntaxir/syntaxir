@@ -672,8 +672,9 @@ func goTarget(s goSpec) *print.Target {
 		case "memo.examine":
 			// The library records the start of the examined input, the low end that before compares with
 			// the position: a call examines at most the unit before its position, so the start is the
-			// position or the unit before it, as in the engine.
-			return fmt.Sprintf("%s.examined, %[1]s.from, %[1]s.pinned = uint32(%s), int32(p.docLow), false\n%[1]s.setBefore(start - p.docLow)\n%[1]s.setSkew(%[3]s, p.skewAt(start))", a[0], a[2], sides)
+			// position or the unit before it, as in the engine. Only a Document tracks that start
+			// (Parser.examinedBefore).
+			return fmt.Sprintf("%s.examined, %[1]s.from, %[1]s.pinned = uint32(%s), int32(p.docLow), false\n%[1]s.setBefore(p.examinedBefore(start))\n%[1]s.setSkew(%[3]s, p.skewAt(start))", a[0], a[2], sides)
 		case "ctx.found":
 			return a[0] + " != nil"
 		case "ctx.ok":

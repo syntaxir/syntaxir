@@ -511,7 +511,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			entry.setExps(&p.memoSides, kept)
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
-				entry.setBefore(start - p.docLow)
+				entry.setBefore(p.examinedBefore(start))
 				entry.setSkew(&p.memoSides, p.skewAt(start))
 			}
 		}
@@ -641,7 +641,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			entry.setExps(&p.memoSides, kept)
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
-				entry.setBefore(start - p.docLow)
+				entry.setBefore(p.examinedBefore(start))
 				entry.setSkew(&p.memoSides, p.skewAt(start))
 			}
 		}
@@ -979,14 +979,14 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			if p.track {
 				if p.Document != nil {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
-					entry.setBefore(start - p.docLow)
+					entry.setBefore(p.examinedBefore(start))
 					entry.setSkew(&p.memo.sides, p.skewAt(start))
 					if r.Positional {
 						entry.pinned = true
 					}
 				} else {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
-					entry.setBefore(start - p.docLow)
+					entry.setBefore(p.examinedBefore(start))
 					entry.setSkew(&p.memo.sides, p.skewAt(start))
 				}
 			}
@@ -1207,7 +1207,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, kept)
 			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
-			entry.setBefore(start - p.docLow)
+			entry.setBefore(p.examinedBefore(start))
 			entry.setSkew(&p.memoSides, p.skewAt(start))
 			if r.Positional {
 				entry.pinned = true

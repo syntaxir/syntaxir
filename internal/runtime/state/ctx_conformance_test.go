@@ -69,9 +69,13 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 }
 
 // growEnd runs grow.end. The printed engine call names the rule of the enclosing composition, which the
-// operation does not take, so the suite finds the rule of the growth.
+// operation does not take, so the suite finds the rule of the growth. The suite runs growths without the
+// call that encloses them in a parse, which starts the examined range at the growth's start, so that
+// the result examined at most the unit before it (memo.examine); the suite does not track the range,
+// and gives the result that bound.
 func (m *ctxMachine) growEnd(g GrowState) (*MemoEntry, GrowState) {
 	r := m.ctxRules[m.p.gamma[g.gi].key.Rule]
+	m.p.lw = min(max(m.p.lw, g.start-1), g.start)
 	return m.p.growEnd(r, &g), g
 }
 
