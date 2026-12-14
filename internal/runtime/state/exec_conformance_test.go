@@ -193,7 +193,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		return nil
 	case "memo.lookup":
 		e, found := p.MemoGet(m.key(args))
-		if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
+		if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits, m.key(args).Pos) {
 			found = false
 		}
 		if found {
@@ -215,6 +215,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		if args[1].(bool) {
 			e.From--
 		}
+		e.setBefore(args[1].(bool))
 		return nil
 	case "memo.examined":
 		return []any{int64(args[0].(*MemoEntry).Examined)}
@@ -226,7 +227,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		return nil
 	case "memo.splice":
 		p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))})
-		p.Gen = uint32(len(p.Edits))
+		p.Gen = uint32(p.Edits.Len())
 		return nil
 	case "memo.ok":
 		return []any{args[0].(*MemoEntry).Ok}
@@ -523,8 +524,7 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		}},
 		// An edit that forgets its log moves the slots, and no entry learns how far.
 		"splice keeps no log": {op: "memo.splice", document: true, call: func(m *engineMachine, args []any) []any {
-			log := []DocEdit{{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))}}
-			m.p.Memo.Splice(log)
+			m.p.Memo.Splice(&EditLog{}, DocEdit{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))})
 			return nil
 		}},
 		// A lookup that applies each pending edit twice over: within the results, beyond the bound.
@@ -534,7 +534,7 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 				for range m.p.Gen - e.Vgen() {
 					m.p.Spend()
 				}
-				if !m.p.AdvanceEntry(e, m.p.Edits[:m.p.Gen]) {
+				if !m.p.AdvanceEntry(e, m.p.Edits, m.key(args).Pos) {
 					found = false
 				}
 			}

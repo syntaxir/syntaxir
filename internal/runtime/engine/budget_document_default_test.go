@@ -307,7 +307,7 @@ func TestBudgetDocumentExplicitLimitLeavesDocumentWorkOut(t *testing.T) {
 const runawayTimeout = 5 * time.Minute
 
 // A grammar whose cost is far above the default limit stays stopped on a Document, also when the
-// Document has more pending edits than its log holds and a memo that lags behind all of them. With
+// Document has more pending edits than its log holds and a memo far behind all of them. With
 // fewer edits the text is short and the parse is cheap.
 func TestBudgetDocumentRunawayStoppedByDefaultWithPendingEdits(t *testing.T) {
 	t.Parallel()
@@ -367,7 +367,8 @@ func TestBudgetDocumentRunawayStoppedByDefaultWithPendingEdits(t *testing.T) {
 // documentWorkFactor is the factor by which the units of a Document parse after pending edits, all
 // counted as an explicit limit counts them, may exceed those of a parse of the same text from
 // scratch, for a grammar whose Document retains one memo entry per call. It does not depend on the
-// number of pending edits: a lookup applies at most exec.PendingEditLimit edits to the entry it finds.
+// number of pending edits: a lookup decides all the edits pending on the entry it finds through the
+// index of the log, in at most exec.EditIndexSteps steps.
 const documentWorkFactor = 6
 
 // letterEdits replaces count letters of the text of a Document, spread over it, by another letter:
@@ -392,8 +393,8 @@ func letterEdits(t *testing.T, d *document.Document, count int) {
 
 // With any number of pending edits, up to the capacity of the edit log, the units of a Document
 // parse stay within documentWorkFactor times those of a parse from scratch, all units counted
-// (an explicit limit). Without the limit on the edits a lookup applies the bound grows with the
-// number of edits.
+// (an explicit limit). A lookup that applied the pending edits one by one would make the bound grow
+// with the number of edits.
 func TestBudgetDocumentWorkWithinFactorOfFresh(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, docLines)

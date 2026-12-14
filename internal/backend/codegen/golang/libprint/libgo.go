@@ -176,18 +176,12 @@ func printLibGo(u file) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// The limit on pending edits is defined once, in the operations, and printed for the library.
+	// The limit of a Document is defined once, in the operations, and printed for the library.
 	limit := fmt.Sprintf(`
-// pendingEditLimit is the number of edits that a memo entry of a Document may lag behind
-// (exec.PendingEditLimit): a lookup treats an entry that lags behind by more edits as absent, as the
-// engine does, and the typed memo drops an entry once more edits have passed since a parse stored it or
-// found it.
-const pendingEditLimit = %d
-
 // minRecordedRun is the number of elements below which a Document records no run of a repetition
 // (exec.MinRecordedRun), as in the engine.
 const minRecordedRun = %d
-`, exec.PendingEditLimit, exec.MinRecordedRun)
+`, exec.MinRecordedRun)
 	return libFileHeader(body, nil) + limit + body, nil
 }
 
@@ -263,7 +257,7 @@ func goTarget(s goSpec) *print.Target {
 	t := &print.Target{Recv: "p *Parser", Source: "internal/ir/code/exec/compose"}
 	handles := map[string]string{
 		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "*memoEntry", exec.Values: "[]any", exec.Errs: "recEntry",
-		exec.ExpID: "ExpID", exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.EditLog: "[]documentEdit",
+		exec.ExpID: "ExpID", exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.EditLog: "*editLog",
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
 		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
@@ -640,13 +634,26 @@ func goTarget(s goSpec) *print.Target {
 			return "int(" + a[0] + ".vgen())"
 		case "memo.advance":
 			// The edits go to the entry's record of edits, which a lookup gives it (memo.lookup).
-			return fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.ext(nil).shift += int32(%[6]s)\n%[1]s.x.vgen = uint32(%[5]s)",
+			return fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.ext(nil).shift += int32(%[6]s)\n%[1]s.x.skew += int32(%[4]s) - int32(%[6]s)\n%[1]s.x.vgen = uint32(%[5]s)",
 				a[0], a[1], a[2], a[3], a[4], a[5])
+		case "memo.at":
+			// The entry examined the bytes of the character before its position, or none (memo.examine).
+			return "int(" + a[0] + ".from) + " + a[0] + ".before()"
 		case "edit.count":
-			return "len(" + a[0] + ")"
+			return a[0] + ".len()"
 		case "edit.start", "edit.end", "edit.delta", "edit.shift":
 			// The fields of an edit are int32, as the input is at most 2^31-1 bytes long.
-			return "int(" + a[0] + "[" + a[1] + "]." + strings.TrimPrefix(c.Callee, "edit.") + ")"
+			return "int(" + a[0] + ".last." + strings.TrimPrefix(c.Callee, "edit.") + ")"
+		case "edit.valueShift":
+			// The value moves by the units of the input before the entry's new position less those before
+			// its old one (memoExt.skew).
+			return a[0] + ".valueShift(&" + a[1] + ".memoSide, " + a[2] + ", " + a[3] + ")"
+		case "edit.left":
+			return a[0] + ".ix.left(uint32(" + a[1] + "), " + a[2] + ")"
+		case "edit.anyLeft":
+			return a[0] + ".ix.anyLeft(uint32(" + a[1] + "), " + a[2] + ")"
+		case "edit.next":
+			return a[0] + ".ix.next(uint32(" + a[1] + "), " + a[2] + ")"
 		case "obs.active":
 			return "p.Observation != nil"
 		case "doc.active":
@@ -667,7 +674,7 @@ func goTarget(s goSpec) *print.Target {
 			// The library records the start of the examined input, the low end that before compares with
 			// the position: a call examines at most the unit before its position, so the start is the
 			// position or the unit before it, as in the engine.
-			return fmt.Sprintf("%s.examined, %[1]s.from, %[1]s.pinned = uint32(%s), int32(p.docLow), false", a[0], a[2])
+			return fmt.Sprintf("%s.examined, %[1]s.from, %[1]s.pinned = uint32(%s), int32(p.docLow), false\n%[1]s.setBefore(start - p.docLow)\n%[1]s.setSkew(%[3]s, p.skewAt(start))", a[0], a[2], sides)
 		case "ctx.found":
 			return a[0] + " != nil"
 		case "ctx.ok":
@@ -779,7 +786,7 @@ func goTarget(s goSpec) *print.Target {
 			if dst[1] != "_" {
 				s += "\n" + dst[1] + op + dst[0] + " != nil"
 				// A Document applies its edits to an entry when the entry is found (advanceEntry).
-				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s.withExt(%[3]s), p.edits) {\n%[2]s = false\n}", dst[0], dst[1], sides)
+				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s.withExt(%[3]s), p.edits, %[4]s) {\n%[2]s = false\n}", dst[0], dst[1], sides, a[1])
 			}
 			return s, true
 		case "ctx.enter":

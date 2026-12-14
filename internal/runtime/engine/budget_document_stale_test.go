@@ -59,11 +59,12 @@ func TestBudgetDocumentLeftoverEntriesAreNotCounted(t *testing.T) {
 }
 
 // A Document retains the entries that earlier texts stored, and a lookup compares its key with those it
-// meets. An entry that lags behind more edits than a lookup applies to one is a miss, and a walk drops
-// it, so the work of the Document on the entries of earlier texts stops growing once the first of them
-// is that many edits old: the units of a parse, counted or not, are the same 150 edits on as 70 edits
-// later.
-func TestBudgetDocumentLeftoverEntriesAreBoundedByTheEditLimit(t *testing.T) {
+// meets. Each edit of the head binds the variables to strings of their own, so the parse after it stores
+// new variants of u at every position after the head, beside the variants of the earlier texts, which
+// the edit keeps. A store that would make the 33rd variant of u in a chain removes the one found the
+// longest ago, so the work of the Document on the entries of earlier texts stops growing once the chains
+// hold 32 variants: the units of a parse, counted or not, are the same 150 edits on as 70 edits later.
+func TestBudgetDocumentLeftoverEntriesAreBoundedByTheVariantCap(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, walkGrammar)
 	for _, back := range []Backend{Closure, Bytecode, BytecodeIterative} {

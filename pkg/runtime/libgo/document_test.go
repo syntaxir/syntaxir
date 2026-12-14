@@ -107,7 +107,7 @@ func TestPrivateDocumentExaminedSuffixAndEOF(t *testing.T) {
 // edit leaves an entry in its slot, and the lookup applies the edits it does not account for yet.
 func liveEntry(d *documentState, rule, pos int) *memoEntry {
 	e := d.memo.get(rule, pos, 0, nil)
-	if e == nil || !advanceEntry(e, d.edits) {
+	if e == nil || !advanceEntry(e, d.edits, pos) {
 		return nil
 	}
 	return e
@@ -405,14 +405,14 @@ func TestDocumentMoveShiftsCancelOut(t *testing.T) {
 	// Two insertions before the values: the first adds two positions, the second removes them.
 	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}, {start: 0, end: 2, delta: -2, shift: -2}}
 	a := &memoEntry{node: first, memoSide: docSide(2)}
-	p := &Parser{Document: &documentState{}, edits: log[:1], gen: 1}
+	p := &Parser{Document: &documentState{}, edits: logOf(log[0]), gen: 1}
 	p.documentMove(a)
 	if !a.node.IsShift() || valueimpl.Target(a.node) != first || a.node.Start() != 7 || resolvedElems(a.node)[0].Start() != 7 || D(shared).Start != 5 {
 		t.Fatalf("after the first edit: the value is a shift %v at %d, the shared node stored at %d", a.node.IsShift(), a.node.Start(), D(shared).Start)
 	}
 	shifted := a.node
 	a.ext(nil).shift = -2
-	p = &Parser{Document: &documentState{}, edits: log, gen: 2}
+	p = &Parser{Document: &documentState{}, edits: logOf(log...), gen: 2}
 	p.documentMove(a)
 	if a.node != first || a.shift() != 0 {
 		t.Fatalf("after the second edit: the value is %v, want the bare stored node", a.node)
@@ -501,7 +501,7 @@ func TestDocumentReuseRestartsWithTheLog(t *testing.T) {
 		}
 		// The edit at i == 3 finds the log full: that parse starts from scratch.
 		if reused := d.stats.Reused != 0; reused != (i > 0 && i != 3) {
-			t.Fatalf("parse %d: %d reused, edit log of %d", i, d.stats.Reused, len(d.edits))
+			t.Fatalf("parse %d: %d reused, edit log of %d", i, d.stats.Reused, d.edits.len())
 		}
 		for j, c := range resolvedElems(root) {
 			if c.Start() != j || c.End() != j+1 {
@@ -534,7 +534,7 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 		{"host value", []int{1}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1, shift: 1}}, gen: 1}
+			p := &Parser{Document: &documentState{}, edits: logOf(documentEdit{start: 0, end: 0, delta: 1, shift: 1}), gen: 1}
 			root, a := build(c.box)
 			e := &memoEntry{node: root, memoSide: docSide(1)}
 			if !p.documentMove(e) {
@@ -780,7 +780,7 @@ func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 	empty := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 3, 3, 0)))
 	a := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 3, 3, 0).WithElems([]*valueimpl.Node{empty})))
 	b := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 3, 3, 0).WithElems([]*valueimpl.Node{empty})))
-	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}}, gen: 1}
+	p := &Parser{Document: &documentState{}, edits: logOf(documentEdit{start: 0, end: 0, delta: 2, shift: 2}), gen: 1}
 	ea := &memoEntry{node: a, memoSide: docSide(1)}
 	eb := &memoEntry{node: b, memoSide: docSide(2)}
 	p.documentMove(ea)
@@ -806,7 +806,7 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 	before := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 10, 11, 0)))
 	after := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 100, 101, 0)))
 	log := []documentEdit{{start: 0, end: 0, delta: 0, shift: 0}, {start: 50, end: 50, delta: 5, shift: 5}}
-	p := &Parser{Document: &documentState{}, edits: log, gen: 2}
+	p := &Parser{Document: &documentState{}, edits: logOf(log...), gen: 2}
 	ea := &memoEntry{node: before}
 	eb := &memoEntry{node: after, memoSide: docSide(5)}
 	p.documentMove(ea)

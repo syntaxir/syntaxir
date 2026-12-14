@@ -29,8 +29,8 @@ func TestRuntimeTablesMatchTheCompiler(t *testing.T) {
 			t.Errorf("operator spelling: runtime %q, grammar %q", c[0], c[1])
 		}
 	}
-	if state.PendingEditLimit != exec.PendingEditLimit {
-		t.Errorf("pending edit limit: runtime %d, Exec IR %d", state.PendingEditLimit, exec.PendingEditLimit)
+	if state.MaxDocumentEdits != exec.MaxDocumentEdits {
+		t.Errorf("edit log cap: runtime %d, Exec IR %d", state.MaxDocumentEdits, exec.MaxDocumentEdits)
 	}
 	if state.MemberCapture+1 != len(action.MemberKinds) {
 		t.Errorf("member kinds: runtime %d, Action dialect %d", state.MemberCapture+1, len(action.MemberKinds))

@@ -1723,7 +1723,7 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
       d.memoEntries = document.entries;
       // The runs of the last parse: the records of the same text, which this parse takes over, or
       // those of the text before the edits since, which it may resume once.
-      d.gen = document.edits.length;
+      d.gen = document.edits.n;
       if (document.runs !== null && document.runGen === d.gen) {
         d.runs = document.runs;
       } else {
@@ -1847,17 +1847,17 @@ function mergeOptions(defaults: ParseOptions | undefined, invocation: ParseOptio
   return out as ParseOptions;
 }
 
-// pendingEditLimit is the number of edits that a lookup applies to an entry at most: an entry that
-// lags behind more edits is absent (DocumentMemo.advanceEntry), since keeping up with them costs
-// more than evaluating the call again.
-const pendingEditLimit = 128;
+// maxVariants is the number of entries of one rule and binding level whose keys differ only in the
+// values of the rule's variables, its variants, that a chain of a Document holds at most.
+const maxVariants = 32;
 
 // minRecordedRun is the number of elements below which a Document records no run of a repetition
 // (exec.MinRecordedRun): a short repetition costs little to run again.
 const minRecordedRun = 16;
 
 // maxDocumentEdits bounds the edit log of a Document: the edit that finds it full drops the memo and
-// starts the log again, so that a parse finds at most this many pending edits.
+// starts the log again, so that a parse finds at most this many pending edits, and a query of the index
+// of the log visits at most 6 levels of it (exec.MaxDocumentEdits).
 const maxDocumentEdits = 1 << 16;
 
 // DocumentEdit is an edit of a Document as the memo sees it: the positions [start, end) were replaced
@@ -1866,6 +1866,373 @@ interface DocumentEdit {
   start: number;
   end: number;
   delta: number;
+}
+
+// editFan is the fan-out of the nodes of the edit index. A node that splits keeps at least editFan/2
+// items, so the index of a log of maxDocumentEdits edits has at most 6 levels.
+const editFan = 16;
+
+// EditNode is a node of the edit index: n items, each the distance from the point before it to the last
+// point of the item, and the greatest gen and moving gen of the item. kids holds the children of an
+// inner node and is null in a leaf.
+interface EditNode {
+  n: number;
+  width: number[];
+  gen: number[];
+  move: number[];
+  kids: EditNode[] | null;
+}
+
+function newEditNode(kids: EditNode[] | null): EditNode {
+  return { n: 0, width: new Array(editFan).fill(0), gen: new Array(editFan).fill(0), move: new Array(editFan).fill(0), kids };
+}
+
+// editNodeBytes and editKidsBytes are the bytes of a node of the edit index and of the array of children
+// of an inner node, by the size model of the memory limit.
+const editNodeBytes = objectBytes(5) + 3 * arrayBytes(editFan);
+const editKidsBytes = arrayBytes(editFan);
+
+/**
+ * EditIndex is the composed shift index of the edit log of a Document, as the Go library's editIndex
+ * (pkg/runtime/libgo/edit_index.go), which documents it: one point for each edit, its start, labeled
+ * with its number (gen) and its moving gen, moved by every later edit as a position is; an edit removes
+ * the points in the positions [start, end] it replaced. An entry at pos that accounts for g edits lies
+ * after an edit that changed the length of the text and that it does not account for exactly when a
+ * point of a moving gen above g lies before pos (left), and is kept by every edit after it exactly when
+ * its examined end is at most the first point after pos of a gen above g (next). The points form a B+
+ * tree of fan-out editFan whose leaf items hold the distance of a point from the one before it.
+ */
+class EditIndex {
+  root: EditNode | null = null;
+  nodes = 0;
+  inner = 0;
+  // cutMove is the greatest moving gen of the points that the running cut removed.
+  cutMove = 0;
+
+  bytes(): number {
+    return this.nodes * editNodeBytes + this.inner * editKidsBytes;
+  }
+
+  // add records the edit gen of the positions [a, b) by delta more positions: it removes the points in
+  // [a, b], moves the points after b by delta and adds the point a of gen, whose moving gen is gen if
+  // delta is not 0, and otherwise the greatest moving gen of the points it removed.
+  add(gen: number, a: number, b: number, delta: number): void {
+    this.cutMove = 0;
+    if (this.root !== null) {
+      this.cut(this.root, a, b, 0);
+      this.settle();
+    }
+    if (this.root !== null && delta !== 0) this.shiftAfter(this.root, b, delta);
+    this.insert(a, gen, delta !== 0 ? gen : this.cutMove);
+  }
+
+  // left reports whether a point of a moving gen above g lies before pos.
+  left(g: number, pos: number): boolean {
+    return this.before(g, pos, true);
+  }
+
+  // anyLeft reports whether a point of a gen above g lies before pos.
+  anyLeft(g: number, pos: number): boolean {
+    return this.before(g, pos, false);
+  }
+
+  // before reports whether a point before pos has a label above g: its moving gen if moving, and
+  // otherwise its gen.
+  private before(g: number, pos: number, moving: boolean): boolean {
+    let nd = this.root;
+    let base = 0;
+    while (nd !== null) {
+      let i = 0;
+      for (; i < nd.n; i++) {
+        const last = base + nd.width[i]!;
+        if (last >= pos) break;
+        if ((moving ? nd.move[i]! : nd.gen[i]!) > g) return true;
+        base = last;
+      }
+      if (i === nd.n || nd.kids === null) return false;
+      nd = nd.kids[i]!;
+    }
+    return false;
+  }
+
+  // next returns the first point after pos of a gen above g, or -1 if there is none.
+  next(g: number, pos: number): number {
+    return this.root === null ? -1 : this.nextIn(this.root, 0, g, pos);
+  }
+
+  private nextIn(nd: EditNode, base: number, g: number, pos: number): number {
+    for (let i = 0; i < nd.n; i++) {
+      const last = base + nd.width[i]!;
+      if (last <= pos || nd.gen[i]! <= g) {
+        base = last;
+        continue;
+      }
+      if (nd.kids === null) return last;
+      const r = this.nextIn(nd.kids[i]!, base, g, pos);
+      if (r >= 0) return r;
+      base = last;
+    }
+    return -1;
+  }
+
+  private insert(pos: number, gen: number, move: number): void {
+    if (this.root === null) {
+      const nd = newEditNode(null);
+      nd.n = 1;
+      nd.width[0] = pos;
+      nd.gen[0] = gen;
+      nd.move[0] = move;
+      this.root = nd;
+      this.nodes++;
+      return;
+    }
+    const sib = this.insertIn(this.root, pos, gen, move);
+    if (sib !== null) {
+      const old = this.root;
+      const root = newEditNode([old, sib]);
+      root.n = 2;
+      this.setItem(root, 0, old);
+      this.setItem(root, 1, sib);
+      this.root = root;
+      this.nodes++;
+      this.inner++;
+    }
+  }
+
+  // setItem sets the item i of the inner node nd to the sums of its child kid.
+  private setItem(nd: EditNode, i: number, kid: EditNode): void {
+    let w = 0;
+    let g = 0;
+    let m = 0;
+    for (let k = 0; k < kid.n; k++) {
+      w += kid.width[k]!;
+      g = Math.max(g, kid.gen[k]!);
+      m = Math.max(m, kid.move[k]!);
+    }
+    nd.width[i] = w;
+    nd.gen[i] = g;
+    nd.move[i] = m;
+  }
+
+  private insertIn(nd: EditNode, pos: number, gen: number, move: number): EditNode | null {
+    let i = 0;
+    let base = 0;
+    while (i < nd.n - 1 && base + nd.width[i]! < pos) {
+      base += nd.width[i]!;
+      i++;
+    }
+    if (nd.kids === null) {
+      if (base + nd.width[i]! < pos) {
+        base += nd.width[i]!;
+        i++;
+      }
+      const gap = pos - base;
+      if (i < nd.n) nd.width[i]! -= gap;
+      return this.place(nd, i, gap, gen, move, null);
+    }
+    const sib = this.insertIn(nd.kids[i]!, pos - base, gen, move);
+    this.setItem(nd, i, nd.kids[i]!);
+    if (sib === null) return null;
+    const holder = newEditNode(null);
+    this.setItem(holder, 0, sib);
+    return this.place(nd, i + 1, holder.width[0]!, holder.gen[0]!, holder.move[0]!, sib);
+  }
+
+  // place puts the item at index i of nd, and splits nd in two halves when it is full: it returns the
+  // second half, or null.
+  private place(nd: EditNode, i: number, width: number, gen: number, move: number, kid: EditNode | null): EditNode | null {
+    const ws = nd.width.slice(0, nd.n);
+    const gs = nd.gen.slice(0, nd.n);
+    const ms = nd.move.slice(0, nd.n);
+    ws.splice(i, 0, width);
+    gs.splice(i, 0, gen);
+    ms.splice(i, 0, move);
+    const ks = nd.kids === null ? null : nd.kids.slice(0, nd.n);
+    if (ks !== null) ks.splice(i, 0, kid!);
+    const fill = (to: EditNode, from: number, until: number): void => {
+      to.n = until - from;
+      for (let k = 0; k < editFan; k++) {
+        const j = from + k;
+        const inside = j < until;
+        to.width[k] = inside ? ws[j]! : 0;
+        to.gen[k] = inside ? gs[j]! : 0;
+        to.move[k] = inside ? ms[j]! : 0;
+      }
+      if (to.kids !== null) {
+        truncate(to.kids, 0);
+        for (let j = from; j < until; j++) to.kids.push(ks![j]!);
+      }
+    };
+    if (ws.length <= editFan) {
+      fill(nd, 0, ws.length);
+      return null;
+    }
+    const half = (editFan + 1) >> 1;
+    const sib = newEditNode(nd.kids === null ? null : []);
+    this.nodes++;
+    if (nd.kids !== null) this.inner++;
+    fill(nd, 0, half);
+    fill(sib, half, ws.length);
+    return sib;
+  }
+
+  // cut removes from the subtree nd the points in [lo, hi], relative to the start of nd, and returns
+  // the distance that the removed points after the last point it keeps leave to the point after nd;
+  // carry, which comes from the removed points before nd, goes to the first point that it keeps.
+  private cut(nd: EditNode, lo: number, hi: number, carry: number): number {
+    let base = 0;
+    let k = 0;
+    const n = nd.n;
+    for (let i = 0; i < n; i++) {
+      let w = nd.width[i]!;
+      let g = nd.gen[i]!;
+      let m = nd.move[i]!;
+      const kid = nd.kids === null ? null : nd.kids[i]!;
+      const last = base + w;
+      if (last < lo || (base > hi && carry === 0)) {
+        // Before the range, or after it with nothing to carry: kept as it is.
+      } else if (base > hi) {
+        w += carry;
+        if (kid !== null) EditIndex.addFirst(kid, carry);
+        carry = 0;
+      } else if (kid === null) {
+        if (last <= hi) {
+          carry += w;
+          this.cutMove = Math.max(this.cutMove, m);
+          base = last;
+          continue;
+        }
+        w += carry;
+        carry = 0;
+      } else {
+        carry = this.cut(kid, lo - base, hi - base, carry);
+        if (kid.n === 0) {
+          this.nodes--;
+          if (kid.kids !== null) this.inner--;
+          base = last;
+          continue;
+        }
+        const holder = newEditNode(null);
+        this.setItem(holder, 0, kid);
+        w = holder.width[0]!;
+        g = holder.gen[0]!;
+        m = holder.move[0]!;
+      }
+      nd.width[k] = w;
+      nd.gen[k] = g;
+      nd.move[k] = m;
+      if (nd.kids !== null) nd.kids[k] = kid!;
+      k++;
+      base = last;
+    }
+    for (let i = k; i < n; i++) {
+      nd.width[i] = 0;
+      nd.gen[i] = 0;
+      nd.move[i] = 0;
+    }
+    if (nd.kids !== null) truncate(nd.kids, k);
+    nd.n = k;
+    return carry;
+  }
+
+  private static addFirst(nd: EditNode | null, d: number): void {
+    for (; nd !== null; nd = nd.kids === null ? null : nd.kids[0]!) nd.width[0]! += d;
+  }
+
+  // settle removes an empty root and the inner roots of one child after a cut.
+  private settle(): void {
+    while (this.root !== null) {
+      if (this.root.n === 0) {
+        this.nodes--;
+        if (this.root.kids !== null) this.inner--;
+        this.root = null;
+      } else if (this.root.kids !== null && this.root.n === 1) {
+        this.nodes--;
+        this.inner--;
+        this.root = this.root.kids[0]!;
+      } else {
+        return;
+      }
+    }
+  }
+
+  private shiftAfter(nd: EditNode, pos: number, d: number): boolean {
+    let base = 0;
+    for (let i = 0; i < nd.n; i++) {
+      const last = base + nd.width[i]!;
+      if (last <= pos) {
+        base = last;
+        continue;
+      }
+      if (nd.kids === null) {
+        nd.width[i]! += d;
+        return true;
+      }
+      if (this.shiftAfter(nd.kids[i]!, pos - base, d)) {
+        nd.width[i]! += d;
+        return true;
+      }
+      base = last;
+    }
+    return false;
+  }
+}
+
+/**
+ * EditLog is the log of the edits of a Document since its memo was last dropped, as the memo and the
+ * runs read it: the number of the edits, the last of them, which the runs read, and the composed shift
+ * index of all of them (EditIndex), through which a lookup applies to an entry the edits it does not
+ * account for (DocumentParser.memoAdvance).
+ */
+class EditLog {
+  n = 0;
+  last: DocumentEdit = { start: 0, end: 0, delta: 0 };
+  readonly ix = new EditIndex();
+
+  add(ed: DocumentEdit): void {
+    this.n++;
+    this.last = ed;
+    this.ix.add(this.n, ed.start, ed.end, ed.delta);
+  }
+
+  // bytes returns the bytes that the log holds by the size model of the memory limit.
+  bytes(): number {
+    return this.n === 0 ? 0 : objectBytes(3) + objectBytes(3) + objectBytes(4) + this.ix.bytes();
+  }
+}
+
+// applyEdit applies to the entry e, which accounts for the edits before ed, the edit ed, which makes gen
+// edits, and reports whether e is still valid: it stays if it examined only input before ed, moves by
+// its change in length if it examined only input after it, holds no recovered errors and read no
+// position or ed kept the length of the text, and is invalid otherwise, the rule of "Entries under edits" in
+// spec/runtime/documents.md that memoAdvance applies for every edit.
+function applyEdit(e: MemoEntry, ed: DocumentEdit, gen: number): boolean {
+  if (e.examined <= ed.start) {
+    // kept
+  } else if (e.from >= ed.end && !recovered(e) && (ed.delta === 0 || !e.pinned)) {
+    e.pos += ed.delta;
+    e.end += ed.delta;
+    e.from += ed.delta;
+    e.examined += ed.delta;
+    e.far += ed.delta;
+    e.shift += ed.delta;
+  } else {
+    return false;
+  }
+  e.vgen = gen;
+  return true;
+}
+
+// movesWithInput reports whether the entry e stays valid when an edit before it changes the length of
+// the text: whether it read no position, which pins it (memo.pin), and holds no recovered error.
+function movesWithInput(e: MemoEntry): boolean {
+  return !e.pinned && !recovered(e);
+}
+
+// recovered reports whether the entry e recovered an error, which any edit before it drops it for: the
+// lines and columns of the error depend on the text before it.
+function recovered(e: MemoEntry): boolean {
+  return e.errs !== null;
 }
 
 // moveSlots moves the n slots of a memo from from to to, ranges that may overlap. It is
@@ -1884,10 +2251,10 @@ function moveSlots(slots: (MemoEntry | null | undefined)[], to: number, from: nu
  * since it was last dropped. Its slots are a gap buffer: an edit moves the gap to the edited positions,
  * takes them into it and gives the new positions from it, so that it costs the distance to the gap,
  * and decides at once only the entries at the edited positions. Every other entry takes the edits of
- * the log when a lookup finds it (DocumentParser.memoAdvance): an entry that examined only input before
- * an edit stays, one that examined only input after it moves by the edit's change of length, unless it
- * is pinned or holds recovered errors, and any other is invalid. A parse that ends with an exception
- * leaves it empty.
+ * the log when a lookup finds it (DocumentParser.memoAdvance), however many: an entry that examined
+ * only input before an edit stays, one that examined only input after it moves by the edit's change of
+ * length, unless the edit changed the length and the entry does not move with the input (movesWithInput),
+ * and any other is invalid. A parse that ends with an exception leaves it empty.
  */
 export class DocumentMemo {
   // slots holds the entries at the positions: position i is at slot i before the gap and at slot
@@ -1900,7 +2267,7 @@ export class DocumentMemo {
   entries = 0;
   // edits is the log of the edits since the memo was last dropped; an entry accounts for the first
   // MemoEntry.vgen of them.
-  edits: DocumentEdit[] = [];
+  edits = new EditLog();
   // runs are the repetition runs that the last parse recorded, after runGen edits of the log: the next
   // parse resumes them (RunState). They are dropped with the memo.
   runs: RunTable | null = null;
@@ -1920,7 +2287,7 @@ export class DocumentMemo {
     this.gap = 0;
     this.gapLen = 0;
     this.entries = 0;
-    this.edits = [];
+    this.edits = new EditLog();
     this.runs = null;
     this.runGen = 0;
   }
@@ -1937,23 +2304,25 @@ export class DocumentMemo {
         for (const r of t.values()) n += objectBytes(2) + arrayBytes(r.elems.length) + r.elems.length * objectBytes(7);
       }
     }
-    return n + (this.edits.length === 0 ? 0 : arrayBytes(this.edits.length) + this.edits.length * objectBytes(3));
+    return n + this.edits.bytes();
   }
 
   // edit applies an edit to the memo and records it in the log. It counts no units: the work of a
   // Document is no event of the parse.
   edit(ed: DocumentEdit): void {
-    if (this.edits.length === maxDocumentEdits) {
+    if (this.edits.n === maxDocumentEdits) {
       this.clear();
       return;
     }
-    this.edits.push(ed);
     if (this.slots.length !== 0) this.splice(ed);
+    this.edits.add(ed);
   }
 
-  // splice moves the gap to the edit: the entries at the positions [start, end] take the edits now
-  // (advanceEntry), those that stay valid are kept at their new positions and the others removed;
-  // the entries elsewhere move with their slots.
+  // splice moves the gap to the edit ed, which the log does not hold yet: the entries at the positions
+  // [start, end] take the edits of the log (advanceEntry) and then ed now, those that stay valid are
+  // kept at their new positions and the others removed; at an insertion, one at its point that
+  // examined nothing and moves with the input stays and a copy of it moves. The entries elsewhere move
+  // with their slots.
   splice(ed: DocumentEdit): void {
     const slots = this.slots;
     const { start, end, delta } = ed;
@@ -1964,9 +2333,26 @@ export class DocumentMemo {
       if (i >= slots.length) break;
       for (let e = slots[i] || null; e !== null;) {
         const next = e.next;
-        if (this.advanceEntry(e, this.edits)) {
+        // An entry strictly inside the input that ed replaced examined some of it, and goes.
+        const gen = this.edits.n;
+        if ((pos <= start || pos >= end) && (e.vgen === gen || this.advanceEntry(e, this.edits, pos)) && applyEdit(e, ed, gen + 1)) {
           e.next = stay;
           stay = e;
+          if (start === end && delta !== 0 && e.from === start && e.examined === start && movesWithInput(e)) {
+            // An insertion keeps an entry that examined nothing at its point also after the inserted
+            // input, where the entries that examined input from the point move: a parse from scratch
+            // evaluates its call at both ends of it.
+            const c: MemoEntry = { ...e };
+            c.pos += delta;
+            c.end += delta;
+            c.from += delta;
+            c.examined += delta;
+            c.far += delta;
+            c.shift += delta;
+            c.next = stay;
+            stay = c;
+            this.entries++;
+          }
         } else {
           this.entries--;
         }
@@ -1974,6 +2360,7 @@ export class DocumentMemo {
       }
       slots[i] = null;
     }
+    stay = this.joinKept(stay);
     // Move the gap to start, take [start, end) into it, and give the new positions from it.
     if (end + this.gapLen >= slots.length) {
       // Room for position end, where an entry kept at start may go.
@@ -2011,9 +2398,44 @@ export class DocumentMemo {
     }
   }
 
+  // joinKept joins the entries of the list stay, which an edit keeps, that it brings to one position
+  // under one key, which answer the same calls there: those at the start and at the end of a deletion,
+  // or an entry and its copy at an insertion followed by a deletion of the inserted input. One stays, as
+  // a store joins them (DocumentParser.joinStored): the one computed outside a lookahead if only one
+  // is, with the present sets of both. It returns the list of the entries that stay.
+  private joinKept(stay: MemoEntry | null): MemoEntry | null {
+    if (stay === null || stay.next === null) return stay;
+    const seen = new Map<string, MemoEntry[]>();
+    let out: MemoEntry | null = null;
+    for (let e: MemoEntry | null = stay; e !== null;) {
+      const next: MemoEntry | null = e.next;
+      const k = `${e.pos}:${e.rule}:${e.min}`;
+      const same = seen.get(k);
+      const x = same?.find((y) => sameValues(y.env, e!.env));
+      if (x === undefined) {
+        if (same === undefined) seen.set(k, [e]);
+        else same.push(e);
+        e.next = out;
+        out = e;
+      } else {
+        // x stays in the list; it takes the result of e if only e was computed outside a lookahead.
+        const present = x.present | e.present;
+        if (x.silent && !e.silent) {
+          const link = x.next;
+          Object.assign(x, e);
+          x.next = link;
+        }
+        x.present = present;
+        this.entries--;
+      }
+      e = next;
+    }
+    return out;
+  }
+
   // advanceEntry is DocumentParser.memoAdvance, for an edit and for a store that joins with an entry
   // of an earlier parse.
-  advanceEntry(e: MemoEntry, log: DocumentEdit[]): boolean {
+  advanceEntry(e: MemoEntry, log: EditLog, pos: number): boolean {
     throw new Error("the printed method replaces this one");
   }
 }
@@ -2711,10 +3133,14 @@ export interface MemoEntry {
   pos: number;
   vgen: number;
   shift: number;
+  // seen is the number of edits of the Document's log when a parse last stored the entry or found it:
+  // of the variants of a rule that a chain holds too many of, the one seen the longest ago goes
+  // (DocumentParser.capVariants).
+  seen: number;
 }
 
 export function newEntry(node: R, ok: boolean, end: number, silent: boolean, errs: Errs): MemoEntry {
-  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, pos: 0, vgen: 0, shift: 0 };
+  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, pos: 0, vgen: 0, shift: 0, seen: 0 };
 }
 
 export const noExp: number[] = [];
@@ -3957,7 +4383,7 @@ export class Parser {
         ixSlot = this.memoSlot;
       }
     }
-    if (replaced !== null && this.joinStored(replaced, e) === replaced) return replaced;
+    if (replaced !== null && this.joinStored(replaced, e, pos) === replaced) return replaced;
     e.rule = rule;
     e.min = min;
     e.env = env;
@@ -3999,7 +4425,7 @@ export class Parser {
   // a growth of either present set would answer, and the result holds in every context whose growths
   // are in their union.
   // Every entry in the table answers a lookup: an edit removes those it does not keep.
-  joinStored(x: MemoEntry, e: MemoEntry): MemoEntry {
+  joinStored(x: MemoEntry, e: MemoEntry, _pos: number): MemoEntry {
     if (x === e) return e;
     if (!x.silent && e.silent) return x;
     e.present = x.present;
@@ -8693,25 +9119,39 @@ export class DocumentParser extends TrackedParser {
     if (from < this.docLow) this.docLow = from;
   }
 
-  // memoAdvance applies to the entry e the edits of log that it does not account for yet and reports whether e is still valid (DocumentMemo).
-  memoAdvance(e: MemoEntry, log: DocumentEdit[]): boolean {
+  // memoAdvance applies to the entry e, which a lookup found at pos, the edits of log that it does not
+  // account for yet and reports whether e is still valid (DocumentMemo).
+  memoAdvance(e: MemoEntry, log: EditLog, pos: number): boolean {
     throw new Error("the printed method replaces this one");
   }
 
-  // lagged reports whether a lookup treats e as absent: it lags behind more than pendingEditLimit edits
-  // of the log (memoAdvance).
-  lagged(e: MemoEntry): boolean {
-    return this.memoState.edits.length - e.vgen > pendingEditLimit;
+  // dead reports whether the entry e of the chain at pos is dropped: a lookup would not return it, as an
+  // edit it does not account for replaced input it examined, changed the length of the text before it
+  // while it read a position, or lies before it while it holds recovered errors (memoAdvance). The check reads the log's index and changes
+  // nothing. A Document removes such an entry where a walk meets it (unlinkDead), so that the entries it
+  // retains are those that a lookup can return, of which a chain holds a bounded number (capVariants).
+  dead(e: MemoEntry, pos: number): boolean {
+    const log = this.memoState.edits;
+    if (e.vgen === log.n) return false;
+    if ((e.pinned && log.ix.left(e.vgen, pos)) || (recovered(e) && log.ix.anyLeft(e.vgen, pos))) return true;
+    const at = e.pos;
+    const examined = e.examined;
+    const next = log.ix.next(e.vgen, pos);
+    if (next >= 0 && pos + (examined - at) > next) {
+      return true;
+    }
+    return false;
   }
 
-  // unlinkLagged removes from the chain at pos the entries that lag behind (lagged) among the first
-  // limit entries that do not, or among all of them if limit is negative. The index of the position, if there is one, no longer matches the chain and is dropped.
-  unlinkLagged(pos: number, limit: number): void {
+  // unlinkDead removes from the chain at pos the dropped entries (dead) among the first limit live
+  // entries, or among all of them if limit is negative. The index of the position, if there is one, no
+  // longer matches the chain and is dropped.
+  unlinkDead(pos: number, limit: number): void {
     const i = pos < this.gap ? pos : pos + this.gapLen;
     let prev: MemoEntry | null = null;
     for (let e = this.slots[i] || null, kept = 0; e !== null && kept !== limit;) {
       const next = e.next;
-      if (!this.lagged(e)) {
+      if (!this.dead(e, pos)) {
         prev = e;
         kept++;
       } else {
@@ -8724,24 +9164,60 @@ export class DocumentParser extends TrackedParser {
     }
   }
 
-  // A lookup walks the chain past the entries that lag behind, which it removes, and applies the
-  // pending edits to the entry it finds where the printed call reads it (memo.lookup).
-  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null, docOnly = false): MemoEntry | null {
-    this.unlinkLagged(pos, memoScan);
-    return super.memoGet(rule, pos, min, env, docOnly);
+  // capVariants makes room in the chain at pos for a new variant of the rule at the binding level min,
+  // whose key env no entry of the chain has, when the chain holds maxVariants of them already: it
+  // removes a dropped variant if there is one, and otherwise the live variant that was stored or found
+  // the longest ago, the one nearest the end of the chain among equals. The walk counts no units.
+  capVariants(rule: number, pos: number, min: number, env: Binding[]): void {
+    const i = pos < this.gap ? pos : pos + this.gapLen;
+    let n = 0;
+    let dropped = false;
+    let victim: MemoEntry | null = null;
+    let victimPrev: MemoEntry | null = null;
+    for (let e = this.slots[i] || null, prev: MemoEntry | null = null; e !== null; prev = e, e = e.next) {
+      if (e.rule !== rule || e.min !== min) continue;
+      if (sameValues(e.env, env)) return;
+      n++;
+      if (dropped) continue;
+      if (this.dead(e, pos)) {
+        victim = e;
+        victimPrev = prev;
+        dropped = true;
+      } else if (victim === null || e.seen <= victim.seen) {
+        victim = e;
+        victimPrev = prev;
+      }
+    }
+    if (n < maxVariants || victim === null) return;
+    if (victimPrev === null) this.slots[i] = victim.next;
+    else victimPrev.next = victim.next;
+    this.memoEntries--;
+    this.memoIndex?.delete(pos);
   }
 
-  // A chain that the index answers for has no entry that lags behind.
+  // A lookup walks the chain past the dropped entries, which it removes, and applies the pending edits
+  // to the entry it finds where the printed call reads it (memo.lookup).
+  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null, docOnly = false): MemoEntry | null {
+    this.unlinkDead(pos, memoScan);
+    const e = super.memoGet(rule, pos, min, env, docOnly);
+    if (e !== null) e.seen = this.memoState.edits.n;
+    return e;
+  }
+
+  // A chain that the index answers for has no dropped entry.
   override memoIndexAt(pos: number): Map<number, MemoEntry> {
-    this.unlinkLagged(pos, -1);
+    this.unlinkDead(pos, -1);
     return super.memoIndexAt(pos);
   }
 
-  // A store records that the entry accounts for every edit of the log.
+  // A store records that the entry accounts for every edit of the log, and keeps at most maxVariants
+  // variants of a rule and binding level in the chain.
   override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry, docOnly = false): MemoEntry {
-    e.vgen = this.memoState.edits.length;
+    e.vgen = this.memoState.edits.n;
+    e.seen = e.vgen;
     e.shift = 0;
-    this.unlinkLagged(pos, memoScan);
+    this.unlinkDead(pos, memoScan);
+    if (env !== null && env.length !== 0) this.capVariants(rule, pos, min, env);
     return super.memoPut(rule, pos, min, env, e, docOnly);
   }
 
@@ -8764,10 +9240,10 @@ export class DocumentParser extends TrackedParser {
   }
 
   // An entry of an earlier parse that cannot take the edits since is not current: e replaces it.
-  override joinStored(x: MemoEntry, e: MemoEntry): MemoEntry {
+  override joinStored(x: MemoEntry, e: MemoEntry, pos: number): MemoEntry {
     const log = this.memoState.edits;
-    if (x !== e && x.vgen !== log.length && !this.memoState.advanceEntry(x, log)) return e;
-    return super.joinStored(x, e);
+    if (x !== e && x.vgen !== log.n && !this.memoState.advanceEntry(x, log, pos)) return e;
+    return super.joinStored(x, e, pos);
   }
 
   // documentMove moves the nodes of the value of e by the shift that edits gave e (memoAdvance), in

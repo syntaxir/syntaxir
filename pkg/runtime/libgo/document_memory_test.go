@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -13,11 +14,37 @@ import (
 // splicedMemo stands for the typed memo of a Document, which keeps the edit log while it holds one.
 type splicedMemo struct{}
 
-func (splicedMemo) splice([]documentEdit) {}
+func (splicedMemo) splice(*editLog, documentEdit) {}
+
+// paddedLog returns an edit log of n edits that each replace nothing with nothing at a position of its
+// own past from, which keep every entry of a text shorter than from: its bytes grow with n.
+func paddedLog(n, from int) *editLog {
+	log := &editLog{}
+	for i := range n {
+		log.add(documentEdit{start: int32(from + i), end: int32(from + i)})
+	}
+	return log
+}
+
+// reusedRecord is what a parse after the edits of a padded log adds besides the log: the entry it
+// reuses, which was stored without a record of edits, takes one when the lookup applies the edits.
+const reusedRecord = uint64(unsafe.Sizeof(memoExt{}))
+
+// passingLog returns a padded log (paddedLog) whose bytes pass limit.
+func passingLog(t *testing.T, limit uint64, from int) *editLog {
+	t.Helper()
+	for n := 1024; n < maxDocumentEdits; n *= 2 {
+		if log := paddedLog(n, from); log.bytes() > limit {
+			return log
+		}
+	}
+	t.Fatalf("no log of fewer than %d edits passes %d bytes", maxDocumentEdits, limit)
+	return nil
+}
 
 // A Document parse under a memory limit counts the history the Document keeps beside its memo table,
 // the run records and the edit log, as the engine does (spec/runtime/documents.md): the bytes of an
-// edit log, three ints for each edit it has room for, add to the count of a parse that reuses the
+// edit log, its own fields and the nodes of its index, add to the count of a parse that reuses the
 // memo; and a Document whose memo, runs and edit log alone pass the limit drops all of them, the
 // typed memo that keeps the log included, as ResetHistory does, and parses from scratch.
 func TestDocumentMemoryLimitCountsEditLog(t *testing.T) {
@@ -41,31 +68,33 @@ func TestDocumentMemoryLimitCountsEditLog(t *testing.T) {
 		}
 		return hi
 	}
-	// parsed returns a Document of text after a parse, whose edit log has room for room edits.
-	parsed := func(room int) *documentState {
+	// parsed returns a Document of text after a parse, with the edit log log.
+	parsed := func(log func() *editLog) *documentState {
 		d := testDocumentState(main, text, sxirinput.CodePoints)
 		if _, err := d.parse(opts(0)); err != nil {
 			t.Fatal(err)
 		}
-		d.edits = make([]documentEdit, 0, room)
+		d.edits = log()
 		return d
 	}
-	// An edit holds four int32 fields.
-	const editBytes = 4 * 4
-	if d := parsed(100); d.historyBytes() != runBytes(d.runs)+100*editBytes {
-		t.Fatalf("history of a log with room for 100 edits: %d bytes, want %d and the runs' %d", d.historyBytes(), 100*editBytes, runBytes(d.runs))
+	none := func() *editLog { return nil }
+	padded := func() *editLog { return paddedLog(1000, 2*len(text)) }
+	logBytes := padded().bytes()
+	if d := parsed(padded); d.historyBytes() != runBytes(d.runs)+logBytes {
+		t.Fatalf("history of a log of 1000 edits: %d bytes, want %d and the runs' %d", d.historyBytes(), logBytes, runBytes(d.runs))
 	}
 
-	// The count of a parse that reuses the memo grows by the bytes of the log.
-	reuse := func(room int) uint64 {
+	// The count of a parse that reuses the memo grows by the bytes of the log and the record of the
+	// reused entry (reusedRecord).
+	reuse := func(log func() *editLog) uint64 {
 		return least("a parse that reuses the memo", func(mem uint64) bool {
-			d := parsed(room)
+			d := parsed(log)
 			_, err := d.parse(opts(mem))
 			return err == nil && d.stats.Reused > 0
 		})
 	}
-	if short, long := reuse(0), reuse(1000); long-short != 1000*editBytes {
-		t.Fatalf("a parse that reuses the memo counts %d bytes with an empty log, %d with room for 1000 edits; want %d more", short, long, 1000*editBytes)
+	if short, long := reuse(none), reuse(padded); long-short != logBytes+reusedRecord {
+		t.Fatalf("a parse that reuses the memo counts %d bytes with an empty log, %d with a log of 1000 edits; want %d more", short, long, logBytes+reusedRecord)
 	}
 
 	// A log that alone passes the limit is dropped with the memo, the runs and the typed memo.
@@ -73,13 +102,14 @@ func TestDocumentMemoryLimitCountsEditLog(t *testing.T) {
 		_, err := testDocumentState(main, text, sxirinput.CodePoints).parse(opts(mem))
 		return err == nil
 	})
-	d := parsed(int(fresh/editBytes) + 1)
+	big := passingLog(t, fresh, 2*len(text))
+	d := parsed(func() *editLog { return big })
 	d.typedMemo = splicedMemo{}
 	if _, err := d.parse(opts(fresh)); err != nil {
 		t.Fatalf("a Document whose log alone passes the limit of a first parse: %v", err)
 	}
-	if d.stats.Reused != 0 || cap(d.edits) != 0 || d.typedMemo != nil {
-		t.Fatalf("the parse kept its history: stats %+v, room for %d edits, typed memo %v", d.stats, cap(d.edits), d.typedMemo)
+	if d.stats.Reused != 0 || d.edits.len() != 0 || d.typedMemo != nil {
+		t.Fatalf("the parse kept its history: stats %+v, %d edits, typed memo %v", d.stats, d.edits.len(), d.typedMemo)
 	}
 }
 
@@ -141,39 +171,42 @@ func TestTypedDocumentMemoryLimitCountsEditLog(t *testing.T) {
 		}
 		return hi
 	}
-	// parsed returns a Document of text after a typed parse, whose edit log has room for room edits.
-	parsed := func(room int) *Document {
+	// parsed returns a Document of text after a typed parse, with the edit log log.
+	parsed := func(log func() *editLog) *Document {
 		d := newDoc()
 		if err := parse(d, 0); err != nil {
 			t.Fatal(err)
 		}
-		d.State.edits = make([]documentEdit, 0, room)
+		d.State.edits = log()
 		return d
 	}
-	// An edit holds four int32 fields.
-	const editBytes = 4 * 4
+	none := func() *editLog { return nil }
+	padded := func() *editLog { return paddedLog(1000, 2*len(text)) }
+	logBytes := padded().bytes()
 
-	// The count of a typed parse that reuses the memo grows by the bytes of the log, once.
-	reuse := func(room int) uint64 {
+	// The count of a typed parse that reuses the memo grows by the bytes of the log, once, and the record
+	// of the reused entry (reusedRecord).
+	reuse := func(log func() *editLog) uint64 {
 		return least("a typed parse that reuses the memo", func(mem uint64) bool {
-			d := parsed(room)
+			d := parsed(log)
 			return parse(d, mem) == nil && d.State.stats.Reused > 0
 		})
 	}
-	if short, long := reuse(0), reuse(1000); long-short != 1000*editBytes {
-		t.Fatalf("a typed parse that reuses the memo counts %d bytes with an empty log, %d with room for 1000 edits; want %d more", short, long, 1000*editBytes)
+	if short, long := reuse(none), reuse(padded); long-short != logBytes+reusedRecord {
+		t.Fatalf("a typed parse that reuses the memo counts %d bytes with an empty log, %d with a log of 1000 edits; want %d more", short, long, logBytes+reusedRecord)
 	}
 
 	// A log that alone passes the limit is dropped with the typed memo and the Node memo.
 	fresh := least("a first typed parse", func(mem uint64) bool { return parse(newDoc(), mem) == nil })
-	d := parsed(int(fresh/editBytes) + 1)
+	big := passingLog(t, fresh, 2*len(text))
+	d := parsed(func() *editLog { return big })
 	// A Node memo with a slot, which keeps the log when only the typed memo is dropped.
 	d.State.memo.slots = make([]*memoEntry, 1)
 	if err := parse(d, fresh); err != nil {
 		t.Fatalf("a Document whose log alone passes the limit of a first typed parse: %v", err)
 	}
-	if d.State.stats.Reused != 0 || cap(d.State.edits) != 0 || len(d.State.memo.slots) != 0 {
-		t.Fatalf("the typed parse kept the history: stats %+v, room for %d edits, %d Node memo slots", d.State.stats, cap(d.State.edits), len(d.State.memo.slots))
+	if d.State.stats.Reused != 0 || d.State.edits.len() != 0 || len(d.State.memo.slots) != 0 {
+		t.Fatalf("the typed parse kept the history: stats %+v, %d edits, %d Node memo slots", d.State.stats, d.State.edits.len(), len(d.State.memo.slots))
 	}
 }
 
@@ -241,7 +274,9 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 			c := d.State.typedMemo.(*typedDocumentState)
 			c.slots = append(c.slots, make([]*tmemoEntry, 1000)...)
 		}},
-		{"the edit log", 1000 * 4 * 4, func(d *Document) { d.State.edits = make([]documentEdit, 0, 1000) }},
+		{"the edit log and the record of the reused entry", paddedLog(1000, 2*len(text)).bytes() + reusedRecord, func(d *Document) {
+			d.State.edits = paddedLog(1000, 2*len(text))
+		}},
 		{"the kept child stack", 1000 * 8, func(d *Document) { d.State.kids = make([]*valueimpl.Node, 0, 1000) }},
 	}
 	d := both(func(*Document) {})

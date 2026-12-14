@@ -1,6 +1,10 @@
 package state
 
-import "syntaxir.dev/sxir/pkg/runtime/value/impl"
+import (
+	"unsafe"
+
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // The engine's implementations of the Document operations (document_exec.go, printed from
 // internal/ir/code/exec/compose): memo.splice applies an edit at once only to the entries at the edited positions,
@@ -11,12 +15,95 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // positions.
 type DocEdit struct{ Start, End, Delta int }
 
-// EditMemo applies the edit ed to the memo table t (memo.splice) and returns the log edits with it.
-// The result is what a parse reads through AdvanceEntry; the edit charges nothing.
-func EditMemo(t *MemoTable, edits []DocEdit, ed DocEdit) []DocEdit {
-	edits = append(edits, ed)
-	t.Splice(edits)
-	return edits
+// MaxDocumentEdits is the number of edits that the log of a Document holds at most
+// (exec.MaxDocumentEdits): the edit that finds it full drops the memo and the run records and empties the
+// log instead of adding to it, which bounds the levels of its index (editIndexDepth).
+const MaxDocumentEdits = 1 << 16
+
+// EditLog is the log of the edits of a Document since its memo was last dropped, as the memo reads it:
+// the number of the edits, the last of them, which the runs read, and the composed shift index of all of
+// them (edit_index.go), through which a lookup applies to an entry the edits it does not account for.
+type EditLog struct {
+	n    int
+	last DocEdit
+	ix   editIndex
+}
+
+// Len returns the number of edits of the log; 0 for a nil log.
+func (l *EditLog) Len() int {
+	if l == nil {
+		return 0
+	}
+	return l.n
+}
+
+// Last returns the last edit of the log, which must have one.
+func (l *EditLog) Last() DocEdit { return l.last }
+
+// Bytes returns the bytes that the log holds, which a Document counts in its memory.
+func (l *EditLog) Bytes() uint64 {
+	if l == nil {
+		return 0
+	}
+	return uint64(unsafe.Sizeof(*l)) + l.ix.bytes()
+}
+
+// add appends the edit ed to the log.
+func (l *EditLog) add(ed DocEdit) {
+	l.n++
+	l.last = ed
+	l.ix.add(uint32(l.n), ed.Start, ed.End, ed.Delta, ed.Delta != 0)
+}
+
+// Left reports whether an edit after the first applied that changed the length of the text lies before
+// an entry at pos that no edit since decided at once (edit.left); false for a nil log.
+func (l *EditLog) Left(applied, pos int) bool { return l != nil && l.ix.left(uint32(applied), pos) }
+
+// AnyLeft reports whether an edit after the first applied, of any length, lies before an entry at pos
+// that no edit since decided at once (edit.anyLeft); false for a nil log.
+func (l *EditLog) AnyLeft(applied, pos int) bool {
+	return l != nil && l.ix.anyLeft(uint32(applied), pos)
+}
+
+// Next returns the least start, as the later edits moved it, of the edits after the first applied that
+// lie after an entry at pos that no edit since decided at once, or -1 (edit.next); -1 for a nil log.
+func (l *EditLog) Next(applied, pos int) int {
+	if l == nil {
+		return -1
+	}
+	return l.ix.next(uint32(applied), pos)
+}
+
+// EditMemo applies the edit ed to the memo table t (memo.splice) and adds it to the log, which it
+// returns, allocating it if it is nil. The edit charges nothing.
+func EditMemo(t *MemoTable, log *EditLog, ed DocEdit) *EditLog {
+	if log == nil {
+		log = &EditLog{}
+	}
+	t.Splice(log, ed)
+	log.add(ed)
+	return log
+}
+
+// applyEdit applies to the entry e, which accounts for the edits before ed, the edit ed, the next of the
+// log, which makes gen edits, and reports whether e is still valid: it stays if it examined only input
+// before ed, moves by its change in length if it examined only input after it and moves with the input
+// or the edit kept the length of the text, and is invalid otherwise, the rule of "Entries under edits"
+// in spec/runtime/documents.md that memoAdvance applies for every edit.
+func applyEdit(t *MemoTable, e *MemoEntry, ed DocEdit, gen int) bool {
+	switch {
+	case int(e.Examined) <= ed.Start:
+	case int(e.From) >= ed.End && !e.recovered() && (ed.Delta == 0 || !e.Positional):
+		e.End += int32(ed.Delta)
+		e.From += int32(ed.Delta)
+		e.Examined = uint32(int(e.Examined) + ed.Delta)
+		e.Far += int32(ed.Delta)
+		e.ext(t).shift += int32(ed.Delta)
+	default:
+		return false
+	}
+	e.ext(t).vgen = uint32(gen)
+	return true
 }
 
 // shiftResult brings the positions of the result of the memo entry e, which edits have shifted, up

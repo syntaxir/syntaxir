@@ -1528,7 +1528,7 @@ func tentryHash(e *tmemoEntry) uint64 { return keyHash(e.rule, e.min, e.key()) }
 func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *tmemoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual) and walks docOnlyScan entries (see there).
-	// The walk unlinks the entries that lag behind (unlinkLagged), as Parser.memoGetControlled does.
+	// The walk unlinks the dropped entries (unlinkDead), as Parser.memoGetControlled does.
 	i := p.memoGap.slot(pos)
 	if i >= len(p.memoSlots) {
 		return nil
@@ -1537,47 +1537,55 @@ func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *
 	if ident {
 		scan = docOnlyScan
 	}
-	link := p.unlinkLagged(i, &p.memoSlots[i], scan)
+	link := p.unlinkDead(i, pos, &p.memoSlots[i], scan)
 	for e := p.memoSlots[i]; e != nil && e != *link; e = e.next {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
+			if len(key) > 0 {
+				e.setSeen(&p.memoSides, p.gen)
+			}
 			return e
 		}
 	}
 	if *link == nil || ident {
 		return nil
 	}
-	p.unlinkLagged(i, link, -1)
+	p.unlinkDead(i, pos, link, -1)
 	if *link == nil {
 		return nil
 	}
 	_, x := p.memoIndexAt(i).probe(keyHash(int32(rule), int32(min), key), func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && keysEqual(x.key(), key)
 	})
+	if x != nil {
+		if len(key) > 0 {
+			x.setSeen(&p.memoSides, p.gen)
+		}
+	}
 	return x
 }
 
-// lagged is Parser.lagged for a typed entry.
-func (p *TParser) lagged(e *tmemoEntry) bool {
-	return p.gen-e.vgen() > pendingEditLimit
-}
-
-// unlinkLagged is Parser.unlinkLagged for the typed memo. An entry it removes is not reused: the slab
-// that holds it belongs to the parse that stored it; it is released (releaseTEntry).
-func (p *TParser) unlinkLagged(i int, link **tmemoEntry, limit int) **tmemoEntry {
+// unlinkDead is Parser.unlinkDead for the typed memo. An entry it removes is not reused: the slab that
+// holds it belongs to the parse that stored it; it is released (releaseTEntry).
+func (p *TParser) unlinkDead(i, pos int, link **tmemoEntry, limit int) **tmemoEntry {
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
-		if !p.lagged(e) {
+		if !p.dead(&e.memoSide, pos) {
 			link, kept = &e.next, kept+1
 			continue
 		}
 		*link = e.next
-		if ix := p.memoIndexes[i]; ix != nil {
-			p.memoIndexBytes -= min(p.memoIndexBytes, indexBytes(ix))
-			delete(p.memoIndexes, i)
-		}
+		p.dropTIndex(i)
 		releaseTEntry(e)
 	}
 	return link
+}
+
+// dropTIndex drops the index of the chain at the slot i, if there is one, which no longer matches it.
+func (p *TParser) dropTIndex(i int) {
+	if ix := p.memoIndexes[i]; ix != nil {
+		p.memoIndexBytes -= min(p.memoIndexBytes, indexBytes(ix))
+		delete(p.memoIndexes, i)
+	}
 }
 
 // releaseTEntry clears a typed entry that left the memo, as memoTable.retire does for an entry of
@@ -1601,7 +1609,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	link := &p.memoSlots[i]
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {
-			if p.joinStored(x, e) == x {
+			if p.joinStored(x, e, pos) == x {
 				return x
 			}
 			e.rule, e.min = int32(rule), int32(min)
@@ -1624,7 +1632,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 		ix := p.memoIndexAt(i)
 		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
-		if x != nil && p.joinStored(x, e) == x {
+		if x != nil && p.joinStored(x, e, pos) == x {
 			return x
 		}
 		e.rule, e.min = int32(rule), int32(min)
@@ -1655,8 +1663,8 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 
 // joinStored is Parser.joinStored for a typed parse. The kept entry x takes the moved copy of its
 // value if edits moved it (typedMove).
-func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
-	if x == e || x.vgen() != p.gen && !advanceTEntry(x.withExt(&p.memoSides), p.edits) || !p.typedMove(x) {
+func (p *TParser) joinStored(x, e *tmemoEntry, pos int) *tmemoEntry {
+	if x == e || x.vgen() != p.gen && !advanceTEntry(x.withExt(&p.memoSides), p.edits, pos) || !p.typedMove(x) {
 		return e
 	}
 	if !x.silent && e.silent {
@@ -1667,7 +1675,7 @@ func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
 }
 
 // memoPutControlled is memoPut under a memory limit. As in Parser.memoPutControlled, the store
-// charges nothing, and its walk unlinks the entries that lag behind (unlinkLagged).
+// charges nothing, and its walk unlinks the dropped entries (unlinkDead).
 func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
 	i := p.memoGap.slot(pos)
 	slots := p.memoSlots
@@ -1687,7 +1695,7 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	if ident {
 		scan = docOnlyScan
 	}
-	end := p.unlinkLagged(i, link, scan)
+	end := p.unlinkDead(i, pos, link, scan)
 	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
 		if same(x) {
 			replaced = x
@@ -1698,7 +1706,7 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	var ixSlot uint64
 	if replaced == nil && *link != nil && !ident {
 		// A long chain: the index finds the entry to replace.
-		p.unlinkLagged(i, link, -1)
+		p.unlinkDead(i, pos, link, -1)
 	}
 	if replaced == nil && *link != nil && !ident {
 		ix = indexAt(&p.memoIndexes, &p.memoIndexBytes, i, slots[i], func(e *tmemoEntry) *tmemoEntry { return e.next }, tentryHash)
@@ -1715,12 +1723,26 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *tmemoEntry) bool { return y == replaced })
 		}
 	}
-	if replaced != nil && p.joinStored(replaced, e) == replaced {
+	if replaced != nil && p.joinStored(replaced, e, pos) == replaced {
 		return replaced
+	}
+	if replaced == nil && p.Document != nil && len(key) != 0 {
+		// A chain holds at most maxVariants variants of a rule and binding level.
+		if v := capVariant(&slots[i], pos, int32(rule), int32(min), func(x *tmemoEntry) *memoSide { return &x.memoSide },
+			func(x *tmemoEntry) **tmemoEntry { return &x.next }, p.dead); v != nil {
+			x := *v
+			*v = x.next
+			p.dropTIndex(i)
+			releaseTEntry(x)
+			ix = nil
+		}
 	}
 	p.memoSlots = slots
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(key)
+	if len(key) > 0 {
+		e.setSeen(&p.memoSides, p.gen)
+	}
 	if ix != nil {
 		n := len(ix)
 		ix[ixSlot] = e
@@ -1754,16 +1776,13 @@ type typedDocumentState struct {
 	runGen uint32
 }
 
-// splice applies the last edit of log to the memo (memo.splice), as memoTable.splice does. No parse
-// runs during an edit (Document.parsing rejects it), and results hold values, not memo entries or
-// chains, so no TParser or result refers to the chains while they change. The value of an entry that
-// an edit moves moves when it is reused (typedMove).
-func (d *typedDocumentState) splice(log []documentEdit) {
-	ed := log[len(log)-1]
-	type kept struct {
-		e   *tmemoEntry
-		pos int
-	}
+// splice applies the edit ed, which log does not hold yet, to the memo (memo.splice), as
+// memoTable.splice does. No parse runs during an edit (Document.parsing rejects it), and results hold
+// values, not memo entries or chains, so no TParser or result refers to the chains while they change.
+// The value of an entry that an edit moves moves when it is reused (typedMove).
+func (d *typedDocumentState) splice(log *editLog, ed documentEdit) {
+	gen := log.len()
+	type kept = keptAt[*tmemoEntry]
 	var stay []kept
 	for pos := int(ed.start); pos <= int(ed.end); pos++ {
 		i := d.slot(pos)
@@ -1771,22 +1790,28 @@ func (d *typedDocumentState) splice(log []documentEdit) {
 			break
 		}
 		for e := d.slots[i]; e != nil; e = e.next {
-			// The entry accounts for the edits before this one first, at its slot; this one then keeps
-			// it at its position or moves it by the delta. No parse runs, so an entry without a record
-			// of edits takes one from the heap; the next parse counts it with the entry
-			// (retainedBytes).
-			if advanceTEntry(e, log[:len(log)-1]) {
+			// The entry accounts for the edits of the log first, at its slot; ed then keeps it at its
+			// position or moves it by the delta. No parse runs, so an entry without a record of edits
+			// takes one from the heap; the next parse counts it with the entry (retainedBytes).
+			if spliceKeeps(pos, ed) && (int(e.vgen()) == gen || advanceTEntry(e, log, pos)) {
 				to := pos
 				if int(e.examined) > int(ed.start) {
 					to += int(ed.delta)
 				}
-				if advanceTEntry(e, log) {
+				if applyEdit(nil, &e.memoSide, ed, gen+1) {
 					stay = append(stay, kept{e, to})
+					if e.emptyAtInsertion(ed) {
+						// A parse from scratch evaluates the call at both ends of the inserted input.
+						c := &tmemoEntry{val: e.val}
+						c.copyMoved(nil, &e.memoSide, ed)
+						stay = append(stay, kept{c, to + int(ed.delta)})
+					}
 				}
 			}
 		}
 		d.slots[i] = nil
 	}
+	stay = joinKept(stay, func(e *tmemoEntry) *memoSide { return &e.memoSide }, nil, nil)
 	d.slots, _ = moveGap(&d.memoGap, d.slots, int(ed.start), int(ed.end), int(ed.delta))
 	for _, k := range stay {
 		i := d.slot(k.pos)

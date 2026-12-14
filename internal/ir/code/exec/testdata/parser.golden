@@ -142,7 +142,7 @@ handle Grow of growth
   // The state of the growth of a left-recursion leader.
 
 handle EditLog of memo
-  // The edits of a Document, in order.
+  // The edits of a Document since its memo was last dropped: their number, the last of them and their composed shift index.
 
 handle Run of runs
   // A repetition run in progress in a Document parse.
@@ -315,7 +315,7 @@ op memo.pin(e Entry)
   cost <= 0
   contract:
     // Marks entry e as depending on positions, not only on the input it examined: an edit before
-    // it removes it instead of moving it (memo.splice).
+    // it that changes the length of the input removes it instead of moving it (memo.splice).
 
 op memo.splice(start int, end int, delta int)
   component memo
@@ -326,14 +326,18 @@ op memo.splice(start int, end int, delta int)
   contract:
     // Applies an edit of the input that replaces [start, end) with input delta units longer. An
     // entry whose recorded examined input ends at or before start stays where it is. An entry whose recorded
-    // examined input starts at or after end, that is not pinned and has no recovered errors, moves by delta:
-    // it is found at its position plus delta, and its end and its examined input move with it, and its
-    // value moves when it is reused (doc.move). Every other entry is removed. The handles of all entries from
+    // examined input starts at or after end moves by delta when it has no recovered errors and delta is 0 or
+    // it is not pinned: it is found at its position plus delta, and its end and its examined input move with
+    // it, and its value moves when it is reused (doc.move). An entry that satisfies both, at an insertion
+    // (start = end) whose recorded examined input is empty at start, stays and moves: it is found at both
+    // positions. Of the entries that the edit brings to one position under one key, which answer the same
+    // calls there, one stays, as memo.store joins them. Every other entry is removed. The handles of all entries from
     // before the edit are no longer valid: a target may copy the entries it keeps. What a target records with
     // an entry besides these moves with it as that record says (memo.setExpected). The operation costs
     // nothing: a target may apply the edit to an entry when it next finds the entry instead of at once, so
-    // that memo.lookup does that work, one step for each edit applied. Lookups then see what they would have
-    // seen had the edit applied at once.
+    // that memo.lookup does that work, one step for all the edits it applies, however many (the queries of
+    // the log's index visit at most EditIndexSteps nodes). Lookups then see what they would have seen had the
+    // edit applied at once.
   requires:
     // 0 <= start <= end, and start <= end + delta.
 
@@ -1644,6 +1648,15 @@ host op memo.from(e Entry) int
   contract:
     // Returns the start of the input that entry e examined, as of the edits it accounts for.
 
+host op memo.at(e Entry) int
+  component memo
+  reads memo
+  features document
+  cost <= 0
+  contract:
+    // Returns the position of entry e, as of the edits it accounts for: its start, or the end of the
+    // unit before it that it examined (memo.examine).
+
 host op memo.pinned(e Entry) bool
   component memo
   reads memo
@@ -1684,9 +1697,9 @@ host op edit.start(log EditLog, i int) int
   features document
   cost <= 0
   contract:
-    // Returns the start of the input that edit i replaced.
+    // Returns the start of the input that edit i replaced. The log keeps only its last edit.
   requires:
-    // 0 <= i < edit.count(log).
+    // i = edit.count(log) - 1 >= 0.
 
 host op edit.end(log EditLog, i int) int
   component memo
@@ -1694,9 +1707,9 @@ host op edit.end(log EditLog, i int) int
   features document
   cost <= 0
   contract:
-    // Returns the end of the input that edit i replaced.
+    // Returns the end of the input that edit i replaced. The log keeps only its last edit.
   requires:
-    // 0 <= i < edit.count(log).
+    // i = edit.count(log) - 1 >= 0.
 
 host op edit.delta(log EditLog, i int) int
   component memo
@@ -1704,9 +1717,9 @@ host op edit.delta(log EditLog, i int) int
   features document
   cost <= 0
   contract:
-    // Returns how many offsets longer the replacement of edit i is than the input it replaced.
+    // Returns how many offsets longer the replacement of edit i is than the input it replaced. The log keeps only its last edit.
   requires:
-    // 0 <= i < edit.count(log).
+    // i = edit.count(log) - 1 >= 0.
 
 host op edit.shift(log EditLog, i int) int
   component memo
@@ -1714,9 +1727,65 @@ host op edit.shift(log EditLog, i int) int
   features document
   cost <= 0
   contract:
-    // Returns how many position units longer the replacement of edit i is than the input it replaced: the shift of the values after it, which is edit.delta where offsets are positions.
+    // Returns how many position units longer the replacement of edit i is than the input it replaced: the shift of the values after it, which is edit.delta where offsets are positions. The log keeps only its last edit.
   requires:
-    // 0 <= i < edit.count(log).
+    // i = edit.count(log) - 1 >= 0.
+
+host op edit.valueShift(log EditLog, e Entry, pos int, shift int) int
+  component memo
+  reads memo
+  features document
+  cost <= 0
+  contract:
+    // Returns how many position units the value of entry e moves when the edits of the log that it does
+    // not account for move it from memo.at(e) to the position pos of the text after them, shift offsets further:
+    // shift where offsets are positions.
+  requires:
+    // no edit that e does not account for replaced input that e examined.
+
+host op edit.left(log EditLog, applied int, pos int) bool
+  component memo
+  reads memo
+  features document
+  cost <= 0
+  contract:
+    // Reports whether a point of the index of a moving gen above applied lies before the position pos of
+    // the current text: whether an edit that changed the length of the text in positions, and that an entry
+    // at pos, which accounts for the first applied edits and which no edit since decided at once, does not
+    // account for, lies before it. The moving gen of a point is its edit's number if that edit changed the
+    // length, and otherwise the greatest moving gen of the points the edit removed: the edit lies on the same
+    // side as those of every entry that does not account for them. It counts no unit: its work is at most
+    // EditIndexSteps steps.
+  requires:
+    // 0 <= applied <= edit.count(log).
+
+host op edit.anyLeft(log EditLog, applied int, pos int) bool
+  component memo
+  reads memo
+  features document
+  cost <= 0
+  contract:
+    // Reports whether a point of the index of an edit after the first applied lies before the position pos
+    // of the current text: whether an edit, of any length, that an entry at pos, which accounts for the first
+    // applied edits and which no edit since decided at once, does not account for, lies before it. It counts
+    // no unit: its work is at most EditIndexSteps steps.
+  requires:
+    // 0 <= applied <= edit.count(log).
+
+host op edit.next(log EditLog, applied int, pos int) int
+  component memo
+  reads memo
+  features document
+  cost <= 0
+  contract:
+    // Returns the first point of the index of an edit after the first applied that lies after the position pos
+    // of the current text, or -1 if there is none: the least start, as the later edits moved it, of the edits
+    // that an entry at pos, which accounts for the first applied edits and which no edit since decided at once,
+    // does not account for and that lie after it. Such an entry is kept by all of them exactly when the end
+    // of its examined input, moved as its position was, is at most that start. It counts no unit: its work
+    // is at most EditIndexSteps steps.
+  requires:
+    // 0 <= applied <= edit.count(log).
 
 host op run.init(r Run, site int, min int, max int, shiftable bool)
   component runs

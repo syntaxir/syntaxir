@@ -164,7 +164,7 @@ func (d *documentState) kidsBytes() uint64 {
 // share. A Node parse reads its memo table whole as it counts (attachMemory), so the count of its
 // control starts at these bytes; a typed parse starts at all of retainedBytes.
 func (d *documentState) historyBytes() uint64 {
-	n := saturatingAdd(runBytes(d.runs), uint64(cap(d.edits))*uint64(unsafe.Sizeof(documentEdit{})))
+	n := saturatingAdd(runBytes(d.runs), d.edits.bytes())
 	if t, ok := d.typedMemo.(interface{ retainedBytes() uint64 }); ok {
 		n = saturatingAdd(n, t.retainedBytes())
 	}
@@ -268,6 +268,199 @@ func newDocumentEdit(start, end, delta, shift int) documentEdit {
 	return documentEdit{int32(start), int32(end), int32(delta), int32(shift)}
 }
 
+// editLog is the log of the edits of a Document since its memos were last empty, as the memos and the
+// runs read it: the number of the edits, the last of them, which the runs read, and the composed shift
+// index of all of them (edit_index.go), through which a lookup applies to an entry the edits it does
+// not account for (advanceEntry), as in the engine (internal/runtime/state/document_ops.go).
+type editLog struct {
+	n    int
+	last documentEdit
+	ix   editIndex
+	// unitsAt converts an offset of the text that the edits of the log made to its position, in code
+	// points, and is nil in Bytes, where offsets are positions; the units by which edits move a value
+	// come from it (valueShift).
+	unitsAt func(off int) int
+	// splicing is the Document whose edit splicingEd the memos apply at once while it is not yet in the
+	// log (documentState.editReuse), in code points, and nil otherwise: the positions of the text before
+	// the edit come from the text after it (spliceUnitsAt).
+	splicing   *documentState
+	splicingEd documentEdit
+}
+
+// len returns the number of edits of the log; 0 for a nil log.
+func (l *editLog) len() int {
+	if l == nil {
+		return 0
+	}
+	return l.n
+}
+
+// bytes returns the bytes that the log holds, which a Document counts in its history.
+func (l *editLog) bytes() uint64 {
+	if l == nil {
+		return 0
+	}
+	return uint64(unsafe.Sizeof(*l)) + l.ix.bytes()
+}
+
+// add appends the edit ed to the log.
+func (l *editLog) add(ed documentEdit) {
+	l.n++
+	l.last = ed
+	l.ix.add(uint32(l.n), int(ed.start), int(ed.end), int(ed.delta), ed.shift != 0)
+}
+
+// useEditUnits makes the log of the parse convert the offsets of its text to positions through the
+// parse, in code points, and returns the function that ends that, which the parse calls when it ends,
+// so that the Document does not keep the parser.
+func (p *Parser) useEditUnits() func() {
+	log := p.edits
+	if log == nil || p.Document.unit != sxirinput.CodePoints {
+		return func() {}
+	}
+	log.unitsAt = p.position
+	return func() { log.unitsAt = nil }
+}
+
+// spliceKeeps reports whether an entry at the position pos may stay after the edit ed: one strictly
+// inside the input that ed replaced examined some of it, as it examined from its position on, and
+// starts before the end of that input.
+func spliceKeeps(pos int, ed documentEdit) bool {
+	return pos <= int(ed.start) || pos >= int(ed.end)
+}
+
+// valueShift returns how many position units the value of the entry e moves when the edits that it
+// does not account for, none of which replaced input it examined, move it from its position to the
+// offset pos, shift bytes further (edit.valueShift): shift where offsets are positions, and otherwise
+// the units of the input before pos less those before its old position, which the skew of the entry
+// gives (memoExt.skew).
+func (l *editLog) valueShift(e *memoSide, pos, shift int) int {
+	var units int
+	switch {
+	case l.splicing != nil:
+		units = l.splicing.spliceUnitsAt(pos, l.splicingEd)
+	case l.unitsAt != nil:
+		units = l.unitsAt(pos)
+	default:
+		return shift
+	}
+	return units - (pos - shift - int(e.skewOf()))
+}
+
+// applyEdit applies to the entry e, which accounts for the edits before ed, the edit ed, the next of the
+// log, which makes gen edits, and reports whether e is still valid: it stays if it examined only input
+// before ed, moves by its change in length if it examined only input after it and moves with the input
+// or the edit kept the length of the text in positions, and is invalid otherwise, the rule of "Entries
+// under edits" in spec/runtime/documents.md that memoAdvance applies for every edit.
+func applyEdit(s *memoSides, e *memoSide, ed documentEdit, gen int) bool {
+	switch {
+	case int(e.examined) <= int(ed.start):
+	case e.from >= ed.end && !e.recovered() && (ed.shift == 0 || !e.pinned):
+		e.end += ed.delta
+		e.from += ed.delta
+		e.examined = uint32(int32(e.examined) + ed.delta)
+		e.far += ed.delta
+		x := e.ext(s)
+		x.shift += ed.shift
+		x.skew += ed.delta - ed.shift
+	default:
+		return false
+	}
+	e.ext(s).vgen = uint32(gen)
+	return true
+}
+
+// keptAt is an entry that a splice keeps and its position after the edit.
+type keptAt[E any] struct {
+	e   E
+	pos int
+}
+
+// joinKept joins the entries of stay that the edit brings to one position under one key, which answer
+// the same calls there: those at the start and at the end of a deletion, or an entry and its copy at an
+// insertion followed by a deletion of the inserted input. One stays, as a store joins them
+// (Parser.joinStored): the one computed outside a lookahead if only one is, with the present sets of
+// both; retire, if not nil, takes the other.
+func joinKept[E any](stay []keptAt[E], side func(E) *memoSide, sides *memoSides, retire func(E)) []keptAt[E] {
+	if len(stay) < 2 {
+		return stay
+	}
+	type keyAt struct {
+		pos int
+		h   uint64
+	}
+	seen := make(map[keyAt][]int, len(stay))
+	out := stay[:0]
+	for _, k := range stay {
+		m := side(k.e)
+		h, _ := memoKeyHash(m.rule, m.min, false, m.key())
+		ka, dup := keyAt{k.pos, h}, -1
+		for _, j := range seen[ka] {
+			if x := side(out[j].e); x.rule == m.rule && x.min == m.min && sameValues(x.key(), m.key()) {
+				dup = j
+				break
+			}
+		}
+		if dup < 0 {
+			seen[ka] = append(seen[ka], len(out))
+			out = append(out, k)
+			continue
+		}
+		keep, drop := out[dup].e, k.e
+		if side(keep).silent && !side(drop).silent {
+			keep, drop = drop, keep
+		}
+		side(keep).setPresentSet(sides, side(keep).presentSet()|side(drop).presentSet())
+		out[dup].e = keep
+		if retire != nil {
+			retire(drop)
+		}
+	}
+	return out
+}
+
+// emptyAtInsertion reports whether the edit ed, which e has taken and left at its position, inserts
+// input at the position of e, which examined nothing and moves with the input: the entries that examined
+// input from that position move past the inserted input, and the call of e is evaluated at both ends of
+// it in a parse from scratch, so that e stays and a copy of it moves (copyMoved).
+func (e *memoSide) emptyAtInsertion(ed documentEdit) bool {
+	return ed.start == ed.end && ed.delta != 0 && e.from == ed.start && int64(e.examined) == int64(ed.start) && e.movesWithInput()
+}
+
+// copyMoved makes e, a new entry without records, a copy of the entry src, which emptyAtInsertion
+// reports for the edit ed, moved past the input that ed inserted. The copy has its own records, from
+// sides; the arrays of its expectations and its memo key, which no entry changes, are shared.
+func (e *memoSide) copyMoved(sides *memoSides, src *memoSide, ed documentEdit) {
+	x := e.x
+	*e = *src
+	e.x = x
+	if src.x != nil {
+		ex := e.ext(sides)
+		r := ex.rare
+		*ex = *src.x
+		ex.rare = r
+		if src.x.rare != nil {
+			*e.rareOf(sides) = *src.x.rare
+		}
+	}
+	e.end += ed.delta
+	e.from += ed.delta
+	e.examined = uint32(int32(e.examined) + ed.delta)
+	e.far += ed.delta
+	x = e.ext(sides)
+	x.shift += ed.shift
+	x.skew += ed.delta - ed.shift
+}
+
+// spliceUnitsAt returns the position, in code points, of the offset off of the text before the edit ed,
+// which the text after it gives outside the input that ed replaced.
+func (d *documentState) spliceUnitsAt(off int, ed documentEdit) int {
+	if off <= int(ed.start) {
+		return d.positionOf(off)
+	}
+	return d.positionOf(off+int(ed.delta)) - int(ed.shift)
+}
+
 // editReuse applies an edit to the text and the memo (memo.splice) and returns it as the memo sees
 // it. In CodePoints the replacement is normalized (normalizeCodePoints) first.
 func (d *documentState) editReuse(start, end int, replacement string) (ed documentEdit, err error) {
@@ -299,16 +492,26 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 		soff, eoff := d.editText(start, end, replacement)
 		ed = newDocumentEdit(soff, eoff, len(replacement)-(eoff-soff), shift)
 	}
-	if len(d.edits) == maxDocumentEdits {
+	if d.edits.len() == maxDocumentEdits {
 		// The log is full: the next parse starts without the memos and the runs, as a parse from scratch
 		// does.
 		d.memo, d.typedMemo, d.edits, d.runs = memoTable{}, nil, nil, nil
 	} else {
-		d.edits = append(d.edits, ed)
-		d.memo.splice(d.edits)
-		if d.typedMemo != nil {
-			d.typedMemo.splice(d.edits)
+		if d.edits == nil {
+			d.edits = &editLog{}
 		}
+		log := d.edits
+		// The splice reads positions of the text before ed, which the text after it gives outside the
+		// input that ed replaced.
+		if d.unit == sxirinput.CodePoints {
+			log.splicing, log.splicingEd = d, ed
+		}
+		d.memo.splice(log, ed)
+		if d.typedMemo != nil {
+			d.typedMemo.splice(log, ed)
+		}
+		log.add(ed)
+		log.splicing = nil
 	}
 	return ed, nil
 }
@@ -332,21 +535,20 @@ func (d *documentState) dropTypedMemo() {
 }
 
 // maxDocumentEdits bounds the edit log of a Document (documentState.edits): the edit that finds it
-// full drops the memo and empties the log instead of adding to it.
+// full drops the memo and empties the log instead of adding to it (exec.MaxDocumentEdits, which bounds
+// the work of a query of its index).
 var maxDocumentEdits = 1 << 16
 
-// splice applies the last edit of log to the memo (memo.splice): the entries at the positions it
-// replaced, from its start to its end, both included, are applied the edits they do not account for
-// at once (advanceEntry) and stay, move by its delta or go; the slots of the positions after it follow
-// them through the gap (moveGap), and every other entry is applied the edit when a lookup finds it.
-// The hash indexes of the chains are dropped, since slots move.
-func (t *memoTable) splice(log []documentEdit) {
-	ed := log[len(log)-1]
+// splice applies the edit ed, which log does not hold yet, to the memo (memo.splice): the entries at the
+// positions it replaced, from its start to its end, both included, are applied the edits of the log
+// they do not account for at once (advanceEntry) and then ed, and stay, move by its delta or go; the
+// slots of the positions after it follow them through the gap (moveGap), and every other entry is
+// applied the edits when a lookup finds it. The hash indexes of the chains are dropped, since slots
+// move.
+func (t *memoTable) splice(log *editLog, ed documentEdit) {
 	t.index, t.indexBytes = nil, 0
-	type kept struct {
-		e   *memoEntry
-		pos int
-	}
+	gen := log.len()
+	type kept = keptAt[*memoEntry]
 	var stay []kept
 	for pos := int(ed.start); pos <= int(ed.end); pos++ {
 		i := t.slot(pos)
@@ -355,15 +557,23 @@ func (t *memoTable) splice(log []documentEdit) {
 		}
 		for e := t.slots[i]; e != nil; {
 			next := e.next
-			// The entry accounts for the edits before this one first, at its slot; this one then keeps
-			// it at its position or moves it by the delta. The record of the edits comes from the table.
-			if advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
+			// The entry accounts for the edits of the log first, at its slot; ed then keeps it at its
+			// position or moves it by the delta. An entry inside the input that ed replaced examined
+			// some of it, and goes. The record of the edits comes from the table.
+			if spliceKeeps(pos, ed) && (int(e.vgen()) == gen || advanceEntry(e.withExt(&t.sides), log, pos)) {
 				to := pos
 				if int(e.examined) > int(ed.start) {
 					to += int(ed.delta)
 				}
-				if advanceEntry(e, log) {
+				if applyEdit(&t.sides, &e.memoSide, ed, gen+1) {
 					stay = append(stay, kept{e, to})
+					if e.emptyAtInsertion(ed) {
+						// A parse from scratch evaluates the call at both ends of the inserted input.
+						c := t.alloc()
+						c.node = e.node
+						c.copyMoved(&t.sides, &e.memoSide, ed)
+						stay = append(stay, kept{c, to + int(ed.delta)})
+					}
 					e = next
 					continue
 				}
@@ -373,6 +583,7 @@ func (t *memoTable) splice(log []documentEdit) {
 		}
 		t.slots[i] = nil
 	}
+	stay = joinKept(stay, func(e *memoEntry) *memoSide { return &e.memoSide }, &t.sides, t.retire)
 	var added int
 	t.slots, added = moveGap(&t.memoGap, t.slots, int(ed.start), int(ed.end), int(ed.delta))
 	t.memBytes += uint64(added) * ptrBytes
@@ -482,7 +693,8 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	defer p.releaseObservation()
 	p.useDocumentInput(d)
 	p.Document, p.memo = d, d.memo
-	p.edits, p.gen = d.edits, uint32(len(d.edits))
+	p.edits, p.gen = d.edits, uint32(d.edits.len())
+	defer p.useEditUnits()()
 	// The runs of the last parse: the records of the same text, which this parse takes over, or those
 	// of the text before the edits since, which it may resume once.
 	p.runs, p.lastRuns = d.runs, d.runs

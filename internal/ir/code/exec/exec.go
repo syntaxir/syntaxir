@@ -210,20 +210,24 @@ false if none was recorded.`})
 	m.AddOp(&code.Op{Name: "memo.pin", Component: Memo, Params: []code.Param{code.P("e", entry)},
 		Reads: []string{Memo}, Writes: []string{Memo}, Features: doc,
 		Contract: `Marks entry e as depending on positions, not only on the input it examined: an edit before
-it removes it instead of moving it (memo.splice).`})
+it that changes the length of the input removes it instead of moving it (memo.splice).`})
 	m.AddOp(&code.Op{Name: "memo.splice", Component: Memo,
 		Params: []code.Param{code.P("start", code.TInt), code.P("end", code.TInt), code.P("delta", code.TInt)},
 		Reads:  []string{Memo}, Writes: []string{Memo}, Features: doc,
 		Contract: `Applies an edit of the input that replaces [start, end) with input delta units longer. An
 entry whose recorded examined input ends at or before start stays where it is. An entry whose recorded
-examined input starts at or after end, that is not pinned and has no recovered errors, moves by delta:
-it is found at its position plus delta, and its end and its examined input move with it, and its
-value moves when it is reused (doc.move). Every other entry is removed. The handles of all entries from
+examined input starts at or after end moves by delta when it has no recovered errors and delta is 0 or
+it is not pinned: it is found at its position plus delta, and its end and its examined input move with
+it, and its value moves when it is reused (doc.move). An entry that satisfies both, at an insertion
+(start = end) whose recorded examined input is empty at start, stays and moves: it is found at both
+positions. Of the entries that the edit brings to one position under one key, which answer the same
+calls there, one stays, as memo.store joins them. Every other entry is removed. The handles of all entries from
 before the edit are no longer valid: a target may copy the entries it keeps. What a target records with
 an entry besides these moves with it as that record says (memo.setExpected). The operation costs
 nothing: a target may apply the edit to an entry when it next finds the entry instead of at once, so
-that memo.lookup does that work, one step for each edit applied. Lookups then see what they would have
-seen had the edit applied at once.`,
+that memo.lookup does that work, one step for all the edits it applies, however many (the queries of
+the log's index visit at most EditIndexSteps nodes). Lookups then see what they would have seen had the
+edit applied at once.`,
 		Requires: `0 <= start <= end, and start <= end + delta.`})
 	for _, a := range []struct {
 		name string

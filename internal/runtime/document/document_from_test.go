@@ -33,7 +33,7 @@ func TestDocumentEntriesExamineFromTheirPosition(t *testing.T) {
 			for i := 0; i < 300; i++ {
 				doc.Parse()
 				doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
-					if !state.AdvanceEntry(e, doc.Edits()) {
+					if !state.AdvanceEntry(e, doc.Edits(), pos) {
 						return
 					}
 					if int(e.From) != pos && int(e.From) != pos-1 {
@@ -81,7 +81,7 @@ func TestDocumentFailedEntriesHoldNoErrors(t *testing.T) {
 		for i := 0; i < 300; i++ {
 			doc.Parse()
 			doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
-				if e.Ok || !state.AdvanceEntry(e, doc.Edits()) {
+				if e.Ok || !state.AdvanceEntry(e, doc.Edits(), pos) {
 					return
 				}
 				failed++

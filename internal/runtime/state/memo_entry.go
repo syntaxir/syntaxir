@@ -68,7 +68,35 @@ const (
 	expRare         = 2 // memoRare.expp and memoRare.expN, of more than one
 	formExps        = 3 // the bits that hold one of the above
 	formWidePresent = 4 // the present set is memoRare.present, not MemoEntry.present
+	formBefore      = 8 // the entry examined the unit before its position: From is its position less one
 )
+
+// movesWithInput reports whether the entry stays valid when an edit before it changes the length of the
+// text: whether it read no position, which pins it (memo.pin), and recovered no error.
+func (e *MemoEntry) movesWithInput() bool {
+	return !e.Positional && !e.recovered()
+}
+
+// recovered reports whether the entry recovered an error, which any edit before it drops it for: the
+// lines and columns of the error depend on the text before it.
+func (e *MemoEntry) recovered() bool {
+	return !e.Recs().None()
+}
+
+// before returns how far before its position the entry examined: 1 if it examined the unit before it,
+// and 0 otherwise.
+func (e *MemoEntry) before() int {
+	return int(e.form&formBefore) >> 3
+}
+
+// setBefore records whether the entry examined the unit before its position (memo.examine), from which
+// From and before give the position (memo.at).
+func (e *MemoEntry) setBefore(b bool) {
+	e.form &^= formBefore
+	if b {
+		e.form |= formBefore
+	}
+}
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
 type memoExt struct {

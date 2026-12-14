@@ -331,8 +331,8 @@ func TestMemoReportNotPublic(t *testing.T) {
 	}
 }
 
-// A Document reparse after more edits than a memo entry may lag behind (pendingEditLimit is 128):
-// its own work (entry advances and moves) is no event, so a Compute limit does not count it, yet the
+// A Document reparse after many edits, more than 128, which entries far behind the log meet: its own
+// work (entry advances and moves) is no event, so a Compute limit does not count it, yet the
 // report is the units used, as for every parse. A limit at the report accepts the reparse, and a
 // limit that stops it gives an error whose Used equals the report. Each reparse runs on a Document of
 // its own, after the same edits: a reparse without edits since the last would reuse its whole result.
