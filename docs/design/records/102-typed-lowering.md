@@ -17,21 +17,23 @@ the static type that the type checker already gives it, and a Go representation 
 register:
 
 - a rule function of the value's Go type;
-- a capture of a terminal as two offsets until a reader needs a node;
+- a string node as two offsets until it is stored into a struct, a list or the result;
 - a list gathered on a typed scratch stack and copied once into exact-size result storage;
 - an action as straight Go over those registers, with its compute units in closed form;
 - a value built once, in its published form, when its rule can no longer fail.
 
-A register whose Go type is `any`, or whose value crosses a frame that the library owns, keeps the dynamic form at a
-static boundary.
+A register whose Go type is `any`, whose readers need what a Go row loses (a node's captures, a list's range), or whose
+value crosses a frame that the library owns, keeps the dynamic form at a static boundary.
 
-The lowering is one Exec-stage pass on the typed table, `typed-lowering`. It runs after `execlower` and before the
-printers, so the exact tier prints it and the fast tier of [record 092](092-two-tier-generated-go-parsers.md) prints
-the same module with its own target. Results, errors, expectations, compute units and limit decisions stay identical.
+The lowering has two halves under one setting, `typed-lowering`: an action pass in the Action segment, where the
+checker's types are attached to the action registers, and a table-level step on the typed table's Exec module, which
+lowers rule returns, captures and gathers over the same type table. The exact tier prints the result, and the fast
+tier of [record 092](092-two-tier-generated-go-parsers.md) prints the same module with its own target. Results,
+errors, expectations, compute units and limit decisions stay identical.
 `Memory` falls by the storage the parse no longer takes.
 
-The target, from the gap probe, is at most 150 instructions per value built, against about 890 on JSON and 1,110 on CSV
-today.
+The gap probe measures about 890 instructions per value built on JSON and 1,110 on CSV today. A hand-lowered
+prototype in stage 0 decides whether the record goes on and fixes its acceptance figures.
 
 ## Motivation
 
@@ -104,8 +106,8 @@ Operators Rule calculator, whose values are built by its lines (stage 6).
 
 ## Goals
 
-- **Values without a dynamic protocol** on every register of the typed table whose Go type is not `any` and that no
-  library-owned frame holds:
+- **Values without a dynamic protocol** on every register of the typed table that the selection gives a Go form: its
+  Go type is not `any`, no reader needs a node's captures or a list's range, and no library-owned frame holds it:
   - no match cell;
   - no `any` on the way up;
   - no kid stack of `any`;
@@ -124,25 +126,26 @@ Operators Rule calculator, whose values are built by its lines (stage 6).
   units are identical on every backend.
 - **One representation for both Go tiers.** The exact tier and the fast tier print one lowered module.
 - **Acceptance.**
-  - At most 150 instructions per value built on JSON and CSV, in code points, with limit controls, in the exact tier,
-    measured as in [Performance](#performance-and-results) on top of record 100 part 1.
-  - Before that part lands: at most 300 per value, and the figure with positions as they are is reported.
+  - Instructions per value built on JSON and CSV, in code points, with limit controls, in the exact tier, measured as
+    in [Performance](#performance-and-results), at or below the figures that the stage-0 prototype fixes, with the
+    skeleton residue reported.
   - No typed parse of the corpus retires more instructions with the setting on than off.
+  - No rise of `Memory` or of the retained heap of results from stage 3 on.
 
 ## Non-Goals
 
 - **Typed Documents.** Record 082 (Decision 3) makes `Document.ParseValue` a view over the Node result and removes the
-  typed memo and typed runs of Documents. See [Open Question 2](#limitations-and-open-questions) for the time until
-  then.
+  typed memo and typed runs of Documents. Until then the setting is off for grammars generated with
+  typed Documents ([Decisions](#decisions), Decision 2).
 - **Typed streams.** `ParseStreamValue` converts each committed Node element (`RunParseStreamWithBudget`). It runs no
   typed table and is unchanged.
 - **TypeScript.** It has no typed table: its typed API converts the Node result. The same lowering for TypeScript is a
   later record.
 - **The matching skeleton.** Failure tracking, dispatch, scan loops and memo-door elision belong to records 092, 095,
   098 and 099.
-- **Retention.** Truncating result storage on backtracking, with the marks and pins of the typed-values memo, changes
-  what a result keeps and not the work per value. It is a later amendment with a storage control
-  ([Implementation Sequence](#implementation-sequence)).
+- **Marks and pins.** Truncating result storage on backtracking, with the marks and pins of the typed-values memo, is a
+  later amendment with a storage control. The lowering itself must not make retention worse
+  ([Retention](#retention)).
 - **Library-owned frames.** Typed locals inside left-recursion growth, recovery frames and the Operators Rule
   interpreter come with the records that print those constructs (098 F2, and the record that prints each
   Operators Rule as functions of its own). Until then their values cross a static boundary.
@@ -156,16 +159,30 @@ included:
 
 1. `go-tables` and the Core passes;
 2. the Action segment (`actionlower`, `field-compare`, `go-struct-call`, `go-list-fields`, `go-in-place`,
-   `action-finish`);
+   `action-finish`), configured per table by `action-config`, whose key is `TypedFeature`;
 3. `dispatch` and `plan`;
-4. for each planned table: `flowlower`, the Flow passes, `execlower`, `trivia-skips` and the Exec passes, then the slot
-   `target-passes`, which is empty for Go;
+4. for each planned table: `flowlower`, the Flow passes, `execlower!`, `trivia-skips!`, then per function the slots
+   `exec-passes` and `target-passes`;
 5. `print-go`.
 
-`typed-lowering` is an Exec pass in `target-passes`. It runs on the typed table only: its feature is `TypedFeature`,
-which the Action passes of the typed table already use. Its unit is the table's Exec-stage module together with the
-table's Action module, since the printer evaluates each rule's action in place and the action is where most values are
-built.
+Typed lowering has two halves, one in each segment that owns the facts it needs.
+
+- **The action half** is an action pass of the typed table, in the slot `action-target-passes` after `go-list-fields`.
+  It runs where `TypedFeature` is defined (`internal/driver/actions.go`, `action-config`). `actionlower` attaches the
+  checker's type to every register of the Action module (see [Types of Registers](#types-of-registers)). The pass then
+  lowers each action function to typed registers: constructors, field reads, the list built-ins, casts and the
+  compositions. A lowered action function takes the captures it reads as typed parameters and returns its result in
+  the representation that its rule's value register has.
+- **The rule half** is a table-level step on `Table[code.Exec]`, `typed-rules`, placed after `trivia-skips!` and before
+  the per-function slots. It handles what lies outside actions: rule signatures and returns, captures, gathers of
+  repetitions, scratch stacks, memo doors, framed bodies and the calls into lowered action functions. It runs on the
+  typed table only (`plandata.Plan.Typed`) and reads the type table that the action half's module carries, so both
+  halves agree on one type per register.
+
+The rule half cannot be a pass in `target-passes`. That slot runs per function (`internal/driver/tables.go`), and
+`Module.PutFuncUnit` rejects a unit that changes a declaration other than its operations. Rule signatures, register
+types and the type table are module declarations. `execlower!` and `trivia-skips!` are table-level steps for the same
+reason.
 
 This placement was checked against the code at the base:
 
@@ -183,8 +200,27 @@ This placement was checked against the code at the base:
   transformations out of the printer. The choice of representation is a transformation with an obligation, so it is a
   pass with a verifier.
 - **Each Exec value operation is static per rule.** The dynamic operations of a rule end take the rule's shaper,
-  result type and node type as immediates (`ScopeValue(sh31, …)`, `TConvertResultOwned(trules[8], …)`). The pass can
-  read what they do from the rule's facts without running them.
+  result type and node type as immediates (`ScopeValue(sh31, …)`, `TConvertResultOwned(trules[8], …)`). The rule
+  half reads what they do from the rule's facts without running them.
+
+### Types of Registers
+
+One type table serves both halves. `actionlower` builds it from the checked program, as the types package is built
+today, so the Go names printed for a type and the names in the types file come from one source. The table is an
+attribute of the Action module, and `plan` carries it to the table's Exec module. Each register gets its type from
+one place:
+
+| Register | Type from |
+|:--|:--|
+| An action expression, a variable, a lambda parameter | The checker's type of the expression ([Type Soundness](../../../spec/proofs/type-soundness.md)), attached by `actionlower` |
+| A capture `$x` | The checker's type of the captured expression |
+| A rule's value, a call's result | The rule's type, declared or inferred |
+| An element pushed by a repetition | The element type of the repetition's capture |
+| A predicate's or binding's operand | As an action expression |
+| A register whose value comes from the library | `value` |
+
+The types are never re-derived from Exec operations. A register whose type is `any`, `_` or an alias of them keeps
+`value`.
 
 ### Value Types in Exec IR
 
@@ -193,9 +229,9 @@ component `host`: "a node or a typed value".
 
 - **Value types.** The lowering adds a type kind for the **static value types** of the table. A register of such a type
   holds the Go row of one language type: struct, named node type, `node[T]`, tuple, list, join interface, `int`,
-  `string`, `bool`, or an optional of one of them. The type indexes a type table that the typed table's module carries
-  as an attribute. The plan builds that table from the checked program, as the types package is built today, so the
-  Go names printed for a type and the names in the types file come from one source.
+  `string`, `bool`, or an optional of one of them. The type indexes the shared type table.
+- **Stack types.** Each typed scratch stack has an element type. A **mark** of a stack is a register of type
+  `mark<E>`, and a **range** of a stack is a register of type `range<E>`: a mark and a length.
 - **Value operations.** A component `tval` holds the operations on typed registers. Each has a typing rule that the
   verifier checks against the type table.
 
@@ -205,36 +241,77 @@ component `host`: "a node or a typed value".
 | `tval.set`, `tval.field` | A field store and a field read, by static field index |
 | `tval.span` | The range of a value from two offsets, through the position conversion of the parse |
 | `tval.str` | The string node of a range: offsets, text and node type in one value |
-| `tval.push`, `tval.mark`, `tval.cut`, `tval.take` | The typed scratch stack of an element type: push, its length, truncation to a length, and an exact-size list of the elements above a length in result storage |
-| `tval.len`, `tval.at` | Length and element of a list |
-| `tval.up`, `tval.as` | A member of a join to the join (static), and a join to a member: an assertion, with the failure of a cast, or the `nil` that an error value becomes where a struct type is expected |
+| `tval.push`, `tval.mark`, `tval.cut` | Push on the stack of an element type; its length as a `mark<E>`; truncation to a mark |
+| `tval.range`, `tval.take`, `tval.gather` | A `range<E>` from a mark to the top; an exact-size list of a range in result storage; a copy of ranges to the top of the stack, in the order given |
+| `tval.len`, `tval.at` | Length and element of a list, with the index error of [Actions](../../../spec/language/actions.md) |
+| `tval.up` | A member of a join to the join (static) |
+| `tval.as` | A join or a boxed value to a member type: an assertion, with the run-time error of a failed cast |
+| `tval.errnil` | The `nil` that an error value becomes where a struct type is expected (R4), as distinct from a failed cast |
 | `tval.box`, `tval.unbox` | The static boundary to and from `value`: the dynamic form that the library holds |
 | `tval.text` | The input between two offsets |
 
 - **Postcondition.** After the pass, no dynamic value operation takes or yields a typed register, and a typed register
   meets a `value` only through `tval.box` and `tval.unbox`. The Exec verifier checks it, and an error names the pass.
+- **Stack discipline.** The verifier checks, within a function:
+  - `tval.cut`, `tval.range` and `tval.take` take a mark or range of the same stack;
+  - a range is read by `tval.take` or `tval.gather` before any `tval.push` to its stack that follows its definition on
+    some path, unless the read is a `tval.gather`.
+
+  The discipline across a rule return is [Lemma R](#lemma-r-ranges-across-a-rule-return), which no verifier checks;
+  the backtracking tests and mutants guard it.
 - **Compositions.** The compositions of action expressions (`binary`, `unary`, `equal`, `index`, `logic`, `length`,
   `text`, …) keep their semantics. The pass selects the operation that each applies by the static types, as the
   compositions select it by the value kind at run time.
+- **Reference semantics.** The reference interpreter of the Exec dialect (`internal/ir/code/exec/ref`) gains each
+  operation, and the conformance suite (`internal/ir/code/exec/conform`) gains a case per operation and per verifier
+  rule, the failing cast and `tval.errnil` included.
 
 ### Representation Selection
 
 For each register the pass picks the cheapest Go form that serves every reader of the register. The selection is total,
-and its fallback is the Go row of the static type.
+and its fallback is `value`, the form of today. The rules are applied in order; the first that matches decides.
 
-| Register | Readers | Representation |
-|:--|:--|:--|
-| A capture of a terminal, a class or an `#atomic` rule of string node type that no missing token can replace | `text`, `len`, a comparison, or a node field | Two offsets. The node is built by `tval.str` where a reader needs a node, once per register |
-| The value of a rule without a declared type whose value is a list, when the rule is not memoized and no library frame holds the value | Only `concat`, `map` or `filter` reading elements, in the calling rule | A range of the scratch stack of the element type: its start and its length at the callee's return. No list is made. Ranges read out of order or interleaved with other pushes are gathered by copying |
-| The same | `.Start`, `.End`, `text` of the node, or a store into a field of node type | The `*TNode[[]E]` (or the slice and two offsets when only the range is read) |
-| An optional of pointer or interface type | Any | The pointer, `nil` when absent |
-| An optional scalar | Read as a value | The scalar and a `bool`; a `*int` only where it is stored |
-| A tuple | Element reads | Its elements in separate registers until something stores the tuple |
-| A value whose Go row is `any` | Any | `value`: an island in the dynamic form |
-| Anything else | Any | The Go row of its static type |
+1. **Dynamic readers.** A register stays `value` when a reader needs what a Go row loses:
+   - a capture of a node, read as `x.$y` on a value that is not a repetition element of the same rule;
+   - the range of a list or tuple, read by `.Start`, `.End` or `text`, or taken into the hull of a constructor that
+     has no rule range to override it, or into the range of a list or tuple that holds it
+     ([Value and Range Details](../../../spec/language/actions.md#value-and-range-details));
+   - a library frame, as the value of a framed body, a capture slot of one, an operand or operator of an Operators Rule
+     line, a seed or an attempt (see [Boundaries](#boundaries)).
+
+   The demand propagates. A register that holds a call's result stays `value` when any reader of it does, and then
+   the callee returns `value`, so every other caller of the callee receives `value` too and converts at its own reads.
+   A struct whose list or tuple field's range some reader needs is built by today's constructor.
+2. **Reader parses with commits.** A capture of a string node whose register is live across a commit site of
+   [record 088](088-utf8-input-in-place.md) is built as a string node at the match. Its text is then copied before the
+   commit point drops the input, which (T) of [Reader Inputs](../../../spec/proofs/reader-input.md) requires. The commit
+   sites are the static ones of record 088. Without commit sites in the grammar, the rule does not apply.
+3. **String nodes.** A capture of a terminal, a class or an `#atomic` rule of string node type, and the value of a
+   rule of string node type, that no missing token can replace, is **two offsets and a node type**. The node is built
+   by `tval.str` only when the value is stored into a struct field, a list or the result, once per register. A memo
+   entry of such a rule holds the offsets in its side slot. Building at the store rather than at the rule end leaves no
+   node behind when a caller backtracks.
+4. **Lists read only for their elements.** The value of a rule whose value is a list, when the rule is not memoized
+   and the only readers are `concat`, `map` or `filter` reading elements, in the calling rule, is a `range<E>` of the
+   scratch stack. No list is made. Ranges read out of order or interleaved with other pushes are gathered by copying.
+   Which rule values qualify, also across rules, is the shared `direct-lists` analysis
+   ([Relation to Other Records](#relation-to-other-records)).
+5. **Optionals, tuples, scalars.**
+   - An optional of pointer or interface type is the pointer, `nil` when absent.
+   - An optional scalar read as a value is the scalar and a `bool`; a `*int` only where it is stored.
+   - A tuple whose range no reader needs is its elements in separate registers until something stores it; stored, it
+     is the `TupleN`.
+6. **Anything else** is the Go row of its static type.
 
 A capture that can be a `*Missing` has a join type, so it is never the two offsets. An insertion at that site makes the
 `*Missing` through the library operation of today.
+
+**Per-function fallback.** Lowering a function is worth it only when the work it removes exceeds the boundary work it
+adds. For each flat function the pass counts, by a static cost model, the dynamic value operations it removes and the
+`tval.box` and `tval.unbox` it inserts on each path, weighting a box of a non-pointer by its side-slot store and an
+unbox by its conversion. A function where the inserted work exceeds the removed work stays in the off form, and its
+callers meet it at a boundary. This keeps grammars whose values are mostly built by library frames, such as the
+Operators Rule calculator, at the off form until stage 6, and it is what makes "no witness slower" hold there.
 
 ### What the Generator Emits per Rule
 
@@ -243,26 +320,33 @@ of the call, check, memo door, position restore) and the body, with these differ
 
 - **Signature.** The body and the wrapper return `(R, bool)`, where R is the representation of the rule's value register.
   A value-free twin is unchanged.
-- **Rule end.** The value of the rule is built in its published form in the body's epilogue, after the last terminal or
-  call that can fail:
-  - a rule with an action ends with the action's lowered code;
+- **Rule end.** The value of the rule is made in the body's epilogue, after the last terminal or call that can fail:
+  - a rule with an action ends with a call of its lowered action function, which the printer may inline;
   - a rule whose value is a capture or a single element returns that register;
-  - a rule of a named node type over a terminal builds that node with `tval.str` and the node type, instead of
-    converting a string node in place.
+  - a rule of a named node type over a terminal returns the offsets with the node type, which `tval.str` builds where
+    the value is stored.
 
   `ScopeValue`, `TFreshNode`, `TSetFresh`, `TConvertResultOwned` and `c.Finish` do not appear. Their decisions are
-  constants of the rule, which the pass evaluates statically (see [Open Question 3](#limitations-and-open-questions) on
-  sharing this with record 101).
+  constants of the rule, which the pass reads from the shared Core facts of the rule end
+  ([Decisions](#decisions), Decision 3).
+- **A struct returned directly.** A whole-rule action whose result is a constructor literal sets the struct's range to
+  the rule body's range at the constructor, with no record of made values and no search. An action that returns a
+  struct it made on some paths and a value it did not make on others (a `foldl` that returns `$first` when the list is
+  empty, a conditional) carries a `made` flag in a register, set where it constructs the result. The range is set only
+  when the flag is set. This is what `TActCtx.Finish` does today with `p.Created`.
 - **Failure.** It returns the zero R and `false`, and cuts each scratch stack that the rule pushed to its entry mark.
-- **The memo door.** The library's door keeps the memo and its policy. The typed value crosses it at the boundary:
-  - a store boxes the register with `tval.box`, and a hit unboxes it;
-  - for a pointer or interface representation the box is the interface word, with no allocation, and the unbox is an
-    assertion on the hit path only;
-  - a non-pointer representation (a slice, an offset pair, a scalar, a tuple) of a memoized rule is stored in a per-rule
+- **The memo door.** The library's door keeps the memo and its policy, through a split API (see
+  [Boundaries](#boundaries)):
+  - a lookup returns the entry or a miss, with the units, the replay of insertions and recovered errors, and the
+    context-sensitive seeds of today;
+  - on a hit, the generated code asserts the entry's value to R, and only there;
+  - on a miss, it calls the lowered body directly and stores the result;
+  - a pointer or interface R is stored as the interface word, with no allocation;
+  - a non-pointer R (a slice, an offset pair, a scalar, a tuple, a range is never memoized) is stored in a per-rule
     side slab of the generated parser, and the entry holds a pointer to the slot. A value is immutable after its rule
     ends, so a hit never copies.
-- **Framed bodies and Operators Rule lines.** They are lowered inside. A value that enters or leaves the library's frame
-  crosses with `tval.box` or `tval.unbox`: the result, a capture slot, `$lhs` and `$rhs`, a seed, an attempt.
+- **Framed bodies and Operators Rule lines.** They stay in the off form until stage 6. Their values cross as
+  [Boundaries](#boundaries) says.
 - **Entry points.** `ParseValue` returns the start rule's register through the static conversion of its type. For a
   join it is `tval.up`, so `tv0` disappears. The conversion functions of the types package remain only for islands and
   boundaries.
@@ -273,13 +357,13 @@ points):
 ```go
 func i4(p *rt.TParser) (*types.Member, bool) { // rule member
 	var start int
-	var k *types.String
+	var k0, k1 int // the capture k:string, as offsets
 	var v types.Value
 	var m *types.Member
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if k, ok = u7(p); !ok {
+	if k0, k1, ok = u7(p); !ok {
 		goto fail
 	}
 	// ws ":" ws as today
@@ -287,7 +371,8 @@ func i4(p *rt.TParser) (*types.Member, bool) { // rule member
 		goto fail
 	}
 	m = rt.Alloc(&p.Out.tMember)
-	m.Key, m.Value = k, v
+	m.Key = tstrString(p, k0, k1) // the string node is built where it is stored
+	m.Value = v
 	m.Span = p.Span(start, p.Pos)
 	p.Depth--
 	return m, true
@@ -296,76 +381,123 @@ fail:
 	return nil, false
 }
 
-func i3(p *rt.TParser) (int, bool) { // rule members: its value is p.Out.sMember[mark:] at the return
-	var mark, n int
+func i3(p *rt.TParser) (rt.Range, bool) { // rule members: its value is a range of p.Out.sMember
+	var mark int
 	var first *types.Member
 	var ok bool
 	mark = len(p.Out.sMember)
 	if first, ok = u4(p); !ok {
 		goto fail
 	}
+	p.UnitsSized(1) // list($first) builds 1 element
 	p.Out.sMember = append(p.Out.sMember, first)
-	// the loop of (-ws -"," -ws m:member)*: each m appended to p.Out.sMember, restores as today
-	n = len(p.Out.sMember) - mark
-	p.UnitsSized(1)           // list($first) builds 1 element
-	p.UnitsSized(2 * (n - 1)) // map visits and builds n-1 elements
-	p.UnitsSized(n)           // concat builds n elements
-	return mark, true
+	// the loop of (-ws -"," -ws m:member)*: each m appended to p.Out.sMember, restores as today;
+	// map visits and builds one element per iteration: p.UnitsSized(2) after each, as today
+	p.UnitsSized(len(p.Out.sMember) - mark) // concat builds n elements
+	return rt.Range{Mark: mark, Len: len(p.Out.sMember) - mark}, true
 fail:
 	p.Out.sMember = p.Out.sMember[:mark]
-	return 0, false
+	return rt.Range{}, false
 }
 ```
 
-`members` is not memoized and is read only by `concat($ms)` in `object`, so its representation is a range of the scratch stack. `object`
-then takes them with `tval.take` into exact-size storage of `[]*types.Member`, and the stack is cut back. The three
-`UnitsSized` lines are the event counts of the language. They are not counts of the work the code does: the lowered
-code builds no list for `list($first)` and none for `map`, yet counts what the evaluation builds. Whether the printer
-merges them into one call within the rules of [Units](#compute-units-and-checks) is a printing choice.
+`members` is not memoized and is read only by `concat($ms)` in `object`, so its representation is a range of the scratch
+stack. `object` then takes it with `tval.take` into exact-size storage of `[]*types.Member`, and the stack is cut back.
+The `UnitsSized` calls are the event counts of the language, each at the point where the evaluation of today counts it,
+each with its check. They are not counts of the work the code does: the lowered code builds no list for `list($first)`
+and none for `map`, yet counts what the evaluation builds. The printer never merges two sized events into one call:
+a merge would move a check, and with it the overshoot of a stop and `Used` (see
+[Compute Units and Checks](#compute-units-and-checks)).
 
 ### What the Generator Emits per Action Form
 
-Each form of [Actions](../../../spec/language/actions.md) lowers to Go over typed registers. The units of each form are
-the events of the language, added where the action performs them, as today.
+The action half lowers each form of [Actions](../../../spec/language/actions.md) to Go over typed registers. The units
+of each form are the events of the language, added where the action performs them, as today. A form whose row says
+**island** keeps today's dynamic evaluation for that expression, with `tval.box` and `tval.unbox` around it.
 
 | Form | Lowered | Units |
 |:--|:--|:--|
-| `$x`, a variable | The register | None |
-| `T{F: e, …}` | `tval.new`, one `tval.set` per field, `tval.span` from the range of [Value and Range Details](../../../spec/language/actions.md#value-and-range-details): the rule body's range for a whole-rule result, otherwise the hull of the node fields' ranges or the build range | None for the struct |
-| A named node or `node[T]` value | `tval.new` with the node type, `Value` and the range | As for its parts |
+| `$x`, a variable, a lambda parameter | The register | None |
+| `T{F: e, …}` | `tval.new`, one `tval.set` per field, `tval.span` from the range of [Value and Range Details](../../../spec/language/actions.md#value-and-range-details): the rule body's range for a struct returned directly, otherwise the hull of the node fields' ranges or the build range. A list or tuple field whose range enters the hull makes the constructor an island (Selection rule 1) | None for the struct |
+| `N{x}`, a `node[T]` value | `tval.new` with the node type, `Value` and the range; from offsets, `tval.str` | As for its parts |
+| Tuple literals | The elements in registers; stored, a `TupleN` in result storage. A tuple whose range a reader needs is an island | 1 per element |
 | `[]T{…}`, `list(…)` | Push on the scratch stack of the element type; `tval.take` where a reader needs the list | 1 per element |
-| `concat(a, …)` | The arguments' elements gathered on one scratch stack; a lone list that only `concat` reads is that list (lists are immutable) | 1 per element of the result, also when no element is copied |
+| `concat(a, …)` | The arguments' elements gathered on one scratch stack. A lone argument is returned as it is only under the three conditions of record 101 (a list that a list-building function made, every element a node, not empty); otherwise it is copied | 1 per element of the result, also when no element is copied |
 | `map(xs, (r) => e)` | A loop over the elements with `e` inline. A projection `r.$m` of a projected repetition reads the capture of the element | 1 per element visited, plus what `e` builds |
-| `filter`, `foldl`, `foldr` | Loops with the lambda inline | 1 per element visited, plus what the lambda builds |
+| `filter`, `foldl`, `foldr` | Loops with the lambda inline. A result that is sometimes made by the lambda carries the `made` flag of [What the Generator Emits per Rule](#what-the-generator-emits-per-rule) | 1 per element visited, plus what the lambda builds |
 | `len(x)` | `len` of the string or the list | The bytes of a string; 0 for a node or a list |
 | `text($x)` | `tval.text` of the offsets | None outside a stream |
 | `x.F` | `tval.field`. A read of an unset struct field whose result a reader uses as a value with a range makes that value where it is read, with the build range | None |
-| Casts | `tval.as`, with the run-time error of [Casts](../../../spec/language/actions.md#casts) on the error path | None |
+| `x.$y` | The capture's register when `x` is a repetition element of this rule or a capture of a rule whose captures this rule's frame holds; otherwise an island (Selection rule 1) | None |
+| `.Value`, `.Start`, `.End` | The node's `Value` field; the node's range, or `tval.span` of the offsets of a register that holds offsets. Of a list or tuple: an island | None |
+| `x[i]` | `tval.at`, with the index error of today | None |
+| `expected`, `message` | `tval.field` of `*Missing` or `*Error` | None |
+| Casts to a member type | `tval.as`, with the run-time error of [Casts](../../../spec/language/actions.md#casts); `tval.errnil` for an error value where a struct type is expected | None |
+| Casts from `_` or `any` | `tval.unbox`, then `tval.as`. To `[]T`, a loop that checks each element and fails at the first that is not a `T`, as today | None |
 | Arithmetic, logic, comparisons | Go operators, with the checks of [Types and Errors](../../../spec/language/actions.md#types-and-errors) printed on the error path | A string comparison counts the bytes of the shorter operand |
 | String concatenation | Go concatenation | 1 per byte built |
 | Predicates and bindings in a flat rule | In place over the same registers; captures as offsets, as in record 098 | As above |
+| The whole-rule action of an Operators Rule, and actions of its lines | Island until stage 6: they run in the library's frame | As today |
 | A run-time error | `p.Where` set to the constant rule name on the error path only, and the error raised with the rule body's start | As today |
 
 Under `spanless-values` the `tval.span` operations do not exist. A range is kept as two offsets only where an action
 reads `.Start`, `.End` or `text`. This follows the decision on spanless values: output without ranges, and ranges kept
 internally only where they are read.
 
+### Boundaries
+
+A boundary is where a lowered register meets a value that the library holds. At each, one form crosses, the library
+reads it as today, and the conversion has a stated cost.
+
+| Boundary | What the library reads today | Form that crosses | Conversion, cost and `Memory` |
+|:--|:--|:--|:--|
+| The result of a framed body (`invoke`, then `Finish`) | `TFreshNode`, `finishValue` (`ScopeValue`, `AttachCaptures`), `TConvertResultOwned` and `tretype` read cells and sequences (`*TMatch`, `*TSeq`) and their freshness | The dynamic form: the framed body is in the off form until stage 6, so its registers are `value` from their definition (Selection rule 1) | None at the crossing; the framed body costs what it costs today |
+| A value that a framed body or a line reads from a lowered callee | The working forms above, and structs, which implement `TVal` | A struct pointer as it is. A string node from offsets: `NewMatch` of the offsets at the crossing. A list or a node with a range: the callee returns `value` (rule 1 propagation) | A string node: one cell, 40 bytes, counted as today. Nothing else |
+| A capture slot of a library frame (`f.Vals`) | Working forms, by `AttachCaptures` and the actions of the frame | As the row above | As above |
+| `$lhs`, `$rhs`, `$op` of an Operators Rule line (`operatorsRuleBuild`) | `AsTval(lhs).TSpan()` for the range; action-less lines build a `TSeq` of (lhs, op, rhs) | The dynamic form, as above | None at the crossing. Under `spanless-values` the line takes the range of `lhs` where the library takes it today: from the internal range that the range-demand analysis (`common.RangeDemand`) keeps on the operand, or from the offset `lstart` of the attempt. The lowering does not change which, since `lhs` crosses in today's form |
+| A seed and a growth step of a left-recursion leader | The end position, to decide growth; the value only to store and return it | The dynamic form (a leader is a framed body) | None |
+| A carried attempt of an Operators Rule | The attempt record; its value only to pass on | The dynamic form | None |
+| `p.Created`, for the range of a struct that an action returns directly | The list of values that the action made | Not reached on lowered paths: the action half sets the range itself (constructor literal or `made` flag). Library actions keep it | None |
+| A memo entry (`tmemoEntry.val`) | Nothing: the library returns the value on a hit | A pointer or interface as it is; another form by a pointer to its side slot | One store into the side slab per non-pointer store, counted in `Memory` as a typed value |
+| A value from the library into a lowered register (`tval.unbox`) | — | — | Today's conversion (`TPubIn`, the `tv*` of the types package), at that site only |
+
+**The memo door split.** `CallMemo(r, inv)` runs the body through a function value and returns `any`, so every call
+pays the assertion. The library gains a split of it with the same policy and the same units: a lookup that returns a
+hit with its entry or a miss with the state to store, and a store. The generated code asserts on hits only and calls
+its body directly on misses. `CallMemo` remains for the off form and stays one implementation with the split: it calls
+the lookup and the store.
+
 ### How Values Flow Without Cells
 
 - **Terminals.** A terminal advances the position, and the captures of its rule hold the offsets. Nothing is built
-  until a reader needs it. A string node is built once, in result storage, by the rule end or the action that reads it,
-  after the rule can no longer fail. Neither a cell nor a copy exists. Record 090's publication copy remains only for
-  island and boundary values.
-- **Rule results** are returned in registers of their representation. A memo entry holds the boxed published value.
+  until a value is stored into a struct, a list or the result (Selection rule 3), or until a commit site needs its text
+  (rule 2). A string node is built once, in result storage. Neither a cell nor a copy exists. Record 090's publication
+  copy remains only for island and boundary values.
+- **Rule results** are returned in registers of their representation. A memo entry holds the boxed value or a pointer
+  to its side slot.
 - **Lists.** Elements are pushed on the generated parser's scratch stack of their Go type. Nested lists of one type
   interleave on it, and a length is a mark. A list is made only where a reader needs it, by one copy into exact-size
   storage from the slab of its element type (A260). A failed alternative, a repetition's failed iteration and a failed
   rule cut the stacks they pushed back to their marks. The pass knows statically which stacks a construct can push, and
   saves only those marks.
 - **Result storage.** The slabs, chunk growth and bootstrap of A250, A260, A070 and A280 stay as they are. The scratch
-  stacks are working stacks, kept by the pooled parser and counted by capacity.
-- **Islands and boundaries.** At `tval.box` a pointer or interface is stored as it is. At `tval.unbox` the library's
-  conversion (`TPubIn` and the `tv*` of today) runs, and only there.
+  stacks are working stacks, kept by the pooled parser and counted by capacity. A parse that a limit stops leaves its
+  stacks with elements above zero; the pooled parser cuts every scratch stack to zero when it starts a parse, as it
+  resets the kid stack today.
+- **Islands and boundaries.** As [Boundaries](#boundaries) says.
+
+#### Lemma R: Ranges Across a Rule Return
+
+*Statement.* Let a call of a rule return a range `[m, m + n)` of the stack of `E`. Until the caller takes or gathers
+it, the stack holds the same `n` elements at `m … m + n − 1`.
+
+*Proof.* The stack changes only by `tval.push`, which writes above the top, and by `tval.cut` to a mark. A push after
+the return writes at `m + n` or above, since the top is `m + n` at the return and only grows by pushes. A cut after the
+return that goes below `m + n` cuts to a mark taken before the call returned. Marks are taken at the entry of an
+alternative, an iteration, an optional, a lookahead or a rule, so such a mark belongs to a construct that encloses the
+call, and the cut happens when that construct fails. The range's register is assigned inside the failed construct,
+and the restore of that construct resets it, so no read of the range follows the cut. A `tval.gather` copies to the
+top, which is above `m + n`. So every read of the range sees the elements that the callee pushed. $\square$
 
 ### Positions
 
@@ -374,9 +506,10 @@ internally only where they are read.
 - **Exact tier.** The constant-time index of record 100 part 1.
 - **Fast tier.** `pos − adj` on its locals ([record 092](092-two-tier-generated-go-parsers.md#what-the-fast-tier-reproduces)).
 
-A typed value converts its range once, when its rule builds it in its published form. This is exactly the
-"offsets until publication" of record 100 part 2: typed lowering realizes it for typed values by construction. Part 2
-is then needed only for Node trees and Documents.
+A typed value converts its range once, when it is built in its published form. This is the "offsets until
+publication" of record 100 part 2, realized for typed values by construction; part 2 is then needed only for Node
+trees and Documents. Record 100 converts at the build in a reader parse with commits. Selection rule 2 is the same rule
+for text: a value that a commit can poison is built before the commit.
 
 ### What Stays Identical
 
@@ -392,8 +525,9 @@ The value work of the typed table counts only these events:
 Each is a function of lengths that the lowered code holds. The pass adds the same amount at the same point of the
 action as today's helper does (`UnitsSized`, `UnitsOfItems`, the units of `hull` and `push`). The rules are these:
 
-- Each sized event keeps its check right after it, so the overshoot of a check and `Used` at a `LimitCompute` stop are
-  those of today.
+- Each sized event keeps its own call and its check right after it, so the overshoot of a check and `Used` at a
+  `LimitCompute` stop are those of today. Two sized events are never merged into one call, even when nothing runs
+  between them.
 - The values that the parse builds rather than an action, and the conversion to typed values, count nothing today and
   nothing after.
 - A `concat` that the lowering fuses, or a list that it does not make, still counts the elements that the evaluation
@@ -404,11 +538,11 @@ The total is therefore the same for every grammar, option set and input, and eve
 
 #### Memoization, Left Recursion and Operators Rules
 
-The memo answers the same calls with the same store policy. Only the form of the value in an entry changes, and an
-entry's value is immutable either way, so sharing is not observable ([Memoization](../../../spec/runtime/parsing.md#memoization)).
-Seeds, growth steps, carried attempts and Operators Rule attempts are entries of the library's frames. Their values
-cross the boundary boxed as they are, and the library's control of growths, carries and attempts runs unchanged on
-them, so its decisions do not depend on the form that the generated code gives a value.
+The memo answers the same calls with the same store policy, through the split door. Only the form of the value in an
+entry changes, and an entry's value is immutable either way, so sharing is not observable
+([Memoization](../../../spec/runtime/parsing.md#memoization)). Seeds, growth steps, carried attempts and Operators
+Rule attempts are entries of the library's frames. Their values cross in today's form ([Boundaries](#boundaries)), and
+the library's control of growths, carries and attempts runs unchanged on them.
 
 #### Recovery and Missing Tokens
 
@@ -429,23 +563,44 @@ These are made by terminals, calls and checks, which the pass does not touch.
 #### The Typed Direct Route Proof
 
 [Typed Direct Route](../../../spec/proofs/typed-direct.md) proves that the direct route returns the conversion of the
-rule's value. It does so from nine properties of the parser. Two of them change form:
+rule's value, from nine properties of the parser. The amendment restates these:
 
-- **(D2) Working values.** Under the lowering, a register of static type T holds $\mathrm{pub}_T(w)$ of the working
-  value w that the proof names, instead of w. The exceptions are a cell, held as its two offsets and its node type until
-  it is published, and a sequence under construction, held as a range of a scratch stack. Type Soundness gives
-  $w : T$ for the register's static type, so $\mathrm{pub}_T(w)$ is defined, and the register's Go form is that value.
-  (D3) then becomes the identity on every register except islands, and the conversions at `tval.unbox` and the
-  `ParseValue` entry are the (D3) of the boundary.
-- **(D8) Scratch.** It gains the typed scratch stacks, which a mark restores as it restores the kid stack today.
+- **(D2) Working values.** A register of static type T that the selection gives a Go row holds $\mathrm{pub}_T(w)$
+  of the working value w that the proof names. Type Soundness gives $w : T$, so $\mathrm{pub}_T(w)$ is defined. The
+  Go row loses two parts of w: the captures of a node and the range of a list or tuple. Selection rule 1 keeps every
+  register that a reader of either part reaches, through returns and callers, as the working value itself, so no
+  read needs a part that the register lost. A register of string node type may hold the offsets and node type of the
+  cell instead, which `tval.str` publishes. A sequence under construction may be a range of a scratch stack, whose
+  elements are the publications of its elements.
+- **(D3) Publication** is the identity on every register with a Go row. The conversions at `tval.unbox` and at the
+  entry point are the (D3) of the boundary.
+- **(D4) Constructors.** A lowered constructor sets each field to the field's Go value and gives the struct the range of
+  (S2): the hull of its node fields, whose ranges the field registers hold, or the build range. A constructor whose
+  hull needs the range of a list or tuple field is today's constructor (rule 1).
+- **(D5) Reads of fields.** A plain read gives $\mathrm{back}_T(g)$ as before. The range that (D2) records for a list or
+  tuple of a field is read only through a struct that rule 1 kept in today's form, so a lowered struct never needs the
+  record. A transfer is unchanged.
+- **(D6) The entry point** returns the start rule's register through `tval.up` or the identity, which is
+  $\mathrm{pub}_{T_s}$ of its working value by (D2).
+- **(D7) Writes.** A lowered value is written only by the operation that makes it: `tval.new` and its `tval.set`s,
+  `tval.str`, `tval.take`. The range of a struct returned directly is set before the struct leaves the rule, by the
+  constructor or under the `made` flag, which holds only for a struct that the action made. A rule of a named node
+  type builds its node with the type, so no node is renamed after it is made.
+- **(D8) Scratch.** It gains the typed scratch stacks, which a mark restores as it restores the kid stack today, and
+  Lemma R for a range held across a rule return.
 
-(D1), (D4) to (D7) and (D9) keep their statements. The proof is amended with stage 1, before the setting leaves the
-experiment state.
+(D1) and (D9) keep their statements. The proof is amended with stage 1, before the setting leaves the experiment
+state.
 
 #### Reader Inputs
 
-`ParseValueReader` and `ParseValueReaderAt` run the same typed table over a reader source. They are covered without a
-change of their own.
+`ParseValueReader` and `ParseValueReaderAt` run the same typed table over a reader source. A reader parse with commits
+drops its input below each commit point, so a text taken after a commit of a range below it would read freed input.
+(T) of [Reader Inputs](../../../spec/proofs/reader-input.md) excludes such texts except for string nodes, "whose text
+the parser copies when it builds it". Offsets are not a built node, so the exception would no longer hold for a
+string node held as offsets. Selection rule 2 restores it: a string-node capture live across a commit site is built at
+the match. The proof's (T) and its closing argument are amended with stage 3 to say that a string node held as offsets
+is built before any commit point that follows its match on a path to a read of it.
 
 #### Memory
 
@@ -457,11 +612,22 @@ The count follows the storage taken into use:
 
 Counts depend on the generated artifact, as the specification already allows. They are expected to go down, since a
 cell (40 bytes per terminal) and the kid stack's interface words are larger than what replaces them. Each stage
-reports the counts on the witnesses. The fast tier runs only with `Memory` unlimited.
+reports the counts on the witnesses, and stage 3 accepts no rise ([Implementation Sequence](#implementation-sequence)).
+The fast tier runs only with `Memory` unlimited.
+
+#### Retention
+
+[Record 090](090-scratch-match-cells.md) keeps a parse's abandoned values out of the result's storage: cells are
+scratch, and only a published value takes result storage. A lowering that built nodes at each rule end would put the
+node of every rule that a caller then abandons into result storage, where it stays as long as the result. Selection
+rule 3 avoids that for string nodes, the most numerous values: they stay offsets until a store. Structs and lists are
+built at their rule's end, as today's structs are; the abandoned ones are counted by the stage-0 census of dead values,
+and stage 3 accepts no retention regression on record 090's witnesses.
 
 ### Relation to Other Records
 
-- **[Record 090](090-scratch-match-cells.md).** Its cells and the publication copy become the island case.
+- **[Record 090](090-scratch-match-cells.md).** Its cells and the publication copy become the island case. Its
+  retention guarantee is kept by Selection rule 3 and checked at stage 3.
 - **[Record 091](091-node-value-representation.md).** It is about Node values; typed values are plain Go data. No
   interaction except the library protocol number.
 - **[Record 092](092-two-tier-generated-go-parsers.md).** Its step 4, typed `ParseValue` in the fast tier, becomes:
@@ -471,18 +637,23 @@ reports the counts on the witnesses. The fast tier runs only with `Memory` unlim
   - Predicates in place use the offset captures of this record.
   - F2 (growth as a loop) for a typed leader needs a typed local for the seed, which this record provides. F2 is the
     only path for the left-recursion typed row.
-- **Record 100.** Part 1 is the conversion that `tval.span` calls in the exact tier. Part 2 is
-  realized for typed values by this record.
+- **Record 100.** Part 1 is the conversion that `tval.span` calls in the exact tier. Part 2 is realized for typed values
+  by this record. Its rule for reader parses with commits is Selection rule 2's rule for positions.
 - **Record 101 (per-rule printed node constructors).** It decomposes the end of a rule into what the rule needs for
-  Node `Parse`, with `rule-ends`. Its `direct-lists` analysis decides where the elements of a repetition stay on the
-  working stack until an action takes them. Record 101 leaves typed Go unchanged.
-  - Typed lowering needs the same two facts: the static decisions of a rule end, and which repetitions only a `concat`
-    reads. Each fact should have one source ([Open Question 3](#limitations-and-open-questions)).
+  Node `Parse`, with `rule-ends`, and its `direct-lists` analysis decides where the elements of a repetition stay on the
+  working stack until an action takes them.
+  - The static decisions of a rule end and the `direct-lists` facts, including the case across rules, where a rule
+    returns a list that only a caller's `concat`, `map` or `filter` reads, are one analysis each over Core facts.
+    `flowlower`, `actionlower` and typed lowering read them; none re-derives them from Exec
+    ([Decisions](#decisions), Decision 3).
+  - The three conditions under which record 101 returns the operand of `concat` itself hold for typed lowering too.
 - **Mechanisms A060, A320 and A350, and the passes `go-struct-call`, `go-list-fields` and `field-compare`.** These are
   partial lowerings of the dynamic model: typed constructors, converted list fields, unboxed field comparisons.
   - On lowered paths they find nothing to do. They keep their meaning in the off form of the setting and at islands.
   - After the setting is adopted, record 080's rules decide whether they are retired. Their registry entries then
     become former mechanisms.
+- **Record 082.** Decision 3 removes the typed Document memo. It is scheduled before the setting enters a profile
+  ([Decisions](#decisions), Decision 2).
 
 ### The Control
 
@@ -490,37 +661,42 @@ A setting under [record 080](080-optimization-management.md), as the owner decid
 
 | Field | Value |
 |:--|:--|
-| Setting | `typed-lowering`, kind `exec pass` |
+| Setting | `typed-lowering`, kind `backend` |
 | Mechanism | A new mechanism of the A series, "Typed Value Registers", page and log with the first stage |
 | Default | Off while the stages land |
 | Lifecycle state | Experiment, with its parity tests, until a window measures it |
 | Expected values | On in `speed`, `memory` and `size` (expectation: the converters and the context go away; the window decides) |
 | Objective | Speed and bytes of typed parses |
-| Axes | Instructions retired, instructions per value, time, allocations, bytes allocated, `Memory`, generated code size, compile time |
+| Axes | Instructions retired, instructions per value, time, allocations, bytes allocated, `Memory`, retained heap, generated code size, compile time |
 | Backends | Typed Go: both tiers |
-| Witnesses | The corpus grammars with a typed table; JSON, CSV, XML, the calculators and minilang above all |
-| Acts with | `typed-direct-rules`: without a typed table there is nothing to lower. `spanless-values`: no `tval.span`. `go-fast-tier`: prints the same module |
-| Off form | Every register of the typed table keeps `value`, as today. This form is maintained anyway for islands, boundaries and Documents, so the setting costs no second implementation |
+| Witnesses | The corpus grammars with a typed table; JSON, CSV, XML, the calculators, minilang and the Go grammar above all |
+| Acts with | `typed-direct-rules`: without a typed table there is nothing to lower. `spanless-values`: no `tval.span`. `go-fast-tier`: prints the same module. Documents: a grammar generated with typed Documents gets the setting off until record 082 Decision 3 lands, and the generator says why |
+| Off form | Every register of the typed table keeps `value`, as today. This form is maintained anyway for islands, boundaries, the per-function fallback and Documents, so the setting costs no second implementation |
+
+The kind is `backend`, as for `typed-direct-rules`. The setting is read by an action pass and by a table-level step on
+the Exec module, both of the Go backend, and it decides the form of the Go typed table. Neither `action pass` nor
+`exec pass` describes both.
 
 ### Compatibility and Backend Support
 
 - **Callers.** No API, value, error or unit changes. `Memory` counts change with the storage, as [Memory](#memory) says.
-- **Library.** The Go library gains the typed scratch-stack helpers that the printed code calls and the position
-  conversion of a range for typed values. The protocol number
-  changes once for each landing that changes the library. The repository's generated parsers, the embedded library
-  copy, and the alpha-parsers and bench repositories are regenerated.
-- **Generated code.** Each rule body is specialized to its types, actions are printed inline, and the `tmk_*`, `tl*`
-  and `tv*` converters remain only where islands and boundaries call them. The window measures the net size.
+- **Library.** The Go library gains the typed scratch-stack helpers that the printed code calls, the position
+  conversion of a range for typed values, and the split memo door. The protocol number changes once for each landing
+  that changes the library. The repository's generated parsers, the embedded library copy, and the alpha-parsers and
+  bench repositories are regenerated.
+- **Generated code.** Each rule body is specialized to its types, actions are printed as lowered functions, and the
+  `tmk_*`, `tl*` and `tv*` converters remain only where islands and boundaries call them. The window measures the net
+  size.
 - **Closure engine, VMs, TypeScript, Node `Parse`, `Recognize`.** Unchanged.
-- **Documents.** The typed table of a grammar generated with typed Documents follows
-  [Open Question 2](#limitations-and-open-questions).
+- **Documents.** Off for grammars generated with typed Documents, until record 082 Decision 3.
 - **Docs.** These change with the code:
-  - [Intermediate Representations](../intermediate-representations.md): value types and the `tval` component;
-  - [The Pass Pipeline](../pass-pipeline.md): the pass on the typed table;
+  - [Intermediate Representations](../intermediate-representations.md): value and stack types and the `tval` component;
+  - [The Pass Pipeline](../pass-pipeline.md): the action pass and the table-level step on the typed table;
   - [Typed Go Printing](../implementation/typed-go-printing.md): registers, boundaries, scratch stacks;
-  - [Typed Direct Route](../../../spec/proofs/typed-direct.md): (D2), (D3) and (D8) as above;
+  - [Typed Direct Route](../../../spec/proofs/typed-direct.md): (D2) to (D8) as above, and Lemma R;
+  - [Reader Inputs](../../../spec/proofs/reader-input.md): (T) as above;
   - `spec/exec-ir/` ([Values](../../../spec/exec-ir/values.md) and [Operations](../../../spec/exec-ir/operations.md)):
-    the typed operations and their typing rules;
+    the typed operations, their typing rules and the stack discipline;
   - the mechanism page and its logs.
 
   [Generated Parsers](../../../spec/runtime/generated-parsers.md) needs no change: "A generator MAY build typed values
@@ -531,37 +707,56 @@ A setting under [record 080](080-optimization-management.md), as the owner decid
 Each stage is a landing of its own. It keeps equal values, errors and units, and it is measured by instructions per
 value (shared job, no window) and in the window that follows its train.
 
-0. **Census and probe.**
-   - The probe of [Performance](#performance-and-results) in the repository, with the values-built count.
-   - The static census above extended to the register level: the share of value registers per representation, and
-     of boundary crossings per parse on the witnesses.
+0. **Census, probe and prototype.** This stage decides whether the record goes on.
+   - The probe of [Performance](#performance-and-results) in the repository, with the values-built count
+     (`bench/value-instructions`).
+   - A census of boundary crossings per parse on the witnesses: the calls of rules whose typed function is a memo
+     door, a framed body or an Operators Rule line, over all rule calls, from the rule profile of an observed parse.
+   - A census of dead values: the typed values that a parse builds and its result does not reach, on the witnesses.
+   - A hand-lowered prototype of the JSON typed table, written as the excerpt above prints, measured with the probe
+     against the generated parser of the same commit, with a skeleton-residue control (see
+     [Performance](#performance-and-results)). Its instructions per value are the go/no-go of the record, and they fix
+     the acceptance figures of stages 2 and 3.
 1. **Typed registers.**
-   - Value types and the `tval` component in Exec IR, with the verifier.
-   - The pass `typed-lowering` on flat functions: typed signatures, static conversions, constructors with typed
-     arguments, actions inline without a context.
-   - The memo door with boxing, and boundaries at framed bodies and Operators Rule lines.
+   - Value and stack types and the `tval` component in Exec IR, with the verifier, the reference semantics and the
+     conformance cases.
+   - Checker types in `actionlower`; the action half on flat rules' actions: constructors, field reads, casts,
+     compositions, inline without a context.
+   - The rule half on flat functions: typed signatures, static conversions, the per-function fallback.
+   - The split memo door, and boundaries at framed bodies and Operators Rule lines.
    - The amendment of the typed direct route proof.
+   - The pass reports, as its own counters (`sxir gen -stats`), the registers per representation and the boxes and
+     unboxes it inserts.
 
    This removes `any` returns, `tv*`, `tl*`, `TAs`, `UseCtx` and `Finish` on lowered paths. Acceptance:
    - equal values and units on the corpus and the fuzzers;
    - no witness slower in instructions.
 2. **Lists.** Typed scratch stacks for repetitions and for the list built-ins, `tval.take` into exact storage, and
-   closed-form units. This removes the kid stack, `TSeq` and the triple gather. Acceptance: at most 300 instructions
-   per value on JSON and CSV.
-3. **Build at success.** Offset captures, `tval.str`, and named node types built directly. This removes match cells,
-   shapers, freshness and the publication copy on lowered paths. Acceptance: at most 150 instructions per value on
-   JSON and CSV on top of record 100 part 1.
+   closed-form units. This removes the kid stack, `TSeq` and the triple gather. Acceptance: the stage-2 figure that the
+   prototype fixes.
+3. **Build at the store.** Offset captures and rule results, `tval.str` at stores, the commit-site rule, named node
+   types built directly. This removes match cells, shapers, freshness and the publication copy on lowered paths.
+   The amendment of (T) of Reader Inputs. Acceptance:
+   - the stage-3 figure that the prototype fixes, on top of record 100 part 1;
+   - no rise of `Memory` at the end of a parse, and no rise of the retained heap of `ParseValue` results, on the
+     witnesses and on record 090's.
 4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
    it.
-5. **Retention**, an amendment of this record: marks and pins of result storage, with a storage control.
+5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage
+   control.
 6. **Framed bodies and Operators Rules.** Typed locals across the frames, with 098 F2 and the printed Operators Rule.
 
 ## Alternatives Considered
 
+- **Lower everything in one Exec-stage pass, actions included.** The first form of this record.
+  - The action forms and `TypedFeature` live in the Action segment; at the Exec stage the pass would re-derive the
+    type of every action register from Exec operations, a second source of types.
+  - The slot it would run in, `target-passes`, is per function, and `PutFuncUnit` rejects changes of declarations,
+    which typed signatures are.
+  - Rejected for the split into an action half and a table-level rule half over one type table.
 - **Type the registers in `flowlower` (Flow stage).**
   - It would make the Flow dialect, the Flow verifier and every Flow pass carry value types that no Flow consumer
     reads. The VM runs the Node table, and TypeScript has no typed table.
-  - The selection still needs the readers of each register, which are known only once the module is complete.
   - Rejected.
 - **Choose the representation in the printer.**
   - The printers do not transform, and the fast tier would have to repeat the choice.
@@ -570,8 +765,12 @@ value (shared job, no window) and in the window that follows its train.
 - **Typed values only in the fast tier (record 092 step 4 as first written).**
   - The fast tier bails out on any failure, recovery, invalid UTF-8 or deep nesting, and does not run under a finite
     `Memory`, with expectations or with observation. Those parses would keep the whole dynamic cost.
-  - The representation would exist only in one printer.
   - Rejected. Both tiers print one module.
+- **Build string nodes at the rule end.** Simpler, but every rule result that a caller abandons would take result
+  storage, a retention regression against record 090. Rejected for building at the store.
+- **Carry list and tuple ranges and node captures beside Go rows.** It would keep more registers typed, at the cost of a
+  second representation per type and a larger proof. The readers that need them are rare in the witnesses. Rejected
+  for now; a census after stage 2 can reopen it.
 - **Generic library functions over `T`.** Go instantiates by GC shape, so pointer types share one instantiation with a
   dictionary. Field stores and constructors cannot be specialized by type, and the value model stays dynamic inside the
   library. Rejected.
@@ -596,20 +795,26 @@ value (shared job, no window) and in the window that follows its train.
 - **Against the reference evaluator of actions.** The action seeds (`action_seeds_test`, the action differential) run
   with the setting on, so that a lowered form differs from the reference evaluator of action expressions and not only
   from a backend that shares its lowering.
+- **Exec IR.** The conformance cases of each `tval` operation and verifier rule against the reference interpreter.
 - **Boundaries.**
-  - A left-recursive grammar, a recovering rule, an Operators Rule with actions over `$lhs` and `$rhs`, and a predicate
-    through the library's evaluator.
+  - A left-recursive grammar, a recovering rule, an Operators Rule with actions over `$lhs` and `$rhs` and an
+    action-less line, and a predicate through the library's evaluator, each with and without `spanless-values`.
   - A join that holds `*Error` and `*Missing`, and `#missing` at a captured terminal.
   - A memoized rule of each non-pointer representation: a list, a scalar, a tuple, an offset pair.
+  - A function that the per-function fallback keeps in the off form, called from a lowered one and calling one.
 - **Ranges.** Every row of [Value and Range Details](../../../spec/language/actions.md#value-and-range-details): a
-  struct returned directly, a nested constructor with and without node fields, `map` elements with and without ranges,
-  an unset field read as a value, and multi-byte input before each range.
+  struct returned directly, by a constructor and by a `foldl` that returns `$first` on an empty list, a nested
+  constructor with and without node fields and with a list field, `map` elements with and without ranges, an empty
+  list's range, an unset field read as a value, `x.$y` on a call's result, and multi-byte input before each range.
+- **Reader inputs.** `ParseValueReader` with a grammar that has commit sites and an action that takes the text of a
+  capture made before a commit, on record 088's poisoned input, which overwrites dropped blocks.
 - **Backtracking.** Failure of an alternative, an iteration and a rule after pushes on one scratch stack, with nested
-  lists of one element type. The next list must not see stale elements.
+  lists of one element type, and a range returned by a callee then followed by another push before it is taken.
 - **Limits.**
   - `Compute` equal to the total and one less, on an action that builds a list longer than 4,096 elements.
   - A context canceled before the call and after 256 units.
   - Depth at the peak and one above.
+  - A pooled parser that a limit stopped with elements on its scratch stacks, then a parse that must not see them.
 - **Fuzzing.** The generated-parser fuzzers and the edit fuzzer's typed checks, with the setting on, in the long tier.
 - **Mutants.** A test hook turns off each part of the lowering as the fast tier's tests do (`fastLowerings`). The parity
   tests must kill every mutant:
@@ -619,12 +824,23 @@ value (shared job, no window) and in the window that follows its train.
   4. a whole-rule struct given the hull of its fields instead of the rule body's range;
   5. a scratch stack not cut at a failed iteration;
   6. a scratch stack not cut at a failed alternative inside a repetition of the same element type;
-  7. a memo hit returning the zero value of a non-pointer representation;
-  8. a memo side slot overwritten by a later store of the same rule;
-  9. `tval.as` of a join holding `*Error` returning it as a non-nil member;
-  10. an island read without the boundary conversion;
-  11. a string comparison counted by the longer operand;
-  12. the check after a sized event left out (killed by the `Compute` boundary case and the context case).
+  7. a scratch stack not cut at a failed rule;
+  8. a memo hit returning the zero value of a non-pointer representation;
+  9. a memo side slot overwritten by a later store of the same rule;
+  10. `tval.errnil` and `tval.as` swapped: a join holding `*Error` returned as a non-nil member, or a failed cast
+      returning `nil`;
+  11. an island read without the boundary conversion;
+  12. a boundary value crossing in the wrong form (a published node where the library reads a cell);
+  13. a string comparison counted by the longer operand;
+  14. the check after a sized event left out, and two sized events merged into one call (killed by the `Compute`
+      boundary case and the context case);
+  15. a text read after a commit point from offsets (the commit-site rule off), killed by the reader-input case;
+  16. a list's range taken as the hull of its elements where it should be the empty range at the build start, and the
+      reverse;
+  17. an offset used as a position, killed by multi-byte input;
+  18. an interleaved stack range read without `tval.gather`;
+  19. the reset of the scratch stacks at the start of a pooled parse left out, killed by the limit-stop case;
+  20. the `made` flag ignored: a `foldl` result that the action did not make given the rule's range.
 
 ## Performance and Results
 
@@ -646,12 +862,32 @@ No timing exists. The method and the expected figures follow.
 The count is deterministic and needs no window. The command `bench/value-instructions` takes it
 ([Instructions per Value](../../performance.md#instructions-per-value)), as a shared queue job:
 
-- workloads: JSON, CSV, XML, the calculator, the left-recursive calculator and minilang;
+- workloads: JSON, CSV, XML, the calculator, the left-recursive calculator, minilang, and the Go grammar of
+  `testdata/grammars` as the language-grammar witness with framed bodies;
 - modes: on and off (`-compare typed-lowering`), code points and bytes, with and without the limit controls.
 
 The numerator also holds what the typed table does beyond values that `Recognize` does not do: value-carrying wrappers,
 and memo doors of rules that the recognizer twins differently. The probe therefore also reports I_typed − I_rec for the
 grammar's `-no-limits` artifact and the raw instr/B, so that a change outside the value path is visible.
+
+**The prototype and the skeleton residue.** Stage 0 writes the JSON typed table by hand in the form of the excerpt
+in [What the Generator Emits per Rule](#what-the-generator-emits-per-rule), in two variants:
+
+- **lowered**: every rule as the lowering would print it;
+- **skeleton**: the same functions, signatures, wrappers and memo doors, with every value operation removed, each rule
+  returning its zero value.
+
+Both are measured with the probe beside the generated parser of the same commit. The skeleton's instructions less
+`Recognize`'s are the **skeleton residue**: what the typed table costs beyond the recognizer when it builds nothing.
+The lowered parser's instructions less the skeleton's, per value, are the cost of the values alone. The residue is
+reported with every figure of a stage, so that a gain in the per-value figure that comes from the skeleton, or a loss
+hidden in it, is visible. The prototype's figures are the go/no-go of this record: if the lowered prototype does not
+reach at most half of today's instructions per value on JSON, the record stops at stage 0 and reports why. Otherwise
+its figures, rounded up, become the acceptance figures of stages 2 and 3.
+
+**Memory and retention.** Each stage reports, on and off, the `Memory` count of a parse (the least `Limits.Memory` with
+which it completes, found by bisection) and the retained heap of `ParseValue` results (`settingsprobe -what retained`).
+Stage 3 accepts no rise of either on the witnesses and on record 090's.
 
 **Expected figures.** These are estimates from the profile shares and the hand-lowered parser, not measurements.
 
@@ -681,57 +917,44 @@ by the window):
 **Window.** Typed `ParseValue` on the witnesses, on and off, with the board's method, in the window of the train that
 carries stage 3. The window's log sets the lifecycle state and the profile values.
 
+The expected figures above were written before the prototype; stage 0 replaces them.
+
 ## Decisions
 
-1. **A control, not an implementation design.** Typed lowering is the setting `typed-lowering`, kind `exec pass`, as
-   in [The Control](#the-control), in the experiment state until a window measures it. Record 080, as amended on
-   2026-12-04, makes a representation of data an implementation design with no control when keeping the old form
-   would mean a second implementation kept only for comparison. That reason does not hold here: the off form is the
-   dynamic form that the typed table keeps anyway for islands, boundaries and, until record 082 Decision 3 lands,
-   Documents, and it is the oracle of the parity tests at no extra maintenance. Rejected: an implementation design
-   with no control. If the dynamic form ever exists only for islands, the setting can be retired then under record
-   080.
+1. **A control, not an implementation design.** Typed lowering is the setting `typed-lowering`, in the experiment
+   state until a window measures it. Record 080, as amended on 2026-12-04, makes a representation of data an
+   implementation design with no control when keeping the old form would mean a second implementation kept only for
+   comparison. That reason does not hold here: the off form is the dynamic form that the typed table keeps anyway for
+   islands, boundaries, the per-function fallback and, until record 082 Decision 3 lands, Documents, and it is the
+   oracle of the parity tests at no extra maintenance. Rejected: an implementation design with no control. If the
+   dynamic form ever exists only for islands, the setting can be retired then under record 080. The decision is that
+   the setting exists; its kind, `backend`, follows from the placement ([The Control](#the-control)).
+2. **Grammars generated with typed Documents.** The generator keeps `typed-lowering` off for a grammar generated with
+   typed Documents, and says why, until record 082 Decision 3 (typed Documents as views over the Node result) lands.
+   That decision removes the typed Document memo, and with it the case. Record 082 Decision 3 is scheduled before the
+   setting enters a profile, and the control's "Acts with" lists Documents. Rejected: lowering the Document
+   specialization with generated movers of published values, which record 082 would delete; and two typed tables per
+   such grammar, which doubles the code.
+3. **One source for rule-end decisions and list fusion.** The static decisions of a rule end (finish kind, action,
+   shape, node type, splice) and the `direct-lists` facts of record 101, the case across rules included, are one
+   analysis each over Core facts, defined by whichever record lands first. `flowlower`, `actionlower` and typed
+   lowering read them, and none re-derives them from Exec. Rejected: typed lowering deriving its own facts, which would
+   have to agree with record 101's forever; and waiting for record 101's Flow operations, which typed lowering does not
+   need.
+4. **Acceptance.** Instructions per value stays the acceptance metric. Its figures are fixed after the stage-0
+   prototype ([Performance](#performance-and-results)), not before.
+5. **Retention.** Marks and pins of result storage are a later amendment with a storage control, but stage 3 accepts no
+   retention regression ([Retention](#retention)).
 
-## Limitations and Open Questions
+## Limitations
 
-The numbering continues from the decided questions.
-
-2. **Grammars generated with typed Documents.** A typed Document runs the same typed table, and its memo, runs and
-   moves (`typed_document_move.go`) work on the dynamic forms (`TMatch`, `TSeq`).
-   - **(a)** Lower the Document specialization too, with generated movers of published values. The movers would be
-     removed when record 082 Decision 3 lands.
-   - **(b)** The generator keeps `typed-lowering` off for a grammar generated with typed Documents, and says why, until
-     record 082 Decision 3 (typed Documents as views over the Node result) lands. That decision removes the typed
-     Document memo, and with it the case.
-   - **(c)** Print two typed tables for such grammars, the lowered one for ordinary entry points and today's for the
-     Document.
-   - **Recommendation: (b).** Its end state is the ideal one, it writes no code that record 082 deletes, and it doubles
-     no code. Its cost is that grammars with typed Documents (minilang's Document variant among the witnesses) wait
-     for record 082 to get the gain.
-3. **One source for rule-end decisions and list fusion, shared with record 101.**
-   - **(a)** Typed lowering reads the rule's facts and the Core facts of fusion itself, now.
-   - **(b)** A rule-end analysis over Core facts (finish kind, action, shape, node type, splice) and the `direct-lists`
-     analysis of record 101 are one analysis each, defined by whichever record lands first and consumed by both.
-   - **(c)** Typed lowering waits for record 101's Flow operations.
-   - **Recommendation: (b).** It costs nothing in schedule over (a) and avoids two implementations of "what a rule end
-     decides", which would have to agree forever. (c) puts the typed critical path behind a record that does not need
-     it.
-4. **Acceptance thresholds.** At most 150 instructions per value on JSON and CSV with record 100 part 1, at most 300
-   before it, and no witness slower in instructions at any stage.
-   - Alternatives: a time-based acceptance in the window only, or per-stage thresholds without positions.
-   - **Recommendation:** the thresholds as stated. The count is deterministic, available without a window, and it is
-     the quantity that the cause is measured in.
-5. **Retention stage.** Marks and pins (stage 5) change what a result keeps and the `Memory` count, not the work per
-   value.
-   - **Recommendation:** an amendment of this record with a storage control, after stage 3, measured on the language
-     grammars where abandoned values are common.
-
-Limits of the evidence:
-
-- The census counts functions, not registers. The share of island and boundary registers per parse is stage 0's
-  measurement.
-- The values-built counts of today are estimates from an allocation profile.
-- The expected figures add effects that overlap in part (positions sit inside the value path).
+- The census counts functions, not registers. The registers per representation are counters of the pass (stage 1),
+  and the boundary crossings per parse are a stage-0 census.
+- The values-built counts in [Motivation](#motivation) are estimates from an allocation profile; the probe replaces
+  them.
+- The expected figures add effects that overlap in part (positions sit inside the value path), and they predate the
+  prototype.
 - The gap probe's source commit is not recorded, and it predates the inlining fix of the exact tier's character read.
 - Whether representation selection covers the large grammars (duckdb, typescript) without islands beyond the framed
-  bodies is unverified until stage 0.
+  bodies, and how many registers Selection rule 1 keeps dynamic, is unverified until stage 1's counters.
+- Lemma R is guarded by tests, not by the verifier.
