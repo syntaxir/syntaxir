@@ -979,6 +979,24 @@ hidden in it, is visible. The prototype's figures are the go/no-go of this recor
 reach at most half of today's instructions per value on JSON, the record stops at stage 0 and reports why. Otherwise
 its figures, rounded up, become the acceptance figures of stages 2 and 3.
 
+**Stage 0 result.** `bench/value-instructions -prototype` on the JSON benchmark input (262,220 bytes, 52,423 values,
+spread at most 0.35%) counts, in instructions per value:
+
+| Unit | Generated (typed − rec) | Lowered (typed − rec) | Values alone (lowered − skeleton) | Plain ratio | Deciding ratio |
+|:--|--:|--:|--:|--:|--:|
+| code points | 764.3 | 230.0 | 369.4 | 0.30 | 0.48 |
+| bytes | 508.2 | 33.9 | 171.2 | 0.07 | 0.34 |
+
+The skeleton residue is negative: the skeleton runs about 7.3 million instructions per call fewer than `Recognize` in
+both units, because the typed table's control path (the memo doors' inline first-call check, one saved position per
+choice, list loops without run-site records) is leaner than the recognizer's. The plain ratio, lowered against
+generated with `Recognize` subtracted from both, therefore credits that difference to the lowering. The deciding figure
+is the ratio of the values alone to today's figure, (lowered − skeleton) / (generated − rec): 0.48 in code points and
+0.34 in bytes, both under the 0.5 bar, with little margin in code points. The record goes on, on the condition that
+the prototype's parity and Compute-stop tests pass ([Testing](#testing)). No stage may count on the leaner control
+path: stage 1 reports the deciding ratio again on its generated output, and stages 2 and 3 take their acceptance
+figures from it.
+
 **Memory and retention.** Each stage reports, on and off, the `Memory` count of a parse (the least `Limits.Memory` with
 which it completes, found by bisection) and the retained heap of `ParseValue` results (`settingsprobe -what retained`).
 Stage 3 accepts no rise of either on the witnesses and on record 090's.
