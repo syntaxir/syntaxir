@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -98,11 +99,18 @@ func TestGeneratedSourceParserMatchesEngine(t *testing.T) {
 	})
 }
 
+// ruleDefKind matches the declaration of the struct kind of RuleDef in a generated parser.
+var ruleDefKind = regexp.MustCompile(`var (\w+) = rt\.StructKind\("RuleDef",`)
+
 // ruleNameFromExpr changes the action of the generated parser that makes a RuleDef so that it reads
 // the Name of the rule's body from its Expr member, and reports how many reads it changed.
 func ruleNameFromExpr(code string) (string, int) {
 	const from, to = `c.Cap(1), "Name", "Name")`, `c.Cap(1), "Expr", "Expr")`
-	made := strings.Index(code, `c.ActionStruct("RuleDef", `)
+	kind := ruleDefKind.FindStringSubmatch(code)
+	if kind == nil {
+		return code, 0
+	}
+	made := strings.Index(code, "c.ActionStruct("+kind[1]+", ")
 	if made < 0 {
 		return code, 0
 	}
