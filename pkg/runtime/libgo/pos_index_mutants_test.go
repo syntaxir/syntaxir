@@ -30,7 +30,8 @@ var posMutants = []struct {
 	{"a decoded offset counts from the block's start", "budget.go", "func (p *Parser) ", "decodedOffset", "p.idx.firstStart(off)", "off >> posBlockBits << posBlockBits"},
 	{"a chunk's block counts from the text's start", "document_text.go", "func (c *docChunk) ", "indexChunk", "chars := 0", "chars := c.start"},
 	{"a chunk position ignores its mask", "document_text.go", "func (c *docChunk) ", "position", "&(1<<uint(rel&(posBlock-1))-1)", "&(1<<uint(rel&(posBlock-1)))"},
-	{"an edit keeps the block count of the chunks it rewrites", "document_text.go", "func (d *documentState) ", "editText", "d.blocks -= chunkBlocks(cs[lo:hi])", ""},
+	{"a chunk's odd blocks take the count of the even ones", "document_text.go", "func (c *docChunk) ", "blockCount", "(32 * uint(b&1))", "0"},
+	{"an edit keeps the block count of the chunks it rewrites", "document_text.go", "func (d *documentState) ", "editText", "d.indexWords -= chunkIndexWords(cs[lo:hi])", ""},
 }
 
 // TestPosIndexMutants is the proof that the index tests (pos_index_test.go), the Document text tests

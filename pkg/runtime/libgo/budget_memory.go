@@ -133,7 +133,7 @@ func (p *Parser) heldBytes() uint64 {
 	if d := p.Document; d != nil {
 		// The chunks of a Document's text and their index blocks, counted from the start of every
 		// parse whatever it converts.
-		n += uint64(len(d.chunks))*uint64(unsafe.Sizeof(docChunk{})) + uint64(d.blocks)*posBlockBytes
+		n += uint64(len(d.chunks))*uint64(unsafe.Sizeof(docChunk{})) + uint64(d.indexWords)*8
 	}
 	if s := p.Stream; s != nil {
 		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(cap(s.lines))*8
