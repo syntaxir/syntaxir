@@ -32,6 +32,10 @@ const (
 //   - len under CodePoints, where a string node's length leaves out its continuation bytes;
 //   - len of a captured sequence, of a call of a rule whose body is a sequence, and of an #atomic
 //     sequence, which give 2, 2 and 5 on "abcde" split as "ab" "cde": only the last is in place;
+//   - len of a list node that a rule returns, whose iterations its caller does not count;
+//   - len of a list node of a run site's walk that takes a record, which counts the elements of
+//     the record;
+//   - nil tests in the frames of the iterations of a repetition, each of which starts unset;
 //   - captures whose value building runs an action, at depth or inline, which the fast tier cannot
 //     hold as offsets, and an action outside every capture that a predicate reads, which it skips;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
@@ -54,10 +58,24 @@ rule main = (p:pair / w:word ";" {$w != nil})* $$
 rule pair = a:word "=" b:word {text($a) != text($b)} ";"
 rule word = [a-zé]+
 `, Inputs: []string{"a=b;", "a=a;", "a=b;a=a;", "é=e;é;", "x;", "a=b;c=c;d=e;", "", "a=", "a"}}},
+		{Case: Case{Name: "nil test in the frames of a repetition", Src: `@start
+rule main = ps:(a:word ("=" b:word)? {$b == nil || text($b) != text($a)} ";")* $$
+rule word = [a-zé]+
+`, Inputs: []string{"x=z;z;", "x=y;", "x=x;", "x;y;", "x=y;z=z;", "é=e;é;", "", "x="}}},
+		{Case: Case{Name: "len of a list node of a hot run site", Src: `@start
+rule main = (l "y" / "x" l "z" / "xx" l "w" / "xxx" l "v" / "u")* $$
+rule l = xs:x* {len($xs) >= 20}
+rule x = "x"
+`, Inputs: []string{"xxz", "u", "", strings.Repeat("x", 22) + "v", strings.Repeat("x", 23) + "v", strings.Repeat("x", 100) + "v",
+			strings.Repeat("x", 100) + "w", strings.Repeat("x", 100) + "y", strings.Repeat("x", 100) + "vu" + strings.Repeat("x", 90) + "w"}}},
 		{Case: Case{Name: "len of a string node under CodePoints", Src: `@start
 rule main = w:word {len($w) == 3} ("," v:word {len($v) >= 2})* $$
-rule word = [a-zé]+
+rule word = ([a-zé]+) #atomic
 `, Inputs: []string{"abc", "éab", "ééé", "ab", "éa", "abcd", "abc,abc", "abc,éé", "éab,ab", "abc,é", "abc,éa", "ééé,a", ""}}},
+		{Case: Case{Name: "len of a list node of a rule", Src: `@start
+rule main = w:word {len($w) == 3} $$
+rule word = [a-zé]+
+`, Inputs: []string{"abc", "éab", "ab", ""}}, Exact: []string{fastPredicate}},
 		{Case: Case{Name: "len of a list node", Src: `@start
 rule main = xs:"a"* ys:("b" / "é")* {len($xs) % 2 == 0 && len($ys) == len($xs) / 2} $$
 `, Inputs: []string{"", "aa", "aab", "aaé", "aaaab", "aaaabé", "a", "ab", "aaaaéé", "b"}}},

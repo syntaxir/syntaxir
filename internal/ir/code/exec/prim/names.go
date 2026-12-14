@@ -266,3 +266,8 @@ func IsOp(name string) bool {
 
 // OpNames returns the names of the primitives, sorted.
 func OpNames() []string { return slices.Sorted(maps.Keys(imms)) }
+
+// ScanHotSpan is the number of characters that a walk of a scan site matches before it looks for the
+// record of its start (OpScanReach), and the least count of a walk that ends as a long one
+// (OpScanKids); the runtimes and the engine use the same number.
+const ScanHotSpan = 16
