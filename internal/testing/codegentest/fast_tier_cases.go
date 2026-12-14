@@ -36,8 +36,8 @@ const (
 //   - len, text and nil tests of a rule whose value is converted to a named node type;
 //   - len of a list node of a run site's walk that takes a record, which counts the elements of
 //     the record;
-//   - nil tests in the frames of the iterations of a repetition, each of which starts unset, and
-//     in the frame of a projected repetition, which is cleared for each iteration;
+//   - nil tests in the frames of the iterations of a repetition, each of which starts unset, also
+//     of a projected repetition, whose projection a recognizer does not build;
 //   - nil tests of captures that matched empty, a list node and an #atomic string node, which are
 //     not nil;
 //   - a capture set inside a lookahead and read after it;
@@ -46,7 +46,8 @@ const (
 //   - texts of captures over invalid UTF-8, which hold U+FFFD for each invalid byte, compared with
 //     each other and with literals;
 //   - len of a list node of a hot one-character scan site, which several alternatives walk from
-//     one start, with walks of 15, 16 and 17 characters and walks that take a record;
+//     one start, with walks of 15, 16 and 17 characters, walks that take a record and walks of
+//     exactly 16 characters that turn a site hot for the longer walks after them;
 //   - captures whose value building runs an action, at depth or inline, which the fast tier cannot
 //     hold as offsets, and an action outside every capture that a predicate reads, which it skips;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
@@ -98,11 +99,16 @@ rule name = [^<>/!]+
 `, Inputs: []string{"<\xff></\uFFFD>", "<\uFFFD></\xff>", "<\xff></\xff>", "<a\xffb></a\uFFFDb>", "<\xff></x>", "<\xc3></\xc3>", "<\xc3></\uFFFD>",
 			"<é></\xc3\xa9>", "<\xc3\xa9></\xc3>", "<a></a>!\xff", "<a></a>!\uFFFD", "<a></a>!a", "<a></a>!\xffa", "<a></b>"}}},
 		{Case: Case{Name: "len of a list node of a hot scan site", Src: `@start
-rule main = (l "y" / l "z" / l "w" / l "v" / "u")* $$
+rule main = (l "q" / l "z" / l "w" / l "v" / m "a" / m "b" / m "c" / "u")* $$
 rule l = xs:[x]* {len($xs) >= 20}
-`, Inputs: []string{"", "u", strings.Repeat("x", 15) + "v", strings.Repeat("x", 16) + "v", strings.Repeat("x", 17) + "w", strings.Repeat("x", 16) + "y",
-			strings.Repeat("x", 19) + "v", strings.Repeat("x", 20) + "v", strings.Repeat("x", 21) + "w", strings.Repeat("x", 100) + "v", strings.Repeat("x", 100) + "y",
-			strings.Repeat("x", 40) + "vu" + strings.Repeat("x", 40) + "w", strings.Repeat("x", 16) + "vu" + strings.Repeat("x", 30) + "v"}}},
+rule m = ys:[y]* {len($ys) >= 0}
+`, Inputs: []string{"", "u", strings.Repeat("x", 15) + "v", strings.Repeat("x", 16) + "v", strings.Repeat("x", 17) + "w", strings.Repeat("x", 16) + "q",
+			strings.Repeat("x", 19) + "v", strings.Repeat("x", 20) + "v", strings.Repeat("x", 21) + "w", strings.Repeat("x", 100) + "v", strings.Repeat("x", 100) + "q",
+			strings.Repeat("x", 40) + "vu" + strings.Repeat("x", 40) + "w", strings.Repeat("x", 16) + "vu" + strings.Repeat("x", 30) + "v",
+			// Walks of exactly 16 characters turn m's site hot, which the walks of the next
+			// iteration show.
+			strings.Repeat("y", 16) + "c" + strings.Repeat("y", 20) + "c", strings.Repeat("y", 16) + "b" + strings.Repeat("y", 30) + "a",
+			strings.Repeat("y", 15) + "c" + strings.Repeat("y", 20) + "c", strings.Repeat("y", 17) + "c" + strings.Repeat("y", 20) + "b"}}},
 		{Case: Case{Name: "len of a list node of a hot run site", Src: `@start
 rule main = (l "y" / "x" l "z" / "xx" l "w" / "xxx" l "v" / "u")* $$
 rule l = xs:x* {len($xs) >= 20}

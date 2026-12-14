@@ -597,10 +597,11 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
   that turns G070 off turns the fast tier's dispatch off with it.
 - **Frames.** The frame current at each capture and predicate is found by the control flow of the function, joining
   the frames of the paths that reach a point, not by the order of its statements. A capture or predicate that paths
-  reach in different frames keeps the function out of the fast tier. The frame of a projected repetition, made once
-  and cleared for each iteration (`clearVals`), has its slots unset at each clearing, as a new frame does. A reset
+  reach in different frames keeps the function out of the fast tier. A frame is cleared (`clearVals`) only for a projected
+  repetition whose value is built, which a recognizer builds only for a capture that an action reads; reads of
+  projected captures are outside the fast subset, and a function that clears a frame stays out too. A reset
   restores the slots of every frame, as the trail does; a predicate reads only those of the frame current at the
-  reset before they are set again, since a frame entered after the mark is opened or cleared again before it is
+  reset before they are set again, since a frame entered after the mark is opened again before it is
   read, so a restore of that frame alone could not be told apart.
 - **Named node types.** A rule whose declared type is a named node type converts its value, a string, tuple or list
   node, to a copy with the same base, range and content. The conversion changes no width, count, text or nil-ness,
