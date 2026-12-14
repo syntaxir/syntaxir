@@ -319,16 +319,16 @@ through the evaluator (below).
   its number of elements, which depends on the elements that have a value: `x:("ab" "cde")` has length 2, not 5. Such
   a predicate goes through the evaluator.
 - **Comparisons.** A comparison of two texts compares the input slices, such as `src[es:ee] == src[ns:ne]`.
-- **Literal sets.** A comparison of one text with several literals, joined by `||` or, negated, by `&&`, is the
-  shape of G070. It is printed as one dispatch on the text that finds the index k of the first literal that decides
-  the chain.
+- **Literal sets.** A comparison of one text with several literals is taken as the exact tier's text dispatch (G070)
+  takes it: one dispatch on the text in a parse without limit controls, where G070 applies, and the chain of
+  comparisons otherwise (see [Stage F1 as Implemented](#stage-f1-as-implemented)).
 
 **Units of the fragment.** The fragment builds no value. Its only events are the string comparisons that its
 evaluation performs, in its order and with its short-circuits.
 - Each comparison adds the length in bytes of the shorter operand, before its work, and is followed by a check, as
   the specification requires of a sized event.
-- A literal dispatch adds the sum, over the literals up to k, of the shorter of the text's length and the literal's
-  length. The printer computes it from a table of the literal lengths.
+- A literal dispatch counts no unit, as G070's does: it runs only in a parse without limit controls. Under them the
+  chain's comparisons count as above.
 - `text` outside a stream, `len` of a node, integer operations and literals count nothing.
 
 The units therefore come from the offsets, without a call.
@@ -533,7 +533,8 @@ an `#atomic` sequence, which give 2, the item count, and 5 on `abcde` split as `
 - the replay of the first step's units in the final step;
 - a left call that counts no unit;
 - a comparison that counts the longer operand;
-- a literal dispatch that counts every literal of the chain;
+- a literal dispatch left on under limit controls, which counts none of the chain's comparisons, and one that leaves a
+  literal out;
 - capture offsets not restored at an absorbing choice;
 - `len` under `CodePoints` without `adj`;
 - `len` of a captured sequence taken in place as the length of its range instead of its number of elements, such as
@@ -582,8 +583,9 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
 - **Shapes.** `text` and the nil test need a capture whose value is a string node or a list node over the whole
   match, and `len` of a list node needs a repetition of the capture itself, whose iterations the fast tier counts;
   other captures go through the evaluator at stage F3.
-- **Literal sets.** The fast tier takes a literal set exactly as the exact tier's text dispatch (G070) does, rather
-  than as the one dispatch with a table of literal lengths designed above. G070 applies to a whole predicate of the
+- **Literal sets.** The fast tier takes a literal set exactly as the exact tier's text dispatch (G070) does. The
+  alternative, one dispatch in every parse that adds the units of the literals up to the deciding one as one event,
+  would check a Compute limit that falls inside the chain differently from the chain. G070 applies to a whole predicate of the
   form `text($x) == "a" || text($x) == "b" || ...`, and only in a parse without limit controls: there it tests the
   text against the distinct literals in one `switch` and counts none of the comparisons, and under limit controls the
   predicate is evaluated as written. The fast tier prints such a predicate when, and only when, the exact tier's
@@ -592,9 +594,7 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
   counting its shorter operand and checking the counter, as the specification requires of each sized event. A
   negated set, `text($x) != "a" && ...`, which G070 does not take, is always the chain, as in the exact tier. Both
   tiers therefore count and check the same events in every parse, with and without limit controls, and a setting
-  that turns G070 off turns the fast tier's dispatch off with it. The designed dispatch would add the sum over the
-  literals up to the deciding one as one event; where a Compute limit falls inside the chain, its check would differ
-  from the chain's.
+  that turns G070 off turns the fast tier's dispatch off with it.
 - **Frames.** The frame current at each capture and predicate is found by the control flow of the function, joining
   the frames of the paths that reach a point, not by the order of its statements. A capture or predicate that paths
   reach in different frames keeps the function out of the fast tier. The frame of a projected repetition, made once
@@ -613,9 +613,6 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
 
 - **Unverified.**
   - Stages F2 to F4 and TypeScript are not implemented.
-  - The designed literal dispatch is not implemented (see Literal sets above), so its mutant that counts every literal
-    of the chain does not exist; the mutants of the dispatch as implemented leave it on under limit controls and leave
-    a literal out of it.
   - The fast tier is compared with the exact tier of the same parser, with and without limit controls, in results,
     compute units and the memo that a parse leaves. On the grammars of the predicate cases, the exact tier is compared
     with the engine in results and compute units, so the fast tier meets the engine only through the exact tier; the
