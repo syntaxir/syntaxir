@@ -18,3 +18,7 @@ const nestingAgreementRules = 60
 // depthAllShapes selects every family of TestValidateBoundsDepth, rather than
 // the chain in groups and the negative constant.
 const depthAllShapes = true
+
+// commentPositions is the number of places in each checked-in grammar where the layout tests write
+// comments: many in this tier.
+const commentPositions = 24

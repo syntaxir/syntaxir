@@ -113,8 +113,9 @@ comments before it. An Operators Rule level and an infix operator have headers t
 `level` to the `{` that opens the level, around its name, and from `infix` to the
 associativity, and own their comments as `headerComments` in the same way. A struct field owns the comments between its name and its
 type the same way as `headerComments`. A header stands on one line, so these comments are
-block comments without a line terminator (LF, CR or CRLF). They are written after the keyword, or
-after the field name, and the comments that a body owns before its first token
+block comments without a line terminator (LF, CR or CRLF), and each string is the text between the
+`/*` and the `*/` of its comment. They are written after the keyword, or after the field name, each as
+`/*`, the string and `*/`, so each reads back as the same string, and the comments that a body owns before its first token
 are written after the `=` or `~`. A string that ends in
 a line terminator (LF, CR or CRLF) is written as `//` lines, one for each line of the
 string, and any other string as a block comment,
@@ -703,7 +704,15 @@ match it.
 `grammar.Format(g)` writes the AST `g` as grammar syntax. The text parses back to the same grammar, and keeps the
 comments and line breaks that the AST records, so that formatting parsed source preserves its comments; a grammar
 without layout, such as one decoded from JSON, is written with a blank line between definitions and one item per
-line in blocks. `FormatExpr`, `FormatActionExpr` and `FormatType` write a single parser expression, action
+line in blocks. A line comment of the layout ends its line, so a line break follows it wherever the layout places
+it. Layout built by hand may also put a line break where the syntax ends a declaration, a struct field, a statement of
+a block or a line of an Operators Rule: a line comment, a gap over several lines or a block comment over several lines
+inside the expression, type or action that stands there, with more of the statement after it. The parser records no
+such layout, as a line break there ends the statement. So may owned comments over several lines before the body of a declaration. `grammar.Format` then writes
+that expression, type or action between parentheses, where it may span lines and which read back as a group, with
+those comments inside them; for a binding of a block, the bound value takes them, and the body of a type definition,
+which takes none, has the comments after the `{` or `[` that opens it. For the layout of parsed
+source it writes no parentheses of its own. `FormatExpr`, `FormatActionExpr` and `FormatType` write a single parser expression, action
 expression or type in the same way. Their `Context` variants, [below](#context-aware-formatting-and-collection),
 add cancellation, and `FormatSyntax` writes the [projection](#syntax-projection). The functions do not modify the AST.
 
@@ -746,15 +755,18 @@ that the parser reads is valid.
 | A declaration whose text, as `grammar.Format` writes it, nests deeper than `ast.MaxNestingLevels` (500) levels, counted as [Limits](lexical.md#limits) counts them, with the error `nesting too deep` | |
 | A node deeper than `ast.MaxNestingDepth` (50,000), with the error `nesting too deep`. A declaration, and an attribute of the package clause, is 1 deep, and each node below it one deeper than its parent, except a `Group`, `ActionGroup` or `TypeGroup`, which adds nothing, and a negative `IntLit` other than the minimum `int`, which adds two, as its text reads back as a `Unary` of an `IntLit`. The parser applies the same bound, so the text of a valid AST reads back | Any number of siblings, such as the items of a sequence, which add no depth |
 | A header comment, of `headerComments` of a declaration, the package clause, an Operators Rule level or infix operator, or a struct field, that holds a line terminator (LF, CR or CRLF), which its header, standing on one line, cannot hold | A header comment without a line terminator, the empty one included, which is written `/**/` |
+| A header comment that is not the content of one block comment, which `grammar.Format` writes between `/*` and `*/` as it is: one that holds a `*/` that closes no `/*` of it or a `/*` that no `*/` of it closes, or that ends in `/`, which would open a comment with the `*` of the closing `*/`, with the error `header comment is not the content of one comment` | Nested comments, as in `a /* b */ c`, and a `/` or `*` elsewhere, as in `/a` and `*` |
 | A comment string that `grammar.Format` writes as a block comment and that nests more than `ast.MaxNestingLevels` block comments, counting the comment and the pairs of `/*` and `*/` in the string, with the error `nesting too deep` | A comment string written as line comments, and the unpaired `/*` and `*/` that `grammar.Format` breaks apart |
 | A string that is not valid UTF-8: the value of a `Literal` or `StringLit`, a string argument of an attribute, or a comment string (the leading, detached and trailing comments of `source`, those of the file included, and the keyword, keyword detached and header comments of a declaration, the package clause or a struct field, and the header comments of an Operators Rule level or infix operator), or the text or content of a comment token of the source layout, which JSON omits but `grammar.Format` writes. Neither JSON nor grammar text holds one: encoding it as JSON, or formatting it and parsing the text, would replace each invalid byte with U+FFFD | Any string of Unicode scalar values, U+FFFD and U+0000 included |
+| A comment token of the source layout whose text the lexer does not read as that comment, which `grammar.Format` writes as it is: text that holds anything other than comments, a line comment that holds a line terminator, a block comment that does not close or closes before its end, or the text of a comment that stands for a run of comments that is not those comments separated by spaces and tabs, or a comment of the run whose text is not one comment, with the error `comment text is not one comment` | A line comment; a block comment, nested ones and one over several lines included |
 | A `Binary` operator other than `\|\|`, `&&`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`, `/`, `%` and `[]` (an index); a `Unary` operator other than `-` and `!` | |
 
 Validation is structural. It does not resolve names, check the types of actions,
 validate attribute arguments or enforce the semantics of an Operators Rule;
 compilation does. It does not check source layout, except that every string in it
-must be valid UTF-8, and checks comments only for their nesting, their encoding and
-for line terminators in headers. Compilation and the generators run structural
+must be valid UTF-8 and the text of each comment token of it one comment, and checks
+comments only for their nesting, their encoding, and for line terminators in headers and
+their content. Compilation and the generators run structural
 validation themselves. `grammar.Format` and
 `ast.MarshalJSON` expect a structurally valid AST.
 

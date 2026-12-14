@@ -16,18 +16,12 @@ const indentUnit = "    "
 // formatGrammar shares one control across the complete printing operation.
 func formatGrammar(g *ast.Grammar, control *formatControl) string {
 	pollFormat(control)
-	p := &printer{start: true, headers: map[ast.Pos][]*ast.Comment{}, control: control}
-	for _, comment := range g.File.HeaderComments {
-		pollFormat(control)
-		if comment != nil {
-			p.headers[comment.Header] = append(p.headers[comment.Header], comment)
-		}
-	}
+	p := &printer{start: true, control: control}
 	if g.File.Pkg.Name != "" {
 		pkg := &g.File.Pkg
 		p.lineBreak(ownedLead(&pkg.SourceInfo, pkg.Break, false), "", false)
 		p.declarationAttributes(pkg.Attrs, pkg.AttrBreaks, pkg.KeywordBreak, pkg.KeywordComments, pkg.KeywordDetachedComments)
-		p.header("package", pkg.Diagnostic(), pkg.HeaderComments)
+		p.header("package", pkg.HeaderComments)
 		p.write(" " + g.File.Pkg.Name)
 		p.inline(ownedTrailing(&g.File.Pkg.SourceInfo, g.File.Pkg.Break))
 	}
@@ -87,7 +81,6 @@ type printer struct {
 	keepFirst bool
 	// trailing are the trailing comments of the current line.
 	trailing []*ast.Comment
-	headers  map[ast.Pos][]*ast.Comment
 	control  *formatControl
 }
 
@@ -296,26 +289,12 @@ func (p *printer) closeBlock(b *ast.LineBreak, indent string) {
 	p.inline(b)
 }
 
-// fieldComments returns the comments to write between the name and the type of a field: those that
-// it owns, as their tokens were spelled in a parsed grammar, or from HeaderComments otherwise.
+// fieldComments returns the comments to write between the name and the type of a field: its
+// header comments, each written exactly, with a space after each.
 func fieldComments(f *ast.Field) string {
-	if len(f.HeaderTokens) == 0 {
-		return inlineHeaderComments(f.HeaderComments)
-	}
-	return headerTokens(f.HeaderTokens)
-}
-
-// headerTokens returns the comment tokens between the name and the type of a
-// field, each written as an inline comment before the type.
-func headerTokens(tokens []*ast.Comment) string {
 	var out strings.Builder
-	for _, c := range tokens {
-		if strings.HasPrefix(c.Text, "//") {
-			// A line comment cannot stand before the type on its line.
-			out.WriteString(inlineHeaderComments([]string{c.Content}))
-			continue
-		}
-		out.WriteString(c.Text + " ")
+	for _, text := range f.HeaderComments {
+		out.WriteString(headerComment(text).Text + " ")
 	}
 	return out.String()
 }
@@ -335,38 +314,69 @@ func bodyComments(b *ast.LineBreak, body ast.SourceNode) string {
 	if s.LeadingComments != "" {
 		texts = append(texts, s.LeadingComments)
 	}
-	return inlineHeaderComments(texts)
+	return inlineOwnedComments(texts)
 }
 
 func (p *printer) typeDef(t *ast.TypeDef) {
 	pollFormat(p.control)
-	p.header("type", t.Pos, t.HeaderComments)
+	p.header("type", t.HeaderComments)
 	p.write(" " + t.Name + " ")
 	p.write("= ")
+	lead := ""
 	if body, ok := t.Type.(ast.SourceNode); ok && t.Type != nil {
-		p.write(bodyComments(t.Break, body))
-		p.write(typeBefore(t.Type, p.control))
+		lead = bodyComments(t.Break, body) + typeBefore(t.Type, p.control)
+	}
+	// Comments over several lines before the body would end the declaration, and the body of a
+	// type definition takes no parentheses; they go after the delimiter that opens it.
+	inside := breaksLine(lead, true)
+	if !inside {
+		p.write(lead)
 	}
 	if t.Type != nil && t.Struct() == nil {
-		p.write(formatType(t.Type, p.control))
+		body := formatType(t.Type, p.control)
+		if inside {
+			body = afterOpening(body, lead)
+		}
+		p.write(body)
 		return
 	}
 	st := t.Struct()
 	if st == nil {
 		st = &ast.StructType{OneLine: true}
 	}
+	if inside {
+		q := &printer{control: p.control}
+		q.structBody(st.Fields, st.CloseBreak, st.OneLine, "")
+		q.flush()
+		p.write(afterOpening(q.text(), lead))
+		return
+	}
 	p.structBody(st.Fields, st.CloseBreak, st.OneLine, "")
+}
+
+// afterOpening returns body, the text of the body of a type definition, with the comments lead
+// written after the "{" or "[" that opens it.
+func afterOpening(body, lead string) string {
+	i := strings.IndexAny(body, "{[")
+	if i < 0 {
+		return lead + body
+	}
+	rest := strings.TrimPrefix(body[i+1:], " ")
+	if lead = strings.TrimSuffix(lead, " "); !strings.HasPrefix(rest, "\n") && !strings.HasSuffix(lead, "\n") {
+		lead += " "
+	}
+	return body[:i+1] + " " + lead + rest
 }
 
 func (p *printer) typeAlias(t *ast.TypeAlias) {
 	pollFormat(p.control)
-	p.header("type", t.Pos, t.HeaderComments)
+	p.header("type", t.HeaderComments)
 	p.write(" " + t.Name + " ~ ")
+	lead := ""
 	if body, ok := t.Type.(ast.SourceNode); ok {
-		p.write(bodyComments(t.Break, body))
-		p.write(typeBefore(t.Type, p.control))
+		lead = bodyComments(t.Break, body)
 	}
-	p.write(formatType(t.Type, p.control))
+	p.write(typeSlot(lead+typeBefore(t.Type, p.control)+formatType(t.Type, p.control), false, p.control))
 }
 
 // structBody writes the braces and fields of a struct type.
@@ -396,7 +406,7 @@ func (p *printer) structBody(fields []*ast.Field, closeBreak *ast.LineBreak, one
 		parts := make([]string, len(fields))
 		for i, f := range fields {
 			pollFormat(p.control)
-			parts[i] = f.Name + " " + fieldComments(f) + formatType(f.Type, p.control)
+			parts[i] = f.Name + " " + fieldComments(f) + typeSlot(formatType(f.Type, p.control), false, p.control)
 			if hasFormatNewline(parts[i], p.control) {
 				// A field type over several lines breaks the struct too.
 				p.structBody(fields, closeBreak, false, indent)
@@ -435,7 +445,7 @@ func (p *printer) structBody(fields []*ast.Field, closeBreak *ast.LineBreak, one
 		p.cur.field = true
 		p.cur.name = f.Name
 		// A type over several lines continues at the field's indentation.
-		p.write(indentTypeLines(fieldComments(f)+formatType(f.Type, p.control), indent+indentUnit, p.control))
+		p.write(indentTypeLines(fieldComments(f)+typeSlot(formatType(f.Type, p.control), false, p.control), indent+indentUnit, p.control))
 		p.inline(ownedTrailing(&f.SourceInfo, f.Break))
 	}
 	p.closeBlock(closeBreak, indent)
@@ -443,17 +453,22 @@ func (p *printer) structBody(fields []*ast.Field, closeBreak *ast.LineBreak, one
 
 func (p *printer) varDef(v *ast.VarDef) {
 	pollFormat(p.control)
-	p.header("var", v.Pos, v.HeaderComments)
+	p.header("var", v.HeaderComments)
 	p.write(" " + v.Name)
 	if v.Type != nil {
-		p.write(" " + formatType(v.Type, p.control))
+		p.write(" " + typeSlot(formatType(v.Type, p.control), v.Value != nil, p.control))
 	}
 	if v.Value != nil {
 		lead := ""
 		if body, ok := v.Value.(ast.SourceNode); ok {
 			lead = bodyComments(v.Break, body)
 		}
-		p.write(joinLayout(" = "+lead, formatActionExpr(v.Value, 0, p.control)))
+		value := formatActionExpr(v.Value, 0, p.control)
+		if breaksLine(lead+value, false) {
+			p.write(" = " + parenActionExpr(joinLayout(lead, value), p.control))
+		} else {
+			p.write(joinLayout(" = "+lead, value))
+		}
 	}
 }
 
@@ -504,14 +519,22 @@ func (p *printer) declarationAttributes(attrs []*ast.Attribute, attrBreaks []*as
 func (p *printer) ruleDef(r *ast.RuleDef) {
 	pollFormat(p.control)
 	p.declarationAttributes(r.Attrs, r.AttrBreaks, r.KeywordBreak, r.KeywordComments, r.KeywordDetachedComments)
-	p.header("rule", r.Diagnostic(), r.HeaderComments)
+	p.header("rule", r.HeaderComments)
 	p.write(" " + r.Name)
 	if r.Type != nil {
-		p.write(" " + formatType(r.Type, p.control))
+		p.write(" " + typeSlot(formatType(r.Type, p.control), true, p.control))
 	}
 	p.write(" = ")
+	lead := ""
 	if body, ok := r.Expr.(ast.SourceNode); ok {
-		p.write(bodyComments(r.Break, body))
+		lead = bodyComments(r.Break, body)
+	}
+	pr, _ := ast.RuleOperators(r.Expr)
+	// Comments over several lines before the body would end the declaration; they go inside the
+	// parentheses of the body.
+	leadInside := pr == nil && breaksLine(lead, true)
+	if !leadInside {
+		p.write(lead)
 	}
 	if pr, attributed := ast.RuleOperators(r.Expr); pr != nil {
 		if l := nodeLayout(r.Expr); l != nil {
@@ -526,9 +549,12 @@ func (p *printer) ruleDef(r *ast.RuleDef) {
 			}
 		}
 	} else {
-		if r.BodyBreak != nil || r.ActionBreak != nil || expressionLayoutControlled(r.Expr, p.control) {
+		if leadInside || r.BodyBreak != nil || r.ActionBreak != nil || expressionLayoutControlled(r.Expr, p.control) || p.bodyBreaksLine(r.Expr, r.Action != nil || r.DefaultAction) {
 			p.write("(")
 			p.lineBreak(r.BodyBreak, indentUnit, false)
+			if leadInside {
+				p.write(lead)
+			}
 			p.body(r.Expr, indentUnit)
 			p.comments(r.ActionBreak, indentUnit, false)
 			p.newLine("")
@@ -542,7 +568,7 @@ func (p *printer) ruleDef(r *ast.RuleDef) {
 		if r.DefaultAction {
 			p.write(" => ...")
 		} else {
-			p.write(joinLayout(" => ", formatActionExpr(r.Action, 0, p.control)))
+			p.write(joinLayout(" => ", actionSlot(formatActionExpr(r.Action, 0, p.control), false, p.control)))
 		}
 	}
 	p.comments(r.CloseBreak, indentUnit, true)
@@ -945,15 +971,15 @@ func (p *printer) operatorsRule(pr *ast.OperatorsRule, indent string) {
 	p.openBlock(first)
 	if pr.Skip != nil {
 		p.lineBreak(ownedLead(&pr.SkipSource, pr.SkipBreak, false), inner, false)
-		p.write("skip " + formatExpr(pr.Skip, precChoice, p.control))
+		p.write("skip " + exprSlot(formatExpr(pr.Skip, precChoice, p.control), false, p.control))
 		p.inline(ownedTrailing(&pr.SkipSource, pr.SkipBreak))
 	}
 	for _, o := range pr.Operands {
 		pollFormat(p.control)
 		p.lineBreak(ownedLead(&o.SourceInfo, o.Break, false), inner, false)
-		p.write("operand " + formatExpr(o.Expr, precChoice, p.control))
+		p.write("operand " + exprSlot(formatExpr(o.Expr, precChoice, p.control), o.Action != nil || o.DefaultAction, p.control))
 		if o.Action != nil {
-			p.write(joinLayout(" => ", indentActionExprLines(formatActionExpr(o.Action, 0, p.control), inner, p.control)))
+			p.write(joinLayout(" => ", indentActionExprLines(actionSlot(formatActionExpr(o.Action, 0, p.control), false, p.control), inner, p.control)))
 		} else if o.DefaultAction {
 			p.write(" => ...")
 		}
@@ -962,7 +988,7 @@ func (p *printer) operatorsRule(pr *ast.OperatorsRule, indent string) {
 	for _, l := range pr.Levels {
 		pollFormat(p.control)
 		p.lineBreak(ownedLead(&l.SourceInfo, l.Break, false), inner, false)
-		p.header("level", l.Pos, l.HeaderComments)
+		p.header("level", l.HeaderComments)
 		p.write(" ")
 		if l.Name != "" {
 			p.write(l.Name + " ")
@@ -1678,25 +1704,36 @@ func formatExpr(e ast.Expr, outer int, control *formatControl) string {
 }
 
 // gapBefore returns the comments of an inline gap with a space after each, to
-// write before the token that follows the gap.
+// write before the token that follows the gap. A line comment ends its line, so
+// a line break follows it instead; the parser keeps none in such a gap.
 func gapBefore(cs []*ast.Comment, control *formatControl) string {
 	var b strings.Builder
 	for _, c := range cs {
 		pollFormat(control)
-		writeFormatString(&b, c.Text+" ", control)
+		writeFormatString(&b, c.Text+lineCommentEnd(c, " "), control)
 	}
 	return b.String()
 }
 
 // gapAfter returns the comments of an inline gap with a space before each, to
-// write after the token that precedes the gap.
+// write after the token that precedes the gap. A line comment ends its line, so
+// a line break follows it; the parser keeps none in such a gap.
 func gapAfter(cs []*ast.Comment, control *formatControl) string {
 	var b strings.Builder
 	for _, c := range cs {
 		pollFormat(control)
-		writeFormatString(&b, " "+c.Text, control)
+		writeFormatString(&b, " "+c.Text+lineCommentEnd(c, ""), control)
 	}
 	return b.String()
+}
+
+// lineCommentEnd returns what follows the comment c in an inline gap: a line break after a line
+// comment, which ends its line, and otherwise final.
+func lineCommentEnd(c *ast.Comment, final string) string {
+	if strings.HasPrefix(c.Text, "//") {
+		return "\n"
+	}
+	return final
 }
 
 // operatorLayout returns the comments between the operand of e and its
@@ -2547,7 +2584,7 @@ func formatActionExprNode(t ast.ActionExpr, outer int, control *formatControl) s
 		parts := make([]string, len(t.Statements))
 		for i, stmt := range t.Statements {
 			pollFormat(control)
-			parts[i] = formatActionExpr(stmt, 0, control)
+			parts[i] = statementSlot(stmt, control)
 		}
 		if t.OneLine && (len(t.Statements) > 0 && noComments(t.CloseBreak) || len(t.Statements) == 0) {
 			plain := true
@@ -2732,40 +2769,26 @@ func formatActionExprNode(t ast.ActionExpr, outer int, control *formatControl) s
 	return fmt.Sprintf("<%T>", t)
 }
 
-// header keeps forbidden comments inside the header, so formatting never
-// changes a semantic placement error into valid source.
-func (p *printer) header(word string, pos ast.Pos, owned []string) {
+// header writes word and the header comments owned after it, each exactly, which keeps forbidden
+// comments inside the header, so formatting never changes a semantic placement error into valid
+// source.
+func (p *printer) header(word string, owned []string) {
 	p.write(word)
-	comments := p.headers[pos]
-	if len(comments) == 0 {
-		// A grammar decoded from JSON has no comment tokens; its declaration owns them.
-		for _, text := range owned {
-			pollFormat(p.control)
-			if text == "" {
-				comments = append(comments, headerComment(text))
-			} else {
-				comments = append(comments, ownedComments(text)...)
-			}
-		}
-	}
-	for _, comment := range comments {
+	for _, text := range owned {
 		pollFormat(p.control)
-		p.write(" " + comment.Text)
-		if strings.HasPrefix(comment.Text, "//") {
-			p.newLine(indentUnit)
-		}
+		p.write(" " + headerComment(text).Text)
 	}
 }
 func (p *printer) operator(op *ast.OperatorsRuleOperator, indent string) {
 	pollFormat(p.control)
-	p.header(op.Kind, op.Pos, op.HeaderComments)
+	p.header(op.Kind, op.HeaderComments)
 	p.write(" ")
 	if op.Assoc != "" {
 		p.write(op.Assoc + " ")
 	}
-	p.write(formatExpr(op.Expr, precChoice, p.control))
+	p.write(exprSlot(formatExpr(op.Expr, precChoice, p.control), op.Action != nil || op.DefaultAction, p.control))
 	if op.Action != nil {
-		p.write(joinLayout(" => ", indentActionExprLines(formatActionExpr(op.Action, 0, p.control), indent, p.control)))
+		p.write(joinLayout(" => ", indentActionExprLines(actionSlot(formatActionExpr(op.Action, 0, p.control), false, p.control), indent, p.control)))
 	} else if op.DefaultAction {
 		p.write(" => ...")
 	}
@@ -2807,12 +2830,13 @@ func formatLayoutHead(layout *ast.SourceLayout, body string, control *formatCont
 	}
 	var out strings.Builder
 	previous := layout.PreviousLine
+	line := false // the last comment is a line comment, which ends its line
 	for _, comment := range layout.Before {
 		pollFormat(control)
 		if comment == nil {
 			continue
 		}
-		if comment.Pos.Line > previous {
+		if comment.Pos.Line > previous || line {
 			out.WriteByte('\n')
 			if comment.Pos.Line-previous > 1 {
 				out.WriteByte('\n')
@@ -2822,8 +2846,9 @@ func formatLayoutHead(layout *ast.SourceLayout, body string, control *formatCont
 		}
 		writeFormatString(&out, comment.Text, control)
 		previous = comment.End.Line
+		line = strings.HasPrefix(comment.Text, "//")
 	}
-	if layout.NextLine > previous {
+	if layout.NextLine > previous || line {
 		out.WriteByte('\n')
 		if layout.NextLine-previous > 1 {
 			out.WriteByte('\n')
@@ -2878,4 +2903,59 @@ func joinLayout(separator, body string) string {
 		separator = separator[:len(separator)-1] // no space at the end of a line
 	}
 	return separator + body
+}
+
+// The slot functions write the text s of an expression, a type or an action that stands where a
+// line break ends a statement: a declaration, the line of an Operators Rule, a field of a struct
+// type or a statement of a block; more is set when tokens of the statement follow s. When s holds
+// a line break outside its own delimiters before a token of the statement (breaksLine), which only
+// layout built by hand asks for, they write s between parentheses, where it may span lines, and
+// which read back as a group.
+
+func exprSlot(s string, more bool, control *formatControl) string {
+	if breaksLine(s, more) {
+		return formatSourceDelimited(s, "(", ")", nil, nil, nil, false, control)
+	}
+	return s
+}
+
+func actionSlot(s string, more bool, control *formatControl) string {
+	if breaksLine(s, more) {
+		return parenActionExpr(s, control)
+	}
+	return s
+}
+
+func typeSlot(s string, more bool, control *formatControl) string {
+	if breaksLine(s, more) {
+		return formatTypeGroup(s, nil, nil, nil, false, control)
+	}
+	return s
+}
+
+// statementSlot writes the statement t of a block. A binding cannot stand in parentheses, so the
+// value of one takes them instead. Statements are separated by line breaks, so the comments before
+// the first token of a statement may break lines.
+func statementSlot(t ast.ActionExpr, control *formatControl) string {
+	s := formatActionExpr(t, 0, control)
+	if !breaksLine(s[leadEnd(s):], false) {
+		return s
+	}
+	if b, ok := t.(*ast.Bind); ok {
+		return formatSourceLayout(actionExprLayout(b), b.Name+bindGap(b, control)+":= "+actionSlot(formatActionExpr(b.Value, 0, control), false, control), control)
+	}
+	return parenActionExpr(s, control)
+}
+
+// bodyBreaksLine reports whether the rule body e, written without parentheses, would hold a line
+// break outside its own delimiters before a token of the declaration; more is set when an action
+// follows the body.
+func (p *printer) bodyBreaksLine(e ast.Expr, more bool) bool {
+	q := &printer{control: p.control}
+	q.body(e, "")
+	// The comments that end the line of the body go at the end of the line of the declaration,
+	// after its action, so they break no line inside it.
+	q.trailing = nil
+	q.flush()
+	return breaksLine(q.text(), more)
 }

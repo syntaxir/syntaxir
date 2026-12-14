@@ -317,10 +317,14 @@ func validate(g *Grammar, control *validationControl) error {
 			// A node of another package is unsupported; the switch below reports it.
 		} else if field := headerLineBreak(f.node); field != "" {
 			return fail(field, "a header comment holds no line terminator (LF, CR or CRLF): the header of a declaration, an Operators Rule level or infix operator, or a field stands on one line")
+		} else if field := headerCommentText(f.node); field != "" {
+			return fail(field, msgHeaderCommentText)
 		} else if field := tooDeepComment(f.node, control); field != "" {
 			return fail(field, msgNestingTooDeep)
 		} else if field := invalidUTF8(f.node); field != "" {
 			return fail(field, msgInvalidUTF8)
+		} else if field := commentCheck(tokenComment).layoutComment(f.node); field != "" {
+			return fail(field, msgCommentToken)
 		}
 		// Leaf nodes need no cycle tracking. Non-leaf nodes stay active until
 		// their exit frame, distinguishing a pointer cycle from a shared child.
@@ -923,14 +927,38 @@ func unwritable(node any, place placement, inScope func(string) bool) (field, me
 	return "", ""
 }
 
+// headerCommentText returns the field of the first header comment of node whose text, written
+// between "/*" and "*/" as Format writes it, the lexer does not read as one block comment of that
+// content, or "": a text with a "*/" that closes no "/*" of it, with a "/*" that no "*/" of it
+// closes, or that ends in "/", which would open a comment with the "*" of "*/".
+func headerCommentText(node any) string {
+	prefix, header := headerCommentsOf(node)
+	for i, text := range header {
+		if n, ok := commentTokens("/*" + text + "*/"); !ok || n != 1 {
+			return prefix + "headerComments[" + strconv.Itoa(i) + "]"
+		}
+	}
+	return ""
+}
+
 // headerLineBreak returns the field of the first header comment of node that holds a line
 // terminator (LF, CR or CRLF), or "". The header of a declaration, from its keyword to the end of the header, that of
 // an Operators Rule level or infix operator, and that of a field, between its name and its type, stand on one line, so the parser reads no comment there
 // that spans a line terminator or ends in one: neither a block comment over several lines nor a line
 // comment.
 func headerLineBreak(node any) string {
-	var prefix string
-	var header []string
+	prefix, header := headerCommentsOf(node)
+	for i, text := range header {
+		if hasLineTerminator(text) {
+			return prefix + "headerComments[" + strconv.Itoa(i) + "]"
+		}
+	}
+	return ""
+}
+
+// headerCommentsOf returns the header comments of node, of the package clause for a grammar, and
+// the prefix of their field.
+func headerCommentsOf(node any) (prefix string, header []string) {
 	switch n := node.(type) {
 	case *Grammar:
 		prefix, header = "file.pkg.", n.File.Pkg.HeaderComments
@@ -949,12 +977,7 @@ func headerLineBreak(node any) string {
 	case *OperatorsRuleOperator:
 		header = n.HeaderComments
 	}
-	for i, text := range header {
-		if hasLineTerminator(text) {
-			return prefix + "headerComments[" + strconv.Itoa(i) + "]"
-		}
-	}
-	return ""
+	return prefix, header
 }
 
 // ignoreCaseOnly reports whether attrs are all the pragma #ignorecase.
@@ -1000,6 +1023,12 @@ var binaryOperators = map[string]struct{}{
 	"[]": {},
 }
 
+// msgHeaderCommentText is the error of a header comment that does not read back as itself.
+const msgHeaderCommentText = "header comment is not the content of one comment: Format writes a header comment between /* and */, so its text must close no comment it does not open, open none it does not close, and not end in /"
+
+// msgCommentToken is the error of a comment of the source layout whose text is not one comment.
+const msgCommentToken = "comment text is not one comment: Format writes the text of a comment of the source layout as it is, so it must be one // comment without a line terminator or one complete /* */ comment, or the comments of its run"
+
 // msgInvalidUTF8 is the error of a string of an AST that is not valid UTF-8.
 const msgInvalidUTF8 = "string is not valid UTF-8: JSON and grammar text hold only valid UTF-8"
 
@@ -1024,5 +1053,5 @@ func invalidUTF8(node any) string {
 	if field := commentField(node, func(text string, _ bool) bool { return !utf8.ValidString(text) }); field != "" {
 		return field
 	}
-	return invalidLayoutComment(node)
+	return commentCheck(utf8Comment).layoutComment(node)
 }

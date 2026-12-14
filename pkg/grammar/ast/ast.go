@@ -368,8 +368,8 @@ type Field struct {
 
 	Break *LineBreak `json:"-"`
 	// HeaderTokens are the comment tokens of HeaderComments in a parsed
-	// grammar. Format writes them when present, and HeaderComments otherwise,
-	// so changing HeaderComments alone does not change a parsed field.
+	// grammar. Format writes HeaderComments, each as the block comment of
+	// its content, which is the text of these tokens.
 	HeaderTokens []*Comment `json:"-"`
 }
 

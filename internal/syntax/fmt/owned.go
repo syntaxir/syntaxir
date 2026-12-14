@@ -189,22 +189,24 @@ func inlineOwnedComment(s *ast.SourceInfo) *ast.Comment {
 	return cs[0]
 }
 
-// inlineHeaderComments returns the comments of texts, normalized comments, written to stand on
-// the line of a declaration or field with a space after each, or "". A comment that ends in a line
-// terminator is written as a block comment.
-func inlineHeaderComments(texts []string) string {
-	var out strings.Builder
-	for _, text := range texts {
-		out.WriteString(headerComment(trimLineEnd(text)).Text + " ")
-	}
-	return out.String()
+// headerComment returns the comment of text, one normalized comment of a header, which holds no
+// line terminator: the block comment of content text, which the parser reads back as it.
+// Validation rejects the text of a header comment that does not close the comment exactly there.
+func headerComment(text string) *ast.Comment {
+	return &ast.Comment{Text: "/*" + text + "*/"}
 }
 
-// headerComment returns the comment of text, one normalized comment of a header, which holds no
-// line terminator: a block comment, and /**/ for the empty text, which the parser reads back as it.
-func headerComment(text string) *ast.Comment {
-	if text == "" {
-		return &ast.Comment{Text: "/**/"}
+// inlineOwnedComments returns the comments of texts, the owned comments of a node, written to stand
+// before it on a line with a space after each, or "". A comment that ends in a line terminator is
+// written as a block comment.
+func inlineOwnedComments(texts []string) string {
+	var out strings.Builder
+	for _, text := range texts {
+		if text == "" {
+			out.WriteString("/**/ ")
+			continue
+		}
+		out.WriteString(ownedComments(trimLineEnd(text))[0].Text + " ")
 	}
-	return ownedComments(text)[0]
+	return out.String()
 }
