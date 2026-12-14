@@ -372,26 +372,27 @@ in anything that it evaluated or reused: a call within it, an alternative or a
 call that it backtracked over, a lookahead, an iteration that it took from a
 record of a site or resumed. A read is never undone, so an evaluation that
 contains one is not position-free even when the outcome that read it was
-discarded. Recovered errors do not make an evaluation depend on its position:
-a Document holds the positions of the recovered errors of an entry, a record or
-a recorded iteration relative to its start, as it holds those of its values
-([Shifts and copies](#work-of-a-document-parse)), and computes the line and
-column of an error when it publishes the error, from the current text.
-**Shifting** an outcome by δ adds δ to its end, to the ranges of its nodes, to
-its farthest failure and to the positions of its recovered errors.
+discarded. An evaluation **recovered an error** when a recovery recorded an
+error in it or in anything that it evaluated or reused, in the same sense,
+whether or not its outcome keeps the error. A recovered error carries its line
+and column, which depend on the whole text before it, so a result that
+recovered an error is reused only where no edit came before it.
+**Shifting** an outcome by δ adds δ to its end, to the ranges of its nodes and
+to its farthest failure.
 
 **Entries under edits.** At each edit that replaces [a, b) and changes the
 length of the text by δ, a memo entry with recorded range [l, h) is:
 
 - kept unchanged if h ≤ a;
-- shifted by δ, together with its position and its range, if l ≥ b
-  and its evaluation was position-free or δ is 0;
+- shifted by δ, together with its position and its range, if l ≥ b, its
+  evaluation recovered no error, and its evaluation was position-free or δ
+  is 0;
 - dropped otherwise.
 
 An edit that drops an entry drops every entry whose evaluation contained it,
 since the examined range of an evaluation contains those of the evaluations
-within it and an evaluation that is position-free contains only position-free
-ones. A repetition resumes recorded iterations under the same rule (*Resuming*
+within it, an evaluation that is position-free contains only position-free
+ones, and one that recovered no error contains only such ones. A repetition resumes recorded iterations under the same rule (*Resuming*
 below).
 
 The values of `Parse` are nodes and basic values, and those of
@@ -454,8 +455,9 @@ at least 16 iterations.
   then evaluates iterations, possibly none. When the current position is
   s + δ for the start s of a recorded iteration j such that every
   recorded iteration from j on examined only slots at or after b, it reuses
-  those iterations shifted by δ, which requires δ = 0 or
-  position-free iterations, as an entry requires to be shifted. Its list
+  those iterations shifted by δ, which requires iterations that recovered no
+  error and δ = 0 or position-free iterations, as an entry requires to be
+  shifted. Its list
   shares the values of each span of reused iterations, those before the edit
   and those after it, in work logarithmic in the length of the list for each
   span. After the reused iterations it goes on as a repetition does. A recorded iteration takes precedence over the records of
@@ -678,9 +680,7 @@ Let:
 - R be the number of recorded iterations that P reuses when it resumes runs
   ([Reuse Model](#reuse-model));
 - D be the number of recovered errors that P publishes, with their expected
-  items, and E the number of those errors, whose lines and columns P computes
-  from the line index of the text when it publishes them
-  ([Reuse Model](#reuse-model)), with work logarithmic in n each.
+  items.
 
 Then, for a constant c:
 
@@ -693,17 +693,17 @@ Then, for a constant c:
    that it performs: a result that it reuses counts its call, and its key if an
    ordinary parse memoizes the rule, which the parse from scratch counts at
    that call too, and a result that it evaluates again counts its evaluation
-   ([Reuse](#reuse)). The [Documents proof](../proofs/documents.md) shows it
-   for the calls and the iterations outside growths, with one case of the
-   iterations open, and the growths are argued and checked by the tests on
-   random edits, not proved.
-2. **Work.** The work of P is at most c · (U₀ + E · log₂(n + 2) + J) (not
-   implemented), and at most c · (U₀ + D + E · log₂(n + 2) + J) in a parse with
+   ([Reuse](#reuse)). The [Documents proof](../proofs/documents.md) derives it
+   from conditions on what a Document keeps and reuses, outside growths,
+   missing-token insertion and Operators Rules; not all of them hold yet, and
+   the rest is argued and checked by the tests on random edits, not proved.
+2. **Work.** The work of P is at most c · (U₀ + J) (not
+   implemented), and at most c · (U₀ + D + J) in a parse with
    missing-token insertion, whose
    errors the specification does not bound by the cost
    ([Cost](parsing.md#cost)) (not implemented).
 3. **Work after edits.** The work of P is at most
-   c · (U + M + R + D + E · log₂(n + 2) + J) (not implemented). R is at most U₀ where the parse from scratch evaluates
+   c · (U + M + R + D + J) (not implemented). R is at most U₀ where the parse from scratch evaluates
    each iteration that P reuses, or copies it as a suffix copy of a run site,
    which counts one unit for each element ([Cost](parsing.md#cost)); where a
    record of its own lets the parse from scratch take an iteration in another
@@ -717,11 +717,13 @@ Then, for a constant c:
    ([Reuse Model](#reuse-model)): P evaluates a call again only where no kept
    entry answers it, and an edit of [a, b) by δ keeps an entry only when its
    examined range ends at or before a, or starts at or after b and its
-   evaluation is position-free or δ is 0. So after one edit P evaluates again, among
-   others, the calls whose examined ranges overlap the replaced range or, for
-   an insertion, cover the slots on both sides of it, the calls at positions
-   inside the replaced range, the calls after the edit whose results read
-   positions, unless the edit does not change the length of the text, the
+   evaluation recovered no error and is position-free or δ is 0. So after one
+   edit P evaluates again, among others, the calls whose examined ranges
+   overlap the replaced range or, for an insertion, cover the slots on both
+   sides of it, the calls at positions inside the replaced range, the calls
+   after the edit that recovered an error, the calls after the edit whose
+   results read positions, unless the edit does not change the length of the
+   text, the
    calls that no earlier parse made, and those whose entries lag.
 
 Item 3 bounds the work by U, M, R, D and J; a reparse after a local edit is

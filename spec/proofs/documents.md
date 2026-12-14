@@ -35,9 +35,7 @@ $[l, h)$ only makes the conditions below drop more entries and resume fewer
 iterations, and the proofs hold for it unchanged, since they use the recorded
 range only through the invariant (I2) of the memoization proof, that it
 contains the range in $\mathcal{R}$. Shifting an outcome by $\delta$ adds
-$\delta$ to its end, the ranges of its nodes, its farthest failure and the
-positions of its recovered errors, which a Document holds without their lines
-and columns and completes when it publishes them.
+$\delta$ to its end, the ranges of its nodes and its farthest failure.
 
 **Reuse state.** The proof cites the following rules of
 [Reuse Model](../runtime/documents.md#reuse-model), named as the proofs below
@@ -46,7 +44,8 @@ use them.
 - **(E) Edits.** The rule for *Entries under edits*: at each edit $[a, b)$
   with $\delta$, an entry with recorded range $[l, h)$ is kept if $h \le a$,
   shifted by $\delta$ with its position and range if $l \ge b$ and its call
-  was position-free or $\delta = 0$, and dropped otherwise; edits apply to an entry in order,
+  recovered no error and was position-free or $\delta = 0$, and dropped
+  otherwise; edits apply to an entry in order,
   at once or when it is next looked up, and a dropped entry is never returned
   by a lookup.
 - **(P) Parses.** The rule for *Results that are stored*: entries are stored
@@ -66,7 +65,8 @@ state that reads no growth open at its start, have the outcome $\omega$ and
 the examined range $[l, h)$. Let $t'$ be a text and $\delta$ an offset such
 that slot $i + \delta$ of $t'$ holds what slot $i$ of $t$ holds for every
 $i \in [l, h)$, and let either $\delta = 0$ or the evaluation be
-position-free. Then the evaluation of the same expression at
+position-free. When the evaluation recovered an error, let also $\delta = 0$
+and $t'$ agree with $t$ on $[0, h)$. Then the evaluation of the same expression at
 $p + \delta$ on $t'$, in the same variables, captures, level and lookahead
 state, has the outcome $\omega$ shifted by $\delta$ and the examined range
 $[l + \delta, h + \delta)$.
@@ -82,20 +82,19 @@ the input only through earlier steps, and on positions only in these ways:
   evaluation;
 - as positions that actions and predicates read, which a position-free
   evaluation does not have, and which are equal when $\delta = 0$;
-- as the positions of recovered errors, which the outcome holds and which
-  shift with it; their lines and columns are not part of the outcome, since a
-  Document computes them from the text when it publishes the error.
+- as the lines and columns of recovered errors, which depend on the text before
+  the error. An error is at a recorded failure, before $h$, and $t'$ agrees
+  with $t$ on $[0, h)$ when there are such errors.
 
 Calls within the evaluation have their keys shifted by $\delta$ and, by the
 induction hypothesis, their outcomes shifted by $\delta$. By
 [Lemma 1 of the memoization proof](memoization.md#lemma-1-context) the
 calls depend on nothing else. $\square$
 
-Lines and columns are left out of the outcome for that reason. Let $t$ be the
-four characters `x`, a line feed, `a` and `b`. Replacing the line feed,
-$[1, 2)$, with `y` leaves the slots $[2, 4)$ in place, but an error recovered
-at position $3$ moves from line 2, column 2, to line 1, column 4, which the
-Document computes when it publishes the error.
+The condition on $[0, h)$ is needed. Let $t$ be the four characters `x`, a
+line feed, `a` and `b`. Replacing the line feed, $[1, 2)$, with `y` leaves the
+slots $[2, 4)$ in place, but an error recovered at position $3$ moves from
+line 2, column 2, to line 1, column 4.
 
 ## Lemma 2 (Carried Entries)
 
@@ -110,7 +109,8 @@ in $\mathcal{R}$ on $t_{k-1}$. Let edit $k$ be $[a, b)$ with $\delta$.
   what it holds in $t_{k-1}$: the characters before $a$ are unchanged, and
   slot $n_{k-1}$ is not in $[0, h)$, since $h \le a \le n_{k-1}$. By Lemma 1
   with $\delta = 0$ the entry is sound for $t_k$.
-- If $l' \ge b$ and the call was position-free or $\delta = 0$, then $l \ge b$, and slot $i$
+- If $l' \ge b$, the call recovered no error and it was position-free or
+  $\delta = 0$, then $l \ge b$, and slot $i$
   of $t_{k-1}$ is slot $i + \delta$ of $t_k$ for every $i \ge b$, the end of
   the text included. By Lemma 1 the shifted entry is sound for $t_k$ at
   $p + \delta$, and its shifted range contains the shifted range of the call.
@@ -173,8 +173,8 @@ where the next starts.
   3. *Iterations after the edit.* When the current position is
      $r_j + \delta$ and every recorded iteration from $j$ on examined only
      slots at or after $b$, the run reuses iterations $j, j + 1, \dots$
-     shifted by $\delta$. By Lemma 1, with $\delta = 0$ or position-free
-     iterations, each is $G$ at its shifted start on $t_k$, and each starts
+     shifted by $\delta$, which (R) allows only for iterations that recovered
+     no error and are position-free or have $\delta = 0$. By Lemma 1 each is $G$ at its shifted start on $t_k$, and each starts
      where the one before ended. A record that the edit moved as a whole is
      the case $j = 0$ with no iterations in the first part.
   4. *The end.* After the reused iterations the run goes on as a repetition
@@ -324,11 +324,10 @@ not enter it.
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 states three bounds on a parse $P$ of a Document: its units $U$ are at most the
 units $U_0$ of a parse of its text from scratch (item 1), its work is at most
-$c \cdot (U_0 + E \log_2(n + 2) + J)$ (item 2), and its work is at most
-$c \cdot (U + M + R + D + E \log_2(n + 2) + J)$ (item 3), where $J$, $M$, $R$,
-$D$ and $E$ are the copied text, the moved size, the reused recorded
-iterations, the published recovered errors with their expected items and the
-published recovered errors defined there. That section marks items 2 and 3 as not
+$c \cdot (U_0 + J)$ (item 2), and its work is at most
+$c \cdot (U + M + R + D + J)$ (item 3), where $J$, $M$, $R$ and $D$ are the
+copied text, the moved size, the reused recorded iterations and the published
+recovered errors defined there. That section marks items 2 and 3 as not
 implemented and lists the work by which the implementation exceeds them, and it
 marks item 1 as argued, not proved. The lemmas below prove what the
 specification and the implementation of the engine support today:
@@ -405,9 +404,9 @@ unless one of the following holds:
 
 1. **An edit reaches it.** For some $i$, with $[l_i, h_i)$ the range of
    $\varepsilon$ moved by $e_1, \dots, e_{i-1}$: $h_i > a_i$, and either
-   $l_i < b_i$, or $\delta_i \ne 0$ and the evaluation of $\varepsilon$ was not
-   position-free (a position was read in it or in anything that it evaluated
-   or reused).
+   $l_i < b_i$, or the evaluation of $\varepsilon$ recovered an error, or
+   $\delta_i \ne 0$ and it was not position-free (a position was read in it
+   or in anything that it evaluated or reused).
 2. **A transient rule misses it.** Its rule is one that only a Document
    memoizes, and the call differs from $\varepsilon$ in the assignment that
    bound a string variable of its key, or the lookup passes 32 live entries of the
@@ -427,12 +426,13 @@ ordinary parse memoizes its rule, and an evaluated call counts the events of
 its evaluation ([Reuse](../runtime/documents.md#reuse)).
 
 *Proof.* By (E) and Lemma 2, $\varepsilon$ is kept through edit $e_i$ exactly
-when $h_i \le a_i$, or $l_i \ge b_i$ and its evaluation was position-free or
-$\delta_i = 0$, and it is then sound for the text after $e_i$; otherwise it is
+when $h_i \le a_i$, or $l_i \ge b_i$ and its evaluation recovered no error and
+was position-free or $\delta_i = 0$, and it is then sound for the text after $e_i$; otherwise it is
 dropped, and a dropped entry stays only where no lookup returns it (*Entries
 under edits* in [Reuse Model](../runtime/documents.md#reuse-model)). An
 evaluation is position-free only if no position was read in it or in anything
-that it evaluated or reused, backtracked calls and lookaheads included
+that it evaluated or reused, backtracked calls and lookaheads included, and it
+recovered no error only if nothing in it did, in the same sense
 ([Reuse Model](../runtime/documents.md#reuse-model)). No entry at the start of
 $P$ holds the growing result of a left recursion: such a result lives only while
 its growth lasts, within one parse, and a parse that does not complete drops the
@@ -463,13 +463,15 @@ miss $\varepsilon$. The units are those of
 
 For one edit $[a, b)$ by $\delta$ after $P'$, case 1 reads: $P$ evaluates again
 the calls whose entries have $h > a$ and $l < b$, and the calls whose entries
-have $h > a$ and whose evaluations read a position, where $\delta \ne 0$. Where $a < b$, the first are the calls whose ranges meet
+have $h > a$ and whose evaluations recovered an error, or read a position
+where $\delta \ne 0$. Where $a < b$, the first are the calls whose ranges meet
 $[a, b)$, those at positions strictly inside it with an empty range among them.
 For an insertion ($a = b$) they are the calls whose ranges hold slot $a$ and a
 slot before it; a call at $a$ with the empty range $[a, a)$ has $h = a$ and is
 kept. The range of an evaluation contains the ranges of the calls within it, and
-an evaluation is position-free only if everything within it is, so the entry of
-every call whose evaluation contains one of these is dropped too. This is the list of item 3 of the bound,
+an evaluation is position-free, or recovered no error, only if everything
+within it is or did, so the entry of every call whose evaluation contains one
+of these is dropped too. This is the list of item 3 of the bound,
 which the lemma makes exact for the entries that earlier parses left. It bounds
 which calls are evaluated again, not how many: an entry whose range covers the
 edit, such as that of the start rule, is always evaluated again, and the units
@@ -497,7 +499,7 @@ in the recorded runs of the previous parse for the iteration at which a run
 resumes after the edit; and $X_{\text{slots}}$ the work of growing the slots of
 its memo table. Then the work of $P$ is at most
 
-$$c \cdot (U + R + D + E \log_2(n + 2) + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
+$$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
 
 for a constant $c$; $M$ is $0$ for $P$. The three terms are the work that the list after "Until the
 bounds are implemented" in
@@ -595,10 +597,7 @@ most three for each examination, which the events above bound.
 *Diagnostics and texts.* Publishing the recovered errors copies each error, its
 expected items and its messages; an error lists each expected item and each
 message at most once ([Syntax Errors](../runtime/parsing.md#syntax-errors)), so
-the copies come to at most $c \cdot D$, and computing the line and column of
-each published error from the line index of the text takes at most
-$c \cdot \log_2(n + 2)$ each, $c \cdot E \log_2(n + 2)$ in all. Making texts
-constant takes $J$ by (W3).
+the copies come to at most $c \cdot D$. Making texts constant takes $J$ by (W3).
 
 *Slots.* The growth of the slots is $X_{\text{slots}}$.
 
@@ -652,132 +651,218 @@ In the missing-token mode an insertion records an error over no input and
 Lemma 16 does not hold, so $D$ of a parse that succeeds is not bounded by
 $U_0$; item 2 keeps $D$ as a term there.
 
-## Lemma 8 (Calls Evaluated No More Often)
+## Lemma 8 (Counted Units)
 
-Let $P$ be a parse of a Document of its text $t$ that completes, without
-missing-token insertion and without a drop of what the Document retains for its
-memory limit, such that no store of $P$ or of an earlier parse since the last
-drop of the memo removed a live entry as a variant (case 3 of Lemma 5), and let
-$O$ be the ordinary parse of $t$ from scratch whose units are $U_0$.
+Let $P$ be a parse of a Document of its current text $t$, on any backend, and
+let $O$ be the ordinary parse of $t$ from scratch whose units are $U_0$. Let
+$U$ be the units of $P$. The lemma states when $U \le U_0$ as conditions on
+what a Document keeps and reuses, and proves it from them.
 
-*Places.* The evaluation of the reference parse $\mathcal{R}$ (Theorem) is a
-tree of **pieces**: the evaluation of a call, an iteration of a repetition, a
-step of a growth and the skip of a call by its first character, each with the
-pieces that it makes as its children, in the order in which $\mathcal{R}$ makes
-them. The **place** of a piece is its path from the start call: for each step,
-the occurrence of the call, the repetition or the growth in the expression of
-the parent, with the index of the iteration or of the step. Each of $P$ and $O$
-follows the control flow of $\mathcal{R}$: it makes a piece where
-$\mathcal{R}$ does, unless it answered a piece above it whole, from an entry, a
-record, a resumed run or a result kept in a context of growths, and within a
-piece that it evaluates it makes the children in order (the Theorem, the
-memoization theorem and Lemma 3, which give each piece that a parse evaluates
-the outcome that $\mathcal{R}$ gives it). So every piece that a parse makes has
-a place, both parses make pieces in the order of their places in
-$\mathcal{R}$, and a skip by the first character, which reads the input alone,
-is made by both wherever both make its parent. Call a call **independent** when it
-reads no growth open at its start, and let its **class** be its key with its
-lookahead state. Call a piece of evaluation of a parse **expanded** when the
-parse evaluates it rather than answering it: the evaluation of a call, an
-iteration of a repetition, a step of a growth. Then every expanded evaluation of
-an independent call of $P$ that lies within no iteration of a repetition and
-no growth has its place expanded in $O$ too. So the
-identity on places maps the expanded evaluations of such calls of $P$
-injectively to those of $O$, keeps the class, and an evaluation $x$ of $P$ and
-its image make the same calls, each with the same class, in the same order,
-outside the iterations of repetitions, the walks of sites and the growths
-within them.
+*Pieces and places.* The evaluation of the reference parse $\mathcal{R}$
+(Theorem) is a tree of **pieces**: the evaluation of a call, of a rule or of
+its value-free twin, an iteration of a repetition, the attempt that ends the
+repetition included, and the skip of a call by its first character, each with
+the pieces that it makes as its children, in the order in which $\mathcal{R}$
+makes them. The **place** of a piece is its path from the start call: for each
+step, the occurrence of the call or the repetition in the expression of the
+parent, with the index of the iteration. The **class** of a call is its rule or
+twin, its position, its binding level, the values of the variables that the
+rule reads and its lookahead state, inside a lookahead or a `skip` or outside
+them; the class of an iteration is its repetition, its position, the values of
+the key of its site and whether its walk has values. A **site iteration** is
+an iteration of a walk of a [run site](../runtime/parsing.md#run-sites), a
+[skip run](../runtime/parsing.md#skip-runs) or a
+[scan site](../runtime/parsing.md#scan-sites).
 
-*Proof.* By [Lemma 1 of the memoization proof](memoization.md#lemma-1-context),
-an independent call's evaluation in $\mathcal{R}$ is a function of its class
-and the text, and by the Theorem and the memoization theorem each parse
-evaluates an expanded call as $\mathcal{R}$ does, apart from the calls within
-it that the parse answers, which it still makes. So two expanded evaluations of
-one class make the same calls in the same order, outside the pieces that a
-parse can answer or take whole (iterations that a run resumes, walks that take
-records, steps that a context keeps). Of two lookahead states, an entry stored
-outside every lookahead answers the calls of its key in both and an entry
-stored within one answers those within one
-([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so
-answering is transitive: an entry that answers a call of class $\kappa$ answers
-every call that an entry of class $\kappa$ answers.
+A parse **makes** a piece when it reaches it. It **expands** the piece when it
+evaluates it, and otherwise **reuses** it: it answers a call from a memo entry,
+resumes an iteration from a run record, or takes an iteration from the record
+of a site. A parse makes the children of the pieces that it expands and of no
+other piece. The **own events** of an expanded piece are the events of
+[Compute Units](../runtime/parsing.md#compute-units) that the parse counts
+during the piece and outside the pieces that it expands within it, among them
+the unit and the key of each call that the piece makes, answered or not, and
+the key of each walk that it begins. An entry is **usable** at a moment of a
+parse when a lookup of its key would return it then, after the pending edits
+are applied to it. An entry **answers** a class when it is of the key of the
+class and was stored outside every lookahead and `skip`, or in the state of the
+class. A class $\kappa$ **contains** a class $\mu$ when the evaluation in
+$\mathcal{R}$ of a piece of class $\kappa$ makes, at any depth, a call of
+class $\mu$.
 
-*Closure.* Say that an entry **covers** a class $\lambda$ when the evaluation
-of its class in $\mathcal{R}$ makes, at some depth, a call of class $\lambda$ of
-a rule that an ordinary parse memoizes, outside the growths within it. At every
-moment of $P$, every entry that a lookup of $P$ would return answers, with each
-class that it covers, an entry that a lookup of $P$ would return too. For an
-entry that $P$ stores this holds when it stores it: the evaluation evaluated or
-answered each call within it, outside the iterations that it took from records
-or resumed, and stored the result of each one that it evaluated
-([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)); an
-iteration taken from a record or resumed was evaluated by an earlier walk or
-parse at the same position, with the same calls (Lemma 1 of the
-[Run Sites](run-sites.md#lemma-1-exactness) proof, Lemma 3), and the entries of
-those calls are covered by induction on the order in which the entries were
-stored, across the parses since the last drop of the memo. Within a parse that
-completes without the memory limit no entry leaves the memo, and a store never
-narrows what the entry of its key answers (the proof of Lemma 5). Between
-parses an entry leaves only by an edit that reaches it (case 1 of Lemma 5) or
-with the whole memo. The range that an evaluation examines contains the ranges
-of the calls within it and those of the records it takes, and an evaluation is
-position-free only if everything that it evaluated or reused is, backtracked
-calls and lookaheads included, while recovered errors shift with the outcome
-([Reuse Model](../runtime/documents.md#reuse-model)). So an edit that keeps or
-shifts an entry keeps or shifts the entry of every class that it covers: where
-$h \le a$ for the covering entry it holds for the covered one, and where
-$l \ge b$ with $\delta = 0$ or a position-free evaluation, the covered one has
-$l \ge b$ and, where $\delta \ne 0$, a position-free evaluation. A run that
-$P$ resumes across an edit reuses iterations under the same condition, so the
-entries of the calls within them are kept too. An entry
-of a transient rule may miss its lookup (case 2 of Lemma 5), and the covered
-classes are of rules that an ordinary parse memoizes for that reason. Removing
-a variant is excluded by the statement.
+*Restrictions.* The lemma is stated for a parse $P$ such that:
 
-*Expanded places.* Let $x$ be an expanded evaluation, as in the statement,
-of a call of $P$ at place $n$, and let the claim hold for the places before $n$
-in the order of $\mathcal{R}$. The piece of $P$ that makes the call is the
-expanded evaluation of a call above it, at a place before $n$ and within no
-iteration or growth either, so by induction $O$ evaluates that call and makes
-the call at $n$ too. If the rule is
-transient, $O$ evaluates every call of it. Otherwise, let $O$ answer the call
-at $n$: from an entry that $O$ stored at a place $m$ before $n$, whose class
-$\mu$ answers that of $n$. If $P$ makes a call at $m$, it evaluates it and
-stores an entry of class $\mu$, or answers it from an entry, and either answers
-the call at $n$ by transitivity, as no entry leaves the memo of $P$. If $P$
-makes no call at $m$, then $P$ answers a call at a place $a$ above $m$ from an
-entry, or takes an iteration above $m$ from a record or resumes it, whose
-evaluation in $\mathcal{R}$ makes the call at $m$; by *Closure* an entry of $P$
-answers $\mu$ from then on, and so the call at $n$. Either way $P$ answers the
-call at $n$, against the choice of $x$. $\square$
+- **(S1)** $P$ and every parse of the Document since the last drop of its memo
+  complete, and none of them drops what the Document retains for its memory
+  limit;
+- **(S2)** the Document parses without missing-token insertion;
+- **(S3)** no store of these parses removed a live entry as a variant (case 3
+  of Lemma 5);
+- **(S4)** the start rule reaches no rule of a left-recursion cycle, so that no
+  parse of the Document evaluates a growth;
+- **(S5)** the start rule reaches no Operators Rule, whose stored attempts and
+  carried outcomes the lemma does not treat.
 
-The same argument fails if an entry can leave the memo while an entry that
-covers it stays: a parse that answers the covering entry and later evaluates a
-call that the covered entry would answer evaluates where the parse from scratch,
-which evaluated the covering call and stored the covered entry, answers. A rule
-that made an entry absent once it lagged behind a number of edits, counted from
-the parse that stored or last found it, did that, since finding an entry does
-not find the entries that it covers.
+*Conditions.* The proof uses these properties of a Document and of the two
+parses, and nothing else about them. (C1) to (C5) are properties of every
+parse; (C6) to (C8) are properties of what a Document keeps between parses and
+reuses; (C9) is a property of the walks of sites.
 
-So for the units that a parse counts outside the iterations of the walks of
-sites and outside the growths, Lemma 8 gives $P$ at most those of $O$: an
-expanded evaluation counts the events of its body and the call and key of each
-call that it makes, answered or not, which are the same in $x$ and its image, and
-a call that is answered counts its call and key in both. A run that $P$ resumes
-only leaves iterations out. Lemma 9 extends this to the walks; what remains of
-item 1 is the growths ([Open Parts](#open-parts)).
+- **(C1) Results.** Each of $P$ and $O$ gives every piece that it expands the
+  outcome that $\mathcal{R}$ gives it, and makes within it the children that
+  $\mathcal{R}$ makes there, in the same order and each with the class that it
+  has in $\mathcal{R}$ (the Theorem and the
+  [memoization theorem](memoization.md#theorem-memoization-never-changes-the-result)).
+- **(C2) Events.** The units of a parse are the own events of the pieces that
+  it expands, with the unit of its entry into the start rule. The own events
+  of an expanded piece are a function of its class and of $t$, the same
+  number in $P$ and in $O$, except that $O$ also counts the suffix copies of
+  its run sites. In particular no event is counted because a result is stored
+  or because it is not: $P$ stores results that $O$ does not.
+- **(C3) Stores.** When $P$ has expanded a call of a rule that an ordinary
+  parse memoizes, it stores an entry of the key of the call that answers the
+  class of the call. $O$ stores such an entry at most where
+  [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) says.
+- **(C4) No loss within a parse.** If at a moment of $P$ a usable entry
+  answers a class of a rule that an ordinary parse memoizes, then a usable
+  entry answers it at every later moment of $P$: a store under a key keeps an
+  entry that answers every class that the entry that it finds answered, and
+  nothing else removes an entry or makes it unusable.
+- **(C5) Lookups.** $P$ answers a call of a rule that an ordinary parse
+  memoizes whenever a usable entry answers its class. $O$ answers a call only
+  from an entry that it stored earlier, at a call of the same key whose class
+  answers that of the call.
+- **(C6) Edits move an entry and what it contains alike.** Let an edit
+  replace $[a, b)$ and change the length by $\delta$. Each entry that is
+  usable before the edit is, after it, usable at its position, at its
+  position plus $\delta$, at both, or at neither. Let an entry of class
+  $\kappa$ at $p$ be usable before the edit and usable at $p + d$ after it,
+  with $d \in \{0, \delta\}$, and let $\kappa$ contain a class $\mu$ at $q$ of
+  a rule that an ordinary parse memoizes, which a usable entry answers before
+  the edit. Then after the edit a usable entry at $q + d$ answers $\mu$ moved
+  by $d$. A recorded iteration that a later parse may resume is held to the
+  same condition as an entry of its class.
+- **(C7) Resumed iterations.** $P$ resumes an iteration at a place only with
+  the outcome that $\mathcal{R}$ gives the place, and from a record whose
+  iteration (C6) has carried, edit by edit, from the parse that expanded it.
+- **(C8) Records of sites are closed.** When a parse of the Document takes an
+  iteration from the record of a site, then for each class $\mu$ of a rule
+  that an ordinary parse memoizes which the class of the iteration at the
+  place of the take contains, a usable entry answers $\mu$. The class at the
+  place of the take is that of the walk that takes: for a walk without values
+  it contains the classes of the value-free twins, whatever walk made the
+  record.
+- **(C9) Site iterations.** There is an injective map $\psi$ from the pieces
+  that $P$ expands and that are site iterations or lie within one, to the
+  pieces that $O$ expands and that are site iterations or lie within one, such
+  that the own events of a piece are at most those of its image.
+
+(C1) is the Theorem, the memoization theorem and Lemma 3. (C6) follows from
+*Entries under edits* in [Reuse Model](../runtime/documents.md#reuse-model)
+where three things hold. First, the range $[l, h)$ that an entry records, and
+whether its evaluation was position-free and recovered no error, are those of
+the evaluation in $\mathcal{R}$ of its class, the same in either lookahead
+state, so that the range of an entry contains the range of every entry of a
+class that its class contains, and an entry is position-free, or recovered no
+error, only if those are or did. Second, an entry is kept in place when
+$h \le a$ and moved by $\delta$ when $l \ge b$, it recovered no error, and it
+is position-free or $\delta = 0$. Third, at an insertion ($a = b$,
+$\delta > 0$), an entry at $a$ with the empty range $[a, a)$ that would satisfy
+both tests is usable after the edit at $a$ and at $a + \delta$: at $a$ for the
+entries before the insertion whose classes contain its class, and at
+$a + \delta$ for those at the insertion point that the edit moves. Then, with
+$[l', h') \subseteq [l, h)$ the range of the contained entry: if the
+containing entry stays, $h' \le h \le a$ and the contained entry stays; if it
+moves, $l' \ge l \ge b$, the contained entry recovered no error and is
+position-free or $\delta = 0$, and it moves, unless $h' \le a$ kept it in
+place, which with $l' \ge b \ge a \ge h' \ge l'$ is the third case. Lemma 9
+constructs $\psi$ of (C9), apart from the cases that it leaves open.
+
+**Statement.** Let (S1) to (S5) and (C1) to (C8) hold. Then:
+
+1. every call that $P$ expands, and every iteration other than a site
+   iteration that $P$ expands, that lies within no site iteration is expanded
+   by $O$ at the same place;
+2. if $\mathcal{R}$ has no site iteration, then $U \le U_0$;
+3. if (C9) holds, then $U \le U_0$.
+
+*Proof.* Order the pieces of $\mathcal{R}$ as $\mathcal{R}$ makes them. By
+(C1) a parse makes pieces only at places of $\mathcal{R}$, in that order.
+
+*Retention.* Call a moment of a parse of the Document **closed** when, for
+every usable entry $\varepsilon$ and every class $\mu$ of a rule that an
+ordinary parse memoizes which the class of $\varepsilon$ contains, a usable
+entry answers $\mu$, and the same holds with a recorded iteration of the
+Document in place of $\varepsilon$. Every moment of every parse since the last
+drop of the memo is closed, and so is the state between two parses. The memo
+is empty after a drop, so the first moment is closed. An edit keeps the state
+closed: this is (C6), the positions of $\varepsilon$ and of the entry for
+$\mu$ moving by the same $d$. Within a parse $P'$, (C4) keeps a closed moment
+closed until the next store or record, since nothing makes an entry unusable
+and a store keeps the classes answered. Let $P'$ store an entry for a call
+$x$ that it expanded, of class $\kappa$, and let $\kappa$ contain $\mu$; by
+(C1) the piece $x$ of $P'$ is the evaluation in $\mathcal{R}$ of $\kappa$, so
+some piece $m$ of class $\mu$ lies within $x$. Let $y$ be the lowest piece on
+the path from $x$ to $m$, both included, that $P'$ made; $x$ is made, so $y$
+exists. If $y = m$, then $P'$ expanded $m$ and stored an entry that answers
+$\mu$ (C3), or answered $m$ from a usable entry (C5), which answers $\mu$. If
+$y \ne m$, then $P'$ did not expand $y$, as it would have made the child of
+$y$ on the path: it answered $y$ from a usable entry, or resumed it from a
+recorded iteration (C7), whose class contains $\mu$, and the moment was
+closed, so a usable entry answered $\mu$ then; or it took $y$ from the record
+of a site, and (C8) gives the entry. In each case a usable entry answers $\mu$
+when $x$ is stored, by (C4). The same argument holds for an iteration that
+$P'$ records, with the iteration in place of $x$.
+
+*Inclusion.* Let $x$ be a piece of item 1 that $P$ expands, and let the claim
+hold for the pieces before it. If $x$ is the start call, $O$ expands it.
+Otherwise its parent $\pi$ is a piece that $P$ expands, since $P$ makes $x$;
+$\pi$ lies within no site iteration and is none, since $x$ lies within none;
+so by induction $O$ expands $\pi$, and by (C1) makes $x$. If $x$ is an
+iteration, it is no site iteration, and $O$, which resumes nothing and takes
+records only at sites, expands it. If $x$ is a call of a rule that an ordinary
+parse does not memoize, $O$ expands it. Let $x$ be a call of a rule that an
+ordinary parse memoizes, of class $\lambda$, and suppose that $O$ answers it.
+By (C5), $O$ stored the entry at a call $m$ before $x$, of a class $\mu$ that
+answers $\lambda$, which $O$ expanded. Let $y$ be the lowest piece on the path
+from the start call to $m$ that $P$ made. If $y = m$, then $P$ expanded $m$
+and stored an entry that answers $\mu$ (C3), or answered $m$ from a usable
+entry that answers $\mu$. If $y \ne m$, then $P$ reused $y$: from a usable
+entry or a recorded iteration whose class contains $\mu$, at a closed moment,
+so that a usable entry answered $\mu$ then, or from the record of a site,
+where (C8) gives one. In each case, by (C4), a usable entry answers $\mu$, and
+so $\lambda$, when $P$ makes $x$, and by (C5) $P$ answers $x$, against the
+choice of $x$. So $O$ expands $x$.
+
+*Units.* By (C2), $U$ is the sum of the own events of the pieces that $P$
+expands, and one unit, and $U_0$ is at least the same sum for $O$. By item 1,
+each piece that $P$ expands outside the site iterations is expanded by $O$ at
+the same place, with the same class by (C1), and so with the same own events
+by (C2). If $\mathcal{R}$ has no site iteration these are all the pieces that
+$P$ expands, which gives item 2. Otherwise (C9) maps the others injectively to
+pieces that $O$ expands in or within site iterations, which are not pieces of
+item 1, with at most the own events of their images, which gives item 3.
+$\square$
+
+The proof compares places, and needs no count of how often $O$ evaluates a
+class. It shows where each condition is used: without (C3) to (C5) $P$ would
+evaluate a call that the memo of $O$ answers; without (C6) or (C8) an entry or
+a record that answers a piece of $P$ would hide the evaluation, in $O$, that
+stores an entry which $P$ does not have; and without (C2) two evaluations at
+one place would count differently. A rule that made an entry absent once it
+lagged behind a number of edits, counted from the parse that stored or last
+found it, would break (C4) and the closed moments across parses, since finding
+an entry does not find the entries that its class contains, and so does the
+removal of a variant, which (S3) excludes. Which conditions the rules of the
+Documents meet today is in [Open Parts](#open-parts).
 
 ## Lemma 9 (Walks Evaluated No More Often)
 
-Let $P$, $O$ and $\mathcal{R}$ be as in Lemma 8, with its places, and let a
-**piece** be a piece of Lemma 8 within no growth: the evaluation of a call, an
-iteration of a repetition, which for a walk of a run site or a skip run is the
-iteration at its slot, a walk of a scan site from its start, or a skip by the
-first character. A piece of
-$\mathcal{R}$ is **made** by a parse when the parse reaches it, and
-**expanded** when the parse evaluates it rather than answering it from an entry
-or a record or resuming it; the pieces within an expanded piece are made, and
-those within a piece that is not expanded are not. Let the **events** of a
+Let $P$, $O$ and $\mathcal{R}$ be as in Lemma 8, under its restrictions and
+(C1) to (C8), with its pieces, places, and made and expanded pieces; for a walk
+of a run site or a skip run, the iteration at a slot is the piece, and for a
+scan site, the walk from its start. This lemma constructs the map of (C9),
+apart from the cases that it leaves open. Let the **events** of a
 piece be what it counts apart from the pieces within it: its body, the call and
 key of each call that it makes, the walk key of each walk that it begins, and,
 in $O$, its suffix copies. Order the variants of a class by answering: a piece
@@ -804,12 +889,10 @@ that corresponds within $\psi(x)$ to a piece $y$ within $x$.
 rule that an ordinary parse memoizes lies within $a$, then at $q$ the memo of
 $P$ answers the class of $z$ and every class that it answers. If $P$ expands
 $a$, it makes the pieces within it, by induction on their depth. If it answers
-a call from an entry, *Closure* in the proof of Lemma 8 gives it. If it takes
-an iteration or a scan from a record or resumes it, the piece was expanded by an
-earlier walk of $P$, or by an earlier parse whose entries *Closure* covers, at
-the same slot with a variant that answers it, which made a piece corresponding
-to $z$ before $a$; by induction on the order. Entries do not leave the memo of
-$P$ (Lemma 8).
+a call from an entry or resumes an iteration, *Retention* in the proof of
+Lemma 8 gives it, the moment being closed. If it takes an iteration or a scan
+from the record of a site, (C8) gives it. A usable entry stays usable within
+$P$ (C4).
 
 *Records.* Every site of $P$ is hot from the start, and every walk of a run
 site or a skip run records each position that it visits, from its first
@@ -888,13 +971,13 @@ more than the evaluations that $\psi$ maps.
 ## Corollary (Work of a Document Parse)
 
 Let $P$ satisfy Lemma 6. Then its work is at most
-$c \cdot (U + R + D + E \log_2(n + 2) + J)$, with $M = 0$, wherever $X_{\text{chain}}$,
+$c \cdot (U + R + D + J)$, with $M = 0$, wherever $X_{\text{chain}}$,
 $X_{\text{search}}$ and $X_{\text{slots}}$ are each at most a constant times
 $U + R$, which is item 3. If in addition $U \le U_0$ (item 1) and
 $R \le c \cdot U_0$, then the work is at most
-$c \cdot (U_0 + E \log_2(n + 2) + J)$, which is item 2, for every outcome but a
+$c \cdot (U_0 + J)$, which is item 2, for every outcome but a
 success with missing-token insertion, and at most
-$c \cdot (U_0 + D + E \log_2(n + 2) + J)$ for that one.
+$c \cdot (U_0 + D + J)$ for that one.
 
 *Proof.* Lemma 6 under the hypothesis on its three terms gives item 3.
 Substituting the hypotheses, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
@@ -907,40 +990,75 @@ named by the item of
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 that needs it.
 
-- **Item 1, $U \le U_0$.** Lemma 8 shows it for the units outside the
-  iterations of repetitions and the growths: every call that $P$ evaluates
-  there, the parse from scratch evaluates at the same place, with the same
-  events. Item 1 holds only with an exception for the variants that a chain
-  removes, which Lemma 8 excludes. Two parts remain.
+- **Item 1, $U \le U_0$.** Lemma 8 proves it from conditions (C1) to (C9),
+  under restrictions (S1) to (S5); (S3) is the exception that item 1 states
+  for the variants that a chain removes. These conditions do not hold yet:
 
-  *Why position-freeness is hereditary.* Lemma 8 needs an edit that keeps an
-  entry to keep every entry within it, which a rule that judged an entry by its
-  outcome alone, recovered errors included, did not give. With the grammar
+  *(C2), entries of recovered errors.* A store counts one unit for each entry
+  of recovered errors that it takes
+  ([Compute Units](../runtime/parsing.md#compute-units)), and a Document stores
+  results that an ordinary parse does not, so an evaluation at one place counts
+  more in $P$ than in $O$, in the first parse too. With `main = b b b $$`,
+  `b = x:((e "zz") #recover(skip=[^;]+ ";")) => $x`, `e = "k"` and the text
+  `kq;kq;kq;`, the first parse of a Document counts 25 units and the parse
+  from scratch 22. The units of these entries must not depend on whether a
+  result is stored.
+
+  *(C6), an entry with an empty range at an insertion point.* An entry at $a$
+  with the range $[a, a)$ is kept in place by an insertion at $a$, while an
+  entry at $a$ whose range starts at $a$ and is not empty moves, and loses at
+  its new position the entries of the calls within it at its start that
+  examined nothing. With `main = &lam &lam d (a "!" / &lam lam "x") ... $$`,
+  the group `d (a "!" / &lam lam "x")` written eight times, `a = lam "x"`,
+  `lam` sixty calls of `eps = ""`, `d = [0-9]*`, the text of eight copies of
+  `0x`, and the insertion of `5` before each `x`, the parse after the edits
+  counts 1,019 units and the parse from scratch 675. Such an entry must stay
+  usable at both positions.
+
+  *(C8), a walk without values that takes a record with values.* A record
+  with values serves a walk without, while an entry of a rule answers no call
+  of its value-free twin, so the second walk of a site in a Document takes the
+  record of the first, where the parse from scratch evaluates its iterations
+  and stores the entries of the twins within them. With
+  `main = &lam &lam (V "!" / Nn "?" / Pp)* $$`, `V = x:S => "v"`,
+  `Nn = S => "n"`, `Pp = (&lam lam)* ";" => "p"`, `S = lam*`,
+  `lam = "abcdefghij" e`, `e = ""` and the text of 100 copies of `abcdefghij`
+  followed by `;`, the first parse of a Document counts 3,618 units and the
+  parse from scratch 2,642. A Document must answer a call of a twin from the
+  entry of its rule, or a walk without values must leave the entries that its
+  iterations would have stored.
+
+  *(C9), walks.* Lemma 9 leaves two cases. An iteration before the minimum
+  that $P$ evaluates again at a slot within a piece that the parse from
+  scratch took from a record can have, as its counterpart, the only
+  evaluation of the parse from scratch that marked the slot visited, which
+  Lemma 9 also needs as the image of a root at the slot; lookups of records
+  below the minimum would remove it. And the attempt that ends a run which a
+  Document resumes to its end is evaluated again at each resume, while a walk
+  that takes a record evaluates no such attempt; no case is known in which a
+  resumed run reaches the end of a walk that a record of the site would have
+  ended, but Lemma 9 does not exclude one.
+
+  *Why the edit rule is hereditary.* (C6) needs an edit that keeps an entry to
+  keep every entry within it, which a rule that judged an entry by its outcome
+  alone did not give. With the grammar
   `main = !b !b ";" d (a / &b b "x") $$`, `a = b "!"`,
   `b = x:((e "zz") #recover(skip=[^;]+ ";")) => $x`, `e = "k"`, `d = [0-9]+`,
   the text `;0k`, $N$ copies of `q`, `;x`, and the edit of `0` to `1`, the
-  entry of `a` has no recovered errors and is shifted, while that of `b`
-  within it has one and is dropped, so $P$ evaluates `b` in both lookahead
-  states where the parse from scratch evaluates it once: 120 units against
-  69 for $N = 50$. With `main = !c !c !c d (l "!" / l2) $$`, `l = c*`,
-  `l2 = &c c l2 / "x"`, `c = x:t [a-j]` (nine times) `=> $x.Start`,
-  `t = [a-j]`, `d = [0-9]`, the text `0`, twenty copies of `abcdefghij`, `x`,
-  and the edit of `0` to `1`, the run of `l` resumes whole while the entries
-  of `c`, which read a position, are dropped: 473 units against 314. With
-  recovered errors held at relative positions and every read counted, kept
-  or not, the entries are kept, and the Document parse answers those calls as the
-  parse from scratch does.
+  outcome of `a` has no recovered errors, while `b` within it, backtracked
+  over, recovered one: judged by outcome, `a` is shifted and `b` dropped, and
+  $P$ evaluates `b` in both lookahead states where the parse from scratch
+  evaluates it once, 120 units against 69 for $N = 50$. With
+  `main = !c !c !c d (l "!" / l2) $$`, `l = c*`, `l2 = &c c l2 / "x"`,
+  `c = x:t [a-j]` (nine times) `=> $x.Start`, `t = [a-j]`, `d = [0-9]`, the
+  text `0`, twenty copies of `abcdefghij`, `x`, and the edit of `0` to `1`,
+  a run of `l` resumed whole while the entries of `c`, which read a position,
+  were dropped: 473 units against 314. Under the hereditary rule the first
+  edit drops `a` with `b`, and the second keeps `c`, since it does not change
+  the length.
 
-  *Walks.* Lemma 9 maps the iterations that $P$ evaluates to those of the
-  parse from scratch, takes in $P$ sharing their suffixes without a copy,
-  apart from one case: an iteration before the minimum that $P$ evaluates
-  again at a slot within a piece that the parse from scratch took from a
-  record can have, as its counterpart, the only evaluation of the parse from
-  scratch that marked the slot visited, which Lemma 9 also needs as the image
-  of a root at the slot. Lookups of records below the minimum would remove
-  it; whether it lets $U$ exceed $U_0$ is not known.
-
-
+  *The rest of item 1.* Growths, missing-token insertion and Operators Rules
+  are excluded by (S4), (S2) and (S5).
 
   *Growths.* The same count as Lemma 8 for the calls and steps in contexts,
   within each first growth at a position, whose kept results last only for it.
