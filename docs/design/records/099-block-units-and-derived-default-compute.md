@@ -1,6 +1,6 @@
 # 099. Block Units and a Grammar-Derived Default Compute Limit
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -17,8 +17,8 @@ units is that bookkeeping, not the events. This record makes two proposals.
    exact tier of Go, the fast tier of [record 092](092-two-tier-generated-go-parsers.md) and generated TypeScript
    all print the same plan. The VM keeps counting per event. Units, the `Compute` decision, values, errors and
    deliveries stay the same. What depends on where a parse stops can move within the overshoot that the
-   specification already allows: `Used`, the trace, `Hotspot`, and memory observations. No normative text changes,
-   but whether `Hotspot` may vary is an open question.
+   specification already allows: `Used`, the trace, `Hotspot`, and memory observations. The owner decided that
+   `Hotspot` may vary like `Used`, so the only normative text is a sentence that says so.
 2. **A grammar-derived default `Compute`.** This part evaluates replacing `max(2^20, 1024 * n)` with
    `max(2^20, 2 * c_G * n)` for grammars of the class Linear, where `c_G` is the per-unit constant of the derived
    budget of [record 079](079-derived-compute-budget.md). The constant is computable today. With the budget corrected
@@ -27,11 +27,10 @@ units is that bookkeeping, not the events. This record makes two proposals.
    times. JSON's bound no longer fits under today's default. Where the derived bound is sound and fits under the
    default, no parse of a Linear grammar reaches the default, so a derived default for those grammars cannot cut
    what a hostile input costs. Hostile inputs are expensive in grammars outside Linear, and the proposal
-   leaves those grammars at 1024. This changes a normative default, so the owner decides. The record presents
-   options and recommends keeping the default formula while adding the derived bound as a floor, so that grammars
-   whose single evaluation costs more than the default are not falsely rejected. Not counting at all on the default
-   path of a confirmed Linear grammar is a further option once the bound is sound. It also recommends keeping
-   `Memory` at `Unlimited` by default.
+   leaves those grammars at 1024. The owner decided to keep the default formula and add the derived bound as a
+   floor, so that grammars whose cost passes the default are not falsely rejected. Not counting at all on the
+   default path of a Linear start rule waits until the proof confirms the bound. `Memory` stays `Unlimited` by
+   default ([Decisions](#decisions)).
 
 ## Motivation
 
@@ -106,7 +105,7 @@ proof confirms its constants. This record examines whether that replacement serv
 
 - Changing the unit table, the check points of the specification, K, B or the overshoot bound.
 - The VM's counting ([Design](#the-vm)).
-- Deciding the default limit. That is the owner's decision ([Decisions](#decisions)).
+- A default limit other than the decided one ([Decisions](#decisions)).
 - A memory bound for missing-token insertion, which [Classification](../../../spec/runtime/parsing.md#classification)
   leaves outside every class.
 
@@ -260,8 +259,8 @@ exact tier, as it can today between backends:
 - **The trace** of an interrupted parse, within the overshoot. The specification allows this.
 - **`Hotspot` and the message that names it.** The profile is ranked when the limit is found exceeded, and the
   evaluations made in the overshoot can change its first rule. The specification says that every backend ranks the
-  profile the same way, but not whether `Hotspot` is the same at a stop K + B units later.
-  [Limitations](#limitations-and-open-questions) raises this as a question.
+  profile the same way, but not whether `Hotspot` is the same at a stop K + B units later. The owner decided that it
+  may vary within the overshoot, like `Used` ([Decisions](#decisions)), and the specification states it.
 - **The kind of a dual-limit interruption.** When both `Memory` and `Compute` are exceeded, the first check that
   finds either reports it. Which check that is depends on where checks and observations fall.
 - **`LimitMemory` against success.** Memory is observed only at checks, once 256 units have passed since the last
@@ -462,7 +461,7 @@ without it, because a floor never rejects more inputs than today. Options B and 
   - It loosens JSON and the left-recursive calculator, and changes nothing for hostile inputs.
   - It applies an unconfirmed constant.
   - It also needs `k`: on short inputs, a grammar with a large `k` is rejected by `max(2^20, …)` without it.
-- **C. `max(2^20, 1024 * n, c_G * n + k_G)` for Linear, today's formula otherwise (recommended).**
+- **C. `max(2^20, 1024 * n, c_G * n + k_G)` for Linear, today's formula otherwise (decided).**
   - The derived bound becomes a floor. No grammar gets a smaller limit than today, so even an unsound `c_G`
     rejects nothing that today's default accepts. A safety factor would only loosen the limit: the floor can only
     raise it, so an unsound constant fails to help but never rejects.
@@ -538,7 +537,7 @@ Outside missing-token insertion, the memory of a parse is at most proportional t
 memory default could only add protection where cost does not bound memory. That is the parse with missing-token
 insertion, which has its own insertion limit.
 
-- **M1. Keep `Unlimited` (recommended).**
+- **M1. Keep `Unlimited` (decided).**
 - **M2. `α_backend * Compute + β * n`.** Here `α` would be the largest bytes per unit of the backend. As long as
   `α` is sound, it never trips before `Compute` does. It is a per-backend constant that must be maintained, and it
   adds memory observations to every default parse.
@@ -547,17 +546,23 @@ insertion, which has its own insertion limit.
 
 ## Decisions
 
-These are for the owner; the record proposes but does not decide.
+The owner decided the questions of the proposal as recommended on 2026-12-14:
 
 1. **Block units** as designed: the span invariant, one Exec-stage pass consumed by the exact and fast tiers of Go and
-   by TypeScript, and checks only at the required points. The VM is unchanged. Recommended.
+   by TypeScript, and checks only at the required points. On a `LimitCompute` interruption, `Used` and `Hotspot` may
+   differ between backends and settings within the overshoot. This settles the question of `Hotspot`:
+   [Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions) states it beside `Used`, and the
+   conformance tests compare neither.
 2. **The VM** keeps per-event counting. Adopting the span invariant in its handlers is left to a later measured
-   record. Recommended. The alternative is a Flow-stage pass that also feeds the bytecode, at the cost of new
-   instructions.
-3. **The default `Compute`**: options A to E. Recommended: C now, and E once the proof confirms the bound and its
-   soundness is shown. D only if the owner wants a lower
-   exposure for non-Linear grammars at the risk of rejecting valid inputs.
-4. **The default `Memory`**: M1, M2 or M3. Recommended: M1.
+   record. Rejected: a Flow-stage pass that also feeds the bytecode, at the cost of new instructions.
+3. **The default `Compute`** is option C now: `max(2^20, 1024 * n, c_G * n + k_G)` for a Linear start rule, today's
+   formula otherwise. Option E, no counting on the default path, follows only after the proof confirms the bound and
+   its soundness is shown, by its own amendment of this record. Rejected: A, which can falsely reject valid inputs of
+   grammars whose bound does not fit; B, which applies an unconfirmed constant and can lower a default; D, which
+   risks rejecting valid inputs on measurements alone.
+4. **The default `Memory`** is M1, `Unlimited`: the default `Compute` already bounds memory outside missing-token
+   insertion. Rejected: M2, a per-backend constant that adds observations to every default parse, and M3, a cap
+   that depends on the backend at its margin.
 
 ## Alternatives Considered
 
@@ -632,13 +637,15 @@ All figures below are **inferred, not measured**.
 
 ## Implementation Sequence
 
-1. This record, reviewed and the owner's decisions recorded.
+1. This record, reviewed and the owner's decisions recorded. The sentence on `Used` and `Hotspot` lands with step 2.
 2. The pass `block-units` and its verifier at the Exec stage. The library gets `UnitsAt` and the accumulator `Adj`
    with `AdjAt`, folds at every jump, and checks that compute the counter, which is a protocol bump. No memo entry,
    record, slot or mark gains a field ([The counter](#the-counter)). The Go exact tier prints the plan behind the setting.
 3. The fast tier of record 092 moves onto the pass, and record 092 is amended.
 4. TypeScript prints the plan.
-5. The default limit as decided, with its spec text, the module constant and the protocol bump.
+5. The default limit of option C, with its spec text in
+   [Default Limits](../../../spec/runtime/parsing.md#default-limits), the constant per start rule in the module, and
+   the protocol bump.
 6. A timed window for JSON, XML and the calculator, recorded in an optimization log, with the setting's state
    decided there.
 
@@ -650,7 +657,4 @@ All figures below are **inferred, not measured**.
 - The constant `c_G` is unconfirmed by the proof, and the correction of record 079's budget that the table uses is
   under review, so the values may move ([Soundness](#soundness-of-the-derived-bound)). Option C does not depend on
   them for soundness. Options B and E do.
-- **`Hotspot` within the overshoot.** The specification does not say whether `Hotspot` of a `LimitCompute` error is
-  the same on every backend and setting, or may vary with where in the overshoot the parse stops. This record assumes
-  it may vary, like `Used`. If it must be identical, the profile must be ranked at the event where the counter first
-  passed the limit, which no check sees today.
+- Option E waits for the proof to confirm the bound.
