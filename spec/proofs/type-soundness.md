@@ -1,6 +1,6 @@
 # Type Soundness
 
-Arata Furukawa · Last revised 2026-11-27
+Arata Furukawa · Last revised 2026-12-12
 
 This proof shows that the types of the [Type System](../language/types.md) and
 the rules of [Type Checking](../language/type-checking.md) are sound: in a
@@ -48,7 +48,8 @@ The proof cites the following rules, and no other rule about types or values.
   produces the value of the alternative that matched, or `nil` when that
   alternative has no value and another has one. A repetition produces a list
   node of the values of its iterations, and an iteration without a value is
-  the unit `()`. An optional produces the value of its operand or `nil`. A
+  the unit `()`. An optional produces the value of its operand or `nil`, and
+  an optional of an expression without a value has no value either. A
   capture produces the value of its operand, or the unit `()` with the range
   that its operand matched when the operand has no value. A rule call produces the value of
   the rule, and a rule whose body has no value produces the unit `()`, the
@@ -124,11 +125,20 @@ The proof cites the following rules, and no other rule about types or values.
   types `type N = node[U]`, and the type that is not known, which no Type
   Expression denotes and which this proof writes `unknown`, as diagnostics
   print it ([Types That Are Not
-  Known](../language/type-checking.md#types-that-are-not-known)). An alias stands for its right-hand side and never
-  refers to itself. A join is normalized: nested joins are flattened, duplicate
+  Known](../language/type-checking.md#types-that-are-not-known)), and the
+  reference `r` to the type of a rule `r`, which a call gives (T5) and which
+  stands for the type $T_r$ that the checker gives `r` (T9). An alias stands for its right-hand side and never
+  refers to itself. A node type that the checker infers also records, for each
+  capture of the node, where the node holds it, its type, and whether it is
+  always made. A join is normalized: nested joins are flattened, duplicate
   members removed, and a join with an optional member is optional; a join with
-  a member `unknown`, and `*unknown`, are `unknown`. A node type
-  that the checker infers also records the types of the captures of the node
+  a member `unknown`, and `*unknown`, are `unknown`. Members are duplicates
+  when they are written alike, which for an inferred node type locates its
+  captures without their types: the member kept takes, for each capture, the
+  join of the types of the duplicates, and is not always made where one of them
+  is not. A member that is another member with the empty list type `[]_|_` in
+  place of some of its list types is removed in the same way, its capture
+  types joined into the other
   ([Type System](../language/types.md),
   [Rule Expression Types](../language/type-checking.md#rule-expression-types)).
 - **(T2) Admission.** A cast `x.(T)` checks the value of `x` against `T`:
@@ -146,6 +156,11 @@ The proof cites the following rules, and no other rule about types or values.
 - **(T3) Assignability.** The rules of
   [Assignability](../language/types.md#assignability), including those for
   named node types, and that the meet `T & U` is assignable to `T` and to `U`.
+  An unnamed node type that records captures, which only inference gives,
+  takes a node type only when it locates the same captures at the same places,
+  each of a type assignable to the recorded one, and always made where the
+  recorded one is ([Node Types](../language/types.md#node-types)). A rule
+  reference `r` is assignable where $T_r$ is, and takes what $T_r$ takes.
 - **(T4) Zero values.** The table of
   [Zero Values](../language/types.md#zero-values), and that a constructor of a
   struct must set every field whose type has no zero value.
@@ -161,7 +176,14 @@ The proof cites the following rules, and no other rule about types or values.
   capture has the type of its operand, and `*T` when it is made only in some
   alternatives of a choice, inside an optional expression, or inside a
   recovered expression; a name captured more than once has the join of its
-  captures, optional unless one of them is always made.
+  captures, optional unless one of them is always made. In a Predicate Action
+  a capture has the join of the types of its captures in the scope, without
+  `nil` from them when one of them is made on every path to the predicate, and
+  optional otherwise: on every path means earlier in a sequence, in every
+  alternative of an earlier choice, or in an earlier positive lookahead, and
+  not inside an optional expression, a recovered expression or the element of
+  a repetition, whose captures belong to its iterations
+  ([Predicate Actions](../language/predicates.md#predicate-actions)).
 - **(T7) Action Expression types.** The table of
   [Action Expression Types](../language/type-checking.md#action-expression-types),
   the operand types of [Operator Precedence and
@@ -171,15 +193,32 @@ The proof cites the following rules, and no other rule about types or values.
   access is rejected on a receiver whose static type may be `nil`, a member of
   a join without the field is rejected unless it is a recovered value, which
   makes the result optional, and the result is otherwise the join of the types
-  of the field in the members.
+  of the field in the members. `==` and `!=` are accepted only when every
+  member other than `nil` of the type of one operand is the one type `int`,
+  `string` or `bool` of every such member of the other, or one operand has no
+  member other than `nil`, or an operand is of type `_` or `unknown` or nested
+  deeper than the checker follows
+  ([Operators and Functions](../language/actions.md#operators-and-functions)).
+  `len` takes strings, nodes, error values, list values, tuple values and
+  `nil`, and the functions are arguments only of `foldl`, `foldr`, `map` and
+  `filter`.
 - **(T8) Checks.** A grammar compiles only if the checker reports none of the
   [Checked Errors](../language/type-checking.md#checked-errors): in
   particular, each rule value, constructor field, typed-list element and
   binding has a static type assignable to its target, or is converted to a
   named node type, and a value of type `_` or `unknown` meets there only the
-  type `_`.
+  type `_`. A type with a part `unknown`, also inside a node, meets there only
+  a target with `_` or `unknown` at that part (T13); this holds for the value of
+  each line of an Operators Rule, the tuple node of an operator without an
+  action included, and an element of a typed list `[]T{...}` that is `unknown`
+  as a whole is an error even for `[]_`.
 - **(T9) Inference.** A rule without a declared type has the type of its body,
-  or of its action. Rules are inferred after the rules they call outside
+  or of its action. A rule with a declared type has that type, as a node type
+  with the captures that inference gives its value when the declared type is
+  an unnamed node type. A reference `r` stands for $T_r$; a reference that
+  leads back to itself through references, joins and optional types alone, not
+  inside a node, a list or a tuple, stands for no value there, `_|_`, the least
+  fixed point of the chain. Rules are inferred after the rules they call outside
   their recursive group. A recursive group is inferred in rounds from `_|_`:
   each round gives every rule of the group the join of its type in the
   previous round and the type of its body or action under the types of the
@@ -187,7 +226,8 @@ The proof cites the following rules, and no other rule about types or values.
   to `unknown` for the rest of inference, and the rounds end with the first
   round in which no type changes. The
   accumulator of `foldl` and `foldr` is widened to the join of the initial
-  value and the result of the function until the result is assignable to it,
+  value and the result of the function until the result is assignable to it
+  or the join is the same type, capture types included,
   or the call is an error; a result whose type has `unknown` where the
   accumulator's type is more specific is not assignable to it (T13), and
   widens it to `unknown`
@@ -236,13 +276,22 @@ inside a node or a struct, whose values are smaller, so the definition is well
 founded also for recursive types such as `type Tree = node[[]Tree]`.
 
 - $v$ : `_` and $v$ : `unknown` for every $v$; no $v$ has type `_|_`.
+- $v$ : `r`, for the reference to the type of a rule `r`, if $v$ : $T_r$.
+  Unfolding a reference does not make $v$ smaller, so the size of the type
+  counts the types that references stand for: a reference back to itself
+  through references, joins and optional types alone stands for `_|_` there
+  (T9), and so admits no value, the least fixed point of the clause; every
+  other reference unfolds, after finitely many references, joins and optional
+  types, to a type whose other references lie inside a node, a list or a
+  tuple, which the next clauses take apart on smaller values.
 - $v$ : `int`, `string` or `bool` if $v$ is a value of that kind; `nil` : `nil`.
 - $v$ : `*T` if $v$ is `nil` or $v$ : $T$.
 - $v$ : $T \mid U$ if $v$ : $T$ or $v$ : $U$; $v$ : $T$ `&` $U$ if both hold.
 - $v$ : `node[T]` if $v$ is a string, tuple or list node, with or without a
   name, whose value has type $T$; when the type records captures, each capture
-  $y$ of $v$ that the type records is `nil` or holds a value of its recorded
-  type.
+  $y$ of $v$ that the type records is located where the type records it, holds
+  a value of its recorded type when it is made, and is made when the type
+  records it as always made.
 - $v$ : `N`, for a named node type `N = node[U]`, if $v$ is a node named `N`
   and $v$ : `node[U]`.
 - $v$ : `S`, for a struct type `S`, if $v$ is a struct of type `S` and every
@@ -290,9 +339,13 @@ which has type `*U`; or $V$ = `*W` with $W$ assignable to $U$, and $v$ is `nil`
 or $v$ : $W$, hence $v$ : $U$; or $V$ is assignable to $U$. $T$ = `node[_]`:
 $v$ is a string, tuple or list node, and its value has type `_`. $T$ =
 `node[U]` and $V$ = `node[W]` with $W$ assignable to $U$: the value of $v$ has
-type $W$, hence $U$ by the hypothesis on the smaller value; the target records
-no captures, or the same captures, since it is a type written in a grammar or
-built by a join (T1). $V$ = `N` with underlying `node[W]` and $T$ = `node[U]`
+type $W$, hence $U$ by the hypothesis on the smaller value. A target written
+in a grammar records no captures. A target that records captures takes $V$
+only when $V$ locates the same captures at the same places, each of a type
+assignable to the recorded one and always made where the recorded one is
+(T3): a capture of $v$ that the target records is located there, holds when
+made a value of the type that $V$ records, hence of the target's by the
+hypothesis on the smaller value, and is made where the target says it is. $V$ = `N` with underlying `node[W]` and $T$ = `node[U]`
 with $W$ assignable to $U$: $v$ : `N` gives $v$ : `node[W]`, and the case
 before applies; an unnamed `node[U]` admits nodes whatever their names. The
 named node rules that deny assignability add no case. $T$ = `[]U` and
@@ -301,10 +354,19 @@ elements. $T$ = `error` and $V$ = `missing`: a `missing` value is an error
 value. A meet $V$ = $A$ `&` $B$ is assignable to $A$ and to $B$, and $v$ : $V$
 gives both. ∎
 
+A rule reference `r` is assignable as $T_r$ is, and $v$ : `r` is $v$ : $T_r$,
+so the cases above apply to $T_r$.
+
 **Joins.** $v$ : $T$ gives $v$ : $T \mid U$, and the normalization of a join
-(T1) keeps the relation: flattening and removing duplicates change no member
-set, and $v$ : $A \mid$ `*B` if and only if $v$ : `*(A | B)`, as both hold
-exactly when $v$ is `nil`, $v$ : $A$ or $v$ : $B$. So the order of the members
+(T1) keeps the relation: flattening changes no member set, and $v$ : $A \mid$
+`*B` if and only if $v$ : `*(A | B)`, as both hold exactly when $v$ is `nil`,
+$v$ : $A$ or $v$ : $B$. A duplicate that is removed, or a member with `[]_|_`
+that is removed below another, differs from the member kept at most in the
+types of its captures and in lists that hold no element: a node of either has
+its value at the places of the kept member's type, and each capture holds,
+when made, a value of the type of one of them, which the joined type of the
+capture admits, and is made where both say it always is. So the kept member
+has every value of the removed one. The order of the members
 of a join, which inference does not count as a change (T9), is not a
 difference of meaning.
 
@@ -401,7 +463,8 @@ survives holds a well-formed value of the type of its operand.
   `()` and contribute it as an element as well.
 - **Never matching.** An expression of type `_|_` never succeeds: `_|_` fails,
   a sequence fails at such an element, a choice of such alternatives fails at
-  each, `a+` fails at its first iteration, a capture or an `#atomic` matches
+  each, `a+` and `a #repeat(n, m)` with $n \ge 1$ fail at their first
+  iteration, a capture or an `#atomic` matches
   only where its operand does, and a rule whose body has the type `_|_` would
   need a success of that body, which by induction on the order of completion
   has none, a growth of it included, which starts from a seed that fails.
@@ -413,7 +476,8 @@ recoveries, all well formed. ∎
 
 When the action or predicate of a scope runs, each capture $y$ of the scope
 holds `nil` or a well-formed value of the type of its operand, and holds `nil`
-only if its type (T6) is optional.
+only if its type (T6) is optional; in a predicate, the type is the one that
+(T6) gives the capture at the predicate.
 
 **Proof.** Lemma 5 gives the type of each capture that was made and survives.
 A capture holds `nil` when it was not made in the match that succeeded (M4). In
@@ -425,12 +489,25 @@ repetition iteration is the iteration. So a capture that is not made is in some
 alternative of a choice, in an optional expression or in an expression whose
 recovery skipped (M4), and its type is `*T` (T6). A name captured more than once
 holds the value of the last capture that matched; its type is the join of
-theirs, and `nil` is in it unless one of the captures is always made. ∎
+theirs, and `nil` is in it unless one of the captures is always made.
+
+A predicate runs inside the match of its scope, when the captures before it
+on the path that reached it have been made and those after it have not
+(M4). The value of $y$ there is `nil` or the value of a capture of $y$ that
+was made, which has the type of its operand by Lemma 5, so the join of the
+types of the captures of $y$ admits it. The value is not `nil` if a capture of
+$y$ is made on every path to the predicate: an earlier element of the
+sequence matched, every alternative of an earlier choice makes it, a positive
+lookahead that matched kept it, and a capture inside an optional expression,
+a recovered expression or a failed alternative is undone or not made when
+that expression does not match (M4), which is why (T6) does not count those. ∎
 
 The clause of (T6) on recovered expressions is needed: without it,
 `(x:"a" "b") #recover(skip="z") => $x.Start` passes the check of field access
 on a receiver that may be `nil` (T7) and, on the input `z`, reads `.Start` of
-`nil`.
+`nil`. So is the clause on predicates: in `(x:"a")? &{$x.Start >= 0} x:"b"`,
+the second capture is always made, so an action reads $x as `node[string]`,
+while the predicate, on the input `b`, runs before it.
 
 ## Lemma 7 (Variables)
 
@@ -467,9 +544,11 @@ whenever they did not raise an error.
   error if the operand is of another kind. So the operands that it computes
   with have those kinds, and the result is the `int`, `string` or `bool` of the
   table, or a value of type `unknown` for `+`. `/` and
-  `%` raise an error on a zero divisor. An equality has a `bool` result; it
-  raises an error only for operands whose static types leave the comparison
-  open, a type that is not known or one that may be `nil`.
+  `%` raise an error on a zero divisor. An equality has a `bool` result. (T7)
+  accepts it only when each pair of values that the operands may have is
+  comparable: two values of one scalar type, or a pair with `nil`. So it
+  raises an error only for an operand of type `_` or `unknown`, or of a type
+  nested deeper than the checker follows, which it checks when it runs.
 - **Operands of type `unknown`.** In each case below, an operand, argument,
   receiver, list or index of type `unknown` is accepted (T13). The operation
   checks it when it runs and raises an error unless it is of a kind that the
@@ -478,8 +557,8 @@ whenever they did not raise an error.
 - **Members of nodes.** `x.Start`, `x.End`, `len(x)` give an `int` and
   `text(x)` a `string`; (T7) accepts them on string, tuple and list nodes,
   named node types and error values, `len` and `text` also on strings and
-  `nil`, and `len` on list values, which are the kinds on which (M7) defines
-  them. `x.Value`
+  `nil`, and `len` on list and tuple values, which are the kinds on which (M7)
+  defines them. `x.Value`
   of a node of type `node[T]`, or of `N` over it, is the value of the node, of
   type $T$ by the relation; on an error value it is `nil`, and a join with a
   recovered member gives an optional type, which admits `nil`.
@@ -509,7 +588,8 @@ whenever they did not raise an error.
   assignable to the declared field types (T8), so by Lemma 2 each set field
   has its type, and every field without a zero value is set (T4): the struct
   has type `S` and is well formed. `[]T{...}` has elements of static types
-  assignable to $T$, so the list has type `[]T`. A tuple literal has the tuple
+  assignable to $T$, with a part `unknown` only where $T$ has `_` (T8), so the
+  list has type `[]T`. A tuple literal has the tuple
   of the element types. `N{x}` has type `N` by Lemma 4.
 - **List functions.** `list` and `concat` give lists of their arguments or
   their elements, each of a type in the join of (T7); `nil` and an error value
@@ -559,7 +639,8 @@ of each operand line is assignable to $T$ (T10), so it has type $T$ by
 Lemma 5, Lemma 8 and Lemma 2; an operator's `$lhs` and `$rhs` are values of
 earlier lines or operators of the call, of type $T$ by induction, so the
 environment of its action matches, and its result, or the tuple node of its
-operands and operator part, is assignable to $T$. If $T$ is exactly `N`, each
+operands and operator part, is assignable to $T$, with a part `unknown` only
+where $T$ has `_` (T8). If $T$ is exactly `N`, each
 operator value is converted to `N`, which Lemma 4 makes of type `N`, and each
 operand line is assignable to `N` (M6). Without a declared type, the same
 argument holds with the join of the lines, which every line is assignable to.
@@ -654,7 +735,7 @@ leaves a check to run time, and Lemma 8 shows that no other case can arise.
 | A cast `x.(T)` | The value is not a `T` | Any cast that the checker accepts, which is when some value can have both types |
 | `/` and `%` | Division by zero | Any divisor |
 | `xs[i]` | The index is outside the list or tuple, or a dynamically typed index is not an `int` | Any index |
-| `==` and `!=` | Two values that cannot be compared, such as two nodes or a node and a string | An operand whose type is not known, or may be `nil` |
+| `==` and `!=` | Two values that cannot be compared, such as two nodes or a node and a string | An operand of type `_` or `unknown`, or of a type nested deeper than the checker follows (T7, T13) |
 | `filter(xs, f)` | The function's result is not a `bool` | A result of type `unknown` |
 | `x.Name`, `x.$y` | A struct that lacks the field, a struct read for a capture, or `nil` | A receiver of type `unknown` |
 | An operator, `len`, `text`, a list function, `x.Value`, `x.Start`, `x.End` and `x[i]` | An operand, argument, receiver or list of a kind that the operation does not take, as `invalid operand int for &&` | An operand of type `unknown` (T13) |
@@ -682,8 +763,13 @@ other than `_` (T8).
 ## What the Proof Does Not Show
 
 - **The checker as implemented.** The proof shows that the rules of the
-  specification are sound, and that the inference they define ends. It does
-  not show that the checker computes the types those rules give.
+  specification are sound, and that the inference they define ends. The rules
+  (T1) to (T13) are stated as the checker applies them, including the capture
+  types of inferred node types, the duplicates of joins, the types of captures
+  in predicates and the parts `unknown` inside nodes. That the checker computes
+  exactly the types those rules give is not proved; the conformance tests below
+  and the tests of the checker on the grammars at the edges of these rules
+  check it.
 - **The backends as implemented.** The proof is about the evaluation that the
   language chapters define. That the engine and the generated parsers evaluate
   so is not proved; the conformance tests check the theorem's first part on
