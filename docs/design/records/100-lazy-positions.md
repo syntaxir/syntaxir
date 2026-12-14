@@ -25,8 +25,9 @@ This record makes positions lazy in two ways:
    published is never converted.
 
 Nothing observable changes: positions, lines and columns, texts, errors, compute units and limit decisions stay as
-they are on every backend and setting. The index takes 12 bytes per 64 offsets instead of 5, which the `Memory` count
-shows.
+they are on every backend and setting. The index takes 12 bytes per block of 64 offsets instead of 5. `Memory` still
+counts the blocks that the parse takes into use, and only the blocks that the parse's own conversions need, so an
+observer does not change the count.
 
 The nodes of a Node tree are published objects, and they are converted when they are built, through the
 constant-time index (Decision 1). This is estimated to cost about 1.5% of the instructions of a JSON parse. A pass over
@@ -111,8 +112,8 @@ process, less those of a loop that only reads the offsets, per parse. All conver
 
 A conversion through the prototype takes about 19 instructions, against 94 to 133 today. The prototype builds its
 masks with a multiply per word and was not tuned. A build that classifies a word with the shifts and masks of today's
-lead-byte count, and keeps whole blocks of ASCII as one comparison, should take about 1.5 instructions per byte. That
-figure is an estimate, not a measurement.
+lead-byte count, and keeps whole blocks of ASCII as one comparison, is estimated at about 1.5 instructions per byte.
+That figure is unmeasured: no tuned build exists yet, and step 1 measures it.
 
 ## Goals
 
@@ -151,64 +152,141 @@ Until then the parser holds the range in offsets.
 
 ### The Index
 
-For each block of 64 offsets the index keeps:
+For each block `b` of 64 offsets, the offsets `64b` to `64b + 63`, the index keeps:
 
-- `count`: the number of characters that start before the block (32 bits);
+- `count`: the number of characters that start before the block, in the low 31 bits of a 32-bit word. Offsets are
+  below 2^31, so the count fits. The top bit is the block's **invalid** flag, which the validity test of a text
+  reads (record 088, Text);
 - `starts`: a 64-bit mask with bit `i` set when a character starts at offset `64b + i`.
 
-The position of offset `o` in block `b = o / 64` is `count[b]` plus the population count of
-`starts[b] & (2^(o mod 64) − 1)`. One count after the last block gives the position of the end of the input. The
-result is exact in every block:
+The position of offset `o` in block `b = o / 64` is `count[b]` without its flag, plus the population count of
+`starts[b] & (2^(o mod 64) − 1)`. The end of the input, offset `n`, lies in block `n / 64`, which is built like any
+other with no bits past the input, so it needs no case of its own. An offset inside a multi-byte character, which no
+parse publishes, gets the position after that character, as the lead-byte count gives it today.
 
-- In valid UTF-8 a character starts at every byte that is not a continuation byte (0x80–0xBF). The mask is the
-  complement of the continuation bits, found a word at a time as the lead-byte count finds them today.
-- In a block that holds invalid UTF-8 the mask is built by decoding, which sets one start for each invalid byte and
-  sets none inside a character whose lead byte lies in the previous block. So the mask records what decoding counts,
-  and the conversion stays two loads and a population count.
-- Over a JavaScript string in code points, a unit starts a character unless it is the low half of a surrogate pair.
-- Over a JavaScript string in bytes, a unit is worth 1, 2 or 3 positions, and a surrogate pair 4. The index keeps two
-  masks: bit `i` of the first is the low bit of unit `i`'s worth, and bit `i` of the second its high bit. A pair
-  splits its 4 as 2 and 2 (the second mask only), and no offset inside a pair is ever converted. The position is
-  `count[b] + popcount(m1 & low) + 2 · popcount(m2 & low)`.
+**Characters, as decoding counts them.** Record 088 defines the position of an offset as the number of characters
+that decoding from the start of the input finds before it. In UTF-8, decoding takes a well-formed sequence as one
+character, and any byte at which no well-formed sequence starts as one character of its own, and then goes on at the
+next byte. This is Go's `utf8.DecodeRuneInString`, which returns a length of 1 for an invalid byte. A sequence is well
+formed when it is the shortest form of a scalar value: no lone continuation byte (0x80–0xBF), no overlong form (0xC0,
+0xC1, 0xE0 followed by 0x80–0x9F, 0xF0 followed by 0x80–0x8F), no encoded surrogate (0xED followed by 0xA0–0xBF), no
+value above U+10FFFF (0xF4 followed by 0x90–0xBF, or 0xF5–0xFF), and no sequence cut short by a byte that is not a
+continuation byte or by the end of the input. Each byte of such an ill-formed run is a character, so a three-byte
+encoded surrogate is three characters and a truncated four-byte sequence at the end of the input is as many
+characters as it has bytes.
+
+**The carry.** A character starts in exactly one block. A well-formed sequence that starts in block `b` can end in
+block `b + 1`; its last one to three bytes are continuation bytes at the start of `b + 1`, which have no bits in
+`starts[b + 1]`, and `count[b + 1]` includes the character. The build keeps the first character boundary at or after
+the end of the blocks built (`next`, as today), so the **carry** of block `b + 1` is `next − 64(b + 1)`, 0 to 3. An
+ill-formed byte advances decoding by one byte, so only a well-formed character carries, and the carried bytes are
+always continuation bytes.
+
+**The validity test of a block.** A block is **valid** when every character that starts in it is well formed. The
+build tests it over `[64b + carry, e)`, where `e` is the block's end plus the continuation bytes that the lead of its
+last character announces, up to three bytes read from the next block or cut by the end of the input:
+
+- If those bytes are ASCII, or pass the word-at-a-time validation (`utf8.ValidString`), the block is valid. Its mask
+  is the complement of its continuation bits, which also clears the carried bytes, since they are continuation bytes.
+- Otherwise the block is **invalid**: its flag is set, and the mask is built by decoding one character at a time from
+  the carry, with a bit at each start. An orphan continuation byte, an overlong lead, the lead of an encoded
+  surrogate or of a value above U+10FFFF, and each of their following bytes get a bit each. A sequence cut short by
+  the next block's bytes is decided by those bytes, and one cut short by the end of the input gets one bit per byte.
+
+Either way the mask records exactly what decoding counts, and the conversion stays two loads, a mask and a population
+count. In a valid block the mask equals the decoded one, which the tests check (Testing).
+
+**Over JavaScript strings.** The input is UTF-16 units, so a block is 64 units. Each 64-bit mask is two 32-bit words
+in a `Uint32Array`, the words of block `b` at `2b` and `2b + 1`, and the counts are a `Uint32Array` with the flag in
+the top bit. JavaScript has no population count of 64 bits, so a conversion counts the low word whole and the high
+word masked when `o mod 64` is at least 32, or the low word masked otherwise, each with the shifts and masks of a
+32-bit count.
+
+- In code points, a unit starts a character unless it is the low half of a surrogate pair. A lone surrogate is a
+  character and sets the block's invalid flag. A pair split by the block's end carries 1 into the next block.
+- In bytes, a unit is worth 1, 2 or 3 positions, and a surrogate pair 4. The index keeps a second mask, so that bit
+  `i` of the first mask is the low bit of unit `i`'s worth and bit `i` of the second its high bit. A pair splits its
+  4 as 2 and 2 (the second mask only), and no offset inside a pair is ever converted. The position is
+  `count[b] + popcount(m1 & low) + 2 · popcount(m2 & low)`. A lone surrogate is worth 3, the bytes of U+FFFD, as
+  record 088 gives it.
+
+A `Uint8Array` input takes the UTF-8 index above, in the same `Uint32Array` layout.
 
 **Inverse.** A position converts back to an offset by a binary search of the counts, which are sorted, followed by a
 select of the `k`-th set bit of the block's mask, a word at a time. This lookup is O(log(n/64)). The trace source
 and the text of a range given in positions use it. Edits of a Document convert through the chunk index instead
 (Documents).
 
-**Build.** The index is built on demand, in steps of whole blocks, through the block of the offset that needs it.
-Each step classifies eight bytes (or four units) at a time and decodes only the blocks that hold invalid input. A
-recognition that reports no error builds nothing. In the `Bytes` unit over UTF-8 there is no index.
+**Build.** The index is built on demand, block by block from the start of the input, through the block of the
+offset that a conversion needs and no further. Each step classifies eight bytes (or four units) at a time and decodes
+only the blocks that hold invalid input. A recognition builds only for the conversions it makes: a syntax error, and
+the hot thresholds of skip runs and scan sites. In the `Bytes` unit over UTF-8 there is no index.
 
-**Cost bound.** A conversion is O(1): a test that the block is built, two loads, a mask, a population count and an
+**Cost bound.** A conversion is O(1): a test of its block against the counted bound (Memory), two loads, a mask, a population count and an
 add. It does not depend on the conversions before it or on the bytes around it. Building is O(1) per byte, once per
 parse.
 
 **What it replaces.** The ASCII run after the last conversion and its look-ahead, the cursor of the index (R220) and
 the counting of lead bytes at each conversion all go. The ASCII prefix (R200) is a test of the offset against one
-bound before the two loads. It is kept only if a measurement shows it still pays (Registry). The step size of the
-build (R210) stays.
+bound before the two loads. It is kept only if a measurement shows it still pays (Registry).
+
+**Build-ahead (R210) is retired.** R210 builds 64 blocks past the one that a conversion needs, so that the scanning
+index enters its build once per 64 blocks. Under this record a built block is counted when it is built (Memory), so
+blocks built ahead would count storage for offsets that no conversion has needed yet. And a conversion of the
+constant-time index enters the build only when it passes the last block built, about once per 64 bytes at a parse's
+frontier, which costs one call and its return per block. The build-ahead is removed instead of kept with the count of
+its blocks. Step 1 measures the call per block. If it shows, the remedy is a cheaper entry to the build, not blocks
+built ahead.
 
 ### Memory
 
-Each block takes 12 bytes: 4 for the count and 8 for the mask, plus 4 more for the second mask of bytes over a
-JavaScript string. Each build step extends through the parse's furthest read offset, not just through the offset that
-it converts. A parse that builds values converts at least once before it returns: its result, or the syntax error at
-the farthest failure. So by its end it has built the index through its furthest read offset.
+[Memory Limit](../../../spec/runtime/parsing.md#memory-limit) counts the storage that a parse takes into use, the index
+that converts offsets to positions among it. This record keeps that rule: the count of the index is the size of the
+blocks built.
 
-`Memory` therefore counts the index by that bound and not by the blocks built so far: 12 bytes per 64 offsets, up to
-the furthest offset that the parse has read. A parse that builds values (`Parse`, `ParseValue`, prefix parses,
-Documents and streams over their windows) counts it from its start. A recognition counts it from its first conversion
-on. The count is what the parse holds at its end and bounds what it holds before then. It depends only on how far the
-parse has read, which is the same on every backend, and never on when or how often the parse converts. Converting a
-value at its build or at its publication therefore gives the same count. Backends whose offsets count the same
-encoding give the same count. Over a JavaScript string the count follows that encoding's offsets, as every count of
-offsets does. The index takes 0.19 bytes per byte of input, against 0.08 bytes per byte for today's index of 5 bytes
-per block. In bytes over UTF-8 it counts zero.
+**Size of a block.**
 
-[Memory Limit](../../../spec/runtime/parsing.md#memory-limit) already counts "the index that converts offsets in the
-input to positions", and lets the count depend on the artifact. So the contract does not change, but a parse that
-`Memory` bounds closely counts 0.11 bytes per byte more. The release notes state that.
+| Input | Unit | Bytes per block of 64 offsets | Bytes per offset |
+|:--|:--|--:|--:|
+| UTF-8 (Go, engines, a TypeScript `Uint8Array`) | Code points | 12: a 4-byte count and an 8-byte mask | 0.19 |
+| UTF-8 | Bytes | none: there is no index | 0 |
+| JavaScript string | Code points | 12: a count and two 32-bit words of the mask | 0.19 |
+| JavaScript string | Bytes | 20: a count and two masks of two 32-bit words each | 0.31 |
+
+An offset is a byte in UTF-8 and a UTF-16 unit in a JavaScript string. So the count of the same text differs
+between a UTF-8 input and a string: a text of mostly ASCII has about as many units as bytes, and a text of CJK
+characters has three bytes per unit. Every count of offsets already differs this way, and Memory Limit lets counts
+depend on the backend and the unit.
+
+**Which blocks count.** A parse counts the blocks from the start of the input through the highest block that a
+conversion **of the parse itself** has needed: a value, an action's read, an error, `Consumed`, or a hot threshold.
+Without an observer those are exactly the blocks built, since the build goes no further (Build), so the count is the
+storage taken into use and nothing else. It is counted from the start of the parse, block 0 included, and it grows
+only when a conversion passes the last block counted, which is the build's own slow path. No conversion within the built blocks stores anything, and a
+parse without a `Memory` limit does no more work than the build.
+
+**Observers.** A trace or observation event converts its positions when it is emitted. The parse's own conversions
+lie at or behind its position, but an event at a call's entry converts the current offset, which can lie in a block
+that no conversion of the parse has needed yet. Building that block for the event would change the count at the
+checks that follow, so an observed parse could fail a `Memory` limit that the same parse passes unobserved. The index
+therefore keeps two bounds: the blocks built, and the blocks counted. A conversion of the parse tests its block
+against the counted bound, its one test, as today it tests the blocks built; on the slow path it builds what is
+missing and raises the counted bound to its block. A conversion of an observer builds what it needs and leaves the
+counted bound alone. Without an observer the two bounds are equal. The blocks that only an observer needed are storage
+of the observation output, which Memory Limit does not count. Its list of what is not counted says so (step 7).
+
+**What the count depends on.** For a given artifact, input and options it is the same on every run, as Memory Limit
+requires, and with or without an observer. Under Decision 1 a Node tree converts at the build. A typed parse converts
+at publication, which comes at or after the build that the reference control `sxir_reference_eager_positions`
+converts at, so at every check the default counts at most what the reference build counts. The fast tier of record
+092 runs only when `Memory` resolves to `Unlimited`, so no count of it is ever observed, and its absence of an index
+changes no decision.
+
+**Size against today.** The index took 5 bytes per block, 0.08 bytes per byte, and now takes 12, 0.19: 0.11 bytes per
+byte more, for each byte up to the highest block counted. The contract does not change, but a parse that `Memory`
+bounds closely counts more, and the release notes state that.
+
+Documents and streams follow their own rules below.
 
 ### Where Ranges Stay Offsets
 
@@ -232,7 +310,9 @@ input to positions", and lets the count depend on the artifact. So the contract 
   can read.
 - **Node trees.** A node is converted when it is built, as today, through the constant-time index (Decision 1).
 - **Actions.** `.Start` and `.End` of the rule's range and of a value read in an action convert what they read, once
-  per context or value. `len` and `text` of a range read offsets and convert nothing.
+  per context or value. `len` of a range or a node in code points is the difference of its two converted ends, so it
+  converts both; in bytes it is the difference of the offsets. `text` reads offsets and converts nothing. A
+  conversion counts no units either way.
 - **Errors.** A syntax error converts its position, line and column when it is made, and a recovered error value
   when it is built. The table of line starts holds offsets, and a column is the difference of two conversions.
   A `LimitError` reports a rule as its hotspot, which holds no position, and a missing-token limit error converts
@@ -252,6 +332,13 @@ A stream window drops its input below the commit point. The stream's conversion 
   reader parse. A conversion below the base is answered only by an anchor of the window, or ends the parse with the
   error of invalid bytecode (record 088's run-time floor). This replaces the stream's marks and the linear count
   from the nearest one.
+- The blocks are those of the input's absolute offsets, so that a block keeps its count and mask when the window
+  moves. When the window drops its input below the commit point, it frees the blocks that lie wholly below the new
+  base, and keeps the one that holds the base.
+- **Memory follows the window.** A stream counts the blocks from the one that holds its base through the highest block
+  that a conversion of the parse has needed, at the sizes of the table above, and the base count as a fixed field. The
+  observer rule above applies. So the count of the index, like the rest of a stream's count, bounds its window and not
+  its length, as Memory Limit requires of a stream.
 - An element is published when the stream delivers it, and the delivery comes before the commit that drops its
   input. So a typed element's cells convert at the delivery, while the index still covers them, and a Node element
   converts at its build (Decision 1).
@@ -260,7 +347,13 @@ A **reader parse** that drops its input at commit points (record 088, `reader-co
 its end, after blocks below the watermark are freed. Its match cells and sequence nodes therefore convert when they are
 built, as Documents do. Only an ordinary parse of a string, or of a reader that keeps its whole input, keeps them in
 offsets until publication. The library chooses this when the parse starts, from the kind of its input. Each cell
-constructor tests it with one branch, which always goes the same way in a given parse.
+constructor tests it with one branch, which always goes the same way in a given parse. Its index follows the
+watermark as a stream's follows its window, and is counted the same way.
+
+Under the reference control `sxir_reference_eager_positions` every parse takes the path of a reader parse with
+commits: the cell constructors convert at the build whatever the input. The reference build therefore has no reader
+path of its own. A reader parse with commits runs the same code with and without the tag, and only string parses and
+reader parses that keep their input differ between the two builds.
 
 ### Documents
 
@@ -275,8 +368,19 @@ that built the value, which a later edit replaces.
 - The edit shift of record 082 is unchanged: memo entries and records shift by the offset part of the pair, and values
   by the unit part.
 - The chunks of a Document keep the index of this record per chunk instead of the sampled offsets they keep today.
-  A conversion finds its chunk as today, in O(log c) for c chunks, and then takes the constant-time step. An edit
-  rebuilds the blocks of the chunks that it rewrites, whose length the chunk size bounds.
+  A conversion finds its chunk as today, in O(log c) for c chunks, and then takes the constant-time step. The blocks
+  of a chunk start at the chunk's first byte, and a block's count is relative to the chunk's start.
+- In code points a Document's chunks hold normalized UTF-8: each invalid byte of the initial text or of an edit is
+  stored as the encoding of U+FFFD ([Documents](../../../spec/runtime/documents.md)). A chunk is cut at character
+  boundaries. So a chunk's first block carries nothing, no block is invalid, and every mask is the complement of the
+  continuation bits, with no decoding path. In bytes there is no index.
+- An edit rebuilds the blocks of the chunks that it rewrites, from each chunk's start, whose length the chunk size
+  bounds. Chunks that the edit does not touch keep their blocks, since their counts are relative to their starts.
+- **Memory.** The blocks of every chunk are built when the chunk is cut, and they are part of the Document's text as
+  the chunks and their sampled offsets are today. They are counted from the start of every parse with the chunks,
+  12 bytes per block of each chunk, whatever the parse converts. A Document parse converts through the chunks and
+  builds no index of its own, so the observer rule has nothing to separate there. The chunks' blocks take about 0.19
+  bytes per byte of text, against 4 bytes per 32 code points of sampled offsets today.
 - Typed Document cells keep their ranges in the position unit, since their published nodes are write-once and shared
   by earlier results ([record 090](090-scratch-match-cells.md)).
 
@@ -289,17 +393,19 @@ that built the value, which a later edit replaces.
   fast tier builds typed values (092 step 4) and nodes (step 6), a value's end is the current offset less `adj`, and
   its start the saved pair at the rule's start. It needs no index and converts nothing. A value whose start the tier
   did not save converts through the index. The publication points are those of the exact tier, so both tiers return
-  the same ranges.
+  the same ranges. The fast tier runs only when `Memory` resolves to `Unlimited` (record 092), so no count of its
+  index is observed, and a parse under a `Memory` limit always counts as the exact tier does.
 - **Engines** (closure, recursive VM, iterative VM). The engines still decode their input into code points
   (record 088, step 3), so their offsets are positions and they convert nothing. When they read in place they take
   this record's index for their input and its rules for their nodes, errors and traces. The bytecode needs no new
   instruction: conversions happen in the library behind the instructions that record 088 lists as passing a position
   into the index (`NEWTERMINAL`, `NEWSEQ`, `MAKEERROR` and the others).
 - **Generated TypeScript.** It decodes into code points today (record 088, step 4). When it reads in place, a string
-  input uses the code-point or the two-mask byte index above, and a `Uint8Array` the UTF-8 index. Its nodes are
-  objects whose `start` and `end` are own properties. They convert when they are built, as Go nodes do (Decision 1), and would even
-  under another choice for Go, because a property that converts on read would need a reference to the index in every node. Typed values
-  follow the publication points of generated Go.
+  input uses the code-point or the two-mask byte index above, and a `Uint8Array` the UTF-8 index, all in the
+  `Uint32Array` layout of The Index. Its nodes are objects whose `start` and `end` are own properties. They convert
+  when they are built, as Go nodes do (Decision 1), and would even under another choice for Go, because a property
+  that converts on read would need a reference to the index in every node. Typed values follow the publication
+  points of generated Go. Its `Memory` count over a string follows the string's units (Memory).
 
 On every backend the conversion is free of units, the index is counted in `Memory` as above, and the results are
 those of the reference parse.
@@ -313,8 +419,9 @@ Nothing that the specification defines changes:
 - **Units.** No event changes. Conversions, the index and its build are input preparation and reporting, which
   [Time and Memory](../../../spec/runtime/parsing.md#time-and-memory) lists as free. The exact unit metrics stay
   identical on every route.
-- **Limits.** Compute decisions are unchanged with the units. `Input` is unchanged. `Memory` counts the index at its
-  new size, as stated above.
+- **Limits.** Compute decisions are unchanged with the units. `Input` is unchanged. `Memory` counts the blocks of the
+  index that the parse's own conversions take into use, at the new size, as stated above. An observer no longer
+  changes the count, where today the blocks that a trace builds are counted.
 - **Errors, traces and profiles.** They are converted at the same events from the same offsets.
 - **Concurrency.** A published value holds no reference to the index. Reading it reads plain data, as today.
 
@@ -327,9 +434,9 @@ Under [record 080](080-optimization-management.md):
 | Mechanism | Class | Reason |
 |:--|:--|:--|
 | Constant-time index | Implementation design | It is the representation of record 088's index. The scanning count is another form of the same component, and it stays only as the oracle of the tests |
-| Offsets until publication for typed cells and sequence nodes | Optimization, reference control `sxir_reference_eager_positions` | Separable: converting at the build is correct and is what Documents and reader parses with commits do. The choice lives in the library that every generated Go parser calls, so no setting can select it at no cost on the default path |
+| Offsets until publication for typed cells and sequence nodes | Optimization, reference control `sxir_reference_eager_positions` | Separable: converting at the build is correct and is what Documents and reader parses with commits do; under the tag every parse takes that path (Streams). The choice lives in the library that every generated Go parser calls, so no setting can select it at no cost on the default path |
 | ASCII prefix (R200) | Optimization, kept only if measured | A test before two loads. It stays with its control if the timed window shows a gain, and is retired otherwise |
-| Build-ahead (R210) | Optimization, kept | It is unchanged |
+| Build-ahead (R210) | Retired | Blocks built ahead would count storage that no conversion has needed. The constant-time build enters once per block (The Index) |
 | Position cursor (R220) | Retired | A constant-time conversion has nothing for the cursor to save |
 
 ## Alternatives Considered
@@ -356,10 +463,16 @@ Under [record 080](080-optimization-management.md):
 
 - **Index.** The existing index tests of the Go library, in the four orders they use (forward, backward, random and
   the frontier order of a tree's nodes): every boundary of each input against a decoding from the start, and the
-  inverse. Inputs include ASCII, multi-byte text, characters split by a block boundary, invalid bytes (lone
-  continuation bytes, truncated sequences, overlong forms, surrogate encodings) at the start, middle and end of a
-  block, and fuzzed inputs. Each case runs in both units. For TypeScript, the same tests cover strings with lone
-  surrogates, pairs split by a block boundary, and the byte unit's two masks.
+  inverse. Inputs include ASCII, multi-byte text, characters split by a block boundary with carries of 1 to 3,
+  invalid bytes (orphan continuation bytes, truncated sequences inside the input and at its end, overlong forms,
+  encoded surrogates, values above U+10FFFF, 0xF5–0xFF) at the start, middle and end of a block and across its end,
+  and fuzzed inputs. Each case runs in both units. Each built block's mask is compared with the mask that decoding
+  from the start gives, and its invalid flag with whether a character that starts in it is ill formed. For
+  TypeScript, the same tests cover strings with lone surrogates, pairs split by a block boundary, the byte unit's two
+  masks, and conversions whose offset lies in either 32-bit word of a mask.
+- **Document chunks.** Random edits that insert and remove multi-byte and invalid text at chunk and block boundaries,
+  in both units: after each edit, every chunk's blocks equal those of a chunk built from scratch, and every conversion
+  matches a decoding of the whole text.
 - **Publication.** A differential test parses the corpus of `testdata/grammars` and the benchmark workloads in both
   units. It compares every range of every value, error, trace event and `Consumed` with the build under
   `sxir_reference_eager_positions`, and the exact unit metrics with the base. Mutants that publish a cell without
@@ -368,29 +481,59 @@ Under [record 080](080-optimization-management.md):
 - **Modes.** A typed reader parse with commit sites converts its cells at the build: a mutant that keeps them in
   offsets must fail the reader-input test of record 088, which poisons dropped input. A typed Document's cells
   convert at the build: a mutant that defers them must fail the Document suites under random edits.
-- **Fast tier.** When record 092 adds values, the differential test of the two tiers compares their ranges on
-  multi-byte inputs.
-- **Memory.** The `memory-count` metric of record 088, which the implementation step re-records. The count of the
-  index is the same with and without `sxir_reference_eager_positions`.
+- **Actions.** A differential case of an action that takes `len`, `.Start` and `.End` of a node and of a range over
+  multi-byte and invalid input, in both units, against the engines' decoded positions. A mutant whose `len` takes the
+  offset difference in code points must fail it.
+- **Tiers.** When record 092 adds values, the differential test of the two tiers compares every range on multi-byte
+  inputs, and on invalid ones, where the fast tier bails out and the exact tier's ranges are compared with the
+  reference build. A test asserts that an entry point with a finite `Memory` never selects the fast tier, which is
+  what keeps the count tier-independent.
+- **Memory.** The `memory-count` metric of record 088, which the implementation step re-records, and these checks of
+  the count of the index:
+  - It equals 12 bytes times the blocks through the highest block that the parse's conversions needed, with the
+    sizes of the table for strings, and is zero in bytes over UTF-8.
+  - At every check of a parse with a finite `Memory`, the count is the same with and without a trace and an
+    observation, and the limit's decision and `Used` are the same.
+  - At every check the default counts at most what the build under `sxir_reference_eager_positions` counts.
+  - A stream's count of the index stays within its window's blocks over an input many windows long, and a reader
+    parse with commits likewise.
+  - A Document's count of its chunks' blocks equals 12 bytes per block of its text after random edits.
+- **Negative controls.** Each of these mutants must fail a test above: a valid-block mask built for a block with an
+  ill-formed character (the complement of the continuation bits there); a carry dropped or taken as 0 across a
+  block's end; a carry taken from an ill-formed lead; a count that keeps the invalid flag in a conversion; a build
+  that goes a block past the one needed; an observer conversion that raises the counted bound; a parse conversion
+  that does not raise it; a stream that keeps the blocks below its base; a Document edit that keeps the stale blocks
+  of a rewritten chunk.
 
 ## Implementation Sequence
 
-1. **The constant-time index in the Go library**, replacing the count, the cursor and the look-ahead, with the
-   Documents' chunk index on the same form. This changes no printed code and no library protocol. The gap
-   measurement and the timed window below decide it. R220 is retired, and R200 is kept or retired by its row.
-2. **Offsets until publication in typed Go.** Cells and sequence nodes keep offsets. Publication converts, which
-   needs the parser at the call that publishes a cell. The reference control is added. The library protocol of
-   generated Go changes, and the generation goldens are regenerated.
+1. **The constant-time index in the Go library**, replacing the count, the cursor, the look-ahead and the
+   build-ahead, with its counted bound and the observer rule, and the Documents' chunk index on the same form. It
+   waits on nothing. It changes no printed code and no library protocol: the protocol golden of `libgo` records the
+   exported names, signatures and fields that printed code uses, and the index and the conversion are unexported
+   (`posIndex`, `Parser.position`) behind exported methods whose signatures stay. The protocol test against the base
+   checks that claim. The `memory-count` goldens change with the index's size. The gap measurement and the timed
+   window below decide the step. R210 and R220 are retired, and R200 is kept or retired by its row.
+2. **Offsets until publication in typed Go.** Cells and sequence nodes keep offsets. The constructors
+   (`NewMatchOrdinary`, `NewNodeOrdinary`) already take offsets and keep their signatures. What changes is the
+   `TVal` interface that printed code calls on every value: `TSpan` and `TSetSpan` of a cell would read and write
+   offsets while those of a struct hold positions, and publication converts, which needs the parser. So the printed
+   calls that read, respan or publish a value's range go through the parser, which converts for a cell. That changes
+   the protocol: it bumps once, in this step, and the generation goldens are regenerated. The reference control is
+   added. It waits on nothing.
 3. **Node trees.** Nothing beyond step 1: nodes convert at the build, through the index of step 1 (Decision 1).
-4. **Streams and reader parses.** The window's index blocks with their base count. Cells convert at the build in a
-   parse that drops input. In generated Go this goes with record 088's watermark (088 step 6).
-5. **Engines and TypeScript**, with record 088's steps 3 and 4, which make them read in place.
-6. **The fast tier**, with record 092's steps for typed values and nodes.
-7. **Specification and guides** with each step: the size of the index in Memory Limit, and the mechanism pages of
-   R200, R210 and R220.
+4. **Streams and reader parses.** The window's index blocks with their base count, and the count that follows the
+   window. Streams in generated Go wait on nothing, since their window exists today. Reader parses with commits in
+   generated Go wait on record 088's watermark in generated Go (088 step 6, sub-step 5); in the engines and
+   TypeScript they come with step 5.
+5. **Engines and TypeScript.** They wait on record 088's steps 3 and 4, which make them read in place, and land with
+   them: the engines then take the Go library's index, and TypeScript the layout of The Index.
+6. **The fast tier.** It waits on record 092's steps 4 and 6, which give the fast tier typed values and nodes.
+7. **Specification and guides** with each step: in Memory Limit, the size of the index and, in the list of what is
+   not counted, the index blocks that only observation needs; the mechanism pages of R200, R210 and R220.
 
-Steps 1 and 2 are the ones the measured cost needs. Step 1 alone is expected to remove most of it (Expected Results),
-and step 2 removes the conversions of cells that the result does not keep.
+Steps 1 and 2 are the ones the measured cost needs, and neither waits on another record. Step 1 alone is expected
+to remove most of it (Expected Results), and step 2 removes the conversions of cells that the result does not keep.
 
 ## Expected Results
 
@@ -398,7 +541,8 @@ Inferred, not measured:
 
 - **`Parse` in code points.** About 5–6% fewer instructions on JSON and 11–12% fewer on CSV, which closes about
   half of the 10% gap to `Parse` in bytes on JSON and about 60% of the 20% gap on CSV. This scales the isolated
-  measurement (24 to 34 instructions per byte saved, up to 5 more with a tuned build) to the parse. The probe's
+  measurement (24 to 34 instructions per byte saved, and up to 5 more with a tuned build, an unmeasured estimate)
+  to the parse. The probe's
   conversions stand in for the parse's: about 0.4 per byte on JSON, as a Node tree of 0.17 nodes per byte converts.
   The rest of the gap is outside conversion: the index build, the validity checks of texts, and the reads of
   multi-byte characters. The measurement attributes it.
@@ -407,8 +551,8 @@ Inferred, not measured:
   the conversions of 30–93% of the cells on the language grammars, which build 1.4 to 15 times the cells their
   results keep ([record 090](090-scratch-match-cells.md)).
 - **`Recognize`.** Unchanged. It converts nothing unless it reports an error.
-- **Memory.** The `Memory` count of a parse that converts grows by 0.11 bytes per byte of input. Allocations change
-  only by the index's size.
+- **Memory.** The `Memory` count of a parse that converts grows by 0.11 bytes per byte of input up to its highest
+  counted block, in code points over UTF-8. Allocations change only by the index's size.
 
 ## Measurement Plan
 
@@ -435,9 +579,9 @@ Each step is measured against the step before it.
 A node of a Node tree is a published object. Its accessors read its range, and the caller can read it from any
 goroutine once the parse has returned. Three options:
 
-- **A. At the build, through the constant-time index.** No change to nodes, handles, streams, reader
-  parses or Documents. The cost is two constant-time conversions per node built, about 40 instructions in the prototype. On JSON that
-  is estimated at about 1.5% of the instructions of a parse, since the result keeps nearly every node it builds.
+- **A. At the build, through the constant-time index.** No change to nodes, handles, streams, reader parses or
+  Documents. The cost is two constant-time conversions per node built, about 40 instructions in the prototype. On
+  JSON that is estimated at about 1.5% of the instructions of a parse, since the result keeps nearly every node it builds.
   Grammars that build many nodes they drop pay for those too.
 - **B. At publication, by a pass over the result.** Nodes keep offsets until the parse returns. A pass from the root
   then converts every node that the result reaches, once each: a node reachable twice (a value an action uses twice)
@@ -460,11 +604,11 @@ modes; C a larger handle and a retained index. Rejected: B and C for those mecha
 the Measurement Plan shows, per workload, how much B or C could save. If a workload shows that conversions at the build
 stay a large share, C is the form to revisit.
 
-With A, `Memory` counts the index as [Memory](#memory) defines it: 12 bytes per block of 64 offsets (16 over a
-JavaScript string in bytes), up to the furthest offset that the parse has read, from the parse's start for a parse that
-builds values and from the first conversion for a recognition, and nothing in bytes over UTF-8. The count is the same
-whether a range converts at its build or at its publication, so it does not depend on this decision. The index takes
-0.19 bytes per byte of input against 0.08 for today's index, 0.11 bytes per byte more, which the release notes state.
+With A, `Memory` counts the index as [Memory](#memory) defines it: the blocks built, from the start of the input
+through the highest block that a conversion of the parse itself has needed, at 12 bytes per block of 64 offsets (20
+over a JavaScript string in bytes) and nothing in bytes over UTF-8; observers do not change it. A Node tree's
+conversions at the build are among the parse's own, so they count the blocks they reach. The index takes 0.19 bytes
+per byte against 0.08 for today's index, 0.11 bytes per byte more, which the release notes state.
 
 ## Limitations and Open Questions
 
@@ -473,3 +617,7 @@ whether a range converts at its build or at its publication, so it does not depe
 - A parse that drops many nodes still converts them (Decision 1).
 - The index grows from 0.08 to 0.19 bytes per byte. A recognition that reports an error near the end of a large
   input builds it whole for one conversion, as today's index does.
+- The `Memory` count of the index differs between a UTF-8 input and a JavaScript string of the same text, as every
+  count of offsets does.
+- The list of what Memory Limit does not count gains the index blocks that only observation needs (Memory). This
+  narrows what an observed parse counts and changes no unobserved count.
