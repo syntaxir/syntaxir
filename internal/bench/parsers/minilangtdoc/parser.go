@@ -584,8 +584,8 @@ func (a *tslabs) MemoryBytes() uint64 {
 // ArrayLitView stands where the plain value is nil.
 type ArrayLitView struct{ n sxirvalue.Node }
 
-// NewArrayLitView returns the view of n as a value of type ArrayLit, and the zero view if n is none.
-func NewArrayLitView(n sxirvalue.Node) ArrayLitView {
+// ArrayLitViewOf returns the view of n as a value of type ArrayLit, and the zero view if n is none.
+func ArrayLitViewOf(n sxirvalue.Node) ArrayLitView {
 	if !rt.ViewIs(n, "ArrayLit") {
 		return ArrayLitView{}
 	}
@@ -611,7 +611,7 @@ func (v ArrayLitView) Span() sxirinput.Span {
 }
 
 // Elems returns the field Elems.
-func (v ArrayLitView) Elems() ListView[ExprView] { return NewListView[ExprView](v.n.Field("Elems")) }
+func (v ArrayLitView) Elems() ListView[ExprView] { return ListViewOf[ExprView](v.n.Field("Elems")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -628,8 +628,8 @@ func (v ArrayLitView) Materialize() *types.ArrayLit {
 // AssignView stands where the plain value is nil.
 type AssignView struct{ n sxirvalue.Node }
 
-// NewAssignView returns the view of n as a value of type Assign, and the zero view if n is none.
-func NewAssignView(n sxirvalue.Node) AssignView {
+// AssignViewOf returns the view of n as a value of type Assign, and the zero view if n is none.
+func AssignViewOf(n sxirvalue.Node) AssignView {
 	if !rt.ViewIs(n, "Assign") {
 		return AssignView{}
 	}
@@ -653,10 +653,10 @@ func (v AssignView) End() int { return v.n.End() }
 func (v AssignView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Target returns the field Target.
-func (v AssignView) Target() ExprView { return NewExprView(v.n.Field("Target")) }
+func (v AssignView) Target() ExprView { return ExprViewOf(v.n.Field("Target")) }
 
 // Value returns the field Value.
-func (v AssignView) Value() ExprView { return NewExprView(v.n.Field("Value")) }
+func (v AssignView) Value() ExprView { return ExprViewOf(v.n.Field("Value")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -673,8 +673,8 @@ func (v AssignView) Materialize() *types.Assign {
 // BinaryView stands where the plain value is nil.
 type BinaryView struct{ n sxirvalue.Node }
 
-// NewBinaryView returns the view of n as a value of type Binary, and the zero view if n is none.
-func NewBinaryView(n sxirvalue.Node) BinaryView {
+// BinaryViewOf returns the view of n as a value of type Binary, and the zero view if n is none.
+func BinaryViewOf(n sxirvalue.Node) BinaryView {
 	if !rt.ViewIs(n, "Binary") {
 		return BinaryView{}
 	}
@@ -698,13 +698,13 @@ func (v BinaryView) End() int { return v.n.End() }
 func (v BinaryView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Left returns the field Left.
-func (v BinaryView) Left() ExprView { return NewExprView(v.n.Field("Left")) }
+func (v BinaryView) Left() ExprView { return ExprViewOf(v.n.Field("Left")) }
 
 // Op returns the field Op.
-func (v BinaryView) Op() TNodeView { return NewTNodeView(v.n.Field("Op")) }
+func (v BinaryView) Op() TNodeView { return TNodeViewOf(v.n.Field("Op")) }
 
 // Right returns the field Right.
-func (v BinaryView) Right() ExprView { return NewExprView(v.n.Field("Right")) }
+func (v BinaryView) Right() ExprView { return ExprViewOf(v.n.Field("Right")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -721,8 +721,8 @@ func (v BinaryView) Materialize() *types.Binary {
 // BlockView stands where the plain value is nil.
 type BlockView struct{ n sxirvalue.Node }
 
-// NewBlockView returns the view of n as a value of type Block, and the zero view if n is none.
-func NewBlockView(n sxirvalue.Node) BlockView {
+// BlockViewOf returns the view of n as a value of type Block, and the zero view if n is none.
+func BlockViewOf(n sxirvalue.Node) BlockView {
 	if !rt.ViewIs(n, "Block") {
 		return BlockView{}
 	}
@@ -746,7 +746,7 @@ func (v BlockView) End() int { return v.n.End() }
 func (v BlockView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Body returns the field Body.
-func (v BlockView) Body() ListView[StmtView] { return NewListView[StmtView](v.n.Field("Body")) }
+func (v BlockView) Body() ListView[StmtView] { return ListViewOf[StmtView](v.n.Field("Body")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -763,8 +763,8 @@ func (v BlockView) Materialize() *types.Block {
 // CallView stands where the plain value is nil.
 type CallView struct{ n sxirvalue.Node }
 
-// NewCallView returns the view of n as a value of type Call, and the zero view if n is none.
-func NewCallView(n sxirvalue.Node) CallView {
+// CallViewOf returns the view of n as a value of type Call, and the zero view if n is none.
+func CallViewOf(n sxirvalue.Node) CallView {
 	if !rt.ViewIs(n, "Call") {
 		return CallView{}
 	}
@@ -788,10 +788,10 @@ func (v CallView) End() int { return v.n.End() }
 func (v CallView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Fn returns the field Fn.
-func (v CallView) Fn() ExprView { return NewExprView(v.n.Field("Fn")) }
+func (v CallView) Fn() ExprView { return ExprViewOf(v.n.Field("Fn")) }
 
 // Args returns the field Args.
-func (v CallView) Args() ListView[ExprView] { return NewListView[ExprView](v.n.Field("Args")) }
+func (v CallView) Args() ListView[ExprView] { return ListViewOf[ExprView](v.n.Field("Args")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -808,8 +808,8 @@ func (v CallView) Materialize() *types.Call {
 // CondView stands where the plain value is nil.
 type CondView struct{ n sxirvalue.Node }
 
-// NewCondView returns the view of n as a value of type Cond, and the zero view if n is none.
-func NewCondView(n sxirvalue.Node) CondView {
+// CondViewOf returns the view of n as a value of type Cond, and the zero view if n is none.
+func CondViewOf(n sxirvalue.Node) CondView {
 	if !rt.ViewIs(n, "Cond") {
 		return CondView{}
 	}
@@ -833,13 +833,13 @@ func (v CondView) End() int { return v.n.End() }
 func (v CondView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Cond returns the field Cond.
-func (v CondView) Cond() ExprView { return NewExprView(v.n.Field("Cond")) }
+func (v CondView) Cond() ExprView { return ExprViewOf(v.n.Field("Cond")) }
 
 // Then returns the field Then.
-func (v CondView) Then() ExprView { return NewExprView(v.n.Field("Then")) }
+func (v CondView) Then() ExprView { return ExprViewOf(v.n.Field("Then")) }
 
 // Else returns the field Else.
-func (v CondView) Else() ExprView { return NewExprView(v.n.Field("Else")) }
+func (v CondView) Else() ExprView { return ExprViewOf(v.n.Field("Else")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -856,8 +856,8 @@ func (v CondView) Materialize() *types.Cond {
 // ExprStmtView stands where the plain value is nil.
 type ExprStmtView struct{ n sxirvalue.Node }
 
-// NewExprStmtView returns the view of n as a value of type ExprStmt, and the zero view if n is none.
-func NewExprStmtView(n sxirvalue.Node) ExprStmtView {
+// ExprStmtViewOf returns the view of n as a value of type ExprStmt, and the zero view if n is none.
+func ExprStmtViewOf(n sxirvalue.Node) ExprStmtView {
 	if !rt.ViewIs(n, "ExprStmt") {
 		return ExprStmtView{}
 	}
@@ -883,7 +883,7 @@ func (v ExprStmtView) Span() sxirinput.Span {
 }
 
 // X returns the field X.
-func (v ExprStmtView) X() ExprView { return NewExprView(v.n.Field("X")) }
+func (v ExprStmtView) X() ExprView { return ExprViewOf(v.n.Field("X")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -900,8 +900,8 @@ func (v ExprStmtView) Materialize() *types.ExprStmt {
 // FuncView stands where the plain value is nil.
 type FuncView struct{ n sxirvalue.Node }
 
-// NewFuncView returns the view of n as a value of type Func, and the zero view if n is none.
-func NewFuncView(n sxirvalue.Node) FuncView {
+// FuncViewOf returns the view of n as a value of type Func, and the zero view if n is none.
+func FuncViewOf(n sxirvalue.Node) FuncView {
 	if !rt.ViewIs(n, "Func") {
 		return FuncView{}
 	}
@@ -925,13 +925,13 @@ func (v FuncView) End() int { return v.n.End() }
 func (v FuncView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Name returns the field Name.
-func (v FuncView) Name() IdentView { return NewIdentView(v.n.Field("Name")) }
+func (v FuncView) Name() IdentView { return IdentViewOf(v.n.Field("Name")) }
 
 // Params returns the field Params.
-func (v FuncView) Params() ListView[IdentView] { return NewListView[IdentView](v.n.Field("Params")) }
+func (v FuncView) Params() ListView[IdentView] { return ListViewOf[IdentView](v.n.Field("Params")) }
 
 // Body returns the field Body.
-func (v FuncView) Body() BlockView { return NewBlockView(v.n.Field("Body")) }
+func (v FuncView) Body() BlockView { return BlockViewOf(v.n.Field("Body")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -948,8 +948,8 @@ func (v FuncView) Materialize() *types.Func {
 // IfView stands where the plain value is nil.
 type IfView struct{ n sxirvalue.Node }
 
-// NewIfView returns the view of n as a value of type If, and the zero view if n is none.
-func NewIfView(n sxirvalue.Node) IfView {
+// IfViewOf returns the view of n as a value of type If, and the zero view if n is none.
+func IfViewOf(n sxirvalue.Node) IfView {
 	if !rt.ViewIs(n, "If") {
 		return IfView{}
 	}
@@ -973,13 +973,13 @@ func (v IfView) End() int { return v.n.End() }
 func (v IfView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Cond returns the field Cond.
-func (v IfView) Cond() ExprView { return NewExprView(v.n.Field("Cond")) }
+func (v IfView) Cond() ExprView { return ExprViewOf(v.n.Field("Cond")) }
 
 // Then returns the field Then.
-func (v IfView) Then() BlockView { return NewBlockView(v.n.Field("Then")) }
+func (v IfView) Then() BlockView { return BlockViewOf(v.n.Field("Then")) }
 
 // Else returns the field Else.
-func (v IfView) Else() IfOrBlockView { return NewIfOrBlockView(v.n.Field("Else")) }
+func (v IfView) Else() IfOrBlockView { return IfOrBlockViewOf(v.n.Field("Else")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -996,8 +996,8 @@ func (v IfView) Materialize() *types.If {
 // IndexView stands where the plain value is nil.
 type IndexView struct{ n sxirvalue.Node }
 
-// NewIndexView returns the view of n as a value of type Index, and the zero view if n is none.
-func NewIndexView(n sxirvalue.Node) IndexView {
+// IndexViewOf returns the view of n as a value of type Index, and the zero view if n is none.
+func IndexViewOf(n sxirvalue.Node) IndexView {
 	if !rt.ViewIs(n, "Index") {
 		return IndexView{}
 	}
@@ -1021,10 +1021,10 @@ func (v IndexView) End() int { return v.n.End() }
 func (v IndexView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // X returns the field X.
-func (v IndexView) X() ExprView { return NewExprView(v.n.Field("X")) }
+func (v IndexView) X() ExprView { return ExprViewOf(v.n.Field("X")) }
 
 // Index returns the field Index.
-func (v IndexView) Index() ExprView { return NewExprView(v.n.Field("Index")) }
+func (v IndexView) Index() ExprView { return ExprViewOf(v.n.Field("Index")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -1041,8 +1041,8 @@ func (v IndexView) Materialize() *types.Index {
 // LetView stands where the plain value is nil.
 type LetView struct{ n sxirvalue.Node }
 
-// NewLetView returns the view of n as a value of type Let, and the zero view if n is none.
-func NewLetView(n sxirvalue.Node) LetView {
+// LetViewOf returns the view of n as a value of type Let, and the zero view if n is none.
+func LetViewOf(n sxirvalue.Node) LetView {
 	if !rt.ViewIs(n, "Let") {
 		return LetView{}
 	}
@@ -1066,10 +1066,10 @@ func (v LetView) End() int { return v.n.End() }
 func (v LetView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Name returns the field Name.
-func (v LetView) Name() IdentView { return NewIdentView(v.n.Field("Name")) }
+func (v LetView) Name() IdentView { return IdentViewOf(v.n.Field("Name")) }
 
 // Value returns the field Value.
-func (v LetView) Value() ExprView { return NewExprView(v.n.Field("Value")) }
+func (v LetView) Value() ExprView { return ExprViewOf(v.n.Field("Value")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -1086,8 +1086,8 @@ func (v LetView) Materialize() *types.Let {
 // MemberView stands where the plain value is nil.
 type MemberView struct{ n sxirvalue.Node }
 
-// NewMemberView returns the view of n as a value of type Member, and the zero view if n is none.
-func NewMemberView(n sxirvalue.Node) MemberView {
+// MemberViewOf returns the view of n as a value of type Member, and the zero view if n is none.
+func MemberViewOf(n sxirvalue.Node) MemberView {
 	if !rt.ViewIs(n, "Member") {
 		return MemberView{}
 	}
@@ -1111,10 +1111,10 @@ func (v MemberView) End() int { return v.n.End() }
 func (v MemberView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // X returns the field X.
-func (v MemberView) X() ExprView { return NewExprView(v.n.Field("X")) }
+func (v MemberView) X() ExprView { return ExprViewOf(v.n.Field("X")) }
 
 // Name returns the field Name.
-func (v MemberView) Name() IdentView { return NewIdentView(v.n.Field("Name")) }
+func (v MemberView) Name() IdentView { return IdentViewOf(v.n.Field("Name")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -1131,8 +1131,8 @@ func (v MemberView) Materialize() *types.Member {
 // ProgramView stands where the plain value is nil.
 type ProgramView struct{ n sxirvalue.Node }
 
-// NewProgramView returns the view of n as a value of type Program, and the zero view if n is none.
-func NewProgramView(n sxirvalue.Node) ProgramView {
+// ProgramViewOf returns the view of n as a value of type Program, and the zero view if n is none.
+func ProgramViewOf(n sxirvalue.Node) ProgramView {
 	if !rt.ViewIs(n, "Program") {
 		return ProgramView{}
 	}
@@ -1156,7 +1156,7 @@ func (v ProgramView) End() int { return v.n.End() }
 func (v ProgramView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Body returns the field Body.
-func (v ProgramView) Body() ListView[StmtView] { return NewListView[StmtView](v.n.Field("Body")) }
+func (v ProgramView) Body() ListView[StmtView] { return ListViewOf[StmtView](v.n.Field("Body")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -1173,8 +1173,8 @@ func (v ProgramView) Materialize() *types.Program {
 // ReturnView stands where the plain value is nil.
 type ReturnView struct{ n sxirvalue.Node }
 
-// NewReturnView returns the view of n as a value of type Return, and the zero view if n is none.
-func NewReturnView(n sxirvalue.Node) ReturnView {
+// ReturnViewOf returns the view of n as a value of type Return, and the zero view if n is none.
+func ReturnViewOf(n sxirvalue.Node) ReturnView {
 	if !rt.ViewIs(n, "Return") {
 		return ReturnView{}
 	}
@@ -1198,7 +1198,7 @@ func (v ReturnView) End() int { return v.n.End() }
 func (v ReturnView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Value returns the field Value.
-func (v ReturnView) Value() ExprView { return NewExprView(v.n.Field("Value")) }
+func (v ReturnView) Value() ExprView { return ExprViewOf(v.n.Field("Value")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -1215,8 +1215,8 @@ func (v ReturnView) Materialize() *types.Return {
 // UnaryView stands where the plain value is nil.
 type UnaryView struct{ n sxirvalue.Node }
 
-// NewUnaryView returns the view of n as a value of type Unary, and the zero view if n is none.
-func NewUnaryView(n sxirvalue.Node) UnaryView {
+// UnaryViewOf returns the view of n as a value of type Unary, and the zero view if n is none.
+func UnaryViewOf(n sxirvalue.Node) UnaryView {
 	if !rt.ViewIs(n, "Unary") {
 		return UnaryView{}
 	}
@@ -1240,10 +1240,10 @@ func (v UnaryView) End() int { return v.n.End() }
 func (v UnaryView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Op returns the field Op.
-func (v UnaryView) Op() TNodeView { return NewTNodeView(v.n.Field("Op")) }
+func (v UnaryView) Op() TNodeView { return TNodeViewOf(v.n.Field("Op")) }
 
 // X returns the field X.
-func (v UnaryView) X() ExprView { return NewExprView(v.n.Field("X")) }
+func (v UnaryView) X() ExprView { return ExprViewOf(v.n.Field("X")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -1260,8 +1260,8 @@ func (v UnaryView) Materialize() *types.Unary {
 // WhileView stands where the plain value is nil.
 type WhileView struct{ n sxirvalue.Node }
 
-// NewWhileView returns the view of n as a value of type While, and the zero view if n is none.
-func NewWhileView(n sxirvalue.Node) WhileView {
+// WhileViewOf returns the view of n as a value of type While, and the zero view if n is none.
+func WhileViewOf(n sxirvalue.Node) WhileView {
 	if !rt.ViewIs(n, "While") {
 		return WhileView{}
 	}
@@ -1285,10 +1285,10 @@ func (v WhileView) End() int { return v.n.End() }
 func (v WhileView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }
 
 // Cond returns the field Cond.
-func (v WhileView) Cond() ExprView { return NewExprView(v.n.Field("Cond")) }
+func (v WhileView) Cond() ExprView { return ExprViewOf(v.n.Field("Cond")) }
 
 // Body returns the field Body.
-func (v WhileView) Body() BlockView { return NewBlockView(v.n.Field("Body")) }
+func (v WhileView) Body() BlockView { return BlockViewOf(v.n.Field("Body")) }
 
 // Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
 // shares nothing with the Document.
@@ -1305,8 +1305,8 @@ func (v WhileView) Materialize() *types.While {
 // stands where the plain value is nil.
 type BoolView struct{ n sxirvalue.Node }
 
-// NewBoolView returns the view of n as a value of type Bool, and the zero view if n is none.
-func NewBoolView(n sxirvalue.Node) BoolView {
+// BoolViewOf returns the view of n as a value of type Bool, and the zero view if n is none.
+func BoolViewOf(n sxirvalue.Node) BoolView {
 	if !rt.ViewIs(n, "Bool") {
 		return BoolView{}
 	}
@@ -1347,8 +1347,8 @@ func (v BoolView) Materialize() *types.Bool {
 // stands where the plain value is nil.
 type IdentView struct{ n sxirvalue.Node }
 
-// NewIdentView returns the view of n as a value of type Ident, and the zero view if n is none.
-func NewIdentView(n sxirvalue.Node) IdentView {
+// IdentViewOf returns the view of n as a value of type Ident, and the zero view if n is none.
+func IdentViewOf(n sxirvalue.Node) IdentView {
 	if !rt.ViewIs(n, "Ident") {
 		return IdentView{}
 	}
@@ -1389,8 +1389,8 @@ func (v IdentView) Materialize() *types.Ident {
 // stands where the plain value is nil.
 type NumberView struct{ n sxirvalue.Node }
 
-// NewNumberView returns the view of n as a value of type Number, and the zero view if n is none.
-func NewNumberView(n sxirvalue.Node) NumberView {
+// NumberViewOf returns the view of n as a value of type Number, and the zero view if n is none.
+func NumberViewOf(n sxirvalue.Node) NumberView {
 	if !rt.ViewIs(n, "Number") {
 		return NumberView{}
 	}
@@ -1431,8 +1431,8 @@ func (v NumberView) Materialize() *types.Number {
 // stands where the plain value is nil.
 type StringView struct{ n sxirvalue.Node }
 
-// NewStringView returns the view of n as a value of type String, and the zero view if n is none.
-func NewStringView(n sxirvalue.Node) StringView {
+// StringViewOf returns the view of n as a value of type String, and the zero view if n is none.
+func StringViewOf(n sxirvalue.Node) StringView {
 	if !rt.ViewIs(n, "String") {
 		return StringView{}
 	}
@@ -1474,8 +1474,8 @@ func (v StringView) Materialize() *types.String {
 // the plain value is nil.
 type ExprView struct{ n sxirvalue.Node }
 
-// NewExprView returns the view of n as a value of type Expr, and the zero view if n is none.
-func NewExprView(n sxirvalue.Node) ExprView {
+// ExprViewOf returns the view of n as a value of type Expr, and the zero view if n is none.
+func ExprViewOf(n sxirvalue.Node) ExprView {
 	if (ExprView{n}).sxirMember() == 0 {
 		return ExprView{}
 	}
@@ -1643,8 +1643,8 @@ func (v ExprView) Materialize() types.Expr {
 // the plain value is nil.
 type StmtView struct{ n sxirvalue.Node }
 
-// NewStmtView returns the view of n as a value of type Stmt, and the zero view if n is none.
-func NewStmtView(n sxirvalue.Node) StmtView {
+// StmtViewOf returns the view of n as a value of type Stmt, and the zero view if n is none.
+func StmtViewOf(n sxirvalue.Node) StmtView {
 	if (StmtView{n}).sxirMember() == 0 {
 		return StmtView{}
 	}
@@ -1782,8 +1782,8 @@ func (v StmtView) Materialize() types.Stmt {
 // the plain value is nil.
 type IfOrBlockView struct{ n sxirvalue.Node }
 
-// NewIfOrBlockView returns the view of n as a value of type IfOrBlock, and the zero view if n is none.
-func NewIfOrBlockView(n sxirvalue.Node) IfOrBlockView {
+// IfOrBlockViewOf returns the view of n as a value of type IfOrBlock, and the zero view if n is none.
+func IfOrBlockViewOf(n sxirvalue.Node) IfOrBlockView {
 	if (IfOrBlockView{n}).sxirMember() == 0 {
 		return IfOrBlockView{}
 	}
@@ -1861,8 +1861,8 @@ func (v IfOrBlockView) Materialize() types.IfOrBlock {
 // TNodeView is a read-only view of a string node in a parse result (TNode[string]).
 type TNodeView struct{ n sxirvalue.Node }
 
-// NewTNodeView returns the view of n as a string node, and the zero view if n is no string node.
-func NewTNodeView(n sxirvalue.Node) TNodeView {
+// TNodeViewOf returns the view of n as a string node, and the zero view if n is no string node.
+func TNodeViewOf(n sxirvalue.Node) TNodeView {
 	if !rt.ViewIsString(n) {
 		return TNodeView{}
 	}
@@ -1902,8 +1902,8 @@ func (v TNodeView) Materialize() *types.TNode[string] {
 // ErrorView is a read-only view of input skipped by error recovery (Error).
 type ErrorView struct{ n sxirvalue.Node }
 
-// NewErrorView returns the view of n as an error value, and the zero view if n is none.
-func NewErrorView(n sxirvalue.Node) ErrorView {
+// ErrorViewOf returns the view of n as an error value, and the zero view if n is none.
+func ErrorViewOf(n sxirvalue.Node) ErrorView {
 	if !rt.ViewIs(n, "error") {
 		return ErrorView{}
 	}
@@ -1943,8 +1943,8 @@ func (v ErrorView) Materialize() *types.Error {
 // own. The zero ListView stands where the plain list is nil.
 type ListView[V any] struct{ n sxirvalue.Node }
 
-// NewListView returns the view of the list n, and the zero view if n is no list.
-func NewListView[V any](n sxirvalue.Node) ListView[V] {
+// ListViewOf returns the view of the list n, and the zero view if n is no list.
+func ListViewOf[V any](n sxirvalue.Node) ListView[V] {
 	if !n.IsValid() {
 		return ListView[V]{}
 	}
@@ -1970,7 +1970,7 @@ func (l ListView[V]) Len() int {
 }
 
 // At returns the element i. It panics if i is out of the range [0, Len()).
-func (l ListView[V]) At(i int) V { return sxirViewOf[V](l.n.Elem(i)) }
+func (l ListView[V]) At(i int) V { return sxirViewAs[V](l.n.Elem(i)) }
 
 // All returns the elements in order.
 func (l ListView[V]) All() iter.Seq2[int, V] {
@@ -1979,14 +1979,14 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 			return
 		}
 		for i, e := range l.n.Elems() {
-			if !yield(i, sxirViewOf[V](e)) {
+			if !yield(i, sxirViewAs[V](e)) {
 				return
 			}
 		}
 	}
 }
 
-func sxirViewOf[V any](n sxirvalue.Node) (out V) {
+func sxirViewAs[V any](n sxirvalue.Node) (out V) {
 	switch p := any(&out).(type) {
 	case *sxirvalue.Node:
 		*p = n
@@ -1997,27 +1997,27 @@ func sxirViewOf[V any](n sxirvalue.Node) (out V) {
 	case *bool:
 		*p = rt.ViewScalar[bool](n)
 	case *BlockView:
-		*p = NewBlockView(n)
+		*p = BlockViewOf(n)
 	case *ErrorView:
-		*p = NewErrorView(n)
+		*p = ErrorViewOf(n)
 	case *ExprView:
-		*p = NewExprView(n)
+		*p = ExprViewOf(n)
 	case *IdentView:
-		*p = NewIdentView(n)
+		*p = IdentViewOf(n)
 	case *IfOrBlockView:
-		*p = NewIfOrBlockView(n)
+		*p = IfOrBlockViewOf(n)
 	case *ListView[ExprView]:
-		*p = NewListView[ExprView](n)
+		*p = ListViewOf[ExprView](n)
 	case *ListView[IdentView]:
-		*p = NewListView[IdentView](n)
+		*p = ListViewOf[IdentView](n)
 	case *ListView[StmtView]:
-		*p = NewListView[StmtView](n)
+		*p = ListViewOf[StmtView](n)
 	case *ProgramView:
-		*p = NewProgramView(n)
+		*p = ProgramViewOf(n)
 	case *StmtView:
-		*p = NewStmtView(n)
+		*p = StmtViewOf(n)
 	case *TNodeView:
-		*p = NewTNodeView(n)
+		*p = TNodeViewOf(n)
 	}
 	return out
 }
@@ -2695,7 +2695,7 @@ func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOpti
 // counts the units and the statistics of Parse. MaterializeValue returns the plain typed value.
 func (d *Document) ParseValue(opts ...sxirruntime.ParseOption) (ProgramView, error) {
 	n, err := d.Parse(opts...)
-	return NewProgramView(n), err
+	return ProgramViewOf(n), err
 }
 
 // MaterializeValue returns the plain typed value of the view v of a Document's result, converted
