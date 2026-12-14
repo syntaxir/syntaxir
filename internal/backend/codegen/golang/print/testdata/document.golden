@@ -5,7 +5,7 @@
 # entries of the scope, drops stale ones and logs a summary per case. Review the diff: it is a regression freeze.
 corpus/0/../../examples/calculator/calc.sxir	4508de4168ae83d6d4a49ad3
 corpus/0/../../examples/calculator/calc_lr.sxir	2bf687ad7933a6760debbff8
-corpus/0/../../examples/minilang/minilang.sxir	3f643bd99681a26ef47f3cdc
+corpus/0/../../examples/minilang/minilang.sxir	72581dc412f4934cc17de7de
 corpus/0/../../examples/outline/outline.sxir	ac2b4410d93427e9ee495bfa
 corpus/0/LR cut inside optional	43f49a844240c6c683f943f0
 corpus/0/Operators Rule explicit default action	db095dc3b41fa8a7d57c8e5c
@@ -19,7 +19,7 @@ corpus/0/a failed action leaves nothing it gathered	0caba926c288d08700be3629
 corpus/0/a failed cast in a binding backtracks	c9e2343770075abd45b1339b
 corpus/0/a postfix part calling its rule after an empty operand	fcf95c58149e84e9014dfb45
 corpus/0/a postfix part calling its rule after an empty operand, with the rule declared first	a42aee52fdc0142a6f2777b6
-corpus/0/action environments	807b3bca961f2fd1768286bc
+corpus/0/action environments	2d055c7d52c6220abec9ae68
 corpus/0/alias constructors	6a24c16ab7e7fa56afe12caa
 corpus/0/alias singleton unions	307f05f95f60a451bf71e74a
 corpus/0/alias terminal	4103c6040af4ed997227c531
@@ -27,7 +27,7 @@ corpus/0/alias terminal action	a113f64f58d8cb9b76e68a86
 corpus/0/alias terminals in structs	828a0e78348a14dc444e966c
 corpus/0/an infix part calling its rule after an empty operand	9e6ac5e50091d6c02e06243e
 corpus/0/anchors and classes	a3be26cb2f0769908a2ba31e
-corpus/0/any-character lookahead	4189f236dd2535ba25ad2910
+corpus/0/any-character lookahead	28f1e7085d95917829e6d9ce
 corpus/0/arith	dae66e73cb8a0d9b80355684
 corpus/0/ast	1550f6d8faafcdcd5c2ebfb1
 corpus/0/attribute shape/diagnostic in a field	f3d03e2a94a8665cc528408f
@@ -63,7 +63,7 @@ corpus/0/declared variable initial values	7e17616234f0b92546661534
 corpus/0/declared variables are part of the memo key	40274707a6401aabf3381d0e
 corpus/0/diagnostic attr	76c636cadd4464ec9eeef68b
 corpus/0/direct value-free decoding and anchors	603f02e96f3a287cb52f9594
-corpus/0/direct value-free fallback calls	8951e09c986d0f1a1f2d6ad4
+corpus/0/direct value-free fallback calls	0f0ce064dd23fed1be8244c9
 corpus/0/direct value-free rollback	06b4b3cc1f2c43dface8cc26
 corpus/0/empty operand and infix	f43897ab3c6fd980c50647b7
 corpus/0/empty operand and right infix	382ad03d45e1dbaaee37d349
@@ -133,7 +133,7 @@ corpus/0/left recursion in recovery skip	17df87413e7a1a5bc82b3f61
 corpus/0/len of nodes and strings	78163ff0f0be6831dbdbcdab
 corpus/0/line choice of rules	e8ca9fab5cd580f48462af41
 corpus/0/line choice with captures and skip	1d6762606a7b4750a6dab009
-corpus/0/line start	05dbbad66d6c8c8a8a456da2
+corpus/0/line start	1710c6ab1a115a94628116d8
 corpus/0/line start in a leader	5512972715ce7df95106647a
 corpus/0/line start in a member	0bae2484d83ab3df91bc827c
 corpus/0/line start in nested leaders	9699dccf61fe87f18ebd5af2
@@ -146,7 +146,7 @@ corpus/0/literal text predicate controls	b5796b257b6216da6b1fe2b5
 corpus/0/literal text predicate dispatch	373a56a28c32c7ac31c38925
 corpus/0/literal text variable alias control	1e4867d08bcd25053fa706e5
 corpus/0/long expected lists	25cff228d6a33878c2e53f93
-corpus/0/long inferred chain	0529987f530fbcfd7f051814
+corpus/0/long inferred chain	0905059a3f4b5b69a0b5f92a
 corpus/0/member reached from two call sites	a7b41a36b8a46e5537ae4510
 corpus/0/members in a deeper cycle	6f9f60ed99d030cf10cb0375
 corpus/0/members that read two leaders	92123470d1541562eb37b7af
@@ -156,7 +156,7 @@ corpus/0/memoized rule with a cut called at one position	806edcc0d4c661ce817e6a6
 corpus/0/mutual leaders	fda0e4e5c71f4e9e3c188401
 corpus/0/named node type run-time conversions	17cb7f4b88546ab30ab03909
 corpus/0/named node types	60e9dbabfa7a1258083a6f18
-corpus/0/negative lookahead	a59ac4359d8fc2781917e7f9
+corpus/0/negative lookahead	4570cdd54f2666b0997b90b5
 corpus/0/nested captured repetitions	4d7dd74f1779d1076cee594c
 corpus/0/nested left recursion	3bf396e929ebd83e9e03956f
 corpus/0/nested recoveries	a9e0247d800ce8c87100a22b
@@ -184,9 +184,9 @@ corpus/0/operatorsRule scalar operand actions and typed results	110682a60fea600c
 corpus/0/operatorsRule scalar results of operators	676a1916e2031e8bac3a9eac
 corpus/0/optional with a cut followed by input	fec85344fe72acb478004518
 corpus/0/outlined keywords	404877adc07baa6c7fe3b0ad
-corpus/0/positions in values	5b1707c62f248ea766aea214
-corpus/0/positions in values over multi-byte text	304506b1d60b5d1755815a56
-corpus/0/positive lookahead	b5bf5bed505be5aa69aedbe5
+corpus/0/positions in values	55f1fa6a5b7a639ba2380172
+corpus/0/positions in values over multi-byte text	aae812f9677d6d4c772b9ad5
+corpus/0/positive lookahead	2c6fdf72db5838ac9b0aea17
 corpus/0/projected and indexed repetition	b8aa5487e5339f83cf079fe8
 corpus/0/projected repetition clears its frame	6079996d3a4795889e124030
 corpus/0/recognizer action over a projected repetition	5eea61dd4cb46f1ccfd34478
@@ -374,7 +374,7 @@ corpus/0/wide unbounded minimum 4294967296	dc22f98e217c2a4badad7964
 corpus/0/wide unbounded minimum 9223372036854775807	dc22f98e217c2a4badad7964
 corpus/1/../../examples/calculator/calc.sxir	4508de4168ae83d6d4a49ad3
 corpus/1/../../examples/calculator/calc_lr.sxir	2bf687ad7933a6760debbff8
-corpus/1/../../examples/minilang/minilang.sxir	3f643bd99681a26ef47f3cdc
+corpus/1/../../examples/minilang/minilang.sxir	72581dc412f4934cc17de7de
 corpus/1/../../examples/outline/outline.sxir	ac2b4410d93427e9ee495bfa
 corpus/1/LR cut inside optional	43f49a844240c6c683f943f0
 corpus/1/Operators Rule explicit default action	db095dc3b41fa8a7d57c8e5c
@@ -388,7 +388,7 @@ corpus/1/a failed action leaves nothing it gathered	0caba926c288d08700be3629
 corpus/1/a failed cast in a binding backtracks	c9e2343770075abd45b1339b
 corpus/1/a postfix part calling its rule after an empty operand	fcf95c58149e84e9014dfb45
 corpus/1/a postfix part calling its rule after an empty operand, with the rule declared first	a42aee52fdc0142a6f2777b6
-corpus/1/action environments	807b3bca961f2fd1768286bc
+corpus/1/action environments	2d055c7d52c6220abec9ae68
 corpus/1/alias constructors	6a24c16ab7e7fa56afe12caa
 corpus/1/alias singleton unions	307f05f95f60a451bf71e74a
 corpus/1/alias terminal	4103c6040af4ed997227c531
@@ -396,7 +396,7 @@ corpus/1/alias terminal action	a113f64f58d8cb9b76e68a86
 corpus/1/alias terminals in structs	828a0e78348a14dc444e966c
 corpus/1/an infix part calling its rule after an empty operand	9e6ac5e50091d6c02e06243e
 corpus/1/anchors and classes	a3be26cb2f0769908a2ba31e
-corpus/1/any-character lookahead	4189f236dd2535ba25ad2910
+corpus/1/any-character lookahead	28f1e7085d95917829e6d9ce
 corpus/1/arith	dae66e73cb8a0d9b80355684
 corpus/1/ast	1550f6d8faafcdcd5c2ebfb1
 corpus/1/attribute shape/diagnostic in a field	f3d03e2a94a8665cc528408f
@@ -432,7 +432,7 @@ corpus/1/declared variable initial values	7e17616234f0b92546661534
 corpus/1/declared variables are part of the memo key	40274707a6401aabf3381d0e
 corpus/1/diagnostic attr	76c636cadd4464ec9eeef68b
 corpus/1/direct value-free decoding and anchors	603f02e96f3a287cb52f9594
-corpus/1/direct value-free fallback calls	8951e09c986d0f1a1f2d6ad4
+corpus/1/direct value-free fallback calls	0f0ce064dd23fed1be8244c9
 corpus/1/direct value-free rollback	06b4b3cc1f2c43dface8cc26
 corpus/1/empty operand and infix	f43897ab3c6fd980c50647b7
 corpus/1/empty operand and right infix	382ad03d45e1dbaaee37d349
@@ -502,7 +502,7 @@ corpus/1/left recursion in recovery skip	17df87413e7a1a5bc82b3f61
 corpus/1/len of nodes and strings	78163ff0f0be6831dbdbcdab
 corpus/1/line choice of rules	e8ca9fab5cd580f48462af41
 corpus/1/line choice with captures and skip	1d6762606a7b4750a6dab009
-corpus/1/line start	05dbbad66d6c8c8a8a456da2
+corpus/1/line start	1710c6ab1a115a94628116d8
 corpus/1/line start in a leader	5512972715ce7df95106647a
 corpus/1/line start in a member	0bae2484d83ab3df91bc827c
 corpus/1/line start in nested leaders	9699dccf61fe87f18ebd5af2
@@ -515,7 +515,7 @@ corpus/1/literal text predicate controls	b5796b257b6216da6b1fe2b5
 corpus/1/literal text predicate dispatch	373a56a28c32c7ac31c38925
 corpus/1/literal text variable alias control	1e4867d08bcd25053fa706e5
 corpus/1/long expected lists	25cff228d6a33878c2e53f93
-corpus/1/long inferred chain	0529987f530fbcfd7f051814
+corpus/1/long inferred chain	0905059a3f4b5b69a0b5f92a
 corpus/1/member reached from two call sites	a7b41a36b8a46e5537ae4510
 corpus/1/members in a deeper cycle	6f9f60ed99d030cf10cb0375
 corpus/1/members that read two leaders	92123470d1541562eb37b7af
@@ -525,7 +525,7 @@ corpus/1/memoized rule with a cut called at one position	806edcc0d4c661ce817e6a6
 corpus/1/mutual leaders	fda0e4e5c71f4e9e3c188401
 corpus/1/named node type run-time conversions	17cb7f4b88546ab30ab03909
 corpus/1/named node types	60e9dbabfa7a1258083a6f18
-corpus/1/negative lookahead	a59ac4359d8fc2781917e7f9
+corpus/1/negative lookahead	4570cdd54f2666b0997b90b5
 corpus/1/nested captured repetitions	4d7dd74f1779d1076cee594c
 corpus/1/nested left recursion	3bf396e929ebd83e9e03956f
 corpus/1/nested recoveries	a9e0247d800ce8c87100a22b
@@ -553,9 +553,9 @@ corpus/1/operatorsRule scalar operand actions and typed results	110682a60fea600c
 corpus/1/operatorsRule scalar results of operators	676a1916e2031e8bac3a9eac
 corpus/1/optional with a cut followed by input	fec85344fe72acb478004518
 corpus/1/outlined keywords	404877adc07baa6c7fe3b0ad
-corpus/1/positions in values	5b1707c62f248ea766aea214
-corpus/1/positions in values over multi-byte text	304506b1d60b5d1755815a56
-corpus/1/positive lookahead	b5bf5bed505be5aa69aedbe5
+corpus/1/positions in values	55f1fa6a5b7a639ba2380172
+corpus/1/positions in values over multi-byte text	aae812f9677d6d4c772b9ad5
+corpus/1/positive lookahead	2c6fdf72db5838ac9b0aea17
 corpus/1/projected and indexed repetition	b8aa5487e5339f83cf079fe8
 corpus/1/projected repetition clears its frame	6079996d3a4795889e124030
 corpus/1/recognizer action over a projected repetition	5eea61dd4cb46f1ccfd34478
@@ -743,21 +743,21 @@ corpus/1/wide unbounded minimum 4294967296	dc22f98e217c2a4badad7964
 corpus/1/wide unbounded minimum 9223372036854775807	dc22f98e217c2a4badad7964
 grammars/0/cel	3ea6d80201f04b9de002b715
 grammars/0/csv	783759e61a8e6ee45d0d1516
-grammars/0/cue	e31869672c61f8a8fd8ed9b6
-grammars/0/duckdb	079285115e0fe345565844c8
-grammars/0/golang	01ab235e1ffea3437e91d2d5
+grammars/0/cue	ee7b2c4060f972f7beebebec
+grammars/0/duckdb	334363c5e42be56f026cb9c4
+grammars/0/golang	a5b7cfaaf0c67fce1f12abf9
 grammars/0/json	6e207994414aebee12b252ee
-grammars/0/python	2131271be4a84c73c4b73656
-grammars/0/typescript	f54b2daf2fb0173770150cff
+grammars/0/python	a5b64ccf9e4a55f687c6e66d
+grammars/0/typescript	920142c314d34ba5a4c4b76d
 grammars/0/xml	be9017e64d65823bee09cee0
-grammars/0/yaml	d72e058f4df7839edb662ab8
+grammars/0/yaml	96ab3ca9b61ac74c23400b67
 grammars/1/cel	3ea6d80201f04b9de002b715
 grammars/1/csv	783759e61a8e6ee45d0d1516
-grammars/1/cue	e31869672c61f8a8fd8ed9b6
-grammars/1/duckdb	079285115e0fe345565844c8
-grammars/1/golang	01ab235e1ffea3437e91d2d5
+grammars/1/cue	ee7b2c4060f972f7beebebec
+grammars/1/duckdb	334363c5e42be56f026cb9c4
+grammars/1/golang	a5b7cfaaf0c67fce1f12abf9
 grammars/1/json	6e207994414aebee12b252ee
-grammars/1/python	2131271be4a84c73c4b73656
-grammars/1/typescript	f54b2daf2fb0173770150cff
+grammars/1/python	a5b64ccf9e4a55f687c6e66d
+grammars/1/typescript	920142c314d34ba5a4c4b76d
 grammars/1/xml	be9017e64d65823bee09cee0
-grammars/1/yaml	d72e058f4df7839edb662ab8
+grammars/1/yaml	96ab3ca9b61ac74c23400b67
