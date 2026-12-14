@@ -74,8 +74,8 @@ const (
 	formRecovered = 8
 )
 
-// recoveredWithin is memo.recovered.
-func (e *MemoEntry) recoveredWithin() bool { return e.form&formRecovered != 0 }
+// RecoveredWithin is memo.recovered.
+func (e *MemoEntry) RecoveredWithin() bool { return e.form&formRecovered != 0 }
 
 // setRecoveredWithin is memo.markRecovered; clearRecoveredWithin undoes it for a new record
 // (memo.examine).

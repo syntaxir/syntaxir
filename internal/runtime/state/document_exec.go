@@ -34,7 +34,7 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		if examined <= log[i].Start {
 			continue
 		}
-		if !(from >= log[i].End && !e.Positional && !e.recoveredWithin()) {
+		if !(from >= log[i].End && !e.Positional && !e.RecoveredWithin()) {
 			return false
 		}
 		delta := log[i].Delta
@@ -83,7 +83,7 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		if examined <= log[i].Start {
 			continue
 		}
-		if !(from >= log[i].End && !e.Positional && !e.recoveredWithin()) {
+		if !(from >= log[i].End && !e.Positional && !e.RecoveredWithin()) {
 			return false
 		}
 		delta := log[i].Delta
@@ -157,7 +157,7 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int
 	v := p.runTake(r, i, shift, valueShift, gen)
 	p.touch(r.Old[i].examined)
 	p.lw = Min2(p.lw, r.Old[i].From)
-	if r.Old[i].recovered {
+	if r.Old[i].Recovered {
 		p.recoveries++
 	}
 	k := r.Old[i].exp
@@ -228,7 +228,7 @@ func (p *Parser) RunResync(r *RunState) bool {
 	}
 	for q = r.Seek; q < n; q++ {
 		p.Poll()
-		if r.Old[q].From < r.EditEnd || r.Old[q].recovered {
+		if r.Old[q].From < r.EditEnd || r.Old[q].Recovered {
 			r.Barred = q + 1
 			return false
 		}

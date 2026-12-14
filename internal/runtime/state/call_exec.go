@@ -189,7 +189,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		if int(e.From) < start {
 			p.lw = Min2(p.lw, start+-1)
 		}
-		if e.recoveredWithin() {
+		if e.RecoveredWithin() {
 			p.recoveries++
 		}
 		p.Stats.Reused++

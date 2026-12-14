@@ -61,9 +61,9 @@ type RunElem struct {
 	far            int // the position of the expectations exp
 	exp            []ExpID
 	V              *valueimpl.Node
-	// recovered reports that the evaluation of the element recovered an error (run.oldRecovered): no
+	// Recovered reports that the evaluation of the element recovered an error (run.oldRecovered): no
 	// run resumes it after an edit before it.
-	recovered bool
+	Recovered bool
 }
 
 // RunState is a run of a repetition in progress in a Document parse (ResumeRepeat, and the REPEAT
@@ -149,7 +149,7 @@ func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *valueimpl.
 
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node, recovered bool) {
-	el := RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp, V: v, recovered: recovered}
+	el := RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp, V: v, Recovered: recovered}
 	if after {
 		r.Post = append(r.Post, el)
 	} else {

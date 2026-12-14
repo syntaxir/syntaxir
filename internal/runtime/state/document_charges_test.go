@@ -70,7 +70,7 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 				if int(want.Examined) <= ed.Start {
 					continue
 				}
-				if int(want.From) < ed.End || want.Positional || want.recoveredWithin() {
+				if int(want.From) < ed.End || want.Positional || want.RecoveredWithin() {
 					ok = false
 					break
 				}

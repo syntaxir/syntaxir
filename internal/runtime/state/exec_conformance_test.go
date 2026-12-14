@@ -234,7 +234,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		args[0].(*MemoEntry).setRecoveredWithin()
 		return nil
 	case "memo.recovered":
-		return []any{args[0].(*MemoEntry).recoveredWithin()}
+		return []any{args[0].(*MemoEntry).RecoveredWithin()}
 	case "memo.splice":
 		p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))})
 		p.Gen = uint32(len(p.Edits))

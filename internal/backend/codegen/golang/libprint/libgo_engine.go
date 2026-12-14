@@ -601,7 +601,7 @@ func engineTarget() *print.Target {
 		case "memo.markRecovered":
 			return a[0] + ".setRecoveredWithin()"
 		case "memo.recovered":
-			return a[0] + ".recoveredWithin()"
+			return a[0] + ".RecoveredWithin()"
 		case "memo.seed":
 			return a[0] + ".Growing"
 		case "memo.from":
@@ -885,7 +885,7 @@ func engineRunOp(callee string, a []string) (string, bool) {
 			return a[0] + "." + strings.ToUpper(f.Name[:1]) + f.Name[1:] + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "Start", "oldEnd": "end", "oldFrom": "From", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp", "oldRecovered": "recovered"}
+	elem := map[string]string{"oldStart": "Start", "oldEnd": "end", "oldFrom": "From", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp", "oldRecovered": "Recovered"}
 	if f, ok := elem[name]; ok {
 		return a[0] + ".Old[" + a[1] + "]." + f, true
 	}
