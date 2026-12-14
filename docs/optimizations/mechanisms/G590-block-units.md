@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `block-units` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [197](../logs/197-block-units.md) |
+| `block-units` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [224](../logs/224-block-units.md) |
 <!-- /generated:facts -->
 
 A parser with limit controls counts the logical compute units of its parse. Each terminal adds the
