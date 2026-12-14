@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
+	"syntaxir.dev/sxir/internal/middleend/fastsubset"
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -30,8 +31,13 @@ import (
 // moves is read back. Expectations are left out: a parse that the fast tier does not complete bails
 // out, and the exact tier parses again.
 //
+// The captures that predicates read are offsets in locals, and the predicates of the in-place
+// fragment are printed in place over them (design record 098, stage F1; fast_tier_values.go).
+//
 // A grammar whose recognizer reaches a construct outside the fast tier's subset from its start rule
-// has no fast tier, and the generator says which construct (Generator.FastTierOff).
+// has no fast tier, and the generator says which construct (Generator.FastTierOff): first a
+// construct that the entry point's eligibility rules out (fastsubset.Analysis.Entry), then one that
+// the printer does not print.
 
 // fastLowerings are the lowerings of the fast tier's printer, each on by default. The variable is a
 // test hook: each off setting is a printer that leaves the lowering out, which the parity tests
@@ -46,16 +52,28 @@ import (
 //   - silent off keeps the lookahead depth out of the host.
 //   - wideRead off reads every character in place as one byte, multi-byte and invalid ones too.
 //   - fold off matches a literal of a case-insensitive match without folding the input.
+//
+// Those of the captures and predicates (design record 098, fast_tier_values.go):
+//   - restore off leaves the offsets of the captures where they were at the reset of a mark.
+//   - setFlag off leaves a slot unset when a capture sets it, for the nil tests.
+//   - frameReset off keeps the offsets of the frame of the iteration before in a new frame.
+//   - walkCount off counts none of the elements of a walk of a run site that builds values.
+//   - shorter off counts a string comparison by its longer operand.
+//   - positions off takes len of a string node as the bytes of its range, not its positions.
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
+	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
 }
 
 // fastFn is the lowered function of a rule's body copied and rewritten for the fast tier
-// (fastRewrite), with the calls of matchLit that fail where hasLit failed before them (markFailing).
+// (fastValues, fastRewrite), with the calls of matchLit that fail where hasLit failed before them
+// (markFailing) and the predicates printed in place.
 type fastFn struct {
 	l       *execdata.Lowered
 	failing map[*code.Call]bool
+	preds   map[*code.Call]*fastPred
+	lens    map[fastSlot]fastsubset.LenKind
 }
 
 // fastRuleFunc names the function of the fast tier that calls rule id, and fastBodyFunc the one of
@@ -66,6 +84,10 @@ func fastBodyFunc(id int) string { return "fastBody" + strconv.Itoa(id) }
 // fastHostMoves are the host calls of the fast tier after which the position is read back: those
 // that move it (a reuse of a run or a scan).
 var fastHostMoves = map[string]bool{prim.OpSkipHit: true, prim.OpScanReach: true}
+
+// fastHostValues are the operations of the walks of run sites that build values, which the fast
+// tier makes with one nil element for each iteration (fast_tier_values.go).
+var fastHostValues = map[string]bool{prim.OpSkipValue: true, prim.OpSkipKids: true}
 
 // fastHostCalls are the operations that the fast tier makes as host calls, with the position stored
 // in p.Pos before them.
@@ -80,7 +102,8 @@ var fastOps = map[string]bool{
 	prim.OpStep: true, prim.OpSilent: true, prim.OpPeek: true, prim.OpAdvance: true, prim.OpAdvanceLit: true,
 	prim.OpExpect: true, prim.OpReset: true, prim.OpMarkState: true, prim.OpMarkPos: true,
 	prim.OpHasLit: true, prim.OpMatchLit: true, prim.OpInClass: true, prim.OpGuardFails: true,
-	prim.OpGuardLitFails: true, prim.OpAtEnd: true, prim.OpCallRule: true,
+	prim.OpGuardLitFails: true, prim.OpAtEnd: true, prim.OpCallRule: true, prim.OpPred: true,
+	prim.OpSkipValue: true, prim.OpSkipKids: true,
 }
 
 func init() {
@@ -98,7 +121,10 @@ type fastPrinter struct {
 	// that fail with it: a literal that is compared in place as its bytes (no folding, no U+FFFD,
 	// which also matches an invalid byte).
 	failing map[*code.Call]bool
-	tmp     int
+	preds   map[*code.Call]*fastPred
+	// lens holds how len of each slot that the predicates read is computed.
+	lens map[fastSlot]fastsubset.LenKind
+	tmp  int
 }
 
 // fastTier prints the fast tier of the recognizer table, whose rules g.rules has printed, and
@@ -110,6 +136,16 @@ func (g *Generator) fastTier() {
 		g.FastTierOff = "no start rule"
 		return
 	}
+	m := g.Core()
+	if len(m.Calls) != len(m.Rules) || start.ID >= len(m.Rules) {
+		g.FastTierOff = "a recognizer without its call graph"
+		return
+	}
+	sub := fastsubset.Analyze(m)
+	if v := sub.Entry(start.ID); !v.Eligible() {
+		g.FastTierOff = v.Blockers[0].String()
+		return
+	}
 	funcs := map[int]*fastFn{}
 	order := []int{}
 	work := []int{start.ID}
@@ -118,7 +154,7 @@ func (g *Generator) fastTier() {
 		id := work[0]
 		work = work[1:]
 		r := g.RuleOf(id)
-		l, why := g.fastFunc(r)
+		l, why := g.fastFunc(r, sub)
 		if why != "" {
 			g.FastTierOff = fmt.Sprintf("rule %s: %s", r.Name, why)
 			return
@@ -146,8 +182,9 @@ func (g *Generator) fastTier() {
 }
 
 // fastFunc returns the lowered function of the body of rule r, copied and rewritten for the fast
-// tier's printer (fastRewrite), or the reason why the rule is outside the fast tier's subset.
-func (g *Generator) fastFunc(r *common.Rule) (*fastFn, string) {
+// tier's printer (fastValues, fastRewrite), or the reason why the rule is outside the fast tier's
+// subset.
+func (g *Generator) fastFunc(r *common.Rule, sub *fastsubset.Analysis) (*fastFn, string) {
 	if _, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 		return nil, "an Operators Rule"
 	}
@@ -158,9 +195,14 @@ func (g *Generator) fastFunc(r *common.Rule) (*fastFn, string) {
 	if !ok || spec.Form != lowerdata.Flat && spec.Form != lowerdata.Frame {
 		return nil, "a body with outlined parts"
 	}
-	l := g.planned(spec.Key)
+	c := &fastFn{l: g.planned(spec.Key).Clone()}
+	preds, lens, why := g.fastValues(c.l.Func, sub)
+	if why != "" {
+		return nil, why
+	}
+	c.preds, c.lens = preds, lens
+	l := c.l
 	a := prim.AttrsOf(l.Func)
-	var why string
 	code.Walk(l.Func.Body, nil, func(e code.Expr) {
 		c, ok := e.(*code.Call)
 		if !ok || why != "" {
@@ -180,10 +222,6 @@ func (g *Generator) fastFunc(r *common.Rule) (*fastFn, string) {
 			if k := c.Imm.(prim.Anchor); k != prim.EndInput && k != prim.BeginInput {
 				why = "a line anchor"
 			}
-		case prim.OpRunBegin:
-			if c.Imm.(prim.RunWalk).Build {
-				why = "a run that builds values"
-			}
 		}
 	})
 	if why != "" {
@@ -192,7 +230,6 @@ func (g *Generator) fastFunc(r *common.Rule) (*fastFn, string) {
 	if a.Ctx != "" && readsLocal(l.Func.Body, a.Ctx) {
 		return nil, "an action"
 	}
-	c := &fastFn{l: l.Clone()}
 	c.failing = markFailing(c.l.Func.Body)
 	if why := fastRewrite(c.l.Func, c.failing); why != "" {
 		return nil, why
@@ -317,7 +354,7 @@ func readsLocal(b *code.Block, name string) bool {
 // rule on a cycle, and the restore of the position on failure.
 func (g *Generator) fastRule(r *common.Rule, fn *fastFn) {
 	l := fn.l
-	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, l), failing: fn.failing}
+	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, l), failing: fn.failing, preds: fn.preds, lens: fn.lens}
 	a := prim.AttrsOf(l.Func)
 	res := Body(l.Module, l.Func, fp.target(), l.Vars)
 	st := res.Stores
@@ -475,6 +512,14 @@ func (fp *fastPrinter) target() *Target {
 				ascii = ""
 			}
 			return fmt.Sprintf("if pos < len(src)"+ascii+" {\n%[1]s, %[2]s, %[3]s = rune(src[pos]), 1, true\n} else {\n%[1]s, %[2]s, %[3]s = p.FastPeek(pos)\n}", dst[0], dst[1], dst[2]), true
+		case c.Callee == prim.OpSkipValue:
+			// The element of the iteration, which the fast tier does not build (fast_tier_values.go).
+			return "p.SkipValue(nil)", true
+		case c.Callee == prim.OpSkipKids:
+			if len(dst) == 0 {
+				return "p.Pos = pos\np.SkipKids()", true
+			}
+			return "p.Pos = pos\n" + assign("len(p.SkipKids())"), true
 		case fastHostCalls[c.Callee]:
 			s := "p.Pos = pos\n" + assign(fp.exact.op(c, args))
 			if !fastLowerings["sync"] {
@@ -540,6 +585,8 @@ func (fp *fastPrinter) op(c *code.Call, args []string) string {
 	case prim.OpCallRule:
 		x := c.Imm.(prim.RuleCall)
 		return fastRuleFunc(g.RuleOf(x.Rule).ID) + "(p, pos)"
+	case prim.OpPred:
+		return fp.predExpr(fp.preds[c])
 	}
 	return fp.exact.op(c, args)
 }
