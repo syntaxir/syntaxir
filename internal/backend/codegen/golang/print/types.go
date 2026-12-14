@@ -158,6 +158,7 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 	// declares here.
 	g.typedGen = t
 	t.rfuncs = map[string]string{}
+	t.arfuncs = map[string]string{}
 	t.inTypes = true
 	t.decls(&tb)
 	t.rangeHelpers(&tb)
@@ -500,6 +501,10 @@ type TypedGen struct {
 	reads     map[string]bool
 	rfuncs    map[string]string
 	rfuncList []listConv
+	// arfuncs names the functions that collect the same ranges from the nodes that the converter
+	// converts (astRangeFunc), so that a converted struct keeps what the typed library's would.
+	arfuncs    map[string]string
+	arfuncList []listConv
 }
 
 type listConv struct {
@@ -1088,6 +1093,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 				fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), t.conv(f.T, fmt.Sprintf("a.field(n, %q)", f.Name)))
 			}
 		}
+		b.WriteString(t.astRangeStatements(name, span))
 		b.WriteString("\treturn v\n}\n\n")
 	}
 	for _, name := range t.aliases {
@@ -1132,6 +1138,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 			break
 		}
 	}
+	t.astRangeFuncs(b, span)
 	// The converter, written last because the list converters are known only now: a chunk of
 	// values per type and of elements per list type.
 	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")

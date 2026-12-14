@@ -271,3 +271,71 @@ func sxirListAt(kids []any, r sxirinput.Span) any {
 
 `)
 }
+
+// astRangeStatements returns the statements of the converter of the struct name (the struct v, converted
+// from the node n) that keep the ranges of its fields as rangeStatements does for the typed library: the
+// range of the list or tuple node of a field, and of those in it. A converted struct is then equal to the
+// one that the typed library makes, its unexported fields included. span names the type of a range.
+func (t *TypedGen) astRangeStatements(name, span string) string {
+	var b strings.Builder
+	for i, f := range t.Info.Fields[name] {
+		switch t.rangeKind(f.Name, f.T) {
+		case rangeOne:
+			fmt.Fprintf(&b, "\tv.TSetRanges(%d, astRangeOne(a.field(n, %q)), nil)\n", i, f.Name)
+		case rangeAll:
+			fmt.Fprintf(&b, "\tv.TSetRanges(%d, %s{}, %s(a.field(n, %q), nil))\n", i, span, t.astRangeFunc(f.T), f.Name)
+		}
+	}
+	return b.String()
+}
+
+// astRangeFunc returns the name of the function that appends to rs the ranges of the list or tuple node v
+// of type x and of those in it, in the order of rangeFunc.
+func (t *TypedGen) astRangeFunc(x types.Ty) string {
+	key := t.goType(x)
+	if name, ok := t.arfuncs[key]; ok {
+		return name
+	}
+	name := fmt.Sprintf("astRanges%d", len(t.arfuncs))
+	t.arfuncs[key] = name
+	t.arfuncList = append(t.arfuncList, listConv{name, x})
+	return name
+}
+
+// astRangeFuncs writes astRangeOne and the functions that astRangeFunc names, and any that they name, as
+// rangeFuncs writes those of the typed library: a nil list holds no range, another value that is not a
+// node the empty range at 0. span names the type of a range.
+func (t *TypedGen) astRangeFuncs(b *strings.Builder, span string) {
+	if !t.anyRanges() {
+		return
+	}
+	fmt.Fprintf(b, "// astRangeOne returns the range of the list or tuple node v, and the empty range at 0 for a value\n// that is no node, as trOne does for a typed value.\nfunc astRangeOne(v any) %[1]s {\n\tif n, _ := v.(*StoredNode); n != nil {\n\t\treturn %[1]s{Start: n.Start(), End: n.End()}\n\t}\n\treturn %[1]s{}\n}\n\n", span)
+	// astRangeKid is an element of a list or tuple node as a value: nil for an absent element.
+	b.WriteString("// astRangeKid returns the element c of a list or tuple node as a value, and nil for none.\nfunc astRangeKid(c *StoredNode) any {\n\tif c == nil {\n\t\treturn nil\n\t}\n\treturn c\n}\n\n")
+	for i := 0; i < len(t.arfuncList); i++ {
+		f := t.arfuncList[i]
+		fmt.Fprintf(b, "// %s appends the ranges of the list or tuple node v and of those in it, a value of type %s.\nfunc %[1]s(v any, rs []%[3]s) []%[3]s {\n", f.name, f.elem, span)
+		switch x := f.elem.(type) {
+		case types.ListTy:
+			fmt.Fprintf(b, "\tif v == nil {\n\t\treturn rs\n\t}\n\tn, _ := v.(*StoredNode)\n\tif n == nil {\n\t\treturn append(rs, %[1]s{})\n\t}\n\trs = append(rs, %[1]s{Start: n.Start(), End: n.End()})\n", span)
+			if carrierTy(x.Elem) {
+				fmt.Fprintf(b, "\tfor _, c := range NodeElems(n) {\n\t\trs = %s(astRangeKid(c), rs)\n\t}\n", t.astRangeFunc(x.Elem))
+			}
+		case types.TupleTy:
+			fmt.Fprintf(b, "\tn, _ := v.(*StoredNode)\n\tvar sp %[1]s\n\tif n != nil {\n\t\tsp = %[1]s{Start: n.Start(), End: n.End()}\n\t}\n\trs = append(rs, sp)\n", span)
+			nested := false
+			for _, e := range x.Elems {
+				nested = nested || carrierTy(e)
+			}
+			if nested {
+				b.WriteString("\tvar kids []any\n\tif n != nil {\n\t\tfor _, c := range NodeElems(n) {\n\t\t\tkids = append(kids, astRangeKid(c))\n\t\t}\n\t}\n")
+			}
+			for i, e := range x.Elems {
+				if carrierTy(e) {
+					fmt.Fprintf(b, "\t{\n\t\tvar c any\n\t\tif %d < len(kids) {\n\t\t\tc = kids[%[1]d]\n\t\t}\n\t\trs = %s(c, rs)\n\t}\n", i, t.astRangeFunc(e))
+				}
+			}
+		}
+		b.WriteString("\treturn rs\n}\n\n")
+	}
+}
