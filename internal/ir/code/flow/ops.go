@@ -694,7 +694,7 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 		Contract: "Returns the value of the action of the function's rule, evaluated in the context c with the captures caps (or the current frame)."}),
 		"the action site of the rule and its captures (Action)", immOf[prim.Action]())
 	op(&code.Op{Name: OpCtxFinish, NoReturn: true, Params: []code.Param{P("c", ctx), P("x", value)}, Results: []code.Type{value}, Writes: []string{State}, Cost: per(QMade),
-		Contract: "Returns the value x of an action finished in the context c: a struct that c made takes the range of the rule, and the values that c made are forgotten. It searches the values that c made for x, and charges one unit for each it compares with x."})
+		Contract: "Returns the value x of an action finished in the context c: a struct that c made takes the range of the rule, and the values that c made are forgotten. It searches the values that c made for x; building values charges nothing, and its cost is bounded by the number of the values that c made."})
 	// The operations that read characters of the input at or after the position carry ReadsInput, the fact
 	// that UncoveredReads checks against the demands of a suspended stream.
 	for _, o := range ops {
