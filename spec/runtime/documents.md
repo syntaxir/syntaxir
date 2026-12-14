@@ -430,8 +430,8 @@ an earlier one, is a miss, and the rule is evaluated again. A result that read t
 growing result of a left recursion is dropped within the parse and never
 reaches a later one. A parse that does not complete, because it is
 [interrupted](#interruption) or aborted by a run-time error of an action, the
-nesting limit or another fatal error, drops the memo entries and the runs, and
-publishes no partial table.
+nesting limit or another fatal error, drops the memo entries and the runs,
+empties the edit log ([Edits](#edits)), and publishes no partial table.
 
 **Runs.** A **run record** of a repetition at p holds, for each iteration
 that matched, its start, its end, its examined range, its value, and its
@@ -836,6 +836,10 @@ neither `EditBatch`, `Version`, `Unit`, `Snapshot`, `CacheStats`, `ResetHistory`
 nor change notifications. `Parse` reuses memoized results and resumes runs as
 the engine does, and their `Stats` counts both; `ParseValue` keeps a typed memo and
 repetition records of its own, which it reuses and resumes as `Parse` does.
+Both memos apply the one edit log of the document: a parse that does not
+complete drops only the memo and runs of its own form, and empties the log
+only when the document keeps no memo entries and no runs of the other form;
+the edit that finds the log full drops both.
 Generated TypeScript parsers provide an opt-in `Document` with `createDocument`,
 `text`, `bytes`, `edit`, `parse`, `stats` and, with typed values, `parseValue`.
 `text` and `bytes` return the current text as `doc.Text()` defines it, in

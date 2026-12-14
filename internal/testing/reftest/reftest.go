@@ -31,6 +31,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/internal/testing/opttest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -324,6 +325,11 @@ func documentResults(t *testing.T, b *strings.Builder, w Witness, name string, b
 	k := 0
 	var earlier []value.Node
 	for _, step := range s.Steps {
+		if step.Stop {
+			// The parse that its limit stops returns no result to compare.
+			d.ParseWith(engine.ParseOptions{Unit: unit, Backend: be, Expectations: true, Limits: sxirruntime.Limits{Compute: 1}})
+			continue
+		}
 		if !step.Parse {
 			for range max(step.Times, 1) {
 				if err := d.Edit(step.Start, step.End, step.Text); err != nil {
@@ -411,6 +417,10 @@ func goDocumentProgram(t *testing.T, ws []Witness) string {
 		var earlier []%[3]s.Node
 		k := 0
 		for _, s := range c.Steps {
+			if s.Stop {
+				d.Parse(%[3]s.WithLimits(%[3]s.Limits{Compute: 1}))
+				continue
+			}
 			if !s.Parse {
 				for range max(s.Times, 1) {
 					if err := d.Edit(s.Start, s.End, s.Text); err != nil {
@@ -445,7 +455,7 @@ type session struct {
 	Steps []struct {
 		Start, End, Times int
 		Text              string
-		Parse             bool
+		Parse, Stop       bool
 	}
 }
 
