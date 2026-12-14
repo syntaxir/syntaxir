@@ -69,6 +69,8 @@ type Config struct {
 	// or rule.invokePlain runs (as the generated runtimes' do), so that these charge no unit of their
 	// own and a call that reaches them has paid it.
 	CallUnitBefore bool
+	// Summaries are the failure summaries of a case, the summaries of the indexes of SummaryRef.
+	Summaries []SummarySpec
 }
 
 // Datum is the model's handle of a value. Its identifier stands for the value that Value returns.
@@ -402,6 +404,9 @@ func (m *Model) Allows(o *code.Op, args []any) bool {
 	if allowed, ok := m.allowsRule(o, args); ok {
 		return allowed
 	}
+	if allowed, ok := m.allowsFail(o, args); ok {
+		return allowed
+	}
 	if allowed, ok := m.allowsCall(o, args); ok {
 		return allowed
 	}
@@ -630,6 +635,9 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 		return res
 	}
 	if res, ok := m.callRule(o, args); ok {
+		return res
+	}
+	if res, ok := m.callFail(o, args); ok {
 		return res
 	}
 	if res, ok := m.callFrame(o, args); ok {

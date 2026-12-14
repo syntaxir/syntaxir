@@ -47,8 +47,9 @@ rule.freshFrame reports for a rule.`})
 		Reads: []string{Pos},
 		Contract: `Returns the end of the input that the terminals of f examine at the position: one past the character
 there where one of them decodes it, and otherwise one past the furthest unit that their literals compare
-as a literal compares its first character, up to the first unit that differs; the position itself at
-the end of the input. A guard read that input already, so the operation reads no more.`})
+as a literal compares its first character, up to the first unit that differs; at the end of the
+input, one past the position, as the end counts as the unit there. A guard read that input already, so
+the operation reads no more.`})
 	m.AddOp(&code.Op{Name: "rule.rec", Component: Rules, Params: []code.Param{code.P("r", rule)}, Results: []code.Type{code.TBool},
 		Contract: `Reports whether a call of the rule counts toward the nesting limit: the invocation of the rule
 takes a nesting level (depth.enter) while it runs. A target may take every rule as on a cycle of calls
