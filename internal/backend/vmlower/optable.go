@@ -275,7 +275,7 @@ func init() {
 			return s.op(bytecode.FlowShapeCapture, c, dst, shapeOf(c.Imm.(prim.Shape)))
 		}},
 		{Op: flowpkg.OpSetCapture, Sel: func(s *flowSel, c *code.Call, dst []int) error {
-			return s.op(bytecode.FlowSetCapture, c, dst, int(c.Imm.(prim.Slot)))
+			return s.op(bytecode.FlowSetCapture, c, dst, int(c.Imm.(prim.Captured).Slot))
 		}},
 		{Op: flowpkg.OpMarkPos, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowMarkPos, c, dst, nil)
