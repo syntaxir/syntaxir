@@ -24,9 +24,10 @@ const tsUnitsCheck = "if (p.units > p.unitsCheck) {\n  p.pollUnits();\n}\n"
 // may be entered only through that function, which leaves its constant out (tableRow).
 func (p *tsPrimPrinter) skippedCalls(x prim.SkippedCalls) string {
 	g := p.g
+	calls, exp, _ := g.Tables().Chain(x.Summary)
 	memo := false
-	rules := make([]string, len(x.Rules))
-	for i, k := range x.Rules {
+	rules := make([]string, len(calls))
+	for i, k := range calls {
 		r := g.RuleOf(k)
 		if pol := g.Core().Rules[k].Policy; !pol.Memo || pol.Transient {
 			rules[i] = fmt.Sprint(r.Rec)
@@ -36,7 +37,7 @@ func (p *tsPrimPrinter) skippedCalls(x prim.SkippedCalls) string {
 		rules[i] = g.ruleVar(r)
 	}
 	if !memo {
-		return fmt.Sprintf("p.skipUnits(%d);\n", len(x.Rules))
+		return fmt.Sprintf("p.skipUnits(%d);\n", len(calls))
 	}
-	return fmt.Sprintf("p.skipCalls([%s], %s);\n", strings.Join(rules, ", "), p.exp(x.Exp))
+	return fmt.Sprintf("p.skipCalls([%s], %s);\n", strings.Join(rules, ", "), p.exp(exp))
 }

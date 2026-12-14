@@ -15,6 +15,65 @@ type Tables struct {
 	Exps []string
 	// Classes holds the character classes by ClassID.
 	Classes []Class
+	// Summaries holds the failure summaries by SummaryID, a body shared by the calls of a rule once.
+	Summaries []Summary
+}
+
+// SummaryID identifies a failure summary of the module (Tables.Summaries).
+type SummaryID int
+
+// Summary is a failure summary (core.Fail, design record 095): the events, in order, that the
+// evaluation of an expression makes at a position where the next character cannot begin it, and the
+// input that its terminals examine there: the decoded character where one of them decodes it
+// (Decodes), and otherwise the bytes that comparing the first characters Lits of its literals
+// examines.
+type Summary struct {
+	Steps   []SummaryStep
+	Decodes bool
+	Lits    []rune
+}
+
+// SummaryStep is a step of a Summary: an expectation recorded (SummaryExp), a capture frame of Slots
+// slots taken, a frame of its own although it has none if Fresh (SummaryFrame), or a call of the rule
+// of the index Rule of the Core module, whose body fails with the summary Body (SummaryCall).
+type SummaryStep struct {
+	Kind  SummaryKind
+	Exp   ExpID
+	Rule  int
+	Body  SummaryID
+	Slots int
+	Fresh bool
+}
+
+// SummaryKind is the kind of a SummaryStep, the number that the operation fail.kind of the Exec
+// stage returns.
+type SummaryKind uint8
+
+// The kinds of SummaryKind.
+const (
+	SummaryExp SummaryKind = iota
+	SummaryFrame
+	SummaryCall
+)
+
+// Chain returns the rules that the summary s calls and its expectation, where s is the failure of one
+// terminal reached through calls (core.Fail.IsChain): each level one call, the innermost one
+// expectation. It reports false for any other summary.
+func (t *Tables) Chain(s SummaryID) (rules []int, exp ExpID, ok bool) {
+	for {
+		f := t.Summaries[s]
+		if len(f.Steps) != 1 {
+			return nil, 0, false
+		}
+		switch st := f.Steps[0]; st.Kind {
+		case SummaryExp:
+			return rules, st.Exp, true
+		case SummaryCall:
+			rules, s = append(rules, st.Rule), st.Body
+		default:
+			return nil, 0, false
+		}
+	}
 }
 
 // ExpID identifies an expectation of the module (Tables.Exps).
@@ -154,6 +213,11 @@ func verifyTables(m *code.Module) error {
 			return fmt.Errorf("class: %w", err)
 		}
 	}
+	for i, f := range t.Summaries {
+		if err := t.steps(f); err != nil {
+			return fmt.Errorf("summary %d: %w", i, err)
+		}
+	}
 	for _, fn := range m.Funcs {
 		var err error
 		code.Walk(fn.Body, nil, func(e code.Expr) {
@@ -178,7 +242,12 @@ func (t *Tables) imm(x any) error {
 	case Expectation:
 		return t.exp(x.Exp)
 	case SkippedCalls:
-		return t.exp(x.Exp)
+		if err := t.summary(x.Summary); err != nil {
+			return err
+		}
+		if _, _, ok := t.Chain(x.Summary); !ok {
+			return fmt.Errorf("summary %d is not the failure of one terminal reached through calls", x.Summary)
+		}
 	case Lit:
 		if x.Text == "" {
 			return nil
@@ -214,6 +283,39 @@ func (t *Tables) imm(x any) error {
 func (t *Tables) exp(e ExpID) error {
 	if e < 0 || int(e) >= len(t.Exps) {
 		return fmt.Errorf("expectation %d of %d", e, len(t.Exps))
+	}
+	return nil
+}
+
+// steps checks that the steps of f are of a kind and index entries of t.
+func (t *Tables) steps(f Summary) error {
+	for _, st := range f.Steps {
+		switch st.Kind {
+		case SummaryExp:
+			if err := t.exp(st.Exp); err != nil {
+				return err
+			}
+		case SummaryFrame:
+			if st.Slots < 0 {
+				return fmt.Errorf("a frame of %d slots", st.Slots)
+			}
+		case SummaryCall:
+			if st.Rule < 0 {
+				return fmt.Errorf("rule %d", st.Rule)
+			}
+			if err := t.summary(st.Body); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("a step of the kind %d", st.Kind)
+		}
+	}
+	return nil
+}
+
+func (t *Tables) summary(s SummaryID) error {
+	if s < 0 || int(s) >= len(t.Summaries) {
+		return fmt.Errorf("summary %d of %d", s, len(t.Summaries))
 	}
 	return nil
 }

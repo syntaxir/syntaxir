@@ -1176,7 +1176,7 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 			bs = l.open(skip)
 			pre := []code.Stmt{do(flow.OpExpect, prim.Expectation{Exp: prim.ExpID(a.Guard.Exp)}, pos())}
 			if len(skipped) > 0 {
-				pre = append(pre, do(flow.OpSkippedCalls, prim.SkippedCalls{Rules: skipped, Exp: prim.ExpID(a.Guard.Exp)}))
+				pre = append(pre, do(flow.OpSkippedCalls, prim.SkippedCalls{Summary: l.tab.summary(a.Guard.Fail)}))
 			}
 			if l.opts.Observe {
 				if o, ok := l.observedSkip(a.Body); ok {
