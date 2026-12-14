@@ -1318,10 +1318,10 @@ func (p *Parser) documentTouchFrom(from int) {
 // (documentTouchFrom, documentTouchLine), which the edits read to place an entry; in any other parse
 // the call examined nothing that the entry records before its position.
 func (p *Parser) examinedBefore(start int) int {
-	if usedFeatures&featureDocument == 0 || p.Document == nil {
-		return 0
+	if usedFeatures&featureDocument != 0 && p.Document != nil {
+		return start - p.docLow
 	}
-	return start - p.docLow
+	return 0
 }
 
 // documentTouchLine records that a line start test at the position examined the unit before it.
