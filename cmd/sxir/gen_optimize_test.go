@@ -68,8 +68,8 @@ func TestGenOptimize(t *testing.T) {
 func TestGenPrintAfter(t *testing.T) {
 	g := writeFile(t, "opt.sxir", optimizeGrammar)
 	// The passes that the lean form lets run are printed with -no-limits. A parser with limit
-	// controls, the default, is the same form with a counter of compute units; a
-	// Document records the input it examines, which the lean passes do not preserve.
+	// controls, the default, is the same form with a counter of compute units; the Node rules of a
+	// Document record the input they examine, which the lean passes do not preserve.
 	gen := func(list string, args ...string) string {
 		t.Helper()
 		var out strings.Builder
@@ -103,14 +103,16 @@ func TestGenPrintAfter(t *testing.T) {
 	if got, want := sections(run("all")), sections(all); !slices.Equal(got, want) {
 		t.Errorf("-print-after all by default prints the sections %q, the lean form %q", got, want)
 	}
-	// A Document reads the input in ways the lean passes do not preserve, so they do not run.
+	// A Document parses with the Node rules, which record the input they examine in ways the lean
+	// passes do not preserve, so those passes run on the typed rules of ParseValue only.
 	document := gen("all", "-document")
-	if !strings.Contains(document, "-- after scans [") || strings.Contains(document, "-- after terminals [") || strings.Contains(document, "-- after class-runs [") {
-		t.Errorf("-print-after all for a Document prints the passes that apply to a lean parser")
+	if !strings.Contains(document, "-- after scans [rules]") || !strings.Contains(document, "-- after terminals [typed/") || !strings.Contains(document, "-- after class-runs [typed/") ||
+		strings.Contains(document, "-- after terminals [rules") || strings.Contains(document, "-- after class-runs [rules") {
+		t.Errorf("-print-after all for a Document prints the lean passes for the wrong rules: %q", sections(document))
 	}
-	// A pass that does not apply prints nothing, however it is asked for.
-	if got := gen("terminals", "-document"); got != "" {
-		t.Errorf("-print-after terminals for a Document printed:\n%.300s", got)
+	// A pass prints nothing for the modules it does not apply to, however it is asked for.
+	if got := sections(gen("terminals", "-document")); len(got) == 0 || slices.ContainsFunc(got, func(s string) bool { return !strings.HasPrefix(s, "-- after terminals [typed/") }) {
+		t.Errorf("-print-after terminals for a Document printed the sections %q", got)
 	}
 	guards := run("guards", "-no-limits")
 	if strings.Count(guards, "-- after ") != strings.Count(all, "-- after guards [") || !strings.Contains(guards, "-- after guards [") {
