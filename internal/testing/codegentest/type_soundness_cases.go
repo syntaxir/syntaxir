@@ -17,7 +17,10 @@ package codegentest
 //   - comparisons of an optional int with an int and of a node with nil;
 //   - a foldl whose accumulator captures k with a value of a type that is not known and takes nodes
 //     that capture k with a node;
-//   - comparisons of the values of recovered expressions, which may be errors, with nil.
+//   - comparisons of the values of recovered expressions, which may be errors, with nil;
+//   - predicates that read captures of literals that #missing may insert, whose values are then
+//     missing errors: an insertion skips no item of its sequence, so each capture is made where
+//     the predicate runs, as the checker counts it.
 func TypeSoundnessCases() []Case {
 	const g = "rule g = (\"(\" x:g \")\" => list(list($x[0]))) / (\"a\" => list(1))\n"
 	return []Case{
@@ -45,5 +48,8 @@ func TypeSoundnessCases() []Case {
 		{Name: "type soundness: comparisons of recovered values with nil",
 			Src:    "rule main = x:(\"a\" #recover(skip=\"b\")) y:(n #recover(skip=\"c\")) => ($x == nil, $y != nil)\nrule n = [0-9] => 1\n",
 			Inputs: []string{"a5", "b5", "ac", "bc"}},
+		{Name: "type soundness: predicates read captures of inserted literals",
+			Src:    "rule main = x:\"a\" #missing &{$x.Start == 0} y:m {$y != nil && $x.End <= $y.Start} $$ => ($x, $y, $x == nil)\nrule m = \"b\" #missing\n",
+			Inputs: []string{"ab", "a", "b", "", "ba"}},
 	}
 }

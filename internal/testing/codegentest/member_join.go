@@ -29,6 +29,9 @@ func JoinMemberCases() []Case {
 		{Name: "nested", Src: JoinMemberRules + "rule main = x:v $$ => $x.In.F\n", Inputs: []string{"c", "d", "x"}},
 		{Name: "node members", Src: JoinMemberRules + "rule main = x:(n / w) $$ => $x.Start + $x.End\n", Inputs: []string{"12", "ab", ""}},
 		{Name: "node and struct", Src: JoinMemberRules + "rule main = x:(n / a) $$ => $x.(N).Start\n", Inputs: []string{"12", "a"}},
+		// A predicate reads the member of a join. $x.F has type string | int, which == compares
+		// with nil only: a comparison with itself, which may be of either kind, is a compile-time
+		// error. The predicate holds on every input, as the comparison with itself did.
 		{Name: "predicate", Src: JoinMemberRules + "rule main = x:u ({$x.F != nil} \"!\" / \"?\") $$\n", Inputs: []string{"a!", "b?", "a?"}},
 		{Name: "constructor", Src: JoinMemberRules + "type R = { V string | int }\nrule main = x:u $$ => R{V: $x.F}\n", Inputs: []string{"a", "b"}},
 		{Name: "lambda", Src: JoinMemberRules + "rule main = xs:u+ $$ => map($xs.Value, (i) => i.F)\n", Inputs: []string{"ab", "ba", "a"}},
