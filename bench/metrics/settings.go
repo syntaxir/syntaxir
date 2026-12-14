@@ -62,8 +62,8 @@ import (
 // profile's, and fails otherwise.
 
 // settingsModule is the import path of the generated package that internal/bench/settingsprobe
-// imports; the build supplies it by an overlay.
-const settingsModule = "syntaxir.dev/sxir/internal/bench/settingsprobe/gen"
+// imports; the build supplies it by an overlay (probe.BuildSettingsProbe).
+const settingsModule = probe.SettingsProbeModule
 
 // A settingsSubject is a grammar of probe.Grammars with its generation options and inputs.
 type settingsSubject struct {
@@ -258,57 +258,11 @@ func (s *settingsSubject) checkInactive(v probe.SettingVariant) error {
 	return nil
 }
 
-// apisSource is the file apis.go of internal/bench/settingsprobe for a parser with the APIs apis.
-func apisSource(apis []string) string {
-	var b strings.Builder
-	b.WriteString("//go:build sxir_settingsprobe\n\npackage main\n\nimport gen \"" + settingsModule + "\"\n\n")
-	b.WriteString("func parseValue(in string) (any, error) { return gen.ParseValue(in) }\n\n")
-	b.WriteString("var apis = map[string]func(string) error{\n")
-	for _, a := range apis {
-		switch a {
-		case "parse-value":
-			b.WriteString("\t\"parse-value\": func(in string) error { _, err := gen.ParseValue(in); return err },\n")
-		case "parse":
-			b.WriteString("\t\"parse\": func(in string) error { _, err := gen.Parse(in); return err },\n")
-		case "recognize":
-			b.WriteString("\t\"recognize\": func(in string) error { return gen.Recognize(in) },\n")
-		}
-	}
-	b.WriteString("}\n")
-	return b.String()
-}
-
 // measure builds the program of internal/bench/settingsprobe for the Go files of a generation of s in
 // dir and runs it on the inputs of s, each measurement in a process of its own.
 func (s *settingsSubject) measure(root, dir string, files []result.File) (*settingsMeasurement, error) {
-	pkg := filepath.Join(root, "internal", "bench", "settingsprobe")
-	replace := map[string]string{}
-	for _, f := range files {
-		p := filepath.Join(dir, "gen", filepath.FromSlash(f.Path))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(p, f.Content, 0o644); err != nil {
-			return nil, err
-		}
-		replace[filepath.Join(pkg, "gen", filepath.FromSlash(f.Path))] = p
-	}
-	apis := filepath.Join(dir, "apis.go")
-	if err := os.WriteFile(apis, []byte(apisSource(s.apis)), 0o644); err != nil {
-		return nil, err
-	}
-	replace[filepath.Join(pkg, "apis.go")] = apis
-	overlay, err := json.Marshal(map[string]any{"Replace": replace})
+	bin, err := probe.BuildSettingsProbe(root, dir, s.buildEnv, files, s.apis)
 	if err != nil {
-		return nil, err
-	}
-	ovPath := filepath.Join(dir, "overlay.json")
-	if err := os.WriteFile(ovPath, overlay, 0o644); err != nil {
-		return nil, err
-	}
-	bin := filepath.Join(dir, "settingsprobe")
-	if _, err := probe.ExecOut(root, s.buildEnv, "go", "build", "-p", "1", "-tags", "sxir_settingsprobe", "-trimpath", "-ldflags=-s -w",
-		"-overlay", ovPath, "-o", bin, "./internal/bench/settingsprobe"); err != nil {
 		return nil, err
 	}
 	st, err := os.Stat(bin)

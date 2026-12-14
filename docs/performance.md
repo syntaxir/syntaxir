@@ -447,6 +447,32 @@ ownership as a separate domain when evaluating a cleanup strategy. Clone the
 returned string-node text just like terminal text, and retain the manual
 string-node control in both position units.
 
+### Instructions per Value
+
+`bench/value-instructions` measures how much work a generated typed parse spends on the values it builds, beyond
+the matching that `Recognize` of the same parser does (design record 102, "Performance and Results"). For each
+workload (JSON, CSV, XML, the two calculators and minilang, with the inputs of their benchmark workloads) it generates
+the Go parser with `-types -recognize -lib import`, with the limit controls and without them, and builds a program
+that calls it. It counts the instructions that the process retires for 0 and for N calls (20 by default) after a
+first call, with `GOGC=off` and `GOMAXPROCS=1`, twice each, for `ParseValue` and for `Recognize`, in code points and in
+bytes. The difference over N is the work of one call. A row whose two counts of a call differ by more than 0.5% is
+marked `UNSTABLE` and fails the command.
+
+The values V are the distinct objects of struct, node, error and missing types that the result of `ParseValue`
+reaches (`internal/bench/valuecount`); lists and scalars belong to the object that holds them. The figure of the row is
+(typed − recognize) / V. It also holds what the typed parse does beyond values that `Recognize` does not do, so read
+it with the instructions per byte of both, which the row gives too.
+
+```bash
+go run ./bench/value-instructions                                  # every workload in the default profile
+go run ./bench/value-instructions -workloads json,csv -compare NAME # each row with the flag NAME off and on
+```
+
+The counter is `/usr/bin/time -l` on macOS and `perf stat -e instructions:u` on Linux. Instruction counts are
+reproducible on one machine, Go release and target, but they are not times and do not need a measurement window; on
+a shared machine run the command through the heavy-job queue. They are not a deterministic metric, since another
+machine or Go release counts differently.
+
 ### Position Unit Measurement
 
 Baseline `e2a6da0` (main), Go 1.27.1, Apple M3 Max (darwin/arm64, `GOMAXPROCS=16`), run under the benchmark lock. Ten

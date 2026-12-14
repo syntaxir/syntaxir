@@ -635,18 +635,19 @@ No timing exists. The method and the expected figures follow.
 - Generate the witness from one commit twice, `typed-lowering` on and off, with `-types -recognize`, limit controls,
   the default code-point unit, and `-lib import`.
 - For each artifact, count the instructions retired by a process that parses the benchmark input N = 20 times and by
-  one that parses it 0 times, with `GOGC=off`, twice. Use `/usr/bin/time -l` on macOS, and `perf stat -e
-  instructions:u` on Linux. The two runs must agree within 0.5%.
+  one that parses it 0 times, with `GOGC=off` and `GOMAXPROCS=1`, twice. Use `/usr/bin/time -l` on macOS, and
+  `perf stat -e instructions:u` on Linux. The two runs must agree within 0.5%.
 - Do this for `ParseValue` (I_typed) and for `Recognize` of the same artifact (I_rec).
 - **Values built** V is the number of distinct struct and node objects that the returned result reaches: pointers to a
   grammar struct type, a named node type, `TNode`, `*Error` or `*Missing`, deduplicated by address. A reflective walk
   of the result counts it. Lists are not counted: each belongs to the struct or node field that holds it.
 - Instructions per value = (I_typed − I_rec) / (20 · V).
 
-The count is deterministic and needs no window. It runs as a shared queue job beside the gap probe's matrix:
+The count is deterministic and needs no window. The command `bench/value-instructions` takes it
+([Instructions per Value](../../performance.md#instructions-per-value)), as a shared queue job:
 
 - workloads: JSON, CSV, XML, the calculator, the left-recursive calculator and minilang;
-- modes: on and off, code points and bytes.
+- modes: on and off (`-compare typed-lowering`), code points and bytes, with and without the limit controls.
 
 The numerator also holds what the typed table does beyond values that `Recognize` does not do: value-carrying wrappers,
 and memo doors of rules that the recognizer twins differently. The probe therefore also reports I_typed − I_rec for the
