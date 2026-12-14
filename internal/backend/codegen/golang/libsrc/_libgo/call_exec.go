@@ -379,6 +379,661 @@ copy:
 	return k
 }
 
+// skipFail makes, at the position, the events of the failure summary f in order: it records each
+// expectation (expect), takes each capture frame of a repetition element as the evaluation takes it, and
+// makes the skip of each call (skipCall, or skipTyped in the typed library), whose call protocol runs as
+// the evaluation's call runs it with the rule's body replaced by the walk of the call's own summary. The
+// position does not move. The walk recurses along the summary, whose depth the grammar bounds: a summary
+// never enters a call of a rule already on its way.
+//
+// Printed from Exec IR function skipFail of internal/ir/code/exec/compose.
+func (p *Parser) skipFail(f *summary) {
+	var i int
+	var frame *CaptureFrame
+	_ = frame
+	var v *valueimpl.Node
+	_ = v
+	var ok bool
+	_ = ok
+	for i = 0; i < len(f.Steps); i++ {
+		k := int(f.Steps[i].Kind)
+		if k == 0 {
+			p.Expect(p.Pos, f.Steps[i].Exp)
+		} else if k == 1 {
+			frame = p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
+		} else {
+			v, ok = p.skipCall(f.Steps[i].Rule, f.Steps[i].Body)
+		}
+	}
+}
+
+// skipBody is the invocation of rule r with the evaluation of its body left out, whose failure has
+// the summary f: it opens the frame of the rule's scope if open (the invocation of a rule that is not
+// plain, or of any rule through the memo), enters a nesting level for a rule that counts toward the
+// nesting limit (rule.rec), which checks the limit where the evaluation's entry does, records the input
+// that the terminals of f examine, makes the events of f (skipFail), and leaves the level and closes the
+// frame as the invocation does on a failure. It does not count the body as evaluated. The caller's
+// position does not move.
+//
+// Printed from Exec IR function skipBody of internal/ir/code/exec/compose, specialized for document.
+func (p *Parser) skipBody(r *Rule, f *summary, open bool) {
+	var rf *CaptureFrame
+	if open {
+		rf = p.OpenFrame(len(r.Scope), r.FreshFrame)
+	}
+	if r.Rec {
+		p.Depth++
+		if p.Depth > p.MaxDepth {
+			p.TooDeep()
+		}
+	}
+	if p.track {
+		p.documentTouch(p.failExamined(f.Decodes, f.Lits))
+	}
+	p.skipFail(f)
+	if r.Rec {
+		p.Depth--
+	}
+	if open {
+		_ = rf
+	}
+}
+
+// skipCall is the skip of a call of rule r, whose body fails with the summary f, in the node
+// library: the call protocol of body at binding level 0, the call of every parse that observes nothing,
+// with the body replaced by the walk of f (skipBody). Each call on the way counts its unit and its key,
+// checks the units and the nesting limit, marks a first call seen, looks up the memo and the contexts of
+// left recursion, isolates its expectations and stores its failure where the evaluation's call does.
+//
+// Printed from Exec IR function skipCall of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) skipCall(r *Rule, f *summary) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
+		p.KeyUnits(r)
+	}
+	if p.Document != nil {
+		v, ok = p.skipDocument(r, f)
+		return v, ok
+	}
+	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
+		if len(r.Scope) == 0 {
+			p.skipBody(r, f, false)
+			v = nil
+			ok = false
+		} else {
+			p.skipBody(r, f, true)
+			v = nil
+			ok = false
+		}
+		return v, ok
+	}
+	v, ok = p.skipMemoized(r, f)
+	return v, ok
+}
+
+// skipMemoized is memoized at binding level 0 with the body of rule r replaced by the walk of the
+// summary f of its failure.
+//
+// Printed from Exec IR function skipMemoized of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) skipMemoized(r *Rule, f *summary) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	var fm uint64
+	_ = fm
+	min := 0
+	start := p.Pos
+	env := p.memoEnv(r)
+	var c ctxCallState
+	var seed *ctxResult
+	if r.Cycle != 0 && len(p.gamma) != 0 {
+		seed = p.ctxEnter(&c, r, min)
+	}
+	if seed != nil {
+		if p.track {
+			p.documentTouch(seed.examined)
+			if p.Document != nil {
+				if seed.from < start {
+					p.documentTouchFrom(start + -1)
+				}
+				p.Document.stats.Reused++
+			}
+		}
+		if !seed.ok {
+			return nil, false
+		}
+		p.Pos = seed.end
+		if p.inserting() {
+			p.replayMissing(seed.ins, seed.errs, true)
+		} else {
+			p.recAdd(seed.errs)
+		}
+		return seed.node, true
+	}
+	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
+	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+		found = false
+	}
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
+		if p.track {
+			p.documentTouch(int(e.examined))
+			if p.Document != nil {
+				if int(e.from) < start {
+					p.documentTouchFrom(start + -1)
+				}
+				p.Document.stats.Reused++
+			}
+		}
+		p.MergeExpected(int(e.far), e.exps())
+		if !e.ok {
+			return nil, false
+		}
+		p.Pos = int(e.end)
+		p.recAdd(e.recs())
+		return e.node, true
+	}
+	if c.ctx {
+		held := p.ctxLookup(&c, r.Id, min, env)
+		if held != nil {
+			if p.track {
+				p.documentTouch(held.examined)
+				if p.Document != nil {
+					if held.from < start {
+						p.documentTouchFrom(start + -1)
+					}
+					p.Document.stats.Reused++
+				}
+			}
+			p.MergeExpected(held.far, held.expected)
+			if !held.ok {
+				return nil, false
+			}
+			p.Pos = held.end
+			if p.inserting() {
+				p.replayMissing(held.ins, held.errs, true)
+			} else {
+				p.recAdd(held.errs)
+			}
+			return held.node, true
+		}
+	}
+	rec := len(p.Recovered)
+	p.ctxPush(&c)
+	m := p.Isolate(start)
+	if r.Leader {
+		v, ok = p.grow(r, min)
+	} else {
+		{
+			mm := p.MissingLen()
+			p.skipBody(r, f, true)
+			v = nil
+			ok = false
+			if !ok {
+				p.Recovered = p.Recovered[:rec]
+				p.ResetMissing(mm)
+			}
+		}
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	store := p.ctxPop(&c)
+	if store == storeMemo {
+		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+			}
+		}
+		entry := p.memo.alloc()
+		entry.node, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setVgen(&p.memo.sides, p.gen)
+		entry.setRecs(&p.memo.sides, p.recSince(rec))
+		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
+		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
+		if !(p.Silent > 0) || entry.silent {
+			entry.far = int32(far)
+			entry.setExps(&p.memo.sides, kept)
+			if p.track {
+				if p.Document != nil {
+					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+					if r.Positional {
+						entry.pinned = true
+					}
+				} else {
+					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+				}
+			}
+		}
+	} else if store == storeCtx {
+		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+			}
+		}
+		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
+	}
+	p.ctxDone(&c)
+	p.MergeExpected(far, inner)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
+// skipDocument is document at binding level 0 with the body of rule r replaced by the walk of the
+// summary f of its failure.
+//
+// Printed from Exec IR function skipDocument of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) skipDocument(r *Rule, f *summary) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	oldExamined, oldLow := p.docExamined, p.docLow
+	p.docExamined, p.docLow = p.Pos, p.Pos
+	defer func() {
+		p.docExamined = max(oldExamined, p.docExamined)
+		if oldLow < p.docLow {
+			p.docLow = oldLow
+		}
+	}()
+	if !(r.DocMemo && (r.Leader || !p.insertsRule(r))) {
+		if len(r.Scope) == 0 {
+			p.skipBody(r, f, false)
+			v = nil
+			ok = false
+		} else {
+			p.skipBody(r, f, true)
+			v = nil
+			ok = false
+		}
+		return v, ok
+	}
+	v, ok = p.skipMemoized(r, f)
+	return v, ok
+}
+
+// skipFail makes, at the position, the events of the failure summary f in order: it records each
+// expectation (expect), takes each capture frame of a repetition element as the evaluation takes it, and
+// makes the skip of each call (skipCall, or skipTyped in the typed library), whose call protocol runs as
+// the evaluation's call runs it with the rule's body replaced by the walk of the call's own summary. The
+// position does not move. The walk recurses along the summary, whose depth the grammar bounds: a summary
+// never enters a call of a rule already on its way.
+//
+// Printed from Exec IR function skipFail of internal/ir/code/exec/compose, specialized for typed.
+func (p *TParser) skipFail(f *tsummary) {
+	var i int
+	var frame *TCaptureFrame
+	_ = frame
+	var v any
+	_ = v
+	var ok bool
+	_ = ok
+	for i = 0; i < len(f.Steps); i++ {
+		k := int(f.Steps[i].Kind)
+		if k == 0 {
+			p.Expect(p.Pos, f.Steps[i].Exp)
+		} else if k == 1 {
+			frame = p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
+		} else {
+			v, ok = p.skipTyped(f.Steps[i].Rule, f.Steps[i].Body)
+		}
+	}
+}
+
+// skipBody is the invocation of rule r with the evaluation of its body left out, whose failure has
+// the summary f: it opens the frame of the rule's scope if open (the invocation of a rule that is not
+// plain, or of any rule through the memo), enters a nesting level for a rule that counts toward the
+// nesting limit (rule.rec), which checks the limit where the evaluation's entry does, records the input
+// that the terminals of f examine, makes the events of f (skipFail), and leaves the level and closes the
+// frame as the invocation does on a failure. It does not count the body as evaluated. The caller's
+// position does not move.
+//
+// Printed from Exec IR function skipBody of internal/ir/code/exec/compose, specialized for document.
+func (p *TParser) skipBody(r *TRule, f *tsummary, open bool) {
+	var rf *TCaptureFrame
+	if open {
+		rf = p.OpenFrame(len(r.Scope), r.FreshFrame)
+	}
+	if r.Rec {
+		p.Depth++
+		if p.Depth > p.MaxDepth {
+			p.TooDeep()
+		}
+	}
+	if p.track {
+		p.documentTouch(p.failExamined(f.Decodes, f.Lits))
+	}
+	p.skipFail(f)
+	if r.Rec {
+		p.Depth--
+	}
+	if open {
+		p.FreeFrame(rf)
+	}
+}
+
+// skipTyped is the skip of a call of rule r, whose body fails with the summary f, in the typed
+// library: call at binding level 0 with the body replaced by the walk of f, as skipCall is in the node
+// library.
+//
+// Printed from Exec IR function skipTyped of internal/ir/code/exec/compose, specialized for document, missing, typed, units.
+func (p *TParser) skipTyped(r *TRule, f *tsummary) (any, bool) {
+	var v any
+	var ok bool
+	min := 0
+	if p.Document != nil {
+		v, ok = p.skipTypedDocument(r, f)
+		return v, ok
+	}
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		p.KeyUnits(r.Rule)
+	}
+	start := p.Pos
+	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r) {
+		if len(r.Scope) == 0 {
+			p.skipBody(r, f, false)
+			v = nil
+			ok = false
+		} else {
+			p.skipBody(r, f, true)
+			v = nil
+			ok = false
+		}
+		return v, ok
+	}
+	env := p.memoEnv(r.Rule)
+	var c ctxCallState
+	var seed *ctxResult
+	if r.Cycle != 0 && len(p.gamma) != 0 {
+		seed = p.ctxEnter(&c, r.Rule, min)
+	}
+	if seed != nil {
+		if p.track {
+			p.documentTouch(seed.examined)
+		}
+		if !seed.ok {
+			return nil, false
+		}
+		p.Pos = seed.end
+		if p.inserting() {
+			p.replayMissing(seed.ins, seed.errs, true)
+		} else {
+			p.recAdd(seed.errs)
+		}
+		return seed.val, true
+	}
+	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+		if p.track {
+			p.documentTouch(int(e.examined))
+		}
+		p.MergeExpected(int(e.far), e.exps())
+		if !e.ok {
+			return nil, false
+		}
+		p.Pos = int(e.end)
+		p.recAdd(e.recs())
+		return e.val, true
+	}
+	if c.ctx {
+		held := p.ctxLookup(&c, r.Id, min, env)
+		if held != nil {
+			if p.track {
+				p.documentTouch(held.examined)
+			}
+			p.MergeExpected(held.far, held.expected)
+			if !held.ok {
+				return nil, false
+			}
+			p.Pos = held.end
+			if p.inserting() {
+				p.replayMissing(held.ins, held.errs, true)
+			} else {
+				p.recAdd(held.errs)
+			}
+			return held.val, true
+		}
+	}
+	rec := len(p.Recovered)
+	p.ctxPush(&c)
+	m := p.Isolate(start)
+	if r.Leader {
+		v, ok = p.grow(r, min)
+	} else {
+		{
+			mm := p.MissingLen()
+			p.skipBody(r, f, true)
+			v = nil
+			ok = false
+			if !ok {
+				p.Recovered = p.Recovered[:rec]
+				p.ResetMissing(mm)
+			}
+		}
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	store := p.ctxPop(&c)
+	if store == storeMemo {
+		if (len(p.Recovered) - rec) > 0 {
+			p.Units += uint64(len(p.Recovered) - rec)
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		entry := p.memoSlab.one()
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setVgen(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.recSince(rec))
+		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
+		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
+		if !(p.Silent > 0) || entry.silent {
+			entry.far = int32(far)
+			entry.setExps(&p.memoSides, kept)
+			if p.track {
+				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			}
+		}
+	} else if store == storeCtx {
+		if (len(p.Recovered) - rec) > 0 {
+			p.Units += uint64(len(p.Recovered) - rec)
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
+	}
+	p.ctxDone(&c)
+	p.MergeExpected(far, inner)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
+// skipTypedDocument is typedDocument at binding level 0 with the body of rule r replaced by the
+// walk of the summary f of its failure.
+//
+// Printed from Exec IR function skipTypedDocument of internal/ir/code/exec/compose, specialized for document, missing, typed, units.
+func (p *TParser) skipTypedDocument(r *TRule, f *tsummary) (any, bool) {
+	var v any
+	var ok bool
+	var fm uint64
+	_ = fm
+	min := 0
+	p.Units++
+	if r.Rec {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		p.KeyUnits(r.Rule)
+	}
+	start := p.Pos
+	oldExamined, oldLow := p.docExamined, p.docLow
+	p.docExamined, p.docLow = start, start
+	defer func() {
+		p.docExamined = max(oldExamined, p.docExamined)
+		if oldLow < p.docLow {
+			p.docLow = oldLow
+		}
+	}()
+	if !(r.DocMemo && (r.Leader || !p.insertsRule(r.Rule))) {
+		p.skipBody(r, f, true)
+		v = nil
+		ok = false
+		return v, ok
+	}
+	env := p.memoEnv(r.Rule)
+	var c ctxCallState
+	var seed *ctxResult
+	if r.Cycle != 0 && len(p.gamma) != 0 {
+		seed = p.ctxEnter(&c, r.Rule, min)
+	}
+	if seed != nil {
+		p.documentTouch(seed.examined)
+		if seed.from < start {
+			p.documentTouchFrom(start + -1)
+		}
+		p.Document.stats.Reused++
+		if !seed.ok {
+			return nil, false
+		}
+		p.Pos = seed.end
+		if p.inserting() {
+			p.replayMissing(seed.ins, seed.errs, true)
+		} else {
+			p.recAdd(seed.errs)
+		}
+		return seed.val, true
+	}
+	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
+		p.documentTouch(int(e.examined))
+		if int(e.from) < start {
+			p.documentTouchFrom(start + -1)
+		}
+		p.Document.stats.Reused++
+		p.MergeExpected(int(e.far), e.exps())
+		if !e.ok {
+			return nil, false
+		}
+		p.Pos = int(e.end)
+		p.recAdd(e.recs())
+		return e.val, true
+	}
+	if c.ctx {
+		held := p.ctxLookup(&c, r.Id, min, env)
+		if held != nil {
+			p.documentTouch(held.examined)
+			if held.from < start {
+				p.documentTouchFrom(start + -1)
+			}
+			p.Document.stats.Reused++
+			p.MergeExpected(held.far, held.expected)
+			if !held.ok {
+				return nil, false
+			}
+			p.Pos = held.end
+			if p.inserting() {
+				p.replayMissing(held.ins, held.errs, true)
+			} else {
+				p.recAdd(held.errs)
+			}
+			return held.val, true
+		}
+	}
+	rec := len(p.Recovered)
+	p.ctxPush(&c)
+	m := p.Isolate(start)
+	if r.Leader {
+		v, ok = p.grow(r, min)
+	} else {
+		{
+			mm := p.MissingLen()
+			p.skipBody(r, f, true)
+			v = nil
+			ok = false
+			if !ok {
+				p.Recovered = p.Recovered[:rec]
+				p.ResetMissing(mm)
+			}
+		}
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	store := p.ctxPop(&c)
+	if store == storeMemo {
+		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+			}
+		}
+		entry := p.memoSlab.one()
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setVgen(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.recSince(rec))
+		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
+		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
+		if !(p.Silent > 0) || entry.silent {
+			entry.far = int32(far)
+			entry.setExps(&p.memoSides, kept)
+			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			if r.Positional {
+				entry.pinned = true
+			}
+		}
+	} else if store == storeCtx {
+		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+			}
+		}
+		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
+	}
+	p.ctxDone(&c)
+	p.MergeExpected(far, inner)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
 // callBody calls rule r at binding level min: unmemoized while its memoization is deferred, and
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
 // a left-recursion leader. A call that is also the entry of Document

@@ -90,6 +90,7 @@ func (p *Parser) confFrameSet(slot int, v *valueimpl.Node) {
 // confFrameClose runs frame.close for the conformance suite.
 // Printed from Exec IR function confFrameClose of internal/ir/code/exec/compose.
 func (p *Parser) confFrameClose(f *Frame) {
+	_ = f
 }
 
 // confFrameSlots runs frame.slots for the conformance suite.
