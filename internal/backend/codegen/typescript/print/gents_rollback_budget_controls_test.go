@@ -137,8 +137,9 @@ for(const unit of [p.CodePoints,p.Bytes]) {
 // TestGeneratedTSRecoveredErrorsLinear measures two grammars whose results hold the recovered
 // errors of every item after them: a right-recursive rule whose memo entry at each item holds those
 // of the rest, and a left-recursive leader whose seed at each step holds those of the items before.
-// Shared lists keep the Compute of each item constant, where copies made it grow with the input:
-// four times the items must cost less than five times the Compute.
+// Four times the items must cost less than five times the Compute. Taking the entries of a stored
+// result counts no unit, so the Compute does not show copies of the lists taken:
+// TestGeneratedTSRecoveredErrorsAllocation checks the bytes.
 func TestGeneratedTSRecoveredErrorsLinear(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
