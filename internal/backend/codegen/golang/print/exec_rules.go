@@ -159,6 +159,12 @@ func (p *primPrinter) target() *Target {
 		Reg: func(name string) string {
 			return map[string]string{prim.Pos: "p.Pos", prim.Cut: "p.Cut"}[name]
 		},
+		Move: func(name, value string) (string, bool) {
+			if name != prim.Pos || !p.g.blockUnits() {
+				return "", false
+			}
+			return p.g.move(value), true
+		},
 		Handle: func(name string) string { return name },
 		Op:     p.op,
 		Stmt: func(c *code.Call, args []string, dst []string, _ bool) (string, bool) {
