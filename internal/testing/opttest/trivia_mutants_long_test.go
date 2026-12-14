@@ -5,11 +5,11 @@ package opttest
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
@@ -143,7 +143,7 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 // that runtime.GOROOT() is empty in them unless GOROOT is set: the generated parsers' tests, which find
 // the go command by it, would skip their builds and pass with every mutant.
 func mutantEnv(t *testing.T) []string {
-	out, err := exec.Command("go", "env", "GOROOT").Output()
+	out, err := childexec.Command("go", "env", "GOROOT").Output()
 	root := strings.TrimSpace(string(out))
 	if err != nil || root == "" {
 		t.Fatalf("go env GOROOT: %v", err)

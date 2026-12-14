@@ -3,13 +3,34 @@
 package opttest
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
+
+// The source files that the mutants of the demands of guards change.
+const (
+	guardFlowLower  = "internal/middleend/flowlower/lower.go"
+	guardExecTrivia = "internal/middleend/execlower/trivia.go"
+	guardClosure    = "internal/backend/closure/builder.go"
+	guardVMFlow     = "internal/runtime/vm/flow.go"
+)
+
+// A demandMutant makes one guard form demand its input too early through edits of one source file.
+type demandMutant struct {
+	name  string
+	edits []mutanttest.Edit
+}
+
+// A demandTarget is the source file of the mutants and the tests (run, in pkgs) that must fail on each.
+type demandTarget struct {
+	name, file string
+	pkgs       []string
+	run        string
+	mutants    []demandMutant
+}
 
 // TestGuardDemandMutantsFail is the negative control of the tests of the demands of guards
 // (spec/flow-ir/lowering.md#guards): each mutant makes one guard form demand its input before the
@@ -26,39 +47,39 @@ func TestGuardDemandMutantsFail(t *testing.T) {
 		printed = "^(TestGeneratedStreamGuardDemands|TestStreamOracleGuardDemands)$"
 	)
 	generated := []string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}
-	targets := []triviaTarget{
-		{"flow tables", "internal/middleend/flowlower/lower.go", generated, printed, []triviaMutant{
-			{"a literal guard with calls demands its character", []triviaEdit{
-				{"fails = call(flow.OpGuardLitHeldFails, g)", "fails = call(flow.OpGuardLitFails, g)"},
-				{"\t\t\tif a.Guard.Lit && !events {\n", "\t\t\tif a.Guard.Lit {\n"}}},
-			{"a class guard with calls demands its character", []triviaEdit{
-				{"if !a.Guard.Lit && events && hch == \"\" {", "if false {"},
-				{"} else if !a.Guard.Lit && !events && ch == \"\" {", "} else if !a.Guard.Lit && ch == \"\" {"},
-				{"\t\t\tcase events:\n", "\t\t\tcase false:\n"}}},
+	targets := []demandTarget{
+		{"flow tables", guardFlowLower, generated, printed, []demandMutant{
+			{"a literal guard with calls demands its character", []mutanttest.Edit{
+				{File: guardFlowLower, Old: "fails = call(flow.OpGuardLitHeldFails, g)", New: "fails = call(flow.OpGuardLitFails, g)"},
+				{File: guardFlowLower, Old: "\t\t\tif a.Guard.Lit && !events {\n", New: "\t\t\tif a.Guard.Lit {\n"}}},
+			{"a class guard with calls demands its character", []mutanttest.Edit{
+				{File: guardFlowLower, Old: "if !a.Guard.Lit && events && hch == \"\" {", New: "if false {"},
+				{File: guardFlowLower, Old: "} else if !a.Guard.Lit && !events && ch == \"\" {", New: "} else if !a.Guard.Lit && ch == \"\" {"},
+				{File: guardFlowLower, Old: "\t\t\tcase events:\n", New: "\t\t\tcase false:\n"}}},
 		}},
-		{"generated parsers", "internal/middleend/execlower/trivia.go", generated, printed, []triviaMutant{
-			{"a guard through trivia demands its run", []triviaEdit{{"if after == nil && held != \"\" {", "if false {"}}},
-			{"a guard through trivia demands its terms", []triviaEdit{
-				{"\t\tcase t.Lit && held != \"\":\n", "\t\tcase false:\n"},
-				{"\t\t\t\tif held != \"\" {\n\t\t\t\t\ttheld", "\t\t\t\tif false {\n\t\t\t\t\ttheld"}}},
+		{"generated parsers", guardExecTrivia, generated, printed, []demandMutant{
+			{"a guard through trivia demands its run", []mutanttest.Edit{{File: guardExecTrivia, Old: "if after == nil && held != \"\" {", New: "if false {"}}},
+			{"a guard through trivia demands its terms", []mutanttest.Edit{
+				{File: guardExecTrivia, Old: "\t\tcase t.Lit && held != \"\":\n", New: "\t\tcase false:\n"},
+				{File: guardExecTrivia, Old: "\t\t\t\tif held != \"\" {\n\t\t\t\t\ttheld", New: "\t\t\t\tif false {\n\t\t\t\t\ttheld"}}},
 		}},
-		{"closure", "internal/backend/closure/builder.go", []string{"syntaxir.dev/sxir/internal/runtime/engine"}, engines, []triviaMutant{
-			{"a guard with calls demands its character", []triviaEdit{{"if len(g.calls) == 0 || !p.DemandsMatter() {", "if true {"}}},
-			{"a guard through trivia demands its run", []triviaEdit{{"\t\tif demands {\n\t\t\tvar held bool\n", "\t\tif false {\n\t\t\tvar held bool\n"}}},
-			{"a guard through trivia demands its terms", []triviaEdit{{"\t\tif demands {\n\t\t\thit, held = t.terms[i].admitsHeld(p)\n",
-				"\t\tif false {\n\t\t\thit, held = t.terms[i].admitsHeld(p)\n"}}},
-			{"a guard through trivia walks its run before the calls", []triviaEdit{
-				{"\t\tp.Pos = start\n\t\tp.SpendN(uint64(t.calls))\n\t\tif hot {", "\t\tp.Pos = start\n\t\tif hot {"},
-				{"\t\tfor i := 0; demands && i < len(t.terms); i++ {", "\t\tp.SpendN(uint64(t.calls))\n\t\tfor i := 0; demands && i < len(t.terms); i++ {"}}},
+		{"closure", guardClosure, []string{"syntaxir.dev/sxir/internal/runtime/engine"}, engines, []demandMutant{
+			{"a guard with calls demands its character", []mutanttest.Edit{{File: guardClosure, Old: "if len(g.calls) == 0 || !p.DemandsMatter() {", New: "if true {"}}},
+			{"a guard through trivia demands its run", []mutanttest.Edit{{File: guardClosure, Old: "\t\tif demands {\n\t\t\tvar held bool\n", New: "\t\tif false {\n\t\t\tvar held bool\n"}}},
+			{"a guard through trivia demands its terms", []mutanttest.Edit{{File: guardClosure, Old: "\t\tif demands {\n\t\t\thit, held = t.terms[i].admitsHeld(p)\n",
+				New: "\t\tif false {\n\t\t\thit, held = t.terms[i].admitsHeld(p)\n"}}},
+			{"a guard through trivia walks its run before the calls", []mutanttest.Edit{
+				{File: guardClosure, Old: "\t\tp.Pos = start\n\t\tp.SpendN(uint64(t.calls))\n\t\tif hot {", New: "\t\tp.Pos = start\n\t\tif hot {"},
+				{File: guardClosure, Old: "\t\tfor i := 0; demands && i < len(t.terms); i++ {", New: "\t\tp.SpendN(uint64(t.calls))\n\t\tfor i := 0; demands && i < len(t.terms); i++ {"}}},
 		}},
-		{"virtual machines", "internal/runtime/vm/flow.go", []string{"syntaxir.dev/sxir/internal/runtime/engine"}, engines, []triviaMutant{
-			{"a guard through trivia demands its run", []triviaEdit{{"ch, size, ok, held := vm.triviaRead(p, demands)", "ch, size, ok, held := vm.triviaRead(p, false)"}}},
-			{"a guard through trivia demands its terms", []triviaEdit{
-				{"case t.Lit && demands:\n", "case false:\n"},
-				{"ch, _, more, held = vm.triviaRead(p, demands)", "ch, _, more, held = vm.triviaRead(p, false)"}}},
-			{"a guard through trivia walks its run before the calls", []triviaEdit{
-				{"\t\tp.Pos = start\n\t\tp.SpendN(uint64(x.Calls))\n\t\tif hot {", "\t\tp.Pos = start\n\t\tif hot {"},
-				{"\t\tfor i := 0; demands && i < len(x.Terms); i++ {", "\t\tp.SpendN(uint64(x.Calls))\n\t\tfor i := 0; demands && i < len(x.Terms); i++ {"}}},
+		{"virtual machines", guardVMFlow, []string{"syntaxir.dev/sxir/internal/runtime/engine"}, engines, []demandMutant{
+			{"a guard through trivia demands its run", []mutanttest.Edit{{File: guardVMFlow, Old: "ch, size, ok, held := vm.triviaRead(p, demands)", New: "ch, size, ok, held := vm.triviaRead(p, false)"}}},
+			{"a guard through trivia demands its terms", []mutanttest.Edit{
+				{File: guardVMFlow, Old: "case t.Lit && demands:\n", New: "case false:\n"},
+				{File: guardVMFlow, Old: "ch, _, more, held = vm.triviaRead(p, demands)", New: "ch, _, more, held = vm.triviaRead(p, false)"}}},
+			{"a guard through trivia walks its run before the calls", []mutanttest.Edit{
+				{File: guardVMFlow, Old: "\t\tp.Pos = start\n\t\tp.SpendN(uint64(x.Calls))\n\t\tif hot {", New: "\t\tp.Pos = start\n\t\tif hot {"},
+				{File: guardVMFlow, Old: "\t\tfor i := 0; demands && i < len(x.Terms); i++ {", New: "\t\tp.SpendN(uint64(x.Calls))\n\t\tfor i := 0; demands && i < len(x.Terms); i++ {"}}},
 		}},
 	}
 	var files []string
@@ -79,11 +100,11 @@ func TestGuardDemandMutantsFail(t *testing.T) {
 			e := entry{target: tg.name, name: m.name, pkgs: tg.pkgs, index: len(batch)}
 			text := string(src)
 			for _, ed := range m.edits {
-				if n := strings.Count(text, ed.old); n != 1 {
-					e.broken = fmt.Sprintf("%s has %d copies of %q, not one", tg.file, n, ed.old)
+				var err error
+				if text, err = ed.Apply(text); err != nil {
+					e.broken = err.Error()
 					break
 				}
-				text = strings.Replace(text, ed.old, ed.new, 1)
 			}
 			if e.broken == "" {
 				batch = append(batch, mutanttest.Mutant{Replace: map[string]string{file: text}, Pkgs: tg.pkgs, Run: tg.run})
