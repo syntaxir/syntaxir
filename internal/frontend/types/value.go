@@ -519,64 +519,78 @@ func AppendText(dst []byte, t Ty) []byte {
 	return append(dst, t.String()...)
 }
 
-// Identical reports whether a and b are the same type: they print the same text and their node
-// types have captures of the same types, which the text does not show.
+// Identical reports whether a and b are the same type: they have the same structure and print the
+// same text, and their node types have captures of the same types, which the text does not show.
 func Identical(a, b Ty) bool {
-	return reflect.TypeOf(a) == reflect.TypeOf(b) && string(appendKey(nil, a)) == string(appendKey(nil, b))
+	return identical(a, b, &identicalPairs{known: map[[2]*CapIndex]bool{}})
 }
 
-// appendKey appends the text of t to dst, with the types of the captures of each node type after
-// the node type.
-func appendKey(dst []byte, t Ty) []byte {
-	switch u := t.(type) {
+// identicalPairs holds the answers of identical for pairs of capture slots, and counts the pairs of
+// types that it compared, which the tests bound.
+type identicalPairs struct {
+	known    map[[2]*CapIndex]bool
+	compared int
+}
+
+// identical is Identical with the answers known for pairs of capture slots. The captures of a node
+// type have the types of the node's parts, so a node type nested in captures n deep holds 2^n
+// paths to its innermost parts; with the answers each pair of slots is compared once, and the
+// comparison is polynomial in the depth.
+func identical(a, b Ty, known *identicalPairs) bool {
+	known.compared++
+	if reflect.TypeOf(a) != reflect.TypeOf(b) {
+		return false
+	}
+	switch x := a.(type) {
 	case TupleTy:
-		dst = append(dst, '(')
-		for i, e := range u.Elems {
-			if i > 0 {
-				dst = append(dst, ", "...)
-			}
-			dst = appendKey(dst, e)
-		}
-		return append(dst, ')')
+		y := b.(TupleTy)
+		return len(x.Elems) == len(y.Elems) && identicalAll(x.Elems, y.Elems, known)
 	case NodeTy:
-		if u.Name != "" {
-			return append(dst, u.Name...)
+		y := b.(NodeTy)
+		if x.Name != "" || y.Name != "" {
+			return x.Name == y.Name
 		}
-		dst = append(dst, "node["...)
-		dst = appendKey(dst, u.Value)
-		dst = append(dst, ", "...)
-		dst = append(dst, u.CapsText()...)
-		for _, c := range u.Caps {
-			dst = append(dst, " "...)
-			dst = strconv.AppendQuote(dst, c.Name)
-			dst = append(dst, ": "...)
-			dst = appendKey(dst, c.T)
-			if c.Maybe {
-				dst = append(dst, " set "...)
-				dst = appendKey(dst, c.Set)
+		if len(x.Caps) != len(y.Caps) || !identical(x.Value, y.Value, known) || x.CapsText() != y.CapsText() {
+			return false
+		}
+		for i := range x.Caps {
+			c, d := &x.Caps[i], &y.Caps[i]
+			key := [2]*CapIndex{c, d}
+			same, ok := known.known[key]
+			if !ok {
+				same = c.Name == d.Name && c.Maybe == d.Maybe && identical(c.T, d.T, known) &&
+					(!c.Maybe || identical(c.Set, d.Set, known))
+				known.known[key] = same
+			}
+			if !same {
+				return false
 			}
 		}
-		return append(dst, ']')
+		return true
 	case JoinTy:
-		dst = append(dst, '{')
-		for i, a := range u.Alts {
-			if i > 0 {
-				dst = append(dst, " | "...)
-			}
-			dst = appendKey(dst, a)
-		}
-		return append(dst, '}')
+		y := b.(JoinTy)
+		return len(x.Alts) == len(y.Alts) && identicalAll(x.Alts, y.Alts, known)
 	case OptTy:
-		return appendKey(append(dst, '*'), u.Elem)
+		return identical(x.Elem, b.(OptTy).Elem, known)
 	case ListTy:
-		return appendKey(append(dst, "[]"...), u.Elem)
+		return identical(x.Elem, b.(ListTy).Elem, known)
 	case RuleTy:
-		return append(append(dst, "rule "...), u.Name...)
+		return x.Name == b.(RuleTy).Name
 	}
-	if t == nil {
-		return append(dst, "<nil>"...)
+	if a == nil {
+		return b == nil
 	}
-	return append(dst, t.String()...)
+	return a.String() == b.String()
+}
+
+// identicalAll reports whether the types of as and bs, of one length, are identical in order.
+func identicalAll(as, bs []Ty, known *identicalPairs) bool {
+	for i := range as {
+		if !identical(as[i], bs[i], known) {
+			return false
+		}
+	}
+	return true
 }
 
 // appendTyTerm appends typeTerm(t) to dst.

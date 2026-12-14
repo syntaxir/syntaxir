@@ -284,3 +284,36 @@ func TestAdmitsScalar(t *testing.T) {
 		}
 	}
 }
+
+// nestedInCaptures returns a node type nested n deep in node types whose value is a tuple of the
+// inner node type and whose capture l holds it as well, so that 2^n paths lead to leaf: through a
+// capture one level shallower than through the value, as in the types the checker infers.
+func nestedInCaptures(n int, leaf Ty) Ty {
+	t := Ty(NodeTy{Value: leaf})
+	for range n {
+		t = NodeTy{Value: TupleTy{Elems: []Ty{t}}, Caps: []CapIndex{{Name: "l", Paths: [][]int{{0}}, T: t}}}
+	}
+	return t
+}
+
+// TestIdenticalNestedCaptures checks that Identical compares the capture types of nested node
+// types without following every path to their parts: a nesting 15 deep instead of 8, with 2^7
+// times as many paths to the innermost parts, takes at most 16 times as many comparisons.
+func TestIdenticalNestedCaptures(t *testing.T) {
+	compared := func(n int) int {
+		a, b, c := nestedInCaptures(n, TyString), nestedInCaptures(n, TyString), nestedInCaptures(n, TyInt)
+		if Identical(a, c) {
+			t.Fatalf("depth %d: node types of strings and of ints are identical", n)
+		}
+		known := &identicalPairs{known: map[[2]*CapIndex]bool{}}
+		if !identical(a, b, known) {
+			t.Fatalf("depth %d: equal node types are not identical", n)
+		}
+		return known.compared
+	}
+	c8, c15 := compared(8), compared(15)
+	t.Logf("comparisons: %d and %d", c8, c15)
+	if c15 > 16*c8 {
+		t.Errorf("comparisons grow from depth 8 to 15 as a walk of every path does: %d to %d", c8, c15)
+	}
+}
