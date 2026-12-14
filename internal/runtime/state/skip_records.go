@@ -142,8 +142,19 @@ func (p *Parser) getSkip(s *skipSlots, pos int, k walkKey) skipRecord {
 // farther and farther back copy them a logarithmic number of times. p may be nil for a site not keyed
 // by the variables.
 func (p *Parser) putSkip(s *skipSlots, pos int, k walkKey, r skipRecord) {
-	if p.dropsRecord(pos) {
+	if !p.markSkip(s, pos) {
 		return
+	}
+	if r.state == skipRecorded {
+		p.putRecord(s, pos, k, r)
+	}
+}
+
+// markSkip marks the slot of pos visited, unless the parse drops records there, and reports whether it
+// did. Marking compares no key and counts no unit.
+func (p *Parser) markSkip(s *skipSlots, pos int) bool {
+	if p.dropsRecord(pos) {
+		return false
 	}
 	p.noteStored(pos)
 	switch {
@@ -160,30 +171,33 @@ func (p *Parser) putSkip(s *skipSlots, pos int, k walkKey, r skipRecord) {
 		s.marks = append(s.marks, make([]uint64, i>>6+1-len(s.marks))...)
 	}
 	s.marks[i>>6] |= 1 << (i & 63)
-	if r.state == skipRecorded {
-		if s.recs == nil {
-			s.recs = make(map[skipKey]skipRecord)
-		}
-		sk := skipKey{pos, k.h}
-		r.key = k.vals
-		old, ok := s.recs[sk]
-		if ok && len(k.vals) > 0 && !p.memoKeyEqual(old.key, k.vals) {
-			// Another key with the same hash holds the slot: the record goes with the others.
-			p.putMore(s, sk, r)
-			return
-		}
-		if ok && old.list && !r.list {
-			// A record with values serves the walks without values too, and holds what this one
-			// holds besides them (they rest on the same evaluations), so it stays: a key holds a
-			// record without values only until a walk with values records it, and never after.
-			return
-		}
-		if ok {
-			s.expBytes -= old.countedBytes()
-		}
-		s.recs[sk] = r
-		s.expBytes += r.countedBytes()
+	return true
+}
+
+// putRecord stores the record r of pos, whose slot is marked, for walks that start with the key k.
+func (p *Parser) putRecord(s *skipSlots, pos int, k walkKey, r skipRecord) {
+	if s.recs == nil {
+		s.recs = make(map[skipKey]skipRecord)
 	}
+	sk := skipKey{pos, k.h}
+	r.key = k.vals
+	old, ok := s.recs[sk]
+	if ok && len(k.vals) > 0 && !p.memoKeyEqual(old.key, k.vals) {
+		// Another key with the same hash holds the slot: the record goes with the others.
+		p.putMore(s, sk, r)
+		return
+	}
+	if ok && old.list && !r.list {
+		// A record with values serves the walks without values too, and holds what this one
+		// holds besides them (they rest on the same evaluations), so it stays: a key holds a
+		// record without values only until a walk with values records it, and never after.
+		return
+	}
+	if ok {
+		s.expBytes -= old.countedBytes()
+	}
+	s.recs[sk] = r
+	s.expBytes += r.countedBytes()
 }
 
 // countedBytes is what expBytes counts for r besides the record itself: its expectations and the values

@@ -329,8 +329,8 @@ const QFieldsRead = "fields_read"
 const QZeroParts = "zero_parts"
 
 // QValueBytes is the number of bytes of the string operands of a primitive, which it reads and, for a
-// concatenation, copies.
-const QValueBytes = "value_bytes"
+// concatenation, copies (code.QValueBytes).
+const QValueBytes = code.QValueBytes
 
 // QSeqLen is the number of elements of the Seq argument of a primitive, which it copies.
 const QSeqLen = "seq_len"

@@ -175,12 +175,14 @@ func TestTSDocumentExaminedEnds(t *testing.T) {
 	if out, ok := run(nil); !ok || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("got %q, want ok", codegentest.Clip(out, 0))
 	}
-	const touch = "    this.documentTouch(rec.examined);\n"
+	// The touch of the scan hit (scanReach) follows its move to the record's end; the run's look at
+	// the record of its scan (resumeScan) touches the end as well, and is not mutated.
+	const touch = "    this.pos = rec.end;\n    this.documentTouch(rec.examined);\n"
 	if out, ok := run(func(src string) string {
 		if strings.Count(src, touch) != 1 {
 			t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, touch), touch)
 		}
-		return strings.Replace(src, touch, "", 1)
+		return strings.Replace(src, touch, "    this.pos = rec.end;\n", 1)
 	}); ok || !strings.Contains(out, "the entry examined") {
 		t.Errorf("the library whose scan hit does not touch the record's end must fail by the recorded end: ok=%v\n%s", ok, codegentest.Clip(out, 0))
 	}
