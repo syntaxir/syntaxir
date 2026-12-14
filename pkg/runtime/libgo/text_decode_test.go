@@ -70,7 +70,7 @@ func TestTextBytesInPlace(t *testing.T) {
 }
 
 // A parse that converts no offset in code points builds no index, so that its memory count holds
-// nothing for it; a conversion builds the blocks it needs and a bounded number ahead.
+// nothing for it; a conversion builds and counts the blocks through the one it needs, and no more.
 func TestPositionIndexOnDemand(t *testing.T) {
 	source := strings.Repeat("é", 1<<16)
 	p := &Parser{}
@@ -81,10 +81,55 @@ func TestPositionIndexOnDemand(t *testing.T) {
 	if got := p.position(200); got != 100 {
 		t.Fatalf("position(200) = %d", got)
 	}
-	if n := p.idx.bytes(); n == 0 || n > (200>>posBlockBits+1+posAhead)*5 {
+	if n := p.idx.bytes(); n != (200>>posBlockBits+1)*posBlockBytes || len(p.idx.counts) != 200>>posBlockBits+1 {
 		t.Fatalf("a conversion near the start built %d bytes of index", n)
+	}
+	// A node's conversion in a counted block takes the two loads, past the ASCII prefix.
+	for _, off := range []int{2, 128, 198, 200} {
+		if got := p.At(off); got != int32(off/2) {
+			t.Fatalf("At(%d) = %d, want %d", off, got, off/2)
+		}
 	}
 	if got := p.offsetOf(1 << 16); got != len(source) {
 		t.Fatalf("offsetOf(end) = %d", got)
+	}
+}
+
+// The decoded text of a range counts the invalid characters of a block from its first character
+// boundary: the bytes that a character carries into the block are continuation bytes, which decoding
+// from the block's start would take for invalid ones. The empty end block and a block that holds
+// only carried bytes have no boundary below the offset and take the count at the block's start.
+func TestDecodedTextAfterCarry(t *testing.T) {
+	source := strings.Repeat("a", 63) + "é\xffx" + strings.Repeat("b", 60) + "日\xfe" + strings.Repeat("c", 62)
+	p := &Parser{}
+	p.setSource(source, sxirinput.CodePoints)
+	for _, r := range [][2]int{{65, 67}, {63, 67}, {0, len(source)}, {65, len(source)}, {130, len(source)}, {127, 131}, {len(source), len(source)}} {
+		if got, want := p.Text(r[0], r[1]), strings.ToValidUTF8(source[r[0]:r[1]], "\uFFFD"); got != want {
+			t.Fatalf("Text(%d, %d) = %q, want %q", r[0], r[1], got, want)
+		}
+	}
+}
+
+// A trace converts its positions through the index without counting: the memory count of the index
+// and the ASCII prefix stay what the parse's own conversions made them, so that an observed parse
+// counts what the same parse counts unobserved.
+func TestObservedPositionCountsNothing(t *testing.T) {
+	source := strings.Repeat("a", 64*4) + strings.Repeat("é", 200)
+	p := &Parser{}
+	p.setSource(source, sxirinput.CodePoints)
+	if got := p.position(70); got != 70 {
+		t.Fatalf("position(70) = %d", got)
+	}
+	bytes, fast := p.idx.bytes(), p.posFast
+	for _, off := range []int{64 * 4, 64*4 + 2*100, len(source), len(source) + 3} {
+		if got, want := p.observedPosition(off), min(off, 64*4)+max(0, min(off, len(source))-64*4)/2+max(0, off-len(source)); got != want {
+			t.Fatalf("observedPosition(%d) = %d, want %d", off, got, want)
+		}
+	}
+	if p.idx.bytes() != bytes || p.posFast != fast {
+		t.Fatalf("an observer's conversions count %d bytes and a prefix to %d, want %d and %d", p.idx.bytes(), p.posFast, bytes, fast)
+	}
+	if got := p.position(len(source)); got != 64*4+200 || p.idx.bytes() != uint64(len(source)>>posBlockBits+1)*posBlockBytes {
+		t.Fatalf("position(end) = %d with %d bytes counted", got, p.idx.bytes())
 	}
 }

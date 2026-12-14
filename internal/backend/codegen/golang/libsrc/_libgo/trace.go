@@ -152,7 +152,7 @@ func (o *observation) selected(rule string) bool {
 // Enter reports the call of rule at the offset pos.
 func (o *observation) Enter(rule string, pos, level int) {
 	selected := o.selected(rule)
-	e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceEnter, Rule: rule, Pos: o.p.position(pos), Level: level, Depth: len(o.stack) + 1,
+	e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceEnter, Rule: rule, Pos: o.p.observedPosition(pos), Level: level, Depth: len(o.stack) + 1,
 		Lookahead: *o.silent > 0}
 	o.stack = append(o.stack, observationCall{event: e, selected: selected, resumed: o.resumedNow()})
 	o.record(&e, selected)
@@ -177,7 +177,7 @@ func (o *observation) Exit(matched bool, end, examined int) {
 	call := &o.stack[i]
 	o.stack = o.stack[:i]
 	e := &call.event
-	e.Kind, e.Matched, e.End, e.Examined = sxirinstrument.TraceExit, matched, o.p.position(end), o.p.position(examined)
+	e.Kind, e.Matched, e.End, e.Examined = sxirinstrument.TraceExit, matched, o.p.observedPosition(end), o.p.observedPosition(examined)
 	e.ReusedElements = o.resumedNow() - call.resumed
 	o.record(e, call.selected)
 }
@@ -185,7 +185,7 @@ func (o *observation) Exit(matched bool, end, examined int) {
 // Skipped reports that the call of rule at the offset pos is skipped.
 func (o *observation) Skipped(rule string, pos, level int) {
 	if o != nil {
-		e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceSkipped, Rule: rule, Pos: o.p.position(pos), Level: level,
+		e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceSkipped, Rule: rule, Pos: o.p.observedPosition(pos), Level: level,
 			Depth: len(o.stack) + 1, Lookahead: *o.silent > 0, SkipReason: sxirinstrument.SkipFirstCharacter}
 		o.record(&e, o.selected(rule))
 	}
