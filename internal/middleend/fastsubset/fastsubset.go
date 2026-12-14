@@ -546,6 +546,10 @@ func ruleLen(m *core.Module, id int, visiting map[int]bool) LenKind {
 	if r == nil || visiting[id] || r.Policy.NoValue {
 		return LenNone
 	}
+	// A rule with a named node type (Finish.NodeType) converts its value, which is a string, tuple or
+	// list node, to that type: a copy with the same base, range and content (node.convert), never
+	// nil. So the conversion changes neither the kind returned here nor the width, count, text and
+	// nil-ness that the fast tier reads from the offsets.
 	switch r.Finish.Kind {
 	case core.FinishSplice:
 	case core.FinishScope:
