@@ -582,14 +582,30 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
 - **Shapes.** `text` and the nil test need a capture whose value is a string node or a list node over the whole
   match, and `len` of a list node needs a repetition of the capture itself, whose iterations the fast tier counts;
   other captures go through the evaluator at stage F3.
-- **Literal sets.** A comparison of one text with several literals is printed as its chain of comparisons, each
-  counting its shorter operand and checking the counter, not as one dispatch. This departs from the design above.
-  The chain is equal to the dispatch in result and in units, by construction: it is the source's evaluation order
-  with its short-circuits, so its units are the sum over the literals up to the deciding one, and it checks the
-  counter after each comparison, as the specification requires of each sized event. The dispatch adds its sum as one
-  event, so where a Compute limit falls inside the chain its check would need the partial sums to stop where the
-  chain stops. The dispatch is the faster form for long chains and is not better in any other respect; it is left
-  for a later stage, since the chains of the corpus have at most eight literals.
+- **Literal sets.** The fast tier takes a literal set exactly as the exact tier's text dispatch (G070) does, rather
+  than as the one dispatch with a table of literal lengths designed above. G070 applies to a whole predicate of the
+  form `text($x) == "a" || text($x) == "b" || ...`, and only in a parse without limit controls: there it tests the
+  text against the distinct literals in one `switch` and counts none of the comparisons, and under limit controls the
+  predicate is evaluated as written. The fast tier prints such a predicate when, and only when, the exact tier's
+  lowering of it holds the dispatch, with the literals of that dispatch: a `switch` on the text under
+  `p.Control == nil`, and otherwise the chain of comparisons in the source's order with its short-circuits, each
+  counting its shorter operand and checking the counter, as the specification requires of each sized event. A
+  negated set, `text($x) != "a" && ...`, which G070 does not take, is always the chain, as in the exact tier. Both
+  tiers therefore count and check the same events in every parse, with and without limit controls, and a setting
+  that turns G070 off turns the fast tier's dispatch off with it. The designed dispatch would add the sum over the
+  literals up to the deciding one as one event; where a Compute limit falls inside the chain, its check would differ
+  from the chain's.
+- **Frames.** The frame current at each capture and predicate is found by the control flow of the function, joining
+  the frames of the paths that reach a point, not by the order of its statements. A capture or predicate that paths
+  reach in different frames keeps the function out of the fast tier. The frame of a projected repetition, made once
+  and cleared for each iteration (`clearVals`), has its slots unset at each clearing, as a new frame does. A reset
+  restores the slots of every frame, as the trail does; a predicate reads only those of the frame current at the
+  reset before they are set again, since a frame entered after the mark is opened or cleared again before it is
+  read, so a restore of that frame alone could not be told apart.
+- **Named node types.** A rule whose declared type is a named node type converts its value, a string, tuple or list
+  node, to a copy with the same base, range and content. The conversion changes no width, count, text or nil-ness,
+  so such a rule's captures are taken in place like those of a rule without the type; XML's names are such
+  captures.
 - **Sites.** The walks of scan and run sites that build values keep their effects on the records: a run site's walk
   gathers one nil element per iteration, whose number is the count of its list.
 
@@ -597,9 +613,16 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
 
 - **Unverified.**
   - Stages F2 to F4 and TypeScript are not implemented.
-  - The literal dispatch is not implemented, so its mutant that counts every literal of the chain does not exist.
-  - The fast tier is compared with the exact tier of the same parser, not directly with the engine; the exact tier's
-    agreement with the engine is checked by the conformance tests of the generated parsers.
+  - The designed literal dispatch is not implemented (see Literal sets above), so its mutant that counts every literal
+    of the chain does not exist; the mutants of the dispatch as implemented leave it on under limit controls and leave
+    a literal out of it.
+  - The fast tier is compared with the exact tier of the same parser, with and without limit controls, in results,
+    compute units and the memo that a parse leaves. On the grammars of the predicate cases, the exact tier is compared
+    with the engine in results and compute units, so the fast tier meets the engine only through the exact tier; the
+    memo is not compared with the engine's, and the generated parsers without limit controls are compared with the
+    exact tier in results only, since they count no units.
+  - A restore of the slots of the current frame only is not a mutant: it cannot be told apart from the restore of
+    every frame (see Frames above).
   - The proofs are sketches against the specification and the Go library's direct left calls; they are not checked by
     a test.
   - The effect on instructions and time is inferred, not measured.
