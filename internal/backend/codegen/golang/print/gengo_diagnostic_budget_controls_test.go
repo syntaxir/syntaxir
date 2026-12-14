@@ -197,16 +197,30 @@ func TestLongRecoveredMessage(t *testing.T){
 // TestGeneratedGoRecoveredErrorsLinear measures two grammars whose results hold the recovered
 // errors of every item after them: a right-recursive rule whose memo entry at each item holds those
 // of the rest, and a left-recursive leader whose seed at each step holds those of the items before.
-// Shared lists keep the Compute of each item constant, where copies made it grow with the input:
-// four times the items must cost less than five times the Compute.
+// Shared lists keep the work of each item constant, where copies made it grow with the input. Taking
+// the entries of a stored result counts no compute unit, so the Compute of a parse does not show
+// copies: the bytes that a parse allocates do. Four times the items must cost less than five times
+// the Compute and allocate less than five times the bytes; TestGeneratedGoRecoveredErrorsCopiesFail
+// is the negative control of the bytes.
 func TestGeneratedGoRecoveredErrorsLinear(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds generated consumers")
 	}
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
+	cmd.Dir = writeRecoveredLinear(t, codegentest.LibCopy())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("generated recovered-error Compute: %v\n%s", err, out)
+	}
+}
+
+// writeRecoveredLinear writes the module of TestGeneratedGoRecoveredErrorsLinear, with a package
+// for each grammar, against the copy of the library in lib, and returns its directory.
+func writeRecoveredLinear(t *testing.T, lib string) string {
+	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoMod("recoveredlinear")), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoModAt("recoveredlinear", lib)), 0644); err != nil {
 		t.Fatal(err)
 	}
 	for _, tt := range []struct {
@@ -243,16 +257,12 @@ rule item = ("a" ";") #recover(skip=[^;]* ";")`, `strings.TrimSuffix(strings.Rep
 			}
 		}
 	}
-	cmd := childexec.Command("go", "test", "-count=1", "./...")
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("generated recovered-error Compute: %v\n%s", err, out)
-	}
+	return dir
 }
 
 const generatedGoRecoveredLinearConsumer = `package PACKAGE
 
-import ("errors";"strings";"testing")
+import ("errors";"runtime";"strings";"testing")
 func input(n int) string { return INPUT }
 func minimum(t *testing.T, s string) uint64 {
  fits := func(n uint64) bool { _, err := Parse(s, WithLimits(Limits{Compute: n})); var le *LimitError; return !errors.As(err, &le) }
@@ -261,6 +271,13 @@ func minimum(t *testing.T, s string) uint64 {
  for lo+1 < hi { mid := (lo + hi) / 2; if fits(mid) { hi = mid } else { lo = mid } }
  return hi
 }
+func allocated(s string) uint64 {
+ var before, after runtime.MemStats
+ runtime.GC(); runtime.ReadMemStats(&before)
+ Parse(s)
+ runtime.ReadMemStats(&after)
+ return after.TotalAlloc - before.TotalAlloc
+}
 func TestLinear(t *testing.T) {
  n := ITEMS
  _, err := Parse(input(4 * n))
@@ -268,5 +285,7 @@ func TestLinear(t *testing.T) {
  if !errors.As(err, &se) || len(se) != 4*n { t.Fatalf("every item recovers: %v", err) }
  small, large := minimum(t, input(n)), minimum(t, input(4*n))
  if large >= 5*small { t.Fatalf("Compute grows faster than the input: %d for %d items, %d for %d", small, n, large, 4*n) }
+ small, large = allocated(input(n)), allocated(input(4*n))
+ if large >= 5*small { t.Fatalf("allocation grows faster than the input: %d bytes for %d items, %d for %d", small, n, large, 4*n) }
 }
 `
