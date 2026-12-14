@@ -56,7 +56,7 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 			{"one unit too many", []triviaEdit{{"p.SpendN(uint64(t.calls + run))", "p.SpendN(uint64(t.calls + run + 1))"}}},
 			{"literal terms compared exactly", []triviaEdit{{"\t\tt.terms = append(t.terms, b.guard(&g.Terms[i]))\n",
 				"\t\tf := g.Terms[i]\n\t\tf.Fold = false\n\t\tt.terms = append(t.terms, b.guard(&f))\n"}}},
-			{"the first term alone", []triviaEdit{{"if hit, held := t.terms[i].admitsHeld(p); hit || !held {", "if hit, held := t.terms[i].admitsHeld(p); hit && i == 0 || !held {"}}},
+			{"the first term alone", []triviaEdit{{"\t\t\thit = t.terms[i].admits(p, &read)\n\t\t}\n\t\tif hit || !held {", "\t\t\thit = t.terms[i].admits(p, &read)\n\t\t}\n\t\tif hit && i == 0 || !held {"}}},
 			{"the scan site ignored", []triviaEdit{{"hot := t.walk != nil && count >= p.Tuning().ScanHotSpan();", "hot := false && t.walk != nil && count >= p.Tuning().ScanHotSpan();"}}},
 		}},
 		{"virtual machines", "internal/runtime/vm/flow.go", []string{"."}, engines, []triviaMutant{
@@ -65,7 +65,8 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 				"\trun := p.Pos - start\n\tp.Pos = start\n\texpect(p, x.Scan.Expect)\n\tfor i := range x.Terms {\n\t\texpect(p, x.Terms[i].Expect)\n\t}\n"}}},
 			{"units of the calls only", []triviaEdit{{"p.SpendN(uint64(x.Calls + run))", "p.SpendN(uint64(x.Calls + 0*run))"}}},
 			{"one unit too many", []triviaEdit{{"p.SpendN(uint64(x.Calls + run))", "p.SpendN(uint64(x.Calls + run + 1))"}}},
-			{"literal terms compared exactly", []triviaEdit{{"hit, held = p.MatchCharHeld(t.Rune, t.Fold)", "hit, held = p.MatchCharHeld(t.Rune, false)"}}},
+			{"literal terms compared exactly", []triviaEdit{{"hit, held = p.MatchCharHeld(t.Rune, t.Fold)", "hit, held = p.MatchCharHeld(t.Rune, false)"},
+				{"_, hit = p.MatchChar(t.Rune, t.Fold)", "_, hit = p.MatchChar(t.Rune, false)"}}},
 			{"the first term alone", []triviaEdit{{"\t\tif hit || !held {\n\t\t\tp.Pos = start\n\t\t\treturn false\n", "\t\tif hit && i == 0 || !held {\n\t\t\tp.Pos = start\n\t\t\treturn false\n"}}},
 			{"the scan site ignored", []triviaEdit{{"hot := x.Site != 0 && count >= p.Tuning().ScanHotSpan();", "hot := false && x.Site != 0 && count >= p.Tuning().ScanHotSpan();"}}},
 		}},

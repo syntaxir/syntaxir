@@ -44,18 +44,18 @@ func TestGuardDemandMutantsFail(t *testing.T) {
 		}},
 		{"closure", "internal/backend/closure/builder.go", []string{"syntaxir.dev/sxir/internal/runtime/engine"}, engines, []triviaMutant{
 			{"a guard with calls demands its character", []triviaEdit{{"if len(g.calls) == 0 || !p.DemandsMatter() {", "if true {"}}},
-			{"a guard through trivia demands its run", []triviaEdit{{"ch, size, ok, held := p.DecodeHeld(p.Pos)", "ch, size, ok := p.Peek()\n\t\theld := true"}}},
-			{"a guard through trivia demands its terms", []triviaEdit{{"if hit, held := t.terms[i].admitsHeld(p); hit || !held {",
-				"if hit, held := t.terms[i].admits(p, new(state.ChoiceRead)), true; hit || !held {"}}},
+			{"a guard through trivia demands its run", []triviaEdit{{"\t\tif demands {\n\t\t\tvar held bool\n", "\t\tif false {\n\t\t\tvar held bool\n"}}},
+			{"a guard through trivia demands its terms", []triviaEdit{{"\t\tif demands {\n\t\t\thit, held = t.terms[i].admitsHeld(p)\n",
+				"\t\tif false {\n\t\t\thit, held = t.terms[i].admitsHeld(p)\n"}}},
 			{"a guard through trivia walks its run before the calls", []triviaEdit{
 				{"\t\tp.Pos = start\n\t\tp.SpendN(uint64(t.calls))\n\t\tif hot {", "\t\tp.Pos = start\n\t\tif hot {"},
 				{"\t\tfor i := 0; demands && i < len(t.terms); i++ {", "\t\tp.SpendN(uint64(t.calls))\n\t\tfor i := 0; demands && i < len(t.terms); i++ {"}}},
 		}},
 		{"virtual machines", "internal/runtime/vm/flow.go", []string{"syntaxir.dev/sxir/internal/runtime/engine"}, engines, []triviaMutant{
-			{"a guard through trivia demands its run", []triviaEdit{{"ch, size, ok, held := p.DecodeHeld(p.Pos)", "ch, size, ok := p.Peek()\n\t\theld := true"}}},
+			{"a guard through trivia demands its run", []triviaEdit{{"ch, size, ok, held := vm.triviaRead(p, demands)", "ch, size, ok, held := vm.triviaRead(p, false)"}}},
 			{"a guard through trivia demands its terms", []triviaEdit{
-				{"hit, held = p.MatchCharHeld(t.Rune, t.Fold)", "_, hit = p.MatchChar(t.Rune, t.Fold)\n\t\t\theld = true"},
-				{"ch, _, more, held = p.DecodeHeld(p.Pos)", "ch, _, more = p.Peek()\n\t\t\t\theld = true"}}},
+				{"case t.Lit && demands:\n", "case false:\n"},
+				{"ch, _, more, held = vm.triviaRead(p, demands)", "ch, _, more, held = vm.triviaRead(p, false)"}}},
 			{"a guard through trivia walks its run before the calls", []triviaEdit{
 				{"\t\tp.Pos = start\n\t\tp.SpendN(uint64(x.Calls))\n\t\tif hot {", "\t\tp.Pos = start\n\t\tif hot {"},
 				{"\t\tfor i := 0; demands && i < len(x.Terms); i++ {", "\t\tp.SpendN(uint64(x.Calls))\n\t\tfor i := 0; demands && i < len(x.Terms); i++ {"}}},

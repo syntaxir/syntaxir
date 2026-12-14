@@ -828,18 +828,21 @@ func (vm *Program) guardFails(p *state.Parser, class int32, depth int, ch rune, 
 // with the records and the state of the site; a shorter run touches no state of the site, so
 // counting its position units is its walk.
 //
-// It demands no input before the units of the calls, which the evaluation counts before it reads the
-// run: it reads only the input that the parse holds (DecodeHeld, MatchCharHeld), and evaluates the
-// alternative where that does not decide the guard. Where a demand can have an effect, the skip
-// makes the demands of the evaluation after the units of the calls: each character of the run before
-// its units, then the input that each term examines.
+// Where a demand can have an effect (state.Input.DemandsMatter), it demands no input before the units
+// of the calls, which the evaluation counts before it reads the run: it reads only the input that the
+// parse holds (DecodeHeld, MatchCharHeld), evaluates the alternative where that does not decide the guard, and makes
+// the demands of the evaluation after the units of the calls: each character of the run before its
+// units, then the input that each term examines. Elsewhere it reads as the evaluation reads.
 func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {
 		return false
 	}
+	// A parse whose demands cannot have an effect reads as the evaluation reads, loading the input it
+	// examines; only a demanding one confines the guard to the input it holds.
+	demands := p.DemandsMatter()
 	start, count := p.Pos, 0
 	for {
-		ch, size, ok, held := p.DecodeHeld(p.Pos)
+		ch, size, ok, held := vm.triviaRead(p, demands)
 		if !held {
 			p.Pos = start
 			return false
@@ -855,11 +858,15 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	for i := range x.Terms {
 		t := &x.Terms[i]
 		var hit, held bool
-		if t.Lit {
+		switch {
+		case t.Lit && demands:
 			hit, held = p.MatchCharHeld(t.Rune, t.Fold)
-		} else {
+		case t.Lit:
+			_, hit = p.MatchChar(t.Rune, t.Fold)
+			held = true
+		default:
 			if !read {
-				ch, _, more, held = p.DecodeHeld(p.Pos)
+				ch, _, more, held = vm.triviaRead(p, demands)
 				read = held
 			} else {
 				held = true
@@ -871,7 +878,6 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 			return false
 		}
 	}
-	demands := p.DemandsMatter()
 	if hot := x.Site != 0 && count >= p.Tuning().ScanHotSpan(); hot || demands {
 		// The skip walks the run after the units of the calls: through the scan site, with its records
 		// and state, or demanding each character before it counts the character's units.
@@ -908,6 +914,17 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	p.Pos = start
 	p.SpendN(uint64(x.Calls + run))
 	return true
+}
+
+// triviaRead reads the character at the position for a guard through trivia: in a parse where demands
+// matter, only from the input that the parse holds (held reports whether that decides the read), and
+// otherwise as Peek reads it.
+func (vm *Program) triviaRead(p *state.Parser, demands bool) (ch rune, size int, ok, held bool) {
+	if demands {
+		return p.DecodeHeld(p.Pos)
+	}
+	ch, size, ok = p.Peek()
+	return ch, size, ok, true
 }
 
 // triviaWalk walks the run of the trivia of x from start as the scan of its site walks it, with the

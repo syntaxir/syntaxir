@@ -11,8 +11,8 @@ import (
 // no event before the terminal, and with calls on the way, which count units before the terminal reads
 // (spec/flow-ir/lowering.md#guards); a case-folded literal and multi-byte literals and classes, whose
 // bytes a reader can split; guards through trivia, with runs of one-byte and of multi-byte
-// characters; and random grammars of such alternatives (RandomGuardDemandCase), a few in the default
-// tier and many in the long tier. A parse that reads a reader or a stream demands its input as it
+// characters and with a run that stops at a three-byte character; and random grammars of such
+// alternatives (RandomGuardDemandCase), a few in the default tier and many in the long tier. A parse that reads a reader or a stream demands its input as it
 // goes, and with an input limit a demand fails the parse: a guard must demand where the evaluation
 // of the alternative it skips demands, after the units of its calls, so the parses interrupt with the
 // same units and the same request as without guards.
@@ -51,6 +51,12 @@ rule ws = [ \t]*`, Inputs: []string{"  x", "x\t a", " !", "\t\t\t"}},
 		{Name: "guard through multi-byte trivia", Src: `rule main = item* #stream
 rule item = (ws "é" => nil) / (ws ("x" / [à-â]) => nil)
 rule ws = [  ]*`, Inputs: []string{" x", "  à", "  ", "é á", " \xc2"}},
+		// The run stops at a three-byte character, which the scan of the evaluation reads whole, while
+		// the literal terms compare it only up to the byte at which it differs from them: at the last
+		// byte for "丗", at the first for "a".
+		{Name: "guard through trivia before a three-byte character", Src: `rule main = item* #stream
+rule item = (ws "a" => nil) / (ws "丗" => nil) / "世"
+rule ws = [ ]*`, Inputs: []string{" 世", "世", "a世", "  世a", " 丗世", " \xe4\xb8"}},
 	}
 	n := 4
 	if allCases {

@@ -429,18 +429,28 @@ func (b *Builder) trivia(g *ir.TriviaGuard) *triviaGuard {
 // state of the site as the evaluation's walk would; a shorter run touches no state of the site, so
 // counting its position units is its walk. The caller has checked the nesting limit.
 //
-// It demands no input before the units of the calls, which the evaluation counts before it reads the
-// run: it reads only the input that the parse holds, and evaluates the alternative where that does
-// not decide the guard. Where a demand can have an effect, the skip makes the demands of the
-// evaluation after the units of the calls: each character of the run before its units, then the
-// input that each term examines.
+// Where a demand can have an effect (state.Input.DemandsMatter), it demands no input before the units
+// of the calls, which the evaluation counts before it reads the run: it reads only the input that the
+// parse holds (DecodeHeld, MatchCharHeld), evaluates the alternative where that does not decide the guard, and makes
+// the demands of the evaluation after the units of the calls: each character of the run before its
+// units, then the input that each term examines. Elsewhere it reads as the evaluation reads.
 func (t *triviaGuard) skips(p *state.Parser) bool {
+	// A parse whose demands cannot have an effect reads as the evaluation reads, loading the input it
+	// examines; only a demanding one confines the guard to the input it holds.
+	demands := p.DemandsMatter()
 	start, count := p.Pos, 0
 	for {
-		ch, size, ok, held := p.DecodeHeld(p.Pos)
-		if !held {
-			p.Pos = start
-			return false
+		var ch rune
+		var size int
+		var ok bool
+		if demands {
+			var held bool
+			if ch, size, ok, held = p.DecodeHeld(p.Pos); !held {
+				p.Pos = start
+				return false
+			}
+		} else {
+			ch, size, ok = p.Peek()
 		}
 		if !ok || !t.scan(p, ch) {
 			break
@@ -448,13 +458,19 @@ func (t *triviaGuard) skips(p *state.Parser) bool {
 		p.Pos += size
 		count++
 	}
+	var read state.ChoiceRead
 	for i := range t.terms {
-		if hit, held := t.terms[i].admitsHeld(p); hit || !held {
+		hit, held := false, true
+		if demands {
+			hit, held = t.terms[i].admitsHeld(p)
+		} else {
+			hit = t.terms[i].admits(p, &read)
+		}
+		if hit || !held {
 			p.Pos = start
 			return false
 		}
 	}
-	demands := p.DemandsMatter()
 	if hot := t.walk != nil && count >= p.Tuning().ScanHotSpan(); hot || demands {
 		// The skip walks the run after the units of the calls: through the scan site, with its records
 		// and state, or demanding each character before it counts the character's units.
