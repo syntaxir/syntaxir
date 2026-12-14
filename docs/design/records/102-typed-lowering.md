@@ -599,8 +599,14 @@ drops its input below each commit point, so a text taken after a commit of a ran
 (T) of [Reader Inputs](../../../spec/proofs/reader-input.md) excludes such texts except for string nodes, "whose text
 the parser copies when it builds it". Offsets are not a built node, so the exception would no longer hold for a
 string node held as offsets. Selection rule 2 restores it: a string-node capture live across a commit site is built at
-the match. The proof's (T) and its closing argument are amended with stage 3 to say that a string node held as offsets
-is built before any commit point that follows its match on a path to a read of it.
+the match. The proof is amended with stage 3, when offsets first exist. (T) becomes:
+
+> **(T) Texts.** No predicate or action that runs after the commit point takes the text of a range that begins before
+> it, unless the value is a string node that the parser built before the commit point. A typed parser that holds a
+> string node as offsets builds it at its match when a commit site lies between the match and a read of it.
+
+The closing argument's "unless the capture holds a string node, whose text the parser copies when it builds it" gains
+"and the parser built it before $c$", which Selection rule 2 gives.
 
 #### Memory
 
