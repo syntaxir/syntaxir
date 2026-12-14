@@ -495,6 +495,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) AppendTo([]*N, syntax
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) AppendToAt([]*N, int32, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Backward() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Cursor() syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N]
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Each(func(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]) bool) bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Elem(int) (*N, int32)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Len() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Shifted(int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
@@ -510,6 +511,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Backward() iter.Seq2[int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Box() any
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Chunked() *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Cursor() syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N]
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Each(func(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]) bool) bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Elem(int) (*N, int32)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) FieldAt(int) syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) FieldIndex(string) int
