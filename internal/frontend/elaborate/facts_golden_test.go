@@ -41,8 +41,9 @@ func TestCoreFactsGolden(t *testing.T) {
 			if got := fmt.Sprint(body.Nullable); got != want["null"] {
 				fmt.Fprintf(&diffs, "%s %s null core=%s facts=%s\n", path, r.Name, got, want["null"])
 			}
+			// The pin holds the first terminal (core.First.Chain).
 			first := factstest.Terminal{}
-			if f := body.First; f != nil {
+			if f := body.First; f != nil && f.Chain {
 				first = factstest.Terminal{Exp: m.Exps[f.Exp], Depth: f.Depth}
 			}
 			if got := first.String(); got != want["first"] {

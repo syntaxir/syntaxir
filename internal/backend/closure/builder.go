@@ -197,11 +197,13 @@ func (b *Builder) call(id, min int, left bool) state.Matcher {
 }
 
 func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build bool) state.Matcher {
-	// The value is the tuple node of the elements, flattened through nested sequences.
+	// The value is the tuple node of the elements, flattened through nested sequences. The storage of
+	// the elements is taken once the first item succeeds, so that a sequence whose first item fails
+	// takes nothing, as the skip of its alternative by a guard takes nothing (core.First).
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start := p.Pos
 		var kids []*valueimpl.Node
-		if build {
+		if build && len(ms) == 0 {
 			kids = p.Nodes(n)[:0]
 		}
 		for i, m := range ms {
@@ -211,6 +213,9 @@ func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build bool
 			}
 			if !build {
 				continue
+			}
+			if i == 0 {
+				kids = p.Nodes(n)[:0]
 			}
 			switch {
 			case flat[i]:
@@ -238,9 +243,8 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 		}
 		guards[i] = b.guard(alt.Guard)
 		if alt.Guard != nil {
-			ids, ok := ir.GuardCalls(b.m, alt.Body)
-			guards[i].exact = ok
-			for _, id := range ids {
+			guards[i].exact = alt.Guard.Chain
+			for _, id := range alt.Guard.Fail.ChainCalls() {
 				guards[i].calls = append(guards[i].calls, b.rule(id))
 			}
 		}
@@ -327,7 +331,7 @@ type firstGuard struct {
 	desc   state.ExpID
 	depth  int
 	// calls are the calls that the evaluation of the alternative makes before it fails at its first
-	// terminal, outermost first, and exact whether they are known (ir.GuardCalls): a skip under
+	// terminal, outermost first, and exact whether they are known (ir.First.Chain): a skip under
 	// limit controls makes their effects (state.Parser.SkipGuarded).
 	calls []*state.Rule
 	exact bool

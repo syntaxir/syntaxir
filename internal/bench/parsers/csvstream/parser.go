@@ -185,7 +185,6 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var v12, v13, v14, v15 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(1)[:0]
 	x3 = p.Mark()
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
@@ -200,6 +199,7 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L4:
 	p.Reset(x3)
 L5:
+	x2 = p.Nodes(1)[:0]
 	x7, x8 = p.Pos, len(p.KidStack)
 	for {
 		if p.Units > p.UnitsCheck {
@@ -641,7 +641,6 @@ func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var v12, v13, v14, v15 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(1)[:0]
 	x3 = p.Mark()
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
@@ -656,6 +655,7 @@ func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L4:
 	p.Reset(x3)
 L5:
+	x2 = p.Nodes(1)[:0]
 	x7, x8 = p.Pos, len(p.KidStack)
 	if p.StreamsIn(0, false) {
 		p.StreamStart()

@@ -1,9 +1,18 @@
 main null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [a\u00e9] fail="é" "ab" calls=0 depth=0 lits="aé"
   alt 6:8/0 first="é"@0
+    summary 'é' fail="é" calls=0 depth=0 lits="é"
   alt 6:8/1 first="ab"@0
+    summary 'a' fail="ab" calls=0 depth=0 lits="a"
   alt 6:23/0 first="→→"@0
+    summary '→' fail="→→" calls=0 depth=0 lits="→"
   alt 6:23/1 first="→"@0
+    summary '→' fail="→" calls=0 depth=0 lits="→"
   alt 6:38/0 first="abcd"@0
+    summary 'a' fail="abcd" calls=0 depth=0 lits="a"
   alt 6:38/1 first="abc"@0
+    summary 'a' fail="abc" calls=0 depth=0 lits="a"
   alt 6:57/0 first="abcde"@0
+    summary 'a' fail="abcde" calls=0 depth=0 lits="a"
   alt 6:57/1 first="ab"@0
+    summary 'a' fail="ab" calls=0 depth=0 lits="a"

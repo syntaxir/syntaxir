@@ -3,23 +3,24 @@ package core
 import (
 	"fmt"
 	"slices"
-	"unicode/utf8"
 )
 
 // Analyze computes Nullable, NullableIns, First and Eff of every node of the module from the
-// rules' bodies. Want and Shape are left as built. The rule references of the module must be valid.
+// rules' bodies, and Policy.Leaf of every rule (LeafRules). Want and Shape are left as built. The
+// rule references of the module must be valid.
 //
-// Nullable, NullableIns and the effects of calls are the least fixed point over the rules. First follows the
-// first item of sequences, the bodies of captures, Text, Drop, Nest and Terminal, the first class
-// of a class run and calls of rules that are neither left-recursion leaders nor Operators Rules,
-// counting one level for each call of a recursive rule on the way (a Nest is of a rule that is not
-// recursive).
+// Nullable, NullableIns and the effects of calls are the least fixed point over the rules. First is
+// the first set and failure summary of a node whose outcome outside the set is a failure
+// (first.go): it follows sequences, choices, options, repetitions that are no site, the bodies of
+// captures, Text, Drop and Terminal, the first class of a class run and calls of rules that are
+// neither left-recursion leaders nor Operators Rules, counting one level for each call of a
+// recursive rule on the way; an inlined call (a Nest) ends it.
 func Analyze(m *Module) {
 	newAnalyzer(m, nil).run()
 }
 
 // CheckAttributes reports whether the attributes that Analyze computes, Nullable, NullableIns,
-// First and Eff, are those of every node of m. It computes them into a structure of its own and
+// First and Eff, are those of every node of m, and Policy.Leaf that of every rule. It computes them into a structure of its own and
 // compares, so it never writes m: a verifier of a Core module checks the attributes that the
 // builder and the passes left, as the rest of the module.
 func CheckAttributes(m *Module) error {
@@ -33,6 +34,11 @@ func CheckAttributes(m *Module) error {
 		}
 		if e.first && !sameFirst(at.First, e.f) {
 			return fmt.Errorf("rule %s: node %d: first %s, computed %s", ruleName(m, e.rule), at.ID, firstOrNone(m, at.First), firstOrNone(m, e.f))
+		}
+	}
+	for id, leaf := range LeafRules(m) {
+		if r := m.Rules[id]; r != nil && r.Policy.Leaf != leaf {
+			return fmt.Errorf("rule %s: leaf=%v, computed leaf=%v", r.Name, r.Policy.Leaf, leaf)
 		}
 	}
 	return nil
@@ -101,7 +107,22 @@ func firstOrNone(m *Module, f *First) string {
 
 func sameEffects(x, y Effects) bool { return x.Set == y.Set && slices.Equal(x.Slots, y.Slots) }
 
-func sameFirst(x, y *First) bool { return x == nil && y == nil || x != nil && y != nil && *x == *y }
+// sameFirst reports whether x and y are the same First: the same set, the class compared by its
+// characters, and the same failure.
+func sameFirst(x, y *First) bool {
+	if x == nil || y == nil {
+		return x == y
+	}
+	return x.Lit == y.Lit && x.Rune == y.Rune && x.Fold == y.Fold && x.Exp == y.Exp && x.Depth == y.Depth &&
+		x.Chain == y.Chain && sameClass(x.Class, y.Class) && sameFail(x.Fail, y.Fail)
+}
+
+func sameClass(x, y *Class) bool {
+	if x == nil || y == nil {
+		return x == y
+	}
+	return x == y || x.Negated == y.Negated && x.Exp == y.Exp && slices.Equal(x.Ranges, y.Ranges)
+}
 
 func newAnalyzer(m *Module, s *side) *analyzer {
 	a := &analyzer{m: m, side: s, null: make([]bool, len(m.Rules)), ins: make([]bool, len(m.Rules)), eff: make([]Effect, len(m.Rules)),
@@ -136,8 +157,9 @@ func (a *analyzer) run() {
 			}
 		}
 	}
-	a.first = make([]*First, len(m.Rules))
+	a.calls = make([]*outcome, len(m.Rules))
 	a.state = make([]uint8, len(m.Rules))
+	a.outs = map[Node]*outcome{}
 	for _, r := range m.Rules {
 		m.Control.Poll()
 		if r != nil {
@@ -145,17 +167,26 @@ func (a *analyzer) run() {
 			a.firsts(r.Body)
 		}
 	}
+	if a.side == nil {
+		for id, leaf := range LeafRules(m) {
+			if r := m.Rules[id]; r != nil {
+				r.Policy.Leaf = leaf
+			}
+		}
+	}
 }
 
 type analyzer struct {
 	m *Module
 	// side, if not nil, receives the attributes in place of the nodes (CheckAttributes).
-	side  *side
-	null  []bool
-	ins   []bool
-	eff   []Effect
-	first []*First
-	// state is 0 for a rule whose First is not computed, 1 while it is computed, 2 after.
+	side *side
+	null []bool
+	ins  []bool
+	eff  []Effect
+	// calls holds the outcomes of calls of the rules (callOutcome), and outs those of the nodes.
+	calls []*outcome
+	outs  map[Node]*outcome
+	// state is 0 for a rule whose outcome is not computed, 1 while it is computed, 2 after.
 	state []uint8
 	// start holds the start rules, and cur is the rule whose body is analyzed.
 	start []bool
@@ -437,80 +468,8 @@ func (a *analyzer) firsts(n Node) {
 	}
 	if a.side != nil {
 		at := a.side.of(n, a.cur)
-		at.first, at.f = true, a.head(n)
+		at.first, at.f = true, a.outcomeOf(n).first()
 	} else {
-		n.Attrs().First = a.head(n)
+		n.Attrs().First = a.outcomeOf(n).first()
 	}
-}
-
-// head returns the First of n, following only the expressions n must begin with, so that a rule
-// is entered only where its call can be the first thing a body matches.
-func (a *analyzer) head(n Node) *First {
-	switch n := n.(type) {
-	case *Lit:
-		if n.Text != "" {
-			r, _ := utf8.DecodeRuneInString(n.Text)
-			if n.Fold && ('A' <= r && r <= 'Z' || 'a' <= r && r <= 'z') {
-				// Only ASCII letters fold: the first character is either case of r.
-				return &First{Lit: true, Fold: true, Rune: r | 0x20, Exp: n.Exp}
-			}
-			return &First{Lit: true, Rune: r, Exp: n.Exp}
-		}
-	case *ClassNode:
-		return &First{Class: n.Class, Exp: n.Class.Exp}
-	case *Seq:
-		if len(n.Items) > 0 {
-			return a.head(n.Items[0])
-		}
-	case *Capture:
-		return a.head(n.Body)
-	case *Text:
-		return a.head(n.Body)
-	case *Drop:
-		return a.head(n.Body)
-	case *Call:
-		f := a.ruleFirst(n.Rule)
-		if a.m.Rules[n.Rule].Policy.Rec {
-			f = deeper(f)
-		}
-		return f
-	case *Nest:
-		return a.head(n.Body)
-	case *Terminal:
-		return a.head(n.Body)
-	case *ClassRun:
-		return &First{Class: n.Classes[0], Exp: n.Classes[0].Exp}
-	}
-	return nil
-}
-
-// ruleFirst returns the First of a rule's body, nil for a leader, an Operators Rule or a rule
-// whose First is being computed.
-func (a *analyzer) ruleFirst(id int) *First {
-	r := a.m.Rules[id]
-	if r.Policy.Leader {
-		return nil
-	}
-	if _, ok := r.Body.(*OperatorsRule); ok {
-		return nil
-	}
-	switch a.state[id] {
-	case 1:
-		return nil
-	case 2:
-		return a.first[id]
-	}
-	a.state[id] = 1
-	a.first[id] = a.head(r.Body)
-	a.state[id] = 2
-	return a.first[id]
-}
-
-func deeper(f *First) *First {
-	if f == nil {
-		return nil
-	}
-	g := *f
-	g.Depth++
-	return &g
 }

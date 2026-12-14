@@ -2,8 +2,11 @@ main null=true cyclic=false cycle=0 leader=false member=false rec=false position
 record null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 field null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 29:5/0 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 29:5/1 first=-
 eol null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 33:12/0 first="\r\n"@0
+    summary '\r' fail="\r\n" calls=0 depth=0 lits="\r"
   alt 33:12/1 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 33:12/2 first=-

@@ -351,6 +351,55 @@ func FirstString(m *Module, f *First) string {
 	return s
 }
 
+// FailString returns the failure f as the printer writes it: its steps in order, an expectation as
+// the module writes it, a frame take as frame(slots) with fresh for a fresh frame of no slots, and a
+// call as the rule's name followed by the steps of its body in parentheses, written once per rule and
+// as the name alone after that; then calls=, depth= and the flags that hold.
+func FailString(m *Module, f *Fail) string {
+	var b strings.Builder
+	seen := map[int]bool{}
+	var steps func(f *Fail)
+	steps = func(f *Fail) {
+		for i, st := range f.Steps {
+			if i > 0 {
+				b.WriteByte(' ')
+			}
+			switch {
+			case st.Frame != nil:
+				fmt.Fprintf(&b, "frame(%d", st.Frame.Slots)
+				if st.Frame.Fresh {
+					b.WriteString(" fresh")
+				}
+				b.WriteByte(')')
+			case st.Rule >= 0:
+				b.WriteString(ruleName(m, st.Rule))
+				if !seen[st.Rule] {
+					seen[st.Rule] = true
+					b.WriteByte('(')
+					steps(st.Body)
+					b.WriteByte(')')
+				}
+			default:
+				b.WriteString(expString(m, st.Exp))
+			}
+		}
+	}
+	steps(f)
+	fmt.Fprintf(&b, " calls=%d depth=%d", f.Calls, f.Depth)
+	for _, x := range []struct {
+		name string
+		on   bool
+	}{{"memo", f.Memo}, {"docmemo", f.DocMemo}, {"decodes", f.Decodes}, {"frames", f.Frames}} {
+		if x.on {
+			b.WriteString(" " + x.name)
+		}
+	}
+	if len(f.Lits) > 0 {
+		b.WriteString(" lits=" + strconv.Quote(string(f.Lits)))
+	}
+	return b.String()
+}
+
 var effectNames = [...]string{"consume", "fail", "expect", "capture", "bind", "recover", "cut", "raise", "call", "commit"}
 
 func effectString(e Effects) string {

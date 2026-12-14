@@ -1,43 +1,62 @@
 main null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 topDecl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [cftv]+1 fail=funcDecl(kw_func("func")) constDecl(kw_const("const")) varDecl(kw_var("var")) typeDecl(kw_type("type")) calls=8 depth=1 frames lits="cftv"
   alt 116:21/0 first="func"@0
+    summary 'f' fail=funcDecl(kw_func("func")) calls=2 depth=0 frames lits="f"
   alt 116:21/1 first="const"@1
+    summary 'c'+1 fail=constDecl(kw_const("const")) calls=2 depth=1 frames lits="c"
   alt 116:21/2 first="var"@1
+    summary 'v'+1 fail=varDecl(kw_var("var")) calls=2 depth=1 frames lits="v"
   alt 116:21/3 first="type"@1
+    summary 't'+1 fail=typeDecl(kw_type("type")) calls=2 depth=1 frames lits="t"
 importDecl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="import"@0
+  summary 'i' fail=kw_import("import") calls=1 depth=0 lits="i"
   alt 122:45/0 first="("@0
+    summary '(' fail=importGroup("(") calls=1 depth=0 frames lits="("
   alt 122:45/1 first=-
 importOne null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 importGroup null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 importSpec null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 importName null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 126:25/0 first=-
   alt 126:25/1 first="."@0
+    summary '.' fail=dotName(".") calls=1 depth=0 lits="."
 dotName null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="."@0
+  summary '.' fail="." calls=0 depth=0 lits="."
 constDecl null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="const"@0
+  summary 'c' fail=kw_const("const") calls=1 depth=0 lits="c"
   alt 129:43/0 first="("@1
+    summary '('+1 fail=constGroup("(") calls=1 depth=1 frames lits="("
   alt 129:43/1 first=-
 constOne null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 constGroup null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 constSpec null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 typeSp null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 identList null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 valuesSp null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 varDecl null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="var"@0
+  summary 'v' fail=kw_var("var") calls=1 depth=0 lits="v"
   alt 139:39/0 first="("@1
+    summary '('+1 fail=varGroup("(") calls=1 depth=1 frames lits="("
   alt 139:39/1 first=-
 varOne null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 varGroup null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 varSpec null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 142:26/0 first=-
   alt 142:26/1 first=-
 varSpecTyped null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 varSpecUntyped null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 typeDecl null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="type"@0
+  summary 't' fail=kw_type("type") calls=1 depth=0 lits="t"
   alt 146:41/0 first="("@1
+    summary '('+1 fail=typeGroup("(") calls=1 depth=1 frames lits="("
   alt 146:41/1 first=-
 typeOne null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 typeGroup null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 typeSpec null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 158:26/0 first=-
   alt 158:26/1 first=-
@@ -46,59 +65,97 @@ typeSpecGeneric null=false cyclic=false cycle=0 leader=false member=false rec=tr
 typeSpecArray null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 typeSpecPlain null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 aliasEq null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="="@0
+  summary '=' fail="=" calls=0 depth=0 lits="="
 genericStart null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary '[' fail="[" generalStart("[") "[" calls=1 depth=0 lits="["
   alt 166:21/0 first="["@0
+    summary '[' fail="[" calls=0 depth=0 lits="["
   alt 166:21/1 first="["@0
+    summary '[' fail=generalStart("[") calls=1 depth=0 lits="["
   alt 166:21/2 first="["@0
+    summary '[' fail="[" calls=0 depth=0 lits="["
 generalStart null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="["@0
+  summary '[' fail="[" calls=0 depth=0 lits="["
   alt 167:41/0 first="]"@0
+    summary ']' fail="]" calls=0 depth=0 lits="]"
   alt 167:41/1 first=-
   alt 167:41/2 first="."@0
+    summary '.' fail=dot(".") calls=1 depth=0 lits="."
   alt 167:41/3 first="("@0
+    summary '(' fail="(" calls=0 depth=0 lits="("
   alt 167:41/4 first="{"@0
+    summary '{' fail="{" calls=0 depth=0 lits="{"
   alt 167:41/5 first="["@0
+    summary '[' fail="[" calls=0 depth=0 lits="["
 genericParams null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 168:32/0 first=-
   alt 168:32/1 first=-
   alt 168:32/2 first=-
 splitParams null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 splitType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [(*]+2 fail=splitHead(splitStar("*") splitParen("(")) calls=3 depth=2 frames lits="(*"
 splitHead null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [(*]+1 fail=splitStar("*") splitParen("(") calls=2 depth=1 frames lits="(*"
   alt 178:23/0 first="*"@1
+    summary '*'+1 fail=splitStar("*") calls=1 depth=1 frames lits="*"
   alt 178:23/1 first="("@1
+    summary '('+1 fail=splitParen("(") calls=1 depth=1 frames lits="("
 splitStar null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="*"@0
+  summary '*' fail="*" calls=0 depth=0 lits="*"
 splitParen null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 splitDecision null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 184:5/0 first=-
   alt 184:5/1 first=-
   alt 184:5/2 first=-
 splitHeadShape null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [(*] fail="*" "(" calls=0 depth=0 lits="(*"
   alt 189:23/0 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 189:23/1 first="("@0
+    summary '(' fail="(" calls=0 depth=0 lits="("
 splitHeadTE null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [(*] fail="*" "(" calls=0 depth=0 lits="(*"
   alt 191:5/0 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 191:5/1 first="("@0
+    summary '(' fail="(" calls=0 depth=0 lits="("
 unaryTE null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [(<[cfims~]+2 fail="~" recvChanType(recvChanTypeT("<-")) arrayType("[") structType(kw_struct("struct")) funcType(kw_func("func")) mapType(kw_map("map")) interfaceType(kw_interface("interface")) chanType(sendChanType(kw_chan("chan")) bothChanType(kw_chan) recvChanTypeT) "(" calls=17 depth=2 frames lits="(<[cfims~"
   alt 198:5/0 first="~"@0
+    summary '~' fail="~" calls=0 depth=0 lits="~"
   alt 198:5/1 first="<-"@2
+    summary '<'+2 fail=recvChanType(recvChanTypeT("<-")) calls=2 depth=2 frames lits="<"
   alt 198:5/2 first=-
+    summary [[fms]+1 fail=arrayType("[") structType(kw_struct("struct")) funcType(kw_func("func")) mapType(kw_map("map")) calls=7 depth=1 frames lits="[fms"
   alt 198:5/3 first=-
+    summary [<ci]+2 fail=interfaceType(kw_interface("interface")) chanType(sendChanType(kw_chan("chan")) bothChanType(kw_chan) recvChanTypeT("<-")) calls=8 depth=2 frames lits="<ci"
   alt 198:5/4 first="("@0
+    summary '(' fail="(" calls=0 depth=0 lits="("
   alt 200:8/0 first="["@1
+    summary '['+1 fail=arrayType("[") calls=1 depth=1 frames lits="["
   alt 200:8/1 first="struct"@1
+    summary 's'+1 fail=structType(kw_struct("struct")) calls=2 depth=1 frames lits="s"
   alt 200:8/2 first="func"@1
+    summary 'f'+1 fail=funcType(kw_func("func")) calls=2 depth=1 frames lits="f"
   alt 200:8/3 first="map"@1
+    summary 'm'+1 fail=mapType(kw_map("map")) calls=2 depth=1 frames lits="m"
   alt 201:8/0 first="interface"@1
+    summary 'i'+1 fail=interfaceType(kw_interface("interface")) calls=2 depth=1 frames lits="i"
   alt 201:8/1 first=-
+    summary [<c]+2 fail=chanType(sendChanType(kw_chan("chan")) bothChanType(kw_chan) recvChanTypeT("<-")) calls=6 depth=2 frames lits="<c"
 exprTE null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 termTE null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 funcDecl null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="func"@0
+  summary 'f' fail=kw_func("func") calls=1 depth=0 lits="f"
   alt 209:6/0 first=-
   alt 209:6/1 first=-
 recvSp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="("@1
+  summary '('+1 fail=params("(") calls=1 depth=1 frames lits="("
 typeParamsSp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 bodySp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 params null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 paramList null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 222:18/0 first=-
   alt 222:18/1 first=-
@@ -110,11 +167,14 @@ variadicGroup null=false cyclic=false cycle=0 leader=false member=false rec=true
 namedGroup null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 namedParamType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 229:28/0 first="["@1
+    summary '['+1 fail=arrayFieldType("[") calls=1 depth=1 frames lits="["
   alt 229:28/1 first=-
 variadicType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="..."@0
+  summary '.' fail="..." calls=0 depth=0 lits="."
 unnamedParams null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 unnamedParam null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 234:27/0 first="..."@1
+    summary '.'+1 fail=variadicType("...") calls=1 depth=1 frames lits="."
   alt 234:27/1 first=-
 unnamedType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 237:25/0 first=-
@@ -123,13 +183,17 @@ unnamedType null=false cyclic=false cycle=0 leader=false member=false rec=true p
   alt 237:25/3 first=-
   alt 237:25/4 first=-
   alt 237:83/0 first="["@0
+    summary '[' fail="[" calls=0 depth=0 lits="["
   alt 237:83/1 first="."@0
+    summary '.' fail=dot(".") calls=1 depth=0 lits="."
 resultsSp null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 results null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 241:26/0 first="("@1
+    summary '('+1 fail=resultParams("(") calls=1 depth=1 frames lits="("
   alt 241:26/1 first=-
 resultType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 resultParams null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 resultList null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 244:19/0 first=-
   alt 244:19/1 first=-
@@ -137,46 +201,71 @@ namedResults null=false cyclic=false cycle=0 leader=false member=false rec=true 
 unnamedResults null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 unnamedResult null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 typeParams null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="["@0
+  summary '[' fail="[" calls=0 depth=0 lits="["
 typeParam null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 constraint null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 constraintFirst null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 261:29/0 first="~"@1
+    summary '~'+1 fail=tildeTerm("~") calls=1 depth=1 frames lits="~"
   alt 261:29/1 first="["@1
+    summary '['+1 fail=arrayFieldType("[") calls=1 depth=1 frames lits="["
   alt 261:29/2 first=-
 embeddedTerm null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 262:26/0 first="~"@1
+    summary '~'+1 fail=tildeTerm("~") calls=1 depth=1 frames lits="~"
   alt 262:26/1 first=-
 tildeTerm null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="~"@0
+  summary '~' fail="~" calls=0 depth=0 lits="~"
 arrayFieldType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="["@0
+  summary '[' fail="[" calls=0 depth=0 lits="["
 exprSp null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 identIndex null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 identIndexList null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 typ null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 280:28/0 first=-
   alt 280:28/1 first="["@1
+    summary '['+1 fail=arrayType("[") calls=1 depth=1 frames lits="["
   alt 280:28/2 first="struct"@1
+    summary 's'+1 fail=structType(kw_struct("struct")) calls=2 depth=1 frames lits="s"
   alt 280:28/3 first="*"@1
+    summary '*'+1 fail=pointerType("*") calls=1 depth=1 frames lits="*"
   alt 280:28/4 first="func"@1
+    summary 'f'+1 fail=funcType(kw_func("func")) calls=2 depth=1 frames lits="f"
   alt 280:28/5 first="interface"@1
+    summary 'i'+1 fail=interfaceType(kw_interface("interface")) calls=2 depth=1 frames lits="i"
   alt 280:28/6 first="map"@1
+    summary 'm'+1 fail=mapType(kw_map("map")) calls=2 depth=1 frames lits="m"
   alt 280:28/7 first=-
+    summary [<c]+2 fail=chanType(sendChanType(kw_chan("chan")) bothChanType(kw_chan) recvChanTypeT("<-")) calls=6 depth=2 frames lits="<c"
   alt 280:28/8 first="("@1
+    summary '('+1 fail=parenType("(") calls=1 depth=1 frames lits="("
 typeGuard null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 282:18/0 first=-
   alt 282:18/1 first=-
 typeStart null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 284:18/0 first=-
   alt 284:18/1 first="["@0
+    summary '[' fail="[" calls=0 depth=0 lits="["
   alt 284:18/2 first="struct"@0
+    summary 's' fail=kw_struct("struct") calls=1 depth=0 lits="s"
   alt 284:18/3 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 284:18/4 first="func"@0
+    summary 'f' fail=kw_func("func") calls=1 depth=0 lits="f"
   alt 284:18/5 first="interface"@0
+    summary 'i' fail=kw_interface("interface") calls=1 depth=0 lits="i"
   alt 284:18/6 first="map"@0
+    summary 'm' fail=kw_map("map") calls=1 depth=0 lits="m"
   alt 284:18/7 first="chan"@0
+    summary 'c' fail=kw_chan("chan") calls=1 depth=0 lits="c"
   alt 284:18/8 first="<-"@0
+    summary '<' fail="<-" calls=0 depth=0 lits="<"
   alt 284:18/9 first="("@0
+    summary '(' fail="(" calls=0 depth=0 lits="("
 parenType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 pointerType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="*"@0
+  summary '*' fail="*" calls=0 depth=0 lits="*"
 typeName null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 290:22/0 first=-
   alt 290:22/1 first=-
@@ -190,38 +279,59 @@ qualifiedIdent null=false cyclic=false cycle=0 leader=false member=false rec=fal
   alt 296:28/1 first=-
 selectorIdent null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 arrayType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="["@0
+  summary '[' fail="[" calls=0 depth=0 lits="["
 arrayLen null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 301:22/0 first="..."@0
+    summary '.' fail=ellipsisLen("...") calls=1 depth=0 lits="."
   alt 301:22/1 first=-
 ellipsisLen null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="..."@0
+  summary '.' fail="..." calls=0 depth=0 lits="."
 mapType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="map"@0
+  summary 'm' fail=kw_map("map") calls=1 depth=0 lits="m"
 chanType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [<c]+1 fail=sendChanType(kw_chan("chan")) bothChanType(kw_chan) recvChanTypeT("<-") calls=5 depth=1 frames lits="<c"
   alt 307:26/0 first="chan"@1
+    summary 'c'+1 fail=sendChanType(kw_chan("chan")) calls=2 depth=1 frames lits="c"
   alt 307:26/1 first="chan"@1
+    summary 'c'+1 fail=bothChanType(kw_chan("chan")) calls=2 depth=1 frames lits="c"
   alt 307:26/2 first="<-"@1
+    summary '<'+1 fail=recvChanTypeT("<-") calls=1 depth=1 frames lits="<"
 sendChanType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="chan"@0
+  summary 'c' fail=kw_chan("chan") calls=1 depth=0 lits="c"
 bothChanType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="chan"@0
+  summary 'c' fail=kw_chan("chan") calls=1 depth=0 lits="c"
 recvChanTypeT null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="<-"@0
+  summary '<' fail="<-" calls=0 depth=0 lits="<"
 funcType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="func"@0
+  summary 'f' fail=kw_func("func") calls=1 depth=0 lits="f"
   alt 315:42/0 first=-
   alt 315:42/1 first=-
 structType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="struct"@0
+  summary 's' fail=kw_struct("struct") calls=1 depth=0 lits="s"
 fieldBlock null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="{"@0
+  summary '{' fail="{" calls=0 depth=0 lits="{"
 fieldDecl null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 322:24/0 first=-
   alt 322:24/1 first="*"@2
+    summary '*'+2 fail=starField(starEmbedded("*")) calls=2 depth=2 frames lits="*"
   alt 322:24/2 first=-
   alt 322:24/3 first=-
   alt 322:24/4 first=-
   alt 322:24/5 first=-
 embeddedField null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 323:41/0 first="."@0
+    summary '.' fail=dot(".") calls=1 depth=0 lits="."
   alt 323:41/1 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 323:41/2 first="`"@0
+    summary '`' fail="`" calls=0 depth=0 lits="`"
   alt 323:41/3 first=-
   alt 323:41/4 first="}"@0
+    summary '}' fail="}" calls=0 depth=0 lits="}"
 starField null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="*"@1
+  summary '*'+1 fail=starEmbedded("*") calls=1 depth=1 frames lits="*"
 starEmbedded null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="*"@0
+  summary '*' fail="*" calls=0 depth=0 lits="*"
 multiNameField null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 arrayNameField null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 oneNameField null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
@@ -230,12 +340,15 @@ instanceField null=false cyclic=false cycle=0 leader=false member=false rec=true
   alt 331:31/1 first=-
 tagSp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 interfaceType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="interface"@0
+  summary 'i' fail=kw_interface("interface") calls=1 depth=0 lits="i"
 methodBlock null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="{"@0
+  summary '{' fail="{" calls=0 depth=0 lits="{"
 interfaceElem null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 336:28/0 first=-
   alt 336:28/1 first=-
 methodSpec null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 signature null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="("@1
+  summary '('+1 fail=params("(") calls=1 depth=1 frames lits="("
   alt 338:52/0 first=-
   alt 338:52/1 first=-
 embeddedElem null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
@@ -246,18 +359,22 @@ embeddedFirst null=false cyclic=false cycle=0 leader=false member=false rec=true
 embeddedIndex null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 embeddedIndexList null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 block null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="{"@0
+  summary '{' fail="{" calls=0 depth=0 lits="{"
 stmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 357:18/0 first=";"@0
+    summary ';' fail=emptyStmt(";") calls=1 depth=0 lits=";"
   alt 357:18/1 first=-
   alt 357:18/2 first=-
 terminatedStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 358:31/0 first=-
   alt 358:31/1 first=-
 emptyStmt null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=";"@0
+  summary ';' fail=";" calls=0 depth=0 lits=";"
 implicitEmpty null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 labeledEmpty null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 363:33/0 first=-
   alt 363:33/1 first=";"@0
+    summary ';' fail=emptyStmt(";") calls=1 depth=0 lits=";"
   alt 363:33/2 first=-
 labeledStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 365:60/0 first=-
@@ -265,6 +382,7 @@ labeledStmt null=false cyclic=false cycle=0 leader=false member=false rec=true p
 clauseBody null=true cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 clauseStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 371:27/0 first=";"@0
+    summary ';' fail=emptyStmt(";") calls=1 depth=0 lits=";"
   alt 371:27/1 first=-
   alt 371:27/2 first=-
 clauseTerminated null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
@@ -272,32 +390,51 @@ clauseTerminated null=false cyclic=false cycle=0 leader=false member=false rec=t
   alt 372:33/1 first=-
 lastClauseStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 374:30/0 first=";"@0
+    summary ';' fail=emptyStmt(";") calls=1 depth=0 lits=";"
   alt 374:30/1 first=-
   alt 374:30/2 first=-
 lastClauseTerminated null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 375:37/0 first=-
   alt 375:37/1 first=-
 clauseEnd null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [c-d}] fail=kw_case("case") kw_default("default") "}" calls=2 depth=0 lits="cd}"
   alt 376:18/0 first="case"@0
+    summary 'c' fail=kw_case("case") calls=1 depth=0 lits="c"
   alt 376:18/1 first="default"@0
+    summary 'd' fail=kw_default("default") calls=1 depth=0 lits="d"
   alt 376:18/2 first="}"@0
+    summary '}' fail="}" calls=0 depth=0 lits="}"
 plainStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 381:23/0 first=-
   alt 381:23/1 first="{"@1
+    summary '{'+1 fail=block("{") calls=1 depth=1 frames lits="{"
   alt 381:23/2 first=-
   alt 381:35/0 first=-
+    summary [ctv]+2 fail=declStmt(constDecl(kw_const("const")) varDecl(kw_var("var")) typeDecl(kw_type("type"))) calls=7 depth=2 frames lits="ctv"
   alt 381:35/1 first="go"@1
+    summary 'g'+1 fail=goStmt(kw_go("go")) calls=2 depth=1 frames lits="g"
   alt 381:35/2 first="defer"@1
+    summary 'd'+1 fail=deferStmt(kw_defer("defer")) calls=2 depth=1 frames lits="d"
   alt 381:35/3 first="return"@1
+    summary 'r'+1 fail=returnStmt(kw_return("return")) calls=2 depth=1 frames lits="r"
   alt 381:35/4 first=-
+    summary [b-cf-g] fail=branchStmt(breakStmt(kw_break("break")) continueStmt(kw_continue("continue")) gotoStmt(kw_goto("goto")) fallthroughStmt(kw_fallthrough("fallthrough"))) calls=9 depth=0 frames lits="bcfg"
   alt 381:35/5 first="if"@1
+    summary 'i'+1 fail=ifStmt(kw_if("if")) calls=2 depth=1 frames lits="i"
   alt 381:35/6 first=-
+    summary 's'+2 fail=switchStmt(typeSwitchStmt(kw_switch("switch")) exprSwitchStmt(kw_switch)) calls=5 depth=2 frames lits="s"
   alt 381:35/7 first="select"@1
+    summary 's'+1 fail=selectStmt(kw_select("select")) calls=2 depth=1 frames lits="s"
   alt 381:35/8 first=-
+    summary 'f'+2 fail=forStmt(forInfinite(kw_for("for")) forRange(kw_for) forClause(kw_for) forCond(kw_for)) calls=9 depth=2 frames lits="f"
 declStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [ctv]+1 fail=constDecl(kw_const("const")) varDecl(kw_var("var")) typeDecl(kw_type("type")) calls=6 depth=1 frames lits="ctv"
   alt 383:29/0 first="const"@1
+    summary 'c'+1 fail=constDecl(kw_const("const")) calls=2 depth=1 frames lits="c"
   alt 383:29/1 first="var"@1
+    summary 'v'+1 fail=varDecl(kw_var("var")) calls=2 depth=1 frames lits="v"
   alt 383:29/2 first="type"@1
+    summary 't'+1 fail=typeDecl(kw_type("type")) calls=2 depth=1 frames lits="t"
 simpleStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 386:24/0 first=-
   alt 386:24/1 first=-
@@ -317,38 +454,60 @@ hsendStmt null=false cyclic=false cycle=0 leader=false member=false rec=true pos
 hincDecStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 hexprStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 goStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="go"@0
+  summary 'g' fail=kw_go("go") calls=1 depth=0 lits="g"
 deferStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="defer"@0
+  summary 'd' fail=kw_defer("defer") calls=1 depth=0 lits="d"
 goCall null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 403:24/0 first=-
   alt 403:24/1 first=-
 goCallEmpty null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 goCallArgs null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 dotsWs null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="..."@0
+  summary '.' fail="..." calls=0 depth=0 lits="."
 returnStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="return"@0
+  summary 'r' fail=kw_return("return") calls=1 depth=0 lits="r"
 returnValues null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 branchStmt null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [b-cf-g] fail=breakStmt(kw_break("break")) continueStmt(kw_continue("continue")) gotoStmt(kw_goto("goto")) fallthroughStmt(kw_fallthrough("fallthrough")) calls=8 depth=0 frames lits="bcfg"
   alt 413:30/0 first="break"@0
+    summary 'b' fail=breakStmt(kw_break("break")) calls=2 depth=0 frames lits="b"
   alt 413:30/1 first="continue"@0
+    summary 'c' fail=continueStmt(kw_continue("continue")) calls=2 depth=0 frames lits="c"
   alt 413:30/2 first="goto"@0
+    summary 'g' fail=gotoStmt(kw_goto("goto")) calls=2 depth=0 frames lits="g"
   alt 413:30/3 first="fallthrough"@0
+    summary 'f' fail=fallthroughStmt(kw_fallthrough("fallthrough")) calls=2 depth=0 lits="f"
 breakStmt null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="break"@0
+  summary 'b' fail=kw_break("break") calls=1 depth=0 lits="b"
 continueStmt null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="continue"@0
+  summary 'c' fail=kw_continue("continue") calls=1 depth=0 lits="c"
 gotoStmt null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="goto"@0
+  summary 'g' fail=kw_goto("goto") calls=1 depth=0 lits="g"
 fallthroughStmt null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="fallthrough"@0
+  summary 'f' fail=kw_fallthrough("fallthrough") calls=1 depth=0 lits="f"
 labelSp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 ifStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="if"@0
+  summary 'i' fail=kw_if("if") calls=1 depth=0 lits="i"
   alt 422:16/0 first=-
   alt 422:16/1 first=";"@0
+    summary ';' fail=";" calls=0 depth=0 lits=";"
 hsimpleSemi null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 elseSp null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 425:39/0 first="if"@1
+    summary 'i'+1 fail=ifStmt(kw_if("if")) calls=2 depth=1 frames lits="i"
   alt 425:39/1 first="{"@1
+    summary '{'+1 fail=block("{") calls=1 depth=1 frames lits="{"
 switchStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary 's'+1 fail=typeSwitchStmt(kw_switch("switch")) exprSwitchStmt(kw_switch) calls=4 depth=1 frames lits="s"
   alt 427:24/0 first="switch"@1
+    summary 's'+1 fail=typeSwitchStmt(kw_switch("switch")) calls=2 depth=1 frames lits="s"
   alt 427:24/1 first="switch"@1
+    summary 's'+1 fail=exprSwitchStmt(kw_switch("switch")) calls=2 depth=1 frames lits="s"
 switchInit null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 exprSwitchStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="switch"@0
+  summary 's' fail=kw_switch("switch") calls=1 depth=0 lits="s"
 typeSwitchStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="switch"@0
+  summary 's' fail=kw_switch("switch") calls=1 depth=0 lits="s"
 typeSwitchGuard null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 437:29/0 first=-
   alt 437:29/1 first=-
@@ -356,36 +515,62 @@ guardAssign null=false cyclic=false cycle=0 leader=false member=false rec=true p
 guardExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 guardAssert null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 caseBlock null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="{"@0
+  summary '{' fail="{" calls=0 depth=0 lits="{"
 caseClause null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [c-d]+1 fail=caseClauseList(kw_case("case")) caseClauseDefault(kw_default("default")) calls=4 depth=1 frames lits="cd"
   alt 442:30/0 first="case"@1
+    summary 'c'+1 fail=caseClauseList(kw_case("case")) calls=2 depth=1 frames lits="c"
   alt 442:30/1 first="default"@1
+    summary 'd'+1 fail=caseClauseDefault(kw_default("default")) calls=2 depth=1 frames lits="d"
 caseClauseList null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="case"@0
+  summary 'c' fail=kw_case("case") calls=1 depth=0 lits="c"
 caseClauseDefault null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="default"@0
+  summary 'd' fail=kw_default("default") calls=1 depth=0 lits="d"
 selectStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="select"@0
+  summary 's' fail=kw_select("select") calls=1 depth=0 lits="s"
 commBlock null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="{"@0
+  summary '{' fail="{" calls=0 depth=0 lits="{"
 commClause null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [c-d]+1 fail=commClauseCase(kw_case("case")) commClauseDefault(kw_default("default")) calls=4 depth=1 frames lits="cd"
   alt 448:30/0 first="case"@1
+    summary 'c'+1 fail=commClauseCase(kw_case("case")) calls=2 depth=1 frames lits="c"
   alt 448:30/1 first="default"@1
+    summary 'd'+1 fail=commClauseDefault(kw_default("default")) calls=2 depth=1 frames lits="d"
 commClauseCase null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="case"@0
+  summary 'c' fail=kw_case("case") calls=1 depth=0 lits="c"
 commClauseDefault null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="default"@0
+  summary 'd' fail=kw_default("default") calls=1 depth=0 lits="d"
 commStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 452:22/0 first=-
   alt 452:22/1 first=-
   alt 452:22/2 first=-
 commRecv null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 454:61/0 first=":="@0
+    summary ':' fail=":=" calls=0 depth=0 lits=":"
   alt 454:61/1 first="="@0
+    summary '=' fail="=" calls=0 depth=0 lits="="
 forStmt null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary 'f'+1 fail=forInfinite(kw_for("for")) forRange(kw_for) forClause(kw_for) forCond(kw_for) calls=8 depth=1 frames lits="f"
   alt 457:21/0 first="for"@1
+    summary 'f'+1 fail=forInfinite(kw_for("for")) calls=2 depth=1 frames lits="f"
   alt 457:21/1 first="for"@1
+    summary 'f'+1 fail=forRange(kw_for("for")) calls=2 depth=1 frames lits="f"
   alt 457:21/2 first="for"@1
+    summary 'f'+1 fail=forClause(kw_for("for")) calls=2 depth=1 frames lits="f"
   alt 457:21/3 first="for"@1
+    summary 'f'+1 fail=forCond(kw_for("for")) calls=2 depth=1 frames lits="f"
 forInfinite null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="for"@0
+  summary 'f' fail=kw_for("for") calls=1 depth=0 lits="f"
 forCond null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="for"@0
+  summary 'f' fail=kw_for("for") calls=1 depth=0 lits="f"
 forClause null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="for"@0
+  summary 'f' fail=kw_for("for") calls=1 depth=0 lits="f"
 forRange null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="for"@0
+  summary 'f' fail=kw_for("for") calls=1 depth=0 lits="f"
   alt 465:46/0 first=":="@0
+    summary ':' fail=":=" calls=0 depth=0 lits=":"
   alt 465:46/1 first="="@0
+    summary '=' fail="=" calls=0 depth=0 lits="="
 rangeValue null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 expr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 475:18/0 first=-
@@ -400,13 +585,19 @@ unaryExpr null=false cyclic=false cycle=0 leader=false member=false rec=true pos
   alt 496:23/0 first=-
   alt 496:23/1 first=-
   alt 496:40/0 first="<-"@2
+    summary '<'+2 fail=recvChanType(recvChanTypeT("<-")) calls=2 depth=2 frames lits="<"
   alt 496:40/1 first="<-"@1
+    summary '<'+1 fail=recvExpr("<-") calls=1 depth=1 frames lits="<"
   alt 496:40/2 first=-
   alt 496:40/3 first="*"@1
+    summary '*'+1 fail=starExpr("*") calls=1 depth=1 frames lits="*"
 recvChanType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="<-"@1
+  summary '<'+1 fail=recvChanTypeT("<-") calls=1 depth=1 frames lits="<"
 recvExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="<-"@0
+  summary '<' fail="<-" calls=0 depth=0 lits="<"
 unaryOpExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 starExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="*"@0
+  summary '*' fail="*" calls=0 depth=0 lits="*"
 primaryExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 506:25/0 first=-
   alt 506:25/1 first=-
@@ -415,22 +606,33 @@ primaryOperand null=false cyclic=false cycle=0 leader=false member=false rec=tru
   alt 524:42/0 first=-
   alt 524:42/1 first=-
   alt 524:42/2 first="["@1
+    summary '['+1 fail=arrayType("[") calls=1 depth=1 frames lits="["
   alt 524:42/3 first="struct"@1
+    summary 's'+1 fail=structType(kw_struct("struct")) calls=2 depth=1 frames lits="s"
   alt 524:42/4 first="map"@1
+    summary 'm'+1 fail=mapType(kw_map("map")) calls=2 depth=1 frames lits="m"
 operandGuard null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 529:21/0 first=-
   alt 529:21/1 first=-
 literalOperand null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 530:28/0 first=-
   alt 530:28/1 first="("@1
+    summary '('+1 fail=parenExpr("(") calls=1 depth=1 frames lits="("
   alt 530:28/2 first="func"@2
+    summary 'f'+2 fail=funcLit(funcType(kw_func("func"))) calls=3 depth=2 frames lits="f"
   alt 530:28/3 first="func"@1
+    summary 'f'+1 fail=funcType(kw_func("func")) calls=2 depth=1 frames lits="f"
   alt 530:28/4 first=-
+    summary [<c]+2 fail=chanType(sendChanType(kw_chan("chan")) bothChanType(kw_chan) recvChanTypeT("<-")) calls=6 depth=2 frames lits="<c"
   alt 530:28/5 first="interface"@1
+    summary 'i'+1 fail=interfaceType(kw_interface("interface")) calls=2 depth=1 frames lits="i"
 indexList null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 parenExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
 funcLit null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="func"@1
+  summary 'f'+1 fail=funcType(kw_func("func")) calls=2 depth=1 frames lits="f"
 litValue null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="{"@0
+  summary '{' fail="{" calls=0 depth=0 lits="{"
 elements null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 element null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 538:21/0 first=-
@@ -438,17 +640,23 @@ element null=false cyclic=false cycle=0 leader=false member=false rec=true posit
 keyValue null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 elementValue null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 540:26/0 first="{"@2
+    summary '{'+2 fail=elidedLit(litValue("{")) calls=2 depth=2 frames lits="{"
   alt 540:26/1 first=-
 elidedLit null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="{"@1
+  summary '{'+1 fail=litValue("{") calls=1 depth=1 frames lits="{"
 goPrimary null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 555:36/0 first="{"@0
+    summary '{' fail="{" calls=0 depth=0 lits="{"
   alt 555:36/1 first=-
   alt 556:73/0 first="{"@0
+    summary '{' fail="{" calls=0 depth=0 lits="{"
   alt 556:73/1 first=-
 goEnd null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 560:14/0 first=-
   alt 560:14/1 first="}"@0
+    summary '}' fail="}" calls=0 depth=0 lits="}"
   alt 560:14/2 first=")"@0
+    summary ')' fail=")" calls=0 depth=0 lits=")"
 hexpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 566:19/0 first=-
   alt 566:19/1 first=-
@@ -462,12 +670,17 @@ hunaryExpr null=false cyclic=false cycle=0 leader=false member=false rec=true po
   alt 585:24/0 first=-
   alt 585:24/1 first=-
   alt 585:41/0 first="<-"@2
+    summary '<'+2 fail=recvChanType(recvChanTypeT("<-")) calls=2 depth=2 frames lits="<"
   alt 585:41/1 first="<-"@1
+    summary '<'+1 fail=hrecvExpr("<-") calls=1 depth=1 frames lits="<"
   alt 585:41/2 first=-
   alt 585:41/3 first="*"@1
+    summary '*'+1 fail=hstarExpr("*") calls=1 depth=1 frames lits="*"
 hrecvExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="<-"@0
+  summary '<' fail="<-" calls=0 depth=0 lits="<"
 hunaryOpExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 hstarExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first="*"@0
+  summary '*' fail="*" calls=0 depth=0 lits="*"
 hprimaryExpr null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 592:26/0 first=-
   alt 592:26/1 first=-
@@ -477,24 +690,42 @@ hoperand null=false cyclic=false cycle=0 leader=false member=false rec=true posi
   alt 608:36/1 first=-
   alt 608:36/2 first=-
   alt 608:36/3 first="func"@2
+    summary 'f'+2 fail=funcLit(funcType(kw_func("func"))) calls=3 depth=2 frames lits="f"
   alt 608:36/4 first="func"@1
+    summary 'f'+1 fail=funcType(kw_func("func")) calls=2 depth=1 frames lits="f"
   alt 608:36/5 first=-
+    summary [[ms]+2 fail=compositeLitH(arrayType("[") structType(kw_struct("struct")) mapType(kw_map("map"))) calls=6 depth=2 frames lits="[ms"
   alt 608:36/6 first="["@1
+    summary '['+1 fail=arrayType("[") calls=1 depth=1 frames lits="["
   alt 608:36/7 first="struct"@1
+    summary 's'+1 fail=structType(kw_struct("struct")) calls=2 depth=1 frames lits="s"
   alt 608:36/8 first="map"@1
+    summary 'm'+1 fail=mapType(kw_map("map")) calls=2 depth=1 frames lits="m"
   alt 608:36/9 first=-
+    summary [<c]+2 fail=chanType(sendChanType(kw_chan("chan")) bothChanType(kw_chan) recvChanTypeT("<-")) calls=6 depth=2 frames lits="<c"
   alt 608:36/10 first="interface"@1
+    summary 'i'+1 fail=interfaceType(kw_interface("interface")) calls=2 depth=1 frames lits="i"
 compositeLitH null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [[ms]+1 fail=arrayType("[") structType(kw_struct("struct")) mapType(kw_map("map")) calls=5 depth=1 frames lits="[ms"
   alt 609:38/0 first="["@1
+    summary '['+1 fail=arrayType("[") calls=1 depth=1 frames lits="["
   alt 609:38/1 first="struct"@1
+    summary 's'+1 fail=structType(kw_struct("struct")) calls=2 depth=1 frames lits="s"
   alt 609:38/2 first="map"@1
+    summary 'm'+1 fail=mapType(kw_map("map")) calls=2 depth=1 frames lits="m"
 parenCompositeType null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=false missing=false first="("@0
+  summary '(' fail="(" calls=0 depth=0 lits="("
   alt 610:36/0 first="("@1
+    summary '('+1 fail=parenCompositeType("(") calls=1 depth=1 lits="("
   alt 610:36/1 first="["@1
+    summary '['+1 fail=arrayType("[") calls=1 depth=1 frames lits="["
   alt 610:36/2 first="struct"@1
+    summary 's'+1 fail=structType(kw_struct("struct")) calls=2 depth=1 frames lits="s"
   alt 610:36/3 first="map"@1
+    summary 'm'+1 fail=mapType(kw_map("map")) calls=2 depth=1 frames lits="m"
 guardPrimary null=false cyclic=false cycle=0 leader=false member=false rec=true positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 dot null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="."@0
+  summary '.' fail="." calls=0 depth=0 lits="."
 binaryOp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 638:36/0 first=-
   alt 638:36/1 first=-
@@ -505,52 +736,93 @@ orOp null=false cyclic=false cycle=0 leader=false member=false rec=false positio
 andOp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 relOp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 641:23/0 first="=="@0
+    summary '=' fail="==" calls=0 depth=0 lits="="
   alt 641:23/1 first="!="@0
+    summary '!' fail="!=" calls=0 depth=0 lits="!"
   alt 641:23/2 first="<="@0
+    summary '<' fail="<=" calls=0 depth=0 lits="<"
   alt 641:23/3 first=">="@0
+    summary '>' fail=">=" calls=0 depth=0 lits=">"
   alt 641:23/4 first="<"@0
+    summary '<' fail="<" calls=0 depth=0 lits="<"
   alt 641:23/5 first=">"@0
+    summary '>' fail=">" calls=0 depth=0 lits=">"
 addOp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 642:25/0 first="+"@0
+    summary '+' fail="+" calls=0 depth=0 lits="+"
   alt 642:25/1 first="-"@0
+    summary '-' fail="-" calls=0 depth=0 lits="-"
   alt 642:25/2 first="|"@0
+    summary '|' fail="|" calls=0 depth=0 lits="|"
   alt 642:25/3 first="^"@0
+    summary '^' fail="^" calls=0 depth=0 lits="^"
 mulOp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 643:25/0 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 643:25/1 first="/"@0
+    summary '/' fail="/" calls=0 depth=0 lits="/"
   alt 643:25/2 first="%"@0
+    summary '%' fail="%" calls=0 depth=0 lits="%"
   alt 643:25/3 first="<<"@0
+    summary '<' fail="<<" calls=0 depth=0 lits="<"
   alt 643:25/4 first=">>"@0
+    summary '>' fail=">>" calls=0 depth=0 lits=">"
   alt 643:25/5 first="&^"@0
+    summary '&' fail="&^" calls=0 depth=0 lits="&"
   alt 643:25/6 first="&"@0
+    summary '&' fail="&" calls=0 depth=0 lits="&"
 unaryOp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 644:29/0 first="+"@0
+    summary '+' fail="+" calls=0 depth=0 lits="+"
   alt 644:29/1 first="-"@0
+    summary '-' fail="-" calls=0 depth=0 lits="-"
   alt 644:29/2 first="!"@0
+    summary '!' fail="!" calls=0 depth=0 lits="!"
   alt 644:29/3 first="^"@0
+    summary '^' fail="^" calls=0 depth=0 lits="^"
   alt 644:29/4 first="&"@0
+    summary '&' fail="&" calls=0 depth=0 lits="&"
   alt 644:29/5 first="~"@0
+    summary '~' fail="~" calls=0 depth=0 lits="~"
 assignOp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 645:36/0 first="="@0
+    summary '=' fail="=" calls=0 depth=0 lits="="
   alt 645:36/1 first=":="@0
+    summary ':' fail=":=" calls=0 depth=0 lits=":"
   alt 645:36/2 first="+="@0
+    summary '+' fail="+=" calls=0 depth=0 lits="+"
   alt 645:36/3 first="-="@0
+    summary '-' fail="-=" calls=0 depth=0 lits="-"
   alt 645:36/4 first="*="@0
+    summary '*' fail="*=" calls=0 depth=0 lits="*"
   alt 645:36/5 first="/="@0
+    summary '/' fail="/=" calls=0 depth=0 lits="/"
   alt 645:36/6 first="%="@0
+    summary '%' fail="%=" calls=0 depth=0 lits="%"
   alt 645:36/7 first="&="@0
+    summary '&' fail="&=" calls=0 depth=0 lits="&"
   alt 645:36/8 first="|="@0
+    summary '|' fail="|=" calls=0 depth=0 lits="|"
   alt 645:36/9 first="^="@0
+    summary '^' fail="^=" calls=0 depth=0 lits="^"
   alt 645:36/10 first="<<="@0
+    summary '<' fail="<<=" calls=0 depth=0 lits="<"
   alt 645:36/11 first=">>="@0
+    summary '>' fail=">>=" calls=0 depth=0 lits=">"
   alt 645:36/12 first="&^="@0
+    summary '&' fail="&^=" calls=0 depth=0 lits="&"
 incDecOp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 646:25/0 first="++"@0
+    summary '+' fail="++" calls=0 depth=0 lits="+"
   alt 646:25/1 first="--"@0
+    summary '-' fail="--" calls=0 depth=0 lits="-"
 semi null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 654:13/0 first=";"@0
+    summary ';' fail=";" calls=0 depth=0 lits=";"
   alt 654:13/1 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 654:13/2 first="/*"@0
+    summary '/' fail=blockComment("/*") calls=1 depth=0 lits="/"
   alt 654:13/3 first=-
 stmtTerm null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 656:17/0 first=-
@@ -562,135 +834,205 @@ groupTerm null=true cyclic=false cycle=0 leader=false member=false rec=false pos
   alt 658:18/0 first=-
   alt 658:18/1 first=-
 hsemi null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [\u000a/;] fail=";" "\n" blockComment("/*") calls=1 depth=0 lits="\n/;"
   alt 660:14/0 first=";"@0
+    summary ';' fail=";" calls=0 depth=0 lits=";"
   alt 660:14/1 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 660:14/2 first="/*"@0
+    summary '/' fail=blockComment("/*") calls=1 depth=0 lits="/"
 sp null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 672:23/0 first=[ \t\r]@0
+    summary [\u0020\u0009\u000d] fail=[ \t\r] calls=0 depth=0 decodes
   alt 672:23/1 first="//"@0
+    summary '/' fail="//" calls=0 depth=0 lits="/"
   alt 672:23/2 first=-
   alt 672:59/0 first=-
   alt 672:59/1 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 672:146/0 first="line "@0
+    summary 'l' fail="line " calls=0 depth=0 lits="l"
   alt 672:146/1 first=-
   alt 672:155/0 first=-
   alt 672:155/1 first=-
   alt 672:155/2 first=-
   alt 672:156/0 first=-
   alt 672:156/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 672:156/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 672:234/0 first=-
   alt 672:234/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 672:259/0 first=-
   alt 672:259/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 672:286/0 first=[^*\x00\ufeff�]@0
+    summary [^*\u0000\ufeff\ufffd] fail=[^*\x00\ufeff�] calls=0 depth=0 decodes
   alt 672:286/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 672:286/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 672:352/0 first=-
   alt 672:352/1 first=-
   alt 672:352/2 first=-
   alt 672:691/0 first=-
   alt 672:691/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 672:691/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 672:974/0 first=-
   alt 672:974/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 672:974/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 672:1266/0 first=-
   alt 672:1266/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 672:1266/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
 ws null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 673:25/0 first=[ \t\r\n]@0
+    summary [\u0020\u0009\u000d\u000a] fail=[ \t\r\n] calls=0 depth=0 decodes
   alt 673:25/1 first=-
   alt 673:25/2 first=-
   alt 673:25/3 first="/*"@0
+    summary '/' fail="/*" calls=0 depth=0 lits="/"
   alt 673:74/0 first=-
   alt 673:74/1 first=-
   alt 673:74/2 first=-
   alt 673:75/0 first=-
   alt 673:75/1 first="\r"@0
+    summary '\r' fail="\r" calls=0 depth=0 lits="\r"
   alt 673:75/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:108/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:108/1 first=-
   alt 673:157/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:157/1 first=-
   alt 673:178/0 first=-
   alt 673:178/1 first="\r"@0
+    summary '\r' fail="\r" calls=0 depth=0 lits="\r"
   alt 673:197/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:197/1 first=-
   alt 673:215/0 first=-
   alt 673:215/1 first="\r"@0
+    summary '\r' fail="\r" calls=0 depth=0 lits="\r"
   alt 673:234/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:234/1 first=-
   alt 673:255/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:255/1 first=-
   alt 673:268/0 first=[^\n\x00\ufeff�]@0
+    summary [^\u000a\u0000\ufeff\ufffd] fail=[^\n\x00\ufeff�] calls=0 depth=0 decodes
   alt 673:268/1 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:324/0 first=-
   alt 673:324/1 first=-
   alt 673:324/2 first=-
   alt 673:663/0 first=-
   alt 673:663/1 first="\r"@0
+    summary '\r' fail="\r" calls=0 depth=0 lits="\r"
   alt 673:663/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:696/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:696/1 first=-
   alt 673:781/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:781/1 first=-
   alt 673:971/0 first=-
   alt 673:971/1 first="\r"@0
+    summary '\r' fail="\r" calls=0 depth=0 lits="\r"
   alt 673:971/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:1004/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:1004/1 first=-
   alt 673:1088/0 first="\n"@0
+    summary '\n' fail="\n" calls=0 depth=0 lits="\n"
   alt 673:1088/1 first=-
   alt 673:1299/0 first=-
   alt 673:1299/1 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:1358/0 first="line "@0
+    summary 'l' fail="line " calls=0 depth=0 lits="l"
   alt 673:1358/1 first=-
   alt 673:1367/0 first=-
   alt 673:1367/1 first=-
   alt 673:1367/2 first=-
   alt 673:1368/0 first=-
   alt 673:1368/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 673:1368/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:1446/0 first=-
   alt 673:1446/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 673:1471/0 first=-
   alt 673:1471/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 673:1498/0 first=[^*\x00\ufeff�]@0
+    summary [^*\u0000\ufeff\ufffd] fail=[^*\x00\ufeff�] calls=0 depth=0 decodes
   alt 673:1498/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 673:1498/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:1564/0 first=-
   alt 673:1564/1 first=-
   alt 673:1564/2 first=-
   alt 673:1903/0 first=-
   alt 673:1903/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 673:1903/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:2186/0 first=-
   alt 673:2186/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 673:2186/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
   alt 673:2478/0 first=-
   alt 673:2478/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 673:2478/2 first="�"@0
+    summary '�' fail="�" calls=0 depth=0 decodes
 blockComment null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="/*"@0
+  summary '/' fail="/*" calls=0 depth=0 lits="/"
   alt 676:27/0 first="line "@0
+    summary 'l' fail="line " calls=0 depth=0 lits="l"
   alt 676:27/1 first=-
 blockText null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 677:19/0 first=-
+    summary [^*\u0000\ufeff\ufffd] fail=[^*\x00\ufeff�] calls=0 depth=0 decodes
   alt 677:19/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 677:19/2 first="�"@0
+    summary '�' fail=validFFFD("�") calls=1 depth=0 decodes frames
 validFFFD null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="�"@0
+  summary '�' fail="�" calls=0 depth=0 decodes
 dirBlock null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 686:5/0 first=-
   alt 686:5/1 first=-
   alt 686:5/2 first=-
 dirCharBlock null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [\u0001-\ufefe\uff00-\u10ffff] fail=[^*\x00\ufeff�] "*" validFFFD("�") calls=1 depth=0 decodes frames lits="*"
   alt 690:21/0 first=[^*\x00\ufeff�]@0
+    summary [^*\u0000\ufeff\ufffd] fail=[^*\x00\ufeff�] calls=0 depth=0 decodes
   alt 690:21/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 690:21/2 first="�"@0
+    summary '�' fail=validFFFD("�") calls=1 depth=0 decodes frames
 dirSegBlock null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 691:21/0 first=-
+    summary [^:*\u0000\ufeff\ufffd] fail=[^:*\x00\ufeff�] calls=0 depth=0 decodes
   alt 691:21/1 first="*"@0
+    summary '*' fail="*" calls=0 depth=0 lits="*"
   alt 691:21/2 first="�"@0
+    summary '�' fail=validFFFD("�") calls=1 depth=0 decodes frames
 dirMidBlock null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 692:20/0 first=-
   alt 692:20/1 first=-
@@ -699,94 +1041,165 @@ dirUint null=true cyclic=false cycle=0 leader=false member=false rec=false posit
 ident null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 idStart null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 706:16/0 first=[a-zA-Z_]@0
+    summary [a-zA-Z_] fail=[a-zA-Z_] calls=0 depth=0 decodes
   alt 706:16/1 first=-
 idRest null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 707:48/0 first=[a-zA-Z0-9_]@0
+    summary [a-zA-Z0-9_] fail=[a-zA-Z0-9_] calls=0 depth=0 decodes
   alt 707:48/1 first=-
   alt 707:48/2 first=-
 idChar null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[a-zA-Z0-9_\u0080-\U0010ffff]@0
+  summary [a-zA-Z0-9_\u0080-\u10ffff] fail=[a-zA-Z0-9_\u0080-\U0010ffff] calls=0 depth=0 decodes
 keyword null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [b-gimpr-tv] fail="break" "case" "chan" "const" "continue" "default" "defer" "else" "fallthrough" "for" "func" "goto" "go" "if" "import" "interface" "map" "package" "range" "return" "select" "struct" "switch" "type" "var" calls=0 depth=0 lits="bcdefgimprstv"
   alt 711:17/0 first="break"@0
+    summary 'b' fail="break" calls=0 depth=0 lits="b"
   alt 711:17/1 first="case"@0
+    summary 'c' fail="case" calls=0 depth=0 lits="c"
   alt 711:17/2 first="chan"@0
+    summary 'c' fail="chan" calls=0 depth=0 lits="c"
   alt 711:17/3 first="const"@0
+    summary 'c' fail="const" calls=0 depth=0 lits="c"
   alt 711:17/4 first="continue"@0
+    summary 'c' fail="continue" calls=0 depth=0 lits="c"
   alt 711:17/5 first="default"@0
+    summary 'd' fail="default" calls=0 depth=0 lits="d"
   alt 711:17/6 first="defer"@0
+    summary 'd' fail="defer" calls=0 depth=0 lits="d"
   alt 711:17/7 first="else"@0
+    summary 'e' fail="else" calls=0 depth=0 lits="e"
   alt 711:17/8 first="fallthrough"@0
+    summary 'f' fail="fallthrough" calls=0 depth=0 lits="f"
   alt 711:17/9 first="for"@0
+    summary 'f' fail="for" calls=0 depth=0 lits="f"
   alt 711:17/10 first="func"@0
+    summary 'f' fail="func" calls=0 depth=0 lits="f"
   alt 711:17/11 first="goto"@0
+    summary 'g' fail="goto" calls=0 depth=0 lits="g"
   alt 711:17/12 first="go"@0
+    summary 'g' fail="go" calls=0 depth=0 lits="g"
   alt 711:17/13 first="if"@0
+    summary 'i' fail="if" calls=0 depth=0 lits="i"
   alt 711:17/14 first="import"@0
+    summary 'i' fail="import" calls=0 depth=0 lits="i"
   alt 711:17/15 first="interface"@0
+    summary 'i' fail="interface" calls=0 depth=0 lits="i"
   alt 711:17/16 first="map"@0
+    summary 'm' fail="map" calls=0 depth=0 lits="m"
   alt 711:17/17 first="package"@0
+    summary 'p' fail="package" calls=0 depth=0 lits="p"
   alt 711:17/18 first="range"@0
+    summary 'r' fail="range" calls=0 depth=0 lits="r"
   alt 711:17/19 first="return"@0
+    summary 'r' fail="return" calls=0 depth=0 lits="r"
   alt 711:17/20 first="select"@0
+    summary 's' fail="select" calls=0 depth=0 lits="s"
   alt 711:17/21 first="struct"@0
+    summary 's' fail="struct" calls=0 depth=0 lits="s"
   alt 711:17/22 first="switch"@0
+    summary 's' fail="switch" calls=0 depth=0 lits="s"
   alt 711:17/23 first="type"@0
+    summary 't' fail="type" calls=0 depth=0 lits="t"
   alt 711:17/24 first="var"@0
+    summary 'v' fail="var" calls=0 depth=0 lits="v"
 kw_break null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="break"@0
+  summary 'b' fail="break" calls=0 depth=0 lits="b"
 kw_case null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="case"@0
+  summary 'c' fail="case" calls=0 depth=0 lits="c"
 kw_chan null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="chan"@0
+  summary 'c' fail="chan" calls=0 depth=0 lits="c"
 kw_const null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="const"@0
+  summary 'c' fail="const" calls=0 depth=0 lits="c"
 kw_continue null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="continue"@0
+  summary 'c' fail="continue" calls=0 depth=0 lits="c"
 kw_default null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="default"@0
+  summary 'd' fail="default" calls=0 depth=0 lits="d"
 kw_defer null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="defer"@0
+  summary 'd' fail="defer" calls=0 depth=0 lits="d"
 kw_else null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="else"@0
+  summary 'e' fail="else" calls=0 depth=0 lits="e"
 kw_fallthrough null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="fallthrough"@0
+  summary 'f' fail="fallthrough" calls=0 depth=0 lits="f"
 kw_for null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="for"@0
+  summary 'f' fail="for" calls=0 depth=0 lits="f"
 kw_func null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="func"@0
+  summary 'f' fail="func" calls=0 depth=0 lits="f"
 kw_go null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="go"@0
+  summary 'g' fail="go" calls=0 depth=0 lits="g"
 kw_goto null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="goto"@0
+  summary 'g' fail="goto" calls=0 depth=0 lits="g"
 kw_if null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="if"@0
+  summary 'i' fail="if" calls=0 depth=0 lits="i"
 kw_import null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="import"@0
+  summary 'i' fail="import" calls=0 depth=0 lits="i"
 kw_interface null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="interface"@0
+  summary 'i' fail="interface" calls=0 depth=0 lits="i"
 kw_map null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="map"@0
+  summary 'm' fail="map" calls=0 depth=0 lits="m"
 kw_package null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="package"@0
+  summary 'p' fail="package" calls=0 depth=0 lits="p"
 kw_range null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="range"@0
+  summary 'r' fail="range" calls=0 depth=0 lits="r"
 kw_return null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="return"@0
+  summary 'r' fail="return" calls=0 depth=0 lits="r"
 kw_select null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="select"@0
+  summary 's' fail="select" calls=0 depth=0 lits="s"
 kw_struct null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="struct"@0
+  summary 's' fail="struct" calls=0 depth=0 lits="s"
 kw_switch null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="switch"@0
+  summary 's' fail="switch" calls=0 depth=0 lits="s"
 kw_type null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="type"@0
+  summary 't' fail="type" calls=0 depth=0 lits="t"
 kw_var null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="var"@0
+  summary 'v' fail="var" calls=0 depth=0 lits="v"
 basicLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 743:22/0 first=-
   alt 743:22/1 first=-
   alt 743:22/2 first=-
+    summary [0-9] fail=intLit("0" "0" "0" "0" [1-9]) calls=1 depth=0 decodes lits="0"
   alt 743:22/3 first="'"@0
+    summary '\'' fail=charLit("'") calls=1 depth=0 lits="'"
   alt 743:22/4 first=-
+    summary ["`] fail=stringLit("`" "\"") calls=1 depth=0 lits="\"`"
 intLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [0-9] fail="0" "0" "0" "0" [1-9] calls=0 depth=0 decodes lits="0"
   alt 751:24/0 first="0"@0
+    summary '0' fail="0" calls=0 depth=0 lits="0"
   alt 751:24/1 first="0"@0
+    summary '0' fail="0" calls=0 depth=0 lits="0"
   alt 751:24/2 first="0"@0
+    summary '0' fail="0" calls=0 depth=0 lits="0"
   alt 751:24/3 first="0"@0
+    summary '0' fail="0" calls=0 depth=0 lits="0"
   alt 751:24/4 first=[1-9]@0
+    summary [1-9] fail=[1-9] calls=0 depth=0 decodes
 floatLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 752:28/0 first=-
   alt 752:28/1 first="0"@0
+    summary '0' fail=hexFloat("0") calls=1 depth=0 lits="0"
 imagLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 753:26/0 first=-
   alt 753:26/1 first="0"@0
+    summary '0' fail=hexFloat("0") calls=1 depth=0 lits="0"
   alt 753:26/2 first=-
 imagInt null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
   alt 756:16/0 first="0"@0
+    summary '0' fail="0" calls=0 depth=0 lits="0"
   alt 756:16/1 first="0"@0
+    summary '0' fail="0" calls=0 depth=0 lits="0"
   alt 756:16/2 first=-
 decimalFloat null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
   alt 757:21/0 first=-
   alt 757:21/1 first=-
   alt 757:21/2 first="."@0
+    summary '.' fail="." calls=0 depth=0 lits="."
 decimalExp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=[eE]@0
+  summary [eE] fail=[eE] calls=0 depth=0 decodes
 hexFloat null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="0"@0
+  summary '0' fail="0" calls=0 depth=0 lits="0"
   alt 759:27/0 first=-
   alt 759:27/1 first="."@0
+    summary '.' fail="." calls=0 depth=0 lits="."
 decDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 hexDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
 octDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
@@ -796,33 +1209,58 @@ hexRun null=false cyclic=false cycle=0 leader=false member=false rec=false posit
 octRun null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 binRun null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 charLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="'"@0
+  summary '\'' fail="'" calls=0 depth=0 lits="'"
   alt 769:30/0 first="\\"@0
+    summary '\\' fail=charEscape("\\") calls=1 depth=0 lits="\\"
   alt 769:30/1 first=-
 rawRun null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 stringLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary ["`] fail="`" "\"" calls=0 depth=0 lits="\"`"
   alt 773:29/0 first="`"@0
+    summary '`' fail="`" calls=0 depth=0 lits="`"
   alt 773:29/1 first="\""@0
+    summary '"' fail="\"" calls=0 depth=0 lits="\""
   alt 773:34/0 first=-
   alt 773:34/1 first=-
   alt 773:72/0 first=-
+    summary [^"\u005c\u000a\u0000\ufeff\ufffd] fail=[^"\\\n\x00\ufeff�] calls=0 depth=0 decodes
   alt 773:72/1 first="\\"@0
+    summary '\\' fail=stringEscape("\\") calls=1 depth=0 lits="\\"
   alt 773:72/2 first="�"@0
+    summary '�' fail=validFFFD("�") calls=1 depth=0 decodes frames
 srcChar null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  summary [\u0001-\ufefe\uff00-\u10ffff] fail=[^\x00\ufeff�] validFFFD("�") calls=1 depth=0 decodes frames
   alt 775:16/0 first=[^\x00\ufeff�]@0
+    summary [^\u0000\ufeff\ufffd] fail=[^\x00\ufeff�] calls=0 depth=0 decodes
   alt 775:16/1 first="�"@0
+    summary '�' fail=validFFFD("�") calls=1 depth=0 decodes frames
 charEscape null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="\\"@0
+  summary '\\' fail="\\" calls=0 depth=0 lits="\\"
   alt 776:25/0 first=[abfnrtv\\\']@0
+    summary [abfnrtv\u005c'] fail=[abfnrtv\\\'] calls=0 depth=0 decodes
   alt 776:25/1 first=-
+    summary [0-3Uux] fail=escapeValue([0-3] "x" "u" "U") calls=1 depth=0 decodes lits="Uux"
 stringEscape null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="\\"@0
+  summary '\\' fail="\\" calls=0 depth=0 lits="\\"
   alt 777:27/0 first=[abfnrtv\\"]@0
+    summary [abfnrtv\u005c"] fail=[abfnrtv\\"] calls=0 depth=0 decodes
   alt 777:27/1 first=-
+    summary [0-3Uux] fail=escapeValue([0-3] "x" "u" "U") calls=1 depth=0 decodes lits="Uux"
 escapeValue null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+  summary [0-3Uux] fail=[0-3] "x" "u" "U" calls=0 depth=0 decodes lits="Uux"
   alt 780:5/0 first=[0-3]@0
+    summary [0-3] fail=[0-3] calls=0 depth=0 decodes
   alt 780:5/1 first="x"@0
+    summary 'x' fail="x" calls=0 depth=0 lits="x"
   alt 780:5/2 first="u"@0
+    summary 'u' fail="u" calls=0 depth=0 lits="u"
   alt 780:5/3 first="U"@0
+    summary 'U' fail="U" calls=0 depth=0 lits="U"
   alt 781:17/0 first="0"@0
+    summary '0' fail="0" calls=0 depth=0 lits="0"
   alt 781:17/1 first="10"@0
+    summary '1' fail="10" calls=0 depth=0 lits="1"
 hexDigit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[0-9a-fA-F]@0
+  summary [0-9a-fA-F] fail=[0-9a-fA-F] calls=0 depth=0 decodes
 uLetter null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 uDigit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-

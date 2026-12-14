@@ -1,15 +1,22 @@
 main null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=rname vars=- memo=true transient=true missing=false first=-
   alt 7:22/0 first="<"@0
+    summary '<' fail=tag("<") calls=1 depth=0 frames lits="<"
   alt 7:22/1 first="<"@0
+    summary '<' fail=tag("<") calls=1 depth=0 frames lits="<"
 tag null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=rname vars=- memo=true transient=false missing=false first="<"@0
+  summary '<' fail="<" calls=0 depth=0 lits="<"
   alt 9:21/0 first="w"@0
+    summary 'w' fail="w" calls=0 depth=0 lits="w"
   alt 9:21/1 first="w"@0
+    summary 'w' fail="w" calls=0 depth=0 lits="w"
   alt 10:8/0 first=-
   alt 10:8/1 first="Z"@0
+    summary 'Z' fail="Z" calls=0 depth=0 lits="Z"
   alt 10:70/0 first=-
   alt 10:70/1 first=-
   alt 10:70/2 first=-
 note null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=rname vars=- memo=true transient=true missing=false first="/"@0
+  summary '/' fail="/" calls=0 depth=0 lits="/"
 rname null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=rname vars=- memo=true transient=true missing=false first=-
 end null=true cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 name null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-

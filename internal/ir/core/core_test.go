@@ -288,7 +288,6 @@ func TestAnalyzeFirst(t *testing.T) {
 		{0, "'a'", `"ab"`},
 		{1, "[0-9]+1", "[0-9]"},
 		{2, "[0-9]", "[0-9]"},
-		{6, "[0-9]", "[0-9]"},
 	} {
 		f := m.Rules[c.rule].Body.Attrs().First
 		if f == nil || FirstString(m, f) != c.first || expString(m, f.Exp) != c.exp {
@@ -299,6 +298,11 @@ func TestAnalyzeFirst(t *testing.T) {
 		if f := m.Rules[id].Body.Attrs().First; f != nil {
 			t.Errorf("rule %s: first %s, want none (behind a leader)", m.Rules[id].Name, FirstString(m, f))
 		}
+	}
+	// An inlined call (a Nest) opens a scope whose events a failure summary does not describe, so a
+	// skip cannot make them: the body behind it has no First.
+	if f := m.Rules[6].Body.Attrs().First; f != nil {
+		t.Errorf("rule n: first %s, want none (behind an inlined call)", FirstString(m, f))
 	}
 }
 
@@ -437,11 +441,11 @@ func TestVerifyRejects(t *testing.T) {
 			c := choice(lit("a"), lit("b"))
 			c.Alts[1].Guard = &First{Lit: true, Rune: 'a'}
 			return module(rule(0, "a", c))
-		}, "not the first terminal"},
+		}, "not the first set"},
 		{"guarded class", func() *Module {
 			c := choice(lit("a"), lit("b"))
 			m := module(rule(0, "a", c))
-			c.Alts[1].Guard = &First{Lit: true, Rune: 'b', Exp: c.Alts[1].Body.(*Lit).Exp}
+			c.Alts[1].Guard = litGuard('b', c.Alts[1].Body.(*Lit).Exp)
 			c.Alts[1].GuardedClass = true
 			return m
 		}, "guarded class"},
@@ -582,7 +586,7 @@ func TestVerifyRejects(t *testing.T) {
 			c := choice(lit("a"), lit("b"))
 			m := module(rule(0, "a", c))
 			c.Alts[1].Body.(*Lit).Exp = 99
-			c.Alts[1].Guard = &First{Lit: true, Rune: 'b', Exp: 99}
+			c.Alts[1].Guard = litGuard('b', 99)
 			return m
 		}, "alternative 1: no expectation 99"},
 		{"guarded class behind a call", func() *Module {
@@ -592,7 +596,9 @@ func TestVerifyRejects(t *testing.T) {
 			m := module(rule(0, "a", c), rule(1, "b", class('x', 'y')))
 			m.Rules[1].Policy.Rec = true
 			cl := m.Rules[1].Body.(*ClassNode).Class
-			c.Alts[1].Guard = &First{Class: cl, Exp: cl.Exp, Depth: 1}
+			body := &Fail{Steps: []FailStep{{Exp: cl.Exp, Rule: -1}}, Exps: []ExpID{cl.Exp}, Decodes: true}
+			c.Alts[1].Guard = &First{Class: cl, Exp: cl.Exp, Depth: 1, Chain: true, Fail: &Fail{
+				Steps: []FailStep{{Rule: 1, Body: body}}, Exps: body.Exps, Calls: 1, Depth: 1, Decodes: true}}
 			c.Alts[1].GuardedClass = true
 			return m
 		}, "guarded class: alternative does not begin with class"},
@@ -849,5 +855,78 @@ func checkAttributes(t *testing.T, number func(m *Module)) {
 	}
 	if err := CheckAttributes(m); err != nil {
 		t.Errorf("CheckAttributes after the changes were undone: %v", err)
+	}
+}
+
+// litGuard returns the First of an alternative that is the literal of one ASCII character r
+// recording exp: the guard that Analyze gives it.
+func litGuard(r rune, exp ExpID) *First {
+	return &First{Lit: true, Rune: r, Exp: exp, Chain: true,
+		Fail: &Fail{Steps: []FailStep{{Exp: exp, Rule: -1}}, Exps: []ExpID{exp}, Lits: []rune{r}}}
+}
+
+// The failure summary records what its terminals examine at the position: the first characters of
+// literals that compare bytes, or that a terminal decodes the character (record 095).
+func TestAnalyzeFirstExamined(t *testing.T) {
+	m := analyzed(t, module(
+		rule(0, "lits", choice(lit("ab"), lit("éx"), lit("a"))),
+		rule(1, "class", choice(lit("a"), class('x', 'y'))),
+		rule(2, "call", seq(&Call{Rule: 0}, lit("z"))),
+		rule(3, "replacement", lit("�a")),
+		rule(4, "any", choice(lit("q"), &Any{})),
+	))
+	for _, c := range []struct {
+		rule    int
+		decodes bool
+		lits    []rune
+	}{
+		{0, false, []rune{'a', 'é'}},
+		{1, true, []rune{'a'}},
+		{2, false, []rune{'a', 'é'}},
+		{3, true, nil},
+		{4, true, []rune{'q'}},
+	} {
+		f := m.Rules[c.rule].Body.Attrs().First
+		if f == nil {
+			t.Errorf("rule %s: no first", m.Rules[c.rule].Name)
+			continue
+		}
+		if f.Fail.Decodes != c.decodes || !slices.Equal(f.Fail.Lits, c.lits) {
+			t.Errorf("rule %s: decodes=%v lits=%q, want %v %q", m.Rules[c.rule].Name, f.Fail.Decodes, f.Fail.Lits, c.decodes, c.lits)
+		}
+	}
+	// A call's body carries the summary of its own terminals.
+	f := m.Rules[2].Body.Attrs().First
+	if body := f.Fail.Steps[0].Body; f.Fail.Steps[0].Rule != 0 || body.Decodes || !slices.Equal(body.Lits, []rune{'a', 'é'}) {
+		t.Errorf("rule call: step %+v", f.Fail.Steps[0])
+	}
+}
+
+// A summary takes the capture frames that the evaluation takes on its fixed path: the element frame of
+// a repetition with a scope of its own, before the element's events, and the body frame of a rule with
+// a scope, which marks the failure as taking frames.
+func TestAnalyzeFirstFrames(t *testing.T) {
+	// elems = (x:"a")* "b" (each element has the scope [x]);  scoped = x:"c" (scope [x]);
+	// calls = scoped;  plain = "d" "e"
+	elems := &Repeat{Max: -1, Scope: slots("x"), Body: &Capture{Slot: 0, Name: "x", Body: lit("a")}}
+	m := analyzed(t, module(
+		rule(0, "elems", seq(elems, lit("b"))),
+		rule(1, "scoped", &Capture{Slot: 0, Name: "x", Body: lit("c")}, "x"),
+		rule(2, "calls", &Call{Rule: 1}),
+		rule(3, "plain", seq(lit("d"), lit("e"))),
+	))
+	f := m.Rules[0].Body.Attrs().First
+	if f == nil || !f.Fail.Frames || len(f.Fail.Steps) != 3 || f.Fail.Steps[0].Frame == nil ||
+		*f.Fail.Steps[0].Frame != (FrameTake{Slots: 1}) || f.Fail.Steps[1].Frame != nil || f.Fail.Steps[2].Frame != nil {
+		t.Fatalf("elems: first %+v", f)
+	}
+	if f.Chain {
+		t.Errorf("elems: a failure that takes a frame first is no chain")
+	}
+	if f := m.Rules[2].Body.Attrs().First; f == nil || !f.Fail.Frames || len(f.Fail.Steps) != 1 || f.Fail.Steps[0].Rule != 1 {
+		t.Errorf("calls: first %+v, want the call of a rule with a scope, taking frames", f)
+	}
+	if f := m.Rules[3].Body.Attrs().First; f == nil || f.Fail.Frames {
+		t.Errorf("plain: first %+v, want no frames", f)
 	}
 }

@@ -159,7 +159,6 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x9, x11 rt.Mark
 	var x24 rune
 	x1 = p.Pos
-	x2 = p.Nodes(3)[:0]
 	x3 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
 		p.Pos++
@@ -171,6 +170,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "[")
+	x2 = p.Nodes(3)[:0]
 	x2 = append(x2, v4)
 	x5, x6 = p.Pos, len(p.KidStack)
 	for x8 = 0; x8 < 1000000; x8++ {
@@ -184,7 +184,6 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			goto L14
 		}
 		x16 = p.Pos
-		x17 = p.Nodes(2)[:0]
 		x18 = p.Pos
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 92 {
 			p.Pos++
@@ -196,6 +195,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			goto L15
 		}
 		v19 = p.NewTerminalOrdinary(p.At(x18), p.At(p.Pos), "\\")
+		x17 = p.Nodes(2)[:0]
 		x17 = append(x17, v19)
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true

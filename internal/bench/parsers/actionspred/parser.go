@@ -509,7 +509,6 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var v9, v10, v11, v13, v14 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(2)[:0]
 	x3, x5, x4 = p.Pos, len(p.KidStack), 0
 	for {
 		if p.Units > p.UnitsCheck {
@@ -545,6 +544,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	v11 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.ScanKids(3, x3, x5, x4))
+	x2 = p.Nodes(2)[:0]
 	x2 = append(x2, v11)
 	x12 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {
@@ -1012,7 +1012,6 @@ func s2(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	x2 = p.NewVals(2)[:0]
 	x3, x5, x4 = p.Pos, len(p.KidStack), 0
 	for {
 		if p.Units > p.UnitsCheck {
@@ -1048,6 +1047,7 @@ func s2(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.ScanKids(3, x3, x5, x4))
+	x2 = p.NewVals(2)[:0]
 	x2 = append(x2, v11)
 	x12 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {

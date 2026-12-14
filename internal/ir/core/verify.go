@@ -500,16 +500,18 @@ func (v *verifier) guard(a *Alt) error {
 		}
 		return nil
 	}
-	if f := a.Body.Attrs().First; f == nil || *f != *a.Guard {
-		return fmt.Errorf("guard %s is not the first terminal of the alternative", v.FirstString(a.Guard))
+	if f := a.Body.Attrs().First; f == nil || !sameFirst(f, a.Guard) {
+		return fmt.Errorf("guard %s is not the first set of the alternative", v.FirstString(a.Guard))
 	}
-	if !a.Guard.Lit {
+	if !a.Guard.Lit && a.Guard.Chain {
 		if err := v.class(a.Guard.Class); err != nil {
 			return err
 		}
 	}
-	if err := v.exp(a.Guard.Exp); err != nil {
-		return err
+	for _, e := range a.Guard.Fail.Exps {
+		if err := v.exp(e); err != nil {
+			return err
+		}
 	}
 	if a.GuardedClass {
 		c, ok := a.Body.(*ClassNode)

@@ -178,7 +178,6 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x10 *rt.RunState
 	var v12, v16, v17, v18, v19 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Nodes(1)[:0]
 	x3 = p.Mark()
 	if p.Document == nil && (p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff") {
 		p.Pos += 3
@@ -193,6 +192,7 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L4:
 	p.Reset(x3)
 L5:
+	x2 = p.Nodes(1)[:0]
 	x7, x8 = p.Pos, len(p.KidStack)
 	x9 = p.ResumeOn()
 	if x9 {

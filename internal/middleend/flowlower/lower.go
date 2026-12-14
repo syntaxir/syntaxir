@@ -1056,11 +1056,16 @@ func (l *lowerer) single(size string, build bool) code.Expr {
 }
 
 func (l *lowerer) seq(n *core.Seq, s *scope, build bool, fail string) code.Expr {
+	// The storage of the elements is taken once the first item succeeds, so that a sequence whose
+	// first item fails takes nothing, as the skip of its alternative by a guard takes nothing
+	// (core.First).
 	var start, kids string
 	if build {
 		start, kids = l.decl("x", prim.TypeInt), l.decl("x", prim.TypeVals)
 		l.set(start, pos())
-		l.set(kids, call(flow.OpNewVals, prim.Room(n.Attrs().Shape.K)))
+		if len(n.Items) == 0 {
+			l.set(kids, call(flow.OpNewVals, prim.Room(n.Attrs().Shape.K)))
+		}
 	}
 	// The value is the tuple node of the elements, flattened through nested sequences.
 	var seq *flow.SeqForm
@@ -1077,6 +1082,9 @@ func (l *lowerer) seq(n *core.Seq, s *scope, build bool, fail string) code.Expr 
 		}
 		if !build {
 			continue
+		}
+		if i == 0 {
+			l.set(kids, call(flow.OpNewVals, prim.Room(n.Attrs().Shape.K)))
 		}
 		switch sh := it.Attrs().Shape; {
 		case sh.Elems:
