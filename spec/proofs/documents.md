@@ -997,15 +997,17 @@ that needs it.
   under restrictions (S1) to (S5); (S3) is the exception that item 1 states
   for the variants that a chain removes. The conditions below do not all hold yet:
 
-  *(C2), entries of recovered errors.* A store counts one unit for each entry
-  of recovered errors that it takes
-  ([Compute Units](../runtime/parsing.md#compute-units)), and a Document stores
-  results that an ordinary parse does not, so an evaluation at one place counts
-  more in $P$ than in $O$, in the first parse too. With `main = b b b $$`,
+  *(C2), entries of recovered errors.* (C2) needs the units of a piece not to
+  depend on whether the parse stores its result, and a Document stores results
+  that an ordinary parse does not. A store takes the entries of recovered
+  errors recorded since its evaluation began without a unit for them
+  ([Compute Units](../runtime/parsing.md#compute-units)); the work of taking
+  them is bounded apart, without units
+  ([Lemma 14 of the linear cost proof](linear-cost.md#lemma-14-shared-recovered-errors)).
+  With a unit for each entry taken, `main = b b b $$`,
   `b = x:((e "zz") #recover(skip=[^;]+ ";")) => $x`, `e = "k"` and the text
-  `kq;kq;kq;`, the first parse of a Document counts 25 units and the parse
-  from scratch 22. The units of these entries must not depend on whether a
-  result is stored.
+  `kq;kq;kq;` would count 25 units in the first parse of a Document against
+  22 from scratch.
 
   *(C6), an entry with an empty range at an insertion point.* Without the
   rule that keeps such an entry at both ends of an insertion, an entry at $a$
