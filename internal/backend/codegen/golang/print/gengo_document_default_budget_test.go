@@ -39,8 +39,9 @@ func TestGeneratedDocumentRecoveredErrorsWithinFresh(t *testing.T) {
 	runDocumentBudgetFixture(t, "rule main = s $$\nrule s = item s \"!\" / item s / item\nrule item = (\"a\" \";\") #recover(skip=[^;]* \";\")", fixtureRecovered)
 }
 
-// A memo entry that lags behind 128 pending edits is reused; one that lags behind 129 is a miss.
-func TestGeneratedDocumentMemoLagBoundary(t *testing.T) {
+// A memo entry is reused however many pending edits it is behind when none of them replaced the input
+// it examined: 128, 129 or thousands of them.
+func TestGeneratedDocumentMemoReusesEntriesFarBehind(t *testing.T) {
 	t.Parallel()
 	item := strings.TrimSpace(strings.Repeat("item ", 40))
 	runDocumentBudgetFixture(t, "rule main = "+item+" $$\nrule item = [a-z]+ \" \" #atomic", fixtureLag)
@@ -333,9 +334,9 @@ func minimal(t *testing.T, run func(limit uint64) error) uint64 {
   return hi
 }
 // An explicit limit counts no work that only a Document does: the least limit of a Document parse is the
-// units of the events the parse counts. After more edits than the memo survives nothing is reused, so it
-// is the least limit of a parse from scratch; after few edits the reused results count one call each, so
-// it is less. One unit below the least limit stops the parse.
+// units of the events the parse counts. After edits of every character nothing is reused, so it is the
+// least limit of a parse from scratch; after edits of some of them the reused results count one call
+// each, however many edits are pending, so it is less. One unit below the least limit stops the parse.
 func TestExplicitLimitCountsNoDocumentWork(t *testing.T) {
   text := strings.Repeat("a", 200)
   fresh := minimal(t, func(l uint64) error { _, err := Parse(text, WithLimits(Limits{Compute: l})); return err })
@@ -349,18 +350,20 @@ func TestExplicitLimitCountsNoDocumentWork(t *testing.T) {
       return err
     }
   }
-  for _, edits := range []int{150, 200} {
+  // The edits of all 200 characters leave nothing to reuse.
+  m := minimal(t, doc(200))
+  t.Logf("200 edits: fresh %d, document %d", fresh, m)
+  if m != fresh { t.Fatalf("200 edits: document minimal limit %d differs from the %d units of the parse from scratch", m, fresh) }
+  if err := doc(200)(m - 1); !errors.Is(err, ErrLimit) { t.Fatalf("200 edits, limit %d: %v", m-1, err) }
+  // Edits of a prefix leave the entries after it reusable, whether one or 150 edits are pending: the
+  // reparse counts less than the parse from scratch, and the work of applying the edits to the entries is
+  // no part of it.
+  for _, edits := range []int{1, 150} {
     m := minimal(t, doc(edits))
     t.Logf("%d edits: fresh %d, document %d", edits, fresh, m)
-    if m != fresh { t.Fatalf("%d edits: document minimal limit %d differs from the %d units of the parse from scratch", edits, m, fresh) }
+    if m >= fresh { t.Fatalf("%d edits: document minimal limit %d does not stay below the %d of the parse from scratch", edits, m, fresh) }
     if err := doc(edits)(m - 1); !errors.Is(err, ErrLimit) { t.Fatalf("%d edits, limit %d: %v", edits, m-1, err) }
   }
-  // A few edits leave the entries of the memo reusable: the reparse counts less than the parse from scratch,
-  // and the work of applying the edits to the entries is no part of it.
-  m := minimal(t, doc(1))
-  t.Logf("1 edit: fresh %d, document %d", fresh, m)
-  if m >= fresh { t.Fatalf("1 edit: document minimal limit %d does not stay below the %d of the parse from scratch", m, fresh) }
-  if err := doc(1)(m - 1); !errors.Is(err, ErrLimit) { t.Fatalf("1 edit, limit %d: %v", m-1, err) }
 }`
 
 const fixtureRunaway = `package fixture
@@ -436,12 +439,13 @@ func hitsAfter(t *testing.T, count int) int {
   if _, err := d.Parse(); err != nil { t.Fatal(err) }
   return d.Stats().Reused
 }
-func TestMemoLagBoundary(t *testing.T) {
+func TestMemoReusesEntriesFarBehind(t *testing.T) {
   hits := map[int]int{}
-  for _, k := range []int{127, 128, 129, 130} { hits[k] = hitsAfter(t, k) }
+  for _, k := range []int{127, 128, 129, 130, 5000} { hits[k] = hitsAfter(t, k) }
   t.Logf("memo hits by pending edits: %v", hits)
-  if hits[127] < 30 || hits[128] < 30 { t.Errorf("entries that lag behind 127 and 128 edits are not reused: %v", hits) }
-  if hits[129] > 5 || hits[130] > 5 { t.Errorf("entries that lag behind 129 and 130 edits are reused: %v", hits) }
+  for k, h := range hits {
+    if h < 30 { t.Errorf("entries %d edits behind are not reused: %v", k, hits) }
+  }
 }
 `
 

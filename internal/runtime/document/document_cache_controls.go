@@ -28,7 +28,7 @@ func (d *Document) historyBytes() uint64 {
 	for _, run := range d.runs {
 		n += uint64(unsafe.Sizeof(state.RunRecord{})) + uint64(cap(run.Elems))*uint64(unsafe.Sizeof(state.RunElem{}))
 	}
-	return n + uint64(cap(d.edits))*uint64(unsafe.Sizeof(state.DocEdit{}))
+	return n + d.edits.Bytes()
 }
 
 // retainedBytes returns the bytes a parse under a memory limit starts with: the history, the memo
@@ -70,7 +70,7 @@ func (d *Document) CacheStats() runtime.CacheStats {
 		s.EstimatedBytes += uint64(unsafe.Sizeof(state.RunRecord{}))
 		s.EstimatedBytes += uint64(cap(run.Elems)) * uint64(unsafe.Sizeof(state.RunElem{}))
 	}
-	s.EstimatedBytes += uint64(cap(d.edits)) * uint64(unsafe.Sizeof(state.DocEdit{}))
+	s.EstimatedBytes += d.edits.Bytes()
 	s.EstimatedBytes += uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 	if d.machine != nil {
 		s.EstimatedBytes += d.machine.RetainedBytes()

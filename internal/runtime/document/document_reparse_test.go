@@ -102,7 +102,7 @@ rule line = [a-z]+ #atomic "\n" #recover(skip="\n")`,
 					if err := doc.Edit(150, 151, "1"); err != nil {
 						t.Fatal(err)
 					}
-					if len(doc.Runs()) != 0 || len(doc.Edits()) != 0 {
+					if len(doc.Runs()) != 0 || doc.Edits().Len() != 0 {
 						t.Fatal("rollover retained old runs")
 					}
 					check()

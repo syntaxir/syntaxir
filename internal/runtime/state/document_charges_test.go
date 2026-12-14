@@ -37,64 +37,87 @@ func spent(p *Parser, f func()) uint64 {
 }
 
 // TestAdvanceEntryMatchesItsContract runs both printed forms on random entries and logs against the
-// contract of memo.splice, written out here edit by edit. The engine reaches only part of these states
-// through each form, since an edit decides the entries at its positions at once.
+// contract of memo.splice, written out here edit by edit. An entry that a lookup finds lies before or
+// after every edit it does not account for, since an edit decides the entries at its positions at once:
+// the logs here place no later edit at the entry's position, as the edits move it.
 func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 	t.Parallel()
 	valid, invalid := 0, 0
 	for seed := range uint64(20000) {
 		rng := rand.New(rand.NewPCG(seed, 66))
-		log := make([]DocEdit, rng.IntN(5))
-		for i := range log {
-			start := rng.IntN(24)
-			end := start + rng.IntN(4)
-			log[i] = DocEdit{Start: start, End: end, Delta: rng.IntN(5) - 2}
-		}
+		n := rng.IntN(6)
+		vgen := rng.IntN(n + 1)
 		pos := rng.IntN(24)
-		before := MemoEntry{From: int32(pos - rng.IntN(2)), Examined: uint32(pos + rng.IntN(6)), End: int32(pos + rng.IntN(3)), Far: int32(pos + rng.IntN(7)), Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0}
+		before := MemoEntry{Examined: uint32(pos + rng.IntN(6)), End: int32(pos + rng.IntN(3)), Far: int32(pos + rng.IntN(7)), Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0}
+		examinedBefore := pos > 0 && rng.IntN(2) == 0
+		before.From = int32(pos)
+		if examinedBefore {
+			before.From--
+		}
+		before.setBefore(examinedBefore)
 		x := before.ext(nil)
-		x.shift, x.vgen = int32(rng.IntN(3)), uint32(rng.IntN(len(log)+1))
+		x.shift, x.vgen = int32(rng.IntN(3)), uint32(vgen)
 		if rng.IntN(8) == 0 {
 			before.SetRecs(nil, ErrEntry(&value.SyntaxError{}))
 		}
-		want, charged, ok := before.cloned(), uint64(0), !before.Growing
-		if ok {
-			for _, ed := range log[before.Vgen():] {
-				charged++
-				if int(want.Examined) <= ed.Start {
+		want, ok := before.cloned(), !before.Growing
+		log, cur := &EditLog{}, pos
+		var eds []DocEdit
+		for i := range n {
+			var ed DocEdit
+			for {
+				start := rng.IntN(28)
+				ed = DocEdit{Start: start, End: start + rng.IntN(4), Delta: rng.IntN(5) - 2}
+				// An edit replaces end - start positions with end - start + delta of them.
+				if ed.End-ed.Start+ed.Delta < 0 {
 					continue
 				}
-				if int(want.From) < ed.End || want.Positional || !want.Recs().None() {
-					ok = false
+				// The entries at the positions [start, end] the edit decides at once.
+				if i < vgen || cur < ed.Start || cur > ed.End {
 					break
 				}
-				want.End += int32(ed.Delta)
-				want.From += int32(ed.Delta)
-				want.Examined = uint32(int(want.Examined) + ed.Delta)
-				want.Far += int32(ed.Delta)
-				want.x.shift += int32(ed.Delta)
 			}
+			log.add(ed)
+			eds = append(eds, ed)
+			if i < vgen {
+				continue
+			}
+			if cur > ed.End {
+				cur += ed.Delta
+			}
+			if !ok || int(want.Examined) <= ed.Start {
+				continue
+			}
+			if int(want.From) < ed.End || !want.Recs().None() || ed.Delta != 0 && want.Positional {
+				ok = false
+				continue
+			}
+			want.End += int32(ed.Delta)
+			want.From += int32(ed.Delta)
+			want.Examined = uint32(int(want.Examined) + ed.Delta)
+			want.Far += int32(ed.Delta)
+			want.x.shift += int32(ed.Delta)
 		}
 		if ok {
-			want.x.vgen = uint32(len(log))
+			want.x.vgen = uint32(n)
 			valid++
 		} else {
 			want = before.cloned()
 			invalid++
 		}
 		plain := before.cloned()
-		if got := AdvanceEntry(&plain, log); got != ok || !reflect.DeepEqual(plain, want) {
-			t.Fatalf("seed %d: plain form: %v %+v, want %v %+v, log %v", seed, got, plain, ok, want, log)
+		if got := AdvanceEntry(&plain, log, cur); got != ok || !reflect.DeepEqual(plain, want) {
+			t.Fatalf("seed %d: plain form: %v %+v, want %v %+v, entry at %d, edits %v", seed, got, plain, ok, want, cur, eds)
 		}
 		p := docParser()
 		budget := before.cloned()
-		if got := p.AdvanceEntry(&budget, log); got != ok || !reflect.DeepEqual(budget, want) {
-			t.Fatalf("seed %d: budget form: %v %+v, want %v %+v, log %v", seed, got, budget, ok, want, log)
+		if got := p.AdvanceEntry(&budget, log, cur); got != ok || !reflect.DeepEqual(budget, want) {
+			t.Fatalf("seed %d: budget form: %v %+v, want %v %+v, entry at %d, edits %v", seed, got, budget, ok, want, cur, eds)
 		}
 		// Applying the edits is work of the Document, no event, and the composition under compute units
 		// counts none of it, not even for the polls.
 		if p.Control.Used != 0 {
-			t.Fatalf("seed %d: charged %d for %d edits, want none", seed, p.Control.Used, charged)
+			t.Fatalf("seed %d: charged %d for %d edits, want none", seed, p.Control.Used, n-vgen)
 		}
 	}
 	if valid == 0 || invalid == 0 {
@@ -106,7 +129,7 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 	t.Parallel()
 	lookup := func(p *Parser, k MemoKey) bool {
 		e, found := p.MemoGet(k)
-		if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
+		if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits, k.Pos) {
 			found = false
 		}
 		return found
@@ -114,11 +137,12 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 	store := func(p *Parser, k MemoKey, from, examined int) {
 		e := p.Memo.Alloc()
 		*e = docEntry(MemoEntry{Ok: true, End: int32(k.Pos + 1), From: int32(from), Examined: uint32(examined)}, p.Gen, 0)
+		e.setBefore(from < k.Pos)
 		p.MemoPut(k, e)
 	}
 	edit := func(p *Parser, start, end, delta int) {
 		p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: start, End: end, Delta: delta})
-		p.Gen = uint32(len(p.Edits))
+		p.Gen = uint32(p.Edits.Len())
 	}
 	t.Run("an entry that stays valid applies each edit once", func(t *testing.T) {
 		p := docParser()
@@ -192,12 +216,10 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 			t.Fatalf("edit charged %d", got)
 		}
 	})
-	t.Run("a lookup applies at most the limit of pending edits", func(t *testing.T) {
-		// At the limit, the lookup applies every pending edit; one more and the entry lags: the lookup
-		// removes it, compares nothing, and misses, all without a unit.
-		// The specification fixes the limit at 128 edits.
-		const limit = 128
-		for _, lag := range []int{limit, limit + 1} {
+	t.Run("a lookup applies any number of pending edits", func(t *testing.T) {
+		// However many edits the entry lags behind, the lookup applies them all through the index of the
+		// log, without a unit, and finds the entry: no edit replaced the input it examined.
+		for _, lag := range []int{128, 129, 1000} {
 			p := docParser()
 			k := MemoKey{Rule: 1, Pos: 10, Env: []any{7}}
 			store(p, k, 10, 12)
@@ -208,9 +230,6 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 			got := spent(p, func() { found = lookup(p, k) })
 			// Applying the pending edits counts nothing.
 			want, wantFound := uint64(0), true
-			if lag > limit {
-				want, wantFound = 0, false
-			}
 			if got != want || found != wantFound {
 				t.Fatalf("%d pending edits: charged %d and found %v, want %d and %v", lag, got, found, want, wantFound)
 			}
@@ -287,7 +306,7 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 				delta := rng.IntN(3000) - (end - start)
 				model.Call(splice, []any{int64(start), int64(end), int64(delta)})
 				p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: start, End: end, Delta: delta})
-				p.Gen = uint32(len(p.Edits))
+				p.Gen = uint32(p.Edits.Len())
 				continue
 			}
 			pos := rng.IntN(20000)
@@ -332,7 +351,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 	parseState := exec.Parser()
 	lookupOp, storeOp, spliceOp, examineOp := parseState.Op("memo.lookup"), parseState.Op("memo.store"), parseState.Op("memo.splice"), parseState.Op("memo.examine")
 	const positions, rule = 14, 1
-	var absent, valid, held, overstated, stores int
+	var absent, removed, valid, held, overstated, stores int
 	for seed := range uint64(300) {
 		rng := rand.New(rand.NewPCG(seed, 66))
 		model := ref.New(ref.Config{LazyEdits: true})
@@ -363,7 +382,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				delta := rng.IntN(5) - (end - start)
 				model.Call(spliceOp, []any{int64(start), int64(end), int64(delta)})
 				p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: start, End: end, Delta: delta})
-				p.Gen = uint32(len(p.Edits))
+				p.Gen = uint32(p.Edits.Len())
 				p.Memo.Each(func(e *MemoEntry) {
 					if e.Vgen() == p.Gen {
 						decided[e] = true
@@ -381,6 +400,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				got := spent(p, func() {
 					e := p.Memo.Alloc()
 					*e = docEntry(MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: uint32(examined)}, p.Gen, 0)
+					e.setBefore(before)
 					p.MemoPut(keyOf(pos, v), e)
 					delete(decided, e)
 				})
@@ -401,7 +421,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				var found bool
 				got := spent(p, func() {
 					e, ok := p.MemoGet(keyOf(pos, v))
-					found = ok && (e.Vgen() == p.Gen || p.AdvanceEntry(e, p.Edits[:p.Gen]))
+					found = ok && (e.Vgen() == p.Gen || p.AdvanceEntry(e, p.Edits, pos))
 				})
 				if modelFound := model.Call(lookupOp, args)[1].(bool); found != modelFound {
 					t.Fatalf("seed %d: a lookup at %d found %v, the model %v", seed, pos, found, modelFound)
@@ -418,10 +438,11 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				switch {
 				case work > want:
 					t.Fatalf("seed %d: a lookup at %d walked %d edits, more than the model counts, %d", seed, pos, work, want)
+				case at < 0 && want != 0:
+					// A walk of the chain removed the entry, which the pending edits dropped; the model keeps it
+					// until a lookup finds it, counts its edits and finds it invalid, as the lookup above checked.
+					removed++
 				case at < 0:
-					if want != 0 {
-						t.Fatalf("seed %d: a lookup at %d of an absent key walked no edit, the model counts %d", seed, pos, want)
-					}
 					absent++
 				case at != len(es)-1:
 				case decided[es[at]]:
@@ -447,8 +468,8 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 		}
 	}
 	// Each kind of lookup, and the case that is only a bound, occurred.
-	if absent == 0 || valid == 0 || held == 0 || overstated == 0 || stores == 0 {
-		t.Fatalf("lookups of absent keys %d, of valid entries %d, of dropped entries %d, bounded by design %d, stores %d", absent, valid, held, overstated, stores)
+	if absent == 0 || removed == 0 || valid == 0 || held == 0 || overstated == 0 || stores == 0 {
+		t.Fatalf("lookups of absent keys %d, of removed entries %d, of valid entries %d, of dropped entries %d, bounded by design %d, stores %d", absent, removed, valid, held, overstated, stores)
 	}
 }
 
@@ -463,8 +484,9 @@ func TestDocMoveChargesOneStep(t *testing.T) {
 	moved := func(p *Parser, e *MemoEntry) uint64 { return spent(p, func() { p.shiftResult(e) }) }
 	edited := func(n int) *Parser {
 		p := docParser()
+		p.Edits = &EditLog{}
 		for range n {
-			p.Edits = append(p.Edits, DocEdit{Delta: 1})
+			p.Edits.add(DocEdit{Delta: 1})
 		}
 		p.Gen = uint32(n)
 		return p
@@ -562,7 +584,7 @@ func events(p *Parser, f func()) uint64 {
 // the gen edits, an element with the value v of the run that the parse before recorded.
 func tailWork(edits []DocEdit, gen uint32, v *valueimpl.Node) uint64 {
 	p := docParser()
-	p.Edits, p.Gen = edits, gen
+	p.Edits, p.Gen = editLogOf(edits[:gen]...), gen
 	ed := edits[gen-1]
 	r := RunState{Old: oldRun(1, nil), J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta, EditShift: ed.Delta}
 	r.Old[0].V = v
@@ -583,7 +605,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	t.Run("run.start and run.begin", func(t *testing.T) {
 		p := docParser()
 		p.LastRuns = map[RunKey]*RunRecord{{Site: 1}: {Elems: oldRun(1000, nil)}}
-		p.Edits, p.Gen = []DocEdit{{Start: 100, End: 101}}, 1
+		p.Edits, p.Gen = editLogOf(DocEdit{Start: 100, End: 101}), 1
 		p.LastRuns[RunKey{Site: 1}].gen = 0
 		var r RunState
 		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true); p.RunBegin(&r) }); got != 0 || len(r.Old) != 1000 {
@@ -634,8 +656,8 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 			t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
 		}
 		p := docParser()
-		p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: 2}}, 1
-		r := run(oldRun(1, exp), p.Edits[0])
+		p.Edits, p.Gen = editLogOf(DocEdit{Start: 0, End: 0, Delta: 2}), 1
+		r := run(oldRun(1, exp), p.Edits.Last())
 		r.J = 0
 		v := nodes.Ptr(nodes.Data{Start: 0, End: 0})
 		r.Old[0].V = v

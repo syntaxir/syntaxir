@@ -465,16 +465,19 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	if ident {
 		scan = docOnlyScan
 	}
-	link := p.unlinkLagged(i, &t.slots[i], scan)
+	link := p.unlinkDead(i, pos, &t.slots[i], scan)
 	for e := t.slots[i]; e != nil && e != *link; e = e.next {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
+			if len(key) > 0 {
+				e.setSeen(&t.sides, p.gen)
+			}
 			return e
 		}
 	}
 	if *link == nil || ident {
 		return nil
 	}
-	p.unlinkLagged(i, link, -1)
+	p.unlinkDead(i, pos, link, -1)
 	if *link == nil {
 		return nil
 	}
@@ -482,38 +485,90 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	_, x := ix.probe(keyHash(int32(rule), int32(min), key), func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && keysEqual(x.key(), key)
 	})
+	if x != nil {
+		if len(key) > 0 {
+			x.setSeen(&t.sides, p.gen)
+		}
+	}
 	return x
 }
 
-// lagged reports whether a lookup treats e as a miss because it lags behind more than pendingEditLimit
-// edits (advanceEntry).
-func (p *Parser) lagged(e *memoEntry) bool {
-	return p.gen-e.vgen() > pendingEditLimit
+// dead reports whether the entry e of the chain at pos is dropped: a lookup would not return it, as an
+// edit it does not account for replaced input it examined, moved it while it read a position, or lies
+// before it while it holds recovered errors (advanceEntry). The check reads the log's index and changes nothing. A Document
+// removes such an entry where a walk meets it (unlinkDead), so that the entries it retains are those
+// that a lookup can return, of which a chain holds a bounded number (capVariants), as in the engine.
+func (p *Parser) dead(e *memoSide, pos int) bool {
+	g := int(e.vgen())
+	if g == p.edits.len() {
+		return false
+	}
+	if e.pinned && p.edits.ix.left(uint32(g), pos) || e.recovered() && p.edits.ix.anyLeft(uint32(g), pos) {
+		return true
+	}
+	next := p.edits.ix.next(uint32(g), pos)
+	return next >= 0 && pos+int(e.examined)-(int(e.from)+e.before()) > next
 }
 
-// unlinkLagged removes from the chain at the slot i, starting at the link, the entries that lag behind
-// (lagged) among the next limit entries that do not, or among all of them if limit is negative, and
-// reports where the walk ends: the link before the first entry it did not visit. Removing an entry
-// charges nothing, as the walk does not (memo.lookup): each entry is removed once, after the counted call
-// that stored it. The index of the slot, if there is one, no longer matches the chain and is dropped. A
-// Document drops such entries where a walk meets them, so the entries of earlier texts that it retains,
-// and the work of a walk that compares them, stay bounded by that many edits.
-func (p *Parser) unlinkLagged(i int, link **memoEntry, limit int) **memoEntry {
+// unlinkDead removes from the chain at the slot i of the position pos, starting at the link, the
+// dropped entries (dead) among the next limit live entries, or among all of them if limit is negative,
+// and reports where the walk ends: the link before the first entry it did not visit. Removing an entry
+// charges nothing, as the walk does not (memo.lookup): each entry is removed once, after the counted
+// call that stored it. The index of the slot, if there is one, no longer matches the chain and is
+// dropped.
+func (p *Parser) unlinkDead(i, pos int, link **memoEntry, limit int) **memoEntry {
 	t := &p.memo
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
-		if !p.lagged(e) {
+		if !p.dead(&e.memoSide, pos) {
 			link, kept = &e.next, kept+1
 			continue
 		}
 		*link = e.next
-		if ix := t.index[i]; ix != nil {
-			t.indexBytes -= min(t.indexBytes, indexBytes(ix))
-			delete(t.index, i)
-		}
+		t.dropIndex(i)
 		t.retire(e)
 	}
 	return link
+}
+
+// dropIndex drops the index of the chain at the slot i, if there is one, which no longer matches it.
+func (t *memoTable) dropIndex(i int) {
+	if ix := t.index[i]; ix != nil {
+		t.indexBytes -= min(t.indexBytes, indexBytes(ix))
+		delete(t.index, i)
+	}
+}
+
+// maxVariants is the number of entries of one rule and binding level whose keys differ only in the
+// values of the rule's variables, its variants, that a chain of a Document holds at most.
+const maxVariants = 32
+
+// capVariant finds, in the chain from the link at pos, the variant of the rule at the binding level min
+// that makes room for a new one when the chain holds maxVariants of them: a dropped variant if there is
+// one, and otherwise the live variant that was stored or found the longest ago, the one nearest the end
+// of the chain among equals. It returns the link to it, or nil if the chain holds fewer. The walk charges
+// nothing, as a store's walk does not.
+func capVariant[E any](link **E, pos int, rule, min int32, side func(*E) *memoSide, next func(*E) **E, dead func(*memoSide, int) bool) **E {
+	var victim **E
+	n, dropped := 0, false
+	for ; *link != nil; link = next(*link) {
+		x := side(*link)
+		if x.rule != rule || x.min != min {
+			continue
+		}
+		n++
+		switch {
+		case dropped:
+		case dead(x, pos):
+			victim, dropped = link, true
+		case victim == nil || x.seenAt() <= side(*victim).seenAt():
+			victim = link
+		}
+	}
+	if n < maxVariants {
+		return nil
+	}
+	return victim
 }
 
 // keyHash hashes a memo key for the index of a long chain, without charges: the call paid for the
@@ -573,10 +628,10 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 // each is the result of the call outside every context: neither makes a call at the position that
 // a growth of either present set would answer, and the result holds in every context whose growths
 // are in their union.
-// An entry that a lookup would not return, one that lags behind an edit it cannot be advanced past
+// An entry that a lookup would not return, one that an edit it does not account for dropped
 // (advanceEntry), is not current: e replaces it as before.
-func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
-	if x == e || x.vgen() != p.gen && !advanceEntry(x.withExt(&p.memo.sides), p.edits) {
+func (p *Parser) joinStored(x, e *memoEntry, pos int) *memoEntry {
+	if x == e || x.vgen() != p.gen && !advanceEntry(x.withExt(&p.memo.sides), p.edits, pos) {
 		return e
 	}
 	if !x.silent && e.silent {
@@ -608,7 +663,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	if ident {
 		scan = docOnlyScan
 	}
-	end := p.unlinkLagged(i, link, scan)
+	end := p.unlinkDead(i, pos, link, scan)
 	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
 		if same(x) {
 			replaced = x
@@ -619,7 +674,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	var ixSlot uint64
 	if replaced == nil && *link != nil && !ident {
 		// A long chain: the index finds the entry to replace.
-		p.unlinkLagged(i, link, -1)
+		p.unlinkDead(i, pos, link, -1)
 	}
 	if replaced == nil && *link != nil && !ident {
 		ix = indexAt(&t.index, &t.indexBytes, i, slots[i], func(e *memoEntry) *memoEntry { return e.next }, entryHash)
@@ -636,14 +691,28 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 			ixSlot, _ = ix.probe(keyHash(replaced.rule, replaced.min, replaced.key()), func(y *memoEntry) bool { return y == replaced })
 		}
 	}
-	if replaced != nil && p.joinStored(replaced, e) == replaced {
+	if replaced != nil && p.joinStored(replaced, e, pos) == replaced {
 		return replaced
+	}
+	if replaced == nil && p.Document != nil && len(key) != 0 {
+		// A chain holds at most maxVariants variants of a rule and binding level.
+		if v := capVariant(&slots[i], pos, int32(rule), int32(min), func(x *memoEntry) *memoSide { return &x.memoSide },
+			func(x *memoEntry) **memoEntry { return &x.next }, p.dead); v != nil {
+			x := *v
+			*v = x.next
+			t.dropIndex(i)
+			t.retire(x)
+			ix = nil
+		}
 	}
 	// Commit the completed key/slot array and link together, with no further
 	// checkpoint between mutations. A resident self-entry retains its successor.
 	t.slots = slots
 	e.rule, e.min = int32(rule), int32(min)
 	e.setKey(key)
+	if len(key) > 0 {
+		e.setSeen(&t.sides, p.gen)
+	}
 	if ix != nil {
 		n := len(ix)
 		ix[ixSlot] = e

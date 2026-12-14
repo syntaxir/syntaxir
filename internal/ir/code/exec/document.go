@@ -48,13 +48,24 @@ each child and field; a refusal costs no more than the check of the nodes it rea
 }
 
 // documentEdits adds to m the host operations of the edits that a target applies to a memo entry when
-// it finds the entry: the engine and the generated Go library apply an edit at once only to the entries
+// it finds the entry: the engine and the generated libraries apply an edit at once only to the entries
 // at its positions. They are what such an implementation of memo.splice reads and writes, and have no
 // reference model: a lazy edit changes no result that a composition could observe, so conformance
 // checks them through memo.splice and memo.lookup.
+//
+// The log keeps the number of its edits, the last edit, which the runs read, and the composed shift
+// index of the edits (spec/runtime/documents.md, "Reuse"): for each edit one point, its start as the
+// later edits moved it, labeled with its number, the edits from 1. An edit removes the points in the
+// positions [start, end], both included, that it replaced, moves those after end and adds its own, which
+// also carries the number of the last edit among those it removed and its own that changed the length of
+// the text in positions, its moving gen. Every edit that a lookup applies to an entry lies either before
+// the entry or after it, since an edit decides at once the entries at its positions, and a later edit
+// that removes the point of an earlier one lies on the same side of every such entry and decides at least
+// as much; so the points of the edits that an entry does not account for decide it (edit.left, edit.anyLeft,
+// edit.next).
 func documentEdits(m *code.Module) {
 	entry := code.THandle(Entry)
-	log := m.AddHandle(EditLog, Memo, "The edits of a Document, in order.")
+	log := m.AddHandle(EditLog, Memo, "The edits of a Document since its memo was last dropped: their number, the last of them and their composed shift index.")
 	host := func(o *code.Op) {
 		o.Kind = code.OpHost
 		o.Features = []string{Document}
@@ -68,6 +79,8 @@ func documentEdits(m *code.Module) {
 lives within one parse, when no edit is pending, so the guard is not reached in a parse; only a case of
 conformance, which stores seeds without a parse, reaches it.`)
 	attribute("memo.from", code.TInt, `Returns the start of the input that entry e examined, as of the edits it accounts for.`)
+	attribute("memo.at", code.TInt, `Returns the position of entry e, as of the edits it accounts for: its start, or the end of the
+unit before it that it examined (memo.examine).`)
 	attribute("memo.pinned", code.TBool, `Reports whether a call pinned entry e (memo.pin).`)
 	attribute("memo.applied", code.TInt, `Returns the number of edits that entry e accounts for.`)
 	host(&code.Op{Name: "memo.advance", Component: Memo, Writes: []string{Memo},
@@ -85,9 +98,48 @@ its value grows by valueShift positions.`})
 		{"edit.delta", "Returns how many offsets longer the replacement of edit i is than the input it replaced."},
 		{"edit.shift", "Returns how many position units longer the replacement of edit i is than the input it replaced: the shift of the values after it, which is edit.delta where offsets are positions."}} {
 		host(&code.Op{Name: a[0], Component: Memo, Params: at, Results: []code.Type{code.TInt}, Reads: []string{Memo},
-			Contract: a[1], Requires: `0 <= i < edit.count(log).`})
+			Contract: a[1] + " The log keeps only its last edit.", Requires: `i = edit.count(log) - 1 >= 0.`})
 	}
+	host(&code.Op{Name: "edit.valueShift", Component: Memo, Params: []code.Param{code.P("log", log), code.P("e", entry), code.P("pos", code.TInt), code.P("shift", code.TInt)},
+		Results: []code.Type{code.TInt}, Reads: []string{Memo},
+		Contract: `Returns how many position units the value of entry e moves when the edits of the log that it does
+not account for move it from memo.at(e) to the position pos of the text after them, shift offsets further:
+shift where offsets are positions.`,
+		Requires: `no edit that e does not account for replaced input that e examined.`})
+	since := []code.Param{code.P("log", log), code.P("applied", code.TInt), code.P("pos", code.TInt)}
+	host(&code.Op{Name: "edit.left", Component: Memo, Params: since, Results: []code.Type{code.TBool}, Reads: []string{Memo},
+		Contract: `Reports whether a point of the index of a moving gen above applied lies before the position pos of
+the current text: whether an edit that changed the length of the text in positions, and that an entry
+at pos, which accounts for the first applied edits and which no edit since decided at once, does not
+account for, lies before it. The moving gen of a point is its edit's number if that edit changed the
+length, and otherwise the greatest moving gen of the points the edit removed: the edit lies on the same
+side as those of every entry that does not account for them. It counts no unit: its work is at most
+EditIndexSteps steps.`,
+		Requires: `0 <= applied <= edit.count(log).`})
+	host(&code.Op{Name: "edit.anyLeft", Component: Memo, Params: since, Results: []code.Type{code.TBool}, Reads: []string{Memo},
+		Contract: `Reports whether a point of the index of an edit after the first applied lies before the position pos
+of the current text: whether an edit, of any length, that an entry at pos, which accounts for the first
+applied edits and which no edit since decided at once, does not account for, lies before it. It counts
+no unit: its work is at most EditIndexSteps steps.`,
+		Requires: `0 <= applied <= edit.count(log).`})
+	host(&code.Op{Name: "edit.next", Component: Memo, Params: since, Results: []code.Type{code.TInt}, Reads: []string{Memo},
+		Contract: `Returns the first point of the index of an edit after the first applied that lies after the position pos
+of the current text, or -1 if there is none: the least start, as the later edits moved it, of the edits
+that an entry at pos, which accounts for the first applied edits and which no edit since decided at once,
+does not account for and that lie after it. Such an entry is kept by all of them exactly when the end
+of its examined input, moved as its position was, is at most that start. It counts no unit: its work
+is at most EditIndexSteps steps.`,
+		Requires: `0 <= applied <= edit.count(log).`})
 }
+
+// EditIndexSteps bounds the steps of a query of the composed shift index of a log of at most
+// MaxDocumentEdits edits: at most two items of each of the editFan items of a node on each of its at
+// most six levels (pkg/runtime/libgo/edit_index.go).
+const EditIndexSteps = 2 * 16 * 6
+
+// MaxDocumentEdits is the number of edits that the log of a Document holds at most: the edit that finds
+// it full drops the memo entries and the run records and empties the log instead of adding to it.
+const MaxDocumentEdits = 1 << 16
 
 // RunField is a field of the record of a run in progress (handle Run), which the operation run.<name>
 // reads and run.set<Name> writes.
@@ -216,16 +268,6 @@ after them all.`})
 			Writes: []string{Runs}, Contract: `Sets the field ` + f.Name + ` of the run r to x.`})
 	}
 }
-
-// PendingEditLimit is the number of edits that a memo entry may lag behind when a lookup finds it. A
-// lookup applies the edits it does not account for to the entry, one step for each; past this limit
-// the entry is dropped and the call evaluates again, whose cost is that of the work the entry stands
-// for, so the work of applying edits stays within a constant factor of the work a parse from
-// scratch does. Where edits are spread over a 2,000-line input, a parse that reuses a memo that lags by
-// 64 edits costs about a third of a parse from scratch and one that lags by 256 edits costs as much;
-// where they land in a few places, reuse pays at every count measured, up to 1,024, and the limit gives
-// that up for the bound.
-const PendingEditLimit = 128
 
 // MinRecordedRun is the number of elements below which a Document records no run of a repetition
 // (run.minimum): a short repetition costs little to run again. Every backend records the same runs, so

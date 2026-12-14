@@ -14,7 +14,8 @@ import (
 
 // TestDocumentEditKeepsMemo checks that an edit keeps exactly the memo entries the rules in
 // Document's comment allow, at their new positions. The second grammar has a memoized rule that
-// examines no input, whose entries at the edit position stay in place.
+// examines no input, whose entries at the edit position stay in place and, at an insertion, also
+// move as copies past the inserted input.
 func TestDocumentEditKeepsMemo(t *testing.T) {
 	cases := []struct{ grammar, text string }{
 		{incrementalGrammar, "x = 1+2\nab,cd\n@pos\n\ny = (3)*-4\n"},
@@ -37,17 +38,32 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 				ins += pieces[rng.Intn(len(pieces))]
 			}
 			delta := len([]rune(ins)) - (end - start)
+			// Entries that the edit brings to one position under one key are joined: one of them stays, and the
+			// others are retired, so the model records the key of each entry before the edit.
+			type keyAt struct {
+				pos, rule, min int
+				env            string
+			}
+			keyOf := func(e *state.MemoEntry, at int) keyAt {
+				return keyAt{at, int(e.Rule), int(e.Min), fmt.Sprint(e.EnvKey())}
+			}
 			want := map[*state.MemoEntry]int{}
+			wantKeys := map[keyAt]bool{}
 			doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
-				if !state.AdvanceEntry(e, doc.Edits()) {
+				if !state.AdvanceEntry(e, doc.Edits(), pos) {
 					return // invalidated by an earlier edit, and not looked up since
 				}
 				switch {
 				case e.Growing:
 				case int(e.Examined) <= start:
 					want[e] = pos
-				case int(e.From) >= end && !e.Positional && e.Recs().None():
+					wantKeys[keyOf(e, pos)] = true
+					if start == end && delta != 0 && pos == start && int(e.From) == start && !e.Positional && e.Recs().None() {
+						wantKeys[keyOf(e, pos+delta)] = true // a copy moves past the inserted input
+					}
+				case int(e.From) >= end && e.Recs().None() && (delta == 0 || !e.Positional):
 					want[e] = pos + delta
+					wantKeys[keyOf(e, pos+delta)] = true
 				}
 			})
 			if err := doc.Edit(start, end, ins); err != nil {
@@ -65,7 +81,7 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 					t.Fatalf("edit %d: entry in the gap", i)
 				}
 				for e := head; e != nil; e = e.Next {
-					if !state.AdvanceEntry(e, doc.Edits()) {
+					if !state.AdvanceEntry(e, doc.Edits(), at) {
 						continue
 					}
 					if int(e.From) != at && int(e.From) != at-1 {
@@ -74,11 +90,25 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 					got[e] = at
 				}
 			}
-			if len(got) != len(want) {
-				t.Fatalf("edit %d: [%d,%d) -> %q: %d entries, want %d", i, start, end, ins, len(got), len(want))
+			gotKeys := map[keyAt]bool{}
+			for e, at := range got {
+				gotKeys[keyOf(e, at)] = true
+			}
+			if len(gotKeys) != len(wantKeys) || len(gotKeys) != len(got) {
+				t.Fatalf("edit %d: [%d,%d) -> %q: %d entries under %d keys, want %d", i, start, end, ins, len(got), len(gotKeys), len(wantKeys))
+			}
+			for e, at := range got {
+				if _, ok := want[e]; !ok && (at != start+delta || int(e.From) != at || int(e.Examined) != at) {
+					t.Fatalf("edit %d: [%d,%d) -> %q: a new entry at %d examined [%d,%d), want a copy at %d", i, start, end, ins, at, e.From, e.Examined, start+delta)
+				}
+			}
+			for k := range wantKeys {
+				if !gotKeys[k] {
+					t.Fatalf("edit %d: [%d,%d) -> %q: no entry of rule %d at %d", i, start, end, ins, k.rule, k.pos)
+				}
 			}
 			for e, at := range want {
-				if p, ok := got[e]; !ok || p != at {
+				if p, ok := got[e]; ok && p != at {
 					t.Fatalf("edit %d: [%d,%d) -> %q: entry at %d (kept %v), want %d", i, start, end, ins, p, ok, at)
 				}
 			}

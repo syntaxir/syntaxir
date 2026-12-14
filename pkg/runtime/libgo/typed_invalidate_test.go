@@ -18,14 +18,28 @@ type typedRecord struct {
 
 // eagerSplice is a copying splice of every entry at once, written from the contract of memo.splice:
 // an entry that examined only input before the edit stays, one whose examined input starts at or after
-// the edit's end moves by its delta unless it is pinned or holds recovered errors, and any other is
-// dropped. It applies ed to the records of recs.
+// the edit's end moves by its delta if it holds no recovered errors and the edit kept the length of the
+// text or the entry is not pinned, and any other is dropped; at an insertion, an entry at its point
+// that examined nothing and would move stays and moves both; of the entries that the edit brings to one
+// position under one key, one stays. It applies ed to the records of recs.
 func eagerSplice(recs []typedRecord, pinned, errs map[int]bool, ed documentEdit) []typedRecord {
 	var out []typedRecord
+	moves := func(r typedRecord) bool {
+		return r.from >= int(ed.end) && !errs[r.rule] && (ed.shift == 0 || !pinned[r.rule])
+	}
 	for _, r := range recs {
 		switch {
 		case r.examined <= int(ed.start):
-		case r.from >= int(ed.end) && !pinned[r.rule] && !errs[r.rule]:
+			if ed.start == ed.end && ed.delta != 0 && r.pos == int(ed.start) && moves(r) {
+				c := r
+				c.pos += int(ed.delta)
+				c.from += int(ed.delta)
+				c.examined += int(ed.delta)
+				c.end += int(ed.delta)
+				c.shift += int(ed.shift)
+				out = append(out, c)
+			}
+		case moves(r):
 			r.pos += int(ed.delta)
 			r.from += int(ed.delta)
 			r.examined += int(ed.delta)
@@ -36,12 +50,21 @@ func eagerSplice(recs []typedRecord, pinned, errs map[int]bool, ed documentEdit)
 		}
 		out = append(out, r)
 	}
-	return out
+	// Entries that the edit brings to one position under one key are joined: one stays.
+	seen := map[[2]int]bool{}
+	joined := out[:0]
+	for _, r := range out {
+		if k := [2]int{r.rule, r.pos}; !seen[k] {
+			seen[k] = true
+			joined = append(joined, r)
+		}
+	}
+	return joined
 }
 
 // lazyRecords reads the entries of d that a lookup of the next parse would return after the edits of
 // log (advanceTEntry), with their positions.
-func lazyRecords(d *typedDocumentState, log []documentEdit) []typedRecord {
+func lazyRecords(d *typedDocumentState, log *editLog) []typedRecord {
 	var out []typedRecord
 	for i, head := range d.slots {
 		pos := i
@@ -49,7 +72,7 @@ func lazyRecords(d *typedDocumentState, log []documentEdit) []typedRecord {
 			pos -= d.gapLen
 		}
 		for e := head; e != nil; e = e.next {
-			if advanceTEntry(e, log) {
+			if e.vgen() == uint32(log.len()) || advanceTEntry(e, log, pos) {
 				out = append(out, typedRecord{int(e.rule), pos, int(e.from), int(e.examined), int(e.end), int(e.shift())})
 			}
 		}
@@ -58,7 +81,12 @@ func lazyRecords(d *typedDocumentState, log []documentEdit) []typedRecord {
 }
 
 func sortRecords(recs []typedRecord) {
-	slices.SortFunc(recs, func(a, b typedRecord) int { return a.rule - b.rule })
+	slices.SortFunc(recs, func(a, b typedRecord) int {
+		if a.rule != b.rule {
+			return a.rule - b.rule
+		}
+		return a.pos - b.pos
+	})
 }
 
 // TestTypedSpliceMatchesEagerReference pins the typed Document memo, which applies an edit at once only
@@ -81,6 +109,8 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 					r.from--
 				}
 				e := &tmemoEntry{rule: int32(id), from: int32(r.from), examined: uint32(r.examined), end: int32(r.end), pinned: rng.Intn(6) == 0}
+				// The entry records how far before its position its examined input starts (memo.before).
+				e.setBefore(pos - r.from)
 				if rng.Intn(8) == 0 {
 					e.setRecs(nil, recEntry{err: &sxirvalue.SyntaxError{}})
 				}
@@ -90,21 +120,23 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 				id++
 			}
 		}
-		var log []documentEdit
+		log := &editLog{}
+		var eds []documentEdit
 		for k := 1 + rng.Intn(4); k > 0; k-- {
 			start := rng.Intn(n + 3)
 			end := start + rng.Intn(4)
 			delta := start - end + rng.Intn(4)
 			ed := newDocumentEdit(start, end, delta, delta)
-			log = append(log, ed)
-			d.splice(log)
+			eds = append(eds, ed)
+			d.splice(log, ed)
+			log.add(ed)
 			want = eagerSplice(want, pinned, errs, ed)
 		}
 		got := lazyRecords(d, log)
 		sortRecords(got)
 		sortRecords(want)
 		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("round %d edits %v:\n got  %v\n want %v", round, log, got, want)
+			t.Fatalf("round %d edits %v:\n got  %v\n want %v", round, eds, got, want)
 		}
 	}
 }
@@ -129,8 +161,7 @@ func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
 	// Deleting position 1 drops the entry there, whose examined input spans the edit, and moves the
 	// one at 2, which examined only input after it, by the delta, which takes it a record; the entries
 	// at 0 and 3 are outside the edit's positions and take none until a lookup finds them.
-	log := []documentEdit{newDocumentEdit(1, 2, -1, -1)}
-	d.splice(log)
+	d.splice(&editLog{}, newDocumentEdit(1, 2, -1, -1))
 	var records, entries int
 	for _, head := range d.slots {
 		for e := head; e != nil; e = e.next {
@@ -143,8 +174,8 @@ func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
 	if entries != 3 || records != 1 {
 		t.Fatalf("after the edit: %d entries with %d records, want 3 with 1", entries, records)
 	}
-	// The slots the gap leaves, 3 entries of 80 bytes and 1 record of edits of 16 bytes.
-	want := uint64(len(d.slots))*8 + 3*80 + 16
+	// The slots the gap leaves, 3 entries of 80 bytes and 1 record of edits of 24 bytes.
+	want := uint64(len(d.slots))*8 + 3*80 + 24
 	if got := d.retainedBytes(); got != want {
 		t.Fatalf("after the edit: %d bytes retained, want %d", got, want)
 	}

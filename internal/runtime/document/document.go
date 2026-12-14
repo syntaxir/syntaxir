@@ -41,7 +41,7 @@ type Document struct {
 	in       state.Input // current text (fully loaded)
 	memo     *state.MemoTable
 	stats    runtime.ParseStats
-	edits    []state.DocEdit // all edits so far, which memo entries apply when they are looked up
+	edits    *state.EditLog // the edits since the memo was last dropped, which memo entries apply when they are looked up
 	runs     map[state.RunKey]*state.RunRecord
 	runGen   uint32             // edit generation of runs; unchanged parses keep this map
 	kids     []*valueimpl.Node  // the parser's stack of repetition values, kept for the next parse
@@ -75,9 +75,9 @@ func New(runner Runner, start string, back state.Backend, o state.ParseOptions, 
 	return &Document{identity: new(documentIdentity), sequence: 1, runner: runner, start: start, back: back, defaults: o, in: in, memo: state.NewMemoTable()}
 }
 
-// maxEdits bounds the edit log: when it is full, the memo is dropped and the log restarts. It is a
-// variable for tests.
-var maxEdits = 1 << 16
+// maxEdits bounds the edit log (state.MaxDocumentEdits): when it is full, the memo is dropped and the
+// log restarts. It is a variable for tests.
+var maxEdits = state.MaxDocumentEdits
 
 // ParseDefaults returns a copy of the construction options. Invocation counters
 // are separate from these defaults.
@@ -175,7 +175,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		return nil, setupErr
 	}
 	runs, lastRuns := d.runs, d.runs
-	gen := uint32(len(d.edits))
+	gen := uint32(d.edits.Len())
 	if runs != nil && d.runGen == gen {
 		// Memo hits may skip every repetition. Keep valid same-generation
 		// records without copying the map or advancing their edit generation.
@@ -320,7 +320,7 @@ func (d *Document) Edit(start, end int, text string) error {
 		d.in.Pieces = state.NewDocumentPieces(d.in.Text(0, d.in.Loaded()), d.in.Unit)
 		d.in.In, d.in.Bs, d.in.Src, d.in.Offs, d.in.SrcOK = nil, nil, "", nil, false
 	}
-	if len(d.edits) == maxEdits {
+	if d.edits.Len() == maxEdits {
 		d.memo, d.edits, d.runs = state.NewMemoTable(), nil, nil
 		return nil
 	}

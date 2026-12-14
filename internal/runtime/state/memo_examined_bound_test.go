@@ -14,8 +14,8 @@ func TestAdvanceEntryKeepsExaminedAboveInt32(t *testing.T) {
 		// lies inside the examined range and before From, so the entry moves by 2: From stays
 		// within int32, while the examined end becomes top+1, which int32 cannot hold.
 		e := docEntry(MemoEntry{Ok: true, End: top - 10, From: top - 10, Examined: top - 1, Far: top - 10}, 0, 0)
-		edits := []DocEdit{{Start: top - 12, End: top - 11, Delta: 2}}
-		if !AdvanceEntry(&e, edits) {
+		edits := editLogOf(DocEdit{Start: top - 12, End: top - 11, Delta: 2})
+		if !AdvanceEntry(&e, edits, top-8) {
 			t.Fatalf("AdvanceEntry = false, want true")
 		}
 		if got, want := e.Examined, uint32(top+1); got != want {
@@ -28,8 +28,8 @@ func TestAdvanceEntryKeepsExaminedAboveInt32(t *testing.T) {
 
 	t.Run("an edit past the examined end keeps the wide value", func(t *testing.T) {
 		e := docEntry(MemoEntry{Ok: true, End: 10, From: 10, Examined: top, Far: 10}, 0, 0)
-		edits := []DocEdit{{Start: top + 5, End: top + 6, Delta: 3}}
-		if !AdvanceEntry(&e, edits) {
+		edits := editLogOf(DocEdit{Start: top + 5, End: top + 6, Delta: 3})
+		if !AdvanceEntry(&e, edits, 10) {
 			t.Fatalf("edit past examined end: AdvanceEntry = false, want true")
 		}
 		if e.Examined != top {
@@ -38,10 +38,10 @@ func TestAdvanceEntryKeepsExaminedAboveInt32(t *testing.T) {
 	})
 
 	t.Run("an edit inside the examined range at the limit invalidates", func(t *testing.T) {
-		e := docEntry(MemoEntry{Ok: true, End: top - 2, From: top - 2, Examined: top, Far: top - 2}, 0, 0)
-		// The edit starts before the examined end and ends after From: the entry depends on it.
-		edits := []DocEdit{{Start: top - 3, End: top - 1, Delta: 1}}
-		if AdvanceEntry(&e, edits) {
+		e := docEntry(MemoEntry{Ok: true, End: top - 5, From: top - 5, Examined: top, Far: top - 5}, 0, 0)
+		// The edit after the entry starts before the examined end: the entry depends on it.
+		edits := editLogOf(DocEdit{Start: top - 3, End: top - 1, Delta: 1})
+		if AdvanceEntry(&e, edits, top-5) {
 			t.Fatalf("edit inside examined range: AdvanceEntry = true, want false")
 		}
 	})

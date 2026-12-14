@@ -14,10 +14,14 @@ unaffected-entry checks until lookup.
 ## Mechanism and Invariants
 
 `memoTable.splice` updates the edited positions and gap. Entries record the edit
-generation they account for; the Exec IR composition `memoAdvance` replays later edits in order when
-looked up, invalidating examined-overlap results or shifting eligible positions.
-Positional results, recovered errors and unfinished seed dependencies retain
-conservative invalidation. Unused entries need no immediate result-tree walk.
+generation they account for; the edit log keeps a composed shift index of its edits, one point for
+each edit at its start as the later edits moved it, and the Exec IR composition `memoAdvance` decides
+all the later edits of an entry at once when it is looked up, with queries of the index whose
+steps grow with the logarithm of the log, invalidating examined-overlap results or shifting eligible
+positions. Positional results and unfinished seed dependencies retain conservative invalidation when
+an edit before them changes the length of the text, and results with recovered errors when any edit
+lies before them. An insertion keeps a movable result that examined nothing at its point on both
+sides of the inserted text. Unused entries need no immediate result-tree walk.
 
 ## Scope
 

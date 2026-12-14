@@ -103,3 +103,21 @@ func TestMemoEntrySizes(t *testing.T) {
 		t.Fatalf("an entry and its records have %d, %d and %d bytes; the layout gives 72, 24 and 24", e, x, r)
 	}
 }
+
+// editLogOf returns the edit log of the edits eds, in order.
+func editLogOf(eds ...DocEdit) *EditLog {
+	log := &EditLog{}
+	for _, ed := range eds {
+		log.add(ed)
+	}
+	return log
+}
+
+// editLogAdd adds the edit ed to log, which it allocates if it is nil, without a memo.
+func editLogAdd(log *EditLog, ed DocEdit) *EditLog {
+	if log == nil {
+		log = &EditLog{}
+	}
+	log.add(ed)
+	return log
+}

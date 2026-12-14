@@ -71,7 +71,7 @@ func TestDocumentMoveChunkedList(t *testing.T) {
 			for ci, chunked := range []bool{false, true} {
 				t.Run(fmt.Sprintf("n=%d/emptyRoot=%v/chunked=%v", n, emptyRoot, chunked), func(t *testing.T) {
 					m := newMovedList(n, chunked, emptyRoot)
-					p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
+					p := &Parser{Document: &documentState{}, edits: logOf(documentEdit{start: 0, end: 0, delta: 1}), gen: 1}
 					e := &memoEntry{node: m.root, memoSide: docSide(1)}
 					if !p.documentMove(e) {
 						t.Fatal("the move refused the value")
@@ -131,7 +131,7 @@ func TestDocumentMoveLeafWithFields(t *testing.T) {
 	f := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 1, 2, valueimpl.FlagTerminal)))
 	g := nodeOfData(new(valueimpl.NewData(valueimpl.SeqKind, 1, 2, 0).WithFields(valueimpl.Fields{{Name: "f", Value: f}})))
 	root := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{g})))
-	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
+	p := &Parser{Document: &documentState{}, edits: logOf(documentEdit{start: 0, end: 0, delta: 1}), gen: 1}
 	e := &memoEntry{node: root, memoSide: docSide(1)}
 	p.documentMove(e)
 	sg := p.nodeElems(e.node)[0]
@@ -151,7 +151,7 @@ func TestDocumentMoveNodeWithElements(t *testing.T) {
 	leaf := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 1, 2, valueimpl.FlagTerminal)))
 	g := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{leaf})))
 	root := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{g})))
-	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
+	p := &Parser{Document: &documentState{}, edits: logOf(documentEdit{start: 0, end: 0, delta: 1}), gen: 1}
 	e := &memoEntry{node: root, memoSide: docSide(1)}
 	p.documentMove(e)
 	sg := p.nodeElems(e.node)[0]

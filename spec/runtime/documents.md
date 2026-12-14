@@ -254,7 +254,7 @@ compute limit or the [nesting limit](parsing.md#limits). Its tree can then nest
 deeper than the nesting limit, so code that recurses over the tree must not rely
 on that limit to bound its own depth. The other way round, a Document parse
 can be stopped by the nesting limit where the parse from scratch is not: a call
-that no kept entry answers, such as one whose entry lags, is evaluated on a
+that no kept entry answers, such as one whose entry an edit dropped, is evaluated on a
 deeper path than in the parse from scratch, whose own memo answers it. Such a
 parse is stopped by its limit as any parse is, and returns no result to
 compare. Reuse does change the
@@ -271,9 +271,10 @@ normative, and the same on every backend:
   defines it;
 - what each edit does to an entry: keep it, shift it or drop it
   ([Reuse Model](#reuse-model));
-- the entries that a lookup treats as absent: one that lags behind by more
-  than 128 edits, and every entry after the edit that finds 65,536 edits in the
-  log or after a batch ([Edits](#edits));
+- the entries that a lookup treats as absent: every entry after the edit that
+  finds 65,536 edits in the log or after a batch ([Edits](#edits)), and the
+  variant that a store removes from a chain that holds 32 variants of its rule
+  ([Stores](#work-of-a-document-parse));
 - the results that never reach a later parse: those that read the growing
   result of a left recursion, and every result of a parse that does not
   complete;
@@ -293,17 +294,20 @@ index a chain or walk it, and unlink an entry that a lookup treats as absent
 whenever it meets it. Reuse is observable through the statistics and the
 compute units, not through results.
 
-A lookup that finds a memo entry
-applies the edits since the entry was stored or last found, one unit of work
-for each edit it applies, which no `Compute` limit counts
-([Work of a Document Parse](#work-of-a-document-parse)). An entry that lags behind by more than 128
-edits is treated as absent and the call evaluates again, so a lookup applies at most 128 edits and the
-[linear cost proof](../proofs/linear-cost.md#setting) bounds their work by that
-constant. An edit applies itself at once only to the entries at the positions it replaced
-([Reuse Model](#reuse-model)), so it costs time in proportion to them and to its distance from the
-previous edit, not to the memo. The number 128 is where reuse stops paying when the edits are
-spread over the whole text; it is one constant shared by every backend, and every backend counts
-the lag of each entry from the parse that stored it or last found it.
+A lookup that finds a memo entry applies the edits since the entry was stored or
+last found, however many, and an entry stays usable whenever no edit since then
+replaced the input it examined, however old it is. The Document keeps with its
+log a composed index of the edits: one point for each edit, at its start as the
+later edits moved it, through which a lookup decides all the edits pending on an
+entry at once ([Reuse Model](#reuse-model)). That work takes a number of steps
+that does not depend on the number of edits, logarithmic in the 65,536 edits
+that a log holds at most ([Edits](#edits)), and no `Compute` limit counts it
+([Work of a Document Parse](#work-of-a-document-parse)); the
+[linear cost proof](../proofs/linear-cost.md#setting) bounds it by that
+constant. An edit applies itself at once only to the entries at the positions it
+replaced ([Reuse Model](#reuse-model)), so it costs time in proportion to them,
+to its distance from the previous edit and to the logarithm of the length of the
+log, for the index, not to the memo.
 
 A result that read the growing result of a left recursion in progress when it
 started depends on that growth, not only on the text. A parse keeps it only
@@ -343,7 +347,8 @@ examines what the evaluation would.
 **Examined range.** The examined range of an evaluation is the interval
 [l, h) from the least to one past the greatest slot that it, or a call
 within it, examined; an evaluation at p that examined no slot has the empty
-range [p, p). For an evaluation at p, l ≤ p ≤ h. Every failure that an
+range [p, p). For an evaluation at p, l ≤ p ≤ h, and l ≥ p − 1, since only a
+test for the beginning of a line examines a slot before p. Every failure that an
 evaluation records is at a slot that it examined. The range is sound: every
 slot whose content can change the outcome of the evaluation lies in it, so
 an edit that changes only slots outside it leaves that outcome as it was.
@@ -367,6 +372,15 @@ length of the text by δ, a memo entry with recorded range [l, h) is:
   and its evaluation was position-free;
 - dropped otherwise.
 
+At an insertion (a = b), an entry at a with the empty range [a, a) that the
+second case would shift is both kept unchanged and shifted: after the edit an
+entry answers its call at a and another at a + δ, as a parse from scratch
+evaluates the call at both ends of the inserted text. Two entries that an edit
+brings to one position under one key, such as those at a and at b of a
+deletion, answer the same calls there, and one of them stays, joined as a store
+joins an entry with the one under its key
+([Evaluations of Rules](parsing.md#evaluations-of-rules)).
+
 The values of `Parse` are nodes and basic values, and those of
 `Document.ParseValue` are typed values; every backend moves both.
 
@@ -375,7 +389,7 @@ next looked up. Every backend applies them to an entry when a lookup finds it, a
 at once to the entries at the positions a to b, both included. An entry found to be
 dropped may stay where it is, where no lookup returns it, until a store under
 its key replaces it, a later edit whose positions include its position drops
-it, a walk of its chain finds that it lags behind by more than 128 edits
+it, a walk of its chain finds that it is dropped
 ([Work of a Document Parse](#work-of-a-document-parse)), or the whole memo is
 dropped. A batch is one edit for the text and drops
 every entry and run ([Edits](#edits)).
@@ -459,14 +473,21 @@ The work is a function of the logical state, as for every parse: the same
 Document after the same operations does the same work for its next parse.
 
 A **chain** is the sequence of memo entries at one position, live or dropped
-([Reuse Model](#reuse-model)), in the order a lookup passes them. An entry
-**lags** when it lags behind by more than 128 edits, the entry that a lookup
-treats as absent ([Reuse](#reuse)).
+([Reuse Model](#reuse-model)), in the order a lookup passes them. Whether an
+entry is dropped by the edits that it does not account for is decided by
+queries of the index of the log ([Reuse](#reuse)): at most 192 units of work
+for an entry, whatever the number of edits, which change nothing. The
+**variants** of a rule in a chain are its entries of one binding level whose
+keys differ only in the values of the rule's variables.
 
 **Edits.** An edit does no work that a parse counts. A Document keeps a log of the edits since
-its memo was last dropped. The edit that finds 65,536 edits in the log drops the
-memo entries and the run records and empties the log instead of adding to it, so
-a parse finds at most 65,536 pending edits.
+its memo was last dropped: their number, the last edit, and the index of all of
+them, whose size is proportional to the edits whose points no later edit removed.
+The edit that finds 65,536 edits in the log drops the memo entries and the run
+records and empties the log instead of adding to it, so a parse finds at most
+65,536 pending edits, and the index has at most six levels. Adding an edit to the
+index takes a number of units of work logarithmic in the length of the log, besides
+one for each point that the edit removes.
 
 **Lookups.** A lookup counts nothing for finding an entry: the call of the rule
 paid for the lookup of its key ([Cost](parsing.md#cost)), whatever the lookup
@@ -475,29 +496,37 @@ compares. The work of a lookup stays bounded by that payment:
 - it passes the entries of the chain, compares the keys of the entries of the
   same rule (a lookup of a rule that only a Document memoizes compares a string
   variable by the assignment that bound its value, so another assignment of an
-  equal string is a miss), and removes each lagging entry that it meets from
+  equal string is a miss), and removes each dropped entry that it meets from
   the chain without comparing it; each entry is removed once, after the counted
   call that stored it;
-- it compares at most 32 entries that do not lag; on a chain that holds more, a
-  lookup of a rule that a parse from scratch memoizes too then removes every
-  lagging entry of the chain, builds the index of the position if it has none,
+- it compares at most 32 entries that are not dropped; on a chain that holds
+  more, a lookup of a rule that a parse from scratch memoizes too then removes
+  every dropped entry of the chain, builds the index of the position if it has none,
   hashes its own key and probes the index, comparing its key with at most as
   many entries as the chain holds. A lookup of a rule that only a Document
   memoizes stops after the 32 entries and misses;
 - building an index hashes the key of each entry of the chain. Only an edit and
-  the removal of a lagging entry drop the index of a position, so a parse builds
+  the removal of a dropped entry drop the index of a position, so a parse builds
   the index of a position at most once;
 - when the entry it finds does not account for every edit of the log, it
-  applies the pending edits to the entry, one unit of work for each, at most 128
-  ([Reuse](#reuse)), since an entry that lags is never found. This is the only
-  work of a lookup beyond the bound above, and no limit counts it.
+  applies the pending edits to the entry through the index of the log
+  ([Reuse](#reuse)), at most 192 units of work whatever their number. This and
+  the check of each entry it passes are the only work of a lookup beyond the
+  bound above, and no limit counts it.
 
 **Stores.** A store does only bounded work: it walks and indexes the chain as a lookup
 does to find the entry it replaces, and links the new entry. When the entry it
 replaces lies beyond the first 32, it walks the chain up to it; when it lies
 among them and the position has an index, it hashes the key it replaces. A store of a rule that only a Document memoizes walks at most
 32 entries, as its lookup does, and when none of them is the entry it replaces,
-it links the new entry in front of the chain and replaces none. A store never
+it links the new entry in front of the chain and replaces none. A store that
+replaces no entry and would make the 33rd variant of its rule in the chain first
+removes one variant: a dropped one if there is one, and otherwise the one that a
+parse stored or found the longest ago, counted in edits of the log, the one
+nearest the end of the chain among equals. The chain then holds at most 32
+variants of each rule that a parse can find, so that what a Document retains at
+a position stays bounded over a long session; the walk that finds the variant
+counts nothing. A store never
 narrows the calls that the entry it finds answers
 ([Evaluations of Rules](parsing.md#evaluations-of-rules)): when that entry was
 computed outside a lookahead and the new one inside one, it keeps that entry and
@@ -648,7 +677,7 @@ Then, for a constant c:
    inside the replaced range, the calls after the edit whose results read
    positions or hold recovered errors, which are dropped even when the edit
    does not change the length of the text, the calls that no earlier parse
-   made, and those whose entries lag.
+   made, and those whose variants a store removed.
 
 Item 3 bounds the work by U, M, R, D and J; a reparse after a local edit is
 fast only if these stay small, and the Reuse Model and the model of values
@@ -663,7 +692,7 @@ up to the whole text (J).
 The constant c depends only on the grammar and the backend. It does not depend
 on n, on the edits since the previous parse or on the length of the edit log,
 or on anything that the Document retains from earlier parses: its memo entries,
-live, dropped or lagging, and the chains that hold them, its run records, the
+live or dropped, and the chains that hold them, its run records, the
 nodes and values that these reach, the slots of its memo table, the capacity
 of the storage that it keeps and the texts of earlier revisions.
 
@@ -692,7 +721,7 @@ Until the bounds are implemented, these bounds of
 [Work of a Document Parse](#work-of-a-document-parse) exceed item 2, since they
 grow with what the Document retains:
 
-- the removal of lagging entries, the indexes of chains and their probes, and
+- the removal of dropped entries, the indexes of chains and their probes, and
   the walk of a store to the entry it replaces, which grow with the entries
   that earlier texts left at a position;
 - the moves, which replay for each group of nodes the edits that it does not

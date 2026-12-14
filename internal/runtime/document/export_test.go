@@ -29,7 +29,7 @@ func SetMaxEdits(n int) (restore func()) {
 }
 
 func (d *Document) Memo() *state.MemoTable                  { return d.memo }
-func (d *Document) PendingEdits() int                       { return len(d.edits) }
+func (d *Document) PendingEdits() int                       { return d.edits.Len() }
 func (d *Document) RetainedBytes() uint64                   { return d.retainedBytes() }
 func (d *Document) Runs() map[state.RunKey]*state.RunRecord { return d.runs }
 func (d *Document) SetRuns(r map[state.RunKey]*state.RunRecord) {
@@ -42,8 +42,8 @@ func (d *Document) Machine() state.BackendState              { return d.machine 
 func (d *Document) SetMachine(m state.BackendState)          { d.machine = m }
 func (d *Document) Input() *state.Input                      { return &d.in }
 func (d *Document) Resumed() int                             { return d.resumed }
-func (d *Document) Edits() []state.DocEdit                   { return d.edits }
-func (d *Document) SetEdits(e []state.DocEdit)               { d.edits = e }
+func (d *Document) Edits() *state.EditLog                    { return d.edits }
+func (d *Document) SetEdits(e *state.EditLog)                { d.edits = e }
 func (d *Document) SetSequence(n uint64)                     { d.sequence = n }
 func (d *Document) SetDefaultTrace(f func(state.TraceEvent)) { d.defaults.Trace = f }
 func (d *Document) Start() string                            { return d.start }
