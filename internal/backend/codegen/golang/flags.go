@@ -67,7 +67,7 @@ func init() {
 			Witnesses: []string{"guards"}},
 		pass.Flag{Name: print.BlockUnits, Kind: pass.KindPrinter, Default: 1, Doc: "keep the logical compute units of the input that terminals advance over in the position, folding each other move of the position into the counter (Go)",
 			Tradeoff:  "No add at each terminal, against an add at each backtrack, memo answer and reuse, and a subtraction at each check; a parse stopped by the compute limit may report another Used and Hotspot within the overshoot",
-			Mechanism: "G590", Record: 197, Backends: pass.GeneratedGo,
+			Mechanism: "G590", Record: 224, Backends: pass.GeneratedGo,
 			Witnesses: []string{"guards"}},
 	)
 }
