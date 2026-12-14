@@ -1200,13 +1200,13 @@ type documentState struct {
 	length    int
 	chunks    []docChunk
 	lastChunk int
-	// blocks counts the index blocks of the chunks (docChunk), which a parse counts with the chunks
-	// (heldBytes).
-	blocks int
-	buf    []byte
-	text   string
-	textOK bool
-	ascii  int
+	// indexWords counts the words of the index blocks of the chunks (docChunk.index), 12 bytes a
+	// block, which a parse counts with the chunks (heldBytes).
+	indexWords int
+	buf        []byte
+	text       string
+	textOK     bool
+	ascii      int
 	// expectations is the recording mode of the Document, fixed at its construction.
 	expectations bool
 	memo         memoTable
