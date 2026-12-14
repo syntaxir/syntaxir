@@ -21,7 +21,9 @@ steps grow with the logarithm of the log, invalidating examined-overlap results 
 positions. Positional results and unfinished seed dependencies retain conservative invalidation when
 an edit before them changes the length of the text, and results with recovered errors when any edit
 lies before them. An insertion keeps a movable result that examined nothing at its point on both
-sides of the inserted text. Unused entries need no immediate result-tree walk.
+sides of the inserted text. Two results that an edit brings to one position under one key are joined
+as a store joins them: the one computed outside a lookahead if only one is, and otherwise the one from
+the lower position, with the present sets of both. Unused entries need no immediate result-tree walk.
 
 ## Scope
 

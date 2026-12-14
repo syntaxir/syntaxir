@@ -219,14 +219,16 @@ op memo.lookup(rule int, pos int, level int, key Values, docOnly bool) (Entry, b
   component memo
   reads memo
   noreturn
-  cost <= 0 + 1*pending_edits
+  cost <= 0 + 1*advance
   contract:
     // Returns the entry stored under the key, if one is there and not replaced, and true;
     // otherwise false and an entry that must not be used. Two keys are equal when their rules, positions
     // and levels are equal and the host's value equality holds for their values. A lookup with docOnly set,
-    // for a rule that only a Document memoizes, finds an entry only if the values of the key are the same
-    // values as those of the entry (the same bytes for a string), not merely equal, and finds none beyond
-    // the first entries of a long chain: a miss is always sound, since the rule is then evaluated.
+    // for a rule that only a Document memoizes, finds an entry only if each string of the key holds the
+    // value of the same assignment as the entry's (env.key), or the initial value of the variable on both
+    // sides, not merely an equal value, which it decides at a constant cost for each variable, and finds
+    // none beyond the first entries of a long chain: a miss is always sound, since the rule is then
+    // evaluated.
   law: two lookups with no write of memo between them return the same result
 
 op memo.store(rule int, pos int, level int, key Values, ok bool, end int, silent bool, value Value, errs Errs, docOnly bool) Entry
@@ -331,7 +333,9 @@ op memo.splice(start int, end int, delta int)
     // it, and its value moves when it is reused (doc.move). An entry that satisfies both, at an insertion
     // (start = end) whose recorded examined input is empty at start, stays and moves: it is found at both
     // positions. Of the entries that the edit brings to one position under one key, which answer the same
-    // calls there, one stays, as memo.store joins them. Every other entry is removed. The handles of all entries from
+    // calls there, one stays, as memo.store joins them: the one computed outside a silent context if only one is,
+    // and otherwise the one from the lower position before the edit, with the union of their present sets.
+    // Every other entry is removed. The handles of all entries from
     // before the edit are no longer valid: a target may copy the entries it keeps. What a target records with
     // an entry besides these moves with it as that record says (memo.setExpected). The operation costs
     // nothing: a target may apply the edit to an entry when it next finds the entry instead of at once, so
@@ -1162,7 +1166,7 @@ op memo.setPresent(e Entry, c Ctx)
     // entry answers the calls in contexts whose growths are all in the union, since a result stored in the
     // memo read no growing result and is the same in each of them.
   requires:
-    // The present set of c fits in a word of bits, which a call whose result ctx.pop sends to the memo meets.
+    // the present set of c fits in a word of bits, which a call whose result ctx.pop sends to the memo meets.
 
 op ctx.keep(c Ctx, r Rule, pos int, min int, key Values, ok bool, end int, silent bool, value Value, errs Errs, far int, k ExpKept)
   component growth

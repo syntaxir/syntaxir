@@ -122,6 +122,11 @@ rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
 	LagWitness("lag carried", LagCarriedGrammar),
 	LagWitness("lag predicate", LagPredicateGrammar),
 	InsertionPointWitness(3),
+	// The edits bring entries of lam, which examined nothing, onto others under the same key: an insertion
+	// copies those at its point after the inserted digit, and deleting the digit brings the copies back;
+	// a deletion brings the entries at its end, computed in and out of a lookahead, onto those at its
+	// start. One of each pair stays, as a store joins them.
+	joinsWitness(),
 	// The repetition has more elements than a Document records a run with (exec.MinRecordedRun): the
 	// parses after the edits resume its run, reusing the elements before each edit and, back in step
 	// after it, the elements after it, moved; a parse of the same text takes the run over.
@@ -248,6 +253,16 @@ func InsertionPointWitness(groups int) DocumentSession {
 	steps = append(steps, parse)
 	return DocumentSession{Name: "insertion point " + strconv.Itoa(groups), Grammar: grammar,
 		Text: strings.Repeat("0x", groups), Steps: steps}
+}
+
+// joinsWitness returns the session of the joins of entries that edits bring to one key, on the grammar
+// of the insertion point witnesses.
+func joinsWitness() DocumentSession {
+	s := InsertionPointWitness(3)
+	s.Name = "joins"
+	s.Steps = []DocumentStep{parse, edit(1, 1, "5"), parse, edit(1, 2, ""), parse, edit(3, 3, "7"), edit(3, 4, ""), parse,
+		edit(0, 2, ""), parse, edit(2, 2, "5"), edit(0, 1, ""), parse}
+	return s
 }
 
 // Script returns the session as the JSON that the runners read.

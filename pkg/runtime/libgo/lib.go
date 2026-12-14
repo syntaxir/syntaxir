@@ -1471,7 +1471,13 @@ func (m *memoSide) before() int {
 }
 
 // setBefore records that the entry examined n bytes before its position, at most those of a character.
+// An evaluation examines at most the character before its position, to tell a line start, so any other
+// n is an internal error: the position that from and before give would be wrong, and so would every
+// edit applied to the entry.
 func (m *memoSide) setBefore(n int) {
+	if n < 0 || n > utf8.UTFMax {
+		panic(fmt.Sprintf("sxir: internal error: a memo entry examined %d bytes before its position", n))
+	}
 	m.form = m.form&^memoBefore | uint8(n)<<memoBeforeShift
 }
 
