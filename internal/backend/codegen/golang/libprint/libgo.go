@@ -55,6 +55,18 @@ var goSpecs = []goSpec{
 	{fn: "expect", on: []string{exec.Units}, name: "Expect", cold: "expectSlow"},
 	{fn: "mergeExpected", on: []string{exec.Units}, name: "MergeExpected"},
 	{fn: "keep", on: []string{exec.Units}, name: "Keep"},
+	// The skips of the guards (record 095): the walk of a failure summary, and the skip of each call on
+	// its way, the call protocol of body (nodes) or call (typed values) with the body replaced.
+	// They stay out of the interface that generated code uses until generated code calls them.
+	{fn: "skipFail", name: "skipFail"},
+	{fn: "skipBody", on: []string{exec.Document}, name: "skipBody"},
+	{fn: "skipCall", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipCall"},
+	{fn: "skipMemoized", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipMemoized"},
+	{fn: "skipDocument", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipDocument"},
+	{fn: "skipFail", typed: true, on: []string{exec.Typed}, name: "skipFail"},
+	{fn: "skipBody", typed: true, on: []string{exec.Document}, name: "skipBody"},
+	{fn: "skipTyped", typed: true, on: []string{exec.Document, exec.Missing, exec.Typed, exec.Units}, name: "skipTyped"},
+	{fn: "skipTypedDocument", typed: true, on: []string{exec.Document, exec.Missing, exec.Typed, exec.Units}, name: "skipTypedDocument"},
 	{fn: "call", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "callBody"},
 	{fn: "callMemo", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemo"},
 	{fn: "grow", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "grow"},
@@ -269,12 +281,13 @@ func goTarget(s goSpec) *print.Target {
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
 		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
-		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
+		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType", exec.Summary: "*summary",
 	}
 	names := map[string]string{"streamEmit": "EmitStream", "streamCommit": "streamCommit", "streamsIn": "StreamsIn", "call": "Call", "firstCall": "FirstCall", "grow": "grow", "unmemoized": "callUnmemoized", "memoized": "callMemo",
 		"document": "callDocument", "body": "callBody", "observed": "callObserved", "tracked": "callTracked", "expect": "Expect", "mergeExpected": "MergeExpected", "keep": "Keep",
 		// A kept set is a slice like the set of an isolation, so MergeExpected merges both.
-		"mergeKept": "MergeExpected"}
+		"mergeKept": "MergeExpected",
+		"skipFail":  "skipFail", "skipBody": "skipBody", "skipCall": "skipCall", "skipMemoized": "skipMemoized", "skipDocument": "skipDocument"}
 	for _, s := range goOperatorSpecs {
 		names[s.fn] = s.name
 	}
@@ -292,13 +305,15 @@ func goTarget(s goSpec) *print.Target {
 		t.Recv = "p *TParser"
 		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "*tmemoEntry", "*TRunState"
 		handles[exec.Body] = "func(*TParser) (any, bool)"
+		handles[exec.Summary] = "*tsummary"
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
 		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "TOperatorsRuleAttempt", "TOperatorsRuleCarry"
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
 		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
-			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
+			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected",
+			"skipFail": "skipFail", "skipBody": "skipBody", "skipTyped": "skipTyped", "skipTypedDocument": "skipTypedDocument", "expect": "Expect"}
 		for _, s := range goOperatorSpecs {
 			names[s.fn] = s.name
 		}
@@ -364,7 +379,9 @@ func goTarget(s goSpec) *print.Target {
 			if typed {
 				return "p.FreeFrame(" + a[0] + ")"
 			}
-			return ""
+			// The node library keeps no pool of frames: its frames are given back when the call's frames
+			// are rewound.
+			return "_ = " + a[0]
 		case "frame.save":
 			return fmt.Sprintf("p.Saved = append(p.Saved[:0], %s.Vals...)", a[0])
 		case "frame.restore":
@@ -477,6 +494,21 @@ func goTarget(s goSpec) *print.Target {
 			return "p.KeyUnits(" + rule(a[0]) + ")"
 		case "rule.cyclic":
 			return a[0] + ".Rec"
+		case "rule.rec":
+			return a[0] + ".Rec"
+		case "rule.slots":
+			return "len(" + a[0] + ".Scope)"
+		case "rule.freshFrame":
+			return a[0] + ".FreshFrame"
+		case "fail.steps":
+			return "len(" + a[0] + ".Steps)"
+		case "fail.kind":
+			return fmt.Sprintf("int(%s.Steps[%s].Kind)", a[0], a[1])
+		case "fail.exp", "fail.rule", "fail.body", "fail.slots", "fail.fresh":
+			field := map[string]string{"fail.exp": "Exp", "fail.rule": "Rule", "fail.body": "Body", "fail.slots": "Slots", "fail.fresh": "Fresh"}[c.Callee]
+			return fmt.Sprintf("%s.Steps[%s].%s", a[0], a[1], field)
+		case "fail.examined":
+			return fmt.Sprintf("p.failExamined(%s.Decodes, %[1]s.Lits)", a[0])
 		case "rec.entries":
 			return "len(p.Recovered) - " + a[0]
 		case "seen.defers":

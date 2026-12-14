@@ -44,6 +44,12 @@ var engineSpecs = []goSpec{
 	{fn: "engineCallDoc", on: engineOn, name: "callDoc"},
 	{fn: "callBegin", on: engineOn, name: "CallBegin"},
 	{fn: "callEnd", on: engineOn, name: "CallEnd"},
+	// The skips of the guards (record 095): the walk of a failure summary and the skips of the calls on
+	// its way, which the closure and the virtual machines share.
+	{fn: "skipFail", name: "SkipFail"},
+	{fn: "skipBody", on: []string{exec.Document}, name: "skipBody"},
+	{fn: "engineSkip", on: engineOn, name: "skipCall"},
+	{fn: "engineSkipDoc", on: engineOn, name: "skipCallDoc"},
 	{fn: "grow", on: []string{exec.Missing, exec.Units}, name: "grow"},
 	// The engine's backends record the examined input where they read it, so its expectations are
 	// specialized without the Document's touch of the unit at the expectation.
@@ -251,12 +257,15 @@ func engineTarget() *print.Target {
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
 		action.Seq: "[]*valueimpl.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node",
-		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
+		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType", exec.Summary: "*Summary",
 	}
 	names := map[string]string{"engineCall": "Call", "engineCallDoc": "callDoc", "firstCall": "FirstCall", "callBegin": "CallBegin", "callEnd": "CallEnd", "grow": "grow",
 		"expect": "Expect", "keep": "Keep",
 		// A kept set is a slice like the set of an isolation, so MergeExpected merges both.
-		"mergeKept": "MergeExpected", "mergeExpected": "MergeExpected"}
+		"mergeKept": "MergeExpected", "mergeExpected": "MergeExpected",
+		// skipFail calls the skip of a call by the name of the node library's form, which the engine's
+		// form takes.
+		"skipFail": "SkipFail", "skipBody": "skipBody", "skipCall": "skipCall", "engineSkip": "skipCall", "engineSkipDoc": "skipCallDoc"}
 	for _, specs := range [][]goSpec{engineOperatorSpecs, engineStreamSpecs, engineDocumentSpecs} {
 		for _, s := range specs {
 			names[s.fn] = s.name
@@ -347,7 +356,9 @@ func engineTarget() *print.Target {
 		case "frame.set":
 			return fmt.Sprintf("p.SetCapture(%s, %s)", a[0], a[1])
 		case "frame.close":
-			return ""
+			// The engine keeps no pool of frames: its frames are given back when the call's frames are
+			// rewound.
+			return "_ = " + a[0]
 		case "frame.open":
 			if k, ok := c.Args[1].(*code.Const); ok && k.Value == false {
 				return "p.NewFrame(" + a[0] + ")"
@@ -468,6 +479,24 @@ func engineTarget() *print.Target {
 			// Every count of the engine is checked (units.count), so every call is treated as one that
 			// checks.
 			return "true"
+		case "rule.rec":
+			return a[0] + ".Rec"
+		case "rule.slots":
+			return "len(" + a[0] + ".Scope.Names)"
+		case "rule.freshFrame":
+			return a[0] + ".Scope.Fresh"
+		// The engine records the examined input in every parse (touch).
+		case "doc.tracking":
+			return "true"
+		case "fail.steps":
+			return "len(" + a[0] + ".Steps)"
+		case "fail.kind":
+			return fmt.Sprintf("int(%s.Steps[%s].Kind)", a[0], a[1])
+		case "fail.exp", "fail.rule", "fail.body", "fail.slots", "fail.fresh":
+			field := map[string]string{"fail.exp": "Exp", "fail.rule": "Rule", "fail.body": "Body", "fail.slots": "Slots", "fail.fresh": "Fresh"}[c.Callee]
+			return fmt.Sprintf("%s.Steps[%s].%s", a[0], a[1], field)
+		case "fail.examined":
+			return fmt.Sprintf("p.failExamined(%s.Decodes, %[1]s.Lits)", a[0])
 		case "doc.active":
 			return "p.MemoAll"
 		case "budget.freeBegin":

@@ -207,6 +207,15 @@ row includes what its backends print into packages of their own.
 | engineCall |  |  | `[document, missing, units]` |  |
 | body | `[document, missing, units]` |  |  |  |
 | tracked | `[document, observe]` |  |  |  |
+| skipFail | `[]` | `[typed]` | `[]` |  |
+| skipBody | `[document]` | `[document]` | `[document]` |  |
+| skipCall | `[document, missing, units]` |  |  |  |
+| skipMemoized | `[document, missing, units]` |  |  |  |
+| skipDocument | `[document, missing, units]` |  |  |  |
+| skipTyped |  | `[document, missing, typed, units]` |  |  |
+| skipTypedDocument |  | `[document, missing, typed, units]` |  |  |
+| engineSkip |  |  | `[document, missing, units]` |  |
+| engineSkipDoc |  |  | `[document, missing, units]` |  |
 | streamCommit | `[stream]` |  | `[stream]` | `[stream]` |
 | streamEmit | `[stream, units]` |  | `[stream]` | `[stream, units]` |
 | streamsIn | `[stream]` |  | `[stream]` | `[stream]` |

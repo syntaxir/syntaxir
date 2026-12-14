@@ -319,6 +319,159 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	return v, ok
 }
 
+// SkipFail makes, at the position, the events of the failure summary f in order: it records each
+// expectation (expect), takes each capture frame of a repetition element as the evaluation takes it, and
+// makes the skip of each call (skipCall, or skipTyped in the typed library), whose call protocol runs as
+// the evaluation's call runs it with the rule's body replaced by the walk of the call's own summary. The
+// position does not move. The walk recurses along the summary, whose depth the grammar bounds: a summary
+// never enters a call of a rule already on its way.
+//
+// Printed from Exec IR function skipFail of internal/ir/code/exec/compose.
+func (p *Parser) SkipFail(f *Summary) {
+	var i int
+	var frame *Frame
+	_ = frame
+	var v *valueimpl.Node
+	_ = v
+	var ok bool
+	_ = ok
+	for i = 0; i < len(f.Steps); i++ {
+		k := int(f.Steps[i].Kind)
+		if k == 0 {
+			p.Expect(p.Pos, f.Steps[i].Exp)
+		} else if k == 1 {
+			frame = p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
+		} else {
+			v, ok = p.skipCall(f.Steps[i].Rule, f.Steps[i].Body)
+		}
+	}
+}
+
+// skipBody is the invocation of rule r with the evaluation of its body left out, whose failure has
+// the summary f: it opens the frame of the rule's scope if open (the invocation of a rule that is not
+// plain, or of any rule through the memo), enters a nesting level for a rule that counts toward the
+// nesting limit (rule.rec), which checks the limit where the evaluation's entry does, records the input
+// that the terminals of f examine, makes the events of f (skipFail), and leaves the level and closes the
+// frame as the invocation does on a failure. It does not count the body as evaluated. The caller's
+// position does not move.
+//
+// Printed from Exec IR function skipBody of internal/ir/code/exec/compose, specialized for document.
+func (p *Parser) skipBody(r *Rule, f *Summary, open bool) {
+	var rf *Frame
+	if open {
+		rf = p.OpenFrame(len(r.Scope.Names), r.Scope.Fresh)
+	}
+	if r.Rec {
+		p.Enter()
+	}
+	if true {
+		p.touch(p.failExamined(f.Decodes, f.Lits))
+	}
+	p.SkipFail(f)
+	if r.Rec {
+		p.Depth--
+	}
+	if open {
+		_ = rf
+	}
+}
+
+// skipCall is engineCall at binding level 0 with the body of rule r replaced by the walk of the
+// summary f of its failure (skipBody): the skip of a call that the evaluation of a failure skipped by a
+// guard makes. It is not traced; a parse that reads a Document makes the skip of engineSkipDoc instead.
+//
+// Printed from Exec IR function engineSkip of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) skipCall(r *Rule, f *Summary) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	var hit bool
+	var direct bool
+	min := 0
+	if p.MemoAll {
+		v, ok = p.skipCallDoc(r, f)
+		return v, ok
+	}
+	p.Spend()
+	if true {
+		p.CheckUnits()
+	}
+	if r.Leader || p.memoized(r) && !p.docOnlyMemo(r) {
+		p.ChargeKey(r)
+	}
+	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
+	if direct {
+		if len(r.Scope.Names) == 0 {
+			p.skipBody(r, f, false)
+			v = nil
+			ok = false
+		} else {
+			p.skipBody(r, f, true)
+			v = nil
+			ok = false
+		}
+		return v, ok
+	}
+	st := &CallState{}
+	v, ok, hit = p.CallBegin(r, min, st)
+	if hit {
+		return v, ok
+	}
+	p.skipBody(r, f, true)
+	v = nil
+	ok = false
+	v, ok = p.CallEnd(r, st, v, ok)
+	return v, ok
+}
+
+// skipCallDoc is engineCallDoc at binding level 0 with the body of rule r replaced by the walk of
+// the summary f of its failure, as engineSkip is engineCall.
+//
+// Printed from Exec IR function engineSkipDoc of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) skipCallDoc(r *Rule, f *Summary) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	var hit bool
+	var direct bool
+	var fm uint64
+	min := 0
+	p.Spend()
+	if true {
+		p.CheckUnits()
+	}
+	if r.Leader || p.memoized(r) && !p.docOnlyMemo(r) {
+		p.ChargeKey(r)
+	}
+	fm = p.FreeBegin(p.docOnlyMemo(r))
+	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
+	p.FreeEnd(fm)
+	if direct {
+		if len(r.Scope.Names) == 0 {
+			p.skipBody(r, f, false)
+			v = nil
+			ok = false
+		} else {
+			p.skipBody(r, f, true)
+			v = nil
+			ok = false
+		}
+		return v, ok
+	}
+	st := &CallState{}
+	fm = p.FreeBegin(p.docOnlyMemo(r))
+	v, ok, hit = p.CallBegin(r, min, st)
+	p.FreeEnd(fm)
+	if hit {
+		return v, ok
+	}
+	p.skipBody(r, f, true)
+	v = nil
+	ok = false
+	fm = p.FreeBegin(p.docOnlyMemo(r))
+	v, ok = p.CallEnd(r, st, v, ok)
+	p.FreeEnd(fm)
+	return v, ok
+}
+
 // grow grows the seed of a left-recursive leader from a failure: it evaluates the body again while
 // the match gets longer, and returns the last longer result. A growth in a context takes its steps
 // through the context, which may give them without evaluating the body. Outside a context, the form
