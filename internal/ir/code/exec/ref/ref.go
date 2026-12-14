@@ -117,7 +117,7 @@ type Model struct {
 	floor   int64         // the memo keeps no entries before floor (memo.prune)
 	// held are the entries that memo.splice removed and that a memo with Config.LazyEdits still holds,
 	// with the edits before each was stored or last found. They count in the charge of memo.lookup
-	// (exec.QPending); no lookup finds them.
+	// (exec.QAdvance); no lookup finds them.
 	held  map[memoKey]int64
 	edits int64 // the number of memo.splice calls
 	// slots, gap and gapLen are the layout of a memo with Config.LazyEdits: the length of its slots,
@@ -421,16 +421,16 @@ func (m *Model) Quantity(name string, o *code.Op, args []any) int64 {
 		return q
 	}
 	switch name {
-	case exec.QPending:
+	case exec.QAdvance:
 		if !m.cfg.LazyEdits {
 			return 0
 		}
 		k := m.key(args)
 		if e := m.entries[k]; e != nil {
-			return m.edits - e.applied
+			return min(m.edits-e.applied, 1)
 		}
 		if applied, ok := m.held[k]; ok {
-			return m.edits - applied
+			return min(m.edits-applied, 1)
 		}
 		return 0
 	case exec.QN:
@@ -760,7 +760,10 @@ func (m *Model) prune(pos int64) {
 // splice applies an edit: it keeps the entries before start, moves the entries after end by delta, as
 // copies, when they hold no recovered errors and read no position or the edit keeps the length of the
 // text, and removes the others; at an insertion, an entry at its point that examined nothing and would
-// move stays and moves both. Every entry from before it is dead.
+// move stays and moves both. Two entries that it brings to one key answer the same calls there and are
+// joined as memo.store joins them, into one that answers the calls of both: the one computed outside a
+// silent context if only one of them is, and otherwise the one from the lower position before the edit,
+// with the union of their present sets. Every entry from before it is dead.
 func (m *Model) splice(start, end, delta int64) {
 	m.edits++
 	m.moveGap(start, end, delta)
@@ -783,6 +786,24 @@ func (m *Model) splice(start, end, delta int64) {
 	for k, applied := range oldHeld {
 		hold(k, applied, m.held)
 	}
+	// keep puts c, kept from an entry at position from before the edit, joining it with the entry that the
+	// edit already brought to its key. Every such pair comes from two positions, so the join is the same
+	// whatever the order of old.
+	origin := map[memoKey]int64{}
+	keep := func(c *Entry, from int64) {
+		if x := m.entries[c.key]; x != nil {
+			present := x.present | c.present
+			if x.silent == c.silent && origin[c.key] < from || !x.silent && c.silent {
+				x.present = present
+				c.pruned = true
+				return
+			}
+			c.present = present
+			x.pruned = true
+		}
+		origin[c.key] = from
+		m.put(c)
+	}
 	for _, e := range old {
 		e.pruned = true
 		c := *e
@@ -800,7 +821,7 @@ func (m *Model) splice(start, end, delta int64) {
 				d.end += delta
 				d.examined += delta
 				d.far += delta
-				m.put(&d)
+				keep(&d, e.key.pos)
 			}
 		case e.from() >= end && e.errs == nil && (delta == 0 || !e.pinned):
 			c.key.pos += delta
@@ -811,7 +832,7 @@ func (m *Model) splice(start, end, delta int64) {
 			hold(e.key, e.applied, m.held)
 			continue
 		}
-		m.put(&c)
+		keep(&c, e.key.pos)
 	}
 }
 

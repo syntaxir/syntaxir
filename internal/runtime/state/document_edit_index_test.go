@@ -80,7 +80,7 @@ func TestAdvanceEntryNextAfterTheEntry(t *testing.T) {
 			e := docEntry(MemoEntry{Ok: true, End: 12, From: 10, Examined: 15, Far: 12}, 0, 0)
 			if before {
 				e.From = 9
-				e.setBefore(true)
+				e.setBefore(1)
 			}
 			return e
 		}
@@ -148,7 +148,7 @@ func TestSpliceDecidesInsertionsAtTheEntry(t *testing.T) {
 		e := tb.Alloc()
 		*e = docEntry(c.entry, 0, 0)
 		if c.entry.From < 5 {
-			e.setBefore(true)
+			e.setBefore(1)
 		}
 		tb.Put(MemoKey{Rule: 1, Pos: c.at}, e)
 		log := EditMemo(tb, nil, DocEdit{Start: 5, End: 5, Delta: 2})
@@ -216,6 +216,68 @@ func TestSpliceCopiesEmptyEntriesAtInsertions(t *testing.T) {
 		if !slices.Equal(cp.Exps(), exps) || int(cp.shift()) != c.ed.Delta {
 			t.Fatalf("%s: retiring the entry changed its copy: expectations %v, shift %d", c.name, cp.Exps(), cp.shift())
 		}
+	}
+}
+
+// An edit that brings two entries to one position under one key joins them as a store does: the one
+// computed outside a lookahead stays if only one of them is, and otherwise the first kept, and it takes
+// the present sets of both, so that it answers every call that either answered. A deletion brings the
+// entry at its end to its start; an insertion that copies an entry that examined nothing, followed by the
+// deletion of the inserted input, brings the copy back onto the entry.
+func TestSpliceJoinsEntriesOfOneKey(t *testing.T) {
+	t.Parallel()
+	entryAt := func(tb *MemoTable, pos int, silent bool, present uint32) *MemoEntry {
+		e := tb.Alloc()
+		*e = docEntry(MemoEntry{Ok: true, End: int32(pos), From: int32(pos), Examined: uint32(pos), Far: int32(pos)}, 0, 0)
+		e.silent = silent
+		e.setPresent(tb, present)
+		tb.Put(MemoKey{Rule: 1, Pos: pos}, e)
+		return e
+	}
+	only := func(tb *MemoTable) (at int, e *MemoEntry) {
+		n := 0
+		tb.EachAt(func(pos int, x *MemoEntry) { at, e, n = pos, x, n+1 })
+		if n != 1 {
+			t.Fatalf("the table holds %d entries, want one", n)
+		}
+		return at, e
+	}
+	for _, c := range []struct {
+		name                 string
+		silent5, silent8     bool
+		wantSilent, wantFrom bool // wantFrom: the entry from 5 stays
+	}{
+		{"the one outside a lookahead stays", true, false, false, false},
+		{"the one outside a lookahead stays, first", false, true, false, true},
+		{"the first stays among equals", false, false, false, true},
+		{"the first stays among silent ones", true, true, true, true},
+	} {
+		tb := NewMemoTable()
+		e5, e8 := entryAt(tb, 5, c.silent5, 1), entryAt(tb, 8, c.silent8, 2)
+		log := EditMemo(tb, nil, DocEdit{Start: 5, End: 8, Delta: -3})
+		at, e := only(tb)
+		want := e8
+		if c.wantFrom {
+			want = e5
+		}
+		if at != 5 || e != want || e.silent != c.wantSilent || e.Present() != 3 || e.Vgen() != uint32(log.Len()) {
+			t.Fatalf("%s: the entry at %d is the one from 5 %v, silent %v, present %b, vgen %d", c.name, at, e == e5, e.silent, e.Present(), e.Vgen())
+		}
+		if got, found := tb.Get(MemoKey{Rule: 1, Pos: 5}); !found || got != e {
+			t.Fatalf("%s: a lookup at 5 found %v", c.name, found)
+		}
+	}
+	// An insertion copies the entry at its point after the inserted input; deleting the inserted input
+	// brings the copy back onto the entry, and one of them stays.
+	tb := NewMemoTable()
+	entryAt(tb, 5, false, 1)
+	log := EditMemo(tb, nil, DocEdit{Start: 5, End: 5, Delta: 2})
+	if tb.Len() != 2 {
+		t.Fatalf("after the insertion the table holds %d entries, want the entry and its copy", tb.Len())
+	}
+	log = EditMemo(tb, log, DocEdit{Start: 5, End: 7, Delta: -2})
+	if at, e := only(tb); at != 5 || e.Present() != 1 || e.Vgen() != uint32(log.Len()) || e.shift() != 0 {
+		t.Fatalf("after the round trip the entry is at %d, present %b, vgen %d, shift %d", at, e.Present(), e.Vgen(), e.shift())
 	}
 }
 

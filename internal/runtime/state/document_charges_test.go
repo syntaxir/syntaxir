@@ -54,7 +54,7 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 		if examinedBefore {
 			before.From--
 		}
-		before.setBefore(examinedBefore)
+		before.setBefore(b2i(examinedBefore))
 		x := before.ext(nil)
 		x.shift, x.vgen = int32(rng.IntN(3)), uint32(vgen)
 		if rng.IntN(8) == 0 {
@@ -137,7 +137,7 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 	store := func(p *Parser, k MemoKey, from, examined int) {
 		e := p.Memo.Alloc()
 		*e = docEntry(MemoEntry{Ok: true, End: int32(k.Pos + 1), From: int32(from), Examined: uint32(examined)}, p.Gen, 0)
-		e.setBefore(from < k.Pos)
+		e.setBefore(k.Pos - from)
 		p.MemoPut(k, e)
 	}
 	edit := func(p *Parser, start, end, delta int) {
@@ -333,19 +333,19 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 
 // TestMemoChargesMatchTheModel runs random stores, edits and lookups on the engine's lazy memo and on
 // the model of a lazy memo. Neither a store nor a lookup is an event of the compute units, so each
-// counts nothing; the test compares the work of each lookup, the pending edits it walks, with the bound
-// of its declared cost, which the model computes (exec.QPending). The declared cost is a bound, since a
-// lookup stops at the entry it finds and an entry that fails an edit stops there; the work is equal to
-// it where the model is exact:
+// counts nothing; the test compares the work of each lookup, one step when it decides the pending edits
+// of the entry it finds through the index of the log, with the bound of its declared cost, which the
+// model computes (exec.QAdvance). The declared cost is a bound, since a lookup stops at the entry it
+// finds; the work is equal to it where the model is exact:
 //
-//   - a lookup of a key that no entry holds, live or dropped, walks no edit, and the model counts none;
-//   - a lookup of the entry at the end of its chain walks every pending edit when the entry stays valid,
-//     and the one pending edit that drops it when it has one;
+//   - a lookup of a key that no entry holds, live or dropped, decides no edit, and the model counts none;
+//   - a lookup of the entry at the end of its chain decides its pending edits in one step, whether they
+//     keep it or drop it;
 //
 // except that the model keeps the edits an entry accounts for as of its last store or lookup, while a
 // memo applies an edit at once to the entries at the positions the edit replaces and the one after
-// them (memo.splice). For these the model counts the edits since, which the memo does not walk again, so
-// the declaration is a bound for them by design.
+// them (memo.splice). For these the model counts a step for the edits since, which the memo does not
+// decide again, so the declaration is a bound for them by design.
 func TestMemoChargesMatchTheModel(t *testing.T) {
 	t.Parallel()
 	parseState := exec.Parser()
@@ -400,7 +400,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				got := spent(p, func() {
 					e := p.Memo.Alloc()
 					*e = docEntry(MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: uint32(examined)}, p.Gen, 0)
-					e.setBefore(before)
+					e.setBefore(b2i(before))
 					p.MemoPut(keyOf(pos, v), e)
 					delete(decided, e)
 				})
@@ -430,14 +430,14 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				if got != 0 {
 					t.Fatalf("seed %d: a lookup at %d charged %d, want none", seed, pos, got)
 				}
-				// work is the number of pending edits the lookup walked: every one for an entry it keeps.
+				// work is the step in which the lookup decided the pending edits of an entry it keeps.
 				var work uint64
-				if found && at >= 0 {
-					work = uint64(p.Gen - vgen)
+				if found && at >= 0 && p.Gen != vgen {
+					work = 1
 				}
 				switch {
 				case work > want:
-					t.Fatalf("seed %d: a lookup at %d walked %d edits, more than the model counts, %d", seed, pos, work, want)
+					t.Fatalf("seed %d: a lookup at %d took %d steps, more than the model counts, %d", seed, pos, work, want)
 				case at < 0 && want != 0:
 					// A walk of the chain removed the entry, which the pending edits dropped; the model keeps it
 					// until a lookup finds it, counts its edits and finds it invalid, as the lookup above checked.
@@ -451,13 +451,13 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 					}
 				case found:
 					if work != want {
-						t.Fatalf("seed %d: a lookup at %d of a valid entry walked %d edits, the model counts %d", seed, pos, work, want)
+						t.Fatalf("seed %d: a lookup at %d of a valid entry took %d steps, the model counts %d", seed, pos, work, want)
 					}
 					valid++
-				case p.Gen-vgen == 1:
-					// The one pending edit drops the entry.
+				default:
+					// The pending edits drop the entry, which the lookup decides in one step.
 					if want != 1 {
-						t.Fatalf("seed %d: a lookup at %d of a dropped entry walked its one edit, the model counts %d", seed, pos, want)
+						t.Fatalf("seed %d: a lookup at %d of a dropped entry decided its edits, the model counts %d", seed, pos, want)
 					}
 					held++
 				}

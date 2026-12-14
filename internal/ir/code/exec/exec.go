@@ -42,10 +42,11 @@ const (
 
 // Cost quantities: abstract measures of the state before a call, computed by the reference model.
 const (
-	// QPending is the number of edits since the entry under the call's key was stored or last found,
-	// counting an entry that memo.splice removed and a target may still hold: the edits that a target
-	// which applies them to an entry when it finds it has yet to apply.
-	QPending = "pending_edits"
+	// QAdvance is 1 when the entry under the call's key, counting an entry that memo.splice removed and
+	// a target may still hold, does not account for every edit since it was stored or last found, and 0
+	// otherwise: a target that applies the edits to an entry when it finds it decides all of them in
+	// one step, through the index of the log (edit.left, edit.anyLeft, edit.next).
+	QAdvance = "advance"
 	// QN is the argument n of budget.charge.
 	QN = "n"
 	// QPruned is the number of memo entries stored before the call's position argument.
@@ -145,9 +146,9 @@ host's value equality.`)
 	result := []code.Param{code.P("silent", code.TBool), code.P("value", value), code.P("errs", errs)}
 	key := []code.Param{code.P("rule", code.TInt), code.P("pos", code.TInt), code.P("level", code.TInt), code.P("key", values)}
 	// Looking a key up and storing an entry cost nothing: the call charges or counts its key
-	// (budget.chargeKey, units.key). A lookup in a Document costs the edits it applies to the entry it
-	// finds.
-	scan := code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QPending}}}
+	// (budget.chargeKey, units.key). A lookup in a Document costs one step for all the edits it applies
+	// to the entry it finds, however many.
+	scan := code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QAdvance}}}
 	with := func(ps []code.Param, more ...code.Param) []code.Param {
 		return append(append([]code.Param(nil), ps...), more...)
 	}
@@ -158,9 +159,11 @@ host's value equality.`)
 		Contract: `Returns the entry stored under the key, if one is there and not replaced, and true;
 otherwise false and an entry that must not be used. Two keys are equal when their rules, positions
 and levels are equal and the host's value equality holds for their values. A lookup with docOnly set,
-for a rule that only a Document memoizes, finds an entry only if the values of the key are the same
-values as those of the entry (the same bytes for a string), not merely equal, and finds none beyond
-the first entries of a long chain: a miss is always sound, since the rule is then evaluated.`,
+for a rule that only a Document memoizes, finds an entry only if each string of the key holds the
+value of the same assignment as the entry's (env.key), or the initial value of the variable on both
+sides, not merely an equal value, which it decides at a constant cost for each variable, and finds
+none beyond the first entries of a long chain: a miss is always sound, since the rule is then
+evaluated.`,
 		Laws: []string{"two lookups with no write of memo between them return the same result"}})
 	m.AddOp(&code.Op{Name: "memo.store", Component: Memo, Params: with(with(with(key, code.P("ok", code.TBool), code.P("end", code.TInt)), result...), docOnly),
 		Results: []code.Type{entry}, Reads: []string{Memo}, Writes: []string{Memo},
@@ -221,7 +224,9 @@ it is not pinned: it is found at its position plus delta, and its end and its ex
 it, and its value moves when it is reused (doc.move). An entry that satisfies both, at an insertion
 (start = end) whose recorded examined input is empty at start, stays and moves: it is found at both
 positions. Of the entries that the edit brings to one position under one key, which answer the same
-calls there, one stays, as memo.store joins them. Every other entry is removed. The handles of all entries from
+calls there, one stays, as memo.store joins them: the one computed outside a silent context if only one is,
+and otherwise the one from the lower position before the edit, with the union of their present sets.
+Every other entry is removed. The handles of all entries from
 before the edit are no longer valid: a target may copy the entries it keeps. What a target records with
 an entry besides these moves with it as that record says (memo.setExpected). The operation costs
 nothing: a target may apply the edit to an entry when it next finds the entry instead of at once, so

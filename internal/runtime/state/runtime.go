@@ -663,7 +663,7 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	best.silent = p.Silent > 0
 	best.Examined = uint32(p.Hw)
 	best.From = int32(p.lw)
-	best.setBefore(p.lw < g.start)
+	best.setBefore(g.start - p.lw)
 	best.Positional = r.Positional
 	p.grown = best
 	p.Pos = int(best.End)

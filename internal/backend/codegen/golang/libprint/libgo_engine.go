@@ -783,7 +783,7 @@ p.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]
 			// The engine records the start of the examined input, the low end that before compares
 			// with the position: a call examines at most the unit before its position, so the start
 			// is the position or the unit before it (TestDocumentEntriesExamineFromTheirPosition).
-			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false\n%[1]s.setBefore(p.lw < start)", a[0], a[2]), true
+			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false\n%[1]s.setBefore(start - p.lw)", a[0], a[2]), true
 		case "ctx.keep":
 			// c, r, pos, min, key, ok, end, silent, value, errs, far, kept
 			return fmt.Sprintf(`var e *MemoEntry

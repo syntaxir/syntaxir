@@ -285,7 +285,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, kept)
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
-			entry.setBefore(p.lw < start)
+			entry.setBefore(start - p.lw)
 			if r.Positional {
 				entry.Positional = true
 			}
