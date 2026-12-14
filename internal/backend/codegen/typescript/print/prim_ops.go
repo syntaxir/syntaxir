@@ -210,7 +210,7 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		}
 	case prim.OpSetCapture:
 		p.read(c.Args...)
-		p.write(fmt.Sprintf("p.setCapture(%d, %s);\n", c.Imm.(prim.Slot), args()[0]))
+		p.write(fmt.Sprintf("p.setCapture(%d, %s);\n", c.Imm.(prim.Captured).Slot, args()[0]))
 	case prim.OpClearVals:
 		p.read(c.Args...)
 		p.write(args()[0] + ".fill(null);\n")

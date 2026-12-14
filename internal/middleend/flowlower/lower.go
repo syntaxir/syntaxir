@@ -343,7 +343,7 @@ func (l *lowerer) carryEnd(c *carry, v, start code.Expr) code.Expr {
 	l.set(frame, call(flow.OpNewFrame, declared))
 	l.setFrame(use(frame))
 	for i, k := range vals {
-		l.emit(do(flow.OpSetCapture, prim.Slot(i), use(k)))
+		l.emit(do(flow.OpSetCapture, prim.Captured{Slot: prim.Slot(i)}, use(k)))
 	}
 	l.setFrame(use(prev))
 	l.set(attached, call(flow.OpAttachFrame, prim.Attach{Names: declared, Frame: true}, v, start, use(frame)))
@@ -2026,14 +2026,18 @@ func (l *lowerer) captured(n *core.Capture, s *scope, start code.Expr, fail stri
 	return l.shapeOne(n.Body, use(v), start, true)
 }
 
-// frameCapture lowers a capture in a framed function: it sets the slot of the current frame.
+// frameCapture lowers a capture in a framed function: it sets the slot of the current frame. The
+// immediate names the local of the start of the capture's match, which a capture of a projected
+// repetition has none of (prim.Captured).
 func (l *lowerer) frameCapture(n *core.Capture, s *scope, build bool, fail string) code.Expr {
 	var v code.Expr
+	set := prim.Captured{Slot: prim.Slot(n.Slot)}
 	if n.Project != "" {
 		v = l.frameRepeat(n.Body.(*core.Repeat), s, true, fail)
 	} else {
 		start := l.decl("x", prim.TypeInt)
 		l.set(start, pos())
+		set.Start = start
 		var c *carry
 		if carries(n) {
 			c = l.carryBegin(n, s)
@@ -2043,7 +2047,7 @@ func (l *lowerer) frameCapture(n *core.Capture, s *scope, build bool, fail strin
 			v = l.carryEnd(c, v, use(start))
 		}
 	}
-	l.emit(do(flow.OpSetCapture, prim.Slot(n.Slot), v))
+	l.emit(do(flow.OpSetCapture, set, v))
 	l.setCarried(s, n.Slot, v)
 	if !build {
 		return null()
