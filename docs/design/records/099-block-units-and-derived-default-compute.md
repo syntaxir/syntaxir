@@ -9,10 +9,12 @@
 A generated parser with limit controls counts compute units event by event, and a large share of what it spends on
 units is that bookkeeping, not the events. This record makes two proposals.
 
-1. **Block units.** One pass of the Exec stage plans where every tier of a generated parser counts and checks
-   units. Input advanced over is not counted per terminal but derived from positions: the counter of a parse is
-   always `Units + span(UnitsAt, Pos)`, and the span is folded into `Units` only where the position moves back or
-   jumps. Other events are added as static deltas, which are never pending at a check, a call or a demand. Checks stay at the points that
+1. **Block units.** Input advanced over is not counted per terminal but derived from positions: the counter of a
+   parse is always `Units + Pos − Adj`, and every move of the position that advances over no input folds its
+   distance into `Units`. This representation is one setting of the whole parser, which the printer and the library
+   share. Passes of the Exec stage then plan where every tier of a generated parser counts and checks units. Other
+   events are added as static deltas, which are never pending at a check, a call or a demand. Checks stay at the
+   points that
    [Checks and Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions) requires and no others. The
    exact tier of Go, the fast tier of [record 092](092-two-tier-generated-go-parsers.md) and generated TypeScript
    all print the same plan. The VM keeps counting per event. Units, the `Compute` decision, values, errors and
@@ -113,38 +115,44 @@ proof confirms its constants. This record examines whether that replacement serv
 
 ### The counter
 
-A parser keeps the position counter `Units` and a **units anchor** `UnitsAt`, an offset into the input. Under
-`CodePoints` it also keeps two more counts:
-- `Adj`, an accumulator of the bytes less the position units that terminals have advanced over. For valid UTF-8,
+(Amended 2026-12-14, at implementation: the first version kept a units anchor `UnitsAt` and the value `AdjAt` of
+`Adj` at it, and every fold moved both. The anchor is not needed. A fold that adds the distance of the move to
+`Units` leaves the counter unchanged without one, and `Adj` then only accumulates. The counter below is the one
+that the Go library implements.)
+
+A parser keeps the counter's **base** `Units` and an accumulator `Adj` of the bytes of the input that the position
+has advanced over and that count no unit. Two things add to `Adj`:
+- Under `CodePoints`, a terminal adds the bytes less the position units that it advanced over. For valid UTF-8,
   that is the continuation bytes advanced over. An invalid byte, which [Parsing](../../../spec/runtime/parsing.md)
   reads as one position holding U+FFFD, adds 0.
-- `AdjAt`, the value of `Adj` at the anchor.
-
-Only the difference `Adj − AdjAt` is ever read, within one interval between two folds, in which the position only
-moves forward over input. So `Adj` has no absolute meaning:
-- no mark, memo entry, record, slot or Document entry stores it;
-- no jump needs the `Adj` of its target;
-- nothing converts a position to it.
-
-A jump folds and then sets `AdjAt = Adj`, so its target contributes nothing to a span. This leaves the memo entries,
-the records and their `Memory` count unchanged. It does not interact with the (byte, unit) shift of record 082 or
-the lazy positions of record 088. The fast tier of record 092 saves and restores its `adj` with the position, which is
-a special case of the same rule: after the fold at the restore, any value with `AdjAt = Adj` gives the same span.
-Comparisons in position units that other mechanisms make, such as the threshold of record 097, do not use `Adj`.
+- A literal that fails adds the bytes that it compared before it failed (below).
 
 The **counter** of the parse, the sum that every check compares, is
 
-`Units + span`, where `span = (Pos − UnitsAt) − m · (Adj − AdjAt)`
+`Units + Pos − Adj`
 
-Here `m` is 0 under `Bytes` and 1 under `CodePoints`.
+`Units` is unsigned and the sum is taken modulo 2^64, so a base below zero needs no special case. A parse starts
+with `Adj` = 0 and `Units` = `Adj − Pos`, so the counter starts at 0 at any start position.
+
+`Adj` is never read as a position:
+- no mark, memo entry, record, slot or Document entry stores it;
+- no jump needs or changes it;
+- nothing converts a position to it.
+
+This leaves the memo entries, the records and their `Memory` count unchanged. It does not interact with the
+(byte, unit) shift of record 082 or the lazy positions of record 088. Comparisons in position units that other
+mechanisms make, such as the threshold of record 097, do not use `Adj`.
 
 **Invariant.** At every point, the counter equals the sum of the units of the events performed so far, less the
 **pending delta**: the static events of the current block that are not yet added ([The pass](#the-pass)). The pending
 delta is zero at every check, every call, every fold, every exit of a function and, in a parse that can demand input,
-before every terminal ([Streams](#where-the-decision-point-moves-and-why-outcomes-stay-the-same)).
+before every terminal ([Streams](#where-the-decision-point-moves-and-why-outcomes-stay-the-same)). Where no pass
+merges static events, the pending delta is always zero, and the counter equals the per-event counter at every point
+outside a literal that is still comparing.
 
-- **Advancing terminals add nothing.** A literal, a class or `.` advances `Pos`, and the span grows by exactly the
-  position units it advanced over, which is the unit of [Compute Units](../../../spec/runtime/parsing.md#compute-units).
+- **Advancing terminals add nothing to `Units`.** A literal, a class or `.` advances `Pos`, and `Pos − Adj` grows by
+  exactly the position units it advanced over, which is the unit of
+  [Compute Units](../../../spec/runtime/parsing.md#compute-units).
   - A class or `.` that advances over a multi-byte character adds `size − 1` to `Adj`, only on its multi-byte path.
   - A literal adds its static count of bytes less positions, which is the approach of record 092.
   - A literal that contains U+FFFD is the exception. It can match an invalid byte, which takes one byte and one
@@ -152,11 +160,14 @@ before every terminal ([Streams](#where-the-decision-point-moves-and-why-outcome
     positions that it actually advanced over, computed when it matches. For example, `"x\u{FFFD}"` on the input `x`
     `0xFF` advances over 2 bytes and 2 positions, adds 0 to `Adj`, and counts 2 units.
 
-  On ASCII input `Adj` is never touched, and under `Bytes` it is never read.
-- **A fold** adds the span to `Units` and moves the anchor to the position: `Units += span; UnitsAt = Pos; AdjAt =
-  Adj`. The counter does not change.
-- **The position moves only forward between folds.** Every operation that moves `Pos` without advancing over input
-  folds first, then sets `Pos`, then sets `UnitsAt = Pos` and `AdjAt = Adj`. This covers:
+  On ASCII input a terminal that matches never touches `Adj`.
+- **A failed literal counts nothing.** A literal that fails can leave `Pos` where its comparison stopped, inside the
+  literal, as the library's matchers do with either setting, and the restore that follows moves back from there. The
+  literal adds the bytes that it compared, `Pos − start`, to `Adj`, so the counter is that of its start, and the fold
+  of the restore keeps it there.
+- **A fold** is a move of the position to a target `t` that advances over no input. It adds the distance to the base,
+  `Units += Pos − t; Pos = t`, so the counter does not change. Every operation that moves `Pos` without advancing over
+  input is a fold. This covers:
   - a restore after a failure, including the restores of a recovery;
   - a memo answer, and the end of a growth of left recursion that takes its grown result;
   - a reuse by a Document;
@@ -165,11 +176,16 @@ before every terminal ([Streams](#where-the-decision-point-moves-and-why-outcome
   - a leaf reuse (record 095);
   - a threshold entry (record 097).
 
+  In the Go library a fold is one function, `Jump`. The library's own moves of the position call it, and the printer
+  prints every Exec-stage assignment of the position as a call of it. Apart from folds, only terminals move the
+  position.
+
   Input that is advanced over again after a restore is counted again, as the unit table requires, because the
-  restore folded what was advanced before it. For example, take `("é" "x" / "é" "y")` on `éy` under `CodePoints`:
-  - The first alternative advances over `é`, with `Adj` = 1 and a span of 1, and fails at `x`.
-  - The restore folds 1, sets `Pos` to 0, and sets `UnitsAt` = 0 and `AdjAt` = `Adj` = 1.
-  - The second alternative advances over `é` and `y`, with `Pos` = 3 and `Adj` = 2, a span of 3 − (2 − 1) = 2.
+  restore folded what was advanced before it. For example, take `("é" "x" / "é" "y")` on `éy` under `CodePoints`,
+  from a counter of 0:
+  - The first alternative advances over `é`, with `Pos` = 2 and `Adj` = 1, a counter of 1, and fails at `x`.
+  - The restore folds 2 into `Units` and sets `Pos` to 0. The counter stays 2 + 0 − 1 = 1.
+  - The second alternative advances over `é` and `y`, with `Pos` = 3 and `Adj` = 2, a counter of 2 + 3 − 2 = 3.
   - The total is 3 units, one for each terminal that advanced.
 - **Static events** add their units as constants: calls of rules that are not memoized, the call units of skipped
   alternatives, and the syntax error of a failed parse. Within a block, the pass merges them into one delta, added
@@ -189,21 +205,27 @@ representation to pending deltas held only in locals ([Alternatives](#alternativ
 
 ### The pass
 
-A pass of the Exec stage, `block-units`, runs after the passes that shape control flow and before the language passes
-and the printers. It rewrites the primitives whose contract charges units into forms that do not, and it inserts:
+(Amended 2026-12-14, at implementation: the first version made the whole of block units one Exec-stage pass that
+also inserted the folds. The representation of the counter is now the parser-wide setting of
+[The control](#the-control), and a fold is the only way to move the position without advancing, so no pass inserts
+folds. The plan below is made by passes of the Exec stage under their own settings, each of which applies only to a
+parser with block units. Until they land, the printer keeps the per-event placement of static events and checks,
+and the counter is the per-event counter at every point.)
+
+The passes of the Exec stage run after the passes that shape control flow and before the language passes and the
+printers. They insert:
 
 - `units.add(n)`, a static delta at the exit of a block;
-- `units.fold`, before every move of the position that does not advance;
 - `units.check`, at the check points below.
 
-It applies only to tables with logical compute units. A table without limit controls has none of these.
+They apply only to tables with logical compute units. A table without limit controls has none of these.
 
 - **Blocks.** A block is a region of straight-line control flow between two of the following: a fold, a check, a
   sized event, a call, or the entry and exits of a function. The delta of a block at an exit is the sum of the static
   events on the path from its entry to that exit. Different exits can have different deltas, for example the success
   and failure exits of an alternative.
 - **Calls.** A call is a block boundary, but not a fold. The caller adds its pending delta before the call, so the
-  callee, and any library code it reaches, sees the exact counter through the span. The unit of a call of a rule that
+  callee, and any library code it reaches, sees the exact counter. The unit of a call of a rule that
   is not memoized may be added by the caller, as part of that delta, rather than at the callee's entry.
 - **Terminals in a parse that can demand input.** In a table that a stream entry reaches, a terminal can demand input,
   and the demand is a check (check 5). So the pass adds the pending delta before every terminal of such a table.
@@ -276,8 +298,8 @@ move. The fast tier never serves a finite `Memory` ([record 092](092-two-tier-ge
 - An interruption clears the memo and the runs of a Document
   ([Interruption](../../../spec/runtime/documents.md#interruption)). The point where a parse stops therefore leaves no
   state that later units read, and the rule that units are "a function of the operations since its creation" holds.
-- The work of a Document region (`budget.freeBegin` … `budget.freeEnd`) counts no event. The pass folds before such a
-  region opens, and the region moves no position that the span would count.
+- The work of a Document region (`budget.freeBegin` … `budget.freeEnd`) counts no event. The region moves the position
+  only by folds, which count nothing.
 - Reuse of a result moves the position without advancing over input, so it folds first.
 - Leaf reuse tests the counter against `UnitsCheck` before it replays units, at the start of a call, where the
   pending delta is zero, so it reads the exact counter.
@@ -290,15 +312,18 @@ move. The fast tier never serves a finite `Memory` ([record 092](092-two-tier-ge
   counter that the library computes is exact, except inside a terminal.
 - A literal of a stream advances `Pos` byte by byte while it compares (the stream matcher of the Go library). A
   literal is one event, which happens when it has matched, so the bytes that it has compared are not yet an event
-  at a demand inside it. A literal that then fails counts nothing. So the demand check computes the span up to the
-  **start of the current terminal**, which the matcher passes to the demand, and not up to `Pos`.
+  at a demand inside it. A literal that then fails counts nothing. So the demand check computes the counter at the
+  **start of the current terminal**, which the matcher records when it starts, and not at `Pos`.
   - For example, take the literal `"abc"` on the input `abx`, with the counter at 2^20 − 1 before the literal. The
     demand for `c` must compare 2^20 − 1 with the limit, and the literal then fails with a syntax error. Counting
     the matched `ab` would end the parse with `LimitCompute`.
   - A class or `.` demands before it advances, so its start is the position.
-  - The matcher's own movement of `Pos` while it compares, and its reset of `Pos` to the start of the literal after a
-    mismatch, are internal to the terminal. They are neither a jump nor a fold. `Adj` and the span change only when a
-    terminal has matched, and the matcher leaves `Pos` at the start of the literal when the literal fails.
+  - The matcher's own movement of `Pos` while it compares is internal to the terminal. It is neither a jump nor a
+    fold, and `Adj` does not change while it compares. When the literal has matched, it adds its bytes less positions
+    to `Adj`. When it fails, it adds the bytes that it compared, as every failed literal does
+    ([The counter](#the-counter)). (Amended 2026-12-14: the first version had the matcher reset `Pos` to the start of
+    a failed literal. The matchers keep their position contract with either setting, and the failed literal's
+    addition to `Adj` gives the same counter.)
   - Inside a terminal the grouped comparison of check 5 is therefore not needed either. Every demand compares the
     events before the terminal, which are the events before the demand.
 - The emission of an element observes the context before and after its callback, as today.
@@ -313,19 +338,20 @@ differences, `adj` for `CodePoints`, the units of alternatives that dispatch doe
 required points with the bound K. This record moves the definition into the shared pass. The fast tier consumes it
 like any other tier:
 
-- **The same plan.** The block deltas, the folds and the check points come from `block-units`. The fast tier keeps
-  `Pos`, `UnitsAt` and `Adj` in locals and the exact tier in the parser. That is a choice of the printer, not of the
-  plan.
-- **Folds where the position is local.** The library computes the counter from the parser's position, and it cannot
-  see a position that the tier keeps in a local. A tier that keeps the position in a local therefore folds:
+- **The same plan.** The counter is that of `block-units`, and the block deltas and the check points come from the
+  passes of [The pass](#the-pass). The fast tier keeps `Pos` and `Adj` in locals and the exact tier in the parser.
+  That is a choice of the printer, not of the plan.
+- **Stores where the position is local.** The library computes the counter from the parser's position, and it
+  cannot see a position that the tier keeps in a local. A tier that keeps the position in a local therefore stores
+  its position and `Adj` in the parser:
   - before every check;
   - before every library call that reads the counter. These are the memo doors, the walks of run and scan sites,
     and the bookkeeping of skipped alternatives.
 
-  After the fold, the parser's counter is exact and the span that the library computes is zero, so the library reads
-  the same counter from either tier. When a library call moves the position itself, as a memo answer or the take of
-  a record does, the tier sets its local position and `UnitsAt` to the position that the call returns, sets its
-  local `AdjAt` to its local `Adj`, and adds no units. This is the fold before a jump, with the fold made before the call.
+  After the store, the library reads the same counter from either tier. When a library call moves the position
+  itself, as a memo answer or the take of a record does, the library folds the move, and the tier loads the position
+  that the call leaves and adds no units. (Amended 2026-12-14 with [The counter](#the-counter): the first version
+  moved a local anchor instead.)
 - **What stays in the fast tier.** Dispatch decides by one byte where the exact tier evaluates in order, so the fast
   tier adds, at the selected case and at the failure exits of the selected alternative, the units of the alternatives
   it does not enter, from the failure summary of record 095. It also counts a shared leaf prefix as many times as the
@@ -337,10 +363,10 @@ like any other tier:
 
 ### TypeScript
 
-The TypeScript printer takes the same plan. `units`, `unitsAt` and `adj` are numbers of the parser object. Under
-`CodePoints` TypeScript positions count code points of its input encoding, so the span is the plain difference
-whenever the printer's positions already count position units. Where they count UTF-16 units, the printer applies
-the same adjustment as `Adj`.
+The TypeScript printer takes the same counter and plan. `units` and `adj` are numbers of the parser object. Under
+`CodePoints` TypeScript positions count code points of its input encoding, so `adj` stays 0 whenever the printer's
+positions already count position units. Where they count UTF-16 units, the printer applies the same adjustment as
+`Adj`.
 
 ### The VM
 
@@ -350,16 +376,30 @@ counting in its instruction handlers. The reasons:
 - Moving the plan into bytecode would add instructions and change [the bytecode
   specification](../../../spec/bytecode/README.md) for a gain that is not measured.
 
-The counter representation is independent of the plan. The VM can adopt the span invariant inside its handlers
+The counter representation is independent of the plan. The VM can adopt the counter of block units inside its handlers
 without new instructions: advancing handlers stop adding, and restores and memo answers fold. A later record can
 decide that on a measurement. The totals stay those of the unit table either way.
 
 ### The control
 
-The pass is mechanism G590 of [record 080](080-optimization-management.md), with one setting, `block-units`. With
-the setting off, the printers emit the per-event units of today. The parity tests compare with the setting on and
-off, as [Testing](#testing) states. The kind of the setting is decided at the review of this record. The timed
-window is recorded in optimization log 224.
+Block units are mechanism G590 of [record 080](080-optimization-management.md), with one setting, `block-units`,
+of the kind printer. With the setting off, the printers emit the per-event units of today. The parity tests compare
+with the setting on and off, as [Testing](#testing) states. The timed window is recorded in optimization log 224.
+
+(Amended 2026-12-14, at implementation: the kind was left to the review.) The setting is a printer setting of the
+whole parser, not a pass of the Exec stage, because the counter is a contract between all the generated code of a
+parser and its library. The library's checks, memo answers, growths of left recursion, skip walks, scans and stream
+demands run between the functions of every rule, read the counter as `Units + Pos − Adj`, and fold their own moves
+of the position. Under record 080 a pass can be refused for one function, which for an optimization only leaves that
+function slower. Refusing block units for one function would make its count wrong. A function printed per event
+in a parser with block units would count its terminals twice, once in `Units` and once in the position, and a
+function printed with block units in a per-event parser would not count them at all. So the printer decides the
+setting once for the parser, and the generated module records it in the grammar, where the library reads it.
+Bisection turns the setting off for the whole parser.
+
+The passes of [The pass](#the-pass) that merge static events and place checks are Exec passes with their own
+settings, each applying only to a parser with block units. Refusing one of them for a function only keeps the
+per-event placement there, which is exact under either counter.
 
 ## Design: The Default Limits
 
@@ -552,8 +592,11 @@ The owner decided the questions of the proposal as recommended on 2026-12-14:
    by TypeScript, and checks only at the required points. On a `LimitCompute` interruption, `Used` and `Hotspot` may
    differ between backends and settings within the overshoot. This settles the question of `Hotspot`:
    [Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions) states it beside `Used`, and the
-   conformance tests compare neither.
-2. **The VM** keeps per-event counting. Adopting the span invariant in its handlers is left to a later measured
+   conformance tests compare neither. (Amended 2026-12-14, at implementation, within this decision: the counter
+   is `Units + Pos − Adj` without an anchor, and `block-units` is a printer setting of the whole parser, with the
+   merging of static events and the placement of checks as Exec passes under their own settings
+   ([The counter](#the-counter), [The control](#the-control)).)
+2. **The VM** keeps per-event counting. Adopting the counter of block units in its handlers is left to a later measured
    record. Rejected: a Flow-stage pass that also feeds the bytecode, at the cost of new instructions.
 3. **The default `Compute`** is option C now: `max(2^20, 1024 * n, c_G * n + k_G)` for a Linear start rule, today's
    formula otherwise. Option E, no counting on the default path, follows only after the proof confirms the bound and
@@ -568,10 +611,13 @@ The owner decided the questions of the proposal as recommended on 2026-12-14:
 
 - **Pending deltas in locals, as in record 092, for the exact tier too.** Every call would have to add the pending
   delta first, because a callee may check. The library could not see the counter at a stream demand or a leaf reuse
-  inside a block, so check 5 would need the grouped comparison generalized to whole blocks. The span invariant makes
-  the counter exact at every check, call, demand and fold, at the price of one fold per restore. Restores are on
-  failure paths.
-- **Computing the bytes less positions of the span at a fold** instead of keeping `Adj`. It reads the span again
+  inside a block, so check 5 would need the grouped comparison generalized to whole blocks. The counter of block
+  units is exact at every check, call, demand and fold, at the price of one fold per restore. Restores are on failure
+  paths.
+- **Block units as one Exec pass that each function may refuse.** Refusing it for one function would miscount, not
+  only slow that function down ([The control](#the-control)), and the library would need to know, at every check,
+  which form the code around it was printed in.
+- **Computing the bytes less positions of a move at a fold** instead of keeping `Adj`. It reads the input again
   under `CodePoints`, and it must decode invalid bytes as the terminals do. `Adj` costs nothing on ASCII input.
 - **A pass at the Flow stage**, the reserved `charge` slot of [the Flow passes](../pass-pipeline.md#the-flow-passes),
   so that the VM shares the plan. That would put the plan into bytecode, which the VM does not need for exact totals
@@ -594,7 +640,9 @@ The owner decided the questions of the proposal as recommended on 2026-12-14:
 - **Exact boundary.** For each grammar and input, the limit is set to the total and to the total less one. The first
   succeeds, the second fails with `LimitCompute`, on every tier.
 - **Folds.** Each test advances in the same block right before the jump and compares the units with the setting off.
-  The verifier of the pass checks that a fold precedes every one of these jumps:
+  Every one of these moves is a fold by construction ([The counter](#the-counter)). A mutant of the library whose
+  fold does not keep the counter must fail the conformance tests, and a test compares random sequences of terminals,
+  folds and events with a per-event counter. The cases:
   - `x? y`, a loop and a choice, each failing after advancing over non-ASCII input, under `CodePoints`.
   - `("é" "x" / "é" "y")` on `éy`, which counts 3.
   - The restores of a recovery, after its skip and after its body fails.
@@ -638,9 +686,12 @@ All figures below are **inferred, not measured**.
 ## Implementation Sequence
 
 1. This record, reviewed and the owner's decisions recorded. The sentence on `Used` and `Hotspot` lands with step 2.
-2. The pass `block-units` and its verifier at the Exec stage. The library gets `UnitsAt` and the accumulator `Adj`
-   with `AdjAt`, folds at every jump, and checks that compute the counter, which is a protocol bump. No memo entry,
-   record, slot or mark gains a field ([The counter](#the-counter)). The Go exact tier prints the plan behind the setting.
+2. The setting `block-units` in the Go printer and library. The library gets the accumulator `Adj`, folds at every
+   move of the position, and checks that compute the counter, which is a protocol bump. No memo entry, record, slot
+   or mark gains a field ([The counter](#the-counter)). The Go exact tier prints its terminals and moves in the block
+   form behind the setting, with the per-event placement of static events and checks. Then the Exec passes that
+   merge static events and place checks, each with its own setting. (Amended 2026-12-14: the first version made
+   all of this one pass with a verifier of folds.)
 3. The fast tier of record 092 moves onto the pass, and record 092 is amended.
 4. TypeScript prints the plan.
 5. The default limit of option C, with its spec text in
