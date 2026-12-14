@@ -252,19 +252,22 @@ func withoutMissing(src string) (string, int) {
 func TestStaticOperatorsRecognizeOnlyMutant(t *testing.T) {
 	t.Parallel()
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	var mu sync.Mutex
-	edited := 0
-	mutate := func(code []byte) []byte {
-		s, n := withoutMissing(string(code))
-		mu.Lock()
-		edited += n
-		mu.Unlock()
-		return []byte(s)
-	}
-	if len(codegentest.GeneratedRecognizersMismatches(t, goBin, staticInsertionCases(t), common.GenOptions{}, 8, mutate)) == 0 {
-		t.Error("recognize-only parsers without the insertion events in the functions printed per rule agree with the engine")
-	}
-	if edited == 0 {
-		t.Fatal("the mutant changes no printed function")
-	}
+	cases := staticInsertionCases(t)
+	codegentest.EachMode(t, func(t *testing.T) {
+		var mu sync.Mutex
+		edited := 0
+		mutate := func(code []byte) []byte {
+			s, n := withoutMissing(string(code))
+			mu.Lock()
+			edited += n
+			mu.Unlock()
+			return []byte(s)
+		}
+		if len(codegentest.GeneratedRecognizersMismatches(t, goBin, cases, common.GenOptions{}, 8, mutate)) == 0 {
+			t.Error("recognize-only parsers without the insertion events in the functions printed per rule agree with the engine")
+		}
+		if edited == 0 {
+			t.Fatal("the mutant changes no printed function")
+		}
+	})
 }

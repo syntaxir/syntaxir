@@ -19,7 +19,7 @@ import (
 // bytes, with the limit of missing tokens missing (WithMissingTokens; 0 for none): the error, and the
 // compute units when the fixtures have limit controls (FixtureBudgetControls). The parser source of
 // each case is changed with mutate when it is not nil, so that a negative control can require a
-// difference. A recognize-only parser has only the recognizer's tables, so its code is printed for
+// difference. Each result is quoted, so a parse with several errors stays one line. A recognize-only parser has only the recognizer's tables, so its code is printed for
 // them alone; a parser with Parse as well prints the recognizer beside the Node tables.
 func GeneratedRecognizersMismatches(t *testing.T, goBin string, cases []Case, opts common.GenOptions, missing int, mutate func([]byte) []byte) []string {
 	t.Helper()
@@ -63,7 +63,7 @@ func GeneratedRecognizersMismatches(t *testing.T, goBin string, cases []Case, op
 		}
 		write(fmt.Sprintf("g%d/parser.go", i), string(code))
 		fmt.Fprintf(&imports, "\tg%d \"codegentest/g%d\"\n", i, i)
-		fmt.Fprintf(&recognizers, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n uint64; err := g%d.Recognize(s, g%[3]d.WithUnit(u)%[4]s%[5]s); return fmt.Sprintf(\"%%v units %%d\", err, n) },\n", i, i, i, missingOpt, report)
+		fmt.Fprintf(&recognizers, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n uint64; err := g%d.Recognize(s, g%[3]d.WithUnit(u)%[4]s%[5]s); return fmt.Sprintf(\"%%q units %%d\", fmt.Sprint(err), n) },\n", i, i, i, missingOpt, report)
 		inputs = append(inputs, c.Inputs)
 		prog := refProgram(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
 		for _, in := range c.Inputs {
@@ -74,7 +74,7 @@ func GeneratedRecognizersMismatches(t *testing.T, goBin string, cases []Case, op
 					u = &n
 				}
 				_, err := prog(in, bytes, true, missing, u)
-				want = append(want, fmt.Sprintf("%v units %d", err, n))
+				want = append(want, fmt.Sprintf("%q units %d", fmt.Sprint(err), n))
 			}
 		}
 	}
