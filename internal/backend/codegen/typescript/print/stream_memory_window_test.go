@@ -13,12 +13,12 @@ import (
 )
 
 // tsStreamMemoryWindow feeds LINES and then 4*LINES copies of LINE, one for each chunk, to streams
-// under a memory limit and the diagnostic limit LIMIT, and prints the largest memory count after a
-// commit of each, then the first commit after which the floor of the memo breaks the window, if any:
+// under a memory limit and the diagnostic limit LIMIT, and prints the bundle's windowRecordBytes, the
+// largest memory count after a commit of each, then the first commit after which the floor of the memo breaks the window, if any:
 // the floor is a commit point fewer than 1,024 units before the commit point, and it moves only to a
 // commit point at least 1,024 units past it.
 const tsStreamMemoryWindow = `
-import { createStream } from "./parser.ts";
+import { createStream, windowRecordBytes } from "./parser.ts";
 
 const line = new TextEncoder().encode(LINE);
 let problem = "";
@@ -49,14 +49,14 @@ const most = (n: number): number => {
   return m;
 };
 const short = most(LINES), long = most(4 * LINES);
-console.log(short + "\t" + long + "\t" + problem);
+console.log(windowRecordBytes + "\t" + short + "\t" + long + "\t" + problem);
 `
 
 // TestStreamMemoryWindowStreams checks the window of the memory theorem of the streaming proof on
 // generated TypeScript streams, as TestStreamMemoryWindow does on the engine's: after each commit the
 // floor of the memo is a commit point fewer than 1,024 units back that moved there from at least
-// 1,024 units back, and the largest memory count after a commit rises by at most StreamCountSlack for
-// a stream four times as long.
+// 1,024 units back, and the largest memory count after a commit rises by at most StreamCountSlack of
+// the library's records for a stream four times as long.
 func TestStreamMemoryWindowStreams(t *testing.T) {
 	t.Parallel()
 	for i, c := range codegentest.StreamWindowCases {
@@ -78,28 +78,32 @@ func streamWindowTS(t *testing.T, c int, mutate func(string) string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gen := codegentest.GenerateTSStreamBundle
-	if mutate != nil {
-		gen = func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
-			b, err := codegentest.GenerateTSStreamBundle(g, o)
-			return []byte(mutate(string(b))), err
+	// The bundle exports what the library counts for a record of a site (skipRecordBytes), from
+	// which the slack is taken.
+	gen := func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
+		b, err := codegentest.GenerateTSStreamBundle(g, o)
+		src := string(b)
+		if mutate != nil {
+			src = mutate(src)
 		}
+		return []byte(src + "\nexport const windowRecordBytes = skipRecordBytes();\n"), err
 	}
 	quoted, _ := json.Marshal(cs.Line)
 	script := strings.NewReplacer("LINES", strconv.Itoa(cs.Lines), "LINE", string(quoted), "LIMIT", strconv.Itoa(cs.Limit)).Replace(tsStreamMemoryWindow)
 	out := strings.TrimRight(codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main"}, gen), "\r\n")
-	f := strings.SplitN(out, "\t", 3)
-	if len(f) != 3 {
+	f := strings.SplitN(out, "\t", 4)
+	if len(f) != 4 {
 		t.Fatalf("output %q", out)
 	}
-	short, err1 := strconv.ParseUint(f[0], 10, 64)
-	long, err2 := strconv.ParseUint(f[1], 10, 64)
+	record, err0 := strconv.ParseUint(f[0], 10, 64)
+	short, err1 := strconv.ParseUint(f[1], 10, 64)
+	long, err2 := strconv.ParseUint(f[2], 10, 64)
 	switch {
-	case err1 != nil || err2 != nil || short == 0:
+	case err0 != nil || err1 != nil || err2 != nil || record == 0 || short == 0:
 		t.Fatalf("output %q", out)
-	case f[2] != "":
-		return f[2]
-	case long < short || long > short+codegentest.StreamCountSlack:
+	case f[3] != "":
+		return f[3]
+	case long < short || long > short+codegentest.StreamCountSlack(record):
 		return fmt.Sprintf("the largest count is %d bytes for the shorter stream and %d for the longer", short, long)
 	}
 	return ""

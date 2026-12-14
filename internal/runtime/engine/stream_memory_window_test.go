@@ -72,11 +72,12 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 // floor of the memo is a commit point fewer than streamPruneWindow units before the commit point, and
 // it moved there from at least that many units back (streamWindowProblem). The count follows the
 // window: the largest count at the commits of a stream of a repeated line rises by at most
-// StreamCountSlack for a stream four times as long, apart from the recovered errors, which a stream
-// without a diagnostic limit retains. Each case whose sites keep records (skip-run, run or scan
-// sites) counts otherwise without them (Tuning.SkipOff), so the records it checks are held: more with
-// a record than without, or less where a scan record stands for memo entries of its rule. The
-// generators' tests check the window on generated streams (StreamWindowCases).
+// StreamCountSlack of the engine's records (two records) for a stream four times as long, apart from
+// the recovered errors, which a stream without a diagnostic limit retains. Each case whose sites keep
+// records (skip-run, run or scan sites) counts otherwise without them (Tuning.SkipOff), so the
+// records it checks are held: more with a record than without, or less where a scan record stands
+// for memo entries of its rule. The generators' tests check the window on generated streams
+// (StreamWindowCases).
 func TestStreamMemoryWindow(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("the memory count is unavailable in the reference build")
@@ -144,7 +145,7 @@ rule ws = [ ]*
 						return m
 					}
 					short, long := most(c.lines, state.Tuning{}), most(4*c.lines, state.Tuning{})
-					if c.grows != (long > short+codegentest.StreamCountSlack) || long < short {
+					if c.grows != (long > short+codegentest.StreamCountSlack(state.SkipRecordBytes)) || long < short {
 						t.Errorf("the largest count is %d bytes for %d lines and %d for %d", short, c.lines, long, 4*c.lines)
 					}
 					if off := most(c.lines, state.Tuning{SkipOff: true}); c.records != (off != short) {
