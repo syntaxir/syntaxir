@@ -582,9 +582,14 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
 - **Shapes.** `text` and the nil test need a capture whose value is a string node or a list node over the whole
   match, and `len` of a list node needs a repetition of the capture itself, whose iterations the fast tier counts;
   other captures go through the evaluator at stage F3.
-- **Literal sets.** A comparison chain with several literals is printed as its chain of comparisons, each counting
-  its shorter operand, not as one dispatch. The units are equal; the dispatch, and its mutant that counts every
-  literal, remain to be done.
+- **Literal sets.** A comparison of one text with several literals is printed as its chain of comparisons, each
+  counting its shorter operand and checking the counter, not as one dispatch. This departs from the design above.
+  The chain is equal to the dispatch in result and in units, by construction: it is the source's evaluation order
+  with its short-circuits, so its units are the sum over the literals up to the deciding one, and it checks the
+  counter after each comparison, as the specification requires of each sized event. The dispatch adds its sum as one
+  event, so where a Compute limit falls inside the chain its check would need the partial sums to stop where the
+  chain stops. The dispatch is the faster form for long chains and is not better in any other respect; it is left
+  for a later stage, since the chains of the corpus have at most eight literals.
 - **Sites.** The walks of scan and run sites that build values keep their effects on the records: a run site's walk
   gathers one nil element per iteration, whose number is the count of its list.
 
@@ -592,6 +597,9 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
 
 - **Unverified.**
   - Stages F2 to F4 and TypeScript are not implemented.
+  - The literal dispatch is not implemented, so its mutant that counts every literal of the chain does not exist.
+  - The fast tier is compared with the exact tier of the same parser, not directly with the engine; the exact tier's
+    agreement with the engine is checked by the conformance tests of the generated parsers.
   - The proofs are sketches against the specification and the Go library's direct left calls; they are not checked by
     a test.
   - The effect on instructions and time is inferred, not measured.
