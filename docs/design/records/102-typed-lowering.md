@@ -1,6 +1,6 @@
 # 102. Typed Lowering
 
-- **Status**: Proposed
+- **Status**: Proposed (2026-12-14: the owner decided the control, Decision 1; the other questions are open)
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -486,8 +486,7 @@ reports the counts on the witnesses. The fast tier runs only with `Memory` unlim
 
 ### The Control
 
-**Recommended:** a setting under [record 080](080-optimization-management.md). See
-[Open Question 1](#limitations-and-open-questions) for the alternative of an implementation design without a control.
+A setting under [record 080](080-optimization-management.md), as the owner decided (see [Decisions](#decisions)).
 
 | Field | Value |
 |:--|:--|
@@ -681,17 +680,21 @@ by the window):
 **Window.** Typed `ParseValue` on the witnesses, on and off, with the board's method, in the window of the train that
 carries stage 3. The window's log sets the lifecycle state and the profile values.
 
+## Decisions
+
+1. **A control, not an implementation design.** Typed lowering is the setting `typed-lowering`, kind `exec pass`, as
+   in [The Control](#the-control), in the experiment state until a window measures it. Record 080, as amended on
+   2026-12-04, makes a representation of data an implementation design with no control when keeping the old form
+   would mean a second implementation kept only for comparison. That reason does not hold here: the off form is the
+   dynamic form that the typed table keeps anyway for islands, boundaries and, until record 082 Decision 3 lands,
+   Documents, and it is the oracle of the parity tests at no extra maintenance. Rejected: an implementation design
+   with no control. If the dynamic form ever exists only for islands, the setting can be retired then under record
+   080.
+
 ## Limitations and Open Questions
 
-1. **Control or implementation design.**
-   - Context: record 080, as amended on 2026-12-04, makes a representation of data an implementation design with no
-     control when keeping the old form would mean maintaining a second implementation only for comparison.
-   - **(a)** A setting, `typed-lowering`, kind `exec pass`, as in [The control](#the-control). The off form is the
-     dynamic form that the typed table keeps anyway for islands, boundaries and, until record 082 lands, Documents. It
-     is the oracle of the parity tests at no extra maintenance.
-   - **(b)** An implementation design with no control, by the 12-04 rule.
-   - **Recommendation: (a).** The rule's reason, a second implementation kept only for numbers, does not hold here.
-     If the dynamic form ever exists only for islands, the setting can be retired then under record 080.
+The numbering continues from the decided questions.
+
 2. **Grammars generated with typed Documents.** A typed Document runs the same typed table, and its memo, runs and
    moves (`typed_document_move.go`) work on the dynamic forms (`TMatch`, `TSeq`).
    - **(a)** Lower the Document specialization too, with generated movers of published values. The movers would be
