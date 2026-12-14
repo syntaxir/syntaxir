@@ -795,6 +795,86 @@ func (p *Parser) streamMore() {
 	p.streamRead()
 }
 
+// streamPeekHeld is streamPeek on the input that the stream holds, which it neither demands nor
+// reads more of: held reports whether that input decides the character, holding all of its bytes or
+// the end of the input, and end is the end of the input that deciding it examined. A position below
+// the window has no character, as streamPeek has none there.
+func (p *Parser) streamPeekHeld() (r rune, size int, more, held bool, end int) {
+	s := p.Stream
+	if p.Pos < s.base {
+		return 0, 0, false, true, p.Pos + 1
+	}
+	if p.Pos >= s.loaded() {
+		return 0, 0, false, s.eof, p.Pos + 1
+	}
+	b := s.bs[p.Pos-s.base:]
+	if b[0] < utf8.RuneSelf {
+		return rune(b[0]), 1, true, true, p.Pos + 1
+	}
+	if !s.eof && !utf8.FullRune(b) {
+		return 0, 0, false, false, 0
+	}
+	r, size = utf8.DecodeRune(b)
+	return r, size, true, true, p.readEndBytes(b, p.Pos, size)
+}
+
+// streamHeldChar is compareChar on the input that the stream holds, which it neither demands nor
+// reads more of: decided reports whether that input decides the comparison, ok whether the input
+// at the position begins with want, and end is the end of the input that the comparison examined.
+func (p *Parser) streamHeldChar(want rune, fold bool) (decided, ok bool, end int) {
+	if !p.bytesInput() || want == utf8.RuneError {
+		got, _, more, held, end := p.streamPeekHeld()
+		return held, more && (got == want || fold && foldASCIIRune(got) == want), end
+	}
+	s := p.Stream
+	var enc [utf8.UTFMax]byte
+	n := utf8.EncodeRune(enc[:], want)
+	for k := range n {
+		i := p.Pos + k
+		if i < s.base {
+			return true, false, i + 1
+		}
+		if i >= s.loaded() {
+			return s.eof, false, i + 1
+		}
+		if b := s.bs[i-s.base]; b != enc[k] && !(n == 1 && fold && foldASCIIRune(rune(b)) == want) {
+			return true, false, i + 1
+		}
+	}
+	return true, true, p.Pos + n
+}
+
+// demandTerm makes the demands of the terminal t at the position of a stream, as the terminal makes
+// them where it fails there, after the events of a skip whose guard read only held input: a class
+// demands the character (streamPeek), a literal its first character as it compares it (compareChar).
+// The stream holds that input, so it reads none.
+func (p *Parser) demandTerm(t GuardTerm) {
+	if t == TermChar {
+		p.streamPeek()
+		return
+	}
+	p.compareChar(rune(t>>1), t&1 != 0)
+}
+
+// streamSkipRun makes the demands and counts the units of the run of trivia from the offset from to
+// the position that a guard through trivia skips, as the scan of the run makes them: it demands each
+// character, which the stream holds, before it counts the character's units, and checks the counter.
+func (p *Parser) streamSkipRun(from int) {
+	s := p.Stream
+	for i := from; i < p.Pos; {
+		p.streamFill(i + 1)
+		size := 1
+		if b := s.bs[i-s.base:]; b[0] >= utf8.RuneSelf {
+			_, size = utf8.DecodeRune(b)
+		}
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		i += size
+	}
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+}
+
 // streamPeek is peek on a stream. A complete character never waits for more
 // input; an incomplete UTF-8 prefix waits for more bytes or the end of input.
 func (p *Parser) streamPeek() (rune, int, bool) {

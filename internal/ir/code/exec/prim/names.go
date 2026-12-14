@@ -16,6 +16,7 @@ const (
 	OpStep              = "runtime.step"
 	OpSilent            = "runtime.silent"
 	OpPeek              = "runtime.peek"
+	OpPeekHeld          = "runtime.peekHeld"
 	OpAdvance           = "runtime.advance"
 	OpAdvanceLit        = "runtime.advanceLit"
 	OpExpect            = "runtime.expect"
@@ -78,6 +79,8 @@ const (
 	OpInClass           = "runtime.inClass"
 	OpGuardFails        = "runtime.guardFails"
 	OpGuardLitFails     = "runtime.guardLitFails"
+	OpGuardLitHeldFails = "runtime.guardLitHeldFails"
+	OpGuardDemand       = "runtime.guardDemand"
 	OpTriviaSkips       = "runtime.triviaSkips"
 	OpAtAnchor          = "runtime.atAnchor"
 	OpAtEnd             = "runtime.atEnd"
@@ -135,6 +138,7 @@ var imms = map[string]reflect.Type{
 	OpStep:              nil,
 	OpSilent:            reflect.TypeFor[Silence](),
 	OpPeek:              nil,
+	OpPeekHeld:          nil,
 	OpAdvance:           nil,
 	OpAdvanceLit:        reflect.TypeFor[Lit](),
 	OpExpect:            reflect.TypeFor[Expectation](),
@@ -197,6 +201,8 @@ var imms = map[string]reflect.Type{
 	OpInClass:           reflect.TypeFor[ClassID](),
 	OpGuardFails:        reflect.TypeFor[Guard](),
 	OpGuardLitFails:     reflect.TypeFor[Guard](),
+	OpGuardLitHeldFails: reflect.TypeFor[Guard](),
+	OpGuardDemand:       reflect.TypeFor[Guard](),
 	OpTriviaSkips:       reflect.TypeFor[TriviaGuard](),
 	OpAtAnchor:          reflect.TypeFor[Anchor](),
 	OpAtEnd:             reflect.TypeFor[Anchor](),

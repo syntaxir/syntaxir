@@ -217,6 +217,17 @@ before it fails (`flow.skippedCalls`), and under Observe reports the skip.
 - A guard whose skip passes over a call of a rule that a Document memoizes is taken only outside Documents
   (`flow.inDocument`): a Document parse evaluates the alternative, so that its memo records what the parse examined.
 - In a table that inserts, a guard is taken only in a parse that does not insert missing tokens (`flow.inserting`).
+- A guard demands no input that the evaluation of its alternative would not demand at the same point of the parse:
+  in a parse that reads a reader or a stream, a demand can fail past the input limit or raise the default compute
+  limit ([Reader Input](../runtime/parsing.md#reader-input)), so where it happens among the events decides the units
+  and the outcome of an interrupted parse. The guard of an alternative whose skip makes no event before its terminal
+  reads the input as the terminal does (`flow.guardLitFails`, `flow.peek` with `flow.guardFails`), because the
+  terminal would demand it first. The guard of one whose skip makes events first (`flow.skippedCalls`) reads only the
+  input that the parse holds (`flow.guardLitHeldFails`, `flow.peekHeld`); where that input does not decide it, the
+  alternative is evaluated, and where it skips, the skip demands the input that the terminal examines after the
+  events, in the steps that the failing terminal takes. The guard through trivia under Logical follows the same rule:
+  its test reads only held input, and its skip demands each character of the run before it counts the character,
+  and then the input that each term examines.
 
 An alternative may also keep a guard through leading trivia (`Alt.Trivia`): the way to its first terminal passes calls
 whose last calls a scan rule, a repetition of one class. Every table lowers the guard as one operation,

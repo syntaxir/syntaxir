@@ -25,7 +25,7 @@ import (
 // grammars that have one.
 func streamCases(t *testing.T) []codegentest.Case {
 	t.Helper()
-	cases := append([]codegentest.Case(nil), streamCorpus...)
+	cases := append([]codegentest.Case(nil), codegentest.StreamCorpus...)
 	for _, c := range codegentest.GenCorpus(t) {
 		if strings.Contains(c.Src, "#stream") {
 			cases = append(cases, c)
@@ -563,7 +563,7 @@ func TestFlowStreamPlacementMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
 	codegentest.EachMode(t, func(t *testing.T) {
-		g, err := parseTest(streamCorpus[0].Src)
+		g, err := parseTest(codegentest.StreamCorpus[0].Src)
 		if err != nil {
 			t.Fatal(err)
 		}

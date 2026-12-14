@@ -614,7 +614,7 @@ func TestProfilesStreamParity(t *testing.T) {
 			t.Skip("builds generated code")
 		}
 		goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-		cases := append([]codegentest.Case(nil), streamCorpus...)
+		cases := append([]codegentest.Case(nil), codegentest.StreamCorpus...)
 		for _, c := range codegentest.GenCorpus(t) {
 			if strings.Contains(c.Src, "#stream") {
 				cases = append(cases, c)

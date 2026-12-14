@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -411,6 +412,14 @@ rule item = "xy" / "\n" !(.* "?") / "<"
 rule main = "<" item* #stream
 rule item = (^ / .)+
 `, []string{"<éa", "<a\nb", "<\n\né", "<"}, smallInputRuns},
+	// The guard of an alternative that calls rules before its first terminal skips the alternative
+	// where the next character cannot begin it; an input limit that stops the parse at that character
+	// stops it after the calls, as the evaluation of the alternative does.
+	{"skipped calls", `@start
+rule main = item* #stream
+rule item = (x:"a" => text($x)) / r / "x"
+rule r = [b-c] "!"
+`, []string{"xx", "ax", "b!xa", "xb!"}, smallInputRuns},
 }
 
 // smallInputRuns are the options of the oracle cases with short inputs: the default limits, and input
@@ -577,6 +586,78 @@ func TestStreamOracle(t *testing.T) {
 				for _, m := range streamOracleMismatches(t, c.src, c.inputs, d, nil) {
 					t.Error(m)
 				}
+			}
+		})
+	}
+}
+
+// TestStreamOracleGuardDemands checks the streams of the grammars whose guards skip alternatives at the
+// first units of short inputs (codegentest.GuardDemandCases) against the engine, in every chunking and
+// with every input limit up to one past the inputs: the guards must demand input where the evaluation
+// does, after the units of the calls they skip (spec/flow-ir/lowering.md#guards).
+// TestGuardDemandsMatchEvaluation compares the engine's guards with the evaluation without them.
+func TestStreamOracleGuardDemands(t *testing.T) {
+	t.Parallel()
+	runs := []streamOptions{{}}
+	for l := range uint64(6) {
+		runs = append(runs, streamOptions{Input: l + 1})
+	}
+	for _, c := range codegentest.GuardDemandCases() {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			for _, d := range runs {
+				for _, m := range streamOracleMismatches(t, c.Src, c.Inputs, d, nil) {
+					t.Error(m)
+				}
+			}
+		})
+	}
+}
+
+// TestStreamOracleGuardDemandMutants checks that the oracle of TestStreamOracleGuardDemands tells each
+// guard form of the library that demands its input before the units of the calls it skips, or that
+// reads past the input it holds: a stream with such a form differs from the engine on the cases. A
+// parser whose library lacks the mutated method is left as it is, with a comment that marks it
+// mutated.
+func TestStreamOracleGuardDemandMutants(t *testing.T) {
+	t.Parallel()
+	codegentest.LongOnly(t, "generates and runs a parser per case, run and mutant")
+	runs := []streamOptions{{Input: 1}, {Input: 2}, {Input: 3}}
+	for _, m := range []struct{ name, old, new string }{
+		{"a literal guard demands its character", "override heldLacksChar(want: number, fold: boolean): boolean {\n",
+			"override heldLacksChar(want: number, fold: boolean): boolean {\n    this.matchChar(want, fold);\n"},
+		{"a class guard demands its character", "override peekHeld(): number {\n", "override peekHeld(): number {\n    this.demanded(this.pos + 1);\n"},
+		{"skipped calls demand before they count", "skipCallsFrom(rules: (Rule | boolean)[], i: number, exp: number, term: number): void {\n",
+			"skipCallsFrom(rules: (Rule | boolean)[], i: number, exp: number, term: number): void {\n    this.demandTerm(term);\n"},
+		{"skipped units demand before they count", "    this.unitsSized(n);\n    this.demandTerm(term);\n", "    this.demandTerm(term);\n    this.unitsSized(n);\n"},
+		{"a run of trivia is demanded before the calls", "override skipRunUnits(n: number, from: number): void {\n",
+			"override skipRunUnits(n: number, from: number): void {\n    this.demanded(this.pos);\n"},
+		{"a run of trivia is demanded before it counts", "      this.demanded(i + 1);\n      let size = 1;\n", "      this.demanded(this.pos);\n      let size = 1;\n"},
+	} {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			applied := false
+			mutate := func(src string) string {
+				if !strings.Contains(src, m.old) {
+					return src + "\n// mutated: " + m.name + "\n"
+				}
+				mu.Lock()
+				applied = true
+				mu.Unlock()
+				return strings.Replace(src, m.old, m.new, 1)
+			}
+			found := 0
+			for _, c := range codegentest.GuardDemandCases() {
+				for _, d := range runs {
+					found += len(streamOracleMismatches(t, c.Src, c.Inputs, d, mutate))
+				}
+			}
+			if !applied {
+				t.Fatalf("no parser holds %q", m.old)
+			}
+			if found == 0 {
+				t.Error("the oracle finds no difference")
 			}
 		})
 	}

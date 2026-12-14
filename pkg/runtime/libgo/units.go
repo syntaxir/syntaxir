@@ -231,52 +231,76 @@ func (p *Parser) valueUnits(n int) bool {
 }
 
 // SkipUnits counts the n units of the events that a skipped alternative would have made before its
-// first terminal fails, none of them of a memoized rule: one for each call. It checks the counter.
+// first terminal fails, none of them of a memoized rule: one for each call. It checks the counter,
+// then makes the demands of the terminal t (DemandTerm), which the guard did not make: the guard read
+// only held input (HeldLacksChar, PeekHeld).
 //
 // SkipUnits is for generated parsers; not a stable API.
-func (p *Parser) SkipUnits(n uint64) {
+func (p *Parser) SkipUnits(n uint64, t GuardTerm) {
 	p.Units += n
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
+	if p.Stream != nil {
+		p.demandTerm(t)
+	}
 }
 
-// SkipRunUnits is SkipUnits for a guard through trivia: n units for the calls on the way and the
-// position units of the run of the trivia, from the offset from to the current offset.
+// SkipRunUnits counts the events of an alternative that a guard through trivia skips: n units for
+// the calls on the way and the position units of the run of the trivia, from the offset from to the
+// current offset, and checks the counter. A stream, whose guard read only held input, demands each
+// character of the run before it counts the character's units, after the units of the calls, as the
+// scan of the run demands it.
 //
 // SkipRunUnits is for generated parsers; not a stable API.
 func (p *Parser) SkipRunUnits(n uint64, from int) {
-	p.SkipUnits(n + p.unitsIn(from, p.Pos))
+	if p.Stream == nil {
+		p.Units += n + p.unitsIn(from, p.Pos)
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		return
+	}
+	p.Units += n
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.streamSkipRun(from)
 }
 
 // SkipCall makes the effects of a call of the memoized rule r that a skipped alternative would
 // have made at the position: the call is the alternative's only call, and fails at r's first
-// terminal, whose expectation is exp (skipCalls).
+// terminal t, whose expectation is exp (skipCalls).
 //
 // SkipCall is for generated parsers; not a stable API.
-func (p *Parser) SkipCall(r *Rule, exp ExpID) {
-	p.skipCalls([]*Rule{r}, exp)
+func (p *Parser) SkipCall(r *Rule, exp ExpID, t GuardTerm) {
+	p.skipCalls([]*Rule{r}, exp, t)
 }
 
 // SkipCalls makes the effects of the calls of rules that a skipped alternative would have made at
 // the position: each rule calls the next before its first terminal, and the last fails at its
-// first terminal, whose expectation is exp (skipCalls).
+// first terminal t, whose expectation is exp (skipCalls).
 //
 // SkipCalls is for generated parsers; not a stable API.
-func (p *Parser) SkipCalls(exp ExpID, rules ...*Rule) {
-	p.skipCalls(rules, exp)
+func (p *Parser) SkipCalls(exp ExpID, t GuardTerm, rules ...*Rule) {
+	p.skipCalls(rules, exp, t)
 }
 
-// skipCalls makes the effects that the calls of rules make when the first terminal of the last
+// skipCalls makes the effects that the calls of rules make when the first terminal t of the last
 // fails at the position with the expectation exp, as the evaluation makes them (Call): each call counts its unit, and a call of a memoized rule the units of its key, checked
 // where the evaluation checks them. A memoized rule records its first call (FirstCall). Unless that
 // defers its memoization, an entry that answers the call ends it, merging the entry's expectations,
 // and the calls it would make are not made; otherwise the rest of the calls run in a record of
 // their own, and the call stores the failure entry with that record's expectations, after those of
-// the calls inside it. The failing terminal records exp. The calls are outside every left-recursion
-// context, and outside Documents: a Document's guards skip no call of a rule that it memoizes.
-func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
+// the calls inside it. The failing terminal makes its demands in a stream (DemandTerm), which the
+// guard, reading only held input, did not make, and records exp. The calls are outside every
+// left-recursion context, and outside Documents: a Document's guards skip no call of a rule that it
+// memoizes.
+func (p *Parser) skipCalls(rules []*Rule, exp ExpID, t GuardTerm) {
 	if len(rules) == 0 {
+		if p.Stream != nil {
+			p.demandTerm(t)
+		}
 		p.Expect(p.Pos, exp)
 		return
 	}
@@ -286,12 +310,12 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 		p.PollUnits()
 	}
 	if !r.Memo {
-		p.skipCalls(rules[1:], exp)
+		p.skipCalls(rules[1:], exp, t)
 		return
 	}
 	p.KeyUnits(r)
 	if p.FirstCall(r) {
-		p.skipCalls(rules[1:], exp)
+		p.skipCalls(rules[1:], exp, t)
 		return
 	}
 	start := p.Pos
@@ -301,7 +325,7 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 		return
 	}
 	m := p.Isolate(start)
-	p.skipCalls(rules[1:], exp)
+	p.skipCalls(rules[1:], exp, t)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	entry := p.memo.alloc()
@@ -317,19 +341,22 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 }
 
 // SkipCall is Parser.SkipCall for the typed library, whose memo it stores in.
-func (p *TParser) SkipCall(r *Rule, exp ExpID) {
-	p.skipCalls([]*Rule{r}, exp)
+func (p *TParser) SkipCall(r *Rule, exp ExpID, t GuardTerm) {
+	p.skipCalls([]*Rule{r}, exp, t)
 }
 
 // SkipCalls is Parser.SkipCalls for the typed library, whose memo it stores in.
-func (p *TParser) SkipCalls(exp ExpID, rules ...*Rule) {
-	p.skipCalls(rules, exp)
+func (p *TParser) SkipCalls(exp ExpID, t GuardTerm, rules ...*Rule) {
+	p.skipCalls(rules, exp, t)
 }
 
 // skipCalls is Parser.skipCalls for the typed library, as the entries of typed rules and CallMemo
 // make the calls.
-func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
+func (p *TParser) skipCalls(rules []*Rule, exp ExpID, t GuardTerm) {
 	if len(rules) == 0 {
+		if p.Stream != nil {
+			p.demandTerm(t)
+		}
 		p.Expect(p.Pos, exp)
 		return
 	}
@@ -339,12 +366,12 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 		p.PollUnits()
 	}
 	if !r.Memo {
-		p.skipCalls(rules[1:], exp)
+		p.skipCalls(rules[1:], exp, t)
 		return
 	}
 	p.KeyUnits(r)
 	if p.FirstCall(r) {
-		p.skipCalls(rules[1:], exp)
+		p.skipCalls(rules[1:], exp, t)
 		return
 	}
 	start := p.Pos
@@ -354,7 +381,7 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 		return
 	}
 	m := p.Isolate(start)
-	p.skipCalls(rules[1:], exp)
+	p.skipCalls(rules[1:], exp, t)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	entry := p.memoSlab.one()

@@ -213,6 +213,13 @@ func (r *triviaRealizer) demand() []code.Stmt {
 // (flow.scanReach, flow.scanEnd), after the units of the calls on the way; a shorter run touches no
 // state of the site, so the units of the calls and the position units of the run are its events.
 // Either way it records the expectations where the run stops, moves the position back and runs leave.
+//
+// With logical units the test demands nothing: the skip counts the units of the calls before the
+// evaluation reads the run, so the test reads only held input (flow.peekHeld,
+// flow.guardLitHeldFails) and leaves the block where that does not decide it. The skip then makes the
+// demands of the evaluation in its order: those of the run's characters as it counts them
+// (flow.skipUnits, or the walk), then those of the terms (flow.guardDemand). Without logical units
+// no event comes before the reads, so the test demands as the evaluation would.
 func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 	try := r.label()
 	out := &code.Block{Label: try}
@@ -240,15 +247,28 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 		emit(code.Assign(count, code.Int(0)))
 	}
 	ch, size, ok := r.local("x", prim.TypeRune), r.local("x", prim.TypeInt), r.local("x", prim.TypeBool)
+	var held string
+	if r.logical {
+		held = r.local("x", prim.TypeBool)
+	}
 	scan := r.tables.Class(g.Scan)
+	back := func() *code.Block {
+		return &code.Block{Stmts: []code.Stmt{setPos(code.L(start)), &code.Exit{Label: try}}}
+	}
 	run := func(advance []code.Stmt, after func() []code.Stmt) *code.Loop {
 		lp := &code.Loop{Label: r.loopLabel(), Body: &code.Block{}}
 		var body []code.Stmt
 		if after != nil && r.logical {
 			body = append(body, primDo(flow.OpStep, nil))
 		}
-		body = append(body, r.demand()...)
-		body = append(body, &code.Set{Dst: []code.Place{{Name: ch}, {Name: size}, {Name: ok}}, Values: []code.Expr{primCall(flow.OpPeek, nil)}})
+		if after == nil && held != "" {
+			// The test reads the held input.
+			body = append(body, &code.Set{Dst: []code.Place{{Name: ch}, {Name: size}, {Name: ok}, {Name: held}}, Values: []code.Expr{primCall(flow.OpPeekHeld, nil)}})
+			body = append(body, &code.If{Cond: code.Not(code.L(held)), Then: back()})
+		} else {
+			body = append(body, r.demand()...)
+			body = append(body, &code.Set{Dst: []code.Place{{Name: ch}, {Name: size}, {Name: ok}}, Values: []code.Expr{primCall(flow.OpPeek, nil)}})
+		}
 		stop := []code.Stmt{&code.Break{Label: lp.Label}}
 		if after != nil {
 			stop = append([]code.Stmt{primDo(flow.OpExpect, prim.Expectation{Exp: scan.Exp}, code.R(prim.Pos))}, stop...)
@@ -268,22 +288,31 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 		adv = append(adv, code.Assign(count, code.Add(code.L(count), code.Int(1))))
 	}
 	emit(run(adv, nil))
-	back := func() *code.Block {
-		return &code.Block{Stmts: []code.Stmt{setPos(code.L(start)), &code.Exit{Label: try}}}
-	}
-	var tch, tmore string
+	var tch, tmore, theld string
 	for i := range g.Terms {
 		t := g.Terms[i]
 		var fails code.Expr
-		emit(r.demand()...)
-		if t.Lit {
+		switch {
+		case t.Lit && held != "":
+			fails = primCall(flow.OpGuardLitHeldFails, t)
+		case t.Lit:
+			emit(r.demand()...)
 			fails = primCall(flow.OpGuardLitFails, t)
-		} else {
+		default:
 			if tch == "" {
 				tch, tmore = r.local("x", prim.TypeRune), r.local("x", prim.TypeBool)
-				emit(&code.Set{Dst: []code.Place{{Name: tch}, {Name: ""}, {Name: tmore}}, Values: []code.Expr{primCall(flow.OpPeek, nil)}})
+				if held != "" {
+					theld = r.local("x", prim.TypeBool)
+					emit(&code.Set{Dst: []code.Place{{Name: tch}, {Name: ""}, {Name: tmore}, {Name: theld}}, Values: []code.Expr{primCall(flow.OpPeekHeld, nil)}})
+				} else {
+					emit(r.demand()...)
+					emit(&code.Set{Dst: []code.Place{{Name: tch}, {Name: ""}, {Name: tmore}}, Values: []code.Expr{primCall(flow.OpPeek, nil)}})
+				}
 			}
 			fails = primCall(flow.OpGuardFails, t, code.L(tch), code.L(tmore))
+			if theld != "" {
+				fails = code.And(code.L(theld), fails)
+			}
 		}
 		emit(&code.If{Cond: code.Not(fails), Then: back()})
 	}
@@ -291,6 +320,18 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 		var out []code.Stmt
 		for i := range g.Terms {
 			out = append(out, primDo(flow.OpExpect, prim.Expectation{Exp: g.Terms[i].Exp}, code.R(prim.Pos)))
+		}
+		return out
+	}
+	// The demands of the terms where the run stops, after the walk of the run, as the evaluation reads
+	// them; the test demanded them without logical units.
+	demands := func() []code.Stmt {
+		var out []code.Stmt
+		if held == "" {
+			return nil
+		}
+		for i := range g.Terms {
+			out = append(out, primDo(flow.OpGuardDemand, g.Terms[i]))
 		}
 		return out
 	}
@@ -310,6 +351,7 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 			}
 		}))
 		walk = append(walk, primDo(flow.OpScanEnd, prim.Site(g.Site), code.L(start), code.L(count)))
+		walk = append(walk, demands()...)
 		walk = append(walk, terms()...)
 		walk = append(walk, setPos(code.L(start)), copyLeave(leave))
 		emit(&code.If{Cond: code.Bin(">=", code.L(count), code.Int(flow.ScanHotSpan)), Then: &code.Block{Stmts: walk}})
@@ -319,6 +361,7 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 	if r.logical {
 		emit(primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)), code.L(start)))
 	}
+	emit(demands()...)
 	emit(setPos(code.L(start)), leave)
 	return out
 }

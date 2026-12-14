@@ -41,6 +41,28 @@ func (p *Parser) MatchChar(want rune, fold bool) (int, bool) {
 	return n, true
 }
 
+// MatchCharHeld is MatchChar on the input read so far, which it neither demands nor reads more of,
+// for a guard whose skip makes events before the literal: held reports whether that input decides
+// the comparison. It records nothing.
+func (p *Parser) MatchCharHeld(want rune, fold bool) (hit, held bool) {
+	if p.Unit == input.CodePoints || want == utf8.RuneError {
+		got, _, ok, held := p.DecodeHeld(p.Pos)
+		return ok && (got == want || fold && FoldASCIIRune(got) == want), held
+	}
+	var enc [utf8.UTFMax]byte
+	n := utf8.EncodeRune(enc[:], want)
+	for k := range n {
+		b, ok, held := p.byteHeld(p.Pos + k)
+		if !held {
+			return false, false
+		}
+		if !ok || b != enc[k] && !(n == 1 && fold && FoldASCIIRune(rune(b)) == want) {
+			return false, true
+		}
+	}
+	return true, true
+}
+
 // ChoiceRead is the read of the character at the position of a choice that the first-character
 // guards of its alternatives share (core.First). The character is decoded once, at the first guard
 // that needs the decoded character. Each guard examines what the alternative it guards would examine

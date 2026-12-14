@@ -827,13 +827,23 @@ func (vm *Program) guardFails(p *state.Parser, class int32, depth int, ch rune, 
 // the hot span of scan sites at a scan site is walked as FlowScanReachAt and FlowScanEndAt walk it,
 // with the records and the state of the site; a shorter run touches no state of the site, so
 // counting its position units is its walk.
+//
+// It demands no input before the units of the calls, which the evaluation counts before it reads the
+// run: it reads only the input that the parse holds (DecodeHeld, MatchCharHeld), and evaluates the
+// alternative where that does not decide the guard. Where a demand can have an effect, the skip
+// makes the demands of the evaluation after the units of the calls: each character of the run before
+// its units, then the input that each term examines.
 func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {
 		return false
 	}
 	start, count := p.Pos, 0
 	for {
-		ch, size, ok := p.Peek()
+		ch, size, ok, held := p.DecodeHeld(p.Pos)
+		if !held {
+			p.Pos = start
+			return false
+		}
 		if !ok || !vm.has(p, int32(x.Scan.Class), ch) {
 			break
 		}
@@ -844,39 +854,48 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	var more, read bool
 	for i := range x.Terms {
 		t := &x.Terms[i]
-		var hit bool
+		var hit, held bool
 		if t.Lit {
-			_, hit = p.MatchChar(t.Rune, t.Fold)
+			hit, held = p.MatchCharHeld(t.Rune, t.Fold)
 		} else {
 			if !read {
-				ch, _, more = p.Peek()
-				read = true
+				ch, _, more, held = p.DecodeHeld(p.Pos)
+				read = held
+			} else {
+				held = true
 			}
 			hit = more && vm.has(p, int32(t.Class), ch)
 		}
-		if hit {
+		if hit || !held {
 			p.Pos = start
 			return false
 		}
 	}
-	if span := p.Tuning().ScanHotSpan(); x.Site != 0 && count >= span {
+	demands := p.DemandsMatter()
+	if hot := x.Site != 0 && count >= p.Tuning().ScanHotSpan(); hot || demands {
+		// The skip walks the run after the units of the calls: through the scan site, with its records
+		// and state, or demanding each character before it counts the character's units.
+		end := p.Pos
 		p.Pos = start
 		p.SpendN(uint64(x.Calls))
-		n := 0
-		for {
-			ch, size, ok := p.Peek()
-			if !ok || !vm.has(p, int32(x.Scan.Class), ch) {
-				expect(p, x.Scan.Expect)
-				break
+		if hot {
+			vm.triviaWalk(p, x, start)
+		} else {
+			for p.Pos < end {
+				_, size, _ := p.Peek()
+				p.Advance(size)
 			}
-			p.Advance(size)
-			if n++; n == span {
-				n = p.ScanReach(x.Site, start, n)
-			}
+			expect(p, x.Scan.Expect)
 		}
-		p.ScanEnd(x.Site, start, n)
 		for i := range x.Terms {
 			expect(p, x.Terms[i].Expect)
+		}
+		for i := 0; demands && i < len(x.Terms); i++ {
+			if t := &x.Terms[i]; t.Lit {
+				p.MatchChar(t.Rune, t.Fold)
+			} else {
+				p.Peek()
+			}
 		}
 		p.Pos = start
 		return true
@@ -889,6 +908,26 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	p.Pos = start
 	p.SpendN(uint64(x.Calls + run))
 	return true
+}
+
+// triviaWalk walks the run of the trivia of x from start as the scan of its site walks it, with the
+// records and the state of the site (FlowScanReachAt, FlowScanEndAt), demanding and counting each
+// character, and records the expectation of the class where the run stops, at the position it leaves.
+func (vm *Program) triviaWalk(p *state.Parser, x *bytecode.FlowTriviaOf, start int) {
+	span := p.Tuning().ScanHotSpan()
+	n := 0
+	for {
+		ch, size, ok := p.Peek()
+		if !ok || !vm.has(p, int32(x.Scan.Class), ch) {
+			expect(p, x.Scan.Expect)
+			break
+		}
+		p.Advance(size)
+		if n++; n == span {
+			n = p.ScanReach(x.Site, start, n)
+		}
+	}
+	p.ScanEnd(x.Site, start, n)
 }
 
 // litGuardFails reports whether the guard of a literal whose first character is ch, folded if fold,

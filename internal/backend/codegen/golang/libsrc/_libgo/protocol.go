@@ -30,7 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol53 is declared because the library implements protocol version 53. Version 53 separates
+// Protocol75 is declared because the library implements protocol version 75. Version 75 makes the
+// guard of an alternative whose skip makes events before its terminal read only the input that a
+// stream or a reader parse holds, and demand it after those events: generated code tests such a
+// guard through HeldLacksChar and PeekHeld, with their Traced and Ordinary forms, and passes the
+// GuardTerm of the terminal (TermChar, LitTerm) to SkipUnits, SkipCall and SkipCalls, which demand
+// it where the calls reach it; it calls DemandTerm after the skip of a guard through trivia, and
+// SkipRunUnits demands each character of the run of a stream before it counts the character.
+// Version 53 separates
 // the stored node, valueimpl.Node, which generated rule functions and the library build and hold by
 // pointer, from value.Node, the handle that programs read: the entry points of a generated parser
 // return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the
@@ -91,7 +98,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol53 = 53
+const Protocol75 = 75
 
 // The node representation of protocol version 53, which value/impl must serve.
 const _ = valueimpl.Protocol53

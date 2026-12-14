@@ -40,7 +40,7 @@ var printed = map[string]bool{
 	prim.OpSkipBegin: true, prim.OpRunBegin: true, prim.OpSkipVisit: true, prim.OpSkipValue: true,
 	prim.OpSkipEnd: true, prim.OpRunWalked: true, prim.OpScanEnd: true, prim.OpResumeBegin: true,
 	prim.OpResumeEnd: true, prim.OpResumeFinish: true, prim.OpObserveSkip: true, prim.OpSetEnv: true,
-	prim.OpSetFrame: true, prim.OpSkippedCalls: true, prim.OpSkipUnits: true,
+	prim.OpSetFrame: true, prim.OpSkippedCalls: true, prim.OpSkipUnits: true, prim.OpGuardDemand: true,
 	// The demands of the table of a stream, which its resumable functions print as yields, and the
 	// delivery of the elements of its #stream repetition.
 	prim.OpInputDemand: true, prim.OpStreamStart: true, prim.OpEmitStream: true,
@@ -48,8 +48,9 @@ var printed = map[string]bool{
 	prim.OpEnv: true, prim.OpFrame: true, prim.OpRecLen: true, prim.OpKidsLen: true, prim.OpSkipHit: true,
 	prim.OpRunHot: true, prim.OpSkipKids: true, prim.OpScanReach: true, prim.OpScanKids: true,
 	prim.OpResumeOn: true, prim.OpResumeStart: true, prim.OpResumeMore: true, prim.OpResumeNext: true,
-	prim.OpPeek: true, prim.OpMatchLit: true, prim.OpGuardFails: true, prim.OpGuardLitFails: true,
-	prim.OpInClass: true, prim.OpAtAnchor: true, prim.OpAtEnd: true, prim.OpCallRule: true, prim.OpCallOutline: true,
+	prim.OpPeek: true, prim.OpPeekHeld: true, prim.OpMatchLit: true, prim.OpGuardFails: true, prim.OpGuardLitFails: true,
+	prim.OpGuardLitHeldFails: true,
+	prim.OpInClass:           true, prim.OpAtAnchor: true, prim.OpAtEnd: true, prim.OpCallRule: true, prim.OpCallOutline: true,
 	prim.OpIsolate: true, prim.OpUnisolate: true, prim.OpKeep: true, prim.OpMakeError: true,
 	prim.OpNewErrorNode: true, prim.OpText: true, prim.OpTextOf: true, prim.OpLiteralText: true, prim.OpStr: true,
 	prim.OpNewTerminalNode: true, prim.OpTextValue: true, prim.OpNewBranchNode: true, prim.OpNewVals: true, prim.OpKids: true,

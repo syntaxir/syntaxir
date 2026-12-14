@@ -108,6 +108,7 @@ const (
 	OpStep              = "flow.step"
 	OpSilent            = "flow.silent"
 	OpPeek              = "flow.peek"
+	OpPeekHeld          = "flow.peekHeld"
 	OpAdvance           = "flow.advance"
 	OpAdvanceLit        = "flow.advanceLit"
 	OpExpect            = "flow.expect"
@@ -170,6 +171,8 @@ const (
 	OpInClass           = "flow.inClass"
 	OpGuardFails        = "flow.guardFails"
 	OpGuardLitFails     = "flow.guardLitFails"
+	OpGuardLitHeldFails = "flow.guardLitHeldFails"
+	OpGuardDemand       = "flow.guardDemand"
 	OpTriviaSkips       = "flow.triviaSkips"
 	OpAtAnchor          = "flow.atAnchor"
 	OpAtEnd             = "flow.atEnd"
@@ -300,6 +303,13 @@ ctx.keep does (spec/exec-ir/operations.md).`}), "the change of the depth and the
 		Contract: `Returns the code point at the position, its size in code units of the input's encoding and whether
 there is one, without consuming it. In a stream parse the read costs what loading the input costs; in a Document parse it records how far the parse examined the input. It
 counts no compute unit: examining input without advancing is no event (spec/runtime/parsing.md#compute-units).`})
+	op(&code.Op{Name: OpPeekHeld, Results: []code.Type{runeT, i, b, b}, Reads: pos, NoReturn: true, Cost: unit,
+		Contract: `Is flow.peek for the guard of a class whose skip makes events before the class: it reads only the input
+that the parse holds and demands none. Its fourth result reports whether that input decides the character: it
+holds the whole character, or the input ends there. Where it does not, the other results say there is no
+character, and the guard evaluates its alternative, which demands the input where the evaluation reads it. Every
+input of a parse of a string is held; a parse that reads a reader or a stream holds what it has read
+(spec/runtime/parsing.md#evaluations-of-rules). It counts no compute unit.`})
 	op(&code.Op{Name: OpAdvance, Params: []code.Param{P("n", i)}, Reads: pos, Writes: []string{prim.Pos},
 		Contract: "Moves the position forward over the character of n code units of the input's encoding at it, the size that flow.peek returned. In a function lowered with logical units it counts the units of the character in the position unit, the input that a terminal advances over (spec/runtime/parsing.md#compute-units): 1 in code points, n in bytes.", Requires: "a character of n code units of input follows the position."})
 	withImm(op(&code.Op{Name: OpAdvanceLit, Reads: pos, Writes: []string{prim.Pos},
@@ -312,10 +322,10 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 		Contract: "Reports to the observation of the parse that the guard of a choice skips the alternative, which begins with the rule call that the immediate names."}),
 		"the skipped call (ObservedSkip)", immOf[prim.ObservedSkip]())
 	withImm(op(&code.Op{Name: OpSkippedCalls, Writes: []string{State}, NoReturn: true,
-		Contract: "Makes the effects of the calls that the alternative a guard skips would make under logical compute units, as the evaluation of the alternative makes them: one unit for each call and the units of the key of each memoized rule, the seen mark and policy counts of each memoized call, and the failure entry that a call stores when its memoization is not deferred, with the expectation of the terminal. A call that a stored entry answers ends the calls, as it ends the evaluation. It checks the counter. Only a lowering with logical units makes the call."}),
-		"the calls (SkippedCalls)", immOf[prim.SkippedCalls]())
+		Contract: "Makes the effects of the calls that the alternative a guard skips would make under logical compute units, as the evaluation of the alternative makes them: one unit for each call and the units of the key of each memoized rule, the seen mark and policy counts of each memoized call, and the failure entry that a call stores when its memoization is not deferred, with the expectation of the terminal. A call that a stored entry answers ends the calls, as it ends the evaluation. Where the calls reach the terminal, it demands the input that the terminal examines, as flow.guardDemand does: the guard read only held input (flow.guardLitHeldFails, flow.peekHeld), so the demands come after the calls, as in the evaluation. It checks the counter. Only a lowering with logical units makes the call."}),
+		"the calls and the guard (SkippedCalls)", immOf[prim.SkippedCalls]())
 	op(&code.Op{Name: OpSkipUnits, Params: []code.Param{P("n", i), P("from", i)}, Writes: []string{State}, NoReturn: true,
-		Contract: "Counts the units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: n, one for each call on the way, and the position units of the run of the trivia, the input from the position from to the current position, none of them of a memoized rule, and checks the counter. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
+		Contract: "Counts the units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: n, one for each call on the way, and the position units of the run of the trivia, the input from the position from to the current position, none of them of a memoized rule, and checks the counter. In a parse that reads a reader or a stream it demands each character of the run before it counts the character's units, as the scan's walk demands it, after the units of the calls: the guard read only held input. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
 	op(&code.Op{Name: OpInDocument, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). It counts no event and charges nothing."})
 	op(&code.Op{Name: OpRestore, Params: []code.Param{P("pos", i), P("rec", i)}, Writes: []string{State, prim.Pos},
@@ -528,7 +538,26 @@ except U+FFFD, which also matches one invalid byte and so decodes the character;
 ASCII letter in either case. It reads no further input than it examines. In a stream parse the read costs what
 loading the input costs; in a Document parse it records how far the parse examined the input. A
 guard counts no compute unit: it examines the next character without advancing, which is no event
-(spec/runtime/parsing.md#compute-units).`}),
+(spec/runtime/parsing.md#compute-units). It is the guard of an alternative whose skip makes no event before
+the literal, so its read demands what the literal's would, where the literal's would; the guard of one whose
+skip makes events first is flow.guardLitHeldFails.`}),
+		"the guard (prim.Guard)", immOf[prim.Guard]())
+	withImm(op(&code.Op{Name: OpGuardLitHeldFails, Results: []code.Type{b}, Reads: pos, NoReturn: true, Cost: unit,
+		Contract: `Is flow.guardLitFails for the guard of an alternative whose skip makes events before the literal (calls on
+the way, flow.skippedCalls): it compares only the input that the parse holds and demands none, and reports
+false where that input does not decide the comparison, so that the alternative is evaluated and demands the
+input where the evaluation reads it. Every input of a parse of a string is held; a parse that reads a reader or
+a stream holds what it has read (spec/runtime/parsing.md#evaluations-of-rules). It records nothing and counts no
+compute unit.`}),
+		"the guard (prim.Guard)", immOf[prim.Guard]())
+	withImm(op(&code.Op{Name: OpGuardDemand, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: plus(unit, QStream),
+		Contract: `Demands the input that the terminal of the guard examines at the position, as the terminal demands it
+when it fails there: a class or a character, the character; a literal, its first character as flow.guardLitFails
+compares it, in bytes byte by byte up to the first that differs. It follows the events of a skip whose guard read
+only held input (flow.guardLitHeldFails, flow.peekHeld, the realization of flow.triviaSkips), so that the parse
+demands that input after those events, as the evaluation of the alternative does: the demand raises the default
+compute limit of a stream and fails past the input limit after the units of the events. The parse holds that
+input, so it reads none. In a parse of a string it does nothing. It counts no compute unit.`}),
 		"the guard (prim.Guard)", immOf[prim.Guard]())
 	withImm(op(&code.Op{Name: OpTriviaSkips, Results: []code.Type{b}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: plus(unit, QStream),
 		Contract: `Reports that the guard through trivia of the immediate skips its alternative, and then makes the events of
@@ -541,9 +570,12 @@ has one (flow.scanReach, flow.scanEnd), counting its position units as flow.adva
 expectation of the class and of each term in order where the run stops, checks the counter, and reports true. It
 leaves the position where it was. A function lowered without logical units counts no units. Every target takes
 it: the VM decides at run time which parses take it, and the printed parsers realize it in place
-(execlower.TriviaSkips), whose traced copies keep no guard through trivia. In a suspended stream it demands
-each character before it reads it, as the scan's walk does, so it needs no demand before it and is not one of
-the operations that read input (ReadsInput).`}),
+(execlower.TriviaSkips), whose traced copies keep no guard through trivia. It demands no input before the
+units of the calls, which the evaluation counts before it reads the run: with logical units its test reads only
+the input that the parse holds, and reports false where that does not decide it; the skip then demands each
+character of the run before it counts the character's units, and the input that each term examines after the
+run, as the evaluation does. Without logical units it demands each character before it reads it, as the scan's
+walk does. So it needs no demand before it and is not one of the operations that read input (ReadsInput).`}),
 		"the guard through trivia (prim.TriviaGuard)", immOf[prim.TriviaGuard]())
 	withImm(op(&code.Op{Name: OpAtAnchor, NoReturn: true, Results: []code.Type{b}, Reads: pos, Cost: unit,
 		Contract: "Reports whether the position is at a beginning anchor. It counts no compute unit: it examines the input before the position, without advancing.", Laws: []string{pure}}), "the anchor (prim.Anchor)", immOf[prim.Anchor]())

@@ -35,8 +35,23 @@ func (p *tsPrimPrinter) skippedCalls(x prim.SkippedCalls) string {
 		memo = true
 		rules[i] = g.ruleVar(r)
 	}
+	term := tsGuardTerm(x.Guard)
 	if !memo {
-		return fmt.Sprintf("p.skipUnits(%d);\n", len(x.Rules))
+		return fmt.Sprintf("p.skipUnits(%d, %d);\n", len(x.Rules), term)
 	}
-	return fmt.Sprintf("p.skipCalls([%s], %s);\n", strings.Join(rules, ", "), p.exp(x.Exp))
+	return fmt.Sprintf("p.skipCalls([%s], %s, %d);\n", strings.Join(rules, ", "), p.exp(x.Guard.Exp), term)
+}
+
+// tsGuardTerm returns the library's term of the terminal that the guard g tests, whose demands a
+// skip makes after its events (Parser.demandTerm): -1 for a class, and for a literal twice its first
+// code point, plus one if it is folded.
+func tsGuardTerm(g prim.Guard) int64 {
+	if !g.Lit {
+		return -1
+	}
+	t := int64(g.Rune) << 1
+	if g.Fold {
+		t |= 1
+	}
+	return t
 }

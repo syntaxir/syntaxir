@@ -551,7 +551,7 @@ it happens; peeking, guards, iterations, backtracking and the values that the pa
 and drops count nothing. The Flow bodies keep only the guards whose skip makes no call: an alternative whose evaluation
 calls rules before its first terminal is tried, whether or not the parse has limit controls. The exception is the guard
 through trivia (`TRIVIAGUARD`): the rules on its way are not memoized, so its skip counts their calls as their
-evaluation counts them and walks the run through the scan site of its immediate as the scan does, and only a parse that observes and memoizes no call takes it.
+evaluation counts them and walks the run through the scan site of its immediate as the scan does, and only a parse that observes and memoizes no call takes it. In a parse whose demands can fail or raise the default compute limit (one with an input limit, or the adaptive limit of a stream), its test reads only the input that the parse holds and the skip demands the input after the units of the calls, in the steps of the evaluation ([Guards](../flow-ir/lowering.md#guards)).
 
 ## Error Messages
 

@@ -729,9 +729,9 @@ func e8(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x2 = p.Mark()
 	x3 = p.Isolate(p.Pos)
 	x9 = p.Mark()
-	if !(p.Document != nil) && (!p.HasChar(108, false) && p.Depth <= p.MaxDepth) {
+	if !(p.Document != nil) && (p.HeldLacksChar(108, false) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 7)
-		p.SkipUnits(2)
+		p.SkipUnits(2, rt.LitTerm('l', false))
 		goto L12
 	}
 	if v14, ok = p.Call(rules[4], 0); !ok {
@@ -742,9 +742,9 @@ func e8(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L13:
 	p.Reset(x9)
 L12:
-	if !(p.Document != nil) && (!p.HasChar(102, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && (p.HeldLacksChar(102, false) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 8)
-		p.SkipUnits(2)
+		p.SkipUnits(2, rt.LitTerm('f', false))
 		goto L15
 	}
 	if v17, ok = p.Call(rules[10], 0); !ok {
@@ -755,9 +755,9 @@ L12:
 L16:
 	p.Reset(x9)
 L15:
-	if !(p.Document != nil) && (!p.HasChar(105, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && (p.HeldLacksChar(105, false) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 9)
-		p.SkipCalls(9, rules[6], rules[33])
+		p.SkipCalls(9, rt.LitTerm('i', false), rules[6], rules[33])
 		goto L18
 	}
 	if v20, ok = p.Call(rules[6], 0); !ok {
@@ -768,9 +768,9 @@ L15:
 L19:
 	p.Reset(x9)
 L18:
-	if !(p.Document != nil) && (!p.HasChar(119, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && (p.HeldLacksChar(119, false) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 10)
-		p.SkipUnits(2)
+		p.SkipUnits(2, rt.LitTerm('w', false))
 		goto L21
 	}
 	if v23, ok = p.Call(rules[8], 0); !ok {
@@ -781,9 +781,9 @@ L18:
 L22:
 	p.Reset(x9)
 L21:
-	if !(p.Document != nil) && (!p.HasChar(114, false) && p.Depth <= p.MaxDepth) {
+	if !(p.Document != nil) && (p.HeldLacksChar(114, false) && p.Depth <= p.MaxDepth) {
 		p.Expect(p.Pos, 11)
-		p.SkipUnits(2)
+		p.SkipUnits(2, rt.LitTerm('r', false))
 		goto L24
 	}
 	if v26, ok = p.Call(rules[9], 0); !ok {
@@ -794,9 +794,9 @@ L21:
 L25:
 	p.Reset(x9)
 L24:
-	if !(p.Document != nil) && (!p.HasChar(123, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && (p.HeldLacksChar(123, false) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 5)
-		p.SkipCall(rules[2], 5)
+		p.SkipCall(rules[2], 5, rt.LitTerm('{', false))
 		goto L27
 	}
 	if v29, ok = p.Call(rules[2], 0); !ok {
@@ -1037,9 +1037,9 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	x2 = p.Mark()
-	if !(p.Document != nil) && (!p.HasChar(105, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && (p.HeldLacksChar(105, false) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 9)
-		p.SkipCalls(9, rules[6], rules[33])
+		p.SkipCalls(9, rt.LitTerm('i', false), rules[6], rules[33])
 		goto L5
 	}
 	if v7, ok = p.Call(rules[6], 0); !ok {
@@ -1050,9 +1050,9 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L6:
 	p.Reset(x2)
 L5:
-	if !(p.Document != nil) && (!p.HasChar(123, false) && p.Depth+1 <= p.MaxDepth) {
+	if !(p.Document != nil) && (p.HeldLacksChar(123, false) && p.Depth+1 <= p.MaxDepth) {
 		p.Expect(p.Pos, 5)
-		p.SkipCall(rules[2], 5)
+		p.SkipCall(rules[2], 5, rt.LitTerm('{', false))
 		goto L8
 	}
 	if v10, ok = p.Call(rules[2], 0); !ok {
@@ -2960,4 +2960,4 @@ fail:
 	return nil, false
 }
 
-const _ = rt.Protocol53
+const _ = rt.Protocol75

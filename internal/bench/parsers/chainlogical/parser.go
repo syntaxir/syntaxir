@@ -437,9 +437,9 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto L10
 	L15:
 		p.Reset(x8)
-		if !p.HasCharOrdinary(121, false) && p.Depth <= p.MaxDepth {
+		if p.HeldLacksCharOrdinary(121, false) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
-			p.SkipCall(rules[4], 5)
+			p.SkipCall(rules[4], 5, rt.LitTerm('y', false))
 			goto L17
 		}
 		if v19, ok = p.Call(rules[4], 0); !ok {
@@ -499,9 +499,9 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto L37
 	L40:
 		p.Reset(x35)
-		if !p.HasCharOrdinary(121, false) && p.Depth <= p.MaxDepth {
+		if p.HeldLacksCharOrdinary(121, false) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
-			p.SkipCall(rules[4], 5)
+			p.SkipCall(rules[4], 5, rt.LitTerm('y', false))
 			goto L42
 		}
 		if v44, ok = p.Call(rules[4], 0); !ok {
@@ -587,9 +587,9 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		p.SkipCalls(7, rules[12], rules[11])
+		p.SkipCalls(7, rt.LitTerm('a', false), rules[12], rules[11])
 		goto L3
 	}
 	if _, ok = p.Call(rules[12], 0); !ok {
@@ -605,9 +605,9 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L4:
 	p.Reset(x1)
 L3:
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		p.SkipCalls(7, rules[12], rules[11])
+		p.SkipCalls(7, rt.LitTerm('a', false), rules[12], rules[11])
 		goto L5
 	}
 	if _, ok = p.Call(rules[12], 0); !ok {
@@ -648,9 +648,9 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		p.SkipCall(rules[11], 7)
+		p.SkipCall(rules[11], 7, rt.LitTerm('a', false))
 		goto L3
 	}
 	if _, ok = p.Call(rules[11], 0); !ok {
@@ -726,9 +726,9 @@ func r8(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		p.SkipCall(rules[11], 7)
+		p.SkipCall(rules[11], 7, rt.LitTerm('a', false))
 		goto L3
 	}
 	if _, ok = p.Call(rules[11], 0); !ok {
@@ -840,9 +840,9 @@ func s0(p *rt.TParser) (any, bool) {
 		goto L10
 	L15:
 		p.Pos = x8
-		if !p.HasCharOrdinary(121, false) && p.Depth <= p.MaxDepth {
+		if p.HeldLacksCharOrdinary(121, false) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
-			p.SkipCall(rules[4], 5)
+			p.SkipCall(rules[4], 5, rt.LitTerm('y', false))
 			goto L17
 		}
 		if v19, ok = u4(p); !ok {
@@ -902,9 +902,9 @@ func s0(p *rt.TParser) (any, bool) {
 		goto L37
 	L40:
 		p.Pos = x35
-		if !p.HasCharOrdinary(121, false) && p.Depth <= p.MaxDepth {
+		if p.HeldLacksCharOrdinary(121, false) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
-			p.SkipCall(rules[4], 5)
+			p.SkipCall(rules[4], 5, rt.LitTerm('y', false))
 			goto L42
 		}
 		if v44, ok = u4(p); !ok {
@@ -1013,9 +1013,9 @@ func s8(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		p.SkipCall(rules[11], 7)
+		p.SkipCall(rules[11], 7, rt.LitTerm('a', false))
 		goto L3
 	}
 	if _, ok = u11(p); !ok {
@@ -1069,9 +1069,9 @@ func v9(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		p.SkipCalls(7, rules[12], rules[11])
+		p.SkipCalls(7, rt.LitTerm('a', false), rules[12], rules[11])
 		goto L3
 	}
 	if _, ok = u12(p); !ok {
@@ -1087,9 +1087,9 @@ func v9(p *rt.TParser) (any, bool) {
 L4:
 	p.Pos = x1
 L3:
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		p.SkipCalls(7, rules[12], rules[11])
+		p.SkipCalls(7, rt.LitTerm('a', false), rules[12], rules[11])
 		goto L5
 	}
 	if _, ok = u12(p); !ok {
@@ -1143,9 +1143,9 @@ func v10(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
-		p.SkipCall(rules[11], 7)
+		p.SkipCall(rules[11], 7, rt.LitTerm('a', false))
 		goto L3
 	}
 	if _, ok = u11(p); !ok {
@@ -1277,4 +1277,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol53
+const _ = rt.Protocol75

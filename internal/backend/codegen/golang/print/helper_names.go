@@ -5,7 +5,7 @@ package print
 func ordinaryHelperName(name string) bool {
 	switch name {
 	case "NewNode", "NewTerminal", "NewBranch", "NewMatch", "Peek", "HasChar", "MatchLiteral", "MatchLiteralFold", "MatchAny",
-		"AtEnd", "AtLineStart", "AtLineEnd":
+		"AtEnd", "AtLineStart", "AtLineEnd", "PeekHeld", "HeldLacksChar":
 		return true
 	}
 	return false
@@ -15,7 +15,7 @@ func ordinaryHelperName(name string) bool {
 // the examined end of a stream read, for the traced Node bodies (the library writes them by hand).
 func tracedHelperName(name string) bool {
 	switch name {
-	case "Peek", "HasChar", "MatchLiteral", "MatchLiteralFold", "AtLineEnd":
+	case "Peek", "HasChar", "MatchLiteral", "MatchLiteralFold", "AtLineEnd", "PeekHeld", "HeldLacksChar":
 		return true
 	}
 	return false

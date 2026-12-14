@@ -953,7 +953,14 @@ or without limit controls. With limit controls it also counts the
 [compute units](#compute-units) of that evaluation. A parser that cannot do
 both evaluates the alternative.
 The test of the next character is no event: it examines input without
-advancing, so a guard counts nothing of its own. The skip passes each call on
+advancing, so a guard counts nothing of its own. Nor does it demand input that
+the evaluation would not demand at the same point: in a parse that reads a
+reader or a stream ([Reader Input](#reader-input), [streams](streaming.md)) a
+demand can fail at the input limit or raise the default compute limit, so a
+guard whose skip passes calls tests only the input that the parse has read and
+evaluates the alternative where that does not decide the test, and its skip
+demands the input that the terminal examines after it counts the calls, as the
+evaluation does. The skip passes each call on
 the way, outermost first, and with limit controls counts its unit and the key
 of each call of a rule that the parse memoizes; for such a call it marks the
 position as seen and counts the call among the calls of the rule as the

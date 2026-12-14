@@ -33,6 +33,7 @@ import (
 // whose DiagStopAt-th call returns errDiagStop, and Limit sets a diagnostic
 // limit if LimitSet. Iterate pulls the elements with an iterator instead,
 // closing it where emit would stop. MaxInput, if positive, is the input limit.
+// Every run reports the compute units it spent.
 type streamRun struct {
 	Case        int
 	Input       []byte // bytes: JSON would replace invalid UTF-8 in a string
@@ -60,6 +61,27 @@ var streamDiagVariants = []streamRun{{Diag: true}, {Diag: true, Chunk: 1, DiagSt
 // interrupt short inputs at each of their first units, read whole or a byte at a time.
 var streamInputVariants = []streamRun{{MaxInput: 1}, {MaxInput: 2, Chunk: 1}, {MaxInput: 2, Diag: true}, {MaxInput: 3, Chunk: 1},
 	{MaxInput: 4}, {MaxInput: 5, Chunk: 1, Iterate: true}}
+
+// streamDemandVariants are the runs of a short input in that stop it at each of its units: every input
+// limit up to one past its length, read whole and a byte at a time, and a read error at every offset,
+// read whole and a byte at a time, alone and with the input limit of the unit after it. A demand that
+// a guard makes where the evaluation would not, or before the units of the calls that it skips, moves
+// the interruption or its units.
+func streamDemandVariants(in string) []streamRun {
+	if len(in) > 8 {
+		return nil
+	}
+	var runs []streamRun
+	for l := 1; l <= len(in)+1; l++ {
+		runs = append(runs, streamRun{MaxInput: l}, streamRun{MaxInput: l, Chunk: 1})
+	}
+	for k := 0; k <= len(in); k++ {
+		at := []byte(in[:k])
+		runs = append(runs, streamRun{Input: at, Fail: true}, streamRun{Input: at, Fail: true, Chunk: 1},
+			streamRun{Input: at, Fail: true, Chunk: 1, MaxInput: k + 1})
+	}
+	return runs
+}
 
 var (
 	errStreamRead = errors.New("read failed")
@@ -189,106 +211,7 @@ type streamResult struct {
 	Calls []int             `json:"calls"`
 	Diags []string          `json:"diags,omitempty"`
 	Err   string            `json:"err,omitempty"`
-}
-
-// streamMemoGrammar's elements backtrack into a memoized rule that reads
-// variables, bind variables and produce nil.
-const streamMemoGrammar = `var n int
-var last string
-rule main = {n := 0} item* #stream $$
-rule item = (k:key ":" / k:key {n := n + 1} {last := text($k)} "=") val "\n" => nil
-rule key = {n >= 0} word
-rule word = [a-z]+ #atomic
-rule val = [0-9]+ #atomic`
-
-var streamCorpus = []codegentest.Case{
-	{Name: "records", Src: codegentest.Records, Inputs: []string{"#records\na=1\nbc=22\n", "#records\nx\n", "#records\n", "", "#records\na=1\nb"}},
-	{Name: "actions", Src: `type Pair = { Key node[string]; Value node[string] }
-rule main = item* #stream $$
-rule item Pair = k:[a-z]+ #atomic "=" v:[0-9]+ #atomic "\n" => Pair{Key: $k, Value: $v}`, Inputs: []string{"a=1\nb=2\n", "a=1\nb=x\n", ""}},
-	{Name: "discarded text", Src: `type T = { H string; N int }
-rule main = h:("a" "b") rs:r* #stream "!" => T{H: text($h), N: len($rs)}
-rule r = "x" "y"`, Inputs: []string{"abxyxy!", "ab!", "abxyx!", "ab" + strings.Repeat("xy", 3000) + "!"}},
-	{Name: "start action", Src: codegentest.StreamStartActionGrammar, Inputs: codegentest.StreamStartActionInputs},
-	{Name: "zero width", Src: `rule main = ("a" / "") * #stream $$`, Inputs: []string{"", "a", "aa", "ab"}},
-	{Name: "bounded", Src: `rule main = ("é" / "x") #repeat(1, 2) #stream rest
-rule rest = "!" $$`, Inputs: []string{"!", "é!", "éx!", "éxé!", "xé"}},
-	{Name: "minimum failure", Src: `rule main = "x" #repeat(3) #stream $$`, Inputs: []string{"xx", "xxx", "xxxx", "y", ""}},
-	{Name: "lookahead", Src: `rule main = item* #stream $$
-rule item = "a" &"b" / "b" !"c" / "c"`, Inputs: []string{"abab", "abc", "bc", "cab", "ac"}},
-	{Name: "line anchors", Src: `rule main = line* #stream $$
-rule line = ^ [a-z]* #atomic $ "\n"`, Inputs: []string{"ab\ncd\n", "ab\n\nc\n", "ab\nc", "\n\n"}},
-	{Name: "left recursive elements", Src: `rule main = (e ";") * #stream $$
-rule e = e "+" t / t
-rule t = [0-9]+ #atomic`, Inputs: []string{"1+2;3;", "1+;", "1+2+3;4+5;"}},
-	{Name: "operators elements", Src: `rule main = (e ";") * #stream $$
-rule e = #operators {
-    operand [0-9]+ #atomic
-    level { infix left "+" }
-    level { prefix "-" }
-}`, Inputs: []string{"1+-2;3;", "-;", "1+2+3;"}},
-	{Name: "cut elements", Src: `rule main = item* #stream $$
-rule item = "a" #cut "b" / "c"`, Inputs: []string{"abc", "ac", "abab"}},
-	{Name: "variables", Src: `var n int
-rule main = {n := 0} item* #stream $$
-rule item = "a" {n := n + 1} / "b" {n > 0}`, Inputs: []string{"ab", "b", "aab"}},
-	{Name: "recovery", Src: `rule main = stmt* #stream $$
-rule stmt = ([a-z]+ #atomic ";") #recover(skip=[^;]+ ";")`, Inputs: []string{"ab;1x;cd;9;", "1x;ab", "ab;"}},
-	// An element that calls pair a second time at its position, after the first alternative failed,
-	// takes the result that the memo stored, whose errors are then one list: the reports deliver
-	// each of its errors once.
-	{Name: "recovery lists", Src: `rule main = item+ #stream $$
-rule item = pair ";" / pair "!"
-rule pair = part "," part
-rule part = "ab" #recover(skip=[^a;,!]+)`, Inputs: []string{"ab,X;Y,Z!", strings.Repeat("ab,X;Y,Z!", 20), "ab,X;Y,Z!ab,ab!X"}},
-	{Name: "unicode", Src: `rule main = ch* #stream $$
-rule ch = "é" / "😀" / "\u{fffd}" / [a-z]`, Inputs: []string{"aé😀b", "é\xe2\x82", "\xff\xfe", "a\xe2\x82\xacb", "\xf0\x9f\x98", "😀😀"}},
-	{Name: "errors after discard", Src: `rule main = line* #stream $$
-rule line = [a-z]+ #atomic "\n"`, Inputs: []string{strings.Repeat("abc\n", 3000) + "x1\n", strings.Repeat("ab\n", 2000) + "\n"}},
-	// Elements backtrack into a memoized rule that reads variables.
-	{Name: "memoized elements", Src: streamMemoGrammar, Inputs: []string{"a=1\nb:2\n", "a=1\n:2\n", strings.Repeat("ab=1\ncd:2\n", 1500)}},
-	// The start rule is memoized at 0 after the memo before it was pruned.
-	{Name: "recursive start", Src: `rule main = item* #stream
-rule item = "(" main ")" / [a-z] / "[" main "]" / "(" [0-9]`, Inputs: []string{strings.Repeat("x", 3000), strings.Repeat("(a)", 1000), "[a(b)]c(1", "(1"}},
-	// The groups and attributes around the stream repetition or its sequence do not change what
-	// streams.
-	{Name: "stream in an attributed sequence", Src: `rule main = (([a-z] #atomic)* #stream "!") @diagnostic(name="x") $$`, Inputs: []string{"ab!", "!", "", "a"}},
-	{Name: "stream in an attributed group", Src: `rule main = (item* #stream) @diagnostic(name="items") "." $$
-rule item = [a-z] #atomic`, Inputs: []string{"ab.", "a", ".", "ab"}},
-	// Shapes around the stream repetition and its elements: a diagnostic or an error label on the repetition
-	// itself, captures with an action in each element, a recursive start rule that keeps captures, the
-	// environment changed by an element and read by a predicate and a lookahead after it, recovery in the
-	// element rule, and recovery in the start rule.
-	{Name: "diagnostic on the repetition", Src: `rule main = (item* #stream @diagnostic(name="items")) "." $$
-rule item = [a-z] #atomic`, Inputs: []string{"ab.", "a", ".", "ab1"}},
-	{Name: "error label on the repetition", Src: `rule main = (item* #stream @error(message="expected items")) "." $$
-rule item = [a-z] #atomic`, Inputs: []string{"ab.", "a", ".", "ab1"}},
-	{Name: "element captures and actions", Src: `rule main = h:"#" rs:item* #stream t:"!"? => ($h, len($rs), $t)
-rule item = k:[a-z]+ #atomic "=" v:[0-9]+ #atomic ";" => ($k, $v)`, Inputs: []string{"#a=1;b=22;!", "#a=1;b=;", "#", "#a=1;b=2"}},
-	{Name: "recursive start with captures", Src: `rule main = a:item* #stream b:"."? => ($a, $b)
-rule item = ("(" m:main ")" => $m) / (x:[a-z] #atomic => $x)`, Inputs: []string{"a(b)c.", "((a)", "(a(b))", strings.Repeat("(", 40) + "a" + strings.Repeat(")", 40)}},
-	{Name: "environment, predicate and lookahead", Src: `var n int
-rule main = {n := 0} item* #stream &"!" $$ "!"
-rule item = "a" {n := n + 1} / "b" {n > 1} / "c" !"d"`, Inputs: []string{"aab!", "ab!", "aacc!", "acd!", "b"}},
-	{Name: "recovery in the element rule", Src: `rule main = stmt* #stream $$
-rule stmt = (word ";") #recover(skip=[^;]* ";")
-rule word = [a-z]+ #atomic`, Inputs: []string{"ab;1;cd;", "1;ab", "ab;;", ";"}},
-	{Name: "recovery in the start rule", Src: `rule main = (word ";" #recover(skip=[^;]* ";"))* #stream $$
-rule word = [a-z]+ #atomic`, Inputs: []string{"ab;1;cd;", "1;ab", "ab;;", ";"}},
-	// Cuts and recovery in streamed elements.
-	{Name: "stream element with a cut and recovery", Src: `rule main = stmt* #stream $$
-rule stmt = ("(" #cut word ")") #recover(skip=[^)]* ")") / word ";"
-rule word = [a-z]+ #atomic`, Inputs: []string{"(ab)cd;", "(1)ab;", "(ab", "(1", "cd;(ab)", ";", ""}},
-	// A line feed just before a commit point, which the window keeps for a line start test: the line
-	// of a later error counts it once, whether the stream holds the whole input when it commits or not.
-	{Name: "line feed before a commit point", Src: `rule main = item* #stream "!"
-rule item = "xy" / "\n" !(.* "?") / "<"`, Inputs: []string{"xy\n<", "\n\n<x", "xy\n<\nxy?", "<\n"}},
-	{Name: "recovered errors after a line feed", Src: `rule main = item* #stream ";" !.
-rule item = ("b" #recover(skip=[^;]* ";")) / [^;]`, Inputs: []string{"a\nb;", "\nab\nc;", "a\n\nbx;b;", "ab\n;"}},
-	// A line start reads the unit before the position, which it demands: an input limit below it
-	// stops the parse there.
-	{Name: "line start under an input limit", Src: `rule main = "<" item* #stream
-rule item = (^ / .)+`, Inputs: []string{"<éa", "<a\nb", "<\n\né", "<"}},
+	Units uint64            `json:"units"`
 }
 
 // streamLeftRecursiveStarts are stream start rules on a left-recursion cycle. Growing the cycle would
@@ -357,7 +280,7 @@ func testGeneratedStreamMatchesEngine(t *testing.T) {
 	if _, err := os.Stat(goBin); err != nil {
 		t.Skip("go command not found")
 	}
-	cases := append([]codegentest.Case(nil), streamCorpus...)
+	cases := append([]codegentest.Case(nil), codegentest.StreamCorpus...)
 	for _, c := range codegentest.GenCorpus(t) {
 		if strings.Contains(c.Src, "#stream") {
 			cases = append(cases, c)
@@ -371,6 +294,71 @@ func testGeneratedStreamMatchesEngine(t *testing.T) {
 	}
 }
 
+// TestGeneratedStreamGuardDemands compares generated ParseStream with the engine's on the grammars whose
+// guards skip alternatives at the first units of short inputs (codegentest.GuardDemandCases), with the
+// runs that stop them at each unit: the guards must demand input where the evaluation does, after the
+// units of the calls they skip (spec/flow-ir/lowering.md#guards). TestGuardDemandsMatchEvaluation
+// compares the engine's guards with the evaluation without them.
+//
+// It runs in both forms in every tier: only the parsers with budget controls report the units that
+// tell a demand made before the units of the skipped calls from one made after them, and the ordinary
+// parsers realize the skips with their own helpers.
+func TestGeneratedStreamGuardDemands(t *testing.T) {
+	t.Parallel()
+	t.Run("controls", func(t *testing.T) {
+		t.Parallel()
+		codegentest.NeedsBudgetControls(t)
+		testGeneratedStreamGuardDemands(t)
+	})
+	t.Run("ordinary", func(t *testing.T) {
+		t.Parallel()
+		if codegentest.EnvForm == "0" {
+			t.Skip("the fixtures are restricted to the form with budget controls")
+		}
+		codegentest.PinOrdinary(t)
+		testGeneratedStreamGuardDemands(t)
+	})
+}
+
+func testGeneratedStreamGuardDemands(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if _, err := os.Stat(goBin); err != nil {
+		t.Skip("go command not found")
+	}
+	cases := codegentest.GuardDemandCases()
+	testGeneratedStreams(t, goBin, cases, common.GenOptions{})
+	if !codegentest.Long() || !codegentest.FixtureBudgetControls(t) {
+		return
+	}
+	// Each guard form of the library that demands its input before the units of the calls it skips,
+	// or that reads past the input it holds, must differ from the engine. The parsers with budget
+	// controls report the units that tell the order of the demand and the count apart.
+	for _, m := range []struct {
+		name, file string
+		edits      [][2]string
+	}{
+		{"a literal guard demands its character", "stream.go", [][2]string{{"func (p *Parser) streamHeldChar(want rune, fold bool) (decided, ok bool, end int) {\n",
+			"func (p *Parser) streamHeldChar(want rune, fold bool) (decided, ok bool, end int) {\n\tp.compareChar(want, fold)\n"}}},
+		{"a class guard demands its character", "stream.go", [][2]string{{"func (p *Parser) streamPeekHeld() (r rune, size int, more, held bool, end int) {\n",
+			"func (p *Parser) streamPeekHeld() (r rune, size int, more, held bool, end int) {\n\tp.streamPeek()\n"}}},
+		{"skipped calls demand before they count", "units.go", [][2]string{{"func (p *Parser) skipCalls(rules []*Rule, exp ExpID, t GuardTerm) {\n",
+			"func (p *Parser) skipCalls(rules []*Rule, exp ExpID, t GuardTerm) {\n\tif p.Stream != nil {\n\t\tp.demandTerm(t)\n\t}\n"}}},
+		{"skipped units demand before they count", "units.go", [][2]string{{"func (p *Parser) SkipUnits(n uint64, t GuardTerm) {\n",
+			"func (p *Parser) SkipUnits(n uint64, t GuardTerm) {\n\tif p.Stream != nil {\n\t\tp.demandTerm(t)\n\t}\n"}}},
+		{"a run of trivia is demanded before the calls", "units.go", [][2]string{{"\tp.Units += n\n\tif p.Units > p.UnitsCheck {\n\t\tp.PollUnits()\n\t}\n\tp.streamSkipRun(from)\n",
+			"\tp.streamFill(p.Pos)\n\tp.Units += n\n\tif p.Units > p.UnitsCheck {\n\t\tp.PollUnits()\n\t}\n\tp.streamSkipRun(from)\n"}}},
+		{"a run of trivia is demanded before it counts", "stream.go", [][2]string{{"\t\tp.streamFill(i + 1)\n", "\t\tp.streamFill(p.Pos)\n"}}},
+	} {
+		lib := codegentest.LibCopyWith(t, codegentest.LibEditsPatch(t, map[string][][2]string{m.file: m.edits}), nil)
+		if len(generatedStreamMismatches(t, goBin, lib, cases, common.GenOptions{})) == 0 {
+			t.Errorf("a library in which %s agrees with the engine on the guard-demand cases", m.name)
+		}
+	}
+}
+
 func testGeneratedStreams(t *testing.T, goBin string, cases []codegentest.Case, opts common.GenOptions) {
 	testGeneratedStreamsWithLib(t, goBin, codegentest.LibCopy(), cases, opts)
 }
@@ -378,6 +366,14 @@ func testGeneratedStreams(t *testing.T, goBin string, cases []codegentest.Case, 
 // testGeneratedStreamsWithLib is testGeneratedStreams with the parsers built against the copy of the
 // library in the module directory lib (codegentest.LibCopyWith).
 func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codegentest.Case, opts common.GenOptions) {
+	for _, m := range generatedStreamMismatches(t, goBin, lib, cases, opts) {
+		t.Error(m)
+	}
+}
+
+// generatedStreamMismatches returns the runs of testGeneratedStreamsWithLib whose generated parse
+// differs from the engine's.
+func generatedStreamMismatches(t *testing.T, goBin, lib string, cases []codegentest.Case, opts common.GenOptions) []string {
 	dir := t.TempDir()
 	write := func(name, content string) {
 		path := filepath.Join(dir, name)
@@ -391,6 +387,12 @@ func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codege
 	var runs []streamRun
 	var want []string
 	var names []string
+	// Only a parser with budget controls reports its compute units.
+	units := codegentest.FixtureBudgetControls(t)
+	report := ""
+	if units {
+		report = ", sxirruntime.WithComputeReport(units)"
+	}
 	for i, c := range cases {
 		g, err := parseTest(c.Src)
 		if err != nil {
@@ -406,12 +408,12 @@ func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codege
 		}
 		write(fmt.Sprintf("g%d/parser.go", i), string(code))
 		fmt.Fprintf(&imports, "\tg%d \"streamtest/g%d\"\n", i, i)
-		fmt.Fprintf(&parsers, `	%[1]d: func(r io.Reader, emit func(any) error, v run, diag func(string) error) error {
+		fmt.Fprintf(&parsers, `	%[1]d: func(r io.Reader, emit func(any) error, v run, diag func(string) error, units *uint64) error {
 		u := g%[1]d.CodePoints
 		if v.Bytes {
 			u = g%[1]d.Bytes
 		}
-		opts := []g%[1]d.ParseOption{g%[1]d.WithUnit(u)}
+		opts := []g%[1]d.ParseOption{g%[1]d.WithUnit(u)%[2]s}
 		if v.MaxInput > 0 {
 			opts = append(opts, g%[1]d.WithLimits(g%[1]d.Limits{Input: uint64(v.MaxInput)}))
 		}
@@ -439,7 +441,7 @@ func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codege
 		}
 		return g%[1]d.ParseStream(r, e, opts...)
 	},
-`, i)
+`, i, report)
 		prog := mustCompile(t, c.Src, check.Options{})
 		for _, in := range c.Inputs {
 			for _, bytes := range []bool{false, true} {
@@ -447,10 +449,13 @@ func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codege
 				if len(in) > 1000 {
 					variants = []streamRun{{Chunk: 0}, {Chunk: 4093}, {Chunk: 7, StopAt: 1500}, {Iterate: true, Chunk: 4093, Diag: true, LimitSet: true, Limit: 3}}
 				}
-				for _, v := range variants {
-					v.Case, v.Input, v.Bytes = i, []byte(in), bytes
+				for _, v := range append(variants, streamDemandVariants(in)...) {
+					v.Case, v.Bytes = i, bytes
+					if v.Input == nil {
+						v.Input = []byte(in)
+					}
 					runs = append(runs, v)
-					want = append(want, engineStream(prog, v))
+					want = append(want, engineStream(prog, v, units))
 					names = append(names, fmt.Sprintf("%s %q %+v", c.Name, in, v))
 				}
 			}
@@ -464,7 +469,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 `+imports.String()+`)
+
+// The parsers without budget controls do not report their compute units.
+var _ = sxirruntime.WithComputeReport
 
 var (
 	errStreamRead = errors.New("read failed")
@@ -473,7 +483,7 @@ var (
 )
 
 `+streamTestReader+streamTestDrain+`
-var parsers = map[int]func(io.Reader, func(any) error, run, func(string) error) error{
+var parsers = map[int]func(io.Reader, func(any) error, run, func(string) error, *uint64) error{
 `+parsers.String()+`}
 
 type run struct {
@@ -506,6 +516,7 @@ func main() {
 			Calls []int             `+"`json:\"calls\"`"+`
 			Diags []string          `+"`json:\"diags,omitempty\"`"+`
 			Err   string            `+"`json:\"err,omitempty\"`"+`
+			Units uint64            `+"`json:\"units\"`"+`
 		}
 		var diag func(string) error
 		if v.Diag {
@@ -532,7 +543,7 @@ func main() {
 				return nil
 			}
 		}
-		if err := parsers[v.Case](r, emit, v, diag); err != nil {
+		if err := parsers[v.Case](r, emit, v, diag, &res.Units); err != nil {
 			res.Err = err.Error()
 			if err == errStreamRead || err == errStreamStop || err == errDiagStop {
 				res.Err = "caller " + err.Error()
@@ -558,16 +569,18 @@ func main() {
 	if len(got) != len(want) {
 		t.Fatalf("got %d results, want %d\n%s", len(got), len(want), out)
 	}
+	var mismatches []string
 	for k := range want {
 		if got[k] != want[k] {
-			t.Errorf("%s\n generated %s\n engine    %s", names[k], got[k], want[k])
+			mismatches = append(mismatches, fmt.Sprintf("%s\n generated %s\n engine    %s", names[k], got[k], want[k]))
 		}
 	}
+	return mismatches
 }
 
 // engineStream runs v with the engine's ParseStream and formats the result as
 // the generated test program does. Caller errors must be returned unchanged.
-func engineStream(prog *engine.Program, v streamRun) string {
+func engineStream(prog *engine.Program, v streamRun, units bool) string {
 	r := &chunkReader{s: string(v.Input), chunk: v.Chunk, eofWithData: v.EOFWithData, fail: v.Fail}
 	var res streamResult
 	var emit func(value.Node) error
@@ -586,6 +599,9 @@ func engineStream(prog *engine.Program, v streamRun) string {
 		}
 	}
 	o := engine.ParseOptions{Expectations: true, Unit: input.CodePoints, DiagnosticLimit: v.Limit, DiagnosticLimitSet: v.LimitSet}
+	if units {
+		o.ComputeReport = &res.Units
+	}
 	o.Limits.Input = uint64(v.MaxInput)
 	if v.Bytes {
 		o.Unit = input.Bytes
@@ -936,7 +952,7 @@ func TestGenerateStreamKeepsBatchBodies(t *testing.T) {
 }
 
 func testGenerateStreamKeepsBatchBodies(t *testing.T) {
-	cases := append([]codegentest.Case(nil), streamCorpus...)
+	cases := append([]codegentest.Case(nil), codegentest.StreamCorpus...)
 	for _, c := range codegentest.GenCorpus(t) {
 		if strings.Contains(c.Src, "#stream") {
 			cases = append(cases, c)
@@ -1043,7 +1059,7 @@ rule atom = [a-z] #atomic " "?`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	memo, err := parseTest(streamMemoGrammar)
+	memo, err := parseTest(codegentest.StreamMemoGrammar)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -348,9 +348,9 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x7 []*rt.StoredNode
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 5)
-		p.SkipCall(rules[3], 5)
+		p.SkipCall(rules[3], 5, rt.LitTerm('a', false))
 		goto L4
 	}
 	x6 = p.Pos
@@ -406,9 +406,9 @@ func e9(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x7 []*rt.StoredNode
 	var ok bool
 	x1 = p.Mark()
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 5)
-		p.SkipCall(rules[3], 5)
+		p.SkipCall(rules[3], 5, rt.LitTerm('a', false))
 		goto L4
 	}
 	x6 = p.Pos
@@ -642,9 +642,9 @@ func s1(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 5)
-		p.SkipCall(rules[3], 5)
+		p.SkipCall(rules[3], 5, rt.LitTerm('a', false))
 		goto L4
 	}
 	x6 = p.Pos
@@ -706,9 +706,9 @@ func s2(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	if !p.HasCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
+	if p.HeldLacksCharOrdinary(97, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 5)
-		p.SkipCall(rules[3], 5)
+		p.SkipCall(rules[3], 5, rt.LitTerm('a', false))
 		goto L4
 	}
 	x6 = p.Pos
@@ -846,4 +846,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol53
+const _ = rt.Protocol75

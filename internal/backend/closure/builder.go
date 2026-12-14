@@ -265,11 +265,9 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 			m0 := p.Mark()
 			var read state.ChoiceRead
 			for i, m := range ms {
-				if g := &guards[i]; g.on && p.Missing == nil {
-					if !g.admits(p, &read) && p.Depth+g.depth <= p.MaxDepth && p.SkipGuarded(g.calls, g.exact) {
-						p.Expect(p.Pos, g.desc) // what the alternative would record
-						continue
-					}
+				if g := &guards[i]; g.on && p.Missing == nil && g.skips(p, &read) {
+					p.Expect(p.Pos, g.desc) // what the alternative would record
+					continue
 				}
 				if trivia != nil {
 					if t := trivia[i]; t != nil && p.Missing == nil && p.Depth+t.depth <= p.MaxDepth && t.skips(p) {
@@ -345,6 +343,44 @@ func (g *firstGuard) admits(p *state.Parser, read *state.ChoiceRead) bool {
 	return ok && g.accept(p, ch)
 }
 
+// skips reports whether the guard skips its alternative, and then makes the effects of the calls
+// that the evaluation makes before its terminal fails (state.Parser.SkipGuarded). A guard demands no
+// input before those calls, which the evaluation makes before its terminal reads: where a demand can
+// have an effect (state.Input.DemandsMatter), a guard with calls tests only the input that the parse
+// holds, evaluates the alternative where that does not decide it, and after the calls demands the
+// input that the terminal examines (spec/flow-ir/lowering.md#guards). A guard without calls reads as
+// the terminal does, where the terminal would.
+func (g *firstGuard) skips(p *state.Parser, read *state.ChoiceRead) bool {
+	if len(g.calls) == 0 || !p.DemandsMatter() {
+		return !g.admits(p, read) && p.Depth+g.depth <= p.MaxDepth && p.SkipGuarded(g.calls, g.exact)
+	}
+	if hit, held := g.admitsHeld(p); hit || !held || p.Depth+g.depth > p.MaxDepth || !p.SkipGuarded(g.calls, g.exact) {
+		return false
+	}
+	g.demand(p)
+	return true
+}
+
+// admitsHeld is admits on the input that the parse holds, which it neither demands nor reads more of:
+// held reports whether that input decides it.
+func (g *firstGuard) admitsHeld(p *state.Parser) (hit, held bool) {
+	if g.lit {
+		return p.MatchCharHeld(g.r0, g.fold)
+	}
+	ch, _, ok, held := p.DecodeHeld(p.Pos)
+	return ok && g.accept(p, ch), held
+}
+
+// demand demands the input that the terminal of the guard examines at the position, as the terminal
+// demands it when it fails there.
+func (g *firstGuard) demand(p *state.Parser) {
+	if g.lit {
+		p.MatchChar(g.r0, g.fold)
+	} else {
+		p.Peek()
+	}
+}
+
 // guard returns the test of the next character that the alternative guarded by f needs. The guard
 // of a literal compares the literal's first character as the literal does (state.MatchChar), so
 // that it examines no more than the literal would; the guard of a class decodes the character.
@@ -392,29 +428,53 @@ func (b *Builder) trivia(g *ir.TriviaGuard) *triviaGuard {
 // a scan site is walked by the site's walk, which counts, looks up and makes records and keeps the
 // state of the site as the evaluation's walk would; a shorter run touches no state of the site, so
 // counting its position units is its walk. The caller has checked the nesting limit.
+//
+// It demands no input before the units of the calls, which the evaluation counts before it reads the
+// run: it reads only the input that the parse holds, and evaluates the alternative where that does
+// not decide the guard. Where a demand can have an effect, the skip makes the demands of the
+// evaluation after the units of the calls: each character of the run before its units, then the
+// input that each term examines.
 func (t *triviaGuard) skips(p *state.Parser) bool {
 	start, count := p.Pos, 0
 	for {
-		ch, size, ok := p.Peek()
+		ch, size, ok, held := p.DecodeHeld(p.Pos)
+		if !held {
+			p.Pos = start
+			return false
+		}
 		if !ok || !t.scan(p, ch) {
 			break
 		}
 		p.Pos += size
 		count++
 	}
-	var read state.ChoiceRead
 	for i := range t.terms {
-		if t.terms[i].admits(p, &read) {
+		if hit, held := t.terms[i].admitsHeld(p); hit || !held {
 			p.Pos = start
 			return false
 		}
 	}
-	if t.walk != nil && count >= p.Tuning().ScanHotSpan() {
+	demands := p.DemandsMatter()
+	if hot := t.walk != nil && count >= p.Tuning().ScanHotSpan(); hot || demands {
+		// The skip walks the run after the units of the calls: through the scan site, with its records
+		// and state, or demanding each character before it counts the character's units.
+		end := p.Pos
 		p.Pos = start
 		p.SpendN(uint64(t.calls))
-		t.walk(p)
+		if hot {
+			t.walk(p)
+		} else {
+			for p.Pos < end {
+				_, size, _ := p.Peek()
+				p.Advance(size)
+			}
+			p.Expect(p.Pos, t.desc)
+		}
 		for i := range t.terms {
 			p.Expect(p.Pos, t.terms[i].desc)
+		}
+		for i := 0; demands && i < len(t.terms); i++ {
+			t.terms[i].demand(p)
 		}
 		p.Pos = start
 		return true

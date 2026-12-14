@@ -38,6 +38,14 @@ calls: the closure backend counts them for unmemoized rules, and the Flow
 bodies of the VMs keep only the guards whose skip makes no call. Alternatives
 that pass still execute in their original order.
 
+A parse that demands its input (a stream, a reader, or an Input limit) must stop at the
+unit and the compute units at which the evaluation stops. A guard whose skip counts
+units before the first terminal (skipped calls, or a trivia run under logical units)
+therefore reads only the input that the parse already holds, and evaluates the
+alternative where that input does not decide it. Its skip makes the demands of the
+failing terminal only after it has counted those units. A guard whose skip counts
+nothing reads the next character as the terminal would.
+
 A case-insensitive literal (`"x"i`, or a literal under `#ignorecase`) is guarded by
 both cases of its first ASCII letter in the VMs and in the generated Go and TypeScript
 parsers, and in the typed Go path through the Core first set (a lower-case letter with a

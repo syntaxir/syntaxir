@@ -158,6 +158,8 @@ func (p *primPrinter) target() *Target {
 			switch c.Callee {
 			case prim.OpPeek:
 				return strings.TrimSuffix(p.peekText(dst[0], dst[1], dst[2]), "\n"), true
+			case prim.OpPeekHeld:
+				return fmt.Sprintf("%s = p.%s()", strings.Join(dst, ", "), p.g.helper("PeekHeld")), true
 			case prim.OpAppend:
 				return p.appendText(c, args), true
 			case prim.OpEval:

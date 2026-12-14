@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -40,8 +41,9 @@ func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 		pol := g.Core().Rules[k].Policy
 		memo = memo || pol.Memo && !pol.Transient
 	}
+	term := guardTerm(x.Guard)
 	if !memo {
-		return fmt.Sprintf("p.SkipUnits(%d)", len(x.Rules))
+		return fmt.Sprintf("p.SkipUnits(%d, %s)", len(x.Rules), term)
 	}
 	// The typed library makes the memo effects from the rows of the Node table, as the entries of
 	// typed rules do (FirstCall).
@@ -54,9 +56,18 @@ func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 		rules[i] = fmt.Sprintf("%s[%d]", table, g.RuleOf(k).ID)
 	}
 	if len(rules) == 1 {
-		return fmt.Sprintf("p.SkipCall(%s, %s)", rules[0], p.exp(x.Exp))
+		return fmt.Sprintf("p.SkipCall(%s, %s, %s)", rules[0], p.exp(x.Guard.Exp), term)
 	}
-	return fmt.Sprintf("p.SkipCalls(%s, %s)", p.exp(x.Exp), strings.Join(rules, ", "))
+	return fmt.Sprintf("p.SkipCalls(%s, %s, %s)", p.exp(x.Guard.Exp), term, strings.Join(rules, ", "))
+}
+
+// guardTerm returns the library's term of the terminal that the guard g tests (GuardTerm), whose
+// demands a skip makes after its events.
+func guardTerm(g prim.Guard) string {
+	if !g.Lit {
+		return libAlias + ".TermChar"
+	}
+	return fmt.Sprintf("%s.LitTerm(%s, %t)", libAlias, strconv.QuoteRune(g.Rune), g.Fold)
 }
 
 // pickLogical returns the name of the library method name, or of its logical form under logical

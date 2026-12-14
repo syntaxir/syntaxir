@@ -2752,6 +2752,146 @@ func (p *Parser) hasCharOrdinarySlow(want rune, fold bool) bool {
 	return ok
 }
 
+// A GuardTerm is the terminal that the guard of an alternative tests, whose demands the skip of an
+// alternative with events before the terminal makes after them (DemandTerm): TermChar for a class,
+// which reads the character at the position, or LitTerm of the first character of a literal, which
+// compares it as the literal does.
+//
+// GuardTerm is for generated parsers; not a stable API.
+type GuardTerm int32
+
+// TermChar is the GuardTerm of a class.
+//
+// TermChar is for generated parsers; not a stable API.
+const TermChar GuardTerm = -1
+
+// LitTerm returns the GuardTerm of a literal whose first character is want, folded if fold.
+//
+// LitTerm is for generated parsers; not a stable API.
+func LitTerm(want rune, fold bool) GuardTerm {
+	t := GuardTerm(want) << 1
+	if fold {
+		t |= 1
+	}
+	return t
+}
+
+// DemandTerm makes the demands of the terminal t where it fails at the position, after the events
+// of a skip whose guard read only held input (the Flow operation guardDemand): a parse that reads a
+// stream or a reader demands the input that t examines, as t demands it, which it holds; a parse of
+// a string does nothing.
+//
+// DemandTerm is for generated parsers; not a stable API.
+func (p *Parser) DemandTerm(t GuardTerm) {
+	if p.Stream != nil {
+		p.demandTerm(t)
+	}
+}
+
+// HeldLacksChar is the guard of a literal whose skip makes events before the literal (the Flow
+// operation guardLitHeldFails): it reports that the input the parse holds shows that the input at the
+// position does not begin with want, compared as HasChar compares it, and records what HasChar
+// records. A parse of a string holds all of its input; one of a stream or a reader demands and reads
+// none, and reports false where the input it holds does not decide the comparison.
+//
+// HeldLacksChar is for generated parsers; not a stable API.
+func (p *Parser) HeldLacksChar(want rune, fold bool) bool {
+	if p.Stream == nil {
+		return !p.HasChar(want, fold)
+	}
+	decided, ok, _ := p.streamHeldChar(want, fold)
+	return decided && !ok
+}
+
+// HeldLacksCharTraced is HeldLacksChar in a traced rule body, which records the examined end of a
+// stream read too.
+//
+// HeldLacksCharTraced is for generated parsers; not a stable API.
+func (p *Parser) HeldLacksCharTraced(want rune, fold bool) bool {
+	if p.Stream == nil {
+		return !p.HasCharTraced(want, fold)
+	}
+	decided, ok, end := p.streamHeldChar(want, fold)
+	if decided {
+		p.documentTouch(end)
+	}
+	return decided && !ok
+}
+
+// HeldLacksCharOrdinary is HeldLacksChar in an ordinary parse, with the common case of
+// HasCharOrdinary written so that the compiler inlines it.
+//
+// HeldLacksCharOrdinary is for generated parsers; not a stable API.
+func (p *Parser) HeldLacksCharOrdinary(want rune, fold bool) bool {
+	if p.Pos < len(p.Src) && !fold && want < utf8.RuneSelf {
+		return p.Src[p.Pos] != byte(want)
+	}
+	return p.heldLacksCharSlow(want, fold)
+}
+
+//go:noinline
+func (p *Parser) heldLacksCharSlow(want rune, fold bool) bool {
+	if p.Stream == nil {
+		return !p.hasCharOrdinarySlow(want, fold)
+	}
+	decided, ok, _ := p.streamHeldChar(want, fold)
+	return decided && !ok
+}
+
+// PeekHeld is Peek for the guard of a class whose skip makes events before the class (the Flow
+// operation peekHeld): held reports whether the input the parse holds decides the character. A
+// parse of a string holds all of its input; one of a stream or a reader demands and reads none, and
+// where held is false reports no character.
+//
+// PeekHeld is for generated parsers; not a stable API.
+func (p *Parser) PeekHeld() (r rune, size int, more, held bool) {
+	if p.Stream == nil {
+		r, size, more = p.Peek()
+		return r, size, more, true
+	}
+	r, size, more, held, _ = p.streamPeekHeld()
+	return r, size, more, held
+}
+
+// PeekHeldTraced is PeekHeld in a traced rule body, which records the examined end of a stream read
+// too.
+//
+// PeekHeldTraced is for generated parsers; not a stable API.
+func (p *Parser) PeekHeldTraced() (r rune, size int, more, held bool) {
+	if p.Stream == nil {
+		r, size, more = p.PeekTraced()
+		return r, size, more, true
+	}
+	r, size, more, held, end := p.streamPeekHeld()
+	if held {
+		p.documentTouch(end)
+	}
+	return r, size, more, held
+}
+
+// PeekHeldOrdinary is PeekHeld in an ordinary parse, with the common case of NextOrdinary written so
+// that the compiler inlines it.
+//
+// PeekHeldOrdinary is for generated parsers; not a stable API.
+func (p *Parser) PeekHeldOrdinary() (r rune, size int, more, held bool) {
+	if p.Pos < len(p.Src) {
+		if c := p.Src[p.Pos]; c < utf8.RuneSelf {
+			return rune(c), 1, true, true
+		}
+	}
+	return p.peekHeldOrdinarySlow()
+}
+
+//go:noinline
+func (p *Parser) peekHeldOrdinarySlow() (r rune, size int, more, held bool) {
+	if p.Stream == nil {
+		r, size, more = p.PeekOrdinary()
+		return r, size, more, true
+	}
+	r, size, more, held, _ = p.streamPeekHeld()
+	return r, size, more, held
+}
+
 // MatchChar compares the character want of a literal with the input at the position, as a literal
 // compares each of its characters (spec/runtime/documents.md#reuse-model, Slots), and returns its
 // size in offsets if it matches. Where it reads code points (a stream or a Document in code points)

@@ -187,7 +187,9 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 	case prim.OpSkipUnits:
 		p.read(c.Args...)
 		a := args()
-		p.write(fmt.Sprintf("p.skipUnits(%s + (p.pos - %s));\n", a[0], a[1]))
+		p.write(fmt.Sprintf("p.skipRunUnits(%s, %s);\n", a[0], a[1]))
+	case prim.OpGuardDemand:
+		p.write(fmt.Sprintf("p.demandTerm(%d);\n", tsGuardTerm(c.Imm.(prim.Guard))))
 	case prim.OpMissingScopeEnd:
 		p.read(c.Args...)
 		p.write(fmt.Sprintf("p.missingScopeEnd(%s);\n", args()[0]))
@@ -327,6 +329,9 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
 		return fmt.Sprintf("p.matchChar(%d, %t) < 0 && %s", guard.Rune, guard.Fold, tsDepthLimit(guard.Depth))
+	case prim.OpGuardLitHeldFails:
+		guard := c.Imm.(prim.Guard)
+		return fmt.Sprintf("p.heldLacksChar(%d, %t) && %s", guard.Rune, guard.Fold, tsDepthLimit(guard.Depth))
 	case prim.OpInClass:
 		return tsClassIn(p.class(c.Imm.(prim.ClassID)), args()[0])
 	case prim.OpAtAnchor, prim.OpAtEnd:
@@ -649,6 +654,42 @@ func (p *tsPrimPrinter) peek(s *code.Set) {
 	}
 	if wantSize {
 		fmt.Fprintf(&b, "%s = p.psize;\n", size)
+	}
+	p.write(b.String())
+}
+
+// peekHeld writes the held read s (runtime.peekHeld) into its destinations that are read: the
+// library's peekHeld returns -2 where the input the parse holds does not decide the character.
+func (p *tsPrimPrinter) peekHeld(s *code.Set) {
+	if p.dead {
+		return
+	}
+	name := func(i int) string {
+		if s.Dst[i].Reg {
+			return ""
+		}
+		return s.Dst[i].Name
+	}
+	ch, size, ok, held := name(0), name(1), name(2), name(3)
+	c := ch
+	var b strings.Builder
+	if !p.isRead(ch) {
+		c = "c"
+		b.WriteString("{\nconst c = p.peekHeld();\n")
+	} else {
+		fmt.Fprintf(&b, "%s = p.peekHeld();\n", ch)
+	}
+	if p.isRead(ok) {
+		fmt.Fprintf(&b, "%s = %s >= 0;\n", ok, c)
+	}
+	if p.isRead(held) {
+		fmt.Fprintf(&b, "%s = %s !== -2;\n", held, c)
+	}
+	if p.isRead(size) {
+		fmt.Fprintf(&b, "%s = p.psize;\n", size)
+	}
+	if c == "c" {
+		b.WriteString("}\n")
 	}
 	p.write(b.String())
 }

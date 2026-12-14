@@ -3810,10 +3810,42 @@ export class Parser {
   }
 
   // skipUnits counts the n units of the events that the alternative a guard skips would make before
-  // its first terminal fails, none of them of a memoized rule: one for each call, and for a guard
-  // through trivia the position units of the run of the trivia as well.
-  skipUnits(n: number): void {
+  // its first terminal term fails, none of them of a memoized rule: one for each call, and then makes
+  // the demands of the terminal (demandTerm), which the guard did not make: it read only held input
+  // (peekHeld, heldLacksChar).
+  skipUnits(n: number, term: number): void {
     this.unitsSized(n);
+    this.demandTerm(term);
+  }
+
+  // skipRunUnits counts the events of an alternative that a guard through trivia skips: n units for
+  // the calls on the way and the position units of the run of the trivia, from the position from to
+  // the position. A stream demands each character of the run before it counts the character's units
+  // (StreamParser).
+  skipRunUnits(n: number, from: number): void {
+    this.unitsSized(n + (this.pos - from));
+  }
+
+  // demandTerm makes the demands of the terminal term where it fails at the position, after the
+  // events of a skip whose guard read only held input: term is -1 for a class, which reads the
+  // character, and for a literal twice its first code point, plus one if it is folded. A parse of a
+  // string demands nothing; a stream demands the input that the terminal examines (StreamParser).
+  demandTerm(term: number): void {
+    void term;
+  }
+
+  // peekHeld is peek for the guard of a class whose skip makes events before the class: it reads only
+  // the input that the parse holds, and returns -2 where that does not decide the character. A parse of
+  // a string holds all of its input.
+  peekHeld(): number {
+    return this.peek();
+  }
+
+  // heldLacksChar is the guard of a literal whose skip makes events before the literal: it reports that
+  // the input the parse holds shows that the input at the position does not begin with want, compared
+  // as matchChar compares it. A parse of a string holds all of its input.
+  heldLacksChar(want: number, fold: boolean): boolean {
+    return this.matchChar(want, fold) < 0;
   }
 
   // skipCalls makes the effects that the calls of rules, outermost first, make when the first
@@ -3826,25 +3858,26 @@ export class Parser {
   // calls inside it. The failing terminal records exp. The calls are outside every left-recursion
   // context and Document, which the guards that make them are not kept in. A rule that the parse
   // does not memoize is given by its rec flag, all that its call's unit reads.
-  skipCalls(rules: (Rule | boolean)[], exp: number): void {
-    this.skipCallsFrom(rules, 0, exp);
+  skipCalls(rules: (Rule | boolean)[], exp: number, term: number): void {
+    this.skipCallsFrom(rules, 0, exp, term);
   }
 
-  skipCallsFrom(rules: (Rule | boolean)[], i: number, exp: number): void {
+  skipCallsFrom(rules: (Rule | boolean)[], i: number, exp: number, term: number): void {
     if (i === rules.length) {
+      this.demandTerm(term);
       this.expect(this.pos, exp);
       return;
     }
     const r = rules[i]!;
     if (typeof r === "boolean") {
       this.callUnit(r);
-      this.skipCallsFrom(rules, i + 1, exp);
+      this.skipCallsFrom(rules, i + 1, exp, term);
       return;
     }
     this.callUnit(r.rec);
     this.keyUnits(r);
     if (this.firstCall(r)) {
-      this.skipCallsFrom(rules, i + 1, exp);
+      this.skipCallsFrom(rules, i + 1, exp, term);
       return;
     }
     const start = this.pos;
@@ -3858,7 +3891,7 @@ export class Parser {
     const base0 = this.expBase;
     this.expBase = this.expTop;
     this.farthest = start;
-    this.skipCallsFrom(rules, i + 1, exp);
+    this.skipCallsFrom(rules, i + 1, exp, term);
     const far = this.farthest;
     const from = this.expBase;
     const to = this.expTop;
@@ -7272,6 +7305,74 @@ export class StreamParser extends Parser {
     }
     this.documentTouch(this.pos + n);
     return n;
+  }
+
+  // peekHeld reads the buffer without a demand: -2 where the input does not hold the whole character
+  // at the position and does not end there.
+  override peekHeld(): number {
+    if (this.pos >= this.n) {
+      return this.final ? -1 : -2;
+    }
+    const i = this.pos - this.base;
+    if (this.unit === Bytes) {
+      const c = this.bs[i]!;
+      if (c < 0x80) {
+        this.psize = 1;
+        return c;
+      }
+      const n = this.n - this.base;
+      const r = decodeRune(this.bs, i, n);
+      if (!this.final && decodedEnd(this.bs, i, n, decodedSize) > n) return -2;
+      this.psize = decodedSize;
+      return r;
+    }
+    this.psize = 1;
+    return this.cps[i]!;
+  }
+
+  // heldLacksChar compares as matchChar on the buffer, without a demand: false where the input does not
+  // hold the units that decide the comparison and does not end before them.
+  override heldLacksChar(want: number, fold: boolean): boolean {
+    if (this.unit !== Bytes || want === 0xfffd) {
+      const got = this.peekHeld();
+      return got !== -2 && !(got >= 0 && (got === want || (fold && foldASCII(got) === want)));
+    }
+    const n = want < 0x80 ? 1 : want < 0x800 ? 2 : want < 0x10000 ? 3 : 4;
+    for (let k = 0; k < n; k++) {
+      const i = this.pos + k;
+      if (i >= this.n) return this.final;
+      const b = this.bs[i - this.base]!;
+      const e = n === 1 ? want : utf8Byte(want, n, k);
+      if (b !== e && !(n === 1 && fold && foldASCII(b) === want)) return true;
+    }
+    return false;
+  }
+
+  // demandTerm demands the input that the terminal examines, as peek and matchChar demand it; the
+  // guard that read it held it.
+  override demandTerm(term: number): void {
+    if (term === -1) {
+      this.peek();
+      return;
+    }
+    this.matchChar(term >> 1, (term & 1) !== 0);
+  }
+
+  // skipRunUnits demands each character of the run before it counts the character's units, as the
+  // scan of the run demands it, after the units of the calls.
+  override skipRunUnits(n: number, from: number): void {
+    this.unitsSized(n);
+    for (let i = from; i < this.pos; ) {
+      this.demanded(i + 1);
+      let size = 1;
+      if (this.unit === Bytes && this.bs[i - this.base]! >= 0x80) {
+        decodeRune(this.bs, i - this.base, this.n - this.base);
+        size = decodedSize;
+      }
+      this.units += size;
+      i += size;
+    }
+    if (this.units > this.unitsCheck) this.pollUnits();
   }
 
   // atLineStart reads the unit before the position, which a commit keeps (streamCommit).

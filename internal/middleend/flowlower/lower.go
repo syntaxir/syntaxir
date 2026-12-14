@@ -1132,7 +1132,8 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 		}
 	}
 	bd := l.open(done)
-	var ch, more string
+	var ch, more string         // the character that the guards without events read, demanding it
+	var hch, hmore, held string // the held character that the guards with events read
 	for _, a := range n.Alts {
 		if l.dead {
 			break // the alternatives after one that cannot fail are never tried
@@ -1150,10 +1151,20 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 			// character as the literal does (flow.guardLitFails), reading no further than the first byte
 			// that differs. The guard of a class decodes the character, and one read serves the guards
 			// of all of them.
-			if !a.Guard.Lit && ch == "" {
-				if ch == "" {
-					ch, more = l.decl("x", prim.TypeRune), l.decl("x", prim.TypeBool)
-				}
+			//
+			// A guard demands no input before the events of its skip, which the evaluation makes before
+			// its terminal reads: a demand raises the default compute limit of a stream and fails past the
+			// input limit, after the units counted before it. The guard of an alternative whose skip makes
+			// no event before the terminal reads as the terminal does, where the terminal would. One whose
+			// skip makes calls first (skipped) reads only the input the parse holds, evaluating the
+			// alternative where that does not decide the guard, and its skip demands the input after the
+			// calls (flow.skippedCalls).
+			events := len(skipped) > 0
+			if !a.Guard.Lit && events && hch == "" {
+				hch, hmore, held = l.decl("x", prim.TypeRune), l.decl("x", prim.TypeBool), l.decl("x", prim.TypeBool)
+				l.emit(&code.Set{Dst: []code.Place{{Name: hch}, {Name: ""}, {Name: hmore}, {Name: held}}, Values: []code.Expr{call(flow.OpPeekHeld, nil)}})
+			} else if !a.Guard.Lit && !events && ch == "" {
+				ch, more = l.decl("x", prim.TypeRune), l.decl("x", prim.TypeBool)
 				p := peek(ch, "", more)
 				if form != nil {
 					form.Peeks = append(form.Peeks, p.(*code.Set))
@@ -1166,9 +1177,10 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 			}
 			skip := l.label()
 			bs = l.open(skip)
+			g := l.tab.guard(a.Guard)
 			pre := []code.Stmt{do(flow.OpExpect, prim.Expectation{Exp: prim.ExpID(a.Guard.Exp)}, pos())}
-			if len(skipped) > 0 {
-				pre = append(pre, do(flow.OpSkippedCalls, prim.SkippedCalls{Rules: skipped, Exp: prim.ExpID(a.Guard.Exp)}))
+			if events {
+				pre = append(pre, do(flow.OpSkippedCalls, prim.SkippedCalls{Rules: skipped, Guard: g}))
 			}
 			if l.opts.Observe {
 				if o, ok := l.observedSkip(a.Body); ok {
@@ -1176,10 +1188,15 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 				}
 			}
 			var fails code.Expr
-			if a.Guard.Lit {
-				fails = call(flow.OpGuardLitFails, l.tab.guard(a.Guard))
-			} else {
-				fails = call(flow.OpGuardFails, l.tab.guard(a.Guard), use(ch), use(more))
+			switch {
+			case a.Guard.Lit && events:
+				fails = call(flow.OpGuardLitHeldFails, g)
+			case a.Guard.Lit:
+				fails = call(flow.OpGuardLitFails, g)
+			case events:
+				fails = code.And(use(held), call(flow.OpGuardFails, g, use(hch), use(hmore)))
+			default:
+				fails = call(flow.OpGuardFails, g, use(ch), use(more))
 			}
 			if outside {
 				// A Document parse evaluates the alternative without the guard (docMemoized).
@@ -1189,7 +1206,7 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 				// A literal that may insert its text matches where the next character cannot begin it.
 				fails = code.And(code.Not(call(flow.OpInserting, nil)), fails)
 			}
-			if a.Guard.Lit {
+			if a.Guard.Lit && !events {
 				// The guard of a literal reads the character that the literal begins with, at the choice.
 				l.demandChar()
 			}

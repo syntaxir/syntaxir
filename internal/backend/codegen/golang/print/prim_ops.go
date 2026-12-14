@@ -145,6 +145,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return p.skippedCalls(c.Imm.(prim.SkippedCalls))
 	case prim.OpSkipUnits:
 		return fmt.Sprintf("p.SkipRunUnits(%s, %s)", args[0], args[1])
+	case prim.OpGuardDemand:
+		return "p.DemandTerm(" + guardTerm(c.Imm.(prim.Guard)) + ")"
 	case prim.OpSetEnv:
 		return "p.Env = " + args[0]
 	case prim.OpSetFrame:
@@ -206,6 +208,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
 		return fmt.Sprintf("!p.%s(%d, %t) && %s", g.helper("HasChar"), guard.Rune, guard.Fold, depthLimit(guard.Depth))
+	case prim.OpGuardLitHeldFails:
+		guard := c.Imm.(prim.Guard)
+		return fmt.Sprintf("p.%s(%d, %t) && %s", g.helper("HeldLacksChar"), guard.Rune, guard.Fold, depthLimit(guard.Depth))
 	case prim.OpCallRule:
 		x := c.Imm.(prim.RuleCall)
 		return g.ruleCallAt(g.RuleOf(x.Rule), x.Level, x.Left)

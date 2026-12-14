@@ -5,6 +5,7 @@ package opttest
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
@@ -55,8 +56,8 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 			{"one unit too many", []triviaEdit{{"p.SpendN(uint64(t.calls + run))", "p.SpendN(uint64(t.calls + run + 1))"}}},
 			{"literal terms compared exactly", []triviaEdit{{"\t\tt.terms = append(t.terms, b.guard(&g.Terms[i]))\n",
 				"\t\tf := g.Terms[i]\n\t\tf.Fold = false\n\t\tt.terms = append(t.terms, b.guard(&f))\n"}}},
-			{"the first term alone", []triviaEdit{{"if t.terms[i].admits(p, &read) {", "if t.terms[i].admits(p, &read) && i == 0 {"}}},
-			{"the scan site ignored", []triviaEdit{{"if t.walk != nil && count >= p.Tuning().ScanHotSpan() {", "if false && t.walk != nil && count >= p.Tuning().ScanHotSpan() {"}}},
+			{"the first term alone", []triviaEdit{{"if hit, held := t.terms[i].admitsHeld(p); hit || !held {", "if hit, held := t.terms[i].admitsHeld(p); hit && i == 0 || !held {"}}},
+			{"the scan site ignored", []triviaEdit{{"hot := t.walk != nil && count >= p.Tuning().ScanHotSpan();", "hot := false && t.walk != nil && count >= p.Tuning().ScanHotSpan();"}}},
 		}},
 		{"virtual machines", "internal/runtime/vm/flow.go", []string{"."}, engines, []triviaMutant{
 			{"no nesting limit", []triviaEdit{{"if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {", "if !vm.inlined || p.Inserting() {"}}},
@@ -64,9 +65,9 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 				"\trun := p.Pos - start\n\tp.Pos = start\n\texpect(p, x.Scan.Expect)\n\tfor i := range x.Terms {\n\t\texpect(p, x.Terms[i].Expect)\n\t}\n"}}},
 			{"units of the calls only", []triviaEdit{{"p.SpendN(uint64(x.Calls + run))", "p.SpendN(uint64(x.Calls + 0*run))"}}},
 			{"one unit too many", []triviaEdit{{"p.SpendN(uint64(x.Calls + run))", "p.SpendN(uint64(x.Calls + run + 1))"}}},
-			{"literal terms compared exactly", []triviaEdit{{"_, hit = p.MatchChar(t.Rune, t.Fold)", "_, hit = p.MatchChar(t.Rune, false)"}}},
-			{"the first term alone", []triviaEdit{{"\t\tif hit {\n\t\t\tp.Pos = start\n\t\t\treturn false\n", "\t\tif hit && i == 0 {\n\t\t\tp.Pos = start\n\t\t\treturn false\n"}}},
-			{"the scan site ignored", []triviaEdit{{"x.Site != 0 && count >= span {", "false && x.Site != 0 && count >= span {"}}},
+			{"literal terms compared exactly", []triviaEdit{{"hit, held = p.MatchCharHeld(t.Rune, t.Fold)", "hit, held = p.MatchCharHeld(t.Rune, false)"}}},
+			{"the first term alone", []triviaEdit{{"\t\tif hit || !held {\n\t\t\tp.Pos = start\n\t\t\treturn false\n", "\t\tif hit && i == 0 || !held {\n\t\t\tp.Pos = start\n\t\t\treturn false\n"}}},
+			{"the scan site ignored", []triviaEdit{{"hot := x.Site != 0 && count >= p.Tuning().ScanHotSpan();", "hot := false && x.Site != 0 && count >= p.Tuning().ScanHotSpan();"}}},
 		}},
 		{"generated parsers", "internal/middleend/execlower/trivia.go",
 			[]string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}, printed, []triviaMutant{
@@ -112,7 +113,7 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 		}
 	}
 	// -vet=off (in the Batch): the verdict reads what the tests report. The tests run in this module.
-	b := mutanttest.NewBatch(t, "", append(os.Environ(), "GOFLAGS=-trimpath"), nil, batch)
+	b := mutanttest.NewBatch(t, "", mutantEnv(t), nil, batch)
 	failed := regexp.MustCompile(`(?m)^--- FAIL: Test`)
 	for _, e := range entries {
 		t.Run(e.target+"/"+e.name, func(t *testing.T) {
@@ -135,4 +136,16 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 			}
 		})
 	}
+}
+
+// mutantEnv is the environment of the tests that a mutant batch runs. They are built with -trimpath, so
+// that runtime.GOROOT() is empty in them unless GOROOT is set: the generated parsers' tests, which find
+// the go command by it, would skip their builds and pass with every mutant.
+func mutantEnv(t *testing.T) []string {
+	out, err := exec.Command("go", "env", "GOROOT").Output()
+	root := strings.TrimSpace(string(out))
+	if err != nil || root == "" {
+		t.Fatalf("go env GOROOT: %v", err)
+	}
+	return append(os.Environ(), "GOFLAGS=-trimpath", "GOROOT="+root)
 }

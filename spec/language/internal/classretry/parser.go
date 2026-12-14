@@ -105,9 +105,9 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x4 = p.Mark()
 		x6 = p.Mark()
-		if !p.HasCharOrdinary(91, false) && p.Depth <= p.MaxDepth {
+		if p.HeldLacksCharOrdinary(91, false) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
-			p.SkipUnits(1)
+			p.SkipUnits(1, rt.LitTerm('[', false))
 			goto L9
 		}
 		if v11, ok = r1(p); !ok {
@@ -263,4 +263,4 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol53
+const _ = rt.Protocol75

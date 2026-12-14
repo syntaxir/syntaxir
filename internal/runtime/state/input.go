@@ -600,6 +600,51 @@ func (in *Input) Decode(i int) (r rune, size, examined int, ok bool) {
 	return r, size, i + size, true
 }
 
+// DecodeHeld is Decode on the input read so far, which it neither demands nor reads more of: held
+// reports whether that input decides the character at position i, holding the whole character or
+// the end of the input. Where it does not, the other results say there is no character. Input below
+// the floor, and the pieces of a Document, are decoded as Decode decodes them.
+func (in *Input) DecodeHeld(i int) (r rune, size int, ok, held bool) {
+	if i < in.Floor || DocumentPieceInput && in.Pieces != nil {
+		r, size, _, ok = in.Decode(i)
+		return r, size, ok, true
+	}
+	if i >= in.Loaded() {
+		return 0, 0, false, in.Eof
+	}
+	if in.Unit == input.CodePoints {
+		return in.In[i-in.Base], 1, true, true
+	}
+	b := in.Bs[i-in.Base:]
+	if b[0] < utf8.RuneSelf {
+		return rune(b[0]), 1, true, true
+	}
+	if !in.Eof && !utf8.FullRune(b) {
+		return 0, 0, false, false
+	}
+	r, size = utf8.DecodeRune(b)
+	return r, size, true, true
+}
+
+// byteHeld is byteAt on the input read so far, which it neither demands nor reads more of: held
+// reports whether that input decides the byte at position i, holding it or ending before it.
+func (in *Input) byteHeld(i int) (b byte, ok, held bool) {
+	if i < in.Floor || DocumentPieceInput && in.Pieces != nil {
+		b, ok = in.byteAt(i)
+		return b, ok, true
+	}
+	if i >= in.Loaded() {
+		return 0, false, in.Eof
+	}
+	return in.Bs[i-in.Base], true, true
+}
+
+// DemandsMatter reports whether a demand of input can have an effect beyond reading it: the input
+// limit, which it checks, or the default compute limit of a stream, which it raises.
+func (in *Input) DemandsMatter() bool {
+	return in.MaxInput > 0 || BudgetControlsEnabled && in.Control != nil && in.Control.Adaptive
+}
+
 // invalidLen returns how many bytes decoding the invalid UTF-8 at the start of b examined: the
 // bytes up to the first that makes it invalid, or one more than len(b) when b ends inside a valid
 // prefix, since the end of the input decided the decoding and an insertion there may complete the

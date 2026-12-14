@@ -1,4 +1,4 @@
-protocol 53
+protocol 75
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -38,6 +38,7 @@ const RulePositional uint16 = 64
 const RuleRec uint16 = 32
 const RuleSplice uint16 = 16
 const RunHotSpan untyped int = 64
+const TermChar GuardTerm = -1
 const TerminalChoice uint16 = 3
 const TerminalClass uint16 = 0
 const TerminalGuard uint16 = 6
@@ -60,6 +61,7 @@ func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(fu
 func IterateStream[T any](*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(T) error) error) (*StreamPull[T], error)
 func KindOf(string, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func KindOfNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
+func LitTerm(rune, bool) GuardTerm
 func MakeDocument(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*Document, error)
 func NewGrammar(int) *grammar
 func NewNode(syntaxir.dev/sxir/pkg/runtime/value.NodeKind, int, int, string, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, any) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
@@ -179,6 +181,7 @@ method (*Parser) AtLineStartOrdinary() bool
 method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []string, *CaptureFrame, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
 method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) DemandTerm(GuardTerm)
 method (*Parser) DiagnosticAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) DropKids(int)
 method (*Parser) EmitStream(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
@@ -194,6 +197,9 @@ method (*Parser) FreshFrame() *CaptureFrame
 method (*Parser) HasChar(rune, bool) bool
 method (*Parser) HasCharOrdinary(rune, bool) bool
 method (*Parser) HasCharTraced(rune, bool) bool
+method (*Parser) HeldLacksChar(rune, bool) bool
+method (*Parser) HeldLacksCharOrdinary(rune, bool) bool
+method (*Parser) HeldLacksCharTraced(rune, bool) bool
 method (*Parser) InsertMissing(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
 method (*Parser) InsertMissingLogical(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
 method (*Parser) InvokePlain(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
@@ -241,6 +247,9 @@ method (*Parser) Nodes(int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) OpenFrame(int, bool) *CaptureFrame
 method (*Parser) OperatorsRuleParse(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Peek() (rune, int, bool)
+method (*Parser) PeekHeld() (rune, int, bool, bool)
+method (*Parser) PeekHeldOrdinary() (rune, int, bool, bool)
+method (*Parser) PeekHeldTraced() (rune, int, bool, bool)
 method (*Parser) PeekOrdinary() (rune, int, bool)
 method (*Parser) PeekTraced() (rune, int, bool)
 method (*Parser) PollUnits()
@@ -271,13 +280,13 @@ method (*Parser) ShapeCapture(Shaper, *syntaxir.dev/sxir/pkg/runtime/value/impl.
 method (*Parser) ShapeSingle(Shaper, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Single(int, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) SkipBegin(int)
-method (*Parser) SkipCall(*Rule, ExpID)
-method (*Parser) SkipCalls(ExpID, ...*Rule)
+method (*Parser) SkipCall(*Rule, ExpID, GuardTerm)
+method (*Parser) SkipCalls(ExpID, GuardTerm, ...*Rule)
 method (*Parser) SkipEnd()
 method (*Parser) SkipHit() bool
 method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) SkipRunUnits(uint64, int)
-method (*Parser) SkipUnits(uint64)
+method (*Parser) SkipUnits(uint64, GuardTerm)
 method (*Parser) SkipValue(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
 method (*Parser) SkipVisit()
 method (*Parser) StepCall(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
@@ -424,8 +433,8 @@ method (*TParser) SetCapture(int, any)
 method (*TParser) ShapeCapture(Shaper, any, int) any
 method (*TParser) ShapeSingle(Shaper, any, int) (any, bool)
 method (*TParser) Single(int, bool) (any, bool)
-method (*TParser) SkipCall(*Rule, ExpID)
-method (*TParser) SkipCalls(ExpID, ...*Rule)
+method (*TParser) SkipCall(*Rule, ExpID, GuardTerm)
+method (*TParser) SkipCalls(ExpID, GuardTerm, ...*Rule)
 method (*TParser) SkipKids() []any
 method (*TParser) SkipTerminal(*TerminalProgram) bool
 method (*TParser) SkipTerminalLogical(*TerminalProgram) bool
@@ -518,6 +527,7 @@ type ExpID int32
 type ExpMark struct{}
 type FieldType struct{Kind byte; Name string; Elem *FieldType; Alts []*FieldType; Text string}
 type FrameMark struct{}
+type GuardTerm int32
 type Mark struct{Pos int; Trail int}
 type NodeRef = syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 type OperatorsRule struct{Skip matcher; Operands []*OperatorsRuleLine; Prefix []*OperatorsRuleOp; Led []*OperatorsRuleOp}
