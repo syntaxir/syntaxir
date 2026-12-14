@@ -66,7 +66,7 @@ var GoTypedRows = typedRows("Go", map[typedShape]string{
 	shapeList:         "`[]T`",
 	shapeOptional:     "`*T`",
 	shapeUndeclared:   "A rule whose type is not declared",
-	shapeAny:          "`_`, joins with basic members",
+	shapeAny:          "`_`, a type that is not known",
 	shapeAlias:        "Alias `Alias ~ T`",
 })
 
