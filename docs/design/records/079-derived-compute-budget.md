@@ -83,7 +83,11 @@ and the final syntax error of a failed parse (the first and the eighth rows of t
 `E(r)` is the evaluations of the body of `r` at one position, for each combination of the variables. `V(r)` is the
 variants of `r` that the memo keys apart: 2 when `r` can have a value-free twin (it has no action, is not an Operators
 Rule, has no `#stream` and is on no left-recursion cycle) and a rule calls it, and 1 otherwise. `l(r)` is the number of
-distinct binding levels of the calls of `r`, a call without a level counting as one.
+distinct binding levels of the calls of `r`, a call without a level counting as one, and the entry call of the start
+rule counting as a call without a level. Lemma 3 counts the binding levels of the whole grammar for every rule; `l(r)`
+counts those of `r` alone, which is tighter and as sound: the memo keys an evaluation of `r` by the binding level of
+the call that evaluates it, a level-restricted call names its level in the grammar, and every other call, the entry
+call included, has none (the loosest level, which a call that names the first level also selects). So the keys of `r` at a position carry only the levels of its calls, at most `l(r)` of them.
 
 | Rule | Evaluations |
 | --- | --- |
