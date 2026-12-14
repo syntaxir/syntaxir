@@ -510,8 +510,8 @@ Under [record 080](080-optimization-management.md):
 1. **The constant-time index in the Go library**, replacing the count, the cursor, the look-ahead and the
    build-ahead, with its counted bound and the observer rule, and the Documents' chunk index on the same form. It
    waits on nothing. It changes no printed code and no library protocol: the protocol golden of `libgo` records the
-   exported names, signatures and fields that printed code uses, and the index and the conversion are unexported
-   (`posIndex`, `Parser.position`) behind exported methods whose signatures stay. The protocol test against the base
+   exported names, signatures and fields that printed code uses, and the index and the conversion are unexported,
+   behind exported methods whose signatures stay. The protocol test against the base
    checks that claim. The `memory-count` goldens change with the index's size. The gap measurement and the timed
    window below decide the step. R210 and R220 are retired, and R200 is kept or retired by its row.
 2. **Offsets until publication in typed Go.** Cells and sequence nodes keep offsets. The constructors
