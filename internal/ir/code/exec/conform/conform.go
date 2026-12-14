@@ -205,7 +205,7 @@ func provides(s Suite, m *code.Module, f *code.Func, visited map[string]bool) bo
 	walkCalls(f.Body, func(c *code.Call) {
 		switch {
 		case c.Callee == ValuesOp, c.Callee == ErrsOp, c.Callee == ErrOp, c.Callee == DatumOp, c.Callee == RuleOp,
-			c.Callee == ExpOp, c.Callee == PlaceholderOp, c.Callee == DocStatOp, isOprTestOp(c.Callee), c.Callee == BodyOp,
+			c.Callee == ExpOp, c.Callee == PlaceholderOp, c.Callee == DocStatOp, isOprTestOp(c.Callee), c.Callee == BodyOp, c.Callee == SummaryOp,
 			isActionStateTestOp(c.Callee):
 		case m.Op(c.Callee) != nil:
 			ok = ok && slices.Contains(s.Ops, c.Callee)
@@ -363,6 +363,10 @@ func (p *pair) Call(o *code.Op, args []any) []any {
 	if o.Name == BodyOp {
 		i := args[0].(int64)
 		return []any{p.wrap(ref.BodyRef{Index: i}, p.impl.(Bodies).Body(i))}
+	}
+	if o.Name == SummaryOp {
+		i := args[0].(int64)
+		return []any{p.wrap(ref.SummaryRef{Index: i}, p.impl.(Summaries).Summary(i))}
 	}
 	if isActionStateTestOp(o.Name) {
 		return []any{p.actionStateHandle(o.Name, args)}
