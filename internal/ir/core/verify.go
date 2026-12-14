@@ -27,7 +27,8 @@ import (
 //     value only where it captures;
 //   - expectations are those of the module, and classes are the module's (each one once);
 //   - a choice guard is the First of its alternative, and an alternative whose guard is marked
-//     GuardedClass begins with the guard's class; Terminal bodies have no guards;
+//     GuardedClass begins with the guard's class; Terminal bodies have no guards; the guard of a
+//     line of an Operators Rule is the First of the line's body, and the skip line has none;
 //   - repetition and Scan bounds are ordered;
 //   - a Terminal holds only literals, classes, sequences, choices, options, negative lookaheads,
 //     Text and Drop, and wants no value; Scan and ClassRun want no value;
@@ -371,7 +372,13 @@ func (v *verifier) node(n Node, scope []Slot) error {
 				return fmt.Errorf("operator %d is span-valued but builds its value or has captures", o.ID)
 			}
 		}
+		if n.Skip != nil && n.Skip.Guard != nil {
+			return fmt.Errorf("the skip line is guarded")
+		}
 		for _, l := range n.Lines() {
+			if err := v.lineGuard(l); err != nil {
+				return err
+			}
 			if l.OpUnused && (!l.Span || l.Action == nil) {
 				return fmt.Errorf("a line that is not span-valued or has no action leaves its operator unused")
 			}
@@ -520,6 +527,22 @@ func (v *verifier) guard(a *Alt) error {
 		}
 		if !ok || a.Guard.Depth != 0 || a.Guard.Lit || c.Class != a.Guard.Class {
 			return fmt.Errorf("guarded class: alternative does not begin with class %s", v.FirstString(a.Guard))
+		}
+	}
+	return nil
+}
+
+// lineGuard checks the guard of a line of an Operators Rule against the First of its body.
+func (v *verifier) lineGuard(l *OpLine) error {
+	if l.Guard == nil {
+		return nil
+	}
+	if f := l.Body.Attrs().First; f == nil || !sameFirst(f, l.Guard) {
+		return fmt.Errorf("line guard %s is not the first set of the line's body", v.FirstString(l.Guard))
+	}
+	for _, e := range l.Guard.Fail.Exps {
+		if err := v.exp(e); err != nil {
+			return err
 		}
 	}
 	return nil

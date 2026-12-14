@@ -281,6 +281,9 @@ func (p *printer) opLine(d int, head string, l *OpLine) {
 	if l.OpUnused {
 		p.b.WriteString(" op-unused")
 	}
+	if l.Guard != nil {
+		p.b.WriteString(" guard=" + FirstString(p.m, l.Guard))
+	}
 	if l.Action != nil {
 		p.b.WriteString(" => " + ActionExprString(l.Action))
 	}
