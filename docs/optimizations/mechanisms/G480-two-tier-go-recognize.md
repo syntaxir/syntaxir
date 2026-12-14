@@ -22,7 +22,10 @@ With the setting on, the generator prints a second lowering of the recognizer's 
 the fast tier ([design record 092](../../design/records/092-two-tier-generated-go-parsers.md)). Each
 rule reachable from the start rule gets a body and a call function that take the byte position as a
 local and return the end of the match with the outcome. The bodies read the input string directly,
-keep no expectations and no capture offsets, and leave out the operations of diagnostics. Recognize
+keep no expectations and build no values, and leave out the operations of diagnostics. A capture
+that a predicate reads is held as the offsets of its match, and a predicate of the in-place fragment
+of [design record 098](../../design/records/098-fast-tier-left-recursion-and-predicates.md) is
+evaluated over them, with the units of its string comparisons. Recognize
 runs a batch parse of a string with the fast tier first. On any outcome other than success or an
 interruption, the exact tier parses the input again from its start.
 
@@ -42,9 +45,11 @@ the context.
 
 The Recognize entry point of generated Go parsers, for grammars whose rules reachable from the start
 rule are within the fast tier's subset: sequences, choices, options, repetitions, lookaheads,
-terminals, calls of rules that are not left-recursive, and the walks of sites that build no values.
-Operators Rules, left recursion, line anchors, actions and other operations keep the exact tier
-only, and the generated Recognize names the first rule outside the subset in its comment. A call
+terminals, calls of rules that are not left-recursive, captures, the walks of sites, and predicates
+of the in-place fragment over captures that no action builds, in grammars with or without `#stream`.
+Operators Rules, left recursion, variables, bindings, `#cut`, `#missing`, line anchors, actions that
+a predicate's capture runs, other predicates and other operations keep the exact tier only, and the
+generated Recognize names the first construct outside the subset in its comment. A call
 that asks for missing-token insertion, expectations, a trace or a profile, or that sets a finite
 Memory limit, runs the exact tier only. So do the typed and untyped parse entry points and the other
 backends.
