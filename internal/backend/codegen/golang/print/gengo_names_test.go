@@ -28,31 +28,6 @@ var libNameTypes = []string{
 	"Document", "ParseStats", "StreamValue", "ParseOption",
 }
 
-// withoutViewConstructorNames returns names without each name NewX whose X is another of the names,
-// a type in own, or a view of the library (Error, TNode, ...): in a parser with Documents, the view
-// NewXView of the type NewX would take the name of the constructor of the view XView, which the
-// generator rejects (TestTypedViewNameCollisions), so a Document build cannot declare both.
-func withoutViewConstructorNames(names []string, own map[string]bool) []string {
-	has := map[string]bool{"Error": true, "TNode": true, "TNodeOf": true, "List": true, "Missing": true, "ErrorValue": true}
-	for _, n := range names {
-		has[n] = true
-	}
-	for n := range own {
-		has[n] = true
-	}
-	var out []string
-	for _, n := range names {
-		if x, ok := strings.CutPrefix(n, "New"); ok && (has[x] || tupleViewBase.MatchString(x)) {
-			continue
-		}
-		out = append(out, n)
-	}
-	return out
-}
-
-// tupleViewBase matches the base names of the library's tuple views (Tuple2, ...).
-var tupleViewBase = regexp.MustCompile(`^Tuple[0-9]+$`)
-
 // typesFileOf returns the source of types/types.go of the generated files.
 func typesFileOf(t *testing.T, files []common.GeneratedFile) string {
 	t.Helper()
@@ -71,6 +46,15 @@ func typesFileOf(t *testing.T, files []common.GeneratedFile) string {
 // the parser package is still the library's.
 func TestGeneratedTypesNamedLikeLibExports(t *testing.T) {
 	t.Parallel()
+	var src strings.Builder
+	for _, name := range libNameTypes {
+		fmt.Fprintf(&src, "type %s = { Value int }\n", name)
+	}
+	src.WriteString("rule main Node = \"a\" => Node{Value: 7}\n")
+	g, err := parseTest(src.String())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		name string
 		opts common.GenOptions
@@ -78,19 +62,6 @@ func TestGeneratedTypesNamedLikeLibExports(t *testing.T) {
 		{"types", common.GenOptions{Types: true}},
 		{"document observability", common.GenOptions{Types: true, Document: true, Observability: true, Recognize: true}},
 	} {
-		names := libNameTypes
-		if c.opts.Document {
-			names = withoutViewConstructorNames(names, nil)
-		}
-		var src strings.Builder
-		for _, name := range names {
-			fmt.Fprintf(&src, "type %s = { Value int }\n", name)
-		}
-		src.WriteString("rule main Node = \"a\" => Node{Value: 7}\n")
-		g, err := parseTest(src.String())
-		if err != nil {
-			t.Fatal(err)
-		}
 		for _, mode := range []common.LibMode{common.LibEmbed, common.LibImport} {
 			t.Run(c.name+" "+mode.String(), func(t *testing.T) {
 				opts := c.opts
@@ -100,7 +71,7 @@ func TestGeneratedTypesNamedLikeLibExports(t *testing.T) {
 					t.Fatal(err)
 				}
 				typesSrc := typesFileOf(t, files)
-				for _, name := range names {
+				for _, name := range libNameTypes {
 					if !strings.Contains(typesSrc, "type "+name+" struct") {
 						t.Errorf("the type %s is not declared under its name", name)
 					}
@@ -317,6 +288,15 @@ func TestGeneratedTypesNamedLikeEveryLibExport(t *testing.T) {
 	if len(names) < 100 {
 		t.Fatalf("only %d library exports can be type names", len(names))
 	}
+	var src strings.Builder
+	for _, name := range names {
+		fmt.Fprintf(&src, "type %s = { Value int }\n", name)
+	}
+	src.WriteString("rule main = \"a\"* #stream $$\n")
+	g, err := parseTest(src.String())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		name string
 		opts common.GenOptions
@@ -325,19 +305,6 @@ func TestGeneratedTypesNamedLikeEveryLibExport(t *testing.T) {
 		{"stream", common.GenOptions{Types: true, Stream: true}},
 		{"all", common.GenOptions{Types: true, Document: true, Observability: true, Recognize: true, Stream: true}},
 	} {
-		names := names
-		if c.opts.Document {
-			names = withoutViewConstructorNames(names, nil)
-		}
-		var src strings.Builder
-		for _, name := range names {
-			fmt.Fprintf(&src, "type %s = { Value int }\n", name)
-		}
-		src.WriteString("rule main = \"a\"* #stream $$\n")
-		g, err := parseTest(src.String())
-		if err != nil {
-			t.Fatal(err)
-		}
 		t.Run(c.name, func(t *testing.T) {
 			opts := c.opts
 			opts.Module, opts.Package, opts.Start, opts.Lib = "example.com/every", "every", "main", common.LibImport
@@ -635,7 +602,6 @@ func TestGeneratedRichGrammarsWithTypesNamedLikeLibExports(t *testing.T) {
 				names = append(names, n)
 			}
 			sort.Strings(names)
-			var extra []string
 			for _, n := range names {
 				if own[n] || n == "TNode" {
 					continue
@@ -646,10 +612,6 @@ func TestGeneratedRichGrammarsWithTypesNamedLikeLibExports(t *testing.T) {
 				} else if _, err := entry.Compile(g, entry.Options{}); err != nil {
 					continue
 				}
-				extra = append(extra, n)
-			}
-			// The parser is built with Documents.
-			for _, n := range withoutViewConstructorNames(extra, own) {
 				fmt.Fprintf(&src, "type %s = { Value int }\n", n)
 			}
 			g, err := parseTest(src.String())

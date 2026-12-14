@@ -386,8 +386,8 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 	if g.Document {
 		// Document.ParseValue returns the view of the root over the result of Document.Parse
 		// (typed_views.go).
-		rootType, rootView, declared := t.views(&b, st)
-		if err := t.checkViewNames(declared); err != nil {
+		rootType, rootView := t.views(&b, st)
+		if err := t.checkViewNames(); err != nil {
 			return typedOutput{}, err
 		}
 		fmt.Fprintf(&entries, `// ParseValue parses the Document like Parse and returns the typed view of the result: a read-only

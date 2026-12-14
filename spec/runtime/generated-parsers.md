@@ -415,14 +415,14 @@ mapping that converts a `Node` result to typed values outside a Document:
   scalar inside a list or a tuple are read as the `Node` itself.
 - The zero view stands where the plain value is nil; `IsValid` reports whether a view refers to a value, `Node`
   returns its `Node`, and the views of one stored value at one position are equal. Every view type `XView` has a
-  constructor `NewXView(Node)`, which returns the zero view for a `Node` of another type.
+  constructor `XViewOf(Node)`, which returns the zero view for a `Node` of another type.
 - `Materialize` on a view without type parameters, and `MaterializeValue` on the view of a result, return the plain
   typed value of that subtree: the conversion of the `Node` result to typed values by the mapping above. A value that
   the result reaches by several edges, such as one memo result that two fields hold, is one value in what a call
   returns. Each call returns a new value that shares nothing with the Document, the views or other calls.
-- A grammar type named `List` or `TNodeOf`, or a type `NewX` beside a view `XView` that the package declares (of
-  a type `X` of the grammar or of the library's views), would give a view the name of a view type or a constructor
-  of the package; generation with `-types` and `-document` rejects it with a message.
+- A grammar type named `List` or `TNodeOf` would give its view the name of a library view of the package;
+  generation with `-types` and `-document` rejects it with a message. A view's constructor cannot take the name of a
+  view, since every view type ends in `View` and every constructor in `ViewOf`.
 
 With `-document`, the TypeScript `parser.ts` gains
 `createDocument(input: string | Uint8Array, options?)`, which returns `{ document, error }`, and a `Document`
