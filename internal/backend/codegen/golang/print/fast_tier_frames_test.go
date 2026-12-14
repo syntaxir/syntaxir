@@ -68,6 +68,14 @@ func TestFastTierFrames(t *testing.T) {
 				&code.Continue{Label: "l"},
 			}}}}
 		}, "fr"},
+		{"saved at two points", func(c *code.Call) []code.Stmt {
+			again := &code.Set{Dst: []code.Place{{Name: "prev"}}, Values: []code.Expr{code.C(prim.OpFrame)}}
+			return []code.Stmt{newFrame, saved, setFrame("fr"), again, setFrame("prev"), &code.Do{Call: c}}
+		}, "two points"},
+		{"frame operation in a cleanup", func(c *code.Call) []code.Stmt {
+			return []code.Stmt{newFrame, saved, &code.Protect{Body: &code.Block{Stmts: []code.Stmt{&code.Do{Call: c}}},
+				Finally: &code.Block{Stmts: []code.Stmt{setFrame("prev")}}}}
+		}, "in a cleanup"},
 		{"a frame that is not saved", func(c *code.Call) []code.Stmt {
 			return []code.Stmt{setFrame("other"), &code.Do{Call: c}}
 		}, "did not save"},
