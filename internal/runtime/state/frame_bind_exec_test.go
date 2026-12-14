@@ -59,6 +59,20 @@ func (p *Parser) confFrameUndo(trail int) {
 	p.Trail = p.Trail[:trail]
 }
 
+// confFrameTrail runs frame.trail for the conformance suite.
+// Printed from Exec IR function confFrameTrail of internal/ir/code/exec/compose.
+func (p *Parser) confFrameTrail() int {
+	var r int
+	r = len(p.Trail)
+	return r
+}
+
+// confFrameDrop runs frame.drop for the conformance suite.
+// Printed from Exec IR function confFrameDrop of internal/ir/code/exec/compose.
+func (p *Parser) confFrameDrop(trail int) {
+	p.Trail = p.Trail[:trail]
+}
+
 // confFrameCurrent runs frame.current for the conformance suite.
 // Printed from Exec IR function confFrameCurrent of internal/ir/code/exec/compose.
 func (p *Parser) confFrameCurrent() *Frame {
@@ -114,15 +128,16 @@ func (p *Parser) confFrameRestore(f *Frame) {
 
 // confFrameTop runs frame.top for the conformance suite.
 // Printed from Exec IR function confFrameTop of internal/ir/code/exec/compose.
-func (p *Parser) confFrameTop() struct{} {
-	var r struct{}
-	r = struct{}{}
+func (p *Parser) confFrameTop() FrameMark {
+	var r FrameMark
+	r = p.FrameTop()
 	return r
 }
 
 // confFrameRewind runs frame.rewind for the conformance suite.
 // Printed from Exec IR function confFrameRewind of internal/ir/code/exec/compose.
-func (p *Parser) confFrameRewind(m struct{}) {
+func (p *Parser) confFrameRewind(m FrameMark) {
+	p.RewindFrames(m)
 }
 
 // confFrameBindings returns the bindings of p by the name of the operation.
@@ -135,6 +150,8 @@ func confFrameBindings(p *Parser) map[string]any {
 		"frame.markMissing": p.confFrameMarkMissing,
 		"frame.markTrail":   p.confFrameMarkTrail,
 		"frame.undo":        p.confFrameUndo,
+		"frame.trail":       p.confFrameTrail,
+		"frame.drop":        p.confFrameDrop,
 		"frame.current":     p.confFrameCurrent,
 		"frame.use":         p.confFrameUse,
 		"frame.open":        p.confFrameOpen,

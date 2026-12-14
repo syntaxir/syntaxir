@@ -255,7 +255,7 @@ func engineTarget() *print.Target {
 		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "*MemoEntry", exec.Values: "KeyVals", exec.Errs: "RecEntry",
 		exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.ExpID: "ExpID",
 		exec.Ctx: "CtxState", exec.Res: "*MemoEntry", exec.Grow: "GrowState", exec.CallState: "*CallState",
-		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.FrameTop: "struct{}", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
+		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.FrameTop: "FrameMark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
 		action.Seq: "[]*valueimpl.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node",
@@ -360,10 +360,13 @@ func engineTarget() *print.Target {
 		case "frame.close":
 			return ""
 		case "frame.top":
-			// The engine opens each frame on the heap, so it keeps no mark.
-			return "struct{}{}"
+			return "p.FrameTop()"
 		case "frame.rewind":
-			return ""
+			return "p.RewindFrames(" + a[0] + ")"
+		case "frame.trail":
+			return "len(p.Trail)"
+		case "frame.drop":
+			return "p.Trail = p.Trail[:" + a[0] + "]"
 		case "frame.open":
 			if k, ok := c.Args[1].(*code.Const); ok && k.Value == false {
 				return "p.NewFrame(" + a[0] + ")"
