@@ -347,8 +347,8 @@ general end of its own. The expected values are expectations; the record of each
 
 ### Implementation Sequence
 
-1. **The closure per concatenated argument**, removed in the Go library on its own: no change to values, units or
-   `Memory`, about 8,400 fewer allocations per JSON parse.
+1. **The closure per concatenated argument**, removed in the Go library as a fix of its own, outside this record's
+   stages: no change to values, units or `Memory`, about 8,400 fewer allocations per JSON parse.
 2. **This record**, reviewed and accepted.
 3. **The composition.** The end of a rule as an Exec composition with its reference model and conformance cases. The
    library's general end becomes its printed instance. No specialization yet, so generated parsers keep their behavior
@@ -441,10 +441,19 @@ Inferred from the profiles above, not measured:
 - Instructions retired on and off, with the method of record 092.
 - Generated code size on and off.
 
+## Decisions
+
+1. **One record for both mechanisms.** Rule ends and direct list building stay in this record: direct list building
+   carries the bytes and the rule ends the dispatch, and they share witnesses and tests. Rejected: a record of its own
+   for direct list building.
+2. **The setting names** are `rule-ends` and `direct-lists`.
+3. **The `Memory` obligations** are those of [Testing](#testing): equal counts with `rule-ends` on and off, and with
+   `direct-lists` a decrease of exactly the dropped storage, the same on every backend. Rejected: counts equal to the
+   engine's, which the specification does not require, since counts depend on the backend.
+4. **TypeScript** takes its rule ends at step 6 of the [Implementation Sequence](#implementation-sequence), after Go.
+
 ## Limitations and Open Questions
 
-- **The scope of the record.** Direct list building carries the bytes, and the rule ends the dispatch; they share
-  witnesses and tests but no code. The record proposes both; they could be two records.
 - **The kind of the direct-lists setting.** Its analysis reads the Action module, and its effect is in each backend's
   runtime; `action pass` is proposed.
 - **Other intermediate values.** The measured grammars build intermediate lists only. Grammars whose actions copy
