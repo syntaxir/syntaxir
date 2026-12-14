@@ -12,9 +12,9 @@ import (
 )
 
 // TestTypedViewNameCollisions checks that a parser with types and Documents rejects the types whose
-// views would have the name of a view type or a constructor that the parser package declares, with
-// a message that names the type and what it collides with, and that a parser without Documents,
-// which declares no views, accepts them.
+// views would have the name of a view type that the parser package declares for the library's
+// types, with a message that names the type and what it collides with, and that a parser without
+// Documents, which declares no views, accepts them.
 func TestTypedViewNameCollisions(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -27,36 +27,58 @@ rule main = t:"a" => List{X: text($t)}`)
 	if _, err := codegentest.GenerateCode(t, list, common.GenOptions{Package: "p", Start: "main", Types: true, Document: true}); err == nil || !strings.Contains(err.Error(), "type List is reserved") {
 		t.Errorf("List: error %v, want the reserved name", err)
 	}
-	for _, c := range []struct{ name, src, want string }{
-		{"TNodeOf", `type TNodeOf = { X string }
-rule main TNodeOf = t:"a" => TNodeOf{X: text($t)}`, "the type TNodeOf has a view named TNodeOfView, which is the name of the view type that a parser with Documents declares for the views of nodes of tuple and list values (TNodeOfView); rename the type"},
-		{"NewX beside X", `type Item = { X string }
+	g, err := parseTest(`type TNodeOf = { X string }
+rule main TNodeOf = t:"a" => TNodeOf{X: text($t)}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "the type TNodeOf has a view named TNodeOfView, which is the name of the view type that a parser with Documents declares for the views of nodes of tuple and list values (TNodeOfView); rename the type"
+	if _, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Start: "main", Types: true, Document: true}); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("TNodeOf: error %v, want %q", err, want)
+	}
+	if _, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Start: "main", Types: true}); err != nil {
+		t.Errorf("TNodeOf without Documents: %v", err)
+	}
+}
+
+// TestTypedViewConstructorsKeepApart builds a parser with Documents whose types are named like the
+// constructors of other views would be under a New prefix (NewItem beside Item, NewError, NewList,
+// ...): the constructors are named <Type>ViewOf, so no view takes the name of a constructor and the
+// parser builds.
+func TestTypedViewConstructorsKeepApart(t *testing.T) {
+	t.Parallel()
+	codegentest.PinOrdinary(t)
+	g, err := parseTest(`type Item = { X string }
 type NewItem = { I Item }
-rule main NewItem = t:item => NewItem{I: $t}
-rule item Item = t:"a" => Item{X: text($t)}`, "the type NewItem has a view named NewItemView, which is the name of the constructor of the view of the type Item in a parser with Documents; rename one of the types"},
-		{"NewError", `type NewError = { X string }
-rule main NewError = t:"a" => NewError{X: text($t)}`, "the type NewError has a view named NewErrorView, which is the name of the constructor of the library's view ErrorView in a parser with Documents; rename the type"},
-		{"NewTNode", `type NewTNode = { X string }
-rule main NewTNode = t:"a" => NewTNode{X: text($t)}`, "the type NewTNode has a view named NewTNodeView, which is the name of the constructor of the library's view TNodeView in a parser with Documents; rename the type"},
-		{"NewList", `type NewList = { X string }
-rule main NewList = t:"a" => NewList{X: text($t)}`, "the type NewList has a view named NewListView, which is the name of the constructor of the library's view ListView in a parser with Documents; rename the type"},
-		{"NewTNodeOf", `type NewTNodeOf = { X node[(node[string], node[string])] }
-rule main NewTNodeOf = t:([a-z] [a-z]) => NewTNodeOf{X: $t}`, "the type NewTNodeOf has a view named NewTNodeOfView, which is the name of the constructor of the library's view TNodeOfView in a parser with Documents; rename the type"},
-		{"NewTuple2", `type NewTuple2 = { X (string, int) }
-rule main NewTuple2 = t:"a" => NewTuple2{X: (text($t), 1)}`, "the type NewTuple2 has a view named NewTuple2View, which is the name of the constructor of the library's view Tuple2View in a parser with Documents; rename the type"},
-	} {
-		g, err := parseTest(c.src)
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		_, err = codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Start: "main", Types: true, Document: true})
-		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: error %v, want %q", c.name, err, c.want)
-		}
-		if _, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Start: "main", Types: true}); err != nil {
-			t.Errorf("%s without Documents: %v", c.name, err)
+type NewError = { X string }
+type NewTNode = { X string }
+type NewList = { X string }
+type NewTNodeOf = { X node[(node[string], node[string])] }
+type NewTuple2 = { X (string, int) }
+type ItemViewOf = { X string }
+type All = { A NewItem; B NewError; C NewTNode; D NewList; E NewTNodeOf; F NewTuple2; G ItemViewOf }
+rule main All = i:item p:([a-z] [a-z]) => All{A: NewItem{I: $i}, B: NewError{X: "b"}, C: NewTNode{X: "c"}, D: NewList{X: "d"}, E: NewTNodeOf{X: $p}, F: NewTuple2{X: ("f", 1)}, G: ItemViewOf{X: "g"}}
+rule item Item = t:"a" => Item{X: text($t)}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const module = "example.com/viewsapart"
+	files, err := codegentest.Generate(t, g, common.GenOptions{Module: module, Package: "apart", Start: "main", Lib: common.LibImport, Types: true, Document: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(codegentest.MergeGenerated(files))
+	for _, name := range []string{"func ItemViewOf(", "func NewItemViewOf(", "func ItemViewOfViewOf(", "func ListViewOf[", "func TNodeOfViewOf["} {
+		if !strings.Contains(src, name) {
+			t.Errorf("no %s in the generated parser", name)
 		}
 	}
+	if testing.Short() {
+		return
+	}
+	dir := t.TempDir()
+	codegentest.WriteGenerated(t, dir, module, files)
+	codegentest.GoVetAndTest(t, dir, false)
 }
 
 // TestTypedViewsOwnNamesAndAllocations builds a typed Document of a grammar whose struct has fields

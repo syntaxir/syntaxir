@@ -34,8 +34,8 @@ import (
 //   - a value of Go type any, a node of an unknown value and an optional scalar inside a list or a
 //     tuple are read as the Node itself.
 //
-// Every view type has a constructor New<Type>View(Node), which returns the zero view for a Node of
-// another type. The views without type parameters have Materialize, which returns the plain typed
+// Every view type has a constructor <Type>ViewOf(Node), which returns the zero view for a Node of
+// another type; the suffix keeps the name of a constructor apart from the name of every view. The views without type parameters have Materialize, which returns the plain typed
 // value of the subtree, converted from its Node.
 
 // viewOwnMethods are the methods that every view has; a field or a member method of the same name
@@ -56,7 +56,7 @@ const viewNode = "sxirvalue.Node"
 type viewGen struct {
 	t *TypedGen
 	// used holds the view types that a type argument or a value names, which the dispatch of
-	// sxirViewOf lists (generic instantiations included); tuples holds the sizes of the tuple views.
+	// sxirViewAs lists (generic instantiations included); tuples holds the sizes of the tuple views.
 	used   map[string]string
 	tuples map[int]bool
 	// tnodeOf is set when a TNodeOfView is used.
@@ -80,9 +80,9 @@ func (v *viewGen) viewOf(x types.Ty, h string) (string, string) {
 			return string(x), "ViewScalar[" + string(x) + "](" + h + ")"
 		case types.TyErr:
 			if t.missing() {
-				return note("ErrorValueView", "NewErrorValueView")
+				return note("ErrorValueView", "ErrorValueViewOf")
 			}
-			return note("ErrorView", "NewErrorView")
+			return note("ErrorView", "ErrorViewOf")
 		}
 		return viewNode, h
 	case common.Vrule:
@@ -98,31 +98,31 @@ func (v *viewGen) viewOf(x types.Ty, h string) (string, string) {
 			args[i] = v.elemView(e)
 		}
 		a := "[" + strings.Join(args, ", ") + "]"
-		return note(fmt.Sprintf("Tuple%dView%s", len(x.Elems), a), fmt.Sprintf("NewTuple%dView%s", len(x.Elems), a))
+		return note(fmt.Sprintf("Tuple%dView%s", len(x.Elems), a), fmt.Sprintf("Tuple%dViewOf%s", len(x.Elems), a))
 	case types.NodeTy:
 		switch {
 		case x.Name != "":
-			return note(x.Name+"View", "New"+x.Name+"View")
+			return note(x.Name+"View", x.Name+"ViewOf")
 		case x.Value == types.TyTop || x.Value == types.TyAny:
 			return viewNode, h
 		case x.Value == types.TyString:
-			return note("TNodeView", "NewTNodeView")
+			return note("TNodeView", "TNodeViewOf")
 		}
 		switch x.Value.(type) {
 		case types.TupleTy, types.ListTy:
 			v.tnodeOf = true
 			e, _ := v.viewOf(x.Value, h)
-			return note("TNodeOfView["+e+"]", "NewTNodeOfView["+e+"]")
+			return note("TNodeOfView["+e+"]", "TNodeOfViewOf["+e+"]")
 		}
 		return viewNode, h
 	case types.NamedTy:
 		if x.Kind == 'c' {
-			return note("MissingView", "NewMissingView")
+			return note("MissingView", "MissingViewOf")
 		}
-		return note(x.Name+"View", "New"+x.Name+"View")
+		return note(x.Name+"View", x.Name+"ViewOf")
 	case types.ListTy:
 		e := v.elemView(x.Elem)
-		return note("ListView["+e+"]", "NewListView["+e+"]")
+		return note("ListView["+e+"]", "ListViewOf["+e+"]")
 	case types.OptTy:
 		if k := optKind(t.goType(x.Elem)); k != "" && k != "tuple" {
 			// An optional scalar outside a field has no Go scalar form: it is read as its Node.
@@ -131,7 +131,7 @@ func (v *viewGen) viewOf(x types.Ty, h string) (string, string) {
 		return v.viewOf(x.Elem, h)
 	case types.JoinTy:
 		if name, ok := t.Joins[x.String()]; ok {
-			return note(name+"View", "New"+name+"View")
+			return note(name+"View", name+"ViewOf")
 		}
 		if _, ok := t.joinGoType(x); ok {
 			return v.viewOf(x.Alts[0], h)
@@ -178,9 +178,8 @@ func methodNames(names []string, yields []bool) []string {
 }
 
 // views writes the typed views of the parser to b, and returns the Go type of the view of the
-// root type, the expression of the view of the Node n and the names of the view types it declared
-// without the "View" suffix (checkViewNames).
-func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string, []string) {
+// root type and the expression of the view of the Node n.
+func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string) {
 	v := &viewGen{t: t, used: map[string]string{}, tuples: map[int]bool{}}
 	spans := !t.spanless()
 	span := func(w *strings.Builder, typ string) {
@@ -205,7 +204,7 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string, []s
 	for _, name := range t.structs {
 		typ := name + "View"
 		fmt.Fprintf(&w, "// %[1]s is a read-only view of a value of the struct type %[2]s in a parse result. The zero\n// %[1]s stands where the plain value is nil.\ntype %[1]s struct{ n sxirvalue.Node }\n\n", typ, name)
-		fmt.Fprintf(&w, "// New%[1]s returns the view of n as a value of type %[2]s, and the zero view if n is none.\nfunc New%[1]s(n sxirvalue.Node) %[1]s {\n\tif !ViewIs(n, %[2]q) {\n\t\treturn %[1]s{}\n\t}\n\treturn %[1]s{n}\n}\n\n", typ, name)
+		fmt.Fprintf(&w, "// %[1]sOf returns the view of n as a value of type %[2]s, and the zero view if n is none.\nfunc %[1]sOf(n sxirvalue.Node) %[1]s {\n\tif !ViewIs(n, %[2]q) {\n\t\treturn %[1]s{}\n\t}\n\treturn %[1]s{n}\n}\n\n", typ, name)
 		common(&w, typ)
 		span(&w, typ)
 		fields := t.Info.Fields[name]
@@ -234,7 +233,7 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string, []s
 		under := n.Underlying()
 		typ := name + "View"
 		fmt.Fprintf(&w, "// %[1]s is a read-only view of a node of the node type %[2]s in a parse result. The zero %[1]s\n// stands where the plain value is nil.\ntype %[1]s struct{ n sxirvalue.Node }\n\n", typ, name)
-		fmt.Fprintf(&w, "// New%[1]s returns the view of n as a value of type %[2]s, and the zero view if n is none.\nfunc New%[1]s(n sxirvalue.Node) %[1]s {\n\tif !ViewIs(n, %[2]q) {\n\t\treturn %[1]s{}\n\t}\n\treturn %[1]s{n}\n}\n\n", typ, name)
+		fmt.Fprintf(&w, "// %[1]sOf returns the view of n as a value of type %[2]s, and the zero view if n is none.\nfunc %[1]sOf(n sxirvalue.Node) %[1]s {\n\tif !ViewIs(n, %[2]q) {\n\t\treturn %[1]s{}\n\t}\n\treturn %[1]s{n}\n}\n\n", typ, name)
 		common(&w, typ)
 		span(&w, typ)
 		vt, ve := v.nodeValue(under, "v.n")
@@ -246,12 +245,12 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string, []s
 		v.join(&w, name, span, common, materialize)
 	}
 	// The views of the library's types.
-	fmt.Fprintf(&w, "// TNodeView is a read-only view of a string node in a parse result (TNode[string]).\ntype TNodeView struct{ n sxirvalue.Node }\n\n// NewTNodeView returns the view of n as a string node, and the zero view if n is no string node.\nfunc NewTNodeView(n sxirvalue.Node) TNodeView {\n\tif !ViewIsString(n) {\n\t\treturn TNodeView{}\n\t}\n\treturn TNodeView{n}\n}\n\n")
+	fmt.Fprintf(&w, "// TNodeView is a read-only view of a string node in a parse result (TNode[string]).\ntype TNodeView struct{ n sxirvalue.Node }\n\n// TNodeViewOf returns the view of n as a string node, and the zero view if n is no string node.\nfunc TNodeViewOf(n sxirvalue.Node) TNodeView {\n\tif !ViewIsString(n) {\n\t\treturn TNodeView{}\n\t}\n\treturn TNodeView{n}\n}\n\n")
 	common(&w, "TNodeView")
 	span(&w, "TNodeView")
 	w.WriteString("// Value returns the text of the node.\nfunc (v TNodeView) Value() string { return v.n.Text() }\n\n")
 	materialize(&w, "TNodeView", types.NodeTy{Value: types.TyString})
-	w.WriteString("// ErrorView is a read-only view of input skipped by error recovery (Error).\ntype ErrorView struct{ n sxirvalue.Node }\n\n// NewErrorView returns the view of n as an error value, and the zero view if n is none.\nfunc NewErrorView(n sxirvalue.Node) ErrorView {\n\tif !ViewIs(n, \"error\") {\n\t\treturn ErrorView{}\n\t}\n\treturn ErrorView{n}\n}\n\n")
+	w.WriteString("// ErrorView is a read-only view of input skipped by error recovery (Error).\ntype ErrorView struct{ n sxirvalue.Node }\n\n// ErrorViewOf returns the view of n as an error value, and the zero view if n is none.\nfunc ErrorViewOf(n sxirvalue.Node) ErrorView {\n\tif !ViewIs(n, \"error\") {\n\t\treturn ErrorView{}\n\t}\n\treturn ErrorView{n}\n}\n\n")
 	common(&w, "ErrorView")
 	errSpan(&w, "ErrorView")
 	w.WriteString("// Message returns the message of the error that recovery replaced.\nfunc (v ErrorView) Message() string { return ViewText(v.n, \"message\") }\n\n")
@@ -260,29 +259,29 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string, []s
 		fmt.Fprintf(&w, "// Materialize returns the plain value of the error.\nfunc (v ErrorView) Materialize() %s {\n\tif !v.n.IsValid() {\n\t\treturn nil\n\t}\n\ta := &astConv{}\n\treturn a.toError(ViewSlot(v.n))\n}\n\n", g)
 	}
 	if t.missing() {
-		w.WriteString("// MissingView is a read-only view of a token that missing-token insertion inserted (Missing).\ntype MissingView struct{ n sxirvalue.Node }\n\n// NewMissingView returns the view of n as a missing value, and the zero view if n is none.\nfunc NewMissingView(n sxirvalue.Node) MissingView {\n\tif !ViewIs(n, \"missing\") {\n\t\treturn MissingView{}\n\t}\n\treturn MissingView{n}\n}\n\n")
+		w.WriteString("// MissingView is a read-only view of a token that missing-token insertion inserted (Missing).\ntype MissingView struct{ n sxirvalue.Node }\n\n// MissingViewOf returns the view of n as a missing value, and the zero view if n is none.\nfunc MissingViewOf(n sxirvalue.Node) MissingView {\n\tif !ViewIs(n, \"missing\") {\n\t\treturn MissingView{}\n\t}\n\treturn MissingView{n}\n}\n\n")
 		common(&w, "MissingView")
 		errSpan(&w, "MissingView")
 		w.WriteString("// Expected returns the text of the token that was expected.\nfunc (v MissingView) Expected() string { return ViewText(v.n, \"expected\") }\n\n// Message returns the message of the error.\nfunc (v MissingView) Message() string { return ViewText(v.n, \"message\") }\n\n")
 		w.WriteString("// Materialize returns the plain value of the missing token.\nfunc (v MissingView) Materialize() *Missing {\n\tif !v.n.IsValid() {\n\t\treturn nil\n\t}\n\ta := &astConv{}\n\treturn a.toMissing(ViewSlot(v.n))\n}\n\n")
-		w.WriteString("// ErrorValueView is a read-only view of a value of type error: an Error or a Missing (ErrorValue).\ntype ErrorValueView struct{ n sxirvalue.Node }\n\n// NewErrorValueView returns the view of n as a value of type error, and the zero view if n is none.\nfunc NewErrorValueView(n sxirvalue.Node) ErrorValueView {\n\tif !ViewIs(n, \"error\") && !ViewIs(n, \"missing\") {\n\t\treturn ErrorValueView{}\n\t}\n\treturn ErrorValueView{n}\n}\n\n")
+		w.WriteString("// ErrorValueView is a read-only view of a value of type error: an Error or a Missing (ErrorValue).\ntype ErrorValueView struct{ n sxirvalue.Node }\n\n// ErrorValueViewOf returns the view of n as a value of type error, and the zero view if n is none.\nfunc ErrorValueViewOf(n sxirvalue.Node) ErrorValueView {\n\tif !ViewIs(n, \"error\") && !ViewIs(n, \"missing\") {\n\t\treturn ErrorValueView{}\n\t}\n\treturn ErrorValueView{n}\n}\n\n")
 		common(&w, "ErrorValueView")
 		errSpan(&w, "ErrorValueView")
-		w.WriteString("// Error returns the view of the value as an Error, and whether it is one.\nfunc (v ErrorValueView) Error() (ErrorView, bool) { e := NewErrorView(v.n); return e, e.IsValid() }\n\n// Missing returns the view of the value as a Missing, and whether it is one.\nfunc (v ErrorValueView) Missing() (MissingView, bool) { m := NewMissingView(v.n); return m, m.IsValid() }\n\n")
+		w.WriteString("// Error returns the view of the value as an Error, and whether it is one.\nfunc (v ErrorValueView) Error() (ErrorView, bool) { e := ErrorViewOf(v.n); return e, e.IsValid() }\n\n// Missing returns the view of the value as a Missing, and whether it is one.\nfunc (v ErrorValueView) Missing() (MissingView, bool) { m := MissingViewOf(v.n); return m, m.IsValid() }\n\n")
 		w.WriteString("// Materialize returns the plain value.\nfunc (v ErrorValueView) Materialize() ErrorValue {\n\tif !v.n.IsValid() {\n\t\treturn nil\n\t}\n\ta := &astConv{}\n\treturn a.toErrorValue(ViewSlot(v.n))\n}\n\n")
-		v.used["MissingView"], v.used["ErrorValueView"] = "NewMissingView", "NewErrorValueView"
+		v.used["MissingView"], v.used["ErrorValueView"] = "MissingViewOf", "ErrorValueViewOf"
 	}
-	v.used["TNodeView"], v.used["ErrorView"] = "NewTNodeView", "NewErrorView"
+	v.used["TNodeView"], v.used["ErrorView"] = "TNodeViewOf", "ErrorViewOf"
 	rootType, rootExpr := v.viewOf(root, "n")
-	// The generic views. Their methods read an element with sxirViewOf, which dispatches on the type
+	// The generic views. Their methods read an element with sxirViewAs, which dispatches on the type
 	// argument without allocating.
 	w.WriteString(`// ListView is a read-only view of a list in a parse result: the elements as views V, which are Go
 // scalars for lists of int, string or bool and Nodes for lists of values without a Go type of their
 // own. The zero ListView stands where the plain list is nil.
 type ListView[V any] struct{ n sxirvalue.Node }
 
-// NewListView returns the view of the list n, and the zero view if n is no list.
-func NewListView[V any](n sxirvalue.Node) ListView[V] {
+// ListViewOf returns the view of the list n, and the zero view if n is no list.
+func ListViewOf[V any](n sxirvalue.Node) ListView[V] {
 	if !n.IsValid() {
 		return ListView[V]{}
 	}
@@ -308,7 +307,7 @@ func (l ListView[V]) Len() int {
 }
 
 // At returns the element i. It panics if i is out of the range [0, Len()).
-func (l ListView[V]) At(i int) V { return sxirViewOf[V](l.n.Elem(i)) }
+func (l ListView[V]) At(i int) V { return sxirViewAs[V](l.n.Elem(i)) }
 
 // All returns the elements in order.
 func (l ListView[V]) All() iter.Seq2[int, V] {
@@ -317,7 +316,7 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 			return
 		}
 		for i, e := range l.n.Elems() {
-			if !yield(i, sxirViewOf[V](e)) {
+			if !yield(i, sxirViewAs[V](e)) {
 				return
 			}
 		}
@@ -327,10 +326,10 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 `)
 	v.used["ListView"] = ""
 	if v.tnodeOf {
-		w.WriteString("// TNodeOfView is a read-only view of a node of a tuple or a list value, whose Value is the view V of\n// that value.\ntype TNodeOfView[V any] struct{ n sxirvalue.Node }\n\n// NewTNodeOfView returns the view of n as a node of a tuple or a list value, and the zero view if n\n// is none.\nfunc NewTNodeOfView[V any](n sxirvalue.Node) TNodeOfView[V] {\n\tif !n.IsValid() {\n\t\treturn TNodeOfView[V]{}\n\t}\n\tif k := n.Kind(); k != sxirvalue.KindTuple && k != sxirvalue.KindList {\n\t\treturn TNodeOfView[V]{}\n\t}\n\treturn TNodeOfView[V]{n}\n}\n\n")
+		w.WriteString("// TNodeOfView is a read-only view of a node of a tuple or a list value, whose Value is the view V of\n// that value.\ntype TNodeOfView[V any] struct{ n sxirvalue.Node }\n\n// TNodeOfViewOf returns the view of n as a node of a tuple or a list value, and the zero view if n\n// is none.\nfunc TNodeOfViewOf[V any](n sxirvalue.Node) TNodeOfView[V] {\n\tif !n.IsValid() {\n\t\treturn TNodeOfView[V]{}\n\t}\n\tif k := n.Kind(); k != sxirvalue.KindTuple && k != sxirvalue.KindList {\n\t\treturn TNodeOfView[V]{}\n\t}\n\treturn TNodeOfView[V]{n}\n}\n\n")
 		common(&w, "TNodeOfView[V]")
 		span(&w, "TNodeOfView[V]")
-		w.WriteString("// Value returns the view of the value of the node.\nfunc (v TNodeOfView[V]) Value() V { return sxirViewOf[V](v.n) }\n\n")
+		w.WriteString("// Value returns the view of the value of the node.\nfunc (v TNodeOfView[V]) Value() V { return sxirViewAs[V](v.n) }\n\n")
 	}
 	var sizes []int
 	for n := range v.tuples {
@@ -343,10 +342,10 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 			params[i] = fmt.Sprintf("E%d", i)
 		}
 		typ := fmt.Sprintf("Tuple%dView[%s]", n, strings.Join(params, ", "))
-		fmt.Fprintf(&w, "// Tuple%[1]dView is a read-only view of a tuple of %[1]d elements, whose methods E0, ... return the views\n// of the elements.\ntype Tuple%[1]dView[%[2]s any] struct{ n sxirvalue.Node }\n\n// NewTuple%[1]dView returns the view of the tuple n, and the zero view if n is no tuple.\nfunc NewTuple%[1]dView[%[2]s any](n sxirvalue.Node) %[3]s {\n\tif !n.IsValid() {\n\t\treturn %[3]s{}\n\t}\n\tif k := n.Kind(); k != sxirvalue.KindTuple && k != sxirvalue.KindTupleValue {\n\t\treturn %[3]s{}\n\t}\n\treturn %[3]s{n}\n}\n\n", n, strings.Join(params, ", "), typ)
+		fmt.Fprintf(&w, "// Tuple%[1]dView is a read-only view of a tuple of %[1]d elements, whose methods E0, ... return the views\n// of the elements.\ntype Tuple%[1]dView[%[2]s any] struct{ n sxirvalue.Node }\n\n// Tuple%[1]dViewOf returns the view of the tuple n, and the zero view if n is no tuple.\nfunc Tuple%[1]dViewOf[%[2]s any](n sxirvalue.Node) %[3]s {\n\tif !n.IsValid() {\n\t\treturn %[3]s{}\n\t}\n\tif k := n.Kind(); k != sxirvalue.KindTuple && k != sxirvalue.KindTupleValue {\n\t\treturn %[3]s{}\n\t}\n\treturn %[3]s{n}\n}\n\n", n, strings.Join(params, ", "), typ)
 		common(&w, typ)
 		for i := range params {
-			fmt.Fprintf(&w, "// E%[1]d returns the view of the element %[1]d.\nfunc (v %[2]s) E%[1]d() E%[1]d { return sxirViewOf[E%[1]d](ViewKid(v.n, %[1]d)) }\n\n", i, typ)
+			fmt.Fprintf(&w, "// E%[1]d returns the view of the element %[1]d.\nfunc (v %[2]s) E%[1]d() E%[1]d { return sxirViewAs[E%[1]d](ViewKid(v.n, %[1]d)) }\n\n", i, typ)
 		}
 	}
 	// The dispatch of the element views: a type switch on a pointer to the result, which keeps the
@@ -358,24 +357,13 @@ func (l ListView[V]) All() iter.Seq2[int, V] {
 		}
 	}
 	sort.Strings(cases)
-	w.WriteString("// sxirViewOf returns the view of type V of the value n, for the elements of the generic views.\nfunc sxirViewOf[V any](n sxirvalue.Node) (out V) {\n\tswitch p := any(&out).(type) {\n\tcase *sxirvalue.Node:\n\t\t*p = n\n\tcase *int:\n\t\t*p = ViewScalar[int](n)\n\tcase *string:\n\t\t*p = ViewScalar[string](n)\n\tcase *bool:\n\t\t*p = ViewScalar[bool](n)\n")
+	w.WriteString("// sxirViewAs returns the view of type V of the value n, for the elements of the generic views.\nfunc sxirViewAs[V any](n sxirvalue.Node) (out V) {\n\tswitch p := any(&out).(type) {\n\tcase *sxirvalue.Node:\n\t\t*p = n\n\tcase *int:\n\t\t*p = ViewScalar[int](n)\n\tcase *string:\n\t\t*p = ViewScalar[string](n)\n\tcase *bool:\n\t\t*p = ViewScalar[bool](n)\n")
 	for _, typ := range cases {
 		fmt.Fprintf(&w, "\tcase *%s:\n\t\t*p = %s(n)\n", typ, v.used[typ])
 	}
 	w.WriteString("\t}\n\treturn out\n}\n\n")
 	b.WriteString(w.String())
-	declared := append(append(append([]string{}, t.structs...), t.NodeTypes...), t.aliases...)
-	declared = append(declared, "TNode", "Error", "List")
-	if t.missing() {
-		declared = append(declared, "Missing", "ErrorValue")
-	}
-	if v.tnodeOf {
-		declared = append(declared, "TNodeOf")
-	}
-	for _, n := range sizes {
-		declared = append(declared, fmt.Sprintf("Tuple%d", n))
-	}
-	return rootType, rootExpr, declared
+	return rootType, rootExpr
 }
 
 // nodeValue returns the view type of the Value of a node of the unnamed node type under, read from
@@ -493,7 +481,7 @@ func (v *viewGen) join(w *strings.Builder, name string, span, own func(*strings.
 		members[i].method = m
 	}
 	fmt.Fprintf(w, "// %[1]s is a read-only view of a value of the join type %[2]s in a parse result: a method per\n// member reports whether the value is that member and returns its view. The zero %[1]s stands where\n// the plain value is nil.\ntype %[1]s struct{ n sxirvalue.Node }\n\n", typ, name)
-	fmt.Fprintf(w, "// New%[1]s returns the view of n as a value of type %[2]s, and the zero view if n is none.\nfunc New%[1]s(n sxirvalue.Node) %[1]s {\n\tif (%[1]s{n}).sxirMember() == 0 {\n\t\treturn %[1]s{}\n\t}\n\treturn %[1]s{n}\n}\n\n", typ, name)
+	fmt.Fprintf(w, "// %[1]sOf returns the view of n as a value of type %[2]s, and the zero view if n is none.\nfunc %[1]sOf(n sxirvalue.Node) %[1]s {\n\tif (%[1]s{n}).sxirMember() == 0 {\n\t\treturn %[1]s{}\n\t}\n\treturn %[1]s{n}\n}\n\n", typ, name)
 	// sxirMember numbers the member of the value from 1, and 0 for none.
 	fmt.Fprintf(w, "// sxirMember returns the number of the member that the value is, from 1, and 0 if it is none.\nfunc (v %s) sxirMember() int {\n\tif !v.n.IsValid() || v.n.Kind() == sxirvalue.KindValue {\n\t\treturn 0\n\t}\n\tswitch v.n.Type() {\n", typ)
 	openIndex := 0
@@ -520,10 +508,9 @@ func (v *viewGen) join(w *strings.Builder, name string, span, own func(*strings.
 }
 
 // checkViewNames rejects a type of the grammar whose view would have the name of a view type that
-// the parser package declares for the library's types (viewReservedTypes), and a type NewX whose
-// view NewXView would have the name of the constructor of a view XView that the package declares:
-// declared lists the view types that views wrote, by their names without the "View" suffix.
-func (t *TypedGen) checkViewNames(declared []string) error {
+// the parser package declares for the library's types (viewReservedTypes). A view's constructor
+// cannot take the name of a view: every view type ends in "View" and every constructor in "ViewOf".
+func (t *TypedGen) checkViewNames() error {
 	var names []string
 	for name := range t.G.Prog.Types {
 		if _, ok := viewReservedTypes[name]; ok {
@@ -533,23 +520,6 @@ func (t *TypedGen) checkViewNames(declared []string) error {
 	sort.Strings(names)
 	if len(names) > 0 {
 		return fmt.Errorf("the type %s has a view named %sView, which is the name of the view type that a parser with Documents declares for %s; rename the type", names[0], names[0], viewReservedTypes[names[0]])
-	}
-	views := map[string]bool{}
-	for _, x := range declared {
-		views[x] = true
-	}
-	for name := range t.G.Prog.Types {
-		if x, ok := strings.CutPrefix(name, "New"); ok && views[x] {
-			names = append(names, name)
-		}
-	}
-	sort.Strings(names)
-	if len(names) > 0 {
-		x := strings.TrimPrefix(names[0], "New")
-		if _, ok := t.G.Prog.Types[x]; ok {
-			return fmt.Errorf("the type %s has a view named %sView, which is the name of the constructor of the view of the type %s in a parser with Documents; rename one of the types", names[0], names[0], x)
-		}
-		return fmt.Errorf("the type %s has a view named %sView, which is the name of the constructor of the library's view %sView in a parser with Documents; rename the type", names[0], names[0], x)
 	}
 	return nil
 }

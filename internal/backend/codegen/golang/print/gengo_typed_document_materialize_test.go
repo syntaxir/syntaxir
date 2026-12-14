@@ -76,7 +76,7 @@ func TestMaterializeOwnershipAndAliases(t *testing.T) {
 }
 func TestViewsOfCollidingNames(t *testing.T) {
  var n sxirvalue.Node
- if NewDocumentView(n).IsValid() || NewParseStatsView(n).IsValid() || NewSpanView(n).IsValid() || NewDocumentView(n).Materialize()!=nil {t.Fatal("the zero Node has a valid view")}
+ if DocumentViewOf(n).IsValid() || ParseStatsViewOf(n).IsValid() || SpanViewOf(n).IsValid() || DocumentViewOf(n).Materialize()!=nil {t.Fatal("the zero Node has a valid view")}
 }
 `,
 	} {

@@ -245,29 +245,25 @@ func testGenerateTypedDocumentNameCollisions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a standalone generated parser")
 	}
-	// A type NewDocument beside Document would have the view NewDocumentView, the constructor of
-	// the view of Document, so the two live in grammars of their own.
+	// NewDocument beside Document: the view NewDocumentView keeps apart from DocumentViewOf, the
+	// constructor of the view of Document, and the type keeps apart from the function NewDocument.
 	g, err := parseTest(`type Document = { Text string }
+type NewDocument = { D Document }
 type ParseStats = { Text string }
-rule main Document = t:("a") #atomic => Document{Text: text($t)}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g2, err := parseTest(`type NewDocument = { Text string }
-rule main NewDocument = t:("a") #atomic => NewDocument{Text: text($t)}`)
+rule main NewDocument = t:doc => NewDocument{D: $t}
+rule doc Document = t:("a") #atomic => Document{Text: text($t)}`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
 	codegentest.GeneratePackageIn(t, dir, "typedcollision", "fixture", g, common.GenOptions{Start: "main", Types: true, Document: true})
-	codegentest.GeneratePackageIn(t, dir, "typedcollision", "fixture2", g2, common.GenOptions{Start: "main", Types: true, Document: true})
-	for _, c := range []struct{ pkg, name string }{{"fixture", "Document"}, {"fixture2", "NewDocument"}, {"fixture", "ParseStats"}} {
-		typesSource, err := os.ReadFile(filepath.Join(dir, c.pkg, "types", "types.go"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(string(typesSource), "type "+c.name+" struct") {
-			t.Fatalf("generated type %s is not declared under its name", c.name)
+	typesSource, err := os.ReadFile(filepath.Join(dir, "fixture", "types", "types.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Document", "NewDocument", "ParseStats"} {
+		if !strings.Contains(string(typesSource), "type "+name+" struct") {
+			t.Fatalf("generated type %s is not declared under its name", name)
 		}
 	}
 	for name, source := range map[string]string{
@@ -278,23 +274,15 @@ func TestCollision(t *testing.T) {
  d, err := NewDocument("a")
  if err != nil { t.Fatal(err) }
  got, err := d.ParseValue()
- var view DocumentView = got
- var typed *types.Document = MaterializeValue(got)
- if err != nil || typed.Text != "a" || view.Text() != "a" { t.Fatal(got, err) }
+ if err != nil { t.Fatal(err) }
+ var view NewDocumentView = got
+ var inner DocumentView = view.D()
+ var typed *types.NewDocument = MaterializeValue(got)
+ if typed.D.Text != "a" || inner.Text() != "a" || NewDocumentViewOf(got.Node()) != got || DocumentViewOf(inner.Node()) != inner { t.Fatal(got, typed) }
+ var _ *types.Document = inner.Materialize()
  var _ *types.ParseStats
  var _ ParseStatsView
  var _ *Document = d
-}
-`,
-		"fixture2/parser_test.go": `package fixture2
-import ("testing"; "typedcollision/fixture2/types")
-func TestCollision(t *testing.T) {
- d, err := NewDocument("a")
- if err != nil { t.Fatal(err) }
- got, err := d.ParseValue()
- var view NewDocumentView = got
- var typed *types.NewDocument = view.Materialize()
- if err != nil || typed.Text != "a" || NewNewDocumentView(got.Node()) != got { t.Fatal(got, err) }
 }
 `,
 	} {
