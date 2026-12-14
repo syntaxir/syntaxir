@@ -153,6 +153,9 @@ name without the package. The immediates are the following; a listing prints eac
 - `expid`: an expectation of the grammar, by its index in the expectations of the module's
   [tables](functions.md#tables). The other immediates name an expectation the same way.
 - `spread`: whether the children of a tuple node are appended instead of the node.
+- `skippedcalls`: the failure summary of the alternative that a guard skips, by its index in the summaries of the
+  module's [tables](functions.md#tables), which gives the rules the alternative calls and the expectation of its
+  terminal.
 - `rulecall`: the rule that a call names, the level of the Operators Rule it is called from, and whether the call is
   committed.
 - `keep`: the offsets from the start of a choice that its later alternatives read before they fail, in bytes and in
