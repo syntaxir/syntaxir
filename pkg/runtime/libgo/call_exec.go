@@ -30,7 +30,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	p.Units++
 	if r.Rec {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 	}
@@ -48,7 +48,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			mm := p.MissingLen()
 			v, ok = p.invoke(r, min)
 			if !ok {
-				p.Pos = start
+				p.Jump(start)
 				p.Recovered = p.Recovered[:rec]
 				p.ResetMissing(mm)
 			}
@@ -65,7 +65,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		if !seed.ok {
 			return nil, false
 		}
-		p.Pos = seed.end
+		p.Jump(seed.end)
 		if p.Inserting() {
 			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
@@ -83,7 +83,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		if !e.ok {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Jump(int(e.end))
 		p.RecAdd(e.recs())
 		return e.node, true
 	}
@@ -94,7 +94,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			if !held.ok {
 				return nil, false
 			}
-			p.Pos = held.end
+			p.Jump(held.end)
 			if p.Inserting() {
 				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
@@ -124,7 +124,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	if store == storeMemo {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
+			if p.unitsOver() {
 				p.PollUnits()
 			}
 		}
@@ -142,7 +142,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
+			if p.unitsOver() {
 				p.PollUnits()
 			}
 		}
@@ -151,7 +151,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 	}
 	return v, ok
 }
@@ -214,7 +214,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				}
 				p.growIsolate(&g)
 				p.Units++
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 				v, ok := p.invoke(r, min)
@@ -223,7 +223,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				}
 				if (len(p.Recovered) - rec) > 0 {
 					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
+					if p.unitsOver() {
 						p.PollUnits()
 					}
 				}
@@ -237,7 +237,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 		} else {
 			for {
 				p.Units++
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 				v, ok := p.invoke(r, min)
@@ -246,7 +246,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				}
 				if (len(p.Recovered) - rec) > 0 {
 					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
+					if p.unitsOver() {
 						p.PollUnits()
 					}
 				}
@@ -395,7 +395,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	p.Units++
 	if r.Rec {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 	}
@@ -413,7 +413,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			mm := p.MissingLen()
 			v, ok = p.invoke(r, min)
 			if !ok {
-				p.Pos = start
+				p.Jump(start)
 				p.Recovered = p.Recovered[:rec]
 				p.ResetMissing(mm)
 			}
@@ -434,7 +434,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		if !seed.ok {
 			return nil, false
 		}
-		p.Pos = seed.end
+		p.Jump(seed.end)
 		if p.Inserting() {
 			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
@@ -456,7 +456,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		if !e.ok {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Jump(int(e.end))
 		p.RecAdd(e.recs())
 		return e.val, true
 	}
@@ -471,7 +471,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			if !held.ok {
 				return nil, false
 			}
-			p.Pos = held.end
+			p.Jump(held.end)
 			if p.Inserting() {
 				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
@@ -501,7 +501,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	if store == storeMemo {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
+			if p.unitsOver() {
 				p.PollUnits()
 			}
 		}
@@ -522,7 +522,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
+			if p.unitsOver() {
 				p.PollUnits()
 			}
 		}
@@ -531,7 +531,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 	}
 	return v, ok
 }
@@ -562,7 +562,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		if !seed.ok {
 			return nil, false
 		}
-		p.Pos = seed.end
+		p.Jump(seed.end)
 		if p.Inserting() {
 			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
@@ -584,7 +584,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		if !e.ok {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Jump(int(e.end))
 		p.RecAdd(e.recs())
 		return e.val, true
 	}
@@ -599,7 +599,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			if !held.ok {
 				return nil, false
 			}
-			p.Pos = held.end
+			p.Jump(held.end)
 			if p.Inserting() {
 				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
@@ -629,7 +629,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	if store == storeMemo {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
+			if p.unitsOver() {
 				p.PollUnits()
 			}
 		}
@@ -650,7 +650,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
+			if p.unitsOver() {
 				p.PollUnits()
 			}
 		}
@@ -659,7 +659,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 	}
 	return v, ok
 }
@@ -686,7 +686,7 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 				}
 				p.growIsolate(&g)
 				p.Units++
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 				v, ok := p.invoke(r, min)
@@ -695,7 +695,7 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 				}
 				if (len(p.Recovered) - rec) > 0 {
 					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
+					if p.unitsOver() {
 						p.PollUnits()
 					}
 				}
@@ -709,7 +709,7 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 		} else {
 			for {
 				p.Units++
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 				v, ok := p.invoke(r, min)
@@ -718,7 +718,7 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 				}
 				if (len(p.Recovered) - rec) > 0 {
 					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
+					if p.unitsOver() {
 						p.PollUnits()
 					}
 				}
@@ -844,7 +844,7 @@ func (p *Parser) callUnmemoized(r *Rule, min int) (*valueimpl.Node, bool) {
 		mm := p.MissingLen()
 		v, ok = p.invoke(r, min)
 		if !ok {
-			p.Pos = start
+			p.Jump(start)
 			p.Recovered = p.Recovered[:rec]
 			p.ResetMissing(mm)
 		}
@@ -883,7 +883,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		if !seed.ok {
 			return nil, false
 		}
-		p.Pos = seed.end
+		p.Jump(seed.end)
 		if p.Inserting() {
 			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
@@ -911,7 +911,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		if !e.ok {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Jump(int(e.end))
 		p.RecAdd(e.recs())
 		return e.node, true
 	}
@@ -932,7 +932,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			if !held.ok {
 				return nil, false
 			}
-			p.Pos = held.end
+			p.Jump(held.end)
 			if p.Inserting() {
 				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
@@ -963,7 +963,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 			}
@@ -993,7 +993,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 			}
@@ -1003,7 +1003,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 	}
 	return v, ok
 }
@@ -1016,7 +1016,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 func (p *Parser) callBody(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Units++
 	if r.Rec {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 	}
@@ -1062,7 +1062,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	_ = fm
 	p.Units++
 	if r.Rec {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 	}
@@ -1089,7 +1089,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 				v, ok = p.invoke(r, min)
 			}
 			if !ok {
-				p.Pos = start
+				p.Jump(start)
 				p.Recovered = p.Recovered[:rec]
 				p.ResetMissing(mm)
 			}
@@ -1112,7 +1112,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		if !seed.ok {
 			return nil, false
 		}
-		p.Pos = seed.end
+		p.Jump(seed.end)
 		if p.Inserting() {
 			p.ReplayMissing(seed.ins, seed.errs, true)
 		} else {
@@ -1136,7 +1136,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		if !e.ok {
 			return nil, false
 		}
-		p.Pos = int(e.end)
+		p.Jump(int(e.end))
 		p.RecAdd(e.recs())
 		return e.val, true
 	}
@@ -1153,7 +1153,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			if !held.ok {
 				return nil, false
 			}
-			p.Pos = held.end
+			p.Jump(held.end)
 			if p.Inserting() {
 				p.ReplayMissing(held.ins, held.errs, true)
 			} else {
@@ -1189,7 +1189,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 			}
@@ -1213,7 +1213,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 			}
@@ -1223,7 +1223,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	p.ctxDone(&c)
 	p.MergeExpected(far, inner)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 	}
 	return v, ok
 }
@@ -1481,7 +1481,7 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int
 	if len(k) > 0 && far >= p.farthest {
 		p.MergeExpected(far, k)
 	}
-	p.Pos = r.old[i].end
+	p.Jump(r.old[i].end)
 	p.Document.stats.Reused++
 	p.Document.stats.Resumed++
 	r.Count = r.Count + 1
@@ -1703,7 +1703,7 @@ func (p *TParser) runReuse(r *TRunState, i int, shift int, valueShift int, gen i
 	if len(k) > 0 && far >= p.farthest {
 		p.MergeExpected(far, k)
 	}
-	p.Pos = r.old[i].end
+	p.Jump(r.old[i].end)
 	p.Document.stats.Reused++
 	p.Document.stats.Resumed++
 	r.Count = r.Count + 1

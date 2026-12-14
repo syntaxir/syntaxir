@@ -320,6 +320,14 @@ func goTarget(s goSpec) *print.Target {
 	t.Reg = func(name string) string {
 		return map[string]string{exec.Pos: "p.Pos", exec.Silent: "p.Silent", exec.Cut: "p.Cut"}[name]
 	}
+	// Every move of the position in the library advances over no input: it goes through Jump, which
+	// keeps the counter of a parser with block units.
+	t.Move = func(name, value string) (string, bool) {
+		if name != exec.Pos {
+			return "", false
+		}
+		return "p.Jump(" + value + ")", true
+	}
 	t.Op = func(c *code.Call, a []string) string {
 		if s, ok := goValueOp(c.Callee, a, typed); ok {
 			return s
@@ -472,7 +480,7 @@ func goTarget(s goSpec) *print.Target {
 			}
 			return "p.Units += " + a[0]
 		case "units.check":
-			return "if p.Units > p.UnitsCheck {\np.PollUnits()\n}"
+			return "if p.unitsOver() {\np.PollUnits()\n}"
 		case "units.key":
 			return "p.KeyUnits(" + rule(a[0]) + ")"
 		case "rule.cyclic":
