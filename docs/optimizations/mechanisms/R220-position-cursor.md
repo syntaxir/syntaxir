@@ -2,7 +2,7 @@
 # R220: Position Cursor
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Positions of offsets in the ASCII run after the last conversion, or less than a block after it in valid UTF-8
+- **Path scope**: Positions of offsets in the ASCII run after a conversion, or less than a block after the last one in valid UTF-8
 - **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
@@ -25,7 +25,9 @@ most 256 bytes. An offset in that run, up to its end, is the run's position plus
 the run's start, since each ASCII byte is one character; the parser takes it without a call, in the
 method that a node's construction inlines, and the inverse conversion takes a position in the run
 the same way. Until the first conversion past the ASCII prefix the run is the prefix
-([R200](R200-ascii-prefix-positions.md)).
+([R200](R200-ascii-prefix-positions.md)). A conversion behind the run's start leaves the run where it
+is: a parse converts the start of a node after the ends of its children, and a run moved back to that
+start would miss the next conversion ahead, which would rescan the run from there.
 
 Past the run, the index keeps the offset and the position of its last conversion in a block of valid
 UTF-8. A conversion at or after that offset and less than a block past it, whose block and the

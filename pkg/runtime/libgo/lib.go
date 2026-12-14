@@ -1070,7 +1070,8 @@ type Parser struct {
 	// are positions.
 	posFast int
 	// runOff, runEnd and runShift are the run that the parser converts inline (At): the ASCII prefix
-	// of the input (setFast), or the ASCII run after the offset of the last conversion (posCursor).
+	// of the input (setFast), or the ASCII run after the offset of the last conversion that was not
+	// behind it (posCursor).
 	// The bytes [runOff, runEnd) are ASCII, so that each offset of [runOff, runEnd] is its position
 	// plus runShift, the offset of the conversion less its position. A parse that builds a tree
 	// converts mostly at its frontier, a few bytes past the conversion before, so that most
@@ -2598,8 +2599,8 @@ func (p *Parser) position(off int) int {
 
 // At returns the position of the offset off as the field of a node holds it: position, which inlines
 // into its caller for an offset in the run (Parser.runOff): the ASCII prefix of the input, or the
-// ASCII run after the last conversion, where a node starts or ends a few bytes after the conversion
-// before.
+// ASCII run after the last conversion not behind it, where a node starts or ends a few bytes after
+// the conversion before.
 func (p *Parser) At(off int) int32 {
 	if off >= p.runOff && off <= p.runEnd {
 		return int32(off - p.runShift)
@@ -2649,7 +2650,10 @@ func (p *Parser) positionSlow(off int) int {
 		}
 		run = p.Src[off:min(len(p.Src), off+posRunScan)]
 	}
-	if posCursor {
+	// A conversion behind the run (the start of a node, converted after the ends of its children)
+	// leaves the run where the parse goes on: moved back, it would miss the next conversion ahead
+	// and make it rescan the run from there.
+	if posCursor && off >= p.runOff {
 		p.runOff, p.runEnd, p.runShift = off, off+asciiLen(run), off-n
 	}
 	return n
