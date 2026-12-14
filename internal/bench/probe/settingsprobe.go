@@ -23,6 +23,11 @@ var settingsProbeAPIs = map[string]string{
 	"recognize":         "func(in string) error { return gen.Recognize(in) }",
 	"parse-value-bytes": "func(in string) error { _, err := gen.ParseValue(in, gen.WithUnit(gen.Bytes)); return err }",
 	"recognize-bytes":   "func(in string) error { return gen.Recognize(in, gen.WithUnit(gen.Bytes)) }",
+	// The variants of the hand-lowered prototype of design record 102 (internal/bench/typedproto/json).
+	"parse-value-lowered":        "func(in string) error { _, err := gen.ParseValueLowered(in); return err }",
+	"parse-value-skeleton":       "func(in string) error { _, err := gen.ParseValueSkeleton(in); return err }",
+	"parse-value-lowered-bytes":  "func(in string) error { _, err := gen.ParseValueLowered(in, gen.WithUnit(gen.Bytes)); return err }",
+	"parse-value-skeleton-bytes": "func(in string) error { _, err := gen.ParseValueSkeleton(in, gen.WithUnit(gen.Bytes)); return err }",
 }
 
 // settingsProbeAPIsSource is the file apis.go of internal/bench/settingsprobe for a parser with the

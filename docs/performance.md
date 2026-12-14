@@ -466,7 +466,15 @@ it with the instructions per byte of both, which the row gives too.
 ```bash
 go run ./bench/value-instructions                                  # every workload in the default profile
 go run ./bench/value-instructions -workloads json,csv -compare NAME # each row with the flag NAME off and on
+go run ./bench/value-instructions -prototype                       # the hand-lowered JSON prototype of record 102
 ```
+
+With `-prototype` it measures the hand-lowered JSON prototype of design record 102 (`internal/bench/typedproto/json`)
+in one program: `ParseValue` of the generated parser of the same commit, the lowered variant, the skeleton variant
+(the same functions and memo doors with no value operation) and `Recognize`. Besides the rows it reports the skeleton
+residue (skeleton − recognize per call), the instructions of the values alone ((lowered − skeleton) / V), and the ratio
+of the lowered to the generated figure, which is the record's go/no-go at one half. The prototype covers the JSON grammar
+only, and its memo doors go through today's `CallMemo`, so their cost is an upper bound.
 
 The counter is `/usr/bin/time -l` on macOS and `perf stat -e instructions:u` on Linux. Instruction counts are
 reproducible on one machine, Go release and target, but they are not times and do not need a measurement window; on

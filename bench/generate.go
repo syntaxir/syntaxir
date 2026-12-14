@@ -44,3 +44,7 @@ package bench
 //go:generate go run ../cmd/sxir gen -g grammars/logical_keyed.sxir -module syntaxir.dev/sxir/internal/bench/parsers/keyedlogical -lib import -types -o ../internal/bench/parsers/keyedlogical
 //go:generate go run ../cmd/sxir gen -g grammars/logical_keyed.sxir -module syntaxir.dev/sxir/internal/bench/parsers/keyedevent -lib import -types -charge-units=event -o ../internal/bench/parsers/keyedevent
 //go:generate go run ../cmd/sxir gen -g grammars/logical_hand.sxir -module syntaxir.dev/sxir/internal/bench/parsers/handlogical -lib import -o ../internal/bench/parsers/handlogical
+
+// The base of the hand-lowered JSON prototype of design record 102 (internal/bench/typedproto/json): the same
+// parser as internal/bench/parsers/json, in the package that holds the prototype's hand-written variants.
+//go:generate go run ../cmd/sxir gen -g ../testdata/grammars/json/json.sxir -module syntaxir.dev/sxir/internal/bench/typedproto/json -lib import -recognize -types -o ../internal/bench/typedproto/json
