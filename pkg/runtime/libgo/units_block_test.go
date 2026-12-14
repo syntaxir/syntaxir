@@ -179,3 +179,25 @@ func TestBlockUnitsReports(t *testing.T) {
 	p.PollUnits()
 	t.Fatal("the poll did not stop the parse")
 }
+
+// TestBlockUnitsFailedLiteral checks that a literal that fails after matching part of its input counts
+// nothing in blocks either, when the parse then moves back to its start: a case-insensitive literal
+// leaves the position where its comparison failed.
+func TestBlockUnitsFailedLiteral(t *testing.T) {
+	for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
+		pair := newBlockPair("NOx", unit)
+		pair.each(func(p *Parser) {
+			if _, ok := p.MatchLiteralFoldLogical([]rune("not"), 0, false); ok {
+				t.Fatal("the literal matched")
+			}
+			p.Jump(0)
+			if _, ok := p.MatchLiteralLogical([]rune("NOy"), "NOy", 0, false); ok {
+				t.Fatal("the literal matched")
+			}
+			p.Jump(0)
+		})
+		if b, e := pair.block.unitsNow(), pair.event.unitsNow(); b != e || e != 0 {
+			t.Fatalf("%v: block counter %d, per-event %d, want 0", unit, b, e)
+		}
+	}
+}
