@@ -182,7 +182,8 @@ source information a rule's named kind is a second constant, chosen by one test 
 |:--|:--|
 | No value | Nothing; already printed so today for plain rules |
 | Start rule of a stream artifact | The test of the top call, then the end below |
-| Action whose result is a literal it makes (struct, list, tuple) | The action's function, called directly with the frame and the range as arguments. The result takes the rule's range and is no longer fresh. No record of made values, no search, and no widening of the result's own range, which the rule's range replaces. Widening stays for literals nested in fields |
+| Action whose result is a struct literal it makes | The action's function, called directly with the frame and the range as arguments. The struct takes the rule's range and is no longer fresh. No record of made values, no search, and no widening of the struct's own range, which the rule's range replaces. Widening stays for literals nested in fields |
+| Action whose result is a list or tuple it makes | The action's function, called directly. The list keeps the range that covers its elements, as the general end leaves it, since the record of made values holds only structs; it is no longer fresh |
 | Action whose result is a capture, a variable or a field read | The value, no longer fresh; a value that is not a node is boxed with the rule's range, as the general end does. The analog of [A310](../../optimizations/mechanisms/A310-direct-capture-actions.md) in the engines |
 | Action whose result is a scalar | The value boxed with the rule's range |
 | Action whose result only the run time can classify | The general handling of the result |
@@ -196,15 +197,19 @@ source information a rule's named kind is a second constant, chosen by one test 
 
 The units of an action are its function's own: its sized events, the elements that `hull` and `map` count, the items
 of a concatenation. A rule end adds none and drops none, since building a value counts nothing
-([Cost](../../../spec/runtime/parsing.md#cost)).
+([Cost](../../../spec/runtime/parsing.md#cost)). The search of the values made that `flow.finishMade` leaves out
+charges nothing today on any backend: not in the Go library's Node or typed action context, not in the engine's action
+result, which the closure engine and both VMs share, and not in the TypeScript library. Leaving it out therefore keeps
+the units. The cost of `flow.ctxFinish` declares a bound in the number of values made, which no backend reaches.
 
 ### Where Rule Ends Live
 
 **Today's two paths.** A generated parser ends a rule in one of two ways:
 
 - **Local functions.** The planner lowers a rule that is neither a left-recursion leader nor an Operators Rule, and
-  that holds no `#recover` or nesting, to a local function when its calls are eligible. The lowering from Core IR to
-  Flow IR appends the rule's finish to the body
+  that holds no `#recover` or nesting, to a local function: in typed Go, any such rule; in Node parsers, only a plain
+  value-free rule whose calls are eligible. The lowering from Core IR to Flow IR appends the rule's finish to the
+  body
   ([Flow IR lowering](../../../spec/flow-ir/lowering.md)): nil for a value-free rule; the action evaluated in a fresh
   context (`flow.useCtx`, `flow.eval`) and finished with `flow.ctxFinish`, which searches the values that the context
   made, or, for a struct that the action makes, a drop of the structs made inside it; the body's value for a splice;
@@ -222,8 +227,8 @@ holds; the printed wrapper and the call protocol call it where they call the gen
 end against the restoring of the cut flag, the trail and the frames stays the same. A local function keeps its end in
 place. The finish uses finer operations where the facts allow, and the general ones elsewhere:
 
-- `flow.finishMade` for an action whose result is a literal it makes: the result takes the rule's range and is no longer
-  fresh, with no search;
+- `flow.finishMade` for an action whose result is a struct literal it makes: the struct takes the rule's range and is
+  no longer fresh, with no search;
 - `flow.finishRead` for a result that is a capture, a variable or a field read, and `flow.box` for a scalar result;
 - the Elements constructor for a scope tuple, and the scope's static names for the attachment;
 - the String constructor for a named node type whose body is a terminal that the rule builds.
@@ -233,9 +238,9 @@ scope, the slots of its scope and its named node type, all of Core IR. The form 
 its Core action expression. Nothing new is carried to later stages: the Exec lowering lowers the new Flow operations
 into compositions like the others, and the Go and TypeScript printers print them.
 
-**Why the Flow lowering.** The lowering's finish is already the one place that ends a rule from its facts, for local
-functions on every backend that prints Flow IR. Extending it to framed functions keeps one definition of the end of a
-rule; an Exec-stage alternative is under [Alternatives Considered](#alternatives-considered).
+**Why the Flow lowering.** The lowering's finish is already the one place that ends a rule from its facts, for the local
+functions of typed Go, whose actions it prints in place. Extending it to framed functions keeps one definition of the
+end of a rule; an Exec-stage alternative is under [Alternatives Considered](#alternatives-considered).
 
 ### What the General End Keeps
 
@@ -268,12 +273,17 @@ as it is (step 3). Direct list building removes those two, in two parts.
 - the action reads the capture once, in a concatenation that concat input fusion fuses, directly or through a fused
   `map`;
 - nothing else reads it: no predicate, binding or other expression of the action;
+- the repetition is not the `#stream` repetition of a stream artifact's start rule. In a stream parse the top call's
+  action never runs and the repetition delivers its elements one at a time, so no action takes a segment; the analysis
+  excludes it for every parse of the artifact;
 - the artifact is not a Document artifact. A Document keeps the list of a repetition as a persistent value, which its
   per-segment reuse of list actions needs ([record 081](081-incremental-list-actions.md)). The generator decides this
   for the artifact: a Document artifact never takes the segment form, and no parse decides it.
 
-With `concat-fusion` off, no concatenation is fused, so no capture is stack-held, and only the concatenation of one
-list below applies.
+The fused concatenation is the one that concat input fusion decides: its predicate has one definition, which the Core
+analysis and the action pass both call, so the two cannot disagree. The mark follows the setting: with
+`concat-fusion` off, the predicate fuses nothing, the analysis marks no capture as stack-held, and only the
+concatenation of one list below applies.
 
 The loop of a stack-held capture leaves its elements on the working stack and the capture holds their place: the
 segment's start and length. The concatenation copies the segment where it would copy the list's elements, and no
@@ -285,13 +295,18 @@ stack below it, and the action takes it off.
 ranges its elements add, or the empty range at the start of the action's range when none adds one. It returns `x`
 itself only when the analysis proves, from the grammar, that the copy would equal `x`:
 
-- `x` is a list that an action's list-building function made (`list`, `concat`, `map` or `filter`, its range the one
-  that covers its elements), not a rule's scope value, a repetition's list or a conversion, whose range covers the
-  whole match, delimiters included, such as a trailing delimiter;
+- `x`, as its rule publishes it after its own rule's finish, is a list that an action's list-building function made
+  (`list`, `concat`, `map` or `filter`), whose range the finish leaves as the one that covers its elements; not a
+  rule's scope value, a repetition's list or a conversion, whose range covers the whole match, delimiters included,
+  such as a leading or trailing delimiter;
 - every element of `x` is a node, so that each adds a range and the two ranges agree. A box of a scalar adds none, and
   a list of scalars takes the empty range at the start of the build range of the action that made it, not of the
   concatenation;
-- `x` is not empty; nil and the empty list make the empty list as today.
+- `x` is not empty; nil and the empty list make the empty list as today;
+- the artifact is not a Document artifact. A Document's list may be a chunked persistent list
+  ([record 081](081-incremental-list-actions.md)) or a value shifted by its reuse
+  ([record 082](082-relative-positions-of-reused-values.md)), whose copy is a flat list of its own; the generator
+  decides this for the artifact.
 
 Otherwise the concatenation copies, as today. Values are not changed after they are published, and a result that
 holds the same node twice already occurs when the memo answers two calls with one value, so sharing `x` is not
@@ -301,13 +316,13 @@ observable.
 builds, the concatenation counts its items, and `hull` counts the elements of the list it makes. The counts are taken
 from the number of elements, which is the same in the segment and in the list.
 
-**Where it lives.** A Core analysis decides both parts and marks the repetition (the Core repetition node) and the
-concatenation, as the projection of a repetition is marked on the node today. The Action lowering and the Flow
-lowering both read the mark, so that the loop that leaves its elements on the stack and the action that takes them
+**Where it lives.** A Core analysis, of kind `pass`, decides both parts and marks the repetition (the Core repetition
+node) and the concatenation, as the projection of a repetition is marked on the node today. The Action lowering and the
+Flow lowering both read the mark, so that the loop that leaves its elements on the stack and the action that takes them
 always agree; a choice made in one lowering only could not bind the other. Each backend's runtime holds a capture as a
 segment of its working stack: the engines' parser state, the Go library and the TypeScript library. A rewrite in one
-backend only would make the engines, which are the reference for the values a parse builds, build them another way,
-and would need a copy for each host language.
+backend only would make the engines, which are the reference for the values a parse builds, build them another way, and
+would need a copy for each host language.
 
 **Memory.** The working stack is counted by its capacity
 ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)). Its peak can grow by the segments that wait for their
@@ -378,7 +393,7 @@ Neither mechanism is a representation, so each has a control under
 | Axes | Instructions retired, time, allocations, bytes, code size, compile time | Allocations, bytes, `Memory`, time |
 | Backends | Generated Go Node parsers, then generated TypeScript | Closure, recursive VM, iterative VM, generated Go Node, generated TypeScript |
 | Witnesses | The corpus grammars and the rule-end matrix of [Testing](#testing) | The corpus grammars whose actions concatenate repetitions |
-| Acts with | None | `concat-fusion`: the segment form applies only to a repetition that a fused concat reads |
+| Acts with | None | `concat-fusion`: the segment form applies only to a repetition that a fused concat reads, which the registry entry and the setting's documentation declare |
 
 The fast tier of record 092 uses the constructors whether `rule-ends` is on or off, since its `Parse` stage has no
 general end of its own. The expected values are expectations; the record of each stage's window sets them.
@@ -462,15 +477,20 @@ The obligations, each with the test that proves it:
 - **Stack-held segments.** Grammars where the capture is read twice, read by a predicate, read with source
   information, used in a Document, held over a later repetition of the same rule, under a failure after the loop, under
   a `#recover` inside the loop, and in a left-recursive rule; and concatenations of one list that is empty, nil, a
-  tuple and a list; a list `x` of scalar elements, a list with a trailing delimiter in its rule's match, and an `x`
-  that is a rule's value, each of which must be copied. Each compared on and off and with the closure engine.
+  tuple and a list; a list `x` of scalar elements, a list with a leading and one with a trailing delimiter in its
+  rule's match, and an `x` that is a rule's value, each of which must be copied; a stream grammar whose start rule's
+  action concatenates its `#stream` capture, parsed as a stream and as a whole input; and every case again with
+  `concat-fusion` off. Each compared on and off and with the closure engine.
 - **Corpus.** Every corpus grammar and input, `Parse` with and without source information, compared on and off by
   dumps and `value.Equal`, in both library modes, on every backend that the setting reaches.
 - **Units.** `WithComputeReport` totals equal on and off, and the decision of a `Compute` limit set to the total and to
-  one less.
-- **Memory.** With `rule-ends`, the counters of node, pointer and field chunks are equal on and off, and `Memory` on
-  is at most `Memory` off, the difference being exactly the capacity of the record of made values and of the working
-  stack that the counters of each report as not taken. With `direct-lists`, on each backend, the difference on and off
+  one less, on the witnesses above and on a rule whose action's result is a struct literal that makes other values
+  first, so that the search that `flow.finishMade` leaves out would compare more than one value.
+- **Memory.** Exactness is on the counters of each runtime, at the granularity at which storage is taken: a capacity
+  or a chunk not taken. `Memory` itself may stay the same when no chunk or growth step is saved. With `rule-ends`, the
+  counters of node, pointer and field chunks are equal on and off, and `Memory` on is at most `Memory` off, the
+  difference being exactly the capacity of the record of made values and of the working stack that the counters of
+  each report as not taken. With `direct-lists`, on each backend, the difference on and off
   equals that backend's storage of the list nodes and element lists not made, less the growth of its working stack's
   capacity, as the counters of its runtime report; the number of list nodes and element lists not made is the same on
   every backend.
@@ -523,7 +543,9 @@ Inferred from the profiles above, not measured:
    Go.
 5. **Direct list building is a Core analysis**, a setting of kind `pass`: it marks the repetition and the concatenation,
    and the Action and Flow lowerings both read the mark, as they read the projection of a repetition. Rejected: an
-   action pass or a flow pass, neither of which can make a choice that both lowerings must obey.
+   action pass or a flow pass, neither of which can make a choice that both lowerings must obey. The predicate of concat
+   input fusion has one definition, which the analysis and the fusion action pass both call, so the mark is off where
+   fusion is off.
 6. **Rule ends are a setting of kind `flow pass`**: they are the Flow lowering's finish extended to framed functions.
    Rejected: an Exec composition specialized by an Exec pass
    ([Alternatives Considered](#alternatives-considered)).
