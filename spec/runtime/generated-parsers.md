@@ -217,7 +217,7 @@ The mapping of types is:
 | Grammar type | Go type |
 |:--|:--|
 | `int`, `string`, `bool` | The same |
-| Struct type `T` | `*T` with the same fields and an embedded `Span`, which is `input.Span{Start, End int}` of package `runtime/input`: the range [Start, End) of the input in the parse's position unit (none without positions: see [Values Without Spans](#values-without-spans)) |
+| Struct type `T` | `*T` with the same fields and an embedded `Span`, which is `input.Span{Start, End int32}` of package `runtime/input`: the range [Start, End) of the input in the parse's position unit, which `Range()` returns as ints; int32 holds every position, as an input is at most 2^31−1 units ([Default Limits](parsing.md#default-limits)) (none without positions: see [Values Without Spans](#values-without-spans)) |
 | `node[T]` | `*TNode[T']`, with `Span` (not without positions) and `Value` of the Go type `T'` of `T`: `*TNode[string]` for a string node, whose `Value` is the text, and `*TNode[any]` for `node[_]` |
 | Named node type `N = node[T]` | `*N`, a struct type `N` that embeds `TNode[T']`, with `T'` the Go type of `T`, so that its `Span` (not without positions) and `Value` are those of the node; `TNode[any]` for `node[_]` |
 | Tuple `(A, B, ...)` | `TupleN[A', B', ...]` with the fields `E0`, `E1`, ...; `Unit` for `()` |

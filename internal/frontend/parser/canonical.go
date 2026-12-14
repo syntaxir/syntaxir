@@ -411,7 +411,7 @@ func (c *canonical) gaps(root *types.File) []sourceast.Gap {
 			}
 			c.fail("the source tree has a syntax error in a comment gap")
 		}
-		gap := sourceast.Gap{Start: g.Start, End: g.End}
+		gap := sourceast.Gap{Start: int(g.Start), End: int(g.End)}
 		if len(g.Trailing) > 0 {
 			gap.Trailing = g.Trailing
 		}
@@ -433,8 +433,8 @@ func (c *canonical) gaps(root *types.File) []sourceast.Gap {
 func (c *canonical) tokensEnd(root *types.File) int {
 	// A gap that reaches the end of the input starts where the last token ends.
 	if gaps := root.Gaps; len(gaps) > 0 {
-		if g := gaps[len(gaps)-1]; g.End == len(c.src) {
-			return g.Start
+		if g := gaps[len(gaps)-1]; int(g.End) == len(c.src) {
+			return int(g.Start)
 		}
 	}
 	end := len(c.src)
@@ -472,7 +472,7 @@ func (c *canonical) pkg(p *ast.Pkg, n *types.Pkg) {
 		// of "package" for diagnostics.
 		c.created(i, keyword)
 	}
-	p.HeaderComments = c.header(keyword+len("package"), n.Name.Start)
+	p.HeaderComments = c.header(keyword+len("package"), int(n.Name.Start))
 }
 
 // semicolons returns the semicolons after the body of a declaration.
@@ -489,10 +489,10 @@ func (c *canonical) decl(d types.Decl) ast.Decl {
 		sep := c.semicolons(d.SourceSpan)
 		def := &ast.TypeDef{Name: c.name(d.Name)}
 		name := d.Name
-		eq := c.nextToken(name.End)
+		eq := c.nextToken(int(name.End))
 		// The header ends at the "="; the type owns the comments after it.
-		def.HeaderComments = c.header(d.SourceSpan.Start+len("type"), name.Start)
-		def.HeaderComments = append(def.HeaderComments, c.header(name.End, eq)...)
+		def.HeaderComments = c.header(int(d.SourceSpan.Start)+len("type"), int(name.Start))
+		def.HeaderComments = append(def.HeaderComments, c.header(int(name.End), eq)...)
 		if isNil(d.Type) {
 			c.fail("the source tree has a syntax error in a declaration")
 		}
@@ -506,10 +506,10 @@ func (c *canonical) decl(d types.Decl) ast.Decl {
 		if isNil(d.Type) {
 			c.fail("the source tree has a syntax error in a declaration")
 		}
-		tilde := c.nextToken(name.End)
+		tilde := c.nextToken(int(name.End))
 		// The header ends at the "~"; the type owns the comments after it.
-		alias.HeaderComments = c.header(d.SourceSpan.Start+len("type"), name.Start)
-		alias.HeaderComments = append(alias.HeaderComments, c.header(name.End, tilde)...)
+		alias.HeaderComments = c.header(int(d.SourceSpan.Start)+len("type"), int(name.Start))
+		alias.HeaderComments = append(alias.HeaderComments, c.header(int(name.End), tilde)...)
 		alias.Type = c.typ(d.Type)
 		c.statement(&alias.SourceInfo, d.SourceSpan, sep, false)
 		return alias
@@ -517,10 +517,10 @@ func (c *canonical) decl(d types.Decl) ast.Decl {
 		sep := c.semicolons(d.SourceSpan)
 		v := &ast.VarDef{Name: c.name(d.Name)}
 		name := d.Name
-		v.HeaderComments = c.header(d.SourceSpan.Start+len("var"), name.Start)
-		last := name.End
+		v.HeaderComments = c.header(int(d.SourceSpan.Start)+len("var"), int(name.Start))
+		last := int(name.End)
 		if !isNil(d.Type) {
-			v.HeaderComments = append(v.HeaderComments, c.header(name.End, start(d.Type.(ranged)))...)
+			v.HeaderComments = append(v.HeaderComments, c.header(int(name.End), start(d.Type.(ranged)))...)
 			v.Type = c.typ(d.Type)
 			last = end(d.Type.(ranged))
 		}
@@ -541,12 +541,12 @@ func (c *canonical) decl(d types.Decl) ast.Decl {
 func (c *canonical) ruleDef(d *types.RuleDef, sep []int) *ast.RuleDef {
 	rd := &ast.RuleDef{Name: c.name(d.Name)}
 	attrs := d.Attrs
-	keyword := d.SourceSpan.Start
+	keyword := int(d.SourceSpan.Start)
 	for _, attr := range attrs {
 		rd.Attrs = append(rd.Attrs, c.attr(attr))
 	}
 	if len(attrs) > 0 {
-		keyword = c.nextToken(attrs[len(attrs)-1].End)
+		keyword = c.nextToken(int(attrs[len(attrs)-1].End))
 		// No source-bearing node starts at "rule" after attributes, so the
 		// declaration owns the comments before it.
 		for _, g := range c.gapList {
@@ -558,8 +558,8 @@ func (c *canonical) ruleDef(d *types.RuleDef, sep []int) *ast.RuleDef {
 	}
 	name := d.Name
 	// The header holds the comments before the name, the type and the "=".
-	rd.HeaderComments = c.header(keyword+len("rule"), name.Start)
-	from := name.End
+	rd.HeaderComments = c.header(keyword+len("rule"), int(name.Start))
+	from := int(name.End)
 	if !isNil(d.Type) {
 		rd.Type = c.typ(d.Type)
 		var gaps [][2]int
@@ -592,12 +592,12 @@ func (c *canonical) structType(n *types.StructType, start int) *ast.StructType {
 			c.fail("the source tree has a syntax error in a struct field")
 		}
 		field := &ast.Field{Name: c.name(f.Name)}
-		field.HeaderComments = c.header(f.Name.End, start0(f.Type))
+		field.HeaderComments = c.header(int(f.Name.End), start0(f.Type))
 		field.Type = c.typ(f.Type)
-		c.statement(&field.SourceInfo, f.SourceSpan, c.separators(f.SourceSpan.End, ';', 1), false)
+		c.statement(&field.SourceInfo, f.SourceSpan, c.separators(int(f.SourceSpan.End), ';', 1), false)
 		st.Fields = append(st.Fields, field)
 	}
-	c.add(&st.SourceInfo, sourceast.Event{Start: start, End: n.End})
+	c.add(&st.SourceInfo, sourceast.Event{Start: start, End: int(n.End)})
 	return st
 }
 
@@ -614,7 +614,7 @@ func (c *canonical) types(list []types.Type) []ast.TypeExpr {
 // name of a type, with the type that replaces it.
 func (c *canonical) typeName(name *types.Ident) {
 	if replacement, ok := valueTypeNames[name.Value]; ok {
-		c.errs.add(c.pos.At(name.Start), fmt.Sprintf("%s is not a type; write %s", name.Value, replacement))
+		c.errs.add(c.pos.At(int(name.Start)), fmt.Sprintf("%s is not a type; write %s", name.Value, replacement))
 	}
 }
 
@@ -625,7 +625,7 @@ func (c *canonical) typ(n any) ast.TypeExpr {
 	case *types.TypeRef:
 		t := &ast.TypeRef{Name: c.name(n.Name)}
 		if t.Name == "node" {
-			c.errs.add(c.pos.At(n.Name.Start), bareNode)
+			c.errs.add(c.pos.At(int(n.Name.Start)), bareNode)
 		}
 		c.typeName(n.Name)
 		c.span(&t.SourceInfo, n)
@@ -651,7 +651,7 @@ func (c *canonical) typ(n any) ast.TypeExpr {
 		c.span(&t.SourceInfo, n)
 		return t
 	case *types.StructType:
-		return c.structType(n, n.Start)
+		return c.structType(n, int(n.Start))
 	case *types.OptionalType:
 		t := &ast.OptionalType{}
 		t.Elem = c.typ(n.Type)
@@ -717,17 +717,17 @@ func (c *canonical) typeHeader(t types.Type, from int, gaps *[][2]int) int {
 	}
 	switch t := t.(type) {
 	case *types.ListType:
-		gap(t.Start)
-		return c.typeHeader(t.Type, t.Start+len("[]"), gaps)
+		gap(int(t.Start))
+		return c.typeHeader(t.Type, int(t.Start)+len("[]"), gaps)
 	case *types.OptionalType:
-		gap(t.Start)
-		return c.typeHeader(t.Type, t.Start+len("*"), gaps)
+		gap(int(t.Start))
+		return c.typeHeader(t.Type, int(t.Start)+len("*"), gaps)
 	case *types.JoinType:
 		return chain(flattenJoin(t))
 	case *types.MeetType:
 		return chain(flattenMeet(t))
 	case *types.StructType:
-		return t.End
+		return int(t.End)
 	}
 	// A name, a name with arguments, a group and a tuple have one token before
 	// the delimiters of their own.
@@ -750,7 +750,7 @@ func (c *canonical) commentsIn(from, to int) []string {
 		}
 		if g, ok := cm.(*types.CommentGroup); ok {
 			for _, line := range g.Lines {
-				out = append(out, c.commentContent(line.Start, line.End))
+				out = append(out, c.commentContent(int(line.Start), int(line.End)))
 			}
 			continue
 		}
@@ -850,7 +850,7 @@ func (c *canonical) integer(n *types.Int) int {
 	}
 	v, err := strconv.Atoi(digits)
 	if err != nil {
-		c.errorRange(n.End-len(digits), n.End, "invalid number "+digits)
+		c.errorRange(int(n.End)-len(digits), int(n.End), "invalid number "+digits)
 		return 0
 	}
 	if negative {

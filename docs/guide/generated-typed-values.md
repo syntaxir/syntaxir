@@ -96,7 +96,7 @@ have that type, though it inserts nothing.
 | Grammar type | Go type |
 |:--|:--|
 | `int`, `string`, `bool` | the same |
-| struct type `T` | `*T`: the same fields, plus an embedded `Span` (`input.Span` of package `runtime/input`, the range [Start, End) in the parse's position unit) |
+| struct type `T` | `*T`: the same fields, plus an embedded `Span` (`input.Span` of package `runtime/input`, the range [Start, End) in the parse's position unit, as two int32 positions; `Range()` returns them as ints) |
 | `node[T]`: what a literal, class, `.`, `#atomic` or an action-free rule matches | `*TNode[T']`: `Value` and `Span`, in that order, with `T'` the Go type of `T`; `*TNode[string]` for text |
 | tuple `(A, B, ...)` | `TupleN[A', B', ...]`: the fields `E0`, `E1`, ... |
 | unit `()` | `Unit` |

@@ -149,7 +149,7 @@ func (t *TypedGen) nodeHelpers(b *strings.Builder, done *int) bool {
 			}
 			b.WriteString("\treturn out\n")
 		case types.NodeTy:
-			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tout := &%s{%s}\n", g[1:], t.rangeLit("Span{Start: n.Start(), End: n.End()}"))
+			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tout := &%s{%s}\n", g[1:], t.rangeLit("Span{Start: int32(n.Start()), End: int32(n.End())}"))
 			switch value := x.Value.(type) {
 			case types.BasicTy:
 				if value == types.TyString {
@@ -240,7 +240,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			if t.missing() {
 				recovered = "*TError, *TMissing"
 			}
-			fmt.Fprintf(b, "\t\treturn out\n\tcase %s:\n\t\treturn nil\n\tcase TVal:\n\t\tif x.TStruct() {\n\t\t\treturn nil\n\t\t}\n\t\ts, e := x.TSpan()\n\t\t_, _ = s, e\n\t\ttext, _ := x.TText()\n\t\t_ = text\n\t\tout := &%s{%s}\n", recovered, g[1:], t.rangeLit("Span{Start: s, End: e}"))
+			fmt.Fprintf(b, "\t\treturn out\n\tcase %s:\n\t\treturn nil\n\tcase TVal:\n\t\tif x.TStruct() {\n\t\t\treturn nil\n\t\t}\n\t\ts, e := x.TSpan()\n\t\t_, _ = s, e\n\t\ttext, _ := x.TText()\n\t\t_ = text\n\t\tout := &%s{%s}\n", recovered, g[1:], t.rangeLit("Span{Start: int32(s), End: int32(e)}"))
 			fmt.Fprintf(b, "\t\tout.Value = %s\n\t\treturn out\n\t}\n\treturn nil\n", t.dconv(x.Value, "text", "a"))
 		}
 		b.WriteString("}\n\n")

@@ -58,8 +58,8 @@ type Line struct {
 
 func (v *Doc) TName() string           { return "Doc" }
 func (v *Doc) TText() (string, bool)   { return "", false }
-func (v *Doc) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Doc) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Doc) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Doc) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Doc) TKids() []any            { return nil }
 func (v *Doc) TStruct() bool           { return true }
 func (v *Doc) TFresh() bool            { return false }
@@ -94,8 +94,8 @@ func (v *Doc) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func (v *Line) TName() string           { return "Line" }
 func (v *Line) TText() (string, bool)   { return "", false }
-func (v *Line) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Line) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Line) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Line) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Line) TKids() []any            { return nil }
 func (v *Line) TStruct() bool           { return true }
 func (v *Line) TFresh() bool            { return false }
@@ -130,7 +130,7 @@ func (v *Line) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	return nil, false
 }
 
-// SXIRSchema_7e73dd77e4dbc0a0 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_1725152233c3da6d ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_7e73dd77e4dbc0a0 = 0
+const SXIRSchema_1725152233c3da6d = 0

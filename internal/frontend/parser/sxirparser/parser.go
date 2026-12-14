@@ -101,7 +101,7 @@ func tmk_ActionBind(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Expr = tv18(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -116,7 +116,7 @@ func tmk_ActionBlock(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -128,7 +128,7 @@ func tmk_ActionGroup(c *rt.TActCtx, final bool, f0 any) any {
 	v.Expr = tv18(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -140,7 +140,7 @@ func tmk_ActionTuple(c *rt.TActCtx, final bool, f0 any) any {
 	v.Elems = tl2(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -152,7 +152,7 @@ func tmk_Atomic(c *rt.TActCtx, final bool, f0 any) any {
 	v.X = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -168,7 +168,7 @@ func tmk_Attr(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -183,7 +183,7 @@ func tmk_AttrArgs(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -196,7 +196,7 @@ func tmk_AttrNamed(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Value = tv20(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -208,7 +208,7 @@ func tmk_AttrSlot(c *rt.TActCtx, final bool, f0 any) any {
 	v.Value = tv20(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -221,7 +221,7 @@ func tmk_Attributed(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Attr = rt.TAs[*types.Attr](f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -235,7 +235,7 @@ func tmk_BinaryOp(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.R = tv18(a, f2)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -249,7 +249,7 @@ func tmk_Call(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -262,7 +262,7 @@ func tmk_Capture(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Expr = tv19(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -275,7 +275,7 @@ func tmk_CaptureAccess(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Capture = tv4(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -288,7 +288,7 @@ func tmk_Cast(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Type = tv21(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -301,7 +301,7 @@ func tmk_CharClass(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Items = tl5(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -314,7 +314,7 @@ func tmk_CharRng(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.End_ = tv5(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -327,7 +327,7 @@ func tmk_Choice(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.R = tv19(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -345,7 +345,7 @@ func tmk_CommentGap(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f
 	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -357,7 +357,7 @@ func tmk_CommentGroup(c *rt.TActCtx, final bool, f0 any) any {
 	v.Lines = tl8(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -375,7 +375,7 @@ func tmk_Constructor(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, 
 	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -387,7 +387,7 @@ func tmk_Discard(c *rt.TActCtx, final bool, f0 any) any {
 	v.X = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -404,7 +404,7 @@ func tmk_Field(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -417,7 +417,7 @@ func tmk_FieldAccess(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Name = tv11(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -430,7 +430,7 @@ func tmk_FieldBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Type = tv21(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -451,7 +451,7 @@ func tmk_File(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any,
 	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4, f5, f6)
@@ -462,7 +462,7 @@ func tmk_GapFlag(c *rt.TActCtx, final bool) any {
 	v := rt.Alloc(&a.tGapFlag)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v)
@@ -474,7 +474,7 @@ func tmk_IgnoreCase(c *rt.TActCtx, final bool, f0 any) any {
 	v.X = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -492,7 +492,7 @@ func tmk_Infix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any
 	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4, f5)
@@ -509,7 +509,7 @@ func tmk_InitField(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -522,7 +522,7 @@ func tmk_InitFieldBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Val = tv18(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -535,7 +535,7 @@ func tmk_InlineAction(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Action = tv23(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -549,7 +549,7 @@ func tmk_InlineComment(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.End_ = (*types.TNode[string])(rt.TPubMatch(a, f2))
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -562,7 +562,7 @@ func tmk_JoinType(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.R = tv21(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -575,7 +575,7 @@ func tmk_Lambda(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Body = tv18(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -588,7 +588,7 @@ func tmk_LevelCall(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Level = tv11(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -603,7 +603,7 @@ func tmk_ListConstructor(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any 
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -615,7 +615,7 @@ func tmk_ListType(c *rt.TActCtx, final bool, f0 any) any {
 	v.Type = tv21(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -628,7 +628,7 @@ func tmk_Lookahead(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.X = tv19(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -641,7 +641,7 @@ func tmk_MeetType(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.R = tv21(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -653,7 +653,7 @@ func tmk_MissingPragma(c *rt.TActCtx, final bool, f0 any) any {
 	v.X = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -665,7 +665,7 @@ func tmk_OneOrMore(c *rt.TActCtx, final bool, f0 any) any {
 	v.X = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -684,7 +684,7 @@ func tmk_OperatorsLevel(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 an
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4, f5)
@@ -701,7 +701,7 @@ func tmk_OperatorsLevelBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f
 	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3)
@@ -718,7 +718,7 @@ func tmk_OperatorsOperand(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -731,7 +731,7 @@ func tmk_OperatorsOperandBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Action = tv23(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -745,7 +745,7 @@ func tmk_OperatorsOperatorBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any
 	v.Action = tv23(a, f2)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -760,7 +760,7 @@ func tmk_OperatorsRule(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -776,7 +776,7 @@ func tmk_OperatorsSkip(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3)
@@ -788,7 +788,7 @@ func tmk_OperatorsSkipBody(c *rt.TActCtx, final bool, f0 any) any {
 	v.Expr = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -800,7 +800,7 @@ func tmk_Optional(c *rt.TActCtx, final bool, f0 any) any {
 	v.X = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -812,7 +812,7 @@ func tmk_OptionalType(c *rt.TActCtx, final bool, f0 any) any {
 	v.Type = tv21(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -829,7 +829,7 @@ func tmk_Pkg(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3)
@@ -845,7 +845,7 @@ func tmk_PkgBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -862,7 +862,7 @@ func tmk_Postfix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 a
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -877,7 +877,7 @@ func tmk_Predicate(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -894,7 +894,7 @@ func tmk_Prefix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 an
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -907,7 +907,7 @@ func tmk_Recover(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Skip = tv19(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -922,7 +922,7 @@ func tmk_Repeat(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	v.Range_ = astBool(f3)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3)
@@ -936,7 +936,7 @@ func tmk_RepeatBounds(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.Range_ = astBool(f2)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -957,7 +957,7 @@ func tmk_RuleDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 a
 	v.TSetRanges(5, trOne(f5), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4, f5, f6, f7)
@@ -976,7 +976,7 @@ func tmk_RuleDefBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, 
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4, f5)
@@ -988,7 +988,7 @@ func tmk_RuleGroup(c *rt.TActCtx, final bool, f0 any) any {
 	v.Expr = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -1000,7 +1000,7 @@ func tmk_RuleRef(c *rt.TActCtx, final bool, f0 any) any {
 	v.Name = tv11(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -1013,7 +1013,7 @@ func tmk_Sequence(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.R = tv19(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -1030,7 +1030,7 @@ func tmk_SourceBoundary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 an
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3)
@@ -1042,7 +1042,7 @@ func tmk_SourceComment(c *rt.TActCtx, final bool, f0 any) any {
 	v.Text = astString(f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -1056,7 +1056,7 @@ func tmk_SourceItem(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.TSetRanges(0, trOne(f0), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -1071,7 +1071,7 @@ func tmk_SourceLead(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -1089,7 +1089,7 @@ func tmk_SourceMetadata(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 an
 	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -1101,7 +1101,7 @@ func tmk_Stream(c *rt.TActCtx, final bool, f0 any) any {
 	v.X = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -1116,7 +1116,7 @@ func tmk_StructType(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -1128,7 +1128,7 @@ func tmk_TupleType(c *rt.TActCtx, final bool, f0 any) any {
 	v.Types = tl17(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -1145,7 +1145,7 @@ func tmk_TypeAlias(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -1158,7 +1158,7 @@ func tmk_TypeAliasBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Type = tv21(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -1172,7 +1172,7 @@ func tmk_TypeApp(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -1189,7 +1189,7 @@ func tmk_TypeDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 a
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -1202,7 +1202,7 @@ func tmk_TypeDefBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Type = tv25(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -1214,7 +1214,7 @@ func tmk_TypeGroup(c *rt.TActCtx, final bool, f0 any) any {
 	v.Type = tv21(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -1226,7 +1226,7 @@ func tmk_TypeRef(c *rt.TActCtx, final bool, f0 any) any {
 	v.Name = tv11(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -1239,7 +1239,7 @@ func tmk_UnaryOp(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.X = tv18(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -1257,7 +1257,7 @@ func tmk_VarDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 an
 	v.TSetRanges(3, trOne(f3), nil)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4, f5)
@@ -1271,7 +1271,7 @@ func tmk_VarDefBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.Value = tv18(a, f2)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -1283,7 +1283,7 @@ func tmk_ZeroOrMore(c *rt.TActCtx, final bool, f0 any) any {
 	v.X = tv19(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -1295,7 +1295,7 @@ func tmk_ActionTuple_e1(c *rt.TActCtx, f0 []any) any {
 	a.spend()
 	v.Elems = tl2e(a, f0)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -1305,7 +1305,7 @@ func tmk_CommentGroup_e1(c *rt.TActCtx, f0 []any) any {
 	a.spend()
 	v.Lines = tl8e(a, f0)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -1321,7 +1321,7 @@ func tmk_Constructor_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any)
 	v.TSetRanges(2, trOne(f2), nil)
 	v.TSetRanges(3, trOne(f3), nil)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -1334,7 +1334,7 @@ func tmk_ListConstructor_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
 	v.Comments = tl1(a, f2)
 	v.TSetRanges(2, trOne(f2), nil)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -1347,7 +1347,7 @@ func tmk_OperatorsRule_e1(c *rt.TActCtx, f0 []any, f1 any, f2 any) any {
 	v.Head = rt.TAs[*types.SourceLead](f2)
 	v.TSetRanges(1, trOne(f1), nil)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -31574,6 +31574,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_ff4ca313f402d7c0
+const _ = types.SXIRSchema_44ed8b7685739a4c
 
-const _ = rt.Protocol74
+const _ = rt.Protocol77

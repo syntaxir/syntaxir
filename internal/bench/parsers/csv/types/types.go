@@ -57,8 +57,8 @@ type Field struct{ TNode[string] }
 
 func (v *File) TName() string           { return "File" }
 func (v *File) TText() (string, bool)   { return "", false }
-func (v *File) TSpan() (int, int)       { return v.Start, v.End }
-func (v *File) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *File) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *File) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *File) TKids() []any            { return nil }
 func (v *File) TStruct() bool           { return true }
 func (v *File) TFresh() bool            { return false }
@@ -93,8 +93,8 @@ func (v *File) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func (v *Record) TName() string           { return "Record" }
 func (v *Record) TText() (string, bool)   { return "", false }
-func (v *Record) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Record) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Record) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Record) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Record) TKids() []any            { return nil }
 func (v *Record) TStruct() bool           { return true }
 func (v *Record) TFresh() bool            { return false }
@@ -149,7 +149,7 @@ func tb0(v *Field) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [2]uint16
 
-// SXIRSchema_f00dfa2dd6ca3916 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_e196bb263166aa3c ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_f00dfa2dd6ca3916 = 0
+const SXIRSchema_e196bb263166aa3c = 0

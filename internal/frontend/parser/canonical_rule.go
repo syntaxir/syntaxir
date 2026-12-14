@@ -17,7 +17,7 @@ func (c *canonical) rule(n types.RuleExpr) ast.Expr {
 		return e
 	case *types.LevelCall:
 		e := &ast.Ref{Name: c.name(n.Rule), Level: c.name(n.Level)}
-		c.created(c.span(&e.SourceInfo, n), n.Rule.Start)
+		c.created(c.span(&e.SourceInfo, n), int(n.Rule.Start))
 		return e
 	case *types.RuleGroup:
 		e := &ast.Group{}
@@ -99,8 +99,8 @@ func (c *canonical) rule(n types.RuleExpr) ast.Expr {
 		c.span(&e.SourceInfo, n)
 		return e
 	case *types.CharClass:
-		if c.bracketBefore(n.Start) {
-			c.errs.add(c.pos.At(n.Start), "a character class directly after a name, a capture, ')' or ']' is read as an index; write a space before it")
+		if c.bracketBefore(int(n.Start)) {
+			c.errs.add(c.pos.At(int(n.Start)), "a character class directly after a name, a capture, ')' or ']' is read as an index; write a space before it")
 		}
 		e := c.charClass(n)
 		c.span(&e.SourceInfo, n)
@@ -306,7 +306,7 @@ func (c *canonical) attributed(n types.RuleExpr) *ast.Attributed {
 			run = next
 		}
 		a.Attrs = append(a.Attrs, c.attr(run.Attr))
-		events = append(events, sourceast.Event{Start: baseStart, End: run.End})
+		events = append(events, sourceast.Event{Start: baseStart, End: int(run.End)})
 	}
 	c.add(&a.SourceInfo, events...)
 	return a
@@ -426,7 +426,7 @@ func (c *canonical) operators(n *types.OperatorsRule) *ast.OperatorsRule {
 				if !isNil(action) {
 					o.Action, o.DefaultAction = c.actionOrDefault(action)
 				}
-				c.statement(&o.SourceInfo, body, c.separators(body.End, ';', 1<<30), false)
+				c.statement(&o.SourceInfo, body, c.separators(int(body.End), ';', 1<<30), false)
 				l.Operators = append(l.Operators, o)
 			}
 			c.statement(&l.SourceInfo, it.SourceSpan, sep, false)
@@ -435,6 +435,6 @@ func (c *canonical) operators(n *types.OperatorsRule) *ast.OperatorsRule {
 			c.fail("the source tree has a syntax error in an Operators Rule")
 		}
 	}
-	c.created(c.span(&r.SourceInfo, n), c.nextToken(n.Start+len("#operators")))
+	c.created(c.span(&r.SourceInfo, n), c.nextToken(int(n.Start)+len("#operators")))
 	return r
 }

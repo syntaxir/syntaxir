@@ -80,7 +80,7 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] {
 		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
-		out := &types.TNode[types.Tuple1[*types.TNode[[]any]]]{Span: sxirinput.Span{Start: s, End: e}}
+		out := &types.TNode[types.Tuple1[*types.TNode[[]any]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
 		out.Value = tv2(a, text)
 		return out
 	}
@@ -118,7 +118,7 @@ func tv3(a *tslabs, v any) *types.TNode[[]any] {
 		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
-		out := &types.TNode[[]any]{Span: sxirinput.Span{Start: s, End: e}}
+		out := &types.TNode[[]any]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
 		out.Value = tl0(a, text)
 		return out
 	}
@@ -1051,4 +1051,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol74
+const _ = rt.Protocol77

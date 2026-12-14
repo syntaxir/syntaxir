@@ -156,7 +156,7 @@ func TestTypedFieldMaterialization(t *testing.T){
  // Reading a list field of a typed value is a member operation: it counts nothing, however many
  // elements the field holds, as reading the same field of a node does.
  bag:=&Bag{Items:make([]*Leaf,300),Nested:make([][]*Leaf,300)}
- for i:=range bag.Items{bag.Items[i]=&Leaf{Span:Span{Start:i+3,End:i+4},Text:"a"};bag.Nested[i]=[]*Leaf{bag.Items[i]}}
+ for i:=range bag.Items{bag.Items[i]=&Leaf{Span:Span{Start:int32(i+3),End:int32(i+4)},Text:"a"};bag.Nested[i]=[]*Leaf{bag.Items[i]}}
  for _,name:=range []string{"Items","Nested"}{
   p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p};var result any
   requireNoUnits(t,p,"list field read",func(){result=typedMember(tp,bag,name)})

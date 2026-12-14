@@ -21,7 +21,7 @@ all its arenas, so the cells of a parse cost no allocation once the pool is warm
 
 **Publication.** Publication is the conversion that hands a string node to the result: a field of a struct, a list
 element, the result itself, or the public form of an open value. It is the only way a match reaches the result. The
-first publication of a cell allocates a published node, the public string node of 32 bytes (or, for a parser whose
+first publication of a cell allocates a published node, the public string node of 24 bytes (or, for a parser whose
 values have no ranges, the string value without a range, of 16 bytes), copies the text and the range into it and records
 the link in the cell. Every later publication of the cell returns the same node, so a match handed to the result twice
 is one pointer there, and two matches are two pointers. A node of a named string node type is the published node seen as

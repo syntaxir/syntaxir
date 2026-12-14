@@ -97,7 +97,7 @@ func tmk_Doc(c *rt.TActCtx, final bool, f0 any) any {
 	v.Lines = tl0(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -113,7 +113,7 @@ func tmk_Line(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any)
 	v.Wide = astBool(f4)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -1340,6 +1340,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_7e73dd77e4dbc0a0
+const _ = types.SXIRSchema_1725152233c3da6d
 
-const _ = rt.Protocol74
+const _ = rt.Protocol77

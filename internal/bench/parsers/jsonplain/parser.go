@@ -85,7 +85,7 @@ func tmk_Array(c *rt.TActCtx, final bool, f0 any) any {
 	v.Elements = tl0(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -98,7 +98,7 @@ func tmk_Member(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Value = tv0(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -110,7 +110,7 @@ func tmk_Object(c *rt.TActCtx, final bool, f0 any) any {
 	v.Members = tl1(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -122,7 +122,7 @@ func tmk_Array_e1(c *rt.TActCtx, f0 []any) any {
 	a.spend()
 	v.Elements = tl0e(a, f0)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -132,7 +132,7 @@ func tmk_Object_e1(c *rt.TActCtx, f0 []any) any {
 	a.spend()
 	v.Members = tl1e(a, f0)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -2483,6 +2483,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_aa1ab631a7f15af6
+const _ = types.SXIRSchema_c70711e4fe421783
 
-const _ = rt.Protocol74
+const _ = rt.Protocol77

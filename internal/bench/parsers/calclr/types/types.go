@@ -68,8 +68,8 @@ func (*Unary) isExpr()  {}
 
 func (v *Binary) TName() string           { return "Binary" }
 func (v *Binary) TText() (string, bool)   { return "", false }
-func (v *Binary) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Binary) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Binary) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Binary) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Binary) TKids() []any            { return nil }
 func (v *Binary) TStruct() bool           { return true }
 func (v *Binary) TFresh() bool            { return false }
@@ -94,8 +94,8 @@ func (v *Binary) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func (v *Unary) TName() string           { return "Unary" }
 func (v *Unary) TText() (string, bool)   { return "", false }
-func (v *Unary) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Unary) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Unary) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Unary) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Unary) TKids() []any            { return nil }
 func (v *Unary) TStruct() bool           { return true }
 func (v *Unary) TFresh() bool            { return false }
@@ -138,7 +138,7 @@ func tb0(v *Number) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [2]uint16
 
-// SXIRSchema_0fda6438ed7aedd2 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_a22eb28b5ee4c961 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_0fda6438ed7aedd2 = 0
+const SXIRSchema_a22eb28b5ee4c961 = 0

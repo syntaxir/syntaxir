@@ -35,8 +35,14 @@ type TNode[T any] struct {
 	sxirinput.Span
 }
 
-func (n *TNode[T]) TSpan() (int, int)       { return n.Start, n.End }
-func (n *TNode[T]) TSetSpan(start, end int) { n.Start, n.End = start, end }
+func (n *TNode[T]) TSpan() (int, int)       { return n.Range() }
+func (n *TNode[T]) TSetSpan(start, end int) { n.Span = tspan(start, end) }
+
+// tspan returns the span [start, end). Positions fit in int32: the input limit is 2^31−1 position units
+// (LimitInput), so the conversion never truncates.
+func tspan(start, end int) sxirinput.Span {
+	return sxirinput.Span{Start: int32(start), End: int32(end)}
+}
 
 // TValue is a TNode without its range: the nodes of a parser generated with spanless-values. Its
 // Value comes first, as TNode's does, so that a *TNode[T] seen as a *TValue[T] (TView) is the node of
@@ -62,8 +68,8 @@ type TErrorValue struct {
 	Message string
 }
 
-func (e *TErrorValue) TSpan() (int, int)       { return e.Start, e.End }
-func (e *TErrorValue) TSetSpan(start, end int) { e.Start, e.End = start, end }
+func (e *TErrorValue) TSpan() (int, int)       { return e.Range() }
+func (e *TErrorValue) TSetSpan(start, end int) { e.Span = tspan(start, end) }
 
 // TMissingValue is the data of a literal that #missing inserted: its empty range, the text it inserts
 // (expected) and the message of the syntax error of the insertion. The types package of a parser of a
@@ -77,8 +83,8 @@ type TMissingValue struct {
 	Message  string
 }
 
-func (m *TMissingValue) TSpan() (int, int)       { return m.Start, m.End }
-func (m *TMissingValue) TSetSpan(start, end int) { m.Start, m.End = start, end }
+func (m *TMissingValue) TSpan() (int, int)       { return m.Range() }
+func (m *TMissingValue) TSetSpan(start, end int) { m.Span = tspan(start, end) }
 
 // TMatch is a match cell: a string node while the parse works on it, its text, its range, whether
 // it is fresh (see Data.Fresh), the index of its named node type (TRegisterNodeType; 0 for a plain
@@ -110,12 +116,12 @@ func (m *TMatch) TSpan() (int, int) { return int(m.start), int(m.end) }
 func (m *TMatch) TSetSpan(start, end int) {
 	m.start, m.end = int32(start), int32(end)
 	if m.pub != nil {
-		m.pub.Start, m.pub.End = start, end
+		m.pub.Start, m.pub.End = m.start, m.end
 	}
 }
 
 // span returns the range of m.
-func (m *TMatch) span() sxirinput.Span { return sxirinput.Span{Start: int(m.start), End: int(m.end)} }
+func (m *TMatch) span() sxirinput.Span { return sxirinput.Span{Start: m.start, End: m.end} }
 
 // TMatchV is TMatch without a range: the match cell of a parser whose values have none and whose
 // actions never read the range of a string node (spanless-values). Its range reads as empty. Its
@@ -241,7 +247,7 @@ type TMissing struct {
 //
 // NewTMissing is for generated parsers; not a stable API.
 func NewTMissing(start int, expected, message string) *TMissing {
-	return &TMissing{TMissingValue{Span: sxirinput.Span{Start: start, End: start}, Expected: expected, Message: message}, true}
+	return &TMissing{TMissingValue{Span: tspan(start, start), Expected: expected, Message: message}, true}
 }
 
 // NewTMissing is the function NewTMissing at the offset start of the parse.
@@ -256,7 +262,7 @@ func (p *TParser) NewTMissing(start int, expected, message string) *TMissing {
 //
 // NewTError is for generated parsers; not a stable API.
 func NewTError(start, end int, message string) *TError {
-	return &TError{TErrorValue{Span: sxirinput.Span{Start: start, End: end}, Message: message}, true}
+	return &TError{TErrorValue{Span: tspan(start, end), Message: message}, true}
 }
 
 // NewTError is the function NewTError over the offsets [start, end) of the parse.
@@ -585,8 +591,8 @@ func (n *TSeq) TName() string {
 	}
 	return n.Typ
 }
-func (n *TSeq) TSpan() (int, int)       { return n.Start, n.End }
-func (n *TSeq) TSetSpan(start, end int) { n.Start, n.End = start, end }
+func (n *TSeq) TSpan() (int, int)       { return n.Range() }
+func (n *TSeq) TSetSpan(start, end int) { n.Span = tspan(start, end) }
 func (n *TSeq) TText() (string, bool)   { return "", false }
 func (n *TSeq) TKids() []any            { return n.Kids }
 func (n *TSeq) TStruct() bool           { return false }
@@ -976,11 +982,11 @@ func TListOf(kids []any) any {
 			continue
 		}
 		s, e := t.TSpan()
-		if first || s < n.Start {
-			n.Start = s
+		if first || int32(s) < n.Start {
+			n.Start = int32(s)
 		}
-		if first || e > n.End {
-			n.End = e
+		if first || int32(e) > n.End {
+			n.End = int32(e)
 		}
 		first = false
 	}
@@ -1350,7 +1356,7 @@ func (p *TParser) NewNode(typ string, start, end int, kids []any) *TSeq {
 // newNodeAt is NewNode over the positions [start, end).
 func (p *TParser) newNodeAt(typ string, start, end int, kids []any) *TSeq {
 	n := p.nodes.one()
-	*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids, fresh: true}
+	*n = TSeq{Span: tspan(start, end), Typ: typ, Kids: kids, fresh: true}
 	return n
 }
 
@@ -1378,7 +1384,7 @@ func (p *TParser) NewMatchV(start, end int, text string, fresh bool) *TMatchV {
 func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq {
 	n := p.nodes.one()
 	start, end = p.position(start), p.position(end)
-	*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids, fresh: true}
+	*n = TSeq{Span: tspan(start, end), Typ: typ, Kids: kids, fresh: true}
 	return n
 }
 
@@ -2084,7 +2090,7 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	if s.Elems {
 		if n, _ := v.(*TSeq); s.Shared && n != nil {
-			return p.newNodeAt("tuple", n.Start, n.End, n.Kids)
+			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids)
 		}
 		return v
 	}
@@ -2288,7 +2294,7 @@ func (p *TParser) RecoverAttr(m, skip tmatcher, build bool) (any, bool) {
 	if !build {
 		return nil, true
 	}
-	return &TError{TErrorValue{Span: sxirinput.Span{Start: p.position(m0.Pos), End: p.position(p.Pos)}, Message: e.Error()}, true}, true
+	return &TError{TErrorValue{Span: tspan(p.position(m0.Pos), p.position(p.Pos)), Message: e.Error()}, true}, true
 }
 
 // --- Actions and predicates ---
@@ -2746,11 +2752,11 @@ func (p *TParser) ListField(kids []any) any {
 			continue
 		}
 		start, end := t.TSpan()
-		if first || start < n.Start {
-			n.Start = start
+		if first || int32(start) < n.Start {
+			n.Start = int32(start)
 		}
-		if first || end > n.End {
-			n.End = end
+		if first || int32(end) > n.End {
+			n.End = int32(end)
 		}
 		first = false
 	}

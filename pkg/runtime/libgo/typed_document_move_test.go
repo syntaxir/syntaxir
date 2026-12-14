@@ -14,8 +14,8 @@ type movePair struct {
 	Items *TSeq
 }
 
-func (v *movePair) TSpan() (int, int)         { return v.Start, v.End }
-func (v *movePair) TSetSpan(start, end int)   { v.Start, v.End = start, end }
+func (v *movePair) TSpan() (int, int)         { return v.Range() }
+func (v *movePair) TSetSpan(start, end int)   { v.Start, v.End = int32(start), int32(end) }
 func (v *movePair) TName() string             { return "Pair" }
 func (v *movePair) TText() (string, bool)     { return "", false }
 func (v *movePair) TKids() []any              { return nil }
@@ -26,7 +26,7 @@ func (v *movePair) TSetFresh(bool)            {}
 func (v *movePair) moved(m *TMove) *movePair {
 	return &movePair{m.Span(v.Span), TMoveMatch(m, v.Name), m.Value(v.Items).(*TSeq)}
 }
-func (v *movePair) equalSpan(start, end int) bool { return v.Start == start && v.End == end }
+func (v *movePair) equalSpan(start, end int) bool { s, e := v.Range(); return s == start && e == end }
 
 // pairMover is the TMover of movePair, as the generated typedDocumentMove is of the structs of a
 // grammar: it copies a struct once until the parse ends.

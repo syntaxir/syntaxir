@@ -30,7 +30,7 @@ func (c *TActCtx) elemSpan(it any) (int, int, bool) {
 	case *TMatch:
 		return int(t.start), int(t.end), true
 	case *TSeq:
-		return t.Start, t.End, true
+		return int(t.Start), int(t.End), true
 	case TVal:
 		s, e := t.TSpan()
 		return s, e, true

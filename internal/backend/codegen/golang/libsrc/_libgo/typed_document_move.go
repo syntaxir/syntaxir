@@ -70,7 +70,7 @@ func (p *TParser) typedMove(e *tmemoEntry) bool {
 //
 // Span is for generated parsers; not a stable API.
 func (m *TMove) Span(s sxirinput.Span) sxirinput.Span {
-	return sxirinput.Span{Start: s.Start + m.Shift, End: s.End + m.Shift}
+	return sxirinput.Span{Start: s.Start + int32(m.Shift), End: s.End + int32(m.Shift)}
 }
 
 // Spans returns a copy of the ranges s moved, nil for nil.
@@ -234,7 +234,7 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 	if c, ok := m.seqs[x]; ok {
 		return c
 	}
-	c := m.p.newNodeAt(x.Typ, x.Start+m.Shift, x.End+m.Shift, nil)
+	c := m.p.newNodeAt(x.Typ, int(x.Start)+m.Shift, int(x.End)+m.Shift, nil)
 	c.fresh, c.nt = x.fresh, x.nt
 	if m.seqs == nil {
 		m.seqs = map[*TSeq]*TSeq{}

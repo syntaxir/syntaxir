@@ -122,7 +122,7 @@ func (c *canonical) action(n any) ast.ActionExpr {
 		if captureMember(t.Name) {
 			c.errorAt(n.Name, "a capture is read with .$%s", t.Name)
 		}
-		c.created(c.span(&t.SourceInfo, n), n.Name.Start)
+		c.created(c.span(&t.SourceInfo, n), int(n.Name.Start))
 		return t
 	case *types.CaptureAccess:
 		if n.Capture == nil {
@@ -130,7 +130,7 @@ func (c *canonical) action(n any) ast.ActionExpr {
 		}
 		t := &ast.FieldAccess{Name: n.Capture.Value}
 		t.X = c.action(n.X)
-		c.created(c.span(&t.SourceInfo, n), n.Capture.Start)
+		c.created(c.span(&t.SourceInfo, n), int(n.Capture.Start))
 		return t
 	case *types.Cast:
 		t := &ast.Cast{}
@@ -152,7 +152,7 @@ func (c *canonical) action(n any) ast.ActionExpr {
 			}
 			init := &ast.FieldInit{Name: c.name(f.Name)}
 			init.Value = c.action(f.Val)
-			c.statement(&init.SourceInfo, f.SourceSpan, c.separators(f.SourceSpan.End, ',', 1), true)
+			c.statement(&init.SourceInfo, f.SourceSpan, c.separators(int(f.SourceSpan.End), ',', 1), true)
 			t.Fields = append(t.Fields, init)
 		}
 		if args := c.actionExprs(n.Args); len(args) > 0 {

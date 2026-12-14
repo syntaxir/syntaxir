@@ -106,7 +106,7 @@ func TestDeadMatchCellsUnreachable(t *testing.T) {
 		}
 	}
 	for i, n := range result {
-		if n.Value != "x" || n.Start != 10*i || n.End != 10*i+1 {
+		if n.Value != "x" || n.Start != int32(10*i) || n.End != int32(10*i+1) {
 			t.Fatalf("published node %d: %+v", i, n)
 		}
 	}

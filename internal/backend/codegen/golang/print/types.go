@@ -959,7 +959,7 @@ func (t *TypedGen) joinKindCases(b *strings.Builder, u types.JoinTy, conv func(t
 func (t *TypedGen) converters(b *strings.Builder) {
 	span := "Span"
 	// nodeRange is the range of a node in a composite literal of TNode, which a parser without ranges leaves out.
-	nodeRange := fmt.Sprintf("Span: %s{Start: n.Start(), End: n.End()}, ", span)
+	nodeRange := fmt.Sprintf("Span: %s{Start: int32(n.Start()), End: int32(n.End())}, ", span)
 	if t.spanless() {
 		nodeRange = ""
 	}
@@ -1029,7 +1029,7 @@ func (a *astConv) toError(n *StoredNode) *Error {
 	if v, ok := a.values[RefOf(n)]; ok { return v.(*Error) }
 	msg, _ := a.field(n, "message").(string)
 	v := astNew(&a.error)
-	*v = Error{Span: %[1]s{Start: n.Start(), End: n.End()}, Message: msg}
+	*v = Error{Span: %[1]s{Start: int32(n.Start()), End: int32(n.End())}, Message: msg}
 	a.remember(n, v)
 	return v
 }
@@ -1045,7 +1045,7 @@ func (a *astConv) toError(n *StoredNode) *Error {
 	expected, _ := a.field(n, "expected").(string)
 	msg, _ := a.field(n, "message").(string)
 	v := astNew(&a.missing)
-	*v = Missing{Span: %[1]s{Start: n.Start(), End: n.End()}, Expected: expected, Message: msg}
+	*v = Missing{Span: %[1]s{Start: int32(n.Start()), End: int32(n.End())}, Expected: expected, Message: msg}
 	a.remember(n, v)
 	return v
 }
@@ -1078,7 +1078,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tu := %[3]s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tv := &%[1]s{%[5]s: *u}\n\ta.remember(n, v)\n\treturn v\n}\n\n", t.ref(name), name, t.conv(n.Underlying(), "BaseNode(n)"), convName(name), embeddedName(t.goType(n.Underlying())))
 	}
 	for _, name := range t.structs {
-		structSpan := fmt.Sprintf("\tv.%[1]s = %[1]s{Start: n.Start(), End: n.End()}\n", span)
+		structSpan := fmt.Sprintf("\tv.%[1]s = %[1]s{Start: int32(n.Start()), End: int32(n.End())}\n", span)
 		if t.spanless() {
 			structSpan = ""
 		}
@@ -1498,7 +1498,7 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 		if t.spanless() {
 			fmt.Fprintf(b, "func (v *%[1]s) TSpan() (int, int) { return 0, 0 }\nfunc (v *%[1]s) TSetSpan(start, end int) {}\n", g)
 		} else {
-			fmt.Fprintf(b, "func (v *%[1]s) TSpan() (int, int) { return v.Start, v.End }\nfunc (v *%[1]s) TSetSpan(start, end int) { v.Start, v.End = start, end }\n", g)
+			fmt.Fprintf(b, "func (v *%[1]s) TSpan() (int, int) { return int(v.Start), int(v.End) }\nfunc (v *%[1]s) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }\n", g)
 		}
 		fmt.Fprintf(b, "func (v *%[1]s) TKids() []any { return nil }\nfunc (v *%[1]s) TStruct() bool { return true }\n", g)
 		fmt.Fprintf(b, "func (v *%[1]s) TFresh() bool { return false }\nfunc (v *%[1]s) TSetFresh(bool) {}\n", g)
@@ -1775,7 +1775,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		if t.spanless() {
 			cons.WriteString("\tif final {\n\t\treturn v\n\t}\n\treturn c.MadeOf(v")
 		} else {
-			fmt.Fprintf(&cons, "\tif final {\n\t\ts, e := c.Range()\n\t\tv.%[1]s = %[1]s{Start: s, End: e}\n\t\treturn v\n\t}\n\treturn c.MadeOf(v", span)
+			fmt.Fprintf(&cons, "\tif final {\n\t\ts, e := c.Range()\n\t\tv.%[1]s = %[1]s{Start: int32(s), End: int32(e)}\n\t\treturn v\n\t}\n\treturn c.MadeOf(v", span)
 		}
 		for i := range fields {
 			fmt.Fprintf(&cons, ", f%d", i)

@@ -93,7 +93,7 @@ func (t *TypedGen) elemCtorsDecls(b *strings.Builder) {
 			}
 			b.WriteString(t.rangeStatements(name))
 			if !t.spanless() {
-				b.WriteString("\ts, e := c.Range()\n\tv.Span = Span{Start: s, End: e}\n")
+				b.WriteString("\ts, e := c.Range()\n\tv.Span = Span{Start: int32(s), End: int32(e)}\n")
 			}
 			b.WriteString("\treturn v\n}\n\n")
 		}

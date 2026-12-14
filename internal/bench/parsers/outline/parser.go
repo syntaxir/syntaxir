@@ -92,7 +92,7 @@ func tmk_Item(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Children = tl0(a, f1)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -105,7 +105,7 @@ func tmk_Item_e2(c *rt.TActCtx, f0 any, f1 []any) any {
 	a.spend()
 	v.Children = tl0e(a, f1)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -1811,6 +1811,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_2468c80cbc1a0865
+const _ = types.SXIRSchema_2f7beff7ab72d604
 
-const _ = rt.Protocol74
+const _ = rt.Protocol77

@@ -49,8 +49,8 @@ type Item struct {
 
 func (v *Item) TName() string           { return "Item" }
 func (v *Item) TText() (string, bool)   { return "", false }
-func (v *Item) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Item) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Item) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Item) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Item) TKids() []any            { return nil }
 func (v *Item) TStruct() bool           { return true }
 func (v *Item) TFresh() bool            { return false }
@@ -85,7 +85,7 @@ func (v *Item) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	return nil, false
 }
 
-// SXIRSchema_2468c80cbc1a0865 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_2f7beff7ab72d604 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_2468c80cbc1a0865 = 0
+const SXIRSchema_2f7beff7ab72d604 = 0

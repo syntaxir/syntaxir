@@ -11,7 +11,7 @@
 <!-- /generated:facts -->
 
 The typed values a parser returns carry no input range on their nodes and structs. The parser keeps a range only
-where an action can read one, so the string nodes it builds are half the size and the result retains less memory.
+where an action can read one, so the string nodes it builds are a third smaller (16 bytes instead of 24) and the result retains less memory.
 
 ## Mechanism and Invariants
 

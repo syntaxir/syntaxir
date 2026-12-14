@@ -233,7 +233,7 @@ func typedValue(t testing.TB, v any, typ reflect.Type) reflect.Value {
 	return out
 }
 
-func span(n value.Node) input.Span { return input.Span{Start: n.Start(), End: n.End()} }
+func span(n value.Node) input.Span { return input.Span{Start: int32(n.Start()), End: int32(n.End())} }
 
 // fill sets the struct s, a struct or node type of the typed values, from n.
 func fill(t testing.TB, n value.Node, s reflect.Value) {

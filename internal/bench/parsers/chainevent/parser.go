@@ -80,7 +80,7 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple2[*types.TNode[[]*types.TNode
 		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
-		out := &types.TNode[types.Tuple2[*types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]], *types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]]]{Span: sxirinput.Span{Start: s, End: e}}
+		out := &types.TNode[types.Tuple2[*types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]], *types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
 		out.Value = tv2(a, text)
 		return out
 	}
@@ -119,7 +119,7 @@ func tv3(a *tslabs, v any) *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode
 		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
-		out := &types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]{Span: sxirinput.Span{Start: s, End: e}}
+		out := &types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
 		out.Value = tl0(a, text)
 		return out
 	}
@@ -146,7 +146,7 @@ func tv4(a *tslabs, v any) *types.TNode[types.Tuple2[*types.TNode[string], *type
 		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
-		out := &types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]{Span: sxirinput.Span{Start: s, End: e}}
+		out := &types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
 		out.Value = tv5(a, text)
 		return out
 	}
@@ -207,7 +207,7 @@ func tv7(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[string]]] {
 		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
-		out := &types.TNode[types.Tuple1[*types.TNode[string]]]{Span: sxirinput.Span{Start: s, End: e}}
+		out := &types.TNode[types.Tuple1[*types.TNode[string]]]{Span: sxirinput.Span{Start: int32(s), End: int32(e)}}
 		out.Value = tv8(a, text)
 		return out
 	}
@@ -1279,4 +1279,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol74
+const _ = rt.Protocol77

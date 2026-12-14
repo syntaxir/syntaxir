@@ -96,8 +96,8 @@ type memberStruct struct {
 	fields map[string]any
 }
 
-func (v *memberStruct) TSpan() (int, int)              { return v.Start, v.End }
-func (v *memberStruct) TSetSpan(start, end int)        { v.Start, v.End = start, end }
+func (v *memberStruct) TSpan() (int, int)              { return v.Range() }
+func (v *memberStruct) TSetSpan(start, end int)        { v.Start, v.End = int32(start), int32(end) }
 func (v *memberStruct) TName() string                  { return v.name }
 func (v *memberStruct) TText() (string, bool)          { return "", false }
 func (v *memberStruct) TKids() []any                   { return nil }

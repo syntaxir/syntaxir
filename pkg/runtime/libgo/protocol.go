@@ -30,7 +30,13 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol74 is declared because the library implements protocol version 74. Version 74 adds
+// Protocol77 is declared because the library implements protocol version 77. Version 77 narrows
+// the fields Start and End of input.Span, which TNode, TSeq, TErrorValue, TMissingValue and the
+// structs of generated types packages embed, to int32, as the input limit of 2^31−1 position units
+// allows; TSpan and TSetSpan keep int, and generated code converts where it writes a Span
+// literal. Generated code of an earlier version that writes int positions into a Span no longer
+// compiles. The library declares only the current version.
+// Version 74 adds
 // HasByteOrdinary, which generated code calls for the guard of an alternative on an ASCII first
 // character compared without folding, and removes NextOrdinary, whose read generated code writes in
 // place with PeekOrdinary behind it. It also changes what MatchLiteral and its Ordinary, Traced and
@@ -40,8 +46,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // for a literal of a terminal program; the library of an earlier version decided it from the
 // characters of the literal on every failure.
 // Version 70 lets a generated parser run each Operators Rule through functions of its own, printed
-// from the library's Operators Rule compositions with the rule's table folded in, so the library exports the names that
-// those functions use: the activation records OperatorsRuleAttempt and OperatorsRuleCarry (and their
+// from the library's Operators Rule compositions with the rule's table folded in, so the library
+// exports the names that those functions use: the activation records OperatorsRuleAttempt and OperatorsRuleCarry (and their
 // typed forms) with their fields, the Operators Rule registers of Parser and TParser (CutFailed,
 // NudBound, AfterEmpty, Carry or TCarry, Saved), the counts Mark.Recovered and Mark.Missing, and
 // the methods LineResult, OperatorsRuleBuild, TakeCarry, KeepCarry, BacktrackCarry, RecSince, RecAdd,
@@ -50,9 +56,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Version 70 also adds the field Parser.UntrackedInPlace, which a generated parser reads where a
 // literal that it compares in place misses: in a parse that reads its whole input in place
 // untracked, it records the literal's expectation itself instead of calling the library's match.
-// The library declares only the current version.
-// Version 56 reads and writes the fields of a node through accessors (FieldAt, FieldValue, AllFields and the others), not
-// a slice, because a struct whose kind has a field layout holds the values of its fields only
+// Version 56 reads and writes the fields of a node through accessors (FieldAt, FieldValue, AllFields
+// and the others), not a slice, because a struct whose kind has a field layout holds the values of its fields only
 // (record 091): generated code makes a struct with ActionStruct of the kind of its literal, which a
 // package variable holds from StructKind, and the library compares the kinds of nodes by their
 // names.
@@ -125,7 +130,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol74 = 74
+const Protocol77 = 77
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

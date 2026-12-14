@@ -192,23 +192,24 @@ func cloneReachableText(value any) {
 // controlResult creates the equivalent result graph independently of parser
 // output slabs. Pair deliberately shares its Token pointer, like the grammar.
 func controlResult(kind string, start int) any {
-	token := func(offset int) *Token {
-		return &Token{Span: Span{Start: start + offset, End: start + offset + 1}, Text: "b"}
+	s := int32(start)
+	token := func(offset int32) *Token {
+		return &Token{Span: Span{Start: s + offset, End: s + offset + 1}, Text: "b"}
 	}
 	switch kind {
 	case "terminal":
 		return token(0)
 	case "match":
-		return &TNode[string]{Span: Span{Start: start, End: start + 1}, Value: "b"}
+		return &TNode[string]{Span: Span{Start: s, End: s + 1}, Value: "b"}
 	case "structure":
 		x := token(0)
-		return &Pair{Span: Span{Start: 0, End: start + 1}, Text: "b", Left: x, Right: x}
+		return &Pair{Span: Span{Start: 0, End: s + 1}, Text: "b", Left: x, Right: x}
 	case "list":
-		return &Values{Span: Span{Start: 0, End: start + 2}, Items: []*Token{token(0), token(1)}}
+		return &Values{Span: Span{Start: 0, End: s + 2}, Items: []*Token{token(0), token(1)}}
 	case "slice":
-		return &SmallValues{Span: Span{Start: 0, End: start + 9}, Items: []*Pair{
-			{Span: Span{Start: start + 7, End: start + 8}, Text: "b"},
-			{Span: Span{Start: start + 8, End: start + 9}, Text: "b"},
+		return &SmallValues{Span: Span{Start: 0, End: s + 9}, Items: []*Pair{
+			{Span: Span{Start: s + 7, End: s + 8}, Text: "b"},
+			{Span: Span{Start: s + 8, End: s + 9}, Text: "b"},
 		}}
 	default:
 		panic("unknown result kind: " + kind)

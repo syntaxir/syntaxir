@@ -106,7 +106,7 @@ func tmk_File(c *rt.TActCtx, final bool, f0 any) any {
 	v.Records = tl0(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -118,7 +118,7 @@ func tmk_Record(c *rt.TActCtx, final bool, f0 any) any {
 	v.Fields = tl1(a, f0)
 	if final {
 		s, e := c.Range()
-		v.Span = sxirinput.Span{Start: s, End: e}
+		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -130,7 +130,7 @@ func tmk_Record_e1(c *rt.TActCtx, f0 []any) any {
 	a.spend()
 	v.Fields = tl1e(a, f0)
 	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: s, End: e}
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
@@ -1795,6 +1795,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_f00dfa2dd6ca3916
+const _ = types.SXIRSchema_e196bb263166aa3c
 
-const _ = rt.Protocol74
+const _ = rt.Protocol77
