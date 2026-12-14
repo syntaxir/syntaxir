@@ -76,7 +76,8 @@ func leading(rules []*ast.RuleDef) string {
 // TestValidateHeaderComments checks the header comments of each declaration, of an Operators Rule
 // level and infix operator, and of a struct field:
 // one that holds a line terminator (LF, CR or CRLF) is invalid, as its header stands on one line
-// and the parser reads no line terminator there; any other, the empty one included, is written so that it reads back.
+// and the parser reads no line terminator there, and so is one that is not the content of one
+// block comment; any other, the empty one included, is written so that it reads back exactly.
 func TestValidateHeaderComments(t *testing.T) {
 	rule := func() *ast.RuleDef { return &ast.RuleDef{Name: "m", Expr: &ast.Literal{Value: "a"}} }
 	field := func(h []string) *ast.TypeDef {
@@ -155,7 +156,17 @@ func TestValidateHeaderComments(t *testing.T) {
 					t.Errorf("%q: validation gives %v, want a line terminator at %s", text, err, c.path)
 				}
 			}
-			for _, text := range []string{" a ", "", "a", " /* b */ "} {
+			// Format writes a header comment between /* and */, so a text that closes a comment it
+			// does not open, opens one it does not close, or ends in /, which joins the * of */, is
+			// invalid.
+			for _, text := range []string{"a */ b", "x /* y", "*/", "/*", "*/*", "/", "a/", " /* b */ */"} {
+				err := grammar.Validate(c.g([]string{text}))
+				var verr *ast.ValidationError
+				if !errors.As(err, &verr) || verr.Path != c.path || !strings.Contains(verr.Msg, "header comment is not the content of one comment") {
+					t.Errorf("%q: validation gives %v, want a header comment that is not one comment at %s", text, err, c.path)
+				}
+			}
+			for _, text := range []string{" a ", "", "a", " a", " /* b */ ", "*", "**", "* a", "a *", "/a", "a/ ", "a//b", "/ *", "a/*b*/c", "\t"} {
 				g := c.g([]string{text})
 				if err := grammar.Validate(g); err != nil {
 					t.Errorf("%q: %v", text, err)
@@ -167,7 +178,7 @@ func TestValidateHeaderComments(t *testing.T) {
 					t.Errorf("%q: reading %q: %v", text, src, err)
 					continue
 				}
-				if got := c.header(back); len(got) != 1 || got[0] != text && got[0] != text+" " {
+				if got := c.header(back); len(got) != 1 || got[0] != text {
 					t.Errorf("%q: written %q, which reads back the header comments %q", text, src, got)
 				}
 			}

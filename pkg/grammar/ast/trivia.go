@@ -2,6 +2,7 @@ package ast
 
 import (
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -424,14 +425,13 @@ func expandRuns(cs []*Comment) []*Comment {
 	return cs
 }
 
-// invalidLayoutComment returns the field of the first comment string of node's source layout that
-// is not valid UTF-8, or "": the text or the content of a comment in the line breaks, gaps and
-// other layout the node holds itself. The layout is kept out of JSON, so the field names the Go
-// fields with a lower-case first letter. Format writes these comments, so their strings are
-// strings of the grammar text. Only a failure builds a field name.
-func invalidLayoutComment(node any) string {
+// layoutComment returns the field of the first comment of node's source layout that fails k, or
+// "": a comment in the line breaks, gaps and other layout the node holds itself. The layout is kept
+// out of JSON, so the field names the Go fields with a lower-case first letter. Format writes these
+// comments, so their strings are strings of the grammar text. Only a failure builds a field name.
+func (k commentCheck) layoutComment(node any) string {
 	if n, ok := node.(SourceNode); ok && n.Source() != nil {
-		if f := badLayout(n.Source().Layout); f != "" {
+		if f := k.layout(n.Source().Layout); f != "" {
 			return "source.layout" + f
 		}
 	}
@@ -439,118 +439,120 @@ func invalidLayoutComment(node any) string {
 	case *Grammar:
 		f := &n.File
 		return firstLayoutField(
-			layoutField("file.source.layout", badLayout(f.Layout)),
-			layoutField("file.pkg.source.layout", badLayout(f.Pkg.Layout)),
-			layoutField("file.pkg.break", badLineBreak(f.Pkg.Break)),
-			layoutField("file.pkg.attrBreaks", badLineBreaks(f.Pkg.AttrBreaks)),
-			layoutField("file.pkg.keywordBreak", badLineBreak(f.Pkg.KeywordBreak)),
-			layoutField("file.endBreak", badLineBreak(f.EndBreak)),
-			layoutField("file.headerComments", badComments(f.HeaderComments)))
+			layoutField("file.source.layout", k.layout(f.Layout)),
+			layoutField("file.pkg.source.layout", k.layout(f.Pkg.Layout)),
+			layoutField("file.pkg.break", k.lineBreak(f.Pkg.Break)),
+			layoutField("file.pkg.attrBreaks", k.lineBreaks(f.Pkg.AttrBreaks)),
+			layoutField("file.pkg.keywordBreak", k.lineBreak(f.Pkg.KeywordBreak)),
+			layoutField("file.endBreak", k.lineBreak(f.EndBreak)),
+			layoutField("file.headerComments", k.comments(f.HeaderComments)))
 	case *TypeDef:
-		return layoutField("break", badLineBreak(n.Break))
+		return layoutField("break", k.lineBreak(n.Break))
 	case *TypeAlias:
-		return layoutField("break", badLineBreak(n.Break))
+		return layoutField("break", k.lineBreak(n.Break))
 	case *VarDef:
-		return layoutField("break", badLineBreak(n.Break))
+		return layoutField("break", k.lineBreak(n.Break))
 	case *RuleDef:
 		return firstLayoutField(
-			layoutField("attrBreaks", badLineBreaks(n.AttrBreaks)),
-			layoutField("keywordBreak", badLineBreak(n.KeywordBreak)),
-			layoutField("break", badLineBreak(n.Break)),
-			layoutField("bodyBreak", badLineBreak(n.BodyBreak)),
-			layoutField("actionBreak", badLineBreak(n.ActionBreak)),
-			layoutField("closeBreak", badLineBreak(n.CloseBreak)))
+			layoutField("attrBreaks", k.lineBreaks(n.AttrBreaks)),
+			layoutField("keywordBreak", k.lineBreak(n.KeywordBreak)),
+			layoutField("break", k.lineBreak(n.Break)),
+			layoutField("bodyBreak", k.lineBreak(n.BodyBreak)),
+			layoutField("actionBreak", k.lineBreak(n.ActionBreak)),
+			layoutField("closeBreak", k.lineBreak(n.CloseBreak)))
 	case *ActionGroup:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *Constructor:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *TupleLit:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *ListConstructor:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *Call:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *Binary:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *TypeGroup:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *TupleType:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *TypeApp:
-		return badBrackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
+		return k.brackets(n.OpenBreak, n.BodyBreak, n.CloseBreak)
 	case *Block:
 		return firstLayoutField(
-			layoutField("openBreak", badLineBreak(n.OpenBreak)),
-			layoutField("breaks", badLineBreaks(n.Breaks)),
-			layoutField("closeBreak", badLineBreak(n.CloseBreak)))
+			layoutField("openBreak", k.lineBreak(n.OpenBreak)),
+			layoutField("breaks", k.lineBreaks(n.Breaks)),
+			layoutField("closeBreak", k.lineBreak(n.CloseBreak)))
 	case *Predicate:
 		return firstLayoutField(
-			layoutField("openBreak", badLineBreak(n.OpenBreak)),
-			layoutField("breaks", badLineBreaks(n.Breaks)),
-			layoutField("closeBreak", badLineBreak(n.CloseBreak)))
+			layoutField("openBreak", k.lineBreak(n.OpenBreak)),
+			layoutField("breaks", k.lineBreaks(n.Breaks)),
+			layoutField("closeBreak", k.lineBreak(n.CloseBreak)))
 	case *StructType:
-		return layoutField("closeBreak", badLineBreak(n.CloseBreak))
+		return layoutField("closeBreak", k.lineBreak(n.CloseBreak))
 	case *Field:
 		return firstLayoutField(
-			layoutField("break", badLineBreak(n.Break)),
-			layoutField("headerTokens", badComments(n.HeaderTokens)))
+			layoutField("break", k.lineBreak(n.Break)),
+			layoutField("headerTokens", k.comments(n.HeaderTokens)))
 	case *Lambda:
-		return layoutField("paramsLayout", badList(n.ParamsLayout))
+		return layoutField("paramsLayout", k.list(n.ParamsLayout))
 	case *Attribute:
-		return layoutField("argsLayout", badList(n.ArgsLayout))
+		return layoutField("argsLayout", k.list(n.ArgsLayout))
 	case *Group:
 		return firstLayoutField(
-			layoutField("bodyBreak", badLineBreak(n.BodyBreak)),
-			layoutField("closeBreak", badLineBreak(n.CloseBreak)))
+			layoutField("bodyBreak", k.lineBreak(n.BodyBreak)),
+			layoutField("closeBreak", k.lineBreak(n.CloseBreak)))
 	case *Choice:
-		return layoutField("breaks", badLineBreaks(n.Breaks))
+		return layoutField("breaks", k.lineBreaks(n.Breaks))
 	case *Seq:
-		return layoutField("breaks", badLineBreaks(n.Breaks))
+		return layoutField("breaks", k.lineBreaks(n.Breaks))
 	case *Attributed:
-		return layoutField("breaks", badLineBreaks(n.Breaks))
+		return layoutField("breaks", k.lineBreaks(n.Breaks))
 	case *Ref:
 		if g := n.LevelGaps; g != nil {
 			return firstLayoutField(
-				layoutField("levelGaps.open", badGap(g.Open)),
-				layoutField("levelGaps.before", badGap(g.Before)),
-				layoutField("levelGaps.after", badGap(g.After)),
-				layoutField("levelGaps.close", badGap(g.Close)))
+				layoutField("levelGaps.open", k.gap(g.Open)),
+				layoutField("levelGaps.before", k.gap(g.Before)),
+				layoutField("levelGaps.after", k.gap(g.After)),
+				layoutField("levelGaps.close", k.gap(g.Close)))
 		}
 	case *Repeat:
-		if f := layoutField("pragmaBreak", badLineBreak(n.PragmaBreak)); f != "" || n.Spelling == nil {
+		if f := layoutField("pragmaBreak", k.lineBreak(n.PragmaBreak)); f != "" || n.Spelling == nil {
 			return f
 		}
 		for i := range n.Spelling.Gaps {
-			if f := badComments(n.Spelling.Gaps[i].Comments); f != "" {
+			if f := k.comments(n.Spelling.Gaps[i].Comments); f != "" {
 				return "spelling.gaps[" + strconv.Itoa(i) + "].comments" + f
 			}
 		}
 	case *Stream:
-		return layoutField("break", badLineBreak(n.Break))
+		return layoutField("break", k.lineBreak(n.Break))
 	case *Recovery:
-		return layoutField("break", badLineBreak(n.Break))
+		return layoutField("break", k.lineBreak(n.Break))
 	case *Atomic:
-		return layoutField("break", badLineBreak(n.Break))
+		return layoutField("break", k.lineBreak(n.Break))
 	case *OperatorsRule:
 		return firstLayoutField(
-			layoutField("openComments", badComments(n.OpenComments)),
-			layoutField("skipBreak", badLineBreak(n.SkipBreak)),
-			layoutField("closeBreak", badLineBreak(n.CloseBreak)))
+			layoutField("openComments", k.comments(n.OpenComments)),
+			layoutField("skipBreak", k.lineBreak(n.SkipBreak)),
+			layoutField("closeBreak", k.lineBreak(n.CloseBreak)))
 	case *OperatorsRuleOperand:
-		return layoutField("break", badLineBreak(n.Break))
+		return layoutField("break", k.lineBreak(n.Break))
 	case *OperatorsRuleLevel:
 		return firstLayoutField(
-			layoutField("break", badLineBreak(n.Break)),
-			layoutField("closeBreak", badLineBreak(n.CloseBreak)))
+			layoutField("break", k.lineBreak(n.Break)),
+			layoutField("closeBreak", k.lineBreak(n.CloseBreak)))
 	case *OperatorsRuleOperator:
-		return layoutField("break", badLineBreak(n.Break))
+		return layoutField("break", k.lineBreak(n.Break))
 	}
 	return ""
 }
 
-// The bad* functions below return the path, relative to their argument, of its first comment
-// string that is not valid UTF-8, or "". A path starts with "." or "[", so layoutField joins it to the
-// name of the argument.
+// A commentCheck returns the path, relative to c, of the first string of the comment c that fails
+// the check, or "" when c is nil or passes it. Its methods apply it to every comment of a part of
+// the source layout and return the path, relative to their argument, of the first failure, or "".
+// A path starts with "." or "[", so layoutField joins it to the name of the argument.
+type commentCheck func(c *Comment) string
 
 func layoutField(name, bad string) string {
 	if bad == "" {
@@ -568,18 +570,23 @@ func firstLayoutField(fields ...string) string {
 	return ""
 }
 
-func badComment(c *Comment) string {
+func (k commentCheck) comment(c *Comment) string {
 	if c == nil {
 		return ""
 	}
+	return k(c)
+}
+
+// utf8Comment checks that the text and the content of c, and of each comment of its run, are valid
+// UTF-8. The comments of a run are those c stands for; each is checked here, as Format writes it
+// through c.
+func utf8Comment(c *Comment) string {
 	if !utf8.ValidString(c.Text) {
 		return ".text"
 	}
 	if !utf8.ValidString(c.Content) {
 		return ".content"
 	}
-	// The comments of a run are those c stands for; each is checked here, as Format writes it
-	// through c.
 	for i, r := range c.Run {
 		if r == nil {
 			continue
@@ -594,77 +601,145 @@ func badComment(c *Comment) string {
 	return ""
 }
 
-func badComments(cs []*Comment) string {
+// tokenComment checks that the text of c is what the lexer reads as one comment, or, for a comment
+// that stands for a run, as the comments of the run separated by spaces and tabs, and that the text
+// of each comment of the run is one comment. Format writes the text as it is, so any other text
+// would read back as other tokens or leave a comment open.
+func tokenComment(c *Comment) string {
+	n, ok := commentTokens(c.Text)
+	if !ok || n == 0 || len(c.Run) == 0 && n != 1 {
+		return ".text"
+	}
+	for i, r := range c.Run {
+		if r == nil {
+			continue
+		}
+		if n, ok := commentTokens(r.Text); !ok || n != 1 {
+			return ".run[" + strconv.Itoa(i) + "].text"
+		}
+	}
+	return ""
+}
+
+// commentTokens reads text as the lexer reads comments and reports how many comments it holds, and
+// whether it holds nothing else: comments separated by spaces and tabs, with nothing before the
+// first and after the last. A line comment runs to the end of text, which holds no line terminator
+// after it, and a block comment ends at its matching "*/", as block comments nest.
+func commentTokens(text string) (int, bool) {
+	n := 0
+	for i := 0; i < len(text); {
+		if n > 0 {
+			start := i
+			for i < len(text) && (text[i] == ' ' || text[i] == '\t') {
+				i++
+			}
+			if i == start || i == len(text) {
+				return n, false
+			}
+		}
+		switch {
+		case strings.HasPrefix(text[i:], "//"):
+			if strings.ContainsAny(text[i:], "\r\n") {
+				return n, false
+			}
+			return n + 1, true
+		case strings.HasPrefix(text[i:], "/*"):
+			depth := 1
+			i += 2
+			for depth > 0 && i < len(text) {
+				switch {
+				case strings.HasPrefix(text[i:], "/*"):
+					depth++
+					i += 2
+				case strings.HasPrefix(text[i:], "*/"):
+					depth--
+					i += 2
+				default:
+					i++
+				}
+			}
+			if depth > 0 {
+				return n, false
+			}
+			n++
+		default:
+			return n, false
+		}
+	}
+	return n, true
+}
+
+func (k commentCheck) comments(cs []*Comment) string {
 	for i, c := range cs {
-		if f := badComment(c); f != "" {
+		if f := k.comment(c); f != "" {
 			return "[" + strconv.Itoa(i) + "]" + f
 		}
 	}
 	return ""
 }
 
-func badLineBreak(b *LineBreak) string {
+func (k commentCheck) lineBreak(b *LineBreak) string {
 	if b == nil {
 		return ""
 	}
 	return firstLayoutField(
-		layoutField(".comments", badComments(b.Comments)),
-		layoutField(".trailing", badComment(b.Trailing)),
-		layoutField(".last", badComment(b.Last)))
+		layoutField(".comments", k.comments(b.Comments)),
+		layoutField(".trailing", k.comment(b.Trailing)),
+		layoutField(".last", k.comment(b.Last)))
 }
 
-func badLineBreaks(bs []*LineBreak) string {
+func (k commentCheck) lineBreaks(bs []*LineBreak) string {
 	for i, b := range bs {
-		if f := badLineBreak(b); f != "" {
+		if f := k.lineBreak(b); f != "" {
 			return "[" + strconv.Itoa(i) + "]" + f
 		}
 	}
 	return ""
 }
 
-func badBrackets(open, body, close *LineBreak) string {
+func (k commentCheck) brackets(open, body, close *LineBreak) string {
 	return firstLayoutField(
-		layoutField("openBreak", badLineBreak(open)),
-		layoutField("bodyBreak", badLineBreak(body)),
-		layoutField("closeBreak", badLineBreak(close)))
+		layoutField("openBreak", k.lineBreak(open)),
+		layoutField("bodyBreak", k.lineBreak(body)),
+		layoutField("closeBreak", k.lineBreak(close)))
 }
 
-func badGap(g *Gap) string {
+func (k commentCheck) gap(g *Gap) string {
 	if g == nil {
 		return ""
 	}
-	return layoutField(".comments", badComments(g.Comments))
+	return layoutField(".comments", k.comments(g.Comments))
 }
 
-func badLayout(l *SourceLayout) string {
+func (k commentCheck) layout(l *SourceLayout) string {
 	if l == nil {
 		return ""
 	}
 	return firstLayoutField(
-		layoutField(".before", badComments(l.Before)),
-		layoutField(".after", badComments(l.After)),
-		layoutField(".trail", badComments(l.Trail)),
-		layoutField(".operator", badComments(l.Operator)),
-		layoutField(".open", badGap(l.Open)),
-		layoutField(".eq", badGap(l.Eq)),
-		layoutField(".close", badGap(l.Close)),
-		layoutField(".opGap", badGap(l.OpGap)),
-		layoutField(".sep", badGap(l.Sep)),
-		layoutField(".lead", badGap(l.Lead)))
+		layoutField(".before", k.comments(l.Before)),
+		layoutField(".after", k.comments(l.After)),
+		layoutField(".trail", k.comments(l.Trail)),
+		layoutField(".operator", k.comments(l.Operator)),
+		layoutField(".open", k.gap(l.Open)),
+		layoutField(".eq", k.gap(l.Eq)),
+		layoutField(".close", k.gap(l.Close)),
+		layoutField(".opGap", k.gap(l.OpGap)),
+		layoutField(".sep", k.gap(l.Sep)),
+		layoutField(".lead", k.gap(l.Lead)))
 }
 
-func badList(l *ListLayout) string {
+func (k commentCheck) list(l *ListLayout) string {
 	if l == nil {
 		return ""
 	}
 	if f := firstLayoutField(
-		layoutField(".openBreak", badLineBreak(l.OpenBreak)),
-		layoutField(".bodyBreak", badLineBreak(l.BodyBreak)),
-		layoutField(".closeBreak", badLineBreak(l.CloseBreak))); f != "" {
+		layoutField(".openBreak", k.lineBreak(l.OpenBreak)),
+		layoutField(".bodyBreak", k.lineBreak(l.BodyBreak)),
+		layoutField(".closeBreak", k.lineBreak(l.CloseBreak))); f != "" {
 		return f
 	}
 	for i, e := range l.Elems {
-		if f := badLayout(e); f != "" {
+		if f := k.layout(e); f != "" {
 			return ".elems[" + strconv.Itoa(i) + "]" + f
 		}
 	}
