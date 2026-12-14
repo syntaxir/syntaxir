@@ -200,7 +200,7 @@ limit (the end of its examined input, exclusive, is above limit), or run.oldCoun
 them that recorded them there, each once, in the order the elements recorded them.`})
 	host(&code.Op{Name: "run.takeSpan", Params: []code.Param{r, i, code.P("n", code.TInt), code.P("shift", code.TInt), code.P("valueShift", code.TInt), code.P("gen", code.TInt)},
 		Reads: []string{Runs, Host}, Writes: []string{Runs}, NoReturn: true,
-		Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 2, Quantity: QMoved}}},
+		Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 2, Quantity: QMoved}, {Coef: 1, Quantity: code.QValueBytes}}},
 		Requires: `0 < n; 0 <= i; i + n <= run.oldCount(r); valueShift is 0 unless r is shiftable; the old elements of r
 before i are those that r took before.`,
 		Contract: `Takes for r the n old elements of r from i, moved by shift offsets: their positions, examined input and far
@@ -208,10 +208,13 @@ position. Their values, which the parse that recorded them made when the Documen
 stand valueShift positions further. A target whose lists share the values of the old run takes the span whole:
 the list and the record of r share it with the old run under one shift (spec/runtime/documents.md, "Runs"). A
 target that hands the values out one at a time adds n to run.pending(r), so that run.handOut returns them after
-those it holds already, placed as doc.move places the value of an entry. It charges no unit. It observes
+those it holds already, placed as doc.move places the value of an entry. It charges no unit of its own. It observes
 nothing, except in the reference build of optimization R190, which observes the context once for each element
 after the first, as an element-wise replay does.
-The cost is one step for the span; a target that copies also makes the two passes of doc.move over each value.`})
+The cost is one step for the span; a target that copies also makes the two passes of doc.move over each value.
+In a walk of the run's site, the span ends the walk's iteration before it, as flow.skipVisit does, whose record
+the walk stores: a key of the walk that shares its hash with another is compared with it, over the bytes of
+their texts, which counts as a comparison of texts does.`})
 	host(&code.Op{Name: "run.handOut", Params: []code.Param{r}, Results: []code.Type{value}, Reads: []string{Runs, Host}, Writes: []string{Runs},
 		Requires: `0 < run.pending(r).`,
 		Contract: `Returns the value of the next of the elements that run.takeSpan took and this operation has not returned,

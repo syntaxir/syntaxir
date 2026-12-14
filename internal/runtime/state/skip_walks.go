@@ -345,7 +345,7 @@ func (p *Parser) SkipSegmentElem(start int) {
 		return
 	}
 	if s := p.skipTable(); !s.marked(start) {
-		p.putSkip(s, start, walkKey{}, skipRecord{state: skipVisited})
+		p.markSkip(s, start)
 	}
 	if w.recording && w.doc {
 		w.starts.vals = append(w.starts.vals, start)
