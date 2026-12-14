@@ -1,6 +1,6 @@
 # 100. Lazy Positions
 
-- **Status**: Proposed
+- **Status**: Proposed; Decision 1 decided (2026-12-14), ready for review
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -28,11 +28,10 @@ Nothing observable changes: positions, lines and columns, texts, errors, compute
 they are on every backend and setting. The index takes 12 bytes per 64 offsets instead of 5, which the `Memory` count
 shows.
 
-One choice is left to the owner (Decision 1). The nodes of a Node tree are published objects. They can be converted
-when they are built (recommended), by a pass over the result before it is returned, or when the caller reads them
-through a handle that carries the index. With a constant-time index the first form is estimated to cost about 1.5% of
-the instructions of a JSON parse. The other two save the conversions of nodes that the result does not keep, and each
-needs a mechanism of its own.
+The nodes of a Node tree are published objects, and they are converted when they are built, through the
+constant-time index (Decision 1). This is estimated to cost about 1.5% of the instructions of a JSON parse. A pass over
+the result before it returns, or a handle that carries the index, would save the conversions of nodes that the result
+does not keep, but each needs a mechanism of its own.
 
 ## Motivation
 
@@ -131,8 +130,8 @@ figure is an estimate, not a measurement.
 - Changing what a position is, or adding a position unit.
 - Changing the Documents' relative positions ([record 082](082-relative-positions-of-reused-values.md)). A Document
   value keeps its range in the position unit, as below.
-- The representation of nodes ([record 091](091-node-value-representation.md)) and the API of `value.Node`, under
-  the recommended option of Decision 1.
+- The representation of nodes ([record 091](091-node-value-representation.md)) and the API of `value.Node`
+  (Decision 1).
 
 ## Design
 
@@ -231,8 +230,7 @@ input to positions", and lets the count depend on the artifact. So the contract 
   the build and at each respan of a value that the rule made, through the constant-time index. With the setting
   `spanless-values` the struct has no `Span`, and the range-demand analysis converts only the ranges that an action
   can read.
-- **Node trees.** Decision 1. Under the recommended option, a node is converted when it is built, as today, through
-  the constant-time index.
+- **Node trees.** A node is converted when it is built, as today, through the constant-time index (Decision 1).
 - **Actions.** `.Start` and `.End` of the rule's range and of a value read in an action convert what they read, once
   per context or value. `len` and `text` of a range read offsets and convert nothing.
 - **Errors.** A syntax error converts its position, line and column when it is made, and a recovered error value
@@ -256,7 +254,7 @@ A stream window drops its input below the commit point. The stream's conversion 
   from the nearest one.
 - An element is published when the stream delivers it, and the delivery comes before the commit that drops its
   input. So a typed element's cells convert at the delivery, while the index still covers them, and a Node element
-  converts as Decision 1 says.
+  converts at its build (Decision 1).
 
 A **reader parse** that drops its input at commit points (record 088, `reader-commits`) returns its values only at
 its end, after blocks below the watermark are freed. Its match cells and sequence nodes therefore convert when they are
@@ -299,8 +297,8 @@ that built the value, which a later edit replaces.
   into the index (`NEWTERMINAL`, `NEWSEQ`, `MAKEERROR` and the others).
 - **Generated TypeScript.** It decodes into code points today (record 088, step 4). When it reads in place, a string
   input uses the code-point or the two-mask byte index above, and a `Uint8Array` the UTF-8 index. Its nodes are
-  objects whose `start` and `end` are own properties. They convert when they are built, whatever Decision 1 chooses
-  for Go, because a property that converts on read would need a reference to the index in every node. Typed values
+  objects whose `start` and `end` are own properties. They convert when they are built, as Go nodes do (Decision 1), and would even
+  under another choice for Go, because a property that converts on read would need a reference to the index in every node. Typed values
   follow the publication points of generated Go.
 
 On every backend the conversion is free of units, the index is counted in `Memory` as above, and the results are
@@ -383,7 +381,7 @@ Under [record 080](080-optimization-management.md):
 2. **Offsets until publication in typed Go.** Cells and sequence nodes keep offsets. Publication converts, which
    needs the parser at the call that publishes a cell. The reference control is added. The library protocol of
    generated Go changes, and the generation goldens are regenerated.
-3. **Node trees**, as Decision 1 decides. Under the recommended option there is nothing beyond step 1.
+3. **Node trees.** Nothing beyond step 1: nodes convert at the build, through the index of step 1 (Decision 1).
 4. **Streams and reader parses.** The window's index blocks with their base count. Cells convert at the build in a
    parse that drops input. In generated Go this goes with record 088's watermark (088 step 6).
 5. **Engines and TypeScript**, with record 088's steps 3 and 4, which make them read in place.
@@ -437,7 +435,7 @@ Each step is measured against the step before it.
 A node of a Node tree is a published object. Its accessors read its range, and the caller can read it from any
 goroutine once the parse has returned. Three options:
 
-- **A. At the build, through the constant-time index (recommended).** No change to nodes, handles, streams, reader
+- **A. At the build, through the constant-time index.** No change to nodes, handles, streams, reader
   parses or Documents. The cost is two constant-time conversions per node built, about 40 instructions in the prototype. On JSON that
   is estimated at about 1.5% of the instructions of a parse, since the result keeps nearly every node it builds.
   Grammars that build many nodes they drop pay for those too.
@@ -453,16 +451,25 @@ goroutine once the parse has returned. Three options:
   the 16-byte handle of record 082. The tree keeps the index alive, at 0.19 bytes per byte, and internal readers of a
   node's range must tell offsets from positions. TypeScript cannot follow it (Backends).
 
-The recommendation is A. The measured cost comes from how a conversion runs, which the index fixes for every option.
-After that, B and C can save at most about 1.5% on the measured workloads. Each needs a mechanism of its own: B a
-publication pass, a flag and modes; C a larger handle and a retained index. The counter of conversions in the
-Measurement Plan shows, per workload, how much B or C could save. If a workload shows that conversions at the build
+**Decided (2026-12-14): A.** The nodes of a Node tree convert their ranges when they are built, through the
+constant-time index. Offsets until publication apply to typed match cells and sequence nodes, which stay deferred to
+publication as [Where Ranges Are Converted](#where-ranges-are-converted) lists; Node trees are the exception. The
+measured cost comes from how a conversion runs, which the index fixes for every option. After that, B and C can save at
+most about 1.5% on the measured workloads, and each needs a mechanism of its own: B a publication pass, a flag and
+modes; C a larger handle and a retained index. Rejected: B and C for those mechanisms. The counter of conversions in
+the Measurement Plan shows, per workload, how much B or C could save. If a workload shows that conversions at the build
 stay a large share, C is the form to revisit.
+
+With A, `Memory` counts the index as [Memory](#memory) defines it: 12 bytes per block of 64 offsets (16 over a
+JavaScript string in bytes), up to the furthest offset that the parse has read, from the parse's start for a parse that
+builds values and from the first conversion for a recognition, and nothing in bytes over UTF-8. The count is the same
+whether a range converts at its build or at its publication, so it does not depend on this decision. The index takes
+0.19 bytes per byte of input against 0.08 for today's index, 0.11 bytes per byte more, which the release notes state.
 
 ## Limitations and Open Questions
 
 - The estimates rest on profiles and instruction counts of the current library and on the isolated measurement, whose
   offsets stand in for those of a parse. Step 1 measures them.
-- A parse that drops many nodes still converts them under Decision 1 A.
+- A parse that drops many nodes still converts them (Decision 1).
 - The index grows from 0.08 to 0.19 bytes per byte. A recognition that reports an error near the end of a large
   input builds it whole for one conversion, as today's index does.
