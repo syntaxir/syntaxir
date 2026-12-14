@@ -14,7 +14,7 @@ var posMutants = []struct {
 }{
 	{"a valid-block mask for a block with an ill-formed character", "pos_index.go", "func (x *posIndex) ", "validBlock", "if e > len(s) || !utf8.ValidString(s[i:e]) {", "if e > len(s) {"},
 	{"the carry is dropped across a block's end", "pos_index.go", "func (x *posIndex) ", "validBlock", "x.next = e", "x.next = end"},
-	{"an ill-formed lead announces a carry", "pos_index.go", "func ", "seqLen", "case c < 0xC2:", "case c < 0xC0:"},
+	{"a block's validity test stops at its end, before its last character's announced bytes", "pos_index.go", "func (x *posIndex) ", "validBlock", "e = max(end, j+seqLen(s[j]))", "e = end"},
 	{"a conversion keeps the invalid flag in the count", "pos_index.go", "func (x *posIndex) ", "at", "int(x.counts[b]&posCountMask)", "int(x.counts[b])"},
 	{"a conversion builds a block past the one it needs", "pos_index.go", "func (x *posIndex) ", "position", "x.count(b)", "x.count(b + 1)"},
 	{"an observer's conversion raises the counted bound", "pos_index.go", "func (x *posIndex) ", "observedPosition", "x.build(b)", "x.count(b)"},
