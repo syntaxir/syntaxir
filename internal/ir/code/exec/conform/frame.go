@@ -18,8 +18,8 @@ import (
 // FrameOps are the frame operations that cases for the reference model cover.
 var FrameOps = []string{
 	"frame.mark", "frame.markPos", "frame.markRec", "frame.markEnv", "frame.markMissing", "frame.markTrail",
-	"frame.undo", "frame.current", "frame.use", "frame.open", "frame.set", "frame.close", "frame.slots",
-	"frame.save", "frame.restore", "frame.top", "frame.rewind",
+	"frame.undo", "frame.trail", "frame.drop", "frame.current", "frame.use", "frame.open", "frame.set", "frame.close",
+	"frame.slots", "frame.save", "frame.restore", "frame.top", "frame.rewind",
 }
 
 // FrameTestOps are the conformance operations of the family.
@@ -203,6 +203,48 @@ func FrameCases() []Case {
 		b.Let("k", code.C("frame.open", i(2), no))
 		b.Do("frame.rewind", t0)
 	})
+	add("frame_reopen", func(b *code.Builder) {
+		// A call ends as invoke does: it drops its writes from the trail without undoing them and gives back
+		// its frames, which held values. Frames opened after the rewind, of the same sizes and of others,
+		// are empty and have the slots they were opened with; the frame opened before the mark keeps its
+		// value.
+		outer := b.Let("outer", code.C("frame.open", i(1), no))
+		b.Do("frame.use", outer)
+		v := node(b, "v")
+		b.Do("frame.set", i(0), v)
+		t0 := b.Let("t0", code.C("frame.top"))
+		tr := b.Let("tr", code.C("frame.trail"))
+		f := b.Let("f", code.C("frame.open", i(2), no))
+		b.Do("frame.use", f)
+		b.Do("frame.set", i(0), v)
+		b.Do("frame.set", i(1), v)
+		g := b.Let("g", code.C("frame.open", i(1), no))
+		b.Do("frame.use", g)
+		b.Do("frame.set", i(0), v)
+		b.Do("frame.use", outer)
+		b.Do("frame.drop", tr)
+		b.Assert(eq(code.C("frame.trail"), tr), "a drop leaves the trail as it was before the call")
+		b.Do("frame.rewind", t0)
+		slot(b, "a0", outer, 0)
+		f2 := b.Let("f2", code.C("frame.open", i(2), no))
+		b.Assert(eq(code.C("frame.slots", f2), i(2)), "a frame opened again has the slots it was opened with")
+		slot(b, "b0", f2, 0)
+		slot(b, "b1", f2, 1)
+		g2 := b.Let("g2", code.C("frame.open", i(1), no))
+		slot(b, "c0", g2, 0)
+		h := b.Let("h", code.C("frame.open", i(3), no))
+		b.Assert(eq(code.C("frame.slots", h), i(3)), "a frame of another size has its own number of slots")
+		slot(b, "d0", h, 0)
+		slot(b, "d2", h, 2)
+		k := b.Let("k", code.C("frame.open", i(2), no))
+		b.Assert(eq(code.C("frame.slots", k), i(2)), "a second frame of a size opened again")
+		slot(b, "e1", k, 1)
+		// The values that the dropped writes left stay: nothing undoes them.
+		b.Do("frame.use", f2)
+		b.Do("frame.set", i(1), v)
+		b.Do("frame.undo", tr)
+		slot(b, "f1", f2, 1)
+	})
 	add("frame_save_restore", func(b *code.Builder) {
 		f := b.Let("f", code.C("frame.open", i(3), no))
 		b.Do("frame.use", f)
@@ -339,8 +381,19 @@ func RandomFrame(name string, rng *rand.Rand, opNames []string, n int) Case {
 				if allows(op, slot, v.h) {
 					call(op, []any{slot, v.h}, code.Int(slot), v.expr)
 				}
-			case "frame.top":
+			case "frame.top", "frame.trail":
 				call(op, nil)
+			case "frame.drop":
+				// A call that ends drops the writes since its start, which a mark or the trail's length took.
+				if len(marks) > 0 && rng.IntN(2) == 0 {
+					if trail, trailX := markInt("frame.markTrail", pick(marks)); allows(op, trail) {
+						call(op, []any{trail}, trailX)
+					}
+				} else {
+					n := mirror.Call(m.Op("frame.trail"), nil)[0].(int64)
+					k := rng.Int64N(n + 1)
+					call(op, []any{k}, code.Int(k))
+				}
 			case "frame.rewind":
 				// A rewind ends the frames after the mark only where none of them is current or on the trail.
 				if len(tops) > 0 {
