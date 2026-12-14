@@ -1023,7 +1023,7 @@ type Parser struct {
 	// litAt is one past the start of the literal that a stream is matching under block units, 0
 	// outside one (litBegin).
 	litAt int
-	g                 *grammar // the grammar of the rules being parsed (setGrammar)
+	g     *grammar // the grammar of the rules being parsed (setGrammar)
 	// Observation observes the parse; it is nil unless the parse options select it.
 	Observation *observation
 	// SourceInfo is g.SourceInfo, read where values are made.
@@ -1089,9 +1089,9 @@ type Parser struct {
 	dec    string
 	decInv []int32
 	Pos    int
-	// Adj is, under block units in code points, the bytes less the position units of the input that
-	// terminals have advanced over (units.go, Block Units). It is 0 in the Bytes unit and on ASCII
-	// input.
+	// Adj is, under block units, the bytes of the input that the position advanced over and that count
+	// no unit: in code points the bytes past the units of a terminal's input, and the part of a failed
+	// literal matched before it failed (units.go, Block Units).
 	Adj int
 
 	MaxDepth int           // invocation-local maximum nesting
