@@ -11,14 +11,14 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 //
 // Printed from Exec IR function streamEmit of internal/ir/code/exec/compose, specialized for stream, units.
 func (p *Parser) EmitStream(v *valueimpl.Node, end int) {
-	if p.Units > p.UnitsCheck {
+	if p.unitsOver() {
 		p.PollUnits()
 	}
 	p.streamCheck()
 	p.streamReport()
 	p.streamDeliver(v)
 	p.streamCheck()
-	if p.Units > p.UnitsCheck {
+	if p.unitsOver() {
 		p.PollUnits()
 	}
 	p.streamCommit(end)
