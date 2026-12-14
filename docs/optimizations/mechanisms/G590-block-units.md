@@ -29,7 +29,8 @@ The counter keeps the units of the advanced input in the position. It is `Units 
 
 A terminal adds nothing to `Units`. Every other move of the position (a backtrack, the end of a
 memoized answer, a reused record of a walk, the return to the start of a growth, a guard's return to
-its start) goes through `Jump`, which adds the distance it moves back to the base. The counter does
+its start) goes through `Jump(t)`, which adds `Pos - t` to the base: the distance back to `t`, or less
+than zero for a move forward. The counter does
 not change on such a move, as it does not under per-event counting. A check computes the counter from
 the three fields, so every check sees the count of per-event counting, and the totals, the reports
 and the decision of the compute limit are the same.
