@@ -44,6 +44,9 @@ const (
 	sdepBytes     = uint64(unsafe.Sizeof(sdep{}))
 	growKeyBytes  = uint64(unsafe.Sizeof(growKey{}))
 	runStepBytes  = uint64(unsafe.Sizeof(runStep{}))
+	// SkipRecordBytes is what the count holds for a record of a skip-run, run or scan site in the
+	// records of its slots, besides the lists it holds: a word for its key in the map and the record.
+	SkipRecordBytes = intBytes + uint64(unsafe.Sizeof(skipRecord{}))
 	// The storage of a context table: the table and its map of heads, a head (its key, the
 	// pointer in the map and the slice it points at), a set, a result slot with its key in the
 	// set's map, a canonical seed with its key, and a jump.
@@ -140,7 +143,7 @@ func (p *Parser) heldBytes() uint64 {
 	for _, s := range p.skipTables {
 		if s != nil {
 			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(cap(s.marks))*8 + s.expBytes
-			n += uint64(len(s.recs)) * (intBytes + uint64(unsafe.Sizeof(skipRecord{})))
+			n += uint64(len(s.recs)) * SkipRecordBytes
 		}
 	}
 	if m := p.Missing; m != nil {
