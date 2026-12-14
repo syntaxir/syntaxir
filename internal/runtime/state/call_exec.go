@@ -181,7 +181,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		return seed.Node, true, true
 	}
 	e, found := p.MemoGet(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)})
-	if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
+	if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits, start) {
 		found = false
 	}
 	if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent || p.Silent > 0) && !(p.Missing != nil && r.Missing) {
@@ -285,6 +285,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, kept)
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
+			entry.setBefore(p.lw < start)
 			if r.Positional {
 				entry.Positional = true
 			}

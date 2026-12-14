@@ -89,7 +89,7 @@ for (const unit of [CodePoints, Bytes]) {
   if (d.edit(runLen + 1, runLen + 2, "x") !== null) throw new Error("edit failed");
   // The entry stays in its slot until a lookup or a store finds it, and is not valid then.
   const stale = dsEntry(d, 2);
-  if (stale !== null && d.memo.advanceEntry(stale, d.memo.edits)) throw new Error("unit " + unit + ": the entry is valid after an edit inside its examined range");
+  if (stale !== null && d.memo.advanceEntry(stale, d.memo.edits, 0)) throw new Error("unit " + unit + ": the entry is valid after an edit inside its examined range");
   const again = d.parse();
   const fresh = new DocumentBase(g, dsMain, 0, encodeUTF8(d.text()), { unit }, o).parse();
   if (marshal(again.node) !== marshal(fresh.node) || String(again.error) !== String(fresh.error)) throw new Error("unit " + unit + ": the edited parse differs from a fresh one");

@@ -107,7 +107,7 @@ func TestDocumentBatchValidationPreservesState(t *testing.T) {
 				beforeVersion, beforeText := d.Version(), d.Text()
 				input := *d.Input()
 				memo, runs, stats, runGen, resumed := d.Memo(), d.Runs(), d.Stats(), d.RunGen(), d.Resumed()
-				editsCopy := append([]state.DocEdit(nil), d.Edits()...)
+				edits, editsLen, editsBytes := d.Edits(), d.Edits().Len(), d.Edits().Bytes()
 				rejects := [][]sxirinput.TextEdit{
 					{{Start: -1, End: 0, Text: "x"}}, {{Start: 0, End: -1, Text: "x"}}, {{Start: 0, End: d.Input().Loaded() + 1, Text: "x"}},
 					{{Start: 1, End: 1, Text: "x"}, {Start: 0, End: 0, Text: "y"}}, {{Start: 0, End: 2, Text: "x"}, {Start: 1, End: 3, Text: "y"}}, {{Start: 0, End: 0, Text: "x"}, {Start: 0, End: 1, Text: "y"}},
@@ -120,7 +120,7 @@ func TestDocumentBatchValidationPreservesState(t *testing.T) {
 					if err := d.EditBatch(beforeVersion, changes...); err == nil || !strings.Contains(err.Error(), "edit ") {
 						t.Fatal("invalid edits accepted or unindexed error", changes, err)
 					}
-					if d.Version() != beforeVersion || d.Text() != beforeText || d.Memo() != memo || !reflect.DeepEqual(d.Runs(), runs) || d.Stats() != stats || d.RunGen() != runGen || d.Resumed() != resumed || !reflect.DeepEqual(d.Edits(), editsCopy) || !reflect.DeepEqual(*d.Input(), input) || dump(t, old, nil) != beforeTree || !reflect.DeepEqual(saved, changes) {
+					if d.Version() != beforeVersion || d.Text() != beforeText || d.Memo() != memo || !reflect.DeepEqual(d.Runs(), runs) || d.Stats() != stats || d.RunGen() != runGen || d.Resumed() != resumed || d.Edits() != edits || d.Edits().Len() != editsLen || d.Edits().Bytes() != editsBytes || !reflect.DeepEqual(*d.Input(), input) || dump(t, old, nil) != beforeTree || !reflect.DeepEqual(saved, changes) {
 						t.Fatal("invalid batch changed observable or reusable state")
 					}
 				}
@@ -173,7 +173,7 @@ func TestDocumentVersionTransitions(t *testing.T) {
 	d.SetEdits(nil)
 	d.Edit(0, 0, "")
 	d.Edit(0, 0, "")
-	if d.Version().Sequence() != now.Sequence()+2 || len(d.Edits()) != 0 {
+	if d.Version().Sequence() != now.Sequence()+2 || d.Edits().Len() != 0 {
 		t.Fatal("edit log reset changed public sequence")
 	}
 	d.SetSequence(^uint64(0))

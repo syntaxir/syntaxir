@@ -86,8 +86,8 @@ func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 // neither calls a leader of either present set at the position, and the result holds in every
 // context whose leaders are in their union. An entry that a lookup would not return, one that lags
 // behind an edit it cannot be advanced past (AdvanceEntry), is not current: e replaces it as before.
-func (p *Parser) joinStored(x, e *MemoEntry) *MemoEntry {
-	if x == e || x.Vgen() != p.Gen && !AdvanceEntry(x.withExt(p.Memo), p.Edits[:p.Gen]) {
+func (p *Parser) joinStored(x, e *MemoEntry, pos int) *MemoEntry {
+	if x == e || x.Vgen() != p.Gen && !AdvanceEntry(x.withExt(p.Memo), p.Edits, pos) {
 		return e
 	}
 	if !x.silent && e.silent {
@@ -150,7 +150,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	}
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).Next, n+1 {
 		if x := *link; same(x) {
-			if p != nil && p.joinStored(x, e) == x {
+			if p != nil && p.joinStored(x, e, k.Pos) == x {
 				return x
 			}
 			setKey(e, k)
@@ -170,7 +170,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 		ix := t.indexAt(k.Pos, t.Slots[i])
 		h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 		slot, x := ix.probe(h, same)
-		if x != nil && p != nil && p.joinStored(x, e) == x {
+		if x != nil && p != nil && p.joinStored(x, e, k.Pos) == x {
 			return x
 		}
 		setKey(e, k)
@@ -359,18 +359,18 @@ func (t *MemoTable) Prune(pos int) {
 	t.Base = pos
 }
 
-// Splice adjusts the table to the last of the Document edits, which replaced the positions
-// [start, end) with delta more positions. Entries elsewhere move with their positions, and the edits
-// are applied to them when they are next looked up (AdvanceEntry); the entries at the positions
-// [start, end] are decided now: each that is still valid after the edits stays, at its position if
-// it examined only input before the edit, and moved by delta if it examined only input after it.
-// The edits before the last are applied first, so that the entry's examined end is in the positions
-// that the last edit names; an entry that lags behind more than PendingEditLimit edits is invalid,
-// as it is when AdvanceEntry applies all of them at once. Only tables without pruning (base 0) are
-// spliced.
-func (t *MemoTable) Splice(edits []DocEdit) {
-	ed := edits[len(edits)-1]
+// Splice adjusts the table to the edit ed, which replaced the positions [start, end) with delta more
+// positions and which log, the edits before it, does not hold yet. Entries elsewhere move with their
+// positions, and the edits are applied to them when they are next looked up (AdvanceEntry); the
+// entries at the positions [start, end] are decided now: each that is still valid after the edits
+// stays, at its position if it examined only input before the edit, and moved by delta if it examined
+// only input after it; at an insertion, one at its point that examined nothing and moves with the input
+// stays and a copy of it moves. The edits of the log are applied first, through its index, so that the entry's
+// examined range is in the positions that ed names; however many there are, the entry is decided as
+// applying them one by one decides it. Only tables without pruning (base 0) are spliced.
+func (t *MemoTable) Splice(log *EditLog, ed DocEdit) {
 	t.Index, t.IndexBytes = nil, 0 // entries move to other positions
+	gen := log.Len()
 	// Detach the entries at [start, end] and keep the valid ones with their new positions.
 	type kept struct {
 		e   *MemoEntry
@@ -384,13 +384,19 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 		}
 		for e := t.Slots[i]; e != nil; {
 			next := e.Next
-			if len(edits)-int(e.Vgen()) <= PendingEditLimit && AdvanceEntry(e.withExt(t), edits[:len(edits)-1]) {
+			if !e.Growing && (int(e.Vgen()) == gen || AdvanceEntry(e.withExt(t), log, pos)) {
 				to := pos
 				if int(e.Examined) > ed.Start {
 					to += ed.Delta
 				}
-				if AdvanceEntry(e, edits) {
+				if applyEdit(t, e, ed, gen+1) {
 					stay = append(stay, kept{e, to})
+					if ed.Start == ed.End && ed.Delta != 0 && int(e.From) == ed.Start && int(e.Examined) == ed.Start && e.movesWithInput() {
+						// An insertion keeps an entry that examined nothing at its point also after the
+						// inserted input, where the entries that examined input from the point move: a
+						// parse from scratch evaluates its call at both positions.
+						stay = append(stay, kept{t.copyMoved(e, ed.Delta), to + ed.Delta})
+					}
 					e = next
 					continue
 				}
@@ -400,6 +406,40 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 		}
 		t.Slots[i] = nil
 	}
+	// Two entries that the edit brings to one position under one key answer the same calls there: those
+	// at the start and at the end of a deletion, or an entry and its copy at an insertion followed by a
+	// deletion of the inserted input. One stays, as a store joins them (joinStored).
+	if len(stay) > 1 {
+		type keyAt struct {
+			pos int
+			h   uint64
+		}
+		seen := make(map[keyAt][]int, len(stay))
+		out := stay[:0]
+		for _, k := range stay {
+			h, _ := memoKeyHash(k.e.Rule, k.e.Min, k.e.missingSilent, k.e.EnvKey())
+			ka, dup := keyAt{k.pos, h}, -1
+			for _, j := range seen[ka] {
+				if x := out[j].e; x.Rule == k.e.Rule && x.Min == k.e.Min && x.missingSilent == k.e.missingSilent && slices.Equal(x.EnvKey(), k.e.EnvKey()) {
+					dup = j
+					break
+				}
+			}
+			if dup < 0 {
+				seen[ka] = append(seen[ka], len(out))
+				out = append(out, k)
+				continue
+			}
+			keep, drop := out[dup].e, k.e
+			if keep.silent && !drop.silent {
+				keep, drop = drop, keep
+			}
+			keep.setPresent(t, keep.Present()|drop.Present())
+			out[dup].e = keep
+			t.Retire(drop)
+		}
+		stay = out
+	}
 	var added int
 	t.Slots, added = moveGap(&t.memoGap, t.Slots, ed.Start, ed.End, ed.Delta)
 	t.MemBytes += uint64(added) * memoSlotBytes
@@ -408,6 +448,31 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 		k.e.Next = t.Slots[i]
 		t.Slots[i] = k.e
 	}
+}
+
+// copyMoved returns a new entry of t that holds the result of e, which accounts for the edits of the
+// log and the next one, moved by delta. The entry has its own records; the arrays of its expectations
+// and of its memo key, which no entry changes, are shared.
+func (t *MemoTable) copyMoved(e *MemoEntry, delta int) *MemoEntry {
+	c := t.Alloc()
+	x := c.x
+	*c = *e
+	c.Next, c.x = nil, x
+	if e.x != nil {
+		cx := c.ext(t)
+		r := cx.rare
+		*cx = *e.x
+		cx.rare = r
+		if e.x.rare != nil {
+			*c.rare(t) = *e.x.rare
+		}
+	}
+	c.End += int32(delta)
+	c.From += int32(delta)
+	c.Examined = uint32(int(c.Examined) + delta)
+	c.Far += int32(delta)
+	c.ext(t).shift += int32(delta)
+	return c
 }
 
 // EachAt passes every entry and its position to f in position order. The position of an entry is

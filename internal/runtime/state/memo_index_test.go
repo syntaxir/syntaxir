@@ -86,7 +86,7 @@ func TestMemoIndexMatchesChain(t *testing.T) {
 					t.Fatalf("index of pruned position %d kept", p)
 				}
 			}
-			table.Splice([]DocEdit{{Start: 3, End: 4, Delta: 2}})
+			table.Splice(&EditLog{}, DocEdit{Start: 3, End: 4, Delta: 2})
 			if table.Index != nil {
 				t.Fatal("indexes kept across a splice")
 			}

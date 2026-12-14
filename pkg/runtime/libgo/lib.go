@@ -1029,7 +1029,7 @@ type Parser struct {
 	// edits are the edits of the Document since its memo was last dropped, and gen is their number:
 	// a lookup applies to the entry it finds those that the entry does not account for (advanceEntry).
 	// A parse from scratch has none.
-	edits []documentEdit
+	edits *editLog
 	gen   uint32
 	// copies holds the copies of reused values in the build of the reference control of relative
 	// positions, and nothing otherwise (placeAt).
@@ -1205,11 +1205,13 @@ type documentState struct {
 	stats       documentStats
 	// typedMemo is the memo of typed parses (typedDocumentState), if the Document has one; the
 	// interface keeps the typed library out of parsers without it.
-	typedMemo interface{ splice(log []documentEdit) }
+	typedMemo interface {
+		splice(log *editLog, ed documentEdit)
+	}
 	// edits is the log of the edits since both memos were last empty: an edit applies itself at once
 	// only to the entries at its positions, and a lookup applies it to an entry it finds
 	// (advanceEntry, advanceTEntry).
-	edits []documentEdit
+	edits *editLog
 	// runs are the repetition runs that the last parse recorded, after runGen edits: the next parse
 	// resumes them (document_runs.go). They are dropped with the memo (dropMemo).
 	runs   map[runKey]*runRecord
@@ -1435,7 +1437,22 @@ const (
 	memoExpRare     = 2 // memoRare.expp and memoRare.expN, of more than one
 	memoExps        = 3 // the bits that hold one of the above
 	memoWidePresent = 4 // the present set is memoRare.present, not memoSide.present
+	// memoBefore holds, from its lowest bit memoBeforeShift, how many bytes before its position the
+	// entry examined: those of the character before it, or none.
+	memoBefore      = 7 << memoBeforeShift
+	memoBeforeShift = 3
 )
+
+// before returns how many bytes before its position the entry examined (memo.examine), from which from
+// and before give its position (memo.at).
+func (m *memoSide) before() int {
+	return int(m.form&memoBefore) >> memoBeforeShift
+}
+
+// setBefore records that the entry examined n bytes before its position, at most those of a character.
+func (m *memoSide) setBefore(n int) {
+	m.form = m.form&^memoBefore | uint8(n)<<memoBeforeShift
+}
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
 type memoExt struct {
@@ -1447,6 +1464,15 @@ type memoExt struct {
 	// placed at its position (documentMove).
 	vgen  uint32
 	shift int32
+	// skew is how many more bytes than units the input before the entry's position holds, as of the
+	// edits it accounts for: zero but in code points. It gives the units by which edits before the entry
+	// move its value (Parser.valueShift).
+	skew int32
+	// seen is the number of edits when the entry, a variant (one with a key), was last stored, or
+	// answered a lookup, in a parse. Of the variants of a rule that a chain holds too many of, the one
+	// seen the longest ago goes (capVariants). An entry without a key keeps none, so that a hit takes no
+	// record for it.
+	seen uint32
 }
 
 // memoRare holds what few memo entries keep: the errors recovered in the call, recorded again on
@@ -1583,6 +1609,57 @@ func (m *memoSide) setVgen(s *memoSides, g uint32) {
 	if g != 0 || m.x != nil {
 		m.ext(s).vgen = g
 	}
+}
+
+// seenAt returns the number of edits when the entry was last stored or answered a lookup.
+func (m *memoSide) seenAt() uint32 {
+	if m.x == nil {
+		return 0
+	}
+	return m.x.seen
+}
+
+// setSeen sets the edits when the entry was last stored or answered a lookup to g.
+func (m *memoSide) setSeen(s *memoSides, g uint32) {
+	if g != 0 || m.x != nil {
+		m.ext(s).seen = g
+	}
+}
+
+// movesWithInput reports whether the entry stays valid when an edit before it changes the length of the
+// text in positions: whether it read no position, which pins it (memo.pin), and holds no recovered error.
+func (m *memoSide) movesWithInput() bool {
+	return !m.pinned && !m.recovered()
+}
+
+// recovered reports whether the entry recovered an error, which any edit before it drops it for: the
+// lines and columns of the error depend on the text before it.
+func (m *memoSide) recovered() bool {
+	return !m.recs().none()
+}
+
+// skewOf returns how many more bytes than units the input before the entry's position holds.
+func (m *memoSide) skewOf() int32 {
+	if m.x == nil {
+		return 0
+	}
+	return m.x.skew
+}
+
+// setSkew sets how many more bytes than units the input before the entry's position holds to k.
+func (m *memoSide) setSkew(s *memoSides, k int) {
+	if k != 0 || m.x != nil {
+		m.ext(s).skew = int32(k)
+	}
+}
+
+// skewAt returns how many more bytes than units the input before the offset off holds: zero but in code
+// points.
+func (p *Parser) skewAt(off int) int {
+	if p.unit != sxirinput.CodePoints {
+		return 0
+	}
+	return off - p.position(off)
 }
 
 // presentSet returns the present set of the entry: the set of leaders (growRec.leaderBit) that grew
@@ -1743,7 +1820,7 @@ func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 // put stores e under the key, replacing an entry with the same key unless join, if not nil, keeps
 // that entry (Parser.joinStored), and returns the entry it keeps. A replaced entry is retired, so
 // that it no longer holds the values of its result. The slots grow up to positions (growSlots).
-func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry) *memoEntry, positions int) *memoEntry {
+func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry, pos int) *memoEntry, positions int) *memoEntry {
 	pos = t.slot(pos)
 	if pos >= len(t.slots) {
 		var added int
@@ -1753,7 +1830,7 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 	same := func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	}
-	kept := func(x *memoEntry) bool { return join != nil && join(x, e) == x }
+	kept := func(x *memoEntry) bool { return join != nil && join(x, e, pos) == x }
 	link := &t.slots[pos]
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {

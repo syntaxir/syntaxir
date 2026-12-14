@@ -268,7 +268,7 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		rule, pos, level, env := key()
 		e := p.memoGet(rule, pos, level, env, false)
 		found := e != nil
-		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits, pos) {
 			found = false
 		}
 		return []any{e, found}
@@ -297,8 +297,10 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		// or the unit before it.
 		e := args[0].(*memoEntry)
 		e.from, e.examined, e.pinned = int32(m.posOf(e)), uint32(i(2)), false
+		e.setBefore(0)
 		if args[1].(bool) {
 			e.from--
+			e.setBefore(1)
 		}
 		return nil
 	case "memo.examined":
@@ -365,9 +367,27 @@ func byteEdit(start, end, delta int) documentEdit {
 }
 
 func confEdit(p *Parser, ed documentEdit) {
-	p.edits = append(p.edits, ed)
-	p.memo.splice(p.edits)
-	p.gen = uint32(len(p.edits))
+	// An entry without a record examined everything, so every edit drops it. The library reads the
+	// examined input of an entry only from its position on (memo.at), which every entry the call protocol
+	// stores records, so the binding drops such entries itself.
+	t := &p.memo
+	for i := range t.slots {
+		for link := &t.slots[i]; *link != nil; {
+			if e := *link; isUnrecorded(e) {
+				*link = e.next
+				t.dropIndex(i)
+				t.retire(e)
+				continue
+			}
+			link = &(*link).next
+		}
+	}
+	if p.edits == nil {
+		p.edits = &editLog{}
+	}
+	p.memo.splice(p.edits, ed)
+	p.edits.add(ed)
+	p.gen = uint32(p.edits.len())
 }
 
 var (
@@ -550,7 +570,7 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.lookup":
 		e := p.memoGet(i(0), i(1), i(2), m.vals[args[3].(int64)], false)
 		found := e != nil
-		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits, i(1)) {
 			found = false
 		}
 		return []any{e, found}
@@ -574,8 +594,10 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.examine":
 		e := args[0].(*tmemoEntry)
 		e.from, e.examined, e.pinned = int32(m.posOf(e)), uint32(i(2)), false
+		e.setBefore(0)
 		if args[1].(bool) {
 			e.from--
+			e.setBefore(1)
 		}
 		return nil
 	case "memo.examined":
@@ -621,11 +643,26 @@ func (m *typedMachine) posOf(e *tmemoEntry) int {
 // table, and the next parse starts from the kept chains, without the hash indexes of the last.
 func (m *typedMachine) edit(ed documentEdit) {
 	p := m.p
-	p.edits = append(p.edits, ed)
+	// As in confEdit, the binding drops the entries without a record, which every edit drops.
+	for i := range p.memoSlots {
+		for link := &p.memoSlots[i]; *link != nil; {
+			if e := *link; e.examined == math.MaxUint32 {
+				*link = e.next
+				p.dropTIndex(i)
+				releaseTEntry(e)
+				continue
+			}
+			link = &(*link).next
+		}
+	}
+	if p.edits == nil {
+		p.edits = &editLog{}
+	}
 	m.doc.slots, m.doc.memoGap = p.memoSlots, p.memoGap
-	m.doc.splice(p.edits)
+	m.doc.splice(p.edits, ed)
+	p.edits.add(ed)
 	p.memoSlots, p.memoGap, p.memoIndexes, p.memoIndexBytes = m.doc.slots, m.doc.memoGap, nil, 0
-	p.gen = uint32(len(p.edits))
+	p.gen = uint32(p.edits.len())
 }
 
 // conformanceFailures runs the handwritten cases and seeds randomized cases of n calls on s, and
@@ -938,7 +975,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		}},
 		// An edit that forgets its log moves the slots, and no entry learns how far.
 		"splice keeps no log": {op: "memo.splice", document: true, call: func(m *rtMachine, args []any) []any {
-			m.p.memo.splice([]documentEdit{byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)))})
+			m.p.memo.splice(&editLog{}, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
 		// A lookup that counts two units for each entry it passes: within the results, beyond the bound.
@@ -951,7 +988,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			}
 			e := m.p.memoGet(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)], false)
 			found := e != nil
-			if found && e.vgen() != m.p.gen && !m.p.advanceEntry(e.withExt(&m.p.memo.sides), m.p.edits) {
+			if found && e.vgen() != m.p.gen && !m.p.advanceEntry(e.withExt(&m.p.memo.sides), m.p.edits, int(args[1].(int64))) {
 				found = false
 			}
 			return []any{e, found}

@@ -620,7 +620,7 @@ var tsTarget = &Target{
 	Handle: func(name string) string {
 		return map[string]string{
 			exec.Rule: "Rule", exec.Value: "R", exec.Entry: "MemoEntry | null", exec.Values: "Value[] | null",
-			exec.Errs: "Errs", exec.Kept: "number[]", exec.ExpID: "number", exec.EditLog: "DocumentEdit[]",
+			exec.Errs: "Errs", exec.Kept: "number[]", exec.ExpID: "number", exec.EditLog: "EditLog",
 			exec.Ctx: "CtxCall", exec.Res: "CtxResult | null", exec.Grow: "GrowState", exec.Run: "RunState",
 			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
@@ -1208,13 +1208,23 @@ var tsDocTarget = func() *Target {
 		case "memo.advance":
 			return fmt.Sprintf("%[1]s!.pos += %[4]s;\n%[1]s!.end += %[4]s;\n%[1]s!.from = %[2]s;\n%[1]s!.examined = %[3]s;\n%[1]s!.far += %[4]s;\n%[1]s!.shift += %[6]s;\n%[1]s!.vgen = %[5]s",
 				a[0], a[1], a[2], a[3], a[4], a[5])
+		case "memo.at":
+			return a[0] + "!.pos"
 		case "edit.count":
-			return a[0] + ".length"
+			return a[0] + ".n"
 		case "edit.start", "edit.end", "edit.delta":
-			return a[0] + "[" + a[1] + "]!." + strings.TrimPrefix(c.Callee, "edit.")
+			return a[0] + ".last." + strings.TrimPrefix(c.Callee, "edit.")
 		case "edit.shift":
 			// The offsets of a TypeScript Document are its positions, so an edit shifts both alike.
-			return a[0] + "[" + a[1] + "]!.delta"
+			return a[0] + ".last.delta"
+		case "edit.valueShift":
+			return a[3]
+		case "edit.left":
+			return a[0] + ".ix.left(" + a[1] + ", " + a[2] + ")"
+		case "edit.anyLeft":
+			return a[0] + ".ix.anyLeft(" + a[1] + ", " + a[2] + ")"
+		case "edit.next":
+			return a[0] + ".ix.next(" + a[1] + ", " + a[2] + ")"
 		}
 		if s, ok := tsRunOp(c.Callee, a); ok {
 			return s
@@ -1239,7 +1249,7 @@ var tsDocTarget = func() *Target {
 			if decl != "" {
 				lhs = decl + " " + found
 			}
-			return s + fmt.Sprintf("\n%s = %s !== null && (%[2]s.vgen === this.memoState.edits.length || this.memoAdvance(%[2]s, this.memoState.edits));", lhs, e), true
+			return s + fmt.Sprintf("\n%s = %s !== null && (%[2]s.vgen === this.memoState.edits.n || this.memoAdvance(%[2]s, this.memoState.edits, %[3]s));", lhs, e, a[1]), true
 		}
 		return tsTarget.Stmt(c, a, dst, decl)
 	}
@@ -1257,8 +1267,8 @@ var tsObsTarget = func() *Target {
 		case "memo.examine":
 			return fmt.Sprintf("%s.examined = %s", a[0], a[2])
 		case "doc.touchFrom", "doc.low", "doc.reused", "doc.evaluated", "doc.move", "memo.before", "memo.pin",
-			"memo.seed", "memo.from", "memo.pinned", "memo.applied", "memo.advance",
-			"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift":
+			"memo.seed", "memo.from", "memo.at", "memo.pinned", "memo.applied", "memo.advance",
+			"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift", "edit.valueShift", "edit.left", "edit.anyLeft", "edit.next":
 			panic("tsgen: the Document operation " + c.Callee + " in a method of an observed parse")
 		}
 		return tsDocTarget.Op(c, a)

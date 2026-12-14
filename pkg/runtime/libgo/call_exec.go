@@ -4,12 +4,6 @@ package libgo
 
 import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
-// pendingEditLimit is the number of edits that a memo entry of a Document may lag behind
-// (exec.PendingEditLimit): a lookup treats an entry that lags behind by more edits as absent, as the
-// engine does, and the typed memo drops an entry once more edits have passed since a parse stored it or
-// found it.
-const pendingEditLimit = 128
-
 // minRecordedRun is the number of elements below which a Document records no run of a repetition
 // (exec.MinRecordedRun), as in the engine.
 const minRecordedRun = 16
@@ -75,7 +69,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
 	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits, start) {
 		found = false
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
@@ -444,7 +438,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits, start) {
 		found = false
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
@@ -517,6 +511,8 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			entry.setExps(&p.memoSides, kept)
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+				entry.setBefore(start - p.docLow)
+				entry.setSkew(&p.memoSides, p.skewAt(start))
 			}
 		}
 	} else if store == storeCtx {
@@ -572,7 +568,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	}
 	e := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits, start) {
 		found = false
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
@@ -645,6 +641,8 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			entry.setExps(&p.memoSides, kept)
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+				entry.setBefore(start - p.docLow)
+				entry.setSkew(&p.memoSides, p.skewAt(start))
 			}
 		}
 	} else if store == storeCtx {
@@ -893,7 +891,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
 	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits, start) {
 		found = false
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
@@ -981,11 +979,15 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			if p.track {
 				if p.Document != nil {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+					entry.setBefore(start - p.docLow)
+					entry.setSkew(&p.memo.sides, p.skewAt(start))
 					if r.Positional {
 						entry.pinned = true
 					}
 				} else {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+					entry.setBefore(start - p.docLow)
+					entry.setSkew(&p.memo.sides, p.skewAt(start))
 				}
 			}
 		}
@@ -1122,7 +1124,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
-	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits, start) {
 		found = false
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
@@ -1205,6 +1207,8 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, kept)
 			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			entry.setBefore(start - p.docLow)
+			entry.setSkew(&p.memoSides, p.skewAt(start))
 			if r.Positional {
 				entry.pinned = true
 			}
@@ -1228,195 +1232,195 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	return v, ok
 }
 
-// advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
-// whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
-// stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
-// first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
-// when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// advanceEntry applies to the memo entry e, which a lookup found at the position pos of the current text,
+// the edits of log it does not account for yet, and reports whether it is still valid. For each edit, in
+// order, an entry that examined only input before it stays, one that examined only input after it moves by
+// the edit's change in length (in offsets, and its value in positions), unless the edit changed the length
+// of the text and the entry is pinned, or the entry holds recovered errors, and any other is invalid,
+// however many edits there are: the composed shift index of the log decides all of them at once
+// (edit.left, edit.anyLeft, edit.next), since each lies before or after an entry that no
+// edit decided at once. A form specialized for budget charges one unit of the Document's work, which a parse
+// from scratch does not do. The entry changes only if it is still valid: one that is not valid stays in
+// its slot until a walk or a store removes it. The first test, of memo.seed, is a guard that no
+// production path reaches: the seed of a growth lives within one parse, when no edit is pending, and a
+// lookup applies edits only to an entry of an earlier parse.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
+func (p *Parser) advanceEntry(e *memoEntry, log *editLog, pos int) bool {
 	var fm uint64
 	_ = fm
-	var i int
+	var vshift int
 	if false {
 		return false
 	}
-	if len(log)-int(e.vgen()) > 128 {
+	applied := int(e.vgen())
+	left := log.ix.left(uint32(applied), pos)
+	if left && e.pinned {
 		return false
 	}
-	from := int(e.from)
+	if !e.recs().none() && log.ix.anyLeft(uint32(applied), pos) {
+		return false
+	}
+	at := int(e.from) + e.before()
 	examined := int(e.examined)
-	shift := 0
-	vshift := 0
-	for i = int(e.vgen()); i < len(log); i++ {
-		if examined <= int(log[i].start) {
-			continue
-		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
-			return false
-		}
-		delta := int(log[i].delta)
-		from = from + delta
-		examined = examined + delta
-		shift = shift + delta
-		vdelta := int(log[i].shift)
-		vshift = vshift + vdelta
+	next := log.ix.next(uint32(applied), pos)
+	if next >= 0 && pos+(examined-at) > next {
+		return false
+	}
+	shift := pos - at
+	if left {
+		vshift = log.valueShift(&e.memoSide, pos, shift)
 	}
 	e.end += int32(shift)
-	e.from, e.examined = int32(from), uint32(examined)
+	e.from, e.examined = int32(int(e.from)+shift), uint32(examined+shift)
 	e.far += int32(shift)
 	e.ext(nil).shift += int32(vshift)
-	e.x.vgen = uint32(len(log))
+	e.x.skew += int32(shift) - int32(vshift)
+	e.x.vgen = uint32(log.len())
 	return true
 }
 
-// advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
-// whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
-// stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
-// first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
-// when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// advanceEntry applies to the memo entry e, which a lookup found at the position pos of the current text,
+// the edits of log it does not account for yet, and reports whether it is still valid. For each edit, in
+// order, an entry that examined only input before it stays, one that examined only input after it moves by
+// the edit's change in length (in offsets, and its value in positions), unless the edit changed the length
+// of the text and the entry is pinned, or the entry holds recovered errors, and any other is invalid,
+// however many edits there are: the composed shift index of the log decides all of them at once
+// (edit.left, edit.anyLeft, edit.next), since each lies before or after an entry that no
+// edit decided at once. A form specialized for budget charges one unit of the Document's work, which a parse
+// from scratch does not do. The entry changes only if it is still valid: one that is not valid stays in
+// its slot until a walk or a store removes it. The first test, of memo.seed, is a guard that no
+// production path reaches: the seed of a growth lives within one parse, when no edit is pending, and a
+// lookup applies edits only to an entry of an earlier parse.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document.
-func advanceEntry(e *memoEntry, log []documentEdit) bool {
+func advanceEntry(e *memoEntry, log *editLog, pos int) bool {
 	var fm uint64
 	_ = fm
-	var i int
+	var vshift int
 	if false {
 		return false
 	}
-	if len(log)-int(e.vgen()) > 128 {
+	applied := int(e.vgen())
+	left := log.ix.left(uint32(applied), pos)
+	if left && e.pinned {
 		return false
 	}
-	from := int(e.from)
+	if !e.recs().none() && log.ix.anyLeft(uint32(applied), pos) {
+		return false
+	}
+	at := int(e.from) + e.before()
 	examined := int(e.examined)
-	shift := 0
-	vshift := 0
-	for i = int(e.vgen()); i < len(log); i++ {
-		if examined <= int(log[i].start) {
-			continue
-		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
-			return false
-		}
-		delta := int(log[i].delta)
-		from = from + delta
-		examined = examined + delta
-		shift = shift + delta
-		vdelta := int(log[i].shift)
-		vshift = vshift + vdelta
+	next := log.ix.next(uint32(applied), pos)
+	if next >= 0 && pos+(examined-at) > next {
+		return false
+	}
+	shift := pos - at
+	if left {
+		vshift = log.valueShift(&e.memoSide, pos, shift)
 	}
 	e.end += int32(shift)
-	e.from, e.examined = int32(from), uint32(examined)
+	e.from, e.examined = int32(int(e.from)+shift), uint32(examined+shift)
 	e.far += int32(shift)
 	e.ext(nil).shift += int32(vshift)
-	e.x.vgen = uint32(len(log))
+	e.x.skew += int32(shift) - int32(vshift)
+	e.x.vgen = uint32(log.len())
 	return true
 }
 
-// advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
-// whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
-// stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
-// first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
-// when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// advanceEntry applies to the memo entry e, which a lookup found at the position pos of the current text,
+// the edits of log it does not account for yet, and reports whether it is still valid. For each edit, in
+// order, an entry that examined only input before it stays, one that examined only input after it moves by
+// the edit's change in length (in offsets, and its value in positions), unless the edit changed the length
+// of the text and the entry is pinned, or the entry holds recovered errors, and any other is invalid,
+// however many edits there are: the composed shift index of the log decides all of them at once
+// (edit.left, edit.anyLeft, edit.next), since each lies before or after an entry that no
+// edit decided at once. A form specialized for budget charges one unit of the Document's work, which a parse
+// from scratch does not do. The entry changes only if it is still valid: one that is not valid stays in
+// its slot until a walk or a store removes it. The first test, of memo.seed, is a guard that no
+// production path reaches: the seed of a growth lives within one parse, when no edit is pending, and a
+// lookup applies edits only to an entry of an earlier parse.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document, units.
-func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
+func (p *TParser) advanceEntry(e *tmemoEntry, log *editLog, pos int) bool {
 	var fm uint64
 	_ = fm
-	var i int
+	var vshift int
 	if false {
 		return false
 	}
-	if len(log)-int(e.vgen()) > 128 {
+	applied := int(e.vgen())
+	left := log.ix.left(uint32(applied), pos)
+	if left && e.pinned {
 		return false
 	}
-	from := int(e.from)
+	if !e.recs().none() && log.ix.anyLeft(uint32(applied), pos) {
+		return false
+	}
+	at := int(e.from) + e.before()
 	examined := int(e.examined)
-	shift := 0
-	vshift := 0
-	for i = int(e.vgen()); i < len(log); i++ {
-		if examined <= int(log[i].start) {
-			continue
-		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
-			return false
-		}
-		delta := int(log[i].delta)
-		from = from + delta
-		examined = examined + delta
-		shift = shift + delta
-		vdelta := int(log[i].shift)
-		vshift = vshift + vdelta
+	next := log.ix.next(uint32(applied), pos)
+	if next >= 0 && pos+(examined-at) > next {
+		return false
+	}
+	shift := pos - at
+	if left {
+		vshift = log.valueShift(&e.memoSide, pos, shift)
 	}
 	e.end += int32(shift)
-	e.from, e.examined = int32(from), uint32(examined)
+	e.from, e.examined = int32(int(e.from)+shift), uint32(examined+shift)
 	e.far += int32(shift)
 	e.ext(nil).shift += int32(vshift)
-	e.x.vgen = uint32(len(log))
+	e.x.skew += int32(shift) - int32(vshift)
+	e.x.vgen = uint32(log.len())
 	return true
 }
 
-// advanceTEntry applies to the memo entry e the edits of log it does not account for yet, and reports
-// whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
-// stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
-// first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
-// when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
+// advanceTEntry applies to the memo entry e, which a lookup found at the position pos of the current text,
+// the edits of log it does not account for yet, and reports whether it is still valid. For each edit, in
+// order, an entry that examined only input before it stays, one that examined only input after it moves by
+// the edit's change in length (in offsets, and its value in positions), unless the edit changed the length
+// of the text and the entry is pinned, or the entry holds recovered errors, and any other is invalid,
+// however many edits there are: the composed shift index of the log decides all of them at once
+// (edit.left, edit.anyLeft, edit.next), since each lies before or after an entry that no
+// edit decided at once. A form specialized for budget charges one unit of the Document's work, which a parse
+// from scratch does not do. The entry changes only if it is still valid: one that is not valid stays in
+// its slot until a walk or a store removes it. The first test, of memo.seed, is a guard that no
+// production path reaches: the seed of a growth lives within one parse, when no edit is pending, and a
+// lookup applies edits only to an entry of an earlier parse.
 //
 // Printed from Exec IR function memoAdvance of internal/ir/code/exec/compose, specialized for document.
-func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
+func advanceTEntry(e *tmemoEntry, log *editLog, pos int) bool {
 	var fm uint64
 	_ = fm
-	var i int
+	var vshift int
 	if false {
 		return false
 	}
-	if len(log)-int(e.vgen()) > 128 {
+	applied := int(e.vgen())
+	left := log.ix.left(uint32(applied), pos)
+	if left && e.pinned {
 		return false
 	}
-	from := int(e.from)
+	if !e.recs().none() && log.ix.anyLeft(uint32(applied), pos) {
+		return false
+	}
+	at := int(e.from) + e.before()
 	examined := int(e.examined)
-	shift := 0
-	vshift := 0
-	for i = int(e.vgen()); i < len(log); i++ {
-		if examined <= int(log[i].start) {
-			continue
-		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
-			return false
-		}
-		delta := int(log[i].delta)
-		from = from + delta
-		examined = examined + delta
-		shift = shift + delta
-		vdelta := int(log[i].shift)
-		vshift = vshift + vdelta
+	next := log.ix.next(uint32(applied), pos)
+	if next >= 0 && pos+(examined-at) > next {
+		return false
+	}
+	shift := pos - at
+	if left {
+		vshift = log.valueShift(&e.memoSide, pos, shift)
 	}
 	e.end += int32(shift)
-	e.from, e.examined = int32(from), uint32(examined)
+	e.from, e.examined = int32(int(e.from)+shift), uint32(examined+shift)
 	e.far += int32(shift)
 	e.ext(nil).shift += int32(vshift)
-	e.x.vgen = uint32(len(log))
+	e.x.skew += int32(shift) - int32(vshift)
+	e.x.vgen = uint32(log.len())
 	return true
 }
 
@@ -1439,11 +1443,11 @@ func (p *Parser) runStart(r *RunState, site int, min int, max int, shiftable boo
 		return
 	}
 	log := p.edits
-	last := len(log) - 1
-	r.EditStart = int(log[last].start)
-	r.EditEnd = int(log[last].end)
-	r.EditDelta = int(log[last].delta)
-	r.EditShift = int(log[last].shift)
+	last := log.len() - 1
+	r.EditStart = int(log.last.start)
+	r.EditEnd = int(log.last.end)
+	r.EditDelta = int(log.last.delta)
+	r.EditShift = int(log.last.shift)
 	at = p.Pos
 	if p.Pos > r.EditStart {
 		if p.Pos < r.EditEnd+r.EditDelta {
@@ -1564,7 +1568,7 @@ func (p *Parser) runTail(r *RunState) (*valueimpl.Node, bool) {
 	if !p.ResumeMore(r) {
 		return nil, false
 	}
-	v := p.runReuse(r, i, r.EditDelta, r.EditShift, len(p.edits)-1)
+	v := p.runReuse(r, i, r.EditDelta, r.EditShift, p.edits.len()-1)
 	r.T = r.T + 1
 	return v, true
 }
@@ -1661,11 +1665,11 @@ func (p *TParser) runStart(r *TRunState, site int, min int, max int, shiftable b
 		return
 	}
 	log := p.edits
-	last := len(log) - 1
-	r.EditStart = int(log[last].start)
-	r.EditEnd = int(log[last].end)
-	r.EditDelta = int(log[last].delta)
-	r.EditShift = int(log[last].shift)
+	last := log.len() - 1
+	r.EditStart = int(log.last.start)
+	r.EditEnd = int(log.last.end)
+	r.EditDelta = int(log.last.delta)
+	r.EditShift = int(log.last.shift)
 	at = p.Pos
 	if p.Pos > r.EditStart {
 		if p.Pos < r.EditEnd+r.EditDelta {
@@ -1786,7 +1790,7 @@ func (p *TParser) runTail(r *TRunState) (any, bool) {
 	if !p.ResumeMore(r) {
 		return nil, false
 	}
-	v := p.runReuse(r, i, r.EditDelta, r.EditShift, len(p.edits)-1)
+	v := p.runReuse(r, i, r.EditDelta, r.EditShift, p.edits.len()-1)
 	r.T = r.T + 1
 	return v, true
 }

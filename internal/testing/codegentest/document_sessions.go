@@ -64,9 +64,11 @@ rule name = [a-z]+ #atomic`
 
 // DocumentSessions are the shared conformance cases of Document reuse. Each exercises a part of the
 // contract of memo entries (spec/runtime/documents.md, Reuse): entries before an edit stay, entries
-// after it move with their values, entries that examined the unit before their position, pinned
-// entries and entries with recovered errors are evaluated again after an edit before them, an entry
-// more than 128 edits behind is evaluated again without the edits being applied, a long repetition
+// after it move with their values, entries that examined the unit before their position are evaluated
+// again after an edit that ends there, pinned entries after an edit before them that changes the length
+// of the text and entries with recovered errors after any edit before them, an entry at an insertion
+// that examined nothing answers at both ends of the inserted text, an entry
+// however many edits behind is reused when no edit replaced the input it examined, a long repetition
 // resumes its run (Reuse Model), and a log of 65,536 edits drops the memo. Others reuse values that an
 // edit moved where their nodes are shared: a node reached at two distances, a capture held twice and
 // a growth over moved results.
@@ -90,21 +92,36 @@ rule word = [a-z]+ #atomic`, Text: "ab,cd\nef\n\ngh,ij\n",
 rule main = (at / word)* $$
 rule at At = "@" n:word => At{At: $n.Start}
 rule word = [a-z]+ ","? #atomic`, Text: "ab,@cd,ef,@gh",
-		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(13, 13, "i"), parse}},
+		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(13, 13, "i"), parse, edit(1, 2, "z"), parse}},
 	{Name: "recovered", Grammar: `@start
 rule main = (stmt)* $$
 rule stmt = (name "=" num ";") #recover(skip=[^;]+ ";")
 rule name = [a-z]+ #atomic
 rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
-		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 7, "2"), parse, edit(0, 1, ""), parse}},
-	// The edits at the end replace a unit with itself: 128 of them leave every entry before them
-	// valid, with 128 edits to apply; one more makes each of them lag.
+		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 7, "2"), parse, edit(0, 1, ""), parse, edit(6, 7, "?"), parse, edit(0, 1, "\n"), parse}},
+	// The edits at the end replace a unit with itself: they leave every entry before them valid, with
+	// 128, 129 or 1000 edits to apply, which the lookup applies at once through the index of the log.
 	{Name: "lag 128", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 128}, parse, parse}},
 	{Name: "lag 129", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 129}, parse, parse}},
+	{Name: "lag 1000", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
+		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1000}, parse, parse}},
 	{Name: "lag moved", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, {Start: 0, End: 0, Text: "x", Times: 60}, parse, {Start: 0, End: 1, Text: "", Times: 60}, edit(10, 11, "e"), parse}},
+	// More than 128 edits that insert, delete and replace input before, between and after the items
+	// keep the entries of the items between them, which the parse after them reuses, moved.
+	{Name: "lag mixed", Grammar: documentListGrammar, Text: "a,12,bc,3,d,ef,45",
+		Steps: []DocumentStep{parse, {Start: 0, End: 0, Text: "x", Times: 100}, {Start: 0, End: 50, Text: "", Times: 1},
+			{Start: 58, End: 59, Text: "7", Times: 100}, {Start: 67, End: 67, Text: "6", Times: 100}, parse, parse}},
+	// The same in code points of more than one byte, whose values move by positions while the entries
+	// move by bytes.
+	{Name: "lag mixed unicode", Grammar: strings.ReplaceAll(documentListGrammar, "[a-z]", "[a-zé]"), Text: "é,12,bé,3,d,eé,45",
+		Steps: []DocumentStep{parse, {Start: 0, End: 0, Text: "é", Times: 100}, {Start: 0, End: 50, Text: "", Times: 1},
+			{Start: 58, End: 59, Text: "7", Times: 100}, {Start: 67, End: 67, Text: "6", Times: 100}, parse, parse}},
+	LagWitness("lag carried", LagCarriedGrammar),
+	LagWitness("lag predicate", LagPredicateGrammar),
+	InsertionPointWitness(3),
 	// The repetition has more elements than a Document records a run with (exec.MinRecordedRun): the
 	// parses after the edits resume its run, reusing the elements before each edit and, back in step
 	// after it, the elements after it, moved; a parse of the same text takes the run over.
@@ -149,6 +166,88 @@ rule n = [0-9]+ #atomic`, Text: "1+2+3",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 6, "+4"), parse, edit(0, 1, ""), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
+}
+
+// lagWitnessLiteral is the literal of the items of the lag witnesses (LagWitness).
+const lagWitnessLiteral = "abcdefghijklmnopqrstuvwxyzABCD"
+
+// LagCarriedGrammar and LagPredicateGrammar are the grammars of the lag witnesses (LagWitness). In the
+// first, the predicates of C read L ahead under the variable v, whose entries the edits of the digits
+// leave behind while the entry of Item that carries them is evaluated again; in the second, K is
+// evaluated under two values of v, one of which a predicate refuses.
+const (
+	LagCarriedGrammar = `var v int = 0
+
+@start
+rule main = Warm ";" Item* !.
+rule Warm = (&(L "x") "q" / "LIT")*
+rule L = { v != 3 } ("LIT" X)+
+rule X = ""
+rule C = { v := 3 } !L { v := 1 } &(L ";") { v := 2 } &(L ";")
+rule Item = "x" "LIT" C "LIT" ";" "." [0-9] "!" / "x" &(L "z") / "x" "LIT" { v := 1 } &(L ";") { v := 2 } &(L ";") "LIT" ";" "." [0-9] "?"`
+	LagPredicateGrammar = `var v int = 0
+
+@start
+rule main = Warm ";" Item* !.
+rule Warm = "LIT"*
+rule K = { v != 3 } "LIT" "LIT" X
+rule X = ""
+rule C = { v := 3 } (K / "") { v := 1 } K
+rule Item = "x" C ";" "." [0-9] "!" / "x" { v := 1 } &(k:K) K ";" "." [0-9] "?"`
+)
+
+// LagWitness returns a session of 50 items of the grammar, whose literal LIT stands for
+// lagWitnessLiteral: after a first parse, 100 edits of the digits of the items leave the entries of
+// the predicates far behind the log, and after a second parse, an edit of the end of each item makes
+// every item take its other option. The last parse reuses the entries that no edit reached, however
+// many edits behind, and counts at most the units of a parse of its text from scratch
+// (spec/runtime/documents.md, Bound).
+func LagWitness(name, grammar string) DocumentSession {
+	const items, fill = 50, 100
+	warm := strings.Repeat(lagWitnessLiteral, 4)
+	item := "x" + lagWitnessLiteral + lagWitnessLiteral + ";.0!"
+	text := []byte(warm + ";" + strings.Repeat(item, items))
+	base, il := len(warm)+1, len(item)
+	steps := []DocumentStep{parse}
+	for k := range fill {
+		at := base + (k%items)*il + il - 2
+		rep := "1"
+		if text[at] == '1' {
+			rep = "0"
+		}
+		text[at] = rep[0]
+		steps = append(steps, edit(at, at+1, rep))
+	}
+	steps = append(steps, parse)
+	for i := range items {
+		at := base + i*il + il - 1
+		steps = append(steps, edit(at, at+1, "?"))
+	}
+	steps = append(steps, parse)
+	return DocumentSession{Name: name, Grammar: strings.ReplaceAll(grammar, "LIT", lagWitnessLiteral),
+		Text: warm + ";" + strings.Repeat(item, items), Steps: steps}
+}
+
+// InsertionPointWitness returns a session of the given number of groups d (a "!" / &lam lam "x") on
+// the text of as many copies of "0x", which inserts "5" before each x, from the last, and parses. The
+// call of lam at each x evaluates sixty calls of eps, which examine nothing, and after the insertion
+// at its position the entry of lam moves with the input while the entries of eps stay at the insertion
+// point: the parse after the edits reuses the moved entry of lam in the lookahead and evaluates lam in
+// the other state, whose calls of eps a parse from scratch answers from the entries the lookahead left
+// at their position. An insertion keeps an entry that examined nothing at the insertion point, as
+// usable at the position after the inserted input as at its own (spec/runtime/documents.md, "Entries
+// under edits"), so that the parse counts at most the units of a parse of its text from scratch.
+func InsertionPointWitness(groups int) DocumentSession {
+	group := ` d (a "!" / &lam lam "x")`
+	grammar := "@start\nrule main = &lam &lam" + strings.Repeat(group, groups) + " $$\n" +
+		"rule a = lam \"x\"\nrule lam =" + strings.Repeat(" eps", 60) + " => \"s\"\nrule eps = \"\"\nrule d = [0-9]*"
+	steps := []DocumentStep{parse}
+	for i := groups - 1; i >= 0; i-- {
+		steps = append(steps, edit(2*i+1, 2*i+1, "5"))
+	}
+	steps = append(steps, parse)
+	return DocumentSession{Name: "insertion point " + strconv.Itoa(groups), Grammar: grammar,
+		Text: strings.Repeat("0x", groups), Steps: steps}
 }
 
 // Script returns the session as the JSON that the runners read.

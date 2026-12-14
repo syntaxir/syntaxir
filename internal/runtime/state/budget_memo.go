@@ -77,24 +77,33 @@ func (p *Parser) current(e *MemoEntry) bool {
 	return e.Seen() == p.Gen
 }
 
-// lagged reports whether a lookup treats e as a miss because it lags behind more than PendingEditLimit
-// edits (AdvanceEntry). A Document drops such an entry where a walk meets it (unlinkLagged): the entries of
-// earlier texts that it retains, and so the work of a walk that compares them, stay bounded by that many
-// edits.
-func (p *Parser) lagged(e *MemoEntry) bool {
-	return !e.Growing && p.Gen-e.Vgen() > PendingEditLimit
+// dead reports whether e, an entry of the chain at pos, is dropped: a lookup would not return it, as an
+// edit it does not account for replaced input it examined, moved it while it read a position, or lies
+// before it while it holds recovered errors (AdvanceEntry). The check reads the log's index and changes nothing. A Document
+// removes such an entry where a walk meets it (unlinkDead), so that the entries it retains are those
+// that a lookup can return, of which a chain holds a bounded number (variantCap).
+func (p *Parser) dead(e *MemoEntry, pos int) bool {
+	g := int(e.Vgen())
+	if e.Growing || g == p.Edits.Len() {
+		return false
+	}
+	if e.Positional && p.Edits.Left(g, pos) || e.recovered() && p.Edits.AnyLeft(g, pos) {
+		return true
+	}
+	next := p.Edits.Next(g, pos)
+	return next >= 0 && pos+int(e.Examined)-(int(e.From)+e.before()) > next
 }
 
-// unlinkLagged removes from the chain at pos, starting at the link, the entries that lag behind (lagged)
-// among the next limit entries that do not, or among all of them if limit is negative, and reports where the
-// walk ends: the link before the first entry it did not visit. Removing an entry charges nothing, as the
-// walk does not (memo.lookup): each entry is removed once, after the counted call that stored it. The
-// index of the position, if there is one, no longer matches the chain and is dropped.
-func (p *Parser) unlinkLagged(pos int, link **MemoEntry, limit int) **MemoEntry {
+// unlinkDead removes from the chain at pos, starting at the link, the dropped entries (dead) among the
+// next limit live entries, or among all of them if limit is negative, and reports where the walk ends:
+// the link before the first entry it did not visit. Removing an entry charges nothing, as the walk does
+// not (memo.lookup): each entry is removed once, after the counted call that stored it. The index of
+// the position, if there is one, no longer matches the chain and is dropped.
+func (p *Parser) unlinkDead(pos int, link **MemoEntry, limit int) **MemoEntry {
 	t := p.Memo
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
-		if !p.lagged(e) {
+		if !p.dead(e, pos) {
 			link, kept = &e.Next, kept+1
 			continue
 		}
@@ -105,6 +114,45 @@ func (p *Parser) unlinkLagged(pos int, link **MemoEntry, limit int) **MemoEntry 
 		t.Retire(e)
 	}
 	return link
+}
+
+// maxVariants is the number of entries of one rule and binding level whose keys differ only in the
+// values of the rule's variables, its variants, that a chain of a Document holds at most.
+const maxVariants = 32
+
+// capVariants makes room in the chain at pos, starting at the link, for a new variant of the key k
+// when the chain holds maxVariants of them already: it removes a dropped variant if there is one, and
+// otherwise the live variant that was stored or found the longest ago, the one nearest the end of the
+// chain among equals. It reports whether it removed an entry, which drops the index of the position.
+// The walk charges nothing, as a store's walk does not.
+func (p *Parser) capVariants(pos int, link **MemoEntry, k MemoKey) bool {
+	var victim **MemoEntry
+	n, dead := 0, false
+	for ; *link != nil; link = &(*link).Next {
+		x := *link
+		if x.Rule != int32(k.Rule) || x.Min != int32(k.Min) || x.missingSilent != k.MissingSilent {
+			continue
+		}
+		n++
+		switch {
+		case dead:
+		case p.dead(x, pos):
+			victim, dead = link, true
+		case victim == nil || x.Seen() <= (*victim).Seen():
+			victim = link
+		}
+	}
+	if n < maxVariants {
+		return false
+	}
+	t := p.Memo
+	x := *victim
+	*victim = x.Next
+	if t.Index[pos] != nil {
+		t.dropIndex(pos)
+	}
+	t.Retire(x)
+	return true
 }
 
 func (p *Parser) memoKeyEqual(l, r []any) bool {
@@ -130,17 +178,17 @@ func (p *Parser) bindControlled(slot int, val any) {
 	p.chargeValueBytes(int(uint64(p.envLevels+1) * envNodeBytes))
 }
 
-// walksMemo reports whether the memo lookups and stores take the walk that drops the entries that lag
-// behind (lagged): a parse under budget controls, and any parse of a Document. The bound on the
-// history a Document retains does not depend on a limit, so a Document without controls, in the
-// reference build or under an unlimited compute budget, keeps and retires the same entries.
+// walksMemo reports whether the memo lookups and stores take the walk that removes the dropped entries
+// (dead): a parse under budget controls, and any parse of a Document. The bound on the history a
+// Document retains does not depend on a limit, so a Document without controls, in the reference build
+// or under an unlimited compute budget, keeps and retires the same entries.
 func (p *Parser) walksMemo() bool { return BudgetControlsEnabled && p.Control != nil || p.MemoAll }
 
 // MemoGet looks up the entry for k. The lookup charges nothing: the call paid for the lookup of its key
 // (ChargeKey). The walk of the chain at the position compares at most memoScan entries and then probes the
 // index of the position, so it costs at most a constant plus the size of the key, and building the index
-// hashes entries that counted calls stored. The walk drops the entries that lag behind too many edits
-// (lagged) before it compares anything with them.
+// hashes entries that counted calls stored. The walk removes the dropped entries (dead) before it
+// compares anything with them.
 func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	if k.Pos < p.CommitPoint {
 		if e, found, table := p.memoBelow(k); !table {
@@ -163,7 +211,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	if ident {
 		scan = docOnlyScan
 	}
-	link := p.unlinkLagged(k.Pos, &t.Slots[i], scan)
+	link := p.unlinkDead(k.Pos, &t.Slots[i], scan)
 	for e := t.Slots[i]; e != nil && e != *link; e = e.Next {
 		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.EnvKey(), k.Env, ident) {
 			e.setSeen(t, p.Gen)
@@ -173,7 +221,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	if *link == nil || ident {
 		return nil, false
 	}
-	p.unlinkLagged(k.Pos, link, -1)
+	p.unlinkDead(k.Pos, link, -1)
 	if *link == nil {
 		return nil, false
 	}
@@ -234,7 +282,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	if ident {
 		scan = docOnlyScan
 	}
-	end := p.unlinkLagged(k.Pos, link, scan)
+	end := p.unlinkDead(k.Pos, link, scan)
 	for x := *link; x != nil && link != end; link, x = &x.Next, x.Next {
 		if same(x) {
 			replaced = x
@@ -245,7 +293,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	var ix memoIndex[MemoEntry]
 	if replaced == nil && *link != nil && !ident {
 		// A long chain: the index finds the entry to replace.
-		p.unlinkLagged(k.Pos, link, -1)
+		p.unlinkDead(k.Pos, link, -1)
 	}
 	if replaced == nil && *link != nil && !ident {
 		ix = t.indexAt(k.Pos, slots[i])
@@ -259,6 +307,9 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 			}
 		}
 	}
+	if replaced == nil && p.MemoAll && len(k.Env) != 0 && p.capVariants(k.Pos, &slots[i], k) {
+		ix = nil
+	}
 	if replaced != nil && ix == nil {
 		// The entry replaced among the first of a long chain is indexed too.
 		if ix = t.Index[k.Pos]; ix != nil {
@@ -266,7 +317,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 			ixSlot, _ = ix.probe(h, func(y *MemoEntry) bool { return y == replaced })
 		}
 	}
-	if replaced != nil && p.joinStored(replaced, e) == replaced {
+	if replaced != nil && p.joinStored(replaced, e, k.Pos) == replaced {
 		return replaced
 	}
 	// No checkpoint may separate the link swap from retiring its old entry.
@@ -312,7 +363,3 @@ func (p *Parser) ChargeKey(r *Rule) {
 	}
 	p.SpendN(n)
 }
-
-// PendingEditLimit is the number of edits that a memo entry may lag behind when a lookup finds it
-// (exec.PendingEditLimit, which the generated parsers use).
-const PendingEditLimit = 128

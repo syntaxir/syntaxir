@@ -647,8 +647,8 @@ key whose entry the parse can use keeps one entry that answers every call
 that the entry or the new result answered: the result computed outside a
 lookahead if exactly one of the two was, and the new one otherwise, with the
 leaders recorded for both, as the item on contexts below describes. An entry that the
-parse cannot use, as one that lags behind too many edits of a
-[Document](documents.md), is replaced. So a store never narrows the calls
+parse cannot use, as one that an edit of a
+[Document](documents.md) dropped, is replaced. So a store never narrows the calls
 that the entry of its key answers, and at most one evaluation in each of the
 two states, outside every context of growths, stores a result. A rule can have a **value-free twin** when it has no action, is not an
 Operators Rule, has no `#stream` in its body and is on no left-recursion cycle;
@@ -3282,13 +3282,13 @@ and returns its result; the
 this and does not prove it. The work of the `Document` itself is not an
 event, under an explicit limit as under the default: applying pending edits
 to the memo entries that a parse finds, moving or copying the values it reuses, working through what it retains from earlier parses and
-copying the diagnostics it returns. Pending edits add at most 128 steps to a
-call, since a memo entry that lags behind by more edits is evaluated again
-instead of brought up to date, and
+copying the diagnostics it returns. Pending edits add at most a constant number
+of steps to a call, however many they are, since a lookup decides all of them
+at once through the index of the edit log, and
 [Work of a Document Parse](documents.md#work-of-a-document-parse) bounds the
 rest: each entry that a lookup or a store passes was stored by a counted call,
-and a `Document` drops an entry that more than 128 edits have passed since a
-parse stored it or found it to answer a lookup.
+a walk removes the entries that the edits dropped, and a chain holds at most 32
+variants of a rule.
 
 Cancellation and exhausted limits are fatal interruptions, not ordinary
 syntactic mismatches. Ordered choice, predicates, recovery, and other grammar

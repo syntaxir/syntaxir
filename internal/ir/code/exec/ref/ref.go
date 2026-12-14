@@ -757,8 +757,10 @@ func (m *Model) prune(pos int64) {
 	m.covered = max(m.covered, pos)
 }
 
-// splice applies an edit: it keeps the entries before start, moves the movable entries after end
-// by delta, as copies, and removes the others; every entry from before it is dead.
+// splice applies an edit: it keeps the entries before start, moves the entries after end by delta, as
+// copies, when they hold no recovered errors and read no position or the edit keeps the length of the
+// text, and removes the others; at an insertion, an entry at its point that examined nothing and would
+// move stays and moves both. Every entry from before it is dead.
 func (m *Model) splice(start, end, delta int64) {
 	m.edits++
 	m.moveGap(start, end, delta)
@@ -790,7 +792,17 @@ func (m *Model) splice(start, end, delta int64) {
 			hold(e.key, e.applied, m.held)
 			continue
 		case e.examined <= start:
-		case e.from() >= end && !e.pinned && e.errs == nil:
+			// An insertion keeps an entry that examined nothing at its point both where it is and after the
+			// inserted input, where the entries that examined input from that point move.
+			if start == end && delta != 0 && e.key.pos == start && e.from() == start && e.errs == nil && !e.pinned {
+				d := c
+				d.key.pos += delta
+				d.end += delta
+				d.examined += delta
+				d.far += delta
+				m.put(&d)
+			}
+		case e.from() >= end && e.errs == nil && (delta == 0 || !e.pinned):
 			c.key.pos += delta
 			c.end += delta
 			c.examined += delta

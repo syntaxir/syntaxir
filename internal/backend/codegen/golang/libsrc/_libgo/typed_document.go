@@ -82,7 +82,8 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	}
 	// The runs of the last parse: the records of the same text, which this parse takes over, or those
 	// of the text before the edits since, which it may resume once (Document.Parse).
-	p.edits, p.gen = d.State.edits, uint32(len(d.State.edits))
+	p.edits, p.gen = d.State.edits, uint32(d.State.edits.len())
+	defer p.useEditUnits()()
 	p.truns, p.tlastRuns = cache.runs, cache.runs
 	if p.truns != nil && cache.runGen == p.gen {
 		p.tlastRuns = nil

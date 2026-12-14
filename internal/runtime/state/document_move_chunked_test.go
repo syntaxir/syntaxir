@@ -76,7 +76,7 @@ func TestDocMoveChunkedList(t *testing.T) {
 				t.Run(fmt.Sprintf("n=%d/emptyRoot=%v/chunked=%v", n, emptyRoot, chunked), func(t *testing.T) {
 					m := newMovedList(n, chunked, emptyRoot)
 					p := docParser()
-					p.Edits = append(p.Edits, DocEdit{Delta: 1})
+					p.Edits = editLogAdd(p.Edits, DocEdit{Delta: 1})
 					p.Gen = 1
 					e := ptr(docEntry(MemoEntry{Node: m.root}, 0, 1))
 					charges[ci] = spent(p, func() { p.shiftResult(e) })
@@ -133,7 +133,7 @@ func TestDocMoveLeafWithFields(t *testing.T) {
 	g := nodes.Ptr(nodes.Data{Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "f", Value: f}}})
 	root := nodes.Ptr(nodes.Data{Start: 1, End: 2}.WithElems([]*valueimpl.Node{g}))
 	p := docParser()
-	p.Edits = append(p.Edits, DocEdit{Delta: 1})
+	p.Edits = editLogAdd(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
 	e := ptr(docEntry(MemoEntry{Node: root}, 0, 1))
 	p.shiftResult(e)
@@ -156,7 +156,7 @@ func TestDocMoveNodeWithElements(t *testing.T) {
 	g := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{leaf}))
 	root := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g}))
 	p := docParser()
-	p.Edits = append(p.Edits, DocEdit{Delta: 1})
+	p.Edits = editLogAdd(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
 	e := ptr(docEntry(MemoEntry{Node: root}, 0, 1))
 	p.shiftResult(e)

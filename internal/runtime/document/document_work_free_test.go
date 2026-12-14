@@ -41,10 +41,10 @@ func reparseUnits(t *testing.T, d capturingDocument, o state.ParseOptions) (unit
 // Two edit sequences end with a first item of one digit or of two. The two reparses reuse the same
 // results for the other items, but the second shifts every one of them, so a charge for a move or an
 // edit makes the difference of their units larger than the difference of the parses from scratch of
-// the same texts, which is the units of the extra digit alone. The long sequences lag the memo
-// entries past the pending edit limit, so the results are evaluated again and the same equality
-// must still hold. The reparses after one, three and ninety-nine edits count the same units, since
-// the entries that they reuse apply more or fewer edits for the same events.
+// the same texts, which is the units of the extra digit alone. The long sequences leave the memo
+// entries hundreds of edits behind, which the reparse still applies to them at once. The reparses after
+// any odd number of edits count the same units, since the entries that they reuse apply more or fewer
+// edits for the same events.
 func TestDocumentWorkIsNoEvent(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("built without budget controls")
@@ -60,7 +60,7 @@ func TestDocumentWorkIsNoEvent(t *testing.T) {
 		// entries of the other items apply when a lookup finds them: a charge for an applied edit makes
 		// the units grow with the number of edits.
 		unitsAfter := map[string][2]uint64{}
-		for _, edits := range []int{1, 2, 3, 99, state.PendingEditLimit + 2, 2*state.PendingEditLimit + 3} {
+		for _, edits := range []int{1, 2, 3, 99, 130, 259} {
 			for _, explicit := range []bool{false, true} {
 				opts := func(d capturingDocument) state.ParseOptions {
 					o := d.ParseDefaults()
@@ -109,7 +109,7 @@ func TestDocumentWorkIsNoEvent(t *testing.T) {
 				if reusedSame != reusedMoved {
 					t.Errorf("%s: the reparses reused %d and %d results", name, reusedSame, reusedMoved)
 				}
-				if edits%2 == 1 && edits <= state.PendingEditLimit {
+				if edits%2 == 1 {
 					key := fmt.Sprint(explicit)
 					if first, ok := unitsAfter[key]; !ok {
 						unitsAfter[key] = [2]uint64{sameLen, moved}

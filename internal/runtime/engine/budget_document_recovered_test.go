@@ -41,7 +41,7 @@ func TestBudgetDocumentRecoveredErrorsWithinFresh(t *testing.T) {
 
 // memoHitsAfter returns the memo hits of the parse of a Document of items after count edits of the last
 // item, none of which lies in the input another item examined. Every other item's entry is stored by
-// the first parse and lags behind count edits.
+// the first parse and is count edits behind the log.
 func memoHitsAfter(t *testing.T, prog *Program, o ParseOptions, count int) int {
 	t.Helper()
 	d, err := prog.NewDocumentWith("main", strings.Repeat("ab ", 40), o)
@@ -62,8 +62,9 @@ func memoHitsAfter(t *testing.T, prog *Program, o ParseOptions, count int) int {
 	return d.Stats().Reused
 }
 
-// A memo entry that lags behind 128 pending edits is reused; one that lags behind 129 is a miss.
-func TestDocumentMemoLagBoundary(t *testing.T) {
+// A memo entry is reused however many pending edits it is behind when none of them replaced the input
+// it examined: 128, 129 or thousands of them.
+func TestDocumentMemoReusesEntriesFarBehind(t *testing.T) {
 	t.Parallel()
 	item := strings.TrimSpace(strings.Repeat("item ", 40))
 	prog := mustCompile(t, fmt.Sprintf("rule main = %s $$\nrule item = [a-z]+ \" \" #atomic", item))
@@ -72,15 +73,14 @@ func TestDocumentMemoLagBoundary(t *testing.T) {
 			t.Parallel()
 			o := ParseOptions{Backend: back}
 			hits := map[int]int{}
-			for _, k := range []int{127, 128, 129, 130} {
+			for _, k := range []int{127, 128, 129, 130, 5000} {
 				hits[k] = memoHitsAfter(t, prog, o, k)
 			}
 			t.Logf("memo hits by pending edits: %v", hits)
-			if hits[127] < 30 || hits[128] < 30 {
-				t.Errorf("entries that lag behind 127 and 128 edits are not reused: %v", hits)
-			}
-			if hits[129] > 5 || hits[130] > 5 {
-				t.Errorf("entries that lag behind 129 and 130 edits are reused: %v", hits)
+			for k, h := range hits {
+				if h < 30 {
+					t.Errorf("entries %d edits behind are not reused: %v", k, hits)
+				}
 			}
 		})
 	}

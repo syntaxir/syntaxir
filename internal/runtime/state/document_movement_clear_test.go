@@ -77,7 +77,7 @@ func TestDocumentMoveWithoutControl(t *testing.T) {
 	for _, empty := range []int{1, 1024, 1025} {
 		p := &Parser{}
 		for range 3 {
-			p.Edits = append(p.Edits, DocEdit{Delta: 1})
+			p.Edits = editLogAdd(p.Edits, DocEdit{Delta: 1})
 		}
 		p.Gen = 3
 		late := nodes.Ptr(nodes.Data{Start: 3, End: 4})

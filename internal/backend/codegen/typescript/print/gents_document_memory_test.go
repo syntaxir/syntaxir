@@ -42,10 +42,22 @@ const first = least("a first parse", memory => doc(small).parse({ limits: { memo
 const retained = (d: p.Document): number => (d as unknown as { memo: { retainedBytes(): number } }).memo.retainedBytes();
 // kept recounts what a Document keeps by the size model of the library, walking its slots and runs:
 // a slot array of n slots is 48 + 8n bytes (32 when empty), an object of k fields 24 + 8k, a memo
-// entry 120, and each record of a run and each of its elements an object, the elements in an array.
-type Memo = { slots: ({ next: unknown } | null | undefined)[]; edits: unknown[]; runs: Map<number, Map<number, { elems: unknown[] }>> | null };
+// entry 120, each record of a run and each of its elements an object, the elements in an array, and
+// the edit log three objects besides the nodes of its index, each an object of five fields and three
+// arrays of 16 numbers, and an inner node an array of 16 children besides.
+type EditNode = { kids: EditNode[] | null };
+type Memo = { slots: ({ next: unknown } | null | undefined)[]; edits: { n: number; ix: { root: EditNode | null } }; runs: Map<number, Map<number, { elems: unknown[] }>> | null };
 const arrayBytes = (n: number): number => n === 0 ? 32 : 48 + 8 * n;
 const objectBytes = (k: number): number => 24 + 8 * k;
+const nodeBytes = (nd: EditNode | null): number => {
+  if (nd === null) return 0;
+  let n = objectBytes(5) + 3 * arrayBytes(16);
+  if (nd.kids !== null) {
+    n += arrayBytes(16);
+    for (const k of nd.kids) n += nodeBytes(k);
+  }
+  return n;
+};
 const kept = (d: p.Document): number => {
   const m = (d as unknown as { memo: Memo }).memo;
   let n = m.slots.length === 0 ? 0 : arrayBytes(m.slots.length);
@@ -55,14 +67,14 @@ const kept = (d: p.Document): number => {
   for (const t of m.runs?.values() ?? []) {
     for (const r of t.values()) n += objectBytes(2) + arrayBytes(r.elems.length) + r.elems.length * objectBytes(7);
   }
-  return n + (m.edits.length === 0 ? 0 : arrayBytes(m.edits.length) + m.edits.length * objectBytes(3));
+  return n + (m.edits.n === 0 ? 0 : 2 * objectBytes(3) + objectBytes(4) + nodeBytes(m.edits.ix.root));
 };
 const check = (what: string, d: p.Document): void => {
   if (retained(d) !== kept(d)) fail(what + ": the Document counts " + retained(d) + " bytes kept, the recount " + kept(d));
 };
 {
-  // The count follows the entries that parses store, that edits drop and that lookups drop when they
-  // lag behind more edits than a lookup applies, and the runs of the last parse.
+  // The count follows the entries that parses store, that edits drop and that walks drop, the runs of
+  // the last parse and the edit log with its index.
   const d = doc(small);
   check("a new Document", d);
   if (d.parse().error !== null) fail("the first parse fails");
@@ -79,9 +91,9 @@ const check = (what: string, d: p.Document): void => {
   for (let i = 0; i < 130; i++) {
     if (d.edit(small.length, small.length + (i % 2), i % 2 === 0 ? ";" : "") !== null) fail("edit at the end");
   }
-  check("after edits that the entries lag behind", d);
+  check("after edits that leave the entries far behind", d);
   d.parse();
-  check("after the parse that drops the lagging entries", d);
+  check("after the parse that applies them", d);
 }
 
 // A parse that reuses the memo of the parse before counts what the Document kept: two Documents of

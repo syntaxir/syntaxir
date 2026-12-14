@@ -157,10 +157,10 @@ type Parser struct {
 	// repetition began, to which each commit rewinds it.
 	frameStack   frameStack
 	streamFrames FrameMark
-	// Document edits: Gen is the number of edits made before this parse, and Edits records them
-	// (AdvanceEntry).
+	// Document edits: Gen is the number of edits made before this parse, and Edits is the log of them
+	// (AdvanceEntry), nil outside a Document parse.
 	Gen   uint32
-	Edits []DocEdit
+	Edits *EditLog
 	// copies holds the copies of reused values in the build of the reference control of relative
 	// positions, and nothing otherwise (placeAt).
 	copies documentCopies
@@ -663,6 +663,7 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	best.silent = p.Silent > 0
 	best.Examined = uint32(p.Hw)
 	best.From = int32(p.lw)
+	best.setBefore(p.lw < g.start)
 	best.Positional = r.Positional
 	p.grown = best
 	p.Pos = int(best.End)

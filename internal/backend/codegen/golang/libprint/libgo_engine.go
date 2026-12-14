@@ -249,7 +249,7 @@ func engineTarget() *print.Target {
 		exec.Ctx: "CtxState", exec.Res: "*MemoEntry", exec.Grow: "GrowState", exec.CallState: "*CallState",
 		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
-		action.Seq: "[]*valueimpl.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
+		action.Seq: "[]*valueimpl.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "*EditLog", exec.Run: "*RunState",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
 	}
@@ -610,15 +610,27 @@ func engineTarget() *print.Target {
 			// that no table holds takes one from the heap.
 			return fmt.Sprintf("%[1]s.End += int32(%[4]s)\n%[1]s.From, %[1]s.Examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.Far += int32(%[4]s)\nx := %[1]s.ext(nil)\nx.shift += int32(%[6]s)\nx.vgen = uint32(%[5]s)",
 				a[0], a[1], a[2], a[3], a[4], a[5])
+		case "memo.at":
+			// The entry examined the unit before its position, or none (memo.examine).
+			return "int(" + a[0] + ".From) + " + a[0] + ".before()"
 		case "edit.count":
-			return "len(" + a[0] + ")"
+			return a[0] + ".Len()"
 		case "edit.start":
-			return a[0] + "[" + a[1] + "].Start"
+			return a[0] + ".Last().Start"
 		case "edit.end":
-			return a[0] + "[" + a[1] + "].End"
+			return a[0] + ".Last().End"
 		case "edit.delta", "edit.shift":
 			// The engine's offsets are its positions, so an edit shifts both alike.
-			return a[0] + "[" + a[1] + "].Delta"
+			return a[0] + ".Last().Delta"
+		case "edit.valueShift":
+			// The engine's values are at its positions.
+			return a[3]
+		case "edit.left":
+			return a[0] + ".Left(" + a[1] + ", " + a[2] + ")"
+		case "edit.anyLeft":
+			return a[0] + ".AnyLeft(" + a[1] + ", " + a[2] + ")"
+		case "edit.next":
+			return a[0] + ".Next(" + a[1] + ", " + a[2] + ")"
 		case "doc.touch":
 			return "p.touch(" + a[0] + ")"
 		case "doc.touchFrom":
@@ -719,8 +731,8 @@ func engineTarget() *print.Target {
 				panic("core: the engine's memo.lookup needs its found result")
 			}
 			// A Document applies its edits to an entry when the entry is found (AdvanceEntry).
-			return fmt.Sprintf("%s, %s%sp.MemoGet(%s)\nif %[2]s && %[1]s.Vgen() != p.Gen && !p.AdvanceEntry(%[1]s.withExt(p.Memo), p.Edits[:p.Gen]) {\n%[2]s = false\n}",
-				e, found, op, key(a, a[4])), true
+			return fmt.Sprintf("%s, %s%sp.MemoGet(%s)\nif %[2]s && %[1]s.Vgen() != p.Gen && !p.AdvanceEntry(%[1]s.withExt(p.Memo), p.Edits, %[5]s) {\n%[2]s = false\n}",
+				e, found, op, key(a, a[4]), a[1]), true
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
 			cs, seed := dst[0], dst[1]
@@ -771,7 +783,7 @@ p.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]
 			// The engine records the start of the examined input, the low end that before compares
 			// with the position: a call examines at most the unit before its position, so the start
 			// is the position or the unit before it (TestDocumentEntriesExamineFromTheirPosition).
-			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false", a[0], a[2]), true
+			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false\n%[1]s.setBefore(p.lw < start)", a[0], a[2]), true
 		case "ctx.keep":
 			// c, r, pos, min, key, ok, end, silent, value, errs, far, kept
 			return fmt.Sprintf(`var e *MemoEntry
@@ -867,7 +879,7 @@ func engineRunOp(callee string, a []string) (string, bool) {
 	name, ok := strings.CutPrefix(callee, "run.")
 	if !ok {
 		if callee == "doc.log" {
-			return "p.Edits[:p.Gen]", true
+			return "p.Edits", true
 		}
 		return "", false
 	}

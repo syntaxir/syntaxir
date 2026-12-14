@@ -264,7 +264,7 @@ func observedLib(t *testing.T) string {
 			// scratch alike; the hook keeps the Document's. The typed store is the one of the Document
 			// call, the only typed call that records a positional rule's entry as pinned.
 			stores := []string{"if p.Document != nil {\n\t\t\t\t\tentry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false\n",
-				"\t\t\tentry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false\n\t\t\tif r.Positional"}
+				"\t\t\tentry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false\n\t\t\tentry.setBefore(start - p.docLow)\n\t\t\tentry.setSkew(&p.memoSides, p.skewAt(start))\n\t\t\tif r.Positional"}
 			// The node runtime's hit is the one that moves the entry in a Document (documentMove); the typed
 			// runtime's is the one that moves its value (typedMove).
 			hits := []string{"p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\t", "typedMove(e) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\t"}

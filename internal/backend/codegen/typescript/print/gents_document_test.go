@@ -329,11 +329,13 @@ var documentMutants = []struct {
 	// No result is kept between parses.
 	{"memo not kept", "d.slots = document.slots;", "", 1},
 	// A result whose examined input reaches into an edit is kept as it is.
-	{"edit ignores examined input", "if (examined <= log[i]!.start) {", "if (true) {", 2},
+	// The walk's check of the same rule (dead) is the third copy: with only the lookup's copy broken, the
+	// walk would remove the entry first.
+	{"edit ignores examined input", "if (next >= 0 && pos + (examined - at) > next) {", "if (false) {", 3},
 	// A result after an edit keeps its old end.
 	{"result not moved", "e!.end += shift;", "", 2},
 	// The entries at the edited positions are kept without the edit.
-	{"edited entries kept", "if (this.advanceEntry(e, this.edits)) {", "if (true) {", 1},
+	{"edited entries kept", " && applyEdit(e, ed, gen + 1)) {", ") {", 1},
 	// The value of a moved result keeps its old positions.
 	{"value not moved", "if (e.shift === 0) return true;", "return true;", 1},
 }

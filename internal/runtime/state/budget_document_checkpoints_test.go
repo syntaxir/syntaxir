@@ -31,13 +31,18 @@ func interruptAt(c *state.BudgetControl, k uint64) {
 
 func TestBudgetDocumentMemoReplayAtomicReservation(t *testing.T) {
 	t.Parallel()
-	edits := []state.DocEdit{{Start: 0, End: 1, Delta: 2}, {Start: 0, End: 1, Delta: 3}, {Start: 0, End: 1, Delta: 4}}
+	var edits *state.EditLog
+	for _, ed := range []state.DocEdit{{Start: 0, End: 1, Delta: 2}, {Start: 0, End: 1, Delta: 3}, {Start: 0, End: 1, Delta: 4}} {
+		edits = state.EditMemo(state.NewMemoTable(), edits, ed)
+	}
+	// The edits moved the entry at 10 to 19.
+	const at = 19
 	before := state.MemoEntry{End: 12, From: 10, Examined: 13, Far: 12}
 	e := before
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1 << 40})
 	interruptAt(p.Control, 3) // a poll within three units would observe the cancellation
 	// Replaying edits on an entry is no event: it counts nothing and reaches no poll.
-	if err := statetest.CatchFatal(t, func() { p.AdvanceEntry(&e, edits) }); err != nil {
+	if err := statetest.CatchFatal(t, func() { p.AdvanceEntry(&e, edits, at) }); err != nil {
 		t.Fatalf("replay under a canceled context = %v", err)
 	}
 	if p.Control.Used != 0 {
@@ -46,7 +51,7 @@ func TestBudgetDocumentMemoReplayAtomicReservation(t *testing.T) {
 	e = before
 	p = statetest.NewBudgetParser(runtime.Limits{Compute: 3})
 	want := before
-	if !state.AdvanceEntry(&want, edits) || !p.AdvanceEntry(&e, edits) || !reflect.DeepEqual(e, want) {
+	if !state.AdvanceEntry(&want, edits, at) || !p.AdvanceEntry(&e, edits, at) || !reflect.DeepEqual(e, want) {
 		t.Fatal("completed replay differs from ordinary edit replay")
 	}
 }
@@ -225,7 +230,11 @@ func TestBudgetDocumentShiftSharedEmptyGraph(t *testing.T) {
 
 func TestBudgetDocumentStaleMemoCallReplayIsBounded(t *testing.T) {
 	t.Parallel()
-	p := &state.Parser{Memo: state.NewMemoTable(), Pos: 19, Gen: 3, Edits: []state.DocEdit{{Start: 0, End: 1, Delta: 2}, {Start: 0, End: 1, Delta: 3}, {Start: 0, End: 1, Delta: 4}}}
+	var edits *state.EditLog
+	for _, ed := range []state.DocEdit{{Start: 0, End: 1, Delta: 2}, {Start: 0, End: 1, Delta: 3}, {Start: 0, End: 1, Delta: 4}} {
+		edits = state.EditMemo(state.NewMemoTable(), edits, ed)
+	}
+	p := &state.Parser{Memo: state.NewMemoTable(), Pos: 19, Gen: 3, Edits: edits}
 	r := &state.Rule{ID: 1}
 	e := &state.MemoEntry{Ok: true, End: 12, From: 10, Examined: 13, Far: 12}
 	p.Memo.Put(state.MemoKey{Rule: 1, Pos: 19}, e)
