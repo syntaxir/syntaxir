@@ -387,7 +387,7 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 	op(&code.Op{Name: OpReset, Params: []code.Param{P("m", mark)}, Writes: []string{State, prim.Pos},
 		Contract: "Returns to the parser state of the mark m: the position and the parts that flow.markState named. Undoing the captures written after m charges nothing, as the composition reset does (spec/exec-ir/compositions.md)."})
 	withImm(op(&code.Op{Name: OpSetCapture, Params: []code.Param{P("x", value)}, Writes: []string{State},
-		Contract: "Sets the capture slot of the current frame to x."}), "the slot (Slot)", immOf[prim.Slot]())
+		Contract: "Sets the capture slot of the current frame to x."}), "the slot, and the local of the position where the capture's match began (Captured)", immOf[prim.Captured]())
 	op(&code.Op{Name: OpClearVals, Params: []code.Param{P("f", frame)}, Writes: []string{State},
 		Contract: "Sets the values of the frame f to nil."})
 	op(&code.Op{Name: OpDropTrail, Params: []code.Param{P("m", mark)}, Writes: []string{State},

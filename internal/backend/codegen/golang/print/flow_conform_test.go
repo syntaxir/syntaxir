@@ -1690,7 +1690,7 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		}
 	},
 	flow.OpSetCapture: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
-		slot := int(c.Imm.(prim.Slot))
+		slot := int(c.Imm.(prim.Captured).Slot)
 		if slot >= len(e.Vals) || len(e.ValsAfter) != len(e.Vals) {
 			fail("the frame has %d slots before and %d after, for slot %d", len(e.Vals), len(e.ValsAfter), slot)
 			return

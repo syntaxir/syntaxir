@@ -123,7 +123,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpReset:
 		return fmt.Sprintf("p.Reset(%s)", args[0])
 	case prim.OpSetCapture:
-		return fmt.Sprintf("p.%s(%d, %s)", g.helper("SetCapture"), c.Imm.(prim.Slot), args[0])
+		return fmt.Sprintf("p.%s(%d, %s)", g.helper("SetCapture"), c.Imm.(prim.Captured).Slot, args[0])
 	case prim.OpClearVals:
 		return fmt.Sprintf("clear(%s.Vals)", args[0])
 	case prim.OpDropTrail:
