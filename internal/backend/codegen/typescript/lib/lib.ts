@@ -1231,6 +1231,10 @@ export interface Rule {
   seen: number;
   operatorsRule: OperatorsRule | null;
   novalue: boolean; // value-free twin, called where the value is discarded
+  // valued is, for a value-free twin of a parser with Documents, the rule whose twin it is
+  // (rule.twin, rule.valued), or null otherwise, as where the parser has no such rule because no
+  // parse enters it.
+  valued: Rule | null;
   // splice means the rule makes no node of its own: its value is the result of its body as it is,
   // and the captures of its body end with it. Its callers take the elements of the value.
   splice: boolean;
@@ -1312,6 +1316,7 @@ export function mkRule(
     seen,
     operatorsRule: null,
     novalue,
+    valued: null,
     splice: false,
     where: "",
     vars,

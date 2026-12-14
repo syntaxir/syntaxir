@@ -32,6 +32,8 @@ func TestGeneratedDocumentUnitsAgreeWithEngineOnDocumentMemo(t *testing.T) {
 	}{
 		{"action environments", codegentest.ActionEnvironmentGrammar, []string{"#x:~a", "#x:(~ab)", "#x:a", "~a"}},
 		{"assigned texts", codegentest.DocumentAssignmentGrammar, []string{"[a]~b", "[ab]~bc!", "[a]~b%"}},
+		// Calls of a twin that the entries of its rule answer (TestDocumentTwinCallsAnsweredByRuleEntries).
+		{"twin entries", codegentest.DocumentTwinEntriesGrammar, []string{codegentest.DocumentTwinEntriesText(20), codegentest.DocumentTwinEntriesText(100)}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

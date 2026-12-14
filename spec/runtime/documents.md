@@ -403,6 +403,18 @@ reaches a later one. A parse that does not complete, because it is
 nesting limit or another fatal error, drops the memo entries and the runs, and
 publishes no partial table.
 
+**Entries of twins.** A Document parse looks entries up under the rules of
+[Evaluations of Rules](parsing.md#evaluations-of-rules), except that a call of
+the value-free twin of a rule that no entry of the twin answers is answered by an
+entry of the rule at the same key, if one answers a call of the rule there: the
+twin matches as the rule does, so the entry holds the twin's match, end,
+examined range, expectations and recovered errors, and the call takes them
+without the value. A walk of a [run site](parsing.md#run-sites) without values
+takes the records of a walk with values, so the iterations that the walk takes
+leave entries of the rules where an evaluation of them would leave entries of
+the twins, and the calls of the twins that an ordinary parse answers from those
+entries are answered in a Document parse from the entries of the rules.
+
 **Runs.** A **run record** of a repetition at p holds, for each iteration
 that matched, its start, its end, its examined range, its value, and its
 farthest failure with its expected items. A Document records only runs of

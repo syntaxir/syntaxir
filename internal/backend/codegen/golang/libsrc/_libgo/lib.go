@@ -271,6 +271,11 @@ type Rule struct {
 	Seen          int
 	OperatorsRule *OperatorsRule
 	Novalue       bool // value-free twin, called where the value is discarded
+	// valued is, for a value-free twin, the rule whose twin it is (rule.twin, rule.valued), which
+	// SetRules links by the name that the two share, and nil otherwise: a rule that makes no value is a
+	// twin when a rule of its name makes one, and a table whose rules all make no value, such as that
+	// of a recovery, has none.
+	valued *Rule
 	// Splice means the rule makes no node of its own: its value is the result of its body as it is,
 	// and the captures of its body end with it. Its callers take the elements of the value.
 	Splice bool
@@ -497,7 +502,16 @@ func (g *grammar) SetRules(rules []*Rule, nseen int) {
 	g.rules, g.nseen = rules, nseen
 	defer g.indexInitVals()
 	numberLeaders(rules)
+	valued := make(map[string]*Rule, len(rules))
 	for _, r := range rules {
+		if _, ok := valued[r.Name]; !ok && !r.Novalue {
+			valued[r.Name] = r
+		}
+	}
+	for _, r := range rules {
+		if r.Novalue {
+			r.valued = valued[r.Name]
+		}
 		r.g = g
 		r.kinds = valueimpl.NewRuleKinds(r.Name)
 		if r.NodeType != "" {

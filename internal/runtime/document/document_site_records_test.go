@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/document"
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
@@ -19,8 +20,7 @@ import (
 // site hot before its first walk and every walk recording from its first iteration ("Run Sites" in
 // spec/runtime/parsing.md), so that neither its first parse nor a parse after edits counts more units
 // than a parse of its text from scratch. The tests below hold the witnesses of those rules on the
-// engine's backends; the generated parsers count the units of the engine's Document
-// (TestGeneratedDocumentUnitsAgreeWithEngineOnSiteRecords, TestTSDocumentSiteRecordUnitsAgreeWithEngine).
+// engine's backends.
 
 var siteRecordBackends = []Backend{Closure, Bytecode, BytecodeIterative}
 
@@ -221,6 +221,51 @@ rule b = "/*" (b / !"*/" .)* "*/"`
 				t.Fatalf("parse under half the units: %v, want a limit error", err)
 			}
 			check("after an interrupted parse")
+		})
+	}
+}
+
+// twinEntryUnits are the units of the first parse of a Document of codegentest.DocumentTwinEntriesGrammar
+// on its text with k copies, the same on every backend, and those of the parse from scratch.
+var twinEntryUnits = map[int][2]uint64{20: {309, 562}, 100: {1429, 2642}}
+
+// TestDocumentTwinCallsAnsweredByRuleEntries holds the first parse of a Document of
+// codegentest.DocumentTwinEntriesGrammar, and its parse after an edit in the middle, to at most the units
+// of a parse from scratch, with the same result: the walk without values takes the record of the walk
+// with values, so the calls of the twin of lam after it are answered by the entries of lam. Without
+// that answer the first parse counts 738 units at k = 20 against 562 from scratch, and 3,618 at k = 100
+// against 2,642.
+func TestDocumentTwinCallsAnsweredByRuleEntries(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("built without budget controls")
+	}
+	prog := mustCompile(t, codegentest.DocumentTwinEntriesGrammar)
+	for _, b := range siteRecordBackends {
+		t.Run(b.String(), func(t *testing.T) {
+			for _, k := range []int{20, 100} {
+				text := codegentest.DocumentTwinEntriesText(k)
+				fresh, want := freshUnits(t, prog, b, text, state.Tuning{})
+				d, err := prog.NewDocumentWith("main", text, ParseOptions{Backend: b})
+				if err != nil {
+					t.Fatal(err)
+				}
+				u, got, _ := documentUnits(d, d.ParseDefaults())
+				if u > fresh || got != want {
+					t.Errorf("k=%d: first parse counts %d with %s; from scratch %d with %s", k, u, got, fresh, want)
+				}
+				if pin, ok := twinEntryUnits[k]; !ok || pin != [2]uint64{u, fresh} {
+					t.Errorf("k=%d: first parse counts %d and the parse from scratch %d; want %v", k, u, fresh, pin)
+				}
+				mid := 10 * (k / 2)
+				if err := d.Edit(mid, mid+10, "abcdefghij"); err != nil {
+					t.Fatal(err)
+				}
+				fresh, want = freshUnits(t, prog, b, d.Text(), state.Tuning{})
+				u, got, _ = documentUnits(d, d.ParseDefaults())
+				if u > fresh || got != want {
+					t.Errorf("k=%d: reparse counts %d with %s; from scratch %d with %s", k, u, got, fresh, want)
+				}
+			}
 		})
 	}
 }

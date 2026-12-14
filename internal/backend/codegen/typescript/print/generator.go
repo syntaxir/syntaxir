@@ -647,6 +647,21 @@ func (g *Generator) rules() {
 			fmt.Fprintf(init, "%s.opNodeType = %s;\n", g.ruleVar(r), TsString(r.OpNodeType))
 		}
 	}
+	// In a parser with Documents, each twin knows its rule, whose entries answer the calls of the twin
+	// that no entry of its own answers (rule.valued).
+	if g.Document {
+		rows := map[string]*common.Rule{}
+		for _, r := range all {
+			if !r.Novalue && g.tableRow(r) && !g.valueOnly(r) {
+				rows[r.Name] = r
+			}
+		}
+		for _, r := range all {
+			if o := rows[r.Name]; r.Novalue && o != nil && g.tableRow(r) {
+				fmt.Fprintf(init, "%s.valued = %s;\n", g.ruleVar(r), g.ruleVar(o))
+			}
+		}
+	}
 	if g.Table == "rules" && !g.recognizeOnly {
 		// The table and the start rules, for parseRule and parseRuleValue (a recognize-only parser has none).
 		fmt.Fprintf(init, "const rules: Rule[] = [%s];\n", strings.Join(vars, ", "))

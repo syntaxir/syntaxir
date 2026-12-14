@@ -204,6 +204,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 			vm.byName[r.Name] = r
 		}
 	}
+	state.LinkTwins(vm.rules)
 	statics := make([]*program.Rule, len(vm.rules))
 	for i, r := range vm.rules {
 		statics[i] = state.StaticRuleOf(r)

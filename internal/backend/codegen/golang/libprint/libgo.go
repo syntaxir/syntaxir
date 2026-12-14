@@ -529,6 +529,12 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("(%s.DocMemo && !%[1]s.Memo && !%[1]s.Leader && !p.insertsRule(%s))", a[0], rule(a[0]))
 		case "rule.positional":
 			return a[0] + ".Positional"
+		case "rule.novalue":
+			return a[0] + ".Novalue"
+		case "rule.twin":
+			return a[0] + ".valued != nil"
+		case "rule.valued":
+			return a[0] + ".valued"
 		case "rule.id":
 			return a[0] + ".Id"
 		case "rule.seen":

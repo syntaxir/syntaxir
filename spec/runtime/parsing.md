@@ -749,7 +749,9 @@ two a call evaluates depends only on the constructs around the call, on the
 action of its rule or of its operand line, and on which of the two the body is
 evaluated for, and no optimization setting changes it. A rule and
 its value-free twin count as two rules, with memo entries of their own: an entry
-of one answers no call of the other. The twin is memoized exactly when its rule
+of one answers no call of the other, except that in a parse of a
+[Document](documents.md#reuse-model) an entry of the rule answers a call of the
+twin that no entry of the twin answers. The twin is memoized exactly when its rule
 is, as the exceptions below decide for the rule, even where the twin is called
 from fewer places. Of the evaluations of a memoized rule at a position outside
 every context of growths, only the first may leave no result in the memo,

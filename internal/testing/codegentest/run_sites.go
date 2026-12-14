@@ -175,3 +175,24 @@ func RunSiteCases(n int, long bool) []Case {
 	}
 	return cases
 }
+
+// DocumentTwinEntriesGrammar has a run site, the repetition of S, that V walks with values and Nn
+// without, and calls of the value-free twin of lam that only the entries of iterations answer: in a
+// Document parse every site records from the start, so the walk of Nn takes the record of the walk of
+// V, whose iterations left entries of lam and none of its twin, and Pp then calls the twin at each
+// position twice, inside a lookahead and outside it. An ordinary parse walks the site plain for Nn and
+// answers both calls from the entries of the twin that its walk left. A Document answers them from the
+// entries of lam (spec/runtime/documents.md, "Entries of twins"), and otherwise counts more units than
+// the parse from scratch. DocumentTwinEntriesText is its text with n copies of the literal of lam.
+const DocumentTwinEntriesGrammar = `@start
+rule main = &lam &lam (V "!" / Nn "?" / Pp)* $$
+rule V = x:S => "v"
+rule Nn = S => "n"
+rule Pp = (&lam lam)* ";" => "p"
+rule S = lam*
+rule lam = "abcdefghij" e
+rule e = ""`
+
+// DocumentTwinEntriesText returns the text of DocumentTwinEntriesGrammar with n copies of the literal
+// of lam.
+func DocumentTwinEntriesText(n int) string { return strings.Repeat("abcdefghij", n) + ";" }

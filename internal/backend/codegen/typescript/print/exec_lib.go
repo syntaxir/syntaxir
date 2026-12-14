@@ -1033,6 +1033,10 @@ var tsTarget = &Target{
 			return fmt.Sprintf("this.invokePlainBody(%s, %s)", a[0], a[1])
 		case "rule.novalue":
 			return a[0] + ".novalue"
+		case "rule.twin":
+			return "(" + a[0] + ".valued !== null)"
+		case "rule.valued":
+			return a[0] + ".valued!"
 		case "rule.body":
 			return fmt.Sprintf("%s.body(this, %s)", a[0], a[1])
 		case "rule.finish":

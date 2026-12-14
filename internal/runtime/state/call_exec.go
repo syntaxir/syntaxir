@@ -205,6 +205,40 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		}
 		return e.Node, true, true
 	}
+	if p.MemoAll {
+		if r.Valued != nil {
+			valued := r.Valued
+			venv := KeyVals{Missing: p.Missing != nil && valued.Missing && p.Silent > 0}
+			if len(valued.Vars) > 0 {
+				venv.Env = p.memoEnv(valued)
+			}
+			ve, vfound := p.MemoGet(MemoKey{Rule: valued.ID, Pos: start, Min: min, Env: venv.Env, MissingSilent: venv.Missing, DocOnly: p.docOnlyMemo(valued)})
+			if vfound && ve.Vgen() != p.Gen && !p.AdvanceEntry(ve.withExt(p.Memo), p.Edits[:p.Gen]) {
+				vfound = false
+			}
+			if vfound && (!c.ctx || p.ctxAllows(&c, ve)) && (!ve.silent || p.Silent > 0) && !(p.Missing != nil && valued.Missing) {
+				p.touch(int(ve.Examined))
+				if int(ve.From) < start {
+					p.lw = Min2(p.lw, start+-1)
+				}
+				p.Stats.Reused++
+				p.MergeExpected(int(ve.Far), ve.Exps())
+				if ve.shift() != 0 {
+					p.shiftResult(ve)
+				}
+				if !ve.Ok {
+					return nil, false, true
+				}
+				p.Pos = int(ve.End)
+				if p.Missing != nil {
+					p.ReplayMissing(p.MissingSeedEvents(ve), ve.Recs())
+				} else {
+					p.RecAdd(ve.Recs())
+				}
+				return nil, true, true
+			}
+		}
+	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r, min, env)
 		if held != nil {

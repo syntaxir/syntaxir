@@ -29,6 +29,8 @@ type trule struct {
 	memo, leader, defer_ bool
 	// cyclic tells whether the rule is on a cycle of the call graph (rule.cyclic).
 	cyclic bool
+	// valued is, for a value-free twin (rule.twin), the rule whose twin it is (rule.valued).
+	valued *trule
 	body   func(m *machine) (any, bool)
 	runs   int // the evaluations of the body
 }
@@ -263,6 +265,12 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return m.Model.Call(o, args)
 	case "rule.id":
 		return []any{args[0].(*trule).id}
+	case "rule.novalue":
+		return []any{args[0].(*trule).valued != nil}
+	case "rule.twin":
+		return []any{args[0].(*trule).valued != nil}
+	case "rule.valued":
+		return []any{args[0].(*trule).valued}
 	case "rule.memo":
 		return []any{args[0].(*trule).memo}
 	case "rule.leader":
