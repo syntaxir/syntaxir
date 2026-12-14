@@ -584,11 +584,11 @@ Under [record 080](080-optimization-management.md):
      of the block's start.
    - The gap measurement and the timed window below decide the step, and the measurements of R200, R210 and R220 decide
      their rows (Registry). For each mechanism that is removed: its mechanism row and its reference control row in the
-     registry (`internal/pass/mechanisms.go`) go, and its ID joins the former IDs there, which the catalog's Former
+     compiler's registry of mechanisms go, and its ID joins the former IDs there, which the catalog's Former
      Mechanism IDs table shows with the page that carries it; its reference tag's files in the Go library and their
      embedded copy are deleted (`sxir_reference_ascii_positions`, `sxir_reference_index_ahead`,
      `sxir_reference_position_cursor`); its mechanism page records the removal and the measurement; and optimization log
-     176, which adopted the three, gets the follow-up entry. `go generate ./internal/optcatalog` regenerates the catalog
+     176, which adopted the three, gets the follow-up entry. The catalog generator rewrites the catalog
      from the registry.
 2. **Offsets until publication in typed Go.** Cells and sequence nodes keep offsets. The constructors
    (`NewMatchOrdinary`, `NewNodeOrdinary`) already take offsets and keep their signatures. What changes is the
