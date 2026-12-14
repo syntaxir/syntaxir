@@ -48,6 +48,11 @@ type Target struct {
 	Stmt func(c *code.Call, args []string, dst []string, define bool) (string, bool)
 	// Reg returns the Go expression of the register name, which must be assignable.
 	Reg func(name string) string
+	// Move, if not nil, returns the simple statement that sets the register name to the printed value
+	// in place of an assignment, or reports false to assign it: under block units the position moves
+	// through the parser's Jump, which keeps the counter of logical units (libgo, Block Units). A Set
+	// of such a register sets nothing else.
+	Move func(name, value string) (string, bool)
 	// Handle returns the Go type of the handle type name.
 	Handle func(name string) string
 	// FuncName returns the Go name of the printed function name; nil keeps the name.
@@ -500,6 +505,11 @@ func (p *execPrinter) stmt(st code.Stmt) {
 			// The assignment is left out; its values are still formed.
 			p.dead = true
 		}
+		if m, ok := p.move(s); ok {
+			p.w("%s\n", m)
+			p.dead = dead
+			return
+		}
 		if c, ok := s.Values[0].(*code.Call); ok && len(s.Values) == 1 && p.opStmt(c, p.places(s), false) {
 			p.dead = dead
 			return
@@ -664,7 +674,31 @@ func (p *execPrinter) places(s *code.Set) []string {
 	return dst
 }
 
+// move returns the statement that Target.Move prints for the Set s of a register, and reports whether it
+// prints one.
+func (p *execPrinter) move(s *code.Set) (string, bool) {
+	if p.t.Move == nil {
+		return "", false
+	}
+	for i, d := range s.Dst {
+		if !d.Reg {
+			continue
+		}
+		if len(s.Dst) != 1 || len(s.Values) != 1 {
+			if _, ok := p.t.Move(d.Name, ""); ok {
+				panic(fmt.Sprintf("gogen: register %s moves in a Set of %d places", d.Name, len(s.Dst)))
+			}
+			continue
+		}
+		return p.t.Move(d.Name, p.expr(s.Values[i], 0))
+	}
+	return "", false
+}
+
 func (p *execPrinter) set(s *code.Set) string {
+	if m, ok := p.move(s); ok {
+		return m
+	}
 	dst := p.places(s)
 	vals := make([]string, len(s.Values))
 	for i, x := range s.Values {
