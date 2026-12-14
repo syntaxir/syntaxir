@@ -66,7 +66,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 	lastNone := -1
 	bound := p.NudBound
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 		m0 := p.Mark()
@@ -96,7 +96,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 			p.Reset(m0)
 			break
 		}
-		p.Pos = a.End
+		p.Jump(a.End)
 		p.Env = a.Env
 		if p.Inserting() {
 			p.ReplayMissing(a.Ins, a.Errs, false)
@@ -164,7 +164,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 	start := m0.Pos
 	a := p.longest(r.OperatorsRule.Prefix)
 	if a.Op != nil {
-		p.Pos = a.End
+		p.Jump(a.End)
 		p.Env = a.Env
 		if p.Inserting() {
 			p.ReplayMissing(a.Ins, a.Errs, false)
@@ -185,7 +185,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 		return nil, false
 	}
 	for i = 0; i < len(r.OperatorsRule.Operands); i++ {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 		o := r.OperatorsRule.Operands[i]
@@ -223,7 +223,7 @@ func (p *Parser) longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
 	m0 := p.Mark()
 	start := m0.Pos
 	for i = 0; i < len(l); i++ {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 		op := l[i]
@@ -240,7 +240,7 @@ func (p *Parser) longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
 		if matched && ((best.Op == nil) || p.Pos > best.End) {
 			if (len(p.Recovered) - m0.Recovered) > 0 {
 				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 			}
@@ -287,7 +287,7 @@ func (p *Parser) skipTrivia(r *Rule) {
 //
 // Printed from Exec IR function reset of internal/ir/code/exec/compose, specialized for missing.
 func (p *Parser) Reset(m Mark) {
-	p.Pos = m.Pos
+	p.Jump(m.Pos)
 	p.Env = m.env
 	p.ResetMissing(m.Missing)
 	p.Recovered = p.Recovered[:m.Recovered]
@@ -357,7 +357,7 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 	lastNone := -1
 	bound := p.NudBound
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 		m0 := p.Mark()
@@ -387,7 +387,7 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 			p.Reset(m0)
 			break
 		}
-		p.Pos = a.End
+		p.Jump(a.End)
 		p.Env = a.Env
 		if p.Inserting() {
 			p.ReplayMissing(a.Ins, a.Errs, false)
@@ -456,7 +456,7 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 	start := m0.Pos
 	a := p.longest(r.OperatorsRule.Prefix)
 	if a.Op != nil {
-		p.Pos = a.End
+		p.Jump(a.End)
 		p.Env = a.Env
 		if p.Inserting() {
 			p.ReplayMissing(a.Ins, a.Errs, false)
@@ -478,7 +478,7 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		return nil, 0, false
 	}
 	for i = 0; i < len(r.OperatorsRule.Operands); i++ {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 		o := r.OperatorsRule.Operands[i]
@@ -516,7 +516,7 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) TOperatorsRuleAttempt {
 	m0 := p.Mark()
 	start := m0.Pos
 	for i = 0; i < len(l); i++ {
-		if p.Units > p.UnitsCheck {
+		if p.unitsOver() {
 			p.PollUnits()
 		}
 		op := l[i]
@@ -533,7 +533,7 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) TOperatorsRuleAttempt {
 		if matched && ((best.Op == nil) || p.Pos > best.End) {
 			if (len(p.Recovered) - m0.Recovered) > 0 {
 				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
+				if p.unitsOver() {
 					p.PollUnits()
 				}
 			}
@@ -580,7 +580,7 @@ func (p *TParser) skipTrivia(r *TRule) {
 //
 // Printed from Exec IR function reset of internal/ir/code/exec/compose, specialized for missing.
 func (p *TParser) Reset(m Mark) {
-	p.Pos = m.Pos
+	p.Jump(m.Pos)
 	p.Env = m.env
 	p.ResetMissing(m.Missing)
 	p.Recovered = p.Recovered[:m.Recovered]

@@ -95,7 +95,7 @@ func (p *Parser) ScanReach(site, start, count int) int {
 		return count
 	}
 	w.hit, w.rec = true, rec
-	p.Pos = rec.end
+	p.Jump(rec.end)
 	p.documentTouch(rec.examined)
 	return rec.count
 }

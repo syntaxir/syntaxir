@@ -1870,7 +1870,7 @@ func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
 	if ok {
 		v = p.Finish(r, EmptyTFrame, v, start)
 	} else {
-		p.Pos = start
+		p.Jump(start)
 		p.Recovered = p.Recovered[:rec]
 		p.ResetMissing(mm)
 	}
