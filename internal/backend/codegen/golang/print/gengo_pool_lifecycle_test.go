@@ -139,10 +139,10 @@ func TestUntypedPoolRetention(t *testing.T) {
 			}
 
 			p.X_release()
-			if p.Src != "" || p.X_n != 0 || p.Pos != 0 || p.X_idx.X_src != "" || p.X_dec != "" || len(p.X_idx.X_counts) != 0 || len(p.X_decInv) != 0 {
+			if p.Src != "" || p.X_n != 0 || p.Pos != 0 || p.X_idx.X_src != "" || p.X_dec != "" || len(p.X_idx.X_counts) != 0 || len(p.X_idx.X_starts) != 0 || len(p.X_decInv) != 0 {
 				t.Fatal("released parser still references the input")
 			}
-			if kept := uint64(cap(p.X_idx.X_counts))*4 + uint64(cap(p.X_idx.X_flags)) + uint64(cap(p.X_decInv))*4; kept > sxirrt.X_scratchKeepBytes {
+			if kept := uint64(cap(p.X_idx.X_counts))*4 + uint64(cap(p.X_idx.X_starts))*8 + uint64(cap(p.X_decInv))*4; kept > sxirrt.X_scratchKeepBytes {
 				t.Fatalf("oversized input buffers retained: index=%d decoded=%d, %d bytes", cap(p.X_idx.X_counts), cap(p.X_decInv), kept)
 			}
 			for i, entry := range p.X_memo.X_slots[:cap(p.X_memo.X_slots)] {

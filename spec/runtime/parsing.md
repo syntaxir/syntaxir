@@ -3372,13 +3372,21 @@ strings that actions concatenate and the text they copy out of the input. Not
 counted are the caller's input string, which `Input` bounds; the compiled
 grammar and other state shared by every parse of it; values handed to the
 caller, such as the elements a stream delivers, after they are handed over;
-trace and observation output, which goes to the caller's sink; and what the
+trace and observation output, which goes to the caller's sink, with the
+blocks of the position index that only that output needs; and what the
 allocator adds beyond the logical size, such as size-class rounding and map
 overhead. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted by its capacity, so a reused
 frame is counted once. A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
+The index that converts offsets to positions in code points over UTF-8 input
+is counted by blocks of 64 offsets, 12 bytes each, from the start of the input
+through the highest block that the parse itself has needed, for a position it
+reports or reads, a test of whether the text of a range is valid, or the
+offset of a position. A `Document` keeps the index of its text with the text,
+which each parse counts from its start. In the byte unit over UTF-8 there is
+no index.
 Recovered errors are the exception: a stream retains them for its result
 unless a diagnostic limit keeps only the latest ones, so without one they grow
 the count of a stream

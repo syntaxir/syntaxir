@@ -339,10 +339,10 @@ func (p *Parser) decodedOffset(off int) int {
 	}
 	blk := off >> posBlockBits
 	n := int(p.decInv[blk])
-	if !p.idx.builtThrough(off) {
-		p.idx.build(off)
-	}
-	for i := blk<<posBlockBits + int(p.idx.flags[blk]>>posSkipShift); i < off; {
+	p.idx.ensure(off)
+	// The invalid characters between the block's first character boundary, the lowest bit of its
+	// mask below off, and off; none when no character starts in the block before off.
+	for i := p.idx.firstStart(off); i < off; {
 		r, size := utf8.DecodeRuneInString(p.Src[i:])
 		if r == utf8.RuneError && size == 1 {
 			n++

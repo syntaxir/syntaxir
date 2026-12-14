@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"math/bits"
 	"slices"
 	"sort"
 	"strings"
@@ -24,43 +25,69 @@ import (
 // joins or indexes the text again. No text that a parse returns aliases the buffer.
 
 // docChunk is a piece of the text of a Document: the units [start, start+n) of the text, at the offset
-// off, as the string s. offs holds the byte offset in s of every docOffsStride-th of its code points,
-// from the first, in CodePoints; it is nil in Bytes and when s is ASCII, where offsets equal
-// indexes.
+// off, as the string s. In CodePoints, unless s is ASCII, counts and starts are the blocks of the
+// position index of s (posIndex), from its first byte: for the block b of the bytes [64b, 64b+64) of
+// s, the code points of s before it and the mask of the bytes at which one starts. The chunk holds
+// normalized UTF-8 cut at character boundaries, so no block carries a character into the next from the
+// chunk's start or is invalid, and every mask is the complement of the continuation bytes. Both are nil
+// in Bytes and when s is ASCII, where offsets equal indexes.
 type docChunk struct {
-	s     string
-	off   int
-	start int
-	n     int
-	offs  []int32
+	s      string
+	off    int
+	start  int
+	n      int
+	counts []uint32
+	starts []uint64
 }
 
 // docChunkTarget is the number of units of a chunk, between docChunkTarget and twice that
 // unless the text is shorter (cutChunks). An edit that leaves a chunk shorter than docChunkMin
 // joins it to a neighbor.
-// docOffsStride is the distance between the code points of a chunk whose byte offsets it keeps:
-// the offsets cost 4/docOffsStride bytes per code point, and finding the offset of a code point
-// decodes fewer than docOffsStride code points.
 const (
 	docChunkTarget = 4096
 	docChunkMin    = docChunkTarget / 4
-	docOffsStride  = 32
 )
 
-// byteAt returns the byte offset in c.s of its unit i (0 <= i <= c.n).
+// byteAt returns the byte offset in c.s of its unit i (0 <= i <= c.n): the last block whose count is
+// at most i, by a binary search, then the select of the character in its mask.
 func (c *docChunk) byteAt(i int) int {
-	if c.offs == nil {
+	if c.counts == nil {
 		return i
 	}
 	if i == c.n {
 		return len(c.s)
 	}
-	b := int(c.offs[i/docOffsStride])
-	for range i % docOffsStride {
-		_, size := utf8.DecodeRuneInString(c.s[b:])
-		b += size
+	b := sort.Search(len(c.counts), func(k int) bool { return int(c.counts[k]) > i }) - 1
+	m := c.starts[b]
+	for k := i - int(c.counts[b]); k > 0; k-- {
+		m &= m - 1
 	}
-	return b
+	return b<<posBlockBits + bits.TrailingZeros64(m)
+}
+
+// position returns the unit of c at its byte offset rel (0 <= rel <= len(c.s)), a character boundary.
+func (c *docChunk) position(rel int) int {
+	if c.counts == nil {
+		return rel
+	}
+	if rel >= len(c.s) {
+		return c.n
+	}
+	b := rel >> posBlockBits
+	return int(c.counts[b]) + bits.OnesCount64(c.starts[b]&(1<<uint(rel&(posBlock-1))-1))
+}
+
+// indexChunk builds the blocks of c, whose text is valid UTF-8 that starts at a character boundary.
+func (c *docChunk) indexChunk() {
+	nb := (len(c.s) + posBlock - 1) >> posBlockBits
+	c.counts, c.starts = make([]uint32, nb), make([]uint64, nb)
+	chars := 0
+	for b := range nb {
+		start := b << posBlockBits
+		m := leadMask(c.s, start, min(start+posBlock, len(c.s)))
+		c.counts[b], c.starts[b] = uint32(chars), m
+		chars += bits.OnesCount64(m)
+	}
 }
 
 // setText sets the text of d to text, valid UTF-8 in CodePoints.
@@ -68,7 +95,7 @@ func (d *documentState) setText(text string) {
 	n := d.unitsOf(text)
 	d.length = n
 	d.chunks = cutChunks(make([]docChunk, 0, n/docChunkTarget+1), text, 0, 0, n)
-	d.lastChunk, d.offsLen = 0, offsLen(d.chunks)
+	d.lastChunk, d.blocks = 0, chunkBlocks(d.chunks)
 	d.buf, d.text, d.textOK = nil, text, true
 	d.setASCII()
 }
@@ -93,7 +120,7 @@ func (d *documentState) source() string {
 func (d *documentState) setASCII() {
 	d.ascii = len(d.source()) + 1
 	for i := range d.chunks {
-		if d.chunks[i].offs != nil {
+		if d.chunks[i].counts != nil {
 			d.ascii = d.chunks[i].off
 			break
 		}
@@ -101,22 +128,13 @@ func (d *documentState) setASCII() {
 }
 
 // positionOf returns the position in CodePoints of the offset off, a character boundary of the text or
-// its end, through the chunk that holds it: its start, then the code points from the nearest of the
-// offsets that it keeps, whose lead bytes, as the text is valid UTF-8, are its characters.
+// its end, through the chunk that holds it: its start, then the constant-time step of its blocks.
 func (d *documentState) positionOf(off int) int {
 	if len(d.chunks) == 0 {
 		return 0
 	}
 	c := &d.chunks[d.chunkAtOffset(off)]
-	rel := off - c.off
-	if c.offs == nil {
-		return c.start + rel
-	}
-	if rel >= len(c.s) {
-		return c.start + c.n
-	}
-	k := sort.Search(len(c.offs), func(i int) bool { return int(c.offs[i]) > rel }) - 1
-	return c.start + k*docOffsStride + leadBytes(c.s[c.offs[k]:rel])
+	return c.start + c.position(off-c.off)
 }
 
 // cutChunks appends to cs the chunks of s, of n units, bytes if s has n bytes and code points of valid
@@ -146,15 +164,7 @@ func cutChunks(cs []docChunk, s string, off, start, n int) []docChunk {
 			}
 			c.s = s[:end]
 			if len(c.s) != m {
-				c.offs = make([]int32, 0, (m+docOffsStride-1)/docOffsStride)
-				b := 0
-				for j := range m {
-					if j%docOffsStride == 0 {
-						c.offs = append(c.offs, int32(b))
-					}
-					_, size := utf8.DecodeRuneInString(c.s[b:])
-					b += size
-				}
+				c.indexChunk()
 			}
 		}
 		cs = append(cs, c)
@@ -293,7 +303,7 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	cs := d.chunks
 	if len(cs) == 0 {
 		d.chunks = cutChunks(cs, replacement, 0, 0, k)
-		d.lastChunk, d.offsLen = 0, offsLen(d.chunks)
+		d.lastChunk, d.blocks = 0, chunkBlocks(d.chunks)
 		d.spliceBuf(0, 0, replacement)
 		d.setASCII()
 		return 0, 0
@@ -330,7 +340,7 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	if count > 0 {
 		np = max(1, count/docChunkTarget)
 	}
-	d.offsLen -= offsLen(cs[lo:hi])
+	d.blocks -= chunkBlocks(cs[lo:hi])
 	if delta := np - (hi - lo); delta > 0 {
 		cs = slices.Grow(cs, delta)[:len(cs)+delta]
 		copy(cs[hi+delta:], cs[hi:len(cs)-delta])
@@ -339,7 +349,7 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 		clear(cs[len(cs)+delta:])
 		cs = cs[:len(cs)+delta]
 	}
-	d.offsLen += offsLen(cutChunks(cs[lo:lo], s, atOff, at, count))
+	d.blocks += chunkBlocks(cutChunks(cs[lo:lo], s, atOff, at, count))
 	d.chunks = cs
 	d.lastChunk = lo
 	d.spliceBuf(soff, eoff, replacement)
@@ -368,11 +378,11 @@ func (d *documentState) spliceBuf(soff, eoff int, replacement string) {
 	d.buf = b[:n]
 }
 
-// offsLen returns the number of the offsets of the chunks cs.
-func offsLen(cs []docChunk) int {
+// chunkBlocks returns the number of the index blocks of the chunks cs.
+func chunkBlocks(cs []docChunk) int {
 	n := 0
 	for i := range cs {
-		n += len(cs[i].offs)
+		n += len(cs[i].counts)
 	}
 	return n
 }
