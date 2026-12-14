@@ -1023,7 +1023,7 @@ func TestBenchlockMemoryWaitIsNoStall(t *testing.T) {
 
 // queue-status.sh prints one line per record of runs/, however many lines the record's command spans (a
 // gate step's bash -c script), cuts the stall logs' lines, and names the CPU threads reserved out of the CPU
-// budget, with a CPU line when fewer threads are free than a job needs.
+// budget, with a CPU line when fewer threads are free than a job needs and one for the reserve of the light jobs.
 func TestQueueStatusIsOneLinePerRecord(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
@@ -1045,12 +1045,15 @@ func TestQueueStatusIsOneLinePerRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(reserve, "holders", fmt.Sprint(blocker.Process.Pid)),
-		fmt.Sprintf("%d %d 5 fake heavy\n", blocker.Process.Pid, int64(1)<<30), 0o644)
+		fmt.Sprintf("%d %d 3 fake heavy\n", blocker.Process.Pid, int64(1)<<30), 0o644)
+	// A light holder: the test's own process, which lives as long as the check.
+	write(t, filepath.Join(reserve, "holders", fmt.Sprint(os.Getpid())), fmt.Sprintf("%d 0 2 fake light\n", os.Getpid()), 0o644)
 	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
 	if strings.Contains(out, "SCRIPTLINE") {
 		t.Errorf("queue-status.sh prints the lines of a record's command:\n%s", out)
 	}
-	for _, want := range []string{"tag=step wrapper=", "1.00 of 44 GB reserved, 5 of 6 CPU threads reserved", "CPU: 1 of the 6 threads free"} {
+	for _, want := range []string{"tag=step wrapper=", "1.00 of 44 GB reserved, 5 of 6 CPU threads reserved", "CPU: 1 of the 6 threads free",
+		"CPU reserve: heavy jobs hold 3 of the 4 threads they may hold; the last 2 are kept for light jobs"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("queue-status.sh output lacks %q:\n%s", want, out)
 		}
@@ -1059,6 +1062,75 @@ func TestQueueStatusIsOneLinePerRecord(t *testing.T) {
 		if len(l) > 300 {
 			t.Errorf("queue-status.sh prints a line of %d bytes: %.80s...", len(l), l)
 		}
+	}
+}
+
+// TestLightJobsHaveACPUReserve checks the CPU reserve of the light jobs: while heavy jobs hold the budget less the reserve (12 of 14 threads), a light
+// gate step (SXIR_CPU_AT_PLAN=1, as run-gate.sh queues it, with a plan of 4 threads) is admitted into the 2 reserved
+// threads, and a heavy job is not, although it would start on the 2 threads that are free. The heavy job arrives first and holds the barrier, which allows no pass
+// (SXIR_MEM_BARRIER_BYPASS=0): the light job passes it in the reserve, without counting a pass. The heavy holder is
+// a fake: a live process with the reservation record that memguard-lib.sh reads.
+func TestLightJobsHaveACPUReserve(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=0", "SXIR_MEM_RESERVE_GB=1",
+		"BENCHLOCK_CLASS=shared", "BENCHLOCK_SHARED=3", "BENCHLOCK_STALL=100000")
+	holder := exec.Command("sleep", "300")
+	if err := holder.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
+	reserve := filepath.Join(state, "mem", "reserve")
+	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)),
+		fmt.Sprintf("%d %d 12 fake heavy\n", holder.Process.Pid, 1<<30), 0o644)
+	start := func(tag, class, atPlan string) (*exec.Cmd, *strings.Builder) {
+		c := exec.Command("bash", scriptPath(t, "benchlock.sh"), tag, "true")
+		c.Env = append(slices.Clone(env), "SXIR_MEM_CLASS="+class, "SXIR_CPU_AT_PLAN="+atPlan)
+		var out strings.Builder
+		c.Stdout, c.Stderr = &out, &out
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Process.Kill() })
+		return c, &out
+	}
+	wait := func(c *exec.Cmd, d time.Duration) (error, bool) {
+		done := make(chan error, 1)
+		go func() { done <- c.Wait() }()
+		select {
+		case err := <-done:
+			return err, true
+		case <-time.After(d):
+			return nil, false
+		}
+	}
+	heavy, heavyOut := start("heavy", "heavy", "0")
+	heavyWaiter := filepath.Join(reserve, "waiters", fmt.Sprint(heavy.Process.Pid))
+	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(heavyWaiter); err == nil {
+			break
+		}
+		if time.Since(begin) > 30*time.Second {
+			t.Fatalf("the heavy job was admitted into the reserve of the light jobs or never queued:\n%s", heavyOut)
+		}
+	}
+	light, lightOut := start("light", "light", "1")
+	if err, ok := wait(light, 30*time.Second); !ok || err != nil {
+		t.Fatalf("the light job was not admitted into the reserve (done %v, err %v):\n%s", ok, err, lightOut)
+	}
+	if b, err := os.ReadFile(filepath.Join(reserve, "barrier.state")); err == nil && strings.Fields(string(b))[2] != "0" {
+		t.Errorf("the light job in the reserve counted a pass of the barrier: %q", b)
+	}
+	if _, err := os.Stat(heavyWaiter); err != nil {
+		t.Fatalf("the heavy job stopped waiting while the heavy holder held the budget less the reserve:\n%s", heavyOut)
+	}
+	_ = holder.Process.Kill()
+	_, _ = holder.Process.Wait()
+	if err, ok := wait(heavy, 60*time.Second); !ok || err != nil {
+		t.Fatalf("the heavy job after the holder (done %v, err %v):\n%s", ok, err, heavyOut)
 	}
 }
 

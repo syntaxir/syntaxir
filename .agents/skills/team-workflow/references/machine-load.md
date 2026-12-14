@@ -209,7 +209,19 @@ peak of threads: its burst takes longer but stays within the share, and the next
 mean. At admission
 the job gets its planned maximum, or the threads that are free when that is less, and it is admitted
 only with at least 2 threads free (1 when the budget is 1), together with its memory; a job that gets
-too few threads waits, and takes the barrier like one that does not fit in memory. A job queued with
+too few threads waits, and takes the barrier like one that does not fit in memory.
+
+The last `SXIR_CPU_LIGHT_RESERVE` threads of the budget (default 2) are the reserve of the light jobs: the heavy
+jobs together hold at most the budget less the reserve, even while the reserve is idle, so that a trivial step
+never waits hours behind heavy ones. A job is light only explicitly: a gate step named light in `hack/gate.sh`
+`run_step` (fmt, build, vet, vet-tags, the site steps, generate, and the archtest steps), a job queued with
+`SXIR_MEM_CLASS=light`, or a heavy command whose recorded history shows it small (a peak under
+`SXIR_MEM_SMALL_GB`, default 2 GiB, and runs that plan at most 2 threads; `hack/memguard.sh plan` prints the
+class it is admitted as). A light job takes threads from the whole budget and is admitted with at least 2, even
+when queued with `SXIR_CPU_AT_PLAN=1`. While a heavy job holds the barrier and waits for threads alone (its
+memory fits beside the reservations and the light job), a light job that fits in the reserve beside the light
+holders passes it without counting a pass: the heavy job can never take a reserved thread. The
+reserve applies only when the heavy jobs keep at least 2 threads beside it. A job queued with
 `SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned
 maximum: it keeps its share for its whole run, so a long step that started on the few threads free at the
 moment would run far longer than planned. The share is the job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
@@ -307,7 +319,8 @@ own `GOMAXPROCS` matters more than how many run at once.
   run through. `SXIR_POWER_CMD` replaces the probe only together with `SXIR_POWER_TEST=1`;
   both are for the script tests, never for real runs.
 - `.agents/scripts/queue-status.sh` shows the window, the queue (one line per record), the
-  reserved memory and CPU threads out of their budgets, and the power, and exits 1
+  reserved memory and CPU threads out of their budgets, the threads of the heavy jobs beside the
+  reserve of the light jobs, and the power, and exits 1
   when it is stuck (jobs queued, none running), a stall was logged, or an exclusive job is
   queued or running on power that does not allow timing. Inspect at once when it does.
 - `.agents/scripts/run-gate.sh LEVEL...` picks the run class of a `hack/gate.sh` level for you.

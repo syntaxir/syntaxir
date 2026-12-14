@@ -102,7 +102,11 @@ case $build in *[[:space:]\']*) die "the build directory '$build' must not hold 
 mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 
 # plan KEY CLASS prints the reservation of a job of the command KEY (hack/memguard-lib.sh mg_key), in the
-# form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger>", which the scripts read. The reservation
+# form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger> class=<class>", which the scripts read;
+# class is the class of the admission (light, heavy or alone): CLASS, except that a heavy command whose history
+# shows it small (a peak under SXIR_MEM_SMALL_GB, default 2 GiB, and runs that plan at most 2 threads; no declared
+# reservation and no rerun) is admitted as light, into the CPU reserve of the light jobs (hack/memguard-lib.sh
+# mg_res_try). A command without that history is never light by guess. The reservation
 # history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", then "class <class>"
 # (the class of the command whose peak it is; older histories have none) and "cpu <used>/<share> ..." (the
 # command's last runs: the threads each kept busy on average, in hundredths, and the threads it had), written
@@ -201,7 +205,9 @@ if [ "$mode" = plan ]; then
 	# CPU budget. Below it, the command's runs plan its threads (see above). The share it gets is chosen at
 	# admission, from the CPUs that are free then.
 	# margin is the one margin of every planned peak (known, typical and rerun): 21/16 of it plus 256 MiB.
-	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" '
+	small_gb=${SXIR_MEM_SMALL_GB:-2}
+	case $small_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_SMALL_GB must be a positive number of GiB, not '$small_gb'" ;; esac
+	read -r res cpumax eclass <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" '
 	function margin(p) { return int(p * 21 / 16) + 256 * 2 ^ 20 }
 	BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
@@ -227,10 +233,15 @@ if [ "$mode" = plan ]; then
 				if (c < m) m = c
 			}
 		}
-		printf "%d %d", r, m
+		# The class of the admission: a heavy command whose recorded history shows it small (a measured peak under
+		# SXIR_MEM_SMALL_GB and runs that plan at most 2 threads), with no declared reservation and no rerun, is
+		# admitted as light, into the CPU reserve of the light jobs. Without that history it stays heavy.
+		e = C
+		if (C == "heavy" && D == "" && RR == "" && P != "" && P + 0 < SG * gib && n > 0 && m <= 2) e = "light"
+		printf "%d %d %s", r, m, e
 	}')"
 	# %.17g prints a binary fraction of GiB exactly, so that SXIR_MEM_CAP_GB reads back the same bytes.
-	printf 'res=%s cpumax=%s total=%s budget=%s dir=%s\n' "$res" "$cpumax" "$total" "$(awk -v B="$budget" 'BEGIN { printf "%d", B * 2 ^ 30 }')" "$dir"
+	printf 'res=%s cpumax=%s total=%s budget=%s dir=%s class=%s\n' "$res" "$cpumax" "$total" "$(awk -v B="$budget" 'BEGIN { printf "%d", B * 2 ^ 30 }')" "$dir" "$eclass"
 	exit 0
 fi
 

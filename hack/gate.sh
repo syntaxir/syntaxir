@@ -401,7 +401,7 @@ export SXIR_MUTANTS_BASE=$base
 gdir=$(mktemp -d "${TMPDIR:-/tmp}/gate-steps.XXXXXX")
 # run_step NAME CMD [ENV] runs one step: directly at GATE_NICE, within the CPU share of its group (share), or, with a
 # step wrapper, as a job of its own: benchlock.sh in the shared class (heavy steps) or testslot.sh, each with the
-# step's memory class (light for the steps that hold little memory, heavy otherwise), the gate's nice level and ENV
+# step's memory class (light for the short steps named in run_step, heavy otherwise), the gate's nice level and ENV
 # (the step's environment, see step). Each job reserves the peak of its own step, so the steps of a gate hold the
 # machine only for their own runs, and it is admitted only with the threads that its plan gives it
 # (SXIR_CPU_AT_PLAN=1, hack/memguard-lib.sh mg_res_try): a step keeps the share it was admitted with for its whole
@@ -413,7 +413,10 @@ gdir=$(mktemp -d "${TMPDIR:-/tmp}/gate-steps.XXXXXX")
 run_step() {
 	local n=$1 c=$2 mc=heavy k e=()
 	if [ -z "$wrap" ]; then nice -n "$nice_n" bash -c "$share$c"; return; fi
-	case $n in fmt | build | vet | vet-tags | site-test | site-build | selftest) mc=light ;; esac
+	# The light steps, by name: short steps that the CPU reserve of the light jobs admits while heavy steps hold
+	# the rest of the budget (hack/memguard-lib.sh mg_res_try). Every other step is heavy unless its recorded
+	# history shows it small (hack/memguard.sh plan).
+	case $n in fmt | build | vet | vet-tags | site-test | site-build | selftest | generate | test.internal.testing.archtest | test-long.internal.testing.archtest) mc=light ;; esac
 	k="gate:$n"
 	# shellcheck disable=SC2206 # ENV is words NAME=VALUE without blanks (step)
 	[ -z "${3:-}" ] || e=($3)
