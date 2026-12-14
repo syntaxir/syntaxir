@@ -29,7 +29,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpStep:
 		// Only the lowering of logical units steps (lowerdata.Options.Logical): the parser charges no
 		// budget.
-		return logicalPoll
+		return g.unitsCheck("p")
 	case prim.OpSilent:
 		s := c.Imm.(prim.Silence)
 		if s.Delta > 0 {
@@ -49,10 +49,21 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 			if !g.Logical {
 				return advance(k)
 			}
+			if g.blockUnits() {
+				// The position holds the units, but for the bytes past the one unit of a multi-byte
+				// character in code points (Parser.Adj).
+				if k == 1 {
+					return advance(k)
+				}
+				return advance(k) + fmt.Sprintf("\np.Adj += %d &^ p.WideMask", k-1)
+			}
 			if k == 1 {
 				return advance(k) + "\np.Units++"
 			}
 			return advance(k) + fmt.Sprintf("\np.Units += uint64(1 + %d&p.WideMask)", k-1)
+		}
+		if g.blockUnits() {
+			return "p.Pos += " + args[0] + "\np.Adj += (" + args[0] + " - 1) &^ p.WideMask"
 		}
 		if g.Logical {
 			return "p.Pos += " + args[0] + "\np.Units += uint64(1 + (" + args[0] + "-1)&p.WideMask)"
@@ -63,8 +74,11 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		// in bytes (Parser.WideMask).
 		text := c.Imm.(prim.Lit).Text
 		n, k := len(text), utf8.RuneCountInString(text)
-		if !g.Logical {
+		if !g.Logical || g.blockUnits() && n == k {
 			return advance(n)
+		}
+		if g.blockUnits() {
+			return advance(n) + fmt.Sprintf("\np.Adj += %d &^ p.WideMask", n-k)
 		}
 		if n == k {
 			return advance(n) + "\np.Units += " + strconv.Itoa(n)
