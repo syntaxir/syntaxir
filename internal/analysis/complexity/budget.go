@@ -186,10 +186,12 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 }
 
 // callLevels returns, for each rule, the number of distinct binding levels of the calls of it that
-// the rules the start rule reaches make, a call without a level counting as one level. The memo
-// keys a result by the level of its call (Lemma 3).
+// the rules the start rule reaches make, a call without a level counting as one level and the entry
+// call of the start rule as a call without one. The memo keys an evaluation by the level of the call
+// that makes it (Lemma 3), which the call names in the grammar, so the keys of a rule carry only
+// the levels of its calls: fewer than the levels of the whole grammar that Lemma 3 counts.
 func (k *classifier) callLevels() map[string]uint64 {
-	seen := map[string]map[int]bool{}
+	seen := map[string]map[int]bool{k.start: {0: true}}
 	for _, r := range k.rules {
 		if !k.reach[r.Name] {
 			continue
