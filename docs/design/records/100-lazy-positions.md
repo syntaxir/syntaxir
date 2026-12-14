@@ -1,6 +1,6 @@
 # 100. Lazy Positions
 
-- **Status**: Proposed; Decision 1 decided (2026-12-14), ready for review
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
