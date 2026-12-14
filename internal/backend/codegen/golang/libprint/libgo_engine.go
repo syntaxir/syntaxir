@@ -47,7 +47,7 @@ var engineSpecs = []goSpec{
 	// The skips of the guards (record 095): the walk of a failure summary and the skips of the calls on
 	// its way, which the closure and the virtual machines share.
 	{fn: "skipFail", name: "SkipFail"},
-	{fn: "skipBody", on: []string{exec.Document}, name: "skipBody"},
+	{fn: "skipBody", name: "skipBody"},
 	{fn: "engineSkip", on: engineOn, name: "skipCall"},
 	{fn: "engineSkipDoc", on: engineOn, name: "skipCallDoc"},
 	{fn: "grow", on: []string{exec.Missing, exec.Units}, name: "grow"},

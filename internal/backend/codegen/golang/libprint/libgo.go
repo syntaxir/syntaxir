@@ -58,13 +58,15 @@ var goSpecs = []goSpec{
 	// The skips of the guards (record 095): the walk of a failure summary, and the skip of each call on
 	// its way, the call protocol of body (nodes) or call (typed values) with the body replaced.
 	// They stay out of the interface that generated code uses until generated code calls them.
-	{fn: "skipFail", name: "skipFail"},
-	{fn: "skipBody", on: []string{exec.Document}, name: "skipBody"},
+	{fn: "skipFail", on: []string{exec.Observe}, name: "skipFail"},
+	{fn: "skipObserved", on: []string{exec.Document, exec.Observe}, name: "skipObserved"},
+	{fn: "skipBody", name: "skipBody"},
 	{fn: "skipCall", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipCall"},
 	{fn: "skipMemoized", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipMemoized"},
 	{fn: "skipDocument", on: []string{exec.Document, exec.Missing, exec.Units}, name: "skipDocument"},
-	{fn: "skipFail", typed: true, on: []string{exec.Typed}, name: "skipFail"},
-	{fn: "skipBody", typed: true, on: []string{exec.Document}, name: "skipBody"},
+	{fn: "skipFail", typed: true, on: []string{exec.Observe, exec.Typed}, name: "skipFail"},
+	{fn: "skipObserved", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed}, name: "skipObserved"},
+	{fn: "skipBody", typed: true, name: "skipBody"},
 	{fn: "skipTyped", typed: true, on: []string{exec.Document, exec.Missing, exec.Typed, exec.Units}, name: "skipTyped"},
 	{fn: "skipTypedDocument", typed: true, on: []string{exec.Document, exec.Missing, exec.Typed, exec.Units}, name: "skipTypedDocument"},
 	{fn: "call", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "callBody"},
@@ -287,7 +289,7 @@ func goTarget(s goSpec) *print.Target {
 		"document": "callDocument", "body": "callBody", "observed": "callObserved", "tracked": "callTracked", "expect": "Expect", "mergeExpected": "MergeExpected", "keep": "Keep",
 		// A kept set is a slice like the set of an isolation, so MergeExpected merges both.
 		"mergeKept": "MergeExpected",
-		"skipFail":  "skipFail", "skipBody": "skipBody", "skipCall": "skipCall", "skipMemoized": "skipMemoized", "skipDocument": "skipDocument"}
+		"skipFail":  "skipFail", "skipObserved": "skipObserved", "skipBody": "skipBody", "skipCall": "skipCall", "skipMemoized": "skipMemoized", "skipDocument": "skipDocument"}
 	for _, s := range goOperatorSpecs {
 		names[s.fn] = s.name
 	}
@@ -313,7 +315,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[action.NodeType] = "uint16"
 		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
 			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected",
-			"skipFail": "skipFail", "skipBody": "skipBody", "skipTyped": "skipTyped", "skipTypedDocument": "skipTypedDocument", "expect": "Expect"}
+			"skipFail": "skipFail", "skipObserved": "skipObserved", "skipBody": "skipBody", "skipTyped": "skipTyped", "skipTypedDocument": "skipTypedDocument", "expect": "Expect"}
 		for _, s := range goOperatorSpecs {
 			names[s.fn] = s.name
 		}

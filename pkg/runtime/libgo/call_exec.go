@@ -381,16 +381,15 @@ copy:
 
 // skipFail makes, at the position, the events of the failure summary f in order: it records each
 // expectation (expect), takes each capture frame of a repetition element as the evaluation takes it, and
-// makes the skip of each call (skipCall, or skipTyped in the typed library), whose call protocol runs as
+// makes the skip of each call (skipCall, or skipTyped in the typed library, within skipObserved in an
+// observed parse), whose call protocol runs as
 // the evaluation's call runs it with the rule's body replaced by the walk of the call's own summary. The
 // position does not move. The walk recurses along the summary, whose depth the grammar bounds: a summary
 // never enters a call of a rule already on its way.
 //
-// Printed from Exec IR function skipFail of internal/ir/code/exec/compose.
+// Printed from Exec IR function skipFail of internal/ir/code/exec/compose, specialized for observe.
 func (p *Parser) skipFail(f *summary) {
 	var i int
-	var frame *CaptureFrame
-	_ = frame
 	var v *valueimpl.Node
 	_ = v
 	var ok bool
@@ -400,26 +399,62 @@ func (p *Parser) skipFail(f *summary) {
 		if k == 0 {
 			p.Expect(p.Pos, f.Steps[i].Exp)
 		} else if k == 1 {
-			frame = p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
+			p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
+		} else if p.Observation != nil {
+			p.skipObserved(f.Steps[i].Rule, f.Steps[i].Body)
 		} else {
 			v, ok = p.skipCall(f.Steps[i].Rule, f.Steps[i].Body)
 		}
 	}
 }
 
-// skipBody is the invocation of rule r with the evaluation of its body left out, whose failure has
-// the summary f: it opens the frame of the rule's scope if open (the invocation of a rule that is not
-// plain, or of any rule through the memo), enters a nesting level for a rule that counts toward the
-// nesting limit (rule.rec), which checks the limit where the evaluation's entry does, records the input
-// that the terminals of f examine, makes the events of f (skipFail), and leaves the level and closes the
-// frame as the invocation does on a failure. It does not count the body as evaluated. The caller's
-// position does not move.
+// skipObserved is the skip of a call of rule r, whose body fails with the summary f, in an observed
+// parse: the skip of the call without observation (skipCall, or skipTyped in the typed library) within
+// the measure of its examined end that observed takes around the call, so that the call's examined input,
+// which a memo entry it stores records, starts at the position as in the evaluation. It reports nothing
+// to the observation: the skip's caller reports the calls it passes over.
 //
-// Printed from Exec IR function skipBody of internal/ir/code/exec/compose, specialized for document.
-func (p *Parser) skipBody(r *Rule, f *summary, open bool) {
-	var rf *CaptureFrame
+// Printed from Exec IR function skipObserved of internal/ir/code/exec/compose, specialized for document, observe.
+func (p *Parser) skipObserved(r *Rule, f *summary) {
+	var v *valueimpl.Node
+	_ = v
+	var ok bool
+	_ = ok
+	h := p.ExaminedBegin()
+	v, ok = p.skipCall(r, f)
+	p.ExaminedEnd(h)
+}
+
+// skipBody is the invocation of rule r with the evaluation of its body left out, whose failure has
+// the summary s: if open (the invocation of a rule that is not plain, or of any rule through the memo),
+// it opens the frame of the rule's scope, current while the walk runs as the body's frame is; it enters a
+// nesting level for a rule that counts toward the nesting limit (rule.rec), which checks the limit where
+// the evaluation's entry does, records the input that the terminals of s examine, makes the events of s
+// (skipFail), and leaves the level and closes the frame as the invocation does on a failure, whose result
+// it returns. It does not count the body as evaluated. The caller's position does not move.
+//
+// Printed from Exec IR function skipBody of internal/ir/code/exec/compose.
+func (p *Parser) skipBody(r *Rule, s *summary, open bool) (*valueimpl.Node, bool) {
 	if open {
-		rf = p.OpenFrame(len(r.Scope), r.FreshFrame)
+		f := p.OpenFrame(len(r.Scope), r.FreshFrame)
+		prevFrame := p.Frame
+		p.Frame = f
+		if r.Rec {
+			p.Depth++
+			if p.Depth > p.MaxDepth {
+				p.TooDeep()
+			}
+		}
+		if p.track {
+			p.documentTouch(p.failExamined(s.Decodes, s.Lits))
+		}
+		p.skipFail(s)
+		if r.Rec {
+			p.Depth--
+		}
+		p.Frame = prevFrame
+		_ = f
+		return nil, false
 	}
 	if r.Rec {
 		p.Depth++
@@ -428,15 +463,13 @@ func (p *Parser) skipBody(r *Rule, f *summary, open bool) {
 		}
 	}
 	if p.track {
-		p.documentTouch(p.failExamined(f.Decodes, f.Lits))
+		p.documentTouch(p.failExamined(s.Decodes, s.Lits))
 	}
-	p.skipFail(f)
+	p.skipFail(s)
 	if r.Rec {
 		p.Depth--
 	}
-	if open {
-		_ = rf
-	}
+	return nil, false
 }
 
 // skipCall is the skip of a call of rule r, whose body fails with the summary f, in the node
@@ -464,13 +497,9 @@ func (p *Parser) skipCall(r *Rule, f *summary) (*valueimpl.Node, bool) {
 	}
 	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
 		if len(r.Scope) == 0 {
-			p.skipBody(r, f, false)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, false)
 		} else {
-			p.skipBody(r, f, true)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, true)
 		}
 		return v, ok
 	}
@@ -567,18 +596,12 @@ func (p *Parser) skipMemoized(r *Rule, f *summary) (*valueimpl.Node, bool) {
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
 	m := p.Isolate(start)
-	if r.Leader {
-		v, ok = p.grow(r, min)
-	} else {
-		{
-			mm := p.MissingLen()
-			p.skipBody(r, f, true)
-			v = nil
-			ok = false
-			if !ok {
-				p.Recovered = p.Recovered[:rec]
-				p.ResetMissing(mm)
-			}
+	{
+		mm := p.MissingLen()
+		v, ok = p.skipBody(r, f, true)
+		if !ok {
+			p.Recovered = p.Recovered[:rec]
+			p.ResetMissing(mm)
 		}
 	}
 	far, inner := p.Unisolate(m)
@@ -650,13 +673,9 @@ func (p *Parser) skipDocument(r *Rule, f *summary) (*valueimpl.Node, bool) {
 	}()
 	if !(r.DocMemo && (r.Leader || !p.insertsRule(r))) {
 		if len(r.Scope) == 0 {
-			p.skipBody(r, f, false)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, false)
 		} else {
-			p.skipBody(r, f, true)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, true)
 		}
 		return v, ok
 	}
@@ -666,16 +685,15 @@ func (p *Parser) skipDocument(r *Rule, f *summary) (*valueimpl.Node, bool) {
 
 // skipFail makes, at the position, the events of the failure summary f in order: it records each
 // expectation (expect), takes each capture frame of a repetition element as the evaluation takes it, and
-// makes the skip of each call (skipCall, or skipTyped in the typed library), whose call protocol runs as
+// makes the skip of each call (skipCall, or skipTyped in the typed library, within skipObserved in an
+// observed parse), whose call protocol runs as
 // the evaluation's call runs it with the rule's body replaced by the walk of the call's own summary. The
 // position does not move. The walk recurses along the summary, whose depth the grammar bounds: a summary
 // never enters a call of a rule already on its way.
 //
-// Printed from Exec IR function skipFail of internal/ir/code/exec/compose, specialized for typed.
+// Printed from Exec IR function skipFail of internal/ir/code/exec/compose, specialized for observe, typed.
 func (p *TParser) skipFail(f *tsummary) {
 	var i int
-	var frame *TCaptureFrame
-	_ = frame
 	var v any
 	_ = v
 	var ok bool
@@ -685,26 +703,62 @@ func (p *TParser) skipFail(f *tsummary) {
 		if k == 0 {
 			p.Expect(p.Pos, f.Steps[i].Exp)
 		} else if k == 1 {
-			frame = p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
+			p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
+		} else if p.Observation != nil {
+			p.skipObserved(f.Steps[i].Rule, f.Steps[i].Body)
 		} else {
 			v, ok = p.skipTyped(f.Steps[i].Rule, f.Steps[i].Body)
 		}
 	}
 }
 
-// skipBody is the invocation of rule r with the evaluation of its body left out, whose failure has
-// the summary f: it opens the frame of the rule's scope if open (the invocation of a rule that is not
-// plain, or of any rule through the memo), enters a nesting level for a rule that counts toward the
-// nesting limit (rule.rec), which checks the limit where the evaluation's entry does, records the input
-// that the terminals of f examine, makes the events of f (skipFail), and leaves the level and closes the
-// frame as the invocation does on a failure. It does not count the body as evaluated. The caller's
-// position does not move.
+// skipObserved is the skip of a call of rule r, whose body fails with the summary f, in an observed
+// parse: the skip of the call without observation (skipCall, or skipTyped in the typed library) within
+// the measure of its examined end that observed takes around the call, so that the call's examined input,
+// which a memo entry it stores records, starts at the position as in the evaluation. It reports nothing
+// to the observation: the skip's caller reports the calls it passes over.
 //
-// Printed from Exec IR function skipBody of internal/ir/code/exec/compose, specialized for document.
-func (p *TParser) skipBody(r *TRule, f *tsummary, open bool) {
-	var rf *TCaptureFrame
+// Printed from Exec IR function skipObserved of internal/ir/code/exec/compose, specialized for document, observe, typed.
+func (p *TParser) skipObserved(r *TRule, f *tsummary) {
+	var v any
+	_ = v
+	var ok bool
+	_ = ok
+	h := p.ExaminedBegin()
+	v, ok = p.skipTyped(r, f)
+	p.ExaminedEnd(h)
+}
+
+// skipBody is the invocation of rule r with the evaluation of its body left out, whose failure has
+// the summary s: if open (the invocation of a rule that is not plain, or of any rule through the memo),
+// it opens the frame of the rule's scope, current while the walk runs as the body's frame is; it enters a
+// nesting level for a rule that counts toward the nesting limit (rule.rec), which checks the limit where
+// the evaluation's entry does, records the input that the terminals of s examine, makes the events of s
+// (skipFail), and leaves the level and closes the frame as the invocation does on a failure, whose result
+// it returns. It does not count the body as evaluated. The caller's position does not move.
+//
+// Printed from Exec IR function skipBody of internal/ir/code/exec/compose.
+func (p *TParser) skipBody(r *TRule, s *tsummary, open bool) (any, bool) {
 	if open {
-		rf = p.OpenFrame(len(r.Scope), r.FreshFrame)
+		f := p.OpenFrame(len(r.Scope), r.FreshFrame)
+		prevFrame := p.Frame
+		p.Frame = f
+		if r.Rec {
+			p.Depth++
+			if p.Depth > p.MaxDepth {
+				p.TooDeep()
+			}
+		}
+		if p.track {
+			p.documentTouch(p.failExamined(s.Decodes, s.Lits))
+		}
+		p.skipFail(s)
+		if r.Rec {
+			p.Depth--
+		}
+		p.Frame = prevFrame
+		p.FreeFrame(f)
+		return nil, false
 	}
 	if r.Rec {
 		p.Depth++
@@ -713,15 +767,13 @@ func (p *TParser) skipBody(r *TRule, f *tsummary, open bool) {
 		}
 	}
 	if p.track {
-		p.documentTouch(p.failExamined(f.Decodes, f.Lits))
+		p.documentTouch(p.failExamined(s.Decodes, s.Lits))
 	}
-	p.skipFail(f)
+	p.skipFail(s)
 	if r.Rec {
 		p.Depth--
 	}
-	if open {
-		p.FreeFrame(rf)
-	}
+	return nil, false
 }
 
 // skipTyped is the skip of a call of rule r, whose body fails with the summary f, in the typed
@@ -749,13 +801,9 @@ func (p *TParser) skipTyped(r *TRule, f *tsummary) (any, bool) {
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r) {
 		if len(r.Scope) == 0 {
-			p.skipBody(r, f, false)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, false)
 		} else {
-			p.skipBody(r, f, true)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, true)
 		}
 		return v, ok
 	}
@@ -819,18 +867,12 @@ func (p *TParser) skipTyped(r *TRule, f *tsummary) (any, bool) {
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
 	m := p.Isolate(start)
-	if r.Leader {
-		v, ok = p.grow(r, min)
-	} else {
-		{
-			mm := p.MissingLen()
-			p.skipBody(r, f, true)
-			v = nil
-			ok = false
-			if !ok {
-				p.Recovered = p.Recovered[:rec]
-				p.ResetMissing(mm)
-			}
+	{
+		mm := p.MissingLen()
+		v, ok = p.skipBody(r, f, true)
+		if !ok {
+			p.Recovered = p.Recovered[:rec]
+			p.ResetMissing(mm)
 		}
 	}
 	far, inner := p.Unisolate(m)
@@ -903,9 +945,7 @@ func (p *TParser) skipTypedDocument(r *TRule, f *tsummary) (any, bool) {
 		}
 	}()
 	if !(r.DocMemo && (r.Leader || !p.insertsRule(r.Rule))) {
-		p.skipBody(r, f, true)
-		v = nil
-		ok = false
+		v, ok = p.skipBody(r, f, true)
 		return v, ok
 	}
 	env := p.memoEnv(r.Rule)
@@ -974,18 +1014,12 @@ func (p *TParser) skipTypedDocument(r *TRule, f *tsummary) (any, bool) {
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
 	m := p.Isolate(start)
-	if r.Leader {
-		v, ok = p.grow(r, min)
-	} else {
-		{
-			mm := p.MissingLen()
-			p.skipBody(r, f, true)
-			v = nil
-			ok = false
-			if !ok {
-				p.Recovered = p.Recovered[:rec]
-				p.ResetMissing(mm)
-			}
+	{
+		mm := p.MissingLen()
+		v, ok = p.skipBody(r, f, true)
+		if !ok {
+			p.Recovered = p.Recovered[:rec]
+			p.ResetMissing(mm)
 		}
 	}
 	far, inner := p.Unisolate(m)

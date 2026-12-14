@@ -321,7 +321,8 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 
 // SkipFail makes, at the position, the events of the failure summary f in order: it records each
 // expectation (expect), takes each capture frame of a repetition element as the evaluation takes it, and
-// makes the skip of each call (skipCall, or skipTyped in the typed library), whose call protocol runs as
+// makes the skip of each call (skipCall, or skipTyped in the typed library, within skipObserved in an
+// observed parse), whose call protocol runs as
 // the evaluation's call runs it with the rule's body replaced by the walk of the call's own summary. The
 // position does not move. The walk recurses along the summary, whose depth the grammar bounds: a summary
 // never enters a call of a rule already on its way.
@@ -329,8 +330,6 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 // Printed from Exec IR function skipFail of internal/ir/code/exec/compose.
 func (p *Parser) SkipFail(f *Summary) {
 	var i int
-	var frame *Frame
-	_ = frame
 	var v *valueimpl.Node
 	_ = v
 	var ok bool
@@ -340,7 +339,7 @@ func (p *Parser) SkipFail(f *Summary) {
 		if k == 0 {
 			p.Expect(p.Pos, f.Steps[i].Exp)
 		} else if k == 1 {
-			frame = p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
+			p.OpenFrame(f.Steps[i].Slots, f.Steps[i].Fresh)
 		} else {
 			v, ok = p.skipCall(f.Steps[i].Rule, f.Steps[i].Body)
 		}
@@ -348,32 +347,44 @@ func (p *Parser) SkipFail(f *Summary) {
 }
 
 // skipBody is the invocation of rule r with the evaluation of its body left out, whose failure has
-// the summary f: it opens the frame of the rule's scope if open (the invocation of a rule that is not
-// plain, or of any rule through the memo), enters a nesting level for a rule that counts toward the
-// nesting limit (rule.rec), which checks the limit where the evaluation's entry does, records the input
-// that the terminals of f examine, makes the events of f (skipFail), and leaves the level and closes the
-// frame as the invocation does on a failure. It does not count the body as evaluated. The caller's
-// position does not move.
+// the summary s: if open (the invocation of a rule that is not plain, or of any rule through the memo),
+// it opens the frame of the rule's scope, current while the walk runs as the body's frame is; it enters a
+// nesting level for a rule that counts toward the nesting limit (rule.rec), which checks the limit where
+// the evaluation's entry does, records the input that the terminals of s examine, makes the events of s
+// (skipFail), and leaves the level and closes the frame as the invocation does on a failure, whose result
+// it returns. It does not count the body as evaluated. The caller's position does not move.
 //
-// Printed from Exec IR function skipBody of internal/ir/code/exec/compose, specialized for document.
-func (p *Parser) skipBody(r *Rule, f *Summary, open bool) {
-	var rf *Frame
+// Printed from Exec IR function skipBody of internal/ir/code/exec/compose.
+func (p *Parser) skipBody(r *Rule, s *Summary, open bool) (*valueimpl.Node, bool) {
 	if open {
-		rf = p.OpenFrame(len(r.Scope.Names), r.Scope.Fresh)
+		f := p.OpenFrame(len(r.Scope.Names), r.Scope.Fresh)
+		prevFrame := p.Frame
+		p.Frame = f
+		if r.Rec {
+			p.Enter()
+		}
+		if true {
+			p.touch(p.failExamined(s.Decodes, s.Lits))
+		}
+		p.SkipFail(s)
+		if r.Rec {
+			p.Depth--
+		}
+		p.Frame = prevFrame
+		_ = f
+		return nil, false
 	}
 	if r.Rec {
 		p.Enter()
 	}
 	if true {
-		p.touch(p.failExamined(f.Decodes, f.Lits))
+		p.touch(p.failExamined(s.Decodes, s.Lits))
 	}
-	p.SkipFail(f)
+	p.SkipFail(s)
 	if r.Rec {
 		p.Depth--
 	}
-	if open {
-		_ = rf
-	}
+	return nil, false
 }
 
 // skipCall is engineCall at binding level 0 with the body of rule r replaced by the walk of the
@@ -401,13 +412,9 @@ func (p *Parser) skipCall(r *Rule, f *Summary) (*valueimpl.Node, bool) {
 	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
 	if direct {
 		if len(r.Scope.Names) == 0 {
-			p.skipBody(r, f, false)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, false)
 		} else {
-			p.skipBody(r, f, true)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, true)
 		}
 		return v, ok
 	}
@@ -416,9 +423,7 @@ func (p *Parser) skipCall(r *Rule, f *Summary) (*valueimpl.Node, bool) {
 	if hit {
 		return v, ok
 	}
-	p.skipBody(r, f, true)
-	v = nil
-	ok = false
+	v, ok = p.skipBody(r, f, true)
 	v, ok = p.CallEnd(r, st, v, ok)
 	return v, ok
 }
@@ -446,13 +451,9 @@ func (p *Parser) skipCallDoc(r *Rule, f *Summary) (*valueimpl.Node, bool) {
 	p.FreeEnd(fm)
 	if direct {
 		if len(r.Scope.Names) == 0 {
-			p.skipBody(r, f, false)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, false)
 		} else {
-			p.skipBody(r, f, true)
-			v = nil
-			ok = false
+			v, ok = p.skipBody(r, f, true)
 		}
 		return v, ok
 	}
@@ -463,9 +464,7 @@ func (p *Parser) skipCallDoc(r *Rule, f *Summary) (*valueimpl.Node, bool) {
 	if hit {
 		return v, ok
 	}
-	p.skipBody(r, f, true)
-	v = nil
-	ok = false
+	v, ok = p.skipBody(r, f, true)
 	fm = p.FreeBegin(p.docOnlyMemo(r))
 	v, ok = p.CallEnd(r, st, v, ok)
 	p.FreeEnd(fm)
