@@ -20,13 +20,19 @@ func (g *Generator) callUnit(recv string, r *common.Rule) string {
 	}
 	s := recv + ".Units++\n"
 	if r == nil || r.Rec {
-		s += "if " + recv + ".Units > " + recv + ".UnitsCheck {\n" + recv + ".PollUnits()\n}\n"
+		s += g.unitsCheck(recv) + "\n"
 	}
 	return s
 }
 
-// logicalPoll is the check of the counter at a loop's iteration.
-const logicalPoll = "if p.Units > p.UnitsCheck {\np.PollUnits()\n}"
+// unitsCheck returns the check of the counter of the parser recv: it polls when the counter passes
+// UnitsCheck. Under block units the counter is the base with the position (libgo, Block Units).
+func (g *Generator) unitsCheck(recv string) string {
+	if g.blockUnits() {
+		return "if " + recv + ".Units+uint64(" + recv + ".Pos-" + recv + ".Adj) > " + recv + ".UnitsCheck {\n" + recv + ".PollUnits()\n}"
+	}
+	return "if " + recv + ".Units > " + recv + ".UnitsCheck {\n" + recv + ".PollUnits()\n}"
+}
 
 // skippedCalls prints the effects of the calls that the alternative a guard skips would make
 // (flow.skippedCalls). Calls of rules that the parse does not memoize only count their units; the
