@@ -1333,6 +1333,18 @@ func (p *Parser) documentTouchFrom(from int) {
 	}
 }
 
+// examinedBefore returns how many bytes before start, the position of the active call, the call
+// examined: those of the character before it if it tested for a line start there or reused a result
+// that did, and none otherwise. Only a Document tracks the low end of the input a call examined
+// (documentTouchFrom, documentTouchLine), which the edits read to place an entry; in any other parse
+// the call examined nothing that the entry records before its position.
+func (p *Parser) examinedBefore(start int) int {
+	if usedFeatures&featureDocument == 0 || p.Document == nil {
+		return 0
+	}
+	return start - p.docLow
+}
+
 // documentTouchLine records that a line start test at the position examined the unit before it.
 func (p *Parser) documentTouchLine() {
 	if p.track {
