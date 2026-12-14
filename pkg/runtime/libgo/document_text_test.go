@@ -56,10 +56,11 @@ func TestDocumentEditSplicesText(t *testing.T) {
 				if got != whole[oa:ob] {
 					t.Fatalf("edit %d: text [%d,%d) = %q, want %q", step, oa, ob, got, whole[oa:ob])
 				}
-				// The text within a chunk shares the chunk, not the text the parse reads.
+				// A token of a Document owns its bytes: the text within a chunk is a copy, not a slice of the
+				// chunk, so an unedited node does not keep the chunk version it was read from alive.
 				if oa < ob {
-					if c := d.chunks[d.chunkAtOffset(oa)]; ob <= c.off+len(c.s) && unsafe.StringData(got) != unsafe.StringData(c.s[oa-c.off:]) {
-						t.Fatalf("edit %d: text [%d,%d) is not a slice of its chunk", step, oa, ob)
+					if c := d.chunks[d.chunkAtOffset(oa)]; ob <= c.off+len(c.s) && unsafe.StringData(got) == unsafe.StringData(c.s[oa-c.off:]) {
+						t.Fatalf("edit %d: text [%d,%d) is a slice of its chunk", step, oa, ob)
 					}
 				}
 				if got := d.offsetAt(a); got != oa {

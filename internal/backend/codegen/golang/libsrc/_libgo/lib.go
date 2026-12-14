@@ -2924,6 +2924,11 @@ func (p *Parser) Text(start, end int) string {
 		if copied {
 			// Text across chunks is copied, as a decoded text is.
 			p.chargeValueBytes(len(s))
+		} else {
+			// A token of a Document owns its bytes. Otherwise the node built from it pins the chunk version it
+			// was read from, and the versions of unedited nodes accumulate with the edits. Only a
+			// Document parse copies: an ordinary parse reads the source in place.
+			s = strings.Clone(s)
 		}
 		return s
 	}
