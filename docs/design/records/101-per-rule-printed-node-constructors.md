@@ -224,7 +224,7 @@ place. The finish uses finer operations where the facts allow, and the general o
 
 - `flow.finishMade` for an action whose result is a literal it makes: the result takes the rule's range and is no longer
   fresh, with no search;
-- `flow.finishValue` for a result that is a capture, a variable or a field read, and `flow.box` for a scalar result;
+- `flow.finishRead` for a result that is a capture, a variable or a field read, and `flow.box` for a scalar result;
 - the Elements constructor for a scope tuple, and the scope's static names for the attachment;
 - the String constructor for a named node type whose body is a terminal that the rule builds.
 
