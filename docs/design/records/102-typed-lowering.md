@@ -25,9 +25,10 @@ register:
 A register whose Go type is `any`, whose readers need what a Go row loses (a node's captures, a list's range), or whose
 value crosses a frame that the library owns, keeps the dynamic form at a static boundary.
 
-The lowering has two halves under one setting, `typed-lowering`: an action pass in the Action segment, where the
-checker's types are attached to the action registers, and a table-level step on the typed table's Exec module, which
-lowers rule returns, captures and gathers over the same type table. The exact tier prints the result, and the fast
+The lowering has two halves under one setting, `typed-lowering`: a module-level step in the Action segment, which adds
+a typed variant beside each action function over the checker's types, and a table-level step on the typed table's Exec
+module, which lowers rule returns, captures and gathers over the same type table and picks the variant each rule
+calls. A named analysis, the selection, decides the representation of every register for both. The exact tier prints the result, and the fast
 tier of [record 092](092-two-tier-generated-go-parsers.md) prints the same module with its own target. Results,
 errors, expectations, compute units and limit decisions stay identical.
 `Memory` falls by the storage the parse no longer takes.
@@ -167,22 +168,38 @@ included:
 
 Typed lowering has two halves, one in each segment that owns the facts it needs.
 
-- **The action half** is an action pass of the typed table, in the slot `action-target-passes` after `go-list-fields`.
-  It runs where `TypedFeature` is defined (`internal/driver/actions.go`, `action-config`). `actionlower` attaches the
-  checker's type to every register of the Action module (see [Types of Registers](#types-of-registers)). The pass then
-  lowers each action function to typed registers: constructors, field reads, the list built-ins, casts and the
-  compositions. A lowered action function takes the captures it reads as typed parameters and returns its result in
-  the representation that its rule's value register has.
+- **The action half** is a module-level Action step of the typed table, `typed-actions!`, placed right after
+  `actionlower` and before the per-function slots. It runs where `TypedFeature` is defined
+  (`internal/driver/actions.go`, `action-config`). Under that feature `actionlower` declares the `tval` component and
+  the value types of the type table, and attaches the checker's type to every register of the Action module (see
+  [Types of Registers](#types-of-registers)). The step reads the unrewritten output of `actionlower` and adds, beside
+  each action function, its **typed variant**: the same action over typed registers (constructors, field reads, the
+  list built-ins, casts and the compositions), which takes the captures it reads as typed parameters and returns its
+  result in the representation that the selection gives its rule's value register. The dynamic function stays, and
+  the per-function slots rewrite it as today. A typed variant has a site kind of its own, which the dynamic-form
+  passes of the slots (`text-dispatch`, `field-compare`, `go-struct-call`, `go-list-fields`) do not select;
+  `action-finish` runs on it as on the others. This follows `go-in-place!`, which adds the in-place function of each
+  rule's action beside it as a module step.
+- **The selection** is a named analysis, `typed-selection`, that decides the representation of every register of the
+  typed table ([Representation Selection](#representation-selection)). Its pre-plan inputs are the checker's types,
+  the readers of each register in actions and rule bodies, the shared Core facts of rule ends and `direct-lists`, and
+  the commit sites of record 088. Its post-plan inputs are the plan of the typed table (`flowplan.PlanTyped`): which
+  functions are framed bodies, Operators Rule lines and memo doors. The action half reads the pre-plan part, which
+  fixes the Go row of each action's result type, and makes a variant for every action whose result type has one. The
+  rule half reads the whole analysis.
 - **The rule half** is a table-level step on `Table[code.Exec]`, `typed-rules`, placed after `trivia-skips!` and before
   the per-function slots. It handles what lies outside actions: rule signatures and returns, captures, gathers of
-  repetitions, scratch stacks, memo doors, framed bodies and the calls into lowered action functions. It runs on the
-  typed table only (`plandata.Plan.Typed`) and reads the type table that the action half's module carries, so both
-  halves agree on one type per register.
+  repetitions, scratch stacks, memo doors, framed bodies and the calls of action functions. At each call of an action
+  function it picks the variant: the typed one in a function that the selection lowers, the dynamic one in a function
+  that stays in the off form. It removes a variant that no call selects. It runs on the typed table only
+  (`plandata.Plan.Typed`) and reads the type table that the Action module carries, so both halves agree on one type per
+  register.
 
-The rule half cannot be a pass in `target-passes`. That slot runs per function (`internal/driver/tables.go`), and
-`Module.PutFuncUnit` rejects a unit that changes a declaration other than its operations. Rule signatures, register
-types and the type table are module declarations. `execlower!` and `trivia-skips!` are table-level steps for the same
-reason.
+Neither half can be a per-function pass. The slots `action-target-passes` and `target-passes` run per function, and
+their units go back through `Module.PutFuncUnit`, which rejects a unit that changes a declaration other than its
+operations; the Action segment's `putActionUnit` (`internal/ir/code/stage.go`) also rejects a unit that adds a function.
+A typed variant is a new function with typed parameters, and rule signatures, register types and the type table are
+module declarations. `execlower!`, `trivia-skips!` and `go-in-place!` are steps for the same reason.
 
 This placement was checked against the code at the base:
 
@@ -255,7 +272,10 @@ component `host`: "a node or a typed value".
 - **Stack discipline.** The verifier checks, within a function:
   - `tval.cut`, `tval.range` and `tval.take` take a mark or range of the same stack;
   - a range is read by `tval.take` or `tval.gather` before any `tval.push` to its stack that follows its definition on
-    some path, unless the read is a `tval.gather`.
+    some path, unless the read is a `tval.gather`;
+  - a `tval.cut` on a success path follows, on every path, the last read of each range of its stack that the function
+    defines or receives from a call, and cuts to a mark no higher than theirs (see
+    [Cuts on the Success Path](#cuts-on-the-success-path)).
 
   The discipline across a rule return is [Lemma R](#lemma-r-ranges-across-a-rule-return), which no verifier checks;
   the backtracking tests and mutants guard it.
@@ -272,18 +292,28 @@ For each register the pass picks the cheapest Go form that serves every reader o
 and its fallback is `value`, the form of today. The rules are applied in order; the first that matches decides.
 
 1. **Dynamic readers.** A register stays `value` when a reader needs what a Go row loses:
-   - a capture of a node, read as `x.$y` on a value that is not a repetition element of the same rule;
+   - a capture of a node, read as `x.$y` on a value that is not a repetition element of the same rule (the register of
+     `x` stays `value`, and so does the result of the call that made it);
    - the range of a list or tuple, read by `.Start`, `.End` or `text`, or taken into the hull of a constructor that
      has no rule range to override it, or into the range of a list or tuple that holds it
      ([Value and Range Details](../../../spec/language/actions.md#value-and-range-details));
    - a library frame, as the value of a framed body, a capture slot of one, an operand or operator of an Operators Rule
-     line, a seed or an attempt (see [Boundaries](#boundaries)).
+     line, a seed or an attempt, when the value is one that the frame cannot receive by a conversion at the crossing:
+     a list, a tuple, or a join register that may hold a string node already published by `tval.str`, whose cell the
+     library would read and which a published node no longer has. A struct pointer, and a string node that the
+     register still holds as offsets, cross with the conversion of [Boundaries](#boundaries) instead, and their
+     registers keep their Go rows.
 
    The demand propagates. A register that holds a call's result stays `value` when any reader of it does, and then
    the callee returns `value`, so every other caller of the callee receives `value` too and converts at its own reads.
-   A struct whose list or tuple field's range some reader needs is built by today's constructor.
+   The demand for the range of a list or tuple field is decided per (struct type, field) over the whole grammar, as
+   (D5) of [The Typed Direct Route Proof](#the-typed-direct-route-proof) reads it: when any reader needs the range of
+   field F of a value of struct type S, by `.Start`, `.End`, `text` or a hull, every constructor of S in the grammar is
+   today's constructor.
 2. **Reader parses with commits.** A capture of a string node whose register is live across a commit site of
-   [record 088](088-utf8-input-in-place.md) is built as a string node at the match. Its text is then copied before the
+   [record 088](088-utf8-input-in-place.md) is built as a string node at the match. The commit sites counted are those
+   in the register's own function and those reached through the calls made while the register is live: a commit site
+   of a committed frame below such a call ([Reader Inputs](../../../spec/proofs/reader-input.md), committed frames). Its text is then copied before the
    commit point drops the input, which (T) of [Reader Inputs](../../../spec/proofs/reader-input.md) requires. The commit
    sites are the static ones of record 088. Without commit sites in the grammar, the rule does not apply.
 3. **String nodes.** A capture of a terminal, a class or an `#atomic` rule of string node type, and the value of a
@@ -382,19 +412,21 @@ fail:
 }
 
 func i3(p *rt.TParser) (rt.Range, bool) { // rule members: its value is a range of p.Out.sMember
-	var mark int
+	var mark, n int
 	var first *types.Member
 	var ok bool
 	mark = len(p.Out.sMember)
 	if first, ok = u4(p); !ok {
 		goto fail
 	}
-	p.UnitsSized(1) // list($first) builds 1 element
 	p.Out.sMember = append(p.Out.sMember, first)
-	// the loop of (-ws -"," -ws m:member)*: each m appended to p.Out.sMember, restores as today;
-	// map visits and builds one element per iteration: p.UnitsSized(2) after each, as today
-	p.UnitsSized(len(p.Out.sMember) - mark) // concat builds n elements
-	return rt.Range{Mark: mark, Len: len(p.Out.sMember) - mark}, true
+	// the loop of (-ws -"," -ws m:member)*: each m appended to p.Out.sMember, restores as today
+	// the action runs after the loop, as today, with its three sized events in its order:
+	n = len(p.Out.sMember) - mark
+	p.UnitsSized(1)           // list($first) builds 1 element
+	p.UnitsSized(2 * (n - 1)) // map visits each element of $rest and builds one: one event, as today
+	p.UnitsSized(n)           // concat builds n elements
+	return rt.Range{Mark: mark, Len: n}, true
 fail:
 	p.Out.sMember = p.Out.sMember[:mark]
 	return rt.Range{}, false
@@ -404,7 +436,9 @@ fail:
 `members` is not memoized and is read only by `concat($ms)` in `object`, so its representation is a range of the scratch
 stack. `object` then takes it with `tval.take` into exact-size storage of `[]*types.Member`, and the stack is cut back.
 The `UnitsSized` calls are the event counts of the language, each at the point where the evaluation of today counts it,
-each with its check. They are not counts of the work the code does: the lowered code builds no list for `list($first)`
+each with its check. Today the whole action of `members` runs after the loop, so its three events follow the loop in
+the action's order: 1 for `list($first)`, one event of 2·(n−1) for `map`, and n for `concat`. The push of `$first` before
+the loop counts nothing, as the capture counts nothing today. They are not counts of the work the code does: the lowered code builds no list for `list($first)`
 and none for `map`, yet counts what the evaluation builds. The printer never merges two sized events into one call:
 a merge would move a check, and with it the overshoot of a stop and `Used` (see
 [Compute Units and Checks](#compute-units-and-checks)).
@@ -423,12 +457,12 @@ of each form are the events of the language, added where the action performs the
 | Tuple literals | The elements in registers; stored, a `TupleN` in result storage. A tuple whose range a reader needs is an island | 1 per element |
 | `[]T{…}`, `list(…)` | Push on the scratch stack of the element type; `tval.take` where a reader needs the list | 1 per element |
 | `concat(a, …)` | The arguments' elements gathered on one scratch stack. A lone argument is returned as it is only under the three conditions of record 101 (a list that a list-building function made, every element a node, not empty); otherwise it is copied | 1 per element of the result, also when no element is copied |
-| `map(xs, (r) => e)` | A loop over the elements with `e` inline. A projection `r.$m` of a projected repetition reads the capture of the element | 1 per element visited, plus what `e` builds |
+| `map(xs, (r) => e)` | A loop over the elements with `e` inline. A projection `r.$m` of a projected repetition reads the capture of the element | 1 per element visited, plus what `e` builds; a projection counts its visits and the list it builds as one event of 2 per element, as today |
 | `filter`, `foldl`, `foldr` | Loops with the lambda inline. A result that is sometimes made by the lambda carries the `made` flag of [What the Generator Emits per Rule](#what-the-generator-emits-per-rule) | 1 per element visited, plus what the lambda builds |
 | `len(x)` | `len` of the string or the list | The bytes of a string; 0 for a node or a list |
 | `text($x)` | `tval.text` of the offsets | None outside a stream |
 | `x.F` | `tval.field`. A read of an unset struct field whose result a reader uses as a value with a range makes that value where it is read, with the build range | None |
-| `x.$y` | The capture's register when `x` is a repetition element of this rule or a capture of a rule whose captures this rule's frame holds; otherwise an island (Selection rule 1) | None |
+| `x.$y` | The capture's register when `x` is a repetition element of this rule. Otherwise the register of `x` is `value` by Selection rule 1, and the read is today's dynamic read (an island) | None |
 | `.Value`, `.Start`, `.End` | The node's `Value` field; the node's range, or `tval.span` of the offsets of a register that holds offsets. Of a list or tuple: an island | None |
 | `x[i]` | `tval.at`, with the index error of today | None |
 | `expected`, `message` | `tval.field` of `*Missing` or `*Error` | None |
@@ -452,7 +486,7 @@ reads it as today, and the conversion has a stated cost.
 | Boundary | What the library reads today | Form that crosses | Conversion, cost and `Memory` |
 |:--|:--|:--|:--|
 | The result of a framed body (`invoke`, then `Finish`) | `TFreshNode`, `finishValue` (`ScopeValue`, `AttachCaptures`), `TConvertResultOwned` and `tretype` read cells and sequences (`*TMatch`, `*TSeq`) and their freshness | The dynamic form: the framed body is in the off form until stage 6, so its registers are `value` from their definition (Selection rule 1) | None at the crossing; the framed body costs what it costs today |
-| A value that a framed body or a line reads from a lowered callee | The working forms above, and structs, which implement `TVal` | A struct pointer as it is. A string node from offsets: `NewMatch` of the offsets at the crossing. A list or a node with a range: the callee returns `value` (rule 1 propagation) | A string node: one cell, 40 bytes, counted as today. Nothing else |
+| A value that a framed body or a line reads from a lowered callee | The working forms above, and structs, which implement `TVal` | A struct pointer as it is. A string node that the register holds as offsets: `NewMatch` of the offsets at the crossing. A list, a tuple, or a join register that may hold a published string node: no conversion exists, so Selection rule 1 applies and the callee returns `value` | A string node: one cell, 40 bytes, counted as today. Nothing else |
 | A capture slot of a library frame (`f.Vals`) | Working forms, by `AttachCaptures` and the actions of the frame | As the row above | As above |
 | `$lhs`, `$rhs`, `$op` of an Operators Rule line (`operatorsRuleBuild`) | `AsTval(lhs).TSpan()` for the range; action-less lines build a `TSeq` of (lhs, op, rhs) | The dynamic form, as above | None at the crossing. Under `spanless-values` the line takes the range of `lhs` where the library takes it today: from the internal range that the range-demand analysis (`common.RangeDemand`) keeps on the operand, or from the offset `lstart` of the attempt. The lowering does not change which, since `lhs` crosses in today's form |
 | A seed and a growth step of a left-recursion leader | The end position, to decide growth; the value only to store and return it | The dynamic form (a leader is a framed body) | None |
@@ -486,18 +520,46 @@ the lookup and the store.
   resets the kid stack today.
 - **Islands and boundaries.** As [Boundaries](#boundaries) says.
 
+#### Cuts on the Success Path
+
+A construct that succeeds may read ranges and then cut the stack back. In `rule pair = a:listA b:listB =>
+Pair{A: concat($a), B: concat($b)}`, where both rules return ranges of one stack of `E`, the action takes `$a`'s range
+and then `$b`'s. A cut between the two reads would drop `$b`'s elements. The rule half therefore cuts a stack on a
+success path at one place only: after the last read (`tval.take` or `tval.gather`) of every range of that stack that the
+function holds, to the lowest mark of those ranges, which is the height of the stack before the construct that pushed
+the first of them. In the example both ranges are taken and the stack is then cut to the mark of `$a`. A function that
+returns a range of a stack does not cut that stack on its success path; the elements it leaves below the returned
+range are cut by the enclosing construct's cut, which is at or below them.
+
+**Lookaheads.** A positive lookahead restores the position when it succeeds, but its captures stay readable after it
+([Lookahead](../../../spec/language/parser-expressions.md#lookahead)). So a successful `&e` whose captures hold a range of
+a stack does not cut that stack: the range is then held like any other by the enclosing function, under the rule above.
+A successful `&e` whose captures hold no range of a stack cuts that stack to its entry mark, since nothing pushed inside
+it is read afterwards. A failed lookahead cuts as any failed construct. A negative lookahead contains no captures and
+cuts to its entry mark on both outcomes.
+
 #### Lemma R: Ranges Across a Rule Return
 
 *Statement.* Let a call of a rule return a range `[m, m + n)` of the stack of `E`. Until the caller takes or gathers
 it, the stack holds the same `n` elements at `m … m + n − 1`.
 
 *Proof.* The stack changes only by `tval.push`, which writes above the top, and by `tval.cut` to a mark. A push after
-the return writes at `m + n` or above, since the top is `m + n` at the return and only grows by pushes. A cut after the
-return that goes below `m + n` cuts to a mark taken before the call returned. Marks are taken at the entry of an
-alternative, an iteration, an optional, a lookahead or a rule, so such a mark belongs to a construct that encloses the
-call, and the cut happens when that construct fails. The range's register is assigned inside the failed construct,
-and the restore of that construct resets it, so no read of the range follows the cut. A `tval.gather` copies to the
-top, which is above `m + n`. So every read of the range sees the elements that the callee pushed. $\square$
+the return writes at `m + n` or above, since the top is `m + n` at the return and only grows by pushes. A `tval.gather`
+copies to the top, which is above `m + n`. A cut after the return that goes below `m + n` cuts to a mark taken before the
+call returned, so the mark belongs to a construct that encloses the call: an alternative, an iteration, an optional, a
+lookahead or a rule. The cut is one of three kinds.
+
+- *A failure cut*, when that construct fails. The range's register is assigned inside the failed construct, and the
+  restore of that construct resets it, so no read of the range follows the cut.
+- *A success cut* ([Cuts on the Success Path](#cuts-on-the-success-path)). It follows the last read of every range of
+  the stack that its function holds, the range at hand included if the function holds it. If the function does not
+  hold the range, the range lives in a function that the cutting function called, which has returned, so its registers
+  are gone; or it was returned to the cutting function's caller, and then the cutting function makes no success cut of
+  that stack.
+- *A lookahead cut* on success. It happens only when no capture of the lookahead holds a range of the stack, so the
+  range is not read after it.
+
+So every read of the range sees the elements that the callee pushed. $\square$
 
 ### Positions
 
@@ -598,8 +660,8 @@ state.
 drops its input below each commit point, so a text taken after a commit of a range below it would read freed input.
 (T) of [Reader Inputs](../../../spec/proofs/reader-input.md) excludes such texts except for string nodes, "whose text
 the parser copies when it builds it". Offsets are not a built node, so the exception would no longer hold for a
-string node held as offsets. Selection rule 2 restores it: a string-node capture live across a commit site is built at
-the match. The proof is amended with stage 3, when offsets first exist. (T) becomes:
+string node held as offsets. Selection rule 2 restores it: a string-node capture live across a commit site, in its own
+function or in a committed frame below a call made while it is live, is built at the match. The proof is amended with stage 3, when offsets first exist. (T) becomes:
 
 > **(T) Texts.** No predicate or action that runs after the commit point takes the text of a range that begins before
 > it, unless the value is a string node that the parser built before the commit point. A typed parser that holds a
@@ -679,9 +741,9 @@ A setting under [record 080](080-optimization-management.md), as the owner decid
 | Acts with | `typed-direct-rules`: without a typed table there is nothing to lower. `spanless-values`: no `tval.span`. `go-fast-tier`: prints the same module. Documents: a grammar generated with typed Documents gets the setting off until record 082 Decision 3 lands, and the generator says why |
 | Off form | Every register of the typed table keeps `value`, as today. This form is maintained anyway for islands, boundaries, the per-function fallback and Documents, so the setting costs no second implementation |
 
-The kind is `backend`, as for `typed-direct-rules`. The setting is read by an action pass and by a table-level step on
-the Exec module, both of the Go backend, and it decides the form of the Go typed table. Neither `action pass` nor
-`exec pass` describes both.
+The kind is `backend`, as for `typed-direct-rules`. The setting is read by a module-level Action step and by a
+table-level step on the Exec module, both of the Go backend, and it decides the form of the Go typed table. Neither
+`action pass` nor `exec pass` describes both.
 
 ### Compatibility and Backend Support
 
@@ -697,7 +759,8 @@ the Exec module, both of the Go backend, and it decides the form of the Go typed
 - **Documents.** Off for grammars generated with typed Documents, until record 082 Decision 3.
 - **Docs.** These change with the code:
   - [Intermediate Representations](../intermediate-representations.md): value and stack types and the `tval` component;
-  - [The Pass Pipeline](../pass-pipeline.md): the action pass and the table-level step on the typed table;
+  - [The Pass Pipeline](../pass-pipeline.md): the Action step, the selection analysis and the table-level step on the
+    typed table;
   - [Typed Go Printing](../implementation/typed-go-printing.md): registers, boundaries, scratch stacks;
   - [Typed Direct Route](../../../spec/proofs/typed-direct.md): (D2) to (D8) as above, and Lemma R;
   - [Reader Inputs](../../../spec/proofs/reader-input.md): (T) as above;
@@ -726,8 +789,8 @@ value (shared job, no window) and in the window that follows its train.
 1. **Typed registers.**
    - Value and stack types and the `tval` component in Exec IR, with the verifier, the reference semantics and the
      conformance cases.
-   - Checker types in `actionlower`; the action half on flat rules' actions: constructors, field reads, casts,
-     compositions, inline without a context.
+   - Checker types and the `tval` declarations in `actionlower`; the `typed-selection` analysis; the action half's
+     typed variants of flat rules' actions: constructors, field reads, casts, compositions, inline without a context.
    - The rule half on flat functions: typed signatures, static conversions, the per-function fallback.
    - The split memo door, and boundaries at framed bodies and Operators Rule lines.
    - The amendment of the typed direct route proof.
@@ -760,6 +823,10 @@ value (shared job, no window) and in the window that follows its train.
   - The slot it would run in, `target-passes`, is per function, and `PutFuncUnit` rejects changes of declarations,
     which typed signatures are.
   - Rejected for the split into an action half and a table-level rule half over one type table.
+- **The action half as a pass in `action-target-passes`.** That slot runs per function, and `putActionUnit` rejects a
+  unit that adds a function or changes a declaration, which a typed variant is. Rewriting each action function in place
+  would also leave no dynamic function for the off form. Rejected for a module-level step that adds the variants beside
+  the dynamic functions.
 - **Type the registers in `flowlower` (Flow stage).**
   - It would make the Flow dialect, the Flow verifier and every Flow pass carry value types that no Flow consumer
     reads. The VM runs the Node table, and TypeScript has no typed table.
@@ -816,6 +883,9 @@ value (shared job, no window) and in the window that follows its train.
   capture made before a commit, on record 088's poisoned input, which overwrites dropped blocks.
 - **Backtracking.** Failure of an alternative, an iteration and a rule after pushes on one scratch stack, with nested
   lists of one element type, and a range returned by a callee then followed by another push before it is taken.
+  Success-path cuts: two ranges of one stack taken by one action in both orders (`Pair{concat($a), concat($b)}` and the
+  reverse), a rule that takes one range and returns another of the same stack, and a successful positive lookahead
+  with and without a capture of a range that is read after it.
 - **Limits.**
   - `Compute` equal to the total and one less, on an action that builds a list longer than 4,096 elements.
   - A context canceled before the call and after 256 units.
@@ -846,7 +916,9 @@ value (shared job, no window) and in the window that follows its train.
   17. an offset used as a position, killed by multi-byte input;
   18. an interleaved stack range read without `tval.gather`;
   19. the reset of the scratch stacks at the start of a pooled parse left out, killed by the limit-stop case;
-  20. the `made` flag ignored: a `foldl` result that the action did not make given the rule's range.
+  20. the `made` flag ignored: a `foldl` result that the action did not make given the rule's range;
+21. a success cut placed after the first take instead of after the last, killed by the `Pair` case;
+22. a successful positive lookahead that cuts a stack whose range a capture of it holds.
 
 ## Performance and Results
 
@@ -963,4 +1035,5 @@ The expected figures above were written before the prototype; stage 0 replaces t
 - The gap probe's source commit is not recorded, and it predates the inlining fix of the exact tier's character read.
 - Whether representation selection covers the large grammars (duckdb, typescript) without islands beyond the framed
   bodies, and how many registers Selection rule 1 keeps dynamic, is unverified until stage 1's counters.
-- Lemma R is guarded by tests, not by the verifier.
+- Lemma R is guarded by tests, not by the verifier across rule returns; within a function the verifier checks the
+  stack discipline, success cuts included.
