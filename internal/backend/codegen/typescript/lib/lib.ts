@@ -2433,8 +2433,9 @@ export class DocumentMemo {
     // chains in the order Go does: of two at one position, the later is found first.
     let list: MemoEntry | null = null;
     for (let i = out.length - 1; i >= 0; i--) {
-      out[i].next = list;
-      list = out[i];
+      const e = out[i]!;
+      e.next = list;
+      list = e;
     }
     return list;
   }
