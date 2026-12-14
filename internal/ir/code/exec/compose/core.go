@@ -222,19 +222,8 @@ func Build() *Module {
 		cs := b.LetN([]string{"c", "seed"}, C("ctx.enter", r, level))
 		c := cs[0]
 		b.If(C("ctx.found", cs[1]), func(b *Builder) { replay(b, cs[1], true, doc, observed, exit) })
-		b.LetN([]string{"e", "found"}, C("memo.lookup", id, L("start"), level, L("env"), C("rule.docOnlyMemo", r)))
-		e := L("e")
-		reusable := And(And(L("found"), C("ctx.allows", c, e)), Bin("||", Not(C("memo.silent", e)), silent))
-		// After an edit, an entry is reused once its value is moved to its position.
-		switch doc {
-		case nodeDoc:
-			reusable = And(reusable, Bin("||", Not(C("doc.active")), C("doc.move", e)))
-		case typedDoc:
-			reusable = And(reusable, C("doc.move", e))
-		}
-		// In the missing-token mode, a result of a rule that can insert is evaluated again.
-		reusable = And(reusable, Not(And(F(exec.Missing), C("missing.recompute", r))))
-		b.If(reusable, func(b *Builder) {
+		// reuseEntry returns through exit the result of the entry e with the value v.
+		reuseEntry := func(b *Builder, e, v Expr) {
 			b.If(observed, func(b *Builder) { b.Do("obs.memoHit") })
 			// A Document parse tracks the examined end, so its bookkeeping nests in the tracking: a parse
 			// that tracks nothing tests once, as before a parse could track without a Document.
@@ -260,8 +249,41 @@ func Build() *Module {
 			} else {
 				b.Do("rec.add", C("memo.errs", e))
 			}
-			exit(b, C("memo.value", e), BoolC(true))
-		})
+			exit(b, v, BoolC(true))
+		}
+		// hit returns through exit the result of the entry e, found for the key of the rule of rr, if the
+		// call may reuse it: the value of the entry, or none, as val tells, where the entry is of the
+		// rule whose twin the call evaluates.
+		hit := func(b *Builder, e, found, rr Expr, val func(e Expr) Expr) {
+			reusable := And(And(found, C("ctx.allows", c, e)), Bin("||", Not(C("memo.silent", e)), silent))
+			// After an edit, an entry is reused once its value is moved to its position.
+			switch doc {
+			case nodeDoc:
+				reusable = And(reusable, Bin("||", Not(C("doc.active")), C("doc.move", e)))
+			case typedDoc:
+				reusable = And(reusable, C("doc.move", e))
+			}
+			// In the missing-token mode, a result of a rule that can insert is evaluated again.
+			reusable = And(reusable, Not(And(F(exec.Missing), C("missing.recompute", rr))))
+			b.If(reusable, func(b *Builder) { reuseEntry(b, e, val(e)) })
+		}
+		b.LetN([]string{"e", "found"}, C("memo.lookup", id, L("start"), level, L("env"), C("rule.docOnlyMemo", r)))
+		hit(b, L("e"), L("found"), r, func(e Expr) Expr { return C("memo.value", e) })
+		// In a Document parse, a call of a value-free twin that no entry of the twin answers is answered
+		// by an entry of its rule, which matched as the twin does (spec/runtime/documents.md#reuse-model):
+		// a walk of a run site without values takes the records of a walk with values, so the entries of
+		// the twin that the walk's iterations would leave are those of the rule.
+		// The engine's protocol serves every parse, so the test is of a Document parse in every mode.
+		if doc != typedDoc && doc != typedTrack {
+			b.If(C("doc.active"), func(b *Builder) {
+				b.If(C("rule.twin", r), func(b *Builder) {
+					o := b.Let("valued", C("rule.valued", r))
+					b.Let("venv", C("env.key", o))
+					b.LetN([]string{"ve", "vfound"}, C("memo.lookup", C("rule.id", o), L("start"), level, L("venv"), C("rule.docOnlyMemo", o)))
+					hit(b, L("ve"), L("vfound"), o, func(Expr) Expr { return Null(value) })
+				})
+			})
+		}
 		b.If(C("ctx.active", c), func(b *Builder) {
 			held := b.Let("held", C("ctx.lookup", c, r, level, L("env")))
 			b.If(C("ctx.found", held), func(b *Builder) { replay(b, held, false, doc, observed, exit) })

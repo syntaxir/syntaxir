@@ -1,0 +1,83 @@
+package print_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/tooltest"
+)
+
+// twinLink matches the line of the generated parser that links a value-free twin to its rule.
+var twinLink = regexp.MustCompile(`(?m)^\S+\.valued = \S+;\n`)
+
+// TestTSDocumentTwinCallsAnsweredByRuleEntries checks that the first parse of a Document of the
+// TypeScript library answers the calls of a value-free twin that no entry of the twin answers by the
+// entries of its rule, as the engine's Document does (TestDocumentTwinCallsAnsweredByRuleEntries), and
+// so counts the engine's compute units, which are at most those of a parse from scratch. As a negative
+// control, the parser whose twins are not linked to their rules must count other units.
+func TestTSDocumentTwinCallsAnsweredByRuleEntries(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	src := codegentest.DocumentTwinEntriesGrammar
+	g, err := parseTest(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog := mustCompile(t, src)
+	inputs := []string{codegentest.DocumentTwinEntriesText(20), codegentest.DocumentTwinEntriesText(100)}
+	var want []string
+	for _, in := range inputs {
+		d, err := prog.NewDocumentWith("main", in, engine.ParseOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var units uint64
+		o := d.ParseDefaults()
+		o.ComputeReport = &units
+		_, err = d.ParseWith(o)
+		want = append(want, fmt.Sprintf("%d/%v", units, err == nil))
+	}
+	quoted, err := json.Marshal(inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := strings.Replace(documentUnitsScript, "INPUTS", string(quoted), 1)
+	run := func(mutate func(string) string) string {
+		code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", Document: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(code)
+		if mutate != nil {
+			src = mutate(src)
+		}
+		dir := t.TempDir()
+		for name, content := range map[string]string{"package.json": `{"type": "module"}`, "parser.ts": src + script, "main.ts": `import "./parser.ts";` + "\n"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, _ := tooltest.NodeCombinedOutput(t, node, dir, "main.ts")
+		return strings.TrimSpace(string(out))
+	}
+	w := strings.Join(want, " ")
+	if got := run(nil); got != w {
+		t.Fatalf("Document units: %s, want the engine's %s", codegentest.Clip(got, 0), w)
+	}
+	t.Logf("units: %s", w)
+	if got := run(func(src string) string {
+		if !twinLink.MatchString(src) {
+			t.Fatal("the parser links no twin to its rule")
+		}
+		return twinLink.ReplaceAllString(src, "")
+	}); got == w {
+		t.Errorf("the parser whose twins are not linked to their rules counts the engine's units %s", w)
+	}
+}

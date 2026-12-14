@@ -147,10 +147,16 @@ time: for it the operation reports false and clears the mark that says so.`})
 		{"rule.positional", "Reports whether the results of the rule may depend on positions, not only on the input they examine."},
 		{"rule.cyclic", "Reports whether the rule is on a cycle of the call graph, so that a parse that counts compute units checks them at the entry of each call of the rule."},
 		{"rule.novalue", "Reports whether the rule makes no value: its calls return the null value."},
+		{"rule.twin", "Reports whether the rule is the value-free twin of a rule of the parser's rule table (rule.valued). A table whose rules all make no value, such as that of a recovery, has no twins, and a twin whose rule no parse enters has no rule in the table."},
 		{"rule.freshFrame", "Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots."},
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool}, Contract: a.doc})
 	}
+	m.AddOp(&code.Op{Name: "rule.valued", Component: Rules, Params: ruleArg, Results: []code.Type{rule},
+		Contract: `Returns the rule whose value-free twin the rule is; called only for a twin (rule.twin). The twin
+matches as its rule does, so an entry of the rule holds the result of a call of the twin but for its value,
+which a Document parse uses where no entry of the twin answers the call
+(spec/runtime/documents.md#reuse-model).`})
 	m.AddOp(&code.Op{Name: "rule.id", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},
 		Contract: `Returns the rule's index, the rule of its memo keys.`})
 	m.AddOp(&code.Op{Name: "rule.slots", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},

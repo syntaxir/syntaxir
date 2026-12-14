@@ -21,6 +21,9 @@ type RuleSpec struct {
 	// results may depend on positions. Rec: it is on a cycle of calls, so that its evaluation takes one
 	// nesting level.
 	Memo, DocMemo, Leader, Positional, Rec bool
+	// TwinOf is, for a value-free twin, one more than the index of the rule whose twin it is
+	// (rule.novalue, rule.twin, rule.valued), and 0 for any other rule.
+	TwinOf int64
 	// Captures is the number of the rule's capture names; a rule without any is plain.
 	Captures int64
 	// Body is the script of the body: its k-th evaluation in the parse does Body[k], or the last of
@@ -140,6 +143,16 @@ func (m *Model) callRule(o *code.Op, args []any) ([]any, bool) {
 		})
 	case "rule.positional":
 		return flag(func(s RuleSpec) bool { return s.Positional })
+	case "rule.novalue":
+		return flag(func(s RuleSpec) bool { return s.TwinOf != 0 })
+	case "rule.twin":
+		return flag(func(s RuleSpec) bool { return s.TwinOf != 0 })
+	case "rule.valued":
+		s := m.spec(args[0].(RuleRef).Index)
+		if s.TwinOf == 0 {
+			panic(fmt.Sprintf("rule.valued of the rule %d, which is no value-free twin", args[0].(RuleRef).Index))
+		}
+		return []any{RuleRef{Index: s.TwinOf - 1}}, true
 	case "rule.id":
 		return []any{args[0].(RuleRef).Index}, true
 	case "rule.seen":

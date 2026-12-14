@@ -68,6 +68,7 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 			r.OpKinds = nodes.NewNodeTypeKinds(sr.OpNodeType)
 		}
 	}
+	state.LinkTwins(b.rules)
 	return b.rules, nil
 }
 

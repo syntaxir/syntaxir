@@ -915,6 +915,36 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.RecAdd(e.recs())
 		return e.node, true
 	}
+	if p.Document != nil {
+		if r.valued != nil {
+			valued := r.valued
+			venv := p.memoEnv(valued)
+			ve := p.memoGet(valued.Id, start, min, venv, (valued.DocMemo && !valued.Memo && !valued.Leader && !p.insertsRule(valued)))
+			vfound := ve != nil
+			if vfound && ve.vgen() != p.gen && !p.advanceEntry(ve.withExt(&p.memo.sides), p.edits) {
+				vfound = false
+			}
+			if vfound && c.memoAllows(ve.presentSet()) && (!ve.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(ve)) && !p.insertsRule(valued) {
+				p.Observation.memoHit()
+				if p.track {
+					p.documentTouch(int(ve.examined))
+					if p.Document != nil {
+						if int(ve.from) < start {
+							p.documentTouchFrom(start + -1)
+						}
+						p.Document.stats.Reused++
+					}
+				}
+				p.MergeExpected(int(ve.far), ve.exps())
+				if !ve.ok {
+					return nil, false
+				}
+				p.Pos = int(ve.end)
+				p.RecAdd(ve.recs())
+				return nil, true
+			}
+		}
+	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r.Id, min, env)
 		if held != nil {

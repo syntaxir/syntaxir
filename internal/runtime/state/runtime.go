@@ -432,6 +432,29 @@ type Rule struct {
 	InitVals []any
 	// VarSlots are the slots of vars, in the same order (-1 for a name that no variable declares).
 	VarSlots []int
+	// Valued is, for a value-free twin, the rule whose twin it is (rule.twin, rule.valued), and nil
+	// otherwise. LinkTwins sets it.
+	Valued *Rule
+}
+
+// LinkTwins sets Valued of each value-free twin of rules to the rule of its name whose twin it is.
+// The twins follow the rules they are the twins of, and have their names: a rule that makes no value
+// is a twin when a rule of its name makes one. A table whose rules all make no value, such as that of
+// a recovery, has none.
+func LinkTwins(rules []*Rule) {
+	byName := make(map[string]*Rule, len(rules))
+	for _, r := range rules {
+		if !r.Novalue {
+			if _, ok := byName[r.Name]; !ok {
+				byName[r.Name] = r
+			}
+		}
+	}
+	for _, r := range rules {
+		if r.Novalue {
+			r.Valued = byName[r.Name]
+		}
+	}
 }
 
 // StaticRuleOf returns the compiled rule that r runs.

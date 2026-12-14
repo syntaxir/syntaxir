@@ -504,6 +504,12 @@ func engineTarget() *print.Target {
 			return "len(" + a[0] + ".Scope.Names) == 0"
 		case "rule.positional":
 			return a[0] + ".Positional"
+		case "rule.novalue":
+			return a[0] + ".Novalue"
+		case "rule.twin":
+			return a[0] + ".Valued != nil"
+		case "rule.valued":
+			return a[0] + ".Valued"
 		case "rule.id":
 			return a[0] + ".ID"
 		case "rule.seen":
