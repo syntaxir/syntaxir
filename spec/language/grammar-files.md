@@ -701,7 +701,8 @@ match it.
 
 ### Formatting
 
-`grammar.Format(g)` writes the AST `g` as grammar syntax. The text parses back to the same grammar, and keeps the
+`grammar.Format(g)` writes the AST `g` as grammar syntax. The text parses back to
+[the same grammar](#formatted-text), and keeps the
 comments and line breaks that the AST records, so that formatting parsed source preserves its comments; a grammar
 without layout, such as one decoded from JSON, is written with a blank line between definitions and one item per
 line in blocks. A line comment of the layout ends its line, so a line break follows it wherever the layout places
@@ -715,6 +716,146 @@ which takes none, has the comments after the `{` or `[` that opens it. For the l
 source it writes no parentheses of its own. `FormatExpr`, `FormatActionExpr` and `FormatType` write a single parser expression, action
 expression or type in the same way. Their `Context` variants, [below](#context-aware-formatting-and-collection),
 add cancellation, and `FormatSyntax` writes the [projection](#syntax-projection). The functions do not modify the AST.
+
+#### Formatted Text
+
+Two ASTs are **the same grammar** when they are equal as trees after the following changes to
+each, applied from the leaves up:
+
+1. The source state is set to its zero value: the `source` and `skipSource` objects (source
+   positions and owned comments) and the state that JSON omits (`SourceInfo.Layout`, the
+   `LineBreak` fields, `OneLine`, `TrailingComma` and the other formatter state).
+2. A list or map that is nil is taken as empty, and a subtree that appears at several places as a
+   separate copy at each.
+3. A `Group`, `TypeGroup` or `ActionGroup` is replaced by its child.
+4. A `Seq` of one item gets `Top` as a second item, and a `Choice` of one alternative gets
+   `Bottom` as a second alternative.
+5. The action of a `Predicate` that is a `Block` of one statement is replaced by that statement.
+6. A `Unary` `-` whose operand is an `IntLit` of value $v$ is replaced by an `IntLit` of value
+   $-v$, computed exactly.
+
+Each change leaves out a difference that grammar syntax does not write. A group is the
+parentheses around an expression. A sequence of one item and a choice of one alternative have no
+spelling of their own, so `grammar.Format` writes them with a placeholder (step 4), which matches
+the empty input without a value, or never matches. The two forms of a predicate of one statement,
+and a negative integer constant and the negation of its magnitude, have one spelling. Header
+comments are compared as they are: each is written as `/*`, its text and `*/`, which reads back
+as the same text. The owned comments and the source
+positions are not compared: formatting moves the positions, and the comments it keeps are
+described above.
+
+`grammar.Format(g)` writes the following text for a valid AST `g`. Each node is written as the
+tokens that the tables below give, in the order shown, with the tokens of its children in their
+places. Tokens shown with a space between them are written with white space, a comment or both
+between them; tokens shown together are written together, except where a comment of the layout
+stands between them in the source as the [lexical rules](lexical.md#adjacency) allow. The
+package clause comes first, then the declarations in their order, each starting a line of its
+own. Read in the other direction, the tables also say which node the parser builds: reading the
+written form of a row gives the node of that row, with the nodes read from the places of its
+children, and parentheses that the tables add read back as a group. The exceptions are the forms
+that steps 4 to 6 identify: `e _` reads back as a sequence of two items and `e / _|_` as a choice
+of two alternatives, `{s}` as a predicate whose action is `s`, and a negative integer constant
+other than the minimum `int` as the `Unary` `-` of its magnitude.
+
+| Node | Written form |
+|:--|:--|
+| Package clause with a name `p` | its declaration attributes, then `package p` on a line of its own |
+| `TypeDef` | `type N = T`, where a struct type is written as below |
+| `TypeAlias` | `type N ~ T` |
+| `VarDef` | `var x`, then ` T` if it has a type and ` = v` if it has a value |
+| `RuleDef` | its declaration attributes, each written as an attribute, on the lines before; then `rule N`, then ` T` if it has a result type, then ` = e`, then ` => a` if it has an action, or ` => ...` for a default action |
+| Header comments | each `/*`, its text and `*/`, after the keyword (`package`, `type`, `var`, `rule`, `level`, `infix`), or after the name of a struct field |
+
+A rule body $e$ is written as the rule expression $e$ in the context of a choice, below. When
+the layout records line breaks in it, the body is written between `(` and `)`, which read back as
+a group (step 3). An Operators Rule body is written `#operators {`, then its lines, then `}`,
+then the attributes of an `Attributed` around it, each after a space: a line `skip e`, each
+operand line `operand e`, then each level `level`, its name if it has one, `{`, its operator
+lines and `}`. An operator line is `prefix e`, `postfix e` or `infix A e`, with the
+associativity `A`, each followed by ` => a` or ` => ...` when it has an action. The expressions
+of these lines are written in the context of a choice. The lines of a block are separated by line
+breaks, and the operators of a level are written on one line between `{ ` and ` }`, separated by
+`; `, or one per line.
+
+A rule expression is written in a context: a **choice**, a **sequence**, a **prefix operand** or
+a **suffix operand**, from the loosest to the tightest. Its kind is one of the same four, as the
+table gives; an expression whose kind is looser than its context is written between `(` and `)`,
+which read back as a group, and every other expression is written as the table gives. The
+contexts of the children are in the table.
+
+| Node | Kind | Written form, with the context of each child |
+|:--|:--|:--|
+| `Choice` | choice | the alternatives, each in the context of a sequence, separated by ` / `; with one alternative, ` / _\|_` follows it |
+| `Seq` | sequence | the items, each in the context of a prefix operand, separated by spaces; with one item, ` _` follows it |
+| `Capture` | prefix operand | `name:e`, `e` in the context of a prefix operand |
+| `And`, `Not`, `Discard` | prefix operand | `&e`, `!e`, `-e`, `e` in the context of a prefix operand; a space after the operator when `e` begins with the same character (`& &x`, `- -x`) |
+| `Repeat` | suffix operand | `e*` for the bounds `(0, ∞)`, `e+` for `(1, ∞)`, and otherwise `e #repeat(…)` with the bounds as [Comma-Separated Lists](#comma-separated-lists) writes them; `e` in the context of a suffix operand |
+| `Optional` | suffix operand | `e?`, `e` in the context of a suffix operand |
+| `Atomic`, `Stream` | suffix operand | `e #atomic`, `e #stream`, `e` in the context of a suffix operand |
+| `Recovery` | suffix operand | `e #recover(skip=s)`, `e` in the context of a suffix operand and `s` in the context of a choice |
+| `Attributed` | suffix operand | `e`, then each attribute after a space; `e` in the context of a suffix operand, and between `(` and `)` when it is an `Attributed` itself |
+| `InlineAction` | suffix operand | `(e => a)`, or `(e => ...)` for a default action; `e` in the context of a choice |
+| `Group` | suffix operand | `(e)`, `e` in the context of a choice |
+| `Predicate` | suffix operand | `{s₁; s₂; …}`, the statements of its `Block`, or `{s}` for a single action `s` |
+| `Ref` | suffix operand | its name, or `level(name, level)` for a level call |
+| `Literal` | suffix operand | the string literal of its value, followed by `i` when it ignores case |
+| `CharClass` | suffix operand | `[`, `^` when negated, each range as `lo` or `lo-hi`, `]`; each of `-`, `[`, `]`, `^`, `\` escaped with `\`, LF, tab and CR as `\n`, `\t`, `\r`, and a character that is not printable as `\u{h…}` |
+| `Any`, `Cut`, `Top`, `Bottom` | suffix operand | `.`, `#cut`, `_`, `_\|_` |
+| `BeginInput`, `EndInput`, `BeginLine`, `EndLine` | suffix operand | `^^`, `$$`, `^`, `$` |
+
+A string literal is written between quotes, with `\"` and `\\` for the quote and the backslash,
+`\n`, `\t` and `\r` for LF, tab and CR, `\u{h…}` for every other character that is not printable
+(a letter, mark, number, punctuation, symbol or the ASCII space), and every other character as it
+is. An attribute is
+`@name`, or `#name` for a pragma attribute, followed by its arguments between `(` and `)` when it
+has any: the positional arguments in order, then each keyword argument as `key=v`, in the order
+of `KeywordOrder` and then in sorted order, separated by `, `. An argument is `nil` for an empty
+slot, an integer, the string literal of a string, `true` or `false`, or a rule expression in the
+context of a choice, which is written between `(` and `)` when it is a case-sensitive `Literal`
+or when its text begins with a rule reference named `true`, `false` or `nil`.
+
+An action expression is written in a context of precedence 0 to 7, the levels of the
+[operator table](actions.md#operator-precedence-and-types) with 0 for a whole expression, and is
+written between `(` and `)` when it binds more loosely than its context:
+
+| Node | Written form, with the context of each child |
+|:--|:--|
+| `Binary` of precedence $p$ | `l op r`, `l` in the context $p$ (or $p + 1$ for a comparison, which does not chain) and `r` in the context $p + 1$; in parentheses when the context is above $p$ |
+| `Binary` `[]` (an index) | `x[i]`, `x` in the context 7 and `i` in the context 0; `x` in parentheses when it is a nonnegative `IntLit`, a `StringLit`, a `Constructor`, a `ListConstructor` or a `Lambda` |
+| `Unary` | `-x` or `!x`, `x` in the context 6, with a space after `-` when `x` begins with `-`; in parentheses in the context 7 |
+| `FieldAccess` | `x.name`, `x` in the context 7 |
+| `Cast` | `x.(T)`, `x` in the context 7, and in parentheses when it is a nonnegative `IntLit` |
+| `IntLit` | its decimal value, with `-` when negative; in parentheses in the context 7 when negative. The minimum `int` is one literal |
+| `StringLit`, `BoolLit`, `NilLit` | its string literal, `true` or `false`, `nil` |
+| `CaptureRef`, `VarRef` | `$name`, or `name` for a parameter of a lambda; `name` |
+| `Call` | `f(a₁, a₂, …)`, each argument in the context 0 |
+| `Constructor` | `T{f₁: v₁, …, a₁, …}`, the field initializers and then the positional arguments, each in the context 0 |
+| `ListConstructor` | `[]E{x₁, …}`, `E` written as an operand of `[]` and each item in the context 0 |
+| `TupleLit` | `(x₁, x₂, …)`, each in the context 0; `(x,)` for one element and `()` for none |
+| `Lambda` | `(p₁, p₂, …) => b`, `b` in the context 0; in parentheses in every context above 0 |
+| `ActionGroup` | `(x)`, `x` in the context 0 |
+| `Block` | `{s₁; s₂; …}` on one line, or `{`, the statements one per line, and `}` |
+| `Bind` | `name := v`, `v` in the context 0 |
+
+A type is written as follows: a `TypeRef` as its name, a `TypeApp` as `name[A₁, …]`, a
+`ListType` as `[]E` and an `OptionalType` as `*E`, a `JoinType` as its types separated by ` | `
+and a `MeetType` as its types separated by ` & `, a `TupleType` as `(A₁, A₂, …)`, `(A,)` for one
+type and `()` for none, a `StructType` as `{ F₁ T₁; F₂ T₂ }` on one line or as `{`, a field per
+line and `}`, and `{}` without fields, and a `TypeGroup` as `(T)`. A join or a meet is written
+between `(` and `)` where it is the element of `[]` or `*` and where it is an operand of a join or
+of a meet, except a meet as an operand of a join.
+
+The layout chooses among the forms above and adds to them, and does nothing else. It chooses a
+comma after the last element of a list, which puts the elements on lines; a struct, a block or a
+level written on lines; the parentheses around a rule body; the parentheses around an expression,
+type or action that stands where a line break ends a statement and holds one outside its own
+delimiters, as [Formatting](#formatting) describes; and the pragma form `e #repeat(…)` of a
+repetition whose bounds have a `*` or `+` form, when a comment stands between its tokens. It
+adds comments and line breaks between tokens. Every comment that `grammar.Format` writes is one
+comment token, and it writes a line break only where the syntax allows one: between statements,
+inside a delimiter that the expression opens, and after a line comment there. The comments that
+it writes for the comment strings of the AST are those described in
+[Grammar AST Source Metadata](#grammar-ast-source-metadata).
 
 ### Validation of a Grammar AST
 
