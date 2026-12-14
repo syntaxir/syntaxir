@@ -215,7 +215,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		if args[1].(bool) {
 			e.From--
 		}
-		e.setBefore(args[1].(bool))
+		e.setBefore(b2i(args[1].(bool)))
 		return nil
 	case "memo.examined":
 		return []any{int64(args[0].(*MemoEntry).Examined)}

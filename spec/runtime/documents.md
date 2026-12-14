@@ -295,8 +295,12 @@ whenever it meets it. Reuse is observable through the statistics and the
 compute units, not through results.
 
 A lookup that finds a memo entry applies the edits since the entry was stored or
-last found, however many, and an entry stays usable whenever no edit since then
-replaced the input it examined, however old it is. The Document keeps with its
+last found, however many, and an entry stays usable, however old it is,
+whenever each edit since then keeps or shifts it
+([Entries under edits](#reuse-model)): no edit replaced the input it examined,
+no edit before it changed the length of the text if its evaluation read a
+position, and no edit came before it if its evaluation recovered an error. The
+Document keeps with its
 log a composed index of the edits: one point for each edit, at its start as the
 later edits moved it, through which a lookup decides all the edits pending on an
 entry at once ([Reuse Model](#reuse-model)). That work takes a number of steps
@@ -358,18 +362,26 @@ result examined a slot before p, instead of the slots it examined there: those
 slots lie inside the growth that made the result, which the call examines too.
 
 **Position-free evaluations.** An evaluation is **position-free** when no
-action or predicate in it, or in a call within it, reads a position (the
-`.Start` and `.End` members), and its outcome has no recovered errors, whose
-lines and columns depend on positions. **Shifting** the outcome of a
-position-free evaluation by δ adds δ to its end, to the ranges
-of its nodes and to its farthest failure.
+action or predicate reads a position (the `.Start` and `.End` members) in it or
+in anything that it evaluated or reused: a call within it, an alternative or a
+call that it backtracked over, a lookahead, an iteration that it took from a
+record of a site or resumed. A read is never undone, so an evaluation that
+contains one is not position-free even when the outcome that read it was
+discarded. An evaluation **recovered an error** when a recovery recorded an
+error in it or in anything that it evaluated or reused, in the same sense,
+whether or not its outcome keeps the error. A recovered error carries its line
+and column, which depend on the whole text before it, so a result that
+recovered an error is reused only where no edit came before it.
+**Shifting** an outcome by δ adds δ to its end, to the ranges of its nodes and
+to its farthest failure.
 
 **Entries under edits.** At each edit that replaces [a, b) and changes the
 length of the text by δ, a memo entry with recorded range [l, h) is:
 
 - kept unchanged if h ≤ a;
-- shifted by δ, together with its position and its range, if l ≥ b
-  and its evaluation was position-free;
+- shifted by δ, together with its position and its range, if l ≥ b, its
+  evaluation recovered no error, and its evaluation was position-free or δ
+  is 0;
 - dropped otherwise.
 
 At an insertion (a = b), an entry at a with the empty range [a, a) that the
@@ -379,7 +391,15 @@ evaluates the call at both ends of the inserted text. Two entries that an edit
 brings to one position under one key, such as those at a and at b of a
 deletion, answer the same calls there, and one of them stays, joined as a store
 joins an entry with the one under its key
-([Evaluations of Rules](parsing.md#evaluations-of-rules)).
+([Evaluations of Rules](parsing.md#evaluations-of-rules)): the one computed
+outside a lookahead if only one of them is, and otherwise the one from the lower
+position before the edit, and it answers the calls in the contexts of both.
+
+An edit that drops an entry drops every entry whose evaluation contained it,
+since the examined range of an evaluation contains those of the evaluations
+within it, an evaluation that is position-free contains only position-free
+ones, and one that recovered no error contains only such ones. A repetition
+resumes recorded iterations under the same rule (*Resuming* below).
 
 The values of `Parse` are nodes and basic values, and those of
 `Document.ParseValue` are typed values; every backend moves both.
@@ -505,9 +525,10 @@ compares. The work of a lookup stays bounded by that payment:
   hashes its own key and probes the index, comparing its key with at most as
   many entries as the chain holds. A lookup of a rule that only a Document
   memoizes stops after the 32 entries and misses;
-- building an index hashes the key of each entry of the chain. Only an edit and
-  the removal of a dropped entry drop the index of a position, so a parse builds
-  the index of a position at most once;
+- building an index hashes the key of each entry of the chain. Only an edit,
+  the removal of a dropped entry and a store that removes a variant drop the
+  index of a position, so a parse builds the index of a position once, and again
+  only after a store there removed a variant, which a counted call paid for;
 - when the entry it finds does not account for every edit of the log, it
   applies the pending edits to the entry through the index of the log
   ([Reuse](#reuse)), at most 192 units of work whatever their number. This and
@@ -670,13 +691,15 @@ Then, for a constant c:
    follows from the edits and the examined ranges
    ([Reuse Model](#reuse-model)): P evaluates a call again only where no kept
    entry answers it, and an edit of [a, b) keeps an entry only when its
-   examined range ends at or before a, or starts at or after b and its
-   evaluation is position-free. So after one edit P evaluates again, among
-   others, the calls whose examined ranges overlap the replaced range or, for
-   an insertion, cover the slots on both sides of it, the calls at positions
-   inside the replaced range, the calls after the edit whose results read
-   positions or hold recovered errors, which are dropped even when the edit
-   does not change the length of the text, the calls that no earlier parse
+   examined range ends at or before a, or starts at or after b, its
+   evaluation recovered no error, and its evaluation is position-free or the
+   edit does not change the length of the text. So after one edit P evaluates
+   again, among others, the calls whose examined ranges overlap the replaced
+   range or, for an insertion, cover the slots on both sides of it, the calls
+   at positions inside the replaced range, the calls after the edit whose
+   evaluations recovered an error, which are dropped even when the edit does
+   not change the length of the text, the calls after an edit that changes the
+   length whose evaluations read positions, the calls that no earlier parse
    made, and those whose variants a store removed.
 
 Item 3 bounds the work by U, M, R, D and J; a reparse after a local edit is

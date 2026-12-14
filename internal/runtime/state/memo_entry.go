@@ -1,6 +1,7 @@
 package state
 
 import (
+	"fmt"
 	"unsafe"
 
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -89,12 +90,19 @@ func (e *MemoEntry) before() int {
 	return int(e.form&formBefore) >> 3
 }
 
-// setBefore records whether the entry examined the unit before its position (memo.examine), from which
-// From and before give the position (memo.at).
-func (e *MemoEntry) setBefore(b bool) {
-	e.form &^= formBefore
-	if b {
+// setBefore records how far before its position the entry examined (memo.examine): n is 1 if it
+// examined the unit before it, and 0 otherwise, from which From and before give the position
+// (memo.at). An evaluation examines at most the unit before its position, to tell a line start, so any
+// other n is an internal error: the position that From and before give would be wrong, and so would
+// every edit applied to the entry.
+func (e *MemoEntry) setBefore(n int) {
+	switch n {
+	case 0:
+		e.form &^= formBefore
+	case 1:
 		e.form |= formBefore
+	default:
+		panic(fmt.Sprintf("sxir: internal error: a memo entry examined %d units before its position", n))
 	}
 }
 

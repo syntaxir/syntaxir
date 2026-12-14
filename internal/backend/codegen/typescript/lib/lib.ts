@@ -2360,6 +2360,7 @@ export class DocumentMemo {
       }
       slots[i] = null;
     }
+    // joinKept returns them in position order, in which Go keeps and links them.
     stay = this.joinKept(stay);
     // Move the gap to start, take [start, end) into it, and give the new positions from it.
     if (end + this.gapLen >= slots.length) {
@@ -2402,36 +2403,42 @@ export class DocumentMemo {
   // under one key, which answer the same calls there: those at the start and at the end of a deletion,
   // or an entry and its copy at an insertion followed by a deletion of the inserted input. One stays, as
   // a store joins them (DocumentParser.joinStored): the one computed outside a lookahead if only one
-  // is, with the present sets of both. It returns the list of the entries that stay.
+  // is, and otherwise the first kept, with the present sets of both. It returns the list of the entries
+  // that stay, from the first kept to the last.
   private joinKept(stay: MemoEntry | null): MemoEntry | null {
     if (stay === null || stay.next === null) return stay;
+    // stay lists the entries from the last kept to the first; the first kept of two stays, as in Go.
+    const kept: MemoEntry[] = [];
+    for (let e: MemoEntry | null = stay; e !== null; e = e.next) kept.push(e);
+    kept.reverse();
     const seen = new Map<string, MemoEntry[]>();
-    let out: MemoEntry | null = null;
-    for (let e: MemoEntry | null = stay; e !== null;) {
-      const next: MemoEntry | null = e.next;
+    const out: MemoEntry[] = [];
+    for (const e of kept) {
       const k = `${e.pos}:${e.rule}:${e.min}`;
       const same = seen.get(k);
-      const x = same?.find((y) => sameValues(y.env, e!.env));
+      const x = same?.find((y) => sameValues(y.env, e.env));
       if (x === undefined) {
         if (same === undefined) seen.set(k, [e]);
         else same.push(e);
-        e.next = out;
-        out = e;
-      } else {
-        // x stays in the list; it takes the result of e if only e was computed outside a lookahead.
-        const present = x.present | e.present;
-        if (x.silent && !e.silent) {
-          const link = x.next;
-          Object.assign(x, e);
-          x.next = link;
-        }
-        x.present = present;
-        this.entries--;
+        out.push(e);
+        continue;
       }
-      e = next;
+      // x stays in the list; it takes the result of e if only e was computed outside a lookahead.
+      const present = x.present | e.present;
+      if (x.silent && !e.silent) Object.assign(x, e);
+      x.present = present;
+      this.entries--;
     }
-    return out;
+    // Return the list from the first entry that stays to the last, so that splice links them into their
+    // chains in the order Go does: of two at one position, the later is found first.
+    let list: MemoEntry | null = null;
+    for (let i = out.length - 1; i >= 0; i--) {
+      out[i].next = list;
+      list = out[i];
+    }
+    return list;
   }
+
 
   // advanceEntry is DocumentParser.memoAdvance, for an edit and for a store that joins with an entry
   // of an earlier parse.
@@ -3135,7 +3142,7 @@ export interface MemoEntry {
   shift: number;
   // seen is the number of edits of the Document's log when a parse last stored the entry or found it:
   // of the variants of a rule that a chain holds too many of, the one seen the longest ago goes
-  // (DocumentParser.capVariants).
+  // (DocumentParser.makeRoom).
   seen: number;
 }
 
@@ -4317,6 +4324,13 @@ export class Parser {
     }
   }
 
+  // makeRoom removes an entry from the chain at pos before a store of a new variant of the rule at the
+  // binding level min links its entry, and reports whether it removed one. A parse from scratch keeps
+  // every variant.
+  makeRoom(_rule: number, _pos: number, _min: number): boolean {
+    return false;
+  }
+
   // memoIndexAt returns the hash index of the chain at pos, building it on first use.
   memoIndexAt(pos: number): Map<number, MemoEntry> {
     if (this.memoIndex === null) {
@@ -4384,6 +4398,8 @@ export class Parser {
       }
     }
     if (replaced !== null && this.joinStored(replaced, e, pos) === replaced) return replaced;
+    // A store that replaces no entry may first have to make room in the chain, which drops its index.
+    if (replaced === null && env !== null && env.length !== 0 && this.makeRoom(rule, pos, min)) ix = undefined;
     e.rule = rule;
     e.min = min;
     e.env = env;
@@ -9129,7 +9145,7 @@ export class DocumentParser extends TrackedParser {
   // edit it does not account for replaced input it examined, changed the length of the text before it
   // while it read a position, or lies before it while it holds recovered errors (memoAdvance). The check reads the log's index and changes
   // nothing. A Document removes such an entry where a walk meets it (unlinkDead), so that the entries it
-  // retains are those that a lookup can return, of which a chain holds a bounded number (capVariants).
+  // retains are those that a lookup can return, of which a chain holds a bounded number (makeRoom).
   dead(e: MemoEntry, pos: number): boolean {
     const log = this.memoState.edits;
     if (e.vgen === log.n) return false;
@@ -9164,11 +9180,13 @@ export class DocumentParser extends TrackedParser {
     }
   }
 
-  // capVariants makes room in the chain at pos for a new variant of the rule at the binding level min,
-  // whose key env no entry of the chain has, when the chain holds maxVariants of them already: it
-  // removes a dropped variant if there is one, and otherwise the live variant that was stored or found
-  // the longest ago, the one nearest the end of the chain among equals. The walk counts no units.
-  capVariants(rule: number, pos: number, min: number, env: Binding[]): void {
+  // makeRoom makes room in the chain at pos for a new variant of the rule at the binding level min, which
+  // a store that replaces no entry links, when the chain holds maxVariants of them already: it removes a
+  // dropped variant if there is one, and otherwise the live variant that was stored or found the longest
+  // ago, the one nearest the end of the chain among equals, and drops the index of the position. The
+  // walk counts no units. As in Go, a store of a rule that only a Document memoizes replaces no entry
+  // beyond the first of the chain, so a variant under its key further on counts and may go.
+  override makeRoom(rule: number, pos: number, min: number): boolean {
     const i = pos < this.gap ? pos : pos + this.gapLen;
     let n = 0;
     let dropped = false;
@@ -9176,7 +9194,6 @@ export class DocumentParser extends TrackedParser {
     let victimPrev: MemoEntry | null = null;
     for (let e = this.slots[i] || null, prev: MemoEntry | null = null; e !== null; prev = e, e = e.next) {
       if (e.rule !== rule || e.min !== min) continue;
-      if (sameValues(e.env, env)) return;
       n++;
       if (dropped) continue;
       if (this.dead(e, pos)) {
@@ -9188,11 +9205,12 @@ export class DocumentParser extends TrackedParser {
         victimPrev = prev;
       }
     }
-    if (n < maxVariants || victim === null) return;
+    if (n < maxVariants || victim === null) return false;
     if (victimPrev === null) this.slots[i] = victim.next;
     else victimPrev.next = victim.next;
     this.memoEntries--;
     this.memoIndex?.delete(pos);
+    return true;
   }
 
   // A lookup walks the chain past the dropped entries, which it removes, and applies the pending edits
@@ -9217,7 +9235,6 @@ export class DocumentParser extends TrackedParser {
     e.seen = e.vgen;
     e.shift = 0;
     this.unlinkDead(pos, memoScan);
-    if (env !== null && env.length !== 0) this.capVariants(rule, pos, min, env);
     return super.memoPut(rule, pos, min, env, e, docOnly);
   }
 
