@@ -173,6 +173,11 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 	case "rec.push":
 		p.PushRecovered(args[0].(*value.SyntaxError))
 		return nil
+	case "rec.count":
+		return []any{int64(p.recoveries)}
+	case "rec.inherit":
+		p.recoveries++
+		return nil
 	case "rec.truncate":
 		p.Recovered = p.Recovered[:args[0].(int64)]
 		return nil
@@ -212,6 +217,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.examine":
 		e := args[0].(*MemoEntry)
 		e.Growing, e.Examined, e.From, e.Positional = false, uint32(args[2].(int64)), int32(m.at[e]), false
+		e.clearRecoveredWithin()
 		if args[1].(bool) {
 			e.From--
 		}
@@ -224,6 +230,11 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.pin":
 		args[0].(*MemoEntry).Positional = true
 		return nil
+	case "memo.markRecovered":
+		args[0].(*MemoEntry).setRecoveredWithin()
+		return nil
+	case "memo.recovered":
+		return []any{args[0].(*MemoEntry).recoveredWithin()}
 	case "memo.splice":
 		p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))})
 		p.Gen = uint32(len(p.Edits))
@@ -277,7 +288,7 @@ var (
 	engineBudgetOps = []string{"budget.charge", "budget.used"}
 	// engineDocOps are the operations of a Document's memo. With only these, the entries a case
 	// examines survive its edits and are found again, as in the suites of the generated runtimes.
-	engineDocOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
+	engineDocOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.markRecovered", "memo.recovered", "memo.splice"}
 	// engineEnvOps are the operations of the variable environment, with the memo operations that keys
 	// of the environment reach.
 	engineEnvOps = []string{"env.lookup", "env.bind", "env.scope", "env.restore", "env.key", "memo.lookup", "memo.store"}
@@ -286,8 +297,8 @@ var (
 	engineEnvFree = []string{"env.lookup", "env.bind", "env.key"}
 	// recoveryOps are the operations of the recovered errors, and recoveryFree those that count no
 	// compute unit: the entries a stored result takes are counted where it is stored (rec.entries).
-	recoveryOps  = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "stream.settleErrors"}
-	recoveryFree = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "stream.settleErrors"}
+	recoveryOps  = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
+	recoveryFree = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
 )
 
 // exactCharges returns ops, the operations whose charges a suite holds to their declared cost or to

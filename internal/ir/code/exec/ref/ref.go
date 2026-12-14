@@ -145,6 +145,8 @@ type Model struct {
 	// rec holds the entries of the recovered-error list: errors that rec.push recorded, as lists of one
 	// error, and the lists that rec.add recorded or rec.since put in place of the entries after its mark
 	rec []*ErrList
+	// recoveries is rec.count: the recoveries made and the reused results that recovered (rec.inherit).
+	recoveries int64
 
 	// expected
 	exp expState
@@ -276,10 +278,10 @@ type Entry struct {
 	silent bool
 	value  any
 	errs   any
-	// recorded reports a record of memo.examine; before and examined are the input it recorded, and
-	// pinned reports memo.pin.
-	examined                 int64
-	recorded, before, pinned bool
+	// recorded reports a record of memo.examine; before and examined are the input it recorded,
+	// pinned reports memo.pin and recovered memo.markRecovered.
+	examined                            int64
+	recorded, before, pinned, recovered bool
 	// pruned reports an entry that memo.prune or memo.splice made invalid, or that memo.store replaced.
 	pruned bool
 	// applied is the number of edits since which the entry was stored or last found: a target that
@@ -371,12 +373,12 @@ func (m *Model) Allows(o *code.Op, args []any) bool {
 		return args[5].(int64) >= args[1].(int64) && args[1].(int64) >= 0
 	case "memo.prune":
 		return args[0].(int64) >= m.floor
-	case "memo.ok", "memo.end", "memo.silent", "memo.value", "memo.errs", "memo.examined", "memo.before":
+	case "memo.ok", "memo.end", "memo.silent", "memo.value", "memo.errs", "memo.examined", "memo.before", "memo.recovered":
 		return !args[0].(*Entry).pruned
 	case "memo.examine":
 		e := args[0].(*Entry)
 		return !e.pruned && args[2].(int64) >= e.key.pos
-	case "memo.pin":
+	case "memo.pin", "memo.markRecovered":
 		return !args[0].(*Entry).pruned
 	case "memo.splice":
 		start, end, delta := args[0].(int64), args[1].(int64), args[2].(int64)
@@ -513,7 +515,7 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 		return []any{m.floor}
 	case "memo.examine":
 		e := args[0].(*Entry)
-		e.recorded, e.before, e.examined, e.pinned = true, args[1].(bool), args[2].(int64), false
+		e.recorded, e.before, e.examined, e.pinned, e.recovered = true, args[1].(bool), args[2].(int64), false, false
 		return nil
 	case "memo.examined":
 		return []any{args[0].(*Entry).examined}
@@ -522,6 +524,11 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 	case "memo.pin":
 		args[0].(*Entry).pinned = true
 		return nil
+	case "memo.markRecovered":
+		args[0].(*Entry).recovered = true
+		return nil
+	case "memo.recovered":
+		return []any{args[0].(*Entry).recovered}
 	case "memo.splice":
 		m.splice(args[0].(int64), args[1].(int64), args[2].(int64))
 		return nil
@@ -583,6 +590,12 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 		return []any{int64(len(m.rec))}
 	case "rec.push":
 		m.rec = append(slices.Clip(m.rec), args[0].(*Err).list())
+		m.recoveries++
+		return nil
+	case "rec.count":
+		return []any{m.recoveries}
+	case "rec.inherit":
+		m.recoveries++
 		return nil
 	case "rec.truncate":
 		m.rec = m.rec[:args[0].(int64)]
@@ -790,7 +803,7 @@ func (m *Model) splice(start, end, delta int64) {
 			hold(e.key, e.applied, m.held)
 			continue
 		case e.examined <= start:
-		case e.from() >= end && !e.pinned && e.errs == nil:
+		case e.from() >= end && !e.pinned && !e.recovered:
 			c.key.pos += delta
 			c.end += delta
 			c.examined += delta

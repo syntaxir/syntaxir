@@ -148,6 +148,11 @@ func recovery(p *Parser, lists recHandles, o *code.Op, args []any) ([]any, bool)
 	case "rec.push":
 		p.PushRecovered(args[0].(*sxirvalue.SyntaxError))
 		return nil, true
+	case "rec.count":
+		return []any{int64(p.recoveries)}, true
+	case "rec.inherit":
+		p.recoveries++
+		return nil, true
 	case "rec.truncate":
 		p.Recovered = p.Recovered[:args[0].(int64)]
 		return nil, true
@@ -297,6 +302,7 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		// or the unit before it.
 		e := args[0].(*memoEntry)
 		e.from, e.examined, e.pinned = int32(m.posOf(e)), uint32(i(2)), false
+		e.clearRecoveredWithin()
 		if args[1].(bool) {
 			e.from--
 		}
@@ -313,6 +319,11 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.pin":
 		args[0].(*memoEntry).pinned = true
 		return nil
+	case "memo.markRecovered":
+		args[0].(*memoEntry).setRecoveredWithin()
+		return nil
+	case "memo.recovered":
+		return []any{args[0].(*memoEntry).recoveredWithin()}
 	case "memo.splice":
 		// A Document edit: the Document's memo is the table of its next parse.
 		confEdit(p, byteEdit(i(0), i(1), i(2)))
@@ -374,11 +385,11 @@ var (
 	rtMemoOps   = []string{"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first"}
 	rtBudgetOps = []string{"budget.charge", "budget.used"}
 	rtStreamOps = []string{"memo.prune", "memo.floor"}
-	rtDocOps    = []string{"memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
+	rtDocOps    = []string{"memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.markRecovered", "memo.recovered", "memo.splice"}
 	// rtDocEditOps are the operations of the randomized cases that edit a Document's memo, with
 	// nothing between a store and the edit that follows it that would remove the entry: the cases
 	// then check which entries an edit keeps, moves and removes.
-	rtDocEditOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
+	rtDocEditOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.markRecovered", "memo.recovered", "memo.splice"}
 	// rtEnvOps are the operations of the variable environment, with the memo operations that keys of
 	// the environment reach.
 	rtEnvOps = []string{"env.lookup", "env.bind", "env.scope", "env.restore", "env.key", "memo.lookup", "memo.store"}
@@ -388,8 +399,8 @@ var (
 	// rtRecoveryOps are the operations of the recovered errors that the library implements as specified,
 	// and rtRecoveryFree those that count no compute unit: the entries a stored result takes are counted
 	// where it is stored.
-	rtRecoveryOps  = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "stream.settleErrors"}
-	rtRecoveryFree = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "stream.settleErrors"}
+	rtRecoveryOps  = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
+	rtRecoveryFree = []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
 )
 
 func rtSuites() []conform.Suite {
@@ -574,6 +585,7 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.examine":
 		e := args[0].(*tmemoEntry)
 		e.from, e.examined, e.pinned = int32(m.posOf(e)), uint32(i(2)), false
+		e.clearRecoveredWithin()
 		if args[1].(bool) {
 			e.from--
 		}
@@ -590,6 +602,11 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.pin":
 		args[0].(*tmemoEntry).pinned = true
 		return nil
+	case "memo.markRecovered":
+		args[0].(*tmemoEntry).setRecoveredWithin()
+		return nil
+	case "memo.recovered":
+		return []any{args[0].(*tmemoEntry).recoveredWithin()}
 	case "memo.splice":
 		m.edit(byteEdit(i(0), i(1), i(2)))
 		return nil
@@ -910,11 +927,11 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
-		// A splice that moves the entries with recovered errors.
-		"splice moves an entry with recovered errors": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
+		// A splice that moves the entries whose evaluations recovered an error.
+		"splice moves an entry that recovered an error": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
 			for _, head := range m.p.memo.slots {
 				for e := head; e != nil; e = e.next {
-					e.setRecs(nil, recEntry{})
+					e.clearRecoveredWithin()
 				}
 			}
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
@@ -1020,10 +1037,10 @@ func (m meteredBrokenRT) Used() uint64 { return m.p.Units }
 // the pinned entries, must fail conformance.
 func TestExecConformanceDetectsBrokenTypedLib(t *testing.T) {
 	variants := map[string]func(m *typedMachine){
-		"splice moves an entry with recovered errors": func(m *typedMachine) {
+		"splice moves an entry that recovered an error": func(m *typedMachine) {
 			for _, head := range m.p.memoSlots {
 				for e := head; e != nil; e = e.next {
-					e.setRecs(nil, recEntry{})
+					e.clearRecoveredWithin()
 				}
 			}
 		},

@@ -929,6 +929,10 @@ var tsTarget = &Target{
 			return "this.memoKey(" + a[0] + ")"
 		case "rec.mark":
 			return "this.recovered.length"
+		case "rec.count":
+			return "this.recoveries"
+		case "rec.inherit":
+			return "this.recoveries++"
 		case "rec.since":
 			return "this.recSince(" + a[0] + ")"
 		case "rec.none":
@@ -1192,11 +1196,15 @@ var tsDocTarget = func() *Target {
 			return a[0] + "!.from < " + a[0] + "!.pos"
 		case "memo.pin":
 			return a[0] + ".pinned = true"
+		case "memo.markRecovered":
+			return a[0] + ".recoveredWithin = true"
+		case "memo.recovered":
+			return a[0] + "!.recoveredWithin"
 		case "memo.examine":
 			// The entry records the start of the examined input, the low end that memo.before compares
 			// with its position: a call examines at most the unit before its position, so the start is
 			// the position or the unit before it.
-			return fmt.Sprintf("%[1]s.examined = %[2]s;\n%[1]s.from = this.docLow;\n%[1]s.pinned = false", a[0], a[2])
+			return fmt.Sprintf("%[1]s.examined = %[2]s;\n%[1]s.from = this.docLow;\n%[1]s.pinned = false;\n%[1]s.recoveredWithin = false", a[0], a[2])
 		case "memo.seed":
 			// The memo of a Document holds no seed: a growth keeps its seed in its own state.
 			return "false"
@@ -1257,16 +1265,20 @@ var tsObsTarget = func() *Target {
 		case "memo.examine":
 			return fmt.Sprintf("%s.examined = %s", a[0], a[2])
 		case "doc.touchFrom", "doc.low", "doc.reused", "doc.evaluated", "doc.move", "memo.before", "memo.pin",
-			"memo.seed", "memo.from", "memo.pinned", "memo.applied", "memo.advance",
+			"memo.markRecovered", "memo.recovered", "rec.inherit", "memo.seed", "memo.from", "memo.pinned", "memo.applied", "memo.advance",
 			"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift":
 			panic("tsgen: the Document operation " + c.Callee + " in a method of an observed parse")
 		}
 		return tsDocTarget.Op(c, a)
 	}
-	// An observed parse without a Document has no edits to apply to the entries it finds.
+	// An observed parse without a Document has no edits to apply to the entries it finds, and marks no
+	// entry as recovered, so nothing reads the count that a call starts with: it is not declared.
 	t.Stmt = func(c *code.Call, a []string, dst []string, decl string) (string, bool) {
-		if c.Callee == "memo.lookup" {
+		switch c.Callee {
+		case "memo.lookup":
 			return tsTarget.Stmt(c, a, dst, decl)
+		case "rec.count":
+			return "", true
 		}
 		return tsDocTarget.Stmt(c, a, dst, decl)
 	}
@@ -1355,7 +1367,7 @@ func tsRunOp(callee string, a []string) (string, bool) {
 			return a[0] + "." + f.Name + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
+	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp", "oldRecovered": "recovered"}
 	if f, ok := elem[name]; ok {
 		return a[0] + ".old[" + a[1] + "]!." + f, true
 	}

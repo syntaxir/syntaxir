@@ -489,10 +489,10 @@ func engineTarget() *print.Target {
 		case "call.save":
 			return fmt.Sprintf("%s.start, %[1]s.min, %[1]s.key, %[1]s.ctx, %[1]s.rec, %[1]s.exp = %s, %s, %s, %s, %s, %s", a[0], a[1], a[2], a[3], a[4], a[5], a[6])
 		case "call.saveExamined":
-			return fmt.Sprintf("%s.examined, %[1]s.low = %s, %s", a[0], a[1], a[2])
+			return fmt.Sprintf("%s.examined, %[1]s.low, %[1]s.recoveries = %s, %s, %s", a[0], a[1], a[2], a[3])
 		case "call.saveMissing":
 			return a[0] + ".missing = " + a[1]
-		case "call.start", "call.min", "call.key", "call.ctx", "call.rec", "call.examined", "call.low", "call.missing":
+		case "call.start", "call.min", "call.key", "call.ctx", "call.rec", "call.examined", "call.low", "call.recoveries", "call.missing":
 			return a[0] + "." + strings.TrimPrefix(c.Callee, "call.")
 		case "call.mark":
 			return a[0] + ".exp"
@@ -514,6 +514,10 @@ func engineTarget() *print.Target {
 			return fmt.Sprintf("p.InvokePlain(%s, %s)", a[0], a[1])
 		case "rec.mark":
 			return "len(p.Recovered)"
+		case "rec.count":
+			return "p.recoveries"
+		case "rec.inherit":
+			return "p.recoveries++"
 		case "rec.truncate":
 			return "p.Recovered = p.Recovered[:" + a[0] + "]"
 		case "rec.since":
@@ -596,6 +600,10 @@ func engineTarget() *print.Target {
 			return fmt.Sprintf("%[1]s.Far = int32(%[2]s)\n%[1]s.SetExps(p.Memo, %[3]s)", a[0], a[1], a[2])
 		case "memo.pin":
 			return a[0] + ".Positional = true"
+		case "memo.markRecovered":
+			return a[0] + ".setRecoveredWithin()"
+		case "memo.recovered":
+			return a[0] + ".recoveredWithin()"
 		case "memo.seed":
 			return a[0] + ".Growing"
 		case "memo.from":
@@ -771,7 +779,7 @@ p.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]
 			// The engine records the start of the examined input, the low end that before compares
 			// with the position: a call examines at most the unit before its position, so the start
 			// is the position or the unit before it (TestDocumentEntriesExamineFromTheirPosition).
-			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false", a[0], a[2]), true
+			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false\n%[1]s.clearRecoveredWithin()", a[0], a[2]), true
 		case "ctx.keep":
 			// c, r, pos, min, key, ok, end, silent, value, errs, far, kept
 			return fmt.Sprintf(`var e *MemoEntry
@@ -879,7 +887,7 @@ func engineRunOp(callee string, a []string) (string, bool) {
 			return a[0] + "." + strings.ToUpper(f.Name[:1]) + f.Name[1:] + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "Start", "oldEnd": "end", "oldFrom": "From", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
+	elem := map[string]string{"oldStart": "Start", "oldEnd": "end", "oldFrom": "From", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp", "oldRecovered": "recovered"}
 	if f, ok := elem[name]; ok {
 		return a[0] + ".Old[" + a[1] + "]." + f, true
 	}

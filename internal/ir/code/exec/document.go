@@ -69,6 +69,7 @@ lives within one parse, when no edit is pending, so the guard is not reached in 
 conformance, which stores seeds without a parse, reaches it.`)
 	attribute("memo.from", code.TInt, `Returns the start of the input that entry e examined, as of the edits it accounts for.`)
 	attribute("memo.pinned", code.TBool, `Reports whether a call pinned entry e (memo.pin).`)
+	attribute("memo.recovered", code.TBool, `Reports whether the evaluation of entry e recovered an error (memo.markRecovered).`)
 	attribute("memo.applied", code.TInt, `Returns the number of edits that entry e accounts for.`)
 	host(&code.Op{Name: "memo.advance", Component: Memo, Writes: []string{Memo},
 		Params: []code.Param{code.P("e", entry), code.P("from", code.TInt), code.P("examined", code.TInt), code.P("shift", code.TInt),
@@ -118,10 +119,11 @@ func RunFields() []RunField {
 		f("j", code.TInt, "The index of the first old element after the edit that the run reuses, or -1 before the run is back in step."),
 		f("t", code.TInt, "The number of old elements from j on that the run reused."),
 		f("seek", code.TInt, "The old element at which the search for the old element after the edit that the run resyncs at resumes (runResync)."),
-		f("barred", code.TInt, "The number of old elements that the run cannot resync at: one past the last old element that the scan found to examine input before the end of the edit (runResync)."),
+		f("barred", code.TInt, "The number of old elements that the run cannot resync at: one past the last old element that the scan found to examine input before the end of the edit or to have recovered an error (runResync)."),
 		f("elemStart", code.TInt, "Where the element being evaluated started."),
 		f("outerExamined", code.TInt, "The examined end of the enclosing call, set aside while an element is evaluated (doc.enter)."),
 		f("outerLow", code.TInt, "The examined start of the enclosing call, set aside while an element is evaluated (doc.enter)."),
+		f("elemRecoveries", code.TInt, "The count of recoveries (rec.count) when the element being evaluated started."),
 		f("mark", code.THandle(Mark), "The isolation of the expectations of the element being evaluated (exp.isolate)."),
 	}
 }
@@ -175,6 +177,9 @@ and reports whether it did.`})
 		host(&code.Op{Name: a[0], Params: []code.Param{r, i}, Results: []code.Type{code.TInt},
 			Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns, for the old element i of r, ` + a[1] + `, as of the edits that r took up to now.`})
 	}
+	host(&code.Op{Name: "run.oldRecovered", Params: []code.Param{r, i}, Results: []code.Type{code.TBool},
+		Requires: `0 <= i < run.oldCount(r).`, Contract: `Reports whether the evaluation of the old element i of r recovered an error,
+in itself or in anything that it evaluated or reused (rec.count), whether or not its outcome kept it.`})
 	host(&code.Op{Name: "run.oldKept", Params: []code.Param{r, i}, Results: []code.Type{code.THandle(Kept)},
 		Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns the expectations that the old element i of r recorded at run.oldFar(r, i).`})
 	host(&code.Op{Name: "run.take", Params: []code.Param{r, i, code.P("shift", code.TInt), code.P("valueShift", code.TInt), code.P("gen", code.TInt)},
@@ -192,9 +197,11 @@ over the value.`})
 and in its count of resumed elements.`})
 	host(&code.Op{Name: "run.add", Writes: []string{Runs},
 		Params: []code.Param{r, code.P("after", code.TBool), code.P("start", code.TInt), code.P("end", code.TInt), code.P("from", code.TInt),
-			code.P("examined", code.TInt), code.P("far", code.TInt), code.P("kept", code.THandle(Kept)), code.P("v", value)},
+			code.P("examined", code.TInt), code.P("far", code.TInt), code.P("kept", code.THandle(Kept)), code.P("v", value),
+			code.P("recovered", code.TBool)},
 		Contract: `Adds to r an element that the parse evaluated: from start to end, having examined [from, examined),
-with the expectations kept at far and the value v. It belongs to the new elements before the old elements
+with the expectations kept at far and the value v, and whose evaluation recovered an error if recovered
+(run.oldRecovered). It belongs to the new elements before the old elements
 after the edit that r reuses, or, with after, to those after them.`})
 	host(&code.Op{Name: "run.clean", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Rec},
 		Contract: `Reports whether, since run.init(r), no recovered error remains and no call read the current result of

@@ -28,9 +28,10 @@ protocol, each with the state that its begin saved for its end in a record that 
 values of its key, its context state, the mark of its recovered errors and the record that its
 isolation set aside.`})
 	m.AddOp(&code.Op{Name: "call.saveExamined", Component: Suspended,
-		Params: []code.Param{stArg, code.P("examined", code.TInt), code.P("low", code.TInt)}, Writes: []string{Suspended},
-		Features: []string{Document},
-		Contract: `Saves in st the examined input of the enclosing call, which doc.enter returned.`})
+		Params: []code.Param{stArg, code.P("examined", code.TInt), code.P("low", code.TInt), code.P("recoveries", code.TInt)},
+		Writes: []string{Suspended}, Features: []string{Document},
+		Contract: `Saves in st the examined input of the enclosing call, which doc.enter returned, and the count of
+recoveries (rec.count) when the call began.`})
 	m.AddOp(&code.Op{Name: "call.saveMissing", Component: Suspended,
 		Params: []code.Param{stArg, code.P("mark", code.TInt)}, Writes: []string{Suspended}, Features: []string{Missing},
 		Contract: `Saves in st the mark of the missing-token record, which missing.mark returned.`})
@@ -48,6 +49,7 @@ isolation set aside.`})
 		{"call.mark", mark, nil, "the record that the isolation of the call set aside"},
 		{"call.examined", code.TInt, []string{Document}, "the end of the examined input of the enclosing call"},
 		{"call.low", code.TInt, []string{Document}, "the start of the examined input of the enclosing call"},
+		{"call.recoveries", code.TInt, []string{Document}, "the count of recoveries when the call began"},
 		{"call.missing", code.TInt, []string{Missing}, "the mark of the missing-token record"},
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Suspended, Params: []code.Param{stArg}, Results: []code.Type{a.t},

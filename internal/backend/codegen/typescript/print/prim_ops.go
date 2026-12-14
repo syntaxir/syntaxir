@@ -181,7 +181,7 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 			// The syntax error that a recovery built is an event of one compute unit.
 			p.write("p.units++;\n")
 		}
-		p.write(fmt.Sprintf("p.recovered.push(%s!);\n", args()[0]))
+		p.write(fmt.Sprintf("p.recovered.push(%s!);\np.recoveries++;\n", args()[0]))
 	case prim.OpSkippedCalls:
 		p.write(p.skippedCalls(c.Imm.(prim.SkippedCalls)))
 	case prim.OpSkipUnits:

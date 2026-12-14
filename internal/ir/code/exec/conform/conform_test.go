@@ -15,10 +15,10 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 )
 
-var allOps = []string{"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent", "memo.prune", "memo.floor", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice", "seen.first",
+var allOps = []string{"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent", "memo.prune", "memo.floor", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.markRecovered", "memo.recovered", "memo.splice", "seen.first",
 	"budget.charge", "budget.used", "depth.enter", "depth.exit", "depth.current",
 	"env.lookup", "env.bind", "env.scope", "env.restore", "env.key",
-	"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "stream.settleErrors"}
+	"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "rec.count", "rec.inherit", "stream.settleErrors"}
 
 // modelImpl is the reference model run as an implementation: every case must pass on it.
 type modelImpl struct{ *ref.Model }
@@ -80,7 +80,7 @@ func TestModelPassesItsCases(t *testing.T) {
 // docEditOps are the operations of randomized cases that edit the memo of a Document: with only
 // these, the entries that a case examines survive its edits and are found again, so that the
 // randomized cases themselves check which entries an edit keeps, moves and removes.
-var docEditOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
+var docEditOps = []string{"memo.lookup", "memo.store", "memo.end", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.markRecovered", "memo.splice"}
 
 // modelMutants are the broken models of the negative control of the harness.
 func modelMutants() map[string]mutant {
@@ -129,13 +129,11 @@ func modelMutants() map[string]mutant {
 			}
 			return m.Call(Module().Op("memo.splice"), []any{start, end, delta})
 		}},
-		"store drops the recovered errors, so that splice moves the entry": {op: "memo.store", edit: func(m *ref.Model, a []any) []any {
-			a = slices.Clone(a)
-			a[8] = nil
-			return m.Call(Module().Op("memo.store"), a)
-		}},
-		"push drops the error":      {op: "rec.push", edit: func(m *ref.Model, a []any) []any { return nil }},
-		"truncate keeps everything": {op: "rec.truncate", edit: func(m *ref.Model, a []any) []any { return nil }},
+		"mark changes nothing, so that splice moves the entry": {op: "memo.markRecovered", edit: func(m *ref.Model, a []any) []any { return nil }},
+		"count leaves out the recoveries":                      {op: "rec.count", edit: func(m *ref.Model, a []any) []any { return []any{int64(0)} }},
+		"inherit counts nothing":                               {op: "rec.inherit", edit: func(m *ref.Model, a []any) []any { return nil }},
+		"push drops the error":                                 {op: "rec.push", edit: func(m *ref.Model, a []any) []any { return nil }},
+		"truncate keeps everything":                            {op: "rec.truncate", edit: func(m *ref.Model, a []any) []any { return nil }},
 		"truncate drops one entry too many": {op: "rec.truncate", edit: func(m *ref.Model, a []any) []any {
 			return m.Call(Module().Op("rec.truncate"), []any{max(a[0].(int64)-1, 0)})
 		}},
@@ -196,7 +194,7 @@ func TestRandomCasesFindEditMutants(t *testing.T) {
 		"splice keeps an entry that examined the edit's position",
 		"splice moves an entry that examined the edit's end",
 		"splice moves entries one unit short",
-		"store drops the recovered errors, so that splice moves the entry",
+		"mark changes nothing, so that splice moves the entry",
 	} {
 		mu := modelMutants()[name]
 		s := Suite{Name: name, Ops: docEditOps, New: func(c ref.Config) Impl {
@@ -371,9 +369,10 @@ func (l *errList) unrolled() int {
 // makes, and returns it.
 type listImpl struct {
 	modelImpl
-	mut   string
-	rec   []*errList
-	spent uint64
+	mut        string
+	rec        []*errList
+	recoveries int64
+	spent      uint64
 }
 
 func (m *listImpl) Used() uint64 { return m.spent }
@@ -412,6 +411,12 @@ func (m *listImpl) Call(o *code.Op, a []any) []any {
 		return []any{int64(len(m.rec))}
 	case "rec.push":
 		m.rec = append(m.rec, &errList{err: a[0].(*ref.Err).ID, n: 1})
+		m.recoveries++
+		return nil
+	case "rec.count":
+		return []any{m.recoveries}
+	case "rec.inherit":
+		m.recoveries++
 		return nil
 	case "rec.truncate":
 		m.rec = m.rec[:a[0].(int64)]

@@ -123,6 +123,7 @@ type growth struct {
 // parseState is the record of a suspended call in the model (call.state).
 type parseState struct {
 	start, min, key, rec, examined, low, missing any
+	recoveries                                   any
 	ctx, mark                                    any
 	saved                                        bool
 }
@@ -473,7 +474,7 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return nil
 	case "call.saveExamined":
 		st := args[0].(*parseState)
-		st.examined, st.low = args[1], args[2]
+		st.examined, st.low, st.recoveries = args[1], args[2], args[3]
 		return nil
 	case "call.saveMissing":
 		args[0].(*parseState).missing = args[1]
@@ -494,6 +495,8 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{stateOf(args[0]).examined}
 	case "call.low":
 		return []any{stateOf(args[0]).low}
+	case "call.recoveries":
+		return []any{stateOf(args[0]).recoveries}
 	case "call.missing":
 		return []any{stateOf(args[0]).missing}
 	case "missing.active", "missing.recompute":

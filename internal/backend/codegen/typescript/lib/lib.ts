@@ -1705,7 +1705,7 @@ interface DocumentEdit {
  * and decides at once only the entries at the edited positions. Every other entry takes the edits of
  * the log when a lookup finds it (DocumentParser.memoAdvance): an entry that examined only input before
  * an edit stays, one that examined only input after it moves by the edit's change of length, unless it
- * is pinned or holds recovered errors, and any other is invalid. A parse that ends with an exception
+ * is pinned or its evaluation recovered an error, and any other is invalid. A parse that ends with an exception
  * leaves it empty.
  */
 export class DocumentMemo {
@@ -1855,6 +1855,9 @@ interface RunElem {
   far: number;
   exp: number[];
   v: Node | null;
+  // recovered reports that the evaluation of the element recovered an error (run.oldRecovered): no
+  // run resumes it after an edit before it.
+  recovered: boolean;
 }
 
 // RunRecord is a run of a repetition in the parse after gen edits of the Document's log.
@@ -1907,6 +1910,7 @@ export class RunState {
   elemStart = 0;
   outerExamined = 0;
   outerLow = 0;
+  elemRecoveries = 0;
   markFar = 0;
   markBase = 0;
   site = 0;
@@ -2500,10 +2504,13 @@ export interface MemoEntry {
   // examined is the end of the input that the call examined in a Document or observed parse, and, in
   // a Document parse, from its start: the position of the entry, or the unit before it when the call
   // examined that unit. pinned means that the result depends on positions, so an edit before the entry
-  // removes it.
+  // that changes the length of the text removes it. recoveredWithin means that the evaluation
+  // recovered an error, in itself or in anything that it evaluated or reused, whether or not its
+  // outcome keeps the error (memo.markRecovered), so an edit before the entry removes it.
   examined: number;
   from: number;
   pinned: boolean;
+  recoveredWithin: boolean;
   // pos is the position of the entry, and vgen the number of edits of the Document's log that pos,
   // end, examined, from and far account for (DocumentParser.memoAdvance); shift is how far those edits
   // moved the entry since its value was last moved (DocumentParser.documentMove).
@@ -2513,7 +2520,7 @@ export interface MemoEntry {
 }
 
 export function newEntry(node: R, ok: boolean, end: number, silent: boolean, errs: Errs): MemoEntry {
-  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, pos: 0, vgen: 0, shift: 0 };
+  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, recoveredWithin: false, pos: 0, vgen: 0, shift: 0 };
 }
 
 export const noExp: number[] = [];
@@ -3290,6 +3297,10 @@ export class Parser {
 
   // recovered is the record of recovered errors: errors and the shared lists of reused results.
   recovered: RecEntry[] = [];
+  // recoveries is rec.count: the recoveries made so far and the reused results that recovered an
+  // error (rec.inherit). Backtracking does not undo it, so an evaluation recovered an error, in itself
+  // or in anything that it evaluated or reused, exactly when it grew during the evaluation.
+  recoveries = 0;
 
   kidStack: (Node | null)[] = []; // gathers repetition children and list elements
   lines: number[] | null = null; // positions where lines start (makeError)
@@ -5165,6 +5176,7 @@ export class Parser {
     const e = this.recoveredError(this.pos, exps);
     this.installMissing({ site, act, pos: this.pos, err: e }, true);
     this.recovered.push(e);
+    this.recoveries++;
     return e;
   }
 
@@ -5254,6 +5266,7 @@ export class Parser {
     for (const e of all) {
       if (!dup.has(e)) {
         this.recovered.push(e);
+        this.recoveries++;
       }
     }
   }
@@ -8538,6 +8551,7 @@ export class DocumentParser extends TrackedParser {
     r.elemStart = 0;
     r.outerExamined = 0;
     r.outerLow = 0;
+    r.elemRecoveries = 0;
     r.markFar = 0;
     r.markBase = 0;
     r.site = site;
@@ -8601,9 +8615,9 @@ export class DocumentParser extends TrackedParser {
 
   // runAdd is run.add.
   // The value of an element that matched is never undefined (R).
-  runAdd(r: RunState, after: boolean, start: number, end: number, from: number, examined: number, far: number, exp: number[], v: R): void {
-    this.alloc(objectBytes(7));
-    (after ? r.post : r.mid).push({ start, end, from, examined, far, exp, v: v as Node | null });
+  runAdd(r: RunState, after: boolean, start: number, end: number, from: number, examined: number, far: number, exp: number[], v: R, recovered: boolean): void {
+    this.alloc(objectBytes(8));
+    (after ? r.post : r.mid).push({ start, end, from, examined, far, exp, v: v as Node | null, recovered });
   }
 
   // runClean is run.clean: the run recovered no error, read no seed of a growth, directly or by

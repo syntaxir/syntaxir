@@ -242,6 +242,7 @@ func Build() *Module {
 				b.Do("doc.touch", C("memo.examined", e))
 				inDocument(b, doc, func(b *Builder) {
 					b.If(C("memo.before", e), func(b *Builder) { b.Do("doc.touchFrom", Add(L("start"), Int(-1))) })
+					b.If(C("memo.recovered", e), func(b *Builder) { b.Do("rec.inherit") })
 					b.Do("doc.reused")
 				})
 			})
@@ -267,6 +268,10 @@ func Build() *Module {
 			b.If(C("ctx.found", held), func(b *Builder) { replay(b, held, false, doc, observed, exit) })
 		})
 		b.Let("rec", C("rec.mark"))
+		// A Document entry records whether its evaluation recovered an error: whether rec.count grew.
+		if doc != typedTrack {
+			b.Let("recoveries", C("rec.count"))
+		}
 		b.Do("ctx.push", c)
 		if doc == engineDoc {
 			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", L("start")))
@@ -283,7 +288,10 @@ func Build() *Module {
 		examine := func(before Expr) func(b *Builder) {
 			return func(b *Builder) { b.Do("memo.examine", entry, before, C("doc.examined")) }
 		}
-		pin := func(b *Builder) { b.If(C("rule.positional", r), func(b *Builder) { b.Do("memo.pin", entry) }) }
+		pin := func(b *Builder) {
+			b.If(C("rule.positional", r), func(b *Builder) { b.Do("memo.pin", entry) })
+			b.If(Bin("!=", C("rec.count"), L("recoveries")), func(b *Builder) { b.Do("memo.markRecovered", entry) })
+		}
 		tracking(b, doc, func(b *Builder) {
 			switch doc {
 			case nodeDoc:
@@ -634,7 +642,7 @@ enclosing call's examined input is restored however the call ends.`
 			b.Let("start", R(exec.Pos))
 			reuse(b, L("min"), engineDoc, hit)
 			b.Do("call.save", st, L("start"), L("min"), L("env"), L("c"), L("rec"), L("m"))
-			b.Do("call.saveExamined", st, L("oldExamined"), L("oldLow"))
+			b.Do("call.saveExamined", st, L("oldExamined"), L("oldLow"), L("recoveries"))
 			b.If(F(exec.Missing), func(b *Builder) { b.Do("call.saveMissing", st, C("missing.mark")) })
 			b.Return(Null(value), BoolC(false), BoolC(false))
 		})
@@ -651,6 +659,7 @@ and otherwise saves in st what the end of the call needs.`
 			b.Let("m", C("call.mark", st))
 			b.Let("oldExamined", C("call.examined", st))
 			b.Let("oldLow", C("call.low", st))
+			b.Let("recoveries", C("call.recoveries", st))
 			// The growth of a leader settles its recovered errors itself (grow.end).
 			b.If(And(Not(C("rule.leader", r)), Not(L("ok"))), func(b *Builder) {
 				b.Do("rec.truncate", L("rec"))

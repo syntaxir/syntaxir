@@ -14,6 +14,10 @@ type core struct {
 	// Recovered is the record of the syntax errors recovered by #recover: errors and the lists that
 	// results share (recEntry). Backtracking undoes them; recoveredErrors lists them.
 	Recovered []recEntry
+	// recoveries is rec.count: the recoveries made so far and the reused results that recovered an
+	// error (rec.inherit). Backtracking does not undo it, so an evaluation recovered an error, in itself
+	// or in anything that it evaluated or reused, exactly when it grew during the evaluation.
+	recoveries int
 	// diagnosed is the number of entries of Recovered already delivered to the stream's diagnostic
 	// callback or tail; diagnosedSkip errors of the entry after them were delivered too when it is the
 	// list diagnosedList, which took the place of delivered entries (compactDiagnosed). Without a

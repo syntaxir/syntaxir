@@ -31,8 +31,9 @@ func addDocument(m *Module) {
 		b.For("edits", Assign("i", C("memo.applied", e)), Lt(i, C("edit.count", log)), Assign("i", Add(i, Int(1))), func(b *Builder) {
 			b.If(F(exec.Budget), func(b *Builder) { b.Do("budget.charge", U64(1)) })
 			b.If(Bin("<=", examined, C("edit.start", log, i)), func(b *Builder) { b.Continue("edits") })
-			// The positions of recovered errors and of a pinned result do not move with the input.
-			b.If(Not(And(And(Bin(">=", from, C("edit.end", log, i)), Not(C("memo.pinned", e))), C("rec.none", C("memo.errs", e)))),
+			// A pinned result does not move with the input, nor does one whose evaluation recovered an
+			// error, whose line and column depend on the text before it.
+			b.If(Not(And(And(Bin(">=", from, C("edit.end", log, i)), Not(C("memo.pinned", e))), Not(C("memo.recovered", e)))),
 				func(b *Builder) {
 					b.If(And(F(exec.Document), F(exec.Budget)), func(b *Builder) { b.Do("budget.freeEnd", L("fm")) })
 					b.Return(BoolC(false))
@@ -52,8 +53,8 @@ func addDocument(m *Module) {
 	advance.Doc = `memoAdvance applies to the memo entry e the edits of log it does not account for yet, and reports
 whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
 that examined only input after it moves by the edit's change in length (in offsets, and its value in
-positions), unless it is pinned or holds
-recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+positions), unless it is pinned or its
+evaluation recovered an error, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
 stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The

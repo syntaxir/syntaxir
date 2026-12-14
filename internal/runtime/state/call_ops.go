@@ -144,9 +144,10 @@ type CallState struct {
 	ctx        CtxState
 	rec        int
 	exp        ExpMark
-	// examined and low are the examined range of the enclosing call; missing is the mark of the
-	// missing-token record.
+	// examined and low are the examined range of the enclosing call; recoveries is the count of
+	// recoveries (rec.count) when the call began; missing is the mark of the missing-token record.
 	examined, low int
+	recoveries    int
 	missing       int
 }
 

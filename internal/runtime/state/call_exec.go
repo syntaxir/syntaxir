@@ -189,6 +189,9 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		if int(e.From) < start {
 			p.lw = Min2(p.lw, start+-1)
 		}
+		if e.recoveredWithin() {
+			p.recoveries++
+		}
 		p.Stats.Reused++
 		p.MergeExpected(int(e.Far), e.Exps())
 		if e.shift() != 0 {
@@ -227,6 +230,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		}
 	}
 	rec := len(p.Recovered)
+	recoveries := p.recoveries
 	if c.framed {
 		p.pushFrame(p.Pos, c.gp)
 	}
@@ -234,7 +238,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 	p.Hw, p.lw = start, start
 	m := p.Isolate(start)
 	st.start, st.min, st.key, st.ctx, st.rec, st.exp = start, min, env, c, rec, m
-	st.examined, st.low = oldExamined, oldLow
+	st.examined, st.low, st.recoveries = oldExamined, oldLow, recoveries
 	st.missing = p.missingMark()
 	return nil, false, false
 }
@@ -253,6 +257,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	m := st.exp
 	oldExamined := st.examined
 	oldLow := st.low
+	recoveries := st.recoveries
 	if !r.Leader && !ok {
 		p.Recovered = p.Recovered[:rec]
 		if p.Missing != nil {
@@ -285,8 +290,12 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, kept)
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
+			entry.clearRecoveredWithin()
 			if r.Positional {
 				entry.Positional = true
+			}
+			if p.recoveries != recoveries {
+				entry.setRecoveredWithin()
 			}
 		}
 	} else if store == storeCtx {

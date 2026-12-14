@@ -539,6 +539,10 @@ func goTarget(s goSpec) *print.Target {
 			return "p.memoEnv(" + rule(a[0]) + ")"
 		case "rec.mark":
 			return "len(p.Recovered)"
+		case "rec.count":
+			return "p.recoveries"
+		case "rec.inherit":
+			return "p.recoveries++"
 		case "rec.truncate":
 			return "p.Recovered = p.Recovered[:" + a[0] + "]"
 		case "rec.since":
@@ -627,6 +631,10 @@ func goTarget(s goSpec) *print.Target {
 			return "int(" + a[0] + ".from) < start"
 		case "memo.pin":
 			return a[0] + ".pinned = true"
+		case "memo.markRecovered":
+			return a[0] + ".setRecoveredWithin()"
+		case "memo.recovered":
+			return a[0] + ".recoveredWithin()"
 		// The edits that a lookup applies to an entry (memoAdvance), the same in both libraries.
 		case "memo.seed":
 			// The library keeps no seed of a growth in the memo.
@@ -666,7 +674,7 @@ func goTarget(s goSpec) *print.Target {
 			// The library records the start of the examined input, the low end that before compares with
 			// the position: a call examines at most the unit before its position, so the start is the
 			// position or the unit before it, as in the engine.
-			return fmt.Sprintf("%s.examined, %[1]s.from, %[1]s.pinned = uint32(%s), int32(p.docLow), false", a[0], a[2])
+			return fmt.Sprintf("%s.examined, %[1]s.from, %[1]s.pinned = uint32(%s), int32(p.docLow), false\n%[1]s.clearRecoveredWithin()", a[0], a[2])
 		case "ctx.found":
 			return a[0] + " != nil"
 		case "ctx.ok":
@@ -839,7 +847,7 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 			return a[0] + "." + field + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
+	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp", "oldRecovered": "recovered"}
 	if f, ok := elem[name]; ok {
 		return a[0] + ".old[" + a[1] + "]." + f, true
 	}

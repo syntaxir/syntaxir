@@ -134,17 +134,28 @@ func Cases() []Case {
 		b.Assert(code.Eq(code.C("memo.examined", code.L("s4")), code.Int(7)), "an entry keeps its examined end")
 		b.Assert(code.And(code.C("memo.before", code.L("s6")), code.Not(code.C("memo.before", code.L("s5")))),
 			"an entry keeps whether its examined input starts before it")
-		// Of rule 4, entries with recovered errors, at 0 before the edit and at 6 after it.
+		// Of rule 4, entries whose evaluations recovered errors, at 0 before the edit and at 6 after it.
 		for _, x := range [][2]int64{{0, 3}, {6, 9}} {
 			e := b.Let(fmt.Sprint("er", x[0]), code.C("memo.store", append(key(4, x[0], 0, 7), code.BoolC(true), code.Int(x[0]+1),
 				code.BoolC(false), noValue, code.C(ErrsOp), noDocOnly)...))
 			b.Do("memo.examine", e, code.BoolC(false), code.Int(x[1]))
+			b.Do("memo.markRecovered", e)
 		}
+		// Of rule 5, an entry at 6 that recovered an error its result does not keep, and one at 7 whose
+		// mark an examine after it replaced.
+		e := store(b, "rw6", key(5, 6, 0, 7), true, 7)
+		b.Do("memo.examine", e, code.BoolC(false), code.Int(9))
+		b.Do("memo.markRecovered", e)
+		b.Assert(code.C("memo.recovered", e), "a marked entry recovered an error")
+		e = store(b, "rw7", key(5, 7, 0, 7), true, 8)
+		b.Do("memo.markRecovered", e)
+		b.Do("memo.examine", e, code.BoolC(false), code.Int(9))
+		b.Assert(code.Not(code.C("memo.recovered", e)), "an examine replaces the mark")
 		unexamined := store(b, "u", key(2, 1, 0, 7), true, 2)
 		b.Assert(code.Eq(code.C("memo.examined", unexamined), code.Int(0)), "an entry without a record has examined end 0")
 		b.Assert(code.Not(code.C("memo.before", unexamined)), "an entry without a record does not start before it")
 		// Of rule 2, an entry at 5 that examined the unit before it; of rule 3, a pinned entry at 6.
-		e := store(b, "b5", key(2, 5, 0, 7), true, 6)
+		e = store(b, "b5", key(2, 5, 0, 7), true, 6)
 		b.Do("memo.examine", e, code.BoolC(true), code.Int(8))
 		e = store(b, "p6", key(3, 6, 0, 7), true, 7)
 		b.Do("memo.examine", e, code.BoolC(false), code.Int(9))
@@ -181,6 +192,10 @@ func Cases() []Case {
 			_, f := lookup(b, fmt.Sprint("x", pos), fmt.Sprint("xf", pos), key(4, pos, 0, 7))
 			b.Assert(code.Not(f), "an entry with recovered errors that examined only input after the edit is removed")
 		}
+		_, f = lookup(b, "rw8", "rw8f", key(5, 8, 0, 7))
+		b.Assert(code.Not(f), "an entry that recovered an error its result does not keep is removed")
+		rw9, f := lookup(b, "rw9", "rw9f", key(5, 9, 0, 7))
+		b.Assert(code.And(f, code.Eq(code.C("memo.end", rw9), code.Int(10))), "an entry whose mark was replaced moves")
 		_, f = lookup(b, "ug", "uf", key(2, 1, 0, 7))
 		b.Assert(code.Not(f), "an entry without an examined record is removed")
 
@@ -300,6 +315,19 @@ func addRecoveryCases(add func(string, ref.Config, func(*code.Builder))) {
 		}
 	}
 	mark := func(n int64) code.Expr { return code.Eq(code.C("rec.mark"), code.Int(n)) }
+	count := func(n int64) code.Expr { return code.Eq(code.C("rec.count"), code.Int(n)) }
+	add("count keeps every recovery", ref.Config{}, func(b *code.Builder) {
+		b.Assert(count(0), "a parse starts with no recovery")
+		push(b, 2)
+		b.Do("rec.truncate", code.Int(0))
+		b.Assert(count(2), "truncate keeps the count of what it drops")
+		b.Do("rec.inherit")
+		b.Assert(count(3), "inherit counts a reused result that recovered")
+		b.Assert(mark(0), "inherit records no error")
+		push(b, 1)
+		b.Do("rec.since", code.Int(0))
+		b.Assert(count(4), "since counts nothing")
+	})
 	add("truncate drops what followed the mark", ref.Config{}, func(b *code.Builder) {
 		push(b, 2)
 		m := b.Let("m", code.C("rec.mark"))
@@ -638,7 +666,7 @@ func Random(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Config
 				intArg(start)
 				intArg(end)
 				intArg(start - end + rng.Int64N(4))
-			case "memo.examine", "memo.examined", "memo.before", "memo.pin":
+			case "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.markRecovered", "memo.recovered":
 				if len(entries) == 0 {
 					continue
 				}

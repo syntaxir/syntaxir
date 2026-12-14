@@ -172,6 +172,7 @@ func (c *core) recAdd(e recEntry) {
 func (p *Parser) PushRecovered(e *sxirvalue.SyntaxError) {
 	p.use(featureRecovery)
 	p.Recovered = append(p.Recovered, recEntry{err: e})
+	p.recoveries++
 }
 
 // compactDiagnosed keeps the progress of the stream's reports (deliverRecovered) when the entries of

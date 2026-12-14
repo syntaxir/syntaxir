@@ -89,6 +89,7 @@ fewer than its maximum.`
 		v := b.Let("v", C("run.take", r, i, L("shift"), L("valueShift"), L("gen")))
 		b.Do("doc.touch", C("run.oldExamined", r, i))
 		b.Do("doc.touchFrom", C("run.oldFrom", r, i))
+		b.If(C("run.oldRecovered", r, i), func(b *Builder) { b.Do("rec.inherit") })
 		k := b.Let("k", C("run.oldKept", r, i))
 		far := b.Let("far", C("run.oldFar", r, i))
 		b.If(And(Bin(">", C("exp.keptCount", k), Int(0)), Bin(">=", far, C("exp.farthest"))), func(b *Builder) {
@@ -105,7 +106,7 @@ fewer than its maximum.`
 	reuse.Doc = `runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
 positions since the parse that recorded it when the
 Document had had gen edits: it replays what evaluating the element did (the examined input, the
-expectations, the position and the statistics) and returns its value, for the caller to keep.`
+recoveries, the expectations, the position and the statistics) and returns its value, for the caller to keep.`
 
 	prefix := m.AddFunc("runPrefix", []Param{P("r", run)}, []Type{value, TBool}, feats, func(b *Builder) {
 		k := field("k")
@@ -144,15 +145,16 @@ moved here.`
 		})
 		lo := field("seek")
 		b.If(Bin("||", Eq(lo, n), Bin("!=", C("run.oldStart", r, lo), at)), func(b *Builder) { b.Return(BoolC(false)) })
-		// The scan: every old element from it on examined only input after the edit. An old element that
-		// examined input before the end of the edit bars every element up to it, which the later searches
+		// The scan: every old element from it on examined only input after the edit and recovered no
+		// error, whose line and column an edit before it changes. An old element that fails this bars
+		// every element up to it, which the later searches
 		// pass, so the scan starts past every element that an earlier scan of the parse reached.
 		b.If(Lt(lo, field("barred")), func(b *Builder) { b.Return(BoolC(false)) })
 		b.Var("q", TInt)
 		q := L("q")
 		b.For("after", Assign("q", lo), Lt(q, n), Assign("q", Add(q, Int(1))), func(b *Builder) {
 			b.If(Bin("||", F(exec.Budget), F(exec.Units)), func(b *Builder) { b.Do("budget.poll") })
-			b.If(Lt(C("run.oldFrom", r, q), field("editEnd")), func(b *Builder) {
+			b.If(Bin("||", Lt(C("run.oldFrom", r, q), field("editEnd")), C("run.oldRecovered", r, q)), func(b *Builder) {
 				set(b, "barred", Add(q, Int(1)))
 				b.Return(BoolC(false))
 			})
@@ -162,7 +164,7 @@ moved here.`
 	})
 	resync.Doc = `runResync reports whether the run r is back in step with its old run after the edit: an old element
 starts where the next element would, moved by the edit, and it and every old element after it examined
-only input after the edit; their values move with the edit only if the run is shiftable. runTail then
+only input after the edit and recovered no error; their values move with the edit only if the run is shiftable. runTail then
 reuses them.`
 
 	tail := m.AddFunc("runTail", []Param{P("r", run)}, []Type{value, TBool}, feats, func(b *Builder) {
@@ -197,6 +199,7 @@ repetition evaluates its next element instead.`
 		b.LetN([]string{"oe", "ol"}, C("doc.enter", R(exec.Pos)))
 		set(b, "outerExamined", L("oe"))
 		set(b, "outerLow", L("ol"))
+		set(b, "elemRecoveries", C("rec.count"))
 		// The mark is bound before it is stored, as the memoized call binds its own, for the targets that
 		// hold a mark as its parts.
 		m := b.Let("m", C("exp.isolate", R(exec.Pos)))
@@ -216,7 +219,8 @@ apart from those of the enclosing call, so that the run can record them with the
 			b.Do("doc.leave", field("outerExamined"), field("outerLow"))
 			b.If(L("ok"), func(b *Builder) {
 				set(b, "count", Add(field("count"), Int(1)))
-				b.Do("run.add", r, Bin(">=", field("j"), Int(0)), field("elemStart"), R(exec.Pos), from, examined, L("far"), L("kept"), L("v"))
+				b.Do("run.add", r, Bin(">=", field("j"), Int(0)), field("elemStart"), R(exec.Pos), from, examined, L("far"), L("kept"), L("v"),
+					Bin("!=", C("rec.count"), field("elemRecoveries")))
 			})
 		})
 	})

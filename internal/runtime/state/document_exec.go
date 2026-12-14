@@ -7,8 +7,8 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // AdvanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+// positions), unless it is pinned or its
+// evaluation recovered an error, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
@@ -34,7 +34,7 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		if examined <= log[i].Start {
 			continue
 		}
-		if !(from >= log[i].End && !e.Positional && e.Recs().None()) {
+		if !(from >= log[i].End && !e.Positional && !e.recoveredWithin()) {
 			return false
 		}
 		delta := log[i].Delta
@@ -56,8 +56,8 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 // AdvanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+// positions), unless it is pinned or its
+// evaluation recovered an error, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
@@ -83,7 +83,7 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		if examined <= log[i].Start {
 			continue
 		}
-		if !(from >= log[i].End && !e.Positional && e.Recs().None()) {
+		if !(from >= log[i].End && !e.Positional && !e.recoveredWithin()) {
 			return false
 		}
 		delta := log[i].Delta
@@ -148,7 +148,7 @@ func (p *Parser) RunMore(r *RunState) bool {
 // runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
 // positions since the parse that recorded it when the
 // Document had had gen edits: it replays what evaluating the element did (the examined input, the
-// expectations, the position and the statistics) and returns its value, for the caller to keep.
+// recoveries, the expectations, the position and the statistics) and returns its value, for the caller to keep.
 //
 // Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, budget.
 func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *valueimpl.Node {
@@ -157,6 +157,9 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int
 	v := p.runTake(r, i, shift, valueShift, gen)
 	p.touch(r.Old[i].examined)
 	p.lw = Min2(p.lw, r.Old[i].From)
+	if r.Old[i].recovered {
+		p.recoveries++
+	}
 	k := r.Old[i].exp
 	far := r.Old[i].far
 	if len(k) > 0 && far >= p.Farthest {
@@ -193,7 +196,7 @@ func (p *Parser) RunPrefix(r *RunState) (*valueimpl.Node, bool) {
 
 // RunResync reports whether the run r is back in step with its old run after the edit: an old element
 // starts where the next element would, moved by the edit, and it and every old element after it examined
-// only input after the edit; their values move with the edit only if the run is shiftable. runTail then
+// only input after the edit and recovered no error; their values move with the edit only if the run is shiftable. runTail then
 // reuses them.
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, budget.
@@ -225,7 +228,7 @@ func (p *Parser) RunResync(r *RunState) bool {
 	}
 	for q = r.Seek; q < n; q++ {
 		p.Poll()
-		if r.Old[q].From < r.EditEnd {
+		if r.Old[q].From < r.EditEnd || r.Old[q].recovered {
 			r.Barred = q + 1
 			return false
 		}
@@ -283,6 +286,7 @@ func (p *Parser) RunBegin(r *RunState) {
 	p.Hw, p.lw = p.Pos, p.Pos
 	r.OuterExamined = oe
 	r.OuterLow = ol
+	r.ElemRecoveries = p.recoveries
 	m := p.Isolate(p.Pos)
 	r.Mark = m
 }
@@ -307,7 +311,7 @@ func (p *Parser) RunEnd(r *RunState, ok bool, v *valueimpl.Node) {
 	p.lw = Min2(r.OuterLow, p.lw)
 	if ok {
 		r.Count = r.Count + 1
-		p.runAdd(r, r.J >= 0, r.ElemStart, p.Pos, from, examined, far, kept, v)
+		p.runAdd(r, r.J >= 0, r.ElemStart, p.Pos, from, examined, far, kept, v, p.recoveries != r.ElemRecoveries)
 	}
 	p.FreeEnd(fm)
 }

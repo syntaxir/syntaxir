@@ -65,7 +65,8 @@ rule name = [a-z]+ #atomic`
 // DocumentSessions are the shared conformance cases of Document reuse. Each exercises a part of the
 // contract of memo entries (spec/runtime/documents.md, Reuse): entries before an edit stay, entries
 // after it move with their values, entries that examined the unit before their position, pinned
-// entries and entries with recovered errors are evaluated again after an edit before them, an entry
+// entries and entries whose evaluation recovered an error, even one that their outcome does not keep,
+// are evaluated again after an edit before them, as are the elements of a run that did, an entry
 // more than 128 edits behind is evaluated again without the edits being applied, a long repetition
 // resumes its run (Reuse Model), and a log of 65,536 edits drops the memo. Others reuse values that an
 // edit moved where their nodes are shared: a node reached at two distances, a capture held twice and
@@ -97,6 +98,18 @@ rule stmt = (name "=" num ";") #recover(skip=[^;]+ ";")
 rule name = [a-z]+ #atomic
 rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 7, "2"), parse, edit(0, 1, ""), parse}},
+	// b recovers an error in a lookahead and in the elements of a run, recorded (exec.MinRecordedRun),
+	// that main backtracks out of, so no outcome keeps it: the entries and elements that recovered it are evaluated again after the
+	// edit before them, and the others move.
+	{Name: "recovered within", Grammar: `@start
+rule main = d (!b "!" / l "!" / (&b t)* "x") $$
+rule l = s*
+rule s = b "!" / t
+rule t = [a-z]+ ";"
+rule b = x:((e "zz") #recover(skip=[^;]+ ";")) => $x
+rule e = "k"
+rule d = [0-9]+`, Text: "0" + strings.Repeat("kq;", 20) + "x",
+		Steps: []DocumentStep{parse, edit(0, 1, "11"), parse, edit(5, 6, "rr"), parse}},
 	// The edits at the end replace a unit with itself: 128 of them leave every entry before them
 	// valid, with 128 edits to apply; one more makes each of them lag.
 	{Name: "lag 128", Grammar: documentListGrammar, Text: "a,12,bc,3,d",

@@ -18,14 +18,14 @@ type typedRecord struct {
 
 // eagerSplice is a copying splice of every entry at once, written from the contract of memo.splice:
 // an entry that examined only input before the edit stays, one whose examined input starts at or after
-// the edit's end moves by its delta unless it is pinned or holds recovered errors, and any other is
-// dropped. It applies ed to the records of recs.
-func eagerSplice(recs []typedRecord, pinned, errs map[int]bool, ed documentEdit) []typedRecord {
+// the edit's end moves by its delta unless it is pinned or its evaluation recovered an error, and any
+// other is dropped. It applies ed to the records of recs.
+func eagerSplice(recs []typedRecord, pinned, recovered map[int]bool, ed documentEdit) []typedRecord {
 	var out []typedRecord
 	for _, r := range recs {
 		switch {
 		case r.examined <= int(ed.start):
-		case r.from >= int(ed.end) && !pinned[r.rule] && !errs[r.rule]:
+		case r.from >= int(ed.end) && !pinned[r.rule] && !recovered[r.rule]:
 			r.pos += int(ed.delta)
 			r.from += int(ed.delta)
 			r.examined += int(ed.delta)
@@ -71,7 +71,7 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 		n := 1 + rng.Intn(12)
 		d := &typedDocumentState{slots: make([]*tmemoEntry, n)}
 		var want []typedRecord
-		pinned, errs := map[int]bool{}, map[int]bool{}
+		pinned, recovered := map[int]bool{}, map[int]bool{}
 		id := 0
 		for pos := range n {
 			for k := rng.Intn(4); k > 0; k-- {
@@ -81,10 +81,16 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 					r.from--
 				}
 				e := &tmemoEntry{rule: int32(id), from: int32(r.from), examined: uint32(r.examined), end: int32(r.end), pinned: rng.Intn(6) == 0}
-				if rng.Intn(8) == 0 {
+				// An entry whose result keeps an error recovered it, and one may have recovered an error that
+				// its result does not keep: only the second decides.
+				switch rng.Intn(8) {
+				case 0:
 					e.setRecs(nil, recEntry{err: &sxirvalue.SyntaxError{}})
+					e.setRecoveredWithin()
+				case 1:
+					e.setRecoveredWithin()
 				}
-				pinned[id], errs[id] = e.pinned, !e.recs().none()
+				pinned[id], recovered[id] = e.pinned, e.recoveredWithin()
 				e.next, d.slots[pos] = d.slots[pos], e
 				want = append(want, r)
 				id++
@@ -98,7 +104,7 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 			ed := newDocumentEdit(start, end, delta, delta)
 			log = append(log, ed)
 			d.splice(log)
-			want = eagerSplice(want, pinned, errs, ed)
+			want = eagerSplice(want, pinned, recovered, ed)
 		}
 		got := lazyRecords(d, log)
 		sortRecords(got)

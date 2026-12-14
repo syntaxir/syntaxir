@@ -65,9 +65,9 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		{engine.Closure, true, 10, false}:            {43, 5084},
 		{engine.Closure, false, 0, true}:             {43, 41484},
 		{engine.Bytecode, false, 0, true}:            {43, 70092},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 72316},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 72332},
 		{engine.Bytecode, false, 10, false}:          {43, 68548},
-		{engine.BytecodeIterative, false, 10, false}: {43, 70148},
+		{engine.BytecodeIterative, false, 10, false}: {43, 70156},
 		{engine.Bytecode, true, 10, false}:           {43, 29612},
 	}
 	const source = "abb+a-a+a"

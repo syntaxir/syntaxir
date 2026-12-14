@@ -37,6 +37,9 @@ type runElemOf[V any] struct {
 	far            int // the position of the expectations exp
 	exp            []ExpID
 	v              V
+	// recovered reports that the evaluation of the element recovered an error (run.oldRecovered): no
+	// run resumes it after an edit before it.
+	recovered bool
 }
 
 type (
@@ -65,6 +68,7 @@ type RunStateOf[V any] struct {
 	Seek, Barred            int
 	ElemStart               int
 	OuterExamined, OuterLow int
+	ElemRecoveries          int
 	Mark                    ExpMark
 	key                     runKey
 	old                     []runElemOf[V] // the run that this one takes over, updated in place
@@ -181,13 +185,13 @@ func (el *runElemOf[V]) shift(shift int) {
 }
 
 // runAdd is run.add.
-func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
-	r.add(after, start, end, from, examined, far, exp, v)
+func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node, recovered bool) {
+	r.add(after, start, end, from, examined, far, exp, v, recovered)
 }
 
 // add is run.add.
-func (r *RunStateOf[V]) add(after bool, start, end, from, examined, far int, exp []ExpID, v V) {
-	el := runElemOf[V]{start: start, end: end, from: from, examined: examined, far: far, exp: exp, v: v}
+func (r *RunStateOf[V]) add(after bool, start, end, from, examined, far int, exp []ExpID, v V, recovered bool) {
+	el := runElemOf[V]{start: start, end: end, from: from, examined: examined, far: far, exp: exp, v: v, recovered: recovered}
 	if after {
 		r.post = append(r.post, el)
 	} else {

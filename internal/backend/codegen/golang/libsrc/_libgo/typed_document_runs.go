@@ -66,8 +66,8 @@ func (p *TParser) runTake(r *TRunState, i, shift, valueShift, _ int) any {
 }
 
 // runAdd is run.add.
-func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any) {
-	r.add(after, start, end, from, examined, far, exp, v)
+func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any, recovered bool) {
+	r.add(after, start, end, from, examined, far, exp, v, recovered)
 }
 
 // runClean is run.clean.

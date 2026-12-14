@@ -517,6 +517,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			entry.setExps(&p.memoSides, kept)
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+				entry.clearRecoveredWithin()
 			}
 		}
 	} else if store == storeCtx {
@@ -645,6 +646,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			entry.setExps(&p.memoSides, kept)
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+				entry.clearRecoveredWithin()
 			}
 		}
 	} else if store == storeCtx {
@@ -904,6 +906,9 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 				if int(e.from) < start {
 					p.documentTouchFrom(start + -1)
 				}
+				if e.recoveredWithin() {
+					p.recoveries++
+				}
 				p.Document.stats.Reused++
 			}
 		}
@@ -942,6 +947,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		}
 	}
 	rec := len(p.Recovered)
+	recoveries := p.recoveries
 	p.ctxPush(&c)
 	m := p.Isolate(start)
 	if r.Leader {
@@ -981,11 +987,16 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			if p.track {
 				if p.Document != nil {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+					entry.clearRecoveredWithin()
 					if r.Positional {
 						entry.pinned = true
 					}
+					if p.recoveries != recoveries {
+						entry.setRecoveredWithin()
+					}
 				} else {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+					entry.clearRecoveredWithin()
 				}
 			}
 		}
@@ -1131,6 +1142,9 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		if int(e.from) < start {
 			p.documentTouchFrom(start + -1)
 		}
+		if e.recoveredWithin() {
+			p.recoveries++
+		}
 		p.Document.stats.Reused++
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
@@ -1163,6 +1177,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		}
 	}
 	rec := len(p.Recovered)
+	recoveries := p.recoveries
 	p.ctxPush(&c)
 	m := p.Isolate(start)
 	if r.Leader {
@@ -1205,8 +1220,12 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, kept)
 			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			entry.clearRecoveredWithin()
 			if r.Positional {
 				entry.pinned = true
+			}
+			if p.recoveries != recoveries {
+				entry.setRecoveredWithin()
 			}
 		}
 	} else if store == storeCtx {
@@ -1231,8 +1250,8 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 // advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+// positions), unless it is pinned or its
+// evaluation recovered an error, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
@@ -1258,7 +1277,7 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && !e.recoveredWithin()) {
 			return false
 		}
 		delta := int(log[i].delta)
@@ -1279,8 +1298,8 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 // advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+// positions), unless it is pinned or its
+// evaluation recovered an error, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
@@ -1306,7 +1325,7 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && !e.recoveredWithin()) {
 			return false
 		}
 		delta := int(log[i].delta)
@@ -1327,8 +1346,8 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 // advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+// positions), unless it is pinned or its
+// evaluation recovered an error, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
@@ -1354,7 +1373,7 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && !e.recoveredWithin()) {
 			return false
 		}
 		delta := int(log[i].delta)
@@ -1375,8 +1394,8 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 // advanceTEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
-// positions), unless it is pinned or holds
-// recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
+// positions), unless it is pinned or its
+// evaluation recovered an error, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
@@ -1402,7 +1421,7 @@ func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && !e.recoveredWithin()) {
 			return false
 		}
 		delta := int(log[i].delta)
@@ -1466,7 +1485,7 @@ func (p *Parser) ResumeMore(r *RunState) bool {
 // runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
 // positions since the parse that recorded it when the
 // Document had had gen edits: it replays what evaluating the element did (the examined input, the
-// expectations, the position and the statistics) and returns its value, for the caller to keep.
+// recoveries, the expectations, the position and the statistics) and returns its value, for the caller to keep.
 //
 // Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *valueimpl.Node {
@@ -1476,6 +1495,9 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int
 	v := p.runTake(r, i, shift, valueShift, gen)
 	p.documentTouch(r.old[i].examined)
 	p.documentTouchFrom(r.old[i].from)
+	if r.old[i].recovered {
+		p.recoveries++
+	}
 	k := r.old[i].exp
 	far := r.old[i].far
 	if len(k) > 0 && far >= p.farthest {
@@ -1510,7 +1532,7 @@ func (p *Parser) runPrefix(r *RunState) (*valueimpl.Node, bool) {
 
 // runResync reports whether the run r is back in step with its old run after the edit: an old element
 // starts where the next element would, moved by the edit, and it and every old element after it examined
-// only input after the edit; their values move with the edit only if the run is shiftable. runTail then
+// only input after the edit and recovered no error; their values move with the edit only if the run is shiftable. runTail then
 // reuses them.
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, units.
@@ -1542,7 +1564,7 @@ func (p *Parser) runResync(r *RunState) bool {
 	}
 	for q = r.Seek; q < n; q++ {
 		p.poll()
-		if r.old[q].from < r.EditEnd {
+		if r.old[q].from < r.EditEnd || r.old[q].recovered {
 			r.Barred = q + 1
 			return false
 		}
@@ -1600,6 +1622,7 @@ func (p *Parser) ResumeBegin(r *RunState) {
 	p.docExamined, p.docLow = p.Pos, p.Pos
 	r.OuterExamined = oe
 	r.OuterLow = ol
+	r.ElemRecoveries = p.recoveries
 	m := p.Isolate(p.Pos)
 	r.Mark = m
 }
@@ -1626,7 +1649,7 @@ func (p *Parser) ResumeEnd(r *RunState, ok bool, v *valueimpl.Node) {
 	}
 	if ok {
 		r.Count = r.Count + 1
-		p.runAdd(r, r.J >= 0, r.ElemStart, p.Pos, from, examined, far, kept, v)
+		p.runAdd(r, r.J >= 0, r.ElemStart, p.Pos, from, examined, far, kept, v, p.recoveries != r.ElemRecoveries)
 	}
 }
 
@@ -1688,7 +1711,7 @@ func (p *TParser) ResumeMore(r *TRunState) bool {
 // runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
 // positions since the parse that recorded it when the
 // Document had had gen edits: it replays what evaluating the element did (the examined input, the
-// expectations, the position and the statistics) and returns its value, for the caller to keep.
+// recoveries, the expectations, the position and the statistics) and returns its value, for the caller to keep.
 //
 // Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, units.
 func (p *TParser) runReuse(r *TRunState, i int, shift int, valueShift int, gen int) any {
@@ -1698,6 +1721,9 @@ func (p *TParser) runReuse(r *TRunState, i int, shift int, valueShift int, gen i
 	v := p.runTake(r, i, shift, valueShift, gen)
 	p.documentTouch(r.old[i].examined)
 	p.documentTouchFrom(r.old[i].from)
+	if r.old[i].recovered {
+		p.recoveries++
+	}
 	k := r.old[i].exp
 	far := r.old[i].far
 	if len(k) > 0 && far >= p.farthest {
@@ -1732,7 +1758,7 @@ func (p *TParser) runPrefix(r *TRunState) (any, bool) {
 
 // runResync reports whether the run r is back in step with its old run after the edit: an old element
 // starts where the next element would, moved by the edit, and it and every old element after it examined
-// only input after the edit; their values move with the edit only if the run is shiftable. runTail then
+// only input after the edit and recovered no error; their values move with the edit only if the run is shiftable. runTail then
 // reuses them.
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, units.
@@ -1764,7 +1790,7 @@ func (p *TParser) runResync(r *TRunState) bool {
 	}
 	for q = r.Seek; q < n; q++ {
 		p.poll()
-		if r.old[q].from < r.EditEnd {
+		if r.old[q].from < r.EditEnd || r.old[q].recovered {
 			r.Barred = q + 1
 			return false
 		}
@@ -1822,6 +1848,7 @@ func (p *TParser) ResumeBegin(r *TRunState) {
 	p.docExamined, p.docLow = p.Pos, p.Pos
 	r.OuterExamined = oe
 	r.OuterLow = ol
+	r.ElemRecoveries = p.recoveries
 	m := p.Isolate(p.Pos)
 	r.Mark = m
 }
@@ -1848,7 +1875,7 @@ func (p *TParser) ResumeEnd(r *TRunState, ok bool, v any) {
 	}
 	if ok {
 		r.Count = r.Count + 1
-		p.runAdd(r, r.J >= 0, r.ElemStart, p.Pos, from, examined, far, kept, v)
+		p.runAdd(r, r.J >= 0, r.ElemStart, p.Pos, from, examined, far, kept, v, p.recoveries != r.ElemRecoveries)
 	}
 }
 

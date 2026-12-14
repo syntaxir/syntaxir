@@ -197,7 +197,7 @@ memo.prune.`})
 after an edit (memo.splice): from the position of e, or from the unit before it if before (a call
 reads at most that unit before its position, to tell a line start), to end, exclusive, and for the
 report of a call that reuses e in an observed parse (memo.examined). The record replaces those that
-memo.examine and memo.pin made before.`,
+memo.examine, memo.pin and memo.markRecovered made before.`,
 		Requires: `end is at or after the position of e.`})
 	m.AddOp(&code.Op{Name: "memo.examined", Component: Memo, Params: []code.Param{code.P("e", entry)},
 		Results: []code.Type{code.TInt}, Reads: []string{Memo}, Features: doc,
@@ -211,6 +211,11 @@ false if none was recorded.`})
 		Reads: []string{Memo}, Writes: []string{Memo}, Features: doc,
 		Contract: `Marks entry e as depending on positions, not only on the input it examined: an edit before
 it removes it instead of moving it (memo.splice).`})
+	m.AddOp(&code.Op{Name: "memo.markRecovered", Component: Memo, Params: []code.Param{code.P("e", entry)},
+		Reads: []string{Memo}, Writes: []string{Memo}, Features: doc,
+		Contract: `Marks entry e as the result of an evaluation that recovered an error, in itself or in anything
+that it evaluated or reused (rec.count), whether or not its outcome keeps the error: an edit before it
+removes it, whatever the edit's change in length (memo.recovered).`})
 	m.AddOp(&code.Op{Name: "memo.splice", Component: Memo,
 		Params: []code.Param{code.P("start", code.TInt), code.P("end", code.TInt), code.P("delta", code.TInt)},
 		Reads:  []string{Memo}, Writes: []string{Memo}, Features: doc,
@@ -335,8 +340,8 @@ ends with a nesting interruption.`})
 // the entries taken (rec.entries), and rec.add records one as one entry, which costs nothing, so a
 // list of any length is replayed for a constant. Recording an error costs nothing, because making it
 // is the event that the parse counts. The errors of a list keep the positions they were
-// made at: no list moves, since an entry of a Document that holds recovered errors does not move
-// after an edit (memo.advance). It stays if it examined only input before the edit, and otherwise
+// made at: no list moves, since an entry of a Document whose evaluation recovered an error does not
+// move after an edit (memo.advance). It stays if it examined only input before the edit, and otherwise
 // stops being valid.
 func addRecovery(m *code.Module, errs code.Type) {
 	err := m.AddHandle(Err, Rec, "A syntax error that a recovery made.")
@@ -346,7 +351,16 @@ rec.since with a smaller mark has run since rec.mark returned it.`
 	m.AddOp(&code.Op{Name: "rec.mark", Component: Rec, Results: []code.Type{code.TInt}, Reads: []string{Rec},
 		Contract: `Returns the number of entries of the list, which rec.truncate and rec.since take.`})
 	m.AddOp(&code.Op{Name: "rec.push", Component: Rec, Params: []code.Param{code.P("e", err)}, Writes: []string{Rec},
-		Contract: `Records e after the recovered errors, as one entry.`})
+		Contract: `Records e after the recovered errors, as one entry, and counts the recovery (rec.count).`})
+	m.AddOp(&code.Op{Name: "rec.count", Component: Rec, Results: []code.Type{code.TInt}, Reads: []string{Rec},
+		Contract: `Returns the number of recoveries that the parse has made so far (rec.push), together with the
+reused results that recovered an error, which rec.inherit counts. The count never decreases: neither
+backtracking nor rec.truncate undoes it, nor does the end of a lookahead. So an evaluation recovered an
+error, in itself or in anything that it evaluated or reused, whether or not its outcome keeps the error,
+exactly when rec.count at its end differs from rec.count at its start.`})
+	m.AddOp(&code.Op{Name: "rec.inherit", Component: Rec, Writes: []string{Rec}, Features: []string{Document},
+		Contract: `Counts in rec.count a result that the parse reuses instead of evaluating and whose evaluation
+recovered an error: a memo entry (memo.recovered) or an element of a run (run.oldRecovered).`})
 	m.AddOp(&code.Op{Name: "rec.entries", Component: Rec, Params: mark, Results: []code.Type{code.TInt}, Reads: []string{Rec},
 		Contract: `Returns the number of entries after the mark: those that rec.since takes as its list.`, Requires: atMost})
 	m.AddOp(&code.Op{Name: "rec.truncate", Component: Rec, Params: mark, Writes: []string{Rec},

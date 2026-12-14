@@ -1423,8 +1423,8 @@ type memoSide struct {
 	silent bool
 	// pinned keeps the entry from moving with an edit (memo.pin).
 	pinned bool
-	// form says where the expectations at far are (memoExps) and whether the present set is in the
-	// rare part (memoWidePresent).
+	// form says where the expectations at far are (memoExps), whether the present set is in the
+	// rare part (memoWidePresent) and whether the evaluation recovered an error (memoRecovered).
 	form uint8
 }
 
@@ -1435,7 +1435,19 @@ const (
 	memoExpRare     = 2 // memoRare.expp and memoRare.expN, of more than one
 	memoExps        = 3 // the bits that hold one of the above
 	memoWidePresent = 4 // the present set is memoRare.present, not memoSide.present
+	// memoRecovered: the evaluation of the entry recovered an error, in itself or in anything that it
+	// evaluated or reused, whether or not its outcome keeps the error (memo.markRecovered). An edit
+	// before the entry drops it: the line and column of the error depend on the text before it.
+	memoRecovered = 8
 )
+
+// recoveredWithin is memo.recovered.
+func (m *memoSide) recoveredWithin() bool { return m.form&memoRecovered != 0 }
+
+// setRecoveredWithin is memo.markRecovered; clearRecoveredWithin undoes it for a new record
+// (memo.examine).
+func (m *memoSide) setRecoveredWithin()   { m.form |= memoRecovered }
+func (m *memoSide) clearRecoveredWithin() { m.form &^= memoRecovered }
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
 type memoExt struct {

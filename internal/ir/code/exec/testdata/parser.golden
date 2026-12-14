@@ -285,7 +285,7 @@ op memo.examine(e Entry, before bool, end int)
     // after an edit (memo.splice): from the position of e, or from the unit before it if before (a call
     // reads at most that unit before its position, to tell a line start), to end, exclusive, and for the
     // report of a call that reuses e in an observed parse (memo.examined). The record replaces those that
-    // memo.examine and memo.pin made before.
+    // memo.examine, memo.pin and memo.markRecovered made before.
   requires:
     // end is at or after the position of e.
 
@@ -316,6 +316,17 @@ op memo.pin(e Entry)
   contract:
     // Marks entry e as depending on positions, not only on the input it examined: an edit before
     // it removes it instead of moving it (memo.splice).
+
+op memo.markRecovered(e Entry)
+  component memo
+  reads memo
+  writes memo
+  features document
+  cost <= 0
+  contract:
+    // Marks entry e as the result of an evaluation that recovered an error, in itself or in anything
+    // that it evaluated or reused (rec.count), whether or not its outcome keeps the error: an edit before it
+    // removes it, whatever the edit's change in length (memo.recovered).
 
 op memo.splice(start int, end int, delta int)
   component memo
@@ -596,7 +607,27 @@ op rec.push(e Err)
   writes recovered
   cost <= 0
   contract:
-    // Records e after the recovered errors, as one entry.
+    // Records e after the recovered errors, as one entry, and counts the recovery (rec.count).
+
+op rec.count() int
+  component recovered
+  reads recovered
+  cost <= 0
+  contract:
+    // Returns the number of recoveries that the parse has made so far (rec.push), together with the
+    // reused results that recovered an error, which rec.inherit counts. The count never decreases: neither
+    // backtracking nor rec.truncate undoes it, nor does the end of a lookahead. So an evaluation recovered an
+    // error, in itself or in anything that it evaluated or reused, whether or not its outcome keeps the error,
+    // exactly when rec.count at its end differs from rec.count at its start.
+
+op rec.inherit()
+  component recovered
+  writes recovered
+  features document
+  cost <= 0
+  contract:
+    // Counts in rec.count a result that the parse reuses instead of evaluating and whose evaluation
+    // recovered an error: a memo entry (memo.recovered) or an element of a run (run.oldRecovered).
 
 op rec.entries(mark int) int
   component recovered
@@ -1651,6 +1682,14 @@ host op memo.pinned(e Entry) bool
   contract:
     // Reports whether a call pinned entry e (memo.pin).
 
+host op memo.recovered(e Entry) bool
+  component memo
+  reads memo
+  features document
+  cost <= 0
+  contract:
+    // Reports whether the evaluation of entry e recovered an error (memo.markRecovered).
+
 host op memo.applied(e Entry) int
   component memo
   reads memo
@@ -1817,6 +1856,17 @@ host op run.oldFar(r Run, i int) int
   requires:
     // 0 <= i < run.oldCount(r).
 
+host op run.oldRecovered(r Run, i int) bool
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Reports whether the evaluation of the old element i of r recovered an error,
+    // in itself or in anything that it evaluated or reused (rec.count), whether or not its outcome kept it.
+  requires:
+    // 0 <= i < run.oldCount(r).
+
 host op run.oldKept(r Run, i int) ExpKept
   component runs
   reads runs
@@ -1854,7 +1904,7 @@ host op run.resumed()
     // Counts an element that the parse reused from a run, in the statistics of the Document (as doc.reused)
     // and in its count of resumed elements.
 
-host op run.add(r Run, after bool, start int, end int, from int, examined int, far int, kept ExpKept, v Value)
+host op run.add(r Run, after bool, start int, end int, from int, examined int, far int, kept ExpKept, v Value, recovered bool)
   component runs
   reads runs
   writes runs
@@ -1862,7 +1912,8 @@ host op run.add(r Run, after bool, start int, end int, from int, examined int, f
   cost <= 0
   contract:
     // Adds to r an element that the parse evaluated: from start to end, having examined [from, examined),
-    // with the expectations kept at far and the value v. It belongs to the new elements before the old elements
+    // with the expectations kept at far and the value v, and whose evaluation recovered an error if recovered
+    // (run.oldRecovered). It belongs to the new elements before the old elements
     // after the edit that r reuses, or, with after, to those after them.
 
 host op run.clean(r Run) bool
@@ -2164,7 +2215,7 @@ host op run.barred(r Run) int
   features document
   cost <= 0
   contract:
-    // Returns the field barred of the run r: The number of old elements that the run cannot resync at: one past the last old element that the scan found to examine input before the end of the edit (runResync).
+    // Returns the field barred of the run r: The number of old elements that the run cannot resync at: one past the last old element that the scan found to examine input before the end of the edit or to have recovered an error (runResync).
 
 host op run.setBarred(r Run, x int)
   component runs
@@ -2226,6 +2277,23 @@ host op run.setOuterLow(r Run, x int)
   contract:
     // Sets the field outerLow of the run r to x.
 
+host op run.elemRecoveries(r Run) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns the field elemRecoveries of the run r: The count of recoveries (rec.count) when the element being evaluated started.
+
+host op run.setElemRecoveries(r Run, x int)
+  component runs
+  reads runs
+  writes runs
+  features document
+  cost <= 0
+  contract:
+    // Sets the field elemRecoveries of the run r to x.
+
 host op run.mark(r Run) ExpMark
   component runs
   reads runs
@@ -2259,13 +2327,14 @@ op call.save(st CallState, start int, min int, key Values, c Ctx, rec int, m Exp
     // values of its key, its context state, the mark of its recovered errors and the record that its
     // isolation set aside.
 
-op call.saveExamined(st CallState, examined int, low int)
+op call.saveExamined(st CallState, examined int, low int, recoveries int)
   component suspended
   writes suspended
   features document
   cost <= 0
   contract:
-    // Saves in st the examined input of the enclosing call, which doc.enter returned.
+    // Saves in st the examined input of the enclosing call, which doc.enter returned, and the count of
+    // recoveries (rec.count) when the call began.
 
 op call.saveMissing(st CallState, mark int)
   component suspended
@@ -2346,6 +2415,16 @@ op call.low(st CallState) int
   cost <= 0
   contract:
     // Returns the start of the examined input of the enclosing call that st holds.
+  requires:
+    // st holds a call that call.save saved.
+
+op call.recoveries(st CallState) int
+  component suspended
+  reads suspended
+  features document
+  cost <= 0
+  contract:
+    // Returns the count of recoveries when the call began that st holds.
   requires:
     // st holds a call that call.save saved.
 

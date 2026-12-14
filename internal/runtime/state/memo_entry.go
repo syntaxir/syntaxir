@@ -56,8 +56,8 @@ type MemoEntry struct {
 	// Positional reports that the result depends on position values (.Start, .End). It cannot
 	// be shifted past an edit.
 	Positional bool
-	// form says where the expectations at Far are (formExps) and whether the present set is in the
-	// rare part (formWidePresent).
+	// form says where the expectations at Far are (formExps), whether the present set is in the
+	// rare part (formWidePresent) and whether the evaluation recovered an error (formRecovered).
 	form uint8
 }
 
@@ -68,7 +68,19 @@ const (
 	expRare         = 2 // memoRare.expp and memoRare.expN, of more than one
 	formExps        = 3 // the bits that hold one of the above
 	formWidePresent = 4 // the present set is memoRare.present, not MemoEntry.present
+	// formRecovered: the evaluation of the entry recovered an error, in itself or in anything that it
+	// evaluated or reused, whether or not its outcome keeps the error (memo.markRecovered). An edit
+	// before the entry drops it: the line and column of the error depend on the text before it.
+	formRecovered = 8
 )
+
+// recoveredWithin is memo.recovered.
+func (e *MemoEntry) recoveredWithin() bool { return e.form&formRecovered != 0 }
+
+// setRecoveredWithin is memo.markRecovered; clearRecoveredWithin undoes it for a new record
+// (memo.examine).
+func (e *MemoEntry) setRecoveredWithin()   { e.form |= formRecovered }
+func (e *MemoEntry) clearRecoveredWithin() { e.form &^= formRecovered }
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
 type memoExt struct {

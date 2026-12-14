@@ -54,8 +54,14 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 		before := MemoEntry{From: int32(pos - rng.IntN(2)), Examined: uint32(pos + rng.IntN(6)), End: int32(pos + rng.IntN(3)), Far: int32(pos + rng.IntN(7)), Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0}
 		x := before.ext(nil)
 		x.shift, x.vgen = int32(rng.IntN(3)), uint32(rng.IntN(len(log)+1))
-		if rng.IntN(8) == 0 {
+		// An entry whose result keeps an error recovered it, and one may have recovered an error that its
+		// result does not keep: only the second decides.
+		switch rng.IntN(8) {
+		case 0:
 			before.SetRecs(nil, ErrEntry(&value.SyntaxError{}))
+			before.setRecoveredWithin()
+		case 1:
+			before.setRecoveredWithin()
 		}
 		want, charged, ok := before.cloned(), uint64(0), !before.Growing
 		if ok {
@@ -64,7 +70,7 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 				if int(want.Examined) <= ed.Start {
 					continue
 				}
-				if int(want.From) < ed.End || want.Positional || !want.Recs().None() {
+				if int(want.From) < ed.End || want.Positional || want.recoveredWithin() {
 					ok = false
 					break
 				}
