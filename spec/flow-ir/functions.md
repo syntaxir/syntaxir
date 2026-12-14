@@ -26,8 +26,12 @@ attributes of the function.
 A module of grammar code holds tables that the immediates of its operations index: the expectations of the grammar and
 its character classes, each class with its ranges of code points, whether it is negated and its expectation. They hold
 the expectations and the classes of the Core IR module that the functions are lowered from, in its order, so that an
-expectation or a class has the same index in both, and the functions of one module share them. The conversion to the
-Exec stage keeps them.
+expectation or a class has the same index in both, and the functions of one module share them. They also hold the
+failure summaries of the guards that the functions keep: the events, in order, that evaluating a guarded expression
+makes where the next character cannot begin it (an expectation recorded, a capture frame taken with its slots, or a
+call of a rule whose body fails with a summary of its own), and the input that its first terminals examine there (the
+decoded character where one of them decodes it, and otherwise the first characters of its literals). The failures of
+the bodies of the calls of one rule are one summary. The conversion to the Exec stage keeps the tables.
 
 ## Local and Framed Functions
 

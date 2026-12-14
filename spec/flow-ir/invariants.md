@@ -33,8 +33,10 @@ violation it finds in a function, naming the function. Every function that lower
 
 ## Tables
 
-Every immediate that names an expectation or a class names an entry of the module's [tables](functions.md#tables), and
-the expectation of each class of the tables is an entry of them.
+Every immediate that names an expectation, a class or a failure summary names an entry of the module's
+[tables](functions.md#tables), the expectation of each class of the tables is an entry of them, and each step of a
+summary is an expectation, a frame or a call and names entries of them. The summary of a `flow.skippedCalls` is the
+failure of one terminal reached through calls: each level one call, the innermost one expectation.
 
 ## Documents
 
