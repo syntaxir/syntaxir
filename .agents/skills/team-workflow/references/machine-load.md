@@ -279,7 +279,8 @@ own `GOMAXPROCS` matters more than how many run at once.
   exclusive job holds back the shared jobs queued after it, so it is not starved. The rule:
   every heavy run that measures no time is shared; only timed runs (benchmarks, A/B runs,
   profiles) are exclusive. A
-  line in `benchlock-stalls.log` is a queue bug: report it.
+  line in `benchlock-stalls.log` is a queue bug: report it. A job that memory or CPU threads
+  refuse does not count the free lock toward a stall: the reservations hold it back, not the queue.
 - `.agents/scripts/benchwindow.sh open [-m MINUTES] <reason>` declares a measurement window
   (default 120 minutes); `close` ends it and `status` shows it. While it is open, new test
   slot claims and shared jobs wait, and the running ones finish. An exclusive job starts only
@@ -305,7 +306,8 @@ own `GOMAXPROCS` matters more than how many run at once.
   keeps the readings. Plug the machine in before a window; never lower the floor to get a
   run through. `SXIR_POWER_CMD` replaces the probe only together with `SXIR_POWER_TEST=1`;
   both are for the script tests, never for real runs.
-- `.agents/scripts/queue-status.sh` shows the window, the queue and the power, and exits 1
+- `.agents/scripts/queue-status.sh` shows the window, the queue (one line per record), the
+  reserved memory and CPU threads out of their budgets, and the power, and exits 1
   when it is stuck (jobs queued, none running), a stall was logged, or an exclusive job is
   queued or running on power that does not allow timing. Inspect at once when it does.
 - `.agents/scripts/run-gate.sh LEVEL...` picks the run class of a `hack/gate.sh` level for you.

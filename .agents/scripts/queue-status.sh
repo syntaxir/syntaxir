@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: queue-status.sh
 # Prints the measurement window (benchwindow.sh), then the run queue: the lock (free, its exclusive owner, or its shared holders out of K), every
-# record of runs/ in rank order (start, seq) with its class, the stall log, a STALE line for each
+# record of runs/ in rank order (start, seq) with its class, one line each (the first line of the record, whose command may span lines), the stall log, a STALE line for each
 # holder or record whose benchlock.sh is gone, and a STUCK line when jobs are queued but none runs.
 # Only records of live wrappers count as queued or running. A record without class= (an earlier
 # benchlock.sh) is exclusive. Earlier versions cannot take back the slot of a dead shared holder,
@@ -11,7 +11,8 @@
 # gone and is not a failure, the next claim removes it), and testslot-stalls.log, which counts as stalls do.
 # Then memory, under SXIR_MEM_DIR (default $SXIR_AGENT_STATE/mem): the memory reservations of the
 # running jobs (reserve/holders: the job, its reserved GB and CPU threads, its class, and whether its
-# process is alive), the barrier (the job that waits first for room, its class, and the jobs that passed it
+# process is alive), the GB and CPU threads reserved out of the budgets (the CPU budget as memguard.sh plan computes
+# it, with a CPU line when fewer threads are free than a job needs), the barrier (the job that waits first for room, its class, and the jobs that passed it
 # so far; the most that may pass is SXIR_MEM_BARRIER_BYPASS as this shell sets it, and none pass a barrier of a
 # job that runs alone), the memory waiters of every queue in the order of their arrival, the entries of memguard's ledger (test binaries, and each job's other processes) with their footprints,
 # and the last lines of events.log, the stops for the memory budget and for a reservation.
@@ -58,7 +59,7 @@ fi
 for f in "$D"/runs/*; do
   [ -f "$f" ] || continue
   read -r _ start seq class <<< "$(sxir_run_fields "$f")" || continue
-  printf '%s %s %s\t%s\n' "$start" "$seq" "$class" "$(cut -c1-200 "$f" 2>/dev/null || true)"
+  printf '%s %s %s\t%s\n' "$start" "$seq" "$class" "$(head -n 1 "$f" 2>/dev/null | cut -c1-200 || true)"
 done | sort
 q=0; r=0; x=0
 for f in "$D"/runs/*; do
@@ -94,7 +95,16 @@ for f in "$M"/reserve/holders/[0-9]*; do
   fi
 done
 mem_budget=${SXIR_MEM_BUDGET_GB:-44}
-echo "memory: $(awk -v b="$mem_used" -v t="$mem_budget" 'BEGIN { printf "%.2f of %s GB reserved", b / 2^30, t }'), ${mem_cpu} threads reserved"
+# The CPU budget as hack/memguard.sh plan computes it: SXIR_CPU_BUDGET, else the CPUs less 4, within 1 and the CPUs.
+ncpu=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+cpu_total=${SXIR_CPU_BUDGET:-$((ncpu - 4))}
+case $cpu_total in '' | *[!0-9-]*) cpu_total=$((ncpu - 4)) ;; esac
+[ "$cpu_total" -ge 1 ] || cpu_total=1
+[ "$cpu_total" -le "$ncpu" ] || cpu_total=$ncpu
+echo "memory: $(awk -v b="$mem_used" -v t="$mem_budget" 'BEGIN { printf "%.2f of %s GB reserved", b / 2^30, t }'), ${mem_cpu} of ${cpu_total} CPU threads reserved"
+if [ "$mem_cpu" -ge $((cpu_total - 1)) ] && [ "$cpu_total" -ge 2 ]; then
+  echo "  CPU: $((cpu_total - mem_cpu)) of the ${cpu_total} threads free; a job needs at least 2, so no job starts until a holder ends"
+fi
 if [ -s "$M/reserve/barrier" ]; then
   read -r bp bst < "$M/reserve/barrier" || true
   sp= sc= sn=
@@ -122,8 +132,9 @@ for f in "$M"/bins/[0-9]*; do
 done
 if [ -s "$M/events.log" ]; then echo "memory stops (last 5, $M/events.log):"; tail -n 5 "$M/events.log"; fi
 rc=0
-if [ -s "$D/testslot-stalls.log" ]; then echo "TESTSLOT STALLS (a queue bug, report it):"; cat "$D/testslot-stalls.log"; rc=1; fi
-if [ -s "$D/benchlock-stalls.log" ]; then echo "STALLS (a queue bug, report it):"; cat "$D/benchlock-stalls.log"; rc=1; fi
+# Each stall is one line; the queue it lists is cut, so that a record whose command spans lines does not fill the screen.
+if [ -s "$D/testslot-stalls.log" ]; then echo "TESTSLOT STALLS (a queue bug, report it):"; cut -c1-300 "$D/testslot-stalls.log"; rc=1; fi
+if [ -s "$D/benchlock-stalls.log" ]; then echo "STALLS (a queue bug, report it):"; cut -c1-300 "$D/benchlock-stalls.log"; rc=1; fi
 power=$(sxir_power)
 why=$(sxir_power_refusal "$power" "$(sxir_power_floor)")
 echo "power: $power${why:+ ($why: timed jobs do not start)}"
