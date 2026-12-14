@@ -54,10 +54,10 @@ for (const s of inputs) {
 }
 `
 
-// TestFrameReuseStream runs the frame reuse in a stream parse, where the start rule's call stays active over
-// every release of the trail, with the checks of the debug library of TestFrameReuseDetectsLeaks: the
-// elements and the end are those of the library as it is, and they differ if a frame is closed while it is
-// current or with its trail entries.
+// TestFrameReuseStream runs the stack of frames in a stream parse, where the start rule's call stays active
+// over every release of the trail and of the frames, with the checks of the debug library of
+// TestFrameReuseDetectsLeaks: the elements and the end are those of the library as it is, and they differ if a
+// frame is given back while it is current, with its trail entries or before its value is made.
 func TestFrameReuseStream(t *testing.T) {
 	t.Parallel()
 	tooltest.RequireNode(t)
@@ -88,10 +88,10 @@ func TestFrameReuseStream(t *testing.T) {
 		return out
 	})
 	if !checked.Load() {
-		t.Fatal("the library has no freeFrame to check: the control proves nothing")
+		t.Fatal("the library has no rewindFrames to check: the control proves nothing")
 	}
 	if got != want {
-		t.Fatalf("a frame is closed while in use in a stream:\n%s\nwant\n%s", got, want)
+		t.Fatalf("a frame is given back while in use in a stream:\n%s\nwant\n%s", got, want)
 	}
 	for _, m := range frameMutants {
 		if !m.debug {
