@@ -53,7 +53,8 @@ the same generated source.
 ## Evidence and Implementation
 
 Record [176](../logs/176-position-conversion-controls.md) registers the control and measures the
-conversions with and without the cursor.
+conversions with and without the cursor. Record [225](../logs/225-position-run-kept-ahead.md) keeps the
+run ahead of a conversion behind it.
 
 The parser of the Go library holds the run and reads it before it converts through the index, the
 chunks of a Document or the window of a stream; the position index holds its own cursor.

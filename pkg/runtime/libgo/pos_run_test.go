@@ -45,3 +45,32 @@ func TestPositionRunStaysAhead(t *testing.T) {
 		}
 	}
 }
+
+// TestStreamPositionRunStaysAhead is TestPositionRunStaysAhead for a stream window: a conversion
+// behind the run leaves it, and the conversions stay exact.
+func TestStreamPositionRunStaysAhead(t *testing.T) {
+	src := strings.Repeat("é{\"key\": 12345, \"v\": [1, 2, 3]}\n", 40)
+	want := func(off int) int { return utf8.RuneCountInString(src[:off]) }
+	p := streamWindow(src, sxirinput.CodePoints, true)
+	rec := len("é{\"key\": 12345, \"v\": [1, 2, 3]}\n")
+	for r := 1; r < 40; r++ {
+		start := r*rec + len("é")
+		ahead := start + 20
+		if got := p.position(ahead); got != want(ahead) {
+			t.Fatalf("position(%d) = %d, want %d", ahead, got, want(ahead))
+		}
+		if posCursor && (p.runOff != ahead || p.runEnd <= ahead) {
+			t.Fatalf("after position(%d): run [%d, %d], want it to start there", ahead, p.runOff, p.runEnd)
+		}
+		if got := p.position(start); got != want(start) {
+			t.Fatalf("position(%d) = %d, want %d", start, got, want(start))
+		}
+		if posCursor && p.runOff != ahead {
+			t.Fatalf("position(%d) behind the run moved it from %d to %d", start, ahead, p.runOff)
+		}
+		next := ahead + 5
+		if got := p.position(next); got != want(next) {
+			t.Fatalf("position(%d) = %d, want %d", next, got, want(next))
+		}
+	}
+}

@@ -2632,7 +2632,7 @@ func (p *Parser) positionSlow(off int) int {
 			return n
 		}
 		b := s.bs[off-s.base:]
-		if posCursor {
+		if posCursor && off >= p.runOff {
 			p.runOff, p.runEnd, p.runShift = off, off+asciiLen(b[:min(len(b), posRunScan)]), off-n
 		}
 		return n
@@ -2651,8 +2651,8 @@ func (p *Parser) positionSlow(off int) int {
 		run = p.Src[off:min(len(p.Src), off+posRunScan)]
 	}
 	// A conversion behind the run (the start of a node, converted after the ends of its children)
-	// leaves the run where the parse goes on: moved back, it would miss the next conversion ahead
-	// and make it rescan the run from there.
+	// leaves the run where the parse goes on, in place as in a stream: moved back, it would miss the
+	// next conversion ahead and make it rescan the run from there.
 	if posCursor && off >= p.runOff {
 		p.runOff, p.runEnd, p.runShift = off, off+asciiLen(run), off-n
 	}
