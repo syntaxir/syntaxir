@@ -30,7 +30,7 @@ func (p *Parser) StepCall(r *Rule) (*valueimpl.Node, bool) {
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := p.invoke(r, 0)
 	if !ok {
-		p.Pos = start
+		p.Jump(start)
 		p.Recovered = p.Recovered[:rec]
 	}
 	return v, ok
@@ -71,7 +71,7 @@ func (p *Parser) LeftAnswer(r *Rule) (*valueimpl.Node, bool) {
 	if !seed.ok {
 		return nil, false
 	}
-	p.Pos = seed.end
+	p.Jump(seed.end)
 	p.recAdd(seed.errs)
 	return seed.node, true
 }
@@ -87,7 +87,7 @@ func (p *TParser) LeftAnswer(r *TRule) (any, bool) {
 	if !seed.ok {
 		return nil, false
 	}
-	p.Pos = seed.end
+	p.Jump(seed.end)
 	p.recAdd(seed.errs)
 	return seed.val, true
 }

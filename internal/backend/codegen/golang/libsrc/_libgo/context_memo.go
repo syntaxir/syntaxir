@@ -408,7 +408,7 @@ func (p *Parser) growAdopt(g *growState, node *valueimpl.Node, val any, errs rec
 	p.gamma[g.gi].inl = ctxResult{node: node, val: val, ok: true, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), errs: errs,
 		ins: p.missingSeedOf(g.missing)}
 	p.gamma[g.gi].id = p.nextSeedID()
-	p.Pos = g.start
+	p.Jump(g.start)
 }
 
 // growKeepStep ends the evaluation of a step of a growth in a context that growIsolate began, with its
@@ -462,7 +462,7 @@ func (p *Parser) growEnd(g *growState) ctxResult {
 		clear(p.interned)
 		p.internSeq = 0
 	}
-	p.Pos = best.end
+	p.Jump(best.end)
 	return best
 }
 

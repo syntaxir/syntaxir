@@ -381,6 +381,10 @@ type grammar struct {
 	// HasMissing reports that the grammar has #missing sites, which insert missing tokens in a parse with
 	// a positive limit of them (WithMissingTokens).
 	HasMissing bool
+	// BlockUnits is set when the parser was generated with the optimization block-units: its
+	// counter of logical compute units holds the input advanced over in the position (units.go,
+	// Block Units).
+	BlockUnits bool
 	// EagerInputCount is set when the parser was generated with the optimization lazy-input-count
 	// off: a parse in code points under the default compute budget counts the code points of its input
 	// before it starts (inputUnits) instead of when its units pass the budget of a lower bound
@@ -1010,8 +1014,15 @@ type Parser struct {
 	memoryLimited bool
 	// Units counts the logical compute units of a parser generated with them, and UnitsCheck is the
 	// count above which a check of the counter must look at the limit and the context (units.go).
+	// Under block units Units is the base of the counter, which also holds the position and Adj
+	// (unitsNow).
 	Units, UnitsCheck uint64
 	units             unitsState
+	// blockUnits is grammar.BlockUnits in a parse that counts logical units (startUnits).
+	blockUnits bool
+	// litAt is one past the start of the literal that a stream is matching under block units, 0
+	// outside one (litBegin).
+	litAt int
 	g                 *grammar // the grammar of the rules being parsed (setGrammar)
 	// Observation observes the parse; it is nil unless the parse options select it.
 	Observation *observation
@@ -1078,6 +1089,10 @@ type Parser struct {
 	dec    string
 	decInv []int32
 	Pos    int
+	// Adj is, under block units in code points, the bytes less the position units of the input that
+	// terminals have advanced over (units.go, Block Units). It is 0 in the Bytes unit and on ASCII
+	// input.
+	Adj int
 
 	MaxDepth int           // invocation-local maximum nesting
 	Depth    int           // nesting of recursive rule calls
@@ -3069,7 +3084,7 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
 	if ok {
 		v = p.Finish(r, EmptyFrame, v, start)
 	} else {
-		p.Pos = start
+		p.Jump(start)
 		p.Recovered = p.Recovered[:rec]
 		p.ResetMissing(mm)
 	}
@@ -3113,7 +3128,7 @@ func (p *Parser) RestoreMissing(pos, rec, mm int) {
 }
 
 func (p *Parser) Restore(pos, rec int) {
-	p.Pos = pos
+	p.Jump(pos)
 	p.Recovered = p.Recovered[:rec]
 }
 
