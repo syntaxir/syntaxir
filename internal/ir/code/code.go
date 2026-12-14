@@ -323,6 +323,11 @@ type CostTerm struct {
 	Quantity string
 }
 
+// QValueBytes is the number of bytes of the string operands of an operation, which it reads and, for a
+// concatenation, copies. Operations of every dialect that compare or copy texts declare it, as the
+// count sites of the sized events of values do.
+const QValueBytes = "value_bytes"
+
 func (c Cost) String() string {
 	s := fmt.Sprint(c.Const)
 	for _, t := range c.Terms {
