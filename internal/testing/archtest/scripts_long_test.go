@@ -963,6 +963,105 @@ func TestBenchlockStallBackstop(t *testing.T) {
 	}
 }
 
+// A shared job that its memory reservation refuses waits for the holders, not for the queue: the lock stays
+// free because no queued job fits, and that is no stall. The holder is a fake (a live process with a
+// reservation record) that leaves too little of the budget; the job waits past BENCHLOCK_STALL, runs once the
+// holder is gone, and must log nothing to benchlock-stalls.log. Before the fix, its wait counted the free lock
+// and its admission logged a stall, which queue-status.sh reports as a queue bug.
+func TestBenchlockMemoryWaitIsNoStall(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=32", "BENCHLOCK_CLASS=shared", "BENCHLOCK_STALL=2",
+		"SXIR_MEM_RESERVE_GB=4", "SXIR_MEM_CLASS=heavy")
+	holder := exec.Command("sleep", "300")
+	if err := holder.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
+	reserve := filepath.Join(state, "mem", "reserve")
+	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)),
+		fmt.Sprintf("%d %d 2 fake heavy\n", holder.Process.Pid, int64(30)<<30), 0o644)
+	job := exec.Command("bash", scriptPath(t, "benchlock.sh"), "waits", "true")
+	job.Env = env
+	var out strings.Builder
+	job.Stdout, job.Stderr = &out, &out
+	if err := job.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = job.Process.Kill() })
+	waiter := filepath.Join(reserve, "waiters", fmt.Sprint(job.Process.Pid))
+	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(waiter); err == nil {
+			break
+		}
+		if time.Since(begin) > 30*time.Second {
+			t.Fatalf("the job never waited for memory:\n%s", out.String())
+		}
+	}
+	// Past the stall time, with polls of one second: a wait that counted the free lock would be stalled now.
+	time.Sleep(4 * time.Second)
+	_ = holder.Process.Kill()
+	_, _ = holder.Process.Wait()
+	done := make(chan error, 1)
+	go func() { done <- job.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("the job after the holder: %v\n%s", err, out.String())
+		}
+	case <-time.After(60 * time.Second):
+		t.Fatalf("the job did not run after the holder ended:\n%s", out.String())
+	}
+	if log, _ := os.ReadFile(filepath.Join(state, "benchlock-stalls.log")); len(log) > 0 {
+		t.Errorf("a wait for memory was logged as a stall: %s", log)
+	}
+}
+
+// queue-status.sh prints one line per record of runs/, however many lines the record's command spans (a
+// gate step's bash -c script), cuts the stall logs' lines, and names the CPU threads reserved out of the CPU
+// budget, with a CPU line when fewer threads are free than a job needs.
+func TestQueueStatusIsOneLinePerRecord(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "SXIR_CPU_BUDGET=6")
+	fake := filepath.Join(t.TempDir(), "benchlock.sh")
+	write(t, fake, "sleep \"$2\"\n", 0o755)
+	blocker := exec.Command("bash", fake, "step", "60")
+	if err := blocker.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = blocker.Process.Kill(); _, _ = blocker.Process.Wait() })
+	write(t, filepath.Join(state, "runs", fmt.Sprintf("step.%d", blocker.Process.Pid)),
+		fmt.Sprintf("state=queued seq=1 class=shared tag=step wrapper=%d cwd=/ start=2000-01-01T00:00:00 cmd=bash -c args=x\n"+
+			"SCRIPTLINE-two\nSCRIPTLINE-three\n", blocker.Process.Pid), 0o644)
+	write(t, filepath.Join(state, "benchlock-stalls.log"), "2000-01-01T00:00:00 stall: "+strings.Repeat("q", 1000)+"\n", 0o644)
+	reserve := filepath.Join(state, "mem", "reserve")
+	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(reserve, "holders", fmt.Sprint(blocker.Process.Pid)),
+		fmt.Sprintf("%d %d 5 fake heavy\n", blocker.Process.Pid, int64(1)<<30), 0o644)
+	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	if strings.Contains(out, "SCRIPTLINE") {
+		t.Errorf("queue-status.sh prints the lines of a record's command:\n%s", out)
+	}
+	for _, want := range []string{"tag=step wrapper=", "1.00 of 44 GB reserved, 5 of 6 CPU threads reserved", "CPU: 1 of the 6 threads free"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("queue-status.sh output lacks %q:\n%s", want, out)
+		}
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if len(l) > 300 {
+			t.Errorf("queue-status.sh prints a line of %d bytes: %.80s...", len(l), l)
+		}
+	}
+}
+
 // The slot count is shared by every caller of one state directory. A caller with another TESTSLOT_N
 // would count slots that the others do not have: one with 4 beside callers with 1 sees slots 2 to 4
 // free while slot 1 is held, and once the stall backstop fires it claims one ahead of the queue and runs

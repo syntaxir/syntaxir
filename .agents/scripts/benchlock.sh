@@ -221,6 +221,7 @@ with_flock() {
 # After BENCHLOCK_STALL seconds of a free lock, either takes a free lock regardless of rank.
 admit() {
   local stalled=0 h
+  memwait=0
   [ "$free" -lt "$stall" ] || stalled=1
   [ -f "$rec" ] || printf '%s\n' "$recline" > "$rec"
   reclaim
@@ -229,7 +230,7 @@ admit() {
     [ "$(sxir_slots_held)" = 0 ] || return 1
     { [ "$ahead" = 0 ] || [ "$stalled" = 1 ]; } || return 1
     mkdir "$L" 2>/dev/null || return 1
-    if ! mem_admit; then rmdir "$L"; return 1; fi
+    if ! mem_admit; then memwait=1; rmdir "$L"; return 1; fi
     echo "$tag $$" > "$L/owner"
     return 0
   fi
@@ -238,11 +239,11 @@ admit() {
     { { [ "$ahead_x" = 0 ] && [ "$ahead" -lt "$k" ]; } || [ "$stalled" = 1 ]; } || return 1
     mkdir "$L" 2>/dev/null || return 1
     mkdir "$S" || { rmdir "$L"; return 1; }
-    if ! mem_admit; then rmdir "$S"; rmdir "$L"; return 1; fi
+    if ! mem_admit; then memwait=1; rmdir "$S"; rmdir "$L"; return 1; fi
   elif [ -d "$S" ] && [ ! -f "$L/owner" ]; then
     h=$(find "$S" -mindepth 1 -maxdepth 1 -type f | wc -l)
     [ "$ahead_x" = 0 ] && [ $((ahead + h)) -lt "$k" ] || return 1
-    mem_admit || return 1
+    mem_admit || { memwait=1; return 1; }
   else
     return 1
   fi
@@ -275,9 +276,12 @@ trap 'exit 143' TERM INT HUP
 free=0
 # The lock counts as free for the stall backstop only when nothing legitimate holds this job back:
 # not the lock, not the test slots an exclusive job waits for (its own, or the first exclusive job's
-# ahead of a shared one), not a window a shared job waits for.
+# ahead of a shared one), not a window a shared job waits for, and not this job's memory reservation,
+# which memguard refused (memwait): the reservations of the holders, test slot jobs among them, or the
+# barrier hold it back then, and the lock stays free because no queued job fits.
+memwait=0
 until with_flock admit; do
-  if [ -d "$L" ] || { [ "$(sxir_slots_held)" != 0 ] && { [ "$class" = exclusive ] || sxir_exclusive_first; }; } \
+  if [ "$memwait" = 1 ] || [ -d "$L" ] || { [ "$(sxir_slots_held)" != 0 ] && { [ "$class" = exclusive ] || sxir_exclusive_first; }; } \
     || { [ "$class" = shared ] && sxir_window_live; }; then
     free=0
   else
@@ -287,7 +291,7 @@ until with_flock admit; do
 done
 if [ "$free" -ge "$stall" ]; then
   printf '%s stall: lock free %ss, %s.%s (seq %s, %s) took it; queue: %s\n' "$(date +%FT%T)" "$free" "$tag" "$$" "$seq" "$class" \
-    "$(cat "$R"/* | cut -c1-80 | tr '\n' '|')" >> "$D/benchlock-stalls.log"
+    "$(awk 'FNR == 1' "$R"/* 2>/dev/null | cut -c1-80 | tr '\n' '|')" >> "$D/benchlock-stalls.log"
 fi
 # The power can change while the job waits: check it again before the command starts.
 if [ "$class" = exclusive ] && ! power_ok admitted; then
