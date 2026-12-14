@@ -14,8 +14,9 @@ import (
 )
 
 // windowLib returns a copy of the library whose streams call CommitHook after each commit with the
-// commit point, the floor of the memo and the memory count, and with the commits of mutate applied
-// to its source if not nil.
+// commit point, the floor of the memo and the memory count, that holds in SkipRecordBytes what the
+// count holds for a record of a site (as state.SkipRecordBytes does for the engine), and with the
+// commits of mutate applied to its source if not nil.
 func windowLib(t *testing.T, mutate func(name, src string) string) string {
 	t.Helper()
 	patch, check := codegentest.GoLibPatch(t, func(name, src string) string {
@@ -31,14 +32,15 @@ func windowLib(t *testing.T, mutate func(name, src string) string) string {
 		}
 		return strings.Replace(src, end, strings.TrimSuffix(end, "}\n")+"\tif CommitHook != nil {\n\t\tCommitHook(pos, p.Stream.memoBase, p.Control.memoryUsed())\n\t}\n}\n", 1)
 	})
-	lib := codegentest.LibCopyWith(t, patch, map[string]string{"zz_hooks.go": "package libgo\n\nvar CommitHook func(commit, floor int, used uint64)\n"})
+	lib := codegentest.LibCopyWith(t, patch, map[string]string{"zz_hooks.go": "package libgo\n\nimport \"unsafe\"\n\nvar CommitHook func(commit, floor int, used uint64)\n\nconst SkipRecordBytes = intBytes + uint64(unsafe.Sizeof(skipRecord{}))\n"})
 	check()
 	return lib
 }
 
-// streamWindowConsumer parses the streams of the cases, each generated as package g<i>, at both
-// lengths, and prints for each its name, the largest memory counts after a commit of the shorter and
-// the longer stream, and the first commit after which the floor of the memo breaks the window, if any.
+// streamWindowConsumer prints the library's SkipRecordBytes, then parses the streams of the cases,
+// each generated as package g<i>, at both lengths, and prints for each its name, the largest memory
+// counts after a commit of the shorter and the longer stream, and the first commit after which the
+// floor of the memo breaks the window, if any.
 const streamWindowConsumer = `package main
 
 import (
@@ -90,14 +92,15 @@ func most(parse func(r io.Reader, opts ...sxirruntime.ParseOption) error, line s
 }
 
 func main() {
+	fmt.Println(sxirrt.SkipRecordBytes)
 CASES}
 `
 
 // TestGeneratedStreamMemoryWindow checks the window of the memory theorem of the streaming proof on
 // generated Go streams, as TestStreamMemoryWindow does on the engine's: after each commit the floor of
 // the memo is a commit point fewer than 1,024 units back that moved there from at least 1,024 units
-// back, and the largest memory count after a commit rises by at most StreamCountSlack for a stream
-// four times as long.
+// back, and the largest memory count after a commit rises by at most StreamCountSlack of the
+// library's records for a stream four times as long.
 func TestGeneratedStreamMemoryWindow(t *testing.T) {
 	t.Parallel()
 	for _, bad := range streamWindowGo(t, nil) {
@@ -144,14 +147,21 @@ func streamWindowGo(t *testing.T, mutate func(name, src string) string) []string
 	return streamWindowProblems(t, string(out))
 }
 
-// streamWindowProblems reads the lines of the cases, name, the two largest counts and a problem, and
-// returns the problems and the counts that rise by more than the slack or fall.
+// streamWindowProblems reads the library's record size, then the lines of the cases, name, the two
+// largest counts and a problem, and returns the problems and the counts that rise by more than the
+// slack of the library's records or fall.
 func streamWindowProblems(t *testing.T, out string) []string {
 	t.Helper()
 	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	if len(lines) != len(codegentest.StreamWindowCases) {
-		t.Fatalf("got %d results, want %d\n%s", len(lines), len(codegentest.StreamWindowCases), out)
+	if len(lines) != 1+len(codegentest.StreamWindowCases) {
+		t.Fatalf("got %d results, want %d\n%s", len(lines), 1+len(codegentest.StreamWindowCases), out)
 	}
+	record, err := strconv.ParseUint(lines[0], 10, 64)
+	if err != nil || record == 0 {
+		t.Fatalf("record size %q", lines[0])
+	}
+	slack := codegentest.StreamCountSlack(record)
+	lines = lines[1:]
 	var bad []string
 	for _, line := range lines {
 		f := strings.Split(line, "\t")
@@ -165,7 +175,7 @@ func streamWindowProblems(t *testing.T, out string) []string {
 			t.Fatalf("result %q", line)
 		case f[3] != "":
 			bad = append(bad, f[0]+": "+f[3])
-		case long < short || long > short+codegentest.StreamCountSlack:
+		case long < short || long > short+slack:
 			bad = append(bad, fmt.Sprintf("%s: the largest count is %d bytes for the shorter stream and %d for the longer", f[0], short, long))
 		}
 	}

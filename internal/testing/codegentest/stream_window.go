@@ -41,9 +41,12 @@ rule ws = [ ]*
 `, "                                        b;", 512, 1, 0},
 }
 
-// StreamCountSlack is how far the largest memory count of a stream of StreamWindowCases may rise
-// when the stream is four times as long: the counts after the commits are sampled where the chunks
-// of nodes are split, which falls at more places in an element on a longer stream. Anything a stream
-// kept for each element would add a byte or more for each of the three quarters of the elements of
-// the longer stream.
-const StreamCountSlack = 256
+// StreamCountSlack returns how far the largest memory count of a stream of StreamWindowCases may
+// rise when the stream is four times as long, given what the backend counts for a record of a
+// skip-run, run or scan site (recordBytes): the counts after the commits are sampled where the chunks
+// of nodes are split and where a walk's records end, which fall at more places in an element on a
+// longer stream, so the peak of the longer stream may hold a constant number of extra records. The
+// slack is two records, taken from the backend's record type so that it follows the record's size.
+// Anything a stream kept for each element still exceeds it: it would add a byte or more for each of
+// the three quarters of the elements of the longer stream.
+func StreamCountSlack(recordBytes uint64) uint64 { return 2 * recordBytes }
