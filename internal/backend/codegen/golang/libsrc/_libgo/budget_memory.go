@@ -131,9 +131,9 @@ func (a *frameScratch) bytes() uint64 {
 func (p *Parser) heldBytes() uint64 {
 	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(cap(p.lines))*intBytes
 	if d := p.Document; d != nil {
-		// The chunks of a Document's text and their offsets: the index of the text, which, as the input
-		// of an ordinary parse, is not counted.
-		n += uint64(len(d.chunks))*uint64(unsafe.Sizeof(docChunk{})) + uint64(d.offsLen)*4
+		// The chunks of a Document's text and their index blocks, counted from the start of every
+		// parse whatever it converts.
+		n += uint64(len(d.chunks))*uint64(unsafe.Sizeof(docChunk{})) + uint64(d.blocks)*posBlockBytes
 	}
 	if s := p.Stream; s != nil {
 		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(cap(s.lines))*8
