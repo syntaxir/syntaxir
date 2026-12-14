@@ -207,6 +207,81 @@ func setTriviaGuards(m *core.Module) int {
 	return n
 }
 
+// setFirstSets gives its guard, the First of its body, to every alternative of a choice whose outcome
+// is a failure with a first set (core.First) and that has neither a guard nor a guard through trivia,
+// in the order of the rules and, in a rule, of the alternatives as a walk of its body meets them,
+// the alternatives inside the bodies of the lines of an Operators Rule included. allow decides each
+// alternative: one it refuses keeps no guard. Precondition: the attributes are current; it adds and
+// replaces no node, so they stay current. It returns the number of alternatives that got a guard.
+func setFirstSets(m *core.Module, allow func(*core.Alt) bool) int {
+	n := 0
+	for _, r := range m.Rules {
+		m.Control.Poll()
+		if r == nil {
+			continue
+		}
+		var walk func(core.Node)
+		walk = func(x core.Node) {
+			switch c := x.(type) {
+			case *core.OperatorsRule:
+				for _, l := range c.Lines() {
+					walk(l.Body)
+				}
+				return
+			case *core.Choice:
+				for _, a := range c.Alts {
+					if f := a.Body.Attrs().First; f != nil && a.Guard == nil && a.Trivia == nil && allow(a) {
+						a.Guard = f
+						a.GuardedClass = f.Chain && leadingClassNode(a.Body) != nil
+						n++
+					}
+				}
+			}
+			for _, k := range core.Children(x) {
+				walk(k)
+			}
+		}
+		walk(r.Body)
+	}
+	return n
+}
+
+// setLineGuards gives its guard, the First of its body, to every operand line and operator line of an
+// Operators Rule whose body's outcome is a failure with a first set (core.First), in the order of the
+// rules and, in an Operators Rule, of its lines: the operand lines, then the operator lines by
+// declaration. The skip line, whose body is the trivia of the rule, has none. allow decides each
+// line: one it refuses keeps no guard. Precondition: the attributes are current; it adds and replaces
+// no node, so they stay current. It returns the number of lines that got a guard.
+func setLineGuards(m *core.Module, allow func(*core.OpLine) bool) int {
+	n := 0
+	for _, r := range m.Rules {
+		m.Control.Poll()
+		if r == nil {
+			continue
+		}
+		var walk func(core.Node)
+		walk = func(x core.Node) {
+			if o, ok := x.(*core.OperatorsRule); ok {
+				for _, l := range o.Lines() {
+					if l != o.Skip {
+						if f := l.Body.Attrs().First; f != nil && allow(l) {
+							l.Guard = f
+							n++
+						}
+					}
+					walk(l.Body)
+				}
+				return
+			}
+			for _, k := range core.Children(x) {
+				walk(k)
+			}
+		}
+		walk(r.Body)
+	}
+	return n
+}
+
 // leadingClassNode returns the class that n is, or that begins the sequence n.
 func leadingClassNode(n core.Node) *core.ClassNode {
 	if s, ok := n.(*core.Seq); ok && len(s.Items) > 0 {
