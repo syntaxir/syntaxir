@@ -777,8 +777,8 @@ moves, $l' \ge l \ge b$, the contained entry recovered no error and is
 position-free or $\delta = 0$, and it moves, unless $h' \le a$ kept it in
 place, which with $l' \ge b \ge a \ge h' \ge l'$ is the third case. Where an
 edit brings two entries to one position under one key, the one that stays is
-joined as a store joins them, and answers every class that either answered,
-as in (C4). Lemma 9
+joined as a store joins them, and whichever of the two that is, it answers
+every class that either answered, as in (C4). Lemma 9
 constructs $\psi$ of (C9), apart from the cases that it leaves open.
 
 **Statement.** Let (S1) to (S5) and (C1) to (C8) hold. Then:

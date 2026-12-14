@@ -396,7 +396,10 @@ evaluates the call at both ends of the inserted text. Two entries that an edit
 brings to one position under one key, such as those at a and at b of a
 deletion, answer the same calls there, and one of them stays, joined as a store
 joins an entry with the one under its key
-([Evaluations of Rules](parsing.md#evaluations-of-rules)).
+([Evaluations of Rules](parsing.md#evaluations-of-rules)): the one computed
+outside a lookahead if only one of them is, and otherwise the one from the
+lower position before the edit, and it answers the calls in the contexts of
+both.
 
 An edit that drops an entry drops every entry whose evaluation contained it,
 since the examined range of an evaluation contains those of the evaluations
