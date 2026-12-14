@@ -284,8 +284,8 @@ func GoCtxBindings() (string, error) {
 // frameBindingOps are the frame operations that conformance cases cover.
 var frameBindingOps = []string{
 	"frame.mark", "frame.markPos", "frame.markRec", "frame.markEnv", "frame.markMissing", "frame.markTrail",
-	"frame.undo", "frame.current", "frame.use", "frame.open", "frame.set", "frame.close", "frame.slots",
-	"frame.save", "frame.restore", "frame.top", "frame.rewind",
+	"frame.undo", "frame.trail", "frame.drop", "frame.current", "frame.use", "frame.open", "frame.set", "frame.close",
+	"frame.slots", "frame.save", "frame.restore", "frame.top", "frame.rewind",
 }
 
 // frameBindingGoOps are the frame operations of the Go library, which has no missing-token record.

@@ -80,7 +80,7 @@ func (m *Model) allowsFrame(o *code.Op, args []any) bool {
 	case "frame.markPos", "frame.markRec", "frame.markEnv", "frame.markMissing", "frame.markTrail":
 		_, ok := args[0].(*Mark)
 		return ok
-	case "frame.undo":
+	case "frame.undo", "frame.drop":
 		return args[0].(int64) >= 0 && args[0].(int64) <= int64(len(s.trail))
 	case "frame.use":
 		return args[0] == nil || liveFrame(args[0])
@@ -148,6 +148,11 @@ func (m *Model) callFrame(o *code.Op, args []any) ([]any, bool) {
 			u.f.vals[u.slot] = u.old
 		}
 		s.trail = s.trail[:n]
+		return nil, true
+	case "frame.trail":
+		return []any{int64(len(s.trail))}, true
+	case "frame.drop":
+		s.trail = s.trail[:args[0].(int64)]
 		return nil, true
 	case "frame.current":
 		if s.current == nil {

@@ -24,7 +24,7 @@ func FrameBrokenOps(missing bool) []FrameBroken {
 	ignore := func(op string) {
 		add(op+" is ignored", op, func(call func(string, ...any) []any, a []any) []any { return nil })
 	}
-	for _, op := range []string{"frame.markPos", "frame.markRec", "frame.markTrail", "frame.slots"} {
+	for _, op := range []string{"frame.markPos", "frame.markRec", "frame.markTrail", "frame.trail", "frame.slots"} {
 		plus(op)
 	}
 	if missing {
@@ -33,7 +33,7 @@ func FrameBrokenOps(missing bool) []FrameBroken {
 	add("frame.markEnv is the current environment", "frame.markEnv", func(call func(string, ...any) []any, a []any) []any {
 		return call("env.scope")
 	})
-	for _, op := range []string{"frame.undo", "frame.use", "frame.set", "frame.save", "frame.restore"} {
+	for _, op := range []string{"frame.undo", "frame.drop", "frame.use", "frame.set", "frame.save", "frame.restore"} {
 		ignore(op)
 	}
 	add("frame.undo keeps one more write", "frame.undo", func(call func(string, ...any) []any, a []any) []any {
