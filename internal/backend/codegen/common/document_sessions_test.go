@@ -103,6 +103,13 @@ func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
 		}
 		n := 0
 		for _, s := range c.Steps {
+			if s.Stop {
+				_, err := d.ParseWith(engine.ParseOptions{Unit: unit, Limits: runtime.Limits{Compute: 1}})
+				if le := (*runtime.LimitError)(nil); !errors.As(err, &le) || le.Kind != runtime.LimitCompute {
+					t.Fatalf("a parse under one unit: %v", err)
+				}
+				continue
+			}
 			if !s.Parse {
 				for range s.Times {
 					if err := d.Edit(s.Start, s.End, s.Text); err != nil {

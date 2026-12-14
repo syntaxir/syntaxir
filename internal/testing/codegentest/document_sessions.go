@@ -30,14 +30,16 @@ type DocumentSession struct {
 	Long bool `json:"-"`
 }
 
-// DocumentStep is a step of a DocumentSession: with Parse set, a parse; otherwise Times repetitions
-// (at least one) of the edit that replaces [Start, End) with Text.
+// DocumentStep is a step of a DocumentSession: with Parse set, a parse; with Stop set, a parse under
+// a Compute limit of one unit, which the limit stops and which the transcript has no line for;
+// otherwise Times repetitions (at least one) of the edit that replaces [Start, End) with Text.
 type DocumentStep struct {
 	Start int    `json:"start"`
 	End   int    `json:"end"`
 	Text  string `json:"text"`
 	Times int    `json:"times"`
 	Parse bool   `json:"parse"`
+	Stop  bool   `json:"stop"`
 }
 
 // DocumentSessionLine is the format of a line of a transcript: for one parse, the evaluated and
@@ -53,6 +55,9 @@ func edit(start, end int, text string) DocumentStep {
 
 // parse is the step that parses the text.
 var parse = DocumentStep{Parse: true}
+
+// stop is the step of a parse that its Compute limit stops.
+var stop = DocumentStep{Stop: true}
 
 // documentListGrammar is a list of numbers and names whose items a Document reuses at moved
 // positions.
@@ -171,6 +176,13 @@ rule n = [0-9]+ #atomic`, Text: "1+2+3",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 6, "+4"), parse, edit(0, 1, ""), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
+	// A parse that its limit stops drops the memo and the runs: the parse after it reuses nothing.
+	{Name: "stopped parse", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
+		Steps: []DocumentStep{parse, edit(10, 11, "e"), stop, parse, edit(0, 1, "f"), parse}},
+	// A parse that its limit stops drops the memo, the runs and the edit log: the edits before it
+	// count toward no later fill of the log, so the parse after 65,536 more edits still reuses.
+	{Name: "stopped parse empties the log", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
+		Steps: []DocumentStep{parse, edit(10, 11, "d"), stop, parse, {Start: 10, End: 11, Text: "d", Times: 1 << 16}, parse}},
 }
 
 // lagWitnessLiteral is the literal of the items of the lag witnesses (LagWitness).
@@ -297,7 +309,7 @@ func RunDocumentSessionTS(t *testing.T, s DocumentSession) string {
 // documentSessionTS is the program that runs a session on the Document of a generated TypeScript
 // parser.
 const documentSessionTS = `import * as p from "./parser.ts";
-const c: { text: string; bytes: boolean; steps: { start: number; end: number; text: string; times: number; parse: boolean }[] } = SCRIPT;
+const c: { text: string; bytes: boolean; steps: { start: number; end: number; text: string; times: number; parse: boolean; stop: boolean }[] } = SCRIPT;
 const unlimited = { limits: { compute: Number.MAX_SAFE_INTEGER } };
 // replay makes the Document and runs the steps up to the parse k, which it parses with options; the
 // parses before it have no limit.
@@ -307,6 +319,11 @@ const replay = (k: number, options: p.ParseOptions) => {
   const d = made.document!;
   let n = 0;
   for (const s of c.steps) {
+    if (s.stop) {
+      const e = d.parse({ limits: { compute: 1 } }).error;
+      if (!(e instanceof p.ParseInterruptionError && e.kind === "compute-limit")) throw new Error("a parse under one unit: " + String(e));
+      continue;
+    }
     if (!s.parse) {
       for (let i = 0; i < s.times; i++) {
         const err = d.edit(s.start, s.end, s.text);
@@ -393,7 +410,7 @@ const data = SCRIPT
 type step struct {
 	Start, End, Times int
 	Text              string
-	Parse             bool
+	Parse, Stop       bool
 }
 
 var c struct {
@@ -415,6 +432,11 @@ func replay(k int, compute uint64) (p.Document, p.Node, error) {
 	}
 	n := 0
 	for _, s := range c.Steps {
+		if s.Stop {
+			_, err := d.Parse(p.WithLimits(p.Limits{Compute: 1}))
+			stopped(err)
+			continue
+		}
 		if !s.Parse {
 			for range s.Times {
 				if err := d.Edit(s.Start, s.End, s.Text); err != nil {
@@ -431,6 +453,14 @@ func replay(k int, compute uint64) (p.Document, p.Node, error) {
 		d.Parse(p.WithLimits(p.Limits{Compute: p.Unlimited}))
 	}
 	panic(fmt.Sprint("no parse ", k))
+}
+
+// stopped panics unless err is that of a parse that its Compute limit stopped.
+func stopped(err error) {
+	var le *p.LimitError
+	if !errors.As(err, &le) || le.Kind != p.LimitCompute {
+		panic(fmt.Sprint("a parse under one unit: ", err))
+	}
 }
 
 // fits reports whether the parse k fits the Compute limit; a parse that fits must end as the
@@ -585,6 +615,7 @@ const typedDocumentSessionGo = `package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 
@@ -597,13 +628,21 @@ const data = SCRIPT
 type step struct {
 	Start, End, Times int
 	Text              string
-	Parse             bool
+	Parse, Stop       bool
 }
 
 var c struct {
 	Text  string
 	Bytes bool
 	Steps []step
+}
+
+// stopped panics unless err is that of a parse that its Compute limit stopped.
+func stopped(err error) {
+	var le *p.LimitError
+	if !errors.As(err, &le) || le.Kind != p.LimitCompute {
+		panic(fmt.Sprint("a parse under one unit: ", err))
+	}
 }
 
 func main() {
@@ -626,6 +665,13 @@ func main() {
 	}
 	k := 0
 	for _, s := range c.Steps {
+		if s.Stop {
+			_, err := d.ParseValue(p.WithLimits(p.Limits{Compute: 1}))
+			stopped(err)
+			_, err = nd.Parse(p.WithLimits(p.Limits{Compute: 1}))
+			stopped(err)
+			continue
+		}
 		if !s.Parse {
 			for range s.Times {
 				if err := d.Edit(s.Start, s.End, s.Text); err != nil {

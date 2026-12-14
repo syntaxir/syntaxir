@@ -278,12 +278,15 @@ func (d *Document) finishParse(p *state.Parser) {
 	}
 }
 
+// invalidateParseState drops the memo, the runs and, with them, the edit log, which holds the edits
+// since the memo was last dropped: no entry and no run refers to the edits before.
 func (d *Document) invalidateParseState() {
 	if d.machine != nil {
 		d.machine.Release()
 	}
 	d.memo = state.NewMemoTable()
-	d.runs, d.kids, d.machine, d.resumed = nil, nil, nil, 0
+	d.edits, d.runs, d.kids, d.machine = nil, nil, nil, nil
+	d.runGen, d.resumed = 0, 0
 }
 
 // Edit replaces [start, end) of the text (in the Document's position unit) with text.
