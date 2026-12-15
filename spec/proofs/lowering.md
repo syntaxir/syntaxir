@@ -982,6 +982,7 @@ A test is named by its function.
 | (P2): the same for the TypeScript library and the printed TypeScript operations | `TestTypeScriptConformanceRule` and the suites of the same prefix for frames, expectations, contexts, actions, Documents, observations and Operators Rules, with tests that mutants fail |
 | (P2): action expressions have the engine's values and failures in each target, and broken targets and passes are detected | `TestActionGeneratedTargets`, `TestActionPassesDetectBrokenTargets` |
 | Units: the totals of generated Go, its typed parser and generated TypeScript, with the default settings and with every setting off, are the closure backend's | `TestChargeAgreementGenerated` |
+| Lemma 6 at the nesting limit: a parser with guards, with or without limit controls and with or without Documents, ends as the parser without guards under each nesting limit | `TestSkipStoresAtTheNestingLimitGenerated`, `TestSkipStoresAtTheNestingLimitTS`, `TestSkipStoresAtTheNestingLimit` |
 | (P5): the decision of the compute limit is the closure backend's at every limit | `TestLimitErrorAgreement` |
 | (P4), and (S) for every setting: with each setting off, the generated parsers give the engine's results | `TestOptimizationDisabledParity`, `TestOptimizationDisabledUnits`; `TestOptimizationDisabledTSParity` |
 | (S) for the settings of Lemma 2 and of the engine: with each off, the engines give the result and the units of the default build | `TestBuildSettingsKeepTheEngines`; `TestEqualUnitsSettingsKeepTheEngines` |
@@ -992,9 +993,6 @@ A test is named by its function.
 
 ### Stated Gaps
 
-- The tests named here do not compare a parser generated without limit
-  controls with the one generated with them at the nesting limit, where
-  the memo that a skip leaves decides the outcome (Lemma 6).
 - (P3) is tested through the results of streams and of deep nestings, not
   as a property of each resumable function.
 - The tests compare results on a corpus and on generated cases. They do not
