@@ -177,8 +177,12 @@ func (p *Parser) heldBytes() uint64 {
 	if p.Inserting() {
 		// The insertions on the path, the sites they installed and the insertions that seeds hold.
 		m := p.missing
-		n += notePeak(&p.peaks.path, m.path)*missingTokenBytes + p.seedHeldBytes()
-		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(missingSite{})+1)
+		path := notePeak(&p.peaks.path, m.path)
+		n += path*missingTokenBytes + p.seedHeldBytes()
+		// The sites hold one entry per insertion on the path, and a map keeps the buckets of its
+		// largest size after deletions, so they count at the most that the path has held, as the path
+		// does.
+		n += path * uint64(unsafe.Sizeof(missingSite{})+1)
 	}
 	return n + p.runBytes + p.copies.bytes()
 }
