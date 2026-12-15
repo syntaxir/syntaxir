@@ -10,29 +10,23 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
-// chargeTableUnits holds the compute units of the charge cases, worked out by hand from the
-// grammar-level cost (Cost in spec/runtime/parsing.md), one total for each input of the case. The
-// inputs are ASCII, so both position units give the same totals:
-//
-//   - the input as a whole: one unit for each unit of its length;
-//   - each call, the entry call included: one unit, and the lookup of a memoized rule one unit for
-//     each variable of its key and for each byte of its string values;
-//   - each evaluation of a rule body: one unit;
-//   - each position that a terminal examines, the end of the input included, and the test of the
-//     end after the start rule: one unit;
-//   - each evaluation of the element of a repetition, the last one included: one unit.
-//
-// The other charge cases are left out until their items are made exact.
+// chargeTableUnits holds the compute units of some of the charge cases, worked out by hand from the
+// events of spec/runtime/parsing.md#compute-units, one total for each input of the case. In these
+// cases the events are the calls, the entry into main included, the characters that terminals advance
+// over, again after backtracking and in lookaheads, and the syntax error of a failed parse, one unit
+// each. The inputs are ASCII, so both position units give the same totals.
 var chargeTableUnits = map[string][]uint64{
-	// I0 + entry call and body 2 + iterations + examined positions + the end test after main.
-	"literal":             {23, 18, 5, 4},
-	"class repetition":    {14, 5, 15},
-	"class sequence":      {17, 26, 13},
-	"choice of sequences": {8, 10, 8},
-	"repeat or class":     {22, 29, 23},
-	// item is memoized (called from two places, calls rules) with an empty key; word and num are not.
-	"rules":     {49, 29, 19},
-	"lookahead": {21, 18},
+	"literal":          {1 + 8, 1 + 4 + 1, 1 + 1, 1 + 1},
+	"class repetition": {1 + 3, 1, 1 + 3 + 1},
+	// The first alternative advances over the characters before it fails its minimum.
+	"class sequence":      {1 + 3 + 3, 1 + 7, 1 + 2 + 2 + 1},
+	"choice of sequences": {1 + 2, 1 + 1 + 2, 1 + 1 + 1 + 1},
+	"repeat or class":     {1 + 3 + 3, 1 + 8, 1 + 3 + 3 + 1},
+	// item is memoized with an empty key, which counts nothing. An item that is a word makes two calls,
+	// and one that is not a word makes three.
+	"rules": {1 + (2 + 2) + 1 + (3 + 2) + 1 + (2 + 1), 1 + (2 + 2) + 1 + 3 + 1, 1 + (3 + 1)},
+	// The repetition ends where its own lookahead advances over the x; &"x" and "x" advance over it again.
+	"lookahead": {1 + 3 + 1 + 1 + 1, 1 + 3 + 1},
 }
 
 // TestChargeTable checks the units of the reference backend against chargeTableUnits, in both

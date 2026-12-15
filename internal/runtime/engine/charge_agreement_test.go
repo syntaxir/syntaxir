@@ -5,7 +5,6 @@ package engine
 import (
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"testing"
 
@@ -214,16 +213,11 @@ func TestChargeAgreementEngine(t *testing.T) {
 	}
 }
 
-// reportChargeDivergence reports that backend disagrees with the reference on the case name, as
-// msg says. The backends do not yet charge the same units: a divergence of a pair of case and backend
-// in knownChargeDivergences is only logged, and any other fails the test. With SXIR_CHARGE_INVENTORY set
-// every divergence is only logged, so that a run lists them all.
+// reportChargeDivergence fails the test because backend disagrees with the reference on the case name,
+// as msg says: no case is exempt, since every backend counts the same units
+// (spec/runtime/parsing.md#compute-units).
 func reportChargeDivergence(t *testing.T, name, backend, msg string) {
 	t.Helper()
-	if os.Getenv("SXIR_CHARGE_INVENTORY") != "" || knownChargeDivergences[name+"|"+backend] {
-		t.Logf("DIVERGENCE %s: %s: %s", name, backend, msg)
-		return
-	}
 	t.Errorf("%s: %s: %s", name, backend, msg)
 }
 
