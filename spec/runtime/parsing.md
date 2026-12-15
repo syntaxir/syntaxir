@@ -2991,8 +2991,12 @@ reason:
   is built by counted cost.
 - **Values.** A parse keeps the value of its start rule. Values built by
   abandoned alternatives are not kept, but their construction is cost.
-- **Call stack.** It holds at most as many calls as the [nesting limit](#limits)
-  allows.
+- **Call stack.** It holds at most as many entries of recursive rules and of
+  Operators Rules as the [nesting limit](#limits) allows; the entries of the
+  other rules add at most a depth that depends only on the grammar. On the
+  iterative bytecode VM, where `Unlimited` disables the limit, the call stack
+  is on the heap and grows with the nesting of the input, which the memory
+  limit bounds.
 - **Streams and Documents.** A [stream](streaming.md) parse discards memo entries
   and input before the elements that it has delivered. A
   [Document](documents.md) keeps memo entries and repetition records for its
