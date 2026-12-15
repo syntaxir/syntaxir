@@ -129,6 +129,9 @@ func TestRunRejectsFactErrors(t *testing.T) {
 			"4:11: rule A binds variable k before its left-recursive call of B; the left recursion reads k"},
 		{"@start\nrule main = (main / \"y\")+ #stream",
 			"2:27: #stream cannot be used in rule main, which is on a left-recursion cycle; growing the recursion would re-evaluate elements already delivered"},
+		// The cycle main → hdr → main exists only with token insertion, which makes "(" nullable.
+		{"@start\nrule main = h:hdr? items:item* #stream\nrule hdr = \"(\" #missing main \")\"\nrule item = \"a\"",
+			"2:32: #stream cannot be used in rule main, which is on a left-recursion cycle; growing the recursion would re-evaluate elements already delivered"},
 		{"@start\nrule main = _s\nrule _s = \"x\" _s",
 			"3:1: rule _s contains itself in its sequence of elements, so it has no fixed number of them"},
 	} {

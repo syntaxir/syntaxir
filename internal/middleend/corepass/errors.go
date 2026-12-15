@@ -18,9 +18,9 @@ type Error struct {
 }
 
 // Errors returns the errors that depend on the facts, in the order of the rules: first the
-// splice cycle (at most one), then, per rule, a #stream on a left-recursion cycle, and the
-// bindings of variables that a left-recursion cycle reads (see bindings). If bindings is false the
-// bindings are accepted.
+// splice cycle (at most one), then, per rule, a #stream on a left-recursion cycle, with or without
+// token insertion, and the bindings of variables that a left-recursion cycle reads (see bindings).
+// If bindings is false the bindings are accepted.
 func (f *Facts) Errors(m *core.Module, bindings bool) []Error {
 	var errs []Error
 	errs = f.spliceCycle(m, errs)
@@ -28,7 +28,9 @@ func (f *Facts) Errors(m *core.Module, bindings bool) []Error {
 		if r == nil || r.Policy.NoValue {
 			continue
 		}
-		if f.Rules[r.ID].Cyclic() {
+		// A grammar must be valid whether or not token insertion is enabled, so the cycles of a parse
+		// with insertion (CycleIns), which #missing nodes make nullable, count too.
+		if fr := &f.Rules[r.ID]; fr.Cyclic() || fr.CycleIns != 0 {
 			core.Walk(r.Body, func(n core.Node) {
 				if _, ok := n.(*core.Stream); ok {
 					errs = append(errs, Error{Rule: r, Node: n, Msg: fmt.Sprintf("#stream cannot be used in rule %s, which is on a left-recursion cycle; growing the recursion would re-evaluate elements already delivered", r.Name)})
