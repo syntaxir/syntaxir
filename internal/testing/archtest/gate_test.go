@@ -102,7 +102,7 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 		if keep {
 			args = append(args, "--keep-going")
 		}
-		out, err := runIn(t, w, append(append(env[:len(env):len(env)], "GATE_TEST_DIR="+dir), vars...), "bash", append(args, "engine")...)
+		out, err := runIn(t, w, append(append(env[:len(env):len(env)], "GATE_TEST_DIR="+dir, "SXIR_TRAIN=t"), vars...), "bash", append(args, "engine")...)
 		s, rerr := os.ReadFile(sum)
 		if rerr != nil {
 			t.Fatalf("no summary: %v\n%s", rerr, out)

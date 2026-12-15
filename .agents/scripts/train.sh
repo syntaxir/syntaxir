@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: train.sh stack <name> <rev>...    build the train worktree
-#        train.sh gate <name> [LEVEL...]   run the gate on its tip (default: the levels the stack needs)
+#        train.sh gate <name> [LEVEL...]   run the gate on its tip (default: the levels the stack needs, with code
+#                                          for engine)
 #        train.sh actions <name> [SUITE]   run the long suites of the tip on GitHub Actions and wait
 #        train.sh land <name>              push the tip to main and record the landing
 # The integrator's landing train: cherry-pick the candidates onto current origin/main in a detached
@@ -11,7 +12,8 @@
 #   gate: see run-gate.sh; the log is $SXIR_AGENT_STATE/gates/train-<name>.log. Without levels it
 #   runs the ones the stack needs, as hack/gate.sh auto chooses them: the classifier of the train
 #   worktree, hack/gate-levels.sh (docs, code or engine from the changed paths and the affected
-#   packages; docs and engine when it cannot tell). It uses the base recorded at stack time, and writes
+#   packages; docs and engine when it cannot tell), except that it runs code in place of engine and says that
+#   train.sh actions covers the rest; name engine to run it on the machine. It uses the base recorded at stack time, and writes
 #   the completion marker (tip and levels) only after the gate exited 0.
 #   actions: runs on GitHub Actions what the engine level adds to code, so that a train's long tier does
 #   not hold the machine's queue: it pushes the tip to the branch train/<name> (never moved once pushed),
@@ -79,6 +81,11 @@ case $cmd in
     if [ $# -eq 0 ]; then
       need=$(needed_levels "$base") || die "cannot compute the levels of the stack"
       read -r -a lv <<< "$need"
+      for i in "${!lv[@]}"; do
+        [ "${lv[i]}" = engine ] || continue
+        lv[i]=code
+        echo "train-$name: the stack needs engine: this gate runs code, and the Actions run covers the rest (train.sh actions $name)"
+      done
       set -- "${lv[@]}"
     fi
     rm -f "$g/train-$name.ok"

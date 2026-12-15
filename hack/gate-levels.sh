@@ -8,7 +8,8 @@
 #
 # The levels a change needs, as AGENTS.md and docs/development.md choose them: engine when it touches a path of
 # GATE_ENGINE_PATHS (hack/gate-paths.sh: internal/runtime/, pkg/runtime/, internal/backend/,
-# internal/testing/codegentest/), or when hack/affected-tests.sh reports go generate or alpha-parsers as affected (a
+# internal/testing/codegentest/) or of GATE_GOLDEN_PATHS (the sources of golden files and the generators, whose goldens
+# only the long tier pins), or when hack/affected-tests.sh reports go generate or alpha-parsers as affected (a
 # change of the generator or of a package it imports); otherwise code when any package is affected, and also when a
 # path outside GATE_DOCS_PATHS that affects no package changed (such as a workflow: the choice fails closed); docs
 # beside either when a path of GATE_DOCS_PATHS changed, and docs alone when nothing else applies. A rename counts as
@@ -53,6 +54,9 @@ gate_levels_choose() {
 	if has_line "$chg" -E "$GATE_ENGINE_PATHS"; then
 		gate_levels+=(engine)
 		gate_levels_why='a change under internal/runtime/, pkg/runtime/, internal/backend/ or internal/testing/codegentest/'
+	elif has_line "$chg" -E "$GATE_GOLDEN_PATHS"; then
+		gate_levels+=(engine)
+		gate_levels_why='a change of a golden path (GATE_GOLDEN_PATHS), whose goldens the long tier pins'
 	elif has_line "$aff_raw" -x -e '# generate' -e '# alpha'; then
 		gate_levels+=(engine)
 		gate_levels_why='generation or alpha-parsers is affected'

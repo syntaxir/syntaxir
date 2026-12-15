@@ -115,7 +115,7 @@ exec "$@"
 		dir := t.TempDir()
 		sum := filepath.Join(dir, "summary")
 		genv := append(append(env[:len(env):len(env)], "GATE_TEST_DIR="+dir, "GATE_AFFECTED_CMD="+affected,
-			"GATE_STEP_WRAP="+filepath.Join(state, "benchlock.sh"), "GATE_STEP_TAG=t-gate"), vars...)
+			"GATE_STEP_WRAP="+filepath.Join(state, "benchlock.sh"), "GATE_STEP_TAG=t-gate", "SXIR_TRAIN=t"), vars...)
 		out, err := runIn(t, w, genv, "bash", filepath.Join(w, "hack", "gate.sh"), "--base", "HEAD", "--summary", sum, "full")
 		s, _ := os.ReadFile(sum)
 		l, _ := os.ReadFile(filepath.Join(dir, "go.log"))

@@ -6,7 +6,7 @@
 # Levels (several may be given; a step that two levels share runs once):
 #   auto    the levels that the change since REV needs, as hack/gate-levels.sh chooses them (the classifier that the
 #           landing train uses too): engine when it touches internal/runtime/, pkg/runtime/, internal/backend/ or
-#           internal/testing/codegentest/, or when hack/affected-tests.sh reports go generate or alpha-parsers as
+#           internal/testing/codegentest/ or a golden path (GATE_GOLDEN_PATHS), or when hack/affected-tests.sh reports go generate or alpha-parsers as
 #           affected (a change of the generator or of a package it imports); otherwise code when any package is
 #           affected or when a path outside docs/, spec/, site/ and README.md that affects no package changed; docs
 #           beside either when docs/, spec/, site/ or README.md changed, and docs alone when nothing else applies. It
@@ -247,6 +247,19 @@ if want auto; then
 	for l in "${levels[@]}"; do [ "$l" = auto ] || rest+=("$l"); done
 	levels=(${rest[@]+"${rest[@]}"} "${gate_levels[@]}")
 	echo "gate: auto chose ${gate_levels[*]} ($gate_levels_why)" >&2
+fi
+
+# engine, full and all run only in a landing train (SXIR_TRAIN, its name, which train.sh sets) or on CI (CI, which
+# GitHub Actions sets); a dry run only lists the steps. .agents/scripts/run-gate.sh refuses them the same way.
+if [ "$dry" = 0 ] && [ -z "${SXIR_TRAIN:-}" ] && [ -z "${CI:-}" ]; then
+	for l in "${levels[@]}"; do
+		case $l in
+		engine | full | all)
+			echo "gate: level $l runs only in a landing train (train.sh sets SXIR_TRAIN): gate a lane at code plus the long-tier tests of the packages it changed (testslot.sh go test -tags sxir_long ./<pkg>/...); the train runs the long tier once, on GitHub Actions (train.sh actions)" >&2
+			exit 2
+			;;
+		esac
+	done
 fi
 
 if want docs; then

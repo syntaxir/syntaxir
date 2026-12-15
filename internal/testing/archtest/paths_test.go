@@ -62,6 +62,7 @@ var pathAllowlist = []string{
 	"internal/testing/archtest/scripts_test.go: internal/runtime/engine/x.go",
 	"internal/testing/archtest/scripts_test.go: internal/runtime/engine/y.go",
 	"internal/testing/archtest/scripts_test.go: internal/runtime/engine/z.go",
+	"internal/testing/archtest/scripts_test.go: internal/analysis/lint/x_test.go",
 	"internal/testing/archtest/scripts_test.go: internal/lsp/x.go",
 	"internal/testing/archtest/scripts_test.go: docs/a.md",
 	"internal/testing/archtest/scripts_test.go: docs/moved.md",

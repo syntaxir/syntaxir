@@ -201,6 +201,32 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 		}
 	})
 
+	t.Run("the READY line marks a list of golden paths that it cuts", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/many")
+		add := func(name string) { r.writeFile("testdata/grammars/golang/"+name+".txt", name+"\n") }
+		for _, n := range []string{"a", "b", "c"} {
+			add(n)
+		}
+		r.commit("Add three golden inputs")
+		r.push("fix/many")
+		record := func() {
+			r.writeRecord("fix/many", "tip="+r.rev("HEAD")+" base="+r.rev("origin/main")+" levels=code \n")
+		}
+		const three = "golden: testdata/grammars/golang/a.txt testdata/grammars/golang/b.txt testdata/grammars/golang/c.txt"
+		record()
+		if out := r.readyOK("Refs #1", "checks"); !strings.Contains(out, three+" | ") {
+			t.Errorf("three golden paths:\n%s", out)
+		}
+		add("d")
+		r.commit("Add a fourth golden input")
+		r.push("fix/many")
+		record()
+		if out := r.readyOK("Refs #1", "checks"); !strings.Contains(out, three+" … | ") {
+			t.Errorf("four golden paths:\n%s", out)
+		}
+	})
+
 	t.Run("a gate with -b HEAD code writes a record that ready refuses", func(t *testing.T) {
 		r := newGoldenRepo(t)
 		r.branch("fix/bypass")

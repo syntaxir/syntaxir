@@ -99,15 +99,21 @@ every contributor validates the same way; its header describes its options. It c
 | `all` | A release | The whole tree in the long tier |
 | `auto` | Any change | The levels above that the change needs, as `hack/gate-levels.sh` chooses them (the landing train uses the same choice) |
 
+`engine`, `full` and `all` run only in a landing train or on CI: `hack/gate.sh` and `run-gate.sh` refuse them unless
+`SXIR_TRAIN` names the train (`train.sh` sets it; set it by hand for a release run of `all`), and `hack/gate.sh` also
+accepts `CI`, which GitHub Actions sets. A lane runs `code` plus the long-tier tests of the packages it changed.
+
 **Golden paths.** A change under `testdata/grammars/`, `internal/runtime/{engine,state,document}/`, `internal/backend/codegen/`
 or `internal/analysis/lint/` (the paths in `hack/gate-paths.sh`) changes golden files or what generates them, and its long-tier
-tests are the ones that pin them. `ready.sh` refuses such a branch until `run-gate.sh engine` has passed on its exact tip:
-`engine` runs the long tier of the affected packages, as `full` does, so it covers the goldens, and `full` and `all` count too.
-A `code` or `docs` gate does not: the default tier alone does not pin these goldens. `run-gate.sh` writes the record of the branch (`sxir_gate_record` in `lib.sh`, the branch's `/` and `%` percent-encoded)
+tests are the ones that pin them. Such a change needs the `engine` level, whose long tier pins the goldens, in the landing
+train: `train.sh land` refuses the train without it. The lane itself runs a `code` gate and the long-tier tests of the
+packages it changed: `ready.sh` refuses the branch until `run-gate.sh code` has passed on its exact tip (`engine` counts
+too; `docs` and `full` do not, because they leave out steps of `code`), and names the golden paths in the READY line.
+`run-gate.sh` writes the record of the branch (`sxir_gate_record` in `lib.sh`, the branch's `/` and `%` percent-encoded)
 with the tip, the base the gate ran from, and the levels, after a passing run on a clean branch. `ready.sh` accepts it only when
 its base is at or before the merge base with `origin/main`, so the run must use the default base, that merge base (a `-b` nearer
 the tip covers less and is refused). The default stays an ancestor of the tip when `origin/main` moves past the branch, so
-a gate that tested the exact tip is accepted without a rebase. The record names the levels as run-gate.sh was given them, so a run with `docs engine` covers a golden change (it is not `auto`, which run-gate.sh does not take). Renames count as the
+a gate that tested the exact tip is accepted without a rebase. The record names the levels as run-gate.sh was given them, so a run with `docs code` covers a golden change (it is not `auto`, which run-gate.sh does not take). Renames count as the
 removal of the old path, so a file moved out of a golden path is still a golden change.
 
 The gate keeps the machine's tests within a memory budget, `SXIR_MEM_BUDGET_GB` (GiB, default 44). `hack/memguard.sh`

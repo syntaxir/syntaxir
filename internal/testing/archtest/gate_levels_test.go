@@ -25,7 +25,7 @@ var autoChose = regexp.MustCompile(`(?m)^gate: auto chose ([a-z ]+) \(`)
 // that the landing train runs (hack/gate-levels.sh --base REV, which .agents/scripts/train.sh runs in its worktree
 // for its default levels and for the check before it lands) and hack/gate.sh --dry-run auto, with the same stub of
 // the affected-packages computation, and checks that they choose the same levels, and the levels expected: engine
-// for the engine, a generator or the runtime, or when generation or alpha-parsers is affected, also for a file moved
+// for the engine, a generator, the runtime or a golden path, or when generation or alpha-parsers is affected, also for a file moved
 // out of those paths; code when only packages are affected, and when a path outside the documentation changed that
 // affects no package (it fails closed); docs beside either when the documentation changed; docs alone otherwise; and docs and engine when the affected packages cannot be computed.
 func TestGateLevelsAgreeWithGateAuto(t *testing.T) {
@@ -50,6 +50,8 @@ func TestGateLevelsAgreeWithGateAuto(t *testing.T) {
 		{"runtime library", "pkg/runtime/libgo", "p\n", "", "engine"},
 		{"codegentest", "internal/testing/codegentest", "p\n", "", "engine"},
 		{"generate", "internal/middleend/flowlower", "p\n# generate\n", "", "engine"},
+		{"golden check outside the engine paths", "internal/analysis/lint", "p\n", "", "engine"},
+		{"golden corpus", "testdata/grammars", "p\n", "", "engine"},
 		{"alpha", "testdata/grammars", "# alpha\n", "", "engine"},
 		{"code", "internal/lsp", "p\n", "", "code"},
 		{"scripts", ".agents/scripts", "p\n", "", "code"},
@@ -148,6 +150,54 @@ func TestTrainUsesTheGateClassifier(t *testing.T) {
 		}
 		if strings.Contains(code, "internal/") || strings.Contains(code, "GATE_") && strings.Contains(code, "_PATHS") {
 			t.Errorf("train.sh classifies paths of its own: %s", code)
+		}
+	}
+}
+
+// TestGateRefusesTrainLevelsOutsideATrain runs hack/gate.sh directly at each level: engine, full and all, named or
+// chosen by auto, stop with the lane rule before any step unless SXIR_TRAIN names a train or CI is set, as on GitHub
+// Actions; a dry run lists them anywhere.
+func TestGateRefusesTrainLevelsOutsideATrain(t *testing.T) {
+	needTools(t)
+	w := t.TempDir()
+	for _, f := range []string{"gate.sh", "gate-levels.sh", "gate-paths.sh"} {
+		copyHackFile(t, w, f)
+	}
+	affected := filepath.Join(w, "affected.sh")
+	write(t, affected, "#!/bin/sh\necho '# alpha'\n", 0o755)
+	// The wrapper of the steps notes that a step ran, and fails it, which ends the gate.
+	ran := filepath.Join(t.TempDir(), "ran")
+	wrap := filepath.Join(w, "benchlock.sh")
+	write(t, wrap, "#!/bin/sh\necho ran >> '"+ran+"'\nexit 1\n", 0o755)
+	env := append(scriptEnv(t, t.TempDir()), "GATE_AFFECTED_CMD="+affected, "GATE_STEP_WRAP="+wrap, "GATE_STEP_TAG=t", "CI=")
+	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
+	const rule = "runs only in a landing train"
+	for _, c := range []struct {
+		level, env string
+		dry, want  bool // want: the gate refuses the level
+	}{
+		{"engine", "", false, true}, {"full", "", false, true}, {"all", "", false, true}, {"auto", "", false, true},
+		{"code", "", false, false}, {"docs", "", false, false},
+		{"engine", "", true, false},
+		{"engine", "SXIR_TRAIN=t", false, false}, {"engine", "CI=true", false, false},
+	} {
+		if err := os.RemoveAll(ran); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"hack/gate.sh", "--base", "HEAD"}
+		if c.dry {
+			args = append(args, "--dry-run")
+		}
+		cenv := env[:len(env):len(env)]
+		if c.env != "" {
+			cenv = append(cenv, c.env)
+		}
+		out, err := runIn(t, w, cenv, "bash", append(args, c.level)...)
+		_, serr := os.Stat(ran)
+		if refused := err != nil && strings.Contains(out, rule); refused != c.want || (serr == nil) == (c.want || c.dry) {
+			t.Errorf("gate.sh %s (%s, dry run %v): refused %v, a step ran %v, want refused %v\n%s", c.level, c.env, c.dry, refused, serr == nil, c.want, out)
 		}
 	}
 }

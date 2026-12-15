@@ -37,13 +37,14 @@ fi
 # (sxir_gate_record) with the tip, the base and the levels. A lane gates at code plus the long-tier tests of the
 # packages it changed; the long tier that pins the goldens runs once per train, on GitHub Actions (train.sh actions),
 # and train.sh land requires it for a stack that touches golden paths. The READY line names the golden paths it
-# touches (`golden: <paths>` after the checks), so that the train knows. The range is origin/main's merge base with
+# touches (`golden: <paths>` after the checks, the first three and "…" for more), so that the train knows. The range is origin/main's merge base with
 # the tip, whatever --base says, so a stacked branch cannot hide its parent's golden changes. --no-renames lists a
 # file moved out of a golden path as changed too.
 # shellcheck source=../../hack/gate-paths.sh
 . "$here/../../hack/gate-paths.sh"
 mb=$(git merge-base origin/main "$sha")
-touched=$(git diff --no-renames --name-only "$mb" "$sha" | grep -E "$GATE_GOLDEN_PATHS" | head -3 || true)
+# The golden paths, one a line: the first three, and "…" when there are more.
+touched=$(git diff --no-renames --name-only "$mb" "$sha" | grep -E "$GATE_GOLDEN_PATHS" | awk 'NR <= 3 { print } END { if (NR > 3) print "…" }' || true)
 golden=
 if [ -n "$touched" ]; then
   rec=$(sxir_gate_record "$branch")

@@ -364,15 +364,19 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level engine") {
 		t.Errorf("land after a docs gate on code: %s", out)
 	}
-	// An engine path needs engine, which a code gate does not cover; the default levels are engine alone, as
-	// hack/gate.sh auto chooses them.
+	// An engine path needs engine, which a code gate does not cover; the default levels, which
+	// hack/gate.sh auto chooses, run code in place of engine and say that the Actions run covers the rest.
 	step(true, nil, "gate", "c1", "code")
 	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level engine") {
 		t.Errorf("land after a code gate on engine paths: %s", out)
 	}
-	if out := step(true, nil, "gate", "c1"); !strings.Contains(out, "with engine\n") {
+	if out := step(true, nil, "gate", "c1"); !strings.Contains(out, "with code\n") || !strings.Contains(out, "train.sh actions c1") {
 		t.Errorf("default levels of an engine stack: %s", out)
 	}
+	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level engine") {
+		t.Errorf("land after the default gate of an engine stack: %s", out)
+	}
+	step(true, nil, "gate", "c1", "engine")
 	step(true, nil, "land", "c1")
 	if got := mustRun(t, w, env, "git", "--git-dir", remote, "log", "--format=%s", "main"); !strings.Contains(got, "Add internal/runtime/engine/x.go") {
 		t.Errorf("main does not hold the landed commit:\n%s", got)
@@ -391,7 +395,7 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	mustRun(t, w, env, "git", "mv", "internal/runtime/engine/x.go", "docs/moved.md")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Move x out of the engine", "-m", "The test needs it.")
 	step(true, nil, "stack", "m1", "feat/mv")
-	if out := step(true, nil, "gate", "m1"); !strings.Contains(out, "with docs engine\n") {
+	if out := step(true, nil, "gate", "m1"); !strings.Contains(out, "with docs code\n") || !strings.Contains(out, "train.sh actions m1") {
 		t.Errorf("default levels of a stack that moves a file out of the engine: %s", out)
 	}
 
@@ -485,6 +489,20 @@ esac
 	if out := step(false, nil, "land", "c3"); !strings.Contains(out, "needs the gate level engine") {
 		t.Errorf("land with an Actions run and a docs gate: %s", out)
 	}
+
+	// A golden path outside the engine paths needs the long tier that pins its goldens, so engine, too.
+	mustRun(t, w, env, "git", "checkout", "-q", "-b", "fix/lint", "origin/main")
+	write(t, filepath.Join(w, "internal/analysis/lint/x_test.go"), "x", 0o644)
+	mustRun(t, w, env, "git", "add", "internal/analysis/lint/x_test.go")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Change a lint golden", "-m", "The test needs it.")
+	step(true, nil, "stack", "g1", "fix/lint")
+	step(true, nil, "gate", "g1", "code")
+	if out := step(false, nil, "land", "g1"); !strings.Contains(out, "needs the gate level engine") {
+		t.Errorf("land of a golden change after a code gate: %s", out)
+	}
+	tipg := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-g1"), "rev-parse", "HEAD"))
+	write(t, filepath.Join(state, "gates", "train-g1.actions"), "tip="+tipg+" suite=engine run=x\n", 0o644)
+	step(true, nil, "land", "g1")
 }
 
 // The scripts that use the state directory stop when SXIR_AGENT_STATE is unset or relative, before

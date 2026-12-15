@@ -41,7 +41,7 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 			t.Fatal(err)
 		}
 		gateEnv := append(append([]string{}, env...), "GATE_STEP_WRAP="+filepath.Join(state, "benchlock.sh"), "GATE_STEP_TAG=t-gate",
-			"GATE_AFFECTED_CMD="+affected)
+			"GATE_AFFECTED_CMD="+affected, "SXIR_TRAIN=t")
 		out, err := runIn(t, w, gateEnv, "bash", filepath.Join(w, "hack", "gate.sh"), "--base", base, "--summary", filepath.Join(state, "sum"), "full")
 		if err != nil {
 			t.Fatalf("gate %d: %v\n%s", i, err, out)
