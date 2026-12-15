@@ -188,12 +188,12 @@ infix left _ // application    f x (empty operator part)
   parsed, the operator is not applied and the expression ends before the
   operator. For a prefix operator, the parser then tries the `operand` items at
   the same position instead. If the operator part passed a
-  [cut](parser-expressions.md#cut) (`#cut`), the whole Operators Rule fails
-  instead. If no prefix operator part matches and any candidate failed after
-  passing a cut, the whole expression also fails instead of trying operands.
-  Likewise, if no infix or postfix operator part matches after an operand and
-  any of those candidates failed after passing a cut, the whole expression fails
-  instead of ending before them.
+  [cut](parser-expressions.md#cut) (`#cut`), the expression of its level fails
+  instead, as the scoping below states. If no prefix operator part matches and
+  any candidate failed after passing a cut, the expression of that level also
+  fails instead of trying operands. Likewise, if no infix or postfix operator
+  part matches after an operand and any of those candidates failed after passing
+  a cut, the expression of that level fails instead of ending before them.
   The `operand` items are an [ordered choice](#operand), so an item that fails
   after passing a cut commits that choice: the later items are not tried and
   no operand matches there.
