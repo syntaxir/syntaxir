@@ -961,6 +961,7 @@ func hideFlags(fs *flag.FlagSet, names ...string) {
 		fs.VisitAll(func(f *flag.Flag) {
 			if !slices.Contains(names, f.Name) {
 				shown.Var(f.Value, f.Name, f.Usage)
+				shown.Lookup(f.Name).DefValue = f.DefValue // Var takes the current value, which parsing may have set
 			}
 		})
 		shown.PrintDefaults()

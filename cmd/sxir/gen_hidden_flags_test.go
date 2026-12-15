@@ -38,6 +38,29 @@ func TestHideFlagsUsage(t *testing.T) {
 	}
 }
 
+// TestHideFlagsUsageAfterParsing checks that the usage printed after flags were parsed, as for an unknown flag,
+// gives the defaults and not the values that the parse set, as the default usage does.
+func TestHideFlagsUsageAfterParsing(t *testing.T) {
+	usage := func(hide bool) string {
+		var out strings.Builder
+		fs := flag.NewFlagSet("gen", flag.ContinueOnError)
+		fs.SetOutput(&out)
+		fs.String("lang", "go", "the target")
+		fs.String("lib", "", "how the code reaches the library")
+		fs.Bool("types", false, "also generate typed values")
+		if hide {
+			hideFlags(fs)
+		}
+		if err := fs.Parse([]string{"-lang", "ts", "-lib", "x", "-types", "-bogus"}); err == nil {
+			t.Fatal("the unknown flag parses")
+		}
+		return out.String()
+	}
+	if got, want := usage(true), usage(false); got != want {
+		t.Errorf("usage after parsing:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 // TestGenChargeUnitsHiddenAndAccepted checks that gen keeps -charge-units and -go.charge-units out of
 // -h and still takes them.
 func TestGenChargeUnitsHiddenAndAccepted(t *testing.T) {
