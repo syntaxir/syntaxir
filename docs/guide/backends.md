@@ -38,8 +38,11 @@ iter := p.(*vm.Parser).Iterative()
 n, err := iter.Parse("abc=12")
 ```
 
-A parser compiled from a grammar and one loaded from a `.sxirc` file both run on the recursive VM by default; the
-reference parser is made from the grammar source only. On the command line, `-backend closure|bytecode|bytecode-iterative` does the same.
+In Go, a parser from `compiler.Compile` and one loaded from a `.sxirc` file both run on the recursive VM by default; the
+reference parser is made from the grammar source only. The command line chooses differently: `sxir parse`, `trace`,
+`profile` and `explain` run a `.sxir` or `.json` grammar on the closure reference parser and a `.sxirc` on the
+recursive VM, unless `-backend closure|bytecode|bytecode-iterative` names one. So pass `-backend bytecode` to measure
+on the command line what a `compiler.Compile` parser does.
 
 ### Which One
 

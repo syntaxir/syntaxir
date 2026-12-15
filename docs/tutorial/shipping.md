@@ -57,7 +57,7 @@ options: `config.Parse(input, config.WithUnit(config.Bytes), config.WithLimits(c
 
 ## Backends and Compiled Grammars
 
-A grammar can run on several backends with identical results: the default closure-compiled engine, a bytecode VM, and
+A grammar can run on several backends with identical results: the closure-compiled engine, which the command line runs a grammar source on by default, a bytecode VM, and
 a bytecode VM that uses an explicit stack instead of the Go stack for deeply nested input. Choose one on the command line
 or in Go:
 
