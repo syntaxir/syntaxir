@@ -31,7 +31,11 @@ func (t *TypedGen) documentMove(b *strings.Builder) {
 }
 func (c *typedDocumentMove) TMoveForget() {
  c.M, c.shift, c.others = nil, 0, nil
- clear(c.Values)
+`)
+	if t.G.chunksInLib {
+		b.WriteString(" c.tasksPeak = 0\n")
+	}
+	b.WriteString(` clear(c.Values)
  clear(c.Slices)
 `)
 	for _, name := range t.structs {
@@ -396,8 +400,12 @@ type typedDocumentClone struct {
 		fmt.Fprintf(b, " %sChunk astChunk[%s]\n", list.name, t.goType(list.elem))
 	}
 	if move && t.G.chunksInLib {
-		// MemoryBytes counts the copies for the memory limit of the parse (tslabs.MemoryBytes); the
-		// local chunk helpers of the measurement references do not count.
+		// The most tasks that the stack of tasks has held at once in the parse.
+		b.WriteString(" tasksPeak int\n")
+		// MemoryBytes counts the copies for the memory limit of the parse (tslabs.MemoryBytes), and the
+		// maps that keep them until the parse ends (TMoveForget), a key and a value for each entry,
+		// and the stack of their tasks at the most that it has held at once in the parse, as the other
+		// working stacks count. The local chunk helpers of the measurement references do not count.
 		var chunks []string
 		for _, name := range t.structs {
 			chunks = append(chunks, "c.t"+name+".MemoryBytes()")
@@ -405,8 +413,15 @@ type typedDocumentClone struct {
 		for _, list := range lists {
 			chunks = append(chunks, "c."+list.name+"Chunk.MemoryBytes()")
 		}
-		if len(chunks) == 0 {
-			chunks = []string{"0"}
+		chunks = append(chunks, "uint64(len(c.Values))*uint64(unsafe.Sizeof([2]any{}))",
+			"uint64(len(c.Slices))*uint64(unsafe.Sizeof(DocumentSliceKey{})+unsafe.Sizeof([1]any{}))",
+			"uint64(max(c.tasksPeak, len(c.Tasks)))*uint64(unsafe.Sizeof(TypedDocumentCloneTask{}))")
+		if len(seen) > 0 {
+			lens := make([]string, len(seen))
+			for i, name := range seen {
+				lens[i] = "len(c.seen" + name + ")"
+			}
+			chunks = append(chunks, "uint64("+strings.Join(lens, "+")+")*uint64(unsafe.Sizeof([2]uintptr{}))")
 		}
 		b.WriteString("}\nfunc (c *typedDocumentMove) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n")
 		b.WriteString("// OwnValues makes the copies that follow each have storage of their own.\nfunc (c *typedDocumentMove) OwnValues() {\n")
@@ -420,14 +435,18 @@ type typedDocumentClone struct {
 	} else {
 		b.WriteString("}\n")
 	}
+	peak := ""
+	if move && t.G.chunksInLib {
+		peak = "  c.tasksPeak = max(c.tasksPeak, len(c.Tasks))\n"
+	}
 	fmt.Fprintf(b, `func (c *%s) Finish() {
  for len(c.Tasks) > 0 {
-  i := len(c.Tasks)-1
+%s  i := len(c.Tasks)-1
   task := c.Tasks[i]
   c.Tasks[i] = TypedDocumentCloneTask{}
   c.Tasks = c.Tasks[:i]
   switch v := task.Source.(type) {
-`, recv)
+`, recv, peak)
 	b.WriteString(tasks.String())
 	b.WriteString(`
  default: _ = v
