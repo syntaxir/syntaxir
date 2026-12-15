@@ -33,7 +33,10 @@ use this Go direct-emitter access route.
 
 `direct-reads` off prints every read of the next character as the library's
 read (`PeekOrdinary` in an ordinary parse, `Peek` where a Document may run the
-body) instead of the in-place read with that call as its fallback. Everything
+body) instead of the in-place read with that call as its fallback. The ASCII
+stretch of a scan loop is one of these reads: it is a site of the setting of its
+own, decided when its loop is printed, so off, the loop reads each character
+with the library's read. Everything
 else about the body stays the same, so the comparison isolates the read; the
 in-place literal comparisons are `inline-literals`, a separate control. Record
 152 measures the setting within each profile.

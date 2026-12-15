@@ -36,10 +36,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // allows; TSpan and TSetSpan keep int, and generated code converts where it writes a Span
 // literal. Generated code of an earlier version that writes int positions into a Span no longer
 // compiles. The library declares only the current version.
-// Version 74 adds
-// HasByteOrdinary, which generated code calls for the guard of an alternative on an ASCII first
-// character compared without folding, and removes NextOrdinary, whose read generated code writes in
-// place with PeekOrdinary behind it. It also changes what MatchLiteral and its Ordinary, Traced and
+// Version 74 removes NextOrdinary, whose read generated code wrote in place with PeekOrdinary
+// behind it. It also changes what MatchLiteral and its Ordinary, Traced and
 // Logical forms mean: they match a literal without U+FFFD and fail where the input does not hold
 // its text, and generated code matches a literal with U+FFFD, which also matches an invalid byte of
 // the input, with MatchLiteralReplacement and its forms, and says so in TerminalText.Replacement

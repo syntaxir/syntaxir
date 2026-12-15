@@ -7,7 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 )
 
-// A scan loop reads one character at a time with NextOrdinary and stops at the first character that
+// A scan loop reads one character at a time with the peek and stops at the first character that
 // its test ends the loop on (a class). Its ASCII stretch is the run of ASCII bytes in place that the
 // test does not end: a loop in place of the reads, which does the same statements, with the
 // character the byte, and without a call per character. The loop that follows it reads the

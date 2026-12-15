@@ -149,8 +149,12 @@ func (p *primPrinter) execTarget() *Target {
 func (p *primPrinter) target() *Target {
 	return &Target{
 		Control: p.g.params.Control,
-		// A logical parse charges and polls each character, so its scan loops keep their reads.
-		Scan: p.g.Ordinary && !p.g.Traced && !p.g.Logical,
+		// A logical parse charges and polls each character, so its scan loops keep their reads. The
+		// stretch of a scan loop is a read in place, one site of DirectReads: off, the loop reads
+		// each character with the library's read.
+		Scan: func() bool {
+			return p.g.Ordinary && !p.g.Traced && !p.g.Logical && p.g.directRead()
+		},
 		Reg: func(name string) string {
 			return map[string]string{prim.Pos: "p.Pos", prim.Cut: "p.Cut"}[name]
 		},

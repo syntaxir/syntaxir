@@ -2852,18 +2852,6 @@ func (p *Parser) HasCharOrdinary(want rune, fold bool) bool {
 	return p.hasCharOrdinarySlow(want, fold)
 }
 
-// HasByteOrdinary is HasCharOrdinary for an ASCII character compared without folding, which the
-// generated code names by its byte: the test of the input read in place is then all that the
-// call leaves at its site.
-//
-// HasByteOrdinary is for generated parsers; not a stable API.
-func (p *Parser) HasByteOrdinary(want byte) bool {
-	if p.Pos < len(p.Src) {
-		return p.Src[p.Pos] == want
-	}
-	return p.hasCharOrdinarySlow(rune(want), false)
-}
-
 // hasCharOrdinarySlow is HasCharOrdinary for a folded or multi-byte character, past the input read in
 // place or in another input, kept out of it so that the common case inlines into the generated code.
 //

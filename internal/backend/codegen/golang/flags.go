@@ -57,7 +57,7 @@ func init() {
 			Tradeoff:  "Faster Operators Rules against a larger generated file: six to seven functions per Operators Rule and table",
 			Mechanism: "G550", Record: 219, Backends: pass.GeneratedGo,
 			Witnesses: []string{"equal bodies"}},
-		pass.Flag{Name: print.DirectReads, Kind: pass.KindPrinter, Default: 1, Doc: "read the next character of a code-point input in place, with the library's read as the fallback (Go)",
+		pass.Flag{Name: print.DirectReads, Kind: pass.KindPrinter, Default: 1, Doc: "read the next character of a code-point input in place, and the ASCII stretch of a scan loop, with the library's read as the fallback (Go)",
 			Tradeoff:  "A read inlined into the body against a call of the library's read: faster parsing, a larger binary",
 			Mechanism: "M080", Record: 152, Backends: pass.GeneratedGo,
 			Witnesses: []string{"guards"}},

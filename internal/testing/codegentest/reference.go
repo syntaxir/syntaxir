@@ -489,6 +489,16 @@ func GeneratedTypesCorpus(t *testing.T, goBin string, cases []Case, reference co
 	}
 }
 
+// GeneratedTypesCorpusTyped is GeneratedTypesCorpus with the typed parser generated with the options
+// typed, on top of the start rule and the types of the typed route, so that a focused test can check a
+// setting off in the parser under test, not only in the reference route.
+func GeneratedTypesCorpusTyped(t *testing.T, goBin string, cases []Case, typed, reference common.GenOptions, requiredTyped ...int) {
+	t.Helper()
+	for _, m := range generatedTypesMismatches(t, goBin, LibCopy(), cases, typed, reference, nil, nil, 0, requiredTyped...) {
+		t.Error(m)
+	}
+}
+
 // GeneratedTypesMismatches runs the comparisons of GeneratedTypesCorpus and returns a description of each
 // difference instead of failing on it. The Go files of each typed parser (not those of the reference
 // route) are changed with mutate when it is not nil, so that a negative control can require some.
@@ -501,7 +511,7 @@ func GeneratedTypesMismatches(t *testing.T, goBin string, cases []Case, referenc
 // copy of the library in the module directory lib (LibCopyWith, LibRunHotSpan).
 func GeneratedTypesMismatchesWithLib(t *testing.T, goBin, lib string, cases []Case, reference common.GenOptions, mutate func([]byte) []byte, requiredTyped ...int) []string {
 	t.Helper()
-	return generatedTypesMismatches(t, goBin, lib, cases, reference, mutate, nil, 0, requiredTyped...)
+	return generatedTypesMismatches(t, goBin, lib, cases, common.GenOptions{}, reference, mutate, nil, 0, requiredTyped...)
 }
 
 // GeneratedTypesReferenceMismatches is GeneratedTypesMismatches with the Go files of the parsers of the
@@ -509,7 +519,7 @@ func GeneratedTypesMismatchesWithLib(t *testing.T, goBin, lib string, cases []Ca
 // the conversions that only the reference route makes, which the comparison of the routes detects.
 func GeneratedTypesReferenceMismatches(t *testing.T, goBin string, cases []Case, reference common.GenOptions, mutateRef func([]byte) []byte, requiredTyped ...int) []string {
 	t.Helper()
-	return generatedTypesMismatches(t, goBin, LibCopy(), cases, reference, nil, mutateRef, 0, requiredTyped...)
+	return generatedTypesMismatches(t, goBin, LibCopy(), cases, common.GenOptions{}, reference, nil, mutateRef, 0, requiredTyped...)
 }
 
 // GeneratedTypesInsertionMismatches is GeneratedTypesMismatches for parses with the limit of missing
@@ -517,12 +527,13 @@ func GeneratedTypesReferenceMismatches(t *testing.T, goBin string, cases []Case,
 // engine all take.
 func GeneratedTypesInsertionMismatches(t *testing.T, goBin string, cases []Case, reference common.GenOptions, missing int, requiredTyped ...int) []string {
 	t.Helper()
-	return generatedTypesMismatches(t, goBin, LibCopy(), cases, reference, nil, nil, missing, requiredTyped...)
+	return generatedTypesMismatches(t, goBin, LibCopy(), cases, common.GenOptions{}, reference, nil, nil, missing, requiredTyped...)
 }
 
 // generatedTypesMismatches is GeneratedTypesMismatchesWithLib with the limit of missing tokens missing
-// in every parse, and the parsers of the reference route changed with mutateRef when it is not nil.
-func generatedTypesMismatches(t *testing.T, goBin, lib string, cases []Case, reference common.GenOptions, mutate, mutateRef func([]byte) []byte, missing int, requiredTyped ...int) []string {
+// in every parse, the typed parsers generated with the options typedGen, and the parsers of the reference
+// route changed with mutateRef when it is not nil.
+func generatedTypesMismatches(t *testing.T, goBin, lib string, cases []Case, typedGen, reference common.GenOptions, mutate, mutateRef func([]byte) []byte, missing int, requiredTyped ...int) []string {
 	t.Helper()
 	var mismatches []string
 	fail := func(format string, args ...any) { mismatches = append(mismatches, fmt.Sprintf(format, args...)) }
@@ -555,7 +566,9 @@ func generatedTypesMismatches(t *testing.T, goBin, lib string, cases []Case, ref
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		code := GeneratePackage(t, dir, fmt.Sprintf("g%d", i), g, common.GenOptions{Start: "main", Types: true, SourceInfo: true})
+		typedOpts := typedGen
+		typedOpts.Start, typedOpts.Types, typedOpts.SourceInfo = "main", true, true
+		code := GeneratePackage(t, dir, fmt.Sprintf("g%d", i), g, typedOpts)
 		if mutate != nil {
 			mutatePackage(t, filepath.Join(dir, fmt.Sprintf("g%d", i)), mutate)
 		}

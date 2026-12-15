@@ -80,9 +80,10 @@ type Target struct {
 	// Name, if not nil, returns the name that a Go constant has for the int constant v that a call of
 	// the function callee takes as its argument number arg, or reports false to print the number.
 	Name func(callee string, arg int, v int64) (string, bool)
-	// Scan, if true, prints the ASCII stretch of each scan loop before its body (scan_stretch.go):
-	// the stretch reads the bytes in place and leaves the other characters to the body.
-	Scan bool
+	// Scan, if not nil, reports whether the scan loop that is printed takes its ASCII stretch before
+	// its body (scan_stretch.go). It is called once for each scan loop, and a call may be a site of a
+	// setting; the stretch reads the bytes in place and leaves the other characters to the body.
+	Scan func() bool
 }
 
 // Func returns the Go declaration of the function f of the verified module m, formatted.
@@ -605,7 +606,7 @@ func (p *execPrinter) loop(s *code.Loop) {
 	}
 	// The braces of a loop are printed even when its body ends at an unreachable point.
 	p.always("%s {\n", h)
-	if x, ok := scanLoop(s); ok && p.t.Scan {
+	if x, ok := scanLoop(s); ok && p.t.Scan != nil && p.t.Scan() {
 		p.stretch(x)
 		p.dead = false
 	}

@@ -194,7 +194,6 @@ method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/val
 method (*Parser) FirstCall(*Rule) bool
 method (*Parser) FrameTop() FrameMark
 method (*Parser) FreshFrame() *CaptureFrame
-method (*Parser) HasByteOrdinary(byte) bool
 method (*Parser) HasChar(rune, bool) bool
 method (*Parser) HasCharOrdinary(rune, bool) bool
 method (*Parser) HasCharTraced(rune, bool) bool
