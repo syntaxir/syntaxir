@@ -451,12 +451,12 @@ $c$.
 
 *Proof.* The evaluations that take steps after $c$ are of three kinds.
 
-*Evaluations that begin after $c$ at a position of at least $c$.* They reset
+Evaluations that begin after the commit point, at or after it: they reset
 only to positions they have reached, and their calls, failures, anchors and
 values are at positions between their start and their current position, so at
 least $c$.
 
-*Evaluations that begin after $c$ below $c$.* By Lemma 4 these are the later
+Evaluations that begin after the commit point, below it: by Lemma 4 these are the later
 alternatives of a choice $C$ on the committed path, evaluated at its start $s$
 after the taken alternative failed, and by Lemma 3 each fails at its first
 terminal at $s$ without consuming. Its calls are therefore calls at $s$, of
@@ -468,7 +468,7 @@ entered it (A). $C$ has not matched, and no anchor recorded before that of $C$
 has been released, since the expressions and committed calls that recorded
 them enclose $C$ and are open by Lemma 1. So the anchor of $C$ is held.
 
-*Evaluations open at $c$.* By Lemma 1 these are the committed frames and the
+Evaluations open at the commit point: by Lemma 1 these are the committed frames and the
 path nodes in them. A path node, when it ends, gives its value the range from
 its start, where it recorded an anchor (A) that it releases only when it has
 matched; a path node that fails builds nothing. A committed frame, when its
@@ -523,7 +523,7 @@ Within the scope of the Setting:
 4. **Reads.** None of this depends on how the reader splits $t$, nor on which
    part of what (W) allows $\mathcal{R}$ drops, nor on when it drops it.
 
-*Proof.* *$\mathcal{K}$ follows $\mathcal{P}$.* By induction on the steps. The
+*Proof.* First, $\mathcal{K}$ follows $\mathcal{P}$, by induction on the steps. The
 two parses run one program from one initial state. A step that examines the
 input is answered by the units of $t$ in both (D). The operations of commit
 points read and write only the marks of committed frames, the commit point of
@@ -534,7 +534,7 @@ finds the same state in both and has the same result. The operations count no
 unit (U). So $\mathcal{K}$ takes the steps of $\mathcal{P}$, ends as it ends
 and counts its units, whatever the reads.
 
-*$\mathcal{R}$ follows $\mathcal{K}$.* By induction on the steps, with the
+Second, $\mathcal{R}$ follows $\mathcal{K}$, by induction on the steps, with the
 invariant that the two parses are in the same state except for what
 $\mathcal{R}$ has dropped under (W), and that $\mathcal{R}$ has reached the
 same commit points and holds the same anchors. The commit points depend only
