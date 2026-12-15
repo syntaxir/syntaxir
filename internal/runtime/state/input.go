@@ -138,6 +138,13 @@ type Input struct {
 	// drops, so that the lines and columns that its trace source answers stay exact (tracedLineCol).
 	keepLines bool
 
+	// Demanded is the end of the furthest input the parse has demanded of its reader: the position
+	// after the last unit Fill was asked for, or after the last byte that decoding a character
+	// examined. Unlike Loaded it does not depend on how much the reader returns per read, so the
+	// window that the memory count and the compaction of a reader or stream parse follow ends there
+	// (Window).
+	Demanded int
+
 	// ReaderCall distinguishes buffered reader execution from VM execution.
 	ReaderCall   bool
 	readerResult error // most recent caller Read result, before bufio defers its error
@@ -478,6 +485,14 @@ func (p *Parser) SetReaderInput(r io.Reader, unit input.PositionUnit, control *B
 	p.Reader = bufio.NewReader(r)
 }
 
+// Window returns the end of the window of a reader or stream input: the input read so far up to
+// the furthest position demanded of it (Demanded), and never before Base. Input that a read
+// delivered beyond it is read-ahead, which neither the memory count nor the compaction of the
+// buffer sees (spec/runtime/parsing.md, Memory Limit).
+func (in *Input) Window() int {
+	return max(min(in.Demanded, in.Loaded()), in.Base)
+}
+
 // Loaded returns the position of the end of the input read so far.
 func (in *Input) Loaded() int {
 	if DocumentPieceInput && in.Pieces != nil {
@@ -493,6 +508,7 @@ func (in *Input) Loaded() int {
 // Once the required amount has been read, it reads only what is already buffered and does not
 // wait for more.
 func (in *Input) Fill(n int) bool {
+	in.Demanded = max(in.Demanded, n)
 	if BudgetControlsEnabled && in.Control != nil {
 		in.Control.Demand(n)
 	}
@@ -609,10 +625,13 @@ func (in *Input) Decode(i int) (r rune, size, examined int, ok bool) {
 		b = in.Bs[i-in.Base:]
 	}
 	r, size = utf8.DecodeRune(b)
+	examined = i + size
 	if r == utf8.RuneError && size == 1 {
-		return r, size, i + invalidLen(b), true
+		examined = i + invalidLen(b)
 	}
-	return r, size, i + size, true
+	// Decoding demanded the bytes it examined, however many of them a read delivered.
+	in.Demanded = max(in.Demanded, examined)
+	return r, size, examined, true
 }
 
 // invalidLen returns how many bytes decoding the invalid UTF-8 at the start of b examined: the
@@ -865,12 +884,13 @@ func (in *Input) buildLines() {
 	complete = true
 }
 
-// Discard discards the input before position keep. The buffer holds read-ahead input, so it is
-// compacted in place only once at least half of it can go: copying the rest on every call would
-// cost the size of the buffer per element of a stream.
+// Discard discards the input before position keep. The buffer is compacted in place only once at
+// least half of its window (Window) can go: copying the rest on every call would cost the size of
+// the buffer per element of a stream. The window, not the input loaded, decides, so that the base
+// and with it the memory count do not depend on how much a read delivers.
 func (in *Input) Discard(keep int) {
 	n := keep - in.Base
-	if n <= 0 || 2*n < len(in.In)+len(in.Bs) {
+	if n <= 0 || 2*n < in.Window()-in.Base {
 		return
 	}
 	in.BaseLine, in.BaseCol = in.lineCol(keep)

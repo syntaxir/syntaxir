@@ -242,8 +242,10 @@ it discards, and recounts the memo keys, the missing-token insertions of
 left-recursion seeds and the lists of recovered errors that the remaining
 entries hold.
 What the start rule built before its `#stream` repetition stays counted for the
-whole stream. The count keeps the input buffer, the memo entries and the working
-stacks the stream holds. A finite `Memory` therefore bounds the largest window, not the length of
+whole stream. The count keeps the window of the input up to the furthest
+position the stream demanded, its read buffer at its fixed size, the memo
+entries and the working stacks the stream holds; input read ahead of that
+position is not counted ([Memory Limit](parsing.md#memory-limit)). A finite `Memory` therefore bounds the largest window, not the length of
 the stream, with one exception: recovered errors. Without a diagnostic limit
 they are retained for the result, so the count grows with every recovered error
 of the stream, whether or not a diagnostic callback receives them. With a
