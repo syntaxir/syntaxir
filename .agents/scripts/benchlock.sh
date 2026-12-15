@@ -24,6 +24,16 @@
 #                           without an owner while it is shared, so they wait and never take it over.
 #   runs/<tag>.<pid>        the record: state= seq= class= tag= wrapper= ... cmd=. A record without
 #                           class= (written by an earlier version) is exclusive.
+#   benchlock-light/holders/<tag>.<pid>, benchlock-light/queue/<tag>.<pid>   the light lane (below):
+#                           its holders, and the marks of its queued records in runs/.
+# The light lane: a shared job whose admission is light (hack/memguard.sh plan: a gate step named light, a
+# job queued with SXIR_MEM_CLASS=light, or a command whose history shows it small) waits and runs in a lane
+# of its own, SXIR_LIGHT_SLOTS holders (default 1) beside the shared slots, ranked only among the light jobs
+# (its record in runs/ is marked by benchlock-light/queue/), so that a short step never waits behind long
+# ones. A window, an exclusive holder and an exclusive job queued before it still hold it, and its
+# reservation (mg_res_try) bounds it by the memory budget and the free CPU threads, which the CPU reserve of
+# the light jobs keeps for it. An exclusive job waits for the light holders as for the test slots. Earlier
+# versions do not read benchlock-light/: they rank a light job's record as a shared one.
 # Admission, reclaiming dead holders and the last shared holder's removal of benchlock/ are
 # serialized between these scripts by an flock on benchlock.lock, which the kernel drops when its
 # holder dies. Earlier versions do not take it; they only make benchlock/ with mkdir, which is
@@ -149,11 +159,21 @@ if [ "$class" = exclusive ]; then
   case $plead in '' | *[!0-9]*) echo "benchlock.sh: BENCHLOCK_POWER_LEAD must be a number of seconds, not '$plead'" >&2; exit 2 ;; esac
   power_ok queued || exit 75
 fi
+# The light lane (see the header): LQ marks the light records, LH holds the light holders.
+LQ=$D/benchlock-light/queue
+LH=$D/benchlock-light/holders
+lane=
+if [ "$class" = shared ] && [ "${mg_res_class:-}" = light ] && sxir_light_lane; then
+  lane=light
+  kl=$(sxir_light_slots)
+  mkdir -p "$LQ" "$LH"
+fi
 mkdir -p "$R"
 seq=$(perl -e 'use Fcntl qw(:flock); open(my $f, "+>>", $ARGV[0]) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; $n = int($n) + 1; truncate($f, 0); print $f "$n\n"; close $f; print $n' "$D/benchlock.seq") || { echo "benchlock: cannot allocate a ticket" >&2; exit 125; }
 rec=$R/$tag.$$
 recline="state=queued seq=$seq class=$class tag=$tag wrapper=$$ cwd=$PWD start=$(date +%FT%T) cmd=$*"
 printf '%s\n' "$recline" > "$rec"
+[ -z "$lane" ] || : > "$LQ/$tag.$$"
 # A wrapper is live only if its PID still runs this script with its own tag: PIDs are reused, and a
 # record whose PID now belongs to another process would otherwise block the queue forever.
 # Records of wrappers that are no longer live, queued or running, are moved to runs-stale/.
@@ -165,12 +185,13 @@ live() { sxir_bench_live "$@"; }
 # mg_res_try, reserve/waiters/<pid>), which decides when it reserves, as testslot.sh does. Ranked,
 # it would hold its turn while it waits for the barrier, and the barrier's job, queued after it here,
 # would never reach its reservation: a cycle. An exclusive job ranks while it waits: it ignores the
-# barrier and waits only for the holders.
+# barrier and waits only for the holders. A light record (marked in LQ) ranks only in the light lane:
+# ahead_l counts the light records before this one, and ahead and ahead_x leave them out.
 scan() {
   local f w ft st t s c mine
   read -r _ t s _ <<< "$(sxir_run_fields "$rec")"
   mine="$t $s"
-  ahead=0; ahead_x=0
+  ahead=0; ahead_x=0; ahead_l=0
   for f in "$R"/*; do
     [ -f "$f" ] && [ "$f" != "$rec" ] || continue
     w=${f##*.}; ft=${f##*/}; ft=${ft%.*}
@@ -178,6 +199,10 @@ scan() {
     read -r st t s c <<< "$(sxir_run_fields "$f")"
     [ "$st" = queued ] || continue
     [ "$c" != shared ] || [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$w" ] || continue
+    if [ "$c" = shared ] && [ -f "$LQ/${f##*/}" ]; then
+      [[ "$t $s" > "$mine" ]] || ahead_l=$((ahead_l + 1))
+      continue
+    fi
     if [[ "$t $s" < "$mine" ]]; then
       ahead=$((ahead + 1))
       [ "$c" = shared ] || ahead_x=$((ahead_x + 1))
@@ -205,6 +230,19 @@ reclaim() {
     rmdir "$L" 2>/dev/null || true
   fi
 }
+# reclaim_light, under the flock, removes the light holders and light marks of dead wrappers.
+reclaim_light() {
+  local e t p n
+  for e in "$LH"/* "$LQ"/*; do
+    [ -f "$e" ] || continue
+    if [ "${e%/*}" = "$LH" ]; then
+      read -r t p _ < "$e" || true
+    else
+      n=${e##*/}; t=${n%.*}; p=${n##*.}
+    fi
+    if [ -z "${p:-}" ] || ! live "$p" "$t"; then rm -f "$e"; fi
+  done
+}
 # with_flock CMD... runs CMD while holding the flock on benchlock.lock.
 with_flock() {
   local rc=0
@@ -226,8 +264,19 @@ admit() {
   [ -f "$rec" ] || printf '%s\n' "$recline" > "$rec"
   reclaim
   scan
+  if [ "$lane" = light ]; then
+    ! sxir_window_live || return 1
+    [ ! -f "$L/owner" ] || return 1
+    reclaim_light
+    h=$(find "$LH" -mindepth 1 -maxdepth 1 -type f | wc -l)
+    [ "$h" -lt "$kl" ] || return 1
+    { { [ "$ahead_x" = 0 ] && [ $((ahead_l + h)) -lt "$kl" ]; } || [ "$stalled" = 1 ]; } || return 1
+    mem_admit || { memwait=1; return 1; }
+    echo "$tag $$ $(sxir_lstart $$)" > "$LH/$tag.$$"
+    return 0
+  fi
   if [ "$class" = exclusive ]; then
-    [ "$(sxir_slots_held)" = 0 ] || return 1
+    [ "$(sxir_slots_held)" = 0 ] && [ "$(sxir_light_held)" = 0 ] || return 1
     { [ "$ahead" = 0 ] || [ "$stalled" = 1 ]; } || return 1
     mkdir "$L" 2>/dev/null || return 1
     if ! mem_admit; then memwait=1; rmdir "$L"; return 1; fi
@@ -256,6 +305,10 @@ mem_admit() { [ -n "${SXIR_MEM_RESERVED:-}" ] || mg_res_try; }
 # benchlock/ keeps it from going: release reports that on stderr and in benchlock-stalls.log, which
 # queue-status.sh shows, and returns 1. It never changes the command's exit status.
 release() {
+  if [ "$lane" = light ]; then
+    rm -f "$LH/$tag.$$" "$LQ/$tag.$$"
+    return 0
+  fi
   if [ "$class" = exclusive ]; then
     [ "$(cat "$L/owner" 2>/dev/null || true)" = "$tag $$" ] || return 0
     rm -f "$L/owner"
@@ -271,7 +324,7 @@ release() {
   return 1
 }
 # A waiter holds nothing; benchstop.sh stops it with TERM, and the EXIT trap gives back its barrier.
-trap 'mg_res_release' EXIT
+trap 'mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$LH/$tag.$$"' EXIT
 trap 'exit 143' TERM INT HUP
 free=0
 # The lock counts as free for the stall backstop only when nothing legitimate holds this job back:
@@ -281,7 +334,15 @@ free=0
 # barrier hold it back then, and the lock stays free because no queued job fits.
 memwait=0
 until with_flock admit; do
-  if [ "$memwait" = 1 ] || [ -d "$L" ] || { [ "$(sxir_slots_held)" != 0 ] && { [ "$class" = exclusive ] || sxir_exclusive_first; }; } \
+  if [ "$lane" = light ]; then
+    # A light job is held back legitimately by its own lane's holders, an exclusive holder or a window.
+    if [ "$memwait" = 1 ] || [ -f "$L/owner" ] || sxir_window_live || [ "$(sxir_light_bench_held)" -ge "$kl" ]; then
+      free=0
+    else
+      free=$((free + poll))
+    fi
+  elif [ "$memwait" = 1 ] || [ -d "$L" ] || { [ "$(sxir_slots_held)" != 0 ] && { [ "$class" = exclusive ] || sxir_exclusive_first; }; } \
+    || { [ "$class" = exclusive ] && [ "$(sxir_light_held)" != 0 ]; } \
     || { [ "$class" = shared ] && sxir_window_live; }; then
     free=0
   else
@@ -335,7 +396,7 @@ stop_sampler() {
   wait "$sampler" 2>/dev/null || true
   sampler=
 }
-trap 'stop_sampler; mg_res_release' EXIT
+trap 'stop_sampler; mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$LH/$tag.$$"' EXIT
 # shellcheck disable=SC2329  # runs from the trap
 on_term() {
   term=1

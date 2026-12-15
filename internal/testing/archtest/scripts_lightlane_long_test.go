@@ -1,0 +1,132 @@
+//go:build sxir_long
+
+package archtest
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
+)
+
+// lightLaneEnv is scriptEnv with the light lanes on, one slot each, and no stall backstop.
+func lightLaneEnv(t *testing.T, state string) []string {
+	t.Helper()
+	env := slices.DeleteFunc(scriptEnv(t, state), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_LIGHT_LANE=") })
+	return append(env, "SXIR_LIGHT_LANE=1", "SXIR_LIGHT_SLOTS=1", "TESTSLOT_STALL=100000", "BENCHLOCK_STALL=100000",
+		"SXIR_MEM_BUDGET_GB=32")
+}
+
+// A light testslot.sh job waits and runs in the light lane: with the one test slot held and a heavy job queued
+// before it (and the record of a waiter before both), it runs at once, while the heavy job keeps waiting; a
+// second light job waits for the light slot, not for the heavy ones; and queue-status.sh shows the light lane.
+func TestLightTestSlotJobsHaveALaneOfTheirOwn(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(lightLaneEnv(t, state), "TESTSLOT_N=1")
+	frontRecord(t, state)
+	pid := os.Getpid()
+	slot := filepath.Join(state, "slots", "1")
+	write(t, filepath.Join(slot, "pid"), fmt.Sprintf("%d\n", pid), 0o644)
+	write(t, slot+".start", fmt.Sprintf("%d %s\n", pid, procStart(t, pid)), 0o644)
+	work, run := overlapWork(t)
+	heavy := startScript(t, append(slices.Clone(env), "SXIR_MEM_CLASS=heavy"), scriptPath(t, "testslot.sh"), work, run, "h", "0.1")
+	t.Cleanup(func() { _ = heavy.Process.Kill() })
+	waitRecords(t, state, 2)
+	hold := filepath.Join(run, "hold")
+	first := startScript(t, append(slices.Clone(env), "WORK_HOLD="+hold), scriptPath(t, "testslot.sh"), work, run, "l1", "0.1")
+	waitEvent(t, run, "start l1")
+	second := startScript(t, env, scriptPath(t, "testslot.sh"), work, run, "l2", "0.1")
+	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
+		if m, _ := filepath.Glob(filepath.Join(state, "slots", "light", "queue", "0*")); len(m) >= 1 {
+			break
+		}
+	}
+	time.Sleep(2 * time.Second)
+	if ev := jobEvents(t, run); slices.Contains(ev, "start l2") || slices.Contains(ev, "start h") {
+		t.Fatalf("a job started beside the light job in the one light slot, or a heavy job without a slot: %v", ev)
+	}
+	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	if !strings.Contains(out, "light lanes: test slots 1 held of 1") || !strings.Contains(out, "light slot waiter ") {
+		t.Errorf("queue-status.sh does not show the light lane:\n%s", out)
+	}
+	write(t, hold, "", 0o644)
+	waitWithin(t, "the first light job", first, 30*time.Second)
+	waitWithin(t, "the second light job", second, 30*time.Second)
+	if ev := jobEvents(t, run); slices.Contains(ev, "start h") {
+		t.Errorf("the heavy job ran without a slot: %v", ev)
+	}
+	if err := os.RemoveAll(slot); err != nil {
+		t.Fatal(err)
+	}
+	waitWithin(t, "the heavy job after the slot was freed", heavy, 30*time.Second)
+	noStall(t, "light lane", state)
+}
+
+// A light shared benchlock.sh job waits and runs in the light lane: with the one shared slot held and a heavy
+// shared job queued before it, it runs while the holder still runs, and the heavy job waits for the slot.
+func TestLightSharedJobsHaveALaneOfTheirOwn(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(lightLaneEnv(t, state), "BENCHLOCK_CLASS=shared", "BENCHLOCK_SHARED=1")
+	heavyEnv := append(slices.Clone(env), "SXIR_MEM_CLASS=heavy", "SXIR_MEM_RESERVE_GB=1")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	holder := startScript(t, append(slices.Clone(heavyEnv), "WORK_HOLD="+hold), scriptPath(t, "benchlock.sh"), "h1", work, run, "h1", "0.1")
+	waitEvent(t, run, "start h1")
+	waiting := startScript(t, heavyEnv, scriptPath(t, "benchlock.sh"), "h2", work, run, "h2", "0.1")
+	waitRuns(t, state, 2)
+	light := startScript(t, env, scriptPath(t, "benchlock.sh"), "l", work, run, "l", "0.1")
+	waitWithin(t, "the light job beside the holder of the shared slot", light, 30*time.Second)
+	if ev := jobEvents(t, run); slices.Contains(ev, "start h2") || slices.Contains(ev, "end h1") {
+		t.Errorf("the light job did not run beside the holder ahead of the heavy waiter: %v", ev)
+	}
+	if m, _ := filepath.Glob(filepath.Join(state, "benchlock-light", "*", "*")); len(m) != 0 {
+		t.Errorf("the light job left its marks: %v", m)
+	}
+	write(t, hold, "", 0o644)
+	waitWithin(t, "the holder", holder, 30*time.Second)
+	waitWithin(t, "the heavy waiter", waiting, 30*time.Second)
+	noStall(t, "light lane", state)
+}
+
+// An exclusive (timed) job waits for the holders of both light lanes as for the test slots: it starts only
+// after a light testslot.sh job and a light shared benchlock.sh job have ended.
+func TestExclusiveJobWaitsForTheLightLanes(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	for _, wrapper := range []string{"testslot.sh", "benchlock.sh"} {
+		t.Run(wrapper, func(t *testing.T) {
+			state := t.TempDir()
+			env := append(lightLaneEnv(t, state), "TESTSLOT_N=1")
+			work, run := overlapWork(t)
+			hold := filepath.Join(run, "hold")
+			args := []string{scriptPath(t, wrapper), work, run, "l", "0.1"}
+			lenv := append(slices.Clone(env), "WORK_HOLD="+hold)
+			if wrapper == "benchlock.sh" {
+				args = []string{scriptPath(t, wrapper), "l", work, run, "l", "0.1"}
+				lenv = append(lenv, "BENCHLOCK_CLASS=shared")
+			}
+			light := startScript(t, lenv, args...)
+			waitEvent(t, run, "start l")
+			excl := startScript(t, append(slices.Clone(env), "BENCHLOCK_CLASS=exclusive"), scriptPath(t, "benchlock.sh"), "x", work, run, "x", "0.1")
+			time.Sleep(3 * time.Second)
+			if ev := jobEvents(t, run); slices.Contains(ev, "start x") {
+				t.Fatalf("the exclusive job started beside a light holder: %v", ev)
+			}
+			write(t, hold, "", 0o644)
+			waitWithin(t, "the light job", light, 30*time.Second)
+			waitWithin(t, "the exclusive job after the light job", excl, 60*time.Second)
+			if ev := jobEvents(t, run); slices.Index(ev, "end l") > slices.Index(ev, "start x") {
+				t.Errorf("the exclusive job started before the light job ended: %v", ev)
+			}
+		})
+	}
+}

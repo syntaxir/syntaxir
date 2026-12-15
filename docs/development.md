@@ -119,7 +119,8 @@ the gate. Each step of a gate that `run-gate.sh` starts is a job of its own, wit
 command in the history (with a margin), or, when it has none, the whole budget, so that the first run of a step runs
 alone (`SXIR_MEM_CLASS=light` plans a light reservation for a small step: vet, build, fmt, the site steps, generate and
 the archtest steps). Light jobs have a CPU reserve of their own: heavy jobs together hold at most `SXIR_CPU_BUDGET` less
-`SXIR_CPU_LIGHT_RESERVE` (default 2) threads, so that a light step does not wait behind heavy ones. A step also
+`SXIR_CPU_LIGHT_RESERVE` (default 2) threads, and light steps wait in a queue slot and a line of their own
+(`SXIR_LIGHT_SLOTS`, default 1), so that a light step does not wait behind heavy ones. A step also
 reserves the threads that its runs kept busy (at most 12), and waits until that many are free rather than start
 with fewer: a job keeps the share it was admitted with for its whole run, so a long step started on the few threads
 that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`). `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`

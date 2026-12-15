@@ -69,11 +69,15 @@ func scriptEnv(t *testing.T, state string) []string {
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
 			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") || strings.HasPrefix(kv, "GOMAXPROCS=") ||
-			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_")
+			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_") ||
+			strings.HasPrefix(kv, "SXIR_LIGHT_")
 	})
 	env = append(env,
 		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1",
 		"SXIR_MEM_CLASS=light", "SXIR_MEM_BUILD_DIR="+memDir(t),
+		// The jobs of the tests are light, and the tests of the slots and the queue rank them with the heavy
+		// ones: the light lanes are off unless a test turns them on (SXIR_LIGHT_LANE=1).
+		"SXIR_LIGHT_LANE=0",
 		// A fixed CPU budget: the share of the job that runs the tests (a queued go test gets a few threads)
 		// would leave too few threads for the jobs that a test runs side by side, and its GOMAXPROCS (dropped
 		// above) would cap theirs.

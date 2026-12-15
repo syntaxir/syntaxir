@@ -83,6 +83,16 @@ for f in "$D"/slots/queue/[0-9]*; do
   if [ -n "${wpid:-}" ] && kill -0 "$wpid" 2>/dev/null && [ "$(sxir_lstart "$wpid")" = "${wstart:-}" ]; then w=waiting; else w=gone; fi
   echo "  slot waiter ${f##*/} pid ${wpid:-}: $w"
 done
+# The light lanes (testslot.sh and benchlock.sh): their holders out of SXIR_LIGHT_SLOTS each, and their waiters.
+lq=0
+for f in "$D"/benchlock-light/queue/*; do [ -f "$f" ] && [ -f "$D/runs/${f##*/}" ] && lq=$((lq + 1)); done
+echo "light lanes: test slots $(sxir_slots_held "$D/slots/light") held of $(sxir_light_slots), benchlock $(sxir_light_bench_held) held of $(sxir_light_slots) ($lq of the records above)"
+for f in "$D"/slots/light/queue/[0-9]*; do
+  [ -f "$f" ] || continue
+  read -r wpid wstart < "$f" || true
+  if [ -n "${wpid:-}" ] && kill -0 "$wpid" 2>/dev/null && [ "$(sxir_lstart "$wpid")" = "${wstart:-}" ]; then w=waiting; else w=gone; fi
+  echo "  light slot waiter ${f##*/} pid ${wpid:-}: $w"
+done
 M=${SXIR_MEM_DIR:-$D/mem}
 res_state() { if [ -n "${1:-}" ] && sxir_holder_alive "$1" "${2:-}"; then echo live; else echo gone; fi; }
 mem_used=0; mem_cpu=0; mem_heavy=0

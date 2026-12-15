@@ -37,6 +37,14 @@
 # before, and a live earlier waiter that polls just as a slot frees may still take it ahead of the
 # queue (it is not ranked; only waiters of this version are served in order). Earlier versions
 # ignore slots/queue and slots/.seq, and read slots/<i> only.
+# The light lane: a light job (the class of its admission, hack/memguard.sh plan: a gate step named light, a
+# job queued with SXIR_MEM_CLASS=light, or a command whose history shows it small) waits and runs in a lane
+# of its own, slots/light/<i> with its records in slots/light/queue, SXIR_LIGHT_SLOTS slots (default 1)
+# beside the heavy ones, ranked only among the light jobs: a short step never waits in line behind long
+# ones. Its admission is the same: the claim lock, the window and a first exclusive job hold it, and its
+# reservation (mg_res_try) bounds it by the memory budget and the free CPU threads, which the CPU reserve
+# of the light jobs keeps for it. Earlier versions do not read slots/light; an exclusive job waits for its
+# holders too (lib.sh sxir_light_held).
 #
 # The command runs in a process group of its own (job control), started before the script can
 # be signalled again: TERM, INT or HUP, even one that arrives while the command starts, signals
@@ -172,8 +180,9 @@ first_waiter() {
 }
 # record_stale FILE: the record was last touched TESTSLOT_STALE seconds ago or earlier.
 record_stale() { perl -e 'my @s = stat $ARGV[0] or exit 1; exit(time - $s[9] >= $ARGV[1] ? 0 : 1)' "$1" "$stale"; }
-# slot_free: under the claim flock, fewer holders than the count are alive, counting every slots/<i>.
-slot_free() { [ "$(sxir_slots_held)" -lt "$n" ]; }
+# slot_free: under the claim flock, fewer holders than the lane's count are alive, counting every slot of the
+# lane (slots/<i>, or slots/light/<i>).
+slot_free() { [ "$(sxir_slots_held "$SD")" -lt "$lane_n" ]; }
 # try_flock returns 1 when the lock is held by another claimer, and stops the script when it cannot
 # be asked for at all (the perl status 2), which a retry would not mend.
 try_flock() {
@@ -204,9 +213,9 @@ claim_once() {
   if mkdir "$D/.mutex" 2>/dev/null; then
     echo "$me" > "$D/.mutex/owner"
     local i=1 s
-    slot_free || i=$((n + 1))
-    while [ "$i" -le "$n" ]; do
-      s=$D/$i
+    slot_free || i=$((lane_n + 1))
+    while [ "$i" -le "$lane_n" ]; do
+      s=$SD/$i
       if [ -d "$s" ] && slot_dead "$s"; then rm -f "$s/pid" "$s.start"; rmdir "$s" 2>/dev/null || true; fi
       if mkdir "$s" 2>/dev/null; then echo $$ > "$s/pid"; echo "$me" > "$s.start"; mine=$s; break; fi
       i=$((i + 1))
@@ -220,7 +229,7 @@ claim_once() {
   fi
   if [ -n "$mine" ]; then
     if [ "$free" -ge "$stall" ]; then
-      printf '%s stall: slot free %ss, %s took %s of %s ahead of the queue: %s\n' "$(date +%FT%T)" "$free" "$$" "${mine##*/}" "$n" \
+      printf '%s stall: slot free %ss, %s took %s of %s ahead of the queue: %s\n' "$(date +%FT%T)" "$free" "$$" "${mine#"$D"/}" "$lane_n" \
         "$(cat "$Q"/* 2>/dev/null | tr '\n' '|')" >> "$sxir_state/testslot-stalls.log"
     fi
     rm -f "$rec"; rec=
@@ -237,6 +246,15 @@ mg_plan "$key" "$(mg_class)"
 # The command keys the jobs it starts by their own commands (SXIR_MEM_KEY names this job's key only, and
 # SXIR_CPU_AT_PLAN plans this job's admission only); a rerun gets the caller's values back (mg_env_restore).
 unset SXIR_MEM_ALONE SXIR_MEM_RERUN SXIR_MEM_KEY SXIR_CPU_AT_PLAN
+# The lane: SD holds the slots, Q the records and lane_n the slot count of the lane this job waits in.
+SD=$D
+lane_n=$n
+if [ "${mg_res_class:-}" = light ] && sxir_light_lane; then
+  SD=$D/light
+  Q=$SD/queue
+  lane_n=$(sxir_light_slots)
+  mkdir -p "$Q"
+fi
 free=0
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
 child_gone() {

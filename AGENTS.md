@@ -53,7 +53,7 @@ share one queue and one set of worktrees. `-h` prints usage. Heavy runs go throu
 Every queued job and gate counts in one machine-wide memory budget (`SXIR_MEM_BUDGET_GB`,
 default 44; `hack/memguard.sh`): it reserves its memory and a CPU share (`SXIR_CPU_BUDGET`, default
 the CPUs less 4, of which heavy jobs together hold all but 2, kept for light steps) before it runs,
-and jobs run together while the reservations fit. A command that
+and jobs run together while the reservations fit; light steps wait in a slot and a line of their own. A command that
 passes its reservation reruns beside the others with the reservation of its peak, and alone only
 when that reaches the whole budget; a timed run runs alone. A job that memory stopped exits 76.
 Each job keeps `-p` times `GOMAXPROCS` within its CPU share, timed runs included, and runs at nice 10.

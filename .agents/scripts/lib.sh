@@ -172,16 +172,52 @@ sxir_slot_dead() {
   ! sxir_holder_alive "$p" "$st"
 }
 
-# sxir_slots_held prints the number of test slots (testslot.sh) whose holder is alive.
+# sxir_slots_held [DIR] prints the number of test slots (testslot.sh) whose holder is alive: the slots
+# DIR/<i>, by default those of the heavy lane, slots/<i> (the light lane's are slots/light/<i>).
 sxir_slots_held() {
   local s n=0
-  for s in "$sxir_state"/slots/*; do
+  for s in "${1:-$sxir_state/slots}"/*; do
     [ -d "$s" ] || continue
     case ${s##*/} in *[!0-9]*) continue ;; esac
     sxir_slot_dead "$s" || n=$((n + 1))
   done
   echo "$n"
 }
+
+# sxir_light_slots prints the slots of each light lane, SXIR_LIGHT_SLOTS (default 1): the light jobs of
+# testslot.sh (slots/light/<i>) and the shared light jobs of benchlock.sh (benchlock-light/holders/) each
+# run in that many slots of their own, beside the heavy ones, ranked only among themselves.
+# sxir_light_lane: light jobs take their light lane; SXIR_LIGHT_LANE=0 turns the lanes off, so that light
+# jobs wait in the slots and the queue of the heavy ones (the script tests of the slots use it).
+sxir_light_lane() {
+  case ${SXIR_LIGHT_LANE:-1} in
+    1) return 0 ;;
+    0) return 1 ;;
+    *) die "SXIR_LIGHT_LANE must be 0 or 1, not '$SXIR_LIGHT_LANE'" ;;
+  esac
+}
+
+sxir_light_slots() {
+  local k=${SXIR_LIGHT_SLOTS:-1}
+  case $k in '' | *[!0-9]* | 0) die "SXIR_LIGHT_SLOTS must be a positive integer, not '$k'" ;; esac
+  echo "$k"
+}
+
+# sxir_light_bench_held prints the number of live holders of benchlock.sh's light lane
+# (benchlock-light/holders/<tag>.<pid>, "<tag> <pid> <start>").
+sxir_light_bench_held() {
+  local e t p n=0
+  for e in "$sxir_state"/benchlock-light/holders/*; do
+    [ -f "$e" ] || continue
+    read -r t p _ < "$e" || true
+    [ -n "${p:-}" ] && sxir_bench_live "$p" "$t" && n=$((n + 1))
+  done
+  echo "$n"
+}
+
+# sxir_light_held prints the live holders of both light lanes, which an exclusive job waits for as it
+# waits for the test slots.
+sxir_light_held() { echo $(($(sxir_slots_held "$sxir_state/slots/light") + $(sxir_light_bench_held))); }
 
 # sxir_window_field KEY FILE prints the value of KEY in a window record: one line of key=value fields,
 # reason= last, whose value is free text and is not searched.

@@ -220,7 +220,13 @@ never waits hours behind heavy ones. A job is light only explicitly: a gate step
 class it is admitted as). A light job takes threads from the whole budget and is admitted with at least 2, even
 when queued with `SXIR_CPU_AT_PLAN=1`. While a heavy job holds the barrier and waits for threads alone (its
 memory fits beside the reservations and the light job), a light job that fits in the reserve beside the light
-holders passes it without counting a pass: the heavy job can never take a reserved thread. The
+holders passes it without counting a pass: the heavy job can never take a reserved thread. Light jobs
+also wait in lanes of their own, so that they never wait in line behind heavy ones: `testslot.sh` keeps
+`SXIR_LIGHT_SLOTS` slots (default 1) for them in `slots/light/`, beside the heavy slots, and `benchlock.sh`
+as many holders of its shared class in `benchlock-light/`, each ranked only among the light jobs. A window,
+an exclusive job queued first and the reservation still hold a light job back, and an exclusive job waits
+for the light holders as for the test slots. `SXIR_LIGHT_LANE=0` turns the lanes off (the script tests
+of the slots do). The
 reserve applies only when the heavy jobs keep at least 2 threads beside it. A job queued with
 `SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned
 maximum: it keeps its share for its whole run, so a long step that started on the few threads free at the
@@ -320,7 +326,7 @@ own `GOMAXPROCS` matters more than how many run at once.
   both are for the script tests, never for real runs.
 - `.agents/scripts/queue-status.sh` shows the window, the queue (one line per record), the
   reserved memory and CPU threads out of their budgets, the threads of the heavy jobs beside the
-  reserve of the light jobs, and the power, and exits 1
+  reserve of the light jobs, the light lanes and their waiters, and the power, and exits 1
   when it is stuck (jobs queued, none running), a stall was logged, or an exclusive job is
   queued or running on power that does not allow timing. Inspect at once when it does.
 - `.agents/scripts/run-gate.sh LEVEL...` picks the run class of a `hack/gate.sh` level for you.
