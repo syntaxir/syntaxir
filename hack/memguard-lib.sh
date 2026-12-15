@@ -288,7 +288,7 @@ mg_res_unlock() { exec 8>&-; }
 # and at the barrier's job, the oldest memory waiter, which waits only for the holders: no cycle.
 mg_res_try() {
   local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 lused=0 cpus=0 lcpus=0 other=0 n=$$ free want need fits=0
-  local bpid= bclass= bypassed=0 sp sc sn a rsv inrsv=0 mrsv=${mg_res_lrsv:-0}
+  local bpid= bclass= bypassed=0 sp sc sn a rsv inrsv=0 mrsv=${mg_res_lrsv:-0} bbytes=
   local limit=${SXIR_MEM_BARRIER_BYPASS:-4} rcl=${mg_res_class:-$mg_plan_class}
   case $limit in '' | *[!0-9]*) mg_die "SXIR_MEM_BARRIER_BYPASS must be a nonnegative integer, not '$limit'" ;; esac
   rsv=${SXIR_CPU_LIGHT_RESERVE:-2}
@@ -340,8 +340,18 @@ mg_res_try() {
   # budget), its threads within the CPU reserve. The barrier's job is heavy and can never take a reserved thread or
   # reserved memory, so the pass costs it nothing, whether it waits for threads or for memory. Holders of an older
   # copy of this file do not keep the memory reserve, so a heavy one may hold part of it; the budget check bounds
-  # the pass then.
+  # the pass then. The barrier's job must be able to start within the heavy jobs' part: its memory
+  # (reserve/waitbytes/<pid>, written with its waiter record) at most the budget less the reserve. An older copy
+  # plans a heavy job without history at the whole budget, or records no memory at all; such a barrier would wait
+  # for an idle machine that a stream of light jobs never leaves, so it is passed only within
+  # SXIR_MEM_BARRIER_BYPASS.
+  bbytes=
+  if [ "$other" = 1 ] && [ "$bclass" = heavy ]; then
+    { read -r bbytes < "$d/waitbytes/$bpid"; } 2>/dev/null || true
+    case $bbytes in *[!0-9]*) bbytes= ;; esac
+  fi
   if [ "$other" = 1 ] && [ "$rcl" = light ] && [ "$bclass" = heavy ] \
+    && [ -n "$bbytes" ] && [ "$bbytes" -le $((mg_res_budget - mrsv)) ] \
     && [ $((lused + mg_res_bytes)) -le "$mrsv" ] && [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] \
     && [ $((rsv - lcpus)) -ge "$need" ]; then
     inrsv=1
