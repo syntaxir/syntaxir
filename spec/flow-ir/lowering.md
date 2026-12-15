@@ -234,8 +234,8 @@ parse and an inserting one where its table runs them, while its traced copies ke
 **Current choice.** A table that counts units keeps a guard when the calls that evaluating the alternative makes
 before its first terminal fails are known, which the skip then makes. A table that counts no units, and a table of the
 bytecode machine, keep only the guards whose skip makes no call. A table that parses inserting missing tokens keeps
-none. The guards through trivia, whose calls are of rules that no ordinary parse memoizes, are kept by every other
-table.
+none. A guard through trivia passes no call of a memoized rule and makes the events of its calls itself, so every
+table keeps it but one that parses inserting missing tokens and the traced copies.
 
 ### Commit Points
 
