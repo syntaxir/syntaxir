@@ -17,9 +17,9 @@ func TestListOperationsAllocateNoShifter(t *testing.T) {
 	const n = 100
 	var elems []*valueimpl.Node
 	for i := range int32(n) {
-		elems = append(elems, nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: i, End: i + 1, Text: "x", Terminal: true}))
+		elems = append(elems, nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, i, i+1, "x", valueimpl.FlagTerminal)))
 	}
-	list := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 0, End: n}.WithElems(elems))
+	list := nodes.Ptr(valueimpl.NewData(valueimpl.ListKind, 0, n, 0).WithElems(elems))
 	for _, c := range []struct {
 		name string
 		op   func() int

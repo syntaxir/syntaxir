@@ -165,12 +165,14 @@ func TestValItemsAtDistance(t *testing.T) {
 		moved = append(moved, shiftLeaf(i+7, "x"))
 	}
 	flatList := func(elems []*valueimpl.Node, start, end int32) *valueimpl.Node {
-		d := &Data{Kind: valueimpl.ListKind, Start: start, End: end}
+		d := &Data{Start: start, End: end}
+		d.SetKind(valueimpl.ListKind)
 		d.SetElems(elems)
 		return nodeOfData(d)
 	}
 	chunkedList := func(elems []*valueimpl.Node, start, end int32) *valueimpl.Node {
-		d := &Data{Kind: valueimpl.ListKind, Start: start, End: end}
+		d := &Data{Start: start, End: end}
+		d.SetKind(valueimpl.ListKind)
 		d.SetChunked(valueimpl.NewChunked(elems))
 		return nodeOfData(d)
 	}
@@ -228,7 +230,8 @@ func TestListOperationsAllocateNoShifter(t *testing.T) {
 	for i := range int32(n) {
 		elems = append(elems, shiftLeaf(i, "x"))
 	}
-	d := &Data{Kind: valueimpl.ListKind, Start: 0, End: n}
+	d := &Data{Start: 0, End: n}
+	d.SetKind(valueimpl.ListKind)
 	d.SetElems(elems)
 	list := nodeOfData(d)
 	dst := make([]*valueimpl.Node, 0, n)
