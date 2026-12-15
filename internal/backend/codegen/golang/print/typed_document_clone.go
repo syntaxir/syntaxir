@@ -369,8 +369,10 @@ type typedDocumentClone struct {
 		fmt.Fprintf(b, " %sChunk astChunk[%s]\n", list.name, t.goType(list.elem))
 	}
 	if move && t.G.chunksInLib {
-		// MemoryBytes counts the copies for the memory limit of the parse (tslabs.MemoryBytes); the
-		// local chunk helpers of the measurement references do not count.
+		// MemoryBytes counts the copies for the memory limit of the parse (tslabs.MemoryBytes), and the
+		// maps that keep them and the stack of their tasks until the parse ends (TMoveForget): a key
+		// and a value for each entry. The local chunk helpers of the measurement references do not
+		// count.
 		var chunks []string
 		for _, name := range t.structs {
 			chunks = append(chunks, "c.t"+name+".MemoryBytes()")
@@ -378,8 +380,15 @@ type typedDocumentClone struct {
 		for _, list := range lists {
 			chunks = append(chunks, "c."+list.name+"Chunk.MemoryBytes()")
 		}
-		if len(chunks) == 0 {
-			chunks = []string{"0"}
+		chunks = append(chunks, "uint64(len(c.Values))*uint64(unsafe.Sizeof([2]any{}))",
+			"uint64(len(c.Slices))*uint64(unsafe.Sizeof(DocumentSliceKey{})+unsafe.Sizeof([1]any{}))",
+			"uint64(cap(c.Tasks))*uint64(unsafe.Sizeof(TypedDocumentCloneTask{}))")
+		if len(seen) > 0 {
+			lens := make([]string, len(seen))
+			for i, name := range seen {
+				lens[i] = "len(c.seen" + name + ")"
+			}
+			chunks = append(chunks, "uint64("+strings.Join(lens, "+")+")*uint64(unsafe.Sizeof([2]uintptr{}))")
 		}
 		b.WriteString("}\nfunc (c *typedDocumentMove) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n")
 	} else {

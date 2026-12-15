@@ -46,6 +46,7 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 		"go.mod":                      []byte(codegentest.GoMod("mem")),
 		"parser.go":                   codegentest.MergeGenerated(typed),
 		"mem_test.go":                 []byte(memoryLimitConsumer),
+		"move_test.go":                []byte(memoryLimitMoveConsumer),
 		"memstream/parser.go":         codegentest.MergeGenerated(stream),
 		"memstream/memstream_test.go": []byte(memoryLimitStreamConsumer),
 	}
@@ -261,6 +262,46 @@ func TestMemoryLimitDocumentReuse(t *testing.T) {
 	}
 	if d.Stats().Reused == 0 {
 		t.Fatal("a parse under a finite Memory did not reuse the retained memo")
+	}
+}
+`
+
+// memoryLimitMoveConsumer checks that the generated mover of a typed Document (typedDocumentMove)
+// counts the maps that keep the copies of a parse and the stack of its tasks, which the parse holds
+// until it ends (TMoveForget).
+const memoryLimitMoveConsumer = `package mem
+
+import (
+	"testing"
+	"unsafe"
+)
+
+// put makes *m a map of one entry, the zero key and value.
+func put[K comparable, V any](m *map[K]V) {
+	var k K
+	var v V
+	*m = map[K]V{k: v}
+}
+
+// entry returns the bytes of a key and a value of m.
+func entry[K comparable, V any](map[K]V) uint64 {
+	var k K
+	var v V
+	return uint64(unsafe.Sizeof(k) + unsafe.Sizeof(v))
+}
+
+func TestMemoryMoveMapsCounted(t *testing.T) {
+	var c typedDocumentMove
+	before := c.MemoryBytes()
+	put(&c.Values)
+	put(&c.Slices)
+	put(&c.seenPair)
+	if got, want := c.MemoryBytes()-before, entry(c.Values)+entry(c.Slices)+entry(c.seenPair); got != want {
+		t.Fatalf("an entry in each map adds %d bytes, want %d", got, want)
+	}
+	c.TMoveForget()
+	if got := c.MemoryBytes(); got != before {
+		t.Fatalf("after the parse the maps count %d bytes, want %d", got, before)
 	}
 }
 `
