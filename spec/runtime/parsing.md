@@ -258,7 +258,11 @@ parse may drop
   them;
 - what converts the positions before the unit before `c` to lines and columns,
 
-in each case except what the anchors and the farthest failures keep. A parse
+in each case except what the anchors and the farthest failures keep. It drops
+nothing else. In particular a commit point keeps the count of attempted
+insertions and the insertions on the path of a parse with
+[`#missing`](../language/pragmas.md#missing), so the parse inserts where the
+string parse inserts and exhausts the limit where it does. A parse
 need not drop at each commit point, and may drop less than this: whether and
 when it drops changes nothing of its results. Its outcome, values, ranges,
 texts, syntax errors with their lines, columns and expectations, recovered
