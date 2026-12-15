@@ -26,15 +26,15 @@ func TestGeneratedTSActionTracking(t *testing.T) {
 	}
 	for _, form := range []struct {
 		name           string
-		opt            map[string]int
+		noOpt          []string
 		value, failure string
 	}{
-		{"arrays", nil, "[v, null]", `[null, "failed"]`},
-		{"packed", map[string]int{"ts-packed-failures": 1}, "v", `new ActFailure("failed")`},
+		{"arrays", []string{"ts-packed-failures"}, "[v, null]", `[null, "failed"]`},
+		{"packed", nil, "v", `new ActFailure("failed")`},
 	} {
 		t.Run(form.name, func(t *testing.T) {
 			t.Parallel()
-			code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", Opt: form.opt})
+			code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", NoOpt: form.noOpt})
 			if err != nil {
 				t.Fatal(err)
 			}

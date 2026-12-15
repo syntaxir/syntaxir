@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-packed-failures` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [203](../logs/203-packed-failures-of-typescript-actions.md) |
+| `ts-packed-failures` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [203](../logs/203-packed-failures-of-typescript-actions.md) |
 <!-- /generated:facts -->
 
 A TypeScript parser returns the value of an action expression, or of a composition of its library that can fail, and
@@ -28,8 +28,9 @@ library that can fail.
 ## Controls and Measurements
 
 With `ts-packed-failures` off, actions and compositions return arrays, and the library reads them. Every array that
-the actions and compositions of the TypeScript benchmark workloads returned is gone with the setting on. Time is not
-yet measured in a window.
+the actions and compositions of the TypeScript benchmark workloads returned is gone with the setting on. A timed run
+measured it together with the other four settings of records 202 to 206; the ratios are in record
+[203](../logs/203-packed-failures-of-typescript-actions.md).
 
 ## Evidence and Implementation
 

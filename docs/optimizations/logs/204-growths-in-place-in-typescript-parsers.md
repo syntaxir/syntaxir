@@ -1,10 +1,10 @@
 # 204. Growths in Place in TypeScript Parsers
 
-- **Status**: Experiment
+- **Status**: Adopted
 - **Date**: 2026-12-12
 - **Mechanisms**: [G430](../mechanisms/G430-growths-in-place.md)
 - **Flags**: `ts-growth-in-place`
-- **Decides**: `ts-growth-in-place` experiment
+- **Decides**: `ts-growth-in-place` adopted
 
 ## Problem and Mechanism
 
@@ -59,7 +59,7 @@ end.
 |:--|--:|--:|--:|--:|--:|--:|:--|
 | Arith_LeftRec | 21,340 | 41,339 | 28,505 | 0 | 155,204 | 21,340 | Exact count |
 | JSON, CSV, XML, Arith_OperatorsRule, Minilang, Outline | 0 | 0 | 0 | 0 | 0 | 0 | Exact count |
-| Time of TypeScript Parse | | | | | not measured | not measured | No window has run |
+| Time of TypeScript Parse | | | | | not measured alone | not measured alone | See Decision and Limits: the five settings together |
 
 The Arith_LeftRec parse keeps the records and states of 50 nested growths.
 
@@ -72,6 +72,12 @@ keeps past their growths are no more than those of its deepest nesting.
 
 ## Decision and Limits
 
-An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
-adoption; adopting it turns its default on. The memo entries of the calls are unchanged: they are the larger
-allocation of the memoized calls, and their layout is the layout of the Document memo as well.
+Adopted: on in every profile. The timed run of 2026-12-15 (M5 Max, Node 24, 6 to 20 rounds with an A/A control)
+compared the parser with this setting and the other four of records 202 to 206 on against the same parser with all
+five off. With the five on, the time is 0.886 of that without them for ParseValue of JSON (95% interval 0.854 to
+0.959), 0.868 for ParseValue of Arith_LeftRec (0.823 to 0.947), 0.911 for ParseValue of Outline (0.897 to 0.935) and
+0.929 for Parse of Minilang (0.896 to 0.987). No other workload gives a claim: its interval holds 1, its control is
+noisy, or it had no control. The run measured the five together, so it gives no time for this setting alone.
+
+The memo entries of the calls are unchanged: they are the larger allocation of the memoized calls, and their layout is
+the layout of the Document memo as well.

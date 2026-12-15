@@ -1,10 +1,10 @@
 # 203. Packed Failures of TypeScript Actions
 
-- **Status**: Experiment
+- **Status**: Adopted
 - **Date**: 2026-12-12
 - **Mechanisms**: [G420](../mechanisms/G420-packed-action-failures.md)
 - **Flags**: `ts-packed-failures`
-- **Decides**: `ts-packed-failures` experiment
+- **Decides**: `ts-packed-failures` adopted
 
 ## Problem and Mechanism
 
@@ -56,7 +56,7 @@ failure made as its text each fail.
 | Arith_LeftRec | 55,723 | 0 | Exact count |
 | Minilang | 24,008 | 0 | Exact count |
 | Outline | 48,223 | 0 | Exact count |
-| Time of TypeScript Parse | not measured | not measured | No window has run |
+| Time of TypeScript Parse | not measured alone | not measured alone | See Decision and Limits: the five settings together |
 
 The embedded `lib.ts` of the JSON parser grows by 289 bytes (the class `ActFailure`), and its `parser.ts` shrinks by
 64 bytes.
@@ -75,5 +75,9 @@ outlives a call, and it costs one type test where the field cost a read and a wr
 
 ## Decision and Limits
 
-An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
-adoption; adopting it turns its default on.
+Adopted: on in every profile. The timed run of 2026-12-15 (M5 Max, Node 24, 6 to 20 rounds with an A/A control)
+compared the parser with this setting and the other four of records 202 to 206 on against the same parser with all
+five off. With the five on, the time is 0.886 of that without them for ParseValue of JSON (95% interval 0.854 to
+0.959), 0.868 for ParseValue of Arith_LeftRec (0.823 to 0.947), 0.911 for ParseValue of Outline (0.897 to 0.935) and
+0.929 for Parse of Minilang (0.896 to 0.987). No other workload gives a claim: its interval holds 1, its control is
+noisy, or it had no control. The run measured the five together, so it gives no time for this setting alone.

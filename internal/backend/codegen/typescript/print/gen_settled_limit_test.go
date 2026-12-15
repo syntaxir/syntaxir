@@ -16,11 +16,11 @@ const settledLine = "if (control !== null && control.settle(this.n)) {"
 
 // TestSettledLimitTS pins the setting ts-settled-limit: with it on, the default compute limit of a parse starts
 // at its floor and the parser settles it from the length of the input it prepared; with it off, the options
-// count the input before the parse, as the reference form does, and as by default.
+// count the input before the parse, as the reference form does.
 func TestSettledLimitTS(t *testing.T) {
 	t.Parallel()
 	on := libOnlyText(t, settledOn)
-	off := libOnlyText(t, common.GenOptions{})
+	off := libOnlyText(t, common.GenOptions{NoOpt: []string{"ts-settled-limit"}})
 	counted := "g.controlled ? defaultBudget(inputUnits(input, unit)) : 0;"
 	if strings.Contains(on, counted) || !strings.Contains(off, counted) {
 		t.Error("the options count the input for the default compute limit with the setting on, or do not with it off")
@@ -33,7 +33,7 @@ func TestSettledLimitTS(t *testing.T) {
 	}
 }
 
-// settledOn turns the experiment ts-settled-limit on.
+// settledOn turns the setting ts-settled-limit on.
 var settledOn = common.GenOptions{Opt: map[string]int{"ts-settled-limit": 1}}
 
 // settledGrammar charges each "!" by the length of the text before it, so its longer inputs pass or exceed the

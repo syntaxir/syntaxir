@@ -27,7 +27,7 @@ rule w = [A-Z]+
 rule item = [a-z]
 `
 
-// packedOn turns the experiment ts-packed-failures on in the options.
+// packedOn turns the setting ts-packed-failures on in the options.
 func packedOn(o common.GenOptions) common.GenOptions {
 	o.Opt = map[string]int{"ts-packed-failures": 1}
 	return o
@@ -37,7 +37,7 @@ var packedInputs = []string{"ab!", "a?", "a!", "ab!#", "ba?#", "ab!=12", "ab?=X"
 
 // TestPackedFailuresTS pins the setting ts-packed-failures: with it on, an action and a composition of the library
 // that can fail return one value, the value or an ActFailure; with it off, they return an array of the value and the
-// failure, as the reference form does, and as by default.
+// failure, as the reference form does.
 func TestPackedFailuresTS(t *testing.T) {
 	t.Parallel()
 	g, err := parseTest(packedGrammar)
@@ -49,6 +49,7 @@ func TestPackedFailuresTS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	opts.NoOpt = []string{"ts-packed-failures"}
 	off, err := codegentest.GenerateTSBundle(g, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +70,7 @@ func TestPackedFailuresTS(t *testing.T) {
 		}
 	}
 	whole := libOnlyText(t, packedOn(common.GenOptions{}))
-	wholeOff := libOnlyText(t, common.GenOptions{})
+	wholeOff := libOnlyText(t, common.GenOptions{NoOpt: []string{"ts-packed-failures"}})
 	if !strings.Contains(whole, "export type Action = (c: Actx) => Value | ActFailure;") || !strings.Contains(wholeOff, "export type Action = (c: Actx) => [Value, Value];") {
 		t.Error("in the library alone, the type Action does not follow the setting")
 	}

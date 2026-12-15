@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-settled-limit` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [205](../logs/205-settled-default-limits-of-typescript-parses.md) |
+| `ts-settled-limit` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [205](../logs/205-settled-default-limits-of-typescript-parses.md) |
 <!-- /generated:facts -->
 
 A TypeScript parse under the default compute limit takes the length of its input from the parser's preparation of
@@ -26,8 +26,9 @@ requested limit, an unlimited parse and a stream, whose limit rises with the inp
 
 ## Controls and Measurements
 
-With `ts-settled-limit` off, the options count the input in the parse's unit before the parse. With it on, a parse of a
-string input reads it once less. Time is not yet measured in a window.
+With `ts-settled-limit` off, the options count the input in the parse's unit before the parse. With it on, a parse of
+a string input reads it once less. A timed run measured it together with the other four settings of records 202 to
+206; the ratios are in record [205](../logs/205-settled-default-limits-of-typescript-parses.md).
 
 ## Evidence and Implementation
 

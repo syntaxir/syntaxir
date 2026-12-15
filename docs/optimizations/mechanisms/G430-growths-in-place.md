@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-growth-in-place` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [204](../logs/204-growths-in-place-in-typescript-parsers.md) |
+| `ts-growth-in-place` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [204](../logs/204-growths-in-place-in-typescript-parsers.md) |
 <!-- /generated:facts -->
 
 A TypeScript parser reuses the records and states of its left-recursion growths, grows the seed of a growth outside a
@@ -28,7 +28,9 @@ while a growth is in progress.
 ## Controls and Measurements
 
 With `ts-growth-in-place` off, each growth, each grown step and each entered call makes its objects. On the
-Arith_LeftRec workload the growths make 21,340 objects instead of 155,204. Time is not yet measured in a window.
+Arith_LeftRec workload the growths make 21,340 objects instead of 155,204. A timed run measured it together with the
+other four settings of records 202 to 206; the ratios are in record
+[204](../logs/204-growths-in-place-in-typescript-parsers.md).
 
 ## Evidence and Implementation
 

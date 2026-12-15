@@ -57,7 +57,7 @@ var depMemoTSMutations = map[string][][2]string{
 
 // TestGeneratedTSLeftRecursionDependencyMemoControls checks that the grammars of
 // TestGeneratedTSLeftRecursionDependencyMemo detect, in generated TypeScript parsers, each check of
-// the dependency memo, in the library as by default and with ts-growth-in-place on: with the check
+// the dependency memo, in the library as by default and with ts-growth-in-place off: with the check
 // broken, some result or its compute units differ from those of the library as it is.
 func TestGeneratedTSLeftRecursionDependencyMemoControls(t *testing.T) {
 	t.Parallel()
@@ -66,8 +66,8 @@ func TestGeneratedTSLeftRecursionDependencyMemoControls(t *testing.T) {
 	}
 	node := tooltest.RequireNode(t)
 	cases := depMemoTSCases(t, 120)
-	// The library as by default takes the mutations of the dependency memo; with ts-growth-in-place on, those
-	// and the mutations of the growths it reuses.
+	// The library with ts-growth-in-place off takes the mutations of the dependency memo; the library as by default
+	// takes those and the mutations of the growths it reuses.
 	growth := maps.Clone(depMemoTSMutations)
 	maps.Copy(growth, depMemoGrowthMutations)
 	for _, set := range []struct {
@@ -75,8 +75,8 @@ func TestGeneratedTSLeftRecursionDependencyMemoControls(t *testing.T) {
 		opts      common.GenOptions
 		mutations map[string][][2]string
 	}{
-		{"default", common.GenOptions{SourceInfo: true}, depMemoTSMutations},
-		{"ts-growth-in-place", common.GenOptions{SourceInfo: true, Opt: map[string]int{"ts-growth-in-place": 1}}, growth},
+		{"default", common.GenOptions{SourceInfo: true}, growth},
+		{"no ts-growth-in-place", common.GenOptions{SourceInfo: true, NoOpt: []string{"ts-growth-in-place"}}, depMemoTSMutations},
 	} {
 		t.Run(set.name, func(t *testing.T) {
 			t.Parallel()

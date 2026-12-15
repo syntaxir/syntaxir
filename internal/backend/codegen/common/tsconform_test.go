@@ -41,8 +41,9 @@ var (
 )
 
 // tsConformLibs returns the sources of the whole TypeScript library as bundles: with the used features off, so
-// that each holds the functions that no parser of its grammar uses, as by default and with every experiment of
-// the TypeScript printer on, which the suites of the code that the experiments change run too.
+// that each holds the functions that no parser of its grammar uses, as by default, with every setting of the
+// TypeScript printer that is on by default off (the reference forms), and with every experiment of the
+// TypeScript printer on. The suites of the code that the settings change run all three.
 func tsConformLibs(t testing.TB) []tsConformLibrary {
 	t.Helper()
 	tsLibOnce.Do(func() {
@@ -52,9 +53,16 @@ func tsConformLibs(t testing.TB) []tsConformLibrary {
 			return
 		}
 		on := map[string]int{}
+		var off []string
 		var experiments pass.Settings
 		for _, f := range pass.Flags() {
-			if f.Experiment && f.Backends == pass.On(pass.BackendTypeScript) {
+			if f.Backends != pass.On(pass.BackendTypeScript) || f.Kind != pass.KindPrinter {
+				continue
+			}
+			if f.Default != 0 {
+				off = append(off, f.Name)
+			}
+			if f.Experiment {
 				on[f.Name] = 1
 				if experiments, err = experiments.With(f.Name, 1); err != nil {
 					tsLibErr = err
@@ -62,12 +70,21 @@ func tsConformLibs(t testing.TB) []tsConformLibrary {
 				}
 			}
 		}
+		references, err := pass.Settings{}.Without(off...)
+		if err != nil {
+			tsLibErr = err
+			return
+		}
 		for _, l := range []tsConformLibrary{
 			{name: "default", settings: typescript.LibSettingsFor(pass.Settings{})},
+			{name: "references", settings: typescript.LibSettingsFor(references)},
 			{name: "experiments", settings: typescript.LibSettingsFor(experiments)},
 		} {
 			o := common.GenOptions{Start: "main", NoOpt: []string{codegen.UsedFeatures}}
-			if l.name == "experiments" {
+			switch l.name {
+			case "references":
+				o.NoOpt = append(o.NoOpt, off...)
+			case "experiments":
 				o.Opt = on
 			}
 			code, err := codegentest.GenerateTSBundle(g, o)

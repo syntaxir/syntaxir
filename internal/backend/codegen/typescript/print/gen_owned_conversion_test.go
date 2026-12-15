@@ -13,14 +13,14 @@ import (
 // ownedLine is the line of the library's finish that converts a fresh node in place (ts-owned-conversion).
 const ownedLine = "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n"
 
-// ownedOn turns the experiment ts-owned-conversion on in the options.
+// ownedOn turns the setting ts-owned-conversion on in the options.
 func ownedOn(o common.GenOptions) common.GenOptions {
 	o.Opt = map[string]int{"ts-owned-conversion": 1}
 	return o
 }
 
 // TestOwnedConversionTS pins the setting ts-owned-conversion: with it on, the library's finish gives a fresh
-// node of a rule's value the rule's named node type in place; with it off, as by default, the library copies
+// node of a rule's value the rule's named node type in place; with it off, the library copies
 // every node it converts, as the reference form does, and the setting changes nothing else: the reference form
 // has neither the line of finish nor the function convertOwned that it calls.
 func TestOwnedConversionTS(t *testing.T) {
@@ -34,6 +34,7 @@ func TestOwnedConversionTS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	opts.NoOpt = []string{"ts-owned-conversion"}
 	off, err := codegentest.GenerateTSBundle(g, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +46,7 @@ func TestOwnedConversionTS(t *testing.T) {
 		t.Error("the setting changes more than the line of finish and the function it calls")
 	}
 	whole := libOnlyText(t, ownedOn(common.GenOptions{}))
-	wholeOff := libOnlyText(t, common.GenOptions{})
+	wholeOff := libOnlyText(t, common.GenOptions{NoOpt: []string{"ts-owned-conversion"}})
 	if strings.Count(whole, ownedLine) != 1 || strings.Contains(wholeOff, ownedLine) {
 		t.Error("in the library alone, the line of finish does not follow the setting")
 	}

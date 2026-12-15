@@ -13,11 +13,11 @@ import (
 
 // TestLazyFieldsTS pins the setting ts-lazy-fields: with it on, a node keeps its fields as a shared layout of names
 // and an array of values and makes the records of fields on their first read; with it off, a node makes the records
-// as its fields are set, as in the reference form, and as by default.
+// as its fields are set, as in the reference form.
 func TestLazyFieldsTS(t *testing.T) {
 	t.Parallel()
 	on := libOnlyText(t, lazyFieldsOn(common.GenOptions{}))
-	off := libOnlyText(t, common.GenOptions{})
+	off := libOnlyText(t, common.GenOptions{NoOpt: []string{"ts-lazy-fields"}})
 	for _, c := range []struct {
 		text    string
 		on, off bool
@@ -34,7 +34,7 @@ func TestLazyFieldsTS(t *testing.T) {
 	}
 }
 
-// lazyFieldsOn turns the experiment ts-lazy-fields on in the options.
+// lazyFieldsOn turns the setting ts-lazy-fields on in the options.
 func lazyFieldsOn(o common.GenOptions) common.GenOptions {
 	o.Opt = map[string]int{"ts-lazy-fields": 1}
 	return o

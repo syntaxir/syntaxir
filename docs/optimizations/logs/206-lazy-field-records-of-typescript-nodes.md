@@ -1,10 +1,10 @@
 # 206. Lazy Field Records of TypeScript Nodes
 
-- **Status**: Experiment
+- **Status**: Adopted
 - **Date**: 2026-12-12
 - **Mechanisms**: [G450](../mechanisms/G450-lazy-field-records.md), [G310](../mechanisms/G310-shared-empty-field-lists.md)
 - **Flags**: `ts-lazy-fields`
-- **Decides**: `ts-lazy-fields` experiment
+- **Decides**: `ts-lazy-fields` adopted
 
 ## Problem and Mechanism
 
@@ -58,7 +58,7 @@ on every read, or a moved node keeping the records of the node it copies, they d
 | Minilang | 21,604 | 0 | 11,103 | Exact count |
 | CSV | 5,002 | 0 | 5,002 | Exact count |
 | Outline | 10,000 | 0 | 5,000 | Exact count |
-| Time of TypeScript Parse | not measured | not measured | | No window has run |
+| Time of TypeScript Parse | not measured alone | not measured alone | | See Decision and Limits: the five settings together |
 
 The counted records are those of a parse alone; a consumer that reads `fields` makes them once per node it reads. A
 node has two more properties (its layout and its records), so the Memory count of a node rises from 120 to 136 bytes.
@@ -74,5 +74,9 @@ layout, which is immutable, so no node's fields change another's.
 
 ## Decision and Limits
 
-An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
-adoption; adopting it turns its default on.
+Adopted: on in every profile. The timed run of 2026-12-15 (M5 Max, Node 24, 6 to 20 rounds with an A/A control)
+compared the parser with this setting and the other four of records 202 to 206 on against the same parser with all
+five off. With the five on, the time is 0.886 of that without them for ParseValue of JSON (95% interval 0.854 to
+0.959), 0.868 for ParseValue of Arith_LeftRec (0.823 to 0.947), 0.911 for ParseValue of Outline (0.897 to 0.935) and
+0.929 for Parse of Minilang (0.896 to 0.987). No other workload gives a claim: its interval holds 1, its control is
+noisy, or it had no control. The run measured the five together, so it gives no time for this setting alone.

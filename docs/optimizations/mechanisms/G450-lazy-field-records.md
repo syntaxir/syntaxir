@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-lazy-fields` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [206](../logs/206-lazy-field-records-of-typescript-nodes.md) |
+| `ts-lazy-fields` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [206](../logs/206-lazy-field-records-of-typescript-nodes.md) |
 <!-- /generated:facts -->
 
 A node of a TypeScript parse keeps its fields as a shared layout of names and an array of values, and makes the
@@ -28,7 +28,8 @@ The nodes with fields of generated TypeScript parsers, in a parse, a Document pa
 ## Controls and Measurements
 
 With `ts-lazy-fields` off, a node makes the records of its fields as they are set. With it on, a parse of the
-TypeScript benchmarks makes no records. Time is not yet measured in a window.
+TypeScript benchmarks makes no records. A timed run measured it together with the other four settings of records 202
+to 206; the ratios are in record [206](../logs/206-lazy-field-records-of-typescript-nodes.md).
 
 ## Evidence and Implementation
 

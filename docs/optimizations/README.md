@@ -154,14 +154,14 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-carry-fields` | G470 | printer | experiment | TypeScript | [208](logs/208-carry-fields-of-typescript-parsers.md) |
 | `ts-deep-calls` | G350 | printer | adopted (speed, memory, size) | TypeScript | [192](logs/192-heap-stack-typescript-rule-calls.md) |
 | `ts-frame-reuse` | G330 | printer | adopted (speed, memory, size) | TypeScript | [190](logs/190-closed-capture-frames-of-typescript-rule-invocations.md) |
-| `ts-growth-in-place` | G430 | printer | experiment | TypeScript | [204](logs/204-growths-in-place-in-typescript-parsers.md) |
+| `ts-growth-in-place` | G430 | printer | adopted (speed, memory, size) | TypeScript | [204](logs/204-growths-in-place-in-typescript-parsers.md) |
 | `ts-guarded-lengths` | G300 | printer | adopted (speed, memory, size) | TypeScript | [184](logs/184-guarded-typescript-stack-truncation.md) |
-| `ts-lazy-fields` | G450 | printer | experiment | TypeScript | [206](logs/206-lazy-field-records-of-typescript-nodes.md) |
+| `ts-lazy-fields` | G450 | printer | adopted (speed, memory, size) | TypeScript | [206](logs/206-lazy-field-records-of-typescript-nodes.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
-| `ts-owned-conversion` | G410 | printer | experiment | TypeScript | [202](logs/202-owned-conversions-of-typescript-nodes.md) |
-| `ts-packed-failures` | G420 | printer | experiment | TypeScript | [203](logs/203-packed-failures-of-typescript-actions.md) |
+| `ts-owned-conversion` | G410 | printer | adopted (speed, memory, size) | TypeScript | [202](logs/202-owned-conversions-of-typescript-nodes.md) |
+| `ts-packed-failures` | G420 | printer | adopted (speed, memory, size) | TypeScript | [203](logs/203-packed-failures-of-typescript-actions.md) |
 | `ts-pop-shrinks` | G340 | printer | adopted (speed, memory, size) | TypeScript | [191](logs/191-popped-small-shrinks-of-typescript-stacks.md) |
-| `ts-settled-limit` | G440 | printer | experiment | TypeScript | [205](logs/205-settled-default-limits-of-typescript-parses.md) |
+| `ts-settled-limit` | G440 | printer | adopted (speed, memory, size) | TypeScript | [205](logs/205-settled-default-limits-of-typescript-parses.md) |
 | `ts-shared-empty-fields` | G310 | printer | adopted (speed, memory, size) | TypeScript | [185](logs/185-shared-empty-field-lists-of-converted-typescript-nodes.md) |
 | `used-features` | G250 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [144](logs/144-library-of-the-used-features.md) |
 | `sparse-memo` | R030 | storage | adopted (speed, memory, size) | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

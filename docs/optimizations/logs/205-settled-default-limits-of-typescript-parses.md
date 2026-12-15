@@ -1,10 +1,10 @@
 # 205. Settled Default Limits of TypeScript Parses
 
-- **Status**: Experiment
+- **Status**: Adopted
 - **Date**: 2026-12-12
 - **Mechanisms**: [G440](../mechanisms/G440-settled-default-limits.md), [G110](../mechanisms/G110-one-pass-code-point-preparation.md)
 - **Flags**: `ts-settled-limit`
-- **Decides**: `ts-settled-limit` experiment
+- **Decides**: `ts-settled-limit` adopted
 
 ## Problem and Mechanism
 
@@ -50,7 +50,7 @@ floor, settled from the UTF-16 code units, or not left to settle.
 | Workload | Passes over a string input, previous revision | Off | On | Uncertainty |
 |:--|--:|--:|--:|:--|
 | Every workload of the TypeScript benchmarks | 3 | 2 | 1 | Exact count of the code |
-| Time of TypeScript Parse | not measured | not measured | not measured | No window has run |
+| Time of TypeScript Parse | not measured alone | not measured alone | not measured alone | See Decision and Limits: the five settings together |
 
 An input with a surrogate pair copies its arrays once more when they are cut. The embedded `lib.ts` of the JSON parser
 grows by 963 bytes.
@@ -66,5 +66,9 @@ and its adaptive rise.
 
 ## Decision and Limits
 
-An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
-adoption; adopting it turns its default on.
+Adopted: on in every profile. The timed run of 2026-12-15 (M5 Max, Node 24, 6 to 20 rounds with an A/A control)
+compared the parser with this setting and the other four of records 202 to 206 on against the same parser with all
+five off. With the five on, the time is 0.886 of that without them for ParseValue of JSON (95% interval 0.854 to
+0.959), 0.868 for ParseValue of Arith_LeftRec (0.823 to 0.947), 0.911 for ParseValue of Outline (0.897 to 0.935) and
+0.929 for Parse of Minilang (0.896 to 0.987). No other workload gives a claim: its interval holds 1, its control is
+noisy, or it had no control. The run measured the five together, so it gives no time for this setting alone.

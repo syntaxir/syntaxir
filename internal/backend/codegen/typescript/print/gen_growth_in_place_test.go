@@ -12,12 +12,12 @@ import (
 
 // TestGrowthInPlaceTS pins the setting ts-growth-in-place: with it on, a growth of left recursion reuses the record
 // and the state of the last growth at its index and overwrites the seed of a growth outside a context, and only a
-// call in a context gets a context state; with it off, as by default, each of them is a new object, as in the
+// call in a context gets a context state; with it off, each of them is a new object, as in the
 // reference form.
 func TestGrowthInPlaceTS(t *testing.T) {
 	t.Parallel()
 	on := libOnlyText(t, growthOn)
-	off := libOnlyText(t, common.GenOptions{})
+	off := libOnlyText(t, common.GenOptions{NoOpt: []string{"ts-growth-in-place"}})
 	for _, c := range []struct {
 		text    string
 		on, off bool
@@ -35,7 +35,7 @@ func TestGrowthInPlaceTS(t *testing.T) {
 	}
 }
 
-// growthOn turns the experiment ts-growth-in-place on.
+// growthOn turns the setting ts-growth-in-place on.
 var growthOn = common.GenOptions{Opt: map[string]int{"ts-growth-in-place": 1}}
 
 // growthGrammar has two leaders of one cycle, a and b, so that b grows in the context of the growth of a, a direct

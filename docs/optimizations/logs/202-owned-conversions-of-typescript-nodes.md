@@ -1,10 +1,10 @@
 # 202. Owned Conversions of TypeScript Nodes
 
-- **Status**: Experiment
+- **Status**: Adopted
 - **Date**: 2026-12-12
 - **Mechanisms**: [G410](../mechanisms/G410-owned-node-conversions.md)
 - **Flags**: `ts-owned-conversion`
-- **Decides**: `ts-owned-conversion` experiment
+- **Decides**: `ts-owned-conversion` adopted
 
 ## Problem and Mechanism
 
@@ -61,7 +61,7 @@ not run, that converts a node another rule made, that records no shape or that k
 | Arith_LeftRec | 20,001 | 0 | 20,001 | Exact count |
 | Minilang | 10,803 | 0 | 10,803 | Exact count |
 | Outline | 0 | 0 | 0 | Exact count |
-| Time of TypeScript Parse | not measured | not measured | | No window has run |
+| Time of TypeScript Parse | not measured alone | not measured alone | | See Decision and Limits: the five settings together |
 
 Every conversion of these workloads converts a fresh node. The embedded `lib.ts` of the JSON parser grows by 593
 bytes with the setting on (the line and the function of the conversion in place); with it off, the library has
@@ -76,5 +76,9 @@ field `base`, one field more than before for a node of no named node type.
 
 ## Decision and Limits
 
-An experiment, off in every profile until the timed run (`-base`, 20 rounds, with the setting on and off) decides its
-adoption; adopting it turns its default on.
+Adopted: on in every profile. The timed run of 2026-12-15 (M5 Max, Node 24, 6 to 20 rounds with an A/A control)
+compared the parser with this setting and the other four of records 202 to 206 on against the same parser with all
+five off. With the five on, the time is 0.886 of that without them for ParseValue of JSON (95% interval 0.854 to
+0.959), 0.868 for ParseValue of Arith_LeftRec (0.823 to 0.947), 0.911 for ParseValue of Outline (0.897 to 0.935) and
+0.929 for Parse of Minilang (0.896 to 0.987). No other workload gives a claim: its interval holds 1, its control is
+noisy, or it had no control. The run measured the five together, so it gives no time for this setting alone.

@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `ts-owned-conversion` | setting (printer) | off | speed off, memory off, size off | experiment | TypeScript | [202](../logs/202-owned-conversions-of-typescript-nodes.md) |
+| `ts-owned-conversion` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [202](../logs/202-owned-conversions-of-typescript-nodes.md) |
 <!-- /generated:facts -->
 
 A TypeScript parser gives a fresh node of a rule's value the rule's named node type in place instead of copying it, as
@@ -27,9 +27,10 @@ Generated TypeScript, in the library: the conversions of the values of rules wit
 
 ## Controls and Measurements
 
-With `ts-owned-conversion` off, the library is assembled without the conversion in place, and every conversion
-copies. Each conversion of the TypeScript benchmark workloads is in place with the setting on. Time is not yet
-measured in a window.
+With `ts-owned-conversion` off, the library is assembled without the conversion in place, and every conversion copies.
+Each conversion of the TypeScript benchmark workloads is in place with the setting on. A timed run measured it
+together with the other four settings of records 202 to 206; the ratios are in record
+[202](../logs/202-owned-conversions-of-typescript-nodes.md).
 
 ## Evidence and Implementation
 
