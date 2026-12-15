@@ -3,8 +3,8 @@
 Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that the errors of a parse are a function of the grammar, the
-start rule, the position unit, the input and whether the parse records
-expectations: the position of a syntax error, its expected items and the
+start rule, the position unit, the input, whether the parse records
+expectations and whether it inserts missing tokens: the position of a syntax error, its expected items and the
 messages of [`@error`](../language/attributes.md#error), the errors that
 [`#recover`](../language/pragmas.md#recover) recovers, and the run-time error of
 an action that ends a parse. They do not depend on memoization, on the records
@@ -21,12 +21,13 @@ actions (*Recognition and default values*).
 
 Fix a grammar, a start rule, a position unit, an input $t$ and a recording
 mode, which records [expectations](../runtime/parsing.md#recording-expectations)
-or not. The proof covers the parses that no limit stops, outside the
-missing-token mode: [Interruptions](interruptions.md) shows what a parse that a
-compute limit, a memory limit or a cancellation stops reports,
-*The Nesting Limit* below treats a parse that the nesting limit stops, and the
-[memoization proof](memoization.md#setting), on which this proof rests, is
-stated for the parses without insertion of `#missing` tokens. A
+or not. The proof covers the parses that no limit stops, with or without the insertion of
+[`#missing`](../language/pragmas.md#missing) tokens: [Interruptions](interruptions.md) shows what
+a parse that a compute limit, a memory limit or a cancellation stops reports, *The Nesting Limit*
+below treats a parse that the nesting limit stops, and *The Limit of Missing Tokens* a parse that
+the limit of missing tokens stops. In a parse with insertion the recovered errors of an outcome
+include the errors of the insertions on its path, in the order in which they were recorded, and
+the reference parse $\mathcal{R}$ inserts with no limit of attempts. A
 [stream parse](../runtime/streaming.md) is not treated: the proof covers the
 parses that return one result for the whole input, and the
 [streaming proof](streaming.md) relates the errors of a stream to them.
@@ -77,9 +78,10 @@ the [memoization proof](memoization.md#setting).
 The outcome of every evaluation that $\mathcal{R}$ makes is a function of
 the expression, the position, the state in which it is evaluated (the
 variables, the captures, the lookahead state and the open growths with their
-current results), the grammar, the input and the recording mode. So the errors
-that $\mathcal{R}$ reports are a function of the grammar, the start rule, the
-position unit, the input and the recording mode.
+current results), the grammar, the input, the recording mode and whether the
+parse inserts missing tokens. So the errors that $\mathcal{R}$ reports are a
+function of the grammar, the start rule, the position unit, the input, the
+recording mode and whether the parse inserts.
 
 *Proof.* By induction on the order in which the evaluations complete. Each
 rule of evaluation that the specification gives determines the outcome of an
@@ -105,22 +107,27 @@ the records of the failed terminals, of the `@error` and `@diagnostic` that
 apply, and of the evaluations made, in the order of evaluation, and nothing
 is recorded inside a lookahead or the `skip` of an Operators Rule (A1). The
 order of the evaluations is the one that these rules fix, so the order of
-$X$ is too. The errors are read from the outcome of the start rule (Setting).
-$\square$
+$X$ is too. With insertion, each step that
+reads or changes the insertion state is a function of the state, by (A4) of
+the [memoization proof](memoization.md#assumptions), and the error of an
+insertion is made from its literal, its position and the label of the
+`@error` around it, so $\varepsilon$ is fixed with the rest. The errors are
+read from the outcome of the start rule (Setting). $\square$
 
 ## Lemma 2 (Reuse)
 
 A parse that answers calls from its memo, that reuses the records of run
 sites or skip runs, that shares the evaluations of the levels of an Operators
 Rule through carries, or that is a parse of a Document after any sequence of
-edits, reports the errors that $\mathcal{R}$ reports.
+edits and inserts no missing tokens, reports the errors that $\mathcal{R}$
+reports.
 
 *Proof.* The [memoization
 theorem](memoization.md#theorem-memoization-never-changes-the-result) shows
 that a parse that answers calls from a table of sound entries, an empty one
 for an ordinary parse, returns the value, the recovered errors and the syntax
-error of $\mathcal{R}$, or aborts with the same run-time error. Its outcomes
-carry $o$ with the order of $X$, so the order of the messages is the same as
+error of $\mathcal{R}$, or aborts with the same run-time error, with or without insertion, making the
+same insertions. Its outcomes carry $o$ with the order of $X$, so the order of the messages is the same as
 well. Its proof treats each walk that reuses a record as the walk that
 evaluates its iterations, by [Lemma 1 of Run
 Sites](run-sites.md#lemma-1-exactness) and [Lemma 1 of Skip
@@ -129,16 +136,23 @@ the enclosing result with the outcome of those iterations. The same holds of
 the record of a [scan site](../runtime/parsing.md#scan-sites), by [Lemma 4 of
 Run Sites](run-sites.md#lemma-4-exactness-of-scan-records): a walk that takes
 the record ends where the walk that went on would end, with the same outcome,
-farthest failure and expectations. It treats each
+farthest failure and expectations. A parse with insertion keeps no records of
+run sites, skip runs or scan sites
+([Skip Runs](../runtime/parsing.md#skip-runs),
+[Scan Sites](../runtime/parsing.md#scan-sites)), so with insertion this case
+is empty. It treats each
 round of an Operators Rule that takes a carry as the round that evaluates its
 settled outcome, and each level that takes a recorded failure as the level that
 parses the right operand again, by the [Operator Carries
 theorem](operator-carries.md#theorem-carries-keep-the-outcome), which shows
 that the parse with carries returns what the parse without them returns, with
-the same insertions. The
+the same insertions, when the limit of missing tokens does not stop the parse
+without them; $\mathcal{R}$ has no limit of attempts, so that premise holds of
+it. The
 [Documents theorem](documents.md#theorem-document-parses-equal-fresh-parses)
 shows that a parse of a Document returns what a parse of its current text from
-scratch returns. $\square$
+scratch returns; that theorem is stated for parses without insertion.
+$\square$
 
 ## Lemma 3 (Values That Are Not Built)
 
@@ -154,7 +168,12 @@ aborts with the same run-time error. This holds by induction on the order in
 which the evaluations complete. The twin evaluates the body of $A$ as $A$
 does: the same expressions at the same positions, with the same matches and
 ends, and at each call the rule that $A$ calls there or its twin, whose
-outcome is the same apart from its value by the induction hypothesis. So the
+outcome is the same apart from its value by the induction hypothesis. With
+insertion, a `#missing` literal of the body inserts where it does in $A$,
+with the same event and error, so the twin appends the same events to the
+insertion path; only the `missing` value is not built unless a capture builds
+it. A rule has a twin only off every cycle of the analysis with insertion
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). So the
 same terminals fail at the same positions, the same `@error` and
 `@diagnostic` apply, and $o$ is built from the same records in the same
 order. Each `#recover` of the body is evaluated at the same position with the
@@ -204,7 +223,12 @@ there, and it would record only the expectation of $x$ at $p$. None of the
 expressions on the way, the first item of a sequence, a capture, a discard, an
 `#atomic` and a call, is a `#recover`, so it would recover nothing and leave
 $\varepsilon$ empty, and a failure has no value and no effect on variables or
-captures ([Evaluation](../language/parser-expressions.md#evaluation)). So its
+captures ([Evaluation](../language/parser-expressions.md#evaluation)). With
+insertion it would insert nothing either: a first terminal never lies behind a
+`#missing` literal
+([First Terminals](../core-ir/attributes.md#first-terminals)), and a skip at a
+literal that may insert is allowed only where it cannot insert, so the
+evaluation would append no event and take no attempt. So its
 outcome would be a failure at $p$ with $o = (p, [x])$, and the choice would go
 on to the next alternative in the same state.
 
@@ -256,6 +280,9 @@ memoized outside a Document, whose parses evaluate the alternative. So the
 outcome of $a$ would be a failure at $p$ with $o = (q, [C, x_1, \dots, x_k])$
 for the item of $C$ and the items $x_1, \dots, x_k$ of $x$ in order, with no entry stored in the
 memo, and the choice would go on to the next alternative in the same state.
+A parse that inserts missing tokens evaluates the alternative
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so with
+insertion no alternative is skipped through trivia.
 
 The skip reads the run and the character at $q$ without advancing, leaves
 the position at $p$ and records those expectations at $q$, so it leaves
@@ -289,14 +316,15 @@ alternative began.
 ## Theorem (Errors Do Not Depend on How a Parse Is Run)
 
 Every parse of the grammar from the start rule on the input, in a recording
-mode, that no limit stops, that makes no insertion of `#missing` tokens, that
-is not a stream parse and that is not a reader parse that drops input below
+mode, with or without the insertion of `#missing` tokens, that no limit
+stops, that is not a stream parse and that is not a reader parse that drops input below
 commit points,
 reports the errors that $\mathcal{R}$ reports, whichever calls it answers
-from its memo, whichever records it reuses, whichever Document it parses,
+from its memo, whichever records it reuses, whichever Document it parses
+without insertion,
 whichever calls evaluate a twin and whichever alternatives it skips by the
-next character or through leading trivia. These errors are a function of the
-grammar, the start rule, the position unit, the input and the recording mode.
+next character or through leading trivia. These errors are a function of the grammar, the start rule, the position unit,
+the input, the recording mode and whether the parse inserts missing tokens.
 
 *Proof.* Lemmas 2 to 5 compose: the induction of the memoization theorem
 holds with the twins of Lemma 3, whose outcomes differ only in values that
@@ -408,3 +436,19 @@ recognition and the parse with default values therefore make the same
 evaluations with the same outcomes apart from the values, and report the same
 syntax error and the same positions, ranges, expected items and messages of
 the recovered errors.
+
+## The Limit of Missing Tokens
+
+A parse with insertion that takes more attempts than its limit ends with a
+`MissingTokenLimitError` and no result. No step reads the count of attempts
+but that check, so a parse that the limit does not stop reports the errors of
+$\mathcal{R}$, which has no limit. Whether the limit stops a parse does not
+depend on its memo: the memoized parse takes the attempts of the parse that
+evaluates every call, in the same order
+([Memoization](memoization.md#theorem-memoization-never-changes-the-result),
+*The budget*). It does depend on carries, which the specification fixes for
+every backend: a level that takes a carry attempts no insertion
+([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)),
+so a parse with carries takes at most the attempts of the parse without them
+([Operator Carries](operator-carries.md#theorem-carries-keep-the-outcome)).
+That every backend takes the same attempts is its conformance to those rules.

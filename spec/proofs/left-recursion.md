@@ -62,9 +62,10 @@ The proof cites the following, and no other rule about growth.
 Fix a grammar, a start rule, an input of length $n$ and a position unit. The
 reference parse $\mathcal{R}$ and the memoized parse $\mathcal{M}$ are those of
 the Memoization proof, with its outcomes $\omega = (s, q, v, \varepsilon, o)$,
-its growths, current results, contexts $\Gamma$ and present sets. The parse
-records no insertion of [`#missing`](../language/pragmas.md#missing) tokens,
-and no limit stops it, as in that proof.
+its growths, current results, contexts $\Gamma$ and present sets. The parse makes no insertion of [`#missing`](../language/pragmas.md#missing)
+tokens, and no limit stops it. The Memoization proof covers insertion under its
+condition (N), by which the memo answers no call of a rule that inserts; that
+the lemmas here hold of the growths of a leader that inserts is not shown.
 
 **The left-call graph.** Let $G$ be the graph whose nodes are the rules and
 which has an edge $A \to B$ for each left call of $B$ in the body of $A$ (G3),
