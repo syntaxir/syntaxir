@@ -34,6 +34,13 @@ type TMove struct {
 	seqs    map[*TSeq]*TSeq
 }
 
+// bytes returns the bytes of the maps of the copies that the parse made so far, a key and a value
+// pointer for each, which the parse holds until it ends: the memory count of a typed Document parse
+// takes them (TParser.heldBytes).
+func (m *TMove) bytes() uint64 {
+	return uint64(len(m.matches)+len(m.pubs)+len(m.errors)+len(m.missing)+len(m.seqs)) * 2 * ptrBytes
+}
+
 // TMover copies the struct values of a grammar for a move (the generated typedDocumentMove).
 //
 // TMover is for generated parsers; not a stable API.
