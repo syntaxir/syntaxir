@@ -186,8 +186,9 @@ reaches and for the rest of the parse after it:
    slot of a [skip run](#skip-runs), at a position before `c`.
 4. No action or predicate takes the text of a range that begins before `c`. A
    string node holds its text, so the text of a string node is no such text.
-5. Every failure is recorded at a position at or after `c`, or at the start
-   of a choice with a held anchor. So the syntax error of the parse is at such
+5. Every failure is recorded at a position at or after `c`, or at the
+   position of a held anchor: the start of a choice whose later alternative
+   fails there, or of an `@error` label that records its message there. So the syntax error of the parse is at such
    a position, or at a farthest failure that the parse had recorded before it
    reached `c`.
 
@@ -215,8 +216,9 @@ releases it with its own, and a committed call releases its own anchor and
 every anchor that its callee recorded when it has returned and stored its
 result. Each expression records
 an anchor of its own, so several anchors can be at one position. The held
-anchors are a stack as deep as the expressions on the way to the commit site
-nest, which does not grow with the input.
+anchors are a stack as deep as the committed frames and the expressions in
+them on the way to the commit site nest: it grows with the nesting of the
+input where committed calls recurse, and not with its length otherwise.
 
 An anchor keeps what the parse would otherwise drop at its position:
 
@@ -236,8 +238,10 @@ in the same way the farthest failure of every evaluation that tracks the
 failures inside it apart from those before it, the call of a rule whose result
 the memo stores and an `@error` or `@diagnostic` label, since the evaluation
 restores that failure when it ends. A failure that becomes the farthest at a
-position below the window is at the start of a choice with a held anchor
-(condition 5) and takes its line and column from the anchor. A recovered error
+position below the window is at the position of a held anchor (condition 5):
+it takes its line and column from the anchor, and the parse keeps them after
+the anchor is released, for as long as the failure is its farthest or one
+that an evaluation has set aside. A recovered error
 keeps the line and column that it had when the parse made it.
 
 ### Window
@@ -254,24 +258,34 @@ parse may drop
   them;
 - what converts the positions before the unit before `c` to lines and columns,
 
-in each case except what the anchors and the farthest failures keep. The
-**window** of the parse is the input that it has not dropped: the input from
-the unit before its commit point to the furthest unit that it has demanded,
-and the input that its held anchors keep. A parse need not drop at each commit
-point; whether and when it drops is no part of its result.
+in each case except what the anchors and the farthest failures keep. A parse
+need not drop at each commit point, and may drop less than this: whether and
+when it drops changes nothing of its results. Its outcome, values, ranges,
+texts, syntax errors with their lines, columns and expectations, recovered
+errors, compute units and the decisions of the limits other than the memory
+limit are those of the reader parse that drops nothing, and so those of the
+parse of `s` as a string, by conditions 1 to 5. A parse that drops nothing
+keeps all the input that it has read until it ends.
 
-Dropping changes only the memory that the parse holds. Its outcome, values,
-ranges, texts, syntax errors with their lines, columns and expectations,
-recovered errors, compute units and the decisions of the other limits are those
-of the reader parse that drops nothing, and so those of the parse of `s` as a
-string, by conditions 1 to 5. The [memory limit](#memory-limit) counts what the
-parse holds, the window in place of the input that it has read, so it may
-admit a parse that the reader parse which keeps its input exceeds. What it
-counts for the window depends on the commit points and on the input that the
-parse has demanded, and not on how much input the reader has supplied beyond
-that or on the sizes of its reads, so the decision of the memory limit is the
-same however the reader splits the input. A parse that drops nothing keeps all
-the input that it has read until it ends.
+Dropping changes the memory that the parse holds, which the [memory
+limit](#memory-limit) counts, so it may admit a parse that the reader parse
+which keeps its input exceeds. For that count the input of a reader parse is
+its **window** `[base, min(d, loaded))`, where `base` is the first position
+whose input the parse still holds, `d` the end of the furthest input that it
+has demanded, in `Bytes` and wherever a runtime holds the input as UTF-8 the
+bytes that decoding a character examined included, and `loaded` the end of
+the input read so far. Input that the reader supplied beyond `d` is not
+counted. Because `base` enters the count, when the input is discarded is part
+of the decision of the memory limit and no choice of the runtime: a commit
+point `c` discards the input before `keep`, the unit before `c`, and makes
+`keep` the new `base` exactly when `k = keep - base` is positive and
+`2k ≥ min(d, loaded) - base`, that is, once at least half of the window can
+go. The count adds the stack of held anchors, as it counts the other working
+stacks, with the units of input that each anchor keeps below `base`; the memo
+entries that an anchor keeps count as the memo entries they are. `d`, the
+commit points, the anchors and so `base` depend on the grammar and the input
+only, so the decision of the memory limit is the same however the reader
+splits the input.
 
 Dropped input is visible only to observation: a trace source
 ([Observability](observability.md)) answers the text of a range that begins
@@ -285,14 +299,14 @@ A module that the compiler wrote meets conditions 1 to 5, so its parses never
 reach what they dropped. A [loaded module](compiled-grammars.md) can mark a
 repetition that is no commit site, or examine more of an anchor's input than
 the anchor keeps. Every runtime that drops therefore checks each access against
-the commit point `c` of the parse, whether or not it has dropped the input or
-the entries there yet, so the check does not depend on the sizes of the reads
-or on when the parse drops:
+the commit point `c` of the parse, whether or not it has discarded the input
+or dropped the entries there, so the check does not depend on the sizes of the
+reads or on what the runtime keeps:
 
 | Access | Answered | Otherwise |
 |:--|:--|:--|
 | Examining a unit of input before the unit before `c` | from the input that a held anchor keeps there | error |
-| Looking up or storing a memo entry at a position before `c` | by the entries of the position, if an anchor is held there | error |
+| Looking up or storing a memo entry or a first evaluation at a position before `c` | by the entries of the position, if an anchor is held there | error |
 | Looking up a record of a run site or a scan site, or a slot of a skip run, at a position before `c` | never | error |
 | Storing such a record or slot at a position before `c` | dropped, without an error | |
 | Taking the text of a range that is not empty and begins before the unit before `c` | from the input that a held anchor keeps, if it keeps the whole range | error |
@@ -303,8 +317,6 @@ The error is the error of invalid bytecode: it ends the parse, as the text of a
 range before the last commit point of a [stream](streaming.md#positions-and-text)
 does, and no access reads outside the input that the parse holds. Moving the
 position below `c` is no access: the check falls on the access that follows it.
-A runtime that drops the first evaluations before `c` checks them as it checks
-the memo entries; one that keeps them answers from what it keeps.
 
 ## Results
 
