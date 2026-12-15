@@ -1,6 +1,6 @@
 # Streaming
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows how a [stream parse](../runtime/streaming.md) relates to the
 ordinary parse of the same input. A stream hands each element of its `#stream`
@@ -17,7 +17,9 @@ memory after each commit, and bounds it by what the attempts at the elements
 of a window of 1,024 units before the commit point built. Finally it shows
 that the recovered errors that a stream reports to a diagnostic callback, and
 those that a diagnostic limit retains and counts, are the recovered errors of
-the ordinary parse in order.
+the ordinary parse in order, and that the typed stream entry points of a
+generated parser deliver the conversions of those elements and end as the
+untyped stream ends.
 
 ## Setting
 
@@ -718,6 +720,83 @@ A callback that returns an error ends the stream with that error before the
 element is delivered, and the errors and elements handed over before it are
 the prefix above.
 
+## Typed Streams
+
+A generated parser with typed values has typed stream entry points:
+`ParseStreamValue` and `IterateValue` in Go and `createStreamValue` in
+TypeScript ([Streaming](../runtime/generated-parsers.md#streaming)). They run
+the stream parse of the untyped entry points and convert each element that it
+delivers by the type of the element, on its own when it is committed, as
+`ParseValue` and `parseValue` convert a result; an element without a value
+becomes the zero value of the Go type, or the absent value of the TypeScript
+type. The conversion charges no compute units. `IterateValue` returns the
+elements that `ParseStreamValue` passes to its callback, one for each call of
+`Next`, and then its terminal result.
+
+Write $T_e$ for the type of an iteration of $\rho$: its list node has type
+`node[[]A]` with $A = T_e$ ([Node Types](../language/types.md#node-types)). The **types of the typed stream**
+are the set that [Typed APIs](typed-apis.md#the-types-of-a-typed-parse)
+defines for a typed parse, built from $T_e$ in place of the type of the start
+rule. Write $\mathrm{conv}_T(v)$ for the conversion of a value $v$ by a type
+$T$ that the rules (R1) to (R4) of that proof define.
+
+### Corollary (Typed Streams)
+
+Let a grammar compile with typed output for Go or TypeScript and with the
+stream entry points, and let $\mathcal{S}$ run to its end through a typed
+entry point, within the scope of the setting.
+
+1. **Elements.** The entry point delivers, in order, the typed values
+   $\mathrm{conv}_{T_e}(v_1), \mathrm{conv}_{T_e}(v_2), \dots$, where
+   $v_1, v_2, \dots$ are the values of the iterations of $\rho$ that match in
+   $\mathcal{B}$. Each conversion ends without an error and gives a value of
+   the Go type and of the TypeScript type of $T_e$, which the generated code
+   declares, and the typed value represents $v_i$ as Lemma 4 of
+   [Typed APIs](typed-apis.md#lemma-4-conversion-keeps-a-value-of-its-type)
+   says.
+2. **End.** The typed stream ends as the untyped stream of the same input
+   ends: parts 2 and 3 of the theorem on batch parses and the theorem on
+   diagnostics hold of it, with the same compute units.
+
+*Proof.* Part 1. The [Type Soundness](type-soundness.md) theorem holds in
+every parse of a grammar that compiles, so in $\mathcal{S}$, and by its
+Lemma 5 each iteration of $\rho$ that matches has a well-formed value of type
+$T_e$, the unit `()` when the element expression has no value; a stream that leaves
+elements out of the list does not change their type. By the theorem on batch
+parses, part 1, these values are, in order, $v_1, v_2, \dots$, equal as
+values. Lemmas 1 to 4 of [Typed APIs](typed-apis.md) are stated for every
+type of the set of a typed parse and argue by the form of the type, not by the
+type from which the set is built, so they hold of the types of the typed
+stream. Lemma 1 gives a declared Go type and TypeScript type to $T_e$ and to
+every type within it, Lemma 2 that $\mathrm{conv}_{T_e}(v_i)$ ends without an
+error and has those types, and Lemma 4, with Lemma 3, that it represents
+$v_i$. An element without a value is `nil`, as an optional that matched
+nothing gives, which has type $T_e$ only when $T_e$ admits it, and its conversion is `nil` in Go and null in TypeScript
+(Lemma 2), the zero value of the Go type of $T_e$ and the absent value of its
+TypeScript type: the entry point delivers $\mathrm{conv}_{T_e}(v_i)$ in that
+case too. The conversion is a function of the value and the type (R3), so
+equal values give equal typed values, compared part by part.
+
+Part 2. The conversion is no step of the parse. It runs in the callback that
+receives the delivered element, reads only that element, which is final (H)
+and which no later step of $\mathcal{S}$ reads (Lemma 4), changes no state of
+the parse, counts no compute unit, and never fails (part 1). Within the scope
+the caller's callback returns no error, so neither does the callback that
+converts, and $\mathcal{S}$ takes the steps of the untyped stream of the same
+input. The theorem on batch parses and the theorem on diagnostics, whose
+callback and tail are no events either (U), hold of it as they hold of the
+untyped stream. `IterateValue` yields the sequence that `ParseStreamValue`
+passes to its callback and then the terminal result of the parse, so it
+delivers the same elements and ends in the same way. $\square$
+
+The typed stream entry points convert the elements that the stream delivers;
+they do not build typed values while they parse. A generator that built them
+directly would need the properties of
+[Typed Direct Route](typed-direct.md#the-direct-route) for an element, whose
+Lemmas 1 to 5 would then apply to it in place of the conversion of the
+delivered value. The conversion observes the context, the signal and the memory limit;
+an interruption during it is outside the scope, as one during the parse is.
+
 ## What the Proof Does Not Show
 
 - **Missing tokens.** Lemmas 1 to 5 do not use the memoization theorem. With
@@ -733,11 +812,11 @@ the prefix above.
   stream computes from a running count over the discarded input
   ([Positions and Text](../runtime/streaming.md#positions-and-text)), are those
   of the batch parse is not shown; the theorem covers the position.
-- **Typed delivery.** A generated Go parser with typed values delivers
-  typed elements through `ParseStreamValue` and `IterateValue`
-  ([Streaming](../runtime/generated-parsers.md#streaming)). That each typed
-  element is the conversion of the delivered Node, and that the typed stream
-  ends as the untyped one, is the conformance of the generator.
+- **Typed delivery as implemented.** [Typed Streams](#typed-streams) shows
+  what the typed entry points deliver when they convert each element as the
+  specification says. That the generated Go and TypeScript code converts the
+  delivered element by the row of its type is the conformance of the
+  generator.
 - **Backends.** That each backend and each generated parser, including the
   push stream of a generated TypeScript parser, follows the rules cited is
   its conformance.

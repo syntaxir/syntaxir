@@ -1,6 +1,6 @@
 # Typed Direct Route
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-15
 
 A generated Go parser may build its typed values while it parses, without the
 tree that `Parse` returns
@@ -543,10 +543,9 @@ Lemma 4 of that proof says.
 - **Pointers.** The proof compares typed values part by part, as the
   specification does (S1). Which parts of a result are one Go pointer is not
   compared.
-- **Streams.** `ParseStreamValue` and `IterateValue` publish each element by
-  the type of the element as (D6) publishes the value of a rule, so Lemmas 1
-  to 5 apply to an element; that a stream delivers the elements of the batch
-  parse is the [Streaming](streaming.md) theorem, and their combination is not
-  part of this proof.
+- **Streams.** `ParseStreamValue` and `IterateValue` do not take the direct
+  route: they convert each element that the stream delivers by the type of the
+  element. [Typed Streams](streaming.md#typed-streams) shows that they deliver
+  the conversions of the elements of the batch parse.
 - **Cost.** The proof is about values. The compute units, the memory and the
   work of a direct parse are not its subject.

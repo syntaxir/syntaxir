@@ -1,6 +1,6 @@
 # Typed APIs
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that the typed APIs of the [generated parsers](../runtime/generated-parsers.md#typed-values)
 represent the types of the grammar: every type that a typed parse meets has a
@@ -362,8 +362,12 @@ value returns the zero value or null, with the errors of the parse (R3). ∎
   the generated Go and TypeScript parsers with the values of the engine as the
   tables map them, in both position units, on grammars that convert types of
   every row of each table.
-- **Other typed entry points.** `ParseRuleValue`, the typed values of
-  [Documents](../runtime/documents.md) and the elements of a
-  [stream](../runtime/streaming.md) convert by the type of the rule or of the
-  element as `ParseValue` does, so Lemmas 1 to 4 apply to them; their
-  conformance is not part of this proof.
+- **Other typed entry points.** `ParseRuleValue` of a rule $r$ is a parse
+  whose start rule is $r$, which the theorem covers. The typed value of a
+  [Document](../runtime/documents.md) converts the value of its parse, which
+  the [Documents](documents.md#theorem-document-parses-equal-fresh-parses)
+  theorem makes the value of a parse of its current text. The typed elements
+  of a [stream](../runtime/streaming.md) are the subject of
+  [Typed Streams](streaming.md#typed-streams). That the generated entry points
+  convert as these rules say is their conformance, which this proof does not
+  show.
