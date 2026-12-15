@@ -146,3 +146,51 @@ func TestMoveMapsCounted(t *testing.T) {
 		t.Fatalf("the maps of two moved copies add %d bytes, want %d", got, want)
 	}
 }
+
+// A stream's prune rebuilds a table of scan records that drops records from those it keeps, and
+// drops a table that keeps none, so that no table keeps the buckets of a larger window while the
+// count follows the records it holds.
+func TestScanTablesRebuiltAtPrune(t *testing.T) {
+	p := &Parser{}
+	for start := range 100 {
+		p.scanStore(0, start, scanRecord{end: start + 1})
+		p.scanStore(1, start, scanRecord{end: start + 1})
+	}
+	p.scanStore(2, 7, scanRecord{end: 8})
+	before := p.scanTables[0]
+	p.pruneScanRecords(90)
+	if t0 := p.scanTables[0]; len(t0) != 10 || t0[95].end != 96 {
+		t.Fatalf("the table kept %d records, want the 10 at and after 90", len(t0))
+	}
+	before[1000] = scanRecord{} // the table before the prune is no longer the parse's
+	if _, ok := p.scanTables[0][1000]; ok {
+		t.Fatal("the prune kept the table it dropped records from")
+	}
+	if p.scanTables[2] != nil {
+		t.Fatal("the prune kept a table without records")
+	}
+	if got, want := p.scanBytes(), uint64(cap(p.scanTables))*ptrBytes+20*(intBytes+uint64(unsafe.Sizeof(scanRecord{}))); got != want {
+		t.Fatalf("the records count %d bytes after the prune, want %d", got, want)
+	}
+}
+
+// The sites of the insertions on the path count by the capacity of the path, as the path does: the
+// map that holds them keeps the buckets of its largest size after the path shrinks.
+func TestInstalledSitesCountedByPathCapacity(t *testing.T) {
+	if usedFeatures&featureMissing == 0 {
+		t.Skip("a build without missing-token insertion keeps no path")
+	}
+	p := &Parser{missing: &missingState{limit: 100}}
+	base := p.heldBytes()
+	for i := range 10 {
+		p.installMissing(missingToken{site: i, pos: i}, true)
+	}
+	peak := p.heldBytes()
+	p.ResetMissing(2)
+	if got := p.heldBytes(); got != peak {
+		t.Fatalf("after the path shrank from 10 to 2 insertions the count is %d, at 10 it was %d", got, peak)
+	}
+	if want := uint64(cap(p.missing.path)) * (missingTokenBytes + uint64(unsafe.Sizeof(missingSite{})+1)); peak-base != want {
+		t.Fatalf("10 insertions count %d bytes, want %d", peak-base, want)
+	}
+}

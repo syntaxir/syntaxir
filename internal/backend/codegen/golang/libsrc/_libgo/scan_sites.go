@@ -214,14 +214,30 @@ func (p *Parser) scanWalked(site, start int) {
 }
 
 // pruneScanRecords drops the records of the starts before pos, where a stream that committed at
-// pos never parses again.
+// pos never parses again. A table that drops records is rebuilt from those it keeps: a map keeps the
+// buckets of its largest size after deletions, which would hold the largest window of the stream
+// while the count, by the records, follows the current one.
 func (p *Parser) pruneScanRecords(pos int) {
-	for _, t := range p.scanTables {
+	for i, t := range p.scanTables {
+		dropped := 0
 		for start := range t {
 			if start < pos {
-				delete(t, start)
+				dropped++
 			}
 		}
+		if dropped == 0 {
+			continue
+		}
+		var kept map[int]scanRecord
+		if dropped < len(t) {
+			kept = make(map[int]scanRecord, len(t)-dropped)
+			for start, rec := range t {
+				if start >= pos {
+					kept[start] = rec
+				}
+			}
+		}
+		p.scanTables[i] = kept
 	}
 }
 
