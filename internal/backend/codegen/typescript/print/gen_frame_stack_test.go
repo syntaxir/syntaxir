@@ -138,16 +138,20 @@ func TestFrameStackGivesBack(t *testing.T) {
 	}
 }
 
-// frameStackStreamGrammar is a stream whose repetition's elements have captures of their own, so that each
-// element takes a frame in the start rule's call, which stays active for the whole stream.
+// frameStackStreamGrammar is a stream whose repetition's elements capture into the frame of the start rule's
+// call, which stays active for the whole stream, and call a rule with captures of its own, so that each
+// element's calls take frames.
 const frameStackStreamGrammar = `@start
 rule main = h:"h" (a:item b:item? => $a)* #stream !.
 rule item = x:"x" y:"p"? => $x
 `
 
-// TestFrameStackStreamWindow checks that a stream gives back, at each release, the frames that
-// its elements took: the largest memory count after a commit is the same for a stream four times as long, and
-// it grows with the stream when the release keeps them.
+// TestFrameStackStreamWindow checks that the frames that a stream's elements take do not accumulate over
+// the stream: each call gives its frames back when it returns, so a release has none to give back, and
+// the largest memory count after a commit is the same for a stream four times as long. It grows with the
+// stream when the calls keep their frames. Both streams run past the first prune of the
+// memo, which returns the retired values of the commits since the previous one to the count: a stream
+// that ends inside that first window counts one commit fewer than every later window does.
 func TestFrameStackStreamWindow(t *testing.T) {
 	t.Parallel()
 	tooltest.RequireNode(t)
@@ -173,7 +177,7 @@ const most = (n: number): number => {
   if (r.state !== "done") throw new Error("the stream ends " + r.state + ": " + r.error);
   return m;
 };
-console.log(most(256) + " " + most(1024));
+console.log(most(1024) + " " + most(4096));
 `
 	run := func(opts common.GenOptions, mutate func(string) string) (short, long int) {
 		gen := func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
@@ -198,7 +202,7 @@ console.log(most(256) + " " + most(1024));
 	}
 	var found atomic.Bool
 	keep := func(s string) string {
-		out := strings.Replace(s, "    this.rewindFrames(this.frameFloor);\n", "", 1)
+		out := strings.ReplaceAll(strings.ReplaceAll(s, "this.rewindFrames(frames);", ""), "p.rewindFrames(frames);", "")
 		if out != s {
 			found.Store(true)
 		}
@@ -206,9 +210,9 @@ console.log(most(256) + " " + most(1024));
 	}
 	short, long := run(on, keep)
 	if !found.Load() {
-		t.Fatal("the library has no release of the frames to change: the control proves nothing")
+		t.Fatal("the library has no rewind at the end of a call to change: the control proves nothing")
 	}
 	if long <= short+codegentest.StreamCountSlack {
-		t.Fatalf("the largest count is %d bytes for the shorter stream and %d for the longer when a release keeps the frames", short, long)
+		t.Fatalf("the largest count is %d bytes for the shorter stream and %d for the longer when the calls keep their frames", short, long)
 	}
 }
