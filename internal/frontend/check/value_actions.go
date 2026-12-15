@@ -100,11 +100,11 @@ func (v *ValueInference) uncertainIn(t Ty, known *knownParts) bool {
 // node type's captures) or a rule's type, the greatest depth at which containsBasic found no part
 // of the type that is not known in it, in a search of uncertain, and for a capture's type and the
 // capture type of a target (capPair), the greatest depth at which needsCastAt found no need of a
-// cast. The captures of a node type have
-// the types of the node's parts, so a node type nested in captures n deep holds 2^n paths to its
-// innermost parts: the record makes the search linear in them. A search from a smaller depth stops
-// at the limit later, so it finds no such part either, and the record answers it. searched counts
-// the types that the searches visited, which the tests bound.
+// cast. The captures of a node type have the types of the node's parts, so a node type nested in
+// captures n deep holds 2^n paths to its innermost parts: the record bounds the searches of each
+// slot by the depth limit instead, since each one starts deeper than the last. A search from a
+// smaller depth stops at the limit later, so it finds no such part either, and the record answers
+// it. searched counts the types that the searches visited, which the tests bound.
 type knownParts struct {
 	depth    map[any]int
 	searched int
