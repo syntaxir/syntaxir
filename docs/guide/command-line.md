@@ -160,13 +160,17 @@ printed first and then the errors, with exit status 1, so you can still inspect 
 ## `fmt`
 
 ```bash
-sxir fmt [-w] [-l] [-check] [<file.sxir> ...]
+sxir fmt [-w] [-l] [-check] [-syntax] [<file.sxir> ...]
 ```
 
 Formats SyntaxIR source and **keeps comments**. Without `-w` it prints the result; `-w` rewrites the files in place;
 `-l` lists the files whose formatting differs. `-check` lists them too, without changing them, and exits with status 1
 when there are any and 2 when a file cannot be read or parsed, so a CI job can run `sxir fmt -check *.sxir`; `-l` alone
 exits with status 0 whatever it lists. Without file arguments it formats standard input (`-w` is then an error). It accepts only `.sxir` files; for JSON grammars it points you to `convert`.
+`-syntax` prints a simplified view of the grammar's parsing syntax instead: without type declarations, result
+annotations, value actions, captures, metadata attributes and recovery wrappers, but with predicates, matching operators
+and the other pragmas. It is a documentation view, not an equivalent grammar, and it cannot be combined with `-w`, `-l`
+or `-check`.
 Adjacent minus operators stay separated: `- -"a"` remains two discards, and `- -1` remains two unary negations.
 The whitespace keeps either expression from becoming `--`, a reserved token that is an error.
 
@@ -260,8 +264,8 @@ writes no output. To save another mode, compile the grammar source.
 ## `gen`
 
 ```bash
-sxir gen -g <grammar> -module <import path> [-pkg <package>] [-lib embed|import|only] [-s <rule>] [-o <directory>] [-types] [-document] [-stream] [-recognize] [-typed-only] [-recognize-only] [-expectations] [-observability] [-no-limits] [-max-depth <n>] [-nodoc] [-source-info] [-default-value] [-optimize <profile>] [-opt <name[=count]>] [-no-opt <names>] [-print-before <passes>] [-print-after <passes>] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit <n>]
-sxir gen -lang ts -g <grammar> -o <directory> [-s <rule>] [-lib embed|import|only] [-lib-module <specifier>] [-types] [-typed-only] [-recognize] [-recognize-only] [-expectations] [-observability] [-no-limits] [-max-depth <n>] [-source-info] [-default-value] [-optimize <profile>] [-opt <name[=count]>] [-no-opt <names>] [-print-before <passes>] [-print-after <passes>] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit <n>]
+sxir gen -g <grammar> -module <import path> [-pkg <package>] [-lib embed|import|only] [-s <rule>] [-o <directory>] [-types] [-document] [-stream] [-recognize] [-typed-only] [-recognize-only] [-expectations] [-observability] [-no-limits] [-max-depth <n>] [-nodoc] [-source-info] [-default-value] [-optimize <profile>] [-opt <name[=count]>] [-no-opt <names>] [-print-before <passes>] [-print-after <passes>] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit <n>] [-print-pipeline]
+sxir gen -lang ts -g <grammar> -o <directory> [-s <rule>] [-lib embed|import|only] [-lib-module <specifier>] [-types] [-document] [-stream] [-typed-only] [-recognize] [-recognize-only] [-expectations] [-observability] [-no-limits] [-max-depth <n>] [-source-info] [-default-value] [-optimize <profile>] [-opt <name[=count]>] [-no-opt <names>] [-print-before <passes>] [-print-after <passes>] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit <n>] [-print-pipeline]
 sxir gen -lang go,ts -g <grammar> -o <directory> [-go.o <directory>] [-ts.o <directory>] [-go.<flag> <value>] [-ts.<flag> <value>] [the flags above]
 ```
 
