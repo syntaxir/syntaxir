@@ -433,7 +433,7 @@ func (b *Builder) trivia(g *ir.TriviaGuard) *triviaGuard {
 // of the calls, which the evaluation counts before it reads the run: it reads only the input that the
 // parse holds (DecodeHeld, MatchCharHeld), evaluates the alternative where that does not decide the guard, and makes
 // the demands of the evaluation after the units of the calls: each character of the run before its
-// units, then the input that each term examines. Elsewhere it reads as the evaluation reads.
+// units, then the character that stops the run, then the input that each term examines. Elsewhere it reads as the evaluation reads.
 func (t *triviaGuard) skips(p *state.Parser) bool {
 	// A parse whose demands cannot have an effect reads as the evaluation reads, loading the input it
 	// examines; only a demanding one confines the guard to the input it holds.
@@ -484,6 +484,7 @@ func (t *triviaGuard) skips(p *state.Parser) bool {
 				_, size, _ := p.Peek()
 				p.Advance(size)
 			}
+			p.Peek() // the character that stops the run, as the scan reads it
 			p.Expect(p.Pos, t.desc)
 		}
 		for i := range t.terms {

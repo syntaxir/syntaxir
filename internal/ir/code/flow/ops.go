@@ -573,8 +573,8 @@ it: the VM decides at run time which parses take it, and the printed parsers rea
 (execlower.TriviaSkips), whose traced copies keep no guard through trivia. It demands no input before the
 units of the calls, which the evaluation counts before it reads the run: with logical units its test reads only
 the input that the parse holds, and reports false where that does not decide it; the skip then demands each
-character of the run before it counts the character's units, and the input that each term examines after the
-run, as the evaluation does. Without logical units it demands each character before it reads it, as the scan's
+character of the run before it counts the character's units, the character that stops the run, as the scan reads
+it, and the input that each term examines after the run, as the evaluation does. Without logical units it demands each character before it reads it, as the scan's
 walk does. So it needs no demand before it and is not one of the operations that read input (ReadsInput).`}),
 		"the guard through trivia (prim.TriviaGuard)", immOf[prim.TriviaGuard]())
 	withImm(op(&code.Op{Name: OpAtAnchor, NoReturn: true, Results: []code.Type{b}, Reads: pos, Cost: unit,

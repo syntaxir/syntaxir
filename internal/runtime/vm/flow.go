@@ -832,7 +832,7 @@ func (vm *Program) guardFails(p *state.Parser, class int32, depth int, ch rune, 
 // of the calls, which the evaluation counts before it reads the run: it reads only the input that the
 // parse holds (DecodeHeld, MatchCharHeld), evaluates the alternative where that does not decide the guard, and makes
 // the demands of the evaluation after the units of the calls: each character of the run before its
-// units, then the input that each term examines. Elsewhere it reads as the evaluation reads.
+// units, then the character that stops the run, then the input that each term examines. Elsewhere it reads as the evaluation reads.
 func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {
 		return false
@@ -891,6 +891,7 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 				_, size, _ := p.Peek()
 				p.Advance(size)
 			}
+			p.Peek() // the character that stops the run, as the scan reads it
 			expect(p, x.Scan.Expect)
 		}
 		for i := range x.Terms {

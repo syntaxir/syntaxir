@@ -700,6 +700,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	p.Expect(p.Pos, 6)
 	p.Expect(p.Pos, 5)
 	p.SkipRunUnits(2, x10)
+	p.DemandTerm(rt.TermChar)
 	p.DemandTerm(rt.LitTerm('-', false))
 	p.DemandTerm(rt.LitTerm('+', false))
 	p.Pos = x10
@@ -1165,6 +1166,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	p.Expect(p.Pos, 6)
 	p.Expect(p.Pos, 5)
 	p.SkipRunUnits(2, x7)
+	p.DemandTerm(rt.TermChar)
 	p.DemandTerm(rt.LitTerm('-', false))
 	p.DemandTerm(rt.LitTerm('+', false))
 	p.Pos = x7
@@ -1970,6 +1972,7 @@ func v5(p *rt.TParser) (any, bool) {
 	p.Expect(p.Pos, 6)
 	p.Expect(p.Pos, 5)
 	p.SkipRunUnits(2, x10)
+	p.DemandTerm(rt.TermChar)
 	p.DemandTerm(rt.LitTerm('-', false))
 	p.DemandTerm(rt.LitTerm('+', false))
 	p.Pos = x10

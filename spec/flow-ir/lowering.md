@@ -227,7 +227,7 @@ before it fails (`flow.skippedCalls`), and under Observe reports the skip.
   alternative is evaluated, and where it skips, the skip demands the input that the terminal examines after the
   events, in the steps that the failing terminal takes. The guard through trivia under Logical follows the same rule:
   its test reads only held input, and its skip demands each character of the run before it counts the character,
-  and then the input that each term examines.
+  then the character that stops the run, as the scan reads it, and then the input that each term examines.
 
 An alternative may also keep a guard through leading trivia (`Alt.Trivia`): the way to its first terminal passes calls
 whose last calls a scan rule, a repetition of one class. Every table lowers the guard as one operation,

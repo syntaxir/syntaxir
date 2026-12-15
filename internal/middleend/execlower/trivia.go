@@ -218,7 +218,9 @@ func (r *triviaRealizer) demand() []code.Stmt {
 // evaluation reads the run, so the test reads only held input (flow.peekHeld,
 // flow.guardLitHeldFails) and leaves the block where that does not decide it. The skip then makes the
 // demands of the evaluation in its order: those of the run's characters as it counts them
-// (flow.skipUnits, or the walk), then those of the terms (flow.guardDemand). Without logical units
+// (flow.skipUnits, or the walk), that of the character that stops the run, which the walk makes as it
+// reads that character and the short run as a class term demands it (flow.guardDemand), then those of
+// the terms (flow.guardDemand). Without logical units
 // no event comes before the reads, so the test demands as the evaluation would.
 func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 	try := r.label()
@@ -360,6 +362,10 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 	emit(terms()...)
 	if r.logical {
 		emit(primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)), code.L(start)))
+	}
+	if held != "" {
+		// The scan reads the character that stops the run, as a class term does.
+		emit(primDo(flow.OpGuardDemand, prim.Guard{Class: g.Scan, Exp: scan.Exp}))
 	}
 	emit(demands()...)
 	emit(setPos(code.L(start)), leave)
