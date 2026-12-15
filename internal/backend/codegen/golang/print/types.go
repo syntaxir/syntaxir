@@ -1875,6 +1875,10 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	for _, name := range remembered {
 		chunks = append(chunks, "a.t"+name+".MemoryBytes()")
 	}
+	if len(remembered) > 0 {
+		// The map of the public forms by their values: a key and a value for each entry.
+		chunks = append(chunks, "uint64(len(a.named))*uint64(unsafe.Sizeof([2]any{}))")
+	}
 	for _, l := range t.tlistOrder {
 		chunks = append(chunks, "a."+l.name+"Chunk.MemoryBytes()")
 		if t.stacks[l.name] {
