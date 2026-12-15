@@ -116,7 +116,7 @@ func TestLimitsAndReuse(t *testing.T) {
    opts:=[]ParseOption{WithUnit(Bytes),WithUnit(unit),WithLimits(Limits{Depth: 20})}
    n,err:=Parse(c.input,opts...);wantEnd:=len([]rune(c.input));if unit==Bytes {wantEnd=len(c.input)}
    if err!=nil || n.End()!=wantEnd {t.Fatalf("last unit option: %v",err)}
-   v,err:=ParseValue(c.input,opts...);if err!=nil || v.End!=wantEnd {t.Fatalf("typed last unit option: %v",err)}
+   v,err:=ParseValue(c.input,opts...);if err!=nil || int(v.End)!=wantEnd {t.Fatalf("typed last unit option: %v",err)}
   }
  }}
  for _,c:=range rows {if c.name=="main" && c.limit==4 {

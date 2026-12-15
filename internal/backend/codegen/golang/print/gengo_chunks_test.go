@@ -95,18 +95,18 @@ func TestChunkValues(t *testing.T) {
 			items := map[*Item]bool{}
 			width := 1
 			if unit == Bytes { width = 2 }
-			if v.Start != 0 || v.End != 3*(count*width+2)+2 { t.Fatal("root span") }
+			if v.Start != 0 || int(v.End) != 3*(count*width+2)+2 { t.Fatal("root span") }
 			for j, group := range v.Groups {
 				n := count
 				if j == 3 { n = 0 }
-				if group.Start != j*(count*width+2) || group.End != group.Start+n*width+2 { t.Fatal("group span") }
+				if int(group.Start) != j*(count*width+2) || int(group.End) != int(group.Start)+n*width+2 { t.Fatal("group span") }
 				if group.Items == nil || len(group.Items) != n || cap(group.Items) != n { t.Fatal("list extent") }
 				for i, item := range group.Items {
 					if item == nil || items[item] { t.Fatal("item pointer reused") }
 					items[item] = true
 					x := item.Token
 					start := j*(count*width+2)+1+i*width
-					if x == nil || seen[x] || x.Text != "é" || x.Start != start || x.End != start+width || item.Start != start || item.End != start+width { t.Fatalf("count%d group%d item%d: %+v", count, j, i, item) }
+					if x == nil || seen[x] || x.Text != "é" || int(x.Start) != start || int(x.End) != start+width || int(item.Start) != start || int(item.End) != start+width { t.Fatalf("count%d group%d item%d: %+v", count, j, i, item) }
 					seen[x] = true
 				}
 			}

@@ -227,11 +227,11 @@ func TestTypedOutputOwnership(t *testing.T) {
 				}
 				switch v := value.(type) {
 				case *Token:
-					if v.Text != "b" || v.Start != unitStart(unit) || v.End != v.Start+1 {
+					if v.Text != "b" || int(v.Start) != unitStart(unit) || v.End != v.Start+1 {
 						t.Fatalf("terminal: %+v", v)
 					}
 				case *TNode[string]:
-					if v.Value != "b" || v.Start != unitStart(unit) || v.End != v.Start+1 {
+					if v.Value != "b" || int(v.Start) != unitStart(unit) || v.End != v.Start+1 {
 						t.Fatalf("match: %+v", v)
 					}
 				case *Pair:
@@ -240,14 +240,14 @@ func TestTypedOutputOwnership(t *testing.T) {
 					if v.Left == nil || v.Right == nil || (!forceOutputConversion && v.Left != v.Right) {
 						t.Fatal("struct lost shared terminal identity")
 					}
-					if v.Start != 0 || v.End != unitStart(unit)+1 || v.Left.Start != unitStart(unit) || v.Left.End != unitStart(unit)+1 || v.Text != "b" {
+					if v.Start != 0 || int(v.End) != unitStart(unit)+1 || int(v.Left.Start) != unitStart(unit) || int(v.Left.End) != unitStart(unit)+1 || v.Text != "b" {
 						t.Fatalf("pair spans/text: %+v", v)
 					}
 				case *Values:
 					if len(v.Items) != 2 || v.Items[0] == nil || v.Items[1] == nil || v.Items[0] == v.Items[1] {
 						t.Fatal("list values or element identities changed")
 					}
-					if cap(v.Items) != len(v.Items) || v.Start != 0 || v.End != unitStart(unit)+2 {
+					if cap(v.Items) != len(v.Items) || v.Start != 0 || int(v.End) != unitStart(unit)+2 {
 						t.Fatal("list slice extent or rule span changed")
 					}
 					_ = append(v.Items, &Token{Text: "c"})
@@ -255,11 +255,11 @@ func TestTypedOutputOwnership(t *testing.T) {
 						t.Fatal("append changed saved list result")
 					}
 				case *SmallValues:
-					if len(v.Items) != 2 || cap(v.Items) != len(v.Items) || v.Start != 0 || v.End != unitStart(unit)+9 {
+					if len(v.Items) != 2 || cap(v.Items) != len(v.Items) || v.Start != 0 || int(v.End) != unitStart(unit)+9 {
 						t.Fatalf("slice result: %#v len=%d cap=%d", v.Items, len(v.Items), cap(v.Items))
 					}
 					for i, item := range v.Items {
-						if item == nil || item.Text != "b" || item.Start != unitStart(unit)+7+i || item.End != item.Start+1 {
+						if item == nil || item.Text != "b" || int(item.Start) != unitStart(unit)+7+i || item.End != item.Start+1 {
 							t.Fatalf("slice item %d: %+v", i, item)
 						}
 					}

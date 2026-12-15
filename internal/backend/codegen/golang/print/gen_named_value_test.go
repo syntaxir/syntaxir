@@ -112,7 +112,7 @@ func jsonValue(v any)string {b,err:=json.Marshal(v);if err!=nil {panic(err)};ret
 func TestNamedMappings(t *testing.T) {
  for _,unit:=range []p.PositionUnit{p.CodePoints,p.Bytes} {
   end:=1;if unit==p.Bytes {end=2}
-  if FIELD_READ {v,err:=p.ParseRuleValue("fieldRead","é",p.WithUnit(unit));if err!=nil||v.(*g.T).End!=end {t.Fatal(v,err)}}
+  if FIELD_READ {v,err:=p.ParseRuleValue("fieldRead","é",p.WithUnit(unit));if err!=nil||int(v.(*g.T).End)!=end {t.Fatal(v,err)}}
   for _,c:=range []struct{name,input string;kind reflect.Kind}{
    {"main","é",reflect.Pointer},{"term","é",reflect.Pointer},{"aliased","é",reflect.Pointer},{"mixed","xy",reflect.Pointer},{"structure","é",reflect.Pointer},
    {"values","v",reflect.Pointer},
@@ -124,12 +124,12 @@ func TestNamedMappings(t *testing.T) {
    if reflect.TypeOf(v)==nil||reflect.TypeOf(v).Kind()!=c.kind {t.Fatalf("%s wrong mapped type %T",c.name,v)}
    switch c.name {
    case "main":x:=v.(*g.ParseRuleValue);var alias g.ParseRuleValue_=x;if alias.T.Text!="é" {t.Fatal(alias)}
-   case "term":x:=v.(*g.T);if x.End!=end||x.Text!="é" {t.Fatal(x)}
-   case "aliased":var a g.Alias=v.(*g.T);if a.End!=end {t.Fatal(a)}
+   case "term":x:=v.(*g.T);if int(x.End)!=end||x.Text!="é" {t.Fatal(x)}
+   case "aliased":var a g.Alias=v.(*g.T);if int(a.End)!=end {t.Fatal(a)}
    case "mixed":var m g.Mixed=v.(*g.TNode[any]);if m==nil {t.Fatal(m)}
-   case "structure":if v.(*g.S).T.End!=end {t.Fatal(v)}
+   case "structure":if int(v.(*g.S).T.End)!=end {t.Fatal(v)}
    case "values":x:=v.(*g.Values);var n g.Number=x.N;if n!=42||x.Text!="yes"||!x.Flag {t.Fatal(x)}
-   case "items":var xs g.Items=v.([]*g.S);if len(xs)!=2||xs[1].T.Start!=end {t.Fatal(xs)}
+   case "items":var xs g.Items=v.([]*g.S);if len(xs)!=2||int(xs[1].T.Start)!=end {t.Fatal(xs)}
    case "union":var u g.U=v.(*g.S);if u==nil {t.Fatal(u)}
    case "cst":x,ok:=v.(*g.TNode[g.Tuple2[*g.TNode[string],*g.TNode[string]]]);if !ok||x.Value.E0.Value!="x"||x.Value.E1.Value!="y"||x.Value.E1.Start!=1 {t.Fatalf("cst: %T %v",v,v)}
    case "open":x,ok:=v.(*g.TNode[any]);if !ok||x.Value!="z" {t.Fatalf("%s: %T",c.name,v)}
