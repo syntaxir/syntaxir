@@ -36,6 +36,19 @@ func TestEqualUnitsCorpus(t *testing.T) {
 	}
 }
 
+// TestEqualUnitsGrowthCompare compares the generated Go parsers, Node and typed, with the engine on
+// the grammars whose growths compare equal results that were built again (GrowthCompareCases): the
+// typed parse must find the same results equal as the node comparison, under the same cap, whatever
+// the representation of its values.
+func TestEqualUnitsGrowthCompare(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, codegentest.GrowthCompareCases(), common.GenOptions{}, nil) {
+		t.Error(m)
+	}
+}
+
 // TestEqualUnitsCalculators checks that the calculator grammars of the corpus are those of the
 // examples.
 func TestEqualUnitsCalculators(t *testing.T) {

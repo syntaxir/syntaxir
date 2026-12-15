@@ -149,6 +149,7 @@ rule A = C "+" / "n"
 rule C = "(" C ")" "y" / "(" C ")" "z" / A
 `, Inputs: []string{"n", "n+", "(n)y", "(n+)z+", "((n)y)z", "(n", "", "n++"}},
 	}
+	cases = append(cases, GrowthCompareCases()...)
 	// Nestings toward the nesting limit of the reference parses.
 	depths := []int{20}
 	if allCases {
@@ -288,4 +289,42 @@ func NestingLimitInputs(limit int) []string {
 		ins = append(ins, strings.Repeat("- ", n)+"1", strings.Repeat("-", n)+" x", strings.Repeat(" -", n)+" ")
 	}
 	return ins
+}
+
+// GrowthCompareCases are left-recursive grammars whose growths compare a step's result with an equal
+// result that was built again (spec/runtime/parsing.md, Evaluations of Rules): lists of string nodes
+// next to the cap of 64 pairs, string nodes published by an action, struct values with nested lists,
+// and error values. Every backend must find the same results equal, and so reuse the same results and
+// count the same compute units.
+func GrowthCompareCases() []Case {
+	q := func(n int, tail string) string { return strings.Repeat("q", n) + tail }
+	return []Case{
+		{Name: "growth compare, list of matches at the cap", Src: `@start
+rule main = a $$
+rule a = a "x" / b
+rule b = b "y" / a "z" / c
+rule c = [q]+
+`, Inputs: []string{q(1, "y"), q(14, "yy"), q(20, "y"), q(20, "yy"), q(20, "yyy"), q(20, "yxzy"), q(62, "yy"),
+			q(63, "yy"), q(64, "yy"), q(70, "yy"), q(20, ""), "y", ""}},
+		{Name: "growth compare, published matches in structs", Src: `package w
+type W = {
+    Inner _
+    Qs    []Q
+}
+type Q = node[string]
+@start
+rule main = a $$
+rule a = a "x" / b
+rule b = (x:b "y" qs:qs => W{Inner: $x, Qs: $qs}) / a "z" / c
+rule qs []Q = xs:q* => map($xs, (e) => e)
+rule q Q = [q] #atomic
+rule c = [q] #atomic
+`, Inputs: []string{"qyy", "qy", "qyqqy", "qyqyqy", "qyxzyq", q(1, "y"+q(30, "y"+q(40, ""))), "qx", "q", ""}},
+		{Name: "growth compare, error values", Src: `@start
+rule main = a $$
+rule a = a "x" / b
+rule b = b "y" e:("!" #recover(skip=[^xyz]+))? / a "z" / c
+rule c = [q]+
+`, Inputs: []string{"qy", "qy!ay", "qy!", "q!y", "qyy!bb", "qy!axzy!c", q(20, "y!ay"), ""}},
+	}
 }
