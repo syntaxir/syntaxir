@@ -214,7 +214,7 @@ that rely on the law in the implementation.
 | P1 Inlining | $\equiv_E$ | below | N13 |
 | P2 Idempotent rules | $\equiv_{E,X}$ | below | The exclusion of trivia calls |
 | P3 Self-annihilating rules | $\equiv_E$ | below | — |
-| P4 Settled rules | a definition, and the shapes that are settled | below | The exclusion of trivia calls (strict mode) |
+| P4 Settled rules | a definition, and the shapes that are settled | below | — |
 | T1 Redundant cut | $\equiv_V$ | below | — |
 | T2 Harmless cuts | $\equiv_{E,X}$; $\to_O$ | below | N2, N6 |
 | T3 Cuts stop at calls | — | [Cut](../language/parser-expressions.md#cut) | P1 |
@@ -850,13 +850,18 @@ side with a negative lookahead outermost keeps nothing, and `&!X` keeps what
 **Law (K3) Repeated Lookahead.** `&X &X` $\equiv_E$ `&X`, and an item `&X`
 right before an item `X` of a sequence that keeps at least two items without
 it can be removed ($\equiv_V$), when `X` makes no binding or capture that `X`
-reads. `&({v := v + 1} "a") {v := v + 1} "a" {v == 1}` fails where
+reads, and, for the removal, `X` has no loose cut.
+`&({v := v + 1} "a") {v := v + 1} "a" {v == 1}` fails where
 `{v := v + 1} "a" {v == 1}` matches. The sequence must keep two items, as for
 (S3): `&X X` alone is a tuple of one element, and `X` the value of `X`, as
-`x:(&"ab" "ab") {len($x) == 1}` and `x:"ab" {len($x) == 1}` show.
+`x:(&"ab" "ab") {len($x) == 1}` and `x:"ab" {len($x) == 1}` show. The lookahead
+stops the cuts of `X` and the item `X` does not: with `X` = `"a" #cut "b"`, on
+`ac`, `&X X "z" / "a" "c"` matches by its second alternative, since `&X`
+fails, while `X "z" / "a" "c"` fails, since `X` passes its cut before it fails.
 
 **Proof.** If `X` fails in the state $\sigma$, both sides fail without
-effect (F2). Otherwise the second evaluation of `X` starts in the state after
+effect (F2): `&X` stops every cut of `X`, and the item `X` has no loose cut, so
+neither commits a choice around it. Otherwise the second evaluation of `X` starts in the state after
 `&X`, which differs from $\sigma$ only by the bindings and captures of `X` and
 by its lookahead state. `X` reads none of those bindings and captures, and the
 lookahead state decides only whether failures are recorded and what the
@@ -1046,6 +1051,12 @@ characters, the longest input that its literals, classes and bounded
 repetitions can examine, and it reads no variable and calls no rule, so its
 outcome depends only on the position. $\square$
 
+The strict mode of the exclusion of trivia calls does not rest on (P4): it
+accepts a trivia rule whose body calls rules, which (P4) does not cover, when
+no part of the body contains a scanning source, and bounds the final, failing
+attempts of the parts at the end of a match by
+[Lemma 1](linear-cost.md#lemma-1-local-cost) of the Linear Cost proof.
+
 ## Cut
 
 **Law (T1) Redundant Cut.** `a #cut b / c` $\equiv_V$ `a b / c` when no
@@ -1144,8 +1155,8 @@ $\square$
 **Law (V2) Recovery in a Lookahead.** A lookahead, positive or negative,
 discards the errors recovered inside it when it ends: `&X` matches where `X`
 matches by recovering, and appends no recovered error. So the recovered
-errors of a lookahead are never observable, and (K1) and (K3) hold for an `X`
-that recovers. This is the rule of
+errors of a lookahead are never observable, and (K1) and (K3) hold, under
+their conditions, for an `X` that recovers. This is the rule of
 [`#recover`](../language/pragmas.md#recover): the end of a lookahead removes
 the errors of the recoveries in it.
 
@@ -1218,25 +1229,59 @@ N8 is level O when the merged class keeps the expected items of the
 alternatives it replaces, which Core IR can represent by giving the class the
 list of expectations that it records.
 
-**Termination.** Weigh an expression by its nodes: a sequence, a choice and
-`_` weigh 1, every other node 3, and a group is no node. Every rewrite but
-N13 lowers the weight of the expression that it rewrites, and so of the body.
-Most remove a node and add none. A cut that N6 replaces by `_` lowers its
-weight from 3 to 1, and the sequence of one item that N6 or N1 keeps in place
-of a sequence loses at least the cut. N8 replaces at least two leaves by one
-class. N11 replaces `X* (Y X*)*` by `(X / Y)*`, which drops a copy of `X` and
-two repetitions and adds a choice, and perhaps the sequence of the items of
-`Y`. Left factoring (N12) replaces a run of $j \ge 2$ alternatives
-`p b₁ / … / p b_j` by `p (b₁ / … / b_j)`: it drops $j - 1$ copies of the
-prefix and the sequence around each, each worth at least 4, and adds one
-choice, one sequence and, for each rest, at most one sequence or `_` of weight
-1; the result is lighter, since $4(j - 1) > j + 1$ for $j \ge 2$. N13 inlines
-only rules on no call cycle, so it replaces a call by a body that calls only
-rules lower in the order of the acyclic part of the call graph, and the
-multiset of the ranks of calls decreases; no other rule adds a call. Inlining a
-recursive rule would not end: with `A = "(" A ")" / "x"`, each inlined body
-holds another call of `A`. The order that compares first that multiset and
-then the weight is well founded, so rewriting terminates.
+**Termination.** Weigh an expression by its nodes: a choice weighs 1, a
+sequence 2, `_` 4 and every other node 5, and a group is no node. Then every
+expression that the strategy below meets as an item of a sequence weighs at
+least 4: it is no sequence, since N1 splices the sequences of a sequence
+before the sequence is rewritten further, and a choice has at least one
+alternative, since the grammar writes none without one and N4 turns a choice
+left with none into `_|_`. Every rewrite
+but N13 lowers the weight of the expression that it rewrites, and so of the
+body:
+
+- Most remove a node and add none: the splices and the choices or sequences
+  of one part of N1, the drops of N2, N3, N4, N6 and N7, N5, the first repetition
+  of N9 that `X* X*`, `X+ X*` or `X? X*` loses, the `X` that `X X*` loses, the
+  repetition that N10 removes, and the absorption of N11.
+- N4 replaces a choice whose alternatives are all `_|_` by `_|_`: it removes
+  the choice and at least one `_|_`, and adds one `_|_`.
+- N6 replaces a cut that is a whole expression by `_`, which lowers its weight
+  from 5 to 4.
+- N8 replaces at least two leaves, each of weight 5, by one class.
+- The unrolling of N11 replaces `X* (Y X*)*` by `(X / Y)*`: it drops a copy of
+  `X`, two repetitions and the sequence around `Y X*`, $10 + 2$ at least, and
+  adds a choice and, when `Y` has several items, the sequence of its items,
+  $1 + 2$ at most.
+- N12 replaces `!X X` by `_|_`, which weighs less than the two copies of `X`.
+- Left factoring (N12) replaces a run of $j \ge 2$ alternatives
+  `p b₁ / … / p b_j`, each a sequence of at least two items, by
+  `p (b₁ / … / b_j)`. It drops $j - 1$ copies of the prefix `p` and the
+  sequence around each, $(j - 1)(2 + w_p)$, where $w_p$ is the weight of the
+  items of `p`, and adds one choice and, for each rest, a sequence of weight 2
+  when it has several items, a `_` of weight 4 when it has none, and nothing
+  when it has one. Every item weighs at least 4, so $w_p \ge 4$. Without an
+  empty rest the weight falls by at least $6(j - 1) - 1 - 2j = 4j - 7 \ge 1$.
+  A rest is empty only when its alternative is the prefix, which then has at
+  least two items, so $w_p \ge 8$, and the weight falls by at least
+  $10(j - 1) - 1 - 4j = 6j - 11 \ge 1$. Lighter weights for the sequence or
+  `_` do not do: with a sequence and `_` of weight 1, factoring
+  `_ a b / _ c d` into `_ (a b / c d)` adds a node in place of the one it
+  drops.
+
+N13 replaces a call by the normal form of the body of the called rule, and
+inlines only rules that are on no call cycle. Number the strongly connected
+components of the call graph so that a component calls only components of
+lower numbers, and give a call the number of the component of the rule that it
+calls. The inlined rule is alone in its component, so its body calls only
+components of lower numbers: N13 replaces one call by calls of lower numbers,
+and the multiset of the numbers of the calls decreases in the multiset order.
+No other rule adds a call: N11 and N12 drop copies and duplicate none.
+Inlining a rule on a cycle would not end: with `A = "(" B ")" / "x"` and
+`B = "[" A "]" / "y"`, each inlined body holds another call of `A`, and with
+`A = "(" B B ")" / "x"` the calls double with each inlining. The order that
+compares first that multiset and then the weight is well founded, and every
+pass of the strategy that changes the body lowers it, so rewriting
+terminates.
 
 ### Strategy
 
@@ -1294,8 +1339,17 @@ earlier rewrites left it.
    `#atomic` and a stream rewrite their operand; and a call applies N13.
    Terminals, predicates, bindings, `#missing`, Operators Rules and calls
    that a level makes stay as they are written.
-5. **Inlining.** N13 replaces a call by the normal form of the body of the
-   called rule, which the strategy computes once per rule.
+5. **Inlining.** N13 replaces a call that makes no binding level, outside a
+   value that a predicate reads, by the normal form of the body of the called
+   rule when the rule is inlinable: (P1) allows it, since the rule is not
+   memoized, and it is on no call cycle, it is not a start rule, it has no
+   action, and its body has no binding, capture, cut that the call would
+   delimit, Operators Rule, stream, recovery, `#missing` or nest. The strategy
+   computes that normal form once per rule, in the context of the rule itself,
+   as for the body of the rule (in a rule whose value a predicate reads, the
+   rewrites that change values stay off), and only after the normal forms of
+   the inlinable rules that the body calls, so that no normal form is computed
+   while another one is.
 6. **Passes.** The whole body is rewritten again, by steps 1 to 5, until a
    pass no longer changes it, for at most 64 passes. A body that still changes
    after them is left as the last pass leaves it, which is not a normal form;
