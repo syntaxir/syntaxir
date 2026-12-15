@@ -960,7 +960,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
+		if !((p.Document != nil) && ((r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) || r.Seen >= 0)) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
 				if p.Units > p.UnitsCheck {
@@ -990,7 +990,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		}
 	} else if store == storeCtx {
-		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
+		if !((p.Document != nil) && ((r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) || r.Seen >= 0)) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
 				if p.Units > p.UnitsCheck {
@@ -1186,7 +1186,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		if !((r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) || r.Seen >= 0) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
 				if p.Units > p.UnitsCheck {
@@ -1210,7 +1210,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			}
 		}
 	} else if store == storeCtx {
-		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		if !((r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) || r.Seen >= 0) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
 				if p.Units > p.UnitsCheck {

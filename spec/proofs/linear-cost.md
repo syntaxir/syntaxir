@@ -15385,8 +15385,15 @@ entry. The Document parse makes each of these for the text at most as often as t
 scratch does: it evaluates the same bodies on the same input in the same order, except that a
 memo entry answers a call and the body is not evaluated; the call costs its unit and its key, as
 in the parse from scratch, and the entry costs the replay of its recovered errors, which the
-evaluation it replaces would have built at a unit each. A call pays its key whether or not it
-looks the key up. A first parse of a Document counts at most the total of the parse from scratch,
+evaluation it replaces would have built at a unit each. The entries that a store takes count only
+at a store that the parse from scratch makes too: a store of a transient rule, or of a rule whose
+memoization the parse from scratch defers to its second call at the position, takes its entries as
+Document work, since the parse from scratch takes none at the first evaluation there and the
+Document, which stores that evaluation, never makes the second. At a store that both make, each
+entry that the Document takes is an error or a list that stands for one or more of the entries
+that the parse from scratch takes there, since below it the Document takes lists only where the
+parse from scratch takes them or keeps their entries apart, so the Document takes at most as many.
+A call pays its key whether or not it looks the key up. A first parse of a Document counts at most the total of the parse from scratch,
 since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
 and not by the work that an implementation does, and it can count less: a Document stores the
 result of every first evaluation of a memoized rule, where the parse from scratch defers it

@@ -62,6 +62,15 @@ rule item = num / name
 rule num = [0-9]+ #atomic
 rule name = [a-z]+ #atomic`
 
+// recoveredChainGrammar recovers errors below a chain of memoized rules, each of which a call
+// reaches once at its position in a text whose alternatives match first.
+const recoveredChainGrammar = `@start
+rule main = (a "x" / a "y") $$
+rule a = b "1" / b "2"
+rule b = c "3" / c "4"
+rule c = e "5" / e "6"
+rule e = ("q" @error("need q") #recover(skip=[z]))+`
+
 // DocumentSessions are the shared conformance cases of Document reuse. Each exercises a part of the
 // contract of memo entries (spec/runtime/documents.md, Reuse): entries before an edit stay, entries
 // after it move with their values, entries that examined the unit before their position, pinned
@@ -97,6 +106,11 @@ rule stmt = (name "=" num ";") #recover(skip=[^;]+ ";")
 rule name = [a-z]+ #atomic
 rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 7, "2"), parse, edit(0, 1, ""), parse}},
+	// The rules above the recovery are memoized, and each is called once at its position, so a parse
+	// from scratch defers their memoization and stores no result, while a Document stores each and
+	// takes the entries of the errors recovered below it.
+	{Name: "recovered chain", Grammar: recoveredChainGrammar, Text: "zzq531x",
+		Steps: []DocumentStep{parse, edit(0, 0, "z"), parse, edit(5, 6, "4"), parse}},
 	// The edits at the end replace a unit with itself: 128 of them leave every entry before them
 	// valid, with 128 edits to apply; one more makes each of them lag.
 	{Name: "lag 128", Grammar: documentListGrammar, Text: "a,12,bc,3,d",

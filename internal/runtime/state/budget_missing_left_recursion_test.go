@@ -104,8 +104,10 @@ func TestBudgetCallEndChargesErrorsAfterExpectations(t *testing.T) {
 	t.Parallel()
 	end := func(limit uint64) (err error, kept, stored bool) {
 		p := &state.Parser{Memo: state.NewMemoTable(), MemoAll: true, Expectations: true}
+		// No seen index: a parse from scratch stores the result too, so the Document counts the
+		// entries it takes rather than taking them as Document work.
 		r := &state.Rule{}
-		r.ID, r.Memo = 1, true
+		r.ID, r.Memo, r.Seen = 1, true, -1
 		st := &state.CallState{}
 		p.CallBegin(r, 0, st)
 		p.Expect(0, 7)

@@ -311,18 +311,32 @@ func Build() *Module {
 		if doc == nodeDoc || doc == typedDoc {
 			docOpen(b, doc)
 		}
-		// The entries of recovered errors that the stored result of a rule that only a Document parse
-		// memoizes takes are Document work, like the rest of its memo protocol, which a parse from scratch
-		// does not make: a parse that counts compute units counts them only for the other rules, as the
-		// engine's call leaves them out of the reported units.
+		// The entries of recovered errors that a Document parse takes where it stores a result that a
+		// parse from scratch does not store are Document work: the result of a rule that only a Document
+		// parse memoizes, like the rest of its memo protocol, and the result of a rule whose memoization
+		// a parse from scratch defers to its second call at the position (rule.seen), since a Document
+		// stores every evaluation and so never evaluates such a call a second time. The parse from
+		// scratch takes nothing there. A parse that counts compute units counts the entries only for the
+		// other rules, and the engine's call takes them in a region of Document work, so that the first
+		// parse of a Document counts at most what a parse of its text from scratch counts.
+		deferred := Bin(">=", C("rule.seen", r), Int(0))
 		takeCounted := take
-		if doc == nodeDoc || doc == typedDoc {
-			var docOnly Expr = C("rule.docOnlyMemo", r)
+		switch doc {
+		case nodeDoc, typedDoc:
+			var free Expr = Bin("||", C("rule.docOnlyMemo", r), deferred)
 			if doc == nodeDoc {
-				docOnly = And(C("doc.active"), docOnly)
+				free = And(C("doc.active"), free)
 			}
 			takeCounted = func(b *Builder, rec Expr) {
-				b.If(Not(docOnly), func(b *Builder) { take(b, rec) })
+				b.If(Not(free), func(b *Builder) { take(b, rec) })
+			}
+		case engineDoc:
+			takeCounted = func(b *Builder, rec Expr) {
+				b.If(F(exec.Units), func(b *Builder) {
+					tm := b.Let("tm", C("budget.freeBegin", And(C("doc.active"), deferred)))
+					takeEntries(b, rec)
+					b.Do("budget.freeEnd", tm)
+				})
 			}
 		}
 		b.LetN([]string{"far", "inner"}, C("exp.unisolate", L("m")))

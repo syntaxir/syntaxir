@@ -578,7 +578,12 @@ error or a list of entries, and a list never changes once made:
   is stored, the entries recorded since its evaluation began are taken as its
   list: none give an empty list, one is taken as it is, an error or a list, and
   two or more become a new list that takes their place in the sequence; taking
-  them counts one unit for each entry taken;
+  them counts one unit for each entry taken, except in a
+  [Document](documents.md) parse where it stores the result of a rule that a
+  parse from scratch does not store there: a rule that only a Document
+  memoizes, or one whose memoization a parse from scratch defers to its second
+  call at the position ([Evaluations of Rules](#evaluations-of-rules)), where
+  taking them is work of the Document and counts no unit;
 - a call that reuses such a result records its list as one entry, and an
   empty list not at all, and a growth that ends puts the list of its result in
   place of the entries recorded since it began in the same way; neither

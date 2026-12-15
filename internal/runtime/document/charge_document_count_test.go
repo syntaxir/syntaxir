@@ -30,6 +30,10 @@ var documentCountCases = []struct{ name, grammar, input string }{
 	// body again only where the first call stored no result.
 	{"deferred memoization", "rule main = (r \"x\" / r \"y\") $$\nrule r = e \"!\"\nrule e = e \"a\" / \"a\"", "aaaa!y"},
 	{"transient rule", "rule main = (w \"x\" / w \"y\") $$\nrule w = \"a\"*", "aaaay"},
+	// Each rule above the recovery is memoized and called once at its position: a parse from scratch
+	// defers its memoization and takes no entries of recovered errors, and a Document, which stores
+	// each result, takes none either.
+	{"recovered chain", "rule main = (a \"x\" / a \"y\") $$\nrule a = b \"1\" / b \"2\"\nrule b = c \"3\" / c \"4\"\nrule c = e \"5\" / e \"6\"\nrule e = (\"q\" @error(\"need q\") #recover(skip=[z]))+", "zzq531x"},
 }
 
 // TestChargeDocumentDefaultCount compares the units that the first parse of a Document counts against
