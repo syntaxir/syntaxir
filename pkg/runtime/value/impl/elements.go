@@ -120,14 +120,26 @@ func (d *Data[N]) MaterializeElemsAt(dist int32, shift Shifter[N]) []*N {
 
 // AppendElemsAt is AppendElems for d reached at the distance dist, as MaterializeElemsAt makes the
 // elements.
+//
+// It reads the elements without the iterator of All: the body of a loop over that iterator is a
+// function value that the iterator keeps, which would hold shift and so make the caller allocate
+// the shifter it passes, on every call and also at the distance 0, where no element is shifted.
 func (d *Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[N]) []*N {
 	if dist == 0 {
 		return d.AppendElems(dst, shift)
 	}
-	for _, r := range d.All() {
-		dst = append(dst, shift(r.Node, r.Dist+dist))
+	if d.chunked {
+		return d.chunkedAppendAt(dst, dist, shift)
+	}
+	for _, c := range d.children {
+		dst = append(dst, shift(c, dist))
 	}
 	return dst
+}
+
+//go:noinline
+func (d *Data[N]) chunkedAppendAt(dst []*N, dist int32, shift Shifter[N]) []*N {
+	return d.Chunked().AppendToAt(dst, dist, shift)
 }
 
 //go:noinline

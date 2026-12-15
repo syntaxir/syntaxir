@@ -302,6 +302,16 @@ func (c *Chunked[N]) AppendTo(dst []*N, shift Shifter[N]) []*N {
 	return dst
 }
 
+// AppendToAt is AppendTo for c reached at the distance dist: every element is the shift that shift
+// makes of it under dist plus the distance of its path, the elements under no distance of their
+// own included.
+func (c *Chunked[N]) AppendToAt(dst []*N, dist int32, shift Shifter[N]) []*N {
+	for _, r := range c.All() {
+		dst = append(dst, shift(r.Node, r.Dist+dist))
+	}
+	return dst
+}
+
 // shiftSlot returns the value of a slot that holds x with every range increased by d.
 func shiftSlot[N any](x *N, d int32, shift Shifter[N]) *N {
 	if x == nil || d == 0 {

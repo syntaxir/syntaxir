@@ -134,3 +134,45 @@ func TestDataElemsAt(t *testing.T) {
 		}
 	}
 }
+
+// elemShifter is a Shifter that is a method value, as the shifter of a parser is: it allocates when
+// the function it is passed to keeps it.
+type elemShifter struct{ calls int }
+
+func (s *elemShifter) shift(x *elem, d int32) *elem {
+	s.calls++
+	return x
+}
+
+// TestElemsAtKeepNoShifter checks that reading the elements of a list at a distance keeps neither
+// the Shifter nor anything else: with room for the elements and a Shifter that allocates nothing,
+// AppendElemsAt allocates nothing for a flat and for a chunked list, at the distance 0 and at
+// another one. A read that kept the Shifter would allocate the method value on every call.
+func TestElemsAtKeepNoShifter(t *testing.T) {
+	want := elems(0, 100)
+	flat := Data[elem]{Kind: ListKind}.WithElems(slices.Clone(want))
+	var chunked Data[elem]
+	chunked.Kind = ListValueKind
+	chunked.SetChunked(NewChunked(want).Shifted(3))
+	s := &elemShifter{}
+	dst := make([]*elem, 0, len(want))
+	for _, c := range []struct {
+		name string
+		d    *Data[elem]
+	}{{"flat", &flat}, {"chunked", &chunked}} {
+		for _, dist := range []int32{0, 4} {
+			got := testing.AllocsPerRun(20, func() {
+				dst = c.d.AppendElemsAt(dst[:0], dist, s.shift)
+			})
+			if got != 0 {
+				t.Errorf("%s list at the distance %d: AppendElemsAt allocates %v times, want 0", c.name, dist, got)
+			}
+			if len(dst) != len(want) {
+				t.Fatalf("%s list at the distance %d: %d elements, want %d", c.name, dist, len(dst), len(want))
+			}
+		}
+	}
+	if s.calls == 0 {
+		t.Fatal("no element was shifted")
+	}
+}

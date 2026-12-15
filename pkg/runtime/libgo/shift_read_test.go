@@ -215,3 +215,37 @@ func TestValItemsAtDistance(t *testing.T) {
 		check(c.name+" by nodeElems", p.nodeElems(c.node))
 	}
 }
+
+// TestListOperationsAllocateNoShifter checks that the list operations of a parser make no shifter per call:
+// on a flat list at distance 0, where no element is shifted and the slice is the node's own, valItems,
+// nodeElems and AppendElemsOf with room for the elements allocate nothing. The reads at a distance and of
+// chunked lists go through the same element operations, whose test (TestElemsAtKeepNoShifter of the value
+// implementation) holds them to keeping no shifter.
+func TestListOperationsAllocateNoShifter(t *testing.T) {
+	p := &Parser{}
+	const n = 100
+	var elems []*valueimpl.Node
+	for i := range int32(n) {
+		elems = append(elems, shiftLeaf(i, "x"))
+	}
+	d := &Data{Kind: valueimpl.ListKind, Start: 0, End: n}
+	d.SetElems(elems)
+	list := nodeOfData(d)
+	dst := make([]*valueimpl.Node, 0, n)
+	for _, c := range []struct {
+		name string
+		op   func() int
+	}{
+		{"valItems", func() int { items, _ := p.valItems(list); return len(items) }},
+		{"nodeElems", func() int { return len(p.nodeElems(list)) }},
+		{"AppendElemsOf", func() int { dst = p.AppendElemsOf(dst[:0], list); return len(dst) }},
+	} {
+		got := 0
+		if allocs := testing.AllocsPerRun(20, func() { got = c.op() }); allocs != 0 {
+			t.Errorf("%s allocates %v times per call, want 0", c.name, allocs)
+		}
+		if got != n {
+			t.Errorf("%s reads %d elements, want %d", c.name, got, n)
+		}
+	}
+}
