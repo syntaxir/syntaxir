@@ -69,6 +69,7 @@ type readerCommits struct {
 	// units it has copied in full: a drop looks at the anchors after them only.
 	settled int
 	// far holds the line and column of the farthest failure position when the watermark passed it,
+	// or when the anchor at it was released after the watermark had passed the anchor (Unanchor),
 	// for the error that the parse makes there. farPrev holds those of the farthest position of the
 	// record that the last Unisolate ended, when the watermark had passed it, as the record around it
 	// may merge that position after far is restored to its own (Parser.Unisolate).
@@ -156,15 +157,38 @@ func (p *Parser) Anchor(pos, keep int) int {
 	return n
 }
 
-// Unanchor releases the anchors recorded after the first n, with the memo entries that they hold.
+// Unanchor releases the anchors recorded after the first n, with the memo entries that they hold. A
+// failure can have become the farthest at one of them after the watermark passed it, as when a later
+// alternative of a choice fails at the choice's start; far then takes the line and column of that
+// anchor, since the error that the parse makes there outlives it.
 func (p *Parser) Unanchor(n int) {
 	n = max(n, 0)
 	if n >= len(p.Anchors) {
 		return
 	}
+	if p.Farthest < p.Floor && p.anchored != nil {
+		p.keepFar(p.Anchors[n:])
+	}
 	clear(p.Anchors[n:])
 	p.Anchors = p.Anchors[:n]
 	p.settled = min(p.settled, n)
+}
+
+// keepFar records in far the line and column of the farthest failure position, which lies below the
+// floor, from the anchor at it among released, unless far or farPrev holds them already. The position
+// that far held is behind the farthest position and no error is made there: the records around this
+// one hold theirs in farMarks.
+func (p *Parser) keepFar(released []Anchor) {
+	pos := p.Farthest
+	if p.far.ok && p.far.pos == pos || p.farPrev.ok && p.farPrev.pos == pos {
+		return
+	}
+	for i := range released {
+		if a := &released[i]; a.Pos == pos && a.passed {
+			p.far = farRecord{pos, a.Line, a.Col, true}
+			return
+		}
+	}
 }
 
 // anchorAt returns the first anchor at pos, nil if none.
@@ -353,8 +377,8 @@ func (in *Input) textBelow(start, end int) string {
 }
 
 // lineColBelow is the line and column of a position below the floor of a reader parse: those of a
-// farthest failure position that the watermark passed (far, farPrev), or of an anchor at it, or the
-// error of invalid bytecode.
+// farthest failure position that the watermark passed or whose anchor was released (far, farPrev), or
+// of an anchor at it, or the error of invalid bytecode.
 func (in *Input) lineColBelow(pos int) (int, int) {
 	rc := in.anchored
 	for _, r := range [...]*farRecord{&rc.far, &rc.farPrev} {
