@@ -103,3 +103,72 @@ func TestSeedInsertionsCountedWhileHeld(t *testing.T) {
 		t.Fatalf("after the seeds were let go, %d bytes are counted", got)
 	}
 }
+
+// A stream's prunes rebuild a table of scan records whose room has grown far past what it holds
+// (roomAtPrune), so that no table keeps the buckets of a larger window for the rest of the stream
+// while the count follows the records it holds.
+func TestScanTablesRebuiltAtPrune(t *testing.T) {
+	p := &Parser{}
+	const n = 5 * mapRoomKept
+	for start := range n {
+		p.scanStore(0, start, scanRecord{end: start + 1})
+		p.scanStore(1, start, scanRecord{end: start + 1})
+	}
+	p.scanStore(2, 7, scanRecord{end: 8})
+	p.pruneScanRecords(n - 10) // the prune that drops the large window
+	before := p.scanTables[0]
+	p.pruneScanRecords(n - 5) // and the next, which finds the room far past what the table holds
+	if t0 := p.scanTables[0]; len(t0) != 5 || t0[n-1].end != n {
+		t.Fatalf("the table kept %d records, want the 5 at and after %d", len(t0), n-5)
+	}
+	before[2*n] = scanRecord{} // the table before the prune is no longer the parse's
+	if _, ok := p.scanTables[0][2*n]; ok {
+		t.Fatal("the prunes kept the table whose room had grown far past its records")
+	}
+	if len(p.scanTables[2]) != 0 {
+		t.Fatal("the prune kept a record before its position")
+	}
+	if got, want := p.scanBytes(), uint64(len(p.scanTables))*ptrBytes+10*(intBytes+uint64(unsafe.Sizeof(scanRecord{}))); got != want {
+		t.Fatalf("the records count %d bytes after the prune, want %d", got, want)
+	}
+}
+
+// The sites of the insertions on the path count at the most entries that the path has held, as the
+// path does: the map that holds them keeps the buckets of its largest size after the path shrinks.
+func TestInstalledSitesCountedByPathPeak(t *testing.T) {
+	if usedFeatures&featureMissing == 0 {
+		t.Skip("a build without missing-token insertion keeps no path")
+	}
+	p := &Parser{missing: &missingState{limit: 100}}
+	base := p.heldBytes()
+	for i := range 10 {
+		p.installMissing(missingToken{site: i, pos: i}, true)
+	}
+	peak := p.heldBytes()
+	p.ResetMissing(2)
+	if got := p.heldBytes(); got != peak {
+		t.Fatalf("after the path shrank from 10 to 2 insertions the count is %d, at 10 it was %d", got, peak)
+	}
+	if want := uint64(10) * (missingTokenBytes + uint64(unsafe.Sizeof(missingSite{})+1)); peak-base != want {
+		t.Fatalf("10 insertions count %d bytes, want %d", peak-base, want)
+	}
+}
+
+// A prune rebuilds a map only where the room it is taken to have is more than mapRoomKept entries and more than
+// four times what it held (roomAtPrune).
+func TestRoomAtPrune(t *testing.T) {
+	for _, c := range []struct {
+		room, held, want int
+		rebuild          bool
+	}{
+		{mapRoomKept, 0, mapRoomKept, false},
+		{mapRoomKept + 1, 0, mapRoomKept + 1, true},
+		{4 * mapRoomKept, mapRoomKept, 4 * mapRoomKept, false},
+		{4*mapRoomKept + 1, mapRoomKept, 4*mapRoomKept + 1, true},
+		{10, 2 * mapRoomKept, 2 * mapRoomKept, false},
+	} {
+		if room, rebuild := roomAtPrune(c.room, c.held); room != c.want || rebuild != c.rebuild {
+			t.Errorf("roomAtPrune(%d, %d) = %d, %t, want %d, %t", c.room, c.held, room, rebuild, c.want, c.rebuild)
+		}
+	}
+}
