@@ -143,32 +143,168 @@ when the parse needs the input after it; a source with a size that ends
 before `size` bytes fails with an error that wraps `io.ErrUnexpectedEOF`, and a
 negative size is an error.
 
+### Commit Points
+
 A reader parse, with a size or of chunks, may drop the input that it has read
-below a **commit point**: a position before which no evaluation of the parse
-reads the input again, which the compiler finds in the grammar and marks in the
-[bytecode](../bytecode/README.md#flow-bodies) under the [optimization
-setting](optimization-settings.md) `reader-commits`. The parse then holds a
-window of its input from the unit before its latest commit point, with what the
-anchors of the evaluations that may still reset below it keep: the line and
-column of the anchor's position, the units after it that the later alternatives
-of a choice read, and the memo entries and the first evaluations at the
-position, so that a call there is memoized as in the parse that keeps all its
-input. Commit points
-change only the memory that the parse holds: its outcome, values, ranges, texts,
-errors, compute units and the decisions of the other limits are those of the
-reader parse that keeps all the input it has read, and the [memory
-limit](#memory-limit) counts the window of input that the parse holds, so that
-it may admit a parse that the reader parse which keeps its input exceeds. Dropped input
-is visible only to observation: a trace source
-([Observability](observability.md)) answers the text of a range that starts
-below the window as empty, and its lines and columns stay exact, since an
-observed reader parse keeps the line starts of the input it drops. A module that
-reads, resets to, memoizes at or takes the text of a position below the window,
-other than what the anchors keep, or that anchors a position below its latest
-commit point after the parse has dropped the memo entries there, other than at
-an anchor that held the position before, which a module that the compiler wrote
-never does, ends the parse with the error of invalid bytecode. A parse that drops
-nothing keeps all the input that it has read until it ends.
+below a **commit point**. The compiler marks the **commit sites** of the
+grammar in the [bytecode](../bytecode/README.md#flow-bodies) under the
+[optimization setting](optimization-settings.md) `reader-commits`: repetitions
+at the end of whose iterations no evaluation of the parse reads the input
+before them again, except what the [anchors](#anchors) keep. It marks as
+**committed** the calls on the way from a start rule to a commit site.
+
+- The top call of a reader parse runs in a **committed frame**. A committed
+  call runs its callee in a committed frame when it is made in a committed
+  frame and every repetition with a minimum of 2 or more that encloses the
+  call in the body of its rule has completed that many iterations. Every other
+  call, and every call of a parse that reads no reader, runs in a frame that
+  is not committed.
+- A **commit point** is the end of an iteration of a commit site in a
+  committed frame, once the site has completed its minimum number of
+  iterations and every repetition with a minimum of 2 or more that encloses
+  the site in the body of its rule has completed its own. A commit site that a
+  parser matches as one scan of a character class or of `.` has its commit
+  points at the end of every 1,024 characters that it scans and at its end,
+  under the same conditions. A walk of a hot [scan site](#scan-sites) has no
+  commit point before it has looked up the record of its start, which it does
+  after its first 16 characters.
+- The **commit point of the parse** is the furthest commit point that it has
+  reached, and position 0 before it reaches one.
+
+Which positions are commit points depends on the grammar, the start rule and
+the input, and not on the sizes of the reads. The compiler marks a commit site
+only where the following hold of every parse, for each commit point `c` that it
+reaches and for the rest of the parse after it:
+
+1. No evaluation examines the input before the unit before `c`, except that
+   the later alternatives of a choice with a held anchor examine the input that
+   the anchor keeps, and then fail.
+2. No call looks up or stores a memo entry or a [first
+   evaluation](#evaluations-of-rules) at a position before `c`, except at the
+   position of a held anchor.
+3. No walk looks up a record of a [run site](#run-sites) or a scan site, or a
+   slot of a [skip run](#skip-runs), at a position before `c`.
+4. No action or predicate takes the text of a range that begins before `c`. A
+   string node holds its text, so the text of a string node is no such text.
+5. Every failure is recorded at a position at or after `c`, or at the start
+   of a choice with a held anchor. So the syntax error of the parse is at such
+   a position, or at a farthest failure that the parse had recorded before it
+   reached `c`.
+
+The [Reader Input proof](../proofs/reader-input.md) states the conditions under
+which the compiler marks a commit site and shows that they give the five.
+A grammar in which no repetition meets them has no commit site, and its reader
+parses keep the input that they read.
+
+### Anchors
+
+An **anchor** is the start of an expression that a committed frame is
+evaluating and that a commit point may pass. A parse records an anchor
+
+- at the start of the top call of a reader parse, and at the start of the
+  callee of each committed call that runs its callee in a committed frame;
+- when a committed frame enters an expression on the way from the body of its
+  rule to a commit site or to a committed call: a sequence, a capture, a
+  discard, an `@error` or `@diagnostic` label, an optional, a repetition or a
+  choice, and the commit site itself.
+
+A parse **holds** an anchor from there until its expression matches, or until
+an anchor recorded before it is released: an expression that fails leaves its
+anchor to the optional, repetition or choice around it that goes on, which
+releases it with its own, and a committed call releases its own anchor and
+every anchor that its callee recorded when it has returned and stored its
+result. Each expression records
+an anchor of its own, so several anchors can be at one position. The held
+anchors are a stack as deep as the expressions on the way to the commit site
+nest, which does not grow with the input.
+
+An anchor keeps what the parse would otherwise drop at its position:
+
+- its position, with the line and column there;
+- the memo entries and the first evaluations at its position, those stored
+  after the commit point of the parse has passed it included, for as long as
+  an anchor is held at that position;
+- for a choice that has alternatives after the one it is evaluating, the input
+  that those alternatives examine from its start before they fail. Each of
+  them fails at the first terminal that it reaches (condition 1), so this is at
+  most the longest of those terminals, counted as at least one whole character
+  of the longest encoding.
+
+Besides its anchors, a parse keeps its farthest failure, with the line and
+column there, from the time the commit point of the parse passes it. It keeps
+in the same way the farthest failure of every evaluation that tracks the
+failures inside it apart from those before it, the call of a rule whose result
+the memo stores and an `@error` or `@diagnostic` label, since the evaluation
+restores that failure when it ends. A failure that becomes the farthest at a
+position below the window is at the start of a choice with a held anchor
+(condition 5) and takes its line and column from the anchor. A recovered error
+keeps the line and column that it had when the parse made it.
+
+### Window
+
+After a commit point `c` has become the commit point of the parse, a reader
+parse may drop
+
+- the input before the unit before `c`. It keeps that unit, which a
+  beginning-of-line anchor at `c` examines;
+- the memo entries and the first evaluations at the positions before `c`;
+- the records of run sites and scan sites and the slots of skip runs at the
+  positions before `c`. A walk that ends after `c` drops the marks and records
+  that it would store before `c`, its own start included, instead of storing
+  them;
+- what converts the positions before the unit before `c` to lines and columns,
+
+in each case except what the anchors and the farthest failures keep. The
+**window** of the parse is the input that it has not dropped: the input from
+the unit before its commit point to the furthest unit that it has demanded,
+and the input that its held anchors keep. A parse need not drop at each commit
+point; whether and when it drops is no part of its result.
+
+Dropping changes only the memory that the parse holds. Its outcome, values,
+ranges, texts, syntax errors with their lines, columns and expectations,
+recovered errors, compute units and the decisions of the other limits are those
+of the reader parse that drops nothing, and so those of the parse of `s` as a
+string, by conditions 1 to 5. The [memory limit](#memory-limit) counts what the
+parse holds, the window in place of the input that it has read, so it may
+admit a parse that the reader parse which keeps its input exceeds. What it
+counts for the window depends on the commit points and on the input that the
+parse has demanded, and not on how much input the reader has supplied beyond
+that or on the sizes of its reads, so the decision of the memory limit is the
+same however the reader splits the input. A parse that drops nothing keeps all
+the input that it has read until it ends.
+
+Dropped input is visible only to observation: a trace source
+([Observability](observability.md)) answers the text of a range that begins
+before the unit before the commit point of the parse as empty, and its lines
+and columns stay exact, since an observed reader parse keeps the line starts of
+the input that it drops.
+
+### Accesses Below the Window
+
+A module that the compiler wrote meets conditions 1 to 5, so its parses never
+reach what they dropped. A [loaded module](compiled-grammars.md) can mark a
+repetition that is no commit site, or examine more of an anchor's input than
+the anchor keeps. Every runtime that drops therefore checks each access against
+the commit point `c` of the parse, whether or not it has dropped the input or
+the entries there yet, so the check does not depend on the sizes of the reads
+or on when the parse drops:
+
+| Access | Answered | Otherwise |
+|:--|:--|:--|
+| Examining a unit of input before the unit before `c` | from the input that a held anchor keeps there | error |
+| Looking up or storing a memo entry at a position before `c` | by the entries of the position, if an anchor is held there | error |
+| Looking up a record of a run site or a scan site, or a slot of a skip run, at a position before `c` | never | error |
+| Storing such a record or slot at a position before `c` | dropped, without an error | |
+| Taking the text of a range that is not empty and begins before the unit before `c` | from the input that a held anchor keeps, if it keeps the whole range | error |
+| The line and column of a position before the unit before `c` | from a held anchor at the position, or from a farthest failure kept there | error |
+| Recording an anchor at a position before the unit before `c` | if an anchor that the commit point passed is held at the position; the new anchor takes its line and column and keeps no input of its own | error |
+
+The error is the error of invalid bytecode: it ends the parse, as the text of a
+range before the last commit point of a [stream](streaming.md#positions-and-text)
+does, and no access reads outside the input that the parse holds. Moving the
+position below `c` is no access: the check falls on the access that follows it.
+A runtime that drops the first evaluations before `c` checks them as it checks
+the memo entries; one that keeps them answers from what it keeps.
 
 ## Results
 

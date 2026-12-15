@@ -1,6 +1,6 @@
 # Reader Input
 
-Arata Furukawa · Last revised 2026-12-02
+Arata Furukawa · Last revised 2026-12-15
 
 A parse that reads its input from a reader may drop the input below a
 **commit point**, the end of an iteration of a repetition that the compiler
@@ -11,20 +11,45 @@ that the later alternatives of a choice on the way to a commit site read only
 the offsets that the choice's anchor keeps, and that no text taken after a
 commit point begins before it. It covers paths that cross the frames of rule
 calls, repetitions whose element has a cut, and paths through discards and
-labels.
+labels. From these it shows the five conditions that the specification puts on
+a commit site ([Commit Points](../runtime/parsing.md#commit-points)), and then
+the theorem: a reader parse that drops what the specification lets it drop
+makes the steps of the parse of its input as a string, and returns what that
+parse returns, however the reader splits the input.
 
-**Status.** Draft. Lemmas 1 to 5 have proofs that await an independent check.
-The theorem that a reader parse makes the steps of the parse of its input as a
-string also needs the watermark, the anchors that keep table entries and
-positions, and the run-time floor, which are specified with the reader parses
-of the runtimes; it is stated at the end and is open until then.
+**Status.** Proved from the rules of the specification that it cites and the
+Termination proof, for parses that no limit, cancellation or read error stops
+and that insert no `#missing` token. Lemmas 1 to 5 were checked against the
+analysis of the reference compiler and the reader parses of the reference
+engine; [Conformance](#conformance) lists what the check found. The lemmas and
+the theorem await an independent review.
 
 ## Setting
 
-Fix a grammar, a start rule $S$, a position unit and an input $t$, and let
-$\mathcal{P}$ be the parse of $t$ as a string. The proof covers parses without
-the insertion of [`#missing`](../language/pragmas.md#missing) tokens, as the
-[Memoization](memoization.md) proof does.
+Fix a grammar, a start rule $S$, a position unit, a recording mode and an
+input $t$. Three parses are compared:
+
+- the **string parse** $\mathcal{P}$, the parse of $t$ as a string;
+- the **keeping parse** $\mathcal{K}$, a reader parse of $t$, whose reader
+  splits $t$ into reads in some way, that drops nothing;
+- the **reader parse** $\mathcal{R}$, a reader parse of $t$ with the same or
+  another split that drops, after each commit point, any part of what (W)
+  below lets it drop.
+
+All three run the same program under the same settings and options. A **step**
+of a parse is one evaluation step of that program: it examines input, looks up
+or stores a memo entry, a first evaluation, a record or a slot, records a
+failure, builds a value, takes a text, or records or releases an anchor. The
+operations of commit points are steps of all three parses. In $\mathcal{P}$
+no frame is committed, so they do nothing; in $\mathcal{K}$ they mark the
+commit points and record the anchors, and nothing is dropped.
+
+**Scope.** The proof covers parses without the insertion of
+[`#missing`](../language/pragmas.md#missing) tokens, as the
+[Memoization](memoization.md) proof does, that run to their end: no limit
+stops them (nesting, compute, input or memory), no cancellation stops them and
+the reader returns no error but the end of its input. *What the Proof Does Not
+Show* says what holds of the limits.
 
 The analysed object is the program that the backends run: the Core IR module
 of the parse after the Core passes, with the value-free twins of rules, the
@@ -52,10 +77,11 @@ of them, or a form whose evaluation the proof covers as follows.
   such guard is on a later alternative of a choice on a committed path.
 - A scan is a value-free repetition of one class or of `.`, evaluated as one
   operation. It is a commit site when the repetition it replaces is one, and
-  its commit points are the ends of the chunks of at most $B$ units that it
-  scans (Checks and Interruptions of the parsing specification) once it has
-  reached its minimum and, if it is a scan site that is hot, its first $T$
-  characters, after which it looks up the record of its start: each is the end
+  its commit points are the ends of the chunks of 1,024 characters that it
+  scans and its end ([Commit Points](../runtime/parsing.md#commit-points)),
+  once it has reached its minimum and, if it is a scan site that is hot, its
+  first $T$ characters, after which it looks up the record of its start: each
+  is the end
   of an iteration of the repetition at which (M) holds, so the lemmas below
   hold of it as of any commit point. A scan that takes the record of its start
   jumps to the record's end, which is the end of its last iteration, and
@@ -307,8 +333,9 @@ a predicate that fails does not move the farthest position, whether or not the
 parse records expectations
 ([Syntax Errors](../runtime/parsing.md#syntax-errors)). In `rule main = xs:(item #repeat(0, 2)) { false }`
 on `abc` the error is at 1:1, below the commit point at offset 2. The parser
-therefore keeps the farthest failure as an anchor: its offset and its position
-in the position unit, with its line and column. It keeps as well the farthest
+therefore keeps the farthest failure as it keeps an anchor (rule (F) below):
+its offset and its position in the position unit, with its line and column. It
+keeps as well the farthest
 failure that each open expectation record set aside when it began (such as a
 memoized call or an `@error` or `@diagnostic` label), since the record
 restores that position when it ends and the error can lie there: in
@@ -350,33 +377,253 @@ variables, which hold integers, strings, booleans or `nil`, and the
 parameters of its lambdas, which are elements of values it reads. A
 predicate or action that runs after $c$ in a frame that begins after $c$, or
 in a scope that begins after $c$ (an iteration of a repetition with an
-element scope), reads only captures made after $c$. The others run in the
+element scope), reads only captures that begin at or after $c$. The others
+run in the
 committed frames, after the nodes of the committed path, in the frame's
 scope: the predicates of the items after the path, the predicates in later
 iterations of repetitions on the path that share the frame's scope, and the
 rule actions. (T) excludes every text that one of them takes of a capture
-made before $c$, or of a lambda parameter of a statement that reads one,
+that began before $c$, the captures on the committed path included, or of a
+lambda parameter of a statement that reads one,
 unless the capture holds a string node, whose text the parser copies when it
 builds it. $\square$
 
+## Rules of the Specification
+
+The theorem uses these rules of the specification, cited by letter.
+
+- **(D) Demand.** A reader parse reads its input as its evaluation demands it.
+  A step that examines the unit at an offset $i$ demands it, and is answered
+  by the unit of $t$ at $i$ if $i < |t|$ and by the end of the input
+  otherwise, whatever reads supplied it; a character whose units arrive in
+  several reads is decoded from the units of $t$
+  ([Reader Input](../runtime/parsing.md#reader-input)).
+- **(U) Units.** Compute units count the logical events of the evaluation.
+  Reading and decoding the input, marking a commit point, recording and
+  releasing an anchor and dropping are none of them
+  ([Compute Units](../runtime/parsing.md#compute-units)).
+- **(A) Anchors.** A committed frame records an anchor at its start and at the
+  start of each path node that it enters on the way to a commit site or a
+  committed call, the commit site included. The anchor is held until its
+  expression matches or an anchor recorded before it is released; a committed
+  call releases its own anchor and those of its callee after it has returned
+  and stored its result. A held anchor keeps its position with the line and
+  column there, the memo entries and first evaluations at its position, and,
+  for a choice with later alternatives, the input in $[s, s + k)$
+  ([Anchors](../runtime/parsing.md#anchors)).
+- **(F) Farthest failures.** The parse keeps the position, line and column of
+  its farthest failure and of the farthest failure that each open evaluation
+  set aside when it began, from the time a commit point passes them. A failure
+  that becomes the farthest at the position of a held anchor takes the line
+  and column of the anchor and keeps them after the anchor is released
+  ([Anchors](../runtime/parsing.md#anchors)).
+- **(W) Window.** After a commit point $c$ has become the commit point of the
+  parse, the parse may drop the input before offset $c - 1$, the memo entries
+  and first evaluations at positions before $c$, the records and slots of run
+  sites, scan sites and skip runs at positions before $c$, which a walk that
+  ends after $c$ does not store either, and what converts the positions before
+  $c - 1$ to lines and columns; in each case except what (A) and (F) keep. It
+  drops nothing else: not the values, the state of the open evaluations, the
+  expected items or the recovered errors
+  ([Window](../runtime/parsing.md#window)).
+- **(N) String nodes.** A string node holds its text from the time the parse
+  builds it, so taking its text reads no input
+  ([Commit Points](../runtime/parsing.md#commit-points), condition 4).
+- **(X) Accesses below the window.** An access to what (W) lets the parse drop
+  ends the parse with the error of invalid bytecode, whether or not the parse
+  has dropped it
+  ([Accesses Below the Window](../runtime/parsing.md#accesses-below-the-window)).
+
+A runtime may run the callee of a committed call in a frame that is not
+committed, as the specification does while a repetition with a minimum of 2 or
+more around the call has not completed its minimum. This only removes commit
+points: the lemmas speak of the commit points that a parse reaches, and each
+of them satisfies the Setting.
+
+## Lemma 6 (Steps Below a Commit Point Are at Held Anchors)
+
+Let $c$ be a commit point of $\mathcal{K}$. Every step after $c$ that looks
+up or stores a memo entry or a first evaluation at a position below $c$,
+records a failure there, records an anchor there, or gives a node, an error or
+a text a range that starts there, does so at the position of an anchor that is
+held at that step. No growth of left recursion is open at a position below
+$c$.
+
+*Proof.* The evaluations that take steps after $c$ are of three kinds.
+
+*Evaluations that begin after $c$ at a position of at least $c$.* They reset
+only to positions they have reached, and their calls, failures, anchors and
+values are at positions between their start and their current position, so at
+least $c$.
+
+*Evaluations that begin after $c$ below $c$.* By Lemma 4 these are the later
+alternatives of a choice $C$ on the committed path, evaluated at its start $s$
+after the taken alternative failed, and by Lemma 3 each fails at its first
+terminal at $s$ without consuming. Its calls are therefore calls at $s$, of
+rules on no left-recursion cycle (first-terminal), so their memo entries and
+first evaluations are at $s$ and no growth begins; the failure of its terminal
+is recorded at $s$; and the anchors that it records, if it lies on the way to
+another commit site, are at $s$. $C$ recorded an anchor at $s$ when its frame
+entered it (A). $C$ has not matched, and no anchor recorded before that of $C$
+has been released, since the expressions and committed calls that recorded
+them enclose $C$ and are open by Lemma 1. So the anchor of $C$ is held.
+
+*Evaluations open at $c$.* By Lemma 1 these are the committed frames and the
+path nodes in them. A path node, when it ends, gives its value the range from
+its start, where it recorded an anchor (A) that it releases only when it has
+matched; a path node that fails builds nothing. A committed frame, when its
+body ends, runs the action of its rule, whose result and whose run-time
+errors take the start of the frame, and its call stores the result at that
+start, with its first evaluation; the call released neither its anchor nor
+those of the frame before that store (A). A committed frame's rule is on no
+left-recursion cycle (Setting), so no growth was open at $c$, and none begins
+below $c$ by the two cases above. A failure that travels up the committed path
+records nothing in sequences, captures, groups, discards and choices: a
+failure is recorded by the terminal that fails. An `@error` label on the path
+that fails records its message at the farthest position reached inside it:
+a failure of the cases above, one that (F) keeps, a position of at least $c$,
+or its own start, where its anchor is held (A). $\square$
+
+## Lemma 7 (The Five Conditions)
+
+Every commit point $c$ of $\mathcal{K}$ satisfies the five conditions of
+[Commit Points](../runtime/parsing.md#commit-points) for the rest of the
+parse.
+
+*Proof.*
+
+1. *Input.* By Lemma 4, an evaluation after $c$ is at a position of at least
+   $c$, or is a later alternative of a choice on the committed path, which
+   reads only $[s, s + k)$ and fails (Lemma 3); the anchor of the choice is
+   held (Lemma 6) and keeps that input (A). A step at a position $p \ge c$
+   examines units at offsets of at least $p$, except a beginning-of-line
+   anchor, which examines the unit at $p - 1 \ge c - 1$.
+2. *Memo entries and first evaluations.* Lemma 6.
+3. *Records and slots.* The Corollary.
+4. *Texts.* Lemma 5 and (N).
+5. *Failures.* By Lemma 6 a failure recorded after $c$ is at a position of at
+   least $c$ or at the start of a choice whose anchor is held. The syntax
+   error of the parse is at its farthest failure when it ends: one recorded
+   after $c$, or one recorded before $c$, which was then the farthest failure
+   of the parse or one that an open evaluation had set aside and restored.
+   $\square$
+
 ## Theorem (Reader Parses Follow String Parses)
 
-*Statement.* Let the parser drop the input below each commit point except the
-byte before it and what the anchors keep. A reader parse of $t$ with an
-explicit compute limit then makes the steps of $\mathcal{P}$ and returns its
-outcome, values, ranges, texts, errors and units, however the reader splits
-$t$.
+Within the scope of the Setting:
 
-*Status.* Open. Lemmas 4 and 5 show that the input it reads after a commit
-point is kept, and the corollary that dropping the records below the base
-changes nothing. The rest of the proof needs the anchors to keep the memo
-entries and bits of first evaluation at their offsets, and the positions that
-nodes and errors convert, which the reader parses of the runtimes specify.
+1. **Steps.** $\mathcal{K}$ and $\mathcal{R}$ take the steps of $\mathcal{P}$,
+   apart from the operations of commit points, and no step of $\mathcal{R}$
+   is an access below the window (X).
+2. **Outcome.** $\mathcal{R}$ ends as $\mathcal{P}$ ends: with the same value,
+   whose nodes have the same ranges and texts, and the same recovered errors
+   in the same order, or with the same syntax error (position, line, column,
+   expected items and messages), or with the same run-time error.
+3. **Units.** The compute units of $\mathcal{R}$ are those of $\mathcal{P}$.
+4. **Reads.** None of this depends on how the reader splits $t$, nor on which
+   part of what (W) allows $\mathcal{R}$ drops, nor on when it drops it.
+
+*Proof.* *$\mathcal{K}$ follows $\mathcal{P}$.* By induction on the steps. The
+two parses run one program from one initial state. A step that examines the
+input is answered by the units of $t$ in both (D). The operations of commit
+points read and write only the marks of committed frames, the commit point of
+the parse and the anchors, which no other step reads in a parse that drops
+nothing: $\mathcal{K}$ answers every lookup from the tables that $\mathcal{P}$
+has, and converts every position from the whole of $t$. So every other step
+finds the same state in both and has the same result. The operations count no
+unit (U). So $\mathcal{K}$ takes the steps of $\mathcal{P}$, ends as it ends
+and counts its units, whatever the reads.
+
+*$\mathcal{R}$ follows $\mathcal{K}$.* By induction on the steps, with the
+invariant that the two parses are in the same state except for what
+$\mathcal{R}$ has dropped under (W), and that $\mathcal{R}$ has reached the
+same commit points and holds the same anchors. The commit points depend only
+on the steps, so they agree while the steps do. Let $c$ be the commit point of
+the parse at a step; every earlier commit point is at most $c$, so what
+$\mathcal{R}$ has dropped lies within what (W) allows for $c$. Each kind of
+step finds in $\mathcal{R}$ what it finds in $\mathcal{K}$:
+
+- **Input.** A step examines offsets of at least $c - 1$, which (W) keeps, or
+  offsets in $[s, s + k)$ of a choice whose anchor is held and keeps them
+  (Lemma 7, condition 1; A).
+- **Memo entries, first evaluations and growths.** A lookup or a store is at a
+  position of at least $c$, where nothing is dropped, or at the position of a
+  held anchor, which keeps the entries of its position, those stored after
+  $c$ passed it included (Lemma 7, condition 2; A). An entry that
+  $\mathcal{R}$ has dropped is at a position below $c$ with no held anchor;
+  an anchor recorded later at such a position would be a step of Lemma 6
+  there, which requires an anchor already held. So no later step looks the
+  entry up. No growth is open below $c$ (Lemma 6).
+- **Records and slots.** No walk looks up a record or a slot below $c$, and the
+  marks and records that $\mathcal{R}$ does not store there are never looked
+  up, in $\mathcal{K}$ either (Corollary). Whether a site is hot depends on
+  the walks that the parse has made, which are the same.
+- **Texts.** A text is that of a string node, which holds it (N), or of a
+  range that begins at or after $c$ (Lemma 5), which the window holds.
+- **Failures and errors.** A failure is recorded at a position of at least
+  $c$ or at a held anchor (Lemma 7, condition 5). The expected items and the
+  recovered errors are not dropped (W); a recovered error took its line and
+  column when the parse made it. The syntax error of a failed parse is at the
+  farthest failure, whose line and column $\mathcal{R}$ converts from the
+  window if it is at or after $c - 1$, and otherwise holds by (F): the failure
+  was the farthest, or set aside, when a commit point passed it, or it became
+  the farthest at a held anchor. The position of a run-time error of an
+  action is the start of the frame that runs it, a held anchor or a position
+  of at least $c$ (Lemma 6).
+- **Values and ranges.** A node built after $c$ starts at a position of at
+  least $c$ or at a held anchor, which keeps the position (Lemma 6; A). The
+  values built before are not dropped (W).
+
+So no step of $\mathcal{R}$ reaches anything that it has dropped, and by the
+same cases no step is one of the accesses that (X) ends the parse for: (X)
+answers exactly the accesses at held anchors and kept farthest failures.
+$\mathcal{R}$ therefore takes the steps of $\mathcal{K}$ in the same states
+apart from what is dropped, ends as it ends and counts its units, since
+dropping counts none (U). With the first part this gives 1 to 3. The argument
+used nothing about the reads but (D), and nothing about what $\mathcal{R}$
+drops but (W), which gives 4. $\square$
+
+So a module that the compiler wrote never ends with the error of (X) for an
+access below the window, and (X) is what keeps a loaded module that marks
+other repetitions from reading outside what the parse holds.
+
+## Conformance
+
+The lemmas were checked against the analysis that marks commit sites in the
+reference compiler and against the reader parses of the reference engine, the
+only parsers that drop: the closure engine and the generated parsers mark no
+commit point and are instances of $\mathcal{K}$.
+
+- The analysis is stricter than the Setting in places, which only leaves out
+  commit sites or commit points: it requires the
+  repetitions with a minimum of 2 or more around a commit site or a committed
+  call to have completed their minimum, where (M) asks only that their
+  current iteration has reached it; and it refuses a committed call inside a
+  capture whose value a later predicate or action reads as text, unless the
+  callee builds a string node, in which case the callee has no commit site.
+- A text capture, whose value the parser builds from the match of the twin
+  that it calls, is such a capture: every reader of it takes its text, so the
+  twin's frame is never committed and the match begins at or after the commit
+  point of the parse when its text is taken. A parser that holds the value of
+  a capture as a range and takes its text on demand does not satisfy (N) for
+  that capture; (T) must then refuse the readers of every capture made before
+  the commit point, string node or not.
+- The engine keeps the first evaluations of the whole parse, which (W) allows.
 
 ## What the Proof Does Not Show
 
 It does not cover the insertion of `#missing` tokens, which fixes the
 insertions before a commit point as a stream fixes them, nor push streams.
+It does not cover a parse that a limit, a cancellation or a read error stops.
+Of the limits it shows only what the theorem gives: a reader parse counts the
+units of the string parse, so a compute limit of one value stops both at the
+same event, and the specification says where the defaults of a reader of
+chunks differ ([Reader Input](../runtime/parsing.md#reader-input)). The
+memory limit counts the window, so its decision in a parse that drops is not
+that of the string parse, and the proof bounds neither the window nor what
+the anchors hold.
+It does not cover observation: a trace source answers the text below the
+window as empty.
 It does not show that the analysis finds every repetition that could be a
 commit site: the analysis over-approximates the guarded rules and the reads
 of texts, which can only leave out commit sites.
