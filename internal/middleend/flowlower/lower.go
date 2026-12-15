@@ -1149,7 +1149,15 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 			// what the alternative would examine there. The guard of a literal compares the literal's first
 			// character as the literal does (flow.guardLitFails), reading no further than the first byte
 			// that differs. The guard of a class decodes the character, and one read serves the guards
-			// of all of them.
+			// of all of them. The evaluation of the alternative counts the calls on the way before its
+			// terminal reads, and a read of a stream may raise the default limit, so under logical units
+			// a guard with calls on the way in a function that streams run checks the counter with their
+			// units before it reads (flow.skipCheck).
+			check := func() {
+				if l.opts.Logical && l.opts.Streams && len(skipped) > 0 {
+					l.emit(do(flow.OpSkipCheck, nil, code.Int(int64(len(skipped))), pos()))
+				}
+			}
 			if !a.Guard.Lit && ch == "" {
 				if ch == "" {
 					ch, more = l.decl("x", prim.TypeRune), l.decl("x", prim.TypeBool)
@@ -1158,6 +1166,7 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 				if form != nil {
 					form.Peeks = append(form.Peeks, p.(*code.Set))
 				}
+				check()
 				l.demandChar()
 				l.emit(p)
 			}
@@ -1191,6 +1200,7 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 			}
 			if a.Guard.Lit {
 				// The guard of a literal reads the character that the literal begins with, at the choice.
+				check()
 				l.demandChar()
 			}
 			l.failIf(nil, fails, skip, pre...)

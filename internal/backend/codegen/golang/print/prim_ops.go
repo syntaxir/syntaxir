@@ -150,6 +150,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return p.skippedCalls(c.Imm.(prim.SkippedCalls))
 	case prim.OpSkipUnits:
 		return fmt.Sprintf("p.SkipRunUnits(%s, %s)", args[0], args[1])
+	case prim.OpSkipCheck:
+		return fmt.Sprintf("p.SkipRunCheck(%s, %s)", args[0], args[1])
 	case prim.OpSetEnv:
 		return "p.Env = " + args[0]
 	case prim.OpSetFrame:

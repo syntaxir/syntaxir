@@ -103,6 +103,35 @@ func (p *Parser) Spend() {
 	}
 }
 
+// SkipCheck is the check of the counter that the evaluation of an alternative that a guard may skip
+// makes before its next read, with the units of its events that the skip has not counted yet: calls,
+// one for each call on the way, and run, for a guard through trivia, the position units of the trivia
+// read so far, and 0 for the guard of a first character (spec/runtime/parsing.md, Checks and
+// Interruptions, check 5). The evaluation counts each event
+// before it reads on, and under the default limit of a stream a read may raise the limit, so a skip
+// that counted its units only at its end would compare them with a limit that reads after them
+// raised. Where the counter with those units exceeds the limit, the evaluation ends there with the
+// count of its events, and so does the skip: the calls count one unit each and a character of the run
+// its units at once, so the count is one past the limit if a call crosses it and the whole of the
+// units otherwise. Under any other limit, which no read raises, the count at the end of the skip
+// decides the same, and the check does nothing.
+func (p *Parser) SkipCheck(calls, run uint64) {
+	if BudgetControlsEnabled && p.Control != nil && p.Control.Adaptive {
+		p.Control.skipCheck(calls, run)
+	}
+}
+
+// skipCheck is Parser.SkipCheck under the default limit of a stream.
+func (c *BudgetControl) skipCheck(calls, run uint64) {
+	if c.Limits.Compute == 0 || c.Used+calls+run <= c.Limits.Compute {
+		return
+	}
+	if c.Used+calls > c.Limits.Compute {
+		c.Charge(c.Limits.Compute - c.Used + 1)
+	}
+	c.Charge(calls + run)
+}
+
 // SpendN counts n compute units, the units of a sized event, and checks the counter.
 func (p *Parser) SpendN(n uint64) {
 	if BudgetControlsEnabled && p.Control != nil {

@@ -243,6 +243,7 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 			for _, id := range ids {
 				guards[i].calls = append(guards[i].calls, b.rule(id))
 			}
+			guards[i].check = ok && len(ids) > 0
 		}
 		guarded = guarded || guards[i].on
 	}
@@ -266,6 +267,12 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 			var read state.ChoiceRead
 			for i, m := range ms {
 				if g := &guards[i]; g.on && p.Missing == nil {
+					if g.check {
+						// Whether the alternative is skipped or evaluated, the calls on the way come before
+						// its terminal reads: the check of the evaluation before the read, which may raise
+						// the default limit of a stream (state.Parser.SkipCheck).
+						p.SkipCheck(uint64(len(g.calls)), 0)
+					}
 					if !g.admits(p, &read) && p.Depth+g.depth <= p.MaxDepth && p.SkipGuarded(g.calls, g.exact) {
 						p.Expect(p.Pos, g.desc) // what the alternative would record
 						continue
@@ -329,9 +336,11 @@ type firstGuard struct {
 	// calls are the calls that the evaluation of the alternative makes before it fails at its first
 	// terminal, outermost first, and exact whether they are known (ir.GuardCalls): a skip leaves the
 	// memo as their evaluation would, and under limit controls counts their units
-	// (state.Parser.SkipGuarded).
+	// (state.Parser.SkipGuarded). check reports that the calls are known and there are some: the guard
+	// checks the counter with their units before it reads.
 	calls []*state.Rule
 	exact bool
+	check bool
 }
 
 // admits reports whether the next character, which the guards of the choice read through read, can
@@ -387,15 +396,17 @@ func (b *Builder) trivia(g *ir.TriviaGuard) *triviaGuard {
 // skips reports whether the alternative is skipped, and then makes what its evaluation would make
 // (spec/runtime/parsing.md#evaluations-of-rules): it reads the run of the scan's class from the
 // position, as the scan reads it, and the character after it, as the terminal would, without
-// advancing; where no term can begin there, it counts one unit for each call on the way, makes the
-// walk of the run as the scan makes it, records the expectation of the class and of each term where
-// the run stops, and leaves the position where it was. A run as long as the hot span of scan sites at
+// advancing, and checks the counter before each read as the evaluation checks it
+// (state.Parser.SkipCheck); where no term can begin there, it counts one unit for each call on the
+// way, makes the walk of the run as the scan makes it, records the expectation of the class and of
+// each term where the run stops, and leaves the position where it was. A run as long as the hot span of scan sites at
 // a scan site is walked by the site's walk, which counts, looks up and makes records and keeps the
 // state of the site as the evaluation's walk would; a shorter run touches no state of the site, so
 // counting its position units is its walk. The caller has checked the nesting limit.
 func (t *triviaGuard) skips(p *state.Parser) bool {
 	start, count := p.Pos, 0
 	for {
+		p.SkipCheck(uint64(t.calls), uint64(p.Pos-start))
 		ch, size, ok := p.Peek()
 		if !ok || !t.scan(p, ch) {
 			break

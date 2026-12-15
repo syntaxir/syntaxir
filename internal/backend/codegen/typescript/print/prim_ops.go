@@ -188,6 +188,10 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.read(c.Args...)
 		a := args()
 		p.write(fmt.Sprintf("p.skipUnits(%s + (p.pos - %s));\n", a[0], a[1]))
+	case prim.OpSkipCheck:
+		p.read(c.Args...)
+		a := args()
+		p.write(fmt.Sprintf("p.skipCheck(%s + (p.pos - %s));\n", a[0], a[1]))
 	case prim.OpMissingScopeEnd:
 		p.read(c.Args...)
 		p.write(fmt.Sprintf("p.missingScopeEnd(%s);\n", args()[0]))

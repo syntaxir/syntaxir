@@ -211,7 +211,7 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 			// them all. A stream never parses a Document, so its table is lowered without the examined
 			// ends and the repetition runs of a Document, which the batch table of a package with both
 			// has.
-			cfg.Suspend = true
+			cfg.Suspend, cfg.Streams = true, true
 			cfg.Document, cfg.Resume = false, false
 			s := u
 			s.Label, s.IR = print.StreamTable, flowplan.TableOf(mods[i], cfg)

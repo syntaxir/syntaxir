@@ -21,6 +21,7 @@ const (
 	OpExpect            = "runtime.expect"
 	OpSkippedCalls      = "runtime.skippedCalls"
 	OpSkipUnits         = "runtime.skipUnits"
+	OpSkipCheck         = "runtime.skipCheck"
 	OpInDocument        = "runtime.inDocument"
 	OpObserveSkip       = "runtime.observeSkip"
 	OpRestore           = "runtime.restore"
@@ -142,6 +143,7 @@ var imms = map[string]reflect.Type{
 	OpExpect:            reflect.TypeFor[Expectation](),
 	OpSkippedCalls:      reflect.TypeFor[SkippedCalls](),
 	OpSkipUnits:         nil,
+	OpSkipCheck:         nil,
 	OpInDocument:        nil,
 	OpObserveSkip:       reflect.TypeFor[ObservedSkip](),
 	OpRestore:           nil,

@@ -1,9 +1,12 @@
 package opttest
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"syntaxir.dev/sxir/internal/driver/entry"
 	"syntaxir.dev/sxir/internal/frontend/elaborate"
@@ -13,6 +16,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // TestEqualUnitsEngines checks that the closure engine and both VMs agree on the grammars of the
@@ -125,6 +129,70 @@ func TestTriviaGuardsAtTheNestingLimit(t *testing.T) {
 		if !strings.Contains(runs[0], "nesting too deep") {
 			t.Errorf("%s: no input reaches the nesting limit:%s", c.Name, runs[0])
 		}
+	}
+}
+
+// TestTriviaGuardsAtTheStreamLimit checks the guards whose skips have events to count before the guard
+// reads (codegentest.StreamLimitCases) under the default limit of a stream, which rises with each read:
+// the skip checks the counter before each read with the units its evaluation has counted by then, so
+// the closure and both VMs end each stream of each case as the build without its guards does, whether
+// the reader hands the input over one byte at a time or at once, and the stream that crosses the
+// position whose default passes the floor ends the parse with LimitCompute. The module of the default
+// build of the case "trivia" holds TRIVIAGUARD instructions; the VMs keep no guard of a first character
+// with calls on the way, which only the closure skips.
+func TestTriviaGuardsAtTheStreamLimit(t *testing.T) {
+	t.Parallel()
+	for _, c := range codegentest.StreamLimitCases {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			off, err := pass.Settings{}.With(c.Guards, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := compiletest.Parse(c.Grammar)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var runs [2]string
+			for k, s := range []pass.Settings{{}, off} {
+				prog, err := entry.Compile(g, entry.Options{Settings: s})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if c.Guards == corepass.PassTriviaGuards {
+					if has, want := strings.Contains(prog.Module().Disassemble(), "TRIVIAGUARD"), k == 0; has != want {
+						t.Fatalf("the module of settings %v holds TRIVIAGUARD: %t, want %t", s, has, want)
+					}
+				}
+				var out []byte
+				for _, n := range c.Runs {
+					in := c.Input(n)
+					for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+						for _, oneByte := range []bool{true, false} {
+							var r io.Reader = strings.NewReader(in)
+							if oneByte {
+								r = iotest.OneByteReader(r)
+							}
+							elements := 0
+							err := prog.ParseStreamWith("main", r, func(value.Node) error { elements++; return nil }, engine.ParseOptions{Backend: b})
+							res := fmt.Sprint(err)
+							var le *sxirruntime.LimitError
+							if errors.As(err, &le) {
+								res = fmt.Sprintf("%v limit %d used %d", le.Kind, le.Limit, le.Used)
+							}
+							if n == c.Crossing && (le == nil || le.Kind != sxirruntime.LimitCompute) {
+								t.Errorf("settings %v, %v, one byte %t: the run of %d gives %s, want LimitCompute", s, b, oneByte, n, res)
+							}
+							out = fmt.Appendf(out, "\n%d %v one byte %t: %d elements, %s", n, b, oneByte, elements, res)
+						}
+					}
+				}
+				runs[k] = string(out)
+			}
+			if runs[0] != runs[1] {
+				t.Errorf("the engines differ from the build without the guards at the stream limit\n on  %s\n off %s", runs[0], runs[1])
+			}
+		})
 	}
 }
 

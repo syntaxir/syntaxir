@@ -26,6 +26,7 @@ function of the table counts, records and builds:
 | Recovers | Save and restore the number of recovered errors at each backtracking point: the module has a `Recover` or a `Missing` node |
 | Inserts | Lower each `Missing` node with its insertion, and save the length of the path of insertions where the code after a backtracking point may insert. Without it a `Missing` node lowers as its literal |
 | Suspend | Demand the input before each read of it (`flow.inputDemand`), for a stream whose input arrives in chunks. It changes nothing else: the results and the compute units are those of the lowering without it |
+| Streams | Are run by the parses of streams, whose default compute limit rises with the input they read ([parsing](../runtime/parsing.md#checks-and-interruptions), check 5): under Logical, a guard that reads before it counts the events of the evaluation it may skip checks the counter with them before the read (`flow.skipCheck`), as the evaluation checks it there. It changes nothing else, and without it the lowering emits no such check |
 | Deep | Mark as resumable the functions that call a rule of their own cycle of the rule call graph, and the functions that reach such a call, so that a backend can run the calls of a deep nesting on a stack that it keeps on the heap ([TypeScript Errors and the Stack](../runtime/generated-parsers.md#typescript-errors-and-the-stack)). It changes nothing else: the results and the compute units are those of the lowering without it |
 | Observe | Report the alternatives that guards skip (`flow.observeSkip`), and run no node as a function of its own |
 | Node | Build the values of the Node runtime; without it, those of the typed runtime |
@@ -205,7 +206,9 @@ the position: the guard of a literal compares the literal's first character (`fl
 class reads the character once for all the class guards of the choice (`flow.guardFails`). A skip records the
 expectation of the guard, makes the effects of the calls that evaluating the alternative would make before it fails
 (`flow.skippedCalls`): the memo entries that they store, and under Logical their units; and under Observe it reports
-the skip.
+the skip. The evaluation counts those calls before its terminal reads, and in the functions that the parses of streams
+run, whose default limit a read may raise ([parsing](../runtime/parsing.md#checks-and-interruptions), check 5), a
+guard with calls on the way checks the counter with their units before it reads (`flow.skipCheck`) under Logical.
 
 - A table MUST keep a guard only where skipping the alternative records the same expectations as evaluating it and
   leaves the state that evaluating it leaves where that state is observable: always the position, the captures, the

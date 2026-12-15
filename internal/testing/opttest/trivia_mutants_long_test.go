@@ -33,18 +33,22 @@ type triviaTarget struct {
 // TestTriviaGuardMutantsFail is the negative control of the tests of the guards through trivia: each
 // mutant breaks one part of the skip (spec/runtime/parsing.md#evaluations-of-rules) in the closure, in
 // the virtual machines, or in the realization that the generated Go and TypeScript parsers print
-// (execlower.TriviaSkips), the walk of a long run through its scan site included, and the
-// tests that compare the build with the guards with the build without them must fail on it. The
-// engines' tests run the corpus of design record 083 with traced parses and Documents and the nesting
-// limit; the generated parsers' tests compare them with the engine and at the nesting limit.
+// (execlower.TriviaSkips), the walk of a long run through its scan site and the check before each
+// read of the run included (in the engines' check and the libraries' as well), or the check before the
+// read of a first-character guard with calls on the way (in the closure, the Flow lowering and the
+// lowering options of the generators' stream tables), and the tests that
+// compare the build with the guards with the build without them must fail on it. The engines' tests
+// run the corpus of design record 083 with traced parses and Documents, the nesting limit and the
+// default limit of a stream; the generated parsers' tests compare them with the engine, at the
+// nesting limit and at the default limit of a stream.
 //
 // The order in which the skip records the terms' expectations is no mutant: a parse reports the
 // expected items sorted, and a term of a guard is a literal or a class, which carries no @error message
 // whose order the record keeps.
 func TestTriviaGuardMutantsFail(t *testing.T) {
 	const (
-		engines = "^(TestEqualUnitsSettingsKeepTheEngines|TestTriviaGuardsAtTheNestingLimit|TestTriviaGuardsInLoadedModules)$"
-		printed = "^(TestEqualUnitsCorpus|TestEqualUnitsTSCorpus|TestTriviaGuardsAtTheNestingLimitGenerated|TestTriviaGuardsAtTheNestingLimitTS)$"
+		engines = "^(TestEqualUnitsSettingsKeepTheEngines|TestTriviaGuardsAtTheNestingLimit|TestTriviaGuardsInLoadedModules|TestTriviaGuardsAtTheStreamLimit)$"
+		printed = "^(TestEqualUnitsCorpus|TestEqualUnitsTSCorpus|TestTriviaGuardsAtTheNestingLimitGenerated|TestTriviaGuardsAtTheNestingLimitTS|TestTriviaGuardsAtTheStreamLimitGenerated|TestTriviaGuardsAtTheStreamLimitTS)$"
 	)
 	targets := []triviaTarget{
 		{"closure", "internal/backend/closure/builder.go", []string{"."}, engines, []triviaMutant{
@@ -57,6 +61,7 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 				"\t\tf := g.Terms[i]\n\t\tf.Fold = false\n\t\tt.terms = append(t.terms, b.guard(&f))\n"}}},
 			{"the first term alone", []triviaEdit{{"if t.terms[i].admits(p, &read) {", "if t.terms[i].admits(p, &read) && i == 0 {"}}},
 			{"the scan site ignored", []triviaEdit{{"if t.walk != nil && count >= p.Tuning().ScanHotSpan() {", "if false && t.walk != nil && count >= p.Tuning().ScanHotSpan() {"}}},
+			{"no check before a read", []triviaEdit{{"\t\tp.SkipCheck(uint64(t.calls), uint64(p.Pos-start))\n", ""}}},
 		}},
 		{"virtual machines", "internal/runtime/vm/flow.go", []string{"."}, engines, []triviaMutant{
 			{"no nesting limit", []triviaEdit{{"if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {", "if !vm.inlined || p.Inserting() {"}}},
@@ -67,6 +72,13 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 			{"literal terms compared exactly", []triviaEdit{{"_, hit = p.MatchChar(t.Rune, t.Fold)", "_, hit = p.MatchChar(t.Rune, false)"}}},
 			{"the first term alone", []triviaEdit{{"\t\tif hit {\n\t\t\tp.Pos = start\n\t\t\treturn false\n", "\t\tif hit && i == 0 {\n\t\t\tp.Pos = start\n\t\t\treturn false\n"}}},
 			{"the scan site ignored", []triviaEdit{{"x.Site != 0 && count >= span {", "false && x.Site != 0 && count >= span {"}}},
+			{"no check before a read", []triviaEdit{{"\t\tp.SkipCheck(uint64(x.Calls), uint64(p.Pos-start))\n", ""}}},
+		}},
+		{"first-character guards of the closure", "internal/backend/closure/builder.go", []string{"."}, "^TestTriviaGuardsAtTheStreamLimit$", []triviaMutant{
+			{"no check before a read", []triviaEdit{{"if g.check {", "if false {"}}},
+		}},
+		{"engine check", "internal/runtime/state/budget_input.go", []string{"."}, engines, []triviaMutant{
+			{"no check", []triviaEdit{{"if BudgetControlsEnabled && p.Control != nil && p.Control.Adaptive {\n\t\tp.Control.skipCheck(calls, run)", "if false {\n\t\tp.Control.skipCheck(calls, run)"}}},
 		}},
 		{"generated parsers", "internal/middleend/execlower/trivia.go",
 			[]string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}, printed, []triviaMutant{
@@ -79,6 +91,28 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 				{"literal terms compared exactly", []triviaEdit{{"\t\tt := g.Terms[i]\n\t\tvar fails code.Expr\n", "\t\tt := g.Terms[i]\n\t\tt.Fold = false\n\t\tvar fails code.Expr\n"}}},
 				{"the first term alone", []triviaEdit{{"\t\temit(&code.If{Cond: code.Not(fails), Then: back()})\n", "\t\tif i == 0 {\n\t\t\temit(&code.If{Cond: code.Not(fails), Then: back()})\n\t\t}\n"}}},
 				{"the scan site ignored", []triviaEdit{{"\tif count != \"\" {\n\t\t// A run of a scan site", "\tif false && count != \"\" {\n\t\t// A run of a scan site"}}},
+				{"no check before a read", []triviaEdit{{"if after == nil && r.logical && r.streams {", "if false && after == nil && r.logical && r.streams {"}}},
+			}},
+		{"first-character guards of generated parsers", "internal/middleend/flowlower/lower.go",
+			[]string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"},
+			"^(TestTriviaGuardsAtTheStreamLimitGenerated|TestTriviaGuardsAtTheStreamLimitTS)$", []triviaMutant{
+				{"no check before a read", []triviaEdit{{"if l.opts.Logical && l.opts.Streams && len(skipped) > 0 {", "if false {"}}},
+			}},
+		{"Go streams", "internal/backend/codegen/golang/golang.go", []string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print"},
+			"^TestTriviaGuardsAtTheStreamLimitGenerated$", []triviaMutant{
+				{"tables lowered without streams", []triviaEdit{{"\tstreams := o.Stream\n", "\tstreams := false\n"}}},
+			}},
+		{"TypeScript streams", "internal/backend/codegen/typescript/typescript.go", []string{"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"},
+			"^TestTriviaGuardsAtTheStreamLimitTS$", []triviaMutant{
+				{"stream table lowered without streams", []triviaEdit{{"cfg.Suspend, cfg.Streams = true, true", "cfg.Suspend, cfg.Streams = true, false"}}},
+			}},
+		{"Go library", "pkg/runtime/libgo/units.go", []string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print"},
+			"^TestTriviaGuardsAtTheStreamLimitGenerated$", []triviaMutant{
+				{"no check", []triviaEdit{{"\tif p.units.adaptive {\n\t\tp.skipRunCheck(n, from)\n", "\tif false {\n\t\tp.skipRunCheck(n, from)\n"}}},
+			}},
+		{"TypeScript library", "internal/backend/codegen/typescript/lib/lib.ts", []string{"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"},
+			"^TestTriviaGuardsAtTheStreamLimitTS$", []triviaMutant{
+				{"no check", []triviaEdit{{"if (this.adaptive && c !== null && c.exceeds(this.units + n)) {", "if (false && this.adaptive && c !== null && c.exceeds(this.units + n)) {"}}},
 			}},
 	}
 	var files []string

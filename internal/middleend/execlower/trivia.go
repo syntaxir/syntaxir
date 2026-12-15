@@ -35,7 +35,7 @@ var TriviaSkips = pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[
 		if t.IR != nil {
 			opts = t.IR.Opts
 		}
-		if err := realizeTrivia(t.Module.Module(), opts.Logical, opts.Inserts, cancel.New(c.Context())); err != nil {
+		if err := realizeTrivia(t.Module.Module(), opts, cancel.New(c.Context())); err != nil {
 			return t, pass.PreserveNone(), err
 		}
 		return t, pass.PreserveNone(), nil
@@ -43,12 +43,13 @@ var TriviaSkips = pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[
 })
 
 // realizeTrivia realizes the guards through trivia of the functions of the module m at the Exec
-// stage (TriviaSkips), whose functions are lowered with logical units if logical and insert missing
-// tokens if inserts, polling control, which may be nil, for each statement.
-func realizeTrivia(m *code.Module, logical, inserts bool, control *cancel.Control) error {
+// stage (TriviaSkips), whose functions are lowered with the options opts: with logical units if
+// opts.Logical, for the parses of streams if opts.Streams and inserting missing tokens if
+// opts.Inserts. It polls control, which may be nil, for each statement.
+func realizeTrivia(m *code.Module, opts lowerdata.Options, control *cancel.Control) error {
 	tables := prim.TablesOf(m)
 	for _, f := range m.Funcs {
-		r := &triviaRealizer{f: f, a: prim.AttrsOf(f), tables: tables, logical: logical, inserts: inserts, control: control}
+		r := &triviaRealizer{f: f, a: prim.AttrsOf(f), tables: tables, logical: opts.Logical, streams: opts.Streams, inserts: opts.Inserts, control: control}
 		if r.a == nil {
 			continue
 		}
@@ -67,6 +68,7 @@ type triviaRealizer struct {
 	a       *prim.Attrs
 	tables  *prim.Tables
 	logical bool
+	streams bool
 	inserts bool
 	control *cancel.Control
 	// n numbers the locals and labels the realization makes, from past every number of a local or a
@@ -207,7 +209,9 @@ func (r *triviaRealizer) demand() []code.Stmt {
 // not skip, made of the reads, tests, expectations and units that the operation makes.
 //
 // It tests the run of the class from the position and the character after it, moving the position
-// over the run and counting its characters if the run may be a walk of a scan site; where a term can
+// over the run and counting its characters if the run may be a walk of a scan site, and, with logical
+// units, checks the counter before each read of the run as the evaluation checks it there
+// (flow.skipCheck), with the units of the calls and of the run so far; where a term can
 // begin there, it moves the position back and leaves the block. Otherwise a run of at least
 // flow.ScanHotSpan characters of a scan site is walked again from the start as the scan walks it
 // (flow.scanReach, flow.scanEnd), after the units of the calls on the way; a shorter run touches no
@@ -246,6 +250,11 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 		var body []code.Stmt
 		if after != nil && r.logical {
 			body = append(body, primDo(flow.OpStep, nil))
+		}
+		if after == nil && r.logical && r.streams {
+			// The test reads before it counts: the check of the evaluation before each read, which in a
+			// stream parse may raise the default limit (lowerdata.Options.Streams).
+			body = append(body, primDo(flow.OpSkipCheck, nil, code.Int(int64(g.Calls)), code.L(start)))
 		}
 		body = append(body, r.demand()...)
 		body = append(body, &code.Set{Dst: []code.Place{{Name: ch}, {Name: size}, {Name: ok}}, Values: []code.Expr{primCall(flow.OpPeek, nil)}})

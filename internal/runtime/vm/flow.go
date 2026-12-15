@@ -825,7 +825,8 @@ func (vm *Program) guardFails(p *state.Parser, class int32, depth int, ch rune, 
 // events of its evaluation (flow.triviaSkips). Only the inlined family takes the guard: a Document's
 // parse memoizes the calls on the way and an observed one reports them, and the program runs both. It
 // reads the run of the trivia from the position, as the scan reads it, and the character after it, as
-// each term reads it, without advancing; where no term can begin there, it counts one unit for each
+// each term reads it, without advancing, and checks the counter before each read as the evaluation
+// checks it (state.Parser.SkipCheck); where no term can begin there, it counts one unit for each
 // call on the way, makes the walk of the run as the scan makes it, records the expectation of the
 // class and of each term where the run stops, and leaves the position where it was. A run as long as
 // the hot span of scan sites at a scan site is walked as FlowScanReachAt and FlowScanEndAt walk it,
@@ -837,6 +838,7 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	}
 	start, count := p.Pos, 0
 	for {
+		p.SkipCheck(uint64(x.Calls), uint64(p.Pos-start))
 		ch, size, ok := p.Peek()
 		if !ok || !vm.has(p, int32(x.Scan.Class), ch) {
 			break

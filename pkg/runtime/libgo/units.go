@@ -249,6 +249,34 @@ func (p *Parser) SkipRunUnits(n uint64, from int) {
 	p.SkipUnits(n + p.unitsIn(from, p.Pos))
 }
 
+// SkipRunCheck is the check of the counter before a read of a guard, which the evaluation of the
+// alternative that it may skip makes there (unitsDemand): with the units that the skip has not
+// counted yet, n for the calls on the way and, for a guard through trivia, the position units of the
+// run of the trivia from the offset from to the current offset (none for the guard of a first
+// character, whose from is the current offset). Under the default limit of a stream a read may raise
+// the limit, so where the counter with those units exceeds it the parse ends, with them counted, as
+// the evaluation ends there; under any other limit the check at SkipRunUnits or of the skipped calls
+// decides the same, and this one does nothing. A run of n bytes is at least its position units, so only a run
+// that may exceed the limit is counted.
+//
+// SkipRunCheck is for generated parsers; not a stable API.
+func (p *Parser) SkipRunCheck(n uint64, from int) {
+	if p.units.adaptive {
+		p.skipRunCheck(n, from)
+	}
+}
+
+// skipRunCheck is SkipRunCheck under the default limit of a stream.
+func (p *Parser) skipRunCheck(n uint64, from int) {
+	if p.Units+n+uint64(p.Pos-from) <= p.units.limit {
+		return
+	}
+	if n += p.unitsIn(from, p.Pos); p.Units+n > p.units.limit {
+		p.Units += n
+		p.PollUnits()
+	}
+}
+
 // SkipCall makes the effects of a call of the memoized rule r that a skipped alternative would
 // have made at the position: the call is the alternative's only call, and fails at r's first
 // terminal, whose expectation is exp (skipCalls).

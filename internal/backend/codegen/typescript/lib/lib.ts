@@ -3824,6 +3824,13 @@ export class Parser {
     this.unitsSized(n);
   }
 
+  // skipCheck is the check of the counter before a read of a guard, which the evaluation of the
+  // alternative that it may skip makes there, with the n units of the calls on the way and, for a
+  // guard through trivia, of the run of the trivia so far that the skip has not counted yet. Only the
+  // default limit of a stream rises with the reads (StreamParser.skipCheck); under any other limit the
+  // check of skipUnits or of the skipped calls decides the same, and this one does nothing.
+  skipCheck(_n: number): void {}
+
   // skipCalls makes the effects that the calls of rules, outermost first, make when the first
   // terminal of the last fails at the position with the expectation exp, as the evaluation makes them
   // (call): each call counts its unit, and a call of a memoized rule the units of its key, checked
@@ -7199,6 +7206,18 @@ export class StreamParser extends Parser {
     grown.set(buf.subarray(0, have));
     this.alloc(typedBytes(grown.byteLength) - (buf.byteLength === 0 ? 0 : typedBytes(buf.byteLength)));
     return grown;
+  }
+
+  // skipCheck makes the check of demanded before a read of a guard with the n units
+  // that the skip has not counted yet, which the evaluation of the alternative has counted by then:
+  // where the counter with them exceeds the limit, the parse ends with them counted, as the
+  // evaluation ends there.
+  override skipCheck(n: number): void {
+    const c = this.control;
+    if (this.adaptive && c !== null && c.exceeds(this.units + n)) {
+      this.units += n;
+      this.pollUnits();
+    }
   }
 
   // demanded is the demand of a read for the input up to the position d, as the stream reads of the Go

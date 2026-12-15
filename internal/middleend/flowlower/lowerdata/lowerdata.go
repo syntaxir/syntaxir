@@ -101,6 +101,12 @@ type Options struct {
 	// lowering emits nothing else for it: the charges and the results of the parse are those of the lowering without it.
 	// Without it the batch and Go stream lowerings are unchanged.
 	Suspend bool
+	// Streams lowers the functions of a table that the parses of streams run, whose default compute limit
+	// rises with the input that they read (spec/runtime/parsing.md, Checks and Interruptions, check 5):
+	// under Logical, a guard that reads before it counts the events of the evaluation it may skip checks
+	// the counter with them before the read (flow.skipCheck), as the evaluation checks it there. Without
+	// it no parse of the table has such a limit, and the lowering emits no such check.
+	Streams bool
 	// Deep asks flowplan.Resumable to mark as resumable the functions that call a rule that recurses (Policy.Rec),
 	// and those that call such functions, so that a backend can run a call of a deep nesting on a stack of its own
 	// (the TypeScript parser). The lowering emits nothing for it: the charges and the results are those of the

@@ -114,6 +114,7 @@ const (
 	OpObserveSkip       = "flow.observeSkip"
 	OpSkippedCalls      = "flow.skippedCalls"
 	OpSkipUnits         = "flow.skipUnits"
+	OpSkipCheck         = "flow.skipCheck"
 	OpInDocument        = "flow.inDocument"
 	OpRestore           = "flow.restore"
 	OpMergeExpected     = "flow.mergeExpected"
@@ -318,6 +319,8 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 		"the calls (SkippedCalls)", immOf[prim.SkippedCalls]())
 	op(&code.Op{Name: OpSkipUnits, Params: []code.Param{P("n", i), P("from", i)}, Writes: []string{State}, NoReturn: true,
 		Contract: "Counts the units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: n, one for each call on the way, and the position units of the run of the trivia, the input from the position from to the current position, none of them of a memoized rule, and checks the counter. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
+	op(&code.Op{Name: OpSkipCheck, Params: []code.Param{P("n", i), P("from", i)}, Writes: []string{State}, NoReturn: true,
+		Contract: "Checks the counter before a read of a guard as the evaluation of the alternative that it may skip checks it there: with the units of the events before the read that the skip has not counted yet, n, one for each call on the way, and, for a guard through trivia, the position units of the run of the trivia from the position from to the current position (none for the guard of a first character, whose from is the position). The evaluation counts each event before it reads on, and under the default limit of a stream a read may raise the limit (spec/runtime/parsing.md, Checks and Interruptions, check 5), so where the counter with those units exceeds the limit the parse ends as the evaluation would. Under any other limit it does nothing: the units that flow.skipUnits and flow.skippedCalls count decide the same. Only a lowering with logical units for the functions that the parses of streams run makes the call (lowerdata.Options.Streams)."})
 	op(&code.Op{Name: OpInDocument, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). It counts no event and charges nothing."})
 	op(&code.Op{Name: OpRestore, Params: []code.Param{P("pos", i), P("rec", i)}, Writes: []string{State, prim.Pos},
@@ -555,7 +558,8 @@ guard counts no compute unit: it examines the next character without advancing, 
 its evaluation (spec/runtime/parsing.md#evaluations-of-rules). In a parse that keeps every call (a Document's, an
 observed one) or inserts missing tokens, or where the nesting limit does not allow the guard's depth of calls, it
 reports false and does nothing. Otherwise it reads the run of the class of the trivia from the position, as the
-scan reads it, and the character after the run, as each term reads it; where no term can begin there, it counts
+scan reads it, and the character after the run, as each term reads it, checking the counter before each read of
+the run as the evaluation checks it there (flow.skipCheck); where no term can begin there, it counts
 one unit for each call on the way, walks the run as the scan walks it, with the records and the state of the scan site of the immediate if it
 has one (flow.scanReach, flow.scanEnd), counting its position units as flow.advance does, records the
 expectation of the class and of each term in order where the run stops, checks the counter, and reports true. It

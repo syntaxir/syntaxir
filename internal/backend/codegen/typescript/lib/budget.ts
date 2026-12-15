@@ -190,6 +190,9 @@ export class BudgetControl {
     return true;
   }
 
+  // exceeds reports whether the count units exceeds the compute limit.
+  exceeds(units: number): boolean { return this.limit !== 0 && units > this.limit; }
+
   // exceeded ends the parse if the count units exceeds the compute limit.
   private exceeded(units: number): void {
     if (this.limit !== 0 && units > this.limit) {

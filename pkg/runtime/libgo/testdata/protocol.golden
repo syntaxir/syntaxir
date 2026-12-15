@@ -1,4 +1,4 @@
-protocol 73
+protocol 74
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -278,6 +278,7 @@ method (*Parser) SkipCalls(ExpID, ...*Rule)
 method (*Parser) SkipEnd()
 method (*Parser) SkipHit() bool
 method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) SkipRunCheck(uint64, int)
 method (*Parser) SkipRunUnits(uint64, int)
 method (*Parser) SkipUnits(uint64)
 method (*Parser) SkipValue(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)

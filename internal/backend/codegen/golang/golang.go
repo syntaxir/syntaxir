@@ -389,17 +389,21 @@ func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 	o := d.Opts
 	examined := o.Document || s.traced
+	// The stream parses of a package with ParseStream run the functions of its tables, whose guards
+	// then check the counter before reads that come before the events they count
+	// (lowerdata.Options.Streams).
+	streams := o.Stream
 	if s.table == "trules" {
 		// Node is false: a function lowered with the options of one runtime is never printed for the other.
 		// A typed Document parse resumes the runs of its repetitions, as a Node one does.
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: d.guards, Recovers: flowlower.Recovers(m), Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, TextRanges: true}}
+			Resume: o.Document, Traced: s.traced, TextRanges: true, Streams: streams}}
 	}
 	if s.table == "insTrules" {
 		// The typed table of the insertion program lowers the #missing sites with their insertions and
 		// keeps no guard, as the Node table of the program does (insRules).
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Recovers: flowlower.Recovers(m),
-			Inserts: flowlower.Inserts(m), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true}}
+			Inserts: flowlower.Inserts(m), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true, Streams: streams}}
 	}
 	if s.table == "insRules" || s.table == "insRecRules" {
 		// The tables of the insertion program, which only parses inserting missing tokens run: they
@@ -407,13 +411,13 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 		// the insertion modules of the VMs do. A Document with a missing-token limit runs them, so with
 		// Documents they resume runs as the other tables do; an observed parse records the examined input.
 		return flowplan.TableOf(m, plandata.TableConfig{Values: s.table == "insRules", Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, Inserts: true})
+			Resume: o.Document, Traced: s.traced, Inserts: true, Streams: streams})
 	}
 	return flowplan.TableOf(m, plandata.TableConfig{Values: s.table != "recRules", Logical: o.LogicalUnits(), Guards: d.guards, Observe: s.traced, Document: examined,
 		// A parser with Documents resumes the runs of its repetitions; an observed parse records the
 		// examined input (Document) but keeps no runs (lowerdata.Options.Resume). Its #missing sites
 		// lower as their literals, so that the parses without insertion pay nothing for them.
-		Resume: o.Document, Traced: s.traced})
+		Resume: o.Document, Traced: s.traced, Streams: streams})
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.

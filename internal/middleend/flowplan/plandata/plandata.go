@@ -72,6 +72,8 @@ type TableConfig struct {
 	// Suspend lowers the reads of a stream parse with flow.inputDemand, so that a backend can suspend
 	// where it needs input (lowerdata.Options.Suspend): set for the TypeScript -stream parser only.
 	Suspend bool
+	// Streams lowers the functions of a table that the parses of streams run (lowerdata.Options.Streams).
+	Streams bool
 	// Deep marks the functions that a backend can run on a heap stack of its own: the functions that call a
 	// rule that recurses, and the functions that call those (lowerdata.Options.Deep). It changes no lowering;
 	// set for the TypeScript parser, which runs its rule calls past a depth on such a stack.

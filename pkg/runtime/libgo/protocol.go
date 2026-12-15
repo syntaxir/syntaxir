@@ -30,11 +30,16 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol73 is declared because the library implements protocol version 73. Version 73 counts
+// Protocol74 is declared because the library implements protocol version 74. Version 74 checks the
+// counter before each read of a guard through trivia under the default limit of a stream: Parser
+// gained SkipRunCheck, which generated code calls before each read of the run of the trivia with the
+// units the skip has not counted yet, so a parser of an earlier version may complete a stream that
+// the engine ends with LimitCompute. The library declares only the current version.
+// Version 73 counts
 // the key of every walk of a run site keyed by a variable, whether or not the site keeps records:
 // Parser gained RunKeyBegin and RunKeyStep, which generated code calls where a walk keeps no records,
 // at the start of the walk and before each iteration after the minimum, so a parser of an earlier
-// version counts fewer units than the engine. The library declares only the current version.
+// version counts fewer units than the engine.
 // Version 53 separates the stored node, valueimpl.Node, which generated rule functions and the
 // library build and hold by pointer, from value.Node, the handle that programs read: the entry points
 // of a generated parser return value.Node, made by value.NodeOf, and the library's signatures name
@@ -95,7 +100,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol73 = 73
+const Protocol74 = 74
 
 // The node representation of protocol version 53, which value/impl must serve.
 const _ = valueimpl.Protocol53
