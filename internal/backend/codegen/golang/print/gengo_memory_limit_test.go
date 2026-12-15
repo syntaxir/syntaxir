@@ -49,15 +49,19 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 		"memstream/parser.go":         codegentest.MergeGenerated(stream),
 		"memstream/memstream_test.go": []byte(memoryLimitStreamConsumer),
 	}
-	// Streams whose elements carry concatenated strings in struct values, and that recover.
+	// Streams whose elements carry concatenated strings in struct values, and that recover, and the
+	// stream and the reader parse whose Memory decisions do not depend on the read sizes.
 	for _, c := range []struct{ pkg, grammar, consumer string }{
 		{"memconcat", codegentest.RecordsConcat, memoryLimitConcatConsumer},
 		{"memrecover", codegentest.RecordsRecover, memoryLimitRecoverConsumer},
+		{"memsizes", codegentest.ReadSizesStream, memoryLimitReadSizesConsumer("memsizes", readSizesStreamParse)},
+		{"memwhole", codegentest.ReadSizesWhole, memoryLimitReadSizesConsumer("memwhole", readSizesReaderParse)},
 	} {
 		g, err := parseTest(c.grammar)
 		if err != nil {
 			t.Fatal(err)
 		}
+		files[c.pkg+"/input.txt"] = []byte(codegentest.ReadSizesInput(600))
 		out, err := codegentest.Generate(t, g, common.GenOptions{Package: c.pkg, Module: "mem/" + c.pkg, Start: "main", Lib: common.LibImport, Stream: true, Types: true})
 		if err != nil {
 			t.Fatal(err)
@@ -66,7 +70,7 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 		files[c.pkg+"/"+c.pkg+"_test.go"] = []byte(c.consumer)
 	}
 	dir := t.TempDir()
-	for _, sub := range []string{"memstream", "memconcat", "memrecover"} {
+	for _, sub := range []string{"memstream", "memconcat", "memrecover", "memsizes", "memwhole"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -431,3 +435,84 @@ func TestMemoryLimitStreamRecover(t *testing.T) {
 	}
 }
 `
+
+// readSizesStreamParse and readSizesReaderParse are the parses of memoryLimitReadSizesConsumer: the
+// stream, as a tree and as typed values, and the reader parse.
+const (
+	readSizesStreamParse = `{"stream", func(r io.Reader, mem uint64) error {
+			return ParseStream(r, func(Node) error { return nil }, memory(mem, WithUnit(unit))...)
+		}},
+		{"stream-value", func(r io.Reader, mem uint64) error {
+			return ParseStreamValue(r, func(StreamValue) error { return nil }, memory(mem, WithUnit(unit))...)
+		}},`
+	readSizesReaderParse = `{"reader", func(r io.Reader, mem uint64) error {
+			_, err := ParseReader(r, memory(mem, WithUnit(unit))...)
+			return err
+		}},`
+)
+
+// memoryLimitReadSizesConsumer returns the test of the package pkg that the least Memory a parse
+// passes is the same whether each read delivers a byte, a few bytes or the whole input: the count
+// follows the window up to the furthest position demanded, and the compaction of the buffer that
+// window (spec/runtime/parsing.md, Memory Limit). parses lists the parses, as composite literals of
+// a name and a function of the reader and the limit.
+func memoryLimitReadSizesConsumer(pkg, parses string) string {
+	return `package ` + pkg + `
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"testing"
+	"testing/iotest"
+)
+` + memoryLimitHelpers + `
+type chunkReader struct {
+	r    io.Reader
+	size int
+}
+
+func (c chunkReader) Read(b []byte) (int, error) { return c.r.Read(b[:min(len(b), c.size)]) }
+
+func TestMemoryDecisionIndependentOfReadSizes(t *testing.T) {
+	data, err := os.ReadFile("input.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	readers := []struct {
+		name   string
+		reader func() io.Reader
+	}{
+		{"one-byte", func() io.Reader { return iotest.OneByteReader(strings.NewReader(text)) }},
+		{"2", func() io.Reader { return chunkReader{strings.NewReader(text), 2} }},
+		{"3", func() io.Reader { return chunkReader{strings.NewReader(text), 3} }},
+		{"7", func() io.Reader { return chunkReader{strings.NewReader(text), 7} }},
+		{"64", func() io.Reader { return chunkReader{strings.NewReader(text), 64} }},
+		{"1000", func() io.Reader { return chunkReader{strings.NewReader(text), 1000} }},
+		{"whole", func() io.Reader { return strings.NewReader(text) }},
+	}
+	for _, unit := range []PositionUnit{CodePoints, Bytes} {
+		parses := []struct {
+			name  string
+			parse func(io.Reader, uint64) error
+		}{
+		` + parses + `
+		}
+		for _, p := range parses {
+			var want uint64
+			for i, r := range readers {
+				got := minMemory(t, func(mem uint64) error { return p.parse(r.reader(), mem) })
+				if i == 0 {
+					want = got
+				} else if got != want {
+					t.Errorf("unit %d, %s: least memory with reads of %s is %d, with one-byte reads %d", unit, p.name, r.name, got, want)
+				}
+			}
+		}
+	}
+}
+`
+}
