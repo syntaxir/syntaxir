@@ -3,7 +3,8 @@
 # Creates the worktree $SXIR_AGENT_STATE/wt/<name> on a new branch <branch> from a freshly fetched
 # <base> (default origin/main), refuses a bad branch prefix, an existing worktree or branch, and
 # prepares the untracked .scratch/ directory. Run it from any worktree of the repository, never to
-# work in the root checkout. Prints the worktree path.
+# work in the root checkout. Prints the worktree path, and on stderr the shared copy of the queue
+# scripts ($SXIR_AGENT_STATE/wt/slot-tools), which the lane runs from inside its worktree.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -26,3 +27,4 @@ mkdir -p "$(dirname "$excl")"
 grep -qx '/.scratch/' "$excl" 2>/dev/null || echo '/.scratch/' >> "$excl"
 echo "$wt"
 echo "branch $branch at $(git -C "$wt" rev-parse --short HEAD) (base $base)" >&2
+echo "queue scripts: $sxir_state/wt/slot-tools/.agents/scripts/ (run them from inside $wt)" >&2

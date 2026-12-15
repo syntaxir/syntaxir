@@ -57,6 +57,10 @@ and jobs run together while the reservations fit; light steps wait in a slot and
 passes its reservation reruns beside the others with the reservation of its peak, and alone only
 when that reaches the most its class may reserve; a timed run runs alone. A job that memory stopped exits 76.
 Each job keeps `-p` times `GOMAXPROCS` within its CPU share, timed runs included, and runs at nice 10.
+Run the queue scripts (run-gate, testslot, benchlock, benchstop, benchwindow and queue-status) from their
+shared copy, `$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts/`, with your lane worktree as the current
+directory, so that every job on the queue runs one version of them; the list below names them by their
+path in the repository.
 
 - Start a lane: `.agents/scripts/lane-new.sh <name> <branch>`
 - Gate in the right run class: `.agents/scripts/run-gate.sh [-t tag] LEVEL...`
