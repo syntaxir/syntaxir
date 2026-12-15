@@ -129,3 +129,20 @@ func TestSeedInsertionsCountedWhileHeld(t *testing.T) {
 		t.Fatalf("after the seeds were let go, %d bytes are counted", got)
 	}
 }
+
+// A typed Document parse holds the maps of the copies it made of the values that edits moved until
+// it ends, so that a value that two moved values share is copied once; the memory count takes a key
+// and a value pointer for each entry.
+func TestMoveMapsCounted(t *testing.T) {
+	p := &TParser{Parser: &Parser{}}
+	before := p.heldBytes()
+	m := &p.move
+	m.p, m.Shift = p, 1
+	e, v := &TErrorValue{}, &TMissingValue{}
+	m.errorOf(e)
+	m.missingOf(v)
+	m.errorOf(e) // made once
+	if got, want := p.heldBytes()-before, 2*2*ptrBytes; got != want {
+		t.Fatalf("the maps of two moved copies add %d bytes, want %d", got, want)
+	}
+}
