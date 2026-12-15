@@ -9,11 +9,12 @@ function r2(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
@@ -26,6 +27,7 @@ function r2(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -37,6 +39,7 @@ function r3(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -50,6 +53,7 @@ function r3(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -64,11 +68,12 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (yield* p.enter(e15, 0));
     p.depth--;
@@ -81,6 +86,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -91,11 +97,12 @@ function r2(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
@@ -108,6 +115,7 @@ function r2(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -118,6 +126,7 @@ function r3(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -131,6 +140,7 @@ function r3(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -141,11 +151,12 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (yield* p.enter(e15, 0));
     p.depth--;
@@ -158,6 +169,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -172,11 +184,12 @@ function r2ObservedBody(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
@@ -189,6 +202,7 @@ function r2ObservedBody(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -200,6 +214,7 @@ function r3ObservedBody(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -213,6 +228,7 @@ function r3ObservedBody(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -227,11 +243,12 @@ function* r2DeepGenObservedBody(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (yield* p.enter(e13, 0));
     p.depth--;
@@ -244,6 +261,7 @@ function* r2DeepGenObservedBody(p: Parser): Generator<number, R, void> {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -258,11 +276,12 @@ function r2(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
@@ -275,6 +294,7 @@ function r2(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -286,6 +306,7 @@ function r3(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -299,6 +320,7 @@ function r3(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -313,11 +335,12 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (yield* p.enter(e15, 0));
     p.depth--;
@@ -330,6 +353,7 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -344,11 +368,12 @@ function q2(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (p.depth > p.deepAt && qDeepGens[2] !== null ? p.drive(qDeepGens[2]!(p, 0)) : e21(p));
     p.depth--;
@@ -361,6 +386,7 @@ function q2(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -372,6 +398,7 @@ function q3(p: Parser): R {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
@@ -385,6 +412,7 @@ function q3(p: Parser): R {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }
@@ -399,11 +427,12 @@ function* q2DeepGen(p: Parser): Generator<number, R, void> {
   const rec = p.recovered.length;
   {
     const trail = p.trail.length;
+    const frames = p.frameSizes.length;
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    if (++p.depth > p.maxDepth) {
-      p.tooDeep();
+    if (++p.depth > p.depthPeak) {
+      p.deeper();
     }
     let v = (yield* p.enter(e28, 0));
     p.depth--;
@@ -416,6 +445,7 @@ function* q2DeepGen(p: Parser): Generator<number, R, void> {
       truncate(p.recovered, rec);
     }
     p.env = prevEnv;
+    p.rewindFrames(frames);
     return v;
   }
 }

@@ -7920,14 +7920,10 @@ export class StreamParser extends Parser {
   streamStart(): void {
     this.values = 0;
     this.trailFloor = this.trail.length;
-    this.frameFloor = this.frameSizes.length;
   }
 
   // trailFloor is the length of the trail when the repetition began (streamStart); a release truncates to it.
   trailFloor = 0;
-  // frameFloor is the mark of the frames taken when the repetition began (streamStart), to which a release
-  // gives the frames back.
-  frameFloor = 0;
 
   // streamCheck is stream.check: it observes the signal, then the memory count, around a delivery.
   streamCheck(): void {
@@ -8012,13 +8008,10 @@ export class StreamParser extends Parser {
   // drops. The mark of every invocation that encloses a release is at most the floor (that is the start
   // rule's call at depth 1, which is the only one that streams, and it began before its repetition), so
   // no invocation ends with a mark above the trail, and no entry of a frame given back survives the
-  // rewind (rewindFrames). The same holds of the frames: the start rule's call took its frames below
-  // frameFloor, so the release gives back only those of the elements and of the calls they made.
+  // rewind (rewindFrames). A release has no frames to give back: the elements capture into the frame of
+  // the start rule's call, and every call that they made has given back its frames when it returned.
   streamRelease(): void {
     truncate(this.trail, this.trailFloor);
-    // The frames taken since the repetition began are those of the committed elements and of the calls they
-    // made, which have returned: the frames that the start rule's call took before are below the floor.
-    this.rewindFrames(this.frameFloor);
     // The values built since the last release belong to the elements delivered since: a stream hands
     // them over, but a memo entry or skip record that a prune keeps may still reference them, so the
     // count keeps them until a prune discards every holder stored by now (releaseRetired).

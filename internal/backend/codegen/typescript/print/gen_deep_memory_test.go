@@ -206,7 +206,7 @@ console.log(lo);
 	}
 	// The budget: what the parse counts without any frame (nodes, lists, the input), measured by a library that
 	// counts no frame, plus a few frames. Counting each call's frame would add 40 bytes a call.
-	noFrames := countMutated(t, g, script, "      this.alloc(arrayBytes(n));\n", "")
+	noFrames := countMutated(t, g, script, "    this.alloc(arrayBytes(n));\n", "")
 	if on-noFrames > 1024 {
 		t.Errorf("the frames of %d sequential calls count %d bytes; a frame reused should count once", calls, on-noFrames)
 	}
