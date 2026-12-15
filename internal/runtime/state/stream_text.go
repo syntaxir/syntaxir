@@ -28,13 +28,13 @@ func (in *Input) snapshotText(start, end int) string {
 	}
 	// Do not read ahead for text or repeatedly copy tiny reader fragments.
 	// Oversized ranges use the ordinary detached-string path.
-	if end-start > StreamTextChunk || in.Loaded()-start < 64 {
+	if end-start > StreamTextChunk || in.Window()-start < 64 {
 		if in.Unit == input.Bytes {
 			return string(in.Bs[start-in.Base : end-in.Base])
 		}
 		return string(in.In[start-in.Base : end-in.Base])
 	}
-	c.Base, c.End = start, start+min(StreamTextChunk, in.Loaded()-start)
+	c.Base, c.End = start, start+min(StreamTextChunk, in.Window()-start)
 	if in.Unit == input.Bytes {
 		c.Source = string(in.Bs[c.Base-in.Base : c.End-in.Base])
 		return c.Source[:end-start]

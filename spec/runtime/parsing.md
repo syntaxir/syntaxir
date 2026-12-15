@@ -153,8 +153,8 @@ anchors of the evaluations that may still reset below it keep. Commit points
 change only the memory that the parse holds: its outcome, values, ranges, texts,
 errors, compute units and the decisions of the other limits are those of the
 reader parse that keeps all the input it has read, and the [memory
-limit](#memory-limit) counts the input that the parse holds, so that it may
-admit a parse that the reader parse which keeps its input exceeds. Dropped input
+limit](#memory-limit) counts the window of input that the parse holds, so that
+it may admit a parse that the reader parse which keeps its input exceeds. Dropped input
 is visible only to observation: a trace source
 ([Observability](observability.md)) answers the text of a range that starts
 below the window as empty, and its lines and columns stay exact, since an
@@ -3350,8 +3350,9 @@ the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
 field and capture-frame storage, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
-offsets in the input to positions, the line table, a stream's buffers and the
-input that a reader parse holds, the working stacks by their capacity, the
+offsets in the input to positions, the line table, the read buffer of a stream
+or a reader parse at its fixed size and the window of its input (below), the
+working stacks by their capacity, the
 records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
@@ -3373,6 +3374,29 @@ the count of a stream
 unit and the generated artifact, and for a given artifact, input and options
 they are the same on every run, whatever an earlier parse left in a reused
 parser.
+
+The input of a stream and of a [reader parse](#reader-input) is counted by
+its window, not by what the reads delivered, so that no count depends on how
+the reader splits the input into reads. Let `d` be the end of the furthest
+input the parse has demanded: the position after each unit that a read
+examines, whether or not the input it holds has that unit already (a literal
+demands its units one at a time up to its first mismatch), and, where a
+backend holds the input as UTF-8 bytes, after the bytes that decoding a
+character examined. Let `loaded` be the end of the input read so far and
+`base` the first position the buffer still holds. The window is `[base,
+min(d, loaded))`, counted as its elements times the size of the element type
+of the buffer; `min(d, loaded)` differs from `d` only at the end of the input,
+where a read may demand past it. Input that a read delivered beyond `d`, a
+chunk that the caller fed beyond it, and the capacity of the buffer are not
+counted, like the caller's input string. A commit at `keep`, the unit before a
+commit point, discards the input before `keep` and makes `keep` the new
+`base` when `k = keep - base` is positive and `2k ≥ min(d, loaded) - base`,
+that is, once at least half of the window can go; `base` enters the count, so
+the trigger is part of the decision. A copy that a stream makes of its window
+to serve the texts of nodes from it ends at `min(start + 1024, min(d,
+loaded))`; a text longer than 1024 units, or one that starts fewer than 64
+units before the end of the window, is copied alone. `d`, the commit points
+and so `base` depend on the input and the grammar only.
 
 A finite `Memory` makes a parse controlled, and its checks
 ([Checks and Interruptions](#checks-and-interruptions)) then observe even

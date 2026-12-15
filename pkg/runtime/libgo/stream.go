@@ -29,6 +29,11 @@ type streamInput struct {
 	reader *bufio.Reader
 	bs     []byte
 	base   int
+	// demanded is the offset after the furthest byte the parse has demanded: the byte after each
+	// position read (streamFill) and the bytes that decoding a character there examined
+	// (streamWhole). Unlike loaded it does not depend on how much the reader returns per read, so
+	// the window that the memory count and the compaction follow ends there (window).
+	demanded int
 	// ascii is the end of the prefix of the stream that is all ASCII as far as it is loaded: in code
 	// points every offset below it is its own position (Parser.posFast).
 	ascii int
@@ -528,13 +533,14 @@ func (it *StreamPull[T]) Close() {
 }
 
 // streamDiscard discards the input before keep, the unit before a commit point (streamCommit),
-// which stays for a line start test there. The window holds read-ahead input, so it is compacted only
-// once at least half of it can go. The commit point keep+1, a character boundary, becomes the floor
+// which stays for a line start test there. The buffer is compacted only once at least half of its
+// window (window) can go; the window, not the input loaded, decides, so that the base and with it the
+// memory count do not depend on how much a read delivers. The commit point keep+1, a character boundary, becomes the floor
 // of the conversions and the reference of lines and columns.
 func (p *Parser) streamDiscard(keep int) {
 	s := p.Stream
 	n := keep - s.base
-	if n <= 0 || 2*n < len(s.bs) {
+	if n <= 0 || 2*n < s.window()-s.base {
 		return
 	}
 	floor := keep + 1
@@ -602,6 +608,31 @@ func (p *Parser) pruneStreamMemo(pos int) {
 	p.releaseAtPrune(pos)
 }
 
+// window returns the end of the window of the stream: the input read so far up to the furthest
+// offset demanded of it, and never before base. Input that a read delivered beyond it is read-ahead,
+// which neither the memory count nor the compaction of the buffer sees (spec/runtime/parsing.md,
+// Memory Limit).
+func (s *streamInput) window() int {
+	return max(min(s.demanded, s.loaded()), s.base)
+}
+
+// streamWhole reads the character whose bytes start at the offset off of the window, b, until its
+// bytes are decided, and demands the bytes that decide it: those up to the first that completes it or
+// makes it invalid, or all of them at the end of the input. It returns the bytes from off on.
+func (p *Parser) streamWhole(off int, b []byte) []byte {
+	s := p.Stream
+	for !s.eof && !utf8.FullRune(b) {
+		p.streamMore()
+		b = s.bs[off-s.base:]
+	}
+	k := 1
+	for k < len(b) && k < utf8.UTFMax && !utf8.FullRune(b[:k]) {
+		k++
+	}
+	s.demanded = max(s.demanded, off+k)
+	return b
+}
+
 // streamLoaded returns the offset of the end of the input read so far.
 func (s *streamInput) loaded() int {
 	return s.base + len(s.bs)
@@ -622,6 +653,7 @@ func (p *Parser) streamFill(n int) bool {
 		u = p.streamPosition(n-1) + 1
 	}
 	p.unitsDemand(u)
+	s.demanded = max(s.demanded, n)
 	ok := p.streamFillTo(n)
 	if max := s.maxInput; max > 0 && u > max {
 		// The outcome does not depend on how the reader chunks the stream: the parser needed the
@@ -806,10 +838,7 @@ func (p *Parser) streamPeek() (rune, int, bool) {
 	if b[0] < utf8.RuneSelf {
 		return rune(b[0]), 1, true
 	}
-	for !s.eof && !utf8.FullRune(b) {
-		p.streamMore()
-		b = s.bs[p.Pos-s.base:]
-	}
+	b = p.streamWhole(p.Pos, b)
 	r, size := utf8.DecodeRune(b)
 	return r, size, true
 }
@@ -1008,10 +1037,8 @@ func (p *Parser) streamAtEnd() bool {
 	if !p.streamFill(p.Pos + 1) {
 		return true
 	}
-	if s := p.Stream; p.unit == sxirinput.CodePoints && p.Pos >= s.base {
-		for !s.eof && !utf8.FullRune(s.bs[p.Pos-s.base:]) {
-			p.streamMore()
-		}
+	if s := p.Stream; p.unit == sxirinput.CodePoints && p.Pos >= s.base && s.bs[p.Pos-s.base] >= utf8.RuneSelf {
+		p.streamWhole(p.Pos, s.bs[p.Pos-s.base:])
 	}
 	return false
 }
@@ -1063,10 +1090,10 @@ func (p *Parser) streamText(start, end int) string {
 	}
 	// Do not read ahead for text or repeatedly copy tiny reader fragments.
 	// Oversized ranges are copied on their own.
-	if end-start > streamTextChunk || s.loaded()-start < 64 {
+	if end-start > streamTextChunk || s.window()-start < 64 {
 		return p.streamCopy(start, end)
 	}
-	snapEnd := start + min(streamTextChunk, s.loaded()-start)
+	snapEnd := start + min(streamTextChunk, s.window()-start)
 	if p.unit == sxirinput.CodePoints {
 		// The snapshot ends before a character that the chunk cuts, and holds valid UTF-8 only, so
 		// that the text of a range in it is its slice.
