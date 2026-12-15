@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: train.sh stack <name> <rev>...    build the train worktree
 #        train.sh gate <name> [LEVEL...]   run the gate on its tip (default: the levels the stack needs)
+#        train.sh actions <name> [SUITE]   run the long suites of the tip on GitHub Actions and wait
 #        train.sh land <name>              push the tip to main and record the landing
 # The integrator's landing train: cherry-pick the candidates onto current origin/main in a detached
 # worktree $SXIR_AGENT_STATE/wt/train-<name>, run one gate on the tip, fast-forward main.
@@ -12,14 +13,23 @@
 #   worktree, hack/gate-levels.sh (docs, code or engine from the changed paths and the affected
 #   packages; docs and engine when it cannot tell). It uses the base recorded at stack time, and writes
 #   the completion marker (tip and levels) only after the gate exited 0.
+#   actions: runs on GitHub Actions what the engine level adds to code, so that a train's long tier does
+#   not hold the machine's queue: it pushes the tip to the branch train/<name> (never moved once pushed),
+#   starts the CI workflow on it (gh workflow run ci.yml, SUITE default engine: vet and generated files,
+#   the default and long tiers, the alpha-parsers and the reference tags; full: the long suite), waits
+#   for the run, and appends `ACTIONS train-<name> <tip> suite=<suite> <conclusion> <run URL>` to
+#   landing-train.md. Only a run that succeeded writes its marker. SXIR_GH names the gh command.
 #   land: refuses unless a completed gate marker names this exact tip and covers every level the
-#   stack needs (hack/gate-levels.sh --covers: a level covers itself, engine covers code and full),
+#   stack needs (hack/gate-levels.sh --covers: a level covers itself, engine covers code and full; a
+#   local gate at code with a succeeded Actions run of the engine suite on the tip covers engine, and an
+#   Actions run of the engine or long suite covers full),
 #   origin/main has not moved since the stack, and the history is linear; pushes without force, then appends
 #   `LANDED train-<name> <date>: main <old>..<new>` to landing-train.md. Pushing main is the
 #   integrator's act: run it only with the owner's standing permission for main. It then checks
 #   with `git ls-remote` that origin's main is the tip, and runs land-cleanup.sh: every lane that
 #   has a candidate in the train loses its pushed branches (origin and local) and its worktree,
-#   when each commit of them is in main; what it cannot verify is bundled and listed.
+#   when each commit of them is in main; what it cannot verify is bundled and listed. The branch
+#   train/<name>, if any, is deleted from origin once main is its tip.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
@@ -77,6 +87,50 @@ case $cmd in
     echo "tip=$tip levels=$(printf '%s\n' "$@" | sort -u | tr '\n' ' ')" > "$g/train-$name.ok"
     echo "train-$name: gated $tip with $*"
     ;;
+  actions)
+    [ -d "$wt" ] || die "no train worktree $wt"
+    g=$sxir_state/gates
+    gh=${SXIR_GH:-gh}
+    suite=${1:-engine}
+    case $suite in engine | full) ;; *) die "the suite must be engine or full, not $suite" ;; esac
+    ws=$suite; [ "$suite" = engine ] || ws=long
+    tip=$(git -C "$wt" rev-parse HEAD)
+    br=train/$name
+    rm -f "$g/train-$name.actions"
+    # The branch names one tip for good: a restack under the same name must take a new name.
+    remote=$(git -C "$wt" ls-remote origin "refs/heads/$br")
+    remote=${remote%%[[:space:]]*}
+    if [ -z "$remote" ]; then
+      git -C "$wt" push -q origin "$tip:refs/heads/$br"
+    elif [ "$remote" != "$tip" ]; then
+      die "origin's $br is $remote, not the tip $tip: stack the train under a new name"
+    fi
+    # A minute of slack for the skew between this clock and GitHub's.
+    since=$(perl -MPOSIX -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - 60))')
+    "$gh" workflow run ci.yml --ref "$br" -f suite="$ws" >/dev/null || die "cannot start the CI workflow on $br"
+    # The run of this dispatch: the newest dispatched run of the branch on the tip, created since the dispatch.
+    run= url=
+    for _ in $(seq 60); do
+      read -r run url < <("$gh" run list --workflow ci.yml --branch "$br" --event workflow_dispatch -L 20 \
+        --json databaseId,headSha,createdAt,url --jq "[.[] | select(.headSha == \"$tip\" and .createdAt >= \"$since\")] | sort_by(.createdAt) | last | select(. != null) | \"\\(.databaseId) \\(.url)\"") || true
+      [ -z "${run:-}" ] || break
+      sleep 5
+    done
+    [ -n "${run:-}" ] || die "the dispatched CI run on $br did not appear"
+    echo "train-$name: CI run $url (suite $ws on $tip)"
+    # Wait for the run to complete; a failed read (the network) is retried at the next poll.
+    concl=
+    while :; do
+      st=$("$gh" run view "$run" --json status,conclusion --jq '"\(.status) \(.conclusion)"' 2>/dev/null) || st=
+      case $st in completed\ *) concl=${st#completed }; break ;; esac
+      sleep "${TRAIN_ACTIONS_POLL:-60}"
+    done
+    line="ACTIONS train-$name $tip suite=$suite ${concl:-unknown} $url"
+    printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
+    echo "$line"
+    [ "$concl" = success ] || die "the CI run did not succeed: $url"
+    echo "tip=$tip suite=$suite run=$url" > "$g/train-$name.actions"
+    ;;
   land)
     [ -d "$wt" ] || die "no train worktree $wt"
     g=$sxir_state/gates
@@ -86,6 +140,15 @@ case $cmd in
     [ -n "$ok" ] || die "no completed gate for train-$name (run: train.sh gate $name)"
     case $ok in "tip=$tip levels="*) ;; *) die "the completed gate did not run on this tip $tip" ;; esac
     have=${ok#*levels=}
+    # A succeeded Actions run on this tip (train.sh actions) adds what its suite ran: engine with a local code
+    # gate, and full.
+    act=$(cat "$g/train-$name.actions" 2>/dev/null || true)
+    case $act in
+      "tip=$tip suite=engine "*)
+        # shellcheck disable=SC2086 # the levels are words
+        if bash "$wt/hack/gate-levels.sh" --covers code $have; then have="$have engine "; fi ;;
+      "tip=$tip suite=full "*) have="$have full " ;;
+    esac
     need=$(needed_levels "$base") || die "cannot compute the levels of the stack"
     for l in $need; do
       # shellcheck disable=SC2086 # the levels are words
@@ -104,6 +167,16 @@ case $cmd in
     remote_main=$(git -C "$wt" ls-remote origin refs/heads/main)
     remote_main=${remote_main%%[[:space:]]*}
     [ "$remote_main" = "$tip" ] || die "origin's main is $remote_main, not the landed tip $tip: no branch is deleted"
+    # The branch of the train's Actions run, now in main.
+    tb=$(git -C "$wt" ls-remote origin "refs/heads/train/$name")
+    tb=${tb%%[[:space:]]*}
+    if [ -n "$tb" ]; then
+      if git -C "$wt" merge-base --is-ancestor "$tb" "$tip"; then
+        git -C "$wt" push -q origin --delete "train/$name" || echo "train: cannot delete origin's train/$name" >&2
+      else
+        echo "train: origin's train/$name ($tb) is not in main; it stays" >&2
+      fi
+    fi
     # Main is landed by now; a cleanup that failed ends the run non-zero, so that nobody reads it as done.
     "$here/land-cleanup.sh" "$name" || { echo "train: main is landed, but the branch cleanup failed; fix the cause and run land-cleanup.sh $name" >&2; exit 1; }
     ;;

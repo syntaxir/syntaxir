@@ -64,6 +64,13 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   them with `hack/gate-levels.sh`; one summary line per step). A stack that edits the classifier
   is judged by its own copy: `train.sh` runs the train worktree's `hack/gate-levels.sh`.
   `train.sh land` accepts a gate whose levels cover those (`engine` covers `code`).
+- A stack that needs `engine` gates at `code` on the machine and runs the rest on GitHub Actions:
+  `train.sh gate <name> code` and `train.sh actions <name>` (the `engine` suite of the CI workflow
+  on the branch `train/<name>`; it waits for the run and records its URL in the ACTIONS line).
+  `train.sh land` takes the two together as `engine`, and deletes `train/<name>` once it lands.
+  A stack that needs only `full` runs `train.sh actions <name> full`. The long tier of a train
+  never runs on the machine; lanes check their changes at `code` plus the long-tier tests of the
+  packages they changed.
 - On a pass: `train.sh land <name>` pushes main without force and appends the LANDED line; then regenerate and push alpha-parsers when the
   protocol or generated output changed (generated files only, never force), run the backlog
   close step. `train.sh land` has already deleted the landed branches on origin and locally,

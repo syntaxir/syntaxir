@@ -255,8 +255,11 @@ The site has its own tests, described in [website maintenance](site.md#tests).
 GitHub Actions run a light check on every push to main: `go vet ./...` and the `go generate` step of the gate. The test
 suites run only on demand: start [the CI workflow](../.github/workflows/ci.yml) by hand
 (`gh workflow run ci.yml --ref <branch> -f suite=<suite>`) and choose a suite, such as `root`, `long` or `all`. They
-complement the local checks and replace none of them. Timing benchmarks never run there, because shared runners give no
-stable timings.
+complement the local checks and replace none of them, with one exception: a landing train runs what the `engine` level
+adds to `code` there, as the suite `engine` (vet and generated files, the default and long tiers, the alpha-parsers and
+the reference tags), and gates at `code` on the machine (`.agents/scripts/train.sh actions`), so that its long tier does
+not hold the machine's queue for hours. Timing benchmarks never run there, because shared runners give no stable
+timings.
 
 ## Branches After a Landing
 

@@ -400,6 +400,73 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	}
 	step(true, nil, "gate", "l1", "engine")
 	step(true, nil, "land", "l1")
+
+	// An engine stack lands with a local code gate and a succeeded Actions run of the engine suite on its tip
+	// (train.sh actions): the run is started on the branch train/<name>, which the landing deletes. The stub of gh
+	// records what it was asked and answers with GH_CONCLUSION.
+	ghlog := filepath.Join(tmp, "gh.log")
+	gh := filepath.Join(tmp, "gh")
+	write(t, gh, `#!/bin/sh
+echo "$*" >> '`+ghlog+`'
+case "$1 $2" in
+"workflow run") ;;
+"run list") echo "7 https://example.invalid/runs/7" ;;
+"run view") echo "completed $GH_CONCLUSION" ;;
+*) exit 2 ;;
+esac
+`, 0o755)
+	mustRun(t, w, env, "git", "fetch", "-q", "origin")
+	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/code2", "origin/main")
+	write(t, filepath.Join(w, "internal/runtime/engine/y.go"), "y", 0o644)
+	mustRun(t, w, env, "git", "add", "internal/runtime/engine/y.go")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add y", "-m", "The test needs it.")
+	step(true, nil, "stack", "c2", "feat/code2")
+	tip := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-c2"), "rev-parse", "HEAD"))
+	step(true, nil, "gate", "c2", "code")
+	ghEnv := []string{"SXIR_GH=" + gh, "TRAIN_ACTIONS_POLL=0"}
+	if out := step(false, append(ghEnv, "GH_CONCLUSION=failure"), "actions", "c2"); !strings.Contains(out, "did not succeed") {
+		t.Errorf("actions with a failed run: %s", out)
+	}
+	if out := step(false, nil, "land", "c2"); !strings.Contains(out, "needs the gate level engine") {
+		t.Errorf("land after a failed Actions run: %s", out)
+	}
+	out := step(true, append(ghEnv, "GH_CONCLUSION=success"), "actions", "c2")
+	if !strings.Contains(out, "ACTIONS train-c2 "+tip+" suite=engine success https://example.invalid/runs/7") {
+		t.Errorf("actions did not record the run: %s", out)
+	}
+	if rec, _ := os.ReadFile(ghlog); !strings.Contains(string(rec), "workflow run ci.yml --ref train/c2 -f suite=engine") {
+		t.Errorf("gh was not asked to run the engine suite on train/c2:\n%s", rec)
+	}
+	if got := strings.TrimSpace(mustRun(t, w, env, "git", "--git-dir", remote, "rev-parse", "train/c2")); got != tip {
+		t.Errorf("origin's train/c2 is %s, want the tip %s", got, tip)
+	}
+	if b, _ := os.ReadFile(filepath.Join(state, "landing-train.md")); !strings.Contains(string(b), "ACTIONS train-c2 "+tip+" suite=engine success") {
+		t.Errorf("landing-train.md does not record the run:\n%s", b)
+	}
+	step(true, nil, "land", "c2")
+	if out, err := runIn(t, w, env, "git", "--git-dir", remote, "rev-parse", "--verify", "-q", "refs/heads/train/c2"); err == nil {
+		t.Errorf("origin's train/c2 stays after the landing: %s", out)
+	}
+
+	// An Actions run on another tip does not count: a code change restacked after the run needs a run of its own.
+	mustRun(t, w, env, "git", "fetch", "-q", "origin")
+	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/code3", "origin/main")
+	write(t, filepath.Join(w, "internal/runtime/engine/z.go"), "z", 0o644)
+	mustRun(t, w, env, "git", "add", "internal/runtime/engine/z.go")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add z", "-m", "The test needs it.")
+	step(true, nil, "stack", "c3", "feat/code3")
+	step(true, nil, "gate", "c3", "code")
+	write(t, filepath.Join(state, "gates", "train-c3.actions"), "tip=0123456789abcdef0123456789abcdef01234567 suite=engine run=x\n", 0o644)
+	if out := step(false, nil, "land", "c3"); !strings.Contains(out, "needs the gate level engine") {
+		t.Errorf("land with an Actions run on another tip: %s", out)
+	}
+	// The Actions run adds engine only to a local gate that covers code.
+	tip3 := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-c3"), "rev-parse", "HEAD"))
+	step(true, nil, "gate", "c3", "docs")
+	write(t, filepath.Join(state, "gates", "train-c3.actions"), "tip="+tip3+" suite=engine run=x\n", 0o644)
+	if out := step(false, nil, "land", "c3"); !strings.Contains(out, "needs the gate level engine") {
+		t.Errorf("land with an Actions run and a docs gate: %s", out)
+	}
 }
 
 // The scripts that use the state directory stop when SXIR_AGENT_STATE is unset or relative, before

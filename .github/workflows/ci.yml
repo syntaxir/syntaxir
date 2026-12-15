@@ -1,4 +1,7 @@
 name: CI
+# A dispatched run is named by its suite and branch, so that a script can tell its runs apart
+# (.agents/scripts/train.sh actions).
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('CI {0} on {1}', inputs.suite, github.ref_name) || github.event.head_commit.message }}
 
 # A push to main runs only the light check job. The test suites run on demand: start the workflow by hand
 # (Actions tab or `gh workflow run ci.yml --ref <branch> -f suite=<suite>`) and choose the suite.
@@ -8,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "check: vet and generated files; root: default test tier; long: long tier (includes root); alpha: alpha-parsers; site: site module; typescript: Node.js WASM and generated TypeScript; all: every suite with the long tier; perf: deterministic metrics of this ref compared with base (not part of all)"
+        description: "check: vet and generated files; root: default test tier; long: long tier (includes root); alpha: alpha-parsers; reftags: the reference build tags; engine: what the engine gate level adds to code (check, long, alpha, reftags), for a landing train; site: site module; typescript: Node.js WASM and generated TypeScript; all: every suite with the long tier; perf: deterministic metrics of this ref compared with base (not part of all)"
         type: choice
         default: check
-        options: [check, root, long, alpha, site, typescript, all, perf]
+        options: [check, root, long, alpha, reftags, engine, site, typescript, all, perf]
       base:
         description: "perf: the ref whose deterministic metrics this ref is compared with"
         type: string
@@ -31,7 +34,7 @@ defaults:
 jobs:
   check:
     name: Vet and generated files
-    if: github.event_name == 'push' || inputs.suite == 'check' || inputs.suite == 'all'
+    if: github.event_name == 'push' || inputs.suite == 'check' || inputs.suite == 'engine' || inputs.suite == 'all'
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
@@ -54,7 +57,7 @@ jobs:
 
   go-native:
     name: Go root module (${{ inputs.suite == 'root' && 'default' || 'long' }} tier)
-    if: inputs.suite == 'root' || inputs.suite == 'long' || inputs.suite == 'all'
+    if: inputs.suite == 'root' || inputs.suite == 'long' || inputs.suite == 'engine' || inputs.suite == 'all'
     timeout-minutes: 180
     runs-on: ubuntu-24.04
     steps:
@@ -110,7 +113,7 @@ jobs:
 
   alpha:
     name: alpha-parsers against this tree
-    if: inputs.suite == 'alpha' || inputs.suite == 'all'
+    if: inputs.suite == 'alpha' || inputs.suite == 'engine' || inputs.suite == 'all'
     timeout-minutes: 90
     runs-on: ubuntu-24.04
     steps:
@@ -135,6 +138,34 @@ jobs:
         with:
           name: alpha-parsers-test-logs
           path: ${{ runner.temp }}/sxir-alpha-test.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  reftags:
+    name: Reference build tags
+    if: inputs.suite == 'reftags' || inputs.suite == 'engine' || inputs.suite == 'all'
+    timeout-minutes: 180
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.1
+          check-latest: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+      - name: Record test provenance
+        run: .github/scripts/write-provenance.sh "$RUNNER_TEMP/sxir-ci-provenance.log"
+      - name: Vet and test under each reference tag
+        run: hack/test-reference-tags.sh 2>&1 | tee "$RUNNER_TEMP/sxir-reftags-test.log"; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reftags-test-logs
+          path: |
+            ${{ runner.temp }}/sxir-reftags-test.log
+            ${{ runner.temp }}/sxir-ci-provenance.log
           if-no-files-found: ignore
           retention-days: 14
 
