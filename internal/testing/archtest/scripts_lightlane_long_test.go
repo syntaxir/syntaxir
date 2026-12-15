@@ -230,3 +230,44 @@ func TestWindowStatusShowsTheLightHolders(t *testing.T) {
 		t.Errorf("queue-status.sh does not show the light holders in its window line:\n%s", out)
 	}
 }
+
+// A landing train's testslot.sh job (SXIR_TRAIN) starts before the jobs that queued before it, and two of them start
+// in their order: with the one slot held, two heavy jobs queue, then two of a train, and then the slot goes.
+func TestTrainTestSlotJobsGoFirst(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_CLASS=heavy", "TESTSLOT_N=1", "TESTSLOT_STALL=100000")
+	pid := os.Getpid()
+	slot := filepath.Join(state, "slots", "1")
+	write(t, filepath.Join(slot, "pid"), fmt.Sprintf("%d\n", pid), 0o644)
+	write(t, slot+".start", fmt.Sprintf("%d %s\n", pid, procStart(t, pid)), 0o644)
+	work, run := overlapWork(t)
+	var jobs []*exec.Cmd
+	for i, j := range []struct{ name, train string }{{"h1", ""}, {"h2", ""}, {"t1", "a"}, {"t2", "b"}} {
+		jenv := slices.Clone(env)
+		if j.train != "" {
+			jenv = append(jenv, "SXIR_TRAIN="+j.train)
+		}
+		c := startScript(t, jenv, scriptPath(t, "testslot.sh"), work, run, j.name, "0.1")
+		t.Cleanup(func() { _ = c.Process.Kill() })
+		jobs = append(jobs, c)
+		waitRecords(t, state, i+1)
+	}
+	if err := os.RemoveAll(slot); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range jobs {
+		waitWithin(t, "a queued job", c, 60*time.Second)
+	}
+	var starts []string
+	for _, e := range jobEvents(t, run) {
+		if n, ok := strings.CutPrefix(e, "start "); ok {
+			starts = append(starts, n)
+		}
+	}
+	if want := []string{"t1", "t2", "h1", "h2"}; !slices.Equal(starts, want) {
+		t.Errorf("the jobs started in the order %v, want %v", starts, want)
+	}
+	noStall(t, "train first", state)
+}

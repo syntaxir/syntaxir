@@ -140,7 +140,9 @@ for f in "$M"/reserve/waiters/[0-9]*; do
   read -r wp wa wc ws < "$f" || true
   printf '%s %s %s %s\n' "${wa:-0}" "${wp:-}" "${wc:-}" "$(res_state "${wp:-}" "${ws:-}")"
 done | sort -n | while read -r wa wp wc wst; do
-  echo "  memory waiter: arrival $wa, pid $wp ($(ps -o command= -p "$wp" 2>/dev/null | cut -c1-60 || true)), $wc ($wst)"
+  # An arrival up to mg_train_last (hack/memguard-lib.sh) is a landing train's job.
+  train=; [ "$wa" -gt 999 ] || train=" (a landing train)"
+  echo "  memory waiter: arrival $wa$train, pid $wp ($(ps -o command= -p "$wp" 2>/dev/null | cut -c1-60 || true)), $wc ($wst)"
 done
 for f in "$M"/bins/[0-9]*; do
   case $f in *.tmp) continue ;; esac

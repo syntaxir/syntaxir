@@ -431,7 +431,7 @@ func TestReserveOrdersTheWaitersOfEveryQueueByArrival(t *testing.T) {
 	pid, start := liveJob(t)
 	hold(t, mem, pid, start, strconv.Itoa(31*gbytes), "2", "heavy")
 	first, fstart := liveJob(t) // a benchlock.sh job that polls seldom
-	waiterOf(t, mem, first, fstart, "heavy", 7)
+	waiterOf(t, mem, first, fstart, "heavy", 1007)
 	big := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14"}
 	if got := admit(t, mem, big); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "first in line") {
 		t.Errorf("a later job: got %q", got)
@@ -448,8 +448,8 @@ func TestReserveOrdersTheWaitersOfEveryQueueByArrival(t *testing.T) {
 	for _, f := range w {
 		if b, _ := os.ReadFile(f); strings.Fields(string(b))[0] != first {
 			later = strings.Fields(string(b))[0]
-			if got := strings.Fields(string(b))[1]; got != "8" {
-				t.Errorf("the later job's arrival is %s, want 8", got)
+			if got := strings.Fields(string(b))[1]; got != "1008" {
+				t.Errorf("the later job's arrival is %s, want 1008", got)
 			}
 		}
 	}
@@ -458,7 +458,7 @@ func TestReserveOrdersTheWaitersOfEveryQueueByArrival(t *testing.T) {
 	}
 	// A live later waiter, and the first one leaves: the later one holds the barrier with no passes.
 	second, sstart := liveJob(t)
-	waiterOf(t, mem, second, sstart, "light", 9)
+	waiterOf(t, mem, second, sstart, "light", 1009)
 	write(t, filepath.Join(mem, "reserve", "barrier.state"), first+" heavy 2\n", 0o644)
 	if err := os.Remove(filepath.Join(mem, "reserve", "waiters", first)); err != nil {
 		t.Fatal(err)
@@ -467,7 +467,7 @@ func TestReserveOrdersTheWaitersOfEveryQueueByArrival(t *testing.T) {
 		t.Errorf("a job after the first waiter left: got %q", got)
 	}
 	if got := barrierPid(mem); got != second {
-		t.Errorf("the barrier is %q, want the next live waiter %s (the refused job of arrival 8 has ended)", got, second)
+		t.Errorf("the barrier is %q, want the next live waiter %s (the refused job of arrival 1008 has ended)", got, second)
 	}
 	if got, want := barrierState(mem), second+" light 0"; got != want {
 		t.Errorf("the state of the next barrier is %q, want %q", got, want)
@@ -517,7 +517,7 @@ func TestReserveNumbersArrivalsAfterTheLiveWaiters(t *testing.T) {
 		pid, start := liveJob(t)
 		hold(t, mem, pid, start, strconv.Itoa(31*gbytes), "2", "heavy")
 		w, wstart := liveJob(t)
-		waiterOf(t, mem, w, wstart, "heavy", 41)
+		waiterOf(t, mem, w, wstart, "heavy", 1041)
 		f := filepath.Join(mem, "reserve", "arrival")
 		if arrival == "" {
 			_ = os.Remove(f)
@@ -531,8 +531,8 @@ func TestReserveNumbersArrivalsAfterTheLiveWaiters(t *testing.T) {
 		if got := barrierPid(mem); got != w {
 			t.Errorf("arrival %q: the barrier is %q, want the live waiter %s", arrival, got, w)
 		}
-		if b, _ := os.ReadFile(f); strings.TrimSpace(string(b)) != "42" {
-			t.Errorf("arrival %q: the counter is %q, want 42", arrival, b)
+		if b, _ := os.ReadFile(f); strings.TrimSpace(string(b)) != "1042" {
+			t.Errorf("arrival %q: the counter is %q, want 1042", arrival, b)
 		}
 	}
 }
@@ -820,4 +820,67 @@ echo "class=$mg_rerun_class bytes=$mg_rerun_bytes"`
 			t.Errorf("%s: the message does not say how the job reruns: %s", c.name, out)
 		}
 	}
+}
+
+// TestReserveServesALandingTrainFirst checks the order of a train's jobs (SXIR_TRAIN): a train's job that does not
+// fit takes the barrier from a job that waited before it, the next train's job comes after the first, and a job of no
+// train comes after every waiter, also when reserve/arrival starts anew.
+func TestReserveServesALandingTrainFirst(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	hold(t, mem, pid, start, strconv.Itoa(31*gbytes), "2", "heavy")
+	lane, lstart := liveJob(t)
+	waiterOf(t, mem, lane, lstart, "heavy", 1007)
+	big := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14"}
+	train := big
+	train.env = []string{"SXIR_TRAIN=t"}
+	// refused runs one job that does not fit, and returns its pid (the job has ended) and its arrival.
+	refused := func(mem string, p admitParams) (string, string) {
+		t.Helper()
+		if got := admit(t, mem, p); !strings.HasPrefix(got, "refused:") {
+			t.Fatalf("a job over the budget: got %q", got)
+		}
+		files, _ := filepath.Glob(filepath.Join(mem, "reserve", "waiters", "*"))
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := strings.Fields(string(b))
+			if !processLives(w[0]) {
+				return w[0], w[1]
+			}
+		}
+		t.Fatalf("the refused job left no waiter record: %v", files)
+		return "", ""
+	}
+	p, arrival := refused(mem, train)
+	if arrival != "1" {
+		t.Errorf("the train's arrival is %s, want 1", arrival)
+	}
+	if got := barrierPid(mem); got != p {
+		t.Errorf("the barrier is %q, want the train's job %s before the lane's %s", got, p, lane)
+	}
+	first, fstart := liveJob(t)
+	waiterOf(t, mem, first, fstart, "light", 1)
+	if _, arrival := refused(mem, train); arrival != "2" {
+		t.Errorf("the second train's arrival is %s, want 2", arrival)
+	}
+	if got := barrierPid(mem); got != first {
+		t.Errorf("the barrier is %q, want the first train's job %s", got, first)
+	}
+	if _, arrival := refused(mem, big); arrival != "1008" {
+		t.Errorf("the arrival of a job of no train is %s, want 1008", arrival)
+	}
+	fresh := t.TempDir()
+	hold(t, fresh, pid, start, strconv.Itoa(31*gbytes), "2", "heavy")
+	if _, arrival := refused(fresh, big); arrival != "1000" {
+		t.Errorf("the first arrival of a fresh ledger is %s, want 1000", arrival)
+	}
+}
+
+// processLives reports whether the process pid still runs.
+func processLives(pid string) bool {
+	n, err := strconv.Atoi(pid)
+	return err == nil && syscall.Kill(n, 0) == nil
 }

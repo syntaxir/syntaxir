@@ -21,7 +21,7 @@ state directory: the first `testslot.sh` call creates it from `TESTSLOT_N`, or 1
 unset. Leave `TESTSLOT_N` unset or set it to that count; a call with another value exits 2
 before it queues, since a caller counting more slots than the others would claim slots they do
 not have, ahead of the queue and beside their holders. Change the count by editing the file
-while no slot is held. The slot waiters are served in arrival order. A waiter touches its queue
+while no slot is held. The slot waiters are served in arrival order, a landing train's first. A waiter touches its queue
 record at every poll; a record not touched for `TESTSLOT_STALE` seconds (default 10) belongs to a
 waiter that does not poll (one started by an older copy of the script, or a stopped one) and is
 passed over without being removed, so that it does not hold every waiter behind it.
@@ -152,6 +152,11 @@ jobs, and a different light slot count changes which light slots a job may take.
   stopped reruns and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
   the barrier without counting as a pass; it waits only for the test slots to drain, as before.
   `queue-status.sh` lists the waiters in order.
+- A landing train goes first. `train.sh` sets `SXIR_TRAIN` for its gate, and a job with it takes a
+  place before every other waiter, in the test slots and in the memory order (arrivals 1 to 999; the
+  other jobs count from 1000), so it holds the barrier as soon as it does not fit. Running jobs are
+  not stopped, and the waiters it passes keep their order. `benchlock.sh` keeps its own order by
+  start time; a train's job there goes first only in the memory order. Lanes never set `SXIR_TRAIN`.
 - Why this cannot deadlock. A waiting job holds nothing, its queue turn included: neither queue ranks
   a job that its reservation refused (a timed job aside, which ignores the barrier), so the jobs
   queued behind it in its own queue, the barrier's job among them, still try their reservation.

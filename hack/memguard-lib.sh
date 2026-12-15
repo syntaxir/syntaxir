@@ -299,6 +299,12 @@ mg_res_unlock() { exec 8>&-; }
 # for a barrier and does not count as a pass: it needs the machine alone, and the test slots it waits for
 # stay closed while it is queued.
 #
+# A landing train goes first: a job of a train (SXIR_TRAIN, its name, which .agents/scripts/train.sh sets for its
+# gate) takes its arrival from 1 to mg_train_last, after the live waiters of other trains, and every other job takes
+# one above that. So a refused train job holds the barrier from its first refusal, ahead of the jobs that waited
+# before it, which keep their order behind it; the jobs of one train, and the trains, are served in turn. It takes
+# nothing from a holder. Copies of this file that know no train read the same numbers, and obey them.
+#
 # A barrier that an older copy of this file wrote (a live pid with no state and no waiter record of its own)
 # is obeyed as it is, with no pass, until its job removes it; the waiters queue behind it in their order.
 #
@@ -311,6 +317,7 @@ mg_res_unlock() { exec 8>&-; }
 # refused (an exclusive one aside, which ignores the barrier), so the jobs queued behind it, the barrier's job
 # among them, still reach their reservation. The waits point only at the holders, which run to their end,
 # and at the barrier's job, the oldest memory waiter, which waits only for the holders: no cycle.
+mg_train_last=999
 mg_res_try() {
   local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 lused=0 cpus=0 lcpus=0 other=0 n=$$ free want need fits=0
   local bpid= bclass= bypassed=0 sp sc sn a rsv inrsv=0 mrsv=${mg_res_lrsv:-0} bbytes= bneed= hfree=0
@@ -443,12 +450,19 @@ mg_res_try() {
   # A refused job keeps its place in the order from its first refusal.
   if [ ! -f "$d/waiters/$n" ]; then
     mkdir -p "$d/waiters" || mg_die "cannot create $d/waiters"
-    # The next arrival comes after every live waiter's, even when reserve/arrival was lost or damaged.
-    a=$(cat "$d/arrival" 2>/dev/null || true)
-    case $a in '' | *[!0-9]*) a=0 ;; esac
-    [ "$a" -ge "$mg_res_newest" ] || a=$mg_res_newest
-    a=$((a + 1))
-    printf '%s\n' "$a" > "$d/arrival.$n" && mv -f "$d/arrival.$n" "$d/arrival" || mg_die "cannot number the arrival"
+    if [ -n "${SXIR_TRAIN:-}" ]; then
+      # A train's job comes after the live waiters of the trains, and before every other.
+      a=$((mg_res_newest_train + 1))
+      [ "$a" -le "$mg_train_last" ] || a=$mg_train_last
+    else
+      # The next arrival comes after every live waiter's, even when reserve/arrival was lost or damaged.
+      a=$(cat "$d/arrival" 2>/dev/null || true)
+      case $a in '' | *[!0-9]*) a=0 ;; esac
+      [ "$a" -ge "$mg_res_newest" ] || a=$mg_res_newest
+      [ "$a" -ge "$mg_train_last" ] || a=$mg_train_last
+      a=$((a + 1))
+      printf '%s\n' "$a" > "$d/arrival.$n" && mv -f "$d/arrival.$n" "$d/arrival" || mg_die "cannot number the arrival"
+    fi
     printf '%s %s %s %s\n' "$n" "$a" "$rcl" "$(mg_lstart "$n")" > "$d/waiters/.$n.tmp" \
       && mv -f "$d/waiters/.$n.tmp" "$d/waiters/$n" || mg_die "cannot record the waiter"
     mg_res_order
@@ -460,12 +474,13 @@ mg_res_try() {
 
 # mg_res_order, under the reservation lock, reads the order of the memory waiters: mg_res_oldest (and
 # mg_res_oldest_class, mg_res_oldest_start) is the live waiter of the lowest arrival, or empty, and
-# mg_res_newest the highest arrival of a live waiter (0 when none); dead waiters, zombies included
+# mg_res_newest the highest arrival of a live waiter (0 when none), and mg_res_newest_train that of a train's
+# (an arrival up to mg_train_last); dead waiters, zombies included
 # (mg_waiting), are removed, and stopped ones (mg_stopped) are passed over with their records kept. mg_res_legacy is the pid of a live barrier that an older copy of this file wrote
 # (no state and no waiter record of its pid), or empty; a dead barrier without a waiter is removed.
 mg_res_order() {
   local d=$SXIR_MEM_DIR/reserve f wp wa wc ws oa= bp= bs= sp=
-  mg_res_oldest= mg_res_oldest_class= mg_res_oldest_start= mg_res_legacy= mg_res_newest=0
+  mg_res_oldest= mg_res_oldest_class= mg_res_oldest_start= mg_res_legacy= mg_res_newest=0 mg_res_newest_train=0
   for f in "$d"/waiters/*; do
     [ -f "$f" ] || continue
     case ${f##*/} in .*) continue ;; esac
@@ -476,6 +491,7 @@ mg_res_order() {
       # A stopped waiter keeps its record and its place, but is out of the order until it runs again.
       ! mg_stopped "$wp" || continue
       [ "$wa" -le "$mg_res_newest" ] || mg_res_newest=$wa
+      [ "$wa" -gt "$mg_train_last" ] || [ "$wa" -le "$mg_res_newest_train" ] || mg_res_newest_train=$wa
       if [ -z "$oa" ] || [ "$wa" -lt "$oa" ]; then
         oa=$wa mg_res_oldest=$wp mg_res_oldest_class=$wc mg_res_oldest_start=$ws
       fi
