@@ -68,8 +68,9 @@ The proof cites the following rules, and no other rule about types or values.
 - **(M4) Captures.** A capture records the value of its operand under its name
   in its scope, a rule body or one iteration of a repetition. A capture that
   did not match is `nil`, and a capture made in a match that backtracking
-  undid does not survive. A capture inside a positive lookahead is kept beside
-  the tuple of its scope. A capture inside an expression that `#recover`
+  undid does not survive: a name then holds the value of the last of its
+  captures that survives, or `nil` when none does. A capture inside a
+  positive lookahead is kept beside the tuple of its scope. A capture inside an expression that `#recover`
   annotates is not made when the expression fails and is recovered, whether
   or not the expression has a value, while a capture of the recovery itself,
   as `x:("a" "b") #recover(skip="z")`, is made whether the expression
@@ -490,15 +491,16 @@ positive lookahead that succeeded matched its body, and the scope of a
 repetition iteration is the iteration. So a capture that is not made is in some
 alternative of a choice, in an optional expression or in an expression whose
 recovery skipped (M4), and its type is `*T` (T6). A name captured more than once
-holds the value of the last capture that matched; its type is the join of
+holds the value of the last of its captures that survives; its type is the join of
 theirs, and `nil` is in it unless one of the captures is always made.
 
 A predicate runs inside the match of its scope, when the captures before it
 on the path that reached it have been made and those after it have not
-(M4). The value of $y$ there is `nil` or the value of a capture of $y$ that
-was made, which has the type of its operand by Lemma 5, so the join of the
-types of the captures of $y$ admits it. The value is not `nil` if a capture of
-$y$ is made on every path to the predicate: an earlier element of the
+(M4). The value of $y$ there is `nil` or the value of the last capture of $y$
+that was made and survives, which has the type of its operand by Lemma 5, so
+the join of the types of the captures of $y$ admits it. The value is not `nil`
+if a capture of $y$ is made on every path to the predicate, since a later
+capture of $y$ that is undone leaves $y$ the value of that one (M4): an earlier element of the
 sequence matched, every alternative of an earlier choice makes it, a positive
 lookahead that matched kept it, and a capture inside an optional expression,
 a recovered expression or a failed alternative is undone or not made when
