@@ -42,7 +42,7 @@ func (p *Parser) EmitStream(v *valueimpl.Node, end int) {
 //
 // Printed from Exec IR function streamCommit of internal/ir/code/exec/compose, specialized for stream.
 func (p *Parser) Commit(pos int) {
-	p.Discard(pos - 1)
+	p.streamDiscard(pos - 1)
 	p.TextFloor = pos
 	p.streamRelease()
 	if pos-p.Memo.Base >= 1024 {

@@ -273,6 +273,10 @@ rule word = [a-z]+ #atomic`, Inputs: []string{"ab;1;cd;", "1;ab", "ab;;", ";"}},
 	{Name: "stream element with a cut and recovery", Src: `rule main = stmt* #stream $$
 rule stmt = ("(" #cut word ")") #recover(skip=[^)]* ")") / word ";"
 rule word = [a-z]+ #atomic`, Inputs: []string{"(ab)cd;", "(1)ab;", "(ab", "(1", "cd;(ab)", ";", ""}},
+	// The syntax error lies at a farthest failure before input the stream discarded.
+	{Name: "farthest failure before the discard", Src: codegentest.StreamFarthestGrammars[0], Inputs: codegentest.StreamFarthestInputs},
+	{Name: "saved farthest failure before the discard", Src: codegentest.StreamFarthestGrammars[1], Inputs: codegentest.StreamFarthestInputs},
+	{Name: "label before the discard", Src: codegentest.StreamFarthestGrammars[2], Inputs: codegentest.StreamFarthestInputs},
 }
 
 // streamLeftRecursiveStarts are stream start rules on a left-recursion cycle. Growing the cycle would

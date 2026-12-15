@@ -126,7 +126,7 @@ func (p *Parser) heldBytes() uint64 {
 		n += uint64(p.envLevels+1) * envNodeBytes
 	}
 	if sl := p.streamLines; sl != nil {
-		n += uint64(unsafe.Sizeof(streamLines{})) + uint64(cap(sl.starts))*intBytes
+		n += uint64(unsafe.Sizeof(streamLines{})) + uint64(cap(sl.starts)+cap(sl.low))*intBytes
 	}
 	n += uint64(cap(p.DiagnosticTail.Errors))*ptrBytes + p.DiagnosticTail.bytes
 	for _, t := range p.ctxs {

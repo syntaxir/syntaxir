@@ -106,6 +106,20 @@ get an iterator from a parser rather than make one.
 has been discarded; the parser keeps a running line and column for the discarded
 part. The position unit option changes all of them to bytes.
 
+A syntax error of a stream has the position, line and column of the syntax
+error of the ordinary parse of the same input. A recovered error, and a run-time
+error that names a position, takes its line and column when it is made, at a
+position the stream still holds. The farthest failure, where a syntax error that
+ends the parse lies, can precede input the stream has discarded: a failing predicate or
+`_|_` records no farthest failure ([Syntax Errors](parsing.md#syntax-errors)),
+so a parse can fail after its farthest failure. A discard therefore keeps the
+position, line and column of the farthest failure when it drops the input there.
+An [`@error`](../language/attributes.md#error) label around the repetition that
+fails with no failure inside it puts its message where its expression begins,
+also after that input is gone. So the stream also keeps the line starts of the
+input it had read when it first discarded, which every such place lies in.
+Neither grows with the number of elements.
+
 The parser keeps no text for the caller. String nodes (literals, classes,
 `(...) #atomic`) carry their text in `Node.Text`; tuple and list nodes do not. `text(...)` of a node
 other than a string node, whose text is the text it holds, is the input of the
