@@ -166,6 +166,24 @@ infix left _ // application    f x (empty operator part)
   the first one is at the top of the expression or inside the right operand of
   a looser operator: `a | b < c < d` ends after `a | b < c`, as `b < c < d`
   does.
+- **Operators after a right operand.** After an infix operator is applied, an
+  operator that its right operand includes by the precedence rule above, one
+  that binds more tightly than it or, for a `right` operator, as tightly, ends
+  the expression there and is not applied to it. After a prefix operator at the
+  start of the expression, an operator that binds more tightly than the prefix
+  operator ends it in the same way. A postfix operator that is applied lifts
+  the restriction until the next infix operator. The right operand ended
+  before such an operator for one of four reasons: the operator's own right
+  operand failed, which it would again from the same position; it is an
+  `infix none` operator of the level of the last one applied inside the
+  operand, which does not apply to the whole expression either; it matched no
+  input where the operand had consumed none, which ends the expression too; or
+  the operand applied an infix operator without consuming input. Only in the
+  last case does the rule decide the outcome: with `operand "x"`,
+  `operand ""`, `level { infix left "+" }` and `level { infix left "" }`, the
+  input `x+x` applies `+` to `x` and to the empty application of `x` to an
+  empty operand, and does not apply the empty operator again to the whole
+  expression.
 - **Operator selection.** At each position, the parser selects, among the
   operator parts that match there, **the one with the longest match**; among
   matches of equal length, the operator declared first wins. The operator is

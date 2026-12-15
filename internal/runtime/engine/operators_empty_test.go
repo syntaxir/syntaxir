@@ -31,6 +31,12 @@ var emptyInfixCases = []struct {
 		"xx": `(lhs:"x"@e op:"" rhs:"x"@e)@e`,
 	}},
 	{levels: `level { infix right "" }; level { infix right "" }`},
+	// An operator that the right operand of an infix operator would include ends the expression there:
+	// the right operand of "+" applied the empty operator without consuming input, and the level of
+	// "+" does not apply it again to the whole expression.
+	{levels: `level { infix left "+" }; level { infix left "" }`, want: map[string]string{
+		"x+x": `(lhs:"x"@e op:"+" rhs:(lhs:"x"@e op:"" rhs:""@e)@e)@e`,
+	}},
 	{levels: `level { infix right "" }`, start: `rule s = e "," e` + "\n", want: map[string]string{
 		"x,": `((lhs:"x"@e op:"" rhs:""@e)@e "," (lhs:""@e op:"" rhs:""@e)@e)@s`,
 	}},
@@ -58,7 +64,11 @@ func TestOperatorsEmptyInfixTerminates(t *testing.T) {
 	for _, c := range emptyInfixCases {
 		src := "@start\n" + c.start + strings.Replace(emptyInfixRule, "%s", c.levels, 1)
 		prog := mustCompile(t, src)
-		for _, in := range []string{"x", "", "xx", "xxx", "x,", ","} {
+		inputs := []string{"x", "", "xx", "xxx", "x,", ","}
+		if _, ok := c.want["x+x"]; ok {
+			inputs = append(inputs, "x+x")
+		}
+		for _, in := range inputs {
 			first := ""
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				done := make(chan string, 1)
