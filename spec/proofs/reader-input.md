@@ -415,7 +415,8 @@ The theorem uses these rules of the specification, cited by letter.
   its farthest failure and of the farthest failure that each open evaluation
   set aside when it began, from the time a commit point passes them. A failure
   that becomes the farthest at the position of a held anchor takes the line
-  and column of the anchor and keeps them after the anchor is released
+  and column of the anchor, and the parse keeps them after the anchor is
+  released
   ([Anchors](../runtime/parsing.md#anchors)).
 - **(W) Window.** After a commit point $c$ has become the commit point of the
   parse, the parse may drop the input before offset $c - 1$, the memo entries
@@ -502,7 +503,7 @@ parse.
 3. *Records and slots.* The Corollary.
 4. *Texts.* Lemma 5 and (N).
 5. *Failures.* By Lemma 6 a failure recorded after $c$ is at a position of at
-   least $c$ or at the start of a choice whose anchor is held. The syntax
+   least $c$ or at the position of a held anchor. The syntax
    error of the parse is at its farthest failure when it ends: one recorded
    after $c$, or one recorded before $c$, which was then the farthest failure
    of the parse or one that an open evaluation had set aside and restored.
@@ -520,8 +521,11 @@ Within the scope of the Setting:
    in the same order, or with the same syntax error (position, line, column,
    expected items and messages), or with the same run-time error.
 3. **Units.** The compute units of $\mathcal{R}$ are those of $\mathcal{P}$.
-4. **Reads.** None of this depends on how the reader splits $t$, nor on which
-   part of what (W) allows $\mathcal{R}$ drops, nor on when it drops it.
+4. **Reads.** The steps, the outcome and the units of 1 to 3 do not depend on
+   how the reader splits $t$, nor on which part of what (W) allows
+   $\mathcal{R}$ drops, nor on when it drops it. The memory that
+   $\mathcal{R}$ holds does depend on what it drops; the specification fixes
+   when it discards input, and the theorem says nothing of the memory limit.
 
 *Proof.* First, $\mathcal{K}$ follows $\mathcal{P}$, by induction on the steps. The
 two parses run one program from one initial state. A step that examines the
@@ -609,6 +613,9 @@ commit point and are instances of $\mathcal{K}$.
   that capture; (T) must then refuse the readers of every capture made before
   the commit point, string node or not.
 - The engine keeps the first evaluations of the whole parse, which (W) allows.
+- Lemma 6 lets the held anchors grow with the nesting of the input: a
+  committed call can recurse, and each of its frames holds its anchors until
+  it returns.
 
 ## What the Proof Does Not Show
 
