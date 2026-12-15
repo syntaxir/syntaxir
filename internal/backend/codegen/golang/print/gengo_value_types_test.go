@@ -21,3 +21,15 @@ func TestGeneratedValuesHaveTheirTypes(t *testing.T) {
 		}
 	})
 }
+
+// TestGeneratedCapturesHaveTheirTypes is TestGeneratedValuesHaveTheirTypes for parsers that record
+// source information, whose values hold the captures of their nodes: each capture must be nil or
+// hold a value of the type that the node's type records for it.
+func TestGeneratedCapturesHaveTheirTypes(t *testing.T) {
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	codegentest.EachMode(t, func(t *testing.T) {
+		for _, m := range codegentest.GeneratedValueTypesMismatches(t, goBin, codegentest.ValueTypeCases(t), common.GenOptions{SourceInfo: true}, nil) {
+			t.Error(m)
+		}
+	})
+}

@@ -76,7 +76,20 @@ func TestValueTypesClauses(t *testing.T) {
 		{"a rule whose type names itself has no value", types.RuleTy{Name: "loop"}, nil, []string{node(`"a"`), `null`}},
 		{"well formed: a named node within a value of _ has its type", types.ListTy{Elem: types.TyTop}, []string{`[` + named("Id", `"a"`) + `]`}, []string{`[` + named("Id", `["a"]`) + `]`, `[` + named("Nope", `"a"`) + `]`}},
 		{"well formed: a struct within a value of _ has its type", types.TyTop, []string{`{"type":"S","start":0,"end":1,"fields":{"N":1}}`}, []string{`{"type":"S","start":0,"end":1,"fields":{"N":"1"}}`}},
-		{"captures are not in the JSON form", caps, []string{node(`[` + node(`"a"`) + `]`)}, nil},
+		{"captures that the JSON form leaves out are nil", caps, []string{node(`[` + node(`"a"`) + `]`)}, nil},
+		{"captures in the JSON form of source information", caps,
+			[]string{
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"rule":"main","captures":{"x":{"path":[0]}}}`,
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"value":` + node(`"b"`) + `}}}`,
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{}}`,
+			},
+			[]string{
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"value":1}}}`,
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"value":"a"}}}`,
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"path":[1]}}}`,
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"path":[0, 0]}}}`,
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{}}}`,
+			}},
 	} {
 		for _, want := range []bool{true, false} {
 			values := tc.yes

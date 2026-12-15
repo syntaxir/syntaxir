@@ -18,3 +18,15 @@ func TestTSValuesHaveTheirTypes(t *testing.T) {
 		}
 	})
 }
+
+// TestTSCapturesHaveTheirTypes is TestTSValuesHaveTheirTypes for parsers that record source
+// information, whose values hold the captures of their nodes: each capture must be nil or hold a
+// value of the type that the node's type records for it.
+func TestTSCapturesHaveTheirTypes(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	codegentest.EachMode(t, func(t *testing.T) {
+		for _, m := range codegentest.TSValueTypesMismatches(t, node, codegentest.ValueTypeCases(t), common.GenOptions{SourceInfo: true}, nil) {
+			t.Error(m)
+		}
+	})
+}
