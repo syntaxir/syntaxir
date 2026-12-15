@@ -11,9 +11,10 @@ import (
 // no event before the terminal, and with calls on the way, which count units before the terminal reads
 // (spec/flow-ir/lowering.md#guards); a case-folded literal and multi-byte literals and classes, whose
 // bytes a reader can split; guards through trivia, with runs of one-byte and of multi-byte
-// characters and with a run that stops at a three-byte character; and random grammars of such
-// alternatives (RandomGuardDemandCase), a few in the default tier and many in the long tier. A parse that reads a reader or a stream demands its input as it
-// goes, and with an input limit a demand fails the parse: a guard must demand where the evaluation
+// characters and with a run that stops at a three-byte character; multi-byte terminals across the
+// input limit, also on input loaded to its end; and random grammars of such alternatives
+// (RandomGuardDemandCase), a few in the default tier and many in the long tier. A parse that reads a
+// reader or a stream demands its input as it goes, and with an input limit a demand fails the parse: a guard must demand where the evaluation
 // of the alternative it skips demands, after the units of its calls, so the parses interrupt with the
 // same units and the same request as without guards.
 func GuardDemandCases() []Case {
@@ -57,6 +58,16 @@ rule ws = [  ]*`, Inputs: []string{" x", "  à", "  ", "é á", " \xc2"}},
 		{Name: "guard through trivia before a three-byte character", Src: `rule main = item* #stream
 rule item = (ws "a" => nil) / (ws "丗" => nil) / "世"
 rule ws = [ ]*`, Inputs: []string{" 世", "世", "a世", "  世a", " 丗世", " \xe4\xb8"}},
+		// A multi-byte literal and multi-byte characters straddle each input limit: the comparison
+		// and the decoding demand every unit they examine, whether or not the reader has supplied it.
+		{Name: "multi-byte terminals across the input limit", Src: `rule main = item* #stream
+rule item = "世界" / [ä-ü] / "a"`, Inputs: []string{"世界a", "a世界", "世x", "äa", "\xe4\xb8a", "a\xc3"}},
+		{Name: "any character across the input limit", Src: `rule main = item* #stream
+rule item = .`, Inputs: []string{"é", "aé", "世"}},
+		// The lookahead reads to the end of the input first, so that the literals after it compare
+		// input loaded to its end, which they demand as they examine it.
+		{Name: "literals on input loaded to its end", Src: `rule main = &(.* $$) item* #stream
+rule item = "世界" / "ab" / "a"`, Inputs: []string{"世界a", "a世界", "abab", "a世x", "aab"}},
 	}
 	n := 4
 	if allCases {

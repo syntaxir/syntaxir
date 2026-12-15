@@ -138,6 +138,16 @@ of chunks knows only at its end ([Default Limits](#default-limits)):
   length fails the reader parse where the default of the whole string admits
   it.
 
+A parse demands a unit when its evaluation examines it, whether or not the
+reader has already supplied that unit. In `Bytes` decoding a character
+examines its bytes: a multibyte character demands each byte up to its end, or
+up to the first byte that makes it invalid. A literal examines the units up to
+the first that differs from it, or all of its own. So whether a parse demands a
+unit beyond the `Input` limit, and which unit, does not depend on how much of
+the input the reader has supplied: a literal or a character that straddles the
+limit fails the parse when the reader has the unit past it, as it does when the
+parse reads that unit only then.
+
 A read error other than the end of the input ends the parse with that error
 when the parse needs the input after it; a source with a size that ends
 before `size` bytes fails with an error that wraps `io.ErrUnexpectedEOF`, and a

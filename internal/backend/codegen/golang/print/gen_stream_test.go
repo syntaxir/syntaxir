@@ -334,7 +334,8 @@ func testGeneratedStreamGuardDemands(t *testing.T) {
 		return
 	}
 	// Each guard form of the library that demands its input before the units of the calls it skips,
-	// or that reads past the input it holds, must differ from the engine. The parsers with budget
+	// or that reads past the input it holds, and a decoding that does not demand the bytes it examines,
+	// must differ from the engine. The parsers with budget
 	// controls report the units that tell the order of the demand and the count apart.
 	for _, m := range []struct {
 		name, file string
@@ -350,7 +351,13 @@ func testGeneratedStreamGuardDemands(t *testing.T) {
 			"func (p *Parser) SkipUnits(n uint64, t GuardTerm) {\n\tif p.Stream != nil {\n\t\tp.demandTerm(t)\n\t}\n"}}},
 		{"a run of trivia is demanded before the calls", "units.go", [][2]string{{"\tp.Units += n\n\tif p.Units > p.UnitsCheck {\n\t\tp.PollUnits()\n\t}\n\tp.streamSkipRun(from)\n",
 			"\tp.streamFill(p.Pos)\n\tp.Units += n\n\tif p.Units > p.UnitsCheck {\n\t\tp.PollUnits()\n\t}\n\tp.streamSkipRun(from)\n"}}},
-		{"a run of trivia is demanded before it counts", "stream.go", [][2]string{{"\t\tp.streamFill(i + 1)\n", "\t\tp.streamFill(p.Pos)\n"}}},
+		{"a run of trivia is demanded before it counts", "stream.go", [][2]string{{"\t\tp.streamFill(p.Pos + 1)\n", "\t\tp.streamFill(end)\n"}}},
+		{"a character completed from held bytes demands nothing", "stream.go", [][2]string{{"\t\tif !p.streamFill(p.Pos + k + 1) {\n", "\t\tif !p.streamFillTo(p.Pos + k + 1) {\n"}}},
+		{"a peek demands only the first byte of a character", "stream.go", [][2]string{{"\tr, size := utf8.DecodeRune(p.streamDecode())\n\treturn r, size, true\n",
+			"\tr, size := utf8.DecodeRune(s.bs[p.Pos-s.base:])\n\treturn r, size, true\n"}}},
+		{"a run of trivia demands only the first byte of a character", "stream.go", [][2]string{{"\t\t\t_, size = utf8.DecodeRune(p.streamDecode())\n",
+			"\t\t\t_, size = utf8.DecodeRune(s.bs[p.Pos-s.base:])\n"}}},
+		{"a decoded character demands only its first byte", "lib.go", [][2]string{{"\t\tb = p.streamDecode()\n", ""}}},
 	} {
 		lib := codegentest.LibCopyWith(t, codegentest.LibEditsPatch(t, map[string][][2]string{m.file: m.edits}), nil)
 		if len(generatedStreamMismatches(t, goBin, lib, cases, common.GenOptions{})) == 0 {

@@ -160,3 +160,73 @@ func TestGuardDemandsMatchEvaluation(t *testing.T) {
 		})
 	}
 }
+
+// TestDemandsIgnoreChunking checks that what a reader or stream parse demands, and so where an input
+// limit interrupts it, does not depend on how the reader chunks the input
+// (spec/runtime/parsing.md#reader-input): over the guard-demand cases and the stream corpus, with and
+// without guards, on the closure engine and both VMs, in both position units and with every input
+// limit, the parse of the input read whole gives the outcome, the interruption with its units used
+// and requested, and the compute units of the parse of the input read in chunks of every size. A
+// literal compared on loaded input and a character completed from loaded bytes demand the units they
+// examine as reads one unit at a time demand them.
+func TestDemandsIgnoreChunking(t *testing.T) {
+	t.Parallel()
+	cases := append(codegentest.GuardDemandCases(), codegentest.StreamCorpus...)
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			for _, plain := range []bool{false, true} {
+				prog := compileGuards(t, c.Src, plain)
+				for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+					for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
+						o := ParseOptions{Backend: b, Unit: u}
+						for _, in := range c.Inputs {
+							if len(in) > 24 {
+								continue
+							}
+							for l := 1; l <= len(in)+1; l++ {
+								for _, stream := range []bool{true, false} {
+									whole := parseDemand(prog, in, demandRun{l, 0, -1}, stream, o)
+									for chunk := 1; chunk < len(in); chunk++ {
+										if got := parseDemand(prog, in, demandRun{l, chunk, -1}, stream, o); got != whole {
+											t.Errorf("%v %v guards %t %q limit %d, stream %t: reads of %d change the parse\n reads of %d %s\n whole       %s", b, u, !plain, in, l, stream, chunk, chunk, got, whole)
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestLimitInputExaminesWholeCharacter checks that decoding a character examines each of its bytes, so
+// that in Bytes a character that ends past the Input limit fails the parse with LimitInput when the
+// reader has its bytes, whether the reader yields them at once or one at a time
+// (spec/runtime/parsing.md#reader-input): "é" under a limit of 1 on the closure engine and both VMs,
+// as a stream and as a reader parse.
+func TestLimitInputExaminesWholeCharacter(t *testing.T) {
+	t.Parallel()
+	prog := compileGuards(t, "rule main = item* #stream\nrule item = .", false)
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		for _, chunk := range []int{0, 1} {
+			for _, stream := range []bool{true, false} {
+				o := ParseOptions{Backend: b, Unit: input.Bytes}
+				o.Limits.Input = 1
+				r := &failingReader{s: "é", chunk: chunk, failAt: -1}
+				var err error
+				if stream {
+					err = prog.ParseStreamWith("main", r, func(value.Node) error { return nil }, o)
+				} else {
+					_, err = prog.ParseReaderWith("main", r, o)
+				}
+				var limit *runtime.LimitError
+				if !errors.As(err, &limit) || limit.Kind != runtime.LimitInput || limit.Requested != 2 {
+					t.Errorf("%v reads of %d, stream %t: got %v, want an interruption by the Input limit requesting 2 units", b, chunk, stream, err)
+				}
+			}
+		}
+	}
+}

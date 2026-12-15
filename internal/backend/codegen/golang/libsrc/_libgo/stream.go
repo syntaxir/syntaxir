@@ -785,6 +785,32 @@ func (p *Parser) streamOffset(pos int) int {
 // of a stream in code points has failed.
 func (s *streamInput) settled() bool { return s.eof || s.failed != nil }
 
+// streamDecode returns the bytes of the window from the position, where a character starts that is
+// not ASCII, after it has read and demanded the bytes that deciding the character examines: those up to
+// the first that completes it or makes it invalid, or up to the end of the input. In Bytes it demands
+// each of them as streamFill does, whether or not the stream holds it already, so that a byte past the
+// input limit that the reader has ends the parse however the reader chunks the input
+// (spec/runtime/parsing.md#reader-input). In code points the character is one unit, which the parse
+// demanded with its first byte, and it reads only while the bytes it holds are an incomplete character.
+func (p *Parser) streamDecode() []byte {
+	s := p.Stream
+	b := s.bs[p.Pos-s.base:]
+	if p.unit != sxirinput.Bytes {
+		for !s.eof && !utf8.FullRune(b) {
+			p.streamMore()
+			b = s.bs[p.Pos-s.base:]
+		}
+		return b
+	}
+	for k := 1; !utf8.FullRune(b[:k]); k++ {
+		if !p.streamFill(p.Pos + k + 1) {
+			break
+		}
+		b = s.bs[p.Pos-s.base:]
+	}
+	return b
+}
+
 // streamMore reads more of the stream to complete a character that starts in the bytes it holds:
 // the end of the input decides the character as its bytes are, and a failed reader ends the parse
 // with its error, since the bytes after the character decide it.
@@ -861,14 +887,15 @@ func (p *Parser) demandTerm(t GuardTerm) {
 // character, which the stream holds, before it counts the character's units, and checks the counter.
 func (p *Parser) streamSkipRun(from int) {
 	s := p.Stream
-	for i := from; i < p.Pos; {
-		p.streamFill(i + 1)
+	end := p.Pos
+	for p.Pos = from; p.Pos < end; {
+		p.streamFill(p.Pos + 1)
 		size := 1
-		if b := s.bs[i-s.base:]; b[0] >= utf8.RuneSelf {
-			_, size = utf8.DecodeRune(b)
+		if s.bs[p.Pos-s.base] >= utf8.RuneSelf {
+			_, size = utf8.DecodeRune(p.streamDecode())
 		}
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		i += size
+		p.Pos += size
 	}
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -886,11 +913,7 @@ func (p *Parser) streamPeek() (rune, int, bool) {
 	if b[0] < utf8.RuneSelf {
 		return rune(b[0]), 1, true
 	}
-	for !s.eof && !utf8.FullRune(b) {
-		p.streamMore()
-		b = s.bs[p.Pos-s.base:]
-	}
-	r, size := utf8.DecodeRune(b)
+	r, size := utf8.DecodeRune(p.streamDecode())
 	return r, size, true
 }
 

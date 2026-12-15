@@ -7250,10 +7250,23 @@ export class StreamParser extends Parser {
       }
       const r = decodeRune(this.bs, i, this.n - this.base);
       this.psize = decodedSize;
+      this.demandedRest(this.pos);
       return r;
     }
     this.psize = 1;
     return this.cps[i]!;
+  }
+
+  // demandedRest demands the bytes after the first of the character at the position at, which is not
+  // ASCII, that deciding the character examines, each as a read demands it (demanded): those up to the
+  // first that completes it or makes it invalid, or up to the end of the input. The input holds them,
+  // so whether the parse demands a byte past the input limit does not depend on how it was fed
+  // (spec/runtime/parsing.md#reader-input). It uses decodedSize, which the decoding of the character set.
+  demandedRest(at: number): void {
+    const end = decodedEnd(this.bs, at - this.base, this.n - this.base, decodedSize) + this.base;
+    for (let d = at + 2; d <= end; d++) {
+      this.demanded(d);
+    }
   }
 
   override matchLiteral(lit: Lit, desc: number, build: boolean): R {
@@ -7358,8 +7371,8 @@ export class StreamParser extends Parser {
     this.matchChar(term >> 1, (term & 1) !== 0);
   }
 
-  // skipRunUnits demands each character of the run before it counts the character's units, as the
-  // scan of the run demands it, after the units of the calls.
+  // skipRunUnits demands each character of the run, as peek demands it, before it counts the
+  // character's units, as the scan of the run demands it, after the units of the calls.
   override skipRunUnits(n: number, from: number): void {
     this.unitsSized(n);
     for (let i = from; i < this.pos; ) {
@@ -7368,6 +7381,7 @@ export class StreamParser extends Parser {
       if (this.unit === Bytes && this.bs[i - this.base]! >= 0x80) {
         decodeRune(this.bs, i - this.base, this.n - this.base);
         size = decodedSize;
+        this.demandedRest(i);
       }
       this.units += size;
       i += size;

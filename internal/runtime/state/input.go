@@ -490,6 +490,16 @@ func (in *Input) Fill(n int) bool {
 	return ok
 }
 
+// demandLoaded makes the demands of the input up to just before position n that Fill(i+1) makes for
+// each position i from the current one, on input that is loaded to its end: it raises an adaptive
+// budget to n, and ends the parse at the first position past the Input limit that the input holds.
+func (in *Input) demandLoaded(n int) {
+	if in.MaxInput > 0 && n > in.MaxInput {
+		n = in.MaxInput + 1
+	}
+	in.Fill(n)
+}
+
 func (in *Input) fill(n int) bool {
 	for in.Loaded() < n && !in.Eof {
 		in.read()
@@ -587,11 +597,19 @@ func (in *Input) Decode(i int) (r rune, size, examined int, ok bool) {
 	if b[0] < utf8.RuneSelf {
 		return rune(b[0]), 1, i + 1, true
 	}
-	// A complete rune (including an invalid prefix) needs no future bytes.
-	// Wait only while the available UTF-8 prefix is genuinely incomplete.
-	for !in.Eof && !utf8.FullRune(b) {
-		in.fill(in.Loaded() + 1)
-		b = in.Bs[i-in.Base:]
+	// Deciding the character examines its bytes up to the first that completes it or makes it
+	// invalid, or up to the end of the input. A parse whose demands can have an effect demands each
+	// of them as Fill does, whether or not the input holds it already, so that a byte past the Input
+	// limit that the reader has ends the parse however the reader chunks the input
+	// (spec/runtime/parsing.md#reader-input); elsewhere the parse reads only while the bytes it holds
+	// are an incomplete character.
+	if !in.Eof || in.DemandsMatter() {
+		for k := 1; !utf8.FullRune(b[:k]); k++ {
+			if !in.Fill(i + k + 1) {
+				break
+			}
+			b = in.Bs[i-in.Base:]
+		}
 	}
 	r, size = utf8.DecodeRune(b)
 	if r == utf8.RuneError && size == 1 {
@@ -966,6 +984,12 @@ func (p *Parser) advanceLiteral(rs []rune, bs []byte) bool {
 				}
 				k++
 			}
+		}
+		// The comparison examines the units up to the first that differs, so it demands them as the
+		// comparison one unit at a time below does (spec/runtime/parsing.md#reader-input).
+		end := p.Pos + min(k+1, n)
+		if p.MaxInput > 0 || BudgetControlsEnabled && p.Control != nil {
+			p.demandLoaded(end)
 		}
 		if k == n {
 			p.touch(p.Pos + n)

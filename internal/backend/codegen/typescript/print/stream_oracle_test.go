@@ -633,6 +633,9 @@ func TestStreamOracleGuardDemandMutants(t *testing.T) {
 		{"a run of trivia is demanded before the calls", "override skipRunUnits(n: number, from: number): void {\n",
 			"override skipRunUnits(n: number, from: number): void {\n    this.demanded(this.pos);\n"},
 		{"a run of trivia is demanded before it counts", "      this.demanded(i + 1);\n      let size = 1;\n", "      this.demanded(this.pos);\n      let size = 1;\n"},
+		{"a character completed from held bytes demands nothing", "    for (let d = at + 2; d <= end; d++) {\n", "    for (let d = at + 2; d < at + 2; d++) {\n"},
+		{"a peek demands only the first byte of a character", "      this.psize = decodedSize;\n      this.demandedRest(this.pos);\n", "      this.psize = decodedSize;\n"},
+		{"a run of trivia demands only the first byte of a character", "        this.demandedRest(i);\n", ""},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
@@ -934,17 +937,18 @@ Error: getter 2 | 0 failed Error: stream already failed
 
 // TestStreamOracleReach checks that the runs of the oracle reach what they compare: on the engine, each
 // case with diagnostic runs reports errors to a callback, ends with a truncated tail and is stopped by its
-// callback, and each case with limit runs is interrupted by the compute limit and by the input limit and
-// delivers elements before an interruption.
+// callback, each case with compute limit runs is interrupted by the compute limit, each case with input
+// limit runs by the input limit, and each case with limit runs delivers elements before an interruption.
 func TestStreamOracleReach(t *testing.T) {
 	t.Parallel()
 	for _, c := range streamOracleCases {
 		prog := compileBare(t, c.src, check.Options{})
 		var reported, truncated, stopped, compute, inputs, before int
-		var diagnostics, limits bool
+		var diagnostics, computeLimits, inputLimits bool
 		for _, d := range c.runs {
 			diagnostics = diagnostics || d.Callback
-			limits = limits || d.Input != 0
+			computeLimits = computeLimits || d.Compute != 0
+			inputLimits = inputLimits || d.Input != 0
 			for _, in := range c.inputs {
 				o := engineStream(prog, in, input.CodePoints, d)
 				reported += len(o.Diagnostics)
@@ -966,8 +970,8 @@ func TestStreamOracleReach(t *testing.T) {
 		if diagnostics && (reported == 0 || truncated == 0 || stopped == 0) {
 			t.Errorf("%s: %d reported errors, %d truncated tails, %d stopped streams; want some of each", c.name, reported, truncated, stopped)
 		}
-		if limits && (compute == 0 || inputs == 0 || before == 0) {
-			t.Errorf("%s: %d compute and %d input interruptions, %d after elements; want some of each", c.name, compute, inputs, before)
+		if computeLimits && compute == 0 || inputLimits && inputs == 0 || (computeLimits || inputLimits) && before == 0 {
+			t.Errorf("%s: %d compute and %d input interruptions, %d after elements; want some of each kind of limit run", c.name, compute, inputs, before)
 		}
 		if c.name == "adaptive" {
 			// The default limit interrupts the second and third inputs, the third after elements, and

@@ -16,9 +16,11 @@ const (
 	guardExecTrivia = "internal/middleend/execlower/trivia.go"
 	guardClosure    = "internal/backend/closure/builder.go"
 	guardVMFlow     = "internal/runtime/vm/flow.go"
+	guardInput      = "internal/runtime/state/input.go"
 )
 
-// A demandMutant makes one guard form demand its input too early through edits of one source file.
+// A demandMutant makes one guard form demand its input too early, or the input demand less than it
+// examines, through edits of one source file.
 type demandMutant struct {
 	name  string
 	edits []mutanttest.Edit
@@ -37,7 +39,10 @@ type demandTarget struct {
 // units of the calls that its skip counts, in the Flow tables that the generated parsers print, in
 // their realization of the guard through trivia (execlower.TriviaSkips), in the closure engine or in
 // the virtual machines,
-// and the tests that compare the parses with guards with the evaluation must fail on it. The engines'
+// and the tests that compare the parses with guards with the evaluation must fail on it. The mutants of
+// the engine's input make a literal compared on loaded input, or a character completed from loaded
+// bytes, demand nothing, so that where a limit interrupts depends on the chunks of the reader, and the
+// engines' tests must fail on them too. The engines'
 // test compares them with the engines without guards; the generated parsers' tests compare them with
 // the engine. The mutants of the libraries of the generated parsers are the long-tier parts of those
 // tests.
@@ -45,6 +50,7 @@ func TestGuardDemandMutantsFail(t *testing.T) {
 	const (
 		engines = "^TestGuardDemandsMatchEvaluation$"
 		printed = "^(TestGeneratedStreamGuardDemands|TestStreamOracleGuardDemands)$"
+		chunks  = "^(TestDemandsIgnoreChunking|TestGuardDemandsMatchEvaluation)$"
 	)
 	generated := []string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}
 	targets := []demandTarget{
@@ -59,6 +65,8 @@ func TestGuardDemandMutantsFail(t *testing.T) {
 		}},
 		{"generated parsers", guardExecTrivia, generated, printed, []demandMutant{
 			{"a guard through trivia demands its run", []mutanttest.Edit{{File: guardExecTrivia, Old: "if after == nil && held != \"\" {", New: "if false {"}}},
+			{"a guard through trivia skips the demand of the character that stops its run", []mutanttest.Edit{{File: guardExecTrivia,
+				Old: "\t\temit(primDo(flow.OpGuardDemand, prim.Guard{Class: g.Scan, Exp: scan.Exp}))\n", New: ""}}},
 			{"a guard through trivia demands its terms", []mutanttest.Edit{
 				{File: guardExecTrivia, Old: "\t\tcase t.Lit && held != \"\":\n", New: "\t\tcase false:\n"},
 				{File: guardExecTrivia, Old: "\t\t\t\tif held != \"\" {\n\t\t\t\t\ttheld", New: "\t\t\t\tif false {\n\t\t\t\t\ttheld"}}},
@@ -68,6 +76,8 @@ func TestGuardDemandMutantsFail(t *testing.T) {
 			{"a guard through trivia demands its run", []mutanttest.Edit{{File: guardClosure, Old: "\t\tif demands {\n\t\t\tvar held bool\n", New: "\t\tif false {\n\t\t\tvar held bool\n"}}},
 			{"a guard through trivia demands its terms", []mutanttest.Edit{{File: guardClosure, Old: "\t\tif demands {\n\t\t\thit, held = t.terms[i].admitsHeld(p)\n",
 				New: "\t\tif false {\n\t\t\thit, held = t.terms[i].admitsHeld(p)\n"}}},
+			{"a guard through trivia skips the demand of the character that stops its run", []mutanttest.Edit{{File: guardClosure,
+				Old: "\t\t\tp.Peek() // the character that stops the run, as the scan reads it\n", New: ""}}},
 			{"a guard through trivia walks its run before the calls", []mutanttest.Edit{
 				{File: guardClosure, Old: "\t\tp.Pos = start\n\t\tp.SpendN(uint64(t.calls))\n\t\tif hot {", New: "\t\tp.Pos = start\n\t\tif hot {"},
 				{File: guardClosure, Old: "\t\tfor i := 0; demands && i < len(t.terms); i++ {", New: "\t\tp.SpendN(uint64(t.calls))\n\t\tfor i := 0; demands && i < len(t.terms); i++ {"}}},
@@ -77,9 +87,17 @@ func TestGuardDemandMutantsFail(t *testing.T) {
 			{"a guard through trivia demands its terms", []mutanttest.Edit{
 				{File: guardVMFlow, Old: "case t.Lit && demands:\n", New: "case false:\n"},
 				{File: guardVMFlow, Old: "ch, _, more, held = vm.triviaRead(p, demands)", New: "ch, _, more, held = vm.triviaRead(p, false)"}}},
+			{"a guard through trivia skips the demand of the character that stops its run", []mutanttest.Edit{{File: guardVMFlow,
+				Old: "\t\t\tp.Peek() // the character that stops the run, as the scan reads it\n", New: ""}}},
 			{"a guard through trivia walks its run before the calls", []mutanttest.Edit{
 				{File: guardVMFlow, Old: "\t\tp.Pos = start\n\t\tp.SpendN(uint64(x.Calls))\n\t\tif hot {", New: "\t\tp.Pos = start\n\t\tif hot {"},
 				{File: guardVMFlow, Old: "\t\tfor i := 0; demands && i < len(x.Terms); i++ {", New: "\t\tp.SpendN(uint64(x.Calls))\n\t\tfor i := 0; demands && i < len(x.Terms); i++ {"}}},
+		}},
+		{"loaded input", guardInput, []string{"syntaxir.dev/sxir/internal/runtime/engine"}, chunks, []demandMutant{
+			{"completing a character from loaded bytes demands nothing", []mutanttest.Edit{{File: guardInput,
+				Old: "\t\t\tif !in.Fill(i + k + 1) {\n", New: "\t\t\tif !in.fill(i + k + 1) {\n"}}},
+			{"a literal compared on input loaded to its end demands nothing", []mutanttest.Edit{{File: guardInput,
+				Old: "\t\t\tp.demandLoaded(end)\n", New: "\t\t\t_ = end\n"}}},
 		}},
 	}
 	var files []string
