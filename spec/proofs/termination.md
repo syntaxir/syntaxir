@@ -1,6 +1,6 @@
 # Termination
 
-Arata Furukawa · Last revised 2026-11-25
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that every parse of a grammar that passes the checks
 terminates on every finite input, as
@@ -128,6 +128,10 @@ analyses.
   [Nullability](../core-ir/attributes.md#nullability), and NullableIns is the
   same with a `Missing` nullable. NullableAtEnd, NullableBeforeEnd and CanMatch
   are the least fixed points of [Rule Facts](../core-ir/attributes.md#rule-facts).
+  NullableAtEnd and NullableBeforeEnd are facts of a parse without insertion,
+  and their rules for a negative lookahead read whether its body certainly
+  succeeds at the end of the input or before it, which the same section
+  defines together with certain failure.
 - **(S) Always succeeds and always fails.** The rules of
   [Rule Facts](../core-ir/attributes.md#rule-facts) for a node that always
   succeeds, given the rules proven to succeed, and for a node that always
@@ -224,7 +228,10 @@ and an evaluation ends where its last part, or its own terminal, leaves it. $\sq
 Let an evaluation of a node $e$ at $p$ succeed and end at $p$. Then $e$ is
 nullable. If the parse inserts no token, $e$ is NullableAtEnd when $p = n$ and
 NullableBeforeEnd when $p < n$. If an evaluation of $e$ succeeds anywhere, $e$
-is CanMatch.
+is CanMatch. An evaluation at $p$, in a parse without insertion or inside a
+lookahead, of a node that certainly succeeds at $p$ succeeds, and one of a
+node that certainly fails at $p$ fails, where "at $p$" is at the end of the
+input for $p = n$ and before it for $p < n$.
 
 *Proof.* Lemmas 2 and 3 are proved together, by induction on the order, on the
 kind of $e$; each case uses the two lemmas only for evaluations that completed
@@ -262,17 +269,30 @@ nodes they contain.
   after a `skip` line that consumed nothing, by an operand line that succeeded
   at $p$ and ended there, which by induction is nullable; so is the rule.
 
+Certain success and failure, by induction on the node. A node that always
+succeeds succeeds by Lemma 3. `$$` succeeds at $n$ and fails before it; `.`
+succeeds before $n$; `.`, a class and a nonempty literal fail at $n$, where no
+character remains; a `FailNode` fails. A negative lookahead succeeds exactly
+when its body fails (E2), and its body is evaluated inside the lookahead at
+$p$, so by induction it succeeds where its body certainly fails and fails
+where its body certainly succeeds. `Capture`, `Text`, `Drop`, `Label` and
+`Stream` succeed and fail with their bodies. A `Missing` succeeds and fails
+with its body where it cannot insert, which is in every parse without
+insertion and inside every lookahead, which disables insertion
+([`#missing`](../language/pragmas.md#missing)).
+
 At $p = n$ in a parse without insertion, the same cases give NullableAtEnd with
 its own rules: `$$` succeeds there, a positive lookahead whose body succeeded
 there without consuming input has a body that is NullableAtEnd by induction,
-and a negative lookahead that succeeded has a body that failed there, which by
-Lemma 3 is not a node that always succeeds; so the body does not certainly
-succeed there, under any reading of that phrase that a node which certainly
-succeeds at the end does not fail there. At $p < n$ the cases give
+and a negative lookahead that succeeded has a body that failed there, inside
+the lookahead, so by the claim above its body does not certainly succeed
+there. At $p < n$ the cases give
 NullableBeforeEnd, where `$$` fails and a positive lookahead is nullable
-whatever its body. With insertion a `Missing` can succeed at the end without
-consuming input, which NullableAtEnd and NullableBeforeEnd do not count, so
-these two facts hold for parses without insertion only.
+whatever its body. With insertion a `Missing` can succeed at any position
+without consuming input, which NullableIns counts; NullableAtEnd and
+NullableBeforeEnd are facts of a parse without insertion
+([Rule Facts](../core-ir/attributes.md#rule-facts)), so the lemma states them
+for such a parse.
 
 CanMatch: a node that succeeds has parts that succeeded where its rules require
 them, and a negative lookahead that succeeds has a body that failed, which by
@@ -600,10 +620,15 @@ evaluates its body once (E7), which fails by induction; a `Nest` evaluates the
 body of its rule, which the proof of Lemma 6 shows is not growing at $p$.
 $\square$
 
-The lemma is about evaluations. A call that a reuse answers has the outcome
-that evaluating it would give, outside a parse with insertion, by the theorems
-of the [Memoization](memoization.md) and [Documents](documents.md) proofs, and
-so fails as well.
+The lemma is about evaluations. A call that the memo answers has the outcome
+that evaluating it would give, in a parse with or without insertion, by the
+theorem of the [Memoization](memoization.md) proof, and so fails as well. In a
+parse with insertion the memo answers only calls of rules that contain no
+`#missing`, directly or through the rules they call, and the outcome of such a
+call depends on no insertion
+([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). A call
+that a [Document](../runtime/documents.md) answers from an earlier parse has
+that outcome by the theorem of the [Documents](documents.md) proof.
 
 ## Correspondence
 
@@ -620,18 +645,11 @@ so fails as well.
 
 ## What the Proof Does Not Show
 
-**NullableAtEnd and NullableBeforeEnd under insertion.** Lemma 2 shows these
-two facts for parses without insertion only. Their rules count no insertion,
-and a `Missing` can succeed without consuming input at any position of a parse
-with insertion. The rules also leave "certainly succeeds there" undefined for a
-negative lookahead; Lemma 2 holds under every reading in which a body that
-certainly succeeds at a position does not fail there, the reading "always
-succeeds" among them.
-
-**Reused results under insertion.** Lemma 11 is about evaluations. That a
-call answered by a reuse fails as its evaluation would follows from the
-Memoization and Documents theorems, which cover parses without insertion; in a
-parse with insertion, the lemma covers only the calls that are evaluated.
+**Document reuse under insertion.** That a call which a Document answers from
+an earlier parse fails as its evaluation would follows from the Documents
+theorem, which is stated for parses without insertion. In a Document parse
+with insertion, Lemma 11 covers the calls that are evaluated and those that
+the memo of the parse answers.
 
 **The implementation of the analyses.** The lemmas are about the analyses as
 the specification defines them; that the compiler computes those definitions

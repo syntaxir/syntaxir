@@ -79,6 +79,17 @@ anchor fails; `.`, a character class and a nonempty literal are not nullable, as
 nullable whatever its body; and a negative one is nullable if its body does not certainly succeed there. A call takes
 the `NullableBeforeEnd` fact of its rule there, as it takes the `NullableAtEnd` fact at the end.
 
+A node certainly succeeds at the end of the input, or at a position before it, when one of these holds: it always
+succeeds (below); it is an end-of-input anchor `$$`, at the end; it is `.`, before the end; or it is a negative
+lookahead whose body certainly fails there. A node certainly fails there when one of these holds: it is a `FailNode`;
+it is `.`, a character class or a nonempty literal, at the end; it is `$$`, before the end; or it is a negative
+lookahead whose body certainly succeeds there. `Capture`, `Text`, `Drop`, `Label`, `Stream` and `Missing` certainly
+succeed and certainly fail where their bodies do. No other node does either: both are proofs, not tests.
+
+`NullableAtEnd` and `NullableBeforeEnd` are facts of a parse without token insertion: a `Missing` takes them from its
+literal. In a parse with insertion a `Missing` can succeed without consuming input at any position outside a lookahead,
+which `NullableIns` counts and these two facts do not.
+
 `CanMatch` is the least fixed point over the rules of whether the body can succeed at all. A `FailNode` cannot. A negative
 lookahead can unless its body always succeeds. A `Missing` literal and a `Recover` can, since their error recovery
 succeeds. A call takes the fact of its rule, and every other node can unless its parts cannot.
