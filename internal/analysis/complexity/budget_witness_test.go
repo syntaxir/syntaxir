@@ -7,9 +7,11 @@ import (
 
 	"syntaxir.dev/sxir/internal/analysis/complexity"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // budgetWitness classifies src, which must be Linear with a budget, and returns the budget and the
@@ -17,6 +19,9 @@ import (
 // position unit, with the number of position units of in for that parse.
 func budgetWitness(t *testing.T, src, in string) (budget *complexity.Budget, worst uint64) {
 	t.Helper()
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build counts no compute units")
+	}
 	g, err := enginetest.ParseGrammar(src)
 	if err != nil {
 		t.Fatal(err)
@@ -93,4 +98,77 @@ func TestBudgetMemoWitness(t *testing.T) {
 		t.Errorf("the mutant budget %d*n+%d bounds the %d units: the witness does not tell it", mb.PerUnit, mb.Fixed, units)
 	}
 	t.Logf("measured %d units; budget %d*n+%d, mutant %d*n+%d", units, b.PerUnit, b.Fixed, mb.PerUnit, mb.Fixed)
+}
+
+// TestBudgetMeasuredConstructs checks the budget of a Linear grammar with an action for each
+// construct whose evaluations or values the derivation counts in a way of its own: left recursion,
+// a rule with a value-free twin whose value an action reads, a capture in a lookahead, a #stream
+// and a #recover. Each input is parsed on both backends, as a whole, cut in the middle and, for the
+// #stream grammar, as a stream too. The whole input matches, so that its actions run.
+func TestBudgetMeasuredConstructs(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build counts no compute units")
+	}
+	const n = 400
+	for _, c := range []struct{ name, src, in string }{
+		{"left recursion", "@start\nrule main = v:e $$ => $v\nrule e = (e \"+\" r:t => list(text($r) + text($r), 1, 2)) / (r:t => list(text($r), 1))\nrule t = [a-z]\n",
+			"a" + strings.Repeat("+a", n)},
+		{"twin", "@start\nrule main = item* $$\nrule item = &(x:r) (-r \"!\")? y:r => text($y) + text($y)\nrule r = w \"-\"?\nrule w = z:[a-z] => text($z) + text($z)\n",
+			strings.Repeat("a-", n)},
+		{"lookahead capture", "@start\nrule main = item* $$\nrule item = &(x:([a-z] [a-z]?)) y:[a-z] => (text($x) + text($x)) + text($y)\n",
+			strings.Repeat("a", n)},
+		{"stream", "@start\nrule main = xs:item* #stream $$\nrule item = x:[a-z]+ \";\" => text($x) + text($x) + text($x)\n",
+			strings.Repeat("abcdefg;", n)},
+		{"recovery", "@start\nrule main = line* $$\nrule line = (item \";\") #recover(skip=[^;]* \";\")\nrule item = x:[a-z] => text($x) + text($x) + text($x)\n",
+			strings.Repeat("a;b1;", n)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g, err := enginetest.ParseGrammar(c.src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cl, err := complexity.ClassifyComplexity(context.Background(), g, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cl.Class != complexity.ClassLinear || cl.Budget == nil {
+				t.Fatalf("class %v, budget %v (%s); want a Linear grammar with a budget", cl.Class, cl.Budget, cl.NoBudget)
+			}
+			p, err := enginetest.CompileSource(c.src, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			worst := 0.0
+			for _, in := range []string{c.in, c.in[:len(c.in)/2], c.in[:len(c.in)/2] + "?"} {
+				for _, b := range []engine.Backend{engine.Closure, engine.Bytecode} {
+					for _, stream := range []bool{false, true} {
+						if stream && c.name != "stream" {
+							continue
+						}
+						var units uint64
+						opts := []engine.ParseOption{engine.WithBackend(b), engine.Use(sxirruntime.WithComputeReport(&units),
+							sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}))}
+						var err error
+						if stream {
+							err = p.ParseStream(strings.NewReader(in), func(value.Node) error { return nil }, opts...)
+						} else {
+							_, err = p.Parse(in, opts...)
+						}
+						if in == c.in && err != nil && c.name != "recovery" {
+							t.Errorf("backend %v, stream %v: %v", b, stream, err)
+						}
+						if units == 0 {
+							t.Fatalf("backend %v, stream %v: no units counted", b, stream)
+						}
+						if limit := bound(cl.Budget, len(in)); units > limit {
+							t.Errorf("backend %v, stream %v: %d units over the budget %d*%d+%d = %d",
+								b, stream, units, cl.Budget.PerUnit, len(in), cl.Budget.Fixed, limit)
+						}
+						worst = max(worst, float64(units)/float64(bound(cl.Budget, len(in))))
+					}
+				}
+			}
+			t.Logf("budget %d*n+%d, largest units/bound %.3f", cl.Budget.PerUnit, cl.Budget.Fixed, worst)
+		})
+	}
 }
