@@ -17,8 +17,9 @@
 #   not hold the machine's queue: it pushes the tip to the branch train/<name> (never moved once pushed),
 #   starts the CI workflow on it (gh workflow run ci.yml, SUITE default engine: vet and generated files,
 #   the default and long tiers, the alpha-parsers and the reference tags; full: the long suite), waits
-#   for the run, and appends `ACTIONS train-<name> <tip> suite=<suite> <conclusion> <run URL>` to
-#   landing-train.md. Only a run that succeeded writes its marker. SXIR_GH names the gh command.
+#   for the run (the dispatched run of the tip named for its suite and branch, at most TRAIN_ACTIONS_MAX
+#   seconds, default 4 hours), and appends `ACTIONS train-<name> <tip> suite=<suite> <conclusion>
+#   <run URL>` to landing-train.md. Only a run that succeeded writes its marker. SXIR_GH names gh.
 #   land: refuses unless a completed gate marker names this exact tip and covers every level the
 #   stack needs (hack/gate-levels.sh --covers: a level covers itself, engine covers code and full; a
 #   local gate at code with a succeeded Actions run of the engine suite on the tip covers engine, and an
@@ -108,21 +109,26 @@ case $cmd in
     # A minute of slack for the skew between this clock and GitHub's.
     since=$(perl -MPOSIX -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - 60))')
     "$gh" workflow run ci.yml --ref "$br" -f suite="$ws" >/dev/null || die "cannot start the CI workflow on $br"
-    # The run of this dispatch: the newest dispatched run of the branch on the tip, created since the dispatch.
+    # The run of this dispatch: the newest dispatched run of the branch on the tip with the name of this suite (the
+    # workflow's run-name, "CI <suite> on <branch>"), created since the dispatch.
+    title="CI $ws on $br"
     run= url=
     for _ in $(seq 60); do
       read -r run url < <("$gh" run list --workflow ci.yml --branch "$br" --event workflow_dispatch -L 20 \
-        --json databaseId,headSha,createdAt,url --jq "[.[] | select(.headSha == \"$tip\" and .createdAt >= \"$since\")] | sort_by(.createdAt) | last | select(. != null) | \"\\(.databaseId) \\(.url)\"") || true
+        --json databaseId,headSha,createdAt,displayTitle,url \
+        --jq "[.[] | select(.headSha == \"$tip\" and .displayTitle == \"$title\" and .createdAt >= \"$since\")] | sort_by(.createdAt) | last | select(. != null) | \"\\(.databaseId) \\(.url)\"") || true
       [ -z "${run:-}" ] || break
       sleep 5
     done
     [ -n "${run:-}" ] || die "the dispatched CI run on $br did not appear"
     echo "train-$name: CI run $url (suite $ws on $tip)"
-    # Wait for the run to complete; a failed read (the network) is retried at the next poll.
-    concl=
+    # Wait for the run to complete, at most TRAIN_ACTIONS_MAX seconds (default 4 hours, past the longest job's
+    # timeout); a failed read (the network) is retried at the next poll.
+    concl= t0=$(date +%s)
     while :; do
       st=$("$gh" run view "$run" --json status,conclusion --jq '"\(.status) \(.conclusion)"' 2>/dev/null) || st=
       case $st in completed\ *) concl=${st#completed }; break ;; esac
+      [ $(($(date +%s) - t0)) -lt "${TRAIN_ACTIONS_MAX:-14400}" ] || die "the CI run did not complete within ${TRAIN_ACTIONS_MAX:-14400} s: $url"
       sleep "${TRAIN_ACTIONS_POLL:-60}"
     done
     line="ACTIONS train-$name $tip suite=$suite ${concl:-unknown} $url"

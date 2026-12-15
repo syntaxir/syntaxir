@@ -403,15 +403,20 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 
 	// An engine stack lands with a local code gate and a succeeded Actions run of the engine suite on its tip
 	// (train.sh actions): the run is started on the branch train/<name>, which the landing deletes. The stub of gh
-	// records what it was asked and answers with GH_CONCLUSION.
+	// records what it was asked, lists the runs of GH_RUNS through the --jq filter it is given, as gh does, and
+	// answers that run 7 concluded GH_CONCLUSION and any other run success.
 	ghlog := filepath.Join(tmp, "gh.log")
 	gh := filepath.Join(tmp, "gh")
+	runs := filepath.Join(tmp, "runs.json")
 	write(t, gh, `#!/bin/sh
 echo "$*" >> '`+ghlog+`'
 case "$1 $2" in
 "workflow run") ;;
-"run list") echo "7 https://example.invalid/runs/7" ;;
-"run view") echo "completed $GH_CONCLUSION" ;;
+"run list")
+  q=
+  while [ $# -gt 0 ]; do [ "$1" = --jq ] && q=$2; shift; done
+  jq -r "$q" '`+runs+`' ;;
+"run view") if [ -n "$GH_STATUS" ]; then echo "$GH_STATUS"; elif [ "$3" = 7 ]; then echo "completed $GH_CONCLUSION"; else echo "completed success"; fi ;;
 *) exit 2 ;;
 esac
 `, 0o755)
@@ -423,8 +428,19 @@ esac
 	step(true, nil, "stack", "c2", "feat/code2")
 	tip := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-c2"), "rev-parse", "HEAD"))
 	step(true, nil, "gate", "c2", "code")
+	// Two dispatched runs of the tip: the engine suite's (7), and a newer one of the long suite (8), which the
+	// engine suite must not take for its own.
+	now := time.Now().UTC()
+	write(t, runs, fmt.Sprintf(`[
+{"databaseId": 8, "headSha": %q, "createdAt": %q, "displayTitle": "CI long on train/c2", "url": "https://example.invalid/runs/8"},
+{"databaseId": 7, "headSha": %q, "createdAt": %q, "displayTitle": "CI engine on train/c2", "url": "https://example.invalid/runs/7"}
+]`, tip, now.Format(time.RFC3339), tip, now.Add(-time.Second).Format(time.RFC3339)), 0o644)
 	ghEnv := []string{"SXIR_GH=" + gh, "TRAIN_ACTIONS_POLL=0"}
-	if out := step(false, append(ghEnv, "GH_CONCLUSION=failure"), "actions", "c2"); !strings.Contains(out, "did not succeed") {
+	// A run that does not complete within TRAIN_ACTIONS_MAX fails the step.
+	if out := step(false, append(ghEnv, "GH_STATUS=in_progress ", "TRAIN_ACTIONS_MAX=0"), "actions", "c2"); !strings.Contains(out, "did not complete within 0 s") {
+		t.Errorf("actions with a run that does not complete: %s", out)
+	}
+	if out := step(false, append(ghEnv, "GH_CONCLUSION=failure"), "actions", "c2"); !strings.Contains(out, "did not succeed: https://example.invalid/runs/7") {
 		t.Errorf("actions with a failed run: %s", out)
 	}
 	if out := step(false, nil, "land", "c2"); !strings.Contains(out, "needs the gate level engine") {

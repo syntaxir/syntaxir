@@ -258,8 +258,10 @@ suites run only on demand: start [the CI workflow](../.github/workflows/ci.yml) 
 complement the local checks and replace none of them, with one exception: a landing train runs what the `engine` level
 adds to `code` there, as the suite `engine` (vet and generated files, the default and long tiers, the alpha-parsers and
 the reference tags), and gates at `code` on the machine (`.agents/scripts/train.sh actions`), so that its long tier does
-not hold the machine's queue for hours. Timing benchmarks never run there, because shared runners give no stable
-timings.
+not hold the machine's queue for hours. That run differs from a local `engine` gate in three ways: it runs on Linux,
+not darwin; it checks the alpha-parsers at their default branch head, not a pinned checkout, so a change there fails
+the train closed until the two agree; and it does not run the vet of every build tag, which the local `code` gate
+covers. Timing benchmarks never run there, because shared runners give no stable timings.
 
 ## Branches After a Landing
 
