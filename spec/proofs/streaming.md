@@ -454,10 +454,10 @@ Rule expression with the same carry.
   ([Variables](../language/predicates.md#variables)).
 - Every other step of an outer evaluation reads its state, the outcomes of the
   evaluations nested in it and, in an Operators Rule expression, the carry. A
-  round takes the carry when its position, its nesting, the newest event of the
-  insertion path and the environment are those with which the carry was kept,
-  and no assignment since gave a variable another value that backtracking did
-  not undo ([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)).
+  round takes the carry at the position where it was kept, at a nesting no
+  deeper, with the same newest event of the insertion path and in the same
+  environment, where no assignment since gave a variable another value that
+  backtracking did not undo ([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)).
   The outer steps of the evaluation are the only steps that set any of these,
   by the case above, and they are the same in both parses by induction. An
   event is appended by the same step in both parses, so the newest event is
