@@ -178,9 +178,38 @@ type Input struct {
 // streamLines holds the positions after each newline in [Base, scanned) of a stream buffer, in
 // ascending order, and scanned, the position up to which lineCol has scanned. Discard drops the
 // entries up to the new base.
+//
+// A stream keeps what the line and column of a farthest failure below its base need
+// (spec/runtime/streaming.md#positions-and-text). The farthest positions that the open expectation
+// records of the path to the repetition set aside, the farthest position when the repetition
+// starts and the starts of the labels on that path were examined before the first commit, so they
+// are at most keepTo, the furthest position demanded then (streamKeepTo). The first commit keeps
+// the line starts below keepTo in low, and nothing else of that input. A farthest position past
+// keepTo was set while the repetition ran, in the record open at each commit, so far, the farthest
+// position with its line and column when a discard passes it, is the only other one that an error
+// may still need.
 type streamLines struct {
 	starts  []int
 	scanned int
+	low     []int
+	// lowSet is set by the first commit.
+	lowSet bool
+	keepTo int
+	far    farRecord
+}
+
+// lineStartBytes is what the memory count takes for each line start that a stream keeps: the same
+// on every backend, so that the count of the line starts follows their number (spec/runtime/streaming.md#memory).
+const lineStartBytes = 8
+
+// StreamLineStarts returns the number of line starts that a stream keeps for its window
+// (streamLines.starts) and below its base (streamLines.low), and their memory count.
+func (in *Input) StreamLineStarts() (window, kept int, bytes uint64) {
+	sl := in.streamLines
+	if sl == nil {
+		return 0, 0, 0
+	}
+	return len(sl.starts), len(sl.low), uint64(len(sl.starts)+len(sl.low)) * lineStartBytes
 }
 
 // offsLimit is the largest source whose offset table holds int32 offsets; a variable so that
@@ -755,6 +784,9 @@ func (in *Input) lineCol(pos int) (int, int) {
 	if pos < in.Floor && in.anchored != nil {
 		return in.lineColBelow(pos)
 	}
+	if pos < in.Base && in.Stream {
+		return in.streamLineColBelow(pos)
+	}
 	if in.Eof && in.Base == 0 && in.anchored == nil {
 		// The whole input is loaded: look the line up in a table of line starts, built on first
 		// use, instead of scanning from the start for each error. A reader parse, whose watermark
@@ -868,10 +900,75 @@ func (in *Input) buildLines() {
 // Discard discards the input before position keep. The buffer holds read-ahead input, so it is
 // compacted in place only once at least half of it can go: copying the rest on every call would
 // cost the size of the buffer per element of a stream.
-func (in *Input) Discard(keep int) {
+func (in *Input) Discard(keep int) { in.discard(keep, -1) }
+
+// streamDiscard is Discard for a stream at a commit, which keeps the line and column of a farthest
+// failure that the input it drops holds (streamLines). The first commit keeps the line starts
+// below keepTo; it has discarded nothing yet, so the buffer holds that input.
+func (p *Parser) streamDiscard(keep int) {
+	in := &p.Input
+	if in.streamLines == nil {
+		in.streamLines = &streamLines{}
+	}
+	if sl := in.streamLines; !sl.lowSet {
+		sl.lowSet, sl.keepTo = true, in.streamKeepTo()
+		for i := in.Base; i < sl.keepTo; i++ {
+			var nl bool
+			if in.Unit == input.Bytes {
+				nl = in.Bs[i-in.Base] == '\n'
+			} else {
+				nl = in.In[i-in.Base] == '\n'
+			}
+			if nl {
+				sl.low = append(sl.low, i+1)
+			}
+		}
+	}
+	in.discard(keep, p.Farthest)
+}
+
+// streamKeepTo returns the furthest position that the parse has demanded (BudgetControl.Demanded),
+// in Bytes past the rest of a character that it decoded there: decoding demands the first byte and
+// loads the rest. The line starts below it depend on the input and the grammar only, not on how
+// the reader chunks the input: where only the first byte of a character was demanded, whether the
+// rest is loaded depends on the chunks, but it holds no line feed. Without a budget control nothing
+// counts the line starts that a stream keeps, and the input loaded, which holds what was demanded,
+// serves.
+func (in *Input) streamKeepTo() int {
+	end := in.Loaded()
+	if BudgetControlsEnabled && in.Control != nil {
+		end = min(end, in.Control.Demanded)
+	}
+	if in.Unit == input.Bytes && end > in.Base {
+		end = decodedEnd(in.Bs[:end-in.Base], in.Bs[end-in.Base:]) + in.Base
+	}
+	return end
+}
+
+// decodedEnd returns the length of head, or, when head ends inside a valid UTF-8 character that
+// tail completes, the length up to the end of that character.
+func decodedEnd(head, tail []byte) int {
+	n := len(head)
+	j := n - 1
+	for j > 0 && j > n-utf8.UTFMax && !utf8.RuneStart(head[j]) {
+		j--
+	}
+	k := min(len(tail), utf8.UTFMax-(n-j))
+	c := append(head[j:n:n], tail[:k]...)
+	if r, size := utf8.DecodeRune(c); (r != utf8.RuneError || size > 1) && j+size > n {
+		return j + size
+	}
+	return n
+}
+
+// discard is Discard; far is the farthest failure position of a stream, and -1 for other input.
+func (in *Input) discard(keep, far int) {
 	n := keep - in.Base
 	if n <= 0 || 2*n < len(in.In)+len(in.Bs) {
 		return
+	}
+	if in.Stream {
+		in.keepFarLines(keep, far)
 	}
 	in.BaseLine, in.BaseCol = in.lineCol(keep)
 	// Drop the line starts up to the new base; lineCol has scanned up to keep (or the end).
@@ -889,6 +986,32 @@ func (in *Input) Discard(keep int) {
 	if StreamTextSnapshots && in.StreamText.End <= keep {
 		in.StreamText.Source = ""
 	}
+}
+
+// keepFarLines keeps, before a stream drops its input below keep, the line and column of the
+// farthest failure far when it lies past keepTo and below keep (streamLines).
+func (in *Input) keepFarLines(keep, far int) {
+	sl := in.streamLines
+	if sl == nil {
+		return
+	}
+	if far > sl.keepTo && far >= in.Base && far < keep {
+		line, col := in.lineCol(far)
+		sl.far = farRecord{far, line, col, true}
+	}
+}
+
+// streamLineColBelow returns the line and column of a position below the base of a stream: a
+// farthest failure, which streamLines keeps.
+func (in *Input) streamLineColBelow(pos int) (int, int) {
+	sl := in.streamLines
+	if sl != nil && sl.far.ok && sl.far.pos == pos {
+		return sl.far.line, sl.far.col
+	}
+	if sl == nil || !sl.lowSet || pos > sl.keepTo {
+		panic(Fatal{Err: fmt.Errorf("internal error: the line of position %d below the stream's base %d", pos, in.Base)})
+	}
+	return lineColOf(sl.low, pos)
 }
 
 // Peek returns the character at the current position and its size.

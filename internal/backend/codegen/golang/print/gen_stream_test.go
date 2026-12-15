@@ -195,7 +195,7 @@ rule key = {n >= 0} word
 rule word = [a-z]+ #atomic
 rule val = [0-9]+ #atomic`
 
-var streamCorpus = []codegentest.Case{
+var streamCorpus = append([]codegentest.Case{
 	{Name: "records", Src: codegentest.Records, Inputs: []string{"#records\na=1\nbc=22\n", "#records\nx\n", "#records\n", "", "#records\na=1\nb"}},
 	{Name: "actions", Src: `type Pair = { Key node[string]; Value node[string] }
 rule main = item* #stream $$
@@ -273,7 +273,8 @@ rule word = [a-z]+ #atomic`, Inputs: []string{"ab;1;cd;", "1;ab", "ab;;", ";"}},
 	{Name: "stream element with a cut and recovery", Src: `rule main = stmt* #stream $$
 rule stmt = ("(" #cut word ")") #recover(skip=[^)]* ")") / word ";"
 rule word = [a-z]+ #atomic`, Inputs: []string{"(ab)cd;", "(1)ab;", "(ab", "(1", "cd;(ab)", ";", ""}},
-}
+	// The syntax error lies at a farthest failure before input the stream discarded.
+}, codegentest.StreamFarthestCorpus()...)
 
 // streamLeftRecursiveStarts are stream start rules on a left-recursion cycle. Growing the cycle would
 // evaluate the start rule again after elements were delivered, so the compiler rejects them.

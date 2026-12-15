@@ -20,10 +20,11 @@ const streamPruneWindow = 1024
 
 // streamCommitState is what a stream holds after a commit: the commit point, the floor of its memo
 // (the commit point at which it last dropped its memo entries, slots and records, or 0), and the
-// memory count.
+// memory count, and the number of line starts that it keeps below its base (state.Input.StreamLineStarts).
 type streamCommitState struct {
 	commit, floor int
 	mem           uint64
+	kept          int
 }
 
 // streamCommitStates runs the stream parse of ParseStreamWith with the options o under a memory
@@ -43,7 +44,8 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 	p.StreamID = rule.ID
 	p.DiagnosticTail.Limit = o.DiagnosticLimit
 	observe := func() {
-		states = append(states, streamCommitState{p.TextFloor, p.Memo.Base, control.MemoryUsed()})
+		_, kept, _ := p.StreamLineStarts()
+		states = append(states, streamCommitState{p.TextFloor, p.Memo.Base, control.MemoryUsed(), kept})
 	}
 	p.Emit = func(*valueimpl.Node) error {
 		observe()

@@ -27,6 +27,8 @@ type BudgetControl struct {
 	// Adaptive is set for a stream whose budget is the default: the budget follows the furthest
 	// position the parser has demanded from the stream (Demand).
 	Adaptive bool
+	// Demanded is the furthest position the parser has demanded from its input (Demand).
+	Demanded int
 	// Lazy, when not nil, counts the input of a parse whose default budget is that of a lower bound of
 	// its length (LazyBound): the check that finds the units past the limit counts the input once, sets
 	// the default budget of the count and compares again, so that the decision and the LimitError are
@@ -88,12 +90,19 @@ func ResolveInput(n uint64) uint64 {
 	return n
 }
 
-// Demand raises the default budget of a stream to that of n units, where n is the number of
-// units up to the furthest position the parser has asked the stream for. The number depends on the
-// input and the grammar only, not on how the reader chunks the input. It does nothing for any
-// other budget, and on a nil receiver; the budget never shrinks.
+// Demand records that the parser has demanded the input up to just before position n (Demanded)
+// and raises the default budget of a stream to that of n units, where n is the number of units up
+// to the furthest position the parser has asked the stream for. The number depends on the input
+// and the grammar only, not on how the reader chunks the input. It changes no other budget, and
+// does nothing on a nil receiver; the budget never shrinks.
 func (c *BudgetControl) Demand(n int) {
-	if c == nil || !c.Adaptive || n <= 0 {
+	if c == nil || n <= 0 {
+		return
+	}
+	if n > c.Demanded {
+		c.Demanded = n
+	}
+	if !c.Adaptive {
 		return
 	}
 	if b := limits.DefaultBudget(uint64(n)); b > c.Limits.Compute {

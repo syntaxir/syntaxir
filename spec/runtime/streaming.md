@@ -106,6 +106,22 @@ get an iterator from a parser rather than make one.
 has been discarded; the parser keeps a running line and column for the discarded
 part. The position unit option changes all of them to bytes.
 
+A syntax error of a stream has the position, line and column of the syntax
+error of the ordinary parse of the same input. A recovered error, and a run-time
+error that names a position, takes its line and column when it is made, at a
+position the stream still holds. The farthest failure, where a syntax error that
+ends the parse lies, can precede input the stream has discarded: a failing predicate or
+`_|_` records no farthest failure ([Syntax Errors](parsing.md#syntax-errors)),
+so a parse can fail after its farthest failure. A discard therefore keeps the
+position, line and column of the farthest failure when it drops the input there.
+An [`@error`](../language/attributes.md#error) label around the repetition that
+fails with no failure inside it puts its message where its expression begins,
+also after that input is gone. Every such place that the parse examined before
+the repetition's first commit lies at or before the furthest position the parse
+had demanded by then. So at its first commit the stream keeps the line starts
+before that position (in bytes, past the rest of a character it decoded there),
+and nothing else of that input. Neither grows with the number of elements.
+
 The parser keeps no text for the caller. String nodes (literals, classes,
 `(...) #atomic`) carry their text in `Node.Text`; tuple and list nodes do not. `text(...)` of a node
 other than a string node, whose text is the text it holds, is the input of the
@@ -241,8 +257,15 @@ returns the memo entries, slots and skip records it discards, and recounts the
 memo keys and the lists of recovered errors that the remaining entries hold.
 What the start rule built before its `#stream` repetition stays counted for the
 whole stream. The count keeps the input buffer, the memo entries and the working
-stacks the stream holds. A finite `Memory` therefore bounds the largest window, not the length of
-the stream, with one exception: recovered errors. Without a diagnostic limit
+stacks the stream holds. It also keeps the line starts the stream holds, those of
+its window and those it keeps at its first commit for a syntax error before
+discarded input ([Positions and Text](#positions-and-text)), at 8 bytes each on
+every backend. The second list, and so its count, depends on the input and the
+grammar only, not on how the reader splits the input. A parser that converts
+offsets to positions in code points from a copy of the input before the
+repetition and before the position that bounds the kept line starts, where that
+input is not all ASCII, counts the copy and its index. A finite `Memory`
+therefore bounds the largest window, not the length of the stream, with one exception: recovered errors. Without a diagnostic limit
 they are retained for the result, so the count grows with every recovered error
 of the stream, whether or not a diagnostic callback receives them. With a
 diagnostic limit of `n`, an element's recovered errors are returned when it is

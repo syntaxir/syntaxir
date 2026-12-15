@@ -401,6 +401,11 @@ rule main = stmt* #stream fin
 rule stmt = "(" main ")" / ([a-z]+ "=" [0-9]+ ";") #recover(skip=[^;!()]* ";")
 rule fin = "!" #recover(skip=[^!()]* "!") / ""
 `, []string{"", "(a=1;b;)", "a;(b;(c=1;d;)e;)f;", "(a;(b;!)c;)", "x;(y;!z!)!", "(a=1;b;", longNested(60)}, recoverDiagnostics},
+	// The syntax error lies at a farthest failure before input the stream discarded.
+	{"farthest failure", codegentest.StreamFarthestCases[0].Src, codegentest.StreamFarthestCases[0].Inputs, nil},
+	{"saved farthest failure", codegentest.StreamFarthestCases[1].Src, codegentest.StreamFarthestCases[1].Inputs, nil},
+	{"farthest failure of a label", codegentest.StreamFarthestCases[2].Src, codegentest.StreamFarthestCases[2].Inputs, nil},
+	{"farthest failure after carriage returns", codegentest.StreamFarthestCases[3].Src, codegentest.StreamFarthestCases[3].Inputs, nil},
 }
 
 // limitRuns are the options of the oracle cases without recoveries: the default limits, compute limits

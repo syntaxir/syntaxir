@@ -40,7 +40,8 @@ type streamInput struct {
 	cur   streamMark
 	// prefix indexes a copy of the input before the streaming repetition, where it is not all ASCII
 	// (StreamStart): the ranges that enclose the repetition begin there, and their nodes are built
-	// after commits have discarded that input.
+	// after commits have discarded that input. The first commit extends it up to lowTo
+	// (streamKeepLow). The memory count holds the copy and its index.
 	prefix posIndex
 	// textFloor is the last commit point (stream.cutText): no text of a node begins before it
 	// (rangeText), and text cuts every range at it, whatever input before it the buffer still holds,
@@ -88,6 +89,26 @@ type streamInput struct {
 	// ascending order; nlScanned is the offset up to which streamLineCol has scanned.
 	nlStarts  []int
 	nlScanned int
+	// The syntax error at a farthest failure below the floor (spec/runtime/streaming.md#positions-and-text):
+	// the farthest positions that the open expectation records of the path to the repetition set
+	// aside, the farthest position when it starts and the starts of the labels on that path were
+	// examined before the first commit, so they are at most lowTo, the furthest offset demanded then
+	// (demanded, streamKeepTo). The first commit keeps the line starts below lowTo (lowStarts) and, in
+	// code points past the ASCII prefix, the copy of the input up to it in prefix, which converts its
+	// offsets to positions. A farthest position past lowTo was set while the repetition ran, in the
+	// record open at each commit, so far keeps it with its position, line and column when a discard
+	// passes it.
+	demanded  int
+	lowSet    bool
+	lowTo     int
+	lowStarts []int
+	far       streamFar
+}
+
+// streamFar is a farthest failure offset with its position, line and column (ok).
+type streamFar struct {
+	off, pos, line, col int
+	ok                  bool
 }
 
 const streamTextChunk = 1024
@@ -533,11 +554,15 @@ func (it *StreamPull[T]) Close() {
 // of the conversions and the reference of lines and columns.
 func (p *Parser) streamDiscard(keep int) {
 	s := p.Stream
+	if !s.lowSet {
+		p.streamKeepLow()
+	}
 	n := keep - s.base
 	if n <= 0 || 2*n < len(s.bs) {
 		return
 	}
 	floor := keep + 1
+	p.streamKeepFar(floor)
 	s.baseLine, s.baseCol = p.streamLineCol(floor)
 	s.lineRef = floor
 	// Drop the line starts up to the floor; streamLineCol has scanned up to it.
@@ -622,6 +647,9 @@ func (p *Parser) streamFill(n int) bool {
 		u = p.streamPosition(n-1) + 1
 	}
 	p.unitsDemand(u)
+	if n > s.demanded {
+		s.demanded = n
+	}
 	ok := p.streamFillTo(n)
 	if max := s.maxInput; max > 0 && u > max {
 		// The outcome does not depend on how the reader chunks the stream: the parser needed the
@@ -1126,6 +1154,86 @@ func (p *Parser) streamCopy(start, end int) string {
 	}
 	p.chargeValueBytes(len(text))
 	return text
+}
+
+// streamKeepLow keeps, at the first commit, which has discarded nothing yet, the line starts below
+// lowTo and, where the positions of offsets below it need it, the input up to it (streamInput.lowTo).
+func (p *Parser) streamKeepLow() {
+	s := p.Stream
+	s.lowSet, s.lowTo = true, p.streamKeepTo()
+	for i := s.base; i < s.lowTo; i++ {
+		if s.bs[i-s.base] == '\n' {
+			s.lowStarts = append(s.lowStarts, i+1)
+		}
+	}
+	if p.unit == sxirinput.CodePoints && s.lowTo > s.ascii && s.lowTo > len(s.prefix.src) {
+		s.prefix.reset(string(s.bs[:s.lowTo]))
+	}
+}
+
+// streamKeepTo returns the furthest offset that the parse has demanded, past the rest of a
+// character that it decoded there: decoding demands the first byte and loads the rest. It depends
+// on the input and the grammar only, not on how the reader chunks the input, in code points, where
+// the parse reads each character whole. In Bytes, where only the first byte of a character may be
+// demanded, whether the rest is loaded depends on the chunks, but it holds no line feed and Bytes
+// keep no copy.
+func (p *Parser) streamKeepTo() int {
+	s := p.Stream
+	end := min(s.demanded, s.loaded())
+	if end <= s.base {
+		return end
+	}
+	j := end - 1
+	for j > s.base && j > end-utf8.UTFMax && !utf8.RuneStart(s.bs[j-s.base]) {
+		j--
+	}
+	if r, size := utf8.DecodeRune(s.bs[j-s.base:]); (r != utf8.RuneError || size > 1) && j+size > end {
+		return j + size
+	}
+	return end
+}
+
+// streamKeepFar keeps, before a discard makes floor the floor of the conversions, the farthest
+// failure when it lies past lowTo and below floor (streamInput.lowTo).
+func (p *Parser) streamKeepFar(floor int) {
+	s := p.Stream
+	if f := p.farthest; f > s.lowTo && f >= s.lineRef && f < floor {
+		line, col := p.streamLineCol(f)
+		s.far = streamFar{f, p.position(f), line, col, true}
+	}
+}
+
+// streamLineStarts returns the number of line starts that a stream keeps for its window (nlStarts)
+// and below the floor (lowStarts), and their memory count: lineStartBytes each, as on every backend
+// (spec/runtime/streaming.md#memory).
+func (p *Parser) streamLineStarts() (window, kept int, bytes uint64) {
+	s := p.Stream
+	return len(s.nlStarts), len(s.lowStarts), uint64(len(s.nlStarts)+len(s.lowStarts)) * lineStartBytes
+}
+
+// lineStartBytes is what the memory count takes for each line start that a stream keeps.
+const lineStartBytes = 8
+
+// streamErrorAt returns the position, line and column of a syntax error at the offset off: below the
+// floor of the conversions, a farthest failure that the stream keeps (streamKeepFar).
+func (p *Parser) streamErrorAt(off int) (pos, line, col int) {
+	s := p.Stream
+	if off >= s.lineRef {
+		line, col = p.streamLineCol(off)
+		return p.position(off), line, col
+	}
+	if s.far.ok && s.far.off == off {
+		return s.far.pos, s.far.line, s.far.col
+	}
+	if !s.lowSet || off > s.lowTo {
+		panic(fatal{fmt.Errorf("internal error: the line of offset %d below the commit point %d", off, s.lineRef)})
+	}
+	pos = p.position(off)
+	k, _ := slices.BinarySearch(s.lowStarts, off+1)
+	if k == 0 {
+		return pos, 1, pos + 1
+	}
+	return pos, k + 1, pos - p.position(s.lowStarts[k-1]) + 1
 }
 
 // streamLineCol returns the line and column of the offset pos, counted from the commit point
