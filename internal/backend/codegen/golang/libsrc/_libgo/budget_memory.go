@@ -176,13 +176,15 @@ func (p *Parser) heldBytes() uint64 {
 	return n + p.runBytes + p.copies.bytes()
 }
 
-// heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
+// heldBytes returns the bytes of the typed parser's arenas in use, of its stacks and of the maps of
+// the copies that a typed Document parse made of the values that edits moved.
 func (p *TParser) heldBytes() uint64 {
 	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
 	n += uint64(cap(p.KidStack)+cap(p.saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))
 	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(tundo{}))
+	n += p.move.bytes() // the copies that edits moved in a typed Document parse
 	return n
 }
 

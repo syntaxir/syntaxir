@@ -5,6 +5,7 @@ package minilangtdoc
 
 import (
 	"io"
+	"unsafe"
 
 	types "syntaxir.dev/sxir/internal/bench/parsers/minilangtdoc/types"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -1374,7 +1375,7 @@ type typedDocumentMove struct {
 }
 
 func (c *typedDocumentMove) MemoryBytes() uint64 {
-	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
+	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes() + uint64(len(c.Values))*uint64(unsafe.Sizeof([2]any{})) + uint64(len(c.Slices))*uint64(unsafe.Sizeof(rt.DocumentSliceKey{})+unsafe.Sizeof([1]any{})) + uint64(cap(c.Tasks))*uint64(unsafe.Sizeof(rt.TypedDocumentCloneTask{})) + uint64(len(c.seenArrayLit)+len(c.seenAssign)+len(c.seenBinary)+len(c.seenBlock)+len(c.seenCall)+len(c.seenCond)+len(c.seenExprStmt)+len(c.seenFunc)+len(c.seenIf)+len(c.seenIndex)+len(c.seenLet)+len(c.seenMember)+len(c.seenProgram)+len(c.seenReturn)+len(c.seenUnary)+len(c.seenWhile))*uint64(unsafe.Sizeof([2]uintptr{}))
 }
 func (c *typedDocumentMove) Finish() {
 	for len(c.Tasks) > 0 {
