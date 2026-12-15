@@ -162,9 +162,11 @@ evaluating it, under these conditions:
 - **(N) Inserting rules.** In a parse with insertion, $\mathcal{M}$ stores no
   outcome of a call of an inserting rule and answers no such call from an
   entry, and it keeps and takes under (D) no result, step or run of steps of
-  an inserting rule. It evaluates each call of an inserting rule, and grows an
-  inserting leader at each call that the open growth of that leader does not
-  answer, as $\mathcal{R}$ does.
+  an inserting rule. An implementation may still write an entry for such a call,
+  as long as no call is ever answered from it: $\mathcal{M}$ here holds only the
+  entries that can answer a call. It evaluates each call of an inserting rule,
+  and grows an inserting leader at each call that the open growth of that leader
+  does not answer, as $\mathcal{R}$ does.
 
 (S) is the last item of
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) that
