@@ -80,7 +80,7 @@ export const noFields: readonly NodeField[] = Object.freeze([]);
 // FieldLayout is the names of the fields of nodes, in the order they were set: every node whose fields
 // were set in the same order shares one. A layout leads to the layouts of one more field (next, and the
 // one used last in lastName and last), so that setting a field finds the layout of the node without
-// making one. The layouts grow with the orders in which a parser sets fields, which its grammar bounds.
+// making one. extendLayout bounds the layouts that lead to others.
 interface FieldLayout {
   readonly names: readonly string[];
   lastName: string;
@@ -92,12 +92,14 @@ interface FieldLayout {
 const noLayout: FieldLayout = { names: Object.freeze([]), lastName: "", last: null, next: null };
 const noVals: Value[] = Object.freeze([]) as unknown as Value[];
 
-// sharedLayouts is the number of layouts that the maps of extendLayout hold, and maxSharedLayouts its
-// bound. The layouts of a grammar's nodes are few, but nodes that a program builds can have any names:
-// past the bound, a new extension is shared only through the last extension of the layout it extends,
-// so that the module holds a bounded number of layouts however many shapes it sees.
-let sharedLayouts = 0;
-const maxSharedLayouts = 4096;
+// layoutNames is the sum of the lengths of the name lists of the layouts that other layouts lead to
+// (next and last), and maxLayoutNames its bound. The layouts of a grammar's nodes are few and short, but
+// nodes that a program builds can have any names, and any number of them: a node of k fields extends k
+// layouts, whose lists hold k(k+1)/2 names. An extension that would pass the bound is not kept: only the
+// nodes that have it hold it. So the module holds at most maxLayoutNames names in lists, and as many
+// layouts, however many shapes it sees and however wide they are.
+let layoutNames = 0;
+const maxLayoutNames = 1 << 16;
 
 // extendLayout returns the layout of the fields of l followed by the field name, which l does not have.
 // Nodes share layouts: they are never changed after they are made, and no reader compares them by
@@ -109,13 +111,14 @@ function extendLayout(l: FieldLayout, name: string): FieldLayout {
   let n = l.next === null ? undefined : l.next.get(name);
   if (n === undefined) {
     n = { names: Object.freeze([...l.names, name]), lastName: "", last: null, next: null };
-    if (sharedLayouts < maxSharedLayouts) {
-      sharedLayouts++;
-      if (l.next === null) {
-        l.next = new Map();
-      }
-      l.next.set(name, n);
+    if (layoutNames + n.names.length > maxLayoutNames) {
+      return n;
     }
+    layoutNames += n.names.length;
+    if (l.next === null) {
+      l.next = new Map();
+    }
+    l.next.set(name, n);
   }
   l.lastName = name;
   l.last = n;
