@@ -25,6 +25,7 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 		}
 		write(t, filepath.Join(w, "hack", f), string(b), 0o755)
 	}
+	stubGateEnv(t, w)
 	log := filepath.Join(state, "wrapper.log")
 	// The stub is named benchlock.sh (gate.sh's run_step picks the wrapper by its name); it records the key and the
 	// tag of the step and runs nothing.

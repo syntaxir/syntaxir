@@ -1,0 +1,55 @@
+# What the tests of a package read of other packages, for hack/gate-carry.py, which decides by it that a gate need not
+# run the step of the package again: "PACKAGE INPUT...", over as many lines as it needs. An input is a package directory,
+# whose own _test.go files and testdata count (not those of the packages below it), or a pattern for the name of a file
+# anywhere. A row names the package itself too. A package without a row is undecided: its step always runs. Listing more
+# than the tests read is safe. Product files need no row: a gate after a change of one runs every step.
+# TestGateInputs (internal/testing/archtest) checks the rows against the source of the tests; gate-carry.py says what
+# that check cannot see.
+
+internal/backend/codegen/golang/print internal/backend/codegen/golang/print examples examples/calculator
+internal/backend/codegen/golang/print internal/backend/codegen/common internal/backend/codegen/typescript/lib
+internal/backend/codegen/golang/print internal/backend/codegen/typescript/print internal/middleend/codepass
+internal/backend/codegen/golang/print internal/middleend/flowpass internal/runtime/document internal/runtime/engine
+internal/backend/codegen/golang/print internal/runtime/state internal/runtime/state/sharedsrc internal/runtime/vm
+internal/backend/codegen/golang/print internal/testing/codegentest internal/testing/complexitytest
+internal/backend/codegen/golang/print internal/testing/exectest internal/testing/factstest internal/testing/opttest
+internal/backend/codegen/golang/print pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/libgo
+internal/backend/codegen/golang/print pkg/runtime/query pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl
+internal/backend/codegen/golang/print pkg/runtime/vm pkg/sample spec/language
+
+internal/backend/codegen/typescript/print internal/backend/codegen/typescript/print examples examples/calculator
+internal/backend/codegen/typescript/print internal/backend/codegen/typescript/lib internal/testing/codegentest
+internal/backend/codegen/typescript/print internal/testing/complexitytest internal/testing/exectest pkg/runtime
+internal/backend/codegen/typescript/print pkg/runtime/input pkg/runtime/instrument pkg/runtime/libgo pkg/runtime/query
+internal/backend/codegen/typescript/print pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl pkg/runtime/vm
+
+internal/runtime/engine internal/runtime/engine examples examples/calculator internal/backend/codegen/common
+internal/runtime/engine internal/backend/codegen/golang/print internal/backend/codegen/typescript/lib
+internal/runtime/engine internal/runtime/document internal/runtime/state internal/runtime/state/sharedsrc
+internal/runtime/engine internal/runtime/vm internal/testing/codegentest internal/testing/complexitytest
+internal/runtime/engine internal/testing/factstest pkg/runtime pkg/runtime/input pkg/runtime/instrument
+internal/runtime/engine pkg/runtime/libgo pkg/runtime/query pkg/runtime/schema pkg/runtime/value
+internal/runtime/engine pkg/runtime/value/impl pkg/runtime/vm pkg/sample spec/language
+
+pkg/runtime/libgo pkg/runtime/libgo examples examples/calculator internal/backend/codegen/typescript/lib
+pkg/runtime/libgo internal/testing/codegentest pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/query
+pkg/runtime/libgo pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl pkg/runtime/vm
+
+internal/frontend/parser internal/frontend/parser examples examples/calculator spec/language
+
+internal/analysis/complexity internal/analysis/complexity examples examples/calculator
+internal/analysis/complexity internal/backend/codegen/golang/print internal/backend/codegen/typescript/lib
+internal/analysis/complexity internal/testing/codegentest internal/testing/complexitytest internal/testing/factstest
+internal/analysis/complexity pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/libgo pkg/runtime/query
+internal/analysis/complexity pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl pkg/runtime/vm spec/language
+
+internal/testing/complexitytest internal/testing/complexitytest examples examples/calculator
+internal/testing/complexitytest internal/backend/codegen/golang/print internal/backend/codegen/typescript/lib
+internal/testing/complexitytest internal/testing/codegentest internal/testing/factstest pkg/runtime pkg/runtime/input
+internal/testing/complexitytest pkg/runtime/instrument pkg/runtime/libgo pkg/runtime/query pkg/runtime/schema
+internal/testing/complexitytest pkg/runtime/value pkg/runtime/value/impl pkg/runtime/vm spec/language
+
+spec/language spec/language *.md *.sxir examples examples/calculator internal/backend/codegen/typescript/lib
+spec/language internal/frontend/parser/sxirparser internal/frontend/parser/sxirparser/types
+spec/language internal/testing/codegentest pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/libgo
+spec/language pkg/runtime/query pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl pkg/runtime/vm

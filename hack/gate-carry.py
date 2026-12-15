@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Records which gate steps passed on which commit, and decides which of them a later gate need not run again.
+
+hack/gate.sh --passes DIR and .agents/scripts/train.sh land run this; it is not meant to be called by hand.
+
+    gate-carry.py start  --passes DIR --plan FILE --name NAME --base REV --levels "LEVEL..."
+        Opens the record of a gate run on HEAD and prints its directory on the first line. Each line after it is
+        "STEP<TAB>RUN<TAB>TIP": a step of the plan whose pass in the run RUN, on the commit TIP, holds for HEAD too.
+    gate-carry.py record --run DIR --step STEP --exit N --seconds N
+        Records the exit status of a step that the run executed. A carried step is never recorded.
+    gate-carry.py check  --passes DIR --repo DIR --tip REV --base REV --levels "LEVEL..."
+        For the landing: computes the plan of the tip again, with the tip's own hack/gate.sh, and succeeds only when
+        each step of it passed in the newest run on the tip or has a pass that holds for the tip. It decides that from
+        git and the records of executed steps alone, never from what a gate reported as carried, and prints the
+        carried steps as start does.
+
+A pass of a step on the commit T1 holds for the commit T2 when all of these hold; otherwise the step runs:
+
+  1. It is the same run: the same base commit, step name, command, packages and step environment, each taken from the
+     plan that the commit's own scripts made. The base counts because the runners of mutants skip by it.
+  2. The environment is the same: Go and its settings, Node, the system, and every variable whose name starts with
+     SXIR_, GATE_, GO, CGO_ or SKIP_, except those that only schedule a run (SCHEDULING). Both trees were clean.
+  3. Every path that differs between T1 and T2 is a _test.go file or a file of a package's own testdata directory. Any
+     other path, a product file, a script, go.mod, a document or testdata/ at the root, makes every step run.
+  4. No such path is an input of the step. hack/gate-inputs.txt lists, for a package, the packages whose test files
+     and test data its tests read; a package without a row is undecided, and its steps always run, and so do the steps
+     that name no package. A path that a go:embed directive covers makes every step run. A path that changes whether
+     something below one of its directories differs from the base does too: that is how a runner of mutants decides to
+     skip (internal/testing/mutanttest).
+  5. There are no chains: a record exists only for a step that ran, and T2 is compared with the commit it ran on.
+
+The newest record with the same inputs decides, so that a failure voids an older pass. The level all carries nothing,
+and nothing is carried in a gate that does not run the tests of internal/testing/archtest, which check the table.
+
+The limit of the table: the check reads the paths that the source of the tests states, and a person has read the places
+where it states none (internal/testing/archtest/testdata/gate_inputs_reviewed.txt). In a package that has a row, a test
+that puts a path together at run time from parts that are no path by themselves, or that gets it from its environment or
+from a program, is not seen: whoever adds one adds its inputs to the table by hand.
+"""
+import argparse, datetime, fnmatch, hashlib, json, os, platform, re, subprocess, sys, tempfile, time
+
+VERSION = 1
+MODULE = "syntaxir.dev/sxir/"
+TABLE = "hack/gate-inputs.txt"
+ARCHTEST = MODULE + "internal/testing/archtest"
+COMPARED = re.compile(r"(SXIR_|GATE_|GO|CGO_|SKIP_)")
+# The variables that choose when and how fast a step runs, not what it does.
+SCHEDULING = re.compile(
+    r"(SXIR_(AGENT_STATE|TRAIN|MEM|MEM_.*|MEMGUARD_.*|CPU|CPU_.*|TIME_.*|LIGHT_.*|POWER_.*|GATE_RESERVE_GB"
+    r"|IN_TESTSLOT|BENCHLOCK|WINDOW_OWNER)|GOMAXPROCS|GOMEMLIMIT"
+    r"|GATE_(NICE|STEP_WRAP|STEP_TAG|PARALLEL|REST_PROCS))\Z")
+
+
+class Unknown(Exception):
+    """Something that the decision needs could not be computed: nothing is carried."""
+
+
+def git(repo, *args, ok=(0,)):
+    p = subprocess.run(["git", "-C", repo, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if p.returncode not in ok:
+        raise Unknown("git %s: %s" % (args[0], p.stderr.decode(errors="replace").strip()))
+    return p.stdout.decode(errors="surrogateescape")
+
+
+def output(*cmd):
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    return p.stdout.decode(errors="replace").strip() if p.returncode == 0 else None
+
+
+def environment():
+    """What condition 2 compares. Only the values of GATE_ and SXIR_ variables are kept: another may be a secret."""
+    env = {}
+    for k, v in sorted(os.environ.items()):
+        if COMPARED.match(k):
+            plain = k.startswith(("GATE_", "SXIR_"))
+            env[k] = v if plain else "sha256:" + hashlib.sha256(v.encode(errors="surrogateescape")).hexdigest()
+    settings = output("go", "env", "-changed", "-json")
+    return {"go": output("go", "env", "GOVERSION"),
+            "go settings": settings and hashlib.sha256(settings.encode()).hexdigest(),
+            "node": output("node", "-p", "process.versions.node"),
+            "system": " ".join((platform.system(), platform.release(), platform.machine())),
+            "variables": env}
+
+
+def environment_differs(a, b):
+    for k in ("go", "go settings", "node", "system"):
+        if a[k] != b[k]:
+            return k
+    if not a["go"]:
+        return "go"
+    x, y = ({k: v for k, v in e["variables"].items() if not SCHEDULING.match(k)} for e in (a, b))
+    for k in sorted(set(x) | set(y)):
+        if x.get(k) != y.get(k):
+            return k
+    return None
+
+
+def read_plan(path):
+    """The plan that gate.sh --plan writes: five NUL-terminated fields for each step."""
+    with open(path, encoding="utf-8", errors="surrogateescape") as f:
+        fields = f.read().split("\0")
+    if fields.pop() != "" or len(fields) % 5:
+        raise Unknown("the plan of the gate is not complete")
+    steps = {}
+    for i in range(0, len(fields), 5):
+        name, skipped, env, packages, command = fields[i:i + 5]
+        steps[name] = {"skipped": skipped, "env": env, "packages": packages.split(), "command": command}
+    return steps
+
+
+def write_json(path, value):
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))  # mode 0600
+    with os.fdopen(fd, "w") as f:
+        json.dump(value, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.rename(tmp, path)
+
+
+def load_runs(passes):
+    """Every readable run, each with the records of the steps that it executed."""
+    runs = []
+    for name in sorted(os.listdir(passes)) if os.path.isdir(passes) else []:
+        d = os.path.join(passes, name)
+        try:
+            with open(os.path.join(d, "run.json")) as f:
+                run = json.load(f)
+            if run["version"] != VERSION:
+                continue
+            run["id"], run["steps"] = name, {}
+            for e in os.listdir(d):
+                if e.startswith("step-") and e.endswith(".json"):
+                    with open(os.path.join(d, e)) as f:
+                        r = json.load(f)
+                    run["steps"][r["step"]] = r
+            runs.append(run)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return runs
+
+
+def embedded(repo, rev):
+    """The patterns of the go:embed directives of a commit, each from the root of the repository."""
+    out = []
+    for line in git(repo, "grep", "-z", "-I", "-E", "^//go:embed[[:space:]]", rev, "--", "*.go", ok=(0, 1)).splitlines():
+        name, _, text = line.partition("\0")
+        d = os.path.dirname(name.split(":", 1)[1])
+        for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|`([^`]*)`|(\S+)', text.split(None, 1)[1]):
+            pat = next(g for g in m.groups() if g is not None)
+            pat = pat[4:] if pat.startswith("all:") else pat
+            out.append(os.path.normpath(os.path.join(d, pat)))
+    return out
+
+
+def covers(pattern, path):
+    """Whether a go:embed pattern names a path or one of its directories."""
+    want, have = pattern.split("/"), path.split("/")
+    return pattern == "." or len(want) <= len(have) and all(fnmatch.fnmatchcase(h, w) for w, h in zip(want, have))
+
+
+def owner(repo, t1, t2, path):
+    """The package directory that a changed path counts for (condition 3), or None when it is undecided."""
+    parts = path.split("/")
+    if any(p.startswith((".", "_")) for p in parts):
+        return None
+    if "testdata" in parts[:-1]:
+        d = "/".join(parts[:parts.index("testdata")])
+    elif path.endswith("_test.go"):
+        d = "/".join(parts[:-1])
+    else:
+        return None
+    if not d:
+        return None
+    above = ["/".join(parts[:i]) + "/go.mod" for i in range(1, len(parts))]
+    for rev in (t1, t2):
+        if git(repo, "ls-tree", "-z", "--name-only", rev, "--", *above):
+            return None  # another module
+    if not any(n.endswith(".go") for rev in (t1, t2) for n in git(repo, "ls-tree", "-z", "--name-only", rev, "--", d + "/").split("\0")):
+        return None
+    return d
+
+
+class Comparison:
+    """What differs between two commits, as conditions 3 and 4 ask it. all is the reason why no pass holds."""
+
+    def __init__(self, repo, base, t1, t2):
+        self.owners, self.table, self.all = {}, {}, None
+        raw = git(repo, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", "--ignore-submodules=none", t1, t2).split("\0")
+        for meta, path in zip(raw[0:-1:2], raw[1:-1:2]):
+            modes = meta.lstrip(":").split()[:2]
+            d = owner(repo, t1, t2, path) if set(modes) <= {"000000", "100644", "100755"} else None
+            if d is None:
+                self.all = "%s changed, which is no test file of a package" % path
+                return
+            self.owners[path] = d
+        if not self.owners:
+            # The same tree. The table still says which steps it can decide.
+            self.table = self.read_table(repo, t2)
+            return
+        for pattern in embedded(repo, t1) + embedded(repo, t2):
+            for path in self.owners:
+                if covers(pattern, path):
+                    self.all = "%s changed, which %s embeds" % (path, pattern)
+                    return
+        under = [self.directories(repo, base, t) for t in (t1, t2)]
+        for path in self.owners:
+            for d in self.above(path):
+                if (d in under[0]) != (d in under[1]):
+                    self.all = "%s changed, and %s differs from the base at only one of the commits" % (path, d)
+                    return
+        self.table = self.read_table(repo, t2)
+
+    @staticmethod
+    def above(path):
+        """The directories above a path. A runner of mutants that names the file itself has its package in its row."""
+        parts = path.split("/")
+        return ["/".join(parts[:i]) for i in range(1, len(parts))]
+
+    @classmethod
+    def directories(cls, repo, base, tip):
+        """Every directory with a path below it that differs from the base."""
+        changed = git(repo, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", base, tip).split("\0")[:-1]
+        return {d for p in changed for d in cls.above(p)}
+
+    @staticmethod
+    def read_table(repo, rev):
+        table = {}
+        for line in git(repo, "show", rev + ":" + TABLE).splitlines():
+            words = line.split("#", 1)[0].split()
+            if words:
+                table.setdefault(words[0], set()).update(words[1:])
+        return table
+
+    def differs(self, packages):
+        """The reason why the inputs of the tests of the packages may differ, or None."""
+        if self.all:
+            return self.all
+        if not packages:
+            return "its inputs are not known"
+        for p in packages:
+            p = p.removeprefix(MODULE)
+            row = self.table.get(p, set())
+            if p not in row:
+                return "%s has no row for %s" % (TABLE, p)
+            for path, d in self.owners.items():
+                if d in row or any("*" in i and fnmatch.fnmatchcase(os.path.basename(path), i) for i in row):
+                    return "%s changed, which the tests of %s read" % (path, p)
+        return None
+
+
+class Decider:
+    """Decides, for a gate of the plan on the commit tip, which steps have a pass that holds for it."""
+
+    def __init__(self, repo, runs, base, tip, levels, env, clean, plan):
+        self.repo, self.runs, self.base, self.tip, self.env, self.plan = repo, runs, base, tip, env, plan
+        self.compared = {}
+        self.never = None
+        if "all" in levels:
+            self.never = "the level all carries nothing"
+        elif not clean:
+            self.never = "the tree is not clean"
+        elif not any(ARCHTEST in s["packages"] and not s["skipped"] for s in plan.values()):
+            self.never = "the plan does not check the table (internal/testing/archtest)"
+
+    def differs(self, name, run):
+        """The reason why the record of the step in the run was made from other inputs, or None."""
+        step, old = self.plan[name], run["plan"].get(name)
+        if run["base"] != self.base:
+            return "another base"
+        if old is None or any(old[k] != step[k] for k in ("command", "packages", "env")):
+            return "another command"
+        d = environment_differs(run["environment"], self.env)
+        if d:
+            return "another environment (%s)" % d
+        if not run["clean"]:
+            return "a tree that was not clean"
+        if run["tip"] not in self.compared:
+            try:
+                self.compared[run["tip"]] = Comparison(self.repo, self.base, run["tip"], self.tip)
+            except Unknown as e:
+                c = Comparison.__new__(Comparison)
+                c.all = str(e)
+                self.compared[run["tip"]] = c
+        return self.compared[run["tip"]].differs(step["packages"])
+
+    def decide(self, name):
+        """(run, None) when the pass in run holds for the step, or (None, why it runs)."""
+        if self.never:
+            return None, self.never
+        if ARCHTEST in self.plan[name]["packages"]:
+            return None, "it checks the table"
+        why = "no run of it is recorded"
+        records = sorted((r for r in self.runs if name in r["steps"]), key=lambda r: r["steps"][name]["finished"], reverse=True)
+        for i, run in enumerate(records):
+            d = self.differs(name, run)
+            if d is None:
+                if run["steps"][name]["exit"] == 0:
+                    return run, None
+                return None, "it failed with the same inputs in %s" % run["id"]
+            if i == 0:
+                why = "%s: %s" % (run["id"], d)
+        return None, why
+
+
+def clean(repo):
+    return git(repo, "status", "--porcelain") == ""
+
+
+def start(a):
+    plan, tip, base = read_plan(a.plan), git(".", "rev-parse", "HEAD").strip(), git(".", "rev-parse", a.base + "^{commit}").strip()
+    env, tidy, levels = environment(), clean("."), sorted(set(a.levels.split()))
+    d = Decider(".", load_runs(a.passes), base, tip, levels, env, tidy, plan)
+    carried = []
+    for name, step in plan.items():
+        if step["skipped"]:
+            continue
+        run, why = d.decide(name)
+        if run:
+            carried.append((name, run["id"], run["tip"]))
+        else:
+            print("gate: %s runs (%s)" % (name, why), file=sys.stderr)
+    os.makedirs(a.passes, exist_ok=True)
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    run = os.path.join(os.path.abspath(a.passes), "%s-%s-%s" % (stamp, re.sub(r"[^A-Za-z0-9._-]", "_", a.name), tip[:9]))
+    os.mkdir(run, 0o700)
+    write_json(os.path.join(run, "run.json"), {
+        "version": VERSION, "name": a.name, "tip": tip, "base": base, "levels": levels, "clean": tidy,
+        "started": time.time(), "environment": env, "plan": plan})
+    print(run)
+    for c in carried:
+        print("\t".join(c))
+
+
+def record(a):
+    with open(os.path.join(a.run, "run.json")) as f:
+        run = json.load(f)
+    if a.step not in run["plan"]:
+        raise Unknown("%s is no step of the plan" % a.step)
+    # A step beside this one may hold a file in the tree for a moment; a change that stays is none of the commit's.
+    for left in range(30, -1, -1):
+        if git(".", "rev-parse", "HEAD").strip() == run["tip"] and clean("."):
+            break
+        if not left:
+            raise Unknown("%s is not recorded: the tree is not the clean commit %s" % (a.step, run["tip"]))
+        time.sleep(1)
+    write_json(os.path.join(a.run, "step-%s.json" % a.step),
+               {"step": a.step, "exit": a.exit, "seconds": a.seconds, "finished": time.time()})
+
+
+def check(a):
+    levels = sorted(set(a.levels.split()))
+    runs = load_runs(a.passes)
+    own = [r for r in runs if (r["tip"], r["base"], r["levels"], r["clean"]) == (a.tip, a.base, levels, True)]
+    if not own:
+        raise Unknown("no gate of %s at the levels %s is recorded" % (a.tip, " ".join(levels)))
+    run = max(own, key=lambda r: r["started"])
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GATE_")}
+    env.update((k, v) for k, v in run["environment"]["variables"].items() if k.startswith("GATE_"))
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "plan")
+        p = subprocess.run(["bash", "hack/gate.sh", "--base", a.base, "--plan", path, "--dry-run", *levels], cwd=a.repo,
+                           env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if p.returncode:
+            raise Unknown("the plan of the gate cannot be computed:\n" + p.stdout.decode(errors="replace"))
+        plan = read_plan(path)
+    d = Decider(a.repo, runs, a.base, a.tip, levels, run["environment"], run["clean"], plan)
+    carried, bad = [], []
+    for name, step in plan.items():
+        if step["skipped"]:
+            continue
+        done = run["steps"].get(name)
+        if done:
+            if done["exit"]:
+                bad.append("%s failed in %s" % (name, run["id"]))
+            elif run["plan"].get(name) != step:
+                bad.append("%s ran in %s from another plan" % (name, run["id"]))
+            continue
+        old, why = d.decide(name)
+        if old:
+            carried.append((name, old["id"], old["tip"]))
+        else:
+            bad.append("%s did not run, and no pass of it holds (%s)" % (name, why))
+    if bad:
+        raise Unknown("\n  ".join(["the gate of %s is not complete:" % a.tip] + bad))
+    for c in carried:
+        print("\t".join(c))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="command", required=True)
+    for fn, args in ((start, "passes plan name base levels"), (record, "run step exit seconds"), (check, "passes repo tip base levels")):
+        q = sub.add_parser(fn.__name__)
+        q.set_defaults(fn=fn)
+        for n in args.split():
+            q.add_argument("--" + n, required=True, type=int if n in ("exit", "seconds") else str)
+    a = p.parse_args()
+    try:
+        a.fn(a)
+    except (Unknown, OSError, ValueError, KeyError) as e:
+        print("gate-carry: %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

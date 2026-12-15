@@ -177,6 +177,27 @@ runs and the tests cover every package. A mechanical rewrite (a rename, a format
 invariants instead of a full run: build and vet under every build tag, generation without drift, unchanged test-file
 counts per tag, and the tests of the packages edited by hand.
 
+Before the first step the gate checks what the planned steps need (`hack/gate-env.sh`): Go and Node.js in the required
+versions, `GATE_SHARDS` and `GATE_REST_PROCS`, and, when the ready-made parsers are planned, a clean checkout that fits
+the tree. It reports every problem at once and runs nothing.
+
+**Carried passes.** A landing train whose gate failed is fixed and gated again, and most of its steps would repeat a run
+with the same inputs. `run-gate.sh` gives the gate of a train a directory of records (`--passes`), and `hack/gate-carry.py`
+leaves a step out when the newest record of the step with the same inputs is a pass. The inputs are the same when all of
+these hold, and the step runs when one does not or cannot be decided:
+
+1. The base commit, the step, its command, its packages and its environment are the same.
+2. So are the versions of Go and Node.js, the system and every variable that can change a result, and both trees are clean.
+3. Every path that differs between the two commits is a test file or a file in the `testdata/` of a package.
+4. No such path is an input of the step. `hack/gate-inputs.txt` lists, for a package, the directories whose tests and
+   test data its tests read. A package without a row always runs, and so does every step that names no package.
+5. The record is of a run that executed the step, never of one that carried it.
+
+The level `all` carries nothing. `train.sh land` decides every carried step again, from git and the records, and writes
+each one with its run into the landing line. `TestGateInputs` of `internal/testing/archtest` scans the tests for what they
+read and fails when a row lacks a directory. Where the source does not tell what a test reads, the place is listed in
+`testdata/gate_inputs_reviewed.txt` beside the test with what it reads: read the test before you add or change a line.
+
 `go test` does not run benchmarks, so a change of the language rules can leave a benchmark's grammar invalid without
 failing the suite. After such a change, run every benchmark once:
 

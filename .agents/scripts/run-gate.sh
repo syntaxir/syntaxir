@@ -19,6 +19,8 @@
 # outside the queue under that scheme, so its gate runs as one guarded job instead: a code gate through testslot.sh,
 # a heavier one through benchlock.sh under <tag> in its shared class, reserving SXIR_GATE_RESERVE_GB (default 15 GiB).
 # run-gate.sh then prints a note to rebase the worktree onto main, which gives each step its own reservation.
+# In a landing train the gate records the steps that ran in $SXIR_AGENT_STATE/gates/passes and does not repeat a step
+# whose recorded pass holds for the new tip (hack/gate.sh --passes, hack/gate-carry.py); train.sh land checks it again.
 # Node: lib.sh puts $HOME/.nodenv/shims on PATH when it exists. The code and heavier levels run TypeScript tests, so
 # they stop before any step when no node of Node.js 22.18 or later is on PATH (SKIP_NODE=1 skips those tests).
 # Defaults: worktree = the current one, tag = the worktree directory name, base = the merge base of the worktree's HEAD
@@ -69,7 +71,9 @@ mkdir -p "$sxir_state/gates"
 log=$sxir_state/gates/$tag.log; sum=$sxir_state/gates/$tag.sum
 rm -f "$sum"
 # shellcheck disable=SC2016  # the inner script expands its own arguments
-run=(bash -c 'cd "$1" && shift && exec "$@"' _ "$wt" env GATE_NICE=15 "$wt/hack/gate.sh" --base "$base" --summary "$sum" "$@")
+run=(bash -c 'cd "$1" && shift && exec "$@"' _ "$wt" env GATE_NICE=15 "$wt/hack/gate.sh" --base "$base" --summary "$sum")
+if [ -n "${SXIR_TRAIN:-}" ] && grep -q -- '--passes)' "$wt/hack/gate.sh"; then run+=(--passes "$sxir_state/gates/passes"); fi
+run+=("$@")
 steps=1
 grep -q GATE_STEP_WRAP "$wt/hack/gate.sh" || steps=
 case $class:$steps in

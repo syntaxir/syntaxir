@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the validation levels of docs/development.md with one command, so that every contributor checks the same things.
 #
-#	hack/gate.sh [--base REV] [--keep-going] [--summary FILE] [--dry-run] LEVEL...
+#	hack/gate.sh [--base REV] [--keep-going] [--summary FILE] [--passes DIR] [--plan FILE] [--dry-run] LEVEL...
 #
 # Levels (several may be given; a step that two levels share runs once):
 #   auto    the levels that the change since REV needs, as hack/gate-levels.sh chooses them (the classifier that the
@@ -48,13 +48,23 @@
 # (default: gate-summary.<pid>.txt in $TMPDIR) and is printed at the end. The exit status is non-zero if a step failed.
 # --dry-run prints the steps and runs nothing.
 #
+# --passes DIR (run-gate.sh sets it in a landing train) records in DIR every step that ran, with its inputs, as soon as it
+# ends, also in a gate that fails later, and does not run a step again whose recorded pass on another commit holds for
+# this one: no path that changed in between is an input of the step. hack/gate-carry.py has the rule; hack/gate-inputs.txt
+# lists the inputs, and a step that it does not decide runs. Such a step is listed as "NAME carried (passed on COMMIT in
+# RUN)"; the landing checks the same rule again from the records. --plan FILE writes the plan for gate-carry.py: the name,
+# the reason why it is left out, the environment, the packages and the command of each step, each ended by a NUL.
+#
+# Before the first step the gate checks what the planned steps need (hack/gate-env.sh: Go, Node, the alpha-parsers
+# checkout) and its own settings, and stops with status 2 and every problem that it found.
+#
 # For callers (scripts, lock wrappers): the gate never prompts and reads no standard input. Exit status 0: every step
 # passed; 2: a usage error, before any step ran; otherwise the exit status of the first step that failed (the summary
 # names it; 1 for a step that exited 1, 76 for a step that memory stopped, 77 for a step stopped at its time limit, which
 # is reported as failed, never as skipped). The summary file has one
 # tab-separated line per step, "NAME<TAB>exit N<TAB>Ss<TAB>ran Rs" for a step that ran (S the seconds from its start to its
-# end, R the seconds its job ran, its queue waits left out, which its time limit counts) and "NAME<TAB>skipped (REASON)" for one that
-# was left out, in plan order; with a fail-fast stop the failed step is in the last step or group that ran.
+# end, R the seconds its job ran, its queue waits left out, which its time limit counts), "NAME<TAB>skipped (REASON)" for one that
+# was left out and "NAME<TAB>carried (passed on COMMIT in RUN)" for one whose earlier pass holds, in plan order; with a fail-fast stop the failed step is in the last step or group that ran.
 #
 # Memory: every go command of the gate starts its binaries through memguard (hack/memguard.sh env, unless the
 # environment is wired already, as testslot.sh and benchlock.sh wire it), which keeps the machine's guarded work within
@@ -91,11 +101,15 @@ base=origin/main
 keep=0
 dry=0
 summary=
+passes=
+plan=
 levels=()
 while [ $# -gt 0 ]; do
 	case $1 in
 	--base) [ $# -ge 2 ] || { echo "gate: --base needs a revision" >&2; exit 2; }; base=$2; shift 2 ;;
 	--summary) [ $# -ge 2 ] || { echo "gate: --summary needs a file" >&2; exit 2; }; summary=$2; shift 2 ;;
+	--passes) [ $# -ge 2 ] || { echo "gate: --passes needs a directory" >&2; exit 2; }; passes=$2; shift 2 ;;
+	--plan) [ $# -ge 2 ] || { echo "gate: --plan needs a file" >&2; exit 2; }; plan=$2; shift 2 ;;
 	--keep-going) keep=1; shift ;;
 	--dry-run) dry=1; shift ;;
 	-h | --help) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
@@ -103,9 +117,11 @@ while [ $# -gt 0 ]; do
 	*) echo "gate: unknown argument $1 (levels: auto docs code engine full all)" >&2; exit 2 ;;
 	esac
 done
-[ ${#levels[@]} -gt 0 ] || { echo "usage: hack/gate.sh [--base REV] [--keep-going] [--summary FILE] [--dry-run] auto|docs|code|engine|full|all..." >&2; exit 2; }
+[ ${#levels[@]} -gt 0 ] || { echo "usage: hack/gate.sh [--base REV] [--keep-going] [--summary FILE] [--passes DIR] [--plan FILE] [--dry-run] auto|docs|code|engine|full|all..." >&2; exit 2; }
 
 [ -z "$summary" ] || case $summary in /*) ;; *) summary=$PWD/$summary ;; esac
+[ -z "$passes" ] || case $passes in /*) ;; *) passes=$PWD/$passes ;; esac
+[ -z "$plan" ] || case $plan in /*) ;; *) plan=$PWD/$plan ;; esac
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 # shellcheck source=gate-levels.sh
@@ -122,10 +138,14 @@ descs=()
 cmds=()
 besides=()
 envs=()
-# step NAME DESCRIPTION COMMAND [beside] [ENV]: append a step unless one of that name is already planned. COMMAND runs
+pkgsof=()
+# The problems of the gate's settings (test_steps), reported with those of the environment before the first step.
+problems=()
+# step NAME DESCRIPTION COMMAND [beside] [ENV] [PACKAGES]: append a step unless one of that name is already planned. COMMAND runs
 # through bash -c in the root of the tree, so it may be a shell fragment. A step marked beside runs concurrently with
 # the planned steps next to it that are marked too (see the run loop below). ENV, words NAME=VALUE, is the environment
-# of the step's job: a step wrapper is started with it (run_step), so that it plans the job.
+# of the step's job: a step wrapper is started with it (run_step), so that it plans the job. PACKAGES are the packages
+# whose tests are all that the step runs, for hack/gate-carry.py; none for any other step, which is never carried.
 step() {
 	local n
 	for n in ${names[@]+"${names[@]}"}; do [ "$n" = "$1" ] && return 0; done
@@ -134,6 +154,7 @@ step() {
 	cmds+=("$3")
 	besides+=("$([ "${4:-}" = beside ] && echo 1 || echo 0)")
 	envs+=("${5:-}")
+	pkgsof+=("${6:-}")
 }
 
 # The packages whose tests take longest, longest first. In the test steps of the code, engine and full levels each of
@@ -284,21 +305,21 @@ fi
 # then becomes its history, as with any reservation.
 test_steps() {
 	local rest_procs=${GATE_REST_PROCS:-3}
-	case $rest_procs in '' | *[!0-9]* | 0) echo "gate: GATE_REST_PROCS must be a positive integer, not '$rest_procs'" >&2; exit 2 ;; esac
-	local name=$1 what=$2 args=$3 h rel own= shards k
+	case $rest_procs in '' | *[!0-9]* | 0) problems+=("GATE_REST_PROCS must be a positive integer, not '$rest_procs'"); rest_procs=3 ;; esac
+	local name=$1 what=$2 args=$3 h rel own= shards k rest=
 	for h in $GATE_HEAVY; do
 		rel=${h#syntaxir.dev/sxir/}
 		if [ "$rel" = internal/backend/codegen/golang/print ]; then
 			shards=${GATE_SHARDS:-2}
-			case $shards in '' | *[!0-9]* | 0) echo "gate: GATE_SHARDS must be a positive integer, not '$shards'" >&2; exit 2 ;; esac
+			case $shards in '' | *[!0-9]* | 0) problems+=("GATE_SHARDS must be a positive integer, not '$shards'"); shards=2 ;; esac
 			if aff_has_pkg "$rel"; then
 				own="$own $h"
 				if [ "$shards" = 1 ]; then
-					step "$name-print" "$what of $rel" "$(affected_cmd "$args" "shard 0 1")" beside SXIR_MEM_PROCS=1
+					step "$name-print" "$what of $rel" "$(affected_cmd "$args" "shard 0 1")" beside SXIR_MEM_PROCS=1 "$h"
 				else
 					k=0
 					while [ "$k" -lt "$shards" ]; do
-						step "$name-print.$k" "$what of $rel, shard $k of $shards" "$(affected_cmd "$args" "shard $k $shards")" beside SXIR_MEM_PROCS=1
+						step "$name-print.$k" "$what of $rel, shard $k of $shards" "$(affected_cmd "$args" "shard $k $shards")" beside SXIR_MEM_PROCS=1 "$h"
 						k=$((k + 1))
 					done
 				fi
@@ -310,12 +331,16 @@ test_steps() {
 			fi
 		elif aff_has_pkg "$rel"; then
 			own="$own $h"
-			step "$name.${rel//\//.}" "$what of $rel" "$(affected_cmd "$args" "pkg $h")" beside SXIR_MEM_PROCS=1
+			step "$name.${rel//\//.}" "$what of $rel" "$(affected_cmd "$args" "pkg $h")" beside SXIR_MEM_PROCS=1 "$h"
 		else
 			skipstep "$name.${rel//\//.}" "$rel is not affected since $base"
 		fi
 	done
-	step "$name" "$what of the affected packages without a step of their own" "$(affected_cmd "$args" rest "${own# }")" beside "SXIR_MEM_PROCS=$rest_procs"
+	affected_load
+	if [ "$aff_state" = ok ]; then
+		rest=$(printf '%s\n' "$aff_raw" | grep -v '^#' | grep -Fvx -f <(printf '%s\n' ${own:-none}) | tr '\n' ' ' || true)
+	fi
+	step "$name" "$what of the affected packages without a step of their own" "$(affected_cmd "$args" rest "${own# }")" beside "SXIR_MEM_PROCS=$rest_procs" "$rest"
 }
 
 if want code || want engine; then
@@ -355,7 +380,20 @@ go generate ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./
 	fi
 fi
 
-isskip() { [ "${cmds[$1]#:skip:}" != "${cmds[$1]}" ]; }
+# isskip I: step I does not run, because it was left out (skipstep) or because an earlier pass of it holds; whyskip says
+# which, as the summary does.
+isskip() { case ${cmds[$1]} in :skip:* | :carry:*) return 0 ;; esac; return 1; }
+whyskip() { case ${cmds[$1]} in :skip:*) echo "skipped (${cmds[$1]#:skip:})" ;; *) echo "carried (${cmds[$1]#:carry:})" ;; esac; }
+# write_plan FILE: the plan for hack/gate-carry.py (--plan in the header).
+write_plan() {
+	local k=0 skipped cmd
+	while [ "$k" -lt "${#names[@]}" ]; do
+		skipped= cmd=${cmds[$k]}
+		if isskip "$k"; then skipped=${cmd#:skip:} cmd=; fi
+		printf '%s\0' "${names[$k]}" "$skipped" "${envs[$k]}" "${pkgsof[$k]}" "$cmd"
+		k=$((k + 1))
+	done >"$1"
+}
 # group_end I: the index after the group that starts at step I. The steps marked beside that are next to each other in
 # the plan (steps left out in between do not separate them) form one group; GATE_PARALLEL=0 makes every step its own.
 group_end() {
@@ -366,7 +404,10 @@ group_end() {
 	echo "$j"
 }
 
+if [ "$dry" = 1 ] && [ ${#problems[@]} -gt 0 ]; then printf 'gate: %s\n' "${problems[@]}" >&2; exit 2; fi
+[ -z "$plan" ] || write_plan "$plan"
 if [ "$dry" = 1 ]; then
+	[ -z "$plan" ] || exit 0
 	echo "gate: base $base; steps:"
 	i=0
 	for n in "${names[@]}"; do printf '  %-15s %s\n' "$n" "${descs[$i]}"; i=$((i + 1)); done
@@ -389,6 +430,21 @@ if [ "$dry" = 1 ]; then
 fi
 
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "gate: base $base is not a revision" >&2; exit 2; }
+# What the planned steps need, with the problems of the settings above, all reported at once.
+needs=(go)
+[ -z "$passes" ] || needs+=(python3)
+i=0
+while [ "$i" -lt "${#names[@]}" ]; do
+	if ! isskip "$i"; then
+		case ${names[$i]} in
+		test | test[-.]* | site-test | reference-tags) needs+=(node) ;;
+		alpha-parsers) needs+=(node alpha-parsers) ;;
+		esac
+	fi
+	i=$((i + 1))
+done
+bash "$root/hack/gate-env.sh" "${needs[@]}" || problems+=("the environment is not ready for the planned steps (hack/gate-env.sh above)")
+if [ ${#problems[@]} -gt 0 ]; then printf 'gate: %s\n' "${problems[@]}" >&2; echo "gate: no step ran" >&2; exit 2; fi
 # With a step wrapper the gate holds no memory: each step is admitted with its own reservation (run_step).
 if [ -z "$wrap" ]; then
 if [ -z "${SXIR_MEM_JOB:-}" ]; then
@@ -397,6 +453,7 @@ if [ -z "${SXIR_MEM_JOB:-}" ]; then
 	# shellcheck source=memguard-lib.sh
 	. "$root/hack/memguard-lib.sh"
 	again=(--base "$base" --summary "$summary")
+	[ -z "$passes" ] || again+=(--passes "$passes")
 	[ "$keep" = 0 ] || again+=(--keep-going)
 	mg_run gate bash "$root/hack/gate.sh" "${again[@]}" "${levels[@]}"
 fi
@@ -405,15 +462,38 @@ eval "$memenv"
 echo "gate: memory budget ${SXIR_MEM_BUDGET_GB} GB, at most ${SXIR_MEM_PROCS} test binaries per go command (GOFLAGS: $GOFLAGS)" >&2
 fi
 if [ -n "$(git status --porcelain)" ]; then echo "gate: warning: the tree has uncommitted changes; the changed packages are those of $base..HEAD" >&2; fi
-export GATE_BASE=$base
-# Mutant runners skip when what they depend on is unchanged since the base (internal/testing/mutanttest).
-export SXIR_MUTANTS_BASE=$base
 : >"$summary"
 # A group of steps (group_end) runs the first step in the foreground, with its output as it comes, the others at the same time with their
 # output kept in a file and printed under a heading when the group has ended. Each step of a group records its own
 # exit code and seconds, so the seconds of a group overlap. Every step of a group runs to its end; a failure stops the
 # gate after the group.
 gdir=$(mktemp -d "${TMPDIR:-/tmp}/gate-steps.XXXXXX")
+# The passes of earlier gates (--passes): the steps whose pass holds for this commit are not run. The environment that the
+# steps inherit is compared, so this comes after the settings of the memory guard and before the exports below.
+run_dir=
+if [ -n "$passes" ]; then
+	write_plan "$gdir/plan"
+	python3 -I hack/gate-carry.py start --passes "$passes" --plan "$gdir/plan" --name "${SXIR_TRAIN:-gate}" --base "$base" --levels "${levels[*]}" >"$gdir/carried" ||
+		{ echo "gate: the passes in $passes cannot be read or written (hack/gate-carry.py above)" >&2; exit 2; }
+	{
+		IFS= read -r run_dir
+		while IFS=$'\t' read -r n from at; do
+			i=0
+			while [ "$i" -lt "${#names[@]}" ]; do
+				[ "${names[$i]}" != "$n" ] || cmds[$i]=":carry:passed on ${at:0:9} in $from"
+				i=$((i + 1))
+			done
+		done
+	} <"$gdir/carried"
+	[ -d "$run_dir" ] || { echo "gate: hack/gate-carry.py opened no record" >&2; exit 2; }
+fi
+export GATE_BASE=$base
+# Mutant runners skip when what they depend on is unchanged since the base (internal/testing/mutanttest).
+export SXIR_MUTANTS_BASE=$base
+# record_step NAME EXIT SECONDS: record a step that ran. A landing needs the record, so the loss of one is an error.
+record_step() {
+	[ -z "$run_dir" ] || python3 -I hack/gate-carry.py record --run "$run_dir" --step "$1" --exit "$2" --seconds "$3"
+}
 # run_step NAME CMD [ENV [RAN]] runs one step (RAN: the file that the step's job adds its run times to): directly at GATE_NICE, within the CPU share of its group (share), or, with a
 # step wrapper, as a job of its own: benchlock.sh in the shared class (heavy steps) or testslot.sh, each with the
 # step's memory class (light for the short steps named in run_step, heavy otherwise), the gate's nice level and ENV
@@ -469,12 +549,12 @@ while [ "$i" -lt "$total" ]; do
 	k=$i
 	while [ "$k" -lt "$j" ]; do
 		if isskip "$k"; then
-			echo "gate: ${names[$k]} skipped (${cmds[$k]#:skip:})" >&2
+			echo "gate: ${names[$k]} $(whyskip "$k")" >&2
 		elif [ -z "$lead" ]; then
 			lead=$k
 		else
 			others="$others ${names[$k]}"
-			( s=$SECONDS; r=0; run_step "${names[$k]}" "${cmds[$k]}" "${envs[$k]}" "$gdir/$k.ran" >"$gdir/$k.out" 2>&1 || r=$?; echo "$r $((SECONDS - s))" >"$gdir/$k.rc" ) &
+			( s=$SECONDS; r=0; run_step "${names[$k]}" "${cmds[$k]}" "${envs[$k]}" "$gdir/$k.ran" >"$gdir/$k.out" 2>&1 || r=$?; s=$((SECONDS - s)); echo "$r $s" >"$gdir/$k.rc"; record_step "${names[$k]}" "$r" "$s" || : >"$gdir/unrecorded" ) &
 			bg_pids+=("$!")
 		fi
 		k=$((k + 1))
@@ -484,7 +564,9 @@ while [ "$i" -lt "$total" ]; do
 		start=$SECONDS
 		rc=0
 		run_step "${names[$lead]}" "${cmds[$lead]}" "${envs[$lead]}" "$gdir/$lead.ran" || rc=$?
-		echo "$rc $((SECONDS - start))" >"$gdir/$lead.rc"
+		start=$((SECONDS - start))
+		echo "$rc $start" >"$gdir/$lead.rc"
+		record_step "${names[$lead]}" "$rc" "$start" || : >"$gdir/unrecorded"
 		for p in ${bg_pids[@]+"${bg_pids[@]}"}; do wait "$p" || true; done
 		bg_pids=()
 	fi
@@ -493,7 +575,7 @@ while [ "$i" -lt "$total" ]; do
 	while [ "$k" -lt "$j" ]; do
 		n=${names[$k]}
 		if isskip "$k"; then
-			printf '%s\tskipped (%s)\n' "$n" "${cmds[$k]#:skip:}" >>"$summary"
+			printf '%s\t%s\n' "$n" "$(whyskip "$k")" >>"$summary"
 			k=$((k + 1))
 			continue
 		fi
@@ -518,6 +600,10 @@ while [ "$i" -lt "$total" ]; do
 	[ "$stop" = 0 ] || break
 	i=$j
 done
+if [ -e "$gdir/unrecorded" ]; then
+	echo "gate: a step that ran is not recorded in $run_dir, which a landing needs" >&2
+	[ "$failed" != 0 ] || failed=1
+fi
 echo "gate: summary ($summary):"
 cat "$summary"
 if [ "$failed" = 0 ]; then echo "gate: ok"; else echo "gate: FAILED"; fi

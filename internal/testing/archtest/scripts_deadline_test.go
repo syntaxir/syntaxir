@@ -81,6 +81,7 @@ func TestGateSummaryGivesTheRunTimeOfEachStep(t *testing.T) {
 		write(t, filepath.Join(w, "hack", f), string(b), 0o755)
 	}
 	write(t, filepath.Join(state, "benchlock.sh"), "#!/bin/sh\n[ -z \"$SXIR_TIME_REPORT\" ] || printf '40\\n2\\n' >> \"$SXIR_TIME_REPORT\"\n", 0o755)
+	stubGateEnv(t, w)
 	write(t, filepath.Join(state, "affected.sh"), "#!/bin/sh\nprintf '%s\\n' syntaxir.dev/sxir/internal/runtime/vm\n", 0o755)
 	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")

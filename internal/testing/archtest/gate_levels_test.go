@@ -104,6 +104,7 @@ func TestGateLevelCovers(t *testing.T) {
 	needTools(t)
 	w := t.TempDir()
 	copyHackFile(t, w, "gate-levels.sh")
+	stubGateEnv(t, w)
 	copyHackFile(t, w, "gate-paths.sh")
 	env := scriptEnv(t, t.TempDir())
 	for _, c := range []struct {
@@ -163,6 +164,7 @@ func TestGateRefusesTrainLevelsOutsideATrain(t *testing.T) {
 	for _, f := range []string{"gate.sh", "gate-levels.sh", "gate-paths.sh"} {
 		copyHackFile(t, w, f)
 	}
+	stubGateEnv(t, w)
 	affected := filepath.Join(w, "affected.sh")
 	write(t, affected, "#!/bin/sh\necho '# alpha'\n", 0o755)
 	// The wrapper of the steps notes that a step ran, and fails it, which ends the gate.

@@ -7,11 +7,12 @@
 # testdata/grammars/generate.txt, and fails when one differs. It is a separate repository, so a change of the generator or the engine is checked
 # against it from a checkout next to this one, joined by a go.work file:
 #
-#	hack/test-alpha-parsers.sh [go test arguments]
+#	hack/test-alpha-parsers.sh [--check | go test arguments]
 #
 # $SXIR_ALPHA_PARSERS names the checkout (default: ../alpha-parsers). The script fails when there is no checkout:
 # a check that is skipped without notice hides a stale checkout. SXIR_ALPHA_PARSERS=skip skips it on purpose.
 # hack/sync-alpha-parsers.sh brings a stale checkout up to date. The script tests the tree it is run from.
+# --check stops after the comparison of the checkout with this tree: hack/gate-env.sh runs it before a gate starts.
 set -u
 . "$(dirname "$0")/alpha-parsers-common.sh" || exit 1
 alpha_setup
@@ -34,5 +35,6 @@ for d in "$root"/testdata/grammars/*/; do
 	done
 done
 [ "$bad" = 0 ] || { echo "alpha-parsers: run hack/sync-alpha-parsers.sh to copy and regenerate; the options of generate.go are edited by hand (testdata/grammars is the source of truth)" >&2; exit 1; }
+[ "${1:-}" != --check ] || exit 0
 cd "$dir" || exit 1
 GOWORK="$work/go.work" ./test.sh "$@"

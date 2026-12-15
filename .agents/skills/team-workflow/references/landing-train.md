@@ -67,6 +67,10 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   them with `hack/gate-levels.sh`, but `code` in place of `engine`; one summary line per step). A stack that edits the classifier
   is judged by its own copy: `train.sh` runs the train worktree's `hack/gate-levels.sh`.
   `train.sh land` accepts a gate whose levels cover those (`engine` covers `code`).
+- After a fix that changes only tests or test data, gate the new tip again: steps whose inputs are the same carry their
+  pass from the earlier run, and the summary names that run. `train.sh land` checks each of them itself and records them in
+  the LANDED line. Never edit the records in `gates/passes`. The rule is in
+  [docs/development.md](../../../../docs/development.md) under "Carried passes".
 - A stack that needs `engine` gates at `code` on the machine and runs the rest on GitHub Actions:
   `train.sh gate <name>` and `train.sh actions <name>` (the `engine` suite of the CI workflow
   on the branch `train/<name>`; it waits for the run and records its URL in the ACTIONS line).

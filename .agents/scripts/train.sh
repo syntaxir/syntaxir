@@ -15,7 +15,9 @@
 #   worktree, hack/gate-levels.sh (docs, code or engine from the changed paths and the affected
 #   packages; docs and engine when it cannot tell), except that it runs code in place of engine and says that
 #   train.sh actions covers the rest; name engine to run it on the machine. It uses the base recorded at stack time, and writes
-#   the completion marker (tip and levels) only after the gate exited 0.
+#   the completion marker (tip and levels) only after the gate exited 0. A step whose pass on an earlier
+#   tip holds for this one is carried, not run again (hack/gate-carry.py has the rule): its line of the
+#   summary names the run that executed it.
 #   actions: runs on GitHub Actions what the engine level adds to code, so that a train's long tier does
 #   not hold the machine's queue: it pushes the tip to the branch train/<name> (never moved once pushed),
 #   starts the CI workflow on it (gh workflow run ci.yml, SUITE default engine: vet and generated files,
@@ -32,8 +34,12 @@
 #   stack needs (hack/gate-levels.sh --covers: a level covers itself, engine covers code and full; a
 #   local gate at code with a succeeded Actions run of the engine suite on the tip covers engine, and an
 #   Actions run of the engine or long suite covers full),
+#   every step of the gate's plan ran and passed on this tip or has a pass that holds for it (the plan
+#   and the rule are computed again from git and the recorded runs, hack/gate-carry.py check; a tip whose
+#   gate.sh does not record its steps has only the marker),
 #   origin/main has not moved since the stack, and the history is linear; pushes without force, then appends
-#   `LANDED train-<name> <date>: main <old>..<new>` to landing-train.md. Pushing main is the
+#   `LANDED train-<name> <date>: main <old>..<new>` to landing-train.md, with the carried steps and the runs
+#   that executed them. Pushing main is the
 #   integrator's act: run it only with the owner's standing permission for main. It then checks
 #   with `git ls-remote` that origin's main is the tip, prints the commit that alpha-parsers' main must
 #   move to next when the Actions run tested one (it pushes no other repository), and runs land-cleanup.sh: every lane that
@@ -186,7 +192,7 @@ case $cmd in
     ok=$(cat "$g/train-$name.ok" 2>/dev/null || true)
     [ -n "$ok" ] || die "no completed gate for train-$name (run: train.sh gate $name)"
     case $ok in "tip=$tip levels="*) ;; *) die "the completed gate did not run on this tip $tip" ;; esac
-    have=${ok#*levels=}
+    have=${ok#*levels=} gated=${ok#*levels=}
     # A succeeded Actions run on this tip (train.sh actions) adds what its suite ran: engine with a local code
     # gate, and full.
     act=$(cat "$g/train-$name.actions" 2>/dev/null || true)
@@ -202,12 +208,18 @@ case $cmd in
       bash "$wt/hack/gate-levels.sh" --covers "$l" $have || die "this stack needs the gate level $l; the gate ran: ${have% }"
     done
     [ -z "$(git -C "$wt" status --porcelain)" ] || die "the train worktree is dirty"
+    carried=
+    if grep -q -- '--passes)' "$wt/hack/gate.sh"; then
+      carried=$(python3 -I "$here/../../hack/gate-carry.py" check --passes "$g/passes" --repo "$wt" --tip "$tip" --base "$base" --levels "$gated") \
+        || die "the recorded runs do not cover the gate of $tip"
+      carried=$(printf '%s' "$carried" | awk -F'\t' '{ printf "%s%s from %s", (NR > 1 ? ", " : ""), $1, $2 }')
+    fi
     git fetch -q origin
     [ "$(git rev-parse origin/main)" = "$base" ] || die "origin/main moved since the stack; restack"
     [ -z "$(git -C "$wt" rev-list --merges "$base..$tip")" ] || die "merge commit in the train"
     "$here/../../hack/check-commits.sh" "$base" "$tip"
     git -C "$wt" push origin "$tip:refs/heads/main"
-    line="LANDED train-$name $(date +%F): main $(git rev-parse --short "$base")..$(git rev-parse --short "$tip")"
+    line="LANDED train-$name $(date +%F): main $(git rev-parse --short "$base")..$(git rev-parse --short "$tip")${carried:+ (carried: $carried)}"
     printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
     echo "$line"
     # Check the push by asking origin, in a command of its own (never through a pipe).

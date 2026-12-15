@@ -88,6 +88,7 @@ func TestGateRunsHeavyPackagesInStepsOfTheirOwn(t *testing.T) {
 	}
 	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
 	copyHackFile(t, w, "gate-levels.sh")
+	stubGateEnv(t, w)
 	write(t, filepath.Join(bin, "go"), gatePrintStubGo, 0o755)
 	// The wrapper is named benchlock.sh (gate.sh's run_step picks the wrapper by its name): it names the step for the
 	// go stub by the job's tag, logs the planning variables that the gate gave the job, and runs the step.
