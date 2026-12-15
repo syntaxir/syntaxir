@@ -7,7 +7,8 @@
 #            exclusive benchlock.sh job starts once the running ones have drained. Fails when a
 #            window is already open.
 #   close    closes the window; the paused claims and jobs go on.
-#   status   prints the window and exits 0 when one is open, 1 otherwise.
+#   status   prints the window, and the test slots and the holders of the light lanes that still run, which
+#            an exclusive job waits for; it exits 0 when one is open, 1 otherwise.
 # A window past its end no longer counts: the first script that sees it moves it to window-expired/
 # and logs that, so a window that is not closed cannot stop the queue for good. Every open, close and
 # expiry is logged to window.log. The record is $SXIR_AGENT_STATE/window, one line:
@@ -56,7 +57,8 @@ case $cmd in
   status)
     if sxir_window_live; then
       echo "window: open, $(cat "$W")"
-      echo "test slots held: $(sxir_slots_held)"
+      echo "test slots held: $(sxir_slots_held heavy) heavy, $(sxir_slots_held light) light"
+      echo "light benchlock holders: $(sxir_light_bench_held)"
       exit 0
     fi
     echo "window: none"

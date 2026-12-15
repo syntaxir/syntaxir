@@ -27,7 +27,7 @@ set -euo pipefail
 D=$sxir_state
 echo "state: $D"
 if sxir_window_live; then
-  echo "window: open, $(cat "$D/window") (test slots and shared jobs wait; test slots still held: $(sxir_slots_held))"
+  echo "window: open, $(cat "$D/window") (test slots and shared jobs wait; still held: test slots $(sxir_slots_held heavy) heavy and $(sxir_slots_held light) light, light benchlock holders $(sxir_light_bench_held))"
 else
   echo "window: none"
 fi

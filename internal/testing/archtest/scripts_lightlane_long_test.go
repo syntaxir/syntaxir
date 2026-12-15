@@ -5,6 +5,7 @@ package archtest
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -195,5 +196,37 @@ func TestLightJobsDoNotStallPastAnExclusiveJob(t *testing.T) {
 	waitWithin(t, "the light job", light, 60*time.Second)
 	if ev := jobEvents(t, run); slices.Index(ev, "start l") < slices.Index(ev, "end x") {
 		t.Errorf("the light job started before the exclusive job ended: %v", ev)
+	}
+}
+
+// While a window is open, benchwindow.sh status and queue-status.sh name the holders of the light lanes that still
+// run, which an exclusive job waits for: a light test slot (slots/1001) and a light benchlock.sh holder.
+func TestWindowStatusShowsTheLightHolders(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := lightLaneEnv(t, state)
+	pid := os.Getpid()
+	slot := filepath.Join(state, "slots", "1001")
+	write(t, filepath.Join(slot, "pid"), fmt.Sprintf("%d\n", pid), 0o644)
+	write(t, slot+".start", fmt.Sprintf("%d %s\n", pid, procStart(t, pid)), 0o644)
+	// A live process whose command names benchlock.sh with the holder's tag, as sxir_bench_live reads it.
+	fake := exec.Command("bash", "-c", "sleep 600; :", "benchlock.sh", "l", "x")
+	if err := fake.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = fake.Process.Kill(); _ = fake.Wait() })
+	write(t, filepath.Join(state, "benchlock", "shared", fmt.Sprintf("light.l.%d", fake.Process.Pid)),
+		fmt.Sprintf("l %d %s\n", fake.Process.Pid, procStart(t, fake.Process.Pid)), 0o644)
+	if out, err := runIn(t, ".", env, "bash", scriptPath(t, "benchwindow.sh"), "open", "-m", "5", "test"); err != nil {
+		t.Fatalf("benchwindow.sh open: %v: %s", err, out)
+	}
+	out, err := runIn(t, ".", env, "bash", scriptPath(t, "benchwindow.sh"), "status")
+	if err != nil || !strings.Contains(out, "test slots held: 0 heavy, 1 light") || !strings.Contains(out, "light benchlock holders: 1") {
+		t.Errorf("benchwindow.sh status does not show the light holders (%v):\n%s", err, out)
+	}
+	out, _ = runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	if !strings.Contains(out, "still held: test slots 0 heavy and 1 light, light benchlock holders 1") {
+		t.Errorf("queue-status.sh does not show the light holders in its window line:\n%s", out)
 	}
 }
