@@ -108,5 +108,14 @@ func ExaminedShapes() []Case {
 				strings.Repeat(" ", 20) + "b" + strings.Repeat(" ", 17) + "\xe2\x82",
 				strings.Repeat(" ", 20) + "c" + strings.Repeat(" ", 20) + "a",
 			}},
+		// The walk of the repetition that builds a value passes the scan hot span and fails its minimum,
+		// so what it examined counts for t, whose memo entry must keep what the lookahead before it
+		// examined beyond the walk.
+		{Name: "a walk of a scan site that builds a value and fails its minimum",
+			Src: "rule main = t / [a]* \"bd\"\nrule t = !([a]* \"bc\") xs:[a] #repeat(20,) => $xs",
+			Inputs: []string{
+				strings.Repeat("a", 18) + "bd", strings.Repeat("a", 18) + "bc", strings.Repeat("a", 17) + "bd",
+				strings.Repeat("a", 19) + "bd", strings.Repeat("a", 20) + "bd", strings.Repeat("a", 16),
+			}},
 	}
 }
