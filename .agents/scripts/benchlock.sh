@@ -86,7 +86,7 @@
 # ones included, keeps -p times GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs less 4;
 # an exclusive job runs -p 1 with GOMAXPROCS at the budget) and runs its command at nice 10 (SXIR_CPU_NICE).
 # When memory stopped the job for good, the reason is the last line of its output and the exit status is 76.
-# The job has one wall deadline from its first admission, its reruns included (hack/memguard-lib.sh
+# The job has a limit on its run time, its reruns included and its queue waits left out (hack/memguard-lib.sh
 # mg_deadline_begin): past it the watch stops the job, which exits 77 and is never rerun.
 #
 # Deadlock freedom: every waiter is ranked by the key (start, seq). seq is a counter handed out
@@ -420,8 +420,8 @@ on_term() {
   if [ -n "$child" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
 }
 trap on_term TERM INT HUP
-# The job is admitted: its deadline starts now, or a rerun keeps it and fails without running when it has passed
-# (hack/memguard-lib.sh mg_deadline_begin).
+# The job is admitted: its run time starts now, with the time a rerun has left, and a rerun with none fails without
+# running (hack/memguard-lib.sh mg_deadline_begin).
 if ! mg_deadline_begin; then
   mg_res_release
   rm -f "$rec"

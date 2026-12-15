@@ -53,6 +53,9 @@ func runWatch(pgid int, report string, wrapper int) int {
 	critical := 0
 	stop := ""
 	late := false
+	// The job's test binaries at the last poll (the children of the guards of memguard exec among its members,
+	// with their start times): a stop at the deadline sends QUIT to them alone.
+	bins := map[int]uint64{}
 	var members []int
 	tick := time.NewTicker(every)
 	defer tick.Stop()
@@ -106,8 +109,16 @@ func runWatch(pgid int, report string, wrapper int) int {
 		err = l.update(me.owner, func() ([]proc, error) { return ps, nil }, func(others []entry) error {
 			// The job's part leaves out the test binaries that their guards count.
 			covered := map[int]bool{}
+			in := map[int]bool{}
+			for _, p := range members {
+				in[p] = true
+			}
+			clear(bins)
 			for _, o := range others {
 				if o.kind == kindBin && o.child > 0 && startTime(o.child) == o.cstart {
+					if in[o.child] {
+						bins[o.child] = o.cstart
+					}
 					for _, p := range tree(ps, o.child, 0) {
 						covered[p] = true
 					}
@@ -189,10 +200,11 @@ func runWatch(pgid int, report string, wrapper int) int {
 	// members found later join the list.
 	ids := identify(members)
 	grace := 50
-	if late {
-		// A job past its deadline is likely hung: QUIT makes its Go processes print their stacks, which name the
-		// test that hung, before TERM ends the rest; KILL follows thirty seconds after TERM.
-		signalListed(ids, syscall.SIGQUIT)
+	if late && len(bins) > 0 {
+		// A job past its deadline is likely hung: QUIT makes its test binaries print their stacks, which name the
+		// test that hung, before TERM ends the rest; KILL follows thirty seconds after TERM. The QUIT goes to the test
+		// binaries alone: go test, which runs them, would end on it before it printed what they print.
+		signalListed(bins, syscall.SIGQUIT)
 		for i := 0; i < 30; i++ {
 			time.Sleep(100 * time.Millisecond)
 			if ps, err := processes(); err == nil && len(list(ps)) == 0 {
@@ -200,6 +212,8 @@ func runWatch(pgid int, report string, wrapper int) int {
 				return 0
 			}
 		}
+	}
+	if late {
 		grace = 300
 	}
 	signalListed(ids, syscall.SIGTERM)

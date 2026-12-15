@@ -27,13 +27,16 @@
 # a job that does not fit, in memory or in threads, takes the barrier, and no other job is admitted until it
 # has run (no starvation). A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer reservation.
 #
-# Time limits (mg_deadline_begin): every job has one wall deadline, set when it is first admitted, at the time
-# limit of its plan (memguard.sh plan tlim: SXIR_TIME_LIMIT, or twice the 90th percentile of its command's wall
-# times within the ceiling of its class), and its reruns keep that deadline (SXIR_TIME_RERUN, set by the wrapper
-# for the rerun alone). The watch stops a job at its deadline: it exits 77 and is never rerun, with the last line
-# "FAILED: time limit <limit> exceeded after <elapsed> (<attempts> attempts); <job>", which events.log gets too.
-# A rerun admitted past the deadline exits 77 the same way without running. A job inside a reserved job has a
-# deadline of its own.
+# Time limits (mg_deadline_begin): every job has a limit on the time it runs, the time limit of its plan
+# (memguard.sh plan tlim: SXIR_TIME_LIMIT, or twice the longest of its command's recent runs, within the floor and
+# the ceiling of its kind; none for a whole gate, whose steps have limits of their own). The limit counts the time
+# the job runs, not the time it waits in the queue: each admission sets the job's deadline to the time left of
+# the limit, and a rerun carries the time left (SXIR_TIME_RERUN, set by the wrapper for the rerun alone). The
+# watch stops a job at its deadline: it exits 77 and is never rerun, with the last line "FAILED: time limit
+# <limit> exceeded after <run time> of running (<attempts> attempts); <job>", which events.log gets too. A rerun
+# with no time left exits 77 the same way without running. A job inside a reserved job has a limit of its own.
+# With SXIR_TIME_REPORT set, each run of the job adds its run time in whole seconds as a line to that file
+# (hack/gate.sh reports a step's run time net of its queue waits with it).
 #
 # State, under SXIR_MEM_DIR (hack/memguard.sh: $SXIR_AGENT_STATE/mem by default): reserve/holders/<pid>, one
 # line per reserved job; reserve/barrier, the job that waits first for room; reserve/history/<sha1 of the
@@ -181,11 +184,14 @@ mg_refuse_env_words() {
 mg_hack_dir_at_start=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 mg_hack_dir() { printf '%s\n' "$mg_hack_dir_at_start"; }
 
-# The deadline that a rerun keeps (SXIR_TIME_RERUN, "<deadline> <limit> <attempts> <first admission>", set by the
-# wrapper for its rerun alone): read when the library is sourced and taken out of the environment, so that the
-# jobs that the command starts plan deadlines of their own.
+# The time that a rerun has left (SXIR_TIME_RERUN, "<seconds left> <limit> <attempts> <seconds run>", set by the
+# wrapper for its rerun alone; a limit of 0 is none): read when the library is sourced and taken out of the
+# environment, so that the jobs that the command starts plan limits of their own. SXIR_TIME_REPORT is read the same
+# way, for this job alone.
 mg_time_carry=${SXIR_TIME_RERUN:-}
 unset SXIR_TIME_RERUN
+mg_time_report=${SXIR_TIME_REPORT:-}
+unset SXIR_TIME_REPORT
 
 # mg_key ARGS...: the identity of a command for its reservation history. The words are taken as typed,
 # with the paths of this repository's worktrees replaced by WT, so that every lane shares the history of a
@@ -237,7 +243,7 @@ mg_plan() {
       tlim=*) mg_time_limit=${kv#tlim=} ;;
     esac
   done
-  case ${mg_time_limit:-} in '' | *[!0-9]* | 0) mg_die "cannot read the time limit of the plan of $1: '$out'" ;; esac
+  case ${mg_time_limit:-} in '' | *[!0-9]*) mg_die "cannot read the time limit of the plan of $1: '$out'" ;; esac
   # The class of the admission (memguard.sh plan): the planned class, or light for a heavy command whose history
   # shows it small. An exclusive job keeps its class; a plan that names none (an older memguard.sh) keeps the
   # planned class.
@@ -602,35 +608,44 @@ mg_dur() {
     if (h > 0) printf "%dh%dm%ds", h, m, x; else if (m > 0) printf "%dm%ds", m, x; else printf "%ds", x }'
 }
 
-# mg_deadline_begin starts the job's time limit once it is admitted. A rerun keeps the deadline of its first
-# admission (mg_time_carry) and counts one attempt more; any other job's deadline is now plus the limit of its
-# plan (mg_time_limit). It sets mg_deadline (Unix seconds), mg_time_lim (the limit in seconds), mg_attempts and
-# mg_time_first (the first admission), and returns 1 after reporting the failure (mg_time_fail) when the deadline
-# has passed already: the wrapper gives up its admission and exits 77 without running the command.
+# mg_deadline_begin starts the job's run time at its admission: its deadline is now plus the time it has left, the
+# limit of its plan (mg_time_limit) for a first run, and the time a rerun carries (mg_time_carry), which counts one
+# attempt more. It sets mg_deadline (Unix seconds; empty for a job without a limit), mg_time_lim (the limit in
+# seconds, 0 for none), mg_time_left, mg_attempts, mg_time_ran (the seconds of the earlier runs) and mg_time_start,
+# and returns 1 after reporting the failure (mg_time_fail) when no time is left: the wrapper gives up its admission
+# and exits 77 without running the command.
 mg_deadline_begin() {
-  local now d l a f
-  now=$(date +%s)
+  local r l a ran
+  mg_time_start=$(date +%s)
   if [ -n "$mg_time_carry" ]; then
-    read -r d l a f <<< "$mg_time_carry"
-    case "$d$l$a$f" in '' | *[!0-9]*) mg_die "SXIR_TIME_RERUN must be '<deadline> <limit> <attempts> <first admission>', not '$mg_time_carry'" ;; esac
-    mg_deadline=$d mg_time_lim=$l mg_attempts=$((a + 1)) mg_time_first=$f
+    read -r r l a ran <<< "$mg_time_carry"
+    case "$r:$l:$a:$ran" in *[!0-9:]* | :* | *::* | *:) mg_die "SXIR_TIME_RERUN must be '<seconds left> <limit> <attempts> <seconds run>', not '$mg_time_carry'" ;; esac
+    mg_time_left=$r mg_time_lim=$l mg_attempts=$((a + 1)) mg_time_ran=$ran
   else
-    mg_deadline=$((now + mg_time_limit)) mg_time_lim=$mg_time_limit mg_attempts=1 mg_time_first=$now
+    mg_time_left=$mg_time_limit mg_time_lim=$mg_time_limit mg_attempts=1 mg_time_ran=0
   fi
-  mg_time_carry=
-  if [ "$now" -ge "$mg_deadline" ]; then
+  mg_time_carry= mg_deadline=
+  [ "$mg_time_lim" != 0 ] || return 0
+  if [ "$mg_time_left" -le 0 ]; then
     mg_time_fail "${mg_job:-${mg_tag:-job}.$$}"
     return 1
   fi
+  mg_deadline=$((mg_time_start + mg_time_left))
 }
 
-# mg_time_rerun prints the SXIR_TIME_RERUN value that a rerun of this job keeps its deadline with.
-mg_time_rerun() { printf '%s %s %s %s\n' "$mg_deadline" "$mg_time_lim" "$mg_attempts" "$mg_time_first"; }
+# mg_time_rerun prints the SXIR_TIME_RERUN value of a rerun of this job, once its run has ended: the time left
+# less this run's.
+mg_time_rerun() {
+  local used left
+  used=$(($(date +%s) - mg_time_start)); left=$((mg_time_left - used))
+  [ "$left" -ge 0 ] || left=0
+  printf '%s %s %s %s\n' "$left" "$mg_time_lim" "$mg_attempts" "$((mg_time_ran + used))"
+}
 
-# mg_time_fail JOB reports that JOB ran past its deadline, as the last line of its output and in events.log.
+# mg_time_fail JOB reports that JOB ran past its time limit, as the last line of its output and in events.log.
 mg_time_fail() {
   local line
-  line="FAILED: time limit $(mg_dur "$mg_time_lim") exceeded after $(mg_dur $(($(date +%s) - mg_time_first))) ($mg_attempts attempts); $1"
+  line="FAILED: time limit $(mg_dur "$mg_time_lim") exceeded after $(mg_dur $((mg_time_ran + $(date +%s) - mg_time_start))) of running ($mg_attempts attempts); $1"
   echo "${0##*/}: $line" >&2
   mkdir -p "$SXIR_MEM_DIR"
   printf '%s job=%s %s\n' "$(date +%FT%T)" "$1" "$line" >> "$SXIR_MEM_DIR/events.log"
@@ -717,7 +732,7 @@ mg_watch_start() {
 # and so do the threads it kept busy on average, with the share it had (mg_history_cpu), for a run of at
 # least a second, and its wall time (mg_history_wall).
 mg_finish() {
-  local rc=$1 wrc=0 why= ev= peak= st hc used= t1
+  local rc=$1 wrc=0 why= ev= peak= st hc used= t1 ran
   mg_reserve_stop=
   # A watch that still runs is ended here, and its status then says nothing; a watch that ended
   # before the job did (a zombie counts as ended) left the job unwatched, and its status counts.
@@ -749,10 +764,12 @@ mg_finish() {
   [ -z "$peak" ] || mg_history_note "$mg_key" "$peak" "$hc"
   # A run that memguard stopped ended early, so its threads and its wall time say little of the command's: they
   # are not noted.
+  ran=$(awk -v t0="$mg_t0" -v t1="$t1" 'BEGIN { w = t1 - t0; s = int(w); if (s < w) s++; printf "%d", s }')
   if [ -z "$why$ev" ]; then
     [ -z "$used" ] || mg_history_cpu "$mg_key" "$used" "${SXIR_CPU_BUDGET:-}"
-    mg_history_wall "$mg_key" "$(awk -v t0="$mg_t0" -v t1="$t1" 'BEGIN { w = t1 - t0; s = int(w); if (s < w) s++; printf "%d", s }')"
+    mg_history_wall "$mg_key" "$ran"
   fi
+  [ -z "$mg_time_report" ] || echo "$ran" >> "$mg_time_report" || true
   case $why in
     "time limit exceeded"*)
       # Past its deadline: the job fails, and is never rerun, whatever else stopped it.
@@ -786,8 +803,7 @@ mg_run() {
     mg_plan "$(mg_key "$@")" "$(mg_class)"
     unset SXIR_MEM_RERUN
     mg_res_wait
-    # The first admission starts the deadline; a rerun keeps it (mg_time_carry).
-    [ -z "${mg_deadline:-}" ] || mg_time_carry=$(mg_time_rerun)
+    # Each admission starts the run time anew; a rerun carries the time it has left (mg_time_carry).
     mg_deadline_begin || { mg_res_release; exit 77; }
     mg_setup "$tag"
     trap 'mg_res_release; exit 143' TERM INT HUP
@@ -810,6 +826,7 @@ mg_run() {
     unset SXIR_MEM_RESERVED
     if [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$outer" ]; then
       mg_rerun_how
+      mg_time_carry=$(mg_time_rerun)
       if [ "$mg_rerun_class" = alone ]; then
         SXIR_MEM_ALONE=1 alone0=1
       else

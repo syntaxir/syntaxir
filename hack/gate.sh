@@ -44,7 +44,7 @@
 # none of them changes the tree, so they run as one group at the same time: the tests in the foreground with their
 # output as it comes, the others with their output printed under a heading when the group has ended. Every step of the
 # group runs to its end, and a failure stops the gate after the group; each records its own seconds, so the seconds
-# of a group overlap. GATE_PARALLEL=0 runs every step on its own. One line per step (name, exit code, seconds) goes to the summary file
+# of a group overlap. GATE_PARALLEL=0 runs every step on its own. One line per step (name, exit code, seconds, run time) goes to the summary file
 # (default: gate-summary.<pid>.txt in $TMPDIR) and is printed at the end. The exit status is non-zero if a step failed.
 # --dry-run prints the steps and runs nothing.
 #
@@ -52,7 +52,8 @@
 # passed; 2: a usage error, before any step ran; otherwise the exit status of the first step that failed (the summary
 # names it; 1 for a step that exited 1, 76 for a step that memory stopped, 77 for a step stopped at its time limit, which
 # is reported as failed, never as skipped). The summary file has one
-# tab-separated line per step, "NAME<TAB>exit N<TAB>Ss" for a step that ran and "NAME<TAB>skipped (REASON)" for one that
+# tab-separated line per step, "NAME<TAB>exit N<TAB>Ss<TAB>ran Rs" for a step that ran (S the seconds from its start to its
+# end, R the seconds its job ran, its queue waits left out, which its time limit counts) and "NAME<TAB>skipped (REASON)" for one that
 # was left out, in plan order; with a fail-fast stop the failed step is in the last step or group that ran.
 #
 # Memory: every go command of the gate starts its binaries through memguard (hack/memguard.sh env, unless the
@@ -400,7 +401,7 @@ export SXIR_MUTANTS_BASE=$base
 # exit code and seconds, so the seconds of a group overlap. Every step of a group runs to its end; a failure stops the
 # gate after the group.
 gdir=$(mktemp -d "${TMPDIR:-/tmp}/gate-steps.XXXXXX")
-# run_step NAME CMD [ENV] runs one step: directly at GATE_NICE, within the CPU share of its group (share), or, with a
+# run_step NAME CMD [ENV [RAN]] runs one step (RAN: the file that the step's job adds its run times to): directly at GATE_NICE, within the CPU share of its group (share), or, with a
 # step wrapper, as a job of its own: benchlock.sh in the shared class (heavy steps) or testslot.sh, each with the
 # step's memory class (light for the short steps named in run_step, heavy otherwise), the gate's nice level and ENV
 # (the step's environment, see step). Each job reserves the peak of its own step, so the steps of a gate hold the
@@ -412,7 +413,7 @@ gdir=$(mktemp -d "${TMPDIR:-/tmp}/gate-steps.XXXXXX")
 # changes whenever this script is edited, which would start the step's history over; each gate reserves the peak and
 # the threads that the step reached in the gates before it.
 run_step() {
-	local n=$1 c=$2 mc=heavy k e=()
+	local n=$1 c=$2 mc=heavy k e=() ran=${4:-}
 	if [ -z "$wrap" ]; then nice -n "$nice_n" bash -c "$share$c"; return; fi
 	# The light steps, by name: short steps that the CPU reserve of the light jobs admits while heavy steps hold
 	# the rest of the budget (hack/memguard-lib.sh mg_res_try). Every other step is heavy unless its recorded
@@ -422,8 +423,8 @@ run_step() {
 	# shellcheck disable=SC2206 # ENV is words NAME=VALUE without blanks (step)
 	[ -z "${3:-}" ] || e=($3)
 	case $wrap in
-	*/benchlock.sh) env ${e[@]+"${e[@]}"} SXIR_CPU_AT_PLAN=1 SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc BENCHLOCK_CLASS=shared "$wrap" "$wrap_tag.$n" bash -c "$c" ;;
-	*/testslot.sh) env ${e[@]+"${e[@]}"} SXIR_CPU_AT_PLAN=1 SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc "$wrap" bash -c "$c" ;;
+	*/benchlock.sh) env ${e[@]+"${e[@]}"} SXIR_TIME_REPORT="$ran" SXIR_CPU_AT_PLAN=1 SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc BENCHLOCK_CLASS=shared "$wrap" "$wrap_tag.$n" bash -c "$c" ;;
+	*/testslot.sh) env ${e[@]+"${e[@]}"} SXIR_TIME_REPORT="$ran" SXIR_CPU_AT_PLAN=1 SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc "$wrap" bash -c "$c" ;;
 	*) echo "gate: GATE_STEP_WRAP must be benchlock.sh or testslot.sh, not $wrap" >&2; return 2 ;;
 	esac
 }
@@ -460,7 +461,7 @@ while [ "$i" -lt "$total" ]; do
 			lead=$k
 		else
 			others="$others ${names[$k]}"
-			( s=$SECONDS; r=0; run_step "${names[$k]}" "${cmds[$k]}" "${envs[$k]}" >"$gdir/$k.out" 2>&1 || r=$?; echo "$r $((SECONDS - s))" >"$gdir/$k.rc" ) &
+			( s=$SECONDS; r=0; run_step "${names[$k]}" "${cmds[$k]}" "${envs[$k]}" "$gdir/$k.ran" >"$gdir/$k.out" 2>&1 || r=$?; echo "$r $((SECONDS - s))" >"$gdir/$k.rc" ) &
 			bg_pids+=("$!")
 		fi
 		k=$((k + 1))
@@ -469,7 +470,7 @@ while [ "$i" -lt "$total" ]; do
 		if [ -n "$others" ]; then echo "gate: == ${names[$lead]} (beside:$others)" >&2; else echo "gate: == ${names[$lead]}" >&2; fi
 		start=$SECONDS
 		rc=0
-		run_step "${names[$lead]}" "${cmds[$lead]}" "${envs[$lead]}" || rc=$?
+		run_step "${names[$lead]}" "${cmds[$lead]}" "${envs[$lead]}" "$gdir/$lead.ran" || rc=$?
 		echo "$rc $((SECONDS - start))" >"$gdir/$lead.rc"
 		for p in ${bg_pids[@]+"${bg_pids[@]}"}; do wait "$p" || true; done
 		bg_pids=()
@@ -488,7 +489,11 @@ while [ "$i" -lt "$total" ]; do
 			cat "$gdir/$k.out" 2>/dev/null || true
 		fi
 		read -r rc secs <"$gdir/$k.rc" 2>/dev/null || { rc=1; secs=0; echo "gate: $n left no exit status" >&2; }
-		printf '%s\texit %d\t%ds\n' "$n" "$rc" "$secs" >>"$summary"
+		# The run time net of queue waits: what the step's job ran, each of its runs (hack/memguard-lib.sh
+		# SXIR_TIME_REPORT); a step without a wrapper waits for nothing.
+		ran=$secs
+		[ ! -s "$gdir/$k.ran" ] || ran=$(awk '{ s += $1 } END { printf "%d", s }' "$gdir/$k.ran")
+		printf '%s\texit %d\t%ds\tran %ds\n' "$n" "$rc" "$secs" "$ran" >>"$summary"
 		if [ "$rc" -ne 0 ]; then
 			# The gate exits with the status of its first failed step, so that a step's own status reaches the caller
 			# (76 when memory stopped the step, 77 when its time limit did; see run-gate.sh).

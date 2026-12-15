@@ -142,13 +142,19 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #            peak and <bytes>, which the stop shows it reached, in place of a declared reservation. Each
 #            rerun so reserves more than the one it passed; when that reaches the most its class may reserve shared, the job
 #            reruns alone instead, once.
-# tlim is the job's time limit, in seconds of wall time from its first admission, its reruns included
-# (hack/memguard-lib.sh mg_deadline_begin): SXIR_TIME_LIMIT when it is set (seconds, or with the unit s, m or h),
-# else twice the 90th percentile (nearest rank) of the wall times of the command's last runs (the history's
-# "wall <seconds> ..." line, mg_history_wall), at least SXIR_TIME_FLOOR_S (default 300, so that a short
-# command is not stopped by a busy machine), within the ceiling of its kind and class: a gate or a gate step
-# (a key that runs hack/gate.sh, or SXIR_MEM_KEY gate:<step>) 120 minutes, light 10 minutes, heavy 60 minutes,
-# alone (a timed run, which should declare its limit) 120 minutes. A command without runs takes its ceiling.
+# tlim is the job's time limit, in seconds of run time, the time it waits in the queue left out, its reruns
+# included (hack/memguard-lib.sh mg_deadline_begin); 0 is none. It is SXIR_TIME_LIMIT when that is set (seconds,
+# or with the unit s, m or h). Otherwise it is twice the longest of the command's last runs (the history's
+# "wall <seconds> ..." line of the runs that ended by themselves, mg_history_wall), at least the floor of its kind
+# and at most 8 hours. The longest run, not a percentile: with the go test cache, most runs of a command are
+# cached and take seconds, and the run that must not be stopped is the uncached one. The floor covers a command
+# whose recorded runs were all cached, or that has none: 30 minutes for a light or heavy job, 2 hours for a gate
+# step (SXIR_MEM_KEY gate:<step>), 4 hours for a long-tier job (a gate step gate:test-long..., or a command with
+# sxir_long) and for a job that runs alone (a timed run, which should declare its limit); SXIR_TIME_FLOOR_S, when
+# set, is the floor of every kind. A whole gate (a key that runs hack/gate.sh) has no limit: its steps have
+# theirs. The limit stops a hung job, and is not meant to stop a slow one: a run that stopped silently for longer
+# than its limit is a hang, but a job's output says nothing of its progress (go test prints a package only when it
+# ends), so only time can tell.
 # cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
 # binaries of GOMAXPROCS 4), light 4 and alone the total; a job admitted as heavy takes at most the total less the CPU
 # reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, default 2, kept when that leaves at least 2), which is all that
@@ -269,27 +275,29 @@ if [ "$mode" = plan ]; then
 		if (e == "heavy" && r > b - lr) r = b - lr
 		printf "%d %d %s %d", r, m, e, lr
 	}')"
-	# The time limit (see tlim above): declared, or from the wall times of the command's runs within the ceiling of
-	# its kind and class.
+	# The time limit (see tlim above): declared, or from the longest of the command's runs within the floor and the
+	# ceiling of its kind.
 	tdecl=${SXIR_TIME_LIMIT:-}
 	if [ -n "$tdecl" ]; then
 		tnum=${tdecl%[smh]}
 		case $tnum in '' | *[!0-9]* | 0*) die "SXIR_TIME_LIMIT must be a positive number of seconds, with s, m or h as its unit or none, not '$tdecl'" ;; esac
 	fi
-	tfloor=${SXIR_TIME_FLOOR_S:-300}
-	case $tfloor in '' | *[!0-9]*) die "SXIR_TIME_FLOOR_S must be a number of seconds, not '$tfloor'" ;; esac
+	tfloor=${SXIR_TIME_FLOOR_S:-}
+	case $tfloor in *[!0-9]*) die "SXIR_TIME_FLOOR_S must be a number of seconds, not '$tfloor'" ;; esac
 	tlim=$(K=$key awk -v D="$tdecl" -v C="$class" -v W="$walls" -v F="$tfloor" '
 	BEGIN {
 		if (D != "") { u = substr(D, length(D)); n = D + 0; t = u == "h" ? n * 3600 : (u == "m" ? n * 60 : n); printf "%d", t; exit }
 		k = ENVIRON["K"]
-		ceil = (k ~ /^gate:/ || k ~ /gate\.sh( |$)/) ? 7200 : (C == "light" ? 600 : (C == "alone" ? 7200 : 3600))
-		n = 0
+		if (k !~ /^gate:/ && k ~ /gate\.sh( |$)/) { printf "0"; exit }
+		if (k ~ /^gate:test-long/ || k ~ /sxir_long/ || C == "alone") floor = 14400
+		else if (k ~ /^gate:/) floor = 7200
+		else floor = 1800
+		if (F != "") floor = F + 0
+		ceil = 28800; if (floor > ceil) ceil = floor
+		m = 0
 		c = split(W, w, " ")
-		for (i = 1; i <= c; i++) if (w[i] ~ /^[0-9]+$/) d[n++] = w[i] + 0
-		if (n == 0) { printf "%d", ceil; exit }
-		for (i = 1; i < n; i++) { x = d[i]; for (j = i - 1; j >= 0 && d[j] > x; j--) d[j + 1] = d[j]; d[j + 1] = x }
-		q = int((90 * n + 99) / 100); if (q < 1) q = 1
-		t = 2 * d[q - 1]; if (t < F) t = F; if (t > ceil) t = ceil
+		for (i = 1; i <= c; i++) if (w[i] ~ /^[0-9]+$/ && w[i] + 0 > m) m = w[i] + 0
+		t = 2 * m; if (t < floor) t = floor; if (t > ceil) t = ceil
 		printf "%d", t
 	}')
 	# %.17g prints a binary fraction of GiB exactly, so that SXIR_MEM_CAP_GB reads back the same bytes.

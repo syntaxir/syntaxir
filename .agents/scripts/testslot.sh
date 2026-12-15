@@ -71,8 +71,8 @@
 # shared, reserving that peak with a margin, or alone when that reservation would reach the most its class may
 # reserve shared (the budget, less the memory reserve of the light jobs when heavy); a
 # stop for the budget itself, or a rerun alone that fails, exits 76 with the reason as the last line of its output. The
-# job has one wall deadline from its first admission, its reruns included (hack/memguard-lib.sh mg_deadline_begin):
-# past it the watch stops the job, which exits 77 and is never rerun. A go
+# job has a limit on its run time, its reruns included and its queue waits left out (hack/memguard-lib.sh
+# mg_deadline_begin): past it the watch stops the job, which exits 77 and is never rerun. A go
 # command that names GOMAXPROCS or -p is refused before it queues (mg_refuse_env_words); the command runs at
 # nice 10 (SXIR_CPU_NICE). A go test run whose packages need node (lib.sh sxir_test_needs_node) fails before it
 # queues when no node of Node.js 22.18 or later is on PATH (lib.sh sxir_need_node).
@@ -275,7 +275,8 @@ until claim_once; do
   sleep 1
   [ -z "$term" ] || exit 143
 done
-# The job's deadline starts at its first admission; a rerun keeps it, and one admitted past it fails without running.
+# The job's run time starts at its admission; a rerun carries the time it has left, and one with none fails without
+# running.
 mg_deadline_begin || { release; exit 77; }
 mg_setup testslot
 # The job's reservation (or the outer one) goes to the command's environment, not to this shell.

@@ -10,7 +10,8 @@
 # The gate itself holds no memory. Each step is a guarded job of its own with its own reservation (the history of
 # its command, or the budget less the light jobs' memory reserve when it has none; hack/gate.sh run_step), so a targeted test or a docs gate runs
 # beside a gate's long step while their reservations fit. A step that memory stopped exits 76, and one that ran past
-# its time limit (a gate step's ceiling is 120 minutes; hack/memguard.sh plan tlim) exits 77 and fails the gate, each
+# its time limit (at least 2 hours of run time for a gate step, 4 for a long-tier one; hack/memguard.sh plan tlim)
+# exits 77 and fails the gate, each
 # with the reason at the end of the log. Each step runs at nice 15 within the CPU budget (SXIR_CPU_BUDGET: -p times GOMAXPROCS; see
 # machine-load.md).
 # A worktree whose hack/gate.sh predates the jobs per step (it does not read GATE_STEP_WRAP) would run every step
