@@ -137,7 +137,7 @@ func (p *Parser) heldBytes() uint64 {
 	}
 	if s := p.Stream; s != nil {
 		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(cap(s.lines))*8
-		n += uint64(cap(s.nlStarts))*intBytes + uint64(cap(s.tail.errors))*ptrBytes + s.tail.bytes
+		n += uint64(cap(s.nlStarts)+cap(s.lowStarts))*intBytes + uint64(cap(s.tail.errors))*ptrBytes + s.tail.bytes
 	}
 	if p.Env != nil && (p.g == nil || p.Env != p.g.initEnv) {
 		// The environment in use, which a stream keeps after it returns the copies made before.

@@ -178,9 +178,22 @@ type Input struct {
 // streamLines holds the positions after each newline in [Base, scanned) of a stream buffer, in
 // ascending order, and scanned, the position up to which lineCol has scanned. Discard drops the
 // entries up to the new base.
+//
+// A stream keeps what the line and column of a farthest failure below its base need
+// (spec/runtime/streaming.md#positions-and-text). The farthest positions that the open expectation
+// records of the path to the repetition set aside, and the farthest position when the repetition
+// starts, are at most the input loaded then, so low keeps the line starts up to keepTo, the input
+// loaded at the first discard. A farthest position past keepTo was set while the repetition ran, in
+// the record open at each commit, so far, the farthest position with its line and column when a
+// discard passes it, is the only other one that an error may still need.
 type streamLines struct {
 	starts  []int
 	scanned int
+	low     []int
+	// lowSet is set by the first discard, and lowScanned is the position up to which low is scanned.
+	lowSet             bool
+	keepTo, lowScanned int
+	far                farRecord
 }
 
 // offsLimit is the largest source whose offset table holds int32 offsets; a variable so that
@@ -755,6 +768,9 @@ func (in *Input) lineCol(pos int) (int, int) {
 	if pos < in.Floor && in.anchored != nil {
 		return in.lineColBelow(pos)
 	}
+	if pos < in.Base && in.Stream {
+		return in.streamLineColBelow(pos)
+	}
 	if in.Eof && in.Base == 0 && in.anchored == nil {
 		// The whole input is loaded: look the line up in a table of line starts, built on first
 		// use, instead of scanning from the start for each error. A reader parse, whose watermark
@@ -868,10 +884,20 @@ func (in *Input) buildLines() {
 // Discard discards the input before position keep. The buffer holds read-ahead input, so it is
 // compacted in place only once at least half of it can go: copying the rest on every call would
 // cost the size of the buffer per element of a stream.
-func (in *Input) Discard(keep int) {
+func (in *Input) Discard(keep int) { in.discard(keep, -1) }
+
+// streamDiscard is Discard for a stream, which keeps the line and column of a farthest failure
+// that the input it drops holds (streamLines).
+func (p *Parser) streamDiscard(keep int) { p.Input.discard(keep, p.Farthest) }
+
+// discard is Discard; far is the farthest failure position of a stream, and -1 for other input.
+func (in *Input) discard(keep, far int) {
 	n := keep - in.Base
 	if n <= 0 || 2*n < len(in.In)+len(in.Bs) {
 		return
+	}
+	if in.Stream {
+		in.keepFarLines(keep, far)
 	}
 	in.BaseLine, in.BaseCol = in.lineCol(keep)
 	// Drop the line starts up to the new base; lineCol has scanned up to keep (or the end).
@@ -889,6 +915,47 @@ func (in *Input) Discard(keep int) {
 	if StreamTextSnapshots && in.StreamText.End <= keep {
 		in.StreamText.Source = ""
 	}
+}
+
+// keepFarLines keeps, before a stream drops its input below keep, the line starts up to keepTo and
+// the line and column of the farthest failure far when it lies past keepTo and below keep
+// (streamLines).
+func (in *Input) keepFarLines(keep, far int) {
+	if in.streamLines == nil {
+		in.streamLines = &streamLines{}
+	}
+	sl := in.streamLines
+	if !sl.lowSet {
+		sl.lowSet, sl.keepTo = true, in.Loaded()
+	}
+	for end := min(keep, sl.keepTo); sl.lowScanned < end; sl.lowScanned++ {
+		var nl bool
+		if in.Unit == input.Bytes {
+			nl = in.Bs[sl.lowScanned-in.Base] == '\n'
+		} else {
+			nl = in.In[sl.lowScanned-in.Base] == '\n'
+		}
+		if nl {
+			sl.low = append(sl.low, sl.lowScanned+1)
+		}
+	}
+	if far > sl.keepTo && far >= in.Base && far < keep {
+		line, col := in.lineCol(far)
+		sl.far = farRecord{far, line, col, true}
+	}
+}
+
+// streamLineColBelow returns the line and column of a position below the base of a stream: a
+// farthest failure, which streamLines keeps.
+func (in *Input) streamLineColBelow(pos int) (int, int) {
+	sl := in.streamLines
+	if sl != nil && sl.far.ok && sl.far.pos == pos {
+		return sl.far.line, sl.far.col
+	}
+	if sl == nil || !sl.lowSet || pos > sl.keepTo {
+		panic(Fatal{Err: fmt.Errorf("internal error: the line of position %d below the stream's base %d", pos, in.Base)})
+	}
+	return lineColOf(sl.low, pos)
 }
 
 // Peek returns the character at the current position and its size.

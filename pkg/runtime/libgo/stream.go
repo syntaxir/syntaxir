@@ -88,6 +88,23 @@ type streamInput struct {
 	// ascending order; nlScanned is the offset up to which streamLineCol has scanned.
 	nlStarts  []int
 	nlScanned int
+	// The syntax error at a farthest failure below the floor (spec/runtime/streaming.md#positions-and-text):
+	// the farthest positions that the open expectation records of the path to the repetition set aside,
+	// and the farthest position when it starts, are at most the input loaded then, so the first discard
+	// sets lowTo to the input loaded, and the stream keeps the line starts below it (lowStarts, scanned
+	// up to lowScanned) and, in code points past the ASCII prefix, the copy of the input up to it in
+	// prefix. A farthest position past lowTo was set while the repetition ran, in the record open at
+	// each commit, so far keeps it with its position, line and column when a discard passes it.
+	lowSet            bool
+	lowTo, lowScanned int
+	lowStarts         []int
+	far               streamFar
+}
+
+// streamFar is a farthest failure offset with its position, line and column (ok).
+type streamFar struct {
+	off, pos, line, col int
+	ok                  bool
 }
 
 const streamTextChunk = 1024
@@ -538,6 +555,7 @@ func (p *Parser) streamDiscard(keep int) {
 		return
 	}
 	floor := keep + 1
+	p.streamKeepFar(floor)
 	s.baseLine, s.baseCol = p.streamLineCol(floor)
 	s.lineRef = floor
 	// Drop the line starts up to the floor; streamLineCol has scanned up to it.
@@ -1126,6 +1144,60 @@ func (p *Parser) streamCopy(start, end int) string {
 	}
 	p.chargeValueBytes(len(text))
 	return text
+}
+
+// streamKeepFar keeps, before a discard makes floor the floor of the conversions, the line starts up
+// to lowTo, the input up to it where its positions need it, and the farthest failure when it lies
+// past lowTo and below floor (streamInput.lowTo).
+func (p *Parser) streamKeepFar(floor int) {
+	s := p.Stream
+	if !s.lowSet {
+		// The first discard: base is 0. A trailing incomplete character was never decoded, so no
+		// farthest failure lies in it.
+		s.lowSet, s.lowTo = true, s.loaded()
+		for i := max(s.lowTo-utf8.UTFMax+1, 0); i < s.lowTo; i++ {
+			if utf8.RuneStart(s.bs[i]) {
+				if !utf8.FullRune(s.bs[i:s.lowTo]) {
+					s.lowTo = i
+				}
+				break
+			}
+		}
+		if p.unit == sxirinput.CodePoints && s.lowTo > s.ascii && s.lowTo > len(s.prefix.src) {
+			s.prefix.reset(string(s.bs[:s.lowTo]))
+		}
+	}
+	for end := min(floor, s.lowTo); s.lowScanned < end; s.lowScanned++ {
+		if s.bs[s.lowScanned-s.base] == '\n' {
+			s.lowStarts = append(s.lowStarts, s.lowScanned+1)
+		}
+	}
+	if f := p.farthest; f > s.lowTo && f >= s.lineRef && f < floor {
+		line, col := p.streamLineCol(f)
+		s.far = streamFar{f, p.position(f), line, col, true}
+	}
+}
+
+// streamErrorAt returns the position, line and column of a syntax error at the offset off: below the
+// floor of the conversions, a farthest failure that the stream keeps (streamKeepFar).
+func (p *Parser) streamErrorAt(off int) (pos, line, col int) {
+	s := p.Stream
+	if off >= s.lineRef {
+		line, col = p.streamLineCol(off)
+		return p.position(off), line, col
+	}
+	if s.far.ok && s.far.off == off {
+		return s.far.pos, s.far.line, s.far.col
+	}
+	if !s.lowSet || off > s.lowTo {
+		panic(fatal{fmt.Errorf("internal error: the line of offset %d below the commit point %d", off, s.lineRef)})
+	}
+	pos = p.position(off)
+	k, _ := slices.BinarySearch(s.lowStarts, off+1)
+	if k == 0 {
+		return pos, 1, pos + 1
+	}
+	return pos, k + 1, pos - p.position(s.lowStarts[k-1]) + 1
 }
 
 // streamLineCol returns the line and column of the offset pos, counted from the commit point

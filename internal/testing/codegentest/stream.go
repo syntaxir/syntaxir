@@ -58,3 +58,32 @@ const StreamTextCommitFails = 2
 
 // StreamTextCommitChunks are the read sizes of the chunkings, the last one the whole input.
 var StreamTextCommitChunks = []int{1, 2, 3, 5, 8, 64, 1 << 20}
+
+// StreamFarthestGrammars have a farthest failure that a stream discards the input before: a
+// predicate fails the element "q" and the predicate after the #stream repetition fails the parse,
+// and neither records a failure, so the error stays at the farthest failure before them. It lies
+// before the repetition, in the alternative that reads "b" "c", or, past the element that ends in
+// ";", in the repetition. The second grammar wraps the repetition in @error, which sets the farthest
+// failure before it aside. In the third one no failure is recorded inside the label, whose message
+// then lies where the label begins, before the repetition.
+var StreamFarthestGrammars = []string{
+	`@start
+rule main = "\n"* ([aé] "b" "c" / [aé]) (c:[a-zé] ("\n" / ";") { text($c) != "q" })* #stream { false }
+`,
+	`@start
+rule main = "\n"* ([aé] "b" "c" / [aé]) (((c:[a-zé] ("\n" / ";") { text($c) != "q" })* #stream) { false }) @error("m")
+`,
+	`@start
+rule main = "\n"* ([aé] "b" / [aé]) ((c:. { text($c) != "q" })* #stream { false }) @error("m")
+`,
+}
+
+// StreamFarthestInputs are the inputs of StreamFarthestGrammars: a farthest failure on the third
+// line before the repetition, in ASCII and after a two-byte character, and one in the repetition
+// after lines of two-byte characters. Each has elements enough for a stream to discard the input
+// before the failure.
+var StreamFarthestInputs = []string{
+	"\n\nab\n" + strings.Repeat("a\n", 4) + "q\n",
+	"\n\néb\n" + strings.Repeat("a\n", 4) + "q\n",
+	"ab\n" + strings.Repeat("é\n", 4) + "é;" + strings.Repeat("a\n", 4) + "q\n",
+}

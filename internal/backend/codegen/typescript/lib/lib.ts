@@ -7347,6 +7347,17 @@ export class StreamParser extends Parser {
   baseCol = 1;
   nlStarts: number[] = [];
   nlScanned = 0;
+  // A syntax error at a farthest failure below base (spec/runtime/streaming.md#positions-and-text): the
+  // farthest positions that the open records of the path to the repetition set aside are at most the
+  // input loaded when it starts, so the first discard sets lowTo to the input loaded and the stream keeps
+  // the line starts below it in low (scanned up to lowScanned); a farthest position past lowTo was set in
+  // the record open at each commit, and far keeps it with its line and column when a discard passes it.
+  lowTo = -1;
+  lowScanned = 0;
+  low: number[] = [];
+  farPos = -1;
+  farLine = 0;
+  farCol = 0;
   // pending holds the bytes at the end of the input fed so far that do not complete a character yet
   // (CodePoints): the next chunk or the end of the input decides how they decode.
   pending: Uint8Array = new Uint8Array(0);
@@ -7629,7 +7640,8 @@ export class StreamParser extends Parser {
   // errorLine counts the lines from base, whose line and column the discard kept: each unit of the
   // buffer is scanned once, whatever the order of the queries.
   override errorLine(pos: number): number {
-    pos = Math.max(Math.min(pos, this.n), this.base);
+    if (pos < this.base) return this.lineBelow(pos);
+    pos = Math.min(pos, this.n);
     this.nlScanned = Math.max(this.nlScanned, this.base);
     for (; this.nlScanned < pos; this.nlScanned++) {
       const i = this.nlScanned - this.base;
@@ -7649,6 +7661,40 @@ export class StreamParser extends Parser {
     }
     this.errorCol = pos - this.nlStarts[k - 1]! + 1;
     return this.baseLine + k;
+  }
+
+  // keepFar keeps, before the input below keep goes, the line starts up to lowTo and the line and
+  // column of the farthest failure when it lies past lowTo and below keep.
+  keepFar(keep: number): void {
+    if (this.lowTo < 0) this.lowTo = this.n;
+    for (const end = Math.min(keep, this.lowTo); this.lowScanned < end; this.lowScanned++) {
+      const i = this.lowScanned - this.base;
+      if ((this.unit === Bytes ? this.bs[i] : this.cps[i]) === 0x0a) this.low.push(this.lowScanned + 1);
+    }
+    const f = this.farthest;
+    if (f > this.lowTo && f >= this.base && f < keep) {
+      this.farLine = this.errorLine(f);
+      this.farCol = this.errorCol;
+      this.farPos = f;
+    }
+  }
+
+  // lineBelow is errorLine for a position below base, a farthest failure that keepFar kept.
+  lineBelow(pos: number): number {
+    if (pos === this.farPos) {
+      this.errorCol = this.farCol;
+      return this.farLine;
+    }
+    if (this.lowTo < 0 || pos > this.lowTo) throw new Error(`internal error: the line of position ${pos} below the stream's base ${this.base}`);
+    let k = 0;
+    let hi = this.low.length;
+    while (k < hi) {
+      const mid = (k + hi) >>> 1;
+      if (this.low[mid]! <= pos) k = mid + 1;
+      else hi = mid;
+    }
+    this.errorCol = k === 0 ? pos + 1 : pos - this.low[k - 1]! + 1;
+    return k + 1;
   }
 
   // --- The memo below the floor ---
@@ -7887,6 +7933,7 @@ export class StreamParser extends Parser {
     const k = keep - this.base;
     const have = this.n - this.base;
     if (k <= 0 || 2 * k < have) return;
+    this.keepFar(keep);
     this.baseLine = this.errorLine(keep);
     this.baseCol = this.errorCol;
     let drop = 0;

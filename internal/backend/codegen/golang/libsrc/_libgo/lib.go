@@ -3056,8 +3056,7 @@ func (p *Parser) MakeError(pos int, expected []ExpID) *sxirvalue.SyntaxError {
 	sortExpectedEntries(e.Expected)
 	p.chargeError(e)
 	if p.Stream != nil {
-		e.Pos = p.position(pos)
-		e.Line, e.Col = p.streamLineCol(pos)
+		e.Pos, e.Line, e.Col = p.streamErrorAt(pos)
 		return e
 	}
 	// Look the line up in a table of the offsets of line starts, built on the first error, instead of
