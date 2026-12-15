@@ -152,16 +152,28 @@ func TestMemguardHistoryKeepsTheLastRuns(t *testing.T) {
 }
 
 // TestTestSlotRecordsTheThreadsOfARun runs a job that keeps one thread busy for two seconds through testslot.sh
-// and checks the run it adds to its command's history: about 100 hundredths of a thread, with the share it had
-// (light: 4 threads of the budget of 14).
+// and checks the run it adds to its command's history: the hundredths of a thread that the job used, with the share it
+// had (light: 4 threads of the budget of 14). The job prints the hundredths it got itself (its CPU time over its wall
+// time), which are about 100 on an idle machine but fewer when other work holds the CPUs, and the history must agree.
 func TestTestSlotRecordsTheThreadsOfARun(t *testing.T) {
 	needTools(t)
 	state := t.TempDir()
 	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
-	c := exec.Command("bash", scriptPath(t, "testslot.sh"), "perl", "-e", "my $t = time + 2; my $x = 0; $x++ while time < $t")
+	c := exec.Command("bash", scriptPath(t, "testslot.sh"), "perl", "-MTime::HiRes=time", "-e",
+		`my $s = time; my $x = 0; $x++ while time < $s + 2; my @c = times; printf "own %d\n", 100 * ($c[0] + $c[1]) / (time - $s)`)
 	c.Env = env
-	if out, err := c.CombinedOutput(); err != nil {
+	out, err := c.Output()
+	if err != nil {
 		t.Fatalf("testslot.sh: %v: %s", err, out)
+	}
+	var own int
+	for l := range strings.Lines(string(out)) {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(l), "own "); ok {
+			own, _ = strconv.Atoi(v)
+		}
+	}
+	if own <= 0 {
+		t.Fatalf("the job did not print the hundredths of a thread it got: %q", out)
 	}
 	files, _ := filepath.Glob(filepath.Join(state, "mem", "reserve", "history", "*"))
 	if len(files) != 1 {
@@ -182,7 +194,7 @@ func TestTestSlotRecordsTheThreadsOfARun(t *testing.T) {
 	}
 	used, share, _ := strings.Cut(runs[0], "/")
 	u, err := strconv.Atoi(used)
-	if err != nil || u < 60 || u > 140 || share != "4" {
-		t.Errorf("the run is %q, want about 100/4 (one busy thread of a light share)", runs[0])
+	if err != nil || u < own-40 || u > own+40 || share != "4" {
+		t.Errorf("the run is %q, want about %d/4 (one busy thread of a light share, which got %d hundredths)", runs[0], own, own)
 	}
 }
