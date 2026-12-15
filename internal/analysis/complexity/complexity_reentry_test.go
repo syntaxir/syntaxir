@@ -63,3 +63,34 @@ func TestReentryLeavesOutWholeContinuation(t *testing.T) {
 		}
 	}
 }
+
+// TestReentryThroughAnotherLeader checks that a path that reaches a left call of another leader
+// of the cycle does not count as one that re-enters the cycle: the call starts a growth of that
+// leader at the position, and the unit is compared with the path from the call on. The grammar
+// whose other leader has an alternative that begins as the unit does is refused (its cost is
+// measured in TestReentryOtherLeaderScale), directly, through a rule that is not a leader and
+// for a unit of a rule that is not a leader, as it is when the same alternative stands in a rule
+// that is not a leader, in a rule outside the cycle or in the choice of the unit itself. So are
+// the grammars whose other leader grows from its seed over what the unit examined, and the one
+// whose other leader begins as the unit does only through its left call of the leader that
+// grows, which the comparison does not tell apart.
+func TestReentryThroughAnotherLeader(t *testing.T) {
+	for _, c := range []struct {
+		name, body string
+		class      ComplexityClass
+	}{
+		{"another leader that can begin as the unit", "rule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"x\" / R \"b\" / S\n", ClassUnknown},
+		{"through a rule that is not a leader", "rule S = \"x\" S \"z\" / S \"x\" / T\nrule T = R \"c\"?\nrule R = \"x\" / R \"b\" / S\n", ClassUnknown},
+		{"the unit in a rule that is not a leader", "rule M = \"x\" S \"z\" / S \"q\"\nrule S = M / S \"x\" / R\nrule R = \"x\" / R \"b\" / S\n", ClassUnknown},
+		{"the same alternative in a rule that is not a leader", "rule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"x\" / S\n", ClassUnknown},
+		{"the same alternative in a rule outside the cycle", "rule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"x\" / R \"b\"\n", ClassUnknown},
+		{"the same alternative in the choice of the unit", "rule S = \"x\" S \"z\" / S \"x\" / \"x\"\n", ClassUnknown},
+		{"another leader whose growth covers what the unit examined", "rule S = S \"c\" / \"c\" S \"b\" / R \"b\"\nrule R = R \"c\" / \"c\" / S \"b\"\n", ClassUnknown},
+		{"another leader that begins as the unit only through the leader that grows", "rule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"y\" / R \"b\" / S\n", ClassUnknown},
+	} {
+		got := classifySource(t, "@start\nrule main = S $$\n"+c.body)
+		if got.Class != c.class {
+			t.Errorf("%s: class %v, want %v\nreasons %v", c.name, got.Class, c.class, got.Reasons)
+		}
+	}
+}

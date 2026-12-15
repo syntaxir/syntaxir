@@ -19,6 +19,14 @@ import (
 //     alternative included; when every scanning source evaluated at a position that is the same
 //     in each step lies inside a memoized call, the steps after the first answer those calls from
 //     the memo.
+//   - In a cycle with more than one leader, the call can be one of a leader whose growth is not
+//     in progress at the position while the growth of another is. It reads no growing result: it
+//     starts a growth of its leader there, in each step of the growth around it. The
+//     alternatives of that leader that are not growing examine what the alternative examined,
+//     one that matches gives a seed after the alternative failed, and the steps of that growth
+//     go on over the input from it. Such a call is a scanning source like any call that grows a
+//     leader, so the path does not re-enter the cycle there and is compared as any other; only
+//     a left call of the leader whose alternative the unit is ends a path.
 //
 // Such a path is left out of the comparison when the alternative evaluates its scanning sources
 // only inside memoized calls, the bodies of the cycle evaluate theirs that way at the positions
@@ -42,11 +50,18 @@ func (k *classifier) withoutReentry(u *unit) []contSpec {
 	if !k.fixedMemoized(cycle) || !k.memoOnly(u.self[0].items[0], cycle) {
 		return u.conts
 	}
+	// With the leader of the unit as the grower, or the unit as one of a rule that is not a
+	// leader, leftPathsOf returns the left calls of the other leaders of a cycle with more than
+	// one leader as paths of first, from the call on, so they are kept and compared.
+	grower := ""
+	if k.an.Leaders[u.rule] {
+		grower = u.rule
+	}
 	out := make([]contSpec, 0, len(u.conts))
 	for _, cs := range u.conts {
 		var paths []*cont
 		for _, p := range cs.paths {
-			rests, first, ok := k.leftPaths(p, cycle, "")
+			rests, first, ok := k.leftPathsOf(p, cycle, grower, grower == "")
 			if !ok || len(rests) == 0 || !k.restBounded(rests) {
 				paths = append(paths, p)
 				continue
