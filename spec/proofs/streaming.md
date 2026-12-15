@@ -194,7 +194,9 @@ it uses them.
   running line and column for the input it has discarded. A recovered error,
   and a run-time error that names a position, takes its line and column when
   it is made. A discard keeps the position, line and column of the farthest
-  failure when it drops input before it
+  failure when it drops the input there, and at its first commit the stream
+  keeps the line starts before the furthest position that the parse had
+  demanded by then
   ([Positions and Text](../runtime/streaming.md#positions-and-text)).
 
 ## Lemma 1 (Open Evaluations at a Commit)
@@ -748,13 +750,17 @@ $\mathcal{B}$ (the theorem on batch parses, part 2, and the theorem on
 diagnostics).
 
 *Proof.* An evaluation that begins at $q$ records failures and makes errors
-only at positions of at least $q$: a terminal fails at the position it
-examines, an `@error` label records its message where its expression began,
-and a recovery, an insertion and an action name positions that the
+only at positions of at least $q$: a terminal fails where it is evaluated, a
+label that fails records its message or name at the farthest failure inside
+its expression, or where the expression begins when none was recorded inside
+it, and a recovery, an insertion and an action name positions that the
 evaluation reached ([Syntax Errors](../runtime/parsing.md#syntax-errors)).
 After a commit at $c$, every evaluation begins at a position of at least $c$
-(Lemma 1), so every failure recorded and every error made after the commit
-lies at or after $c$, and the discards of (P) keep the input from $c - 1$ on.
+(Lemma 1). The evaluations open at the commit are the call of $S$, the path
+and $\rho$ (Lemma 1), and of these only the labels on the path record
+anything. So every error made after the commit lies at or after $c$, and so
+does every failure recorded after it, but for what a label on the path records
+when it fails. The discards of (P) keep the input from $c - 1$ on.
 
 A recovered error or a run-time error at $p$ is made by an evaluation that
 has not ended, after the last commit at a position $c \le p$, or before the
@@ -764,18 +770,26 @@ then (C). They are the line and column of $p$ in $t$, since by (C) both
 depend only on the units of $t$ before $p$.
 
 Let the syntax error that ends $\mathcal{S}$ lie at the farthest failure
-$f$. If no discard drops input before $f$, the stream still holds the input
+$f$. If no discard drops the input at $f$, the stream still holds the input
 at $f$ at the end, and the line and column follow as above. Otherwise let
-$\delta$ be the first discard that drops input before $f$, after a commit at
-$c$ with $c - 1 > f$. No failure is recorded at $f$ after the commit, since
-$f < c$, so the parse had recorded the failure at $f$ when $\delta$ ran. The
+$\delta$ be the first discard that drops the input at $f$, after a commit at
+$c$ with $c - 1 > f$. Suppose first that the parse had recorded a failure at
+$f$ when $\delta$ ran. The
 farthest failure of the parse is the largest position at which it has
 recorded a failure, so at $\delta$ it is at least $f$, and it is at most $f$,
 which is its value at the end. So it is $f$, and $\delta$ keeps the
 position, line and column of $f$ (C), which it takes from input that it
-still holds before the drop. Every later failure lies at or after its commit
-point, which is above $f$, so the farthest failure stays $f$ to the end, and
-the stream reports the kept line and column.
+still holds before the drop. The farthest failure never goes back and ends as
+$f$, so it stays $f$, and the stream reports the kept line and column.
+
+Otherwise the first failure at $f$ is recorded after the commit at $c > f$. By
+the above a label on the path records it, and not at a failure inside its
+expression, which would be an earlier one at $f$. So $f$ is where the
+expression of the label begins, which is at or before the start of $\rho$. The
+first commit follows the first element of $\rho$, which reads the unit at the
+start of $\rho$, so the parse had demanded the input past $f$ by then, and the
+stream keeps the line starts before $f$ (C). They give the line of $f$ and its column, the
+distance from the last of them, or from the start of $t$.
 
 The positions are those of $\mathcal{B}$ by the theorems cited, and a line
 and column depend only on $t$ and the position (C). $\square$
@@ -790,7 +804,10 @@ rule main = ("a" "b" "c" / "a") (c:[a-z] "\n" { text($c) != "q" })* #stream { fa
 ```
 
 the input `ab\na\na\nq\n` fails at the farthest failure `1:3`, where `"c"`
-was expected, after the stream has discarded the lines before `q`.
+was expected, after the stream has discarded the lines before `q`. The last
+case occurs too: with `"ab" ((c:. { text($c) != "q" })* #stream { false }) @error("m")`
+as the body of the rule, no failure is recorded after `ab`, and the parse
+fails with `m` at `1:3`, where the label begins.
 
 ## Typed Streams
 
