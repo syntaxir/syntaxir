@@ -56,30 +56,35 @@ func TestMemguardPlanAdmitsSmallHistoryAsLight(t *testing.T) {
 // memory: the heavy job can never take reserved memory or a reserved thread. A light job is held back as before
 // when the light holders fill either reserve, when there is no memory reserve, when the budget itself is full (a
 // heavy holder of an older copy may hold part of the reserve), and behind a light barrier, whose job waits for the
-// same reserves. The barrier's job must be able to start beside the reserve: a barrier whose memory
+// same reserves. The pass must not keep the barrier's job from ever starting. A barrier whose memory
 // (reserve/waitbytes) is more than the budget less the reserve (an older copy plans a heavy job without history at
-// the whole budget), or that recorded none, would wait for an idle machine that a stream of light jobs never
-// leaves, so it is passed only within the counted passes: refused once they are used up, a counted pass before.
+// the whole budget), or that recorded none, would wait for a machine without reservations, which a stream of light
+// jobs never leaves; it is passed uncounted only while it waits for threads: while the heavy jobs' free threads
+// (12 of 14 less the heavy holder's) are fewer than it needs (reserve/waitcpu), or, for a copy that records none,
+// fewer than all of them. Otherwise it is passed only within the counted passes: refused once they are used up, a
+// counted pass before.
 func TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve(t *testing.T) {
 	cases := []struct {
-		name, barrier, heavyGB, lightGB, lightThreads, lrsv, waitGB, passes, want, state string
+		name, barrier, heavyGB, heavyThreads, lightGB, lightThreads, lrsv, waitGB, waitCPU, passes, want, state string
 	}{
-		{"heavy barrier that waits for threads", "heavy", "4", "", "", "4", "8", "4", "admitted cpu=2", "heavy 4"},
-		{"heavy barrier that waits for memory", "heavy", "27", "", "", "4", "8", "4", "admitted cpu=2", "heavy 4"},
-		{"barrier of the budget less the reserve", "heavy", "27", "", "", "4", "28", "4", "admitted cpu=2", "heavy 4"},
-		{"barrier of the whole budget", "heavy", "27", "", "", "4", "32", "4", "refused:", "heavy 4"},
-		{"barrier of the whole budget, a counted pass", "heavy", "27", "", "", "4", "32", "1", "admitted", "heavy 2"},
-		{"barrier without its memory", "heavy", "4", "", "", "4", "", "4", "refused:", "heavy 4"},
-		{"memory reserve held by a light job", "heavy", "4", "3.5", "0", "4", "8", "4", "refused:", "heavy 4"},
-		{"CPU reserve held by a light job", "heavy", "4", "1", "2", "4", "8", "4", "refused:", "heavy 4"},
-		{"no memory reserve", "heavy", "4", "", "", "0", "8", "4", "refused:", "heavy 4"},
-		{"budget full", "heavy", "31.5", "", "", "4", "8", "4", "refused:", "heavy 4"},
-		{"light barrier", "light", "4", "", "", "4", "8", "4", "refused:", "light 4"},
+		{"heavy barrier that waits for threads", "heavy", "4", "10", "", "", "4", "8", "7", "4", "admitted cpu=2", "heavy 4"},
+		{"heavy barrier that waits for memory", "heavy", "27", "10", "", "", "4", "8", "2", "4", "admitted cpu=2", "heavy 4"},
+		{"barrier of the budget less the reserve", "heavy", "27", "10", "", "", "4", "28", "2", "4", "admitted cpu=2", "heavy 4"},
+		{"barrier of the whole budget", "heavy", "27", "10", "", "", "4", "32", "2", "4", "refused:", "heavy 4"},
+		{"barrier of the whole budget, a counted pass", "heavy", "27", "10", "", "", "4", "32", "2", "1", "admitted", "heavy 2"},
+		{"barrier of the whole budget that waits for threads", "heavy", "27", "10", "", "", "4", "32", "3", "4", "admitted cpu=2", "heavy 4"},
+		{"barrier of an older copy while a heavy holder holds threads", "heavy", "4", "1", "", "", "4", "", "", "4", "admitted cpu=2", "heavy 4"},
+		{"barrier of an older copy while the heavy threads are free", "heavy", "4", "0", "", "", "4", "", "", "4", "refused:", "heavy 4"},
+		{"memory reserve held by a light job", "heavy", "4", "10", "3.5", "0", "4", "8", "7", "4", "refused:", "heavy 4"},
+		{"CPU reserve held by a light job", "heavy", "4", "10", "1", "2", "4", "8", "7", "4", "refused:", "heavy 4"},
+		{"no memory reserve", "heavy", "4", "10", "", "", "0", "8", "7", "4", "refused:", "heavy 4"},
+		{"budget full", "heavy", "31.5", "10", "", "", "4", "8", "7", "4", "refused:", "heavy 4"},
+		{"light barrier", "light", "4", "10", "", "", "4", "8", "7", "4", "refused:", "light 4"},
 	}
 	for _, c := range cases {
 		mem := t.TempDir()
 		pid, start := liveJob(t)
-		hold(t, mem, pid, start, gibBytes(c.heavyGB), "10", "heavy")
+		hold(t, mem, pid, start, gibBytes(c.heavyGB), c.heavyThreads, "heavy")
 		if c.lightGB != "" {
 			lp, ls := liveJob(t)
 			hold(t, mem, lp, ls, gibBytes(c.lightGB), c.lightThreads, "light")
@@ -88,6 +93,9 @@ func TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve(t *testing.T) {
 		barrierOf(t, mem, waiter, wstart, c.barrier)
 		if c.waitGB != "" {
 			write(t, filepath.Join(mem, "reserve", "waitbytes", waiter), gibBytes(c.waitGB)+"\n", 0o644)
+		}
+		if c.waitCPU != "" {
+			write(t, filepath.Join(mem, "reserve", "waitcpu", waiter), c.waitCPU+"\n", 0o644)
 		}
 		write(t, filepath.Join(mem, "reserve", "barrier.state"), waiter+" "+c.barrier+" "+c.passes+"\n", 0o644)
 		light := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14",
@@ -187,4 +195,28 @@ func gibBytes(gb string) string {
 		panic(err)
 	}
 	return strconv.FormatInt(int64(f*gbytes), 10)
+}
+
+// TestReserveRecordsTheThreadsOfAWaiter checks that a refused job records the threads it needs to be admitted
+// (reserve/waitcpu/<pid>) beside its memory (reserve/waitbytes/<pid>), which the pass of a light job reads when the
+// job becomes the barrier: all the threads of its plan when planned with SXIR_CPU_AT_PLAN=1, else the minimum of 2.
+func TestReserveRecordsTheThreadsOfAWaiter(t *testing.T) {
+	for _, c := range []struct{ atPlan, want string }{{"1", "7"}, {"", "2"}} {
+		mem := t.TempDir()
+		pid, start := liveJob(t)
+		hold(t, mem, pid, start, gibBytes("4"), "12", "heavy")
+		got := admit(t, mem, admitParams{class: "heavy", res: gibBytes("4"), budget: strconv.Itoa(32 * gbytes), max: "7", total: "14",
+			env: []string{"P_AT_PLAN=" + c.atPlan, "P_LRSV=" + gibBytes("4")}})
+		if !strings.HasPrefix(got, "refused:") {
+			t.Fatalf("at plan %q: got %q, want a refusal", c.atPlan, got)
+		}
+		files, _ := filepath.Glob(filepath.Join(mem, "reserve", "waitcpu", "[0-9]*"))
+		if len(files) != 1 {
+			t.Fatalf("at plan %q: waitcpu records %v, want one", c.atPlan, files)
+		}
+		b, _ := os.ReadFile(files[0])
+		if strings.TrimSpace(string(b)) != c.want {
+			t.Errorf("at plan %q: the waiter records %q threads, want %s", c.atPlan, b, c.want)
+		}
+	}
 }

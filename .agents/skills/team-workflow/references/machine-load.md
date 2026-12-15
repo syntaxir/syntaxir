@@ -236,8 +236,14 @@ class it is admitted as). A light job takes threads from the whole budget and is
 when queued with `SXIR_CPU_AT_PLAN=1`. While a heavy job holds the barrier, whether it waits for memory or for
 threads, a light job that fits in both reserves of the light jobs beside the light holders (its memory within
 `SXIR_MEM_LIGHT_RESERVE_GB` and the budget, its threads within `SXIR_CPU_LIGHT_RESERVE`) passes it without counting a
-pass: the heavy job can never take reserved memory or a reserved thread. A light barrier, and the barrier of a job
-that runs alone, are passed as before. Light jobs
+pass: the heavy job can never take reserved memory or a reserved thread. The pass must not keep the heavy job from
+ever starting, so it also needs the heavy job either to fit beside the memory reserve (its memory, which it records
+in `reserve/waitbytes/<pid>`, at most the budget less the reserve) or to wait for threads now (the heavy jobs' free
+threads fewer than it needs, which it records in `reserve/waitcpu/<pid>`; for an older copy that records none, fewer
+than all of the heavy jobs' threads). A heavy job of an older copy, which plans a command without history at the
+whole budget or records no memory, waits for a machine without reservations; once the heavy holders' threads are
+free, the light jobs pass it only within `SXIR_MEM_BARRIER_BYPASS`, so it starts when they end. A light barrier,
+and the barrier of a job that runs alone, are passed as before. Light jobs
 also wait in lanes of their own, so that they never wait in line behind heavy ones: `testslot.sh` keeps
 `SXIR_LIGHT_SLOTS` slots (default 1) for them, numbered from `slots/1001` beside the heavy slots, with their
 records in `slots/light/queue/`, and `benchlock.sh` as many holders of its shared class

@@ -258,7 +258,8 @@ mg_res_unlock() { exec 8>&-; }
 # The barrier is the order that keeps a big job from starving, one order for every queue (testslot.sh,
 # benchlock.sh and a direct gate run alike). A job that could start (its turn in its own queue is due) and
 # does not fit registers as a memory waiter at its first refusal (reserve/waiters/<pid>, "<pid> <arrival>
-# <class> <start>", the arrival numbered by reserve/arrival; reserve/waitbytes/<pid>, its memory reservation), and
+# <class> <start>", the arrival numbered by reserve/arrival; reserve/waitbytes/<pid>, its memory reservation;
+# reserve/waitcpu/<pid>, the threads it needs to be admitted), and
 # the oldest live waiter by arrival holds the
 # barrier, whichever queue it came from and however often it polls; reserve/barrier ("<pid> <start>") and
 # reserve/barrier.state ("<pid> <class> <passes>") name it. While a heavy or light job holds the barrier, a
@@ -288,7 +289,7 @@ mg_res_unlock() { exec 8>&-; }
 # and at the barrier's job, the oldest memory waiter, which waits only for the holders: no cycle.
 mg_res_try() {
   local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 lused=0 cpus=0 lcpus=0 other=0 n=$$ free want need fits=0
-  local bpid= bclass= bypassed=0 sp sc sn a rsv inrsv=0 mrsv=${mg_res_lrsv:-0} bbytes=
+  local bpid= bclass= bypassed=0 sp sc sn a rsv inrsv=0 mrsv=${mg_res_lrsv:-0} bbytes= bneed= hfree=0
   local limit=${SXIR_MEM_BARRIER_BYPASS:-4} rcl=${mg_res_class:-$mg_plan_class}
   case $limit in '' | *[!0-9]*) mg_die "SXIR_MEM_BARRIER_BYPASS must be a nonnegative integer, not '$limit'" ;; esac
   rsv=${SXIR_CPU_LIGHT_RESERVE:-2}
@@ -340,18 +341,26 @@ mg_res_try() {
   # budget), its threads within the CPU reserve. The barrier's job is heavy and can never take a reserved thread or
   # reserved memory, so the pass costs it nothing, whether it waits for threads or for memory. Holders of an older
   # copy of this file do not keep the memory reserve, so a heavy one may hold part of it; the budget check bounds
-  # the pass then. The barrier's job must be able to start within the heavy jobs' part: its memory
-  # (reserve/waitbytes/<pid>, written with its waiter record) at most the budget less the reserve. An older copy
-  # plans a heavy job without history at the whole budget, or records no memory at all; such a barrier would wait
-  # for an idle machine that a stream of light jobs never leaves, so it is passed only within
-  # SXIR_MEM_BARRIER_BYPASS.
-  bbytes=
+  # the pass then. The pass must not keep the barrier's job from ever starting, so it needs one of two things:
+  # - The barrier's job can start within the heavy jobs' part: its memory (reserve/waitbytes/<pid>, written with
+  #   its waiter record) is at most the budget less the reserve. An older copy plans a heavy job without history at
+  #   the whole budget, or records no memory at all; such a job waits for a machine without reservations, which a
+  #   stream of light jobs would never leave.
+  # - The barrier's job waits for threads now: the heavy jobs' free threads are fewer than the threads it needs
+  #   (reserve/waitcpu/<pid>; for a copy that records none, all of the heavy jobs' threads, so that any heavy holder
+  #   with a thread counts). It cannot start before heavy holders end, and once their threads are free, this
+  #   condition no longer holds: the light jobs then pass it only within SXIR_MEM_BARRIER_BYPASS, so it starts
+  #   once the light jobs that passed it end, whatever its memory.
+  # Without either, the barrier is passed only within SXIR_MEM_BARRIER_BYPASS.
   if [ "$other" = 1 ] && [ "$bclass" = heavy ]; then
     { read -r bbytes < "$d/waitbytes/$bpid"; } 2>/dev/null || true
     case $bbytes in *[!0-9]*) bbytes= ;; esac
+    { read -r bneed < "$d/waitcpu/$bpid"; } 2>/dev/null || true
+    case $bneed in '' | *[!0-9]*) bneed=$((mg_cpu_total - rsv)) ;; esac
+    hfree=$((mg_cpu_total - rsv - (cpus - lcpus)))
   fi
   if [ "$other" = 1 ] && [ "$rcl" = light ] && [ "$bclass" = heavy ] \
-    && [ -n "$bbytes" ] && [ "$bbytes" -le $((mg_res_budget - mrsv)) ] \
+    && { { [ -n "$bbytes" ] && [ "$bbytes" -le $((mg_res_budget - mrsv)) ]; } || [ "$hfree" -lt "$bneed" ]; } \
     && [ $((lused + mg_res_bytes)) -le "$mrsv" ] && [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] \
     && [ $((rsv - lcpus)) -ge "$need" ]; then
     inrsv=1
@@ -377,7 +386,7 @@ mg_res_try() {
     mg_cpu=$want
     printf '%s %s %s %s %s %s\n' "$n" "$mg_res_bytes" "$mg_cpu" "${mg_tag// /_}" "$rcl" "$(mg_lstart "$n")" > "$d/holders/.$n.tmp" \
       && mv -f "$d/holders/.$n.tmp" "$d/holders/$n" || mg_die "cannot write the reservation"
-    rm -f "$d/waiters/$n" "$d/waitbytes/$n"
+    rm -f "$d/waiters/$n" "$d/waitbytes/$n" "$d/waitcpu/$n"
     if [ "$other" = 1 ] && [ "$inrsv" = 0 ] && [ "$mg_plan_class" != exclusive ]; then
       printf '%s %s %s\n' "$bpid" "$bclass" $((bypassed + 1)) > "$d/barrier.state.$n" && mv -f "$d/barrier.state.$n" "$d/barrier.state" \
         || mg_die "cannot count the pass of the barrier"
@@ -400,8 +409,11 @@ mg_res_try() {
       [ "${mg_cpu_at_plan:-}" != 1 ] || mg_res_why="$mg_res_why, the threads of its plan (SXIR_CPU_AT_PLAN=1)"
     fi
   fi
-  # A refused job records its memory (reserve/waitbytes/<pid>) before its waiter record, so that a waiter record of
+  # A refused job records the threads it needs (reserve/waitcpu/<pid>) and its memory (reserve/waitbytes/<pid>) before
+  # its waiter record, so that a waiter record of
   # this file always has its job's memory.
+  mkdir -p "$d/waitcpu" && printf '%s\n' "$need" > "$d/waitcpu/.$n.tmp" && mv -f "$d/waitcpu/.$n.tmp" "$d/waitcpu/$n" \
+    || mg_die "cannot record the threads of the waiter"
   mkdir -p "$d/waitbytes" && printf '%s\n' "$mg_res_bytes" > "$d/waitbytes/.$n.tmp" && mv -f "$d/waitbytes/.$n.tmp" "$d/waitbytes/$n" \
     || mg_die "cannot record the memory of the waiter"
   # A refused job keeps its place in the order from its first refusal.
@@ -444,7 +456,7 @@ mg_res_order() {
         oa=$wa mg_res_oldest=$wp mg_res_oldest_class=$wc mg_res_oldest_start=$ws
       fi
     else
-      rm -f "$f" "$d/waitbytes/${f##*/}"
+      rm -f "$f" "$d/waitbytes/${f##*/}" "$d/waitcpu/${f##*/}"
     fi
   done
   { read -r bp bs < "$d/barrier"; } 2>/dev/null || true
@@ -494,7 +506,7 @@ mg_res_release() {
   local d=${SXIR_MEM_DIR:-}/reserve
   [ -n "${SXIR_MEM_DIR:-}" ] && [ -d "$d" ] || return 0
   mg_res_lock
-  rm -f "$d/holders/$$" "$d/waiters/$$" "$d/waitbytes/$$"
+  rm -f "$d/holders/$$" "$d/waiters/$$" "$d/waitbytes/$$" "$d/waitcpu/$$"
   mg_res_order
   mg_res_sync
   mg_res_unlock
