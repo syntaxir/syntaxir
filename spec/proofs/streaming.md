@@ -65,11 +65,12 @@ no callback and no reader returns an error or panics. For a stream that a
 cancellation or a limit interrupts,
 [Interruptions](interruptions.md#lemma-4-streams-keep-what-they-delivered)
 shows that its deliveries are a prefix of those of the stream that is not
-interrupted, and under a compute limit the same prefix on every backend. Like
-the memoization proof, the theorems cover parses without insertion of
-[`#missing`](../language/pragmas.md#missing) tokens; Lemmas 1 to 5 are stated
-with insertion too, and *What the Proof Does Not Show* says what follows from
-them. Lemmas 1 to 6 and the two theorems after them take no
+interrupted, and under a compute limit the same prefix on every backend. The
+theorems cover parses with and without insertion of
+[`#missing`](../language/pragmas.md#missing) tokens, as the memoization proof
+does; with insertion, the state of a step includes the insertion state of (I),
+and part 4 of the theorem on batch parses treats a stream that the limit of
+missing tokens stops. Lemmas 1 to 6 and the two theorems after them take no
 [diagnostic limit](../runtime/streaming.md#recovered-errors), so the stream
 keeps all of its recovered errors to the end of the parse and returns them;
 the corollary on memory and [Diagnostics](#diagnostics) treat the limit and
@@ -386,6 +387,12 @@ Let $\mathcal{S}$ run to its end, within the scope of the setting.
    plus the total length of the results of the texts it takes. The units, the
    elements and the outcome of $\mathcal{S}$ do not depend on how the reader
    splits $t$.
+4. **Insertions.** With insertion, $\mathcal{S}$ makes the insertions of
+   $\mathcal{B}$, with the same errors in the same order. The limit of
+   missing tokens, one for the whole stream, stops $\mathcal{S}$ at the
+   insertion where it stops $\mathcal{B}$, or stops neither. A stream that it
+   stops has delivered the values of the iterations of $\rho$ that matched in
+   $\mathcal{B}$ before that insertion.
 
 *Proof.* By Lemma 5, $\mathcal{S}$ takes the steps of $\mathcal{B}_s$ to the
 end and delivers the iterations of $\rho$ in $\mathcal{B}_s$. It therefore
@@ -401,14 +408,80 @@ including the body of $S$ at the top call, whose outcome without its value is
 the outcome of that call, and each iteration of $\rho$, whose
 state is the same in all three parses by induction. So the iterations have
 the outcomes of $\mathcal{R}$ in both parses, and parts 1 and 2 follow. The
-values agree as in [Consequences](memoization.md#consequences).
+values agree as in [Consequences](memoization.md#consequences). With
+insertion both parses obey condition (N) of that proof, since a stream parse
+memoizes as a parse with insertion does
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and the
+start rule $S$, which is on no left-recursion cycle of the analysis with
+insertion (T), is evaluated once. Both keep the carries of the Operators
+Rules, which the [Operator Carries
+theorem](operator-carries.md#theorem-carries-keep-the-outcome) adds to the
+memoization theorem; take $\mathcal{R}$ with no limit of missing tokens, so
+that no limit stops it. Where the limit stops neither parse, both then make
+the insertions of $\mathcal{R}$, with the same errors in the same order, and
+by Lemma 5 with (I) $\mathcal{S}$ makes those of $\mathcal{B}_s$. Part 4
+shows that the limit stops $\mathcal{B}_s$ exactly when it stops
+$\mathcal{B}$.
 
 For part 3, the two parses take the same steps (Lemma 5), so they perform the
 same events of (U). The only exception is `text`, which costs the length of
 its result in $\mathcal{S}$ and nothing in $\mathcal{B}_s$; the results are
 the same texts (Lemma 4). The steps of $\mathcal{S}$ read only the slots of
 $t$, whatever the reads, and its commits and discards depend only on its
-steps. So nothing in it depends on how the reader splits $t$. $\square$
+steps. So nothing in it depends on how the reader splits $t$.
+
+For part 4, $\mathcal{S}$ takes the attempts of $\mathcal{B}_s$ in the same
+order, against one limit for the whole stream (Lemma 5 with (I)). The step
+left is that $\mathcal{B}_s$ and $\mathcal{B}$ take the same attempts in the
+same order.
+
+*Same attempts.* $\mathcal{B}_s$ and $\mathcal{B}$ differ only in the calls
+that they answer from their memos. By (N) both answer only calls of rules
+that are not inserting, and such a call takes no attempt, whether it is
+evaluated ([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert))
+or answered. Call an evaluation **outer** when it lies inside no call that
+either parse answers; the ancestors of an outer evaluation are outer. By
+induction on the order in which the outer evaluations of $\mathcal{B}_s$
+begin, up to the first attempt that passes the limit, $\mathcal{B}$ makes the
+same outer evaluations in the same order, each in the same state of the
+[Operator Carries proof](operator-carries.md#setting), which holds the
+nesting and the insertion path, with the same outcome, and in an Operators
+Rule expression with the same carry.
+
+- A call that one parse answers and the other evaluates has the same outcome
+  in both, the outcome of $\mathcal{R}$ (the Operator Carries theorem). It
+  leaves the carry of its caller as it found it, since a call saves that carry
+  and restores it, and it leaves the variables of its caller unchanged, since
+  assignments in a called rule are not visible to the caller
+  ([Variables](../language/predicates.md#variables)).
+- Every other step of an outer evaluation reads its state, the outcomes of the
+  evaluations nested in it and, in an Operators Rule expression, the carry. A
+  round takes the carry when its position, its nesting, the newest event of the
+  insertion path and the environment are those with which the carry was kept,
+  and no assignment since gave a variable another value that backtracking did
+  not undo ([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)).
+  The outer steps of the evaluation are the only steps that set any of these,
+  by the case above, and they are the same in both parses by induction. An
+  event is appended by the same step in both parses, so the newest event is
+  that of the same step. So a round takes the carry in $\mathcal{B}_s$ exactly
+  when it takes it in $\mathcal{B}$, and the steps are the same.
+
+An attempt is taken only by a `#missing` literal that inserts and by
+recording again the events of a result that the language keeps with them
+([`#missing`](../language/pragmas.md#missing)), and whether a step takes one
+depends on its state ((A4) of the [memoization
+proof](memoization.md#assumptions)). A call that either parse answers takes
+none, so every such step is an outer step, and the two parses take the same
+attempts in the same order.
+
+The count of attempts is therefore the same in $\mathcal{S}$,
+$\mathcal{B}_s$ and $\mathcal{B}$ at each attempt, and no step reads it but
+the check against the limit, which is the same. So the limit stops the three
+at the same insertion, or none of them. A stream that it stops has taken the
+steps of $\mathcal{B}_s$ up to that insertion and delivered the iterations of
+$\rho$ that matched before it (Lemma 5); they are outer evaluations, so they
+are the iterations that matched in $\mathcal{B}$ before it, with the same
+values. $\square$
 
 **The batch parse and `Parse`.** $\mathcal{B}$ is `Parse` without the action
 and conversion of the top call of $S$. When the start rule has neither, or
@@ -625,10 +698,11 @@ diagnostic limit.
 in the same states (Lemma 5), so its record of recovered errors is that of
 $\mathcal{B}_s$ at every step. Write $R_i$ for the errors of the record when
 the $i$-th iteration has matched, and $R_0$ for the empty sequence. A record
-changes in two ways: a recovery, or a call that reuses a result, appends to
-it, and backtracking drops what was recorded after the point that it returns
-to; taking entries as the list of a stored result keeps their errors in
-place ([Compute Units](../runtime/parsing.md#compute-units)). The evaluations
+changes in two ways: a recovery, an insertion, the recording again of the
+events of a kept result, or a call that reuses a result, appends to it, and
+backtracking drops what was recorded after the point that it returns to;
+taking entries as the list of a stored result keeps their errors in place
+([Compute Units](../runtime/parsing.md#compute-units)). The evaluations
 that are open when the iteration has matched are the call of $S$, the path
 and $\rho$ (Lemma 1). $\rho$ goes back only to the start of an iteration
 that fails, which is the end of the $i$-th iteration or later, and the
@@ -710,7 +784,17 @@ since it began, which are the same in both streams. The evaluations that
 began before an emission and are still open are the call of $S$ at depth 1,
 the path and $\rho$ (Lemma 1), and none of them stores a result (Lemma 2,
 *With a diagnostic limit*): the entries that a limit forgets are taken by no
-evaluation. The callback and the tail are no events (U). $\square$
+evaluation. With insertion a second event depends on the entries: the
+recovered errors of a reused result whose insertions include one already on
+the path count one unit each
+([Compute Units](../runtime/parsing.md#compute-units)). A memo entry holds no
+insertion (N), so such a result is the
+current result of a growth or an attempt of an Operators Rule, and neither a
+growth nor an Operators Rule expression is open at a commit (Lemma 1; the path
+holds none by (T)). So the result was made after the last emission, its
+errors are entries recorded since, which no limit has forgotten, and
+recording its events again reads only those. The callback and the tail are no
+events (U). $\square$
 
 The callback of a stream that fails has received recoveries that the outcome
 of the batch parse does not report, because a failed parse returns only its
@@ -803,15 +887,6 @@ during it is outside the scope, as one during the parse is.
 
 ## What the Proof Does Not Show
 
-- **Missing tokens.** Lemmas 1 to 5 do not use the memoization theorem. With
-  the insertion state of (I) among what a step reads and what a commit keeps,
-  they hold with insertion of `#missing` tokens: $\mathcal{S}$ inserts what
-  $\mathcal{B}_s$ inserts, under the same limit for the whole parse. That
-  $\mathcal{B}_s$ inserts what $\mathcal{B}$ does rests on memoization with
-  insertion, which the [memoization proof](memoization.md#setting) leaves
-  out, so the theorems are not shown with insertion.
-- **Diagnostics with insertion.** Lemma 7 and the theorem on diagnostics rest
-  on the theorem on batch parses, and are shown without insertion only.
 - **Lines and columns.** That the line and column of a syntax error, which a
   stream computes from a running count over the discarded input
   ([Positions and Text](../runtime/streaming.md#positions-and-text)), are those
