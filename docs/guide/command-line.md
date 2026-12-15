@@ -59,7 +59,7 @@ sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-rec
 | `-f` | `json` | Output format: `json` (indented, like `encoding/json`'s `MarshalIndent`) or `sexpr` (`Node.String()`) |
 | `-recognize` | off | Recognition only: print `ok`, or the syntax error |
 | `-unit` | `codepoints` | Position unit |
-| `-backend` | chosen for the grammar | `closure`, `bytecode` or `bytecode-iterative` |
+| `-backend` | `closure` for grammar source, `bytecode` for a `.sxirc` | `closure`, `bytecode` or `bytecode-iterative` |
 | `-source-info` | off | Record the rule of each node and the names of captures, and print them |
 | `-default-value` | off | Drop value actions and declared rule types, so the parse returns the default node tree; predicates still run (see [Default Values](../../spec/language/actions.md#default-values)) |
 | `-stream` | off | Print each `#stream` element as soon as it matches, one per line (see [streaming.md](streaming.md)) |
