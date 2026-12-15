@@ -101,7 +101,11 @@ A rule is **inserting** when its body has a `#missing` literal or calls an
 inserting rule, anywhere in it, a lookahead included: the fact Missing of
 [Rule Facts](../core-ir/attributes.md#rule-facts). A rule that is not
 inserting calls only rules that are not inserting, so a left-recursion cycle
-holds only inserting rules or none.
+holds only inserting rules or none. The growths, contexts and present sets
+above enter the conditions below only for rules that are not inserting. Which
+growth answers a call of an inserting leader, and whether a growth of it that
+began inside a lookahead is told apart from one that began outside, is the
+same in both parses and changes nothing below.
 
 **The two parses.** The **reference parse** $\mathcal{R}$ evaluates every call
 as the language chapters define it: the body of the rule is evaluated, except
@@ -358,9 +362,9 @@ their values hold no `missing`. A current result that the body takes is that
 of a leader that it calls, which is not inserting: it is the failing seed or
 the outcome of a step of that leader, which completed before and by induction
 appended no event, so the result holds none, and taking it, or ending the
-growth with it, records none and takes no attempt. An attempt of an Operators
-Rule that the body applies was evaluated within that body, an Operators Rule
-of $A$, so in the same way it holds no event. An entry, and a result that (D)
+growth with it, records none and takes no attempt. An attempt that the body
+applies, when the body is an Operators Rule, was evaluated within that body
+from its lines, so in the same way it holds no event. An entry, and a result that (D)
 keeps, holds the outcome of a call or step of a rule that is not inserting
 (N), which appended no event. So the evaluation appends no event and removes
 none, takes no attempt, and what it sets of the activation and the label it
