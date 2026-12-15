@@ -197,24 +197,30 @@ live() { sxir_bench_live "$@"; }
 # barrier and waits only for the holders. A light record (marked in LQ) ranks only in the light lane:
 # ahead_l counts the light records before this one, and ahead and ahead_x leave them out.
 scan() {
-  local f w ft st t s c mine
-  read -r _ t s _ <<< "$(sxir_run_fields "$rec")"
-  mine="$t $s"
+  local f w ft mine pids=() recs=() run_st run_t run_s run_c
+  sxir_run_read "$rec" || true
+  mine="$run_t $run_s"
   ahead=0; ahead_x=0; ahead_l=0
   for f in "$R"/*; do
     [ -f "$f" ] && [ "$f" != "$rec" ] || continue
+    pids+=("${f##*.}") recs+=("$f")
+  done
+  [ "${#recs[@]}" -gt 0 ] || return 0
+  # The wrappers are judged with one ps: a ps for each would hold the lock for seconds when many jobs wait.
+  sxir_bench_ps "${pids[@]}"
+  for f in "${recs[@]}"; do
     w=${f##*.}; ft=${f##*/}; ft=${ft%.*}
-    live "$w" "$ft" || { mkdir -p "$D/runs-stale"; mv -f "$f" "$D/runs-stale/" 2>/dev/null || true; continue; }
-    read -r st t s c <<< "$(sxir_run_fields "$f")"
-    [ "$st" = queued ] || continue
-    [ "$c" != shared ] || [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$w" ] || continue
-    if [ "$c" = shared ] && [ -f "$LQ/${f##*/}" ]; then
-      [[ "$t $s" > "$mine" ]] || ahead_l=$((ahead_l + 1))
+    sxir_bench_seen "$w" "$ft" || { mkdir -p "$D/runs-stale"; mv -f "$f" "$D/runs-stale/" 2>/dev/null || true; continue; }
+    sxir_run_read "$f" || continue
+    [ "$run_st" = queued ] || continue
+    [ "$run_c" != shared ] || [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$w" ] || continue
+    if [ "$run_c" = shared ] && [ -f "$LQ/${f##*/}" ]; then
+      [[ "$run_t $run_s" > "$mine" ]] || ahead_l=$((ahead_l + 1))
       continue
     fi
-    if [[ "$t $s" < "$mine" ]]; then
+    if [[ "$run_t $run_s" < "$mine" ]]; then
       ahead=$((ahead + 1))
-      [ "$c" = shared ] || ahead_x=$((ahead_x + 1))
+      [ "$run_c" = shared ] || ahead_x=$((ahead_x + 1))
     fi
   done
 }
@@ -241,11 +247,16 @@ reclaim() {
 }
 # reclaim_light, under the flock, removes the light marks of dead wrappers (reclaim removes their holders).
 reclaim_light() {
-  local e t p n
+  local e n pids=() marks=()
   for e in "$LQ"/*; do
     [ -f "$e" ] || continue
-    n=${e##*/}; t=${n%.*}; p=${n##*.}
-    if [ -z "${p:-}" ] || ! live "$p" "$t"; then rm -f "$e"; fi
+    pids+=("${e##*.}") marks+=("$e")
+  done
+  [ "${#marks[@]}" -gt 0 ] || return 0
+  sxir_bench_ps "${pids[@]}"
+  for e in "${marks[@]}"; do
+    n=${e##*/}
+    sxir_bench_seen "${n##*.}" "${n%.*}" || rm -f "$e"
   done
 }
 # shared_held prints the shared holders that count toward the K shared slots: not the light ones.
@@ -317,6 +328,12 @@ admit() {
   fi
   echo "$tag $$ $(sxir_lstart $$)" > "$hold"
 }
+# try_admit is one poll: a job that the memory barrier holds back (mg_res_held, a look without a lock) waits without
+# taking benchlock.lock, and admit decides every other case under it.
+try_admit() {
+  if [ -z "${SXIR_MEM_RESERVED:-}" ] && mg_res_held; then memwait=1; return 1; fi
+  with_flock admit
+}
 # mem_admit takes this job's memory reservation (memguard-lib.sh mg_res_try) as the queue admits it, so
 # that a waiting job holds nothing. A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer one.
 mem_admit() { [ -n "${SXIR_MEM_RESERVED:-}" ] || mg_res_try; }
@@ -349,7 +366,7 @@ free=0
 # which memguard refused (memwait): the reservations of the holders, test slot jobs among them, or the
 # barrier hold it back then, and the lock stays free because no queued job fits.
 memwait=0
-until with_flock admit; do
+until try_admit; do
   if [ "$lane" = light ]; then
     # A light job is held back legitimately by its own lane's holders, an exclusive holder or one queued
     # before it, or a window.

@@ -36,6 +36,8 @@
 # that, so a train's job is the first waiter of its lane, and its reservation the first in the memory order. As a
 # backstop, a waiter that sees a free slot for TESTSLOT_STALL seconds (default 300) while it is not
 # first logs that to testslot-stalls.log and claims regardless, so the queue always progresses.
+# A waiter looks before it takes the claim flock (must_wait), and takes none while it cannot be admitted, so that the
+# jobs behind do not keep the flock from the first one, which waits for it in the kernel.
 # Compatibility: holders and waiters of earlier versions do not queue. A holder is respected as
 # before, and a live earlier waiter that polls just as a slot frees may still take it ahead of the
 # queue (it is not ranked; only waiters of this version are served in order). Earlier versions
@@ -171,42 +173,83 @@ mutex_stale() {
 # not touched for TESTSLOT_STALE seconds is passed over and left in place (record_stale). Records of dead
 # waiters are removed. A record that has gone is written again under its name.
 first_waiter() {
-  local f p st
+  local f k p st pids=() starts=() recs=()
   [ -f "$rec" ] || echo "$me" > "$rec"
   for f in "$Q"/*; do
     [ -f "$f" ] || continue
-    [ "$f" != "$rec" ] || return 0
-    read -r p st < "$f" || true
-    if [ -n "${p:-}" ] && holder_alive "$p" "${st:-}"; then
+    [ "$f" != "$rec" ] || break
+    p='' st=''
+    { read -r p st < "$f"; } 2>/dev/null || true
+    pids+=("$p") starts+=("$st") recs+=("$f")
+  done
+  [ "${#recs[@]}" -gt 0 ] || return 0
+  # The waiters are judged with one ps (mg_ps).
+  mg_ps "${pids[@]}"
+  for k in "${!recs[@]}"; do
+    f=${recs[$k]} p=${pids[$k]}
+    if [ -n "$p" ] && mg_ps_alive "$p" "${starts[$k]}"; then
       [ -f "$SXIR_MEM_DIR/reserve/waiters/$p" ] || record_stale "$f" || return 1
       continue
     fi
     rm -f "$f"
   done
-  return 1
 }
 # record_stale FILE: the record was last touched TESTSLOT_STALE seconds ago or earlier.
 record_stale() { perl -e 'my @s = stat $ARGV[0] or exit 1; exit(time - $s[9] >= $ARGV[1] ? 0 : 1)' "$1" "$stale"; }
 # slot_free: under the claim flock, fewer holders than the lane's count are alive, counting every slot of the
 # lane (lib.sh sxir_slots_held).
 slot_free() { [ "$(sxir_slots_held "$lane")" -lt "$lane_n" ]; }
-# try_flock returns 1 when the lock is held by another claimer, and stops the script when it cannot
-# be asked for at all (the perl status 2), which a retry would not mend.
+# try_flock SECONDS returns 1 when the lock is held by another claimer, and stops the script when it cannot
+# be asked for at all (the perl status 2), which a retry would not mend. It waits for the lock in the kernel for
+# SECONDS (0: not at all), so that a job whose turn it is gets the lock as it is released, whatever the others do.
 try_flock() {
   local rc=0
-  perl -e 'use Fcntl ":flock"; open(my $f, ">&=", 9) or exit 2; flock($f, LOCK_EX | LOCK_NB) or exit 1' || rc=$?
+  perl -e 'use Fcntl ":flock"; open(my $f, ">&=", 9) or exit 2; my $s = shift; $SIG{ALRM} = sub { exit 1 }; alarm $s if $s; flock($f, LOCK_EX | ($s ? 0 : LOCK_NB)) or exit 1' "$1" || rc=$?
   [ "$rc" -le 1 ] || { echo "testslot.sh: cannot take the claim lock (perl status $rc)" >&2; exit 127; }
   return "$rc"
 }
 
+# queued_behind: without a lock, a job that its reservation has not refused is behind another one in its lane: a
+# record before its own is of a live waiter that polls and is not a memory waiter. first_waiter decides when none is.
+queued_behind() {
+  local f p st
+  for f in "$Q"/*; do
+    [ "$f" != "$rec" ] || return 1
+    p='' st=''
+    { read -r p st < "$f"; } 2>/dev/null || true
+    [ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$p" ] || continue
+    ! holder_alive "$p" "$st" || record_stale "$f" || return 0
+  done
+  return 1
+}
+# must_wait looks, without the claim lock, whether the job cannot be admitted now, and returns 0 then: the job
+# takes no lock, so that the job whose turn it is finds it free however many wait. The look only ever decides to
+# wait; any other answer is claim_once's, under the lock. The job waits when the memory barrier holds it back
+# (hack/memguard-lib.sh mg_res_held), when its lane has no free slot, and when it is behind another waiter
+# (queued_behind), where it counts how long it has seen a slot free, as claim_once does (not while a window or a
+# first exclusive job holds every claim), until the stall backstop lets it claim. It sets lock_wait, the seconds that
+# claim_once waits for the lock: 5 for a job whose turn it is (first in its lane, the barrier's or a train's),
+# and 0 for one that may pass the barrier.
+must_wait() {
+  lock_wait=0
+  if [ -z "$outer_reserved" ] && mg_res_held; then return 0; fi
+  if ! slot_free; then free=0; return 0; fi
+  if [ "$free" -lt "$stall" ] && [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$$" ] && queued_behind; then
+    [ -f "$sxir_state/window" ] || sxir_exclusive_first || free=$((free + 1))
+    return 0
+  fi
+  if [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$$" ] || [ -n "$mg_train" ] || mg_res_mine; then lock_wait=5; fi
+  return 1
+}
 # claim_once takes a slot and the job's reservation together when both are free; it returns 1 when it
 # must be retried. A slot taken for a job that does not fit is given back at once, with the barrier taken
 # (mg_res_try), so the holder of a slot never waits for memory.
 claim_once() {
   # The waiter polls: its record shows that it does (record_stale), and is never created here.
   [ -z "$rec" ] || touch -c "$rec" 2>/dev/null || true
+  ! must_wait || return 1
   exec 9>> "$D/.lock"
-  try_flock || { exec 9>&-; return 1; }
+  try_flock "$lock_wait" || { exec 9>&-; return 1; }
   # A measurement window or a first exclusive job holds every claim, ranked or not.
   if sxir_window_live || sxir_exclusive_first; then exec 9>&-; return 1; fi
   # Ranking applies to the waiters of this version: a waiter that is not first leaves a free slot
@@ -265,6 +308,7 @@ if [ "${mg_res_class:-}" = light ] && sxir_light_lane; then
   mkdir -p "$Q"
 fi
 free=0
+lock_wait=0
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
 child_gone() {
   local st

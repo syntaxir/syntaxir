@@ -134,6 +134,11 @@ jobs, and a different light slot count changes which light slots a job may take.
   plans the machine's CPU budget and wires its guard anew rather than keep the stopped run's share. This holds for `testslot.sh` and `benchlock.sh` (shared jobs), and for a direct
   `hack/gate.sh` run through `mg_run` (a gate run outside `run-gate.sh`). A command that passes the whole budget fails as before (exit 76),
   and a stop of a rerun alone is not rerun.
+- Waiting jobs leave the locks to the job whose turn it is. At each poll a waiter first looks without a lock
+  (`must_wait` in `testslot.sh`, `mg_res_held` in `hack/memguard-lib.sh`): while the barrier holds it back, its lane
+  is full or it is behind another waiter, it waits and takes no lock. The look only ever decides to wait; every
+  admission is decided under the locks, where one `ps` reads all the processes, and a job that the barrier holds
+  back still tries there once a minute. The job whose turn it is waits for the claim lock in the kernel.
 - Waiting holds nothing, and a big job is not starved. A job that does not fit waits with nothing
   held. When a job that is first in line in its own queue (its turn is due) does not fit, in memory or in
   threads, it joins the memory waiters at that first refusal (`reserve/waiters/`, numbered in arrival

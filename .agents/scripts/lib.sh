@@ -132,20 +132,58 @@ sxir_shared_slots() {
 # a live PID alone does not make a holder or a waiter live.
 sxir_bench_live() { ps -o command= -p "$1" 2>/dev/null | grep -qF "benchlock.sh $2 "; }
 
-# sxir_run_fields RECORD prints "state start seq class" of a benchlock.sh record runs/<tag>.<pid>,
-# read before its cmd=, which may hold any text. seq is the wrapper pid for records written before
-# seq existed, and class is exclusive for records written before classes existed. Prints nothing
-# when the record is gone.
+# sxir_bench_ps PID... reads the commands of the processes, and of this shell, with one ps, for a caller that judges
+# many records (mg_ps in hack/memguard-lib.sh says why): sxir_bench_cmd[pid], empty for a process that is gone, and
+# sxir_bench_ok, empty when ps failed. sxir_bench_seen PID TAG is then sxir_bench_live for one of those pids; after a
+# failed ps it takes a pid that exists for the wrapper, so that nobody's record is dropped.
+sxir_bench_cmd=()
+sxir_bench_ok=
+sxir_bench_ps() {
+  local p cmd list=$$
+  sxir_bench_cmd=() sxir_bench_ok=
+  for p in "$@"; do
+    case $p in '' | 0* | *[!0-9]*) continue ;; esac
+    ! kill -0 "$p" 2>/dev/null || list=$list,$p
+  done
+  while read -r p cmd; do
+    case $p in '' | *[!0-9]*) continue ;; esac
+    sxir_bench_cmd[p]=$cmd
+  done <<< "$(ps -ww -o pid= -o command= -p "$list" 2>/dev/null || true)"
+  [ -z "${sxir_bench_cmd[$$]:-}" ] || sxir_bench_ok=1
+}
+sxir_bench_seen() {
+  kill -0 "$1" 2>/dev/null || return 1
+  [ -n "$sxir_bench_ok" ] || return 0
+  case "${sxir_bench_cmd[$1]:-} " in *"benchlock.sh $2 "*) return 0 ;; esac
+  return 1
+}
+
+# sxir_run_read RECORD reads the fields of a benchlock.sh record runs/<tag>.<pid> into run_st (state), run_t (start),
+# run_s (seq, 12 digits) and run_c (class), without a process. They are read before its cmd=, which may hold any text.
+# seq is the wrapper pid for records written before seq existed, and class is exclusive for records written before
+# classes existed. It returns 1, the fields empty, when the record is gone.
+sxir_run_read() {
+  local line= w words=()
+  run_st='' run_t='' run_s='' run_c=''
+  { IFS= read -r line < "$1"; } 2>/dev/null || [ -n "$line" ] || return 1
+  run_s=${1##*.} run_c=exclusive
+  read -ra words <<< "${line%% cmd=*}"
+  for w in ${words[@]+"${words[@]}"}; do
+    case $w in
+      state=*) run_st=${w#*=} ;;
+      start=*) run_t=${w#*=} ;;
+      seq=?*) run_s=${w#*=} ;;
+      class=*) run_c=${w#*=} ;;
+    esac
+  done
+  case $run_s in '' | *[!0-9]*) run_s=0 ;; esac
+  printf -v run_s '%012d' "$((10#$run_s))"
+}
+
+# sxir_run_fields RECORD prints "state start seq class" of the record (sxir_run_read), or nothing when it is gone.
 sxir_run_fields() {
-  awk -v pid="${1##*.}" 'NR == 1 {
-    sub(/ cmd=.*/, ""); st = ""; t = ""; s = pid; c = "exclusive"
-    for (i = 1; i <= NF; i++) {
-      split($i, kv, "=")
-      if (kv[1] == "state") st = kv[2]; else if (kv[1] == "start") t = kv[2]
-      else if (kv[1] == "seq" && kv[2] != "") s = kv[2]; else if (kv[1] == "class") c = kv[2]
-    }
-    printf "%s %s %012d %s\n", st, t, s, c
-  }' "$1" 2>/dev/null || true
+  local run_st run_t run_s run_c
+  ! sxir_run_read "$1" || printf '%s %s %s %s\n' "$run_st" "$run_t" "$run_s" "$run_c"
 }
 
 # sxir_holder_alive PID START: PID runs and started at START (ps lstart). START is empty for a holder
@@ -181,7 +219,7 @@ sxir_light_slot_base=1000
 # sxir_slots_held [LANE] prints the number of test slots (testslot.sh) whose holder is alive: of LANE heavy
 # (slots/1 to slots/1000), light (slots/1001 on) or all (the default, what an exclusive job waits for).
 sxir_slots_held() {
-  local s n=0 i lane=${1:-all}
+  local s n=0 i p rp st k lane=${1:-all} pids=() starts=()
   case $lane in heavy | light | all) ;; *) die "internal: sxir_slots_held of the lane '$lane'" ;; esac
   for s in "$sxir_state"/slots/*; do
     [ -d "$s" ] || continue
@@ -191,8 +229,25 @@ sxir_slots_held() {
       heavy) [ "$((10#$i))" -le "$sxir_light_slot_base" ] || continue ;;
       light) [ "$((10#$i))" -gt "$sxir_light_slot_base" ] || continue ;;
     esac
-    sxir_slot_dead "$s" || n=$((n + 1))
+    p=
+    { read -r p < "$s/pid"; } 2>/dev/null || true
+    if [ -z "$p" ]; then
+      sxir_slot_dead "$s" || n=$((n + 1))
+      continue
+    fi
+    # As sxir_slot_dead: the start file counts only when it was written by that pid.
+    rp='' st=''
+    { read -r rp st < "$s.start"; } 2>/dev/null || true
+    [ "$rp" = "$p" ] || st=
+    pids+=("$p") starts+=("$st")
   done
+  # The holders are judged with one ps (mg_ps).
+  if [ "${#pids[@]}" -gt 0 ]; then
+    mg_ps "${pids[@]}"
+    for k in "${!pids[@]}"; do
+      ! mg_ps_alive "${pids[$k]}" "${starts[$k]}" || n=$((n + 1))
+    done
+  fi
   echo "$n"
 }
 
@@ -256,19 +311,22 @@ sxir_window_live() {
 # queue by its rank (start, seq) and waits only for the machine to drain. A new test slot is not
 # claimed then, so that the timed job is not starved by a stream of test runs.
 sxir_exclusive_first() {
-  local o otag opid f ft best='' bestc='' st t s c
+  local o otag='' opid='' f ft best='' bestc='' pids=() recs=() run_st run_t run_s run_c
   o=$sxir_state/benchlock/owner
-  if [ -f "$o" ]; then
-    read -r otag opid _ < "$o" 2>/dev/null || true
-    if [ -n "${opid:-}" ] && sxir_bench_live "$opid" "$otag"; then return 0; fi
-  fi
+  { read -r otag opid _ < "$o"; } 2>/dev/null || true
   for f in "$sxir_state"/runs/*; do
     [ -f "$f" ] || continue
+    pids+=("${f##*.}") recs+=("$f")
+  done
+  [ -n "$opid" ] || [ "${#recs[@]}" -gt 0 ] || return 1
+  sxir_bench_ps "$opid" ${pids[@]+"${pids[@]}"}
+  if [ -n "$opid" ] && sxir_bench_seen "$opid" "$otag"; then return 0; fi
+  for f in ${recs[@]+"${recs[@]}"}; do
     ft=${f##*/}
-    sxir_bench_live "${ft##*.}" "${ft%.*}" || continue
-    read -r st t s c <<< "$(sxir_run_fields "$f")"
-    [ "$st" = queued ] || continue
-    if [ -z "$best" ] || [[ "$t $s" < "$best" ]]; then best="$t $s"; bestc=$c; fi
+    sxir_bench_seen "${ft##*.}" "${ft%.*}" || continue
+    sxir_run_read "$f" || continue
+    [ "$run_st" = queued ] || continue
+    if [ -z "$best" ] || [[ "$run_t $run_s" < "$best" ]]; then best="$run_t $run_s"; bestc=$run_c; fi
   done
   [ "$bestc" = exclusive ]
 }
