@@ -1,10 +1,13 @@
 # Grammar Laws
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-15
 
-**Status:** Draft. The laws are proved as stated. The
-[Normalization](#normalization) is not confluent, so its normal form is defined
-by a fixed strategy. The condition of its [cost
+**Status:** Proved, law by law, as the [Catalog](#catalog) lists: every law
+is proved as stated, each from the facts below, the rules of the specification
+that it cites and the theorems of the proofs that it names. The
+[Normalization](#normalization) terminates, every rule of it cites proved laws,
+and it is not confluent, so its normal form is defined by the fixed
+[strategy](#strategy) that the cost view runs. The condition of its [cost
 view](../runtime/parsing.md#cost-view), that the written grammar costs at most
 a constant factor more than the view, is proved in [Cost View](cost-view.md);
 the values that actions build from a value that the view reshapes, and their
@@ -90,14 +93,21 @@ too.
   error; it records only its farthest failure.
 - **(F3) Recording is idempotent.** The operation $\cdot$ of
   [Skip Runs](skip-runs.md#setting) that records an outcome is associative,
-  and $(f, X) \cdot (f, X) = (f, X \mathbin{\Vert} X) = (f, X)$, so
-  $c \cdot o \cdot o = c \cdot o$: recording an outcome that is already
-  recorded changes nothing. Inside a lookahead nothing is recorded
+  and $o \cdot w \cdot o = o \cdot w$ for all outcomes $o$ and $w$, so
+  $c \cdot o \cdot w \cdot o = c \cdot o \cdot w$: recording again an outcome
+  that is already recorded changes nothing, whatever was recorded between.
+  *Proof.* Let $o = (f, X)$ and $w = (g, Y)$. If $f > g$, both sides are
+  $(f, X)$; if $f < g$, both are $(g, Y)$; if $f = g$, the left side is
+  $(f, X \mathbin{\Vert} Y \mathbin{\Vert} X) = (f, X \mathbin{\Vert} Y)$,
+  since every item of $X$ is already in $X \mathbin{\Vert} Y$. With $w$ the
+  identity, $o \cdot o = o$. $\square$ Inside a lookahead nothing is recorded
   (assumption (A1) of the [Memoization proof](memoization.md#assumptions)).
 - **(F4) Repeated evaluation.** By (F1) to (F3), evaluating an expression
   that failed in a state again in the same state fails with the same outcome
-  and records nothing new. Only its cost repeats. An abort cannot repeat: the
-  first one ended the parse.
+  and records nothing new, whatever was recorded since its first evaluation.
+  An evaluation that matched, made again in the same state, matches alike,
+  and its recorded outcome is absorbed in the same way. Only its cost repeats.
+  An abort cannot repeat: the first one ended the parse.
 - **(F5) States at the start of units.** A unit (an alternative other than
   the last, an iteration, the expression of an option or of a lookahead, the
   base of a `#recover`; see
@@ -136,20 +146,82 @@ The converse replacement can cost more than a constant factor: left factoring
 both directions it is still written with the arrow, from the form that the
 [Normalization](#normalization) rewrites to the one that it produces.
 
-Each relation is a congruence: replacing $e$ by $e'$ inside any expression
-keeps the relation for the enclosing expression, because every operator reads
-its operands only through the parts of the outcome that the relation fixes,
-and a context that evaluates $e$ several times adds the costs of the
+**Lemma (Congruence).** Each relation is a congruence: replacing $e$ by $e'$
+inside any expression keeps the relation for the enclosing expression. For
+$\equiv_E$ the context must not read the value of $e$ in a predicate, as
+`{len($x) > 2}` reads `x:e`, since a predicate decides matching.
+
+*Proof.* By induction on the context. Every construct of
+[Rule Expressions](../language/parser-expressions.md) reads an operand only
+through its match or failure, its end, the environment and captures after it,
+the escape of its cuts, its value and recovered errors, and its recorded
+outcome, and a construct that evaluates an operand again does so in a state
+that these parts determine; the relation fixes the parts that the enclosing
+relation needs, and a predicate is the only construct whose match reads a
+value. A context that evaluates $e$ several times adds the costs of the
 evaluations, each of which $\to_O$ bounds by the same constant. A context in
 which neither side aborts evaluates $e$ and $e'$ only in states in which
-neither aborts. For $\equiv_E$ the context must not read the value of $e$ in a
-predicate, as `{len($x) > 2}` reads `x:e`, since a predicate decides matching.
+neither aborts. $\square$
+
 A law that holds only for $\equiv_E$ is a law about the **recognizer** of a
 grammar; the analyses that bound cost or decide which alternative can match
 need no more.
 
 A law written $e \equiv_{E,X} e'$ preserves the matching and the recorded
 outcome but not the value. Cost is stated separately where a law changes it.
+
+## Catalog
+
+Every law is proved; the proof follows its statement, or the statement cites
+the theorem or rule that proves it. **Used** names the analyses and rewrites
+that rely on the law in the implementation.
+
+| Law | Relation | Proof | Used |
+|:--|:--|:--|:--|
+| D1 Call determinism | one outcome | Memoization theorem | Shared calls, the memo, the exclusion of trivia calls |
+| D2 Equal environments | one $\eta$ | below | — |
+| D3 Free variables | one outcome | Agreement lemma | — |
+| S1 Associativity | $\to_O$ | below | N1 |
+| S2 Bottom | $\to_O$; $\equiv_E$ | below | N4 |
+| S3 Top | $\to_O$ | below | — |
+| S4 Sequence of one | $\equiv_{E,X}$; $\to_O$ for `_|_` | below | N1 |
+| C0 Choice of one | $\to_O$ both ways | below | N1, N2, N3, N6, N8 |
+| C1 Idempotence | $\to_O$ | below | N3, `shadowed-alternative` |
+| C2 Associativity | $\to_O$ | below | N1 |
+| C3 Dead suffix | $\to_O$ | below | N2, `shadowed-alternative`, left calls |
+| C4 Bottom alternatives | $\to_O$ | below | N4 |
+| C5 Prefix subsumption | $\to_O$; $\equiv_V$ | below | N3, `shadowed-alternative` |
+| C6 Left factoring | $\equiv_{E,X}$; $\to_O$ | below | N12 |
+| C7 Right factoring | $\equiv_V$ | below | — |
+| C8 Exclusive commutativity | $\equiv_V$ | below | — |
+| C9 Character merge | $\equiv_V$ | below | N8 |
+| R1 Never failing | match | below | Success proofs of left recursion |
+| R2 Greedy maximality | $\equiv_E$ | below | R4 |
+| R3 Idempotence | $\equiv_{E,X}$ | below | N9 |
+| R4 Repetitions in a row | $\equiv_{E,X}$; $\equiv_E$ | below | N9 |
+| R5 Unfolding | $\equiv_{E,X}$ | below | N9 |
+| R6 Nested repetitions | $\equiv_{E,X}$ | below | N10 |
+| R7 Unrolling | $\equiv_{E,X}$ | below | N11 |
+| R8 Absorption | $\equiv_{E,X}$ | below | N11 |
+| K1 Double negation | $\to_O$ | below | N5 |
+| K2 Stacked lookaheads | $\to_O$ | below | N5 |
+| K3 Repeated lookahead | $\equiv_E$; $\equiv_V$ | below | — |
+| K4 Self exclusion | $\equiv_E$ | below | N12 |
+| K5 Exclusion | $\equiv_E$ | below | Words of the classifier |
+| K6 Trivial lookaheads | $\equiv_X$; $\to_O$ | below | `useless-lookahead` |
+| H1 First character | failure | below; Termination, Lemma 11 | Choice guards |
+| H2 Filtered first characters | failure | below | — |
+| P1 Inlining | $\equiv_E$ | below | N13 |
+| P2 Idempotent rules | $\equiv_{E,X}$ | below | The exclusion of trivia calls |
+| P3 Self-annihilating rules | $\equiv_E$ | below | — |
+| P4 Settled rules | a definition, and the shapes that are settled | below | The exclusion of trivia calls (strict mode) |
+| T1 Redundant cut | $\equiv_V$ | below | — |
+| T2 Harmless cuts | $\equiv_{E,X}$; $\to_O$ | below | N2, N6 |
+| T3 Cuts stop at calls | — | [Cut](../language/parser-expressions.md#cut) | P1 |
+| V1 Recovery that never fires | $\equiv_{E,X}$; $\to_O$; $\equiv_E$ | below | N6 |
+| V2 Recovery in a lookahead | — | [`#recover`](../language/pragmas.md#recover) | K1, K3 |
+| L1 Labels | $\equiv_E$ | below | N7 |
+| L2 Annotations without effect on matching | $\equiv_E$ | below | N7 as defined; no view of the implementation applies it |
 
 ## Determinism and Calls
 
@@ -305,19 +377,54 @@ a superset of its free variables.
 ## Sequences
 
 **Law (S1) Associativity.** `(a b) c` $\to_O$ `a b c` and `a (b c)` $\to_O$
-`a b c`, and conversely. A parenthesized sequence in a sequence adds its elements to the
-surrounding tuple ([Values](../language/parser-expressions.md#values-and-the-concrete-syntax-tree)),
-and each element is evaluated at the end of the one before.
+`a b c`, and conversely.
 
-**Law (S2) Bottom.** `_|_ a` $\to_O$ `_|_`: `a` is never evaluated and
-`_|_` records nothing. `a _|_` $\equiv_E$ `_|_` only: `a` records its
-expectations and can abort.
+**Proof.** A sequence evaluates its items in order, each at the end and in the
+state that the one before leaves, and fails with the outcome of the first item
+that fails ([Evaluation](../language/parser-expressions.md#evaluation)); a
+parenthesized sequence in a sequence does the same for its items. So both sides
+evaluate the same items in the same states, in the same order, and have the
+same outcome, state after them and aborts. Grouping does not stop a cut
+([Cut](../language/parser-expressions.md#cut)), so the same cuts escape. A
+parenthesized sequence in a sequence adds its elements to the surrounding
+tuple ([Values](../language/parser-expressions.md#values-and-the-concrete-syntax-tree)),
+so the values are the same. A sequence and a group are no step of the
+[Cost](../runtime/parsing.md#cost), so the costs are equal. $\square$
+
+**Law (S2) Bottom.** `_|_ a` $\to_O$ `_|_`. `a _|_` $\equiv_E$ `_|_` when `a`
+has no loose cut.
+
+**Proof.** `_|_` fails at once, examines nothing and records nothing, so in
+`_|_ a` the item `a` is never evaluated and the sequence fails with the outcome
+of `_|_`. In `a _|_`, the sequence fails whether or not `a` matches, and a
+failure undoes what `a` did (F2). It is $\equiv_E$ only: `a` records its
+expectations and can abort. Without the condition a loose cut of `a` escapes
+from the failed sequence: `("x" #cut _|_) / "x"` rejects `x`, and
+`_|_ / "x"` accepts it. $\square$
 
 **Law (S3) Top.** An item `_` of a sequence that keeps at least two items
-without it can be removed ($\to_O$): it has no value and consumes nothing, and
-a sequence of two items or more is a tuple either way. Removing it from `_ "x"`
-leaves one item, `"x"`, whose value is a string node and not a tuple of one, so
-the condition is needed.
+without it can be removed ($\to_O$).
+
+**Proof.** `_` matches in every state, consumes nothing, binds nothing,
+records nothing and has no value, so the items after it are evaluated in the
+same states, and a sequence of two items or more is a tuple of the same
+elements either way. Removing it from `_ "x"` leaves one item, `"x"`, whose
+value is a string node and not a tuple of one, so the condition is needed.
+$\square$
+
+**Law (S4) Sequence of One.** A sequence of one item `a` is $\equiv_{E,X}$
+`a`, and $\to_O$ `a` when `a` is `_|_`.
+
+**Proof.** The sequence evaluates `a` and ends with its outcome, its state
+after it and the escape of its cuts, since a sequence stops no cut. Its value
+is a tuple of one element, the value of `a`, where `a` has its own value
+([Values](../language/parser-expressions.md#values-and-the-concrete-syntax-tree),
+rule 2), so it is not $\equiv_V$ in general. When `a` is `_|_`, neither side
+ever matches, and both have the type `_|_`, since a sequence with an element of
+that type has it ([`#recover`](../language/pragmas.md#recover)): a recovery
+gives each the error value, an option makes each `nil`, and a choice leaves
+each out of the join of its alternatives, so the value of every context is the
+same. $\square$
 
 ## Ordered Choice
 
@@ -339,13 +446,22 @@ ways.
   rule 2): `"z" ("p" "q" / _|_)` is a tuple of two elements, and
   `"z" ("p" "q")` one of three.
 
-So the choice of `a` and `a` are interchangeable ($\to_O$ both ways) when `a`
-has no loose cut and has the **same value alone**, that is, when `a` is not
-**sequence-shaped**: a sequence, a group of a sequence-shaped expression, an
-expression with attributes, none of them a recovery, around a sequence-shaped
-expression, or a call of a splice rule (a hidden rule without an action) whose
-body is sequence-shaped. An `a` without a value has none alone, and a choice of
-which it is the only alternative has none either.
+**Law (C0) Choice of One.** The choice of `a` and `a` are interchangeable
+($\to_O$ both ways) when `a` has no loose cut and has the **same value
+alone**, that is, when `a` is not **sequence-shaped**: a sequence, a group of
+a sequence-shaped expression, an expression with attributes, none of them a
+recovery, around a sequence-shaped expression, or a call of a splice rule (a
+hidden rule without an action) whose body is sequence-shaped. When `a` has no loose
+cut but is sequence-shaped, they are $\equiv_{E,X}$.
+
+**Proof.** The choice of `a` evaluates `a` in its own state and ends with its
+outcome and state after it; a cut in `a` commits the choice, which has no
+other alternative, and does not escape, and `a` without a loose cut lets none
+escape either. A choice is no step of the [Cost](../runtime/parsing.md#cost).
+By the two differences above, the values are the same when `a` is not
+sequence-shaped: a choice of which `a` is the only alternative is one element,
+the value of `a`, as `a` alone is. An `a` without a value has none alone, and a
+choice of which it is the only alternative has none either. $\square$
 
 Dropping alternatives keeps the value of the choice only when an alternative
 with a value stays or no dropped alternative has one, where an alternative of
@@ -360,12 +476,13 @@ dropped ($\to_O$): `a / b / a / c` $\to_O$ `a / b / c`, and `a / a` $\to_O$
 the choice of `a`.
 
 **Proof.** The later `a` is evaluated only after the earlier one failed
-without a cut escaping, in the state in which the earlier one started, since
-the failed alternatives between them changed nothing (F2). It fails again
-with the same outcome (F4), and it cannot abort, since the earlier one did
-not. If a cut escapes from the earlier `a`, the choice fails at once in both.
-The drop keeps the value, since an equal alternative stays. Dropping the
-later `a` saves its evaluation.
+without committing the choice, in the state in which the earlier one started,
+since the failed alternatives between them changed nothing (F2). It fails
+again with the same outcome, which records nothing new although `b` recorded
+its failure in between (F4), and it cannot abort, since the earlier one did
+not. If a cut in the earlier `a` commits the choice, the choice fails at once
+in both. The drop keeps the value, since an equal alternative stays. Dropping
+the later `a` saves its evaluation. $\square$
 
 **Used.** [`shadowed-alternative`](../runtime/lint.md#shadowed-alternative), case 3.
 
@@ -373,20 +490,34 @@ later `a` saves its evaluation.
 conversely, always. `(a / b) / c` $\to_O$ `a / b / c`, and conversely, when
 neither `a` nor `b` has a loose cut.
 
-**Proof.** A cut in `b` or `c` of `a / (b / c)` commits the inner choice; the
-inner choice is the last alternative, so its failure fails the outer one, as
-the commit of the flat choice does. In `(a / b) / c` a cut in `a` commits only
-the inner choice, and `c` is still tried.
+**Proof.** Without cuts, each side tries `a`, `b` and `c` in this order, each
+in the state in which the choice started (F2), and matches with the first that
+matches; so the outcomes, the states after them and the aborts are the same.
+The inner choice has a value exactly when `b` or `c` has one, and then gives
+`nil` for an alternative without one, so both sides give the value of the
+alternative that matched, or `nil` when it has none and some alternative has
+one, and both have no value when no alternative has one. A choice is no step
+of the cost. A cut in `b` or `c` of `a / (b / c)` commits the
+inner choice; the inner choice is the last alternative, so its failure fails
+the outer one, as the commit of the flat choice does, and a cut in `a` commits
+the outer choice on both sides. In `(a / b) / c` a cut in `a` or `b` commits
+only the inner choice, and `c` is still tried, so the condition is needed; with
+it, the cuts of `c` commit the outer choice on both sides. $\square$
 
 **Counterexample.** `("a" #cut "b" / "x") / "a" "c"` matches `ac`;
 `"a" #cut "b" / "x" / "a" "c"` does not.
 
 **Law (C3) Dead Suffix.** If `a` always succeeds, the alternatives after it
 can be dropped ($\to_O$) when the drop keeps the value: `a / b` $\to_O$ the
-choice of `a`. They are never tried. Whether `a` always succeeds is decided as
+choice of `a`. Whether `a` always succeeds is decided as
 in [Left Recursion](../language/parser-expressions.md#left-recursion), where
 success proofs respect cut scopes, so an alternative that can fail after a
 loose cut does not prove success.
+
+**Proof.** `a` matches in every state in which it is evaluated, so the
+alternatives after it are never tried, and a cut in `a` commits a choice that
+matches with `a` on both sides. The success proofs are sound
+([Termination](termination.md), Lemma 3). $\square$
 
 **Counterexamples.** `_ / "b"` is one element, `nil` or the string, and the
 choice of `_` none. The choice of `a` keeps a loose cut of `a` from escaping:
@@ -399,22 +530,37 @@ leaves out choice suffixes after an alternative that always succeeds
 
 **Law (C4) Bottom Alternatives.** A `_|_` alternative without attributes can
 be dropped ($\to_O$): `a / _|_ / b` $\to_O$ `a / b`, and `_|_ / b` and
-`b / _|_` are both the choice of `b`. A `_|_` fails at once without
-consuming input and records nothing, and its type adds nothing to the value of
-the choice, so the drop keeps the value. A `_|_` that carries an `@error`
-attribute records its message, so dropping it is $\equiv_V$ only.
+`b / _|_` are both the choice of `b`. A choice of which every alternative is a
+`_|_` without attributes is $\to_O$ `_|_`.
+
+**Proof.** A `_|_` fails at once without consuming input, binds nothing,
+records nothing, has no cut and costs nothing, so the alternatives after it
+are tried in the same state and with the same recorded outcome, and a choice
+of only such alternatives fails as `_|_` does. Its type adds nothing to the
+value of the choice, which joins the types of its alternatives
+([Values](../language/parser-expressions.md#values-and-the-concrete-syntax-tree),
+rule 5), so the drop keeps the value, and a choice of only `_|_` alternatives
+has the type `_|_` as `_|_` has. A `_|_` that carries an `@error` attribute
+records its message, so dropping it is $\equiv_V$ only. $\square$
 
 **Law (C5) Prefix Subsumption.** An alternative `a b` after an earlier
 alternative `a` can be dropped ($\to_O$) when the drop keeps the value:
-`a / a b` $\to_O$ the choice of `a`. When `a` matched, `a b` is not tried;
-when `a` failed without a cut escaping, `a b` evaluates `a` again in the same
-state, which fails with the same outcome (F4).
+`a / a b` $\to_O$ the choice of `a`.
+
+**Proof.** When `a` matched, `a b` is not tried. When a cut in `a` committed
+the choice, the choice fails on both sides. Otherwise `a` failed, `a b` is
+tried in the state in which `a` started, after the alternatives between them
+failed (F2), and evaluates `a` again there, which fails with the same outcome
+and records nothing new (F4), so `a b` fails without evaluating `b` and
+cannot abort. $\square$
 
 More generally, an alternative `c` after an earlier alternative `a` can be
-dropped ($\equiv_V$) when every input on which `c` matches begins with input on
-which `a` matches in the same state, `c` has no loose cut, and the drop keeps
-the value, as `"="` subsumes `"=="`: `c` is tried only after `a` failed, so `c`
-fails too. This is not $\equiv_X$, since the dropped alternative records its
+dropped ($\equiv_V$) when `c` matches in no state in which `a` fails, `c` has
+no loose cut, and the drop keeps the value, as `"="` subsumes `"=="`, since
+every input on which `"=="` matches begins with `"="`. *Proof:* `c` is tried
+only in a state in which `a` failed without committing the choice, so `c`
+fails there, undoes what it did (F2), and lets no cut escape. This is not
+$\equiv_X$, since the dropped alternative records its
 failure: `"=" / "=="` on `x` expects `"="` and `"=="`, and `"="` only `"="`;
 `"ab" / "a" "b" "c"` on `ax` records a failure at 1, and `"ab"` at 0. The
 evaluation of `c` that the drop saves can abort.
@@ -427,15 +573,30 @@ it fails: `"=" / #cut "==" / "x"` rejects `x`, and `"=" / "x"` accepts it.
 **Law (C6) Left Factoring.** `a b / a c` $\equiv_{E,X}$ the choice of
 `a (b / c)` when `a`, `b` and `c` have no loose cut. It is $\to_O$ when
 moreover `b` and `c` are each a single element with a value, so that the
-tuple of `a b` has the elements of that of `a (b / c)`.
+tuple of `a b` has the elements of that of `a (b / c)`. More generally, a run
+`a b₁ / … / a b_j` of $j \ge 2$ adjacent alternatives of a choice, none of
+them with a loose cut, is $\equiv_{E,X}$ `a (b₁ / … / b_j)` in its place, and a
+rest `b_t` may be empty, written `_`.
 
-**Proof.** If `a` fails, both fail with the outcome of `a` (F4). If `a`
-matches and `b` matches, both match with the same elements. If `a` matches
-and `b` fails, the left side undoes `a`, evaluates `a` again in the same
-state, which gives the same outcome (F1, F3), and then `c` at the same
-position and in the same state as the right side does. The left side
-evaluates `a` twice; the right side once, which can lower the cost class when
-`a` contains a scanning source.
+**Proof.** Let the run start in the state $\sigma$, after the alternatives
+before it failed without committing the choice (F2). If `a` fails in
+$\sigma$, every alternative of the run evaluates `a` there and fails with its
+outcome, which records nothing new after the first (F4), and the factored
+alternative fails with it; both go on with the alternatives after the run, if
+any, in $\sigma$. If `a` matches in $\sigma$, the left side tries the
+alternatives in order: each evaluates `a` again in $\sigma$, which matches
+alike and records nothing new (F1, F4), and then `b_t` at its end and in the
+state after it, which is the state in which the right side tries `b_t`. The
+first `b_t` that matches gives both sides the same end, state after it and
+elements; when none matches, both fail on the run and go on in $\sigma$, since
+neither `a` nor a `b_t` lets a cut escape to commit the choice. A recovered
+error that `a` appended is undone with each failed alternative and appended
+again by the next (F2). The left side evaluates `a` up to $j$ times; the right
+side once, which can lower the cost class when `a` contains a scanning source,
+and makes no evaluation that the left side does not make, so the cost of the
+right side is at most that of the left and their aborts are the same. An empty
+rest matches at once, as the alternative that is all of `a` does after `a`.
+$\square$
 
 **Counterexamples.** With a cut in the shared prefix,
 `"a" #cut "b" / "a" #cut "c"` rejects `ac`, and `"a" #cut ("b" / "c")`
@@ -472,6 +633,16 @@ exclusive. The recorded expectations at the start position can differ, since
 each order attempts only the alternatives before the one that matches, and so
 can whether an alternative that would abort is evaluated.
 
+**Proof.** Both sides start `a` and `b` in the state $\sigma$ of the choice,
+the second after the first failed (F2), and neither lets a cut commit the
+choice when it fails. In $\sigma$ at most one of them matches. If one
+matches, both sides match with it, with its end, state after it and value;
+otherwise both fail. The two choices have the same alternatives, so both
+have a value exactly when some alternative has one. Expressions that cannot match without consuming
+input match only by consuming the character at their position first, which is
+one of their first characters (H1), so two of them whose first characters are
+disjoint never both match. $\square$
+
 **Counterexamples.** Without exclusion, `"a" / "ab"` and `"ab" / "a"` differ
 on `ab`. With a cut, `"a" #cut "x"` and `"a" "y"` are exclusive, but
 `"a" #cut "x" / "a" "y"` rejects `ay` and `"a" "y" / "a" #cut "x"` accepts it.
@@ -491,12 +662,29 @@ every alternative that matches consumes the same one. The
 [cost view](../runtime/parsing.md#cost-view) merges a narrower run, without
 negated classes and without U+FFFD; the law holds for that run too.
 
+**Proof.** Let the run start in the state $\sigma$ at $p$. None of its
+alternatives binds, captures or has a cut, so each fails without effect (F2)
+and the next starts in $\sigma$. The run matches exactly when some
+alternative matches at $p$, that is, when the code point at $p$, an invalid
+byte read as U+FFFD, is in the union, which is when the class matches; then
+the first alternative that matches and the class both consume that code
+point, end at the same position and give a string node of its text with its
+range. When none matches, both fail and the choice goes on with the next
+alternative in $\sigma$. $\square$
+
 ## Repetition
 
 **Law (R1) Never Failing.** `X*` and `X?` always match when `X` has no loose
 cut. A loose cut makes them fail when an iteration fails after it
 ([Cut](../language/parser-expressions.md#cut)): `("a" #cut "b")* "a" "c"`
 rejects `ac`, while `("a" "b")* "a" "c"` accepts it.
+
+**Proof.** A repetition evaluates its element again while the element matches
+and consumes input, and up to its maximum; `X?` evaluates it once. Each stops
+when an evaluation of `X` fails, which without a loose cut commits nothing, or
+matches without consuming input, and then matches with the iterations before
+([Repetition](../language/parser-expressions.md#repetition)); it ends because
+positions are bounded by the length of the input. $\square$
 
 **Used.** The success proofs of
 [Left Recursion](../language/parser-expressions.md#left-recursion) check loose
@@ -508,8 +696,10 @@ without consuming input.
 **Proof.** When `X*` matches up to $q$, it stopped because `X` failed at $q$
 in the state after the last iteration, or because an iteration matched
 without consuming input, which `X` cannot. The `X` after it is evaluated in
-that same state and fails again (F4). When `X*` fails, the sequence fails.
-The recorded outcome is that of `X* _|_`, so `X* X` $\equiv_X$ `X* _|_`.
+that same state and fails again (F4), without letting a cut escape, since the
+failure that stopped `X*` let none escape. When `X*` fails, the sequence fails,
+and a repetition lets no cut escape. The recorded outcome is that of
+`X* _|_`, so `X* X` $\equiv_X$ `X* _|_`. $\square$
 
 **Law (R3) Idempotence.** `X* X*` $\equiv_{E,X}$ `X*` when `X` cannot match
 without consuming input, or `X` makes no binding that `X` reads.
@@ -520,30 +710,65 @@ second `X*` starts in, so its first iteration fails alike (F4) and it matches
 nothing; or because an iteration matched at $q$ without consuming input. In
 that case the second `X*` evaluates `X` at $q$ in the state after that
 iteration, which differs from the state of the iteration only by its
-bindings; when `X` reads none of them, `X` matches without consuming input
-again, and the second `X*` ends at $q$ after one iteration. The value is a
-tuple of two lists, not one list.
+bindings; when `X` reads none of them, `X` makes the same steps as in that
+iteration (the agreement lemma of (D3)), matches without consuming input
+again and binds the same values, and the second `X*` ends at $q$ after one
+iteration, in the state after the first. In each case the evaluations that
+the second `X*` adds repeat one of the first in the same state, or in one that
+agrees on what `X` reads, so they record nothing new (F4). The value is a
+tuple of two lists, not one list. $\square$
 
 **Counterexample.** With `X = {v == 0} {v := 1} / {v == 1} "a"` written in
 place, `X* X* $$` accepts `a` and `X* $$` rejects it: the empty iteration
 binds `v`, and the second repetition consumes `a`. A call of a rule whose body
 is `X` does not show this, because the binding ends with the call.
 
-**Law (R4) Repetitions in a Row.** For an `X` that cannot match without
-consuming input: `X+ X*` $\equiv_{E,X}$ `X+`; `X? X*` $\equiv_{E}$ `X*`;
-`X* X+` $\equiv_E$ `_|_` and `X+ X+` $\equiv_E$ `_|_`, by (R2). The last two
-are not $\equiv_X$, since the left sides record the failure of `X`.
+**Law (R4) Repetitions in a Row.** `X+ X*` $\equiv_{E,X}$ `X+` under the
+condition of (R3). For an `X` that cannot match without consuming input:
+`X? X*` $\equiv_{E,X}$ `X*`; `X* X+` $\equiv_E$ `_|_` and `X+ X+`
+$\equiv_E$ `_|_`. The last two are not $\equiv_X$, since the left sides
+record the failure of `X`.
+
+**Proof.** `X+ X*`: if `X+` fails, both fail alike; otherwise `X+` stopped at
+$q$ as `X*` does in (R3), and the proof of (R3) applies to the `X*` after it.
+`X? X*`: if `X` fails at the start without committing the option, `X?`
+matches nothing and `X*` evaluates `X` again in the same state, which fails
+alike (F4), as the first iteration of `X*` alone does; if a cut of `X` commits
+the option, both fail; if `X` matches, it consumes input, and `X*` goes on from
+its end in the state after it, as `X*` alone does after its first iteration.
+So both make the same evaluations but for one repeated failure.
+`X* X+` and `X+ X+`: the first repetition stops at $q$ because `X` failed
+there without letting a cut escape, and the first iteration of `X+` evaluates
+`X` again in that state and fails alike, as in (R2). $\square$
 
 **Law (R5) Unfolding.** `X+` $\equiv_{E,X}$ `X X*` and `X*`
 $\equiv_{E,X}$ `(X X*)?` when `X` has no loose cut and (R3) holds for `X`. A
 loose cut of the first `X` in `X X*` commits the choice around the sequence
 instead of the repetition.
 
+**Proof.** Both sides evaluate `X` at the start in the same state. If it
+fails, `X+` and `X X*` fail, and `X*` and `(X X*)?` match nothing, with the
+same outcome. If it matches and consumes input, both go on with the same
+iterations from its end. If it matches without consuming input, `X+` and `X*`
+stop after that iteration, while `X X*` and `(X X*)?` evaluate `X*` there,
+which ends after one iteration in the same state by the proof of (R3). $\square$
+
 **Law (R6) Nested Repetitions.** `(X*)*`, `(X+)*`, `(X*)+` and, for an `X`
 that cannot match without consuming input, `(X?)*` are $\equiv_{E,X}$ `X*`
 when `X` has no loose cut and (R3) holds for `X`. The outer repetition stops
 after its second iteration, which matches nothing; its list has that empty
 element.
+
+**Proof.** The inner repetition starts where `X*` starts and makes the same
+iterations of `X` until it stops at $q$ (R1 for `X*`; `X+` fails only where
+`X*` matches nothing, and the outer `*` then matches nothing too). If it
+consumed input, the outer repetition evaluates it again at $q$, in the state
+after it, where it matches nothing: `X` fails again (F4), or matches without
+consuming input again by the proof of (R3). That iteration consumes nothing,
+so the outer repetition stops at $q$, in the state in which `X*` stops, and
+the evaluations that it adds record nothing new (F4). `(X?)*` evaluates `X`
+once per iteration and stops at the first iteration in which `X` fails, which
+consumes nothing, as `X*` stops there. $\square$
 
 **Used.** The fix of `nullable-repetition` suggests these forms.
 
@@ -560,12 +785,37 @@ fails again (F4), `X*` matches nothing, and the outer repetition stops, as
 `(X / Y)*` does. That evaluation of `X` is the one cost that the unrolled form
 adds: one evaluation of `X` again in a state in which it failed, for each
 evaluation of the whole expression in which `Y` matches without consuming input.
+When `Y` fails, both stop at the same position, and when `Y` matches and
+consumes input, both go on with `X` at its end in the state after it. A loose
+cut of `Y` would commit the choice `X / Y` on the right and the repetition on
+the left, and one of `X` the choice on the right and `X*` on the left, so the
+condition is needed. Every evaluation that the left side adds repeats a failure
+of `X` in a state that agrees on what `X` reads, so it records nothing new
+(F4). $\square$
 
 **Counterexamples.** With a nullable `X`, `"a"? ("b" "a"?)* $$` accepts `b`,
 while `("a"? / "b")* $$` stops after the empty match of `"a"?` and rejects it.
 With `var v int = 0` and `x = {v == 1} "a"`, `x* ({v := 1} x*)* $$` accepts
 `a`: the empty match of `{v := 1}` binds `v`, and `x*` after it consumes `a`.
 `(x / {v := 1})* $$` stops after that empty iteration and rejects `a`.
+
+**Law (R8) Absorption.** `X* (X / Y)*` $\equiv_{E,X}$ `(X / Y)*` when `X`
+cannot match without consuming input and has no loose cut, and `Y` stands for
+any alternatives after `X`.
+
+**Proof.** At the start both evaluate `X` in the same state. While it matches,
+it consumes input, and both go on from its end in the state after it: an
+iteration of `X*` on the left, an iteration of `(X / Y)*` in which `X` matched
+on the right. When `X` fails at $q$, which commits nothing since `X` has no
+loose cut, `X*` stops there, and `(X / Y)*` on the left starts at $q$ in that
+state, where its first iteration evaluates `X` again, which fails alike and
+records nothing new (F4), and then `Y`, as the right side does after `X`
+failed at $q$. From there both sides are the same repetition in the same
+state. The left side adds one evaluation of `X` again where it failed. With a
+loose cut of `X`, a failure of `X` after its cut makes `X*` fail on the left,
+and only commits the choice of an iteration on the right, which then ends the
+repetition with a match: on `ac`, `("a" #cut "b")* ("a" #cut "b" / "c")*`
+fails, and `("a" #cut "b" / "c")*` matches nothing. $\square$
 
 ## Lookahead
 
@@ -575,35 +825,79 @@ a negative one undoes them; both discard the errors recovered inside them
 (V2). `!!({v := 1}) {v == 1}` fails where `&({v := 1}) {v == 1}` matches.
 (`!` admits no capture.)
 
+**Proof.** A lookahead evaluates its expression at its position, consumes
+nothing, has no value, records nothing (F3), stops cuts and discards the
+errors recovered inside it (V2); a positive one matches when its expression
+matches and keeps its bindings and captures, a negative one matches when its
+expression fails and keeps nothing
+([Lookahead](../language/parser-expressions.md#lookahead)). So `!!X` matches
+exactly when `X` matches, as `&X` does, and evaluates `X` once in the same
+state, as `&X` does: the inner `!X` makes no step of its own. The state after
+`!!X` is the state before it; after `&X` it has the bindings of `X`, of which
+there are none, and the captures of `X`, of which there are none. $\square$
+
 **Law (K2) Stacked Lookaheads.** `&&X` $\to_O$ `&X`, `!&X` $\to_O$
 `!X`, `&!X` $\to_O$ `!X` and `!!!X` $\to_O$ `!X`, and conversely, without
 conditions.
 
+**Proof.** As for (K1), each side evaluates `X` once in the same state and
+matches exactly when the right side does: `&&X` and `&X` when `X` matches,
+`!&X`, `&!X`, `!!!X` and `!X` when it fails. A positive lookahead around a
+positive one keeps what the inner one kept, which is what `&X` keeps; every
+side with a negative lookahead outermost keeps nothing, and `&!X` keeps what
+`!X` keeps, which is nothing. $\square$
+
 **Law (K3) Repeated Lookahead.** `&X &X` $\equiv_E$ `&X`, and an item `&X`
 right before an item `X` of a sequence that keeps at least two items without
-it can be removed ($\equiv_V$), when `X` makes no binding that `X` reads: the second evaluation starts in the state after the first, which
-differs only by bindings, and the lookahead discards the errors that it
-recovered (V2), so they are appended once.
-`&({v := v + 1} "a") {v := v + 1} "a" {v == 1}` fails where
+it can be removed ($\equiv_V$), when `X` makes no binding or capture that `X`
+reads. `&({v := v + 1} "a") {v := v + 1} "a" {v == 1}` fails where
 `{v := v + 1} "a" {v == 1}` matches. The sequence must keep two items, as for
 (S3): `&X X` alone is a tuple of one element, and `X` the value of `X`, as
 `x:(&"ab" "ab") {len($x) == 1}` and `x:"ab" {len($x) == 1}` show.
 
-**Law (K4) Self Exclusion.** `!X X` $\equiv_E$ `_|_`, for every `X`: when
-`X` matches, `!X` fails; otherwise `X` fails in the same state. It is not
-$\equiv_X$: the right `X` records its expected items. Grammars use this to
-add expected items to a syntax error without matching anything. The
-evaluations of `X` that the law drops can abort.
+**Proof.** If `X` fails in the state $\sigma$, both sides fail without
+effect (F2). Otherwise the second evaluation of `X` starts in the state after
+`&X`, which differs from $\sigma$ only by the bindings and captures of `X` and
+by its lookahead state. `X` reads none of those bindings and captures, and the
+lookahead state decides only whether failures are recorded and what the
+errors of `#recover` say ((A1) of the
+[Memoization proof](memoization.md#assumptions)), so `X` makes the same steps
+as the first time (the agreement lemma of (D3)), matches with the same end and
+binds the same values: `&X &X` ends as `&X` does, and `&X X` as `X` does, with
+the same state after it. The lookahead discards the errors that it recovered
+(V2), so they are appended once, and it records nothing (F3), so the item `&X`
+adds nothing to the outcome of `X`. $\square$
 
-**Law (K5) Exclusion.** `!X Y` $\equiv_E$ `_|_` when every input on which `Y`
-matches begins with input on which `X` matches, as in `!"if" "if" [a-z]*`.
+**Law (K4) Self Exclusion.** `!X X` $\equiv_E$ `_|_` when `X` has no loose
+cut. It is not $\equiv_X$: the right `X` records its expected items. Grammars
+use this to add expected items to a syntax error without matching anything.
+The evaluations of `X` that the law drops can abort.
+
+**Proof.** When `X` matches in the state $\sigma$, `!X` fails. Otherwise `!X`
+matches and leaves $\sigma$ as it was, and `X` is evaluated in $\sigma$ outside
+the lookahead, which changes only what is recorded ((A1) of the Memoization
+proof), so it fails again, and lets no cut escape. Without the condition a cut
+that `X` passes before it fails escapes: `(!("a" #cut "b") "a" #cut "b") /
+"a" "c"` rejects `ac`, and `_|_ / "a" "c"` accepts it. $\square$
+
+**Law (K5) Exclusion.** `!X Y` $\equiv_E$ `_|_` when `Y` matches in no state
+in which `X` fails and `Y` has no loose cut, as in `!"if" "if" [a-z]*`, where
+every input on which `Y` matches begins with `if`. *Proof:* as for (K4), `Y`
+is evaluated only in a state in which `X` failed, so it fails there, and lets
+no cut escape.
 Its weaker forms decide the **words** of
 [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
 which exclude `ident = !keyword [a-z]+` after a word `"let" !idchar`.
 
 **Law (K6) Trivial Lookaheads.** If `X` always succeeds, `!X` $\equiv_X$
 `_|_`, and `&X` $\equiv_X$ `_` when `X` makes no capture or binding. If `X`
-never matches, `!X` $\equiv_X$ `_`. Each is $\to_O$ when `X` cannot abort:
+never matches, `!X` $\equiv_X$ `_`. *Proof:* by the semantics of lookaheads recalled
+in (K1), `!X` fails wherever `X` matches and `&X` matches wherever `X` does,
+without consuming input; a lookahead records nothing and discards its
+recovered errors, `!X` keeps nothing, and `&X` keeps the bindings and captures
+of `X`, of which there are none; `_` and `_|_` do the same without evaluating
+anything. The success and failure proofs are sound
+([Termination](termination.md), Lemma 3). Each is $\to_O$ when `X` cannot abort:
 a lookahead records nothing, but an action of a rule that `X` calls runs in it,
 and the rewritten form does not evaluate `X`. A shape that proves that `X`
 always succeeds or never matches says nothing about the actions of the rules
@@ -616,10 +910,24 @@ condition.
 
 ## First Characters
 
-**Law (F1) First Character.** If `e` cannot match without consuming input
-and the character $c$ at $p$ is not one of the first characters of `e`, then
-`e` fails at $p$, examining only $c$, and records the failures of its first
-terminals at $p$.
+A set $S(e)$ of characters is a set of **first characters** of `e` when every
+match of `e` that consumes input consumes first a character of $S(e)$. The
+first characters that the classifier computes are such a set, and so is the
+set of characters that satisfy a first terminal of `e` by the rules of
+[First Terminals](../core-ir/attributes.md#first-terminals).
+
+**Law (H1) First Character.** If `e` cannot match without consuming input
+and the character $c$ at $p$ is not in $S(e)$, then `e` fails at $p$. If
+moreover `e` has a first terminal $t$ by those rules and $c$ does not satisfy
+$t$, then `e` fails at $p$ after evaluating only the nodes on the way from `e`
+to $t$, and its outcome is that of $t$ at $p$.
+
+**Proof.** A match of `e` at $p$ consumes input, so it consumes $c$ first, and
+$c \in S(e)$; so `e` has no match at $p$. The second part is Lemma 11 of
+[Termination](termination.md): the nodes on the way to $t$ (the first items of
+sequences, captures, texts, discards and calls of rules that are neither
+leaders nor Operators Rules) fail with their bodies, and record nothing of
+their own. $\square$
 
 **Used.** The choice guards of Core IR
 ([Guards and Optimized Forms](../core-ir/invariants.md#guards-and-optimized-forms))
@@ -628,13 +936,20 @@ first terminal cannot match, recording the expectation of that terminal and
 entering the calls of recursive rules that the evaluation would enter, so
 that the nesting limit is kept ($\to_O$).
 
-**Law (F2) Filtered First Characters.** For a unit `&L e` in which `L` is a
-character class, a literal or `.`, and `e` cannot match without consuming
-input, the unit consumes a first character only from the intersection of the
-first characters of `L` and `e`, and when $c$ is outside the first characters
-of `L` it fails examining only $c$. A disjointness check of a unit against its
-continuations may therefore use the intersection with the first character of
-`L` in place of the union.
+**Law (H2) Filtered First Characters.** For a unit `&L e` in which `L` is a
+character class, a non-empty literal or `.`, and `e` cannot match without
+consuming input, every match of the unit consumes first a character of
+$S(L) \cap S(e)$, where $S(L)$ is the set of characters that satisfy the
+first code point of `L`, in either case for a case-insensitive literal. When
+$c$ is outside $S(L)$, the unit fails examining only $c$. A disjointness check
+of a unit against its continuations may therefore use the intersection with
+the first characters of `L` in place of the union.
+
+**Proof.** The unit matches at $p$ only when `L` matches at $p$, which
+consumes $c$ first, so $c \in S(L)$, and then `e` matches at $p$ and consumes
+input, so $c \in S(e)$; the unit consumes what `e` consumes. When
+$c \notin S(L)$, `L` fails after comparing its first code point, or its class,
+with $c$, and the unit fails with it. $\square$
 
 **Used.** Not used. The classifier takes the first characters of `&L e` as
 the union of those of `L` and `e`, which is needed for a lookahead that
@@ -642,14 +957,30 @@ examines more than one character.
 
 ## Rule Calls
 
-**Law (P1) Inlining.** A call of a rule `A` that is not on a left-recursion
-cycle and has no action is $\equiv_E$ its body when the body has no loose
-cut, makes no binding and has no capture. A loose cut would escape into the
-caller, a binding would stay visible after it, and a capture would join the
-scope of the caller. The value is that of the body, except that nodes that
-the body creates carry the name of `A` with
-[source information](../runtime/nodes.md#source-information). The memo, the
-nesting limit and the cost class can change.
+**Law (P1) Inlining.** A call without a binding level of a rule `A` that is
+not on a left-recursion cycle, is not an Operators Rule and has no action is
+$\equiv_E$ its body when the body has no loose cut, makes no binding and has
+no capture. A loose cut would escape into the caller, a binding would stay
+visible after it, and a capture would join the scope of the caller. The value
+is that of the body, except that nodes that the body creates carry the name of
+`A` with [source information](../runtime/nodes.md#source-information). The
+memo, the nesting limit and the cost class can change.
+
+**Proof.** The call evaluates the body of `A` at its position, in the
+environment, lookahead state and growths of the caller and with a scope of
+captures of its own ([Rule Calls](../language/parser-expressions.md#rule-calls),
+[Variables](../language/predicates.md#variables)), and a call that the memo
+answers has the outcome of that evaluation (the theorem of
+[Memoization](memoization.md)). `A` is on no left-recursion cycle, so no growth
+of its own is in progress and the body is evaluated once; a call of its value-free
+twin matches as `A` does ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
+The inlined body is evaluated in the same state but for the captures, which it
+neither reads nor makes: a predicate of the body names only captures of `A`,
+of which there are none. So both match alike and end at the same position. The
+state after the call is that of the caller, since the bindings of `A` end with
+the call; the body makes none, so the state after it is that of the caller
+too. Neither adds a capture, and no cut escapes: the call stops every cut (T3),
+and the body has no loose cut. $\square$
 
 **Law (P2) Idempotent Rules.** A call `A A` $\equiv_{E,X}$ `A` when the body of
 `A` is, through groups, `#atomic` and discards, `Z*` or the unrolled form
@@ -664,11 +995,15 @@ caller's environment, since the bindings of the first call ended with it. The
 first call stopped at $q$ because `Z` failed there, or matched there without
 consuming input, in the environment of the last iteration; that environment
 differs from the caller's only by bindings that the body does not read, so
-`Z` behaves alike in the second call, which ends at $q$ (R3, R7). The second call
-records the failure of `Z` at $q$ again, which is already recorded (F3). It
+`Z` makes the same steps in the second call (the agreement lemma of (D3)),
+which ends at $q$ as in the proofs of (R3) and (R7). The growths in progress at
+$q$ are those of the caller in both, since `Z` calls no rule of a cycle. The
+second call records the failure of `Z` at $q$ again, which is already recorded
+(F4), and its state after it is the caller's, as after the first call. It
 repeats the cost of that last attempt, which is not a constant: a `Z` that
 scans an unterminated comment before failing scans it again. Predicates over
-captures, captures and reads of variables that `Z` does not bind are allowed.
+captures, captures and reads of variables that `Z` does not bind are allowed:
+the captures of `Z` belong to its iterations. $\square$
 
 **Counterexample.** With
 `w = ({v == 0} "b" {v := 1} / {v == 0} "a")*`, `w w $$` accepts `ba` and
@@ -679,15 +1014,22 @@ that `X` reads does the same: with
 and `w $$` rejects it.
 
 **Law (P3) Self-Annihilating Rules.** `A A` $\equiv_E$ `_|_` when the body of
-`A` is `Z+` with a `Z` as in (P2) that cannot match without consuming input,
-by (R4). `[ \t\r\n]+` is such a body.
+`A` is `Z+` with a `Z` as in (P2) that cannot match without consuming input.
+`[ \t\r\n]+` is such a body.
+
+**Proof.** If the first call fails, so does `A A`. Otherwise it stopped at $q$
+because `Z` failed there, and the second call evaluates `Z` at $q$ in a state
+that agrees with that one on what `Z` reads, as in (P2); so `Z` fails again,
+`Z+` fails, and so does the second call, as in (R4). A call stops every cut.
+$\square$
 
 **Law (P4) Settled Rules.** A rule `A` is **settled** when a call of `A` at
 the end of a match of `A` examines at most a constant number of characters
 and its outcome depends only on the position and the variables that `A`
-reads. Rules of the shapes of (P2) and (P3) whose `Z` begins with a single
-character test and contains no repetition or call that scans further are
-settled. A `Z` that scans further is not: in
+reads. Rules of the shapes of (P2) and (P3) whose `Z` (or `X` and `Y`) is a
+**bounded terminal**, built only of literals, classes, `.`, sequences,
+choices, groups and repetitions with an upper bound, are settled. A `Z` that
+scans further is not: in
 `ws = ([ \t] / "/*" (!"*/" .)* "*/")*`, a second call at the end of a match
 that stopped before an unterminated comment scans the comment to the end of
 the input again. `s_indent = s:" "* #atomic {len($s) == n}` is
@@ -695,6 +1037,14 @@ settled but not idempotent: the second call matches nothing and succeeds only
 when `n` is 0. `[ \t]+ / ^` is settled: after spaces, both alternatives fail
 at once, since a position after a space is not the beginning of a line, so
 `A A` fails where `A` matches spaces and is not `A`.
+
+**Proof.** By the proofs of (P2) and (P3), a call of `A` at the end $q$ of a
+match of `A` evaluates `Z` at $q$ once, and for the unrolled form `X` once,
+`Y` once and, when `Y` matches without consuming input, `X` once more, and
+then stops. A bounded terminal examines at most a constant number of
+characters, the longest input that its literals, classes and bounded
+repetitions can examine, and it reads no variable and calls no rule, so its
+outcome depends only on the position. $\square$
 
 ## Cut
 
@@ -705,6 +1055,15 @@ records nothing, and the evaluation of `c` that the cut saves can abort. The
 cut can lower the cost class, since `c` no longer starts again inside the
 input that `a b` examined.
 
+**Proof.** Both sides evaluate `a` in the state $\sigma$ of the choice. If it
+fails, the cut is not reached, and both try `c` in $\sigma$. If it matches, both
+evaluate `b` in the same state, and a cut of `b` commits the choice on both
+sides; if `b` matches, both match alike, with the same elements, since a cut
+has no value and both sequences have the items `a` and `b`. If `b` fails, the
+left side fails, and the right side tries `c` in $\sigma$, in which `a` matched,
+so `c` fails without effect (F2); a cut of `c` commits a choice that fails on
+both sides. $\square$
+
 **Law (T2) Harmless Cuts.** A cut that ends an alternative, `a #cut / b`, and a
 cut that is loose in the last alternative of a choice, `a / b #cut c` or
 `a / -(b #cut c)`, give the same match, end, captures and recorded outcome
@@ -713,7 +1072,17 @@ after the first, and no alternative follows the second. A cut at the start,
 `#cut a / b`, is $\equiv_{E,X}$ the choice of `#cut a`: `b` is never
 attempted. It is $\equiv_{E,X}$ the choice of `a`, since the cut is now loose in
 the last alternative, and `a` itself when `a` has no loose cut; otherwise a cut
-of `a` would escape, as for (C1).
+of `a` would escape, as for (C0).
+
+**Proof.** A cut matches, consumes nothing and commits the innermost choice,
+option or repetition around it ([Cut](../language/parser-expressions.md#cut)).
+After a cut that ends an alternative nothing in the alternative can fail, so
+the commit never makes the choice fail where it would go on. After a cut that
+is loose in the last alternative no alternative is left, so the commit makes
+the choice fail exactly when the last alternative fails, as it does without
+the cut. A cut at the start of an alternative commits the choice before the
+alternative examines anything, so the later alternatives are never tried. In
+each case the evaluations are the same on both sides. $\square$
 
 They are $\to_O$ only when the value stays the same. A cut has no value, so
 `b #cut c` and `b c` are both a tuple of the elements `b` and `c`. But
@@ -760,11 +1129,57 @@ the capture `x:("q" ("a"? "b"?) #recover(skip="z"))` sees the difference, as
 and so does an `e` without a value, which the recovery leaves without one
 ([`#recover`](../language/pragmas.md#recover)).
 
+**Proof.** A recovery evaluates `e`; when `e` matches, nothing else happens,
+and the recovery ends with the outcome of `e`. When `e` fails, the recovery
+records the error and evaluates `s` from the start of `e`, and it recovers
+only when `s` matches and consumes input; otherwise it fails as `e` does
+([`#recover`](../language/pragmas.md#recover)). An `e` that always succeeds
+never fails, so `s` is never evaluated and the recovery costs what `e` costs.
+An `s` that cannot consume input never makes the recovery apply, so the
+recovery fails exactly where `e` fails, with what `s` did undone (F2), and a
+cut that `e` passes commits the same choice with and without the recovery,
+since a recovery is not a choice; an `s` without a loose cut commits nothing.
+$\square$
+
 **Law (V2) Recovery in a Lookahead.** A lookahead, positive or negative,
 discards the errors recovered inside it when it ends: `&X` matches where `X`
 matches by recovering, and appends no recovered error. So the recovered
 errors of a lookahead are never observable, and (K1) and (K3) hold for an `X`
-that recovers.
+that recovers. This is the rule of
+[`#recover`](../language/pragmas.md#recover): the end of a lookahead removes
+the errors of the recoveries in it.
+
+## Labels and Annotations
+
+**Law (L1) Labels.** `e @error(m)` $\equiv_E$ `e` and
+`e @diagnostic(name=n)` $\equiv_E$ `e`. They are $\equiv_V$ when no recovery
+around them records the failure that the label changes.
+
+**Proof.** A label changes only the expectations and messages that a failure
+of `e` records; it does not alter matching, backtracking, recovery, captures,
+values or spans ([`@error`](../language/attributes.md#error),
+[`@diagnostic`](../language/attributes.md#diagnostic)), and it stops no cut.
+The error that a recovery around it records quotes the recorded failure, so a
+recovered error can differ. $\square$
+
+The [cost view](../runtime/parsing.md#cost-view) keeps labels: they decide
+where the parser keeps repetition runs, and so the cost.
+
+**Law (L2) Annotations Without Effect on Matching.** `-e` $\equiv_E$ `e`,
+`e #atomic` $\equiv_E$ `e`, and `x:e` $\equiv_E$ `e` when no predicate or
+action reads the capture `x`.
+
+**Proof.** A discard and an `#atomic` evaluate `e` and match where it
+matches; they differ from `e` only in their value and in calling the
+value-free twins of the rules that `e` calls, which match as the rules do,
+with their predicates and bindings reading the same values
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
+Neither admits a capture inside it
+([Capture](../language/parser-expressions.md#capture)), so neither makes one,
+and neither stops a cut. A capture evaluates `e` and sets `x`; the captures
+after it differ from those after `e` only under `x`, which nothing reads. The
+aborts can differ, since a twin runs no action, which $\equiv_E$ allows.
+$\square$
 
 ## Normalization
 
@@ -780,66 +1195,112 @@ a drop of alternatives that does not keep the value, a rule of level O is a rule
 
 | Rule | Level | Rewrite | Law |
 |:--|:--|:--|:--|
-| N1 | O | Splice groups of sequences into sequences; flatten right-nested choices; flatten left-nested choices without loose cuts; replace a choice of one alternative by the alternative when it has no loose cut and the same value alone | S1, C2, [Ordered Choice](#ordered-choice) |
+| N1 | O; E for a sequence of one item other than `_|_`, and for a choice of one alternative without the same value alone | Splice groups of sequences and sequences into sequences; flatten right-nested choices; flatten left-nested choices without loose cuts; replace a sequence of one item by the item; replace a choice of one alternative by the alternative when it has no loose cut | S1, S4, C2, C0 |
 | N2 | O | Drop the alternatives after one that always succeeds or begins with a cut | C3, T2 |
 | N3 | O; E for subsumption | Drop an alternative equal to an earlier one, or one that is an earlier one followed by more items; at level E, drop one that an earlier one subsumes | C1, C5 |
-| N4 | O | Drop `_|_` alternatives without attributes; replace `_|_ a` by `_|_` | C4, S2 |
+| N4 | O | Drop `_|_` alternatives without attributes, and replace a choice left with none by `_|_`; drop the items after a `_|_` item of a sequence | C4, S1, S2 |
 | N5 | O | Canonicalize stacked lookaheads: `&&X` and `!&X` to `&X` and `!X`, `&!X` to `!X`, and `!!X` to `&X` | K1, K2 |
 | N6 | O | Drop harmless cuts and recoveries that never fire; a sequence left with one item or none becomes a sequence of it, and a recovery that makes its expression one element stays | T2, V1 |
-| N7 | E | Remove `@error`, `@diagnostic`, `#atomic`, discards and captures that no predicate reads | (values and messages only) |
+| N7 | E | Remove `@error` and `@diagnostic`; remove `#atomic`, discards and captures that no predicate or action reads | L1, L2 |
 | N8 | E | Merge runs of single-character alternatives into one class | C9 |
 | N9 | E | Replace `X* X*` by `X*`, `X+ X*` by `X+`, `X? X*` by `X*`, `X X*` by `X+` | R3, R4, R5 |
 | N10 | E | Flatten nested repetitions | R6 |
-| N11 | E | Replace `X* (Y X*)*` by `(X / Y)*`, and `X* (X / Y)*` by `(X / Y)*` | R7 |
-| N12 | E | Replace `!X X` by `_|_`; left-factor alternatives | K4, C6 |
+| N11 | E | Replace `X* (Y X*)*` by `(X / Y)*`, and `X* (X / Y)*` by `(X / Y)*` | R7, R8 |
+| N12 | E | Replace `!X X` by `_|_` for an `X` without a loose cut; left-factor a run of alternatives by their shared prefix | K4, C6 |
 | N13 | E | Inline calls of rules that (P1) allows and that are on no call cycle | P1 |
+
+Every law that a rule cites is proved ([Catalog](#catalog)). The
+implementation applies only the first part of N7, which removes labels (L1),
+and only in views for analyses of matching; the
+[cost view](../runtime/parsing.md#cost-view) applies neither N7 nor N13.
 
 N8 is level O when the merged class keeps the expected items of the
 alternatives it replaces, which Core IR can represent by giving the class the
 list of expectations that it records.
 
-**Termination.** Every rule but N13 shortens the expression or keeps its
-length and lowers the number of alternatives, repetitions or annotations; N11
-removes one copy of `X`. N13 inlines only rules on no call cycle, so it
-replaces a call by a body that calls only rules lower in the order of the
-acyclic part of the call graph, and the multiset of the ranks of calls
-decreases. Inlining a recursive rule would not end: with `A = "(" A ")" / "x"`,
-each inlined body holds another call of `A`. The order that compares first that multiset and
-then the size is well founded, so rewriting terminates.
+**Termination.** Weigh an expression by its nodes: a sequence, a choice and
+`_` weigh 1, every other node 3, and a group is no node. Every rewrite but
+N13 lowers the weight of the expression that it rewrites, and so of the body.
+Most remove a node and add none. A cut that N6 replaces by `_` lowers its
+weight from 3 to 1, and the sequence of one item that N6 or N1 keeps in place
+of a sequence loses at least the cut. N8 replaces at least two leaves by one
+class. N11 replaces `X* (Y X*)*` by `(X / Y)*`, which drops a copy of `X` and
+two repetitions and adds a choice, and perhaps the sequence of the items of
+`Y`. Left factoring (N12) replaces a run of $j \ge 2$ alternatives
+`p b₁ / … / p b_j` by `p (b₁ / … / b_j)`: it drops $j - 1$ copies of the
+prefix and the sequence around each, each worth at least 4, and adds one
+choice, one sequence and, for each rest, at most one sequence or `_` of weight
+1; the result is lighter, since $4(j - 1) > j + 1$ for $j \ge 2$. N13 inlines
+only rules on no call cycle, so it replaces a call by a body that calls only
+rules lower in the order of the acyclic part of the call graph, and the
+multiset of the ranks of calls decreases; no other rule adds a call. Inlining a
+recursive rule would not end: with `A = "(" A ")" / "x"`, each inlined body
+holds another call of `A`. The order that compares first that multiset and
+then the weight is well founded, so rewriting terminates.
 
-**Strategy.** The rules are not confluent: two orders of rewriting can reach
-two different expressions to which no rule applies. So the **normal form** of a
-body is defined as the result of one fixed strategy, the one that the
-[cost view](../runtime/parsing.md#cost-view) runs.
+### Strategy
 
-- The body is rewritten from the inside out: the parts of an expression are
-  rewritten first, then the expression itself.
-- In a sequence: N1 splices the sequences among its items. Then the adjacent
-  pairs of items are rewritten from left to right, and after a pair is merged
-  the strategy goes back by one pair. At each pair it tries N9 first, in the
-  order `X* X*` and `X+ X*`, then `X X*`, then `X? X*`; then N11, the
-  absorption of `X* (X / Y)*` before the unrolling of `X* (Y X*)*`; then the
-  replacement of `!X X` (N12). Then N4 cuts the items after the first `_|_`,
-  and N1 replaces a sequence of one item by the item.
-- In a choice: N1 flattens its alternatives. Then, for each alternative in
-  order, N4 drops it if it is `_|_`, N3 drops it if a kept one subsumes it, and
-  N2 drops all that follow it if it always succeeds or begins with a cut. Then
-  N6 drops the loose cuts of the last alternative, outside the skips of
-  recoveries, and the cuts that end an alternative, N8 merges runs of single
-  characters, and N12 left-factors runs of alternatives. A choice left with no
-  alternative becomes `_|_`. A choice left with one alternative that still has
-  a loose cut, one in the skip of a recovery, stays as it was written, with
-  none of the rewrites of its parts, since the cut would otherwise commit the
-  construct around the choice. Otherwise N1 replaces a choice of one
-  alternative by it under its conditions.
-- A repetition applies N10 after its element, a lookahead N5 after its
-  expression, a recovery N6 after its expression (its skip stays as written),
-  a label N7 after its expression, and a call N13. Each rewrite applies only
-  under its conditions.
-- The whole body is rewritten again until it no longer changes, for at most 64
-  passes. A body that still changes after them is left as the last pass leaves
-  it, which is not a normal form; every rewrite preserves its relation, so the
-  laws that it decides are still sound.
+The rules are not confluent: two orders of rewriting can reach two different
+expressions to which no rule applies. So the **normal form** of a body is
+defined as the result of one fixed strategy, the one that the
+[cost view](../runtime/parsing.md#cost-view) runs. The strategy applies the
+rules of a **selection**: the cost view selects N1 to N6 and N8 to N12, and a
+view for an analysis of matching adds N7, of which it applies only the removal
+of labels, and N13. Every rewrite applies only under the conditions of the law
+that it cites and the further conditions of
+[Cost View](../runtime/parsing.md#cost-view) (an expression free of value
+conditions, an `X` that repeats safely, an expression evaluated again cheaply,
+a bounded terminal), which the strategy checks on the expression as the
+earlier rewrites left it.
+
+1. **Order.** The body is rewritten from the inside out: the parts of an
+   expression are rewritten first, then the expression itself, by the step of
+   its kind below. A part is rewritten once per pass; when the step of an
+   expression builds a new expression, its parts are rewritten in the next
+   pass.
+2. **Sequence.** Each item is rewritten, in order, and an item that becomes a
+   sequence is replaced by its items (N1). Then the adjacent pairs of items
+   are rewritten from left to right. At each pair the strategy tries, in this
+   order, `X* X*` and `X+ X*` (N9), `X X*` (N9), `X? X*` (N9), the absorption
+   `X* (X / Y)*` (N11), the unrolling `X* (Y X*)*` (N11) and `!X X` (N12),
+   and applies the first that applies. After a pair is replaced by one item,
+   the strategy goes back by one pair, to the pair of that item and the item
+   before it. Then N4 drops the items after the first `_|_` item, and N1
+   replaces a sequence that is left with one item by the item.
+3. **Choice.** Each alternative is rewritten, in order, and an alternative that
+   becomes a choice is replaced by its alternatives (N1) when it is the last
+   alternative or none of its alternatives has a loose cut. Then, for each
+   alternative in order: N4 drops it if it is `_|_`; N3 drops it if an
+   alternative that is kept before it subsumes it; otherwise it is kept, and
+   N2 drops all that follow it if it always succeeds or begins with a cut.
+   Then N6 drops the loose cuts of the last alternative, outside the skips of
+   recoveries, and then the cut that ends each alternative; N8 merges each run
+   of single-character alternatives; and N12 left-factors runs from the first
+   alternative on: a run starts at an alternative of at least two items and
+   takes the alternatives after it, as long as each has at least two items and
+   begins with the same item, and the run is factored by the longest prefix
+   that all its alternatives share when it has at least two alternatives and
+   that prefix is evaluated again cheaply; otherwise the next run starts at the
+   next alternative.
+   Last, a choice left with no alternative becomes `_|_` (N4); a choice left
+   with one alternative that still has a loose cut, which can only be in the
+   skip of a recovery, stays as it was written, with none of the rewrites of
+   its parts, since the cut would otherwise commit the construct around the
+   choice; and a choice left with one other alternative becomes it (N1).
+4. **Other expressions.** A repetition applies N10 after its element; an
+   option rewrites its element; a lookahead applies N5 after its expression; a
+   recovery applies V1 of N6 after its expression, and its skip stays as
+   written; a label applies N7 after its expression; a capture, a discard, an
+   `#atomic` and a stream rewrite their operand; and a call applies N13.
+   Terminals, predicates, bindings, `#missing`, Operators Rules and calls
+   that a level makes stay as they are written.
+5. **Inlining.** N13 replaces a call by the normal form of the body of the
+   called rule, which the strategy computes once per rule.
+6. **Passes.** The whole body is rewritten again, by steps 1 to 5, until a
+   pass no longer changes it, for at most 64 passes. A body that still changes
+   after them is left as the last pass leaves it, which is not a normal form;
+   every rewrite preserves its relation, so the laws that it decides are still
+   sound.
 
 Soundness needs no confluence: every rewrite preserves its relation, so the
 normal form decides each law below soundly. What the strategy loses is
@@ -860,6 +1321,8 @@ N3 and N8 do not commute either: from `"a" / "b" / "ab"`, N3 first gives
 of N3 reduces. The strategy applies N3 before N8 within a choice, so it takes
 the first.
 
+### Normal Forms
+
 **Normal form.** A normal form is what the strategy leaves: within the pass
 cap, no rule applies to it under its conditions. Every rule has conditions
 beyond its shape (an `X` that repeats safely, an alternative that is evaluated
@@ -877,6 +1340,20 @@ than `!!X` with a binding.
 **Decided laws.** On the normal form that the strategy gives, the following
 are decided by the shape. Each decision is sound; it can miss a body whose
 normal form has another shape, as in the examples above.
+
+*Proof of soundness.* Each rewrite preserves $\equiv_E$ in its context, by its
+law and the congruence lemma, since the strategy applies it only where no
+predicate reads the value that it changes ([Cost View](cost-view.md), Lemma 1).
+So the normal form $b'$ of the body $b$ of a rule `A` is $\equiv_E$ $b$ there.
+A call of `A` reads of its body only the match and the end: the bindings and
+the captures of the body end with the call, and a call stops every cut. So the
+calls of `A` with body $b$ and with body $b'$ match alike and end alike, and a
+law of (P2) or (P3) that the shape of $b'$ proves holds of the calls of `A`
+with $\equiv_E$, and with $\equiv_{E,X}$ where the rewrites keep the recorded
+outcome as well. Whether a rule is settled (P4) is a matter of cost, which
+$\equiv_E$ does not keep, so it is not decided by the normal form. A dropped alternative is dead by the law of the rule
+that drops it. The first characters of $b'$ are first characters of $b$, since
+both match the same inputs from each state. $\square$
 
 - A rule is **idempotent** (P2) when its normal form is `Z*` and the conditions
   of (P2) on `Z` hold. `ws = ([\n]* / [\t]*) @error("e")` normalizes by N7 and
@@ -897,6 +1374,8 @@ to `" "*`. `[ \t\r\n]+` is self-annihilating, not idempotent. A body that is
 `Z*` whose `Z` makes captures and predicates over them, or reads a variable
 that it does not bind, is idempotent by (P2). `[ \t]+ / ^` and
 `s:" "* #atomic {len($s) == n}` are settled (P4) but not idempotent.
+
+### Cost View
 
 **Cost view.** A level E rule preserves what a grammar matches, not what its
 parse costs: dropping or merging an expression drops evaluations that the
