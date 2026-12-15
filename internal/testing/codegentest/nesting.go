@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -119,8 +120,9 @@ func main() {
 }
 
 // TSNestingRuns is GeneratedNestingRuns for the TypeScript parsers of src, which the Node executable
-// node runs. A thrown error (a limit's) stands where the result's error does, and a variant without
-// limit controls ends its lines with "units=-".
+// node runs, in the form of its lines: the result's JSON object has no err without an error, and the
+// err before the node. A thrown error (a limit's) stands where the result's error does, its message
+// prefixed with "thrown: ", and a variant without limit controls ends its lines with "units=-".
 func TSNestingRuns(t *testing.T, node, src string, variants []common.GenOptions, limits []int, inputs func(limit int) []string) []string {
 	t.Helper()
 	g, err := compiletest.Parse(src)
@@ -189,7 +191,7 @@ for (let k = 0; k < %d; k++) {
         } catch (e) {
           err = "thrown: " + e.message;
         }
-        lines.push(k + "\t" + r.limit + " " + JSON.stringify(s) + " recognize=" + recognize + ": " + JSON.stringify({ node, err }) + " units=" + used.units);
+        lines.push(k + "\t" + r.limit + " " + JSON.stringify(s) + " recognize=" + recognize + ": " + JSON.stringify(err === null ? { node } : { err, node }) + " units=" + used.units);
       }
     }
   }
@@ -248,4 +250,62 @@ var SkipStoreLimits = []int{4, 5, 6}
 // those around it, for every limit.
 func SkipStoreInputs(int) []string {
 	return []string{"x((((y", "x(((y", "x(((((y", "x((((x", "x((((yz"}
+}
+
+// A NestingCase is a grammar whose guards skip alternatives that call rules before their first
+// terminal, where what the skip leaves decides the nesting limit, with the depth limits it is parsed
+// under and the inputs of each.
+type NestingCase struct {
+	Name   string
+	Src    string
+	Limits []int
+	Inputs func(limit int) []string
+}
+
+// NestingUnits matches the units at the end of a line of GeneratedNestingRuns, NestingRunsTS and the
+// engine's runs of a NestingCase (enginetest.NestingRuns).
+var NestingUnits = regexp.MustCompile(`(?m) units=[0-9-]+$`)
+
+// NestingCases are the grammars whose guard skips the nesting tests compare across the backends:
+//
+//   - "stored failure", SkipStoreSrc: the failure that a skipped call of a memoized rule stores
+//     answers a later call without nesting.
+//   - "memoized recursive callee": the guards of the alternatives r1 "x" and r1 "y" of n pass over the
+//     call of r1, a memoized rule on a cycle, so each skip needs one more level and makes the effects
+//     of the memo; on b the second skip is the second call of r1 there. Where the nesting limit does
+//     not allow the call, the alternative is evaluated, and its call ends the parse at the limit, as
+//     with ((b)) under the limit 3, which the last alternative would match after a skip.
+//   - "recursive callees": as "memoized recursive callee" with the calls of rules on the cycle of n
+//     that no parse from scratch memoizes, since only n calls them, which every backend that keeps
+//     guards with calls skips: rec, whose guard is a literal's, and rc, whose guard is a class's.
+//   - "skipped calls answer a deeper call": on y the guards of a "z" and a "w" pass over two calls of a
+//     at 0, the second of which stores a's failure, and a? in x2, at nesting 3, takes it from the memo,
+//     so the parse succeeds under the limit 2; a skip that made no effect of the memo would leave the
+//     call to nest to 3 and end the parse at the limit.
+var NestingCases = []NestingCase{
+	{Name: "stored failure", Src: SkipStoreSrc, Limits: SkipStoreLimits, Inputs: SkipStoreInputs},
+	{Name: "memoized recursive callee", Src: `@start
+rule main = n $$
+rule n = "(" n ")" / r1 "x" / r1 "y" / "b"
+rule r1 = "a" r1?
+`, Limits: []int{2, 3, 4}, Inputs: func(int) []string {
+		return []string{"b", "(b)", "((b))", "ax", "(ay)", "((aay))", "c", "(c)"}
+	}},
+	{Name: "recursive callees", Src: `@start
+rule main = n $$
+rule n = "(" n ")" / rec "!" / rc "?" / "y"
+rule rec = "a" n
+rule rc = [b-c] n
+`, Limits: []int{2, 3, 4, 5}, Inputs: func(int) []string {
+		return []string{"y", "(y)", "((y))", "ay!", "(ay!)", "a(y)!", "(by?)", "((cy?))", "z", "(z)"}
+	}},
+	{Name: "skipped calls answer a deeper call", Src: `@start
+rule main = (a "z" / a "w" / x1) !.
+rule a = "x" b
+rule b = a?
+rule x1 = "(" x1 ")" / x2
+rule x2 = "[" x2 "]" / a? "y"
+`, Limits: []int{2, 3}, Inputs: func(int) []string {
+		return []string{"y", "(y)", "[y]", "xz", "xxw", "x"}
+	}},
 }
