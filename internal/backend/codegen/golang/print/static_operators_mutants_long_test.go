@@ -4,6 +4,7 @@ package print_test
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -13,6 +14,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
 // staticFuncEdit applies edit to the lines of each function of the printed parser src whose name
@@ -72,8 +74,13 @@ const staticCheck = "if p.Units > p.UnitsCheck {"
 // of its own: the units of a parse then count those checks, which the forms must make at the same
 // places.
 func countedChecks(src string) string {
-	return strings.ReplaceAll(src, staticCheck, "if p.Units++; p.Units > p.UnitsCheck {")
+	return strings.ReplaceAll(src, staticCheck, countedLibChecks.New)
 }
+
+// countedLibChecks is countedChecks as the edit of the library's Operators Rule interpreter: each of its
+// checks of the compute units.
+var countedLibChecks = mutanttest.Edit{File: "pkg/runtime/libgo/operators_exec.go", Old: staticCheck,
+	New: "if p.Units++; p.Units > p.UnitsCheck {", Count: 8}
 
 // TestStaticOperatorsMutants is the negative control of the comparisons of the Operators Rules printed
 // per rule (go-static-operators) with the engine and with the table interpreter: each mutant of the
@@ -176,13 +183,14 @@ func TestStaticOperatorsMutants(t *testing.T) {
 
 	// The checks of the compute units, counted.
 	lib := codegentest.LibCopyWith(t, func(name, src string) string {
-		if name != "operators_exec.go" {
+		if name != path.Base(countedLibChecks.File) {
 			return src
 		}
-		if !strings.Contains(src, staticCheck) {
-			t.Fatalf("libgo/%s holds no %q", name, staticCheck)
+		out, err := countedLibChecks.Apply(src)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return countedChecks(src)
+		return out
 	}, nil)
 	counted := func(drop bool) func([]byte) []byte {
 		return func(src []byte) []byte {
