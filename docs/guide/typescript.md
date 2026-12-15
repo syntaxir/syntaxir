@@ -513,7 +513,7 @@ without `#missing` is an error. See [Inserting a Missing Literal](recovery.md#in
 
 A parser generated with limit controls, which is the default, accepts `signal` and the `compute` and `memory` fields of `limits` in the
 options-aware entry points to stop a parse of input you do not control. With `-no-limits` the parser emits no code that spends budget and sets no control, its options type has
-neither, and a call that passes a signal, a finite `compute` or a finite `memory` returns an error. An unknown option or `limits` key is an
+neither, and a call that passes a signal, a compute report, a finite `compute` or a finite `memory` returns an error. An unknown option or `limits` key is an
 error in both forms. A parser has one form: by default it is the controlled one, and a
 parse that sets no limit runs the same code, so generate two parsers if you need the plain form as well. `signal` is any object with `aborted` and an optional `reason`, so an `AbortSignal` fits; each limit is a
 nonnegative safe integer. A zero `compute` (or omitting it) selects the default of `max(2^20, 1024 * n)` for an input of `n` units
@@ -530,7 +530,9 @@ if (result.error instanceof ParseInterruptionError) {
 
 A parse is synchronous and does not yield to the event loop, so a timer such as `AbortSignal.timeout` cannot fire during
 the call: use the compute limit for a bound that holds, and a signal that is already aborted or a worker
-that you terminate for cancellation. The units of the limits are explained in
+that you terminate for cancellation. To size the `compute` limit, pass `computeReport`, an object whose `units` the
+parse sets to the units it spent when it ends, whether it succeeds, fails or is interrupted: a parse that succeeded
+with `r` units is accepted by `compute: r` ([Measuring a Parse](cancellation-and-limits.md#measuring-a-parse)). The units of the limits are explained in
 [Cancellation and Compute Limits](../../spec/runtime/parsing.md#cancellation-and-compute-limits).
 
 ## Deep Nesting and the JavaScript Stack

@@ -76,6 +76,22 @@ When a parse with a profile exceeds its `Compute` limit, `LimitError.Hotspot` na
 first: the one with the most evaluations at a single position and level, and the error message names it. A parse
 without a profile leaves `Hotspot` empty.
 
+## Measuring a Parse
+
+To size a `Compute` limit, measure the units that typical inputs spend. `runtime.WithComputeReport(&units)` stores
+them in `units` when the parse ends, after a success, a syntax error or a stop by a limit or a context alike:
+
+```go
+var units uint64
+node, err := p.Parse(input, runtime.WithComputeReport(&units))
+```
+
+They are the units that the `Compute` limit counts, so a parse that succeeded with the report `r` is accepted by
+`Compute: r` and rejected by any lower limit. A parse rejected before it starts, by an invalid option or an input over
+the `Input` limit, stores zero. Every entry point that runs a parse reports, a stream when it ends. Generated Go
+parsers take the same option, and TypeScript parsers a `computeReport` object whose `units` the parse sets; a parser
+generated with `-no-limits` rejects both.
+
 ## Bounding the Input Length
 
 `Limits.Input` bounds the length of the input in the position unit. Its default is 2^31−1 units,
