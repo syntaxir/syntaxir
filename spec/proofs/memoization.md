@@ -1,6 +1,6 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-12-01
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
@@ -145,27 +145,31 @@ since an insertion depends on the path to it and on a budget for the whole
 parse. A parse with insertion keeps the results in contexts only of cycles
 that contain no `#missing`, directly or through the rules they call; the
 results of the other cycles are evaluated again on every call. A walk that
-reuses a record ends where evaluating the rest of the walk would end, with
-the same farthest failure, expectations and examined range: a walk of a
+reuses a record ends where evaluating the rest of the walk would end, with the
+same farthest failure, expectations and examined range: a walk of a
 [skip-run site](../runtime/parsing.md#skip-runs), as the
 [Skip Runs proof](skip-runs.md#lemma-1-exactness) shows; a walk of a
 [run site](../runtime/parsing.md#run-sites), which also leaves the same
 environment, values and recovered errors, as
 [Lemma 1 of the Run Sites proof](run-sites.md#lemma-1-exactness) shows; and a
-walk of a [scan site](../runtime/parsing.md#scan-sites), which also leaves the same count and elements, as
+walk of a [scan site](../runtime/parsing.md#scan-sites), which also leaves the
+same count and elements, as
 [Lemma 4 of that proof](run-sites.md#lemma-4-exactness-of-scan-records) shows.
 So the proof treats each walk of these sites as evaluated in full in both
 parses. The Run Sites proof in turn takes memoized results to leave what an
-iteration gives unchanged. The two rest on each other only through evaluations
-that completed earlier: a walk stores a record only after the iterations it
-holds have completed, and reuses only a record that is already stored, and a
-call reads only an entry that an earlier call stored. So both hold together,
-by the induction of the theorem below on the order in which evaluations
-complete, with Lemma 1 of that proof applied to each record as it is stored. A scan site calls no rule, so Lemma 4 of that proof rests
-on no memoized result. The proof takes every level
-of an Operators Rule to evaluate the `skip` and the operator parts of each of
-its rounds and to parse each right operand that it selects; the [Operator
-Carries proof](operator-carries.md#theorem-carries-keep-the-outcome) extends
+iteration gives unchanged, and the two rest on each other only through
+evaluations that completed earlier. The theorem below orders evaluations by
+their completion; a walk is an evaluation of its repetition, and the records
+that it stores, which it stores at its end, are part of its completion. So a
+walk reuses only records of walks that completed before it, and its iterations,
+which complete before it, read only entries that earlier calls stored. Both
+proofs hold together by the induction of the theorem, with Lemma 1 of the Run
+Sites proof applied to the records of each walk when the walk completes. A scan
+site calls no rule, so Lemma 4 of that proof rests on no memoized result.
+
+The proof takes every level of an Operators Rule to evaluate the `skip` and the
+operator parts of each of its rounds and to parse each right operand that it
+selects; the [Operator Carries proof](operator-carries.md#theorem-carries-keep-the-outcome) extends
 the theorem to a parse whose levels share those evaluations through carries.
 
 ## Assumptions

@@ -496,9 +496,9 @@ A target that the first cross-tool baseline shows to be wrong is revised in this
   ([design record 044](design/records/044-generated-incremental-and-stream-parsers.md)).
 - **Edits and reparses that do not grow with the document.** Memo entries already take an edit when they are looked
   up, but the reparse after a one-digit edit grows linearly from 10,000 to 100,000 lines (incremental guide), because
-  a resumed repetition walks every reused element, and a length-changing edit moves every later node. Tree-structured
-  repetition records and node positions relative to their parent would remove both; relative positions change the
-  `Node` API, which returns absolute positions today.
+  a resumed repetition walks every reused element. Relative node positions removed the other cause, the copy of every
+  later node after a length-changing edit, on the engine and the generated Go `Parse`; tree-structured repetition
+  records would remove this one.
 - **Memoizing only reusable units in a `Document`.** A `Document` keeps a memo entry per rule call next to its tree
   (incremental guide); entries that a reparse can never reuse cost memory without saving time.
 - **VM instructions for class runs and terminal programs,** if profiles of the language parsers justify them.

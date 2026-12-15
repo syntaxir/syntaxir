@@ -39,7 +39,8 @@ func TestGeneratedDocumentRecoveredErrorsWithinFresh(t *testing.T) {
 	runDocumentBudgetFixture(t, "rule main = s $$\nrule s = item s \"!\" / item s / item\nrule item = (\"a\" \";\") #recover(skip=[^;]* \";\")", fixtureRecovered)
 }
 
-// A memo entry that lags behind 128 pending edits is reused; one that lags behind 129 is a miss.
+// A memo entry that lags behind 128 pending edits is reused; one that lags behind 129 is a miss; an
+// edit at the position of an entry brings it up to date.
 func TestGeneratedDocumentMemoLagBoundary(t *testing.T) {
 	t.Parallel()
 	item := strings.TrimSpace(strings.Repeat("item ", 40))
@@ -442,6 +443,18 @@ func TestMemoLagBoundary(t *testing.T) {
   t.Logf("memo hits by pending edits: %v", hits)
   if hits[127] < 30 || hits[128] < 30 { t.Errorf("entries that lag behind 127 and 128 edits are not reused: %v", hits) }
   if hits[129] > 5 || hits[130] > 5 { t.Errorf("entries that lag behind 129 and 130 edits are reused: %v", hits) }
+}
+// An edit that ends at the position of an entry brings it up to date, so its lag counts from that edit:
+// after 200 edits of the item before it, the entry of item 20 is still reused, and every other entry is not.
+func TestMemoAdvancedByEditAtItsPosition(t *testing.T) {
+  d, err := NewDocument(strings.Repeat("ab ", 40))
+  if err != nil { t.Fatal(err) }
+  if _, err := d.Parse(); err != nil { t.Fatal(err) }
+  for i := 0; i < 200; i++ {
+    if err := d.Edit(3*19, 3*20, []string{"cd ", "ab "}[i%2]); err != nil { t.Fatal(err) }
+  }
+  if _, err := d.Parse(); err != nil { t.Fatal(err) }
+  if got := d.Stats().Reused; got != 1 { t.Errorf("reused %d results after 200 edits that end at item 20, want its entry only", got) }
 }
 `
 

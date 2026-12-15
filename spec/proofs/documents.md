@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -292,9 +292,9 @@ theorem holds for a Document parse, whose calls are answered from the entries
 and records that it uses, as it holds for a parse that answers calls from its
 memo. $\square$
 
-The statistics of a parse, the identity of nodes and whether nodes returned
-earlier are moved in place are not part of the outcome
-([Parsing](../runtime/documents.md#parsing)).
+The statistics of a parse and the identity of nodes are not part of the
+outcome ([Parsing](../runtime/documents.md#parsing)), and a parse changes no
+node that an earlier parse returned.
 
 ## Cost of a Document Parse
 
@@ -307,7 +307,7 @@ copied text, the moved size, the reused recorded iterations and the published
 recovered errors defined there. That section marks items 2 and 3 as not
 implemented and lists the work by which the implementation exceeds them, and it
 marks item 1 as argued, not proved. The lemmas below prove what the
-specification and the implementation of the engine support today:
+specification supports today, on every backend that provides a Document:
 
 - which calls $P$ evaluates again, in terms of the edits and the examined
   ranges of the entries that earlier parses left (Lemma 5);
@@ -323,8 +323,9 @@ and the terms of Lemma 6 that grow with what the Document retains.
 
 ## Setting of the Cost
 
-$P$ is a parse of a Document of the engine, on any of its three backends, of
-its current text $t$ of length $n$, with $\hat{n} = n + 1$. Its **events** and
+$P$ is a parse of a Document of any backend that provides one: the three
+backends of the engine, a generated Go parser and a generated TypeScript parser,
+of its current text $t$ of length $n$, with $\hat{n} = n + 1$. Its **events** and
 **units** are those of [Compute Units](../runtime/parsing.md#compute-units); $U$
 is its total, the units that it counts from the start of `Parse` to its outcome
 or interruption, and $U_0$ is the total of an ordinary parse of $t$ from
@@ -353,19 +354,26 @@ lemmas take as given for the backend:
 - **(W3) Copied text.** The work of making texts constant is $J$
   ([Cost](../runtime/parsing.md#cost)).
 
-(W1) and (W2) are the specification's; that the engine meets them is its
+(W1) and (W2) are the specification's; that a backend meets them is its
 conformance: it applies the pending edits of an entry and refuses an entry
-that lags, walks, indexes and probes the chains of the memo, moves reused
-values and resumes recorded runs, keeps the edit log, drops it at 65,536
-edits and clears the reuse state of a parse that does not complete. The
-proofs below cite the rules, not the code.
+that lags, walks, indexes and probes the chains of the memo, brings reused
+values up to date and resumes recorded runs, keeps the edit log, drops it at
+65,536 edits and clears the reuse state of a parse that does not complete.
+Every backend that provides a Document resumes recorded runs, the generated
+ones as the engine does
+([Generated Parsers](../runtime/generated-parsers.md#incremental-documents)),
+and every backend counts the lag of an entry in the same way
+([Reuse](../runtime/documents.md#reuse)). The proofs below cite the rules, not
+the code.
 
 ## Lemma 5 (Calls Evaluated Again)
 
 Let $P$ be a parse of the Document, and let $\varepsilon$ be an entry of its
 memo at its start, with the key position $p$ and the recorded range $[l, h)$ on
-the text of the parse $P'$ that stored it or last found it. Let
-$e_1, \dots, e_k$ be the edits since $P'$, edit $e_i$ replacing $[a_i, b_i)$ and
+the text at its last advance: the parse that stored it, the lookup that last
+found it, or the edit that last brought it up to date at its position
+([Reuse](../runtime/documents.md#reuse)). Let
+$e_1, \dots, e_k$ be the edits since that advance, edit $e_i$ replacing $[a_i, b_i)$ and
 changing the length by $\delta_i$, with no batch, no `ResetHistory`, no drop of
 the log and no parse that did not complete among them, and let $P$ not drop
 what the Document retains for its memory limit
@@ -408,12 +416,14 @@ $P$ holds the growing result of a left recursion: such a result lives only while
 its growth lasts, within one parse, and a parse that does not complete drops the
 whole memo ([Reuse](../runtime/documents.md#reuse), *Results that are stored* in
 [Reuse Model](../runtime/documents.md#reuse-model)); the engine's refusal of a
-growing entry when it applies edits (`AdvanceEntry`) is a guard that a lookup of
-$P$ does not reach. Edits apply to an entry in order, at once or when a lookup
+growing entry when it applies edits is a guard that a lookup of $P$ does not
+reach. Edits apply to an entry in order, at once or when a lookup
 finds it, with the same result. By the rule on lag in
 [Reuse](../runtime/documents.md#reuse), a lookup treats an entry as absent
-exactly when it lags behind by more than 128 edits, counted from the parse that
-stored it or last found it, which is case 2. The log is dropped only at the edit
+exactly when more than 128 edits came since its last advance, which is case 2.
+An edit at the position of an entry whose lag that edit takes past 128 drops it,
+which is case 2 as well: the entry answers no later call, and the call is
+evaluated. The log is dropped only at the edit
 that finds 65,536 edits in it, and the memo only at a batch, `ResetHistory`, a
 parse that does not complete or the memory limit
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse),
@@ -455,29 +465,30 @@ there ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 
 ## Lemma 6 (Work Beyond the Units)
 
-Let $P$ be a parse of a Document of the engine, in either position unit, with
+Let $P$ be a parse of a Document on any backend, in either position unit, with
 or without the recording of expectations and with or without missing-token
-insertion, made by `Parse` without change notifications, that completes, ends
+insertion, made by `Parse`, by the `ParseValue` of a generated Go parser or by
+the `parse` of a generated TypeScript parser, without change notifications, that completes, ends
 in a syntax error or a run-time error of an action, or is interrupted, its work
 counted up to its outcome or interruption. The capture of a `Snapshot` and the
 comparison of change notifications lie outside the bounds
 ([Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)).
 Let $X_{\text{chain}}$ be the work of removing the lagging entries that its
 lookups and stores meet, of building and probing the indexes of chains and of
-the walks of its stores beyond the first 32 entries of a chain; $X_{\text{move}}$
-the units of its moves beyond two for each distinct node that they visit or copy
-and for each child and field of it; $X_{\text{search}}$ the steps of the searches
+the walks of its stores beyond the first 32 entries of a chain; $X_{\text{copy}}$
+the units of its copies of reused values beyond two for each distinct node or
+value that they copy and for each child and field of it; $X_{\text{search}}$ the steps of the searches
 in the recorded runs of the previous parse for the iteration at which a run
 resumes after the edit; and $X_{\text{slots}}$ the work of growing the slots of
 its memo table. Then the work of $P$ is at most
 
-$$c \cdot (U + M + R + D + J) + X_{\text{chain}} + X_{\text{move}} + X_{\text{search}} + X_{\text{slots}}$$
+$$c \cdot (U + M + R + D + J) + X_{\text{chain}} + X_{\text{copy}} + X_{\text{search}} + X_{\text{slots}}$$
 
 for a constant $c$. The four terms are the work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-names, apart from the generated TypeScript runtime, which the lemma does not
-cover; each is zero where its work does not arise.
+names; each is zero where its work does not arise, and $X_{\text{copy}}$ and
+$M$ are zero on the backends that place shifts.
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
 and $I$ the number of iterations of repetitions that $P$ evaluates, as opposed to
@@ -525,8 +536,7 @@ $c \cdot (U + R)$.
 the entry of the key of its call, and a store only to the entry that it finds
 under its key; the entries that a lookup passes in a chain are compared, and
 tested for lag, which is a constant each, but not brought up to date
-([Reuse](../runtime/documents.md#reuse); in the engine `AdvanceEntry` has no
-other caller in a parse). An entry found to be dropped stays in its slot, and
+([Reuse](../runtime/documents.md#reuse)). An entry found to be dropped stays in its slot, and
 each later lookup that finds it applies its edits again until a store replaces
 it, but each application ends at 128 edits by the rule on lag, one unit each by
 (W2). There is at most one lookup and one store for each call and step, so these
@@ -539,17 +549,22 @@ parse memoizes its rule, and a constant for each variable of a transient rule.
 So these come to at most $c \cdot U$. The rest of the work on chains is
 $X_{\text{chain}}$.
 
-*Moves.* By (W2) a move does at most two units for each node it visits, an
-empty node counted once for each reference by which it reaches it, and for each
-child and field of those nodes, plus one unit for each edit it replays; and no
-node that does not start where it ends is moved twice in a parse. So the moves
-do at most $2M$ units for the distinct nodes, and the units beyond them, for the
-copies of an empty node reached by several references and for the replayed
-edits, are $X_{\text{move}}$.
+*Shifts and copies.* A value is brought up to date when a lookup finds an
+entry that an edit shifted, and when a run reuses a recorded iteration after the
+edit; there is at most one lookup for each call and step, so at most $A + R$
+times. By (W2), on the engine and in the `Parse` of a generated Go parser each
+is one unit of work, a shift that visits no node of the value, so these come to
+at most $A + R \le U + R$. In the `ParseValue` of a generated Go parser each
+copies the value, at one unit for each value and for each element, field and
+range of it, and copies no value twice in a parse, so the copies come to at most
+$M$. A generated TypeScript parser copies the value at each reuse, at most two
+units for each node and for each child and field of it, so its copies come to
+at most $2M$ for the distinct nodes, and the units beyond them, for a node
+copied again by another reuse in the same parse, are $X_{\text{copy}}$.
 
 *Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
-when it reuses one, the merge of its expected items and the move of its value,
-which the moves above count; a merge takes at most one plus the number of
+when it reuses one, the merge of its expected items and bringing its value up to
+date, which *Shifts and copies* above counts; a merge takes at most one plus the number of
 distinct expected items of the grammar for each item, and an iteration records
 at most that number of items, so a constant. Keeping the value of a reused
 iteration takes one step. Ending an evaluated iteration takes a constant, and
@@ -574,7 +589,7 @@ the copies come to at most $c \cdot D$. Making texts constant takes $J$ by (W3).
 
 *Slots.* The growth of the slots is $X_{\text{slots}}$.
 
-*End of the parse.* At its end the engine clears the slots of the stack of
+*End of the parse.* At its end a backend may clear the slots of its stack of
 repetition values that still hold values, so that the Document keeps no node of
 the parse. Every truncation of that stack clears the slots that it drops, so
 these are the slots that the parse pushed and did not take off, at most one for
@@ -582,27 +597,34 @@ each push, which is work of (W1) and the runs above; the capacity that earlier
 parses left is not touched
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 A parse that does not complete drops its memo entries and runs
-([Interruption](../runtime/documents.md#interruption)); the engine replaces the
-table and the records of the Document by empty ones, a constant.
+([Interruption](../runtime/documents.md#interruption)), by replacing the table
+and the records of the Document by empty ones, a constant.
 
 Summing the terms gives the bound. $\square$
 
 ## Lemma 7 (Published Errors)
 
-Let $P$ be as in Lemma 6. If it ends in a syntax error or a run-time error or
-is interrupted, $D \le c$; if it succeeds without missing-token insertion,
-$D \le c \cdot U_0$; for a constant $c$.
+Let $P$ be as in Lemma 6. If it ends in a syntax error or a run-time error,
+or is interrupted before its evaluation of the start rule completes,
+$D \le c$; if it succeeds without missing-token insertion, or is interrupted
+after it completed such a success, $D \le c \cdot U_0$; for a constant $c$.
 
-*Proof.* A parse that ends in a syntax error returns no recovered errors, only
-its final syntax error ([Results](../runtime/parsing.md#results)), whose
-expected items are at most the distinct expected items of the grammar, so
-$D \le c$. A parse that ends in a run-time error, an exhausted limit
-included, returns that error and no recovered errors
-([Results](../runtime/parsing.md#results)), so $D = 0$. A cancelled parse is
-not named by that table; the engine returns only the error of the
-interruption, as it does for an exhausted limit, so $D = 0$ there too,
-which the lemma takes as
-a property of the engine. These cases hold with or without insertion.
+*Proof.* $D$ counts the recovered errors that $P$ copies for publication,
+whether or not its outcome returns them
+([Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)).
+A parse copies only errors that its outcome would return, and only after its
+evaluation of the start rule completes. A parse that ends in a syntax error
+returns no recovered errors, only its final syntax error
+([Results](../runtime/parsing.md#results)), whose expected items are at most
+the distinct expected items of the grammar, so $D \le c$. A parse that ends in
+a run-time error, an exhausted limit or a cancellation included, returns that
+error and no recovered errors ([Results](../runtime/parsing.md#results)), so
+when it is interrupted before its evaluation completes it copies none and
+$D = 0$. A parse that is interrupted after its evaluation completed, by a check
+that follows the copy, has copied the errors of that completed outcome, so $D$
+is bounded as for that outcome: by $c$ after a syntax error, and as below after
+a success. These cases hold with or without insertion, apart from the bound
+after a success, which needs a parse without it.
 
 A parse that succeeds completes. By the theorem above, $P$ returns the recovered
 errors of a parse of $t$ from scratch, the ordinary parse of $U_0$ among them,
@@ -627,7 +649,7 @@ $U_0$; item 2 keeps $D$ as a term there.
 ## Corollary (Work of a Document Parse)
 
 Let $P$ satisfy Lemma 6. Then its work is at most
-$c \cdot (U + M + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{move}}$,
+$c \cdot (U + M + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{copy}}$,
 $X_{\text{search}}$ and $X_{\text{slots}}$ are each at most a constant times
 $U + M + R$, which is item 3. If in addition $U \le U_0$ (item 1),
 $M \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work is at most
@@ -670,16 +692,20 @@ that needs it.
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
   way, it is argued, not proved.
-- **$M \le c \cdot U_0$.** Not implemented: a length-changing edit moves every
-  later value that $P$ reuses.
+- **$M \le c \cdot U_0$.** Holds with $M = 0$ on the backends that place
+  shifts: the engine and the `Parse` of a generated Go parser. Not implemented
+  on the backends that copy, the `ParseValue` of a generated Go parser and a
+  generated TypeScript parser: a length-changing edit copies every later value
+  that $P$ reuses.
 - **The four terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
-  earlier texts left at a position, $X_{\text{move}}$ with the length of the edit
-  log and the references to empty nodes, $X_{\text{search}}$ with the recorded
+  earlier texts left at a position, $X_{\text{copy}}$, of a generated TypeScript
+  parser only, with the reuses in one parse of values that share nodes, $X_{\text{search}}$ with the recorded
   iterations of the previous parse, and $X_{\text{slots}}$ with the length of the
   memo table: by [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units)
   it is at most $2 (\hat{n} + G)$, where $G$ is the gap that deletions leave, and
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
-- **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6: they resume no run, and the TypeScript runtime copies a reused value
-  at each reuse.
+- **The conversion of `parseValue`.** The `parseValue` of a generated
+  TypeScript parser converts the result of its parse
+  ([Compatibility and Support](../runtime/documents.md#compatibility-and-support)),
+  which Lemma 6 does not count; that work grows with the result, not with $U$.

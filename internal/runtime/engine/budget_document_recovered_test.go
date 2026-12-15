@@ -85,3 +85,35 @@ func TestDocumentMemoLagBoundary(t *testing.T) {
 		})
 	}
 }
+
+// An edit that ends at the position of an entry brings it up to date, so its lag counts from that edit:
+// after 200 edits of the item before it, the entry of item 20 is still reused, and every other entry is not.
+func TestDocumentMemoAdvancedByEditAtItsPosition(t *testing.T) {
+	t.Parallel()
+	item := strings.TrimSpace(strings.Repeat("item ", 40))
+	prog := mustCompile(t, fmt.Sprintf("rule main = %s $$\nrule item = [a-z]+ \" \" #atomic", item))
+	for _, back := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		t.Run(fmt.Sprint(back), func(t *testing.T) {
+			t.Parallel()
+			o := ParseOptions{Backend: back}
+			d, err := prog.NewDocumentWith("main", strings.Repeat("ab ", 40), o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.ParseWith(o); err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < 200; i++ {
+				if err := d.Edit(3*19, 3*20, []string{"cd ", "ab "}[i%2]); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := d.ParseWith(o); err != nil {
+				t.Fatal(err)
+			}
+			if got := d.Stats().Reused; got != 1 {
+				t.Errorf("reused %d results after 200 edits that end at item 20, want its entry only", got)
+			}
+		})
+	}
+}

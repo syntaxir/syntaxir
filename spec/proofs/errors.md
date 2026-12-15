@@ -1,6 +1,6 @@
 # Errors
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that the errors of a parse are a function of the grammar, the
 start rule, the position unit, the input and whether the parse records
@@ -342,11 +342,15 @@ backend or of a setting
 the rules leave to a parser is the alternatives that it skips.
 
 A skip, by the next character or through trivia, is allowed only where the
-calls on the way stay within the nesting limit. So the evaluation that it
-stands for would not exceed the limit, and a parser that evaluates the
-alternative and one that skips it both go on to the next alternative. The
-skip leaves the memo as the evaluation would leave it, with or without limit
-controls: it marks the positions as seen, counts the calls of each memoized
+calls on the way stay within the nesting limit
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)): the
+depth of the parse plus the calls of recursive rules on the way to the terminal
+is within the limit. That rule holds of the parse at the skip, not of the
+grammar, so a parser tests it where it skips, as it tests the next character.
+So the evaluation that it stands for would not exceed the limit, and a
+parser that evaluates the alternative and one that skips it both go on to the
+next alternative. The skip leaves the memo as the evaluation would leave it,
+with or without limit controls: it marks the positions as seen, counts the calls of each memoized
 rule and stores the failures that the evaluation would store. So after the
 skip the two parsers hold the same memo, and by induction on the order of
 evaluation every later call is answered from the memo on both or evaluated on

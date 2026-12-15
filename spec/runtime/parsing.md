@@ -173,7 +173,7 @@ A parse has one of the following outcomes.
 | Success | The value of the start rule, which is a [node](#nodes) or `nil` |
 | Success with recovered errors | The value, together with the list of [syntax errors](#syntax-errors) that [`#recover`](../language/pragmas.md#recover) recovered from |
 | Syntax error | No value; the [syntax error](#syntax-errors). If errors were recovered before, only the final syntax error is returned |
-| Run-time error | No value; the error of an [action](../language/actions.md#types-and-errors) or a [limit](#limits) that was exceeded. It aborts the whole parse |
+| Run-time error | No value and no recovered errors; the error of an [action](../language/actions.md#types-and-errors), of a [limit](#limits) that was exceeded or of a [cancellation](#cancellation-and-compute-limits). It aborts the whole parse |
 
 The value of the start rule is nil if the rule's value is an optional that did not
 match. For example, `rule main = "a"?` on empty input succeeds with `nil`. A rule
@@ -3287,8 +3287,9 @@ call, since a memo entry that lags behind by more edits is evaluated again
 instead of brought up to date, and
 [Work of a Document Parse](documents.md#work-of-a-document-parse) bounds the
 rest: each entry that a lookup or a store passes was stored by a counted call,
-and a `Document` drops an entry that more than 128 edits have passed since a
-parse stored it or found it to answer a lookup.
+and a `Document` drops an entry whose lag, the edits since a parse stored it,
+a lookup found it or an edit at its position brought it up to date, is more
+than 128 ([Reuse](documents.md#reuse)).
 
 Cancellation and exhausted limits are fatal interruptions, not ordinary
 syntactic mismatches. Ordered choice, predicates, recovery, and other grammar

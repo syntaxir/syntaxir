@@ -427,8 +427,8 @@ and, with `-types`, `parseValue(options?)`.
   grammar, text and edits, and after `ParseValue`; `parseValue` converts the result of
   such a parse.
 - A returned tree can share nodes with the results of later parses, so mutating it
-  can change what they contain. A reused result whose position an edit moved is
-  returned in copies, which leave earlier trees unchanged.
+  can change what they contain. A later parse changes no node of an earlier
+  tree: a reused result whose position an edit moved is returned in copies.
 
 ### Streaming
 
