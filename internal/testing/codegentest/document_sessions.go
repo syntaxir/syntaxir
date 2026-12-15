@@ -62,6 +62,12 @@ rule item = num / name
 rule num = [0-9]+ #atomic
 rule name = [a-z]+ #atomic`
 
+// lagAtSlotGrammar has a at the start of the text, where an insertion keeps it and moves it.
+const lagAtSlotGrammar = `@start
+rule main = "z"? a rest $$
+rule a = "a"
+rule rest = [a-z ]*`
+
 // DocumentSessions are the shared conformance cases of Document reuse. Each exercises a part of the
 // contract of memo entries (spec/runtime/documents.md, Reuse): entries before an edit stay, entries
 // after it move with their values, entries that examined the unit before their position, pinned
@@ -103,6 +109,12 @@ rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 128}, parse, parse}},
 	{Name: "lag 129", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 129}, parse, parse}},
+	// The last edit lands at the slot of a, which the edits before it leave alone: an entry that lags
+	// 128 edits with it is kept and moved, one that lags 129 is evaluated again, as anywhere else.
+	{Name: "lag 128 at the slot of the last edit", Grammar: lagAtSlotGrammar, Text: "a bcdef",
+		Steps: []DocumentStep{parse, {Start: 6, End: 7, Text: "f", Times: 127}, edit(0, 0, "z"), parse}},
+	{Name: "lag 129 at the slot of the last edit", Grammar: lagAtSlotGrammar, Text: "a bcdef",
+		Steps: []DocumentStep{parse, {Start: 6, End: 7, Text: "f", Times: 128}, edit(0, 0, "z"), parse}},
 	{Name: "lag moved", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, {Start: 0, End: 0, Text: "x", Times: 60}, parse, {Start: 0, End: 1, Text: "", Times: 60}, edit(10, 11, "e"), parse}},
 	// The repetition has more elements than a Document records a run with (exec.MinRecordedRun): the
