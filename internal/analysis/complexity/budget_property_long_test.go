@@ -14,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/analysis/complexity"
 	"syntaxir.dev/sxir/internal/bench/inputs"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -30,6 +31,9 @@ func budgetHolds(t *testing.T, name, src string, b *complexity.Budget, ins []str
 // budgetCheck is budgetHolds, which reports a parse over the budget only when report is set.
 func budgetCheck(t *testing.T, name, src string, b *complexity.Budget, ins []string, report bool) float64 {
 	t.Helper()
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build counts no compute units")
+	}
 	p, err := enginetest.CompileSource(src, "")
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)

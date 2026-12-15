@@ -259,3 +259,41 @@ func TestBudgetListsWithoutSize(t *testing.T) {
 		}
 	}
 }
+
+// TestRelabelNestedElement checks that a value keeps no size for the elements of its lists whose
+// terms count for the element of an enclosing list. In map($xs, (e) => list(e, e)) the result of
+// the lambda at level 1 is a list whose elements have the size of e, a term of level 1. Relabeled
+// to the element of the outer list, that term would count once for each element of the inner list,
+// so the elements get no size, at any depth, and a charge for each of them no budget. The size of
+// the inner list itself counts once for each element, and terms of other levels stay.
+func TestRelabelNestedElement(t *testing.T) {
+	const inner = 1
+	e := uniformVal(termForm(inner, nil, 1))
+	for _, c := range []struct {
+		name string
+		elem func(*aval) *aval // the part of the result that holds e
+		v    *aval
+	}{
+		{"element", func(v *aval) *aval { return v.elem }, &aval{size: termForm(inner, nil, 2), elem: e}},
+		{"element of an element", func(v *aval) *aval { return v.elem.elem }, &aval{size: termForm(inner, nil, 2), elem: &aval{size: constForm(2), elem: e}}},
+		{"field of an element", func(v *aval) *aval { return v.elem.fields["x"] }, &aval{size: termForm(inner, nil, 2), elem: &aval{size: constForm(2), fields: map[string]*aval{"x": e}}}},
+	} {
+		got := c.v.relabelVal(inner, relLevel)
+		if el := c.elem(got); !el.size.inf || !el.text.inf || !el.deep.inf {
+			t.Errorf("%s: relabeled to the element of the outer list: %+v, want no size", c.name, el)
+		}
+		if charge := sumEach(c.elem(got).size, constForm(2), inner); !charge.inf {
+			t.Errorf("%s: a charge for each element is %+v, want no bound", c.name, charge)
+		}
+		if got.size.inf || !got.size.hasLevel(relLevel) || got.size.hasLevel(inner) {
+			t.Errorf("%s: the size of the list is %+v, want a term for each element", c.name, got.size)
+		}
+		if el := c.elem(c.v.relabelVal(inner, 0)); el.size.inf || !el.size.hasLevel(inner) {
+			t.Errorf("%s: relabeled to an enclosing level: %+v, want its terms kept", c.name, el.size)
+		}
+	}
+	outer := &aval{size: constForm(2), elem: uniformVal(termForm(0, nil, 1))}
+	if el := outer.relabelVal(inner, relLevel).elem; el.size.inf || !el.size.hasLevel(0) {
+		t.Errorf("an element of another level: %+v, want its terms kept", el.size)
+	}
+}
