@@ -31,8 +31,8 @@
 # job queued with SXIR_MEM_CLASS=light, or a command whose history shows it small) waits and runs in a lane
 # of its own, SXIR_LIGHT_SLOTS holders (default 1) beside the shared slots, ranked only among the light jobs
 # (its record in runs/ is marked by benchlock-light/queue/), so that a short step never waits behind long
-# ones. A window, an exclusive holder and an exclusive job queued before it still hold it, and its
-# reservation (mg_res_try) bounds it by the memory budget and the free CPU threads, which
+# ones. A window, an exclusive holder and an exclusive job queued before it hold it, the stall backstop
+# included, and its reservation (mg_res_try) bounds it by the memory budget and the free CPU threads, which
 # the reserves of the light jobs keep for it. A light holder holds benchlock/ as a shared holder does (its
 # file benchlock/shared/light.<tag>.<pid> does not count toward the K shared slots), so an exclusive job of
 # any version waits for it. Earlier versions count it as a shared holder, and do not read
@@ -270,12 +270,13 @@ admit() {
   reclaim
   scan
   if [ "$lane" = light ]; then
+    # An exclusive job queued before it holds a light job back, the stall backstop included.
     ! sxir_window_live || return 1
-    [ ! -f "$L/owner" ] || return 1
+    [ ! -f "$L/owner" ] && [ "$ahead_x" = 0 ] || return 1
     reclaim_light
     h=$(sxir_light_bench_held)
     [ "$h" -lt "$kl" ] || return 1
-    { { [ "$ahead_x" = 0 ] && [ $((ahead_l + h)) -lt "$kl" ]; } || [ "$stalled" = 1 ]; } || return 1
+    { [ $((ahead_l + h)) -lt "$kl" ] || [ "$stalled" = 1 ]; } || return 1
     # The light holder holds benchlock/ as a shared one does; benchlock/ without shared/ is an exclusive job's
     # (an earlier version's, which takes no flock, between its mkdir and its owner file).
     if [ ! -d "$L" ]; then
@@ -348,8 +349,10 @@ free=0
 memwait=0
 until with_flock admit; do
   if [ "$lane" = light ]; then
-    # A light job is held back legitimately by its own lane's holders, an exclusive holder or a window.
-    if [ "$memwait" = 1 ] || [ -f "$L/owner" ] || sxir_window_live || [ "$(sxir_light_bench_held)" -ge "$kl" ]; then
+    # A light job is held back legitimately by its own lane's holders, an exclusive holder or one queued
+    # before it, or a window.
+    if [ "$memwait" = 1 ] || [ -f "$L/owner" ] || sxir_window_live || [ "$(sxir_light_bench_held)" -ge "$kl" ] \
+      || [ "$ahead_x" != 0 ] || sxir_exclusive_first; then
       free=0
     else
       free=$((free + poll))

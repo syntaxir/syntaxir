@@ -163,3 +163,37 @@ func olderExclusiveWaits(t *testing.T, state string) string {
 	}
 	return ""
 }
+
+// A light shared job never jumps an exclusive job queued before it, not even through the stall backstop: with the
+// exclusive job held back by a test slot and the backstop at a few seconds, the light job waits for the exclusive
+// job to run, and starts after it.
+func TestLightJobsDoNotStallPastAnExclusiveJob(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(lightLaneEnv(t, state), "TESTSLOT_N=1")
+	env = slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "BENCHLOCK_STALL=") })
+	env = append(env, "BENCHLOCK_STALL=2")
+	pid := os.Getpid()
+	slot := filepath.Join(state, "slots", "1")
+	write(t, filepath.Join(slot, "pid"), fmt.Sprintf("%d\n", pid), 0o644)
+	write(t, slot+".start", fmt.Sprintf("%d %s\n", pid, procStart(t, pid)), 0o644)
+	work, run := overlapWork(t)
+	excl := startScript(t, append(slices.Clone(env), "BENCHLOCK_CLASS=exclusive"), scriptPath(t, "benchlock.sh"), "x", work, run, "x", "0.1")
+	t.Cleanup(func() { _ = excl.Process.Kill() })
+	waitRuns(t, state, 1)
+	light := startScript(t, append(slices.Clone(env), "BENCHLOCK_CLASS=shared"), scriptPath(t, "benchlock.sh"), "l", work, run, "l", "0.1")
+	t.Cleanup(func() { _ = light.Process.Kill() })
+	time.Sleep(8 * time.Second)
+	if ev := jobEvents(t, run); slices.Contains(ev, "start l") {
+		t.Fatalf("the light job started ahead of the exclusive job queued before it: %v", ev)
+	}
+	if err := os.RemoveAll(slot); err != nil {
+		t.Fatal(err)
+	}
+	waitWithin(t, "the exclusive job", excl, 60*time.Second)
+	waitWithin(t, "the light job", light, 60*time.Second)
+	if ev := jobEvents(t, run); slices.Index(ev, "start l") < slices.Index(ev, "end x") {
+		t.Errorf("the light job started before the exclusive job ended: %v", ev)
+	}
+}
