@@ -230,9 +230,12 @@ continuation of the caller can extend a match of the rule, as when the rule
 ends with `!identchar` or each match ends with a closing delimiter. A unit
 that ends with such a call then commits at the end of the call.
 
-**Checked:** statically where the rule ends with a negative lookahead that
-covers the first characters of every continuation, which the words condition
-already uses; otherwise not at all.
+**Checked:** not at all. The nearest check is the words condition of the
+[Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
+which looks at the other end of a unit: the **word** at its start, a literal
+optionally followed by a negative lookahead `!Y`, as in `"let" !idchar`, lets
+the unit commit against a continuation that the word excludes. Nothing checks
+that a rule ends with a negative lookahead or a closing delimiter.
 
 **Author cost:** none where the lookahead is written.
 
