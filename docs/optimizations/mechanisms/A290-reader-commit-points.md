@@ -37,8 +37,10 @@ parsers keep their whole input.
 ## Controls and Measurements
 
 The setting `reader-commits` is an experiment, off in every profile: the virtual machines run the
-operations of commit points, and a parse from a reader marks its commit points and anchors, but does
-not drop its input yet. Record 172 holds the state and the measurements to take.
+operations of commit points, and a parse from a reader marks its commit points and anchors and drops
+the input, the memo entries and the records below the window that they leave
+([Window](../../../spec/runtime/parsing.md#window)). Record 172 holds the state and the measurements
+to take.
 
 ## Evidence and Implementation
 
