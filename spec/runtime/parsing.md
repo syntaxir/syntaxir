@@ -362,9 +362,14 @@ other error values, not `SyntaxError`.
 
 ## Memoization
 
-An implementation memoizes the result of a rule at a position, so that the rule
-is not evaluated twice there (packrat parsing). Memoization has the following
-observable consequences, and no others.
+An implementation memoizes the result of a rule at a position, so that the
+rule's body is evaluated there a bounded number of times (packrat parsing): at
+most three times for each binding level and combination of the values of the
+variables that the rule reads, since a first evaluation at a position may leave
+no result in the memo. A rule that calls no rule, or that is called from at
+most one place in the grammar, is not memoized in an ordinary parse, apart from
+the exceptions that [Evaluations of Rules](#evaluations-of-rules) lists.
+Memoization has the following observable consequences, and no others.
 
 - **It never changes the result of a parse.** The value, the recovered errors
   and the syntax error are the same with and without memoization. Memoization
