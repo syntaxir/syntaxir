@@ -143,7 +143,9 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #            rerun so reserves more than the one it passed; when that reaches the most its class may reserve shared, the job
 #            reruns alone instead, once.
 # cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
-# binaries of GOMAXPROCS 4), light 4 and alone the total. A heavy or light command whose history holds runs
+# binaries of GOMAXPROCS 4), light 4 and alone the total; a job admitted as heavy takes at most the total less the CPU
+# reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, default 2, kept when that leaves at least 2), which is all that
+# the heavy jobs together may hold. A heavy or light command whose history holds runs
 # plans the 90th percentile (nearest rank) of the threads its runs kept busy, with a margin of a quarter,
 # rounded up, at least 2 and at most the class maximum; a run that kept 9/10 of its share busy or more was held
 # by its share, so it counts as the class maximum. The percentile, not the mean, keeps the runs that needed
@@ -216,7 +218,9 @@ if [ "$mode" = plan ]; then
 	case $light_slots in '' | *[!0-9]* | 0) die "SXIR_LIGHT_SLOTS must be a positive integer, not '$light_slots'" ;; esac
 	lrsv_gb=${SXIR_MEM_LIGHT_RESERVE_GB:-$(awk -v L="$light_gb" -v N="$light_slots" 'BEGIN { printf "%.17g", L * N }')}
 	case $lrsv_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_RESERVE_GB must be a number of GiB, not '$lrsv_gb'" ;; esac
-	read -r res cpumax eclass lrsv <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" -v LR="$lrsv_gb" '
+	cpu_rsv=${SXIR_CPU_LIGHT_RESERVE:-2}
+	case $cpu_rsv in '' | *[!0-9]*) die "SXIR_CPU_LIGHT_RESERVE must be a nonnegative integer, not '$cpu_rsv'" ;; esac
+	read -r res cpumax eclass lrsv <<< "$(awk -v RS_="$cpu_rsv" -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" -v LR="$lrsv_gb" '
 	function margin(p) { return int(p * 21 / 16) + 256 * 2 ^ 20 }
 	BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
@@ -250,6 +254,10 @@ if [ "$mode" = plan ]; then
 		# The memory reserve of the light jobs, kept only when it is at most half the budget; a job admitted as heavy
 		# plans at most the budget less it.
 		lr = int(LR * gib); if (lr * 2 > b) lr = 0
+		# The CPU reserve of the light jobs: the heavy jobs together hold at most the CPU budget less it (when that
+		# leaves them at least 2, as hack/memguard-lib.sh mg_res_try keeps it), so a job admitted as heavy plans at
+		# most that many threads. A plan above it could never be admitted with all of its threads (SXIR_CPU_AT_PLAN=1).
+		if (e == "heavy" && T - RS_ >= 2 && m > T - RS_) m = T - RS_
 		if (e == "heavy" && r > b - lr) r = b - lr
 		printf "%d %d %s %d", r, m, e, lr
 	}')"

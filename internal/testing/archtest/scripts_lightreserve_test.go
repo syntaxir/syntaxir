@@ -220,3 +220,29 @@ func TestReserveRecordsTheThreadsOfAWaiter(t *testing.T) {
 		}
 	}
 }
+
+// TestMemguardPlanKeepsHeavyThreadsWithinTheHeavyShare checks that a job admitted as heavy plans at most the CPU
+// budget less the CPU reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, default 2), which is all that the heavy jobs
+// together may hold: a job planned above it with SXIR_CPU_AT_PLAN=1 could never be admitted. The reserve is kept
+// only when it leaves the heavy jobs at least 2 threads; light and alone plans are not capped by it.
+func TestMemguardPlanKeepsHeavyThreadsWithinTheHeavyShare(t *testing.T) {
+	const key = "go test ./internal/x"
+	for _, c := range []struct {
+		name, class string
+		env         []string
+		want        string
+	}{
+		{"heavy, a budget of 14", "heavy", []string{"SXIR_CPU_BUDGET=14"}, "12"},
+		{"heavy, a budget of 10", "heavy", []string{"SXIR_CPU_BUDGET=10"}, "8"},
+		{"heavy, a reserve of 3", "heavy", []string{"SXIR_CPU_BUDGET=10", "SXIR_CPU_LIGHT_RESERVE=3"}, "7"},
+		{"heavy, no reserve", "heavy", []string{"SXIR_CPU_BUDGET=10", "SXIR_CPU_LIGHT_RESERVE=0"}, "10"},
+		{"heavy, a budget too small to keep the reserve", "heavy", []string{"SXIR_CPU_BUDGET=3"}, "3"},
+		{"light", "light", []string{"SXIR_CPU_BUDGET=10"}, "4"},
+		{"alone", "alone", []string{"SXIR_CPU_BUDGET=10"}, "10"},
+	} {
+		got := reservePlanWith(t, key, c.class, nil, c.env...)
+		if got["cpumax"] != c.want {
+			t.Errorf("%s: cpumax=%q, want %s", c.name, got["cpumax"], c.want)
+		}
+	}
+}
