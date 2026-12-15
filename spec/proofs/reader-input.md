@@ -425,7 +425,7 @@ The theorem uses these rules of the specification, cited by letter.
   ends after $c$ does not store either, and what converts the positions before
   $c - 1$ to lines and columns; in each case except what (A) and (F) keep. It
   drops nothing else: not the values, the state of the open evaluations, the
-  expected items or the recovered errors
+  expected items, the recovered errors or the state of missing-token insertion
   ([Window](../runtime/parsing.md#window)).
 - **(N) String nodes.** A string node holds its text from the time the parse
   builds it, so taking its text reads no input
@@ -619,8 +619,9 @@ commit point and are instances of $\mathcal{K}$.
 
 ## What the Proof Does Not Show
 
-It does not cover the insertion of `#missing` tokens, which fixes the
-insertions before a commit point as a stream fixes them, nor push streams.
+It does not cover the insertion of `#missing` tokens, of which the
+specification says only that a commit point keeps the count of attempts and
+the insertions on the path, nor push streams.
 It does not cover a parse that a limit, a cancellation or a read error stops.
 Of the limits it shows only what the theorem gives: a reader parse counts the
 units of the string parse, so a compute limit of one value stops both at the
