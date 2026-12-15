@@ -37,6 +37,15 @@ scripts enforce the budget themselves with `hack/memguard.sh`, `hack/memguard-li
 `internal/testing/memguard` command. The figure is each process's physical footprint, which
 includes compressed memory: plain RSS misses it, and it was what grew.
 
+The settings that divide the machine are read by each job from its own environment, and each job
+admits itself by them: `SXIR_MEM_BUDGET_GB`, `SXIR_CPU_BUDGET`, `SXIR_MEM_LIGHT_RESERVE_GB`,
+`SXIR_CPU_LIGHT_RESERVE`, `SXIR_MEM_LIGHT_GB`, `SXIR_LIGHT_SLOTS` and `SXIR_MEM_BARRIER_BYPASS`. They
+are machine-wide: every lane must run with the same values, which the defaults give, so leave them
+unset in a lane, and change one only for every lane at once (in the environment that every agent
+starts with). A job with other values would admit itself by a different division of the same
+holders: a smaller reserve in one job lets heavy jobs into memory that the others keep for light
+jobs, and a different light slot count changes which light slots a job may take.
+
 - One ledger for the machine. Every guarded test binary and every job writes what it measures to
   one ledger under `SXIR_MEM_DIR` (default `$SXIR_AGENT_STATE/mem`; the reservations, the reports and
   `events.log` live there too), each byte counted once: a test binary's entry counts the binary
