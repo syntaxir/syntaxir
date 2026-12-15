@@ -547,7 +547,9 @@ func (b *builder) lookahead(l *core.Look) core.Node {
 func (b *builder) inline(c *core.Call) core.Node {
 	id := c.Rule
 	r, f := b.src.Module.Rules[id], &b.src.Facts.Rules[id]
-	// Every parse memoizes a rule that is neither transient nor on a path to a #missing insertion.
+	// Every parse memoizes a rule that is neither transient nor on a path to a #missing insertion:
+	// it stores the result of every evaluation at a position after the first, so a call of it is
+	// not its body evaluated again.
 	memo := !f.Transient && !f.Missing
 	if c.Level != 0 || memo || f.Cyclic() || b.inlining[id] || r.Finish.Kind == core.FinishAction ||
 		slices.Contains(b.src.Module.Starts, id) {

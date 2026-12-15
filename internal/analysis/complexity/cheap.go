@@ -2,7 +2,7 @@ package complexity
 
 import "syntaxir.dev/sxir/internal/ir/core"
 
-// The rules that drop an evaluation of the module (N3, N9, N11, N12) drop only one that the
+// The rules that drop an evaluation of the module (N3, N9, N10, N11, N12) drop only one that the
 // grammar either never makes or makes again in a state in which it made it before, and only when
 // that evaluation costs again at most a constant factor of what it cost first
 // (evaluatedAgainCheaply): the view keeps the first evaluation, so it keeps the cost of the
@@ -10,8 +10,11 @@ import "syntaxir.dev/sxir/internal/ir/core"
 
 // cheapRules computes the rules whose calls cost, when they are evaluated again in a state in
 // which they were evaluated before, at most what the first evaluation cost: the rules that every
-// parse memoizes, which the memo answers the second time, and the rules without an action whose
-// bodies are evaluated again cheaply and call only such rules. It is the least fixed point, so a
+// parse memoizes, and the rules without an action whose bodies are evaluated again cheaply and
+// call only such rules. Of the evaluations of a memoized rule at a position, only the first may
+// leave no result in the memo, so in a state the memo answers the third evaluation at the latest;
+// the second, when the memo does not answer it, makes the calls of the first with their keys, which
+// the memo answers or evaluates as it did the first time. It is the least fixed point, so a
 // recursion through rules that are not memoized is never cheap: its evaluations again could
 // compound. A rule of a left-recursion cycle is never cheap: a call of it can read the seed of a
 // growth, which the classifier analyzes as the grammar is written.
