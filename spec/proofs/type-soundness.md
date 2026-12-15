@@ -1,6 +1,6 @@
 # Type Soundness
 
-Arata Furukawa · Last revised 2026-12-12
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that the types of the [Type System](../language/types.md) and
 the rules of [Type Checking](../language/type-checking.md) are sound: in a
@@ -786,12 +786,15 @@ other than `_` (T8).
   values of the parses from the start rule, and of the parses of each rule on
   the parts of the inputs that it matched in the engine.
   There the values are read from their JSON form, which writes a tuple and a
-  list alike and every number alike and leaves out the captures: an array is
-  checked as the tuple or the list that its type says, a number has type
-  `int` when it is an integer, whether the TypeScript runtime holds it as a
-  number or a `bigint`, and the captures of nodes are checked on the engine
-  only. Values that an evaluation inside a generated parser produces and that
-  no result holds are not observed.
+  list alike and every number alike: an array is checked as the tuple or the
+  list that its type says, and a number has type `int` when it is an integer,
+  whether the TypeScript runtime holds it as a number or a `bigint`. The JSON
+  form holds the captures of nodes only when the parser records
+  [source information](../runtime/nodes.md#source-information), as the
+  element of the node's value that a capture holds or as its value, so the
+  tests run the generated parsers both without and with it and check the
+  captures in the second run. Values that an evaluation inside a generated
+  parser produces and that no result holds are not observed.
 - **Typed APIs.** The corollary shows that the values of a parse have the
   types of their rules. That the types of the generated Go and TypeScript
   typed APIs represent those types, so that building the typed form never

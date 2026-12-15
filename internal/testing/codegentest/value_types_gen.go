@@ -79,15 +79,16 @@ func valueJobs(t *testing.T, cases []Case, opts common.GenOptions) (jobs []value
 // valueJobMismatches compares the results got of the generated parsers on jobs, one line each as
 // ResultJSON writes it, with the engine's (want), and checks the value of each against the type of
 // its rule (ValueTypes, on the JSON form). A value not of its type is described with
-// ValueTypeMismatch.
-func valueJobMismatches(t *testing.T, backend string, cases []Case, jobs []valueJob, got, want []string) []string {
+// ValueTypeMismatch. With source information (sourceInfo), the JSON holds the captures of nodes, which
+// are checked as well; a run that reads no capture is reported, as it would check none.
+func valueJobMismatches(t *testing.T, backend string, cases []Case, jobs []valueJob, got, want []string, sourceInfo bool) []string {
 	t.Helper()
 	if len(got) != len(jobs) {
 		t.Fatalf("%s: got %d results, want %d", backend, len(got), len(jobs))
 	}
 	vts := make([]*ValueTypes, len(cases))
 	var out []string
-	checked := 0
+	checked, captures := 0, 0
 	for k, j := range jobs {
 		c := cases[j.Case]
 		in := string(j.Input)
@@ -114,6 +115,7 @@ func valueJobMismatches(t *testing.T, backend string, cases []Case, jobs []value
 			vts[j.Case] = ValueTypesOf(t, c)
 		}
 		checked++
+		captures += capturesIn(fromJSON(res.Node))
 		if err := vts[j.Case].CheckJSON(j.Rule, res.Node); err != nil {
 			out = append(out, fmt.Sprintf("%s%s: %s: input %q, missing tokens %d: %v", ValueTypeMismatch, backend, c.Name, in, j.Missing, err))
 		}
@@ -121,8 +123,34 @@ func valueJobMismatches(t *testing.T, backend string, cases []Case, jobs []value
 	if checked == 0 {
 		out = append(out, fmt.Sprintf("%s: no parse of %d succeeded, so no value was checked", backend, len(jobs)))
 	}
-	t.Logf("%s: checked the values of %d of %d parses of %d grammars", backend, checked, len(jobs), len(cases))
+	if sourceInfo && checked > 0 && captures == 0 {
+		out = append(out, fmt.Sprintf("%s: the values of %d parses hold no capture, so no capture was checked", backend, checked))
+	}
+	t.Logf("%s: checked the values of %d of %d parses of %d grammars, with %d captures", backend, checked, len(jobs), len(cases), captures)
 	return out
+}
+
+// capturesIn returns the number of captures that are not nil in the nodes of v, counting each node
+// once.
+func capturesIn(v *tv) int {
+	n := 0
+	seen := map[*tv]bool{}
+	stack := []*tv{v}
+	for len(stack) > 0 {
+		x := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if x == nil || seen[x] {
+			continue
+		}
+		seen[x] = true
+		for _, c := range x.caps {
+			if c != nil {
+				n++
+			}
+		}
+		stack = append(stack, x.parts()...)
+	}
+	return n
 }
 
 // sameJSON reports whether the JSON texts a and b encode the same value, with their numbers exact: the
@@ -143,7 +171,7 @@ func sameJSON(a, b string) bool {
 // opts and their source changed by mutate (when not nil), against the types of their rules: the
 // value of each parse of valueJobs, which differs from the engine's in no mismatch that it does not
 // describe. The values are checked in the JSON form of value.Node, which tells no tuple from a list
-// and holds no captures (ValueTypes).
+// and holds the captures of nodes only when opts records source information (ValueTypes).
 func GeneratedValueTypesMismatches(t *testing.T, goBin string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte) []string {
 	t.Helper()
 	jobs, want := valueJobs(t, cases, opts)
@@ -222,7 +250,7 @@ func main() {
 		t.Fatalf("go run: %v\n%s", err, out)
 	}
 	got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	return valueJobMismatches(t, "Go", cases, jobs, got, want)
+	return valueJobMismatches(t, "Go", cases, jobs, got, want, opts.SourceInfo)
 }
 
 // tsValueHarness runs the parses of jobs.json with the TypeScript parsers g<i>.ts and writes the
@@ -312,7 +340,7 @@ func TSValueTypesMismatches(t *testing.T, node string, cases []Case, opts common
 	if err := sc.Err(); err != nil {
 		t.Fatal(err)
 	}
-	return valueJobMismatches(t, "TypeScript", cases, jobs, got, want)
+	return valueJobMismatches(t, "TypeScript", cases, jobs, got, want, opts.SourceInfo)
 }
 
 // ValueTypesMutantCase is the grammar of the negative controls of the checks of the values of
@@ -320,6 +348,14 @@ func TSValueTypesMismatches(t *testing.T, node string, cases []Case, opts common
 var ValueTypesMutantCase = Case{Name: "values of a named node type and an int in a struct", Src: `type S = { A node[string]; N int }
 type Id = node[string]
 rule main S = a:id n:num => S{A: $a, N: $n}
+rule id Id = ([a-z]+) #atomic
+rule num = [0-9] => 1`, Inputs: []string{"ab1", "x7"}}
+
+// ValueTypesCaptureMutantCase is the grammar of the negative controls of the checks of the captures
+// of generated parsers: a rule whose node captures a named node and an int, which the parsers record
+// as source information.
+var ValueTypesCaptureMutantCase = Case{Name: "captures of a named node type and an int", Src: `type Id = node[string]
+rule main = a:id n:num
 rule id Id = ([a-z]+) #atomic
 rule num = [0-9] => 1`, Inputs: []string{"ab1", "x7"}}
 
