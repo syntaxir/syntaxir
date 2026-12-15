@@ -37,7 +37,7 @@ export class ParseInterruptionError extends Error {
     Object.defineProperty(this, "cause", { value: cause, configurable: true });
   }
 }
-// Interface merging exposes cause with ES2020 or later Error declarations.
+// Interface merging exposes cause with ES2021 or later Error declarations.
 export interface ParseInterruptionError { readonly cause: unknown }
 
 export interface ResolvedParseOptions {

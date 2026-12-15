@@ -13,7 +13,7 @@ import (
 // so the neighbour's declaration cannot reach the case that uses it.
 func TestRunTSCCasesKeepsAmbientCasesApart(t *testing.T) {
 	tsc := tooltest.RequireTSC(t)
-	flags := []string{"--noEmit", "--strict", "--lib", "es2020"}
+	flags := []string{"--noEmit", "--strict", "--lib", "es2021"}
 	write := func(src string) TSCCase {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "parser.ts"), []byte(src), 0o644); err != nil {

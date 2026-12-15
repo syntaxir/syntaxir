@@ -23,7 +23,7 @@ func TestTSLibDeclarations(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "lib.ts"), libFiles(t)[0].Content, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := childexec.Command(tsc, "--declaration", "--emitDeclarationOnly", "--outDir", "out", "--target", "es2020", "--lib", "es2020", "--strict",
+	cmd := childexec.Command(tsc, "--declaration", "--emitDeclarationOnly", "--outDir", "out", "--target", "es2021", "--lib", "es2021", "--strict",
 		"--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch",
 		"--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess",
 		"--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "lib.ts")

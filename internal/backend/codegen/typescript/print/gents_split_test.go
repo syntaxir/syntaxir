@@ -18,8 +18,8 @@ import (
 )
 
 // tsStrictFlags are the strictest checks there are, so that generated code compiles in any project;
-// ES2020 is the oldest target it supports (bigint).
-var tsStrictFlags = []string{"--target", "es2020", "--lib", "es2020", "--strict",
+// ES2021 is the oldest target it supports.
+var tsStrictFlags = []string{"--target", "es2021", "--lib", "es2021", "--strict",
 	"--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch",
 	"--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess",
 	"--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax"}

@@ -74,7 +74,7 @@ func checkRecognizeOnlyCase(t *testing.T, node, tsc string, c codegentest.Case) 
 	if err := os.WriteFile(filepath.Join(dir, "consumer.ts"), []byte(strings.ReplaceAll(tsRecognizeOnlyConsumer, "INPUTS", "["+strings.Join(inputs, ",")+"]")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"--target", "es2020", "--lib", "es2020", "--strict", "--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch", "--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess", "--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "--allowImportingTsExtensions", "--noEmit", "full/parser.ts", "only/parser.ts", "consumer.ts"}
+	args := []string{"--target", "es2021", "--lib", "es2021", "--strict", "--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch", "--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess", "--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "--allowImportingTsExtensions", "--noEmit", "full/parser.ts", "only/parser.ts", "consumer.ts"}
 	cmd := childexec.Command(tsc, args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {

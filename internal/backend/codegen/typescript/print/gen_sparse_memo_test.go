@@ -81,7 +81,7 @@ func TestGeneratedTSSparseMemoControls(t *testing.T) {
 			}
 		}
 		tsc := tooltest.RequireTSC(t)
-		cmd := childexec.Command(tsc, "--noEmit", "--target", "es2020", "--lib", "es2020", "--strict",
+		cmd := childexec.Command(tsc, "--noEmit", "--target", "es2021", "--lib", "es2021", "--strict",
 			"--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch",
 			"--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess",
 			"--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "parser.ts")

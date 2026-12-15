@@ -9,7 +9,7 @@
 // the generator tests in internal/runtime/engine check by running the generated code with Node.js.
 //
 // The code uses only erasable TypeScript syntax (no enums, namespaces or parameter properties), so
-// runtimes that strip types can run it directly, and only the ES2020 library (BigInt).
+// runtimes that strip types can run it directly, and only the ES2021 library.
 //
 // A stack is truncated with truncate, never by a bare store: V8 runs every store to the length of
 // an array in its runtime, even one that keeps the length, at several times the cost of the

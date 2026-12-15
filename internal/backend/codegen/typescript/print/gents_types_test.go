@@ -16,7 +16,7 @@ import (
 )
 
 func runTypedTSFixture(t *testing.T, src, consumer string, opts common.GenOptions, keep string) {
-	runTypedTSFixtureWithLib(t, src, consumer, opts, keep, "es2020")
+	runTypedTSFixtureWithLib(t, src, consumer, opts, keep, "es2021")
 }
 
 func runTypedTSFixtureWithLib(t *testing.T, src, consumer string, opts common.GenOptions, keep, lib string) {
@@ -64,7 +64,7 @@ func runTypedTSFixtureWithLib(t *testing.T, src, consumer string, opts common.Ge
 	if err := os.WriteFile(filepath.Join(dir, "consumer.ts"), []byte(consumer), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"--target", "es2020", "--lib", lib, "--strict", "--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch", "--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess", "--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "--allowImportingTsExtensions", "--declaration", "--emitDeclarationOnly", "--outDir", "declarations", "parser.ts", "consumer.ts"}
+	args := []string{"--target", "es2021", "--lib", lib, "--strict", "--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch", "--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess", "--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "--allowImportingTsExtensions", "--declaration", "--emitDeclarationOnly", "--outDir", "declarations", "parser.ts", "consumer.ts"}
 	cmd := childexec.Command(tsc, args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {

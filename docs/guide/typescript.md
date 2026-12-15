@@ -221,7 +221,8 @@ Compared with the Go API:
   Its `message` is Go's `Error()` (`"1:5: syntax error: expected [0-9]"`), and `reason()` is Go's `Message()`.
 - **`fields` is an accessor.** A node keeps the values of its fields and makes their records on the first read of
   `fields`, which returns the same array from then on. A copy of a node's own properties (`{ ...node }`,
-  `Object.keys`) does not include it; read `fields` or `field(name)`.
+  `Object.keys`) does not include it; read `fields` or `field(name)`. A node has one field of each name: when the
+  list of fields passed to `new Node` repeats a name, the field keeps its first place and the last value.
 - **Field values** are `Node`, numbers (or bigints, see [values](#values-of-actions)), strings, booleans or `null`;
   narrow them with `instanceof Node` or `typeof`.
 - **JSON.** `marshal(node)` gives exactly the bytes Go's `json.Marshal` gives, including its escapes of `<`, `>` and
@@ -250,14 +251,14 @@ Compared with the Go API:
 The modules use only erasable TypeScript syntax (no enums or namespaces), so runtimes that strip types can run
 them. The files import each other with their real names, `./lib.ts` and `./types.ts`, so Node.js 22.18 and
 later (which strips the types), Deno and Bun run them as they are: `node main.ts`. For browsers and older Node.js,
-compile it with your build. It needs ES2020 (for `BigInt`) and no DOM or Node.js types.
+compile it with your build. It needs ES2021 and no DOM or Node.js types.
 
 To type-check a project that contains these files, set `allowImportingTsExtensions` (with `noEmit`, or
 `emitDeclarationOnly`). To compile the project to JavaScript with `tsc`, set `rewriteRelativeImportExtensions`
 instead (TypeScript 5.7 and later): the emitted files import `./lib.js` and `./types.js`.
 
 ```json
-{"compilerOptions": {"target": "es2020", "module": "nodenext", "rewriteRelativeImportExtensions": true, "outDir": "dist"}}
+{"compilerOptions": {"target": "es2021", "module": "nodenext", "rewriteRelativeImportExtensions": true, "outDir": "dist"}}
 ```
 
 Bundlers (esbuild, Vite, Bun) resolve the `.ts` specifiers themselves.

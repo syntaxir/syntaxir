@@ -402,7 +402,7 @@ func tupleElems(m map[string]any) ([]any, bool) {
 }
 
 // strictTSArgs are the compiler options of the typed consumers.
-var strictTSArgs = []string{"--target", "es2020", "--lib", "es2020", "--strict", "--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch", "--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess", "--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "--allowImportingTsExtensions", "--noEmit"}
+var strictTSArgs = []string{"--target", "es2021", "--lib", "es2021", "--strict", "--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch", "--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess", "--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "--allowImportingTsExtensions", "--noEmit"}
 
 // goRuleValueTranscript prints one JSON line per input (as hex bytes), position unit and name: the value, the error
 // and the compute units of ParseRuleValue.

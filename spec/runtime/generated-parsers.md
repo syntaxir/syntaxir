@@ -80,7 +80,7 @@ sxir gen -g <grammar> [-lang go|ts|go,ts] [-module <import path>] [-pkg <package
 - Go output is formatted as by `gofmt`. Generated Go with the default `embed` library depends only on the
   packages under `syntaxir.dev/sxir/pkg/runtime` (with `value/impl`) and the standard library, and generated
   TypeScript has no dependencies. Generated TypeScript uses
-  only erasable syntax and needs ES2020; it is type-checked under strict
+  only erasable syntax and needs ES2021; it is type-checked under strict
   settings.
 - Grammar errors are reported with positions before any file is written, in the
   same form as in other commands. An unknown start rule, an invalid package name,
