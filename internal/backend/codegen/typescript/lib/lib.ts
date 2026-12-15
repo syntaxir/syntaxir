@@ -2812,9 +2812,12 @@ function mergeSkipExpected(a: number[], b: number[]): number[] {
 // again adds the list as one entry, so reusing a result costs the same however many errors it holds.
 export class ErrList {
   readonly entries: readonly RecEntry[];
+  // n is the number of errors of the entries, an error counted where it occurs (countRecErrors).
+  readonly n: number;
 
   constructor(entries: readonly RecEntry[]) {
     this.entries = entries;
+    this.n = countRecErrors(entries);
   }
 }
 
@@ -2825,6 +2828,13 @@ function errListBytes(l: ErrList): number {
 
 // RecEntry is an entry of the record of recovered errors: an error or a shared list.
 export type RecEntry = SyntaxError | ErrList;
+
+// countRecErrors returns the number of errors of the entries.
+function countRecErrors(entries: readonly RecEntry[]): number {
+  let n = 0;
+  for (const e of entries) n += e instanceof ErrList ? e.n : 1;
+  return n;
+}
 
 // Errs is the errors recovered in a call: none (null), the single entry they took, or a list.
 export type Errs = RecEntry | null;
@@ -5024,9 +5034,33 @@ export class Parser {
     }
     const l = new ErrList(this.recovered.slice(rec));
     this.chargeHeld(errListBytes(l));
+    this.compactDiagnosed(rec, l);
     truncate(this.recovered, rec);
     this.recovered.push(l);
     return l;
+  }
+
+  // compactDiagnosed keeps the progress of the stream's reports (reportRecovered) when the entries of
+  // the record from m become the list l. The reports deliver whole entries, and diagnosedSkip errors
+  // of the entry at diagnosed when it is diagnosedList, so a list that takes the place of reported
+  // entries counts their errors there. Without a stream, diagnosed is zero and nothing changes.
+  compactDiagnosed(m: number, l: ErrList): void {
+    if (this.diagnosed > m) {
+      const skip = this.partialDiagnosed() + countRecErrors(this.recovered.slice(m, Math.min(this.diagnosed, this.recovered.length)));
+      this.diagnosed = m;
+      this.diagnosedSkip = skip;
+      this.diagnosedList = l;
+    } else if (this.diagnosed === m && this.partialDiagnosed() > 0) {
+      this.diagnosedList = l;
+    }
+  }
+
+  // partialDiagnosed returns the errors of the entry at diagnosed that the stream has already reported.
+  partialDiagnosed(): number {
+    if (this.diagnosedList === null || this.diagnosed >= this.recovered.length || this.recovered[this.diagnosed] !== this.diagnosedList) {
+      return 0;
+    }
+    return this.diagnosedSkip;
   }
 
   // recAdd records the errors of a result again: one entry, at no cost.
@@ -7078,12 +7112,17 @@ export class StreamParser extends Parser {
   // diagnostic receives the committed recovered errors (StreamOptions.diagnostic), and tail retains the
   // latest of them under a positive diagnostic limit. diagnosed counts the entries of recovered that were
   // reported. The entries before it stay as they are until a commit forgets them (streamSettleErrors) or
-  // a failure drops them: a list of recovered errors (recSince) takes the place of the entries after the
-  // mark of a call that ends, and the only call active at a report, the start rule's first call, which
-  // runs the stream body, lists none before the stream ends.
+  // a failure drops them. A list of recovered errors (recSince) takes the place of the entries after the
+  // mark of a call that ends, which may be a memoized call or a growth step whose entries were reported
+  // before; compactDiagnosed moves the progress to the list, so that its errors are not reported twice
+  // nor lost.
   diagnostic: ((e: SyntaxError) => Error | null | void) | null = null;
   tail: DiagnosticTail | null = null;
   diagnosed = 0;
+  // diagnosedSkip errors of the entry at diagnosed were reported too when it is the list diagnosedList,
+  // which took the place of reported entries (compactDiagnosed).
+  diagnosedSkip = 0;
+  diagnosedList: ErrList | null = null;
   // The memory count of a stream returns storage only once nothing that the parse keeps references it
   // (spec/runtime/streaming.md, Memory). errs counts the syntax errors built since the last settling of
   // the recovered errors (streamSettleErrors). It is not reduced when a backtrack drops recovered errors
@@ -7551,11 +7590,14 @@ export class StreamParser extends Parser {
     if (this.diagnosed > this.recovered.length) this.diagnosed = this.recovered.length;
     while (this.diagnosed < this.recovered.length) {
       const e = this.recovered[this.diagnosed]!;
-      for (const x of e instanceof ErrList ? recoveredErrors([e]) : [e]) {
+      const errs = e instanceof ErrList ? recoveredErrors([e]) : [e];
+      for (const x of errs.slice(this.partialDiagnosed())) {
         const err = this.reportError(x);
         if (err !== null) return err;
       }
       this.diagnosed++;
+      this.diagnosedSkip = 0;
+      this.diagnosedList = null;
     }
     return null;
   }
@@ -7683,6 +7725,8 @@ export class StreamParser extends Parser {
   streamSettleErrors(): void {
     truncate(this.recovered, 0);
     this.diagnosed = 0;
+    this.diagnosedSkip = 0;
+    this.diagnosedList = null;
     // The tail counts the errors it retains, and only memo entries and skip records may still hold
     // the originals, until the next prune recounts them (recountMemoHeld).
     this.memoHeld += this.errs;

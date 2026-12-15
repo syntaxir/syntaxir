@@ -360,6 +360,11 @@ rule main = block* #stream !.
 rule block = "{" stmt* "}" / stmt
 rule stmt = ([a-z]+ "=" [0-9]+ ";") #recover(skip=[^;}]* ";")
 `, []string{"", "{a=1;b;}", "{a;b;c=1;}x;", "{a;}{b;}{c;", "y;{a=1;b;", longBlocks(120)}, recoverDiagnostics},
+	{"recovery after stream", `@start
+rule main = (item #recover(skip=[^;]+ ";"))* #stream tail #recover(skip="!"+)
+rule item = [a-z]+ ";" / "(" main ")" ";" / "[" main "]" ";"
+rule tail = "end"
+`, []string{"", "a;?;b;!!", "a;?;b;!!end", "?;!!", "a;(b;?;)end!!", "a;b;end", "a;[c;?;]end", longStreamTail(300)}, recoverDiagnostics},
 	{"adaptive", `@start
 rule main = item* #stream !.
 rule item = (&([a-z]* ";") [a-z])* ";"
@@ -545,6 +550,21 @@ func longRecover(n int) string {
 			fmt.Fprintf(&b, "v=%d;", i)
 		}
 	}
+	return b.String()
+}
+
+// longStreamTail returns n elements of the "recovery after stream" case: every fifth one is broken, so
+// the stream recovers errors that it delivers before its tail fails at the end.
+func longStreamTail(n int) string {
+	var b strings.Builder
+	for i := range n {
+		if i%5 == 4 {
+			b.WriteString("?;")
+		} else {
+			fmt.Fprintf(&b, "v%d;", i)
+		}
+	}
+	b.WriteString("!!")
 	return b.String()
 }
 
