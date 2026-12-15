@@ -197,6 +197,19 @@ reason is the last line of its output (the gate log for `run-gate.sh`). A comman
 memguard without these wrappers sees the 1. Each job's id (`<tag>.<pid>.<start second>.<random>`, with `.alone` for a rerun alone)
 names it in `events.log`, so that a later job with the same pid, or the rerun of a job, is not mistaken for it.
 
+Time limits: every job of `testslot.sh`, `benchlock.sh` or a direct `hack/gate.sh` run has one wall deadline,
+set when it is first admitted and kept by its reruns, so that a job that hangs, or that reruns again and again,
+holds its reservation for a bounded time. The limit is `SXIR_TIME_LIMIT` when the caller sets it (seconds, or
+with the unit `s`, `m` or `h`; a timed run should set it), else twice the 90th percentile of the wall times of the
+command's last 10 runs (the history's `wall` line), at least `SXIR_TIME_FLOOR_S` (default 300), within the ceiling
+of its kind and class: a gate or gate step 120 minutes, a light job 10, a heavy job 60, a job that runs alone 120. A
+command without runs takes its ceiling. At the deadline the watch sends QUIT (so that Go prints the stacks of the
+test that hung), then TERM, and KILL thirty seconds later. The job exits 77 and is never rerun, with the last line
+`FAILED: time limit <limit> exceeded after <elapsed> (<attempts> attempts); <job>`, which `events.log` gets too;
+a rerun admitted after its deadline exits 77 the same way without running. A gate step that exits 77 fails the
+gate. Waiting in the queue does not count before the first admission. The deadline is fixed when the job is
+admitted, so `SXIR_TIME_LIMIT` must be set when the job is queued.
+
 Every job prints its memory peak at its end; `SXIR_MEM_REPORT=1` also prints each test binary's
 own peak as the kernel kept it, for measuring a test. `queue-status.sh` shows the reservations, the barrier and the
 ledger's entries with their footprints, and the last stops from `events.log`. A stop is a

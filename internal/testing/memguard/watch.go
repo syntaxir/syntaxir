@@ -11,6 +11,20 @@ import (
 	"time"
 )
 
+// envDeadline reads the job's wall deadline, SXIR_TIME_DEADLINE in Unix seconds; the zero time when it is unset.
+func envDeadline() (time.Time, error) {
+	s := os.Getenv("SXIR_TIME_DEADLINE")
+	if s == "" {
+		return time.Time{}, nil
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || v <= 0 {
+		return time.Time{}, fmt.Errorf("SXIR_TIME_DEADLINE must be a positive number of Unix seconds, not %q", s)
+	}
+	sec := int64(v)
+	return time.Unix(sec, int64((v-float64(sec))*1e9)), nil
+}
+
 // runWatch watches the job whose process group is pgid (its leader has the pid pgid) until the
 // group and the leader's descendants are gone; it stops the job when the wrapper, the process that
 // waits for the job, is gone. See the package comment.
@@ -18,6 +32,10 @@ func runWatch(pgid int, report string, wrapper int) int {
 	c := loadConfig()
 	swapGB := envInt("SXIR_MEM_SWAP_GB", 4)
 	every := time.Duration(envInt("SXIR_MEM_WATCH_MS", 1000)) * time.Millisecond
+	deadline, err := envDeadline()
+	if err != nil {
+		fatalf("watch: %v", err)
+	}
 	// The wrapper ends the watch with TERM when its job has ended; the watch then writes the peak.
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
@@ -34,6 +52,7 @@ func runWatch(pgid int, report string, wrapper int) int {
 	var peak uint64
 	critical := 0
 	stop := ""
+	late := false
 	var members []int
 	tick := time.NewTicker(every)
 	defer tick.Stop()
@@ -76,6 +95,11 @@ func runWatch(pgid int, report string, wrapper int) int {
 		}
 		if wrapperStart == 0 || startTime(wrapper) != wrapperStart {
 			stop = fmt.Sprintf("the job's wrapper (pid %d) is gone, so no one waits for the job", wrapper)
+			break
+		}
+		if !deadline.IsZero() && !time.Now().Before(deadline) {
+			stop = fmt.Sprintf("time limit exceeded: the job ran past its deadline %s", deadline.Format(time.RFC3339))
+			late = true
 			break
 		}
 		var whole uint64
@@ -164,8 +188,22 @@ func runWatch(pgid int, report string, wrapper int) int {
 	// Only the listed members are signalled, each while it still is the process that was listed;
 	// members found later join the list.
 	ids := identify(members)
+	grace := 50
+	if late {
+		// A job past its deadline is likely hung: QUIT makes its Go processes print their stacks, which name the
+		// test that hung, before TERM ends the rest; KILL follows thirty seconds after TERM.
+		signalListed(ids, syscall.SIGQUIT)
+		for i := 0; i < 30; i++ {
+			time.Sleep(100 * time.Millisecond)
+			if ps, err := processes(); err == nil && len(list(ps)) == 0 {
+				writePeak()
+				return 0
+			}
+		}
+		grace = 300
+	}
 	signalListed(ids, syscall.SIGTERM)
-	for i := 0; i < 50; i++ {
+	for i := 0; i < grace; i++ {
 		time.Sleep(100 * time.Millisecond)
 		if ps, err := processes(); err == nil {
 			ms := list(ps)

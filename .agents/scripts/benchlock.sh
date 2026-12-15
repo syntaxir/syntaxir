@@ -86,6 +86,8 @@
 # ones included, keeps -p times GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs less 4;
 # an exclusive job runs -p 1 with GOMAXPROCS at the budget) and runs its command at nice 10 (SXIR_CPU_NICE).
 # When memory stopped the job for good, the reason is the last line of its output and the exit status is 76.
+# The job has one wall deadline from its first admission, its reruns included (hack/memguard-lib.sh
+# mg_deadline_begin): past it the watch stops the job, which exits 77 and is never rerun.
 #
 # Deadlock freedom: every waiter is ranked by the key (start, seq). seq is a counter handed out
 # under flock, so no two waiters share a key and exactly one live waiter is first; all waiters
@@ -418,7 +420,15 @@ on_term() {
   if [ -n "$child" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
 }
 trap on_term TERM INT HUP
-# The job is admitted: its wiring takes the share that its reservation got (SXIR_CPU_BUDGET).
+# The job is admitted: its deadline starts now, or a rerun keeps it and fails without running when it has passed
+# (hack/memguard-lib.sh mg_deadline_begin).
+if ! mg_deadline_begin; then
+  mg_res_release
+  rm -f "$rec"
+  with_flock release || true
+  exit 77
+fi
+# Its wiring takes the share that its reservation got (SXIR_CPU_BUDGET).
 if [ "$class" = exclusive ]; then mg_setup "$tag" timed; else mg_setup "$tag"; fi
 if [ "$class" = exclusive ]; then
   export SXIR_BENCHLOCK="$tag $$"
@@ -491,9 +501,9 @@ if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ 
   # The rerun plans and wires itself from the caller's environment, not from this run's share.
   mg_env_restore
   if [ "$mg_rerun_class" = alone ]; then
-    SXIR_MEM_ALONE=1 exec "$self_dir/benchlock.sh" "${args0[@]}"
+    SXIR_TIME_RERUN=$(mg_time_rerun) SXIR_MEM_ALONE=1 exec "$self_dir/benchlock.sh" "${args0[@]}"
   fi
-  SXIR_MEM_RERUN=$passed exec "$self_dir/benchlock.sh" "${args0[@]}"
+  SXIR_TIME_RERUN=$(mg_time_rerun) SXIR_MEM_RERUN=$passed exec "$self_dir/benchlock.sh" "${args0[@]}"
 fi
 if [ "$class" = exclusive ]; then
   stop_sampler

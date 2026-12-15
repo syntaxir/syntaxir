@@ -33,6 +33,8 @@
 //	SXIR_MEM_REPORT      1 makes exec print each binary's peak when it ends.
 //	SXIR_MEM_SWAP_GB     the swap growth since the job started at which watch stops a job that
 //	                     holds at least an eighth of the budget (default 4).
+//	SXIR_TIME_DEADLINE   the wall deadline of the job that watch guards, in Unix seconds (default none);
+//	                     the wrapper sets it for the watch alone (hack/memguard-lib.sh mg_watch_start).
 //
 // The ledger holds what the machine's jobs use, each byte counted once: an exec entry counts its test
 // binary and the binary's descendants, at least a reserve while the binary is small; a watch entry
@@ -64,8 +66,11 @@
 // an eighth of the budget or more, and when its wrapper (WRAPPER, the process that waits for the job)
 // is gone, killed or already gone when the watch starts, so that a job with no one to report to does
 // not run on. The stop writes the reason to REPORT, sends TERM to the group and
-// the descendants, and KILL five seconds later. It ends when the group is gone, and writes the job's
-// peak to REPORT.peak.
+// the descendants, and KILL five seconds later. It also stops the job at its wall deadline
+// (SXIR_TIME_DEADLINE): the reason then starts with "time limit exceeded", which the wrapper reports
+// with exit 77 and never reruns, and the stop sends QUIT first, so that Go prints the stacks of the
+// test that hung, then TERM, and KILL thirty seconds later. It ends when the group is gone, and writes
+// the job's peak to REPORT.peak.
 //
 // memguard fails closed: when it cannot read a footprint of a process it started or of itself (other
 // than a descendant that runs a set-id program or is another user's process, or one that has

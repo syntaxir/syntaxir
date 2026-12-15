@@ -44,19 +44,7 @@ func historyName(key string) string {
 // and extra environment (KEY=VALUE), and returns the values it prints.
 func reservePlanWith(t *testing.T, key, class string, history map[string]string, env ...string) map[string]string {
 	t.Helper()
-	needTools(t)
-	mem := t.TempDir()
-	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
-	})
-	// The memory reserve of the light jobs is off unless a test sets it (TestMemguardPlanKeepsTheLightMemoryReserve).
-	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
-		"SXIR_MEM_LIGHT_RESERVE_GB=0")
-	base = append(base, env...)
-	for name, content := range history {
-		write(t, filepath.Join(mem, "reserve", "history", name), content, 0o644)
-	}
-	out, err := runIn(t, ".", base, filepath.Join(moduleRoot, "hack", "memguard.sh"), "plan", key, class)
+	out, err := reservePlanRun(t, key, class, history, env...)
 	if err != nil {
 		t.Fatalf("memguard.sh plan %s %s: %v: %s", key, class, err, out)
 	}
@@ -67,6 +55,29 @@ func reservePlanWith(t *testing.T, key, class string, history map[string]string,
 		}
 	}
 	return got
+}
+
+// reservePlanErr runs hack/memguard.sh plan for a command without history and returns its output and error.
+func reservePlanErr(t *testing.T, key, class string, env ...string) (string, error) {
+	t.Helper()
+	return reservePlanRun(t, key, class, nil, env...)
+}
+
+func reservePlanRun(t *testing.T, key, class string, history map[string]string, env ...string) (string, error) {
+	t.Helper()
+	needTools(t)
+	mem := t.TempDir()
+	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "SXIR_TIME_")
+	})
+	// The memory reserve of the light jobs is off unless a test sets it (TestMemguardPlanKeepsTheLightMemoryReserve).
+	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
+		"SXIR_MEM_LIGHT_RESERVE_GB=0")
+	base = append(base, env...)
+	for name, content := range history {
+		write(t, filepath.Join(mem, "reserve", "history", name), content, 0o644)
+	}
+	return runIn(t, ".", base, filepath.Join(moduleRoot, "hack", "memguard.sh"), "plan", key, class)
 }
 
 // TestMemguardPlanReservesTheHistory checks the reservation policy: a command with a history reserves its

@@ -70,7 +70,7 @@ func scriptEnv(t *testing.T, state string) []string {
 		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
 			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") || strings.HasPrefix(kv, "GOMAXPROCS=") ||
 			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_") ||
-			strings.HasPrefix(kv, "SXIR_LIGHT_")
+			strings.HasPrefix(kv, "SXIR_LIGHT_") || strings.HasPrefix(kv, "SXIR_TIME_")
 	})
 	env = append(env,
 		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1",
@@ -136,7 +136,7 @@ func memguardStub(t *testing.T) string {
 	memDir(t)
 	return fmt.Sprintf(`#!/bin/sh
 if [ "$1" = share ]; then echo "export SXIR_CPU_BUDGET='$SXIR_CPU_BUDGET/$2'"; exit 0; fi
-if [ "$1" = plan ]; then echo "res=34359738368 cpumax=12 total=14 budget=34359738368 dir=${SXIR_MEM_DIR:-$SXIR_AGENT_STATE/mem}"; exit 0; fi
+if [ "$1" = plan ]; then echo "res=34359738368 cpumax=12 total=14 budget=34359738368 dir=${SXIR_MEM_DIR:-$SXIR_AGENT_STATE/mem} tlim=7200"; exit 0; fi
 d=${SXIR_MEM_DIR:-$SXIR_AGENT_STATE/mem}
 mkdir -p "$d" || exit 1
 echo "export GOFLAGS='-exec=%[1]s-exec -p=2'"

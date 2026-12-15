@@ -102,8 +102,8 @@ case $build in *[[:space:]\']*) die "the build directory '$build' must not hold 
 mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 
 # plan KEY CLASS prints the reservation of a job of the command KEY (hack/memguard-lib.sh mg_key), in the
-# form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger> class=<class> lrsv=<bytes>", which the
-# scripts read;
+# form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger> class=<class> lrsv=<bytes>
+# tlim=<seconds>", which the scripts read;
 # class is the class of the admission (light, heavy or alone): CLASS, except that a heavy command whose history
 # shows it small (a peak under SXIR_MEM_SMALL_GB, default 2 GiB, and runs that plan at most 2 threads; no declared
 # reservation and no rerun) is admitted as light, into the CPU reserve of the light jobs (hack/memguard-lib.sh
@@ -142,6 +142,13 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #            peak and <bytes>, which the stop shows it reached, in place of a declared reservation. Each
 #            rerun so reserves more than the one it passed; when that reaches the most its class may reserve shared, the job
 #            reruns alone instead, once.
+# tlim is the job's time limit, in seconds of wall time from its first admission, its reruns included
+# (hack/memguard-lib.sh mg_deadline_begin): SXIR_TIME_LIMIT when it is set (seconds, or with the unit s, m or h),
+# else twice the 90th percentile (nearest rank) of the wall times of the command's last runs (the history's
+# "wall <seconds> ..." line, mg_history_wall), at least SXIR_TIME_FLOOR_S (default 300, so that a short
+# command is not stopped by a busy machine), within the ceiling of its kind and class: a gate or a gate step
+# (a key that runs hack/gate.sh, or SXIR_MEM_KEY gate:<step>) 120 minutes, light 10 minutes, heavy 60 minutes,
+# alone (a timed run, which should declare its limit) 120 minutes. A command without runs takes its ceiling.
 # cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
 # binaries of GOMAXPROCS 4), light 4 and alone the total; a job admitted as heavy takes at most the total less the CPU
 # reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, default 2, kept when that leaves at least 2), which is all that
@@ -166,12 +173,13 @@ if [ "$mode" = plan ]; then
 	declared=${SXIR_MEM_RESERVE_GB:-}
 	case $declared in '' ) ;; *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_RESERVE_GB must be a positive number of GiB, not '$declared'" ;; esac
 	case $light_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_GB must be a positive number of GiB, not '$light_gb'" ;; esac
-	peak= runs=
+	peak= runs= walls=
 	if [ "$class" != alone ] && [ -n "$key" ]; then
 		hist=$dir/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
 		if [ -f "$hist" ]; then
 			peak=$(awk 'NR == 1 { print $1; exit }' "$hist")
 			runs=$(awk 'NR > 1 && $1 == "cpu" { $1 = ""; print; exit }' "$hist")
+			walls=$(awk 'NR > 1 && $1 == "wall" { $1 = ""; print; exit }' "$hist")
 		fi
 		case $peak in '' | *[!0-9]*) peak= ;; esac
 	fi
@@ -261,8 +269,31 @@ if [ "$mode" = plan ]; then
 		if (e == "heavy" && r > b - lr) r = b - lr
 		printf "%d %d %s %d", r, m, e, lr
 	}')"
+	# The time limit (see tlim above): declared, or from the wall times of the command's runs within the ceiling of
+	# its kind and class.
+	tdecl=${SXIR_TIME_LIMIT:-}
+	if [ -n "$tdecl" ]; then
+		tnum=${tdecl%[smh]}
+		case $tnum in '' | *[!0-9]* | 0*) die "SXIR_TIME_LIMIT must be a positive number of seconds, with s, m or h as its unit or none, not '$tdecl'" ;; esac
+	fi
+	tfloor=${SXIR_TIME_FLOOR_S:-300}
+	case $tfloor in '' | *[!0-9]*) die "SXIR_TIME_FLOOR_S must be a number of seconds, not '$tfloor'" ;; esac
+	tlim=$(K=$key awk -v D="$tdecl" -v C="$class" -v W="$walls" -v F="$tfloor" '
+	BEGIN {
+		if (D != "") { u = substr(D, length(D)); n = D + 0; t = u == "h" ? n * 3600 : (u == "m" ? n * 60 : n); printf "%d", t; exit }
+		k = ENVIRON["K"]
+		ceil = (k ~ /^gate:/ || k ~ /gate\.sh( |$)/) ? 7200 : (C == "light" ? 600 : (C == "alone" ? 7200 : 3600))
+		n = 0
+		c = split(W, w, " ")
+		for (i = 1; i <= c; i++) if (w[i] ~ /^[0-9]+$/) d[n++] = w[i] + 0
+		if (n == 0) { printf "%d", ceil; exit }
+		for (i = 1; i < n; i++) { x = d[i]; for (j = i - 1; j >= 0 && d[j] > x; j--) d[j + 1] = d[j]; d[j + 1] = x }
+		q = int((90 * n + 99) / 100); if (q < 1) q = 1
+		t = 2 * d[q - 1]; if (t < F) t = F; if (t > ceil) t = ceil
+		printf "%d", t
+	}')
 	# %.17g prints a binary fraction of GiB exactly, so that SXIR_MEM_CAP_GB reads back the same bytes.
-	printf 'res=%s cpumax=%s total=%s budget=%s dir=%s class=%s lrsv=%s\n' "$res" "$cpumax" "$total" "$(awk -v B="$budget" 'BEGIN { printf "%d", B * 2 ^ 30 }')" "$dir" "$eclass" "$lrsv"
+	printf 'res=%s cpumax=%s total=%s budget=%s dir=%s class=%s lrsv=%s tlim=%s\n' "$res" "$cpumax" "$total" "$(awk -v B="$budget" 'BEGIN { printf "%d", B * 2 ^ 30 }')" "$dir" "$eclass" "$lrsv" "$tlim"
 	exit 0
 fi
 
