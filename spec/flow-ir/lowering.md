@@ -241,8 +241,8 @@ parse and an inserting one where its table runs them, while its traced copies ke
 
 **Current choice.** A table of a printed parser, with or without units, keeps a guard when the calls that evaluating
 the alternative makes before its first terminal fails are known, which the skip then makes. A table of the bytecode
-machine keeps only the guards whose skip makes no call, and the guards through trivia. A table that inserts keeps its
-guards and tests at run time, as required above, that the parse does not insert missing tokens.
+machine keeps only the guards whose skip makes no call, and the guards through trivia. A table that parses inserting
+missing tokens keeps none.
 
 ### Commit Points
 

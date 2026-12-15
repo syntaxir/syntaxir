@@ -135,7 +135,8 @@ of the contract.
 
 - With each optimization setting that acts on a backend turned off, and in a
   build with each reference control that acts on it, the backend gives the
-  same (B1) to (B5) ([Rules](../runtime/optimization-settings.md#rules)).
+  same (B1) to (B5), and the same trace and profile events (B6)
+  ([Rules](../runtime/optimization-settings.md#rules)).
 
 ## Evidence
 
@@ -147,7 +148,7 @@ the bytecode machines are compared with the closure backend.
 
 | Contract | Test | What it compares |
 |:--|:--|:--|
-| (B1), (B2) | `TestExaminedOracle` | The calls of the engine's observed parses with an evaluator written from the language specification, which uses no lowering, IR, memo or runtime code: every reported exit is an exit of the reference with the same match and end, every skipped call fails in the reference, and the start call returns what the reference's returns. On every backend and position unit |
+| (B1), (B2), in part | `TestExaminedOracle` | The calls of the engine's observed parses with an evaluator written from the language specification, which uses no lowering, IR, memo or runtime code: every reported exit is an exit of the reference with the same match, end and examined range, every skipped call fails in the reference, and the start call matches and ends as the reference's does. On every backend and position unit. It compares no tree, no capture, no position of an error, no expected item and no `@error` message |
 | (B1) | `TestActionEngineBackends`, `TestActionReferenceEvaluator` | The values and failures of action expressions with a reference evaluator of the action language |
 | (B1) | The conformance tests of [Type Soundness](type-soundness.md) | The value of every successful evaluation of a rule against the rule's type, by a relation that shares no code with the backends |
 | The operations of the parser state | `TestEngineExecConformance`, `TestEngineCallConformance`, `TestEngineRuleConformance`, `TestEngineFrameConformance`, `TestEngineExpConformance`, `TestEngineValueConformance`, `TestEngineDocConformance`, `TestEngineOprConformance`, `TestEngineMissingConformance`, `TestEngineCtxConformance`, `TestEngineActionStateConformance` | The engine's implementation of each operation of the abstract machine with the reference model, call by call, including the units charged. Each has a test that a broken engine fails |
@@ -161,7 +162,7 @@ the bytecode machines are compared with the closure backend.
 | (B1), (B2), statistics | `TestVMFamiliesMatchOnCorpus`; `TestClosureFamiliesMatchOnCorpus` | The two families of each backend: results, errors, expectations, recovered errors, positions and statistics |
 | (B1), (B2), (B3) of Flow bodies | `TestFlowBodiesTestdataGrammars`, `TestFlowBodyJSONValueDifferential`, `TestFlowBodyDifferentialDetectsMutations`; `TestFlowBodyRecoveryCorpora` | The trees, errors and units of both machines running every rule from its Flow body, and that mutations of a body are detected |
 | (B2), insertion | `TestBackendsMatchOnMissingWithoutInsertion`, `TestBackendsMatchOnInsertion` | Results and errors with `#missing`, with and without insertion |
-| (B3) | `TestChargeAgreementEngine`, `TestChargeAgreementDocument`; `TestChargeAgreementCorpora` | The total of each parse, and what it reports at every limit below the total, across the closure backend and both machines, for ordinary parses and Documents |
+| (B3), in part | `TestChargeAgreementEngine`, `TestChargeAgreementDocument`; `TestChargeAgreementCorpora` | The total of each ordinary parse across the closure backend and both machines, and what it reports at the limits below the total: every limit when the total is at most 400, and a sample of them otherwise; for Documents the totals only. A difference of a grammar and backend on the test's list of known divergences is logged and does not fail |
 | (B3), the error | `TestEngineLimitErrors` | The compute `LimitError` under every limit: the closure backend keeps the contract, and the machines report exactly what it reports |
 | (B3), (B7) | `TestEqualUnitsEngines`, `TestEqualUnitsSettingsKeepTheEngines`; `TestBuildSettingsKeepTheEngines` | Results, expectations and units of the three backends, at the default settings and with each setting off |
 | (B7), reference controls | `TestReferenceTranscript` | The results of a build with each reference tag with those of the default build |
@@ -203,6 +204,17 @@ The evidence above does not cover the following.
 - **The order of a check.** The table names no test in which two of the
   context, the memory limit and the compute limit are exceeded at one check
   on each backend.
+- **Values and errors against an independent reference.** The reference
+  evaluator of `TestExaminedOracle` checks matches, ends and examined
+  ranges. No test compares the trees, the captures, the positions of
+  errors, the expected items or the `@error` messages of the closure
+  backend with a reference that shares no code with it; they are compared
+  across the backends.
+- **Units at every limit, and of Documents.** The agreement of the units is
+  checked at every limit only for parses whose total is at most 400 and at
+  a sample of the limits otherwise, and for Documents by the totals. The differences on the list of known divergences
+  of the test are open: until the list is empty, (B3) is not met for the
+  grammars and backends on it.
 - **Loaded modules under limits.** The round-trip tests compare the results
   of loaded modules; the tests of units, memory and nesting run modules in
   memory, except `TestTriviaGuardsInLoadedModules`.

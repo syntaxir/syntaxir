@@ -49,11 +49,12 @@ var FormPasses = []*pipe.Pass[Unit, Unit]{
 	pipe.New(pipe.Def[Unit, Unit]{
 		Decl: pipe.Decl{
 			Name:       PassTerminals,
-			Obligation: "skipTerminal consumes the same input and records the same expectations as the region it replaces, and charges nothing, as the region's literals and classes charge nothing in the ordinary form.",
+			Obligation: "skipTerminal consumes the same input, records the same expectations and counts the same position units as the region it replaces, the units of the input it advances over again after it backtracks included.",
 			Features:   []pipe.FeatureID{TargetFeature.ID(), ObserveFeature.ID()},
 		},
 		In: code.FlowStage, Out: code.FlowStage,
-		// A terminal program reports no rule and no skipped alternative, and charges nothing.
+		// A terminal program reports no rule and no skipped alternative, so it does not run in an observed
+		// parser. It counts the position units of its terminals where the parser counts units.
 		Applies: func(c *pipe.Ctx[Unit]) bool {
 			return pipe.Feature(c, TargetFeature).Terminals && !pipe.Feature(c, ObserveFeature) &&
 				funcIs(c, func(a *flow.Attrs) bool { return !a.Frame && leanTyped(a) })

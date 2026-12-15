@@ -50,7 +50,7 @@ each backend.
 | `scans` | Core IR | Setting `scans` | 4 |
 | `trivia-guards` | Core IR | Setting `trivia-guards` | 5 |
 | `dispatch` | Core IR to the guards a table keeps | Setting `dispatch` | 6 |
-| `outline` | Core IR to the nodes a table outlines | Setting `outline` (TypeScript) | 7 |
+| `outline` | Core IR to the nodes a table outlines | Setting `outline` (TypeScript) | 7, 12 |
 | `reader-commits` | Core IR to the commit points of a table | Setting `reader-commits` | 8 |
 | `plan` | Core IR to the plan of a table | Required | 9 |
 | `actionlower` | Core IR to the Action module | Required; reads `concat-fusion` | 10 |
@@ -189,32 +189,63 @@ operands as children: a literal a `Lit`, a class a `ClassNode`, a sequence a
 on for every row of the tables of that chapter. The pragmas and attributes
 are forms of the same kind: `#missing` makes a `Missing` of its literal,
 `@error` and `@diagnostic` a `Label`, `#recover` a `Recover` of the body and
-the skip expression, `#stream` a `Stream` of its repetition, `#atomic` and a
-discard a `Drop`, and a text capture a `Text`. By (C) each node has the
+the skip expression, `#stream` a `Stream` of its repetition, `#atomic` a
+`Text`, whose value is the matched text, a discard a `Drop`, and a capture a
+`Capture`. An Operators Rule becomes one `OperatorsRule` node with its
+lines: the skip line if there is one, the operand lines and the operator
+lines, each with its translated body, a scope of its own and its action,
+and each operator line with its kind, associativity and level. By (C) the
+node is the loop of [Parsing Rules](../language/operators-rule.md#parsing-rules)
+over those lines, so it is enough that each line's body has the meaning of
+the line's expression. By (C) each node has the
 meaning of the expression it stands for, so by induction on the expression
 the body of a rule has the meaning of the rule's expression, given that each
 node also carries the right decisions about values, variants and calls. There
 are four.
 
 1. *Whether a node builds its value.* The translation carries one flag down
-   the expression: whether the value of the expression is used. It is the
-   rule's own flag at the body (false for a twin and for a rule whose action
-   reads only captures), true in the body of a capture, false in the body of
-   a negative lookahead, of `#atomic`, of a discard and of the skip of a
-   recovery, and in the body of a positive lookahead it is the flag of the
-   lookahead when the body holds captures and false otherwise. These are the
-   places that (V) lists as those where a value is or is not used. A node
-   whose value is not used builds none; the values of the specification are
-   the values of the nodes whose value is used, so the value of the body is
-   the value of the expression.
+   the expression: whether the value of the expression is used. At a body
+   it is the flag that (V) gives the body: false for a twin, for a rule that
+   has an action and is neither an Operators Rule nor a rule with a
+   `#stream`, for an operand line of an Operators Rule that has an action
+   and for the skip line; true for every other body, an operator line
+   included. Inside a body it is true in the body of a capture, false in the
+   body of a negative lookahead, of `#atomic`, of a discard and of the skip
+   of a recovery, and in the body of a positive lookahead it is the flag of
+   the lookahead when the body holds captures and false otherwise. These
+   are the places that (V) lists. A node whose value is not used builds
+   none; the values of the specification are the values of the nodes whose
+   value is used, so the value of the body is the value of the expression.
+
+   A text capture is the one place where a value that is used is not built
+   by the body. Its `Capture` is marked as a text capture, and the call in
+   its body is a call of the twin, which builds nothing; the value of the
+   capture is the string node of the match of that call. (V) defines a text
+   capture only where the value of the rule called is exactly that node, so
+   the capture holds the value that the call of the rule would have built.
 2. *Which variant a call evaluates.* A call whose value is not used calls the
    twin of its rule when the checker gave the rule one, and the rule itself
-   otherwise; a call whose value is used calls the rule. A repetition that
-   the checker projects is a `Repeat` with Project, whose element builds no
-   value. Both follow (V), which defines the twins and the projected
-   repetitions from the constructs around the call, and the checker computes
-   the twins and projections from the same constructs; elaboration reads
-   them and decides nothing.
+   otherwise. A call whose value is used calls the rule, except the call of
+   a text capture, which calls the twin as (V) requires in every parse. A
+   repetition that the checker projects is a `Repeat` with Project, whose
+   element builds no value. All of this follows (V), which defines the
+   twins, the text captures and the projected repetitions from the
+   constructs around the call, and the checker computes them from the same
+   constructs; elaboration reads them and decides nothing.
+
+   *A table of a recognition.* (V) gives a recognition its own rule: a rule
+   builds values, and has a twin, only where a call inside a capture that a
+   predicate can read reaches it; every other rule builds no value, has no
+   twin and is called as itself. Elaboration follows it capture by capture.
+   In a rule that builds no value, a capture that no predicate can read is
+   translated as its body with the flag false, so it builds nothing and
+   stores nothing; it keeps its slot, unset, only when a predicate reads its
+   name, so that the predicate reads what the specification says it reads
+   there, no value. A capture that a predicate can read is translated as in
+   a parse, and the calls in it reach the rules that build. So a predicate
+   reads the same values in the recognition as in the parse, and the
+   recognition matches and fails as the parse does, with the same
+   expectations; it differs in the values that nothing reads.
 3. *The policy of each rule.* Memo, Transient, Leader, Rec and the variables
    of a rule are the facts that the checker computes by the definitions of
    (M) and of [Attributes and Effects](../core-ir/attributes.md): the
@@ -272,12 +303,17 @@ that reaches $L$; and neither rule holds a recovery, a `#missing` literal, a
 predicate, a binding or a `#stream` repetition. The marks apply outside
 Documents, observed parses and parses that insert tokens.
 
-- *The call of the step rule.* The marked call counts its unit, evaluates the body of
-  $B$ and restores the position and the recovered errors when it fails. $B$
-  is not memoized, so the call protocol would look up nothing and store
-  nothing; $B$ is no leader, so it would start no growth; $B$ reads no
-  variables, so its key is empty. What remains of the protocol is the unit,
-  the evaluation and the restoring.
+- *The call of the step rule.* The marked call counts its unit, enters $B$
+  as every call enters its rule, evaluates the body and restores the
+  position and the recovered errors when it fails. $B$ is not memoized, so
+  the call protocol would look up nothing and store nothing; $B$ is no
+  leader, so it would start no growth; $B$ reads no variables, so its key
+  is empty. Entering the rule is not left out: the call counts one level
+  against the nesting limit, since $B$ is on the cycle of $L$; it is a cut
+  barrier; it opens the scope of $B$; and it restores the variable
+  environment when it returns, which here is the environment it entered
+  with, since neither rule holds a binding. What remains of the protocol
+  is the unit, the entry, the evaluation and the restoring.
 - *The left call of the leader.* The marked call is answered by the growing result
   of the growth of $L$ on top of the stack of growths when that growth is
   $L$'s, began at the current position, at level 0, is not the growth of an
@@ -299,7 +335,12 @@ effect, and both give the same outcome and units.
 
 **`operator-terminals`.** The mark Span is set on an operator line of an
 Operators Rule whose operator's value is the string node of its match: a
-function of the range of the match alone. The marked line runs without
+function of the range of the match alone. A line is such a line when it has
+no capture, its expression has as its value one string node
+of exactly its match, and it can insert no token: it holds no `#missing`
+literal, and no `#atomic` in it calls a rule that reaches one. The last
+condition is needed because an inserted token is part of the value and not
+of the input of the range. The marked line runs without
 building the value, and the application of the operator builds the node from
 the range of the attempt. The node has the range and so the text of the node
 that the line would build, and a string node has no other content, so the
@@ -451,9 +492,9 @@ what its calls do to the memo and the units.
   guards through trivia.
 - *A Document.* A guard whose skip passes a call of a rule that a Document
   memoizes is not taken in a Document parse, which evaluates the alternative.
-- *Observed parses and insertion.* An observed parse reports the skip, and a
-  table that inserts tokens takes a guard only in a parse that does not
-  insert.
+- *Observed parses and insertion.* An observed parse reports the skip. A
+  table that parses inserting missing tokens keeps no guard, so in it there
+  is nothing to show.
 
 *The nesting limit.* The limit is on the calls that are open at once, and a
 call that the memo answers opens nothing
@@ -473,6 +514,14 @@ the store policy of the later calls depends, so every later call nests
 after the skip exactly as after the evaluation. A table with no call on
 the way has neither case.
 
+The second case uses that the memo is all that an evaluation leaves for
+later calls. That is not so in a parse that inserts missing tokens: there a
+call in a context of a rule or a leader that contains `#missing` keeps its
+result in the context and not in the memo
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and
+the operation of a skip makes no such context. The argument therefore
+depends on the fact above that a table that inserts keeps no guard.
+
 *Guards through trivia.* By Lemma 5 the way satisfies the conditions of (G).
 The operation of the guard reads the run of the class and the character
 after it without advancing, and skips only where no first character of the
@@ -485,24 +534,26 @@ position moved back. The rules on the way are not memoized outside a
 Document, and the skip is not taken in a Document, in an observed parse or
 in a parse that inserts. $\square$
 
-## Lemma 7 (Outline)
+## Lemma 7 (The Plan)
 
-*A table that outlines nodes gives the outcome and units of the table that
-outlines none.*
+*For every rule, line and outlined node that the entry points of a table
+reach, the plan holds the function that is lowered for it, and for every
+call the route by which it is made.*
 
-*Proof.* The step chooses nodes; each chosen node runs as a framed function
-of its own, which its caller calls under its current frame, passing whether
-the node builds its value, and whose results are the node's value and
-whether it matched
-([Outlined Nodes](../flow-ir/lowering.md#outlined-nodes)). The function is
-the lowering of the node as a framed function, so by Lemma 12 it gives the
-outcome of the node; it runs in the frame of its caller, so the captures it
-reads and writes are those the node reads and writes in place. A node that
-cuts, that streams, or, in a local function, that reads or writes a capture
-or holds a predicate, a binding or a recovery is never chosen, so no state
-that the function cannot reach from its frame is involved. The call of an
-outlined node is no call of a rule: it counts nothing, and the function
-counts what its node counts. $\square$
+This lemma cites no later one. Lemma 12 uses it, and the claims about
+`outline` and about the routes, which need Lemma 12, follow that lemma
+([Routes and Outlined Nodes](#routes-and-outlined-nodes)).
+
+*Proof.* The step `plan` walks the Core module from the entry points of the
+table and records, for each rule and line it reaches, the kind of function
+to lower, and for each call whether the callee is called as a local
+function, as a framed function or through the runtime
+([The Plan](../flow-ir/lowering.md#the-plan)). The step `outline` adds the
+nodes that run as functions of their own
+([Outlined Nodes](../flow-ir/lowering.md#outlined-nodes)). That the plan is
+complete is a requirement that the lowering checks while it runs: a rule
+that is reached and has no function, or a call without a route, stops the
+build with an error. So a table that is built has the property. $\square$
 
 ## Lemma 8 (Reader Commits)
 
@@ -519,20 +570,12 @@ operations drop input below a commit point; that no later step reads it is
 the statement of Reader Input, whose lemmas this proof cites and whose
 theorem is open. $\square$
 
-## Lemma 9 (Plan and Resumable)
+## Lemma 9 (Resumable)
 
-*`plan` and `resumable` decide no outcome.*
+*`resumable` decides no outcome.*
 
-*Proof.* The plan holds, for each rule and line that the entry points of
-the table reach, the function that is lowered for it and the route of each
-call: whether the callee is called as a local function, a framed function or
-through the runtime
-([The Plan](../flow-ir/lowering.md#the-plan)). A local and a framed function
-of one node give the same outcome (Lemma 12), and a route chooses among
-them, so the plan chooses among equal evaluations; its requirements, which
-the lowering checks, are that every reached rule has a function and every
-call a route. `resumable` marks the functions that may suspend, for a stream
-whose input arrives in chunks or for a deep nesting that a backend runs on a
+*Proof.* The step marks the functions that may suspend, for a stream whose
+input arrives in chunks or for a deep nesting that a backend runs on a
 stack on the heap. The mark changes how a backend keeps the state of a
 function between two of its statements, not the statements: the results and
 the units are those of the functions without it
@@ -612,8 +655,15 @@ This lemma is the proof of the requirements
 [Outcome](../flow-ir/lowering.md#outcome) and
 [Compute Units](../flow-ir/lowering.md#compute-units) of the lowering.
 
-*Proof.* By induction on the node, over the rows of
-[Nodes](../flow-ir/lowering.md#nodes). The claim for a node $e$ lowered at a
+*Proof.* The claim is about every function of the table at once: by Lemma 7
+each rule, line and outlined node that is reached has one. The induction is
+on the evaluation, which is finite ([Termination](termination.md)): an
+evaluation of a node is made of the evaluations of its operands and of the
+bodies of the rules it calls, each of them shorter, and inside one function
+the cases follow the rows of [Nodes](../flow-ir/lowering.md#nodes). A local
+function and a framed function of one node are lowered from the same rows
+and differ in where their frame lives, so the cases hold of both. The claim
+for a node $e$ lowered at a
 failure label $\ell$ is: started in a state $s$, the statements of $e$ run to
 their end exactly when $e$ matches in $s$, in the state after the match and
 with the value of $e$ in its variable when the function builds it; and they
@@ -653,7 +703,10 @@ and units count work done. So after a failed body the state is the one that
 the language defines. Given that, each row is the definition of its
 expression: a choice tries its alternatives in order and takes the first
 that matches; an option matches with nil when its body fails; a negative
-lookahead fails when its body matches and restores on both outcomes. An
+lookahead fails when its body matches and restores on both outcomes. A
+negative lookahead is silent: its body runs inside the silent depth, so
+neither outcome records an expectation, and it keeps no capture and no
+binding of its body. An
 alternative after one that cannot fail is not lowered, and it is never
 tried. A kept guard skips an alternative before it is tried; by Lemma 6 the
 skip leaves the state of the failed evaluation.
@@ -691,11 +744,20 @@ no expectation, and its captures stay
 node fails when the call fails. The contract of the operation is the call
 protocol of [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules):
 the unit and the key, the lookup, the growth of a leader, the evaluation of
-the body by the callee's function, and the store. By the route of the plan
-(Lemma 9) the callee's function is the lowering of the callee, so by
-induction on the evaluation, which is finite ([Termination](termination.md)),
-the call gives the outcome of the rule. The marks of Lemma 2 choose the
-operation of the call and not its outcome.
+the body by the callee's function, and the store. By Lemma 7 the callee has
+a function and the call a route to it, and the function is the lowering of
+the callee's body, so by the induction, the evaluation of the body being
+shorter than that of the call, the call gives the outcome of the rule.
+A call that the protocol answers without evaluating the body runs no
+function and is a leaf of the induction: a call that an entry of the memo
+answers, and the call of a leader at the position and level at which it is
+growing, which reads the growing result of the growth in progress. That
+the growth of a leader, which evaluates the body once for each result,
+ends and gives the result of the specification is
+[Left-Recursion Growth](left-recursion.md); each of those evaluations of
+the body is shorter than the call that grows, and the induction applies to
+it. The marks of Lemma 2 choose the operation of the call and not its
+outcome.
 
 *`Text`, `Drop`, `Capture`.* The body is matched, without a value for `Text`
 and `Drop`. A `Text` has the terminal node of the input matched, and a
@@ -761,6 +823,29 @@ That `flowlower` makes, for each node, the statements of the node's row is
 checked by the Flow verifier and by the tests that
 [The Printing Contract](#the-printing-contract) names; the proof is about
 the rows.
+
+### Routes and Outlined Nodes
+
+*The routes of the plan and the nodes that `outline` chooses decide no
+outcome and no unit.*
+
+*Proof.* A route chooses whether a callee runs as a local function, as a
+framed function or through the runtime. By Lemma 12 each of these functions
+gives the outcome and the units of the callee, so the plan chooses among
+equal evaluations.
+
+An outlined node runs as a framed function of its own, which its caller
+calls under its current frame, passing whether the node builds its value,
+and whose results are the node's value and whether it matched
+([Outlined Nodes](../flow-ir/lowering.md#outlined-nodes)). The function is
+the lowering of the node as a framed function, so by Lemma 12 it gives the
+outcome of the node; it runs in the frame of its caller, so the captures it
+reads and writes are those the node reads and writes in place. A node that
+cuts, that streams, or, in a local function, that reads or writes a capture
+or holds a predicate, a binding or a recovery is never chosen, so no state
+that the function cannot reach from its frame is involved. The call of an
+outlined node is no call of a rule: it counts nothing, and the function
+counts what its node counts. $\square$
 
 ### The Examined Range
 
@@ -853,7 +938,15 @@ other statements for the same form ([Forms](../flow-ir/passes.md#forms)).
 - **`guarded-classes`** tests a class once where a guard on the same class
   has just read the character: the guard passed, so the class contains the
   character, and the match advances without the second test. No expectation
-  is lost, because the class does not fail there.
+  is lost, because the class does not fail there. This needs the guard to
+  be taken wherever it fails: were the alternative evaluated after a guard
+  that failed, the class would have to fail there and record its
+  expectation. A guarded class is the first terminal of its alternative
+  with no call on the way, so its guard is never one that a Document parse
+  leaves untaken (Lemma 6), and a table that parses inserting missing tokens
+  keeps no guard, so no guard is taken only in the parses that do not
+  insert. The nesting limit does not refuse it either, since no call is on
+  the way.
 - **`terminals`** matches a terminal region as one program of the runtime.
   The program is made from the nodes of the region and reads them in their
   order; its contract is the input consumed, the expectations and the units
@@ -975,13 +1068,16 @@ units counts the total of [Compute Units](../runtime/parsing.md#compute-units).*
 *Proof.* By Theorem 1 the Core module of the table denotes the program.
 The decisions of `dispatch`, `outline`, `reader-commits`, `plan` and
 `resumable` choose among evaluations with the same outcome and units (Lemmas
-6 to 9), for a string parse and for a reader parse given Reader Input. The
+6 to 9 and [Routes and Outlined Nodes](#routes-and-outlined-nodes)), for a
+string parse and for a reader parse given Reader Input. The
 Action module gives the value, the failure and the units of each action site
 (Lemmas 10 and 11). By Lemma 12 the lowered functions give the outcome and
 the units of the Core module under those decisions. Each later step keeps,
-for each function, its results, its calls of operations and its way of
-ending (Lemmas 13 to 17); the outcome and the units of a function are
-determined by these, given the contracts of the operations. Each setting
+for each function, its results, the effects and the units of its operations
+and its way of ending (Lemmas 13 to 17), though not the calls of operations
+themselves, which a form or a rewrite may replace by others of the same
+effect; the outcome and the units of a function are determined by these,
+given the contracts of the operations. Each setting
 turns one step, or one part of a step, on or off, and each lemma holds at
 both values; the steps are composed in a fixed order, so the theorem holds
 for every combination.
@@ -990,7 +1086,9 @@ The total is the same on every backend because it is the total of the
 specification on each: Theorem 2 gives it for the bytecode machines and the
 generated parsers with limit controls, given the contracts, and
 [Backend Conformance](backend-conformance.md) requires it of the closure
-backend, which leaves the pipeline at Core IR. $\square$
+backend, which leaves the pipeline at Core IR. That the backends as
+implemented meet their contracts is not part of this theorem, and the
+evidence for it has stated gaps there. $\square$
 
 ## The Printing Contract
 
