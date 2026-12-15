@@ -17,7 +17,7 @@ what an Operators Rule activation does besides its lines.
 
 With `go-static-operators` on, the parser runs each Operators Rule through functions of its own. They are
 the library's Operators Rule compositions (`internal/ir/code/exec/compose`), built by the same builders
-over the rule's static table (`compose.StaticOperators`) instead of the table operations:
+over the rule's static table instead of the table operations:
 
 - the operand and operator loops are unrolled in declaration order, one block per line, and each block
   reads its op from the table (`r.OperatorsRule.Led[k]`, the table's own pointer);
@@ -83,15 +83,13 @@ The static form is compared with the engine, and with the setting off, on the Op
 comparison covers values, errors, expectations and exact compute units in Node and typed parsers, the
 missing-token mode, reader parses, Documents, observed parses and the memory limit, and the recognition
 of recognize-only parsers in the missing-token mode, which insert tokens through the recognizer's tables
-alone (`internal/backend/codegen/golang/print/static_operators_test.go`). In the long tier, each of five
+alone. In the long tier, each of five
 mutants of the printed functions must make these comparisons fail: unrolled operators out of declaration
 order (operators of two levels that match the same text), a start that leaves out its prefix operators, a
 right-associative operator folded to the left, a check of the compute units left out of an unrolled line,
 which is shown by counting every such check as a unit in both forms, and functions specialized without
-the insertion events in a recognize-only parser
-(`internal/backend/codegen/golang/print/static_operators_mutants_long_test.go`). The carry's mutants run
-in both forms (`internal/backend/codegen/golang/print/operator_carry_test.go`). A generated file grows by
-six or seven functions per Operators Rule and table.
+the insertion events in a recognize-only parser. The carry's mutants run in both forms. A generated file
+grows by six or seven functions per Operators Rule and table.
 
 ## Decision and Limits
 

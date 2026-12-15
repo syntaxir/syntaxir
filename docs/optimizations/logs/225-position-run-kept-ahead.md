@@ -66,7 +66,7 @@ The run is a cache of an exact mapping over its range, and it stays exact wherev
 only decides where it is. The positions of the corpus and of the library's position tests agree with
 the engine on non-ASCII and invalid UTF-8 inputs in the default and the reference build.
 `TestPositionRunStaysAhead` and `TestStreamPositionRunStaysAhead`
-(`pkg/runtime/libgo/pos_run_test.go`) convert ahead, then behind, then ahead again, in place and in a
+convert ahead, then behind, then ahead again, in place and in a
 stream window, and require exact positions and the run left ahead; a library that moves the run back
 fails them.
 

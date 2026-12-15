@@ -21,9 +21,9 @@ a parse that reads its whole input in place and does not track it (`flow.untrack
 match's failure does. Elsewhere the match stays. A literal with U+FFFD keeps the match everywhere: an
 invalid byte of the input decodes to U+FFFD, so the literal can match where the bytes differ.
 
-The library sets `UntrackedInPlace` wherever it sets the input (`setSource`) or the tracking (`setTracking`)
-of a parse. Tracking does not start during a parse: it is set where a parse begins and cleared where its
-observation ends, after the parse.
+The library sets `UntrackedInPlace` wherever it sets the input or the tracking of a parse. Tracking does
+not start during a parse: it is set where a parse begins and cleared where its observation ends, after
+the parse.
 
 ## Applicability
 
@@ -62,8 +62,7 @@ The pass changes only what `inline-literals` wrote, and only where the target pr
 bytecode and TypeScript targets have no in-place literals, and their lowerings reject the operation. The
 generated parsers are compared with the engine with the setting on and off: values, errors, expectations
 and exact compute units in Node and typed parsers, Documents and reader parses, on literals with and
-without U+FFFD and inputs with invalid bytes
-(`internal/backend/codegen/golang/print/literal_misses_test.go`). A library that lets a Document parse
+without U+FFFD and inputs with invalid bytes. A library that lets a Document parse
 take the branch fails that comparison. The pass test `TestLiteralMissesReplacement` requires that a
 literal with U+FFFD keeps the match, and `TestLiteralMissesNeedsTheMiss` that the pass rewrites only a
 match that leaves exactly where it misses. A pass that gave a literal with U+FFFD the branch failed the

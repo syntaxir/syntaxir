@@ -72,7 +72,7 @@ the profile keeps the mechanism as it was.
 
 ## Correction of 2026-12-15
 
-The ASCII stretch of a scan loop (scan_stretch.go) reads the bytes in place without a call per character. It landed
+The ASCII stretch of a scan loop reads the bytes in place without a call per character. It landed
 after this record and was not a site of `direct-reads`: with the setting off, the printer still printed it, so the off
 form of a scan loop read in place. The stretch is now a site of the setting, decided once per scan loop, and the off
 form reads each character with the library's read. The figures above were measured before the stretch existed, so
