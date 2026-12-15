@@ -57,6 +57,11 @@ type admitParams struct {
 	// for a job that waits first in line.
 	ownBarrier bool
 	env        []string // extra environment, KEY=VALUE
+	// train names a landing train: the job runs in its worktree, of a scratch state directory, with SXIR_TRAIN set.
+	train string
+	// old makes the job one of a copy of memguard-lib.sh that knows no train: no arrival is a train's, and a new
+	// barrier starts at zero passes.
+	old bool
 }
 
 // admit runs mg_res_try for a job with the given plan in the ledger mem, from a fresh shell, and returns the
@@ -77,19 +82,36 @@ func admitOut(mem string, p admitParams) string {
 source "$1"
 if [ -n "${P_OWN:-}" ]; then
   mkdir -p "$SXIR_MEM_DIR/reserve/waiters"
-  printf '%s 1 %s %s\n' $$ "$P_CLASS" "$(mg_lstart $$)" > "$SXIR_MEM_DIR/reserve/waiters/$$"
+  printf '%s 1001 %s %s\n' $$ "$P_CLASS" "$(mg_lstart $$)" > "$SXIR_MEM_DIR/reserve/waiters/$$"
   printf '%s %s 3\n' $$ "$P_CLASS" > "$SXIR_MEM_DIR/reserve/barrier.state"
 fi
+[ -z "${P_OLD:-}" ] || mg_train_last=0
 mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-} mg_res_lrsv=${P_LRSV:-}
 if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why"; fi`
-	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM_BARRIER_BYPASS=") })
+	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_MEM_BARRIER_BYPASS=") || strings.HasPrefix(kv, "SXIR_TRAIN=")
+	})
 	env = append(env, "SXIR_MEM_DIR="+mem, "P_CLASS="+p.class, "P_RES="+p.res, "P_BUDGET="+p.budget,
 		"P_MAX="+p.max, "P_TOTAL="+p.total)
 	if p.ownBarrier {
 		env = append(env, "P_OWN=1")
 	}
+	if p.old {
+		env = append(env, "P_OLD=1")
+	}
 	env = append(env, p.env...)
-	cmd := childexec.Command("bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+	lib, err := filepath.Abs(filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	cmd := childexec.Command("bash", "-c", script, "bash", lib)
+	if p.train != "" {
+		cmd.Dir = filepath.Join(mem, "agent", "wt", "train-"+p.train)
+		if err := os.MkdirAll(cmd.Dir, 0o755); err != nil {
+			return "error: " + err.Error()
+		}
+		env = append(env, "SXIR_AGENT_STATE="+filepath.Join(mem, "agent"), "SXIR_TRAIN="+p.train)
+	}
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -237,7 +259,7 @@ func TestReserveWaitsForMemoryAndTakesTheBarrier(t *testing.T) {
 // an empty class writes reserve/barrier alone, as an older copy of memguard-lib.sh does.
 func barrierOf(t *testing.T, mem, pid, start, class string) {
 	t.Helper()
-	waiterOf(t, mem, pid, start, class, 1)
+	waiterOf(t, mem, pid, start, class, 1001)
 }
 
 // waiterOf records a live job of the given class as a memory waiter of the given arrival; an empty class
@@ -551,7 +573,7 @@ func TestReserveDropsAZombieWaiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiterOf(t, mem, pid, strings.TrimSpace(string(out)), "heavy", 1)
+	waiterOf(t, mem, pid, strings.TrimSpace(string(out)), "heavy", 1001)
 	// The child ends and stays a zombie until Wait.
 	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
 		st, _ := exec.Command("ps", "-o", "stat=", "-p", pid).Output()
@@ -592,7 +614,7 @@ func TestReserveSkipsAStoppedWaiter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiterOf(t, mem, pid, strings.TrimSpace(string(out)), "heavy", 1)
+	waiterOf(t, mem, pid, strings.TrimSpace(string(out)), "heavy", 1001)
 	stat := func() string {
 		st, _ := exec.Command("ps", "-o", "stat=", "-p", pid).Output()
 		return strings.TrimSpace(string(st))
@@ -833,7 +855,7 @@ func TestReserveServesALandingTrainFirst(t *testing.T) {
 	waiterOf(t, mem, lane, lstart, "heavy", 1007)
 	big := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14"}
 	train := big
-	train.env = []string{"SXIR_TRAIN=t"}
+	train.train = "t"
 	// refused runs one job that does not fit, and returns its pid (the job has ended) and its arrival.
 	refused := func(mem string, p admitParams) (string, string) {
 		t.Helper()
@@ -872,10 +894,90 @@ func TestReserveServesALandingTrainFirst(t *testing.T) {
 	if _, arrival := refused(mem, big); arrival != "1008" {
 		t.Errorf("the arrival of a job of no train is %s, want 1008", arrival)
 	}
+	// SXIR_TRAIN outside the train's worktree changes nothing.
+	lanes := big
+	lanes.env = []string{"SXIR_TRAIN=t", "SXIR_AGENT_STATE=" + filepath.Join(mem, "agent")}
+	if _, arrival := refused(mem, lanes); arrival != "1009" {
+		t.Errorf("the arrival of a lane's job with SXIR_TRAIN is %s, want 1009", arrival)
+	}
 	fresh := t.TempDir()
 	hold(t, fresh, pid, start, strconv.Itoa(31*gbytes), "2", "heavy")
 	if _, arrival := refused(fresh, big); arrival != "1000" {
 		t.Errorf("the first arrival of a fresh ledger is %s, want 1000", arrival)
+	}
+}
+
+// TestReserveLetsNoLanePassATrain checks that no job passes the barrier of a landing train's job, whether the job that
+// looks knows trains or is one of an older copy (admitParams.old), and that a copy that knows them restores the passes
+// that an older one reset; a train's job that fits passes a lane's barrier, however often it was passed.
+func TestReserveLetsNoLanePassATrain(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	hold(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy")
+	train, tstart := liveJob(t)
+	waiterOf(t, mem, train, tstart, "heavy", 1)
+	small := admitParams{class: "heavy", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14"}
+	old := small
+	old.old = true
+	// The first look of a job that knows trains gives the train's barrier its passes.
+	for _, p := range []admitParams{small, old, small, old} {
+		if got := admit(t, mem, p); !strings.HasPrefix(got, "refused:") {
+			t.Errorf("a job that fits (older copy %v) passed the train's job: %q", p.old, got)
+		}
+		if got, want := barrierState(mem), train+" heavy 999999"; got != want {
+			t.Errorf("the state is %q, want %q", got, want)
+		}
+	}
+	// An older copy hands the barrier to the train with no pass counted; the next look restores it.
+	write(t, filepath.Join(mem, "reserve", "barrier.state"), train+" heavy 0\n", 0o644)
+	if got := admit(t, mem, small); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "landing train") {
+		t.Errorf("a job that fits after the reset: %q", got)
+	}
+	if got := admit(t, mem, old); !strings.HasPrefix(got, "refused:") {
+		t.Errorf("an older copy's job that fits after the passes were restored: %q", got)
+	}
+
+	lanes := t.TempDir()
+	lane, lstart := liveJob(t)
+	waiterOf(t, lanes, lane, lstart, "heavy", 1007)
+	write(t, filepath.Join(lanes, "reserve", "barrier.state"), lane+" heavy 4\n", 0o644)
+	if got := admit(t, lanes, small); !strings.HasPrefix(got, "refused:") {
+		t.Errorf("a lane's job past the passes of the barrier: %q", got)
+	}
+	fits := small
+	fits.train = "t"
+	if got := admit(t, lanes, fits); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a train's job that fits beside a lane's barrier: %q", got)
+	}
+	if got, want := barrierState(lanes), lane+" heavy 4"; got != want {
+		t.Errorf("the state of the lane's barrier is %q, want %q", got, want)
+	}
+}
+
+// TestTrainWaiterRestoresItsBarrier checks mg_train_wait: a train's waiting job restores the passes of its barrier
+// within its second of waiting, when an older copy reset them.
+func TestTrainWaiterRestoresItsBarrier(t *testing.T) {
+	needTools(t)
+	mem := t.TempDir()
+	wt := filepath.Join(mem, "agent", "wt", "train-t")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	lib, err := filepath.Abs(filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const script = `set -u
+source "$1"
+d=$SXIR_MEM_DIR/reserve
+mkdir -p "$d/waiters"
+printf '%s 1 heavy %s\n' $$ "$(mg_lstart $$)" > "$d/waiters/$$"
+printf '%s heavy 0\n' $$ > "$d/barrier.state"
+mg_train_wait
+read -r _ _ n < "$d/barrier.state"; echo "passes=$n"`
+	env := append(scriptEnv(t, filepath.Join(mem, "agent")), "SXIR_MEM_DIR="+mem, "SXIR_TRAIN=t")
+	if out, err := runIn(t, wt, env, "bash", "-c", script, "bash", lib); err != nil || !strings.Contains(out, "passes=999999") {
+		t.Errorf("the train's job did not restore its passes: %v\n%s", err, out)
 	}
 }
 

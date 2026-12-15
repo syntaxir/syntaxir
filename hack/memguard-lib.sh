@@ -193,6 +193,17 @@ unset SXIR_TIME_RERUN
 mg_time_report=${SXIR_TIME_REPORT:-}
 unset SXIR_TIME_REPORT
 
+# mg_train is 1 for a job of a landing train: SXIR_TRAIN names the train and the job starts inside its worktree,
+# $SXIR_AGENT_STATE/wt/train-<name>, so that a lane with the variable in its environment stays a lane.
+mg_train=
+if [ -n "${SXIR_TRAIN:-}" ] && [ -n "${SXIR_AGENT_STATE:-}" ]; then
+  case "$(pwd -P)/" in "$(cd "$SXIR_AGENT_STATE/wt/train-$SXIR_TRAIN" 2>/dev/null && pwd -P || echo /dev/null)"/*) mg_train=1 ;; esac
+fi
+# The arrivals of the trains' jobs are 1 to mg_train_last, and a train's barrier counts mg_train_passes passes (see
+# mg_res_try).
+mg_train_last=999
+mg_train_passes=999999
+
 # mg_key ARGS...: the identity of a command for its reservation history. The words are taken as typed,
 # with the paths of this repository's worktrees replaced by WT, so that every lane shares the history of a
 # command, and the values of the options that name an output (--base, --summary, -o and the profiles)
@@ -299,11 +310,15 @@ mg_res_unlock() { exec 8>&-; }
 # for a barrier and does not count as a pass: it needs the machine alone, and the test slots it waits for
 # stay closed while it is queued.
 #
-# A landing train goes first: a job of a train (SXIR_TRAIN, its name, which .agents/scripts/train.sh sets for its
-# gate) takes its arrival from 1 to mg_train_last, after the live waiters of other trains, and every other job takes
+# A landing train goes first: a job of a train (mg_train: .agents/scripts/train.sh sets SXIR_TRAIN for its gate) takes its arrival from 1 to mg_train_last, after the live waiters of other trains, and every other job takes
 # one above that. So a refused train job holds the barrier from its first refusal, ahead of the jobs that waited
 # before it, which keep their order behind it; the jobs of one train, and the trains, are served in turn. It takes
-# nothing from a holder. Copies of this file that know no train read the same numbers, and obey them.
+# nothing from a holder. No job passes a train's barrier, except a light job within the reserves of the light jobs,
+# which a heavy train job cannot use, and an exclusive one; and a train's job that fits passes the barrier of a job
+# of no train without counting. Copies of this file that know no train read the same numbers, and obey them: the state
+# of a train's barrier holds mg_train_passes passes, more than any limit. Such a copy starts the barrier of the next
+# train job at zero passes; every copy that knows trains corrects that at its next look (mg_res_sync), and the train's
+# waiting job looks five times a second (mg_train_wait).
 #
 # A barrier that an older copy of this file wrote (a live pid with no state and no waiter record of its own)
 # is obeyed as it is, with no pass, until its job removes it; the waiters queue behind it in their order.
@@ -317,7 +332,6 @@ mg_res_unlock() { exec 8>&-; }
 # refused (an exclusive one aside, which ignores the barrier), so the jobs queued behind it, the barrier's job
 # among them, still reach their reservation. The waits point only at the holders, which run to their end,
 # and at the barrier's job, the oldest memory waiter, which waits only for the holders: no cycle.
-mg_train_last=999
 mg_res_try() {
   local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 lused=0 cpus=0 lcpus=0 other=0 n=$$ free want need fits=0
   local bpid= bclass= bypassed=0 sp sc sn a rsv inrsv=0 mrsv=${mg_res_lrsv:-0} bbytes= bneed= hfree=0
@@ -342,12 +356,13 @@ mg_res_try() {
   # The barrier: an older copy's barrier as it is, else the oldest live waiter (mg_res_order).
   mg_res_order
   if [ -n "$mg_res_legacy" ] && [ "$mg_res_legacy" != "$n" ]; then other=1 bpid=$mg_res_legacy
-  elif [ -n "$mg_res_oldest" ] && [ "$mg_res_oldest" != "$n" ]; then
+  elif [ -n "$mg_res_oldest" ] && [ "$mg_res_oldest" != "$n" ] && { [ -z "$mg_train" ] || [ -n "$mg_res_oldest_train" ]; }; then
     other=1 bpid=$mg_res_oldest bclass=$mg_res_oldest_class
     sp= sc= sn=
     { read -r sp sc sn < "$d/barrier.state"; } 2>/dev/null || true
     case ${sn:-} in '' | *[!0-9]*) sn=0 ;; esac
     [ "${sp:-}" != "$bpid" ] || bypassed=$sn
+    [ -z "$mg_res_oldest_train" ] || bypassed=$mg_train_passes
   fi
   free=$((mg_cpu_total - cpus))
   # The CPU reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE threads, default 2): the heavy jobs together hold at
@@ -403,8 +418,10 @@ mg_res_try() {
   # all (reserve/barrier.state counts them), a light job in the reserve without counting (above); an
   # exclusive job ignores the barrier.
   if [ "$other" = 1 ] && [ "$inrsv" = 0 ] && [ "$mg_plan_class" != exclusive ] && { [ "$fits" = 0 ] || [ "$bypassed" -ge "$limit" ] \
-    || { [ "$bclass" != heavy ] && [ "$bclass" != light ]; }; }; then
-    if [ "$fits" = 0 ]; then
+    || [ -n "$mg_res_oldest_train" ] || { [ "$bclass" != heavy ] && [ "$bclass" != light ]; }; }; then
+    if [ -n "$mg_res_oldest_train" ]; then
+      mg_res_why="a landing train's job is first in line, and no job passes it"
+    elif [ "$fits" = 0 ]; then
       mg_res_why="a job that waits for memory or threads is first in line (its reservation comes before this one), and this job does not fit beside the reservations either"
     elif [ "$bclass" = alone ] || [ "$bclass" = exclusive ]; then
       mg_res_why="a job that must run alone ($bclass) is first in line, and no job passes it"
@@ -450,7 +467,7 @@ mg_res_try() {
   # A refused job keeps its place in the order from its first refusal.
   if [ ! -f "$d/waiters/$n" ]; then
     mkdir -p "$d/waiters" || mg_die "cannot create $d/waiters"
-    if [ -n "${SXIR_TRAIN:-}" ]; then
+    if [ -n "$mg_train" ]; then
       # A train's job comes after the live waiters of the trains, and before every other.
       a=$((mg_res_newest_train + 1))
       [ "$a" -le "$mg_train_last" ] || a=$mg_train_last
@@ -473,14 +490,14 @@ mg_res_try() {
 }
 
 # mg_res_order, under the reservation lock, reads the order of the memory waiters: mg_res_oldest (and
-# mg_res_oldest_class, mg_res_oldest_start) is the live waiter of the lowest arrival, or empty, and
+# mg_res_oldest_class, mg_res_oldest_start, and mg_res_oldest_train, 1 for a train's job) is the live waiter of the lowest arrival, or empty, and
 # mg_res_newest the highest arrival of a live waiter (0 when none), and mg_res_newest_train that of a train's
 # (an arrival up to mg_train_last); dead waiters, zombies included
 # (mg_waiting), are removed, and stopped ones (mg_stopped) are passed over with their records kept. mg_res_legacy is the pid of a live barrier that an older copy of this file wrote
 # (no state and no waiter record of its pid), or empty; a dead barrier without a waiter is removed.
 mg_res_order() {
   local d=$SXIR_MEM_DIR/reserve f wp wa wc ws oa= bp= bs= sp=
-  mg_res_oldest= mg_res_oldest_class= mg_res_oldest_start= mg_res_legacy= mg_res_newest=0 mg_res_newest_train=0
+  mg_res_oldest= mg_res_oldest_class= mg_res_oldest_start= mg_res_legacy= mg_res_newest=0 mg_res_newest_train=0 mg_res_oldest_train=
   for f in "$d"/waiters/*; do
     [ -f "$f" ] || continue
     case ${f##*/} in .*) continue ;; esac
@@ -499,6 +516,7 @@ mg_res_order() {
       rm -f "$f" "$d/waitbytes/${f##*/}" "$d/waitcpu/${f##*/}"
     fi
   done
+  [ -z "$oa" ] || [ "$oa" -gt "$mg_train_last" ] || mg_res_oldest_train=1
   { read -r bp bs < "$d/barrier"; } 2>/dev/null || true
   { read -r sp _ < "$d/barrier.state"; } 2>/dev/null || true
   if [ -n "${bp:-}" ] && [ "${sp:-}" != "$bp" ] && [ ! -f "$d/waiters/$bp" ]; then
@@ -512,16 +530,18 @@ mg_res_order() {
 }
 
 # mg_res_sync, under the reservation lock after mg_res_order, writes reserve/barrier and reserve/barrier.state
-# for the oldest waiter (its passes kept while it stays the barrier, zero for a new one), or removes them when
+# for the oldest waiter (its passes kept while it stays the barrier, zero for a new one, and mg_train_passes for a
+# train's job, whatever another copy wrote), or removes them when
 # no job waits. A barrier of an older copy (mg_res_legacy) is left as it is.
 mg_res_sync() {
-  local d=$SXIR_MEM_DIR/reserve bp= sp=
+  local d=$SXIR_MEM_DIR/reserve bp= sp= sn= passes=0
   [ -z "$mg_res_legacy" ] || return 0
   if [ -z "$mg_res_oldest" ]; then rm -f "$d/barrier" "$d/barrier.state"; return 0; fi
   { read -r bp _ < "$d/barrier"; } 2>/dev/null || true
-  { read -r sp _ < "$d/barrier.state"; } 2>/dev/null || true
-  if [ "${sp:-}" != "$mg_res_oldest" ]; then
-    printf '%s %s 0\n' "$mg_res_oldest" "$mg_res_oldest_class" > "$d/barrier.state.$$" && mv -f "$d/barrier.state.$$" "$d/barrier.state" \
+  { read -r sp _ sn < "$d/barrier.state"; } 2>/dev/null || true
+  [ -z "$mg_res_oldest_train" ] || passes=$mg_train_passes
+  if [ "${sp:-}" != "$mg_res_oldest" ] || { [ -n "$mg_res_oldest_train" ] && [ "${sn:-}" != "$passes" ]; }; then
+    printf '%s %s %s\n' "$mg_res_oldest" "$mg_res_oldest_class" "$passes" > "$d/barrier.state.$$" && mv -f "$d/barrier.state.$$" "$d/barrier.state" \
       || mg_die "cannot write the state of the barrier"
   fi
   if [ "${bp:-}" != "$mg_res_oldest" ]; then
@@ -530,13 +550,31 @@ mg_res_sync() {
   fi
 }
 
+# mg_train_wait waits a second between two polls of a waiting job. A train's job looks at the state of its barrier five
+# times meanwhile, and restores its passes when another copy of this file reset them (mg_res_try).
+mg_train_wait() {
+  local i p c k
+  if [ -z "$mg_train" ]; then sleep 1; return 0; fi
+  for i in 1 2 3 4 5; do
+    sleep 0.2
+    p= c= k=
+    { read -r p c k < "$SXIR_MEM_DIR/reserve/barrier.state"; } 2>/dev/null || true
+    if [ "$p" = "$$" ] && [ "$k" != "$mg_train_passes" ]; then
+      mg_res_lock
+      mg_res_order
+      mg_res_sync
+      mg_res_unlock
+    fi
+  done
+}
+
 # mg_res_wait waits, with nothing held, until mg_res_try makes the reservation (a job that is not queued
 # in a queue of its own, as a direct gate run).
 mg_res_wait() {
   local said=
   until mg_res_try; do
     if [ -z "$said" ]; then echo "${0##*/}: waits for memory: $mg_res_why" >&2; said=1; fi
-    sleep 1
+    mg_train_wait
   done
 }
 

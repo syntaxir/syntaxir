@@ -129,7 +129,8 @@ if [ -s "$M/reserve/barrier" ]; then
   sp= sc= sn=
   { read -r sp sc sn < "$M/reserve/barrier.state"; } 2>/dev/null || true
   case $sc in
-    heavy | light) [ "${sp:-}" = "${bp:-}" ] && pass="$sc, passed by ${sn:-0} of at most ${SXIR_MEM_BARRIER_BYPASS:-4} jobs (the limit of this shell's SXIR_MEM_BARRIER_BYPASS)" || pass="no state: no job passes it" ;;
+    heavy | light) [ "${sp:-}" = "${bp:-}" ] && [ "${sn:-0}" = 999999 ] && pass="$sc, a landing train: no job passes it" ||
+      { [ "${sp:-}" = "${bp:-}" ] && pass="$sc, passed by ${sn:-0} of at most ${SXIR_MEM_BARRIER_BYPASS:-4} jobs (the limit of this shell's SXIR_MEM_BARRIER_BYPASS)"; } || pass="no state: no job passes it" ;;
     *) [ "${sp:-}" = "${bp:-}" ] && pass="$sc: no job passes it" || pass="no state: no job passes it" ;;
   esac
   echo "  barrier: pid ${bp:-}, the first job in line for room ($(res_state "${bp:-}" "${bst:-}")), $pass"

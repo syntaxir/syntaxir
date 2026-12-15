@@ -246,10 +246,16 @@ func TestTrainTestSlotJobsGoFirst(t *testing.T) {
 	var jobs []*exec.Cmd
 	for i, j := range []struct{ name, train string }{{"h1", ""}, {"h2", ""}, {"t1", "a"}, {"t2", "b"}} {
 		jenv := slices.Clone(env)
+		var script []string
 		if j.train != "" {
+			wt := filepath.Join(state, "wt", "train-"+j.train)
+			if err := os.MkdirAll(wt, 0o755); err != nil {
+				t.Fatal(err)
+			}
 			jenv = append(jenv, "SXIR_TRAIN="+j.train)
+			script = []string{"-c", `cd "$1" && shift && exec bash "$@"`, "_", wt}
 		}
-		c := startScript(t, jenv, scriptPath(t, "testslot.sh"), work, run, j.name, "0.1")
+		c := startScript(t, jenv, append(script, scriptPath(t, "testslot.sh"), work, run, j.name, "0.1")...)
 		t.Cleanup(func() { _ = c.Process.Kill() })
 		jobs = append(jobs, c)
 		waitRecords(t, state, i+1)

@@ -280,6 +280,7 @@ func TestCheckCommitsAttribution(t *testing.T) {
 // stubGate stands in for hack/gate.sh: it records the levels, and GATE_MODE=kill makes it die
 // after one passing step, as a gate killed by benchstop or a reboot does.
 const stubGate = `#!/usr/bin/env bash
+[ -z "${SEEN_TRAIN:-}" ] || echo "${SXIR_TRAIN:-}" > "$SEEN_TRAIN"
 lv=
 while [ $# -gt 0 ]; do case $1 in --summary) sum=$2; shift 2;; --base) shift 2;; *) lv="$lv $1"; shift;; esac; done
 printf 'vet\texit 0\t0s\n' > "$sum"
@@ -366,7 +367,11 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	}
 	// An engine path needs engine, which a code gate does not cover; the default levels, which
 	// hack/gate.sh auto chooses, run code in place of engine and say that the Actions run covers the rest.
-	step(true, nil, "gate", "c1", "code")
+	seen := filepath.Join(tmp, "seen-train")
+	step(true, []string{"SEEN_TRAIN=" + seen}, "gate", "c1", "code")
+	if b, err := os.ReadFile(seen); err != nil || strings.TrimSpace(string(b)) != "c1" {
+		t.Errorf("the gate of the train c1 saw SXIR_TRAIN %q (%v), want c1", b, err)
+	}
 	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level engine") {
 		t.Errorf("land after a code gate on engine paths: %s", out)
 	}

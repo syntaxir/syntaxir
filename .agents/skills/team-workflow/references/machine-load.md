@@ -152,11 +152,12 @@ jobs, and a different light slot count changes which light slots a job may take.
   stopped reruns and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
   the barrier without counting as a pass; it waits only for the test slots to drain, as before.
   `queue-status.sh` lists the waiters in order.
-- A landing train goes first. `train.sh` sets `SXIR_TRAIN` for its gate, and a job with it takes a
+- A landing train goes first. `train.sh` sets `SXIR_TRAIN` for its gate, and a job with it that
+  starts in the train's worktree (`wt/train-<name>`; elsewhere the variable changes nothing) takes a
   place before every other waiter, in the test slots and in the memory order (arrivals 1 to 999; the
-  other jobs count from 1000), so it holds the barrier as soon as it does not fit. Running jobs are
-  not stopped, and the waiters it passes keep their order. `benchlock.sh` keeps its own order by
-  start time; a train's job there goes first only in the memory order. Lanes never set `SXIR_TRAIN`.
+  other jobs count from 1000), so it holds the barrier as soon as it does not fit, and no heavy job passes it.
+  Running jobs are not stopped, and the waiters it passes keep their order. `benchlock.sh` keeps its own order by
+  start time; a train's job there goes first only in the memory order.
 - Why this cannot deadlock. A waiting job holds nothing, its queue turn included: neither queue ranks
   a job that its reservation refused (a timed job aside, which ignores the barrier), so the jobs
   queued behind it in its own queue, the barrier's job among them, still try their reservation.

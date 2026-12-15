@@ -31,8 +31,8 @@
 # TESTSLOT_STALE seconds (default 10) is not ranked: its waiter does not poll (a waiter of an earlier
 # version, or a stopped one), so it would hold every waiter behind it. The record stays where it is, and
 # ranks again once its waiter polls.
-# A landing train goes first: a job with SXIR_TRAIN set (train.sh sets it for its gate) takes a seq from 1 to
-# mg_train_last (hack/memguard-lib.sh), after the records of other trains, and every other job takes one above
+# A landing train goes first: a job of a train (hack/memguard-lib.sh mg_train: train.sh sets SXIR_TRAIN for its
+# gate) takes a seq from 1 to mg_train_last, after the records of other trains, and every other job takes one above
 # that, so a train's job is the first waiter of its lane, and its reservation the first in the memory order. As a
 # backstop, a waiter that sees a free slot for TESTSLOT_STALL seconds (default 300) while it is not
 # first logs that to testslot-stalls.log and claims regardless, so the queue always progresses.
@@ -131,7 +131,7 @@ me="$$ $(sxir_lstart $$)"
 # so a later ticket never exists before the earlier record does. It prints the record's path.
 ticket() {
   local name
-  name=$(perl -e 'use Fcntl qw(:flock); my ($sf, $qd, $pid, $rec, $last, $train) = @ARGV; open(my $f, "+>>", $sf) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; if ($train) { $n = 0; for (glob("\Q$qd\E/0*")) { $n = int($1) if m{/(\d{12})\.\d+$} && $1 <= $last && $1 > $n } $n = $n < $last ? $n + 1 : $last } else { $n = int($n); $n = $last if $n < $last; $n++; truncate($f, 0); print $f "$n\n" } my $name = sprintf("%012d.%d", $n, $pid); open(my $r, ">", "$qd/.new.$name") or die "record: $!\n"; print $r "$rec\n"; close $r; rename("$qd/.new.$name", "$qd/$name") or die "record: $!\n"; close $f; print $name' "$D/.seq" "$Q" "$$" "$me" "$mg_train_last" "${SXIR_TRAIN:+1}") || { echo "testslot.sh: cannot allocate a ticket" >&2; exit 125; }
+  name=$(perl -e 'use Fcntl qw(:flock); my ($sf, $qd, $pid, $rec, $last, $train) = @ARGV; open(my $f, "+>>", $sf) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; if ($train) { $n = 0; for (glob("\Q$qd\E/0*")) { $n = int($1) if m{/(\d{12})\.\d+$} && $1 <= $last && $1 > $n } $n = $n < $last ? $n + 1 : $last } else { $n = int($n); $n = $last if $n < $last; $n++; truncate($f, 0); print $f "$n\n" } my $name = sprintf("%012d.%d", $n, $pid); open(my $r, ">", "$qd/.new.$name") or die "record: $!\n"; print $r "$rec\n"; close $r; rename("$qd/.new.$name", "$qd/$name") or die "record: $!\n"; close $f; print $name' "$D/.seq" "$Q" "$$" "$me" "$mg_train_last" "$mg_train") || { echo "testslot.sh: cannot allocate a ticket" >&2; exit 125; }
   rec=$Q/$name
 }
 # release gives back the job's reservation, its slot and its waiter's record. It runs on every exit, and
@@ -275,7 +275,7 @@ child_gone() {
 ticket
 until claim_once; do
   [ -z "$term" ] || exit 143
-  sleep 1
+  mg_train_wait
   [ -z "$term" ] || exit 143
 done
 # The job's run time starts at its admission; a rerun carries the time it has left, and one with none fails without
