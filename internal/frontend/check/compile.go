@@ -539,6 +539,9 @@ func (c *Compiler) checkStreamReads(body, stream ast.Expr) {
 					x = nil
 				}
 			}
+			// The repetition's own body runs once per element, so its predicates read the captures
+			// made before the stream as well (the body's captures are its element's own).
+			after = append(after, e)
 			return true
 		}
 		switch x := e.(type) {
