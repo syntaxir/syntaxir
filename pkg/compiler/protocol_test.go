@@ -188,6 +188,65 @@ rule main = [a-z]+ "=" [0-9]+`)
 	}
 }
 
+// TestTypedEqualityProtocol pins protocol 54: from that version, the library compares the struct
+// values of a typed parse by the method TEqual that the generator prints for each struct type, so a
+// parser generated for protocol 53, whose struct types have no TEqual, must not build against the
+// library, which would find all of its struct values different and count other compute units.
+func TestTypedEqualityProtocol(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a generated parser")
+	}
+	g := grammar.FromString("equal.sxir", `type W = {
+    Inner any
+    Qs    [Q]
+}
+type Q = node[string]
+@start
+rule main W = x:"a" qs:q* => W{Inner: $x, Qs: $qs}
+rule q Q = [q] #atomic
+`)
+	files, err := compiler.GenerateGo(g, compiler.GoConfig{Module: "example.com/equal", Lib: compiler.LibImport, Types: true}, compiler.WithStart("main"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	libFiles, err := compiler.GenerateLibGo("example.com/equal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if versions := libVersions(t, libFiles); slices.Min(versions) < 54 {
+		t.Fatalf("the library declares the protocol versions %v, which compare struct values by TEqual only from 54", versions)
+	}
+	var old []compiler.File
+	printed := false
+	for _, f := range files {
+		switch f.Path {
+		case "parser.go":
+			m := parserProtocol.FindSubmatch(f.Content)
+			if m == nil {
+				t.Fatal("parser.go refers to no protocol constant")
+			}
+			f.Content = parserProtocol.ReplaceAll(f.Content, []byte("const _ = rt.Protocol53"))
+		case "types/types.go":
+			printed = bytes.Contains(f.Content, []byte("func (v *W) TEqual(o any, budget *int) bool {"))
+		}
+		old = append(old, f)
+	}
+	if !printed {
+		t.Fatal("types/types.go declares no TEqual for the struct type W")
+	}
+	const lib = "sxir/pkg/runtime/libgo"
+	if out, err := protocolBuild(t, files, libFiles, lib, nil); err != nil {
+		t.Fatalf("the typed parser does not build against the library of its generator: %v\n%s", err, out)
+	}
+	out, err := protocolBuild(t, old, libFiles, lib, nil)
+	if err == nil {
+		t.Fatal("a typed parser of protocol 53 builds against a library that compares struct values by TEqual")
+	}
+	if !strings.Contains(out, "undefined: rt.Protocol53") {
+		t.Errorf("the build of a parser of protocol 53 fails for another reason than the protocol constant:\n%s", out)
+	}
+}
+
 // TestEmbedCoreProtocol builds a parser generated with LibEmbed, whose copy of the library imports
 // the runtime packages from syntaxir.dev/sxir, against this module's runtime packages, which builds, and against
 // runtime packages whose value/impl serves the representation of the protocol version after or before the

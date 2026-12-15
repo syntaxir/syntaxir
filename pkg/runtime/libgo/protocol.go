@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol53 is declared because the library implements protocol version 53. Version 53 separates
+// Protocol54 is declared because the library implements protocol version 54. Version 54 compares the
+// struct values of a typed parse by the method TEqual that the generator prints for each struct type,
+// instead of by reflection: a growth of left recursion compares a step's result with the recorded one
+// by the pairs of composites that the node comparison counts, which a struct type without TEqual
+// never equals, so a parser of an earlier version would count other compute units with this library.
+// Version 53 separates
 // the stored node, valueimpl.Node, which generated rule functions and the library build and hold by
 // pointer, from value.Node, the handle that programs read: the entry points of a generated parser
 // return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the
@@ -91,7 +96,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol53 = 53
+const Protocol54 = 54
 
 // The node representation of protocol version 53, which value/impl must serve.
 const _ = valueimpl.Protocol53
+
+// Protocol53 is declared only until the checked-in parsers are regenerated for version 54: the
+// generator is built with one of them.
+const Protocol53 = 53

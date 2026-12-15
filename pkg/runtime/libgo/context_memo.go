@@ -1,8 +1,6 @@
 package libgo
 
 import (
-	"reflect"
-
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -198,7 +196,7 @@ func (p *Parser) rangeKept() bool { return usedFeatures&featureDocument != 0 && 
 // sameResult reports whether two results are equal, comparing at most *budget pairs of distinct
 // nodes and values (nodesEqual, valuesEqual).
 func (p *Parser) sameResult(a, b *ctxResult, budget *int) bool {
-	return p.nodesEqual(a.node, b.node, budget) && p.valuesEqual(reflect.ValueOf(a.val), reflect.ValueOf(b.val), budget)
+	return p.nodesEqual(a.node, b.node, budget) && p.valuesEqual(a.val, b.val, budget)
 }
 
 // gkey returns the key of the growth's leader.
@@ -466,67 +464,94 @@ func (p *Parser) growEnd(g *growState) ctxResult {
 	return best
 }
 
-// valuesEqual reports whether two typed values are equal, comparing at most *budget values of
-// composite kinds (false beyond, and for kinds it does not compare: functions, channels, maps and
-// unsafe pointers).
-func (p *Parser) valuesEqual(a, b reflect.Value, budget *int) bool {
-	if !a.IsValid() || !b.IsValid() {
-		return a.IsValid() == b.IsValid()
-	}
-	if a.Type() != b.Type() {
-		return false
-	}
-	switch a.Kind() {
-	case reflect.Bool:
-		return a.Bool() == b.Bool()
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return a.Int() == b.Int()
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		return a.Uint() == b.Uint()
-	case reflect.Float32, reflect.Float64:
-		return a.Float() == b.Float()
-	case reflect.String:
-		return a.String() == b.String()
-	}
-	if *budget--; *budget < 0 {
-		return false
-	}
-	switch a.Kind() {
-	case reflect.Pointer:
-		if a.Pointer() == b.Pointer() {
-			return true
+// valuesEqual reports whether two typed values are equal, comparing at most *budget pairs of
+// composites (false beyond), by the rule of nodesEqualAt: two values that are one value are equal
+// without a look inside; every other pair of composites (a tuple or list node or value, a string node,
+// an error or missing value, a struct value) counts one pair before its parts compare; ints, strings
+// and bools compare by ==. The representation state of a value (whether it is fresh, the published
+// node of a match cell) is not part of it. A string node, an error value and a missing value are made
+// by terminals, a tuple or list by none, and a tuple node's captures are output exactly when the
+// parse keeps source information; these answers are constants of the Go types and of the parse, so
+// they need no comparison. A struct value compares by the method TEqual that the generator prints
+// for its type (tequaler). Any other value is equal to no other value, which only evaluates again
+// what the parse could have reused.
+func (p *Parser) valuesEqual(a, b any, budget *int) bool {
+	switch x := a.(type) {
+	case nil:
+		return b == nil
+	case string:
+		y, ok := b.(string)
+		return ok && x == y
+	case int:
+		y, ok := b.(int)
+		return ok && x == y
+	case bool:
+		y, ok := b.(bool)
+		return ok && x == y
+	case *TSeq:
+		y, ok := b.(*TSeq)
+		if !ok || !tequalRef(x, y, budget) {
+			return ok && x == y
 		}
-		if a.IsNil() || b.IsNil() {
+		if x.Typ != y.Typ || x.nt != y.nt || x.Start != y.Start || x.End != y.End ||
+			len(x.Kids) != len(y.Kids) || len(x.fields) != len(y.fields) {
 			return false
 		}
-		return p.valuesEqual(a.Elem(), b.Elem(), budget)
-	case reflect.Interface:
-		if a.IsNil() || b.IsNil() {
-			return a.IsNil() == b.IsNil()
+		for i := range x.Kids {
+			if !p.valuesEqual(x.Kids[i], y.Kids[i], budget) {
+				return false
+			}
 		}
-		return p.valuesEqual(a.Elem(), b.Elem(), budget)
-	case reflect.Slice:
-		if a.IsNil() != b.IsNil() || a.Len() != b.Len() {
-			return false
-		}
-		if a.Len() > 0 && a.Pointer() == b.Pointer() {
-			return true
-		}
-		fallthrough
-	case reflect.Array:
-		for i := range a.Len() {
-			if !p.valuesEqual(a.Index(i), b.Index(i), budget) {
+		for i := range x.fields {
+			if x.fields[i].name != y.fields[i].name || !p.valuesEqual(x.fields[i].val, y.fields[i].val, budget) {
 				return false
 			}
 		}
 		return true
-	case reflect.Struct:
-		for i := range a.NumField() {
-			if !p.valuesEqual(a.Field(i), b.Field(i), budget) {
-				return false
-			}
+	case *TMatch:
+		y, ok := b.(*TMatch)
+		if !ok || !tequalRef(x, y, budget) {
+			return ok && x == y
 		}
-		return true
+		return x.Value == y.Value && x.start == y.start && x.end == y.end && x.Nt == y.Nt
+	case *TMatchV:
+		y, ok := b.(*TMatchV)
+		if !ok || !tequalRef(x, y, budget) {
+			return ok && x == y
+		}
+		return x.Value == y.Value && x.Nt == y.Nt
+	case *TError:
+		y, ok := b.(*TError)
+		if !ok || !tequalRef(x, y, budget) {
+			return ok && x == y
+		}
+		return x.Span == y.Span && x.Message == y.Message
+	case *TMissing:
+		y, ok := b.(*TMissing)
+		if !ok || !tequalRef(x, y, budget) {
+			return ok && x == y
+		}
+		return x.Span == y.Span && x.Expected == y.Expected && x.Message == y.Message
+	case tequaler:
+		return a == b || x.TEqual(b, budget)
 	}
 	return false
+}
+
+// tequalRef reports whether the distinct, non-nil values x and y of one Go type are a pair of
+// composites to compare by their parts, which it counts toward *budget; it is false for one value
+// (equal), a nil one, and a pair beyond the budget (both different), which the caller tells apart by
+// x == y.
+func tequalRef[T any](x, y *T, budget *int) bool {
+	if x == y || x == nil || y == nil {
+		return false
+	}
+	*budget--
+	return *budget >= 0
+}
+
+// tequaler is a struct value of the generated code, whose TEqual reports whether it equals o, at most
+// *budget pairs of composites, as valuesEqual compares (the generator prints it for each struct type).
+type tequaler interface {
+	TEqual(o any, budget *int) bool
 }

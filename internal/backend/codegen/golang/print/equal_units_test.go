@@ -44,8 +44,27 @@ func TestEqualUnitsGrowthCompare(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, codegentest.GrowthCompareCases(), common.GenOptions{}, nil) {
+	cases := codegentest.GrowthCompareCases()
+	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {
 		t.Error(m)
+	}
+	// Negative control, in the long tier: a typed comparison that counts four pairs for each pair of
+	// the library's values, as a comparison by reflection did, reaches the cap on a shorter list.
+	if !codegentest.Long() {
+		return
+	}
+	const count = "\t*budget--\n\treturn *budget >= 0\n"
+	lib := codegentest.LibCopyWith(t, func(name, src string) string {
+		if name != "context_memo.go" {
+			return src
+		}
+		if strings.Count(src, count) != 1 {
+			t.Fatalf("context_memo.go has %d counts of a pair of typed values, want 1", strings.Count(src, count))
+		}
+		return strings.Replace(src, count, "\t*budget -= 4\n\treturn *budget >= 0\n", 1)
+	}, nil)
+	if len(codegentest.GeneratedParsersUnitsMismatchesWithLib(t, goBin, lib, cases[:1], common.GenOptions{}, nil)) == 0 {
+		t.Error("a typed comparison that overcounts pairs agrees with the engine on lists at the cap")
 	}
 }
 
