@@ -781,8 +781,10 @@ Part 2. The conversion is no step of the parse. It runs in the callback that
 receives the delivered element, reads only that element, which is final (H)
 and which no later step of $\mathcal{S}$ reads (Lemma 4), changes no state of
 the parse, counts no compute unit, and never fails (part 1). Within the scope
-the caller's callback returns no error, so neither does the callback that
-converts, and $\mathcal{S}$ takes the steps of the untyped stream of the same
+the caller's callback returns no error, and no cancellation, signal or memory
+limit interrupts the conversion, which the entry point observes as it
+observes them during the parse, so the callback that converts returns no
+error either, and $\mathcal{S}$ takes the steps of the untyped stream of the same
 input. The theorem on batch parses and the theorem on diagnostics, whose
 callback and tail are no events either (U), hold of it as they hold of the
 untyped stream. `IterateValue` yields the sequence that `ParseStreamValue`
@@ -794,8 +796,10 @@ they do not build typed values while they parse. A generator that built them
 directly would need the properties of
 [Typed Direct Route](typed-direct.md#the-direct-route) for an element, whose
 Lemmas 1 to 5 would then apply to it in place of the conversion of the
-delivered value. The conversion observes the context, the signal and the memory limit;
-an interruption during it is outside the scope, as one during the parse is.
+delivered value. The conversion observes the context and the memory limit in Go, and the
+signal and the memory limit in TypeScript
+([Streaming](../runtime/generated-parsers.md#streaming)); an interruption
+during it is outside the scope, as one during the parse is.
 
 ## What the Proof Does Not Show
 

@@ -446,7 +446,8 @@ With `-types` as well, the package gains `StreamValue`, `ParseStreamValue` and
 of the `#stream` repetition, not of the start rule. Each element is converted on
 its own when it is committed, so the value stays valid after the callback returns.
 The conversion charges no compute units, as [converting a result](parsing.md#cost)
-does not, and observes the context.
+does not, and observes the context and the memory limit; an interruption during it
+ends the stream as one during the parse does.
 
 With `-stream`, the TypeScript `parser.ts` gains `createStream(options?: StreamOptions)`, which
 returns `{ stream, error }`, and exports `Stream`, `StreamResult`, `StreamState`,
@@ -678,7 +679,6 @@ error of the JavaScript stack. The parse results, errors and logical units are t
 | Condition | Result |
 |:--|:--|
 | Invalid package name, unknown start rule, grammar errors | Error before output |
-| `-stream` with `-lang ts` | Generation fails |
 | `-g`, `-s`, `-pkg` or a generation option with `-lib only` | The command fails |
 | `-lib embed` without `-module`; `-lib import` with neither `-module` nor `-pkg` | The command fails |
 | An existing `parser.go`, `api.go`, `types/types.go` or library file in `-o` that sxir did not generate | The command fails before writing |
@@ -701,7 +701,7 @@ error of the JavaScript stack. The parse results, errors and logical units are t
 | Another start rule | `ParseRule` | `parseRule` |
 | Recognition | `Recognize` with `-recognize` | `recognize` with `-recognize` |
 | Typed values | `ParseValue`, `ParseRuleValue` with `-types` | `parseValue`, `parseValueWithOptions`, `parseRuleValue`, `parseRuleValueWithOptions` with `-types` |
-| Streaming | `ParseStream`, `Iterate` with `-stream` | The push stream `createStream` with `-stream` |
+| Streaming | `ParseStream`, `Iterate` with `-stream`; `ParseStreamValue`, `IterateValue` with `-types` as well | The push stream `createStream` with `-stream`; `createStreamValue` with `-types` as well |
 | Incremental documents | A subset with `-document` | The same subset, `createDocument` with `-document` |
 | Cancellation and compute limits | `WithContext` and a finite `Compute` unless generated with `-no-limits`; `WithLimits` | `signal` and `limits.compute` unless generated with `-no-limits`; `limits.input`; `ParseInterruptionError` |
 | Nested recursive rule-call limit | `Limits.Depth`, `-max-depth` | `limits.depth`, `-max-depth`; the host stack also bounds nesting only with `ts-deep-calls` off |
