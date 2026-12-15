@@ -17,7 +17,7 @@ import (
 func TestTSValueTypesDetectWrongValues(t *testing.T) {
 	codegentest.PinOrdinary(t)
 	node := tooltest.RequireNode(t)
-	from, to := "return [1, null];", `return ["1", null];`
+	from, to := "ActFailure {\n  return 1;\n", "ActFailure {\n  return \"1\";\n"
 	applied := false
 	got := codegentest.TSValueTypesMismatches(t, node, []codegentest.Case{codegentest.ValueTypesMutantCase}, common.GenOptions{}, func(code string) string {
 		applied = strings.Contains(code, from)

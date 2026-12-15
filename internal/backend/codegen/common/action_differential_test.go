@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -282,27 +283,38 @@ func testActionDifferentialDetectsBrokenTargets(t *testing.T) {
 		}
 	}
 	node := tooltest.RequireNode(t)
-	for _, m := range []struct{ name, from, to string }{
-		{"lowered: plus becomes minus", `c.p.actionBinary(0,`, `c.p.actionBinary(1,`},
-		{"lowered: times becomes plus", `c.p.actionBinary(2,`, `c.p.actionBinary(0,`},
-		{"lowered: quotient becomes product", `c.p.actionBinary(3,`, `c.p.actionBinary(2,`},
-		{"lowered: remainder becomes quotient", `c.p.actionBinary(4,`, `c.p.actionBinary(3,`},
-		{"lowered: less becomes less or equal", `c.p.actionBinary(7,`, `c.p.actionBinary(8,`},
-		{"lowered: equal becomes not equal", `c.p.actionBinary(5,`, `c.p.actionBinary(6,`},
-		{"lowered: negation becomes not", `c.p.actionUnary(0,`, `c.p.actionUnary(1,`},
-		{"lowered: not becomes negation", `c.p.actionUnary(1,`, `c.p.actionUnary(0,`},
-		{"lowered: length becomes zero", `c.p.actionLength(`, `((x: Value): [Value, Value] => (c.p.actionLength(x), [0, null]))(`},
-		{"lowered: a failure is not returned", `return [null, tf`, `[null, tf`},
-		{"lowered: a logical operator always evaluates its right operand", `if (!tb`, `if (true || !tb`},
-		{"lowered: a logical operator always evaluates its right operand (||)", `if (tb`, `if (true || tb`},
+	// from is a regular expression: it tells the test of an operand from the test of its failure. With pairs, the
+	// actions return pairs of a value and a failure (ts-packed-failures off).
+	for _, m := range []struct {
+		name, from, to string
+		pairs          bool
+	}{
+		{"lowered: plus becomes minus", `c\.p\.actionBinary\(0,`, `c.p.actionBinary(1,`, false},
+		{"lowered: times becomes plus", `c\.p\.actionBinary\(2,`, `c.p.actionBinary(0,`, false},
+		{"lowered: quotient becomes product", `c\.p\.actionBinary\(3,`, `c.p.actionBinary(2,`, false},
+		{"lowered: remainder becomes quotient", `c\.p\.actionBinary\(4,`, `c.p.actionBinary(3,`, false},
+		{"lowered: less becomes less or equal", `c\.p\.actionBinary\(7,`, `c.p.actionBinary(8,`, false},
+		{"lowered: equal becomes not equal", `c\.p\.actionBinary\(5,`, `c.p.actionBinary(6,`, false},
+		{"lowered: negation becomes not", `c\.p\.actionUnary\(0,`, `c.p.actionUnary(1,`, false},
+		{"lowered: not becomes negation", `c\.p\.actionUnary\(1,`, `c.p.actionUnary(0,`, false},
+		{"lowered: length becomes zero", `c\.p\.actionLength\(`, `((x: Value): Value => (c.p.actionLength(x), 0))(`, false},
+		{"lowered: a failure is not returned", `if \(t[a-z]\d+ instanceof ActFailure\)`, `if (false)`, false},
+		{"lowered: a failure in a pair is not returned", `return \[null, tf`, `[null, tf`, true},
+		{"lowered: a logical operator always evaluates its right operand", `if \(!tb\d+\)`, `if (true)`, false},
+		{"lowered: a logical operator always evaluates its right operand (||)", `if \(tb\d+\)`, `if (true)`, false},
 	} {
+		from := regexp.MustCompile(m.from)
+		var opts common.GenOptions
+		if m.pairs {
+			opts.NoOpt = []string{"ts-packed-failures"}
+		}
 		var hits atomic.Int64
-		got := codegentest.TSParsersMismatches(t, node, list, common.GenOptions{}, func(code string) string {
-			code, hit := mutateEitherForm(code, m.from, m.to)
-			if hit {
-				hits.Add(1)
+		got := codegentest.TSParsersMismatches(t, node, list, opts, func(code string) string {
+			if !from.MatchString(code) {
+				return code
 			}
-			return code
+			hits.Add(1)
+			return from.ReplaceAllLiteralString(code, m.to)
 		})
 		t.Logf("TypeScript: %s: parsers changed %d of %d cases, mismatches %d", m.name, hits.Load(), len(list), len(got))
 		if hits.Load() == 0 {
