@@ -98,7 +98,7 @@ func TestPackedFailuresDetectsMutants(t *testing.T) {
 	t.Parallel()
 	node := tooltest.RequireNode(t)
 	cases := []codegentest.Case{{Name: "packed failures", Src: packedGrammar, Inputs: packedInputs}}
-	for _, mode := range tsModes {
+	for _, mode := range tsParseModes {
 		t.Run(mode.name, func(t *testing.T) {
 			t.Parallel()
 			opts := packedOn(mode.opts)

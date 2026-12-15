@@ -38,13 +38,13 @@ func deepAlwaysMutation(changed *atomic.Bool) func(string) string {
 
 // TestDeepCallsParityTS compares the TypeScript parsers whose every rule body runs on the stack of generators of
 // Parser.drive (ts-deep-calls, with the nesting from which it runs there set to zero) with the engine, in every mode of
-// tsModes, on the corpus of the flag parity tests, and in the mode with limit controls also their units. The
+// tsParseModes, on the corpus of the flag parity tests, and in the mode with limit controls also their units. The
 // resumable forms are the parser's second printed form, which the default nesting leaves unused in these inputs.
 func TestDeepCallsParityTS(t *testing.T) {
 	t.Parallel()
 	node := tooltest.RequireNode(t)
 	cases := append(codegentest.FlagParityCases(), codegentest.EqualUnitsCases()...)
-	for _, mode := range tsModes {
+	for _, mode := range tsParseModes {
 		t.Run(mode.name, func(t *testing.T) {
 			t.Parallel()
 			var changed atomic.Bool

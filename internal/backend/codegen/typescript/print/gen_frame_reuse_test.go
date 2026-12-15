@@ -58,16 +58,6 @@ rule sub = p:"p" q:"q"? => $p
 
 var closedFramesInputs = []string{"xpx", "xxxp", "xpxpxx", "xxxpxpxx", "xpqxpxxpqxpq", "", "xx", "xpxp", "xpqxp", "xpxpq", "xpqxpq", "xxpqxx", "xpqxxpxpqxp", "xpqxpqxpqxpq", "xxxx", "xp", "xpq", "x", "xpqx"}
 
-// frameModes are the modes of the TypeScript parsers that the frame reuse covers: every mode of tsModes and a
-// parser that serves a Document, which all run the library's invoke.
-var frameModes = append(append([]struct {
-	name string
-	opts common.GenOptions
-}{}, tsModes...), struct {
-	name string
-	opts common.GenOptions
-}{"document", common.GenOptions{NoLimitControls: true, Document: true}})
-
 const freeHead = "  freeFrame(f: Frame): void {\n"
 const freeCheck = "    if (f.length > 0 && (this.frame === f || this.trail.some((u) => u.f === f) || (this.closedFrames[f.length] ?? []).includes(f))) {\n      throw new Fatal(new Error(\"a frame is closed while in use or twice\"));\n    }\n"
 const popPlain, popChecked = "      return closed.pop()!;\n", "      const g = closed.pop()!;\n      if (g.some((v) => v !== null)) {\n        throw new Fatal(new Error(\"a closed frame holds captures\"));\n      }\n      return g;\n"
@@ -120,7 +110,7 @@ func TestFrameReuseDetectsLeaks(t *testing.T) {
 			return out
 		}
 	}
-	for _, mode := range frameModes {
+	for _, mode := range tsParseModes {
 		t.Run(mode.name, func(t *testing.T) {
 			t.Parallel()
 			cases := append(codegentest.FlagParityCases(), codegentest.Case{Name: "closed frames", Src: closedFramesGrammar, Inputs: closedFramesInputs})

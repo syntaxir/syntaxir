@@ -1,6 +1,7 @@
 package print_test
 
 import (
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -95,15 +96,9 @@ rule pl2 R = k:"g"+ ";"
 
 var ownedInputs = []string{"acdbeg;", "aacdbbefg;", "acdbg;", "aacdbbbeffegg;", "acd", "acdb", "acdbx"}
 
-// ownedModes are the modes of the mutant runs: every mode of tsModes and the parse with source information,
+// ownedModes are the modes of the mutant runs: every mode of tsParseModes and the parse with source information,
 // whose nodes name their rules.
-var ownedModes = append(append([]struct {
-	name string
-	opts common.GenOptions
-}{}, tsModes...), struct {
-	name string
-	opts common.GenOptions
-}{"source", common.GenOptions{NoLimitControls: true, SourceInfo: true}})
+var ownedModes = append(slices.Clone(tsParseModes), tsMode{name: "source", opts: common.GenOptions{NoLimitControls: true, SourceInfo: true}})
 
 var ownedMutants = []struct{ name, old, new string }{
 	// The conversion in place runs: a node it converts takes another name.

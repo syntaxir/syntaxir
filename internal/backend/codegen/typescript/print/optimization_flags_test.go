@@ -1,6 +1,7 @@
 package print_test
 
 import (
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -12,15 +13,70 @@ import (
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
-// tsModes are the ways a TypeScript parser is generated, which take different routes.
-var tsModes = []struct {
-	name string
-	opts common.GenOptions
-}{
-	{"plain", common.GenOptions{NoLimitControls: true}},
-	{"types", common.GenOptions{NoLimitControls: true, Types: true}},
-	{"observability", common.GenOptions{NoLimitControls: true, Observability: true}},
-	{"limits", common.GenOptions{}},
+// tsMode is a way to generate a TypeScript parser and to run it: with stream, the parser has a push stream,
+// and the results are those of the stream.
+type tsMode struct {
+	name   string
+	opts   common.GenOptions
+	stream bool
+}
+
+// tsParseModes are the modes that parse whole inputs. The mode document also parses with a Document, before
+// and after edits.
+var tsParseModes = []tsMode{
+	{name: "plain", opts: common.GenOptions{NoLimitControls: true}},
+	{name: "types", opts: common.GenOptions{NoLimitControls: true, Types: true}},
+	{name: "observability", opts: common.GenOptions{NoLimitControls: true, Observability: true}},
+	{name: "limits", opts: common.GenOptions{}},
+	{name: "document", opts: common.GenOptions{NoLimitControls: true, Document: true}},
+}
+
+// tsModes are the ways a TypeScript parser is generated, which take different routes: those that parse whole
+// inputs and the stream, which has a grammar of its own (streamModeGrammar).
+var tsModes = append(slices.Clone(tsParseModes), tsMode{name: "stream", stream: true})
+
+// streamModeGrammar is the grammar of the mode stream: its elements hold captures, nodes of named node types
+// that a rule converts, structs that an action builds, an action that fails, growths of left recursion, the
+// applications of an Operators Rule, recovered errors and a run of a literal.
+const streamModeGrammar = `type Word = node[string]
+type Names = node[_]
+type Let = { Name Word }
+type Expr = node[_]
+@start
+rule main = stmt* #stream !.
+rule stmt = (loop / let / calc / pick / list / sums) #recover(skip=(!";" .)* ";")
+rule loop = "while" " " c:sum ";"
+rule let = "let " n:word ";" {text($n) != "x"} => Let{Name: $n}
+rule calc = "= " o:ops ";"
+rule pick = "at " xs:[a-z]+ ";" => len($xs[1])
+rule list Names = ws:("," word)+ ";"
+rule sums = s:sum ";"
+rule sum = l:sum "+" r:num / num
+rule ops Expr = #operators {
+    operand num
+    level { infix left "*" }
+    level { prefix "-" }
+    level { postfix "!" }
+}
+rule num Expr = [0-9]+
+rule word Word = [a-z]+ #atomic
+`
+
+var streamModeInputs = []string{"", "while 1+2;", "while 1+2;let a;= 1*-2!*3;,a,bc;", "let x;1+2+3;", "let a;?;7;", "at ab;1;", "at a;1;", "1+;,a;while 1;", "1", ",a,b,c;", strings.Repeat("while 1+2+3;let ab;= -4!;,c,de;", 40)}
+
+// mismatches returns how the parsers of mode, generated with opts, the options of the mode and the settings
+// to test, differ from the engine, with their code changed by mutate unless that is nil: in the mode with
+// limit controls also in their units. A stream runs on streamModeGrammar, not on cases, with its units.
+func (m tsMode) mismatches(t *testing.T, node string, cases []codegentest.Case, opts common.GenOptions, mutate func(string) string) []string {
+	t.Helper()
+	switch {
+	case m.stream:
+		return streamOracleMismatches(t, streamModeGrammar, streamModeInputs, streamOptions{gen: opts}, mutate)
+	case opts.NoLimitControls:
+		return codegentest.TSParsersMismatches(t, node, cases, opts, mutate)
+	default:
+		return codegentest.TSParsersUnitsMismatches(t, node, cases, opts, mutate)
+	}
 }
 
 // tsExperiments turns on every experiment of the TypeScript printer: the settings that are off in
@@ -86,13 +142,9 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 				t.Parallel()
 				o := mode.opts
 				o.NoOpt, o.Opt = s.noOpt, s.set
-				if o.NoLimitControls {
-					codegentest.TSParsersCorpus(t, node, cases, o)
-					return
-				}
 				// With limit controls, the units of each parse must be the engine's too: a setting
 				// changes no units.
-				for _, m := range codegentest.TSParsersUnitsMismatches(t, node, cases, o, nil) {
+				for _, m := range mode.mismatches(t, node, cases, o, nil) {
 					t.Error(m)
 				}
 			})
@@ -113,7 +165,9 @@ func TestProfilesTSParity(t *testing.T) {
 				t.Parallel()
 				o := mode.opts
 				o.Optimize = name
-				codegentest.TSParsersCorpus(t, node, codegentest.FlagParityCases(), o)
+				for _, m := range mode.mismatches(t, node, codegentest.FlagParityCases(), o, nil) {
+					t.Error(m)
+				}
 			})
 		}
 	}
@@ -132,7 +186,7 @@ func TestOptimizationDisabledTSNegativeControl(t *testing.T) {
 			o := mode.opts
 			o.NoOpt = []string{"guards"}
 			cases := codegentest.FlagParityCases()
-			if got := codegentest.TSParsersMismatches(t, node, cases, o, nil); len(got) != 0 {
+			if got := mode.mismatches(t, node, cases, o, nil); len(got) != 0 {
 				t.Fatalf("the unchanged parsers differ from the engine's results:\n%s", got[0])
 			}
 			var changed atomic.Bool
@@ -143,7 +197,7 @@ func TestOptimizationDisabledTSNegativeControl(t *testing.T) {
 				}
 				return out
 			}
-			got := codegentest.TSParsersMismatches(t, node, cases, o, mutate)
+			got := mode.mismatches(t, node, cases, o, mutate)
 			if !changed.Load() {
 				t.Fatal(`the generated code has no literal "while" to change: the control proves nothing`)
 			}
@@ -151,5 +205,27 @@ func TestOptimizationDisabledTSNegativeControl(t *testing.T) {
 				t.Errorf("a parser with a changed literal gives the results of the engine")
 			}
 		})
+	}
+}
+
+// TestDocumentModeDetectsMutants shows that the mode document compares the parses of Documents: with the library
+// changed where only a Document runs it, the results differ from the engine's.
+func TestDocumentModeDetectsMutants(t *testing.T) {
+	t.Parallel()
+	node := tooltest.RequireNode(t)
+	mode := tsParseModes[slices.IndexFunc(tsParseModes, func(m tsMode) bool { return m.name == "document" })]
+	var found atomic.Bool
+	got := mode.mismatches(t, node, codegentest.FlagParityCases(), mode.opts, func(src string) string {
+		out := strings.Replace(src, "      c.start += shift;\n", "", 1)
+		if out != src {
+			found.Store(true)
+		}
+		return out
+	})
+	if !found.Load() {
+		t.Fatal("the library has no move of a node to change: the control proves nothing")
+	}
+	if len(got) == 0 {
+		t.Error("a Document whose moved nodes keep their start gives the results of the engine")
 	}
 }

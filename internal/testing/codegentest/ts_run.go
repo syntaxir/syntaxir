@@ -112,7 +112,10 @@ func bundleTS(files []common.GeneratedFile) []byte {
 // parse. A fourth argument is the limit of missing tokens (ParseOptions.missingTokens) of every
 // parse and recognition, 0 when absent. Given a fifth argument "values", each line of a g<i>.ts with
 // a typed parse also has the typed value of the input (parseValue, with the same limit of missing
-// tokens), as TSTypedValueJSON writes it, and the message of its error, "<nil>" for none. It parses
+// tokens), as TSTypedValueJSON writes it, and the message of its error, "<nil>" for none. A g<i>.ts with
+// createDocument also parses each input with a Document, edits it at its start and at its end and back, and
+// parses after each edit: doc is the first result that differs from the parse from scratch of the same text,
+// "" for none. It parses
 // in a worker thread with a large stack, so that nesting reaches the limit of 100,000 rule calls
 // (Node's default stack holds far fewer).
 const TSHarness = `import { Worker, isMainThread, workerData } from "node:worker_threads";
@@ -151,6 +154,28 @@ if (isMainThread) {
   const inputs = JSON.parse(readFileSync(workerData.inputs, "utf8"));
   // The limit of missing tokens, an option only when there is one: a grammar without #missing takes none.
   const missing = workerData.missing > 0 ? { missingTokens: workerData.missing } : {};
+  const resultText = (m, r) => m.marshal(r.node) + " " + (r.error === null ? "ok" : errText(m, r.error));
+  const documentDiff = (m, x, unit, first) => {
+    const made = m.createDocument(x, { unit });
+    if (made.error !== null) {
+      return "createDocument: " + made.error.message;
+    }
+    const d = made.document;
+    const diff = (what, want) => {
+      const got = resultText(m, d.parse());
+      return got === want ? "" : what + ": " + got + ", from scratch " + want;
+    };
+    let found = diff("the first parse", resultText(m, first));
+    const length = unit === m.Bytes ? d.bytes().length : Array.from(d.text()).length;
+    for (const [start, end, text] of [[0, 0, "a"], [0, 1, ""], [length, length, "a"], [length, length + 1, ""]]) {
+      if (found !== "") {
+        break;
+      }
+      const err = d.edit(start, end, text);
+      found = err !== null ? "edit: " + err.message : diff("after the edit " + JSON.stringify([start, end, text]), resultText(m, m.parse(d.bytes(), unit)));
+    }
+    return found;
+  };
   const out = openSync(workerData.out, "w");
   for (let i = 0; i < inputs.length; i++) {
     const m = await import("./g" + i + ".ts");
@@ -187,6 +212,7 @@ if (isMainThread) {
             units: workerData.units ? used.units + "/" + (typed ? usedValue.units : "-") : "",
             val,
             verr,
+            doc: typeof m.createDocument === "function" ? documentDiff(m, x, unit, r) : "",
           }) + "\n");
         }
       }
@@ -301,7 +327,8 @@ func TSParsersCorpus(t *testing.T, node string, cases []Case, opts common.GenOpt
 // TSParsersMismatches is TSParsersCorpus but it returns a description of every result that differs
 // from the engine's instead of failing on them, after changing the source of each generated parser
 // with mutate (when not nil; the types are then not checked). TSParsersCorpus fails on them; a
-// negative control passes a mutation and requires some.
+// negative control passes a mutation and requires some. With opts.Document, the parses of a Document of each
+// input, before and after edits, are also compared with the parses from scratch of the same text.
 func TSParsersMismatches(t *testing.T, node string, cases []Case, opts common.GenOptions, mutate func(string) string) []string {
 	t.Helper()
 	return tsParsersMismatches(t, node, cases, opts, mutate, tsCompare{})
@@ -377,9 +404,9 @@ func tsParsersMismatches(t *testing.T, node string, cases []Case, opts common.Ge
 	})
 	if mutate == nil {
 		tsc := tooltest.RequireTSC(t)
-		// The strictest checks there are, so that the code compiles in any project; ES2020 is the
-		// oldest target it supports (bigint).
-		flags := []string{"--noEmit", "--target", "es2020", "--lib", "es2020", "--strict",
+		// The strictest checks there are, so that the code compiles in any project; ES2021 is the
+		// oldest target it supports.
+		flags := []string{"--noEmit", "--target", "es2021", "--lib", "es2021", "--strict",
 			"--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch",
 			"--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess",
 			"--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax"}
@@ -570,6 +597,7 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 						Units string
 						Val   string
 						Verr  string
+						Doc   string
 					}
 					if err := json.Unmarshal([]byte(line), &got); err != nil {
 						t.Fatalf("%v: %s", err, line)
@@ -596,6 +624,9 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 					if string(str) != wants[w].str {
 						at := DiffAt(string(str), wants[w].str)
 						mismatches = append(mismatches, fmt.Sprintf("%s (%v, %s): input %q: String\n generated %s\n engine    %s", c.Name, unit, form, in, Clip(string(str), at), Clip(wants[w].str, at)))
+					}
+					if got.Doc != "" {
+						mismatches = append(mismatches, fmt.Sprintf("%s (%v, %s): input %q: Document: %s", c.Name, unit, form, in, Clip(got.Doc, 0)))
 					}
 					if got.Rec != wants[w].rec {
 						mismatches = append(mismatches, fmt.Sprintf("%s (%v, %s): input %q: recognize\n generated %s\n engine    %s", c.Name, unit, form, in, got.Rec, wants[w].rec))

@@ -47,6 +47,8 @@ type streamOptions struct {
 	Missing    int    `json:"missing"`
 	Observable bool   `json:"observable"`
 	Document   bool   `json:"document"`
+	// gen holds the settings of the generator (Opt, NoOpt and Optimize).
+	gen common.GenOptions
 }
 
 // interruptionText describes the interruption of a parse by a limit in the same words for the engine
@@ -268,7 +270,7 @@ func streamOracleMismatches(t *testing.T, src string, inputs []string, d streamO
 	opts, _ := json.Marshal(d)
 	quotedOpts, _ := json.Marshal(string(opts))
 	script = strings.Replace(script, "OPTIONS", string(quotedOpts), 1)
-	out := codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Expectations: true, Observability: d.Observable, Document: d.Document}, func(g *ast.Grammar, opts common.GenOptions) ([]byte, error) {
+	out := codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Expectations: true, Observability: d.Observable, Document: d.Document, Opt: d.gen.Opt, NoOpt: d.gen.NoOpt, Optimize: d.gen.Optimize}, func(g *ast.Grammar, opts common.GenOptions) ([]byte, error) {
 		b, err := codegentest.GenerateTSStreamBundle(g, opts)
 		if err != nil || mutate == nil {
 			return b, err
