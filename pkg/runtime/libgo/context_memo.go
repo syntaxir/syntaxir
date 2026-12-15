@@ -406,7 +406,7 @@ func (p *Parser) growLonger(g *growState, ok bool) bool {
 // caller drops the errors after the growth's mark.
 func (p *Parser) growAdopt(g *growState, node *valueimpl.Node, val any, errs recEntry) {
 	p.gamma[g.gi].inl = ctxResult{node: node, val: val, ok: true, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), errs: errs,
-		ins: p.missingSeedOf(g.missing)}
+		ins: p.missingSince(g.missing)}
 	p.gamma[g.gi].id = p.nextSeedID()
 	p.Pos = g.start
 }

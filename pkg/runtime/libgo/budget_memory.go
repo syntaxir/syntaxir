@@ -126,8 +126,9 @@ func (a *frameScratch) bytes() uint64 {
 
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
 // text, a stream's window, its conversion marks and the tables of line starts by their
-// length, the position index, the working stacks by their capacity, and the context tables and skip-run records by the
-// counts they keep.
+// length, the position index, the working stacks by their capacity, the context tables and skip-run
+// records by the counts they keep, and, in a Document parse, the run records it made and, in the
+// reference control of relative positions, the map of the copies of reused values.
 func (p *Parser) heldBytes() uint64 {
 	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(cap(p.lines))*intBytes
 	if d := p.Document; d != nil {
@@ -169,10 +170,10 @@ func (p *Parser) heldBytes() uint64 {
 	if p.inserting() {
 		// The insertions on the path, the sites they installed and the insertions that seeds hold.
 		m := p.missing
-		n += uint64(cap(m.path))*missingTokenBytes + m.seedBytes
+		n += uint64(cap(m.path))*missingTokenBytes + p.seedHeldBytes()
 		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(missingSite{})+1)
 	}
-	return n
+	return n + p.runBytes + p.copies.bytes()
 }
 
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
@@ -220,11 +221,13 @@ func (c *BudgetControl) memoryLimit() uint64 { return c.limits.Memory }
 // (the tail of a stream), so that the memo holds the errors themselves.
 func (p *Parser) diagnosticLimited() bool { return p.Stream != nil && p.Stream.tail.limit > 0 }
 
-// eachMemoHolder calls f with the recovered errors and the key values of each memo entry.
-func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any)) {
+// eachMemoHolder calls f with the recovered errors and the key values of each memo entry, and no
+// insertions of a seed: the library's seeds are held by the growths in progress (heldBytes), never by a
+// memo entry.
+func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any, seed uint64)) {
 	for _, head := range p.memo.slots {
 		for e := head; e != nil; e = e.next {
-			f(e.recs(), e.key())
+			f(e.recs(), e.key(), 0)
 		}
 	}
 }

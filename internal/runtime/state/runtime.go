@@ -167,6 +167,10 @@ type Parser struct {
 	// Runs and LastRuns are the repetition runs recorded in this Document parse and the previous
 	// one (resume.go). Runs is nil outside Document parses.
 	Runs, LastRuns map[RunKey]*RunRecord
+	// runBytes counts the bytes of the run records this parse made and of the lists of new
+	// elements of its runs (runAdd, runRecord); the records of earlier parses are the Document's
+	// retained bytes.
+	runBytes uint64
 	// SeedReads counts the reads of growing seeds and the reuses of results that depend on them
 	// (context_memo.go). It only increases, so a repetition run that it does not change read
 	// none (runClean).

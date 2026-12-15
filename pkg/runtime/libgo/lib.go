@@ -1164,6 +1164,10 @@ type Parser struct {
 	// are the finished runs kept for the next runs that start.
 	runs, lastRuns map[runKey]*runRecord
 	freeRuns       []*RunState
+	// runBytes counts the bytes of the run records this parse made, Node or typed, and of the lists
+	// of new elements of its runs (RunStateOf.add, recordRun); the records of earlier parses are the
+	// Document's retained bytes.
+	runBytes uint64
 	// seedReads counts the reads of growing seeds and the reuses of results that depend on them, in a
 	// Document parse: a run in which one happens is not recorded (runClean).
 	seedReads int

@@ -61,7 +61,8 @@ type memoryCounts struct {
 	// retired lists them by commit, oldest first, with the highest position of any memo entry or
 	// skip record stored by then (memoHigh).
 	retired []retiredBytes
-	// memoHigh is the highest position at which a memo entry or skip record has been stored.
+	// memoHigh is the highest position at which a memo entry, a skip record or a scan record that
+	// holds elements has been stored.
 	memoHigh int
 }
 
@@ -89,7 +90,7 @@ func (m *memoryCounts) retire(n uint64) {
 	m.pending = saturatingAdd(m.pending, n)
 }
 
-// noteStored records that a memo entry or skip record starts at pos.
+// noteStored records that a memo entry, a skip record or a scan record with elements starts at pos.
 func (m *memoryCounts) noteStored(pos int) {
 	if pos > m.memoHigh {
 		m.memoHigh = pos

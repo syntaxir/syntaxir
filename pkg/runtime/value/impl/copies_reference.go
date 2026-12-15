@@ -2,6 +2,8 @@
 
 package valueimpl
 
+import "unsafe"
+
 // Copies is the reference form of the shifts of a Document (record 082, the reference control of
 // R230): where the default build places a reused value under a shift, a build with the tag
 // sxir_reference_document_copies copies it with every range resolved. One Copies serves one parse,
@@ -14,6 +16,12 @@ package valueimpl
 // and what it reaches at another distance is a copy.
 type Copies struct {
 	copies map[Ref[Node]]*Node
+}
+
+// Bytes returns the bytes of the keys and values of the map of the copies, as a memory limit counts
+// a map.
+func (c *Copies) Bytes() uint64 {
+	return uint64(len(c.copies)) * uint64(unsafe.Sizeof(Ref[Node]{})+unsafe.Sizeof((*Node)(nil)))
 }
 
 // A CopyHost allocates the storage of copies from a parse and counts their work: Node returns a
