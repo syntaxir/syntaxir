@@ -382,7 +382,7 @@ the iterations of its bounded repetitions. The conditions are those of
 | N8 merge single characters (C9) | classes without negation or U+FFFD, literals of one code point with case | $k$ | 0 |
 | N9 `X* X*`, `X+ X*` to the first; `X X*` to `X+`; `X? X*` to `X*` | not guarded, neither item observed, X repeats safely; for `X? X*` also X not nullable | 2 | 1 |
 | N10 `(X*)*`, `(X+)*`, `(X*)+` and `(X?)*` to `X*` | unbounded repetitions, not guarded, not observed, X repeats safely; for `(X?)*` X not nullable | 2 | 2 |
-| N11 `X* (Y X*)*` and `X* (X / Y)*` to `(X / Y)*` (R7) | not guarded, neither item observed, X not nullable and without a loose cut, X repeats safely; for the unrolling also Y without a loose cut and binding nothing outside its calls | 2 | 2 |
+| N11 `X* (Y X*)*` and `X* (X / Y)*` to `(X / Y)*` (R7, R8) | not guarded, neither item observed, X not nullable and without a loose cut, X repeats safely; for the unrolling also Y without a loose cut and binding nothing outside its calls | 2 | 2 |
 | N12 `!X X` to `_|_` (K4) | not guarded; X made of literals, classes, `.`, sequences, choices, groups and bounded repetitions, without calls | 1 | $2d$ |
 | N12 left factoring (C6) | not guarded, no alternative of the run observed, at least two alternatives without a loose cut, factored by their whole shared prefix, which is evaluated again cheaply | $j$ | 0 |
 

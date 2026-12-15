@@ -1,8 +1,15 @@
 # Conditional Laws
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-15
 
-**Status:** Draft.
+**Status:** Proved where stated, condition by condition: every transformation
+preserves the relation that it states, by the proved
+[Grammar Laws](grammar-laws.md) that it cites, except the specialization per
+call site, whose claim that a clone keeps the parse within a constant factor of
+its cost is not proved. The declarations are proposals: what each makes
+provable rests on a proved law or lemma, except the cost claims of bounded
+nesting and of prefix-free matches, which are not proved. Each section ends
+with its status.
 
 Some [Grammar Laws](grammar-laws.md) hold only under a condition that the
 syntax of a rule does not show: that two alternatives never both match, that a
@@ -43,6 +50,10 @@ form.
 
 **Checked:** statically. **Author cost:** none.
 
+**Status:** proved: the rules and their strategy are those of
+[Normalization](grammar-laws.md#normalization), each citing a proved law, and
+the decided laws are sound by its proof of soundness.
+
 ### Left Factoring
 
 `a b / a c` becomes the choice of `a (b / c)` (C6). The alternatives `b` and
@@ -54,6 +65,9 @@ it to a copy that keeps the original value shape, as Core IR can by building
 the tuple after the choice.
 
 **Checked:** statically. **Author cost:** none.
+
+**Status:** proved by (C6), for a run of any number of alternatives. The copy
+that keeps the value shape is a proposal.
 
 ### Specialization per Call Site
 
@@ -75,14 +89,23 @@ leaders, which decide what the parse grows.
 **Checked:** statically. **Author cost:** none. Code size grows with the
 number of clones; the memo of a cloned rule is split by clone.
 
+**Status:** inlining is proved by (P1). Cloning is not proved: a clone has
+the outcome of the rule in each state, since it has the body of the rule, but
+the bound on the cost needs the memo of each clone to keep the calls that the
+memo of the rule kept, and which rules are memoized depends on how often the
+grammar calls them ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
+which cloning changes.
+
 ### Filtered First Characters
 
-(F2) lets a unit `&L e` with a single character test `L` be compared with its
+(H2) lets a unit `&L e` with a single character test `L` be compared with its
 continuations by the intersection of the first characters of `L` and `e`.
 Grammars that dispatch on the first character, as `&[0-9] number`, then have
 disjoint units.
 
 **Checked:** statically. **Author cost:** none.
+
+**Status:** proved by (H2).
 
 ### Equal Environments and Free Variables
 
@@ -94,6 +117,9 @@ and for the memo.
 **Checked:** statically, by a definite-binding analysis. **Author cost:**
 none.
 
+**Status:** proved by (D2) and (D3), whose definite-binding analysis is the
+one of (D3).
+
 ### Words Without Case
 
 A sequence of classes that each accept the upper and lower case of one letter,
@@ -102,6 +128,16 @@ matches. Treating it as such a literal lets the words condition apply to
 `[sS][eE]... !identchar`, as it applies to `"select"i !identchar`.
 
 **Checked:** statically. **Author cost:** none.
+
+**Status:** proved. A literal with the suffix `i` folds ASCII letters only
+([String Literals](../language/lexical.md#string-literals)): each of its code points
+matches its ASCII letter in either case and every other character only
+itself. So a sequence of classes, each of which holds exactly the two cases
+of one ASCII letter or exactly one other character, matches at a position
+exactly where the literal of those characters with `i` matches, and ends at
+the same position: the sequence is $\equiv_E$ the literal. It is not
+$\equiv_V$, since the sequence is a tuple of string nodes and the literal one
+string node.
 
 ## Conditions From Declarations
 
@@ -121,6 +157,9 @@ needs no check: it defines the behavior rather than asserting it.
 needs no later alternative after the cut, which is the knowledge that the
 condition asserts.
 
+**Status:** the equivalence with the cut is proved by (T1); the static checks
+by (K5) and (H1).
+
 ### Bounded Nesting
 
 **Condition.** The calls of a recursive rule nest at most $d$ deep. A unit
@@ -133,6 +172,10 @@ rule needs a counter per rule.
 
 **Author cost:** a number per rule, which also limits the inputs that the
 parser accepts. The class that results is linear for a fixed $d$, not linear.
+
+**Status:** not proved. The claim that a unit that is not committing costs at
+most a factor exponential in $d$ more than linear has no proof; the nesting
+limit itself is the one of [Limits](../runtime/parsing.md#limits).
 
 ### Variables With Few Values
 
@@ -161,6 +204,11 @@ the variable may have, or a declaration per variable for what guards cannot
 express. A level that grows with the input, as an indentation level, has no
 fixed set; bounding it limits the inputs, as bounded nesting does.
 
+**Status:** the count of values from guards is proved by
+[Lemma 8](linear-cost.md#lemma-8-finite-values) of the Linear Cost proof. The
+declaration for a set that is not a range, or a value that only increases,
+is a proposal.
+
 ### Never Failing
 
 **Condition.** A rule always matches. (C3) and (R1) then hold for its calls.
@@ -170,6 +218,10 @@ fixed set; bounding it limits the inputs, as bounded nesting does.
 run time by failing with a run-time error where a declared rule fails.
 
 **Author cost:** none when the shape proves it.
+
+**Status:** proved: where a declared rule matches in every state in which it
+does not stop the parse, (C3) and (R1) hold for its calls by their proofs,
+and the success proofs are sound ([Termination](termination.md), Lemma 3).
 
 ### Prefix-Free Matches and Token Boundaries
 
@@ -184,6 +236,10 @@ already uses; otherwise not at all.
 
 **Author cost:** none where the lookahead is written.
 
+**Status:** not proved. That such a unit commits at the end of the call is a
+claim about the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
+that this document does not prove.
+
 ### Idempotent and Position-Only Rules
 
 **Condition.** A call of the rule at the end of a match of it matches nothing
@@ -193,6 +249,12 @@ declaration `n > 0` turns `R R` into `_|_`.
 
 **Checked:** statically for (P2) and (P3); at binding time for a declared
 range of the variable. **Author cost:** none, or one range per variable.
+
+**Status:** (P2), (P3) and (P4) are proved. With `n > 0` declared, `R R`
+$\equiv_E$ `_|_` for `R = s:" "* #atomic {len($s) == n}`: the second call
+starts where `" "*` stopped, before a character that is not a space, so `$s`
+is empty there, and the predicate fails; `R` binds nothing, so `n` is the same
+in both calls.
 
 ## From Reasons to Conditions
 
