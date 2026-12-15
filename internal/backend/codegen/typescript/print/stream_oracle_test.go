@@ -365,6 +365,11 @@ rule main = (item #recover(skip=[^;]+ ";"))* #stream tail #recover(skip="!"+)
 rule item = [a-z]+ ";" / "(" main ")" ";" / "[" main "]" ";"
 rule tail = "end"
 `, []string{"", "a;?;b;!!", "a;?;b;!!end", "?;!!", "a;(b;?;)end!!", "a;b;end", "a;[c;?;]end", longStreamTail(300)}, recoverDiagnostics},
+	{"recovery in elements and after stream", `@start
+rule main = item* #stream tail
+rule item = ([a-z]+ ";") #recover(skip=[^;!]+ ";")
+rule tail = "end" #recover(skip="!"+)
+`, []string{"a;?;b;?;!!", "?;?;!!", "a;?;b;?;end", "a;b;!!", "?;x;?;!!", ""}, recoverDiagnostics},
 	{"adaptive", `@start
 rule main = item* #stream !.
 rule item = (&([a-z]* ";") [a-z])* ";"
