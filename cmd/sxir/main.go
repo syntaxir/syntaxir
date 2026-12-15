@@ -809,7 +809,7 @@ func genCmd(args []string, stdout io.Writer) error {
 	fs.Bool("stream", false, "also generate the stream of the start rule's #stream repetition: Go ParseStream and Iterate (and their typed forms with -types), TypeScript createStream")
 	fs.Bool("observability", false, "emit opt-in rule tracing and profiling for Go and TypeScript batch parsing, Documents and streams, including typed entry points")
 	fs.Bool("expectations", false, "generate a parser that records what a syntax error expects (the expected list and @error messages); without it the error reports only the farthest failure position")
-	fs.String("charge-units", "", "")
+	fs.String("charge-units", "", "internal: a variant of the logical compute units for their tests and measurements")
 	fs.Bool("no-limits", false, "generate the ordinary form of the parser, without limit controls: it is smaller and faster, and a parse that passes a context, a compute report or a finite Compute or Memory limit (in TypeScript a signal, a computeReport or a finite compute or memory limit) fails")
 	fs.Bool("typed-only", false, "generate only the typed entry points (ParseValue and siblings), without Parse and ParseRule; Recognize stays with -recognize (needs -types)")
 	fs.Bool("recognize-only", false, "generate only Recognize, without Parse, ParseRule or typed entry points (not with -types, -typed-only, -document or -stream)")
@@ -832,6 +832,7 @@ func genCmd(args []string, stdout io.Writer) error {
 			qualify(fs, lang, name)
 		}
 	}
+	hideFlags(fs, "charge-units", "go.charge-units")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -947,6 +948,23 @@ var genLangFlags = map[string][]string{
 	"go": {"o", "lib", "types", "document", "stream", "observability", "expectations", "charge-units", "no-limits",
 		"typed-only", "recognize-only", "recognize", "max-depth", "module", "pkg", "nodoc"},
 	"ts": {"o", "lib", "types", "document", "stream", "observability", "expectations", "no-limits", "typed-only", "recognize", "recognize-only", "max-depth", "lib-module"},
+}
+
+// hideFlags leaves the named flags of fs out of its usage (-h), which lists the others as the default
+// usage does. The flags still parse: they are internal ones that the repository's generators and
+// tests pass, and the command reference generated from -h does not publish them.
+func hideFlags(fs *flag.FlagSet, names ...string) {
+	fs.Usage = func() {
+		fmt.Fprintf(fs.Output(), "Usage of %s:\n", fs.Name())
+		shown := flag.NewFlagSet(fs.Name(), flag.ContinueOnError)
+		shown.SetOutput(fs.Output())
+		fs.VisitAll(func(f *flag.Flag) {
+			if !slices.Contains(names, f.Name) {
+				shown.Var(f.Value, f.Name, f.Usage)
+			}
+		})
+		shown.PrintDefaults()
+	}
 }
 
 // qualify defines the flag -<lang>.<name> of fs, of the type and default of the flag -name.
