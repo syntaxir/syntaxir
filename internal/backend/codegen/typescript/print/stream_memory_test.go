@@ -143,11 +143,11 @@ const memoryShort, memoryLong = 2000, 6000
 // holds a few elements.
 func memoryGrew(least [2]uint64) bool { return least[1] > least[0]+40*(memoryLong-memoryShort) }
 
-// streamMemoryProblems returns how the TypeScript streams of the case c, with its bundle changed by
-// mutate if not nil, fed in chunks, fail the window of the memory count: their least memory limits grow
+// streamMemoryProblems returns how the TypeScript streams of the case c, without the settings noOpt and with
+// its bundle changed by mutate if not nil, fed in chunks, fail the window of the memory count: their least memory limits grow
 // with the length unless c grows, which the engine's least limits eng decide, or the least limit of a
 // stream that does not grow is past that of the short stream by more than a quarter.
-func streamMemoryProblems(t *testing.T, c int, eng [2]uint64, mutate func(string) string) []string {
+func streamMemoryProblems(t *testing.T, c int, eng [2]uint64, noOpt []string, mutate func(string) string) []string {
 	t.Helper()
 	cs := streamMemoryCases[c]
 	g, err := parseTest(cs.src)
@@ -166,7 +166,7 @@ func streamMemoryProblems(t *testing.T, c int, eng [2]uint64, mutate func(string
 	var bad []string
 	for _, size := range []int{64, 7} {
 		script := strings.NewReplacer("INPUTS", string(quoted), "SIZE", strconv.Itoa(size), "LIMIT", strconv.Itoa(cs.limit)).Replace(tsStreamMemory)
-		out := codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main"}, gen)
+		out := codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", NoOpt: noOpt}, gen)
 		var ts [2]uint64
 		if _, err := fmt.Sscan(out, &ts[0], &ts[1]); err != nil {
 			t.Fatalf("%v: %q", err, out)
@@ -207,7 +207,7 @@ func TestStreamMemoryWindow(t *testing.T) {
 	for i, c := range streamMemoryCases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if bad := streamMemoryProblems(t, i, engineMemoryLeast(t, i), nil); len(bad) > 0 {
+			if bad := streamMemoryProblems(t, i, engineMemoryLeast(t, i), nil, nil); len(bad) > 0 {
 				t.Error(strings.Join(bad, "\n"))
 			}
 		})
@@ -221,27 +221,32 @@ func TestStreamMemoryWindowMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs generated TypeScript")
 	}
-	for _, m := range []struct{ name, old, new string }{
+	for _, m := range []struct {
+		name, old, new string
+		noOpt          []string
+	}{
 		// A prune returns the values of the elements that no remaining holder references.
-		{"values", "c.mem -= this.retired[n]!.bytes;", ""},
+		{"values", "c.mem -= this.retired[n]!.bytes;", "", nil},
 		// A prune returns the recovered errors and lists that no remaining holder references.
-		{"memo held", "c.mem += bytes - this.memoHeld;", ""},
+		{"memo held", "c.mem += bytes - this.memoHeld;", "", nil},
 		// The visits of a walk are held only while the walk is in progress.
-		{"skip visits", "    w.visits.push(", "    this.alloc(objectBytes(9));\n    w.visits.push("},
+		{"skip visits", "    w.visits.push(", "    this.alloc(objectBytes(9));\n    w.visits.push(", nil},
 		// The seeds of a growth are held only while the growth is in progress.
-		{"growth seeds", "    rec.seed = newCtxResult(v, true,", "    this.alloc(ctxResultBytes);\n    rec.seed = newCtxResult(v, true,"},
+		// A step sets the seed in place, and without ts-growth-in-place makes another.
+		{"growth seeds", "    seed.node = v;\n", "    this.alloc(ctxResultBytes);\n    seed.node = v;\n", nil},
+		{"growth seeds of their own", "    rec.seed = newCtxResult(v, true,", "    this.alloc(ctxResultBytes);\n    rec.seed = newCtxResult(v, true,", []string{"ts-growth-in-place"}},
 		// The tables of a context are held only while the growth that made them is in progress.
-		{"context tables", "t.bytes += ctxSlotBytes +", "this.alloc(ctxSlotBytes); t.bytes +="},
+		{"context tables", "t.bytes += ctxSlotBytes +", "this.alloc(ctxSlotBytes); t.bytes +=", nil},
 		// A memo prune returns the entries and slots it drops.
-		{"memo prune", "if (c !== null && drop > 0) c.mem -=", "if (c === null && drop > 0) c.mem -="},
+		{"memo prune", "if (c !== null && drop > 0) c.mem -=", "if (c === null && drop > 0) c.mem -=", nil},
 		// The memo's slots cover the window, not the stream from its start.
-		{"memo slots", "return this.n + 1 + this.gapLen;", "return this.n + 1;"},
+		{"memo slots", "return this.n + 1 + this.gapLen;", "return this.n + 1;", nil},
 		// A store that replaces an entry holds one entry for its key.
-		{"memo replace", "if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;", ""},
+		{"memo replace", "if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;", "", nil},
 		// An error that the diagnostic tail drops is no longer held by it.
-		{"tail", " - (dropped === null ? 0 : syntaxErrorBytes(dropped))", ""},
+		{"tail", " - (dropped === null ? 0 : syntaxErrorBytes(dropped))", "", nil},
 		// A commit returns the skip marks and records before it.
-		{"skip records", "if (c !== null) c.mem -= freed;", ""},
+		{"skip records", "if (c !== null) c.mem -= freed;", "", nil},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
@@ -261,7 +266,7 @@ func TestStreamMemoryWindowMutants(t *testing.T) {
 				if c.grows {
 					continue
 				}
-				found += len(streamMemoryProblems(t, i, [2]uint64{}, mutate))
+				found += len(streamMemoryProblems(t, i, [2]uint64{}, m.noOpt, mutate))
 			}
 			if !changed {
 				t.Fatalf("no parser has %q", m.old)
