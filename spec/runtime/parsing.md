@@ -926,8 +926,11 @@ rule is memoized. A parse with missing-token insertion takes its cycles and
 leaders from the analysis with insertion
 ([Left Recursion](../language/parser-expressions.md#left-recursion)), and also
 leaves unmemoized every rule other than a leader that contains `#missing`,
-directly or through the rules it calls; such a parse is outside the classes of
-[Classification](#classification).
+directly or through the rules it calls. A leader that contains `#missing` in
+that way keeps its growths, and the memo answers no call of it: it grows at
+every call that its own growing result does not answer, since what a rule that
+can insert matches depends on the insertions already on the path. Such a parse
+is outside the classes of [Classification](#classification).
 
 A parser may skip an alternative of a choice by the next character, without
 evaluating it, only where the alternative must begin with a terminal, a

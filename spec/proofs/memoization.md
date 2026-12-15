@@ -1,12 +1,15 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-12-01
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
 the value, the recovered errors and the syntax error of a parse that evaluates
 every call, including calls of the rules of left-recursion cycles and calls
-whose results read the growing result of a left recursion. The proof also
+whose results read the growing result of a left recursion. It covers the
+parses that insert [`#missing`](../language/pragmas.md#missing) tokens: the
+memo answers there no call of a rule that can insert, and the results that it
+does answer with depend on no insertion. The proof also
 states what a memo entry must satisfy to be reused, so that the
 [Document proof](documents.md) can extend the same induction to entries and
 repetition runs that earlier parses stored.
@@ -57,6 +60,48 @@ $A$ that are open at $p$ when it starts, each with its leader and its current
 result, and its **present set** $P$ is the set of those leaders. By Lemma 2 a
 call reads no other open growth. A lookahead at $p$ in a context can **observe** its outcome: whether
 its expression matched, and its examined range; (D) states which lookaheads do.
+
+**Insertion.** A parse **with insertion** has a positive limit of missing
+tokens and a grammar with a [`#missing`](../language/pragmas.md#missing)
+literal. Its left calls, cycles and leaders are those of the analysis with
+insertion ([Left Recursion](../language/parser-expressions.md#left-recursion)).
+Every other parse is **without insertion**, and what this proof says of
+insertion is empty for it. A parse with insertion keeps an **insertion
+state**:
+
+- the **insertion path**, the sequence of the insertions recorded on the
+  current candidate path, each an **event** with its literal site, its
+  activation, its position and the error that it recorded, as the [Operator
+  Carries proof](operator-carries.md#setting) defines it;
+- the **activation** that the `#missing` literals of the body under
+  evaluation insert for, and the `@error` label that an insertion takes for
+  its message;
+- the number of **attempts** taken, which the limit bounds.
+
+A `#missing` literal that fails where it may insert, with no event of its
+site, its activation and its position on the path, **inserts**: it takes an
+attempt, builds its error, appends an event to the path, records the error as
+a recovered error and succeeds where it stands with a value of the type
+`missing`. Backtracking removes the events appended after the point that it
+returns to and gives back no attempt. A result that the language keeps with
+its events, the current result of a growth or an attempt of an Operators
+Rule, records them on the path again where it is taken, as
+[`#missing`](../language/pragmas.md#missing) states. A parse whose attempts
+would pass the limit aborts with a `MissingTokenLimitError`.
+
+In a parse with insertion, the state in which an evaluation runs includes the
+insertion path, the activation and the label, and its outcome includes the
+events that it appends to the path. Two paths, or two sequences of events, are
+the same when they hold the same sites, activations and positions in the same
+order, with the same errors. The number of attempts is not part of the state:
+no step reads it but the check against the limit
+(*The budget*, in the proof of the theorem).
+
+A rule is **inserting** when its body has a `#missing` literal or calls an
+inserting rule, anywhere in it, a lookahead included: the fact Missing of
+[Rule Facts](../core-ir/attributes.md#rule-facts). A rule that is not
+inserting calls only rules that are not inserting, so a left-recursion cycle
+holds only inserting rules or none.
 
 **The two parses.** The **reference parse** $\mathcal{R}$ evaluates every call
 as the language chapters define it: the body of the rule is evaluated, except
@@ -110,11 +155,21 @@ evaluating it, under these conditions:
   that observation, as a result kept in the same way gives it, read no current
   result of $L$, directly or through the lookaheads that it observed. It drops
   what it keeps when the first growth open at $p$ ends.
+- **(N) Inserting rules.** In a parse with insertion, $\mathcal{M}$ stores no
+  outcome of a call of an inserting rule and answers no such call from an
+  entry, and it keeps and takes under (D) no result, step or run of steps of
+  an inserting rule. It evaluates each call of an inserting rule, and grows an
+  inserting leader at each call that the open growth of that leader does not
+  answer, as $\mathcal{R}$ does.
 
 (S) is the last item of
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) that
 concerns the table, and (C) and (D) state the item on contexts; (L) is
-assumption (A2) below, which applies to what (D) keeps as to an entry. Which
+assumption (A2) below, which applies to what (D) keeps as to an entry. (N) is
+the rule of the same section for a parse with missing-token insertion: it
+memoizes no rule that contains `#missing`, directly or through the rules it
+calls, grows a leader that contains one at every call, and keeps in a context
+no result of such a rule or leader. Which
 outcomes $\mathcal{M}$ stores, and when it uses them, is otherwise free. Storing none, storing from the second call at a
 position, or not storing the results of some rules are all instances of
 $\mathcal{M}$. A test of equality of two current results that only ever
@@ -135,24 +190,28 @@ with the ranges left out, that is, with soundness, Lemma 3, Lemma 4 and the
 invariant reduced to outcomes, dropping (I2). The cases of the theorem derive
 outcomes only from outcomes, so (I1), and with it the theorem, holds unchanged.
 
-**Scope.** The proof covers a parse that no limit stops: no
-[nesting limit](../runtime/parsing.md#limits), cancellation, compute limit or
-`MissingTokenLimitError`. A call answered from an entry does not nest, so
+**Scope.** The proof covers a parse that no
+[nesting limit](../runtime/parsing.md#limits), cancellation or compute limit
+stops. A call answered from an entry does not nest, so
 whether a parse reaches the nesting limit can depend on memoization, as
 [Memoization](../runtime/parsing.md#memoization) states. It covers parses
-without insertion of [`#missing`](../language/pragmas.md#missing) tokens,
-since an insertion depends on the path to it and on a budget for the whole
-parse. A parse with insertion keeps the results in contexts only of cycles
-that contain no `#missing`, directly or through the rules they call; the
-results of the other cycles are evaluated again on every call. A walk of a [skip-run site](../runtime/parsing.md#skip-runs) that
+with and without insertion of [`#missing`](../language/pragmas.md#missing)
+tokens, and a parse that the limit of missing tokens stops: the two parses
+then stop at the same insertion (*The budget*, in the proof of the theorem). An
+insertion depends on the path to it, so the outcome of a call of an inserting
+rule is not a function of its key; (N) keeps such a call out of the memo, and
+[Rules That Do Not Insert](#rules-that-do-not-insert) shows that the calls
+that the memo does answer depend on no insertion. A walk of a [skip-run site](../runtime/parsing.md#skip-runs) that
 reuses a record ends where evaluating the rest of the walk would end, with
 the same farthest failure, expectations and examined range, as the
 [Skip Runs proof](skip-runs.md#lemma-1-exactness) shows, so the proof treats
-each walk as evaluated in full in both parses. The proof takes every level
+each walk as evaluated in full in both parses; a parse with insertion keeps no
+such record. The proof takes every level
 of an Operators Rule to evaluate the `skip` and the operator parts of each of
 its rounds and to parse each right operand that it selects; the [Operator
 Carries proof](operator-carries.md#theorem-carries-keep-the-outcome) extends
-the theorem to a parse whose levels share those evaluations through carries.
+the theorem to a parse whose levels share those evaluations through carries,
+with insertion too.
 
 ## Assumptions
 
@@ -172,12 +231,26 @@ The proof relies on the following rules of the specification, which it cites.
   on whether a value is `nil`, which is part of the value. By (I1) of the
   theorem a comparison therefore decides alike in both parses. An error is
   raised for the same operands in both, so it is the run-time error of $s$.
+- **(A4) Insertion.** In a parse with insertion, whether a `#missing` literal
+  inserts, and the event, the error and the value of its insertion, depend
+  only on the literal, its position, the insertion path, the activation, the
+  label, whether the literal is inside a lookahead, and whether the parse
+  records expectations. What recording the events of a kept result again
+  appends to the path, which of the recovered errors of that result it leaves
+  out and which attempts it takes depend only on those events and on the
+  path. What a growth does with the events of its steps depends only on them
+  and on the path. Backtracking removes the events appended after the point
+  that it returns to. Apart from the carry of an Operators Rule, which the
+  parses of this proof do not keep, no other step reads or changes the
+  insertion path ([`#missing`](../language/pragmas.md#missing)).
 
 ## Agreeing Values
 
-Two values **agree** when they differ at most in the messages of error
-values: they are the same `int`, `string` or `bool`, or both `nil`, or both
-error values with the same range, or nodes, structs, tuples or lists of the
+Two values **agree** when they differ at most in the messages of the error
+values of recoveries: they are the same `int`, `string` or `bool`, or both
+`nil`, or both error values of a recovery with the same range, or both values
+of the type `missing` with the same range and the same fields `expected` and
+`message`, or nodes, structs, tuples or lists of the
 same kind and the same type name, with the same range where they have one,
 whose values, fields, captures and elements agree in order. Agreement is an
 equivalence relation.
@@ -192,7 +265,7 @@ succeeds in both or fails in both.
 [Actions](../language/actions.md) define each operation, and each run-time
 error, from the kinds, type names, ranges, fields, captures, elements and
 scalars of its operands, which agreeing values share, and none of them reads
-the message of an error value:
+the message of the error value of a recovery:
 
 - A literal is the same in both. A variable holds an `int`, a `string` or a
   `bool` ([Variables](../language/predicates.md#variables)), which is the same
@@ -212,8 +285,10 @@ the message of an error value:
   which are the same in both. A conversion `N{x}` keeps the range and the
   content of a node, and does not accept an error value
   ([Named Node Types](../language/types.md#named-node-types)).
-- A field access reads fields that agree, and reads `nil` from an error value
-  in both ([Field Access](../language/actions.md#field-access)); its run-time
+- A field access reads fields that agree, the fields `expected` and `message`
+  of a value of the type `missing` among them, which are the same in both, and
+  reads `nil` from an error value in both
+  ([Field Access](../language/actions.md#field-access)); its run-time
   errors, on `nil` and on a struct whose type lacks the field, depend on the
   kind and the type of the receiver. `.Start` and `.End` read a range, and
   `.Value` a value that agrees. A capture access reads captures that agree,
@@ -221,19 +296,17 @@ the message of an error value:
 - Whether a value fits the Type of a cast depends on its kind, its type name
   and, through its value and elements, on theirs
   ([Casts](../language/actions.md#casts)): an error value fits only a Type that
-  admits `error`. The run-time error of a cast names the type of the value,
-  `error` for an error value
+  admits `error`, or `missing` if it is of that type. The run-time error of a
+  cast names the type of the value, which agreeing values share
   ([Type Checking](../language/type-checking.md)), and the position where the
   rule started, which are the same in both.
 - An index reads the element of a list or tuple of the same length in both,
   and the elements agree.
-- The argument of `len` and `text` is a string or a node, possibly `nil`
-  ([Type Checking](../language/type-checking.md)); an error value is neither,
-  and a value of type `_` reaches them only through a cast, which an error
-  value fails as above. `len` reads the length of a string, the range of a
-  string node or the number of elements of a list or tuple, and `text` a
-  string or the input of a range, the same in both
-  ([Built-In Functions](../language/actions.md#built-in-functions)).
+- `len` reads the length of a string, the range of a string node or the
+  number of elements of a list or tuple, and `text` a string or the input of a
+  range, that of an error value included, the same in both
+  ([Built-In Functions](../language/actions.md#built-in-functions)). Neither
+  reads the message of an error value.
 - `foldl`, `foldr`, `map` and `filter` visit lists of the same length, an
   error value as an empty list in both, and call their lambdas in the same
   order with arguments that agree; by the induction hypothesis the results
@@ -244,15 +317,64 @@ A predicate succeeds when its value is `true`, which is a scalar and the same
 in both, and a run-time error makes it fail in both
 ([Types and Errors](../language/actions.md#types-and-errors)). $\square$
 
-An error value can thus be stored, cast, compared with `nil` and passed on,
-but no operation reads its message. A value of the type `missing`, whose
-fields `expected` and `message` an action can read, is made only by the
-insertion of a [`#missing`](../language/pragmas.md#missing) token, which is
-outside the scope.
+The error value of a recovery can thus be stored, cast, compared with `nil`
+and passed on, but no operation reads its message. An action can read the
+fields `expected` and `message` of a value of the type `missing`, so agreement
+asks that they be the same. Such a value is made only by the insertion of a
+[`#missing`](../language/pragmas.md#missing) token, which makes `expected`
+from its literal and `message` from its position and from the label of the
+`@error` around it or the literal as an expected item, according to whether
+the parse records expectations. Neither comes from the farthest failure that
+an evaluation has recorded, which is all that the lookahead state changes
+(A1), so two evaluations that make the same insertion in the same insertion
+state build the same value.
+
+## Rules That Do Not Insert
+
+In a parse with insertion, the evaluation of a call of a rule that is not
+inserting, in $\mathcal{R}$ or in $\mathcal{M}$, reads no part of the
+insertion state, appends no event to the insertion path and takes no attempt,
+and its outcome holds no value of the type `missing`. The same holds of each
+step of a growth of a leader that is not inserting.
+
+*Proof.* By induction on the order in which the evaluations of the parse
+complete. In the two parses of this proof, the insertion state is read and
+changed only as follows ([`#missing`](../language/pragmas.md#missing)). A
+`#missing` literal reads the path, the activation and the label, and, where
+it inserts, appends an event and takes an attempt. Taking the current result
+of a growth, ending a growth with its last result and applying an attempt of
+an Operators Rule record the events of that result on the path again, which
+reads the path and may take attempts. A body that begins an activation, an
+Operators Rule that begins one for its lines and an `@error` that enters its
+label set a part of the state for the evaluation inside them and restore it
+at its end. Backtracking removes only events that were appended after the
+point that it returns to. The carry of an Operators Rule, which reads the
+newest event of the path, is not part of these parses (Scope).
+
+Let $A$ be a rule that is not inserting. Its body has no `#missing` literal,
+and each rule that it calls is not inserting, so by induction the calls that
+the evaluation makes read and change nothing of the insertion state, and
+their values hold no `missing`. A current result that the body takes is that
+of a leader that it calls, which is not inserting: it is the failing seed or
+the outcome of a step of that leader, which completed before and by induction
+appended no event, so the result holds none, and taking it, or ending the
+growth with it, records none and takes no attempt. An attempt of an Operators
+Rule that the body applies was evaluated within that body, an Operators Rule
+of $A$, so in the same way it holds no event. An entry, and a result that (D)
+keeps, holds the outcome of a call or step of a rule that is not inserting
+(N), which appended no event. So the evaluation appends no event and removes
+none, takes no attempt, and what it sets of the activation and the label it
+restores, unread. A value of the type `missing` is made only by an insertion, so its
+value holds none. $\square$
+
+So in a parse with insertion the lemmas below, which are about the calls that
+the memo may answer, are about calls of rules that are not inserting, and the
+state that their evaluations read is the state of a parse without insertion.
 
 ## Lemma 1 (Context)
 
-In $\mathcal{R}$, let a call read no growth open at its start. Then its $s$,
+In $\mathcal{R}$, let a call read no growth open at its start, and in a parse
+with insertion let its rule not be inserting. Then its $s$,
 its $q$, its run-time error, if any, and its examined range are functions of
 its key $\kappa$, and its outcome is a function $F(\kappa, \lambda)$ of its key
 and lookahead state. The two outcomes $F(\kappa, 0)$ and $F(\kappa, 1)$
@@ -284,6 +406,8 @@ of $A$ at $p$ depends on the following state and on nothing else:
   growth that the evaluation of $A$ started, which is part of this evaluation
   and determined by it, or one that was open at the start of $A$, which the
   assumption excludes.
+- The insertion state. In a parse with insertion, the evaluation reads no
+  part of it ([Rules That Do Not Insert](#rules-that-do-not-insert)).
 - The lookahead state. By (A1), $\lambda$ decides only whether failures are
   recorded. That changes $o$. It also changes the errors that `#recover`
   builds, because an error is made from the farthest failure recorded in the
@@ -328,6 +452,8 @@ both chains of calls, from $L$ to $A$ and from $A$ to $L$, are made at $p$
 without consuming input. Every call on them is a call that may run before
 consuming input, which the static analysis of
 [Left Recursion](../language/parser-expressions.md#left-recursion) includes,
+in a parse with insertion the analysis with insertion, which counts a
+`#missing` literal as one that may consume no input,
 so $A$ and $L$ are on one left-recursion cycle. $\square$
 
 ## Sound Entries
@@ -335,7 +461,9 @@ so $A$ and $L$ are on one left-recursion cycle. $\square$
 An entry $(\kappa, \lambda) \mapsto (\omega, \rho)$ is **sound** when
 $\omega = F(\kappa, 0)$ if $\lambda = 0$, $\omega$ agrees with $F(\kappa, 1)$
 if $\lambda = 1$, and $\rho$ contains the examined range that Lemma 1 gives
-for $\kappa$.
+for $\kappa$. In a parse with insertion the rule of $\kappa$ is not
+inserting, as Lemma 1 asks: by (N) the table holds no entry of an inserting
+rule.
 
 ## Lemma 3 (Answering From a Sound Entry)
 
@@ -375,7 +503,8 @@ $F(\kappa, 1)$. $\square$
 ## Lemma 4 (Answering From a Dependent Result)
 
 Let a call $x$ in $\mathcal{R}$, of key $\kappa$ in state $\lambda$ at $p$
-in a context $\Gamma_1$ with the present set $P$, have the outcome $\omega$
+in a context $\Gamma_1$ with the present set $P$, of a rule that is not
+inserting if the parse inserts, have the outcome $\omega$
 and the range $\rho$, and let a call $y$ of the same key in a state
 $\lambda' \ge \lambda$, in a context $\Gamma_2$ with the present set $P$, find
 each growth that $x$ read open with a current result that **matches** the one
@@ -395,7 +524,9 @@ same decisions.
 the same steps as long as each step reads the same state, or one that differs
 only in what no decision reads, and, as in Lemma 1, the state that a step reads
 differs between them only in the growths open at $p$ at their start and in the
-lookahead state.
+lookahead state. In a parse with insertion the insertion state can differ
+too, and no step of either reads it
+([Rules That Do Not Insert](#rules-that-do-not-insert)).
 
 The lookahead state differs only when $\lambda = 0$ and $\lambda' = 1$, and
 then, as in Lemma 1, it changes only the farthest failures that the steps
@@ -439,7 +570,8 @@ $\square$
 Let $\mathcal{M}$ start with a table of sound entries, empty for an ordinary
 parse. Then the parses $\mathcal{M}$ and $\mathcal{R}$ return the same value,
 the same recovered errors and the same syntax error, or abort with the same
-run-time error.
+run-time error. In a parse with insertion they make the same insertions, and
+they abort with the same `MissingTokenLimitError` or neither does.
 
 *Proof.* Order the evaluations of $\mathcal{M}$, of expressions and of calls,
 by their completion, so that an evaluation comes after every evaluation nested
@@ -451,7 +583,10 @@ completed before it satisfies it:
   when evaluated in the same state: the same position, variables, captures,
   lookahead state, open growths and current results. In lookahead state $1$
   the two outcomes agree (Lemma 1), and so do the captures and current results
-  of the state.
+  of the state. In a parse with insertion the state includes the insertion
+  path, the activation and the label, and the outcome includes the events
+  that $x$ appends to the path, which are the same in both parses in either
+  lookahead state.
 - **(I2)** The examined range of $x$ in $\mathcal{M}$ contains its examined
   range in $\mathcal{R}$.
 - **(I3)** Every entry in the table is sound.
@@ -466,7 +601,12 @@ following.
    and by (A3) a comparison depends only on scalar values and on whether a
    value is `nil`. In state $1$ the values they read agree, and by
    [Actions on agreeing values](#agreeing-values) they decide alike, raise the
-   same run-time error and build values that agree.
+   same run-time error and build values that agree. In a parse with insertion
+   a `#missing` literal also reads the insertion path, the activation and the
+   label, the same in both parses by (I1) for the evaluations before it. So
+   by (A4) it inserts in both or in neither, appends the same event and builds
+   the same value of the type `missing`
+   ([Agreeing Values](#agreeing-values)).
 2. *A combinator.* A sequence, choice, repetition, option, lookahead, cut,
    capture or `#recover` combines the outcomes of its parts by the rules of
    [Rule Expressions](../language/parser-expressions.md) and records them in
@@ -483,11 +623,30 @@ following.
    ([Variables](../language/predicates.md#variables)). A negative lookahead and
    a `skip` leave no capture, and a capture inside a positive lookahead
    captures an expression that cannot recover, so its value is equal in both.
+   In a parse with insertion, a combinator that backtracks removes the events
+   appended since the point that it returns to, an expression with `@error`
+   enters its label, and a rule body or an Operators Rule begins an
+   activation ([`#missing`](../language/pragmas.md#missing)). Each depends on
+   the state and on the outcomes of the parts alone, so the path, the
+   activation and the label stay the same in both parses, and the events that
+   the combinator appends are those of the parts that it keeps, the same in
+   both. An Operators Rule that applies an attempt records the events of the
+   attempt again, which are those of an evaluation of its parts and the same
+   in both; by (A4) recording them appends the same events in both.
 3. *A call answered with the current result of an open growth.* Both parses
    answer it so. The current result is the outcome of a completed body
    evaluation of the growth (item 5), or the failing seed, so it is the same in
-   both parses, or agrees in state $1$.
-4. *A call answered from an entry.* By (I3) the entry is sound, so by Lemma 3
+   both parses, or agrees in state $1$. In a parse with insertion the current
+   result holds the events of that body evaluation, the same in both parses,
+   and the call records them on the path again. By (A4), what that appends
+   and which of the recovered errors it leaves out are the same in both.
+4. *A call answered from an entry.* In a parse with insertion, by (N) the
+   entry, the kept result or the step of this item is of a rule that is not
+   inserting. The lemmas apply to it, and neither the answer nor the
+   evaluation in $\mathcal{R}$ that it stands for reads the insertion state or
+   appends an event ([Rules That Do Not Insert](#rules-that-do-not-insert)),
+   so the part of (I1) on insertion holds for $x$ in each case below. By (I3)
+   the entry is sound, so by Lemma 3
    (I1) and (I2) hold for $x$. A call answered from a result that (D) keeps,
    in its state or in a smaller one, was answered under the conditions of
    Lemma 4, and that result was the outcome and range of an evaluation $x'$ of
@@ -529,10 +688,16 @@ following.
    that of the current result, and either replaces the current result and
    evaluates the body again or stops. Both parses start from the same failing
    seed, so by induction on the steps of the growth they replace the current
-   result with the same outcomes and stop at the same step.
+   result with the same outcomes and stop at the same step. In a parse with
+   insertion a growth keeps with each current result the events of its step
+   and records the events of its last result at its end. The events of a step
+   are the same in both parses by (I1), so by (A4) the path is the same in
+   both at the start of each step and at the end of the growth. By (N),
+   $\mathcal{M}$ evaluates each step of an inserting leader, as $\mathcal{R}$
+   does.
 
 If $x$ is a call whose outcome $\mathcal{M}$ stores, then by (S) $x$ read no
-growth open at its start. By Lemma 1 its outcome in $\mathcal{R}$ is
+growth open at its start, and by (N) its rule is not inserting. By Lemma 1 its outcome in $\mathcal{R}$ is
 $F(\kappa, \lambda)$, by (I1) and (I2) the stored entry is sound, and (I3)
 holds after storing it.
 
@@ -548,7 +713,24 @@ of a call that completed without one, since the parse aborts otherwise, and by
 Lemma 3 the call that it answers has the same outcome in $\mathcal{R}$, so
 evaluating that call raises no run-time error there either. So the first
 run-time error that either parse meets is met by the other at the evaluation
-of the same expression in the same state. $\square$
+of the same expression in the same state.
+
+*The budget.* In a parse with insertion an attempt is taken by a `#missing`
+literal that inserts and, where
+[`#missing`](../language/pragmas.md#missing) says so, by recording again an
+event of the current result of a growth. By (A4) whether a step takes one
+depends on the state, which by (I1) is the same in both parses. Each such step belongs
+to an evaluation that $\mathcal{M}$ makes as $\mathcal{R}$ does: the
+evaluations that $\mathcal{M}$ leaves out are those of the calls and steps
+that it answers, which by (N) are of rules that are not inserting and take no
+attempt in $\mathcal{R}$
+([Rules That Do Not Insert](#rules-that-do-not-insert)), and the answer takes
+none. So the two parses take the same attempts in the same order. The count
+of attempts is therefore the same in both at every step, and no step reads it
+but the check against the limit: either both parses pass the limit at the
+same insertion, and abort with the `MissingTokenLimitError` of that limit and
+position, or neither does. Up to that abort the induction above applies to
+the evaluations that completed, as it does up to a run-time error. $\square$
 
 ## Consequences
 
@@ -556,6 +738,14 @@ of the same expression in the same state. $\square$
 kinds, ranges, children and fields. Whether two calls return the same node
 is not part of the outcome, and no action can observe it, by (A3)
 ([Memoization](../runtime/parsing.md#memoization)).
+
+**Insertion.** In a parse with insertion the two parses make the same
+insertions at the same sites and positions, so they return the same `missing`
+values and the same errors for them, and they take the same number of
+attempts: the limit of missing tokens stops both parses or neither, whatever
+the memo holds. The memo of such a parse holds only results of rules that are
+not inserting, which are the results that those rules have in any insertion
+state.
 
 **Leaders and members.** A result of a rule of a cycle that read the current
 result of a growth open at its start is not stored in the table by (S), and
