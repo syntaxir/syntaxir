@@ -17,7 +17,8 @@ var (
 
 // TSTableBundle returns the TypeScript library as a generated parser of a minimal grammar bundles it, with
 // the whole library (the used-features analysis off): the tables of the value conformance suite call
-// functions that the parser of this grammar does not use. The harnesses of the tables and their mutants
+// functions that the parser of this grammar does not use. Its settings are the default ones, so a composition
+// of an action that can fail returns its value or an ActFailure (ts-packed-failures). The harnesses of the tables and their mutants
 // mutate this one source, which is generated once per test process instead of once per run.
 func TSTableBundle(t testing.TB) string {
 	t.Helper()

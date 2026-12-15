@@ -123,12 +123,12 @@ func TestPrintedBuiltinMutantsTypeScript(t *testing.T) {
 	}
 	t.Parallel()
 	mutants := []struct{ name, sig, old, new string }{
-		{"nil has length 1", "actionLength(x: Value)", "return [0, null];", "return [1, null];"},
+		{"nil has length 1", "actionLength(x: Value)", "return 0;", "return 1;"},
 		{"the length of a string node is that of its text", "actionLength(x: Value)", "if (n.terminal) {", "if (false) {"},
-		{"concat takes any value", "actionItems(fn: string", "return [items, this.actionError(12, v, fn, 0, 0)];", "return [items, null];"},
-		{"the text of a string is empty", "actionText(x: Value)", "return [(x as string), null];", "return [\"\", null];"},
+		{"concat takes any value", "actionItems(fn: string", "return new ActFailure(this.actionError(12, v, fn, 0, 0));", "return items;"},
+		{"the text of a string is empty", "actionText(x: Value)", "return (x as string);", "return \"\";"},
 		{"a list value converts", "actionConvert(t: string", "if ((nodeShape(n) <= shapeList)) {", "if (true) {"},
-		{"a value that does not convert is nil", "actionConvert(t: string", "return [null, this.actionError(15, x, t, 0, 0)];", "return [null, null];"},
+		{"a value that does not convert is nil", "actionConvert(t: string", "return new ActFailure(this.actionError(15, x, t, 0, 0));", "return null;"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

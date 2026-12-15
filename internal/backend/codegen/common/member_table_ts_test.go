@@ -124,7 +124,7 @@ func TestPrintedMemberMutantsTypeScript(t *testing.T) {
 		{"an unset field of a struct is nil", "actionMember(c: Actx", "if (!st) {", "if (true) {"},
 		{"a struct has captures", "actionMember(c: Actx", "if (st) {", "if (false) {"},
 		{"a set field of a struct reads as its zero", "actionMember(c: Actx", "if (set) {", "if (set && !st) {"},
-		{"a capture keeps its box", "actionMember(c: Actx", "return [unboxValue(v), null];", "return [v, null];"},
+		{"a capture keeps its box", "actionMember(c: Actx", "return unboxValue(v);", "return v;"},
 		{"End is a field", "memberKind(name: string)", "return 2; // End", "return 0; // End"},
 		{"a capture is read by its whole name", "memberName(kind: number", "name.slice(1)", "name"},
 	}

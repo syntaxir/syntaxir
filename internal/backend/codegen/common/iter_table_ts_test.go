@@ -136,7 +136,7 @@ func TestPrintedIterMutantsTypeScript(t *testing.T) {
 		{"the folds pass the elements in each other's order", "actionItemAt(items:", "if (right) {", "if (!right) {"},
 		{"an iteration passes a box", "actionItemAt(items:", "return unboxValue(items[i]!);", "return items[i]!;"},
 		{"filter takes a result that is not a bool", "actionFilterKeep(v: Value)", "if (valKind(v) !== 3) {", "if (valKind(v) === 0) {"},
-		{"filter drops what it keeps", "actionFilterKeep(v: Value)", "return [(v as boolean), null];", "return [!(v as boolean), null];"},
+		{"filter drops what it keeps", "actionFilterKeep(v: Value)", "return (v as boolean);", "return !(v as boolean);"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

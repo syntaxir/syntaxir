@@ -28,8 +28,8 @@ for (const codePoints of [false, true]) {
     P.units = 0;
     P.unitsCheck = Infinity;
     P.unit = codePoints ? p.CodePoints : p.Bytes;
-    const [v, e] = P.actionLength(s);
-    if (e !== null) throw new Error("len fails: " + String(e));
+    const v = P.actionLength(s);
+    if (v instanceof p.ActFailure) throw new Error("len fails: " + v.message);
     out.push([Number(v), P.units]);
   }
 }

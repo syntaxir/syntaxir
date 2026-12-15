@@ -63,7 +63,7 @@ let depthErrors=0;
 		}
 		prog := mustCompile(t, c.Src)
 		if i == 0 {
-			code = append(code, []byte(fmt.Sprintf("\nexport function installTestAction(fn: () => void): void { R%d.action = () => {fn(); return [null, null];}; }\n", prog.ByName["trigger"].ID))...)
+			code = append(code, []byte(fmt.Sprintf("\nexport function installTestAction(fn: () => void): void { R%d.action = () => {fn(); return null;}; }\n", prog.ByName["trigger"].ID))...)
 		}
 		path := filepath.Join(dir, fmt.Sprintf("g%d.ts", i))
 		if err := os.WriteFile(path, code, 0644); err != nil {
@@ -145,7 +145,7 @@ let depthErrors=0;
 		t.Fatalf("TypeScript depth options: %v\n%s", err, out)
 	}
 	tsc := tooltest.RequireTSC(t)
-	cmd := childexec.Command(tsc, "--noEmit", "--strict", "--target", "ES2020", "--module", "ESNext", "--skipLibCheck", "g0.ts", "g1.ts", "g2.ts", "g3.ts", "g4.ts")
+	cmd := childexec.Command(tsc, "--noEmit", "--strict", "--target", "ES2021", "--module", "ESNext", "--skipLibCheck", "g0.ts", "g1.ts", "g2.ts", "g3.ts", "g4.ts")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("TypeScript depth API types: %v\n%s", err, out)

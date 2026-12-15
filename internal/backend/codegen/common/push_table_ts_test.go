@@ -58,7 +58,7 @@ console.log(JSON.stringify(calls.map(([fn, v]) => {
   const pushed: (p.Node | null)[] = P.kidStack.slice(base);
   P.kidStack.length = base;
   let r: string;
-  if (e !== null) r = "error: " + (e as string);
+  if (e !== null) r = "error: " + e.message;
   else if (fn === "push") r = pushed.length === 1 ? canon(pushed[0]) : "nil";
   else r = canon(c.listNode(pushed));
   return r + "\t" + pushed.length + "\t" + units;
@@ -152,7 +152,7 @@ func TestPrintedPushMutantsTypeScript(t *testing.T) {
 	t.Parallel()
 	mutants := []struct{ name, sig, old, new string }{
 		{"a bool is not an element", "actionPush(c: Actx", "k === 1 || k === 2 || k === 3", "k === 1 || k === 2"},
-		{"a function is an element", "actionPush(c: Actx", "return this.actionError(11, v, fn, 0, 0);", "return null;"},
+		{"a function is an element", "actionPush(c: Actx", "return new ActFailure(this.actionError(11, v, fn, 0, 0));", "return null;"},
 		{"nil pushes no element", "actionPush(c: Actx", "this.kidStack.push(null);", ""},
 		{"concat pushes no elements", "actionPushItems(c: Actx", "c.pushAll(items);", ""},
 		{"concat takes a value that is not a list", "actionPushItems(c: Actx", "if (ok) {", "if (true) {"},

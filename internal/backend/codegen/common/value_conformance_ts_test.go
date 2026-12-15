@@ -60,17 +60,17 @@ const run = (c: Call) => {
   const a = c.args.map(dec);
   switch (c.op) {
     case "binary": {
-      const [v, e] = P.actionBinary(c.code, a[0], a[1]);
-      return e === null ? { v: enc(v) } : { e };
+      const v = P.actionBinary(c.code, a[0], a[1]);
+      return v instanceof p.ActFailure ? { e: v.message } : { v: enc(v) };
     }
     case "unary": {
-      const [v, e] = P.actionUnary(c.code, a[0]);
-      return e === null ? { v: enc(v) } : { e };
+      const v = P.actionUnary(c.code, a[0]);
+      return v instanceof p.ActFailure ? { e: v.message } : { v: enc(v) };
     }
   }
-  const [v, e] = P.actionLogic(c.code, a[0]);
-  if (e === null && typeof v !== "boolean") return { e: "not a bool: " + String(v) };
-  return e === null ? { v: { k: "bool", v } } : { e };
+  const v = P.actionLogic(c.code, a[0]);
+  if (v instanceof p.ActFailure) return { e: v.message };
+  return typeof v === "boolean" ? { v: { k: "bool", v } } : { e: "not a bool: " + String(v) };
 };
 // An exception of the library is a result that the model does not have.
 const out = calls.map((c) => {
@@ -84,7 +84,8 @@ console.log(JSON.stringify(out));
 // A box counts as the value it holds, which the pool of the calls cannot show: it has no box.
 const boxed = (op: number, l: p.Value, r: p.Value): string => {
   try {
-    return String(P.actionBinary(op, l, r)[1] === null ? P.actionBinary(op, l, r)[0] : "error");
+    const v = P.actionBinary(op, l, r);
+    return v instanceof p.ActFailure ? "error" : String(v);
   } catch (x) {
     return "exception";
   }

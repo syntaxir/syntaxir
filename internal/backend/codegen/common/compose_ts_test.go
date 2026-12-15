@@ -14,15 +14,12 @@ class FxError {
     this.msg = msg;
   }
 }
-function fxRaise(e: p.Value): void {
-  if (e !== null) throw new FxError(e as string);
-}
-function fxValue<T>([v, e]: [T, p.Value]): T {
-  fxRaise(e);
-  return v;
+function fxValue<T>(r: T | p.ActFailure): T {
+  if (r instanceof p.ActFailure) throw new FxError(r.message);
+  return r;
 }
 function fxPush(c: p.Actx, fn: string, v: p.Value): void {
-  fxRaise(c.p.actionPush(c, fn, v));
+  fxValue(c.p.actionPush(c, fn, v));
 }
 function fxList(c: p.Actx, ...args: p.Value[]): p.Value {
   const base = c.p.kidStack.length;
