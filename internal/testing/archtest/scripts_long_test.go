@@ -1068,12 +1068,14 @@ func TestQueueStatusIsOneLinePerRecord(t *testing.T) {
 // TestLightJobsHaveACPUReserve checks the CPU reserve of the light jobs: while heavy jobs hold the budget less the reserve (12 of 14 threads), a light
 // gate step (SXIR_CPU_AT_PLAN=1, as run-gate.sh queues it, with a plan of 4 threads) is admitted into the 2 reserved
 // threads, and a heavy job is not, although it would start on the 2 threads that are free. The heavy job arrives first and holds the barrier, which allows no pass
-// (SXIR_MEM_BARRIER_BYPASS=0): the light job passes it in the reserve, without counting a pass. The heavy holder is
-// a fake: a live process with the reservation record that memguard-lib.sh reads.
+// (SXIR_MEM_BARRIER_BYPASS=0): the light job passes it in the reserves of the light jobs (its memory in the memory
+// reserve, SXIR_MEM_LIGHT_RESERVE_GB), without counting a pass. The heavy holder is a fake: a live process with the
+// reservation record that memguard-lib.sh reads.
 func TestLightJobsHaveACPUReserve(t *testing.T) {
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=0", "SXIR_MEM_RESERVE_GB=1",
+	env := slices.DeleteFunc(scriptEnv(t, state), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM_LIGHT_RESERVE_GB=") })
+	env = append(env, "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=0", "SXIR_MEM_RESERVE_GB=1", "SXIR_MEM_LIGHT_RESERVE_GB=4",
 		"BENCHLOCK_CLASS=shared", "BENCHLOCK_SHARED=3", "BENCHLOCK_STALL=100000")
 	holder := exec.Command("sleep", "300")
 	if err := holder.Start(); err != nil {

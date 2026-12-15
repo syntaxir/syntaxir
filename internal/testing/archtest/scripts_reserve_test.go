@@ -49,7 +49,9 @@ func reservePlanWith(t *testing.T, key, class string, history map[string]string,
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
 	})
-	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
+	// The memory reserve of the light jobs is off unless a test sets it (TestMemguardPlanKeepsTheLightMemoryReserve).
+	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
+		"SXIR_MEM_LIGHT_RESERVE_GB=0")
 	base = append(base, env...)
 	for name, content := range history {
 		write(t, filepath.Join(mem, "reserve", "history", name), content, 0o644)

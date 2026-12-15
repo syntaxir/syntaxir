@@ -2,6 +2,7 @@ package archtest
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -48,38 +49,39 @@ func TestMemguardPlanAdmitsSmallHistoryAsLight(t *testing.T) {
 	}
 }
 
-// TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve checks the pass of a light job in the reserve of the light
-// jobs: behind a heavy barrier whose passes are used up and whose memory (reserve/waitbytes/<pid>) fits beside the
-// reservations and the light job, a light job that fits in the reserve beside the light holders is admitted with
-// the reserve's free threads and counts no pass, since the heavy job waits for threads alone and can never take a
-// reserved thread. A light job is held back as before when light holders fill the reserve, behind a heavy barrier
-// that waits for memory or whose memory is not recorded (an older copy), and behind a light barrier, whose job
-// waits for the same threads.
+// TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve checks the pass of a light job in the reserves of the light
+// jobs: behind a heavy barrier whose passes are used up, a light job whose memory fits in the memory reserve
+// (SXIR_MEM_LIGHT_RESERVE_GB, 4 GiB here) beside the light holders, and whose threads fit in the CPU reserve, is
+// admitted with the reserve's free threads and counts no pass, whether the barrier's job waits for threads or for
+// memory: the heavy job can never take reserved memory or a reserved thread. A light job is held back as before
+// when the light holders fill either reserve, when there is no memory reserve, when the budget itself is full (a
+// heavy holder of an older copy may hold part of the reserve), and behind a light barrier, whose job waits for the
+// same reserves.
 func TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve(t *testing.T) {
-	pid, start := liveJob(t)
-	light := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14", env: []string{"P_AT_PLAN=1"}}
 	cases := []struct {
-		name, barrier, barrierGB, lightHeld, want, state string
+		name, barrier, heavyGB, lightGB, lightThreads, lrsv, want, state string
 	}{
-		{"heavy barrier, reserve free", "heavy", "8", "", "admitted cpu=2", "heavy 4"},
-		{"heavy barrier, reserve held by a light job", "heavy", "8", "2", "refused:", "heavy 4"},
-		{"heavy barrier that waits for memory", "heavy", "28", "", "refused:", "heavy 4"},
-		{"heavy barrier without its memory", "heavy", "", "", "refused:", "heavy 4"},
-		{"light barrier", "light", "1", "", "refused:", "light 4"},
+		{"heavy barrier that waits for threads", "heavy", "4", "", "", "4", "admitted cpu=2", "heavy 4"},
+		{"heavy barrier that waits for memory", "heavy", "27", "", "", "4", "admitted cpu=2", "heavy 4"},
+		{"memory reserve held by a light job", "heavy", "4", "3.5", "0", "4", "refused:", "heavy 4"},
+		{"CPU reserve held by a light job", "heavy", "4", "1", "2", "4", "refused:", "heavy 4"},
+		{"no memory reserve", "heavy", "4", "", "", "0", "refused:", "heavy 4"},
+		{"budget full", "heavy", "31.5", "", "", "4", "refused:", "heavy 4"},
+		{"light barrier", "light", "4", "", "", "4", "refused:", "light 4"},
 	}
 	for _, c := range cases {
 		mem := t.TempDir()
-		hold(t, mem, pid, start, strconv.Itoa(4*gbytes), "10", "heavy")
-		if c.lightHeld != "" {
+		pid, start := liveJob(t)
+		hold(t, mem, pid, start, gibBytes(c.heavyGB), "10", "heavy")
+		if c.lightGB != "" {
 			lp, ls := liveJob(t)
-			hold(t, mem, lp, ls, strconv.Itoa(gbytes), c.lightHeld, "light")
+			hold(t, mem, lp, ls, gibBytes(c.lightGB), c.lightThreads, "light")
 		}
 		waiter, wstart := liveJob(t)
 		barrierOf(t, mem, waiter, wstart, c.barrier)
 		write(t, filepath.Join(mem, "reserve", "barrier.state"), waiter+" "+c.barrier+" 4\n", 0o644)
-		if c.barrierGB != "" {
-			write(t, filepath.Join(mem, "reserve", "waitbytes", waiter), fmt.Sprint(atoi(c.barrierGB)*gbytes)+"\n", 0o644)
-		}
+		light := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14",
+			env: []string{"P_AT_PLAN=1", "P_LRSV=" + gibBytes(c.lrsv)}}
 		got := admit(t, mem, light)
 		if !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
@@ -88,4 +90,91 @@ func TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve(t *testing.T) {
 			t.Errorf("%s: the state is %q, want %q", c.name, got, want)
 		}
 	}
+}
+
+// TestReserveKeepsMemoryForLightJobs checks the memory reserve of the light jobs at admission without a barrier: the
+// heavy jobs together reserve at most the budget less the reserve (4 GiB of 32 here), whatever the light holders
+// hold, and a refused heavy job is told of the reserve; a light job reserves from the whole budget.
+func TestReserveKeepsMemoryForLightJobs(t *testing.T) {
+	cases := []struct {
+		name, class, res, heavyGB, lightGB, lrsv, want string
+	}{
+		{"heavy job up to the heavy most", "heavy", "8", "20", "", "4", "admitted"},
+		{"heavy job past the heavy most", "heavy", "9", "20", "", "4", "refused: the heavy reservations hold 20.00 GB"},
+		{"heavy job beside light holders", "heavy", "8", "20", "3", "4", "admitted"},
+		{"heavy job past the budget", "heavy", "8", "20", "5", "4", "refused: the reservations hold 25.00 GB"},
+		{"heavy job without a reserve", "heavy", "12", "20", "", "0", "admitted"},
+		{"light job past the heavy most", "light", "9", "20", "", "4", "admitted"},
+		{"heavy job of the whole budget less the reserve", "heavy", "28", "", "", "4", "admitted"},
+	}
+	for _, c := range cases {
+		mem := t.TempDir()
+		pid, start := liveJob(t)
+		hold(t, mem, pid, start, gibBytes(c.heavyGB), "2", "heavy")
+		if c.lightGB != "" {
+			lp, ls := liveJob(t)
+			hold(t, mem, lp, ls, gibBytes(c.lightGB), "1", "light")
+		}
+		if c.heavyGB == "" {
+			_ = os.Remove(filepath.Join(mem, "reserve", "holders", pid))
+		}
+		got := admit(t, mem, admitParams{class: c.class, res: gibBytes(c.res), budget: strconv.Itoa(32 * gbytes), max: "2", total: "14",
+			env: []string{"P_LRSV=" + gibBytes(c.lrsv)}})
+		if !strings.HasPrefix(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+		if strings.HasPrefix(c.want, "refused: the heavy") && !strings.Contains(got, "SXIR_MEM_LIGHT_RESERVE_GB") {
+			t.Errorf("%s: the reason does not name the reserve: %q", c.name, got)
+		}
+	}
+}
+
+// TestMemguardPlanKeepsTheLightMemoryReserve pins the memory reserve of the light jobs in the plan (lrsv): by default
+// SXIR_MEM_LIGHT_GB times SXIR_LIGHT_SLOTS, SXIR_MEM_LIGHT_RESERVE_GB when set, and none when it is more than half the
+// budget. A job admitted as heavy plans at most the budget less the reserve, a heavy command without history
+// included, so that it still fits; a light job and an alone job are not capped.
+func TestMemguardPlanKeepsTheLightMemoryReserve(t *testing.T) {
+	const gib = 1 << 30
+	const key = "go test ./internal/x"
+	big := map[string]string{historyName(key): fmt.Sprintf("%d %s\nclass heavy\n", 30*gib, key)}
+	cases := []struct {
+		name, class string
+		history     map[string]string
+		env         []string
+		res, lrsv   int
+	}{
+		{"heavy without history, the default reserve", "heavy", nil, []string{"SXIR_MEM_LIGHT_RESERVE_GB="}, 28 * gib, 4 * gib},
+		{"heavy without history, two light slots", "heavy", nil, []string{"SXIR_MEM_LIGHT_RESERVE_GB=", "SXIR_LIGHT_SLOTS=2"}, 24 * gib, 8 * gib},
+		{"heavy without history, a set reserve", "heavy", nil, []string{"SXIR_MEM_LIGHT_RESERVE_GB=6"}, 26 * gib, 6 * gib},
+		{"heavy with a history above the heavy most", "heavy", big, []string{"SXIR_MEM_LIGHT_RESERVE_GB=4"}, 28 * gib, 4 * gib},
+		{"heavy with a declared reservation above it", "heavy", nil, []string{"SXIR_MEM_LIGHT_RESERVE_GB=4", "SXIR_MEM_RESERVE_GB=30"}, 28 * gib, 4 * gib},
+		{"a reserve of more than half the budget", "heavy", nil, []string{"SXIR_MEM_LIGHT_RESERVE_GB=17"}, 32 * gib, 0},
+		{"no reserve", "heavy", nil, []string{"SXIR_MEM_LIGHT_RESERVE_GB=0"}, 32 * gib, 0},
+		{"light without history", "light", nil, []string{"SXIR_MEM_LIGHT_RESERVE_GB=4"}, 4 * gib, 4 * gib},
+		{"light with a history above the heavy most", "light", map[string]string{historyName(key): fmt.Sprintf("%d %s\nclass light\n", 30*gib, key)},
+			[]string{"SXIR_MEM_LIGHT_RESERVE_GB=4"}, 32 * gib, 4 * gib},
+		{"alone", "alone", nil, []string{"SXIR_MEM_LIGHT_RESERVE_GB=4"}, 32 * gib, 4 * gib},
+	}
+	for _, c := range cases {
+		got := reservePlanWith(t, key, c.class, c.history, c.env...)
+		if got["res"] != fmt.Sprint(c.res) || got["lrsv"] != fmt.Sprint(c.lrsv) {
+			t.Errorf("%s: res=%s lrsv=%s, want res=%d lrsv=%d", c.name, got["res"], got["lrsv"], c.res, c.lrsv)
+		}
+	}
+	got := reservePlanWith(t, key, "heavy", nil, "SXIR_MEM_BUDGET_GB=", "SXIR_MEM_LIGHT_RESERVE_GB=")
+	if want := fmt.Sprint(40 * gib); got["res"] != want {
+		t.Errorf("the default budget and reserve: res=%s, want %s", got["res"], want)
+	}
+}
+
+// gibBytes prints a number of GiB as bytes; "" is 0.
+func gibBytes(gb string) string {
+	if gb == "" {
+		return "0"
+	}
+	f, err := strconv.ParseFloat(gb, 64)
+	if err != nil {
+		panic(err)
+	}
+	return strconv.FormatInt(int64(f*gbytes), 10)
 }

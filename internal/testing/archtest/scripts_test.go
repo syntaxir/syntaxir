@@ -78,6 +78,9 @@ func scriptEnv(t *testing.T, state string) []string {
 		// The jobs of the tests are light, and the tests of the slots and the queue rank them with the heavy
 		// ones: the light lanes are off unless a test turns them on (SXIR_LIGHT_LANE=1).
 		"SXIR_LIGHT_LANE=0",
+		// The memory reserve of the light jobs is off too, so that a heavy job without history reserves the whole
+		// budget as the tests of the queue expect; the tests of the light jobs set it.
+		"SXIR_MEM_LIGHT_RESERVE_GB=0",
 		// A fixed CPU budget: the share of the job that runs the tests (a queued go test gets a few threads)
 		// would leave too few threads for the jobs that a test runs side by side, and its GOMAXPROCS (dropped
 		// above) would cap theirs.

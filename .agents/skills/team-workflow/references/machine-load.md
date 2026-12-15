@@ -94,15 +94,20 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   of its kind with the same margin, at least `SXIR_MEM_DEFAULT_FLOOR_GB` (default 4): the
   `SXIR_MEM_DEFAULT_PCT` percentile (default 90) of the peaks of the heavy commands in the history (the
   history records each command's class; light and timed runs do not count), of the gates or of the other
-  commands, and the whole budget while the history holds fewer than `SXIR_MEM_DEFAULT_SAMPLES` (default 5)
+  commands, and the whole budget (less the memory reserve below) while the history holds fewer than `SXIR_MEM_DEFAULT_SAMPLES` (default 5)
   of its kind. A light one reserves the same percentile of the light commands of its kind with the margin,
   at least `SXIR_MEM_LIGHT_GB` (default 4), and `SXIR_MEM_LIGHT_GB` while the history holds fewer than
-  `SXIR_MEM_DEFAULT_SAMPLES` of them. A default that is too small costs a rerun, never the budget, and the job's peak becomes its history. The live reservations are
+  `SXIR_MEM_DEFAULT_SAMPLES` of them. A default that is too small costs a rerun, never the budget, and the job's peak becomes its history.
+  The last `SXIR_MEM_LIGHT_RESERVE_GB` of the budget (default `SXIR_MEM_LIGHT_GB` times `SXIR_LIGHT_SLOTS`, 4 GiB; none
+  when that is more than half the budget) are the memory reserve of the light jobs: the heavy jobs together reserve at
+  most the budget less it, even while it is idle, and a job admitted as heavy plans at most that (a heavy command
+  without history reserves the budget less the reserve, not the whole budget). A light job reserves from the whole
+  budget. Heavy holders of a copy of the scripts from before the reserve do not keep it. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
   To forget a command's history (after a change that makes its peak lower, or to plan it whole-budget
   again), delete `reserve/history/<sha1>` where `<sha1>` is `printf '%s' '<key>' | shasum | cut -c1-40`
   for the key, or delete the whole `reserve/history/` directory; the next run of the command then reserves
-  the whole budget and records its peak again. The history otherwise only grows.
+  as a command without history does and records its peak again. The history otherwise only grows.
   A job may declare its reservation instead (`SXIR_MEM_RESERVE_GB`, GiB); the history does not count then.
   A gate reserves no memory of its own: `run-gate.sh` runs each gate step as a job of its own (`hack/gate.sh`
   `GATE_STEP_WRAP`), with the step's history reservation, so a targeted test or a docs gate runs beside a gate's long step.
@@ -112,8 +117,9 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   into the history, and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
   rerun reserves its peak as a known command does (peak × 21/16 + 256 MiB, from the larger of the history's
   peak and the bytes it passed, in place of a declared reservation), so it reserves more than it passed.
-  While that is less than the whole budget, the rerun is shared and runs beside the other jobs; a shared
-  rerun that is stopped again reruns the same way, each time with more. When it reaches the whole budget,
+  While that is less than the most its class may reserve shared (the budget less the memory reserve for a
+  heavy job, the whole budget for a light one), the rerun is shared and runs beside the other jobs; a shared
+  rerun that is stopped again reruns the same way, each time with more. When it reaches that most,
   the job reruns alone (`SXIR_MEM_ALONE=1`), once. A reservation of the whole budget is never stopped as a
   reservation: passing it is a stop for the budget. The rerun starts from the caller's environment (`mg_env_restore`), so it
   plans the machine's CPU budget and wires its guard anew rather than keep the stopped run's share. This holds for `testslot.sh` and `benchlock.sh` (shared jobs), and for a direct
@@ -128,7 +134,7 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   later job that fits beside the reservations passes it, at most `SXIR_MEM_BARRIER_BYPASS` times (default
   4) for that barrier, so that small jobs keep the idle slots busy; after that, no other job reserves
   until the barrier's job does, so the holders run to their end and the room grows. No job passes the
-  barrier of a job that must run alone: a rerun alone, whose peak needs the whole budget, or a timed (exclusive) run, which must start on
+  barrier of a job that must run alone: a rerun alone, whose peak needs more than a shared job of its class may reserve, or a timed (exclusive) run, which must start on
   time. The barrier's wait is bounded: the holders at its arrival and at most that many jobs that passed
   it each run to their end, and then its room is free. A waiter that reserves, ends or dies (a zombie
   counts as dead) leaves the order, and the next one holds the barrier; a stopped waiter (`SIGSTOP`,
@@ -218,9 +224,11 @@ never waits hours behind heavy ones. A job is light only explicitly: a gate step
 `SXIR_MEM_CLASS=light`, or a heavy command whose recorded history shows it small (a peak under
 `SXIR_MEM_SMALL_GB`, default 2 GiB, and runs that plan at most 2 threads; `hack/memguard.sh plan` prints the
 class it is admitted as). A light job takes threads from the whole budget and is admitted with at least 2, even
-when queued with `SXIR_CPU_AT_PLAN=1`. While a heavy job holds the barrier and waits for threads alone (its
-memory fits beside the reservations and the light job), a light job that fits in the reserve beside the light
-holders passes it without counting a pass: the heavy job can never take a reserved thread. Light jobs
+when queued with `SXIR_CPU_AT_PLAN=1`. While a heavy job holds the barrier, whether it waits for memory or for
+threads, a light job that fits in both reserves of the light jobs beside the light holders (its memory within
+`SXIR_MEM_LIGHT_RESERVE_GB` and the budget, its threads within `SXIR_CPU_LIGHT_RESERVE`) passes it without counting a
+pass: the heavy job can never take reserved memory or a reserved thread. A light barrier, and the barrier of a job
+that runs alone, are passed as before. Light jobs
 also wait in lanes of their own, so that they never wait in line behind heavy ones: `testslot.sh` keeps
 `SXIR_LIGHT_SLOTS` slots (default 1) for them in `slots/light/`, beside the heavy slots, and `benchlock.sh`
 as many holders of its shared class in `benchlock-light/`, each ranked only among the light jobs. A window,

@@ -18,11 +18,12 @@
 # its memory reservation fits the budget and its share is at least that minimum; the threads it gets are recorded with it, and its -p and GOMAXPROCS are set within them
 # (memguard.sh env). The heavy jobs together hold at most the CPU budget less SXIR_CPU_LIGHT_RESERVE threads (default
 # 2), the reserve of the light jobs (the class of the admission, memguard.sh plan), even while it is idle; a light job
-# takes threads from the whole budget, at least 2 even when planned with SXIR_CPU_AT_PLAN=1 (mg_res_try). The
-# reservation is the job's cap
+# takes threads from the whole budget, at least 2 even when planned with SXIR_CPU_AT_PLAN=1 (mg_res_try). Memory has a
+# reserve of the light jobs too (SXIR_MEM_LIGHT_RESERVE_GB, memguard.sh plan): the heavy jobs together reserve at most
+# the budget less it, and a heavy plan is at most that. The reservation is the job's cap
 # (SXIR_MEM_CAP_GB): a job that passes it is stopped, its peak is kept in the history, and it reruns
 # (mg_rerun_how): shared, reserving that peak with the margin of a known command, or alone with the whole
-# budget when that reservation would reach the whole budget. Admission is atomic with the job's queue slot or lock, so a waiting job holds nothing;
+# budget when that reservation would reach the most its class may reserve shared. Admission is atomic with the job's queue slot or lock, so a waiting job holds nothing;
 # a job that does not fit, in memory or in threads, takes the barrier, and no other job is admitted until it
 # has run (no starvation). A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer reservation.
 #
@@ -99,6 +100,7 @@ mg_res_newest=0
 mg_res_bytes=
 mg_res_budget=
 mg_res_why=
+mg_res_lrsv=
 mg_cpu=
 mg_cpu_max=
 mg_cpu_total=
@@ -201,7 +203,7 @@ mg_key() {
 mg_plan() {
   local out kv
   local pc=$2
-  mg_key=$1; mg_plan_class=$2; mg_res_class=
+  mg_key=$1; mg_plan_class=$2; mg_res_class= mg_res_lrsv=
   mg_cpu_at_plan=${SXIR_CPU_AT_PLAN:-}
   case $mg_cpu_at_plan in '' | 0 | 1) ;; *) mg_die "SXIR_CPU_AT_PLAN must be 1 or 0, not '$mg_cpu_at_plan'" ;; esac
   case $2 in heavy | light | alone) ;; exclusive) pc=alone ;; *) mg_die "internal: a job of class $2" ;; esac
@@ -215,6 +217,7 @@ mg_plan() {
       budget=*) mg_res_budget=${kv#budget=} ;;
       dir=*) mg_dir=${kv#dir=} ;;
       class=*) mg_res_class=${kv#class=} ;;
+      lrsv=*) mg_res_lrsv=${kv#lrsv=} ;;
     esac
   done
   # The class of the admission (memguard.sh plan): the planned class, or light for a heavy command whose history
@@ -225,7 +228,7 @@ mg_plan() {
     *:heavy | *:light | *:alone) ;;
     *) mg_die "cannot read the class of the plan of $1: '$out'" ;;
   esac
-  case "$mg_res_bytes$mg_cpu_max$mg_cpu_total$mg_res_budget" in *[!0-9]*) mg_die "cannot read the reservation of $1: '$out'" ;; esac
+  case "$mg_res_bytes$mg_cpu_max$mg_cpu_total$mg_res_budget${mg_res_lrsv:-0}" in *[!0-9]*) mg_die "cannot read the reservation of $1: '$out'" ;; esac
   # The ledger directory is known from the plan, so that admission (which reads the reservations there) can
   # run before the wiring (mg_setup) gives the command its environment.
   [ -n "${mg_dir:-}" ] || mg_die "cannot read the ledger directory of the plan: '$out'"
@@ -260,8 +263,8 @@ mg_res_unlock() { exec 8>&-; }
 # barrier, whichever queue it came from and however often it polls; reserve/barrier ("<pid> <start>") and
 # reserve/barrier.state ("<pid> <class> <passes>") name it. While a heavy or light job holds the barrier, a
 # job that fits beside the reservations passes it, at most SXIR_MEM_BARRIER_BYPASS times in all (default 4),
-# so that small jobs keep the machine busy while a big one waits (a light job in the CPU reserve of the light jobs
-# passes a heavy barrier whose memory fits beside it without counting); after that, no other job reserves until
+# so that small jobs keep the machine busy while a big one waits (a light job that fits in the memory and CPU reserves
+# of the light jobs passes a heavy barrier without counting, whatever the barrier waits for); after that, no other job reserves until
 # the barrier's job does: the holders run to their end and the room grows. No job passes a barrier of a job
 # that must run alone (alone: a rerun after its reservation stopped it; exclusive: a timed run, which must
 # start on time). The barrier's wait is bounded: it waits for the holders at its arrival and for at most that
@@ -284,21 +287,22 @@ mg_res_unlock() { exec 8>&-; }
 # among them, still reach their reservation. The waits point only at the holders, which run to their end,
 # and at the barrier's job, the oldest memory waiter, which waits only for the holders: no cycle.
 mg_res_try() {
-  local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 cpus=0 lcpus=0 other=0 n=$$ free want need fits=0
-  local bpid= bclass= bypassed=0 sp sc sn a rsv inrsv=0 bbytes
+  local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 lused=0 cpus=0 lcpus=0 other=0 n=$$ free want need fits=0
+  local bpid= bclass= bypassed=0 sp sc sn a rsv inrsv=0 mrsv=${mg_res_lrsv:-0}
   local limit=${SXIR_MEM_BARRIER_BYPASS:-4} rcl=${mg_res_class:-$mg_plan_class}
   case $limit in '' | *[!0-9]*) mg_die "SXIR_MEM_BARRIER_BYPASS must be a nonnegative integer, not '$limit'" ;; esac
   rsv=${SXIR_CPU_LIGHT_RESERVE:-2}
   case $rsv in '' | *[!0-9]*) mg_die "SXIR_CPU_LIGHT_RESERVE must be a nonnegative integer, not '$rsv'" ;; esac
   # The reserve applies only when the heavy jobs keep at least 2 threads beside it.
   [ $((mg_cpu_total - rsv)) -ge 2 ] || rsv=0
+  case $mrsv in *[!0-9]*) mrsv=0 ;; esac
   mg_res_lock
   for f in "$d"/holders/*; do
     [ -f "$f" ] || continue
     read -r p r c tg cl st < "$f" || true
     if [ -n "${p:-}" ] && mg_alive "$p" "${st:-}"; then
       used=$((used + r)); cpus=$((cpus + c))
-      [ "${cl:-}" != light ] || lcpus=$((lcpus + c))
+      [ "${cl:-}" != light ] || { lcpus=$((lcpus + c)); lused=$((lused + r)); }
     else
       rm -f "$f"
     fi
@@ -328,22 +332,23 @@ mg_res_try() {
   # budget): it keeps its share for its whole run, so it waits for the threads rather than starting with fewer.
   # A light job is short and is admitted with the minimum, so that the reserve admits it.
   if [ "${mg_cpu_at_plan:-}" = 1 ] && [ "$rcl" != light ] && [ "$mg_cpu_max" -gt "$need" ]; then need=$mg_cpu_max; fi
-  # A light job that a heavy barrier would hold back passes it without counting a pass when it fits in the reserve
-  # beside the light holders and the barrier's job waits for threads alone: its memory (reserve/waitbytes/<pid>,
-  # written with its waiter record) fits beside the reservations and this job. The barrier's job is heavy and can
-  # never take a reserved thread, so the pass costs it nothing. A barrier that waits for memory, or that an older
-  # copy of this file recorded without its memory, is passed only within SXIR_MEM_BARRIER_BYPASS.
-  bbytes=
-  if [ "$other" = 1 ] && [ "$bclass" = heavy ]; then
-    { read -r bbytes < "$d/waitbytes/$bpid"; } 2>/dev/null || true
-    case $bbytes in *[!0-9]*) bbytes= ;; esac
-  fi
-  if [ "$other" = 1 ] && [ "$rcl" = light ] && [ "$bclass" = heavy ] && [ -n "$bbytes" ] \
-    && [ $((used + mg_res_bytes + bbytes)) -le "$mg_res_budget" ] && [ $((rsv - lcpus)) -ge "$need" ]; then
+  # The memory reserve of the light jobs (mrsv, memguard.sh plan: SXIR_MEM_LIGHT_RESERVE_GB, default
+  # SXIR_MEM_LIGHT_GB times SXIR_LIGHT_SLOTS): the heavy jobs together reserve at most the budget less the reserve,
+  # even while it is idle, as with the CPU reserve. A light job reserves from the whole budget.
+  # A light job that a heavy barrier would hold back passes it without counting a pass when it fits in both
+  # reserves beside the light holders: its memory within the memory reserve (lused + its bytes <= mrsv, and the
+  # budget), its threads within the CPU reserve. The barrier's job is heavy and can never take a reserved thread or
+  # reserved memory, so the pass costs it nothing, whether it waits for threads or for memory. Holders of an older
+  # copy of this file do not keep the memory reserve, so a heavy one may hold part of it; the budget check bounds
+  # the pass then.
+  if [ "$other" = 1 ] && [ "$rcl" = light ] && [ "$bclass" = heavy ] \
+    && [ $((lused + mg_res_bytes)) -le "$mrsv" ] && [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] \
+    && [ $((rsv - lcpus)) -ge "$need" ]; then
     inrsv=1
     want=$((rsv - lcpus)); [ "$want" -le "$mg_cpu_max" ] || want=$mg_cpu_max
   fi
-  if [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] && [ "$want" -ge "$need" ]; then fits=1; fi
+  if [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] && [ "$want" -ge "$need" ] \
+    && { [ "$rcl" != heavy ] || [ $((used - lused + mg_res_bytes)) -le $((mg_res_budget - mrsv)) ]; }; then fits=1; fi
   # A job that fits passes a heavy or light barrier of another job at most SXIR_MEM_BARRIER_BYPASS times in
   # all (reserve/barrier.state counts them), a light job in the reserve without counting (above); an
   # exclusive job ignores the barrier.
@@ -374,6 +379,8 @@ mg_res_try() {
   else
     if [ $((used + mg_res_bytes)) -gt "$mg_res_budget" ]; then
       mg_res_why=$(awk -v u="$used" -v b="$mg_res_budget" -v r="$mg_res_bytes" 'BEGIN { printf "the reservations hold %.2f GB of the %.2f GB budget, and this job reserves %.2f GB", u / 2^30, b / 2^30, r / 2^30 }')
+    elif [ "$rcl" = heavy ] && [ $((used - lused + mg_res_bytes)) -gt $((mg_res_budget - mrsv)) ]; then
+      mg_res_why=$(awk -v u="$((used - lused))" -v b="$mg_res_budget" -v m="$mrsv" -v r="$mg_res_bytes" 'BEGIN { printf "the heavy reservations hold %.2f GB of the %.2f GB budget, of which %.2f GB are kept for light jobs (SXIR_MEM_LIGHT_RESERVE_GB), and this job reserves %.2f GB", u / 2^30, b / 2^30, m / 2^30, r / 2^30 }')
     else
       if [ "$rcl" = heavy ] && [ "$rsv" -gt 0 ]; then
         mg_res_why="the reservations hold $cpus of the $mg_cpu_total CPU threads, leaving $free to heavy jobs besides the $rsv kept for light jobs (SXIR_CPU_LIGHT_RESERVE), and this job needs at least $need"
@@ -553,26 +560,29 @@ mg_children_cpu() {
 # and mg_rerun_bytes, and says so on stderr. The rerun reserves the peak that the stop put into the history,
 # at least the reservation it passed, with the margin of a known command (hack/memguard.sh plan with
 # SXIR_MEM_RERUN=<the bytes it passed>), in place of a declared reservation: mg_rerun_bytes. mg_rerun_class is
-# "shared" when that is less than the whole budget, so the rerun runs beside the other jobs instead of
-# holding the barrier until the machine is free, and "alone" when it reaches the whole budget, which only the
+# "shared" when that is less than the most its class may reserve shared (the whole budget, or for a heavy job the
+# budget less the memory reserve of the light jobs), so the rerun runs beside the other jobs instead of
+# holding the barrier until the machine is free, and "alone" when it reaches that, which only the
 # machine to itself gives. (A reservation of the whole budget is never stopped as a reservation: passing it
 # is a stop for the budget, which is not rerun.) A shared rerun that is stopped again reruns the same way
 # with more, so the reruns end. It runs in the job's shell, not in a subshell, so that a failure to plan
 # stops the job instead of rerunning it unplanned.
 mg_rerun_class= mg_rerun_bytes=
 mg_rerun_how() {
-  local out kv next= gb
+  local out kv next= gb lr=0 cl= most
   out=$(SXIR_MEM_RERUN=$mg_res_bytes SXIR_CPU_BUDGET=${mg_cpu_total:-${SXIR_CPU_BUDGET:-}} "$(mg_hack_dir)/memguard.sh" plan "$mg_key" "$mg_plan_class") \
     || mg_die "cannot plan the rerun of $mg_key (hack/memguard.sh plan failed above)"
   for kv in $out; do
-    case $kv in res=*) next=${kv#res=} ;; esac
+    case $kv in res=*) next=${kv#res=} ;; lrsv=*) lr=${kv#lrsv=} ;; class=*) cl=${kv#class=} ;; esac
   done
-  case $next in '' | *[!0-9]*) mg_die "cannot read the reservation of the rerun of $mg_key: '$out'" ;; esac
+  case $next$lr in '' | *[!0-9]*) mg_die "cannot read the reservation of the rerun of $mg_key: '$out'" ;; esac
   mg_rerun_bytes=$next
   gb=$(awk -v r="$next" 'BEGIN { printf "%.3g", r / 2^30 }')
-  if [ "$next" -ge "$mg_res_budget" ]; then
+  most=$mg_res_budget
+  [ "$cl" != heavy ] || most=$((mg_res_budget - lr))
+  if [ "$next" -ge "$most" ]; then
     mg_rerun_class=alone
-    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): its peak with a margin needs the whole budget, so it reruns alone" >&2
+    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): its peak with a margin needs more than a shared job of its class may reserve, so it reruns alone" >&2
   else
     mg_rerun_class=shared
     echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns shared, reserving $gb GB for that peak with a margin" >&2

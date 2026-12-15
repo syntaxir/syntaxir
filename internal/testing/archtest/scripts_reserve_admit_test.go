@@ -80,7 +80,7 @@ if [ -n "${P_OWN:-}" ]; then
   printf '%s 1 %s %s\n' $$ "$P_CLASS" "$(mg_lstart $$)" > "$SXIR_MEM_DIR/reserve/waiters/$$"
   printf '%s %s 3\n' $$ "$P_CLASS" > "$SXIR_MEM_DIR/reserve/barrier.state"
 fi
-mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-}
+mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-} mg_res_lrsv=${P_LRSV:-}
 if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why"; fi`
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM_BARRIER_BYPASS=") })
 	env = append(env, "SXIR_MEM_DIR="+mem, "P_CLASS="+p.class, "P_RES="+p.res, "P_BUDGET="+p.budget,
@@ -782,6 +782,11 @@ func TestRerunAfterAReservationStop(t *testing.T) {
 		{"just below the budget", 24 * gib, 20 * gib, "heavy", "shared", known(24 * gib), false},
 		{"a peak whose margin reaches the budget", 25 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
 		{"a peak above the budget", 40 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
+		// With a memory reserve of the light jobs of 4 GiB, a heavy job reserves at most 28 GiB shared: a peak whose
+		// margin reaches that reruns alone; a light job may still reserve up to the whole budget shared.
+		{"reserve: a peak below the heavy most", 20 * gib, 16 * gib, "heavy", "shared", known(20 * gib), false},
+		{"reserve: a peak whose margin reaches the heavy most", 24 * gib, 20 * gib, "heavy", "alone", 28 * gib, true},
+		{"reserve: a light job above the heavy most", 22 * gib, 20 * gib, "light", "shared", known(22 * gib), false},
 	}
 	script := `set -u
 source "$1"
@@ -796,7 +801,12 @@ echo "class=$mg_rerun_class bytes=$mg_rerun_bytes"`
 		env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
 		})
+		reserve := "0"
+		if strings.HasPrefix(c.name, "reserve: ") {
+			reserve = "4"
+		}
 		env = append(env, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
+			"SXIR_MEM_LIGHT_RESERVE_GB="+reserve,
 			"P_KEY="+key, "P_CLASS="+c.class, fmt.Sprintf("P_PASSED=%d", c.passed), fmt.Sprintf("P_BUDGET=%d", 32*gib))
 		out, err := runIn(t, ".", env, "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
 		if err != nil {

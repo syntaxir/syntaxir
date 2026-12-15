@@ -116,10 +116,11 @@ watch that measures its other processes (the go command, compilers, linkers, scr
 they measure to one ledger for the machine; a binary starts only when the sum leaves room for it, and when the sum
 passes the budget the largest part is stopped: a test binary with its goroutine stacks and `memory budget exceeded`, or
 the gate. Each step of a gate that `run-gate.sh` starts is a job of its own, with its own reservation: the peak of that step's
-command in the history (with a margin), or, when it has none, the whole budget, so that the first run of a step runs
-alone (`SXIR_MEM_CLASS=light` plans a light reservation for a small step: vet, build, fmt, the site steps, generate and
-the archtest steps). Light jobs have a CPU reserve of their own: heavy jobs together hold at most `SXIR_CPU_BUDGET` less
-`SXIR_CPU_LIGHT_RESERVE` (default 2) threads, and light steps wait in a queue slot and a line of their own
+command in the history (with a margin), or, when it has none, the budget less the memory reserve of the light jobs, so
+that the first run of a step runs alone among the heavy jobs (`SXIR_MEM_CLASS=light` plans a light reservation for a small step: vet, build, fmt, the site steps, generate and
+the archtest steps). Light jobs have reserves of their own: heavy jobs together hold at most `SXIR_CPU_BUDGET` less
+`SXIR_CPU_LIGHT_RESERVE` (default 2) threads and the memory budget less `SXIR_MEM_LIGHT_RESERVE_GB` (default 4 GiB), a
+light step that fits in both passes a heavy step waiting first in line, and light steps wait in a queue slot and a line of their own
 (`SXIR_LIGHT_SLOTS`, default 1), so that a light step does not wait behind heavy ones. A step also
 reserves the threads that its runs kept busy (at most 12), and waits until that many are free rather than start
 with fewer: a job keeps the share it was admitted with for its whole run, so a long step started on the few threads
@@ -154,7 +155,8 @@ binary's threads would add memory and no speed, and a job's memory follows the t
 a reservation planned from a past peak. A go child builds one package at a time, so a binary's children take at most that many compiles;
 `go test -v` prints the number chosen. The gate runs each shard of the longest package with two such children
 (`GATE_SHARD_CHILD_BUILDS`). A step that passes its reservation reruns beside the other jobs with the reservation
-of the peak it reached, and alone only when that reservation would reach the whole budget.
+of the peak it reached, and alone only when that reservation would reach the most a shared job of its class may reserve (the budget less the
+memory reserve of the light jobs for a heavy job).
 
 The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
 the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's

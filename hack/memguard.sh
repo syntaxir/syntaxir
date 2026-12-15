@@ -102,32 +102,37 @@ case $build in *[[:space:]\']*) die "the build directory '$build' must not hold 
 mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 
 # plan KEY CLASS prints the reservation of a job of the command KEY (hack/memguard-lib.sh mg_key), in the
-# form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger> class=<class>", which the scripts read;
+# form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger> class=<class> lrsv=<bytes>", which the
+# scripts read;
 # class is the class of the admission (light, heavy or alone): CLASS, except that a heavy command whose history
 # shows it small (a peak under SXIR_MEM_SMALL_GB, default 2 GiB, and runs that plan at most 2 threads; no declared
 # reservation and no rerun) is admitted as light, into the CPU reserve of the light jobs (hack/memguard-lib.sh
-# mg_res_try). A command without that history is never light by guess. The reservation
+# mg_res_try). A command without that history is never light by guess. lrsv is the memory reserve of the light jobs:
+# SXIR_MEM_LIGHT_RESERVE_GB (default SXIR_MEM_LIGHT_GB times SXIR_LIGHT_SLOTS), 0 when it is more than half the
+# budget. The heavy jobs together reserve at most the budget less it (mg_res_try), so the plan of a job admitted as
+# heavy is at most that: a heavy command without history reserves the budget less the reserve, not the whole budget.
+# The reservation
 # history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", then "class <class>"
 # (the class of the command whose peak it is; older histories have none) and "cpu <used>/<share> ..." (the
 # command's last runs: the threads each kept busy on average, in hundredths, and the threads it had), written
 # by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
-# alone (a job that must run alone: a timed run, or the rerun of a stopped job whose peak needs the whole budget).
+# alone (a job that must run alone: a timed run, or the rerun of a stopped job whose peak needs more than its class may reserve shared).
 #   known:   res = peak * 21/16 + 256 MiB, at most the budget. The 21/16 (a quarter, and 5% more)
 #            covers the watch's one-second sampling and the run-to-run variation of a command; the
 #            256 MiB covers the process start-up of a small job. A job that passes its reservation is stopped, and its peak goes into the
 #            history; it reruns shared with the reservation of that peak (rerun, below), and alone only
-#            when that reservation reaches the whole budget.
+#            when that reservation reaches the most its class may reserve shared (the budget, less lrsv when heavy).
 #   unknown: heavy reserves the typical peak of its kind of command with the same margin, at least
 #            SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB): the SXIR_MEM_DEFAULT_PCT percentile (default 90) of
 #            the peaks of the heavy commands in the history (light runs of a few tests and timed runs do
 #            not count, nor histories without a class), of the gates (a key that runs hack/gate.sh) or of
 #            the other commands, when the history holds at least SXIR_MEM_DEFAULT_SAMPLES (default 5) of
-#            that kind, and the whole budget when it holds fewer. A job that passes the default is stopped and reruns, as with
+#            that kind, and the whole budget (less lrsv) when it holds fewer. A job that passes the default is stopped and reruns, as with
 #            any reservation, and its peak becomes its history, so the default risks a rerun, never the
 #            budget. light reserves the same percentile of the peaks of the light commands of its kind with
 #            the margin, at least SXIR_MEM_LIGHT_GB (default 4 GiB), and SXIR_MEM_LIGHT_GB when the history
 #            holds fewer than SXIR_MEM_DEFAULT_SAMPLES of them.
-#   alone:   the whole budget.
+#   alone:   the whole budget (no reserve: an alone job runs with no other job).
 #   declared: SXIR_MEM_RESERVE_GB, when it is set and the job is not alone, in place of the above, at most
 #            the budget: a job whose memory is bounded by design (a gate, whose test binaries bound their
 #            children) declares that bound, and a history from before the bound does not count. A job that
@@ -135,7 +140,7 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #   rerun:   SXIR_MEM_RERUN=<bytes>, set by the wrapper of a job that passed its reservation of <bytes>
 #            (hack/memguard-lib.sh mg_rerun_how): the job plans as known from the larger of its history's
 #            peak and <bytes>, which the stop shows it reached, in place of a declared reservation. Each
-#            rerun so reserves more than the one it passed; when that reaches the whole budget, the job
+#            rerun so reserves more than the one it passed; when that reaches the most its class may reserve shared, the job
 #            reruns alone instead, once.
 # cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
 # binaries of GOMAXPROCS 4), light 4 and alone the total. A heavy or light command whose history holds runs
@@ -207,7 +212,11 @@ if [ "$mode" = plan ]; then
 	# margin is the one margin of every planned peak (known, typical and rerun): 21/16 of it plus 256 MiB.
 	small_gb=${SXIR_MEM_SMALL_GB:-2}
 	case $small_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_SMALL_GB must be a positive number of GiB, not '$small_gb'" ;; esac
-	read -r res cpumax eclass <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" '
+	light_slots=${SXIR_LIGHT_SLOTS:-1}
+	case $light_slots in '' | *[!0-9]* | 0) die "SXIR_LIGHT_SLOTS must be a positive integer, not '$light_slots'" ;; esac
+	lrsv_gb=${SXIR_MEM_LIGHT_RESERVE_GB:-$(awk -v L="$light_gb" -v N="$light_slots" 'BEGIN { printf "%.17g", L * N }')}
+	case $lrsv_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_RESERVE_GB must be a number of GiB, not '$lrsv_gb'" ;; esac
+	read -r res cpumax eclass lrsv <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" -v LR="$lrsv_gb" '
 	function margin(p) { return int(p * 21 / 16) + 256 * 2 ^ 20 }
 	BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
@@ -238,10 +247,14 @@ if [ "$mode" = plan ]; then
 		# admitted as light, into the CPU reserve of the light jobs. Without that history it stays heavy.
 		e = C
 		if (C == "heavy" && D == "" && RR == "" && P != "" && P + 0 < SG * gib && n > 0 && m <= 2) e = "light"
-		printf "%d %d %s", r, m, e
+		# The memory reserve of the light jobs, kept only when it is at most half the budget; a job admitted as heavy
+		# plans at most the budget less it.
+		lr = int(LR * gib); if (lr * 2 > b) lr = 0
+		if (e == "heavy" && r > b - lr) r = b - lr
+		printf "%d %d %s %d", r, m, e, lr
 	}')"
 	# %.17g prints a binary fraction of GiB exactly, so that SXIR_MEM_CAP_GB reads back the same bytes.
-	printf 'res=%s cpumax=%s total=%s budget=%s dir=%s class=%s\n' "$res" "$cpumax" "$total" "$(awk -v B="$budget" 'BEGIN { printf "%d", B * 2 ^ 30 }')" "$dir" "$eclass"
+	printf 'res=%s cpumax=%s total=%s budget=%s dir=%s class=%s lrsv=%s\n' "$res" "$cpumax" "$total" "$(awk -v B="$budget" 'BEGIN { printf "%d", B * 2 ^ 30 }')" "$dir" "$eclass" "$lrsv"
 	exit 0
 fi
 
