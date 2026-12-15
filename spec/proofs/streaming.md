@@ -17,9 +17,10 @@ memory after each commit, and bounds it by what the attempts at the elements
 of a window of 1,024 units before the commit point built. Finally it shows
 that the recovered errors that a stream reports to a diagnostic callback, and
 those that a diagnostic limit retains and counts, are the recovered errors of
-the ordinary parse in order, and that the typed stream entry points of a
-generated parser deliver the conversions of those elements and end as the
-untyped stream ends.
+the ordinary parse in order, that every error of a stream has the line and
+column of its position in the input, and that the typed stream entry points
+of a generated parser deliver the conversions of those elements and end as
+the untyped stream ends.
 
 ## Setting
 
@@ -185,6 +186,16 @@ it uses them.
   evaluation but that of its top call (A). A text in a stream is an event of one unit for each position
   unit of its result. Outside a stream, `text` counts nothing. Reading the
   input of a stream and delivering its elements count nothing.
+- **(C) Lines and columns.** The line of a position $p$ of $t$ is $1$ plus
+  the number of line feeds in $t$ before $p$, and its column is $1$ plus the
+  number of units between the last line feed before $p$, or the start of $t$,
+  and $p$ ([Lines and Columns](../runtime/parsing.md#lines-and-columns)). A
+  stream counts positions, lines and columns from the start of $t$, keeping a
+  running line and column for the input it has discarded. A recovered error,
+  and a run-time error that names a position, takes its line and column when
+  it is made. A discard keeps the position, line and column of the farthest
+  failure when it drops input before it
+  ([Positions and Text](../runtime/streaming.md#positions-and-text)).
 
 ## Lemma 1 (Open Evaluations at a Commit)
 
@@ -720,6 +731,67 @@ A callback that returns an error ends the stream with that error before the
 element is delivered, and the errors and elements handed over before it are
 the prefix above.
 
+## Lines and Columns
+
+The theorems compare the positions of errors. A syntax error also carries a
+line and a column, which a stream cannot count from input it has discarded.
+
+### Lemma 8 (Lines and Columns)
+
+Let $\mathcal{S}$ run to its end, within the scope of the setting, with or
+without a diagnostic callback and a diagnostic limit. Every error that
+$\mathcal{S}$ reports with a position $p$, the syntax error that ends it, a
+recovered error or a run-time error, has the line and column of $p$ in $t$.
+So the syntax error that ends $\mathcal{S}$ and each recovered error that it
+hands over or returns have the line and column of the corresponding error of
+$\mathcal{B}$ (the theorem on batch parses, part 2, and the theorem on
+diagnostics).
+
+*Proof.* An evaluation that begins at $q$ records failures and makes errors
+only at positions of at least $q$: a terminal fails at the position it
+examines, an `@error` label records its message where its expression began,
+and a recovery, an insertion and an action name positions that the
+evaluation reached ([Syntax Errors](../runtime/parsing.md#syntax-errors)).
+After a commit at $c$, every evaluation begins at a position of at least $c$
+(Lemma 1), so every failure recorded and every error made after the commit
+lies at or after $c$, and the discards of (P) keep the input from $c - 1$ on.
+
+A recovered error or a run-time error at $p$ is made by an evaluation that
+has not ended, after the last commit at a position $c \le p$, or before the
+first commit. The stream holds the input from $c - 1$ on, with the running
+line and column of the input before it, and takes the line and column of $p$
+then (C). They are the line and column of $p$ in $t$, since by (C) both
+depend only on the units of $t$ before $p$.
+
+Let the syntax error that ends $\mathcal{S}$ lie at the farthest failure
+$f$. If no discard drops input before $f$, the stream still holds the input
+at $f$ at the end, and the line and column follow as above. Otherwise let
+$\delta$ be the first discard that drops input before $f$, after a commit at
+$c$ with $c - 1 > f$. No failure is recorded at $f$ after the commit, since
+$f < c$, so the parse had recorded the failure at $f$ when $\delta$ ran. The
+farthest failure of the parse is the largest position at which it has
+recorded a failure, so at $\delta$ it is at least $f$, and it is at most $f$,
+which is its value at the end. So it is $f$, and $\delta$ keeps the
+position, line and column of $f$ (C), which it takes from input that it
+still holds before the drop. Every later failure lies at or after its commit
+point, which is above $f$, so the farthest failure stays $f$ to the end, and
+the stream reports the kept line and column.
+
+The positions are those of $\mathcal{B}$ by the theorems cited, and a line
+and column depend only on $t$ and the position (C). $\square$
+
+A failing predicate or `_|_` records no farthest failure
+([Syntax Errors](../runtime/parsing.md#syntax-errors)), so the case of a
+discard before $f$ occurs: in
+
+```sxir
+@start
+rule main = ("a" "b" "c" / "a") (c:[a-z] "\n" { text($c) != "q" })* #stream { false }
+```
+
+the input `ab\na\na\nq\n` fails at the farthest failure `1:3`, where `"c"`
+was expected, after the stream has discarded the lines before `q`.
+
 ## Typed Streams
 
 A generated parser with typed values has typed stream entry points:
@@ -812,10 +884,12 @@ during it is outside the scope, as one during the parse is.
   out, so the theorems are not shown with insertion.
 - **Diagnostics with insertion.** Lemma 7 and the theorem on diagnostics rest
   on the theorem on batch parses, and are shown without insertion only.
-- **Lines and columns.** That the line and column of a syntax error, which a
-  stream computes from a running count over the discarded input
-  ([Positions and Text](../runtime/streaming.md#positions-and-text)), are those
-  of the batch parse is not shown; the theorem covers the position.
+- **Lines and columns as implemented.** [Lemma 8](#lemma-8-lines-and-columns)
+  shows that a stream reports the lines and columns of the batch parse when it
+  keeps them as (C) says. A backend splits the farthest failure among the
+  expectation records of the evaluations on the way to $\rho$; that the line
+  starts it keeps cover the failures those records set aside is its
+  conformance.
 - **Typed delivery as implemented.** [Typed Streams](#typed-streams) shows
   what the typed entry points deliver when they convert each element as the
   specification says. That the generated Go and TypeScript code converts the
