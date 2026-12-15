@@ -30,6 +30,7 @@ func TestMemguardPlanTimeLimit(t *testing.T) {
 		{"gate step", "gate:vet", "light", nil, nil, "7200"},
 		{"heavy gate step", "gate:reference-tags", "heavy", nil, nil, "7200"},
 		{"long-tier gate step", "gate:test-long.internal.runtime.engine", "heavy", nil, nil, "14400"},
+		{"whole-tree gate step", "gate:test-all", "heavy", nil, nil, "14400"},
 		{"long-tier command", "go test -tags sxir_long ./internal/x", "heavy", nil, nil, "14400"},
 		{"whole gate", "hack/gate.sh code", "heavy", nil, nil, "0"},
 		{"whole gate in a lane", "bash WT/hack/gate.sh --base OUT engine", "light", nil, nil, "0"},

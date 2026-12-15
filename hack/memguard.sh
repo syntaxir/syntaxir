@@ -149,7 +149,7 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 # and at most 8 hours. The longest run, not a percentile: with the go test cache, most runs of a command are
 # cached and take seconds, and the run that must not be stopped is the uncached one. The floor covers a command
 # whose recorded runs were all cached, or that has none: 30 minutes for a light or heavy job, 2 hours for a gate
-# step (SXIR_MEM_KEY gate:<step>), 4 hours for a long-tier job (a gate step gate:test-long..., or a command with
+# step (SXIR_MEM_KEY gate:<step>), 4 hours for a long-tier job (a gate step gate:test-long... or gate:test-all, or a command with
 # sxir_long) and for a job that runs alone (a timed run, which should declare its limit); SXIR_TIME_FLOOR_S, when
 # set, is the floor of every kind. A whole gate (a key that runs hack/gate.sh) has no limit: its steps have
 # theirs. The limit stops a hung job, and is not meant to stop a slow one: a run that stopped silently for longer
@@ -289,7 +289,7 @@ if [ "$mode" = plan ]; then
 		if (D != "") { u = substr(D, length(D)); n = D + 0; t = u == "h" ? n * 3600 : (u == "m" ? n * 60 : n); printf "%d", t; exit }
 		k = ENVIRON["K"]
 		if (k !~ /^gate:/ && k ~ /gate\.sh( |$)/) { printf "0"; exit }
-		if (k ~ /^gate:test-long/ || k ~ /sxir_long/ || C == "alone") floor = 14400
+		if (k ~ /^gate:test-(long|all)/ || k ~ /sxir_long/ || C == "alone") floor = 14400
 		else if (k ~ /^gate:/) floor = 7200
 		else floor = 1800
 		if (F != "") floor = F + 0

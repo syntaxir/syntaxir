@@ -205,7 +205,7 @@ it), else twice the longest of the command's last 10 runs (the history's `wall` 
 kind and at most 8 hours. The longest run, not a percentile, since with the go test cache most runs are cached and
 take seconds, and the uncached run is the one that must not be stopped. The floor covers a command whose recorded
 runs were all cached: 30 minutes for a light or heavy job, 2 hours for a gate step, 4 hours for a long-tier job
-(a `gate:test-long...` step, or a command with `sxir_long`) and for a job that runs alone; `SXIR_TIME_FLOOR_S`
+(a `gate:test-long...` or `gate:test-all` step, or a command with `sxir_long`) and for a job that runs alone; `SXIR_TIME_FLOOR_S`
 overrides it. A whole gate has no limit of its own; its steps have theirs. The gate summary gives each step's run
 time net of its queue waits (`ran Rs`), the figure that the limit counts. At the deadline the watch sends QUIT to
 the job's test binaries (so that each prints the stacks of the test that hung while `go test` still runs to print
