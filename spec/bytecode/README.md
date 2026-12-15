@@ -318,14 +318,14 @@ mark, a position, a number of recovered errors or a number of insertions (writte
 `MISSINGLEN`, or by a `MOVE`, `MARKPOS`, `ADD` or `SUB` of one). The rule holds whatever takes the path back, a choice, a loop or a recovery, and a runtime rejects a
 module that breaks it when it loads it ([Load-Time Validation](#load-time-validation)).
 
-A reader parse, with a size or of chunks, has commit points ([Reader Input](../runtime/parsing.md#reader-input)). The frame of
+A reader parse, with a size or of chunks, has commit points ([Commit Points](../runtime/parsing.md#commit-points)). The frame of
 its top call is committed, and a committed call, a `CALL`, `CALLJUMP`, `CALLIF` or `CALLJUMPIF` whose immediate is
 marked committed, runs its callee in a committed frame when the caller's frame is committed and its guard, if it has
 one, holds; its callee is a rule with a Flow body, not the expression of an Operators Rule. Every other frame, and
 every frame of any other parse, is not committed. A committed call also anchors the callee's start and releases the
-anchors that the callee recorded when it returns. In a committed frame `COMMIT` and `COMMITIF` move the commit point
-of the parse to the position, below which the parse may drop its input except what the anchors keep; elsewhere they do
-nothing. `SCANCLASSCOMMIT` and `SCANCLASSCOMMITIF`, a scan that is a commit site, move it in the same way at the end
+anchors that the callee recorded when it returns ([Anchors](../runtime/parsing.md#anchors)). In a committed frame `COMMIT` and `COMMITIF` move the commit point
+of the parse to the position, below which the parse may drop its input except what the anchors keep
+([Window](../runtime/parsing.md#window)); elsewhere they do nothing. `SCANCLASSCOMMIT` and `SCANCLASSCOMMITIF`, a scan that is a commit site, move it in the same way at the end
 of each chunk of the characters they scan. A commit is a `COMMIT`, a `SCANCLASSCOMMIT` with a minimum of 0 at no scan
 site, or a `CALL` or `CALLJUMP` of a committed call, whose callee may commit; a body never restores a state saved
 before a commit that has run since, as for `EMITSTREAM`, unless an anchor keeps it: the register was saved, on every
@@ -341,7 +341,7 @@ or at a scan site is guarded by its own comparisons of its count. A runtime reje
 rules when it loads it ([Load-Time Validation](#load-time-validation)). It does not check that a saved position is not
 below the anchor that keeps it, or that a guard is false wherever a repetition on the path has not reached its
 minimum: a module that breaks either reads input below the commit point, and the parse ends with an error of invalid
-bytecode where it reads it, as a stream parse ends that reads text below its last commit point ([Positions and
+bytecode where it reads it ([Accesses Below the Window](../runtime/parsing.md#accesses-below-the-window)), as a stream parse ends that reads text below its last commit point ([Positions and
 Text](../runtime/streaming.md#positions-and-text)).
 
 A run of a body ends, whatever the limits of the parse. A loop steps (`STEP`) once in each iteration, and an iteration
