@@ -5128,7 +5128,7 @@ export class Parser {
     }
     if (charge) {
       if (s.attempts >= s.limit) {
-        throw new Fatal(new MissingTokenLimitError(s.limit, t.pos));
+        this.runTimeError(new MissingTokenLimitError(s.limit, t.pos));
       }
       s.attempts++;
     }
@@ -6237,7 +6237,16 @@ export class Parser {
 
   // tooDeep fails the parse for exceeding the nesting limit.
   tooDeep(): never {
-    throw new Fatal(new ParseInterruptionError("depth-limit", this.maxDepth, this.maxDepth, 1));
+    return this.runTimeError(new ParseInterruptionError("depth-limit", this.maxDepth, this.maxDepth, 1));
+  }
+
+  // runTimeError ends the parse with the run-time error e, a failed action or conversion or a limit
+  // that is not a check's, after a check of the counter: the parse ends with the compute limit
+  // instead if the events before the error exceed it, as the engine, which checks at each charge,
+  // does (spec/runtime/parsing.md, Checks and Interruptions, The decision).
+  runTimeError(e: Error): never {
+    this.pollUnits();
+    throw new Fatal(e);
   }
 
   // finish makes the rule's value from the value of its body, except at the top call of the start
@@ -6268,7 +6277,7 @@ export class Parser {
     const u = unboxNode(v);
     const n = convertNode(r.nodeType, u);
     if (n === null) {
-      throw new Fatal(new Error(`cannot convert ${typeName(u)} to ${r.nodeType} in result of rule ${r.where || r.name}`));
+      this.runTimeError(new Error(`cannot convert ${typeName(u)} to ${r.nodeType} in result of rule ${r.where || r.name}`));
     }
     this.allocRetyped(u, n);
     return n;
@@ -6956,7 +6965,7 @@ export class Parser {
     const u = unboxNode(v);
     const n = convertNode(r.opNodeType, u);
     if (n === null) {
-      throw new Fatal(new Error(`cannot convert ${typeName(u)} to ${r.opNodeType} in result of rule ${r.where || r.name}`));
+      this.runTimeError(new Error(`cannot convert ${typeName(u)} to ${r.opNodeType} in result of rule ${r.where || r.name}`));
     }
     this.allocRetyped(u, n);
     return n;
@@ -8776,7 +8785,7 @@ export class Actx {
 
   // failed ends the parse with the failure msg of the action in where.
   failed(where: string, msg: string): never {
-    throw new Fatal(new Error(`action in ${where}: ${msg}`));
+    return this.p.runTimeError(new Error(`action in ${where}: ${msg}`));
   }
 
   cap(slot: number): Value {

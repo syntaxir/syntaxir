@@ -3109,7 +3109,11 @@ error.
      each demand, and the limit by 1024 once it is past 2<sup>20</sup>, so
      these two comparisons reject exactly when a check before each demand
      would;
-  6. at the end of the parse, before its outcome is returned.
+  6. at the end of the parse, before its outcome is returned, and before a
+     run-time error other than an interruption ends it: the error of an
+     action, of the conversion of a rule's result, or of the nesting or
+     missing-token limit. Such a parse therefore ends with `LimitCompute`
+     when the events before the error exceed the limit.
 
   A parse may check more often. Between two checks it follows a path with no
   cycle of the grammar's control flow, and a compiler inserts checks on long

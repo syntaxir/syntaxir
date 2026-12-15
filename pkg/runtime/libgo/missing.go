@@ -186,7 +186,7 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 	}
 	if charge {
 		if s.attempts >= s.limit {
-			panic(fatal{err: &sxirruntime.MissingTokenLimitError{Limit: s.limit, Position: p.position(t.pos)}})
+			p.runTimeError(&sxirruntime.MissingTokenLimitError{Limit: s.limit, Position: p.position(t.pos)})
 		}
 		s.attempts++
 	}

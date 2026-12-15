@@ -239,28 +239,7 @@ func RunDocumentSessionGo(t *testing.T, s DocumentSession) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	for name, src := range map[string]string{
-		"go.mod":       GoMod("fixture"),
-		"parser.go":    string(code),
-		"main/main.go": strings.Replace(documentSessionGo, "SCRIPT", strconv.Quote(s.Script()), 1),
-	} {
-		path := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cmd := childexec.Command("go", "run", "./main")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go run: %v\n%s", err, out)
-	}
-	return string(out)
+	return RunGoParserMain(t, code, strings.Replace(documentSessionGo, "SCRIPT", strconv.Quote(s.Script()), 1))
 }
 
 // documentSessionGo is the program that runs a session on the Document of a generated Go parser.

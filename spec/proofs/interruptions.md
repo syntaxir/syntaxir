@@ -77,7 +77,9 @@ about interruptions.
   (5) in a stream under the default limit, before each demand, where the
   demands inside one literal or one chunk of a scan may be checked together
   after it by two comparisons (Lemma 6); (6) at the end of the parse, before
-  its outcome is returned. A parse may check more often. The units of a path
+  its outcome is returned, and before a run-time error other than an
+  interruption ends it (the error of an action, of the conversion of a
+  rule's result, or of the nesting or missing-token limit). A parse may check more often. The units of a path
   between two checks stay within K = max(4096, A), where A is the length of
   the longest literal of the grammar, which a check never splits.
 - **(S) Stopping.** A parse stops at the first check that finds the counter
@@ -205,12 +207,12 @@ $U(c) \le T$, a part of the sum that $T$ is.
 *Only if.* If a check $c$ stops the parse, then $L < U(c) \le T$ by (S).
 
 *If.* Let $T > L$. If no check stops the parse before its end, it performs
-every event of the run without a limit, and the check at the end (K6) first
-adds the units not yet added, so its counter is $T > L$, and it stops the
-parse (S). The outcome that the parse would return, a value, a syntax error
-or the run-time error of an action
-([Results](../runtime/parsing.md#results)), is not returned, since the check
-comes before it.
+every event of the run without a limit, up to the end of the parse or the
+run-time error that ends that run, and the check there (K6) first adds the
+units not yet added, so its counter is $T > L$, and it stops the parse (S).
+The outcome that the parse would return, a value, a syntax error or a
+run-time error ([Results](../runtime/parsing.md#results)), is not returned,
+since the check comes before it.
 
 No observation finds an error, so no other interruption ends the invocation
 first. $T$ is the same on every backend and at every optimization setting (B),

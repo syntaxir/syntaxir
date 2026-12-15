@@ -1991,7 +1991,7 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 func (p *TParser) TConvertResult(r *TRule, v any) any {
 	n, ok := p.tconvert(r.Nt, v)
 	if !ok {
-		panic(fatal{fmt.Errorf("cannot convert %s to %s in result of rule %s", ttypeName(v), r.NodeType, r.where())})
+		p.runTimeError(fmt.Errorf("cannot convert %s to %s in result of rule %s", ttypeName(v), r.NodeType, r.where()))
 	}
 	return n
 }
@@ -2681,7 +2681,7 @@ func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any
 func (p *TParser) convertOperator(r *TRule, v any) any {
 	n, ok := p.tconvert(r.OpNt, v)
 	if !ok {
-		panic(fatal{fmt.Errorf("cannot convert %s to %s in result of rule %s", ttypeName(v), r.OpNodeType, r.where())})
+		p.runTimeError(fmt.Errorf("cannot convert %s to %s in result of rule %s", ttypeName(v), r.OpNodeType, r.where()))
 	}
 	return n
 }

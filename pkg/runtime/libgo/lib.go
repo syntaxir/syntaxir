@@ -3089,7 +3089,16 @@ func (p *Parser) evaluating() {
 
 // TooDeep fails the parse for exceeding the nesting limit.
 func (p *Parser) TooDeep() {
-	panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitDepth, Limit: uint64(p.MaxDepth), Used: uint64(p.MaxDepth), Requested: 1}})
+	p.runTimeError(&sxirruntime.LimitError{Kind: sxirruntime.LimitDepth, Limit: uint64(p.MaxDepth), Used: uint64(p.MaxDepth), Requested: 1})
+}
+
+// runTimeError ends the parse with the run-time error err, a failed action or conversion or the
+// nesting limit, after a check of the counter: the parse ends with the compute limit instead if
+// the events before the error exceed it, as the engine, which checks at each charge, does
+// (spec/runtime/parsing.md, Checks and Interruptions, The decision).
+func (p *Parser) runTimeError(err error) {
+	p.PollUnits()
+	panic(fatal{err: err})
 }
 
 // Enter counts one more nested entry of a recursive rule and fails the parse beyond the nesting
@@ -3145,7 +3154,7 @@ func (p *Parser) streamTop(r *Rule) bool {
 func (p *Parser) convertResult(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	n, ok := r.nodeKinds.convert(UnboxNode(v))
 	if !ok {
-		panic(fatal{fmt.Errorf("cannot convert %s to %s in result of rule %s", typeName(UnboxNode(v)), r.NodeType, r.where())})
+		p.runTimeError(fmt.Errorf("cannot convert %s to %s in result of rule %s", typeName(UnboxNode(v)), r.NodeType, r.where()))
 	}
 	return n
 }
@@ -3748,7 +3757,7 @@ func (p *Parser) dropCreated(base int) {
 
 // actionFailed ends the parse with the failure f of the action in where.
 func (p *Parser) actionFailed(where string, f any) {
-	panic(fatal{p.wrapEvalError(where, f.(evalError).msg)})
+	p.runTimeError(p.wrapEvalError(where, f.(evalError).msg))
 }
 
 func (c *ActCtx) Cap(slot int) any { return UnboxNode(c.f.Vals[slot]) }
@@ -4003,7 +4012,7 @@ func (p *Parser) lineValue(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *va
 func (p *Parser) convertOperator(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	n, ok := r.opKinds.convert(UnboxNode(v))
 	if !ok {
-		panic(fatal{fmt.Errorf("cannot convert %s to %s in result of rule %s", typeName(UnboxNode(v)), r.OpNodeType, r.where())})
+		p.runTimeError(fmt.Errorf("cannot convert %s to %s in result of rule %s", typeName(UnboxNode(v)), r.OpNodeType, r.where()))
 	}
 	return n
 }
