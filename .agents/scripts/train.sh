@@ -82,7 +82,7 @@ case $cmd in
       set -- "${lv[@]}"
     fi
     rm -f "$g/train-$name.ok"
-    "$here/run-gate.sh" -w "$wt" -t "train-$name" -b "$base" "$@"
+    SXIR_TRAIN=$name "$here/run-gate.sh" -w "$wt" -t "train-$name" -b "$base" "$@"
     [ "$(git -C "$wt" rev-parse HEAD)" = "$tip" ] || die "the tip moved during the gate"
     # The marker is written only after the gate exited 0, with the tip and the levels it covered.
     echo "tip=$tip levels=$(printf '%s\n' "$@" | sort -u | tr '\n' ' ')" > "$g/train-$name.ok"

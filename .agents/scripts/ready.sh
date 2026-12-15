@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: ready.sh [--base REV] "<scope, Refs #N>" "<checks run, each with its exit status>" ["<review verdict file>"]
 # Run in your worktree after pushing. Appends the READY line to $SXIR_AGENT_STATE/landing-train.md:
-#   READY <branch> <sha> base <sha> | <scope> | <checks> | <review>
+#   READY <branch> <sha> base <sha> | <scope> | <checks>[ golden: <paths>] | <review>
 # The base is the merge base with origin/main. For a branch stacked on another, --base REV (the
 # parent branch or commit, an ancestor of HEAD) makes the base the parent tip and records it as
 #   base <sha> (parent <REV>)
@@ -32,15 +32,19 @@ else
   range=origin/main
 fi
 "$here/../../hack/check-commits.sh" "$range" HEAD
-# A change to the golden paths (hack/gate-paths.sh) needs a passing gate that runs the long tier of the affected
-# packages (engine, which a lane runs for it; full or all count too) on this exact tip, whose base covers the
-# branch's range since main: run-gate.sh writes that record (sxir_gate_record) with the tip, the base and the levels.
-# The range is origin/main's merge base with the tip, whatever --base says, so a stacked branch cannot hide its
-# parent's golden changes. --no-renames lists a file moved out of a golden path as changed too.
+# A change to the golden paths (hack/gate-paths.sh) needs a passing gate that covers code (hack/gate-levels.sh
+# --covers) on this exact tip, whose base covers the branch's range since main: run-gate.sh writes that record
+# (sxir_gate_record) with the tip, the base and the levels. A lane gates at code plus the long-tier tests of the
+# packages it changed; the long tier that pins the goldens runs once per train, on GitHub Actions (train.sh actions),
+# and train.sh land requires it for a stack that touches golden paths. The READY line names the golden paths it
+# touches (`golden: <paths>` after the checks), so that the train knows. The range is origin/main's merge base with
+# the tip, whatever --base says, so a stacked branch cannot hide its parent's golden changes. --no-renames lists a
+# file moved out of a golden path as changed too.
 # shellcheck source=../../hack/gate-paths.sh
 . "$here/../../hack/gate-paths.sh"
 mb=$(git merge-base origin/main "$sha")
 touched=$(git diff --no-renames --name-only "$mb" "$sha" | grep -E "$GATE_GOLDEN_PATHS" | head -3 || true)
+golden=
 if [ -n "$touched" ]; then
   rec=$(sxir_gate_record "$branch")
   rtip= rbase= rlev=
@@ -50,17 +54,16 @@ if [ -n "$touched" ]; then
     rlev=$(sed -n 's/.* levels=//p' "$rec")
   fi
   covered=
-  case " $rlev " in
-  *" full "* | *" engine "* | *" all "*) covered=1 ;;
-  esac
+  # shellcheck disable=SC2086  # the levels are words
+  [ -n "$rlev" ] && bash "$here/../../hack/gate-levels.sh" --covers code $rlev && covered=1
   if [ "$rtip" = "$sha" ] && [ -n "$rbase" ] && [ -n "$covered" ] &&
     git merge-base --is-ancestor "$rbase" "$mb" 2>/dev/null; then
-    :
+    golden=" golden: $(echo "$touched" | tr "\n" " " | sed 's/ $//')"
   else
-    die "the change touches golden paths ($(echo "$touched" | tr "\n" " ")) and no passing engine gate (or full or all: a gate that runs the long tier of the affected packages) on $(git rev-parse --short=9 "$sha") from a base at or before $(git rev-parse --short=9 "$mb") is recorded in $rec. Run: .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) engine  (then ready.sh again)"
+    die "the change touches golden paths ($(echo "$touched" | tr "\n" " ")) and no passing code gate on $(git rev-parse --short=9 "$sha") from a base at or before $(git rev-parse --short=9 "$mb") is recorded in $rec. Run: .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) code, plus the long-tier tests of the packages you changed (then ready.sh again)"
   fi
 fi
 mkdir -p "$sxir_state"
-line="READY $branch $(git rev-parse --short=9 "$sha") base $baseinfo | $scope | $checks | $review"
+line="READY $branch $(git rev-parse --short=9 "$sha") base $baseinfo | $scope | $checks$golden | $review"
 printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
 echo "$line"

@@ -87,7 +87,7 @@ func TestGateSummaryGivesTheRunTimeOfEachStep(t *testing.T) {
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
 	sum := filepath.Join(state, "sum")
 	gateEnv := append(append([]string{}, env...), "GATE_STEP_WRAP="+filepath.Join(state, "benchlock.sh"), "GATE_STEP_TAG=t-gate",
-		"GATE_AFFECTED_CMD="+filepath.Join(state, "affected.sh"))
+		"GATE_AFFECTED_CMD="+filepath.Join(state, "affected.sh"), "SXIR_TRAIN=t")
 	out, err := runIn(t, w, gateEnv, "bash", filepath.Join(w, "hack", "gate.sh"), "--base", "HEAD", "--summary", sum, "full")
 	if err != nil {
 		t.Fatalf("gate: %v\n%s", err, out)

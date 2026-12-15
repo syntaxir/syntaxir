@@ -83,7 +83,8 @@ func TestRunGateFallsBackForAnOldGate(t *testing.T) {
 			}
 			r.commit("Replace the gate")
 			seen := filepath.Join(t.TempDir(), "seen")
-			out, err := r.runGate([]string{"GATE_TEST_SEEN=" + seen, "SXIR_GATE_RESERVE_GB=1"}, "-t", "t-fallback", "-b", "HEAD", c.level)
+			// An engine gate runs only in a landing train, which names itself in SXIR_TRAIN.
+			out, err := r.runGate([]string{"GATE_TEST_SEEN=" + seen, "SXIR_GATE_RESERVE_GB=1", "SXIR_TRAIN=t"}, "-t", "t-fallback", "-b", "HEAD", c.level)
 			if err != nil {
 				t.Fatalf("run-gate.sh %s: %v\n%s", c.level, err, out)
 			}

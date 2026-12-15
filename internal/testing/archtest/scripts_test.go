@@ -59,7 +59,8 @@ func repoEnv() []string {
 // It drops the settings of benchlock.sh and the variables that it exports to its job, too: run-gate.sh
 // starts a gate under BENCHLOCK_CLASS=shared, and a test that starts benchlock.sh without a class would
 // get that class and not the default, exclusive, so it would take no exclusive lock, see no SXIR_BENCHLOCK
-// and run no power guard. The settings the tests need they set after this.
+// and run no power guard. It drops SXIR_TRAIN, which a train's gate passes to its tests: a test of the train
+// levels names its own train. The settings the tests need they set after this.
 // Their jobs are light (SXIR_MEM_CLASS=light), so that the tests of the run classes see those classes alone;
 // the tests of the memory reservations set heavy. memguard is built into one directory for every test. The test
 // fails when a process it started outlives it (reapProcesses).
@@ -70,7 +71,8 @@ func scriptEnv(t *testing.T, state string) []string {
 		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
 			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") || strings.HasPrefix(kv, "GOMAXPROCS=") ||
 			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_") ||
-			strings.HasPrefix(kv, "SXIR_LIGHT_") || strings.HasPrefix(kv, "SXIR_TIME_")
+			strings.HasPrefix(kv, "SXIR_LIGHT_") || strings.HasPrefix(kv, "SXIR_TIME_") ||
+			strings.HasPrefix(kv, "SXIR_TRAIN=")
 	})
 	env = append(env,
 		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1",

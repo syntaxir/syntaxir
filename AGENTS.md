@@ -38,9 +38,10 @@ long tier, generation, alpha-parsers (needs a checkout:
 `SXIR_ALPHA_PARSERS`) and, when the affected packages include the engine, the reference build. `full`: the long tier of the affected packages; `all`: the whole tree in the long tier, for a release.
 `auto` picks `docs`, `code` or `engine` from the changed paths and the generator's dependencies, and
 falls back to `docs engine` when it cannot tell.
-The gate runs only what the change can affect and lists each step it leaves out. Choose the level
-by what each change touches, for a lane and a landing batch alike: `docs` for documentation only,
-`code` for Go changes, and `engine` only when the engine, a generator or the runtime changes. A
+The gate runs only what the change can affect and lists each step it leaves out. A lane gates at
+`docs` for documentation only, and at `code` for Go changes, plus the long-tier tests of the
+packages it changed. `engine`, `full` and `all` run only in a landing train (run-gate.sh refuses
+them elsewhere), whose long tier runs once per train on GitHub Actions (train.sh actions). A
 mechanical rewrite (a rename, a formatting pass) is checked by its invariants instead of a full
 run: build and vet under every build tag, generation without drift, unchanged test-file counts per
 tag, and the tests of the packages edited by hand. `all` is for a release. New slow tests go to

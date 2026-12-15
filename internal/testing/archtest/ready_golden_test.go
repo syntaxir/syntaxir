@@ -42,7 +42,7 @@ func newGoldenRepo(t *testing.T) *goldenRepo {
 		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.invalid")
 	mustRun(t, tmp, r.env, "git", "init", "-q", "--bare", "-b", "main", r.origin)
 	mustRun(t, tmp, r.env, "git", "init", "-q", "-b", "main", r.work)
-	for _, f := range []string{"hack/check-commits.sh", "hack/gate-paths.sh", ".agents/scripts/lib.sh", ".agents/scripts/ready.sh",
+	for _, f := range []string{"hack/check-commits.sh", "hack/gate-paths.sh", "hack/gate-levels.sh", ".agents/scripts/lib.sh", ".agents/scripts/ready.sh",
 		".agents/scripts/run-gate.sh", ".agents/scripts/benchlock.sh", ".agents/scripts/testslot.sh"} {
 		b, err := os.ReadFile(filepath.Join(root, f))
 		if err != nil {
@@ -149,11 +149,11 @@ func (r *goldenRepo) mustNotExist(path string) {
 	}
 }
 
-// TestReadyRefusesGoldenChangeWithoutLongTierGate checks that ready.sh refuses a branch that changes a golden path
-// (hack/gate-paths.sh) until a passing gate that runs the long tier of the affected packages (engine, full or all)
-// has been recorded for its tip, from a base that covers the branch's range since main, and that run-gate.sh writes
-// that record only after a passing run.
-func TestReadyRefusesGoldenChangeWithoutLongTierGate(t *testing.T) {
+// TestReadyRefusesGoldenChangeWithoutCodeGate checks that ready.sh refuses a branch that changes a golden path
+// (hack/gate-paths.sh) until a passing gate that covers code (code or engine) has been recorded for its tip, from a
+// base that covers the branch's range since main, that it names the golden paths on the READY line (the train runs
+// their long tier, on GitHub Actions), and that run-gate.sh writes that record only after a passing run.
+func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 	t.Run("refused without a record, and the message names the gate", func(t *testing.T) {
 		r := newGoldenRepo(t)
 		r.branch("fix/golden-check")
@@ -161,7 +161,7 @@ func TestReadyRefusesGoldenChangeWithoutLongTierGate(t *testing.T) {
 		r.commit("Change a golden input")
 		r.push("fix/golden-check")
 		out := r.readyRefused("Refs #1", "test run: exit 0")
-		if !strings.Contains(out, "run-gate.sh -w") || !strings.Contains(out, " engine ") {
+		if !strings.Contains(out, "run-gate.sh -w") || !strings.Contains(out, " code,") {
 			t.Fatalf("refusal does not name the gate command:\n%s", out)
 		}
 	})
@@ -175,45 +175,46 @@ func TestReadyRefusesGoldenChangeWithoutLongTierGate(t *testing.T) {
 		tip := r.rev("HEAD")
 		main := r.rev("origin/main")
 
-		r.writeRecord("fix/golden-check", "tip=0000000000000000000000000000000000000000 base="+main+" levels=full \n")
+		r.writeRecord("fix/golden-check", "tip=0000000000000000000000000000000000000000 base="+main+" levels=code \n")
 		r.readyRefused("Refs #1", "checks")
 
 		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs \n")
 		r.readyRefused("Refs #1", "checks")
 
-		// The code level runs the default tier only, which does not pin the goldens.
-		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs code \n")
+		// The full level runs the long tier only, without fmt, build or vet: it does not cover code.
+		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=full \n")
 		r.readyRefused("Refs #1", "checks")
 
 		// The shape of the bypass: a gate over the empty range from the tip itself.
-		r.writeRecord("fix/golden-check", "tip="+tip+" base="+tip+" levels=full \n")
+		r.writeRecord("fix/golden-check", "tip="+tip+" base="+tip+" levels=code \n")
 		r.readyRefused("Refs #1", "checks")
 
-		// A record that covers the range from main at the tip, with engine (the level a lane runs for a golden
-		// change), is accepted.
+		// A record that covers the range from main at the tip, with code (the level a lane runs, with the long-tier
+		// tests of the packages it changed) or engine (a train's), is accepted, and the READY line names the golden
+		// paths for the train.
+		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs code \n")
+		r.readyOK("Refs #1", "checks")
 		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=engine \n")
 		r.readyOK("Refs #1", "checks")
-		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs engine \n")
-		r.readyOK("Refs #1", "checks")
-		if line := r.mustExist(filepath.Join(r.state, "landing-train.md")); !strings.Contains(line, "READY fix/golden-check") {
-			t.Fatalf("no READY line was appended:\n%s", line)
+		if line := r.mustExist(filepath.Join(r.state, "landing-train.md")); !strings.Contains(line, "| checks golden: testdata/grammars/golang/hello.txt | ") {
+			t.Fatalf("no READY line with the golden paths was appended:\n%s", line)
 		}
 	})
 
-	t.Run("a gate with -b HEAD full writes a record that ready refuses", func(t *testing.T) {
+	t.Run("a gate with -b HEAD code writes a record that ready refuses", func(t *testing.T) {
 		r := newGoldenRepo(t)
 		r.branch("fix/bypass")
 		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
 		r.commit("Change a golden input")
 		r.push("fix/bypass")
-		if out, err := r.runGate(nil, "-b", "HEAD", "full"); err != nil {
-			t.Fatalf("run-gate.sh -b HEAD full: %v\n%s", err, out)
+		if out, err := r.runGate(nil, "-b", "HEAD", "code"); err != nil {
+			t.Fatalf("run-gate.sh -b HEAD code: %v\n%s", err, out)
 		}
 		r.mustExist(r.recordPath("fix/bypass"))
 		r.readyRefused("Refs #1", "checks")
 	})
 
-	t.Run("a full gate from main writes a record that ready accepts", func(t *testing.T) {
+	t.Run("a code gate from main writes a record that ready accepts", func(t *testing.T) {
 		r := newGoldenRepo(t)
 		r.branch("fix/golden-e2e")
 		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
@@ -221,11 +222,11 @@ func TestReadyRefusesGoldenChangeWithoutLongTierGate(t *testing.T) {
 		r.push("fix/golden-e2e")
 		tip := r.rev("HEAD")
 		main := r.rev("origin/main")
-		if out, err := r.runGate(nil, "full"); err != nil {
-			t.Fatalf("run-gate.sh full: %v\n%s", err, out)
+		if out, err := r.runGate(nil, "code"); err != nil {
+			t.Fatalf("run-gate.sh code: %v\n%s", err, out)
 		}
 		got := r.mustExist(r.recordPath("fix/golden-e2e"))
-		if want := "tip=" + tip + " base=" + main + " levels=full \n"; got != want {
+		if want := "tip=" + tip + " base=" + main + " levels=code \n"; got != want {
 			t.Fatalf("record = %q, want %q", got, want)
 		}
 		r.readyOK("Refs #1", "checks")
@@ -249,16 +250,36 @@ func TestReadyRefusesGoldenChangeWithoutLongTierGate(t *testing.T) {
 			t.Fatal("main did not move")
 		}
 		log := filepath.Join(t.TempDir(), "base")
-		if out, err := r.runGate([]string{"GATE_BASE_LOG=" + log}, "full"); err != nil {
-			t.Fatalf("run-gate.sh full: %v\n%s", err, out)
+		if out, err := r.runGate([]string{"GATE_BASE_LOG=" + log}, "code"); err != nil {
+			t.Fatalf("run-gate.sh code: %v\n%s", err, out)
 		}
 		if got := strings.TrimSpace(r.mustExist(log)); got != fork {
 			t.Errorf("the gate ran from base %s, want the merge base %s", got, fork)
 		}
-		if got, want := r.mustExist(r.recordPath("fix/golden-behind")), "tip="+tip+" base="+fork+" levels=full \n"; got != want {
+		if got, want := r.mustExist(r.recordPath("fix/golden-behind")), "tip="+tip+" base="+fork+" levels=code \n"; got != want {
 			t.Fatalf("record = %q, want %q", got, want)
 		}
 		r.readyOK("Refs #1", "checks")
+	})
+
+	t.Run("a lane cannot run the levels of a train", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/heavy")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/heavy")
+		for _, level := range []string{"engine", "full", "all"} {
+			out, err := r.runGate(nil, level)
+			if err == nil || !strings.Contains(out, "runs only in a landing train") {
+				t.Errorf("run-gate.sh %s outside a train: %v\n%s", level, err, out)
+			}
+			r.mustNotExist(r.recordPath("fix/heavy"))
+		}
+		// train.sh names the train in SXIR_TRAIN.
+		if out, err := r.runGate([]string{"SXIR_TRAIN=t"}, "full"); err != nil {
+			t.Fatalf("run-gate.sh full in a train: %v\n%s", err, out)
+		}
+		r.mustExist(r.recordPath("fix/heavy"))
 	})
 
 	t.Run("a failed or memory-stopped gate writes no record", func(t *testing.T) {

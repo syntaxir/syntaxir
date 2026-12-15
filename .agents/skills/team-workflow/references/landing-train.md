@@ -30,14 +30,17 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 
 - `.agents/scripts/run-gate.sh docs` or `code` (the levels of `hack/gate.sh`; see
   [machine load](machine-load.md) for the run classes).
-- Lanes do not run the `engine` or `full` levels (generation, alpha-parsers); the train gate does, except for
-  a golden change (below). When the generator changed, diff the `sxir gen` output of the affected grammars against main.
+- The lane rule: gate your lane at `code` (`$Q/run-gate.sh code`), plus the long-tier tests of the packages you
+  changed (`$Q/testslot.sh go test -tags sxir_long ./<changed pkg>/...`). Don't run `engine`, `full` or `all`, or
+  any whole long tier, on the machine: the integrator runs the full long tier once per train on GitHub Actions.
+  `run-gate.sh` refuses those levels unless `train.sh` runs it (it sets `SXIR_TRAIN`). When the generator
+  changed, diff the `sxir gen` output of the affected grammars against main.
 - A change under the golden paths (`hack/gate-paths.sh`: `testdata/grammars/`, the engine, state and document
-  code, the generators, `internal/analysis/lint/`) needs `.agents/scripts/run-gate.sh engine` to pass on the exact
-  tip first: it runs the long tier of the affected packages, which pins the goldens (`full` and `all` count too;
-  `code` does not). `ready.sh` refuses the READY otherwise and names that command; `run-gate.sh`
-  writes the record it reads. Run it without `-b` (the base must be `origin/main`, or a commit at or before its merge
-  base with the branch); a nearer base is refused. The default tier does not cover the goldens.
+  code, the generators, `internal/analysis/lint/`) needs a `code` gate to pass on the exact tip first (`engine`
+  counts too). `ready.sh` refuses the READY otherwise and names that command; `run-gate.sh` writes the record it
+  reads. Run it without `-b` (the base must be `origin/main`, or a commit at or before its merge base with the
+  branch); a nearer base is refused. The READY line then names the golden paths (`golden: <paths>` after the
+  checks), and `train.sh land` requires the train's `engine` level, whose Actions run pins the goldens.
 - A change to evaluation charges, emitted code or generated output runs the golden and
   mutant tests that pin them, even if they sit in the long tier. Run them targeted:
   `-tags sxir_long -run 'ActionCharges|OutputManifest|Mutant|DetectsMutation|Charges'` in the
