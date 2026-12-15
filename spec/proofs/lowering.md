@@ -534,7 +534,7 @@ position moved back. The rules on the way are not memoized outside a
 Document, and the skip is not taken in a Document, in an observed parse or
 in a parse that inserts. $\square$
 
-## Lemma 7 (The Plan)
+## Lemma 7 (Plan)
 
 *For every rule, line and outlined node that the entry points of a table
 reach, the plan holds the function that is lowered for it, and for every
