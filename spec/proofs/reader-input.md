@@ -484,7 +484,7 @@ that fails records its message at the farthest position reached inside it:
 a failure of the cases above, one that (F) keeps, a position of at least $c$,
 or its own start, where its anchor is held (A). $\square$
 
-## Lemma 7 (The Five Conditions)
+## Lemma 7 (Five Conditions of a Commit Site)
 
 Every commit point $c$ of $\mathcal{K}$ satisfies the five conditions of
 [Commit Points](../runtime/parsing.md#commit-points) for the rest of the
