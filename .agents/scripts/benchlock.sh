@@ -24,16 +24,20 @@
 #                           without an owner while it is shared, so they wait and never take it over.
 #   runs/<tag>.<pid>        the record: state= seq= class= tag= wrapper= ... cmd=. A record without
 #                           class= (written by an earlier version) is exclusive.
-#   benchlock-light/holders/<tag>.<pid>, benchlock-light/queue/<tag>.<pid>   the light lane (below):
-#                           its holders, and the marks of its queued records in runs/.
+#   benchlock/shared/light.<tag>.<pid>   one file per holder of the light lane (below), beside the shared
+#                           holders, so that every version sees benchlock/ held while a light job runs.
+#   benchlock-light/queue/<tag>.<pid>   the marks of the light lane's queued records in runs/.
 # The light lane: a shared job whose admission is light (hack/memguard.sh plan: a gate step named light, a
 # job queued with SXIR_MEM_CLASS=light, or a command whose history shows it small) waits and runs in a lane
 # of its own, SXIR_LIGHT_SLOTS holders (default 1) beside the shared slots, ranked only among the light jobs
 # (its record in runs/ is marked by benchlock-light/queue/), so that a short step never waits behind long
 # ones. A window, an exclusive holder and an exclusive job queued before it still hold it, and its
-# reservation (mg_res_try) bounds it by the memory budget and the free CPU threads, which the CPU reserve of
-# the light jobs keeps for it. An exclusive job waits for the light holders as for the test slots. Earlier
-# versions do not read benchlock-light/: they rank a light job's record as a shared one.
+# reservation (mg_res_try) bounds it by the memory budget and the free CPU threads, which
+# the reserves of the light jobs keep for it. A light holder holds benchlock/ as a shared holder does (its
+# file benchlock/shared/light.<tag>.<pid> does not count toward the K shared slots), so an exclusive job of
+# any version waits for it. Earlier versions count it as a shared holder, and do not read
+# benchlock-light/: they rank a light job's record as a shared one. A tag that starts with "light." is
+# refused, so that a shared holder is never taken for a light one.
 # Admission, reclaiming dead holders and the last shared holder's removal of benchlock/ are
 # serialized between these scripts by an flock on benchlock.lock, which the kernel drops when its
 # holder dies. Earlier versions do not take it; they only make benchlock/ with mkdir, which is
@@ -118,6 +122,7 @@ fi
 k=$(sxir_shared_slots)
 tag=$1; shift
 [ -n "$tag" ] || { echo "benchlock.sh: the owner tag is empty; name the job (the usage is benchlock.sh <owner-tag> <command...>)" >&2; exit 2; }
+case $tag in light.*) echo "benchlock.sh: the owner tag '$tag' starts with light., which names the holders of the light lane; name the job otherwise" >&2; exit 2 ;; esac
 mg_tag=$tag
 mg_refuse_env_words "$@" || exit 2
 P=$D/power
@@ -159,14 +164,16 @@ if [ "$class" = exclusive ]; then
   case $plead in '' | *[!0-9]*) echo "benchlock.sh: BENCHLOCK_POWER_LEAD must be a number of seconds, not '$plead'" >&2; exit 2 ;; esac
   power_ok queued || exit 75
 fi
-# The light lane (see the header): LQ marks the light records, LH holds the light holders.
+# The light lane (see the header): LQ marks the light records; hold is this job's holder file while it holds the
+# lock in the shared class, in either lane.
 LQ=$D/benchlock-light/queue
-LH=$D/benchlock-light/holders
 lane=
+hold=$S/$tag.$$
 if [ "$class" = shared ] && [ "${mg_res_class:-}" = light ] && sxir_light_lane; then
   lane=light
+  hold=$S/light.$tag.$$
   kl=$(sxir_light_slots)
-  mkdir -p "$LQ" "$LH"
+  mkdir -p "$LQ"
 fi
 mkdir -p "$R"
 seq=$(perl -e 'use Fcntl qw(:flock); open(my $f, "+>>", $ARGV[0]) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; $n = int($n) + 1; truncate($f, 0); print $f "$n\n"; close $f; print $n' "$D/benchlock.seq") || { echo "benchlock: cannot allocate a ticket" >&2; exit 125; }
@@ -230,19 +237,17 @@ reclaim() {
     rmdir "$L" 2>/dev/null || true
   fi
 }
-# reclaim_light, under the flock, removes the light holders and light marks of dead wrappers.
+# reclaim_light, under the flock, removes the light marks of dead wrappers (reclaim removes their holders).
 reclaim_light() {
   local e t p n
-  for e in "$LH"/* "$LQ"/*; do
+  for e in "$LQ"/*; do
     [ -f "$e" ] || continue
-    if [ "${e%/*}" = "$LH" ]; then
-      read -r t p _ < "$e" || true
-    else
-      n=${e##*/}; t=${n%.*}; p=${n##*.}
-    fi
+    n=${e##*/}; t=${n%.*}; p=${n##*.}
     if [ -z "${p:-}" ] || ! live "$p" "$t"; then rm -f "$e"; fi
   done
 }
+# shared_held prints the shared holders that count toward the K shared slots: not the light ones.
+shared_held() { find "$S" -mindepth 1 -maxdepth 1 -type f ! -name 'light.*' | wc -l; }
 # with_flock CMD... runs CMD while holding the flock on benchlock.lock.
 with_flock() {
   local rc=0
@@ -268,15 +273,26 @@ admit() {
     ! sxir_window_live || return 1
     [ ! -f "$L/owner" ] || return 1
     reclaim_light
-    h=$(find "$LH" -mindepth 1 -maxdepth 1 -type f | wc -l)
+    h=$(sxir_light_bench_held)
     [ "$h" -lt "$kl" ] || return 1
     { { [ "$ahead_x" = 0 ] && [ $((ahead_l + h)) -lt "$kl" ]; } || [ "$stalled" = 1 ]; } || return 1
-    mem_admit || { memwait=1; return 1; }
-    echo "$tag $$ $(sxir_lstart $$)" > "$LH/$tag.$$"
+    # The light holder holds benchlock/ as a shared one does; benchlock/ without shared/ is an exclusive job's
+    # (an earlier version's, which takes no flock, between its mkdir and its owner file).
+    if [ ! -d "$L" ]; then
+      mkdir "$L" 2>/dev/null || return 1
+      mkdir "$S" || { rmdir "$L"; return 1; }
+      if ! mem_admit; then memwait=1; rmdir "$S"; rmdir "$L"; return 1; fi
+    elif [ -d "$S" ]; then
+      mem_admit || { memwait=1; return 1; }
+    else
+      return 1
+    fi
+    echo "$tag $$ $(sxir_lstart $$)" > "$hold"
     return 0
   fi
   if [ "$class" = exclusive ]; then
-    [ "$(sxir_slots_held)" = 0 ] && [ "$(sxir_light_held)" = 0 ] || return 1
+    # Every test slot, the light lane's included; the light holders of benchlock.sh hold benchlock/.
+    [ "$(sxir_slots_held)" = 0 ] || return 1
     { [ "$ahead" = 0 ] || [ "$stalled" = 1 ]; } || return 1
     mkdir "$L" 2>/dev/null || return 1
     if ! mem_admit; then memwait=1; rmdir "$L"; return 1; fi
@@ -290,13 +306,13 @@ admit() {
     mkdir "$S" || { rmdir "$L"; return 1; }
     if ! mem_admit; then memwait=1; rmdir "$S"; rmdir "$L"; return 1; fi
   elif [ -d "$S" ] && [ ! -f "$L/owner" ]; then
-    h=$(find "$S" -mindepth 1 -maxdepth 1 -type f | wc -l)
+    h=$(shared_held)
     [ "$ahead_x" = 0 ] && [ $((ahead + h)) -lt "$k" ] || return 1
     mem_admit || { memwait=1; return 1; }
   else
     return 1
   fi
-  echo "$tag $$ $(sxir_lstart $$)" > "$S/$tag.$$"
+  echo "$tag $$ $(sxir_lstart $$)" > "$hold"
 }
 # mem_admit takes this job's memory reservation (memguard-lib.sh mg_res_try) as the queue admits it, so
 # that a waiting job holds nothing. A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer one.
@@ -305,15 +321,12 @@ mem_admit() { [ -n "${SXIR_MEM_RESERVED:-}" ] || mg_res_try; }
 # benchlock/ keeps it from going: release reports that on stderr and in benchlock-stalls.log, which
 # queue-status.sh shows, and returns 1. It never changes the command's exit status.
 release() {
-  if [ "$lane" = light ]; then
-    rm -f "$LH/$tag.$$" "$LQ/$tag.$$"
-    return 0
-  fi
+  [ -z "$lane" ] || rm -f "$LQ/$tag.$$"
   if [ "$class" = exclusive ]; then
     [ "$(cat "$L/owner" 2>/dev/null || true)" = "$tag $$" ] || return 0
     rm -f "$L/owner"
   else
-    rm -f "$S/$tag.$$"
+    rm -f "$hold"
     rmdir "$S" 2>/dev/null || return 0
   fi
   rmdir "$L" 2>/dev/null && return 0
@@ -324,7 +337,7 @@ release() {
   return 1
 }
 # A waiter holds nothing; benchstop.sh stops it with TERM, and the EXIT trap gives back its barrier.
-trap 'mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$LH/$tag.$$"' EXIT
+trap 'mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$hold"' EXIT
 trap 'exit 143' TERM INT HUP
 free=0
 # The lock counts as free for the stall backstop only when nothing legitimate holds this job back:
@@ -342,7 +355,6 @@ until with_flock admit; do
       free=$((free + poll))
     fi
   elif [ "$memwait" = 1 ] || [ -d "$L" ] || { [ "$(sxir_slots_held)" != 0 ] && { [ "$class" = exclusive ] || sxir_exclusive_first; }; } \
-    || { [ "$class" = exclusive ] && [ "$(sxir_light_held)" != 0 ]; } \
     || { [ "$class" = shared ] && sxir_window_live; }; then
     free=0
   else
@@ -396,7 +408,7 @@ stop_sampler() {
   wait "$sampler" 2>/dev/null || true
   sampler=
 }
-trap 'stop_sampler; mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$LH/$tag.$$"' EXIT
+trap 'stop_sampler; mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$hold"' EXIT
 # shellcheck disable=SC2329  # runs from the trap
 on_term() {
   term=1

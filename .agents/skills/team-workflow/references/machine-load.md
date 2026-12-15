@@ -230,10 +230,14 @@ threads, a light job that fits in both reserves of the light jobs beside the lig
 pass: the heavy job can never take reserved memory or a reserved thread. A light barrier, and the barrier of a job
 that runs alone, are passed as before. Light jobs
 also wait in lanes of their own, so that they never wait in line behind heavy ones: `testslot.sh` keeps
-`SXIR_LIGHT_SLOTS` slots (default 1) for them in `slots/light/`, beside the heavy slots, and `benchlock.sh`
-as many holders of its shared class in `benchlock-light/`, each ranked only among the light jobs. A window,
-an exclusive job queued first and the reservation still hold a light job back, and an exclusive job waits
-for the light holders as for the test slots. `SXIR_LIGHT_LANE=0` turns the lanes off (the script tests
+`SXIR_LIGHT_SLOTS` slots (default 1) for them, numbered from `slots/1001` beside the heavy slots, with their
+records in `slots/light/queue/`, and `benchlock.sh` as many holders of its shared class
+(`benchlock/shared/light.<tag>.<pid>`, which do not count toward the shared slots; the records are marked in
+`benchlock-light/queue/`), each ranked only among the light jobs. A window, an exclusive job queued first and the
+reservation still hold a light job back, and an exclusive job waits for the light holders as for the test slots.
+So does an exclusive job of a copy of the scripts from before the light lanes, which counts every numbered test
+slot and waits while `benchlock/` exists; the test claims of such a copy wait for a light holder as for a heavy
+one. `SXIR_LIGHT_LANE=0` turns the lanes off (the script tests
 of the slots do). The
 reserve applies only when the heavy jobs keep at least 2 threads beside it. A job queued with
 `SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned

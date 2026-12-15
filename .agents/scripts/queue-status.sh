@@ -40,17 +40,18 @@ if [ -f "$L/owner" ]; then
     stale+=("exclusive holder $otag $opid is gone; it holds benchlock/")
   fi
 elif [ -d "$L/shared" ]; then
-  holders=()
+  holders=() lights=()
   for e in "$L/shared"/*; do
     [ -f "$e" ] || continue
     read -r htag hpid _ < "$e" || true
-    holders+=("${htag:-} ${hpid:-}")
+    case ${e##*/} in light.*) lights+=("${htag:-} ${hpid:-}") ;; *) holders+=("${htag:-} ${hpid:-}") ;; esac
     if [ -n "${hpid:-}" ] && ! sxir_bench_live "$hpid" "$htag"; then
       stale+=("shared holder $htag $hpid is gone; its slot ${e##*/} holds benchlock/")
     fi
   done
   list=$(printf '%s, ' ${holders[@]+"${holders[@]}"}); list=${list%, }
-  echo "lock: shared, ${#holders[@]} of $(sxir_shared_slots) slots: $list"
+  llist=$(printf '%s, ' ${lights[@]+"${lights[@]}"}); llist=${llist%, }
+  echo "lock: shared, ${#holders[@]} of $(sxir_shared_slots) slots: $list${llist:+; light lane: $llist}"
 elif [ -d "$L" ]; then
   echo "lock: held, no owner yet: $(find "$L" -mindepth 1 -maxdepth 1 2>/dev/null | sed 's|.*/||' | tr '\n' ' ')"
 else
@@ -74,7 +75,7 @@ for f in "$D"/runs/*; do
   [ "$class" != exclusive ] || x=$((x + 1))
 done
 held=0
-for e in "$D"/slots/[0-9]*; do [ -d "$e" ] && held=$((held + 1)); done
+for e in "$D"/slots/[0-9]*; do [ -d "$e" ] && [ "$((10#${e##*/}))" -le "$sxir_light_slot_base" ] && held=$((held + 1)); done
 count=$(cat "$D/slots/count" 2>/dev/null || true)
 echo "test slots: $held held of ${count:-an unset count}"
 for f in "$D"/slots/queue/[0-9]*; do
@@ -86,7 +87,7 @@ done
 # The light lanes (testslot.sh and benchlock.sh): their holders out of SXIR_LIGHT_SLOTS each, and their waiters.
 lq=0
 for f in "$D"/benchlock-light/queue/*; do [ -f "$f" ] && [ -f "$D/runs/${f##*/}" ] && lq=$((lq + 1)); done
-echo "light lanes: test slots $(sxir_slots_held "$D/slots/light") held of $(sxir_light_slots), benchlock $(sxir_light_bench_held) held of $(sxir_light_slots) ($lq of the records above)"
+echo "light lanes: test slots $(sxir_slots_held light) held of $(sxir_light_slots), benchlock $(sxir_light_bench_held) held of $(sxir_light_slots) ($lq of the records above)"
 for f in "$D"/slots/light/queue/[0-9]*; do
   [ -f "$f" ] || continue
   read -r wpid wstart < "$f" || true

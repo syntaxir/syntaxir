@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -98,7 +100,10 @@ func TestLightSharedJobsHaveALaneOfTheirOwn(t *testing.T) {
 }
 
 // An exclusive (timed) job waits for the holders of both light lanes as for the test slots: it starts only
-// after a light testslot.sh job and a light shared benchlock.sh job have ended.
+// after a light testslot.sh job and a light shared benchlock.sh job have ended. The light job runs inside a
+// reserved job (SXIR_MEM_RESERVED), so it holds no memory and only the lanes hold the exclusive job back. While
+// the light job runs, an exclusive job of a copy of the scripts from before the light lanes would wait too
+// (olderExclusiveWaits): the light holder is a numbered test slot or holds benchlock/.
 func TestExclusiveJobWaitsForTheLightLanes(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
@@ -109,13 +114,16 @@ func TestExclusiveJobWaitsForTheLightLanes(t *testing.T) {
 			work, run := overlapWork(t)
 			hold := filepath.Join(run, "hold")
 			args := []string{scriptPath(t, wrapper), work, run, "l", "0.1"}
-			lenv := append(slices.Clone(env), "WORK_HOLD="+hold)
+			lenv := append(slices.Clone(env), "WORK_HOLD="+hold, fmt.Sprintf("SXIR_MEM_RESERVED=outer %d", os.Getpid()))
 			if wrapper == "benchlock.sh" {
 				args = []string{scriptPath(t, wrapper), "l", work, run, "l", "0.1"}
 				lenv = append(lenv, "BENCHLOCK_CLASS=shared")
 			}
 			light := startScript(t, lenv, args...)
 			waitEvent(t, run, "start l")
+			if why := olderExclusiveWaits(t, state); why == "" {
+				t.Errorf("an exclusive job of a copy from before the light lanes would start beside the light holder")
+			}
 			excl := startScript(t, append(slices.Clone(env), "BENCHLOCK_CLASS=exclusive"), scriptPath(t, "benchlock.sh"), "x", work, run, "x", "0.1")
 			time.Sleep(3 * time.Second)
 			if ev := jobEvents(t, run); slices.Contains(ev, "start x") {
@@ -129,4 +137,29 @@ func TestExclusiveJobWaitsForTheLightLanes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// olderExclusiveWaits applies the admission of an exclusive job of the copies of benchlock.sh from before the light
+// lanes to the state: it waits while a numbered test slot, slots/<n>, has a live holder (their sxir_slots_held), and
+// while benchlock/ exists (their mkdir of the lock). It returns why it would wait, or "" when it would start.
+func olderExclusiveWaits(t *testing.T, state string) string {
+	t.Helper()
+	slots, _ := filepath.Glob(filepath.Join(state, "slots", "*"))
+	for _, s := range slots {
+		if _, err := strconv.Atoi(filepath.Base(s)); err != nil {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(s, "pid"))
+		if err != nil {
+			continue
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+		if err == nil && syscall.Kill(pid, 0) == nil {
+			return "the test slot " + s + " is held"
+		}
+	}
+	if _, err := os.Stat(filepath.Join(state, "benchlock")); err == nil {
+		return "benchlock/ is held"
+	}
+	return ""
 }
