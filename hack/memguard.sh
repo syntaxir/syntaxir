@@ -6,6 +6,8 @@
 #	hack/memguard.sh share N       print the exports for one of N parts of a wired job that run at once
 #	hack/memguard.sh plan KEY CLASS
 #	                               print the reservation of a job of the command KEY (see plan below)
+#	hack/memguard.sh reset-history KEY...
+#	                               forget the reservation history of each KEY (see reset-history below)
 #
 # env prints shell exports that make every go test and go run of the environment start its binaries
 # through memguard (GOFLAGS -exec), which admits a binary only when the machine's guarded work (the
@@ -49,7 +51,7 @@ set -euo pipefail
 die() { echo "memguard.sh: $*" >&2; exit 1; }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 mode=${1:-}
-case $mode in env | build | share | plan) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
+case $mode in env | build | share | plan | reset-history) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
 q() { case $2 in *\'*) die "$1 holds a quote: '$2'" ;; esac; printf "export %s='%s'\n" "$1" "$2"; }
 if [ "$mode" = share ]; then
 	n=${2:-}
@@ -100,6 +102,35 @@ build=${SXIR_MEM_BUILD_DIR:-$dir/bin}
 case $build in /*) ;; *) die "SXIR_MEM_BUILD_DIR must be an absolute path, not '$build'" ;; esac
 case $build in *[[:space:]\']*) die "the build directory '$build' must not hold spaces or quotes: GOFLAGS splits at spaces" ;; esac
 mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
+
+# reset-history KEY... forgets the reservation history of each KEY (the key that plan reads: a command as
+# hack/memguard-lib.sh mg_key keys it, or a gate step's "gate:<step>"), so that its next job plans as a
+# command without history, and its history starts again from that job's peak. A history only grows, so a
+# change that lowers a command's peak (a landing that makes a test package hold less memory) reaches its
+# reservation only through this. It removes the history under the reservation lock, which a job takes to
+# write its peak, and prints the peak it forgot, or that there was none. Reservations still follow the
+# history: a job whose new peak passes the reservation of the default reruns with that peak, as any job does.
+if [ "$mode" = reset-history ]; then
+	shift
+	[ $# -ge 1 ] || die "reset-history takes the keys whose history to forget"
+	hdir=$dir/reserve/history
+	mkdir -p "$hdir" || die "cannot create $hdir"
+	exec 8>> "$dir/reserve/.lock" || die "cannot open $dir/reserve/.lock"
+	perl -e 'use Fcntl ":flock"; open(my $f, ">&=", 8) or exit 2; flock($f, LOCK_EX) or exit 2' || die "cannot take $dir/reserve/.lock"
+	for key in "$@"; do
+		key=${key//$'\n'/ }
+		[ -n "$key" ] || die "reset-history: an empty key names no history"
+		f=$hdir/$(printf '%s' "$key" | shasum | cut -c1-40)
+		if [ -f "$f" ]; then
+			read -r old _ < "$f" || old=?
+			rm -f "$f" || die "cannot remove the history of '$key' ($f)"
+			echo "memguard.sh: forgot the history of '$key' (peak $old bytes)"
+		else
+			echo "memguard.sh: '$key' has no history"
+		fi
+	done
+	exit 0
+fi
 
 # plan KEY CLASS prints the reservation of a job of the command KEY (hack/memguard-lib.sh mg_key), in the
 # form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger> class=<class> lrsv=<bytes>

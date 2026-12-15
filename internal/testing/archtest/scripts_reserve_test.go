@@ -413,3 +413,47 @@ func TestMemguardHistoryOnlyGrows(t *testing.T) {
 		t.Errorf("the history is %q, want the peak 300", b)
 	}
 }
+
+// memguard.sh reset-history forgets the history of the keys it names and no other, so that the next peak
+// of the command starts its history again even below the old peak, and the plan follows that new peak.
+// Without a key it fails.
+func TestMemguardResetHistoryForgetsThePeak(t *testing.T) {
+	needTools(t)
+	mem := t.TempDir()
+	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+	})
+	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
+	guard := filepath.Join(moduleRoot, "hack", "memguard.sh")
+	const key, other = "gate:test-long-print", "gate:test"
+	hist := filepath.Join(mem, "reserve", "history")
+	write(t, filepath.Join(hist, historyName(key)), "30030643686 "+key+"\nclass heavy\n", 0o644)
+	write(t, filepath.Join(hist, historyName(other)), "1073741824 "+other+"\nclass heavy\n", 0o644)
+	out, err := runIn(t, ".", base, guard, "reset-history", key)
+	if err != nil {
+		t.Fatalf("memguard.sh reset-history: %v: %s", err, out)
+	}
+	if !strings.Contains(out, "30030643686") {
+		t.Errorf("reset-history does not print the peak it forgot: %s", out)
+	}
+	if _, err := os.Stat(filepath.Join(hist, historyName(key))); !os.IsNotExist(err) {
+		t.Errorf("the history of %s stays after reset-history (%v)", key, err)
+	}
+	if _, err := os.Stat(filepath.Join(hist, historyName(other))); err != nil {
+		t.Errorf("reset-history of %s removed the history of %s: %v", key, other, err)
+	}
+	script := `source "$1"; mg_history_note "$2" 2147483648 heavy`
+	if out, err := runIn(t, ".", base, "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"), key); err != nil {
+		t.Fatalf("mg_history_note: %v: %s", err, out)
+	}
+	out, err = runIn(t, ".", base, guard, "plan", key, "heavy")
+	if err != nil {
+		t.Fatalf("memguard.sh plan: %v: %s", err, out)
+	}
+	if want := fmt.Sprintf("res=%d ", int64(2147483648)*21/16+256<<20); !strings.Contains(out, want) {
+		t.Errorf("after the reset and a peak of 2 GiB the plan is %q, want %q", out, want)
+	}
+	if out, err := runIn(t, ".", base, guard, "reset-history"); err == nil {
+		t.Errorf("reset-history without a key succeeded: %s", out)
+	}
+}

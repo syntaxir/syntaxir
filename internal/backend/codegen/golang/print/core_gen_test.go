@@ -96,7 +96,7 @@ func coreGenerate(src string, opts common.GenOptions) (*print.Generator, bool) {
 		return nil, false
 	}
 	gen := rec.gen
-	flowRecords.Store(gen, rec)
+	recordFlow(gen, rec)
 	if opts.Observability {
 		// The bodies that observe are the traced copies, which the generator prints in its traced pass;
 		// the other bodies are those of the build without observability.
@@ -144,59 +144,53 @@ func coreTypedCase(name, mode string, gen *print.Generator, breaks func(c *coreG
 	return c, nil
 }
 
-// coreGenerated holds the corpus grammars generated in each mode, by mode name, and coreGeneratedMu
-// guards it. The tests that read the generators share them, so they must not change them: a test that
-// needs another table sets it on a copy of the generator.
-var (
-	coreGeneratedMu sync.Mutex
-	coreGenerated   = map[string][]coreGenerated1{}
-)
+// coreGenerated holds the corpus grammars generated in each mode, by mode name, while a test uses them
+// (coreGenerations). The tests that read the generators share them, so they must not change them: a test
+// that needs another table sets it on a copy of the generator.
+var coreGenerated weakCache[[]coreGenerated1]
 
 type coreGenerated1 struct {
 	name string
 	gen  *print.Generator
 }
 
-// coreGenerations generates every corpus grammar in the mode, once for all tests: those that the
-// generator accepts and whose typed rules have a Core IR. The first call for a mode generates the
-// grammars concurrently, and the calls that come meanwhile wait for it.
+// coreGenerations generates every corpus grammar in the mode: those that the generator accepts and
+// whose typed rules have a Core IR. The tests that run meanwhile share one generation of a mode, which
+// lives until the last of them ends (weakCache); the first call generates the grammars concurrently,
+// and the calls that come meanwhile wait for it.
 func coreGenerations(t *testing.T, mode coreGenMode) []coreGenerated1 {
 	t.Helper()
-	coreGeneratedMu.Lock()
-	defer coreGeneratedMu.Unlock()
-	if out, ok := coreGenerated[mode.name]; ok {
-		return out
-	}
-	cases := append(codegentest.CorpusWithParsers(t), codegentest.CoreExtraGrammars...)
-	gens := make([]*print.Generator, len(cases))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
-	for i, gc := range cases {
-		wg.Go(func() {
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			gen, ok := coreGenerate(gc.Src, mode.opts)
-			if !ok {
-				return
-			}
-			if m, err := typedCore(gen, corepass.RunOptions{}); err != nil || len(m.Rules) == 0 {
-				return
-			}
-			gens[i] = gen
-		})
-	}
-	wg.Wait()
-	var out []coreGenerated1
-	for i, gen := range gens {
-		if gen != nil {
-			out = append(out, coreGenerated1{cases[i].Name, gen})
+	return *coreGenerated.get(t, mode.name, func() *[]coreGenerated1 {
+		cases := append(codegentest.CorpusWithParsers(t), codegentest.CoreExtraGrammars...)
+		gens := make([]*print.Generator, len(cases))
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, runtime.GOMAXPROCS(0))
+		for i, gc := range cases {
+			wg.Go(func() {
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				gen, ok := coreGenerate(gc.Src, mode.opts)
+				if !ok {
+					return
+				}
+				if m, err := typedCore(gen, corepass.RunOptions{}); err != nil || len(m.Rules) == 0 {
+					return
+				}
+				gens[i] = gen
+			})
 		}
-	}
-	if len(out) < 100 {
-		t.Fatalf("%s: %d grammars", mode.name, len(out))
-	}
-	coreGenerated[mode.name] = out
-	return out
+		wg.Wait()
+		var out []coreGenerated1
+		for i, gen := range gens {
+			if gen != nil {
+				out = append(out, coreGenerated1{cases[i].Name, gen})
+			}
+		}
+		if len(out) < 100 {
+			t.Fatalf("%s: %d grammars", mode.name, len(out))
+		}
+		return &out
+	})
 }
 
 // coreGenCases builds the Core IR of every corpus grammar generated in the mode, breaking the

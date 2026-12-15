@@ -2,8 +2,10 @@ package print_test
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
+	"weak"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/driver"
@@ -72,7 +74,9 @@ type flowScope struct {
 // flowRecord holds the decisions of the Flow passes in one generation, with the origins and the nodes
 // by ID of the Core modules of its tables, by their labels, which the decisions are keyed by.
 type flowRecord struct {
-	mu  sync.Mutex
+	mu sync.Mutex
+	// gen is the generator that prints, kept while the generation runs and dropped when the record is
+	// entered (recordFlow).
 	gen *print.Generator
 	// settings are those of the generation, which the Core IR of a case is built with (typedCore), and
 	// checked is the checked program that it compiled the grammar to.
@@ -100,8 +104,20 @@ func (r *flowRecord) decisions(table string, gen *print.Generator) *flowDecision
 	return newFlowDecisions()
 }
 
-// flowRecords maps each generator of coreGenerate to the record of its generation.
-var flowRecords sync.Map // *print.Generator -> *flowRecord
+// flowRecords maps each generator of coreGenerate to the record of its generation, for as long as the
+// generator lives: the key is a weak pointer, and the entry goes when the generator is collected
+// (recordFlow). The record does not point to its generator, so the table keeps none alive; a test
+// that holds a generator holds its record.
+var flowRecords sync.Map // weak.Pointer[print.Generator] -> *flowRecord
+
+// recordFlow enters rec as the record of the generation of gen, until gen is collected. The record
+// lets go of the generator, which it kept only while the generation ran (hooks).
+func recordFlow(gen *print.Generator, rec *flowRecord) {
+	rec.gen = nil
+	k := weak.Make(gen)
+	flowRecords.Store(k, rec)
+	runtime.AddCleanup(gen, func(k weak.Pointer[print.Generator]) { flowRecords.Delete(k) }, k)
+}
 
 // settingsOf returns the settings of the generation of gen, or none for a generator that no
 // generation recorded.
@@ -133,7 +149,7 @@ func coresOf(gen *print.Generator) *plandata.Cores {
 
 // flowRecordOf returns the record of the generation of gen, or nil.
 func flowRecordOf(gen *print.Generator) *flowRecord {
-	r, _ := flowRecords.Load(gen)
+	r, _ := flowRecords.Load(weak.Make(gen))
 	rec, _ := r.(*flowRecord)
 	return rec
 }

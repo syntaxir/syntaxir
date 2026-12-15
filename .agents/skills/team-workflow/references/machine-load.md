@@ -113,10 +113,14 @@ jobs, and a different light slot count changes which light slots a job may take.
   without history reserves the budget less the reserve, not the whole budget). A light job reserves from the whole
   budget. Heavy holders of a copy of the scripts from before the reserve do not keep it. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
-  To forget a command's history (after a change that makes its peak lower, or to plan it whole-budget
-  again), delete `reserve/history/<sha1>` where `<sha1>` is `printf '%s' '<key>' | shasum | cut -c1-40`
-  for the key, or delete the whole `reserve/history/` directory; the next run of the command then reserves
-  as a command without history does and records its peak again. The history otherwise only grows.
+  The history otherwise only grows, so a change that makes a command's peak lower (a landing that makes a
+  test package hold less memory) reaches its reservation only when its history is forgotten:
+  `hack/memguard.sh reset-history <key>...` removes the history of each key under the reservation lock and
+  prints the peak it forgot. The key is the command as `mg_key` keys it, or `gate:<step>` for a gate step
+  (`gate:test-print.0`; a package that runs in shards has one step, and so one key, per shard). The next
+  run of the command then plans as one without history (the default above), and its peak starts the
+  history again; a peak above that default costs one rerun. The integrator runs it after landing such a
+  change, for the keys of the steps whose peak it lowers.
   A job may declare its reservation instead (`SXIR_MEM_RESERVE_GB`, GiB); the history does not count then.
   A gate reserves no memory of its own: `run-gate.sh` runs each gate step as a job of its own (`hack/gate.sh`
   `GATE_STEP_WRAP`), with the step's history reservation, so a targeted test or a docs gate runs beside a gate's long step.
