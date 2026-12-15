@@ -176,6 +176,14 @@ if (isMainThread) {
     }
     return found;
   };
+  // An exception of a Document is a result that the parse from scratch does not have.
+  const guardedDiff = (m, x, unit, first) => {
+    try {
+      return documentDiff(m, x, unit, first);
+    } catch (e) {
+      return "exception: " + String(e);
+    }
+  };
   const out = openSync(workerData.out, "w");
   for (let i = 0; i < inputs.length; i++) {
     const m = await import("./g" + i + ".ts");
@@ -212,7 +220,7 @@ if (isMainThread) {
             units: workerData.units ? used.units + "/" + (typed ? usedValue.units : "-") : "",
             val,
             verr,
-            doc: typeof m.createDocument === "function" ? documentDiff(m, x, unit, r) : "",
+            doc: typeof m.createDocument === "function" ? guardedDiff(m, x, unit, r) : "",
           }) + "\n");
         }
       }
