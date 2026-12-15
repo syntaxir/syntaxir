@@ -99,8 +99,8 @@ console.log(String(count(400) - count(200)));
 
 // The values that actions build are counted whichever path builds them: a list, a tuple, a struct
 // and a converted node each add, per item, the bytes of the size model over an action that returns
-// the matched node, with the records of fields made as fields are set, as by default, and on their
-// first read (ts-lazy-fields).
+// the matched node, with the records of fields made as fields are set and on their first read
+// (ts-lazy-fields).
 func TestGeneratedTSMemoryLimitValues(t *testing.T) {
 	t.Parallel()
 	const decls = "type S = node[string]\ntype P = { A node[string] }\n"
@@ -128,7 +128,9 @@ func TestGeneratedTSMemoryLimitValues(t *testing.T) {
 		{"tuple", "($w, $w)", nil, 136 + 64},                                    // the tuple node and its child list
 		{"struct with field records", "P{A: $w}", records, 136 + 2*(48+8) + 40}, // the node, its arrays of values and of records, and its record
 		{"struct", "P{A: $w}", nil, 136 + 48 + 8},                               // the node and its array of values
-		{"convert", "S{$w}", nil, 136 + 32 + 32},                                // the copy of the node with its child and value lists
+		{"convert", "S{$w}", nil, 136 + 32},                                     // the copy of the node with its child list; it shares the empty value list
+		// The copy has an empty value list of its own.
+		{"convert with own empty fields", "S{$w}", []string{"ts-shared-empty-fields"}, 136 + 32 + 32},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			// The count also takes the peak of the working stacks, sampled at the polls, which come
@@ -138,6 +140,69 @@ func TestGeneratedTSMemoryLimitValues(t *testing.T) {
 			got := (count(t, c.action, c.noOpt) - count(t, "$w", c.noOpt) + 100) / 200
 			if got < c.perItem-1 || got > c.perItem+1 {
 				t.Fatalf("%s adds %d bytes per item over returning the node, want %d (within one)", c.action, got, c.perItem)
+			}
+		})
+	}
+}
+
+// memoryGrowth returns by how many bytes per item the memory count of a parse of g grows, the text of an
+// item being item, with the parse options extra and the settings opt, rounded to the nearest.
+func memoryGrowth(t *testing.T, src, item, extra string, opt map[string]int) int {
+	t.Helper()
+	g, err := parseTest(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := strings.Replace(memoryGrowthScript, `"a ".repeat(n)`, strconv.Quote(item)+".repeat(n)", 1)
+	// A parse that recovers errors completes as well.
+	script = strings.Replace(script, "{ limits: { memory } }).error === null", "{ limits: { memory }"+extra+" }).error instanceof p.ParseInterruptionError === false", 1)
+	out := codegentest.RunTSGrammarScriptWith(t, g, script, common.GenOptions{Start: "main", Opt: opt})
+	v, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil {
+		t.Fatalf("output %q", out)
+	}
+	return (v + 100) / 200
+}
+
+// The nodes with fields that the library copies or makes itself are counted as their form allocates them, with
+// the records of fields made as fields are set (an array of values, one of records and the records) and on their
+// first read (the array of values alone): the copy of a node with a capture that an action or the named node type
+// of a rule converts, and no copy where the rule converts its node in place (ts-owned-conversion). The nodes of
+// recovered errors and of inserted literals have no form without fields to compare with, so their counts in the two
+// forms are compared with each other.
+func TestGeneratedTSMemoryLimitFields(t *testing.T) {
+	t.Parallel()
+	settings := func(lazy, owned int) map[string]int {
+		return map[string]int{"ts-lazy-fields": lazy, "ts-owned-conversion": owned}
+	}
+	const (
+		decls  = "type R = node[_]\nrule main = item* !.\n"
+		action = decls + "rule word = k:[a-z] \" \"\nrule item = w:word => "
+		// The sizes of n fields in the two forms.
+		lazy1, eager1 = 48 + 8, 2*(48+8) + 40
+		lazy2, eager2 = 48 + 16, 2*(48+16) + 2*40
+		recovery      = "rule main = item* !.\nrule item = (\"a\" \"!\") #recover(skip=(!\";\" .)*) \";\""
+		missing       = "rule main = item* !.\nrule item = \"a\" \";\" #missing"
+	)
+	for _, c := range []struct {
+		name, grammar, base, item, extra string
+		opt, baseOpt                     map[string]int
+		perItem                          int
+	}{
+		{"action, lazy", action + "R{$w}", action + "$w", "a ", "", settings(1, 0), settings(1, 0), 136 + lazy1},
+		{"action, eager", action + "R{$w}", action + "$w", "a ", "", settings(0, 0), settings(0, 0), 136 + eager1},
+		{"rule, lazy", decls + `rule item R = k:[a-z] " "`, decls + `rule item = k:[a-z] " "`, "a ", "", settings(1, 0), settings(1, 0), 136 + lazy1},
+		{"rule, eager", decls + `rule item R = k:[a-z] " "`, decls + `rule item = k:[a-z] " "`, "a ", "", settings(0, 0), settings(0, 0), 136 + eager1},
+		{"rule, owned", decls + `rule item R = k:[a-z] " "`, decls + `rule item = k:[a-z] " "`, "a ", "", settings(1, 1), settings(1, 1), 0},
+		{"recovered error", recovery, recovery, "a;", "", settings(0, 0), settings(1, 0), eager1 - lazy1},
+		{"missing node", missing, missing, "a", ", missingTokens: 1000", settings(0, 0), settings(1, 0), eager2 - lazy2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			// The peak of the working stacks moves the count, as in TestGeneratedTSMemoryLimitValues.
+			got := memoryGrowth(t, c.grammar, c.item, c.extra, c.opt) - memoryGrowth(t, c.base, c.item, c.extra, c.baseOpt)
+			if got < c.perItem-2 || got > c.perItem+2 {
+				t.Errorf("%d bytes more per item, want %d (within two)", got, c.perItem)
 			}
 		})
 	}

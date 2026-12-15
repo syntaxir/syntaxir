@@ -490,8 +490,9 @@ function keepFieldRecords(_n: Node): void {}
 const fieldArrays = 1;
 const fieldRecordBytes = 0;
 
-// fieldBytes is the size of the fields of a node with n fields.
-function fieldBytes(n: number): number {
+// fieldBytes is the size of the fields of a node with n fields, at least one: a node without fields shares
+// noVals.
+export function fieldBytes(n: number): number {
   return fieldArrays * arrayBytes(n) + n * fieldRecordBytes;
 }
 
@@ -3581,7 +3582,10 @@ export class Parser {
   // allocRetyped counts n when it is a copy that retypeNode made of the node v.
   allocRetyped(v: Value, n: Value): void {
     if (this.memControl !== null && n instanceof Node && n !== v && v instanceof Node) {
-      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + arrayBytes(v.vals.length));
+      // The copy has its own values and records, if it has fields; without fields it shares noVals, or has
+      // an empty array of values when ts-shared-empty-fields is off.
+      const fields = n.vals === noVals ? 0 : n.vals.length === 0 ? arrayBytes(0) : fieldBytes(n.vals.length);
+      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + fields);
     }
   }
 
@@ -5345,7 +5349,7 @@ export class Parser {
   // start: an empty terminal of type missing with the fields expected and message.
   missingNode(start: number, expected: string, e: SyntaxError): Node {
     return this.counted(new Node("missing", "", start, start, "", noNodes, [{ name: "expected", value: expected }, { name: "message", value: e.message }], true, true),
-      nodeBytes + arrayBytes(2) + 2 * objectBytes(2));
+      nodeBytes + fieldBytes(2));
   }
 
   // missingScope enters an @error label around #missing sites with the message msg: in the

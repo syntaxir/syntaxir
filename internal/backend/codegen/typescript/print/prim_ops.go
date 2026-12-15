@@ -364,7 +364,7 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return "p.missingActivation()"
 	case prim.OpNewErrorNode:
 		a := args()
-		return p.counted(fmt.Sprintf("new Node(\"error\", \"\", %s, p.pos, \"\", noNodes, [{ name: \"message\", value: %s!.message }], true, true)", a[0], a[1]), "nodeBytes + arrayBytes(1) + objectBytes(2)")
+		return p.counted(fmt.Sprintf("new Node(\"error\", \"\", %s, p.pos, \"\", noNodes, [{ name: \"message\", value: %s!.message }], true, true)", a[0], a[1]), "nodeBytes + fieldBytes(1)")
 	case prim.OpText, prim.OpLiteralText:
 		// A literal's text is the input it matched: where the literal holds the replacement character,
 		// that stands for invalid input.
