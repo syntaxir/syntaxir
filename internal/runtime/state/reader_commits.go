@@ -291,6 +291,7 @@ func (p *Parser) pruneBelow(w int) {
 		t.dropIndex(a.Pos)
 	}
 	t.Prune(w)
+	t.firstCalls.prune(w)
 	p.pruneSkipRecords(w)
 }
 
