@@ -18,11 +18,14 @@ layout it extends, in a one-entry cache of its last extension and then a map, so
 one layout, as in the Go runtime (design record 091). The name lists of the layouts that the library keeps hold at
 most 65,536 names in all: a grammar's nodes have few and short shapes, but a program that builds nodes can give
 them any number of names, and a node of `k` fields extends `k` layouts of up to `k` names. An extension past the
-bound is not kept, and only the nodes that have it hold it. A field is read by its index in the layout. The records
-of `fields` are made on its first read and kept on the node: every read returns the same array, and a field that
-the parse sets after that read updates the record of its name or appends one. A node copied by a Document to move
-its positions makes its own records when they are read. The library builds the nodes of operator applications
-without an action, and the nodes it converts to a named node type, from a layout and values directly.
+bound is not kept, and only the nodes that have it hold it. The count is of the module and never falls, so one
+input whose nodes have very many subsets of the fields of a grammar can use the bound up for every later parse: the
+nodes of shapes that are not kept then build layouts of their own, which hold the same values in more memory, and
+the Memory limit does not count layouts. A field is read by its index in the layout. The records of `fields` are
+made on its first read and kept on the node: every read returns the same array, and a field that the parse sets
+after that read updates the record of its name or appends one. A node copied by a Document to move its positions
+makes its own records when they are read. The library builds the nodes of operator applications without an action,
+and the nodes it converts to a named node type, from a layout and values directly.
 
 With `ts-lazy-fields` off, a node makes the records of its fields as soon as it has fields, and keeps them as they
 are set, the reference form; the layout and the values are kept in both forms. The Memory count of the fields follows

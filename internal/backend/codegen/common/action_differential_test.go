@@ -561,7 +561,7 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 		{"control: unchanged", `c.p.actionItemAt(`, `c.p.actionItemAt(`},
 		{"the folds take the elements from the first", `c.p.actionItemAt(`, `((it: readonly (Node | null)[], i: number, _r: boolean) => c.p.actionItemAt(it, i, false))(`},
 		{"the iterations take the elements from the last", `c.p.actionItemAt(`, `((it: readonly (Node | null)[], i: number, _r: boolean) => c.p.actionItemAt(it, i, true))(`},
-		{"filter keeps every element", `c.p.actionFilterKeep(`, `((v: Value): [boolean, Value] => [true, c.p.actionFilterKeep(v)[1]])(`},
+		{"filter keeps every element", `c.p.actionFilterKeep(`, `((v: Value): boolean | ActFailure => { const k = c.p.actionFilterKeep(v); return k instanceof ActFailure ? k : true; })(`},
 		{"map pushes nil for every element", `c.p.actionPush(c, "map", `, `c.p.actionPush(c, "map", null); void (`},
 		{"map takes no elements", `c.p.actionItems("map", `, `c.p.actionItems("map", null); void (`},
 		{"foldl takes no elements", `c.p.actionItems("foldl", `, `c.p.actionItems("foldl", null); void (`},
