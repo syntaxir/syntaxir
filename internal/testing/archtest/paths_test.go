@@ -71,6 +71,7 @@ var pathAllowlist = []string{
 	"internal/testing/archtest/gate_carry_long_test.go: internal/testing/archtest/y_test.go",
 	"internal/testing/archtest/gate_carry_long_test.go: internal/testing/archtest/z_test.go",
 	"internal/testing/archtest/gate_carry_test.go: testdata/g/g.txt",
+	"internal/testing/archtest/gate_carry_test.go: ../../c/testdata/x.golden",
 	"internal/testing/archtest/gate_carry_test.go: hack/x.sh",
 	// The missing sources that the mutant helper must reject.
 	"internal/testing/mutanttest/mutanttest_test.go: internal/testing/mutanttest/no_such_file.go",

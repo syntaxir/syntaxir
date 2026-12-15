@@ -4,7 +4,7 @@
 #
 #	hack/gate-env.sh NEED...
 #
-#   go             go runs, and is at least the version of go.mod
+#   go             go runs, and is at least the version of go.mod (a development build of Go counts as new enough)
 #   python3        python3 runs
 #   node           node of Node.js 22.18 or later (the TypeScript and playground tests), unless SKIP_NODE=1 skips them
 #   alpha-parsers  a checkout ($SXIR_ALPHA_PARSERS, default ../alpha-parsers) without uncommitted changes, whose grammars,
@@ -24,6 +24,7 @@ check() {
 	go)
 		v=$(go env GOVERSION 2>/dev/null) && [ -n "$v" ] || { problem "go is not on PATH or does not run"; return; }
 		want=$(sed -n 's/^go //p' go.mod 2>/dev/null)
+		case $v in devel*) return ;; esac
 		v=${v#go}
 		[ -z "$want" ] || at_least "${v%%[!0-9.]*}" "$want" || problem "go $v is older than go $want, which go.mod needs"
 		;;

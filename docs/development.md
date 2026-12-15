@@ -178,7 +178,7 @@ invariants instead of a full run: build and vet under every build tag, generatio
 counts per tag, and the tests of the packages edited by hand.
 
 Before the first step the gate checks what the planned steps need (`hack/gate-env.sh`): Go and Node.js in the required
-versions, `GATE_SHARDS` and `GATE_REST_PROCS`, and, when the ready-made parsers are planned, a clean checkout that fits
+versions, `GATE_SHARDS` and `GATE_REST_PROCS`, in a landing train a tree without uncommitted changes, and, when the ready-made parsers are planned, a clean checkout that fits
 the tree. It reports every problem at once and runs nothing.
 
 **Carried passes.** A landing train whose gate failed is fixed and gated again, and most of its steps would repeat a run
@@ -187,11 +187,15 @@ leaves a step out when the newest record of the step with the same inputs is a p
 these hold, and the step runs when one does not or cannot be decided:
 
 1. The base commit, the step, its command, its packages and its environment are the same.
-2. So are the versions of Go and Node.js, the system and every variable that can change a result, and both trees are clean.
-3. Every path that differs between the two commits is a test file or a file in the `testdata/` of a package.
+2. So are the versions of Go, Node.js and `tsc`, the system and every variable that can change a result, and both trees are clean.
+3. Every path that differs between the two commits is a test file or a file in the `testdata/` of a package, and
+   neither tree holds a symbolic link.
 4. No such path is an input of the step. `hack/gate-inputs.txt` lists, for a package, the directories whose tests and
    test data its tests read. A package without a row always runs, and so does every step that names no package.
 5. The record is of a run that executed the step, never of one that carried it.
+
+A run whose records cannot be read in full may hold a failure, so no step carries a pass past it, and `train.sh land`
+refuses it as the gate of its tip. The message names the run: read it, then move its directory out of `gates/passes`.
 
 The level `all` carries nothing. `train.sh land` decides every carried step again, from git and the records, and writes
 each one with its run into the landing line. `TestGateInputs` of `internal/testing/archtest` scans the tests for what they

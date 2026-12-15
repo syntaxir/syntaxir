@@ -23,6 +23,7 @@
 # whose recorded pass holds for the new tip (hack/gate.sh --passes, hack/gate-carry.py); train.sh land checks it again.
 # Node: lib.sh puts $HOME/.nodenv/shims on PATH when it exists. The code and heavier levels run TypeScript tests, so
 # they stop before any step when no node of Node.js 22.18 or later is on PATH (SKIP_NODE=1 skips those tests).
+# A docs gate needs the same Node when the change plans the site tests: hack/gate.sh checks that before its first step.
 # Defaults: worktree = the current one, tag = the worktree directory name, base = the merge base of the worktree's HEAD
 # and origin/main, so that the gate checks the branch's own commits and records a base that is an ancestor of its tip
 # however far main has moved since the branch left it.

@@ -18,10 +18,12 @@ A pass of a step on the commit T1 holds for the commit T2 when all of these hold
 
   1. It is the same run: the same base commit, step name, command, packages and step environment, each taken from the
      plan that the commit's own scripts made. The base counts because the runners of mutants skip by it.
-  2. The environment is the same: Go and its settings, Node, the system, and every variable whose name starts with
+  2. The environment is the same: Go and its settings, Node, tsc, the system, and every variable whose name starts with
      SXIR_, GATE_, GO, CGO_ or SKIP_, except those that only schedule a run (SCHEDULING). Both trees were clean.
+     A tool whose version is not known decides nothing, except Node and tsc when SKIP_NODE=1 leaves their tests out.
   3. Every path that differs between T1 and T2 is a _test.go file or a file of a package's own testdata directory. Any
-     other path, a product file, a script, go.mod, a document or testdata/ at the root, makes every step run.
+     other path, a product file, a script, go.mod, a document or testdata/ at the root, makes every step run. So does a
+     symbolic link anywhere in either tree, since a test that reads it reads the file that it points to.
   4. No such path is an input of the step. hack/gate-inputs.txt lists, for a package, the packages whose test files
      and test data its tests read; a package without a row is undecided, and its steps always run, and so do the steps
      that name no package. A path that a go:embed directive covers makes every step run. A path that changes whether
@@ -29,7 +31,10 @@ A pass of a step on the commit T1 holds for the commit T2 when all of these hold
      skip (internal/testing/mutanttest).
   5. There are no chains: a record exists only for a step that ran, and T2 is compared with the commit it ran on.
 
-The newest record with the same inputs decides, so that a failure voids an older pass. The level all carries nothing,
+The newest record with the same inputs decides, so that a failure voids an older pass. A failure is recorded in any
+state of the tree, a pass only on the clean commit. A run that cannot be read in full may hold a failure: no step that it
+planned with the same inputs has a pass, no step at all when its plan cannot be read, and it does not stand for the gate of
+its tip in a landing. Such a run counts until a person has read it and moved its directory out of DIR. The level all carries nothing,
 and nothing is carried in a gate that does not run the tests of internal/testing/archtest, which check the table.
 
 The limit of the table: the check reads the paths that the source of the tests states, and a person has read the places
@@ -81,16 +86,19 @@ def environment():
     return {"go": output("go", "env", "GOVERSION"),
             "go settings": settings and hashlib.sha256(settings.encode()).hexdigest(),
             "node": output("node", "-p", "process.versions.node"),
+            "tsc": output("tsc", "--version"),
             "system": " ".join((platform.system(), platform.release(), platform.machine())),
             "variables": env}
 
 
 def environment_differs(a, b):
-    for k in ("go", "go settings", "node", "system"):
+    for k in ("go", "go settings", "node", "tsc", "system"):
         if a[k] != b[k]:
             return k
-    if not a["go"]:
-        return "go"
+    skip = a["variables"].get("SKIP_NODE") == "sha256:" + hashlib.sha256(b"1").hexdigest()
+    for k in ("go", "go settings") + (() if skip else ("node", "tsc")):
+        if not a[k]:
+            return "the version of %s is not known" % k
     x, y = ({k: v for k, v in e["variables"].items() if not SCHEDULING.match(k)} for e in (a, b))
     for k in sorted(set(x) | set(y)):
         if x.get(k) != y.get(k):
@@ -119,35 +127,76 @@ def write_json(path, value):
     os.rename(tmp, path)
 
 
+def expect(ok, what):
+    if not ok:
+        raise ValueError(what)
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        value = json.load(f)
+    expect(isinstance(value, dict), "%s holds no object" % os.path.basename(path))
+    return value
+
+
+def read_run(path):
+    """The run.json of a run, with the fields that the decision reads; None for one of another version of this script."""
+    run = read_json(path)
+    expect(isinstance(run["version"], int), "run.json has no version")
+    if run["version"] != VERSION:
+        return None  # made by another hack/gate-carry.py, so on a commit that condition 3 does not compare with this one
+    for k, kind in (("tip", str), ("base", str), ("levels", list), ("clean", bool), ("started", (int, float)), ("plan", dict), ("environment", dict)):
+        expect(isinstance(run[k], kind), "run.json has no %s" % k)
+    for step in run["plan"].values():
+        expect(all(k in step for k in ("skipped", "env", "packages", "command")), "run.json has an incomplete plan")
+    expect(all(k in run["environment"] for k in ("go", "go settings", "node", "tsc", "system")) and isinstance(run["environment"]["variables"], dict),
+           "run.json has an incomplete environment")
+    return run
+
+
 def load_runs(passes):
-    """Every readable run, each with the records of the steps that it executed."""
+    """Every run, with the records of the steps that it executed, and as damaged why it cannot be read in full, or None.
+
+    start writes run.json before the first step, each file appears whole, under its name, and nothing else is written
+    there. So a directory without run.json and without a record is a run that was killed before its first step."""
     runs = []
-    for name in sorted(os.listdir(passes)) if os.path.isdir(passes) else []:
+    for name in sorted(os.listdir(passes)) if os.path.lexists(passes) else []:
         d = os.path.join(passes, name)
-        try:
-            with open(os.path.join(d, "run.json")) as f:
-                run = json.load(f)
-            if run["version"] != VERSION:
-                continue
-            run["id"], run["steps"] = name, {}
-            for e in os.listdir(d):
-                if e.startswith("step-") and e.endswith(".json"):
-                    with open(os.path.join(d, e)) as f:
-                        r = json.load(f)
-                    run["steps"][r["step"]] = r
-            runs.append(run)
-        except (OSError, ValueError, KeyError, TypeError):
+        if not os.path.isdir(d):
             continue
+        run = {"plan": None}
+        steps, damaged = {}, None
+        try:
+            files = sorted(os.listdir(d))
+            if not any(f == "run.json" or f.startswith("step-") for f in files):
+                continue
+            run = read_run(os.path.join(d, "run.json"))
+            if run is None:
+                continue
+            for f in files:
+                if f == "run.json":
+                    continue
+                expect(f.startswith("step-") and f.endswith(".json"), "%s is no record" % f)
+                r = read_json(os.path.join(d, f))
+                expect(r["step"] == f[len("step-"):-len(".json")] and isinstance(r["exit"], int) and isinstance(r["finished"], (int, float)),
+                       "%s is incomplete" % f)
+                steps[r["step"]] = r
+        except (OSError, ValueError, LookupError, TypeError) as e:
+            damaged = "%s: %s" % (type(e).__name__, e)
+        run.update(id=name, steps=steps, damaged=damaged)
+        runs.append(run)
     return runs
 
 
 def embedded(repo, rev):
     """The patterns of the go:embed directives of a commit, each from the root of the repository."""
     out = []
-    for line in git(repo, "grep", "-z", "-I", "-E", "^//go:embed[[:space:]]", rev, "--", "*.go", ok=(0, 1)).splitlines():
+    found = git(repo, "grep", "-z", "-I", "--full-name", "--no-line-number", "--no-column", "--no-color", "-E",
+                "^[[:space:]]*//go:embed[[:space:]]", rev, "--", "*.go", ok=(0, 1))
+    for line in found.split("\n")[:-1]:
         name, _, text = line.partition("\0")
         d = os.path.dirname(name.split(":", 1)[1])
-        for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|`([^`]*)`|(\S+)', text.split(None, 1)[1]):
+        for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|`([^`]*)`|(\S+)', text.strip()[len("//go:embed"):]):
             pat = next(g for g in m.groups() if g is not None)
             pat = pat[4:] if pat.startswith("all:") else pat
             out.append(os.path.normpath(os.path.join(d, pat)))
@@ -155,8 +204,13 @@ def embedded(repo, rev):
 
 
 def covers(pattern, path):
-    """Whether a go:embed pattern names a path or one of its directories."""
+    """Whether a go:embed pattern may name a path or one of its directories.
+
+    Go's classes and escapes are not Python's, so a pattern with one covers everything below the part before it."""
     want, have = pattern.split("/"), path.split("/")
+    odd = next((i for i, w in enumerate(want) if "[" in w or "\\" in w), None)
+    if odd is not None:
+        want = want[:odd]
     return pattern == "." or len(want) <= len(have) and all(fnmatch.fnmatchcase(h, w) for w, h in zip(want, have))
 
 
@@ -187,6 +241,11 @@ class Comparison:
 
     def __init__(self, repo, base, t1, t2):
         self.owners, self.table, self.all = {}, {}, None
+        for rev in (t1, t2):
+            for entry in git(repo, "ls-tree", "-r", "-z", "--full-tree", rev).split("\0"):
+                if entry.startswith("120000 "):
+                    self.all = "%s is a symbolic link" % entry.split("\t", 1)[1]
+                    return
         raw = git(repo, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", "--ignore-submodules=none", t1, t2).split("\0")
         for meta, path in zip(raw[0:-1:2], raw[1:-1:2]):
             modes = meta.lstrip(":").split()[:2]
@@ -291,6 +350,9 @@ class Decider:
             return None, self.never
         if ARCHTEST in self.plan[name]["packages"]:
             return None, "it checks the table"
+        for run in self.runs:
+            if run["damaged"] and (run["plan"] is None or self.differs(name, run) is None):
+                return None, "the run %s is damaged and may hold a failure (%s)" % (run["id"], run["damaged"])
         why = "no run of it is recorded"
         records = sorted((r for r in self.runs if name in r["steps"]), key=lambda r: r["steps"][name]["finished"], reverse=True)
         for i, run in enumerate(records):
@@ -338,13 +400,14 @@ def record(a):
         run = json.load(f)
     if a.step not in run["plan"]:
         raise Unknown("%s is no step of the plan" % a.step)
-    # A step beside this one may hold a file in the tree for a moment; a change that stays is none of the commit's.
-    for left in range(30, -1, -1):
-        if git(".", "rev-parse", "HEAD").strip() == run["tip"] and clean("."):
-            break
-        if not left:
-            raise Unknown("%s is not recorded: the tree is not the clean commit %s" % (a.step, run["tip"]))
-        time.sleep(1)
+    if a.exit == 0:  # a failure is recorded whatever the tree is, so that it voids the older passes
+        # A step beside this one may hold a file in the tree for a moment; a change that stays is none of the commit's.
+        for left in range(30, -1, -1):
+            if git(".", "rev-parse", "HEAD").strip() == run["tip"] and clean("."):
+                break
+            if not left:
+                raise Unknown("%s is not recorded: the tree is not the clean commit %s" % (a.step, run["tip"]))
+            time.sleep(1)
     write_json(os.path.join(a.run, "step-%s.json" % a.step),
                {"step": a.step, "exit": a.exit, "seconds": a.seconds, "finished": time.time()})
 
@@ -352,10 +415,15 @@ def record(a):
 def check(a):
     levels = sorted(set(a.levels.split()))
     runs = load_runs(a.passes)
-    own = [r for r in runs if (r["tip"], r["base"], r["levels"], r["clean"]) == (a.tip, a.base, levels, True)]
+    for r in runs:
+        if r["plan"] is None and r["id"].endswith("-" + a.tip[:9]):
+            raise Unknown("the run %s of this tip is damaged (%s)" % (r["id"], r["damaged"]))
+    own = [r for r in runs if r["plan"] is not None and (r["tip"], r["base"], r["levels"], r["clean"]) == (a.tip, a.base, levels, True)]
     if not own:
         raise Unknown("no gate of %s at the levels %s is recorded" % (a.tip, " ".join(levels)))
     run = max(own, key=lambda r: r["started"])
+    if run["damaged"]:
+        raise Unknown("the run %s of this tip is damaged (%s)" % (run["id"], run["damaged"]))
     env = {k: v for k, v in os.environ.items() if not k.startswith("GATE_")}
     env.update((k, v) for k, v in run["environment"]["variables"].items() if k.startswith("GATE_"))
     with tempfile.TemporaryDirectory() as tmp:
@@ -399,7 +467,7 @@ def main():
     a = p.parse_args()
     try:
         a.fn(a)
-    except (Unknown, OSError, ValueError, KeyError) as e:
+    except (Unknown, OSError, ValueError, LookupError, TypeError) as e:
         print("gate-carry: %s" % e, file=sys.stderr)
         return 1
     return 0

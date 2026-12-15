@@ -56,7 +56,7 @@
 # the reason why it is left out, the environment, the packages and the command of each step, each ended by a NUL.
 #
 # Before the first step the gate checks what the planned steps need (hack/gate-env.sh: Go, Node, the alpha-parsers
-# checkout) and its own settings, and stops with status 2 and every problem that it found.
+# checkout), its own settings and, with --passes, that the tree has no uncommitted changes, and stops with status 2 and every problem that it found.
 #
 # For callers (scripts, lock wrappers): the gate never prompts and reads no standard input. Exit status 0: every step
 # passed; 2: a usage error, before any step ran; otherwise the exit status of the first step that failed (the summary
@@ -443,6 +443,8 @@ while [ "$i" -lt "${#names[@]}" ]; do
 	fi
 	i=$((i + 1))
 done
+# A pass holds for a commit, so a train's gate does not start on a tree that differs from its commit.
+[ -z "$passes" ] || [ -z "$(git status --porcelain)" ] || problems+=("the tree has uncommitted changes, so no pass can be recorded (--passes): commit or remove them")
 bash "$root/hack/gate-env.sh" "${needs[@]}" || problems+=("the environment is not ready for the planned steps (hack/gate-env.sh above)")
 if [ ${#problems[@]} -gt 0 ]; then printf 'gate: %s\n' "${problems[@]}" >&2; echo "gate: no step ran" >&2; exit 2; fi
 # With a step wrapper the gate holds no memory: each step is admitted with its own reservation (run_step).

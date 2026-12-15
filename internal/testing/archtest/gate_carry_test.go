@@ -32,9 +32,10 @@ func newCarryRepo(t *testing.T, py string) *carryRepo {
 	tmp := t.TempDir()
 	bin := filepath.Join(tmp, "bin")
 	r := &carryRepo{t: t, w: filepath.Join(tmp, "w"), passes: filepath.Join(tmp, "passes"), py: py, levels: "engine"}
-	// Stubs of go and node answer with the versions in two variables that are no part of the comparison by name.
-	write(t, filepath.Join(bin, "go"), "#!/bin/sh\necho \"go${STUB_GO:-1.27.1} $*\"\n", 0o755)
-	write(t, filepath.Join(bin, "node"), "#!/bin/sh\necho \"${STUB_NODE:-24.0.0}\"\n", 0o755)
+	// Stubs of go, node and tsc answer with the versions in variables that are no part of the comparison by name.
+	write(t, filepath.Join(bin, "go"), "#!/bin/sh\ncase \"$*\" in *-changed*) [ -z \"$STUB_NOSETTINGS\" ] || exit 1 ;; esac\necho \"go${STUB_GO:-1.27.1} $*\"\n", 0o755)
+	write(t, filepath.Join(bin, "node"), "#!/bin/sh\n[ \"$STUB_NODE\" != none ] || exit 1\necho \"${STUB_NODE:-24.0.0}\"\n", 0o755)
+	write(t, filepath.Join(bin, "tsc"), "#!/bin/sh\n[ \"$STUB_TSC\" != none ] || exit 1\necho \"Version ${STUB_TSC:-7.0.2}\"\n", 0o755)
 	r.env = slices.DeleteFunc(scriptEnv(t, filepath.Join(tmp, "state")), func(kv string) bool { return strings.HasPrefix(kv, "GATE_") })
 	for i, kv := range r.env {
 		if strings.HasPrefix(kv, "PATH=") {
@@ -47,6 +48,8 @@ func newCarryRepo(t *testing.T, py string) *carryRepo {
 		"b/b.go": "package b\n", "b/b_test.go": "package b\n", "b/testdata/x.golden": "x\n",
 		"c/c.go": "package c\n", "c/c_test.go": "package c\n", "c/d_test.go": "package c\n", "c/e_test.go": "package c\n", "c/testdata/x.golden": "x\n", "c/testdata/x.txt": "x\n",
 		"e/e.go": "package e\n//go:embed testdata/*.html\nvar s string\n", "e/testdata/x.html": "x\n", "e/testdata/y.golden": "y\n",
+		"g/g.go": "package g\nvar (\n\t//go:embed testdata/x.html\n\ts string\n)\n", "g/testdata/x.html": "x\n",
+		"h/h.go": "package h\n//go:embed testdata/[^y].html\nvar s string\n", "h/testdata/x.html": "x\n",
 		"m/go.mod": "module m\n", "m/m.go": "package m\n", "m/m_test.go": "package m\n", "w/w.go": "package w\n",
 		"p/q/q.go": "package q\n", "p/q/q_test.go": "package q\n", "p/_x/x_test.go": "package x\n", "n/testdata/x.golden": "x\n",
 	} {
@@ -154,6 +157,30 @@ func TestGateCarryConditions(t *testing.T) {
 	undecided := mutant{"if d is None:\n                self.all", "if d is None:\n                continue\n                self.all"}
 	step := mutant{`for k in ("command", "packages", "env")`, "for k in ()"}
 	env := mutant{"        d = environment_differs(run[\"environment\"], self.env)\n", "        d = None\n"}
+	before := func(kv ...string) func(*carryRepo) {
+		return func(r *carryRepo) { r.env = append(r.env, kv...) }
+	}
+	// A second run in which the step fails with the same inputs, whose record is then damaged.
+	failed := func(damage func(dir string)) func(*carryRepo, string) {
+		return func(r *carryRepo, _ string) {
+			r.change("c/c_test.go")
+			dir, _ := r.start()
+			r.record(dir, "fmt", 0)
+			r.record(dir, "long.a", 1)
+			damage(dir)
+		}
+	}
+	cut := func(file, text string) func(string) {
+		return func(dir string) { write(t, filepath.Join(dir, file), text, 0o600) }
+	}
+	remove := func(t *testing.T, file string) {
+		if err := os.Remove(file); err != nil {
+			t.Error(err)
+		}
+	}
+	damaged := mutant{`if run["damaged"] and (`, "if False and ("}
+	known := mutant{"        if not a[k]:\n", "        if False:\n"}
+	anywhere := mutant{"    if a.exit == 0:  #", "    if True:  #"}
 	for _, c := range []struct {
 		name   string
 		before func(*carryRepo)               // before the first run
@@ -196,6 +223,11 @@ func TestGateCarryConditions(t *testing.T) {
 		{"a Go variable", nil, setenv("GOEXPERIMENT=x"), &env},
 		{"a cgo variable", nil, setenv("CGO_ENABLED=0"), &env},
 		{"a SKIP_ variable", nil, setenv("SKIP_NODE=1"), &env},
+		{"another tsc", nil, setenv("STUB_TSC=7.1.0"), &env},
+		{"no settings of Go", before("STUB_NOSETTINGS=1"), nil, &known},
+		{"no Node", before("STUB_NODE=none"), nil, &known},
+		{"no tsc", before("STUB_TSC=none"), nil, &known},
+		{"no Node whose tests are skipped", before("STUB_NODE=none", "STUB_TSC=none", "SKIP_NODE=1"), nil, nil},
 		{"a tree that is not clean", nil, func(r *carryRepo, _ string) { write(t, filepath.Join(r.w, "c", "untracked"), "x\n", 0o644) },
 			&mutant{"        elif not clean:\n", "        elif False:\n"}},
 		{"a tree that was not clean", func(r *carryRepo) { r.dirtyAtStart = true }, nil, &mutant{`if not run["clean"]:`, "if False:"}},
@@ -209,11 +241,25 @@ func TestGateCarryConditions(t *testing.T) {
 		{"a test file of another module", nil, change("m/m_test.go"), &mutant{"            return None  # another module", "            pass"}},
 		{"a test file in a directory that go ignores", nil, change("p/_x/x_test.go"), &mutant{`if any(p.startswith((".", "_")) for p in parts):`, "if False:"}},
 		{"test data of no package", nil, change("n/testdata/x.golden"), &mutant{`    if not any(n.endswith(".go")`, `    if False and not any(n.endswith(".go")`}},
+		// Two conditions refuse it: the kind of the changed path, and the link in the tree, which the next case has alone.
 		{"a symbolic link", nil, func(r *carryRepo, _ string) {
 			if err := os.Symlink("c_test.go", filepath.Join(r.w, "c", "l_test.go")); err != nil {
 				t.Fatal(err)
 			}
 			r.commit("Link")
+		}, &mutant{"", ""}},
+		{"a symbolic link in both trees", func(r *carryRepo) {
+			if err := os.Symlink("../../c/testdata/x.golden", filepath.Join(r.w, "a", "testdata", "l")); err != nil {
+				t.Fatal(err)
+			}
+			r.commit("Link")
+		}, change("c/testdata/x.golden"), &mutant{"                if entry.startswith(\"120000 \"):\n                    self.all", "                if False:\n                    self.all"}},
+		{"a submodule", nil, func(r *carryRepo, _ string) {
+			if err := os.Mkdir(filepath.Join(r.w, "c", "s_test.go"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mustRun(t, r.w, r.env, "git", "update-index", "--add", "--cacheinfo", "160000,"+r.base+",c/s_test.go")
+			mustRun(t, r.w, r.env, "git", "commit", "-q", "-m", "Submodule")
 		}, &mutant{` if set(modes) <= {"000000", "100644", "100755"} else None`, ""}},
 
 		// 4. No input of the step.
@@ -222,6 +268,8 @@ func TestGateCarryConditions(t *testing.T) {
 		{"a test file of a listed package", nil, change("b/b_test.go"), &mutant{"if d in row or any(", "if any("}},
 		{"test data of a listed package", nil, change("b/testdata/x.golden"), &mutant{"if d in row or any(", "if any("}},
 		{"an embedded file", nil, change("e/testdata/x.html"), &mutant{"if covers(pattern, path):", "if False:"}},
+		{"an embedded file of an indented directive", nil, change("g/testdata/x.html"), &mutant{"^[[:space:]]*//go:embed", "^//go:embed"}},
+		{"an embedded file of a class", nil, change("h/testdata/x.html"), &mutant{"    if odd is not None:\n", "    if False:\n"}},
 		{"a directory that first differs from the base", nil, change("p/q/q_test.go", "c/c_test.go"), nil},
 		{"a change that takes back one of the base", func(r *carryRepo) { r.change("c/c_test.go") }, func(r *carryRepo, _ string) {
 			write(t, filepath.Join(r.w, "c", "c_test.go"), "package c\n", 0o644)
@@ -236,6 +284,44 @@ func TestGateCarryConditions(t *testing.T) {
 			dir, _ := r.start()
 			r.record(dir, "long.a", 1)
 		}, &mutant{`                return None, "it failed`, `                continue; return None, "it failed`}},
+
+		{"a newer failure whose record is cut short", nil, failed(cut("step-long.a.json", "{")), &damaged},
+		{"a newer failure whose record cannot be opened", nil, failed(func(dir string) {
+			// A directory in its place, since the superuser opens a file of any mode.
+			remove(t, filepath.Join(dir, "step-long.a.json"))
+			if err := os.Mkdir(filepath.Join(dir, "step-long.a.json"), 0o700); err != nil {
+				t.Error(err)
+			}
+		}), &damaged},
+		{"a newer failure beside an empty record", nil, failed(cut("step-fmt.json", "")), &damaged},
+		{"a newer failure in a run with an empty run.json", nil, failed(cut("run.json", "")), &damaged},
+		{"a newer failure in a run without run.json", nil, failed(func(dir string) { remove(t, filepath.Join(dir, "run.json")) }), &damaged},
+		{"a newer failure whose record was not renamed", nil, failed(func(dir string) {
+			if err := os.Rename(filepath.Join(dir, "step-long.a.json"), filepath.Join(dir, "tmpabc")); err != nil {
+				t.Error(err)
+			}
+		}), &damaged},
+		{"a damaged run with another base", func(r *carryRepo) {
+			base := r.base
+			r.base = r.head()
+			dir, _ := r.start()
+			cut("step-long.a.json", "{")(dir)
+			r.base = base
+		}, nil, nil},
+		{"a newer run without a record", nil, func(r *carryRepo, _ string) { r.start() }, nil},
+		{"a newer failure in a tree that changed", nil, func(r *carryRepo, _ string) {
+			r.change("c/c_test.go")
+			dir, _ := r.start()
+			write(t, filepath.Join(r.w, "c", "untracked"), "x\n", 0o644)
+			r.run("record", "--run", dir, "--step", "long.a", "--exit", "1", "--seconds", "1")
+			os.Remove(filepath.Join(r.w, "c", "untracked"))
+		}, &anywhere},
+		{"a newer failure on a HEAD that moved", nil, func(r *carryRepo, _ string) {
+			r.change("c/c_test.go")
+			dir, _ := r.start()
+			r.change("c/c_test.go")
+			r.run("record", "--run", dir, "--step", "long.a", "--exit", "1", "--seconds", "1")
+		}, &anywhere},
 
 		{"the level all", nil, func(r *carryRepo, _ string) { r.levels = "all" }, &mutant{`if "all" in levels:`, "if False:"}},
 		{"a plan without the check of the table", nil, func(r *carryRepo, _ string) { r.plan[4][1] = "not affected" },
@@ -262,7 +348,7 @@ func TestGateCarryConditions(t *testing.T) {
 				// about the base do without it.
 				if !strings.Contains(c.name, "the base") {
 					r.change("c/c_test.go", "c/testdata/x.txt", "p/q/q_test.go", "a/a_test.go", "b/b_test.go", "e/testdata/y.golden", "n/testdata/x.golden", "a/testdata/x.golden",
-						"b/testdata/x.golden", "c/testdata/x.golden", "e/testdata/x.html", "m/m_test.go", "p/_x/x_test.go", "README.md", "go.mod", "testdata/g/g.txt", "hack/x.sh", "c/c.go",
+						"b/testdata/x.golden", "c/testdata/x.golden", "e/testdata/x.html", "g/testdata/x.html", "h/testdata/x.html", "m/m_test.go", "p/_x/x_test.go", "README.md", "go.mod", "testdata/g/g.txt", "hack/x.sh", "c/c.go",
 						"c/d_test.go")
 				}
 				if c.before != nil {

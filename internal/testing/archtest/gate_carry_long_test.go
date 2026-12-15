@@ -18,6 +18,9 @@ const carryGo = `#!/bin/sh
 case $1 in
 env) echo go1.27.1; exit 0 ;;
 test) ;;
+vet) # the first step: every run has its run.json by now
+	for d in "$CARRY_PASSES"/*/; do [ -s "$d/run.json" ] || { echo "no run.json in $d"; exit 1; }; done
+	exit 0 ;;
 *) exit 0 ;;
 esac
 for p; do :; done
@@ -54,7 +57,7 @@ func TestTrainCarriesAPass(t *testing.T) {
 	write(t, affected, "#!/bin/sh\nprintf 'syntaxir.dev/sxir/%s\\n' "+engine+" "+arch+" "+vm+"\n", 0o755)
 	bin := filepath.Join(tmp, "bin")
 	write(t, filepath.Join(bin, "go"), carryGo, 0o755)
-	r.env = append(r.env, "GATE_AFFECTED_CMD="+affected, "CARRY_LOG="+log, "SKIP_NODE=1", "GATE_PARALLEL=0")
+	r.env = append(r.env, "GATE_AFFECTED_CMD="+affected, "CARRY_LOG="+log, "CARRY_PASSES="+filepath.Join(r.state, "gates", "passes"), "SKIP_NODE=1", "GATE_PARALLEL=0")
 	for i, kv := range r.env {
 		if strings.HasPrefix(kv, "PATH=") {
 			r.env[i] = "PATH=" + bin + string(os.PathListSeparator) + strings.TrimPrefix(kv, "PATH=")
@@ -93,6 +96,14 @@ func TestTrainCarriesAPass(t *testing.T) {
 		t.Fatalf("%d runs are recorded, want 1", len(runs))
 	}
 	first := runs[0]
+	// A gate of a train does not start on a tree with an uncommitted file.
+	write(t, filepath.Join(wt, "untracked"), "x\n", 0o644)
+	if out := gate(false); !strings.Contains(out, "the tree has uncommitted changes") || !strings.Contains(out, "no step ran") || ran() != "" {
+		t.Errorf("the gate on a dirty tree:\n%s", out)
+	}
+	if err := os.Remove(filepath.Join(wt, "untracked")); err != nil {
+		t.Fatal(err)
+	}
 	carried := regexp.MustCompile(`(?m)^test\.internal\.runtime\.engine\tcarried \(passed on [0-9a-f]{9} in ` + regexp.QuoteMeta(filepath.Base(first)) + `\)$`)
 	for _, f := range []string{"internal/testing/archtest/y_test.go", "internal/testing/archtest/z_test.go"} {
 		commit(t, wt, r.env, f)
@@ -124,6 +135,8 @@ func TestTrainCarriesAPass(t *testing.T) {
 	land("test.internal.runtime.engine did not run, and no pass of it holds")
 	write(t, step, strings.Replace(string(pass), `"exit": 0`, `"exit": 1`, 1), 0o600)
 	land("test.internal.runtime.engine did not run, and no pass of it holds (it failed with the same inputs")
+	write(t, step, "{", 0o600)
+	land("test.internal.runtime.engine did not run, and no pass of it holds (the run " + filepath.Base(first) + " is damaged")
 	write(t, step, string(pass), 0o600)
 	// A step of the tip's own run that always runs has no record.
 	runs, _ = filepath.Glob(filepath.Join(r.state, "gates", "passes", "*"))
@@ -136,7 +149,17 @@ func TestTrainCarriesAPass(t *testing.T) {
 		t.Fatal(err)
 	}
 	land("vet did not run, and no pass of it holds")
+	// A record of the tip's own run is damaged, and then its run.json, although an older run is whole.
+	own := filepath.Dir(vet)
+	write(t, vet, "", 0o600)
+	land("the run " + filepath.Base(own) + " of this tip is damaged")
 	write(t, vet, string(b), 0o600)
+	if b, err = os.ReadFile(filepath.Join(own, "run.json")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(own, "run.json"), "", 0o600)
+	land("the run " + filepath.Base(own) + " of this tip is damaged")
+	write(t, filepath.Join(own, "run.json"), string(b), 0o600)
 
 	out, err := r.train("", "land", "x")
 	if err != nil {

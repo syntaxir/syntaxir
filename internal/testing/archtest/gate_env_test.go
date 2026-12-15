@@ -42,6 +42,7 @@ func TestGateEnvReportsEveryProblem(t *testing.T) {
 	}{
 		{"all present", all, nil, nil},
 		{"go is older", "go", []string{"STUB_GO=go1.27.0"}, []string{"go 1.27.0 is older than go 1.27.1"}},
+		{"go is a development build", "go", []string{"STUB_GO=devel go1.28-0123abc Tue Dec 1 10:00:00 2026"}, nil},
 		{"go does not run", "go", []string{"STUB_GO="}, []string{"go is not on PATH"}},
 		{"node is older", "node", []string{"STUB_NODE=22.9.1"}, []string{"node 22.9.1 is older"}},
 		{"node does not run", "node", []string{"STUB_NODE="}, []string{"node is not on PATH"}},
