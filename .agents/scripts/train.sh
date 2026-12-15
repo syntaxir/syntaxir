@@ -2,7 +2,8 @@
 # Usage: train.sh stack <name> <rev>...    build the train worktree
 #        train.sh gate <name> [LEVEL...]   run the gate on its tip (default: the levels the stack needs, with code
 #                                          for engine)
-#        train.sh actions <name> [SUITE]   run the long suites of the tip on GitHub Actions and wait
+#        train.sh actions <name> [--alpha-ref REF] [SUITE]
+#                                          run the long suites of the tip on GitHub Actions and wait
 #        train.sh land <name>              push the tip to main and record the landing
 # The integrator's landing train: cherry-pick the candidates onto current origin/main in a detached
 # worktree $SXIR_AGENT_STATE/wt/train-<name>, run one gate on the tip, fast-forward main.
@@ -22,6 +23,11 @@
 #   for the run (the dispatched run of the tip named for its suite and branch, at most TRAIN_ACTIONS_MAX
 #   seconds, default 4 hours), and appends `ACTIONS train-<name> <tip> suite=<suite> <conclusion>
 #   <run URL>` to landing-train.md. Only a run that succeeded writes its marker. SXIR_GH names gh.
+#   The run tests alpha-parsers at the head of its default branch. A train that needs other parsers (a new
+#   protocol) names them with --alpha-ref: a branch, a tag or the full commit at the tip of one, pushed to
+#   alpha-parsers' origin (SXIR_ALPHA_REMOTE, default the repository that ci.yml checks out). The run gets the
+#   full commit, and the ACTIONS line and the marker record it as alpha=<commit>. The suite must be engine,
+#   since full does not test alpha-parsers.
 #   land: refuses unless a completed gate marker names this exact tip and covers every level the
 #   stack needs (hack/gate-levels.sh --covers: a level covers itself, engine covers code and full; a
 #   local gate at code with a succeeded Actions run of the engine suite on the tip covers engine, and an
@@ -29,7 +35,8 @@
 #   origin/main has not moved since the stack, and the history is linear; pushes without force, then appends
 #   `LANDED train-<name> <date>: main <old>..<new>` to landing-train.md. Pushing main is the
 #   integrator's act: run it only with the owner's standing permission for main. It then checks
-#   with `git ls-remote` that origin's main is the tip, and runs land-cleanup.sh: every lane that
+#   with `git ls-remote` that origin's main is the tip, prints the commit that alpha-parsers' main must
+#   move to next when the Actions run tested one (it pushes no other repository), and runs land-cleanup.sh: every lane that
 #   has a candidate in the train loses its pushed branches (origin and local) and its worktree,
 #   when each commit of them is in main; what it cannot verify is bundled and listed. The branch
 #   train/<name>, if any, is deleted from origin once main is its tip.
@@ -44,6 +51,22 @@ usage() { sed -n '2,/^set /p' "$0" | sed '$d;s/^# \{0,1\}//' >&2; exit 2; }
 needed_levels() {
   [ -f "$wt/hack/gate-levels.sh" ] || die "no hack/gate-levels.sh in $wt"
   (cd "$wt" && bash hack/gate-levels.sh --base "$1")
+}
+# alpha_commit REF prints the full commit that REF, a branch, a tag or the full commit at the tip of one, names on
+# alpha-parsers' origin. It asks origin, so a commit that was never pushed is refused: the run could not check it out.
+alpha_commit() {
+  local remote=${SXIR_ALPHA_REMOTE:-ssh://git@github.com/syntaxir/alpha-parsers} refs found
+  git check-ref-format "refs/heads/$1" || die "--alpha-ref $1 is not a ref name or a commit"
+  refs=$(git ls-remote "$remote" 'refs/heads/*' 'refs/tags/*') || die "cannot read the refs of $remote"
+  # An annotated tag is listed twice: the line with ^{} has its commit.
+  found=$(printf '%s\n' "$refs" | awk -v r="$1" '
+    { name = $2; peeled = sub(/\^\{\}$/, "", name); if (!(name in sha) || peeled) sha[name] = $1 }
+    END { for (n in sha) if (sha[n] == r || n == "refs/heads/" r || n == "refs/tags/" r) print sha[n] }' | sort -u)
+  case $found in
+    "") die "--alpha-ref $1 is no branch, tag or tip commit of $remote: push it first" ;;
+    *[!0-9a-f]*) die "--alpha-ref $1 names more than one commit of $remote; give the full commit" ;;
+  esac
+  printf '%s\n' "$found"
 }
 [ $# -ge 2 ] || usage
 cmd=$1; name=$2; shift 2
@@ -99,8 +122,18 @@ case $cmd in
     [ -d "$wt" ] || die "no train worktree $wt"
     g=$sxir_state/gates
     gh=${SXIR_GH:-gh}
+    alpha=
+    if [ "${1:-}" = --alpha-ref ]; then
+      [ -n "${2:-}" ] || die "--alpha-ref needs a branch, a tag or a commit of alpha-parsers"
+      alpha=$2; shift 2
+    fi
+    [ $# -le 1 ] || usage
     suite=${1:-engine}
     case $suite in engine | full) ;; *) die "the suite must be engine or full, not $suite" ;; esac
+    if [ -n "$alpha" ]; then
+      [ "$suite" = engine ] || die "the suite $suite does not test alpha-parsers: --alpha-ref needs the suite engine"
+      alpha=$(alpha_commit "$alpha") || exit 1
+    fi
     ws=$suite; [ "$suite" = engine ] || ws=long
     tip=$(git -C "$wt" rev-parse HEAD)
     br=train/$name
@@ -115,10 +148,11 @@ case $cmd in
     fi
     # A minute of slack for the skew between this clock and GitHub's.
     since=$(perl -MPOSIX -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - 60))')
-    "$gh" workflow run ci.yml --ref "$br" -f suite="$ws" >/dev/null || die "cannot start the CI workflow on $br"
+    "$gh" workflow run ci.yml --ref "$br" -f suite="$ws" ${alpha:+-f alpha_ref="$alpha"} >/dev/null || die "cannot start the CI workflow on $br"
     # The run of this dispatch: the newest dispatched run of the branch on the tip with the name of this suite (the
-    # workflow's run-name, "CI <suite> on <branch>"), created since the dispatch.
-    title="CI $ws on $br"
+    # workflow's run-name, "CI <suite> on <branch>", with " with alpha-parsers <commit>" after it for --alpha-ref),
+    # created since the dispatch.
+    title="CI $ws on $br${alpha:+ with alpha-parsers $alpha}"
     run= url=
     for _ in $(seq 60); do
       read -r run url < <("$gh" run list --workflow ci.yml --branch "$br" --event workflow_dispatch -L 20 \
@@ -138,11 +172,11 @@ case $cmd in
       [ $(($(date +%s) - t0)) -lt "${TRAIN_ACTIONS_MAX:-14400}" ] || die "the CI run did not complete within ${TRAIN_ACTIONS_MAX:-14400} s: $url"
       sleep "${TRAIN_ACTIONS_POLL:-60}"
     done
-    line="ACTIONS train-$name $tip suite=$suite ${concl:-unknown} $url"
+    line="ACTIONS train-$name $tip suite=$suite ${alpha:+alpha=$alpha }${concl:-unknown} $url"
     printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
     echo "$line"
     [ "$concl" = success ] || die "the CI run did not succeed: $url"
-    echo "tip=$tip suite=$suite run=$url" > "$g/train-$name.actions"
+    echo "tip=$tip suite=$suite ${alpha:+alpha=$alpha }run=$url" > "$g/train-$name.actions"
     ;;
   land)
     [ -d "$wt" ] || die "no train worktree $wt"
@@ -180,6 +214,12 @@ case $cmd in
     remote_main=$(git -C "$wt" ls-remote origin refs/heads/main)
     remote_main=${remote_main%%[[:space:]]*}
     [ "$remote_main" = "$tip" ] || die "origin's main is $remote_main, not the landed tip $tip: no branch is deleted"
+    # The alpha-parsers that the Actions run on this tip tested, when it was not their default branch.
+    case $act in
+      "tip=$tip "*" alpha="*)
+        alpha=${act#* alpha=}; alpha=${alpha%% *}
+        echo "train: the Actions run tested alpha-parsers at $alpha; alpha-parsers' main must move to it next" ;;
+    esac
     # The branch of the train's Actions run, now in main.
     tb=$(git -C "$wt" ls-remote origin "refs/heads/train/$name")
     tb=${tb%%[[:space:]]*}

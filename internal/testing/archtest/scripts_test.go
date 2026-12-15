@@ -470,7 +470,9 @@ esac
 	if b, _ := os.ReadFile(filepath.Join(state, "landing-train.md")); !strings.Contains(string(b), "ACTIONS train-c2 "+tip+" suite=engine success") {
 		t.Errorf("landing-train.md does not record the run:\n%s", b)
 	}
-	step(true, nil, "land", "c2")
+	if out := step(true, nil, "land", "c2"); strings.Contains(out, "alpha-parsers") {
+		t.Errorf("land after a run on the default branch of alpha-parsers names a commit of it: %s", out)
+	}
 	if out, err := runIn(t, w, env, "git", "--git-dir", remote, "rev-parse", "--verify", "-q", "refs/heads/train/c2"); err == nil {
 		t.Errorf("origin's train/c2 stays after the landing: %s", out)
 	}
@@ -487,8 +489,67 @@ esac
 	if out := step(false, nil, "land", "c3"); !strings.Contains(out, "needs the gate level engine") {
 		t.Errorf("land with an Actions run on another tip: %s", out)
 	}
-	// The Actions run adds engine only to a local gate that covers code.
 	tip3 := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-c3"), "rev-parse", "HEAD"))
+	// --alpha-ref names the alpha-parsers of the run, by a branch or tag of its origin or the commit at its tip; the
+	// run gets the full commit. What origin does not have is refused before anything is pushed or dispatched.
+	alphaRemote := filepath.Join(tmp, "alpha.git")
+	mustRun(t, tmp, env, "git", "init", "-q", "--bare", "-b", "main", alphaRemote)
+	aw := filepath.Join(tmp, "alpha")
+	mustRun(t, tmp, env, "git", "clone", "-q", alphaRemote, aw)
+	commitAlpha := func(msg string) string {
+		mustRun(t, aw, env, "git", "commit", "-q", "--allow-empty", "-m", msg)
+		return strings.TrimSpace(mustRun(t, aw, env, "git", "rev-parse", "HEAD"))
+	}
+	mustRun(t, aw, env, "git", "checkout", "-q", "-b", "regen/protocol")
+	older := commitAlpha("Older")
+	pushed := commitAlpha("Regenerate")
+	mustRun(t, aw, env, "git", "tag", "-a", "-m", "Tag", "v1", pushed)
+	mustRun(t, aw, env, "git", "tag", "twice", older)
+	mustRun(t, aw, env, "git", "push", "-q", "origin", "regen/protocol", "v1", "twice", pushed+":refs/heads/twice")
+	unpushed := commitAlpha("Not pushed")
+	mustRun(t, aw, env, "git", "branch", "regen/local")
+	ghEnv = append(ghEnv, "SXIR_ALPHA_REMOTE="+alphaRemote, "GH_CONCLUSION=success")
+	write(t, ghlog, "", 0o644)
+	for _, c := range []struct {
+		name, want string
+		args       []string
+	}{
+		{"an unpushed commit", "push it first", []string{"--alpha-ref", unpushed}},
+		{"an unpushed branch", "push it first", []string{"--alpha-ref", "regen/local"}},
+		{"a pattern", "not a ref name", []string{"--alpha-ref", "regen/*"}},
+		{"a name of two commits", "more than one commit", []string{"--alpha-ref", "twice"}},
+		{"no ref", "--alpha-ref needs", []string{"--alpha-ref"}},
+		{"the long suite", "does not test alpha-parsers", []string{"--alpha-ref", pushed, "full"}},
+	} {
+		if out := step(false, ghEnv, append([]string{"actions", "c3"}, c.args...)...); !strings.Contains(out, c.want) {
+			t.Errorf("actions with --alpha-ref of %s does not say %q: %s", c.name, c.want, out)
+		}
+	}
+	if rec, _ := os.ReadFile(ghlog); len(rec) != 0 {
+		t.Errorf("a refused --alpha-ref reached gh:\n%s", rec)
+	}
+	if out, err := runIn(t, w, env, "git", "--git-dir", remote, "rev-parse", "--verify", "-q", "refs/heads/train/c3"); err == nil {
+		t.Errorf("a refused --alpha-ref pushed train/c3: %s", out)
+	}
+	// The newer run 8 is of the same suite on alpha-parsers' default branch, so it is not this one's.
+	write(t, runs, fmt.Sprintf(`[
+{"databaseId": 8, "headSha": %q, "createdAt": %q, "displayTitle": "CI engine on train/c3", "url": "https://example.invalid/runs/8"},
+{"databaseId": 7, "headSha": %q, "createdAt": %q, "displayTitle": "CI engine on train/c3 with alpha-parsers %s", "url": "https://example.invalid/runs/7"}
+]`, tip3, now.Add(time.Hour).Format(time.RFC3339), tip3, now.Add(time.Hour-time.Second).Format(time.RFC3339), pushed), 0o644)
+	for _, ref := range []string{"v1", pushed, "regen/protocol"} {
+		out := step(true, ghEnv, "actions", "c3", "--alpha-ref", ref)
+		if !strings.Contains(out, "ACTIONS train-c3 "+tip3+" suite=engine alpha="+pushed+" success https://example.invalid/runs/7") {
+			t.Errorf("actions --alpha-ref %s did not record the run and the commit: %s", ref, out)
+		}
+	}
+	if rec, _ := os.ReadFile(ghlog); strings.Count(string(rec), "workflow run ci.yml --ref train/c3 -f suite=engine -f alpha_ref="+pushed+"\n") != 3 {
+		t.Errorf("gh was not asked three times to test alpha-parsers at %s:\n%s", pushed, rec)
+	}
+	// Without the ref, the run of the default branch is its own, and the dispatch names no alpha-parsers.
+	if out := step(true, ghEnv, "actions", "c3"); !strings.Contains(out, "suite=engine success https://example.invalid/runs/8") {
+		t.Errorf("actions without --alpha-ref: %s", out)
+	}
+	// The Actions run adds engine only to a local gate that covers code.
 	step(true, nil, "gate", "c3", "docs")
 	write(t, filepath.Join(state, "gates", "train-c3.actions"), "tip="+tip3+" suite=engine run=x\n", 0o644)
 	if out := step(false, nil, "land", "c3"); !strings.Contains(out, "needs the gate level engine") {
@@ -507,7 +568,23 @@ esac
 	}
 	tipg := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-g1"), "rev-parse", "HEAD"))
 	write(t, filepath.Join(state, "gates", "train-g1.actions"), "tip="+tipg+" suite=engine run=x\n", 0o644)
-	step(true, nil, "land", "g1")
+	if out := step(true, nil, "land", "g1"); strings.Contains(out, "alpha-parsers") {
+		t.Errorf("land after a run without alpha= names a commit of alpha-parsers: %s", out)
+	}
+
+	// land says which commit alpha-parsers' main must move to when the run on the tip tested one.
+	mustRun(t, w, env, "git", "fetch", "-q", "origin")
+	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/code4", "origin/main")
+	write(t, filepath.Join(w, "internal/runtime/engine/z.go"), "a", 0o644)
+	mustRun(t, w, env, "git", "add", "internal/runtime/engine/z.go")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add z", "-m", "The test needs it.")
+	step(true, nil, "stack", "c4", "feat/code4")
+	step(true, nil, "gate", "c4", "code")
+	tip4 := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-c4"), "rev-parse", "HEAD"))
+	write(t, filepath.Join(state, "gates", "train-c4.actions"), "tip="+tip4+" suite=engine alpha="+pushed+" run=x\n", 0o644)
+	if out := step(true, nil, "land", "c4"); !strings.Contains(out, "alpha-parsers at "+pushed+"; alpha-parsers' main must move to it next") {
+		t.Errorf("land does not name the alpha-parsers commit of the run: %s", out)
+	}
 }
 
 // The scripts that use the state directory stop when SXIR_AGENT_STATE is unset or relative, before

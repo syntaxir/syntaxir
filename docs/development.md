@@ -266,7 +266,8 @@ adds to `code` there, as the suite `engine` (vet and generated files, the defaul
 the reference tags), and gates at `code` on the machine (`.agents/scripts/train.sh actions`), so that its long tier does
 not hold the machine's queue for hours. That run differs from a local `engine` gate in three ways: it runs on Linux,
 not darwin; it checks the alpha-parsers at their default branch head, not a pinned checkout, so a change there fails
-the train closed until the two agree; and it does not run the vet of every build tag, which the local `code` gate
+the train closed until the two agree, unless the input `alpha_ref` names the commit to test (`train.sh actions <name>
+--alpha-ref <ref>`), as a train that changes the protocol needs; and it does not run the vet of every build tag, which the local `code` gate
 covers. Timing benchmarks never run there, because shared runners give no stable timings.
 
 ## Branches After a Landing
