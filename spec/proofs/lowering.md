@@ -762,6 +762,76 @@ checked by the Flow verifier and by the tests that
 [The Printing Contract](#the-printing-contract) names; the proof is about
 the rows.
 
+### The Examined Range
+
+*In a table lowered for Documents, run in a Document parse under the
+contracts of the operations, each evaluation examines exactly the slots that
+the evaluation of the specification examines
+([Reuse Model](../runtime/documents.md#reuse-model)).*
+
+The contract that this part assumes of the operations is the one that
+(F) assumes for the outcome, read for the input: an operation that reads the
+input examines the slots that the terminal, class, anchor or decoding it
+stands for examines, and in a Document parse records them with the open
+call; a call adds the range of its callee to that of its caller; and the
+operations of resumed runs and of the growth of a leader keep the examined
+input as their compositions state, the growth with the exception that the
+definition of the examined range makes for a kept result.
+
+*Proof.* By Lemma 12 the functions perform the operations of the evaluation,
+each once for each of its steps. So it is enough that every read of the
+input in the functions is the read of a step of the evaluation and is made
+by an operation that records, and that no step of the evaluation that
+examines a slot is replaced by something that does not.
+
+- *Terminals, classes, anchors.* Each is lowered to its operation of the
+  rows of Nodes, which reads what the node examines: the character at the
+  position for a class and `.`, the bytes or the character of a literal up
+  to the first difference, the slot before or at the position for an anchor.
+  The one read in place that records nothing is the test of a literal that
+  precedes its match. In a table lowered for Documents that test is the
+  whole condition of a branch whose other arm is the recording match, which
+  a Document parse takes
+  ([Documents](../flow-ir/invariants.md#documents)), so a Document parse
+  never reads through the test.
+- *Guards.* A guard reads the character at the position before the
+  alternative. Where the guard passes, the alternative is evaluated and its
+  first terminal examines that slot. Where the guard fails and the skip is
+  taken, the evaluation would have reached the terminal and failed on the
+  same slot, having examined nothing else, since every call on the way fails
+  there without another read (Lemma 6). The guard of a class reads the
+  character as the class does, and the guard of a literal compares it as
+  the literal does, up to the first byte that differs. So the skip examines
+  what the evaluation examines, which is what
+  [Slots](../runtime/documents.md#reuse-model) requires of a skip. The
+  range belongs to the call that holds the choice in both cases: the calls
+  on the way, which a skip does not open, would each have recorded that one
+  slot, and a Document parse does not take a skip that passes a call whose
+  entry it would keep, nor a skip through trivia.
+- *Scans and runs.* A scan reads one character of its class at each
+  iteration and one more where it stops, as the repetition does. A resumed
+  element replays the examined input of its record, which is that of its
+  evaluation by Lemma 3 of [Documents](documents.md), and an evaluated
+  element records its own apart and adds it to the enclosing call.
+- *Forms.* The forms of Lemma 13 that read without recording apply only to
+  a function that records no examined input, so none is in a table lowered
+  for Documents; the others change how a character that was read is tested,
+  not what is read.
+- *Calls.* By the contract, a call that is evaluated adds the range of its
+  body, and a call that an entry answers adds the range that the entry
+  records, which is the range of the evaluation that stored it.
+
+The steps after the lowering keep the operations and their order (Lemmas 13
+to 17), so the claim holds of the functions that are printed. $\square$
+
+This part carries the lowering's share of what the Documents proof takes as
+given of a backend: that an entry's recorded range is the examined range of
+the specification, on which its Lemma 1 (Locality) and the rule of reuse
+rest. The share of the libraries, that each operation records what its
+contract says, is (P2) of [The Printing Contract](#the-printing-contract);
+`TestExaminedOracle` compares the recorded ranges of whole parses with an
+independent reference.
+
 ## Lemma 13 (Form Passes)
 
 *Each of `terminals`, `guarded-classes`, `class-runs`, `class-tables` and
@@ -1024,15 +1094,12 @@ A test is named by its function.
   with evidence, here and in Backend Conformance.
 - **Reader parses.** Lemma 8 rests on the theorem of
   [Reader Input](reader-input.md), which is open.
-- **Examined ranges.** The outcome (O) does not include the range of input
-  that an evaluation examines, which a Document records with its entries
-  and an observed parse reports. Two steps bear on it: a kept guard, which
-  in a Document evaluates the alternative where its skip would pass a
-  memoized call (Lemma 6), and a form that does not record what a read
-  examines, which applies only to a function lowered without a Document and
-  without the records of a traced parse (Lemma 13). That the examined
-  ranges of the functions are those of the specification is not proved
-  here; `TestExaminedOracle` compares them with an independent reference.
+- **Examined ranges outside Documents.** The outcome (O) does not include
+  the range of input that an evaluation examines.
+  [The Examined Range](#the-examined-range) shows it for a table lowered for
+  Documents, given the contracts of the operations. The reports of an
+  observed parse, which the traced copies of the functions make, are not
+  treated.
 - **Size and Work.** The requirements
   [Size](../flow-ir/lowering.md#size) and
   [Work](../flow-ir/lowering.md#work) of the lowering are bounds on the
@@ -1050,6 +1117,7 @@ A test is named by its function.
 | Outlining, commit points, the plan and resumable functions decide no outcome | Lemmas 7, 8, 9 | Proved; reader parses given Reader Input |
 | Action sites have the value, failure and units of their expressions | Lemmas 10, 11 | Proved given the values of the compositions |
 | The lowered functions give the outcome and the units | Lemma 12 | Proved given the contracts of the operations |
+| In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations |
 | The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations |
 | The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts |
 | The printed parser does what its functions do | The Printing Contract | Stated, with evidence and gaps |

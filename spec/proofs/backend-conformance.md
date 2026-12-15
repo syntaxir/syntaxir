@@ -167,6 +167,7 @@ the bytecode machines are compared with the closure backend.
 | (B7), reference controls | `TestReferenceTranscript` | The results of a build with each reference tag with those of the default build |
 | (B4) | `TestMemoryLimitThreshold`, `TestMemoryLimitAlone`, `TestMemoryLimitStream` | On each backend by itself: a parse succeeds at its final count and fails one below it, a reused parser counts as a fresh one, and the count of a stream follows its window |
 | (B5), nesting | `TestMaxDepthCountsRecursion`, `TestMaxDepthBeforeSkippedAlternative`, `TestUnlimitedDepth`; `TestOperatorsRuleNestingLimit`, `TestOperatorsRuleDepthBoundaries`; `TestTriviaGuardsAtTheNestingLimit` | The nesting at which each backend meets the limit, the error, and that a skip is taken only within the limit |
+| (B5), nesting where an entry that a skip stored answers a call at the limit, on the three engine backends with and without limit controls | `TestSkipStoresAtTheNestingLimit` |
 | (B5), input | `TestMaxInputBatch`, `TestMaxInputStream`, `TestMaxInputDocument`; `TestMaxInputBound` | The input limit of batch, stream and Document parses |
 | (B6) | `TestTracesAgreeAcrossBackends`, `TestTraceKeepsResults` | That the traces of the backends differ only in the calls that a skip may pass, and that tracing keeps the results |
 | Loaded modules | `TestCompiledRoundTrip`; `TestCompiledCanonicalRoundTrip`; `TestTriviaGuardsInLoadedModules` | That a module written and loaded gives the results of the module in memory |
@@ -202,10 +203,6 @@ The evidence above does not cover the following.
 - **The order of a check.** The table names no test in which two of the
   context, the memory limit and the compute limit are exceeded at one check
   on each backend.
-- **The nesting limit against the memo.** The grammars of the nesting tests
-  hold no memoized rule whose entry answers a call at the limit. No test
-  compares, across backends and settings, a parse in which a call at the
-  limit is answered by an entry that a skip stored.
 - **Loaded modules under limits.** The round-trip tests compare the results
   of loaded modules; the tests of units, memory and nesting run modules in
   memory, except `TestTriviaGuardsInLoadedModules`.
