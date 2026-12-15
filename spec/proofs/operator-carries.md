@@ -1,19 +1,23 @@
 # Operator Carries
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-15
 
 This proof shows that the levels of an [Operators Rule](../language/operators-rule.md) that end at one position
 may share one evaluation there, as [Expressions That Repeat
 Cost](../runtime/parsing.md#expressions-that-repeat-cost) states. A level that takes the settled outcome that an
-inner level computed at the position, instead of evaluating the `skip` and the operator parts again, and a level that
-takes the recorded failure of a right operand, instead of parsing it again, continue with the outcome that the
-evaluation again would give: the same success, end, value, recovered errors, insertions, farthest failure and
+inner level computed at the position, instead of evaluating the `skip` and the operator parts again, continues with
+the outcome that the evaluation again would give: the same success, end, value, recovered errors, insertions, farthest failure and
 expected items. It does so as a case of the induction of the [Memoization
 theorem](memoization.md#theorem-memoization-never-changes-the-result): the comparison is with the parse that
 evaluates everything, and it asks nothing of what the memo holds, which a carry can change. It also shows that the
 parse counts the insertions and the recovered errors of a shared attempt once, and records them on its path as an
 application of the attempt does. The proof covers parses with and without the insertion of
 [`#missing`](../language/pragmas.md#missing) tokens.
+
+*Amended 2026-12-15.* A right operand that failed is not parsed again at the levels around it because each of them
+refuses its part by the rule on [operators after a right
+operand](../language/operators-rule.md#parsing-rules), not because a level takes a failure recorded in the carry.
+Lemma 4 shows what that rule decides.
 
 ## Setting
 
@@ -56,9 +60,10 @@ them. The **settled outcome** of a round at $q$ is what it computes before it de
 `skip` from $q$; the longest match among the outcomes of the infix and postfix operator parts from the end of the
 `skip`, the first declared among those of equal length, or none, together with the outcome of its part; and whether
 a part failed after passing a cut. A round then makes the **checks** of its level with the settled outcome: whether
-its level admits the selected part by its minimum binding level and by the associativity of the operator that it
-applied last, and whether an application would consume no input
-([Parsing Rules](../language/operators-rule.md#parsing-rules)). Computing the settled outcome leaves the state as it
+its level admits the selected part by its minimum binding level, by the associativity of the operator that it
+applied last, and by its **bound**: the binding level of the infix operator that it applied last, one less for a
+`right` operator, or of the prefix operator at its start, or none after a postfix operator or an operand; and whether
+an application would consume no input ([Parsing Rules](../language/operators-rule.md#parsing-rules)). Computing the settled outcome leaves the state as it
 found it: the end of the `skip` and the outcome of each part are kept in the settled outcome, each part is tried from
 the end of the `skip` on the path and in the environment that the round began with, and the events, the recovered
 errors and the bindings of the selected part are recorded only when a level applies it.
@@ -79,19 +84,16 @@ that outcome, the nesting at which the round ran, the newest event of the insert
 environment, one of a value equal to the one the variable holds keeps it (`env.bind`), and backtracking restores the
 environment that was in place, so the environment is the same at two times exactly when no assignment between them
 gave a variable another value other than one that a backtrack undid; the same environment holds the same value for
-every variable. It may
-also hold a **recorded failure**: that the right operand of the selected infix part, parsed with a minimum binding
-level $m$ from the end of the part, failed, keyed by the part and $m$. A round of $E$ at $q$ **takes the carry** when
+every variable. A round of $E$ at $q$ **takes the carry** when
 the carry is at $q$, the round runs at a nesting no deeper than the carried one, the newest event of the insertion
 path is the carried one, and the environment is the carried one; it then makes its checks with the carried
-settled outcome. Any other round evaluates its settled outcome and replaces the carry, with no recorded failure. A
-level whose round took the carry, and that would parse the right operand of the selected infix part with the minimum
-$m$, **takes the recorded failure** when the carry holds one keyed by that part and $m$, and continues as after a
-right operand that failed. Before a level parses the right operand of the selected infix part, it saves the carry;
-when that right operand fails, it restores the saved carry and records the failure in it. When $E$ backtracks to a
-position before $q$, it clears the carry. The carry belongs to $E$: a call of a rule saves the carry of the
+settled outcome. Any other round evaluates its settled outcome and replaces the carry. Before a level parses the
+right operand of the selected infix part, it saves the carry; when that right operand fails, it restores the saved
+carry. When $E$ backtracks to a position before $q$, it clears the carry. The implementation also records the failure
+of that right operand in the restored carry, for a level that would parse it again, and never takes it, since every
+such level refuses the part by its bound first (Lemma 4). The carry belongs to $E$: a call of a rule saves the carry of the
 evaluation that makes it and restores it when the call returns, so no carry passes into an evaluation of an
-Operators Rule expression that the call makes, or out of one. Taking the carry or a recorded failure evaluates
+Operators Rule expression that the call makes, or out of one. Taking the carry evaluates
 nothing, so it attempts no insertion and charges nothing to the budget of missing tokens.
 
 **The two parses.** $\mathcal{R}$ is the reference parse of the [Memoization proof](memoization.md#setting): it
@@ -164,7 +166,7 @@ the carry was set by a round $r_1$ of $E$ that computed its settled outcome at $
 which $r_1$ began, as far as computing a settled outcome reads the state, at a nesting no deeper.
 
 *Proof.* The carry is at $q$. Only a round that computes its settled outcome makes a carry, at its own position
-and with what it began with; saving and restoring a carry change nothing that it holds but a recorded failure; and a
+and with what it began with; saving and restoring a carry change nothing that it holds; and a
 call saves and restores the carry of the evaluation that makes it, so no round of another evaluation makes the carry
 of $E$. So the carry that $r_2$ takes was made by a round $r_1$ of $E$ that computed its settled outcome at $q$.
 Compare the states in which $r_1$ and $r_2$ begin.
@@ -185,38 +187,38 @@ Compare the states in which $r_1$ and $r_2$ begin.
   parses ([`#missing`](../language/pragmas.md#missing)), at both.
 - The nesting of $r_2$ is no deeper than the carried one, that of $r_1$. $\square$
 
-## Lemma 4 (Right Operands at One Position Begin Alike)
+## Lemma 4 (What the Bound Decides)
 
-In $\mathcal{P}$, let a level of $E$ take a recorded failure keyed by an infix part $P$ and a minimum $m$. Then the
-carry holds the settled outcome of a round $r_1$ of $E$ at $q$ that selected $P$; a level of $E$ parsed the right
-operand of $P$ with the minimum $m$, after $r_1$ or after a round that took the carry of $r_1$, and that parse
-failed; and the right operand that the taking level would parse begins in the state in which that parse began, at a
-nesting no deeper. The part $P$ passed no cut.
+In a parse that follows the [Parsing Rules](../language/operators-rule.md#parsing-rules), let a level $\Lambda$ of
+$E$ end at $q$ before a selected part $X$ whose binding level is more than its minimum $m$, and let the level around
+it go on at $q$ after the right operand or the prefix operand that $\Lambda$ parsed, with $X$ binding more tightly
+than its bound, so that it refuses $X$. Then $\Lambda$, or a level nested in it that ended at $q$, ended before $X$
+for one of four reasons: (a) the right operand of $X$ failed and $X$ passed no cut; (b) $X$ is an `infix none`
+operator of the level of the last operator that the level applied; (c) $X$ matched no input at the start of a right
+operand of an operator part that matched none; (d) the level applied an infix operator that consumed no input. In
+cases (a) and (b), applying $X$ at the level around instead would end it before $X$ with the same outcome; case (c)
+does not reach the level around; only in case (d) does the bound decide.
 
-*Proof.* The round of the taking level took the carry, so by Lemma 3 the carry is that of a round $r_1$ of $E$ at
-$q$, and the taking level selected the part that the carried settled outcome selects, $P$. A recorded failure is put
-into the carry only by a level that parsed the right operand of the selected infix part and saw it fail, when it
-restores the carry that it saved, and that saved carry is the one that the round of the level made or took. So the
-failure keyed by $P$ and $m$ was recorded by a level $\Lambda$ of $E$ that parsed the right operand of $P$ with the
-minimum $m$ after a round $r$ that was $r_1$ or took the carry of $r_1$.
+*Proof.* By induction on the depth of the levels nested in $\Lambda$ that end at $q$. The level around $\Lambda$ took
+its bound from the part $Q$ whose operand $\Lambda$ parsed: an infix part with the minimum $m$ of $\Lambda$ as its
+bound, or a prefix part with its own level, which is the minimum of $\Lambda$, as its bound. So the level of $X$ is
+above $m$, and $\Lambda$ did not end before $X$ by its minimum. A level ends before a selected part by its minimum,
+by associativity, by its bound, by the rule for parts that match no input, after a right operand that failed, or
+after an application that consumed no input. By its bound, $\Lambda$ refused $X$ after a level nested in it that
+ended at $q$, to which the induction applies. The other ways are (a) to (d). In case (a) the level around would apply
+$X$ and parse its right operand from the end of $X$ with the minimum of $X$, in the state in which $\Lambda$ parsed
+it, apart from the left operand, which the parse of a right operand does not read, and a nesting no deeper; by
+Lemma 2 that parse fails again, records what the first recorded, which by Lemma 1 changes nothing, and the level
+ends before $X$. In case (b) the rule for `infix none` operators keeps $X$ from applying to the result of the
+operator inside the right operand of a looser operator too
+([Parsing Rules](../language/operators-rule.md#parsing-rules)), so the level around ends before $X$. In case (c) the
+level around applied $Q$, an operator part that matched no input, and its right operand matched none, so the
+application consumed no input and the expression ends after it; the level around makes no round at $q$.
 
-A level that parses the right operand of $P$ first applies $P$: it records the events of the outcome of $P$ at the
-end of the insertion path and binds the environment of that outcome. $\Lambda$ did so after $r$, and the taking
-level would after its round. Both rounds begin in the state of $r_1$, by Lemma 3, and computing or taking the
-settled outcome leaves that state, so both applications start from the same position, path and environment, with
-the same outcome of $P$, and both right operands begin at the end of $P$, on paths that hold the same events, with
-the same values of the variables, and after a part that consumed input at both or at neither. The lookahead state,
-the open growths and the activation are the same by the argument of Lemma 3, and the minimum is $m$ at both. The
-left operand, which the parse of a right operand does not read, and the nesting, which is no deeper at the taking
-level, are the only differences.
-
-Suppose that $P$ had passed a cut. Then $\Lambda$, whose right operand failed, failed its own expression
-([Parsing Rules](../language/operators-rule.md#parsing-rules), *Backtracking*). The failure of a level leaves every
-level that it fails in turn until it reaches the right operand of an infix part, whose level restores the carry that
-it saved before that right operand; the operand of a prefix part that passed no cut, whose level backtracks to the
-start of the prefix part, which matched input and so began before $q$, and clears the carry; or the end of $E$, which
-drops the carry. None of these leaves the recorded failure in a carry that a later level takes. So $P$ passed no
-cut. $\square$
+Conversely, every level of $E$ that goes on at $q$ after $\Lambda$ ends there, before a part $X$ above the minimum of
+$\Lambda$, refuses $X$ by its bound: the level around $\Lambda$ has the minimum of $\Lambda$ as its bound, and each
+level further out that goes on at $q$ refuses $X$ in turn and ends there, with a bound no higher. So after case (a)
+no level of $E$ parses the right operand of $X$ again at $q$. $\square$
 
 ## Lemma 5 (Evaluations With Carries)
 
@@ -248,7 +250,7 @@ Before the first step both hold nothing and are in the same state. Let $E$ take 
    outcome gives it, so they have the same outcomes in both, and the selection of the longest match, a function of
    those outcomes and of the order of declaration, selects the same part, with the same parts failing after a cut.
 3. *It makes the checks of a round, or continues after them.* The checks read the settled outcome, the minimum
-   binding level, the operator applied last and whether an application would consume no input, which are the same in
+   binding level, the operator applied last, the bound and whether an application would consume no input, which are the same in
    both by (H1), so both levels decide alike: they apply a postfix part, begin the right operand of an infix part,
    end, or fail.
 4. *A round takes the carry.* Call the round $r_2$. By Lemma 3 the carry was set by a round $r_1$ of $E$ at $q$, an earlier step of
@@ -263,27 +265,12 @@ Before the first step both hold nothing and are in the same state. Let $E$ take 
    contained $\rho_1$ already. $E$ records nothing and its state does not change. So (H1) and (H2) hold after the
    step, with the carried settled outcome in $E$ and the same one in $E_{\mathcal{R}}$. $E$ charges nothing, so (H3)
    holds.
-5. *A level takes a recorded failure.* Let it be keyed by $P$ and $m$. By Lemma 4, an earlier level $\Lambda$ of $E$ parsed the
-   right operand of $P$ with the minimum $m$ and failed, the right operand that the taking level would parse begins
-   in the state in which the parse of $\Lambda$ began, at a nesting no deeper, and $P$ passed no cut. The steps of
-   the parse of $\Lambda$ are consecutive steps of $E$, and by the induction the parts of $E_{\mathcal{R}}$ for them
-   are, together, the parse of that right operand in $\mathcal{R}$ from the same state, which failed, by (H1). Let
-   $o_\Lambda$ be the combination of what those parts recorded and $\rho_\Lambda$ the hull of their ranges; the
-   running range of $E$ contained $\rho_\Lambda$ after $\Lambda$, by (H2). By (H1), $E_{\mathcal{R}}$ is now at the
-   level that corresponds to the taking one, which has selected $P$ and passed the same checks, and its next part is
-   the parse of the right operand of $P$ with the minimum $m$, from the state in which the taking level would begin
-   it. By Lemma 2 that parse fails as the first did, records $o_\Lambda$ and $\rho_\Lambda$ again, and, being a
-   failure, has no other effect ([Evaluation](../language/parser-expressions.md#evaluation)). The running record of
-   $E_{\mathcal{R}}$ is $c \cdot o_\Lambda \cdot x$, by the associativity of $\cdot$, so by Lemma 1 it is unchanged,
-   and its running range contained $\rho_\Lambda$. Since $P$ passed no cut, the level of $E_{\mathcal{R}}$ does not
-   apply $P$ and ends before it, which is how the taking level continues. $E$ records nothing and charges nothing.
-   So (H1) to (H3) hold after the step.
 
 Both evaluations end at the same step, by (H1), with the same success, end, value, recovered errors and events, and
 by (H2) with the same farthest failure and expected items and a range of $E$ that contains the range of
 $E_{\mathcal{R}}$. In lookahead state $1$ the outcomes of the parts agree instead, no decision above reads what
 agreement leaves open, and nothing is recorded, so the outcome of $E$ agrees with that of $E_{\mathcal{R}}$. A
-run-time error is met by both at the same step, in an evaluation of item 1 or 2, since a round or a level that takes
+run-time error is met by both at the same step, in an evaluation of item 1 or 2, since a round that takes
 the carry stands for an evaluation in $\mathcal{R}$ that repeats one that completed without a run-time error
 (Lemma 2). So $E$ satisfies (I1) and (I2), and by (H3) it satisfies (I4). $\square$
 
@@ -328,9 +315,9 @@ charges less. No step reads the number of attempts but the check against the lim
 what $\mathcal{R}$ returns under a limit large enough not to stop it, or stops with its own
 `MissingTokenLimitError`.
 
-**The nesting limit.** By Lemma 2, the evaluation that a round or a level stands for when it takes the carry makes,
-in $\mathcal{R}$, no call deeper than the evaluation that set the carry made, because the taking round or level runs
-at a nesting no deeper (Lemmas 3 and 4). So by taking the carry a level skips no evaluation that would reach the
+**The nesting limit.** By Lemma 2, the evaluation that a round stands for when it takes the carry makes,
+in $\mathcal{R}$, no call deeper than the evaluation that set the carry made, because the taking round runs
+at a nesting no deeper (Lemma 3). So by taking the carry a level skips no evaluation that would reach the
 nesting limit where the evaluation that set the carry, with every call evaluated, did not. A call that the memo
 answers does not nest, so whether a parse reaches the nesting limit can depend on memoization in any case
 ([Memoization](../runtime/parsing.md#memoization)).
@@ -349,7 +336,7 @@ stored and for an entry of recovered errors taken where a result is stored there
 stored the attempt. Applying the attempt records its insertions and errors as the application in $\mathcal{R}$
 records those of its own attempt, which is the same by item 4 of Lemma 5. $\square$
 
-So the levels that end at one position share one evaluation of the `skip` and the operator parts there, and one
-parse of the right operand of a refused part, and the parse gives the result, the errors and the insertions of the
+So the levels that end at one position share one evaluation of the `skip` and the operator parts there, and, by
+the bound (Lemma 4), one parse of the right operand of a refused part, and the parse gives the result, the errors and the insertions of the
 parse that evaluates them at every level. The [Linear Cost proof](linear-cost.md) counts the rounds that take a
 carry as rounds of constant cost.

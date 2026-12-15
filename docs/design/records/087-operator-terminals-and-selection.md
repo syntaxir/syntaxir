@@ -303,7 +303,10 @@ the environment of the variables.
   in that right operand, such as `level top { infix left "!" #cut "x" }` on the input `a^-a^-b*a!;`, the right
   operand runs iterations of its own before it fails; the saved carry is restored after them, so the levels around
   still take the failure. The conditions for linear cost lose the exemption of the repeated matches: the enclosing
-  levels repeat nothing.
+  levels repeat nothing. (Amended 2026-12-15: as implemented, no level takes the recorded failure. Each level
+  around takes the carry and refuses the part by its bound, because the part binds more tightly than the operator
+  whose right operand ended before it ([Parsing Rules](../../../spec/language/operators-rule.md#parsing-rules)), so
+  the right operand is parsed once by that rule; the recorded failure is never read.)
 - **Value and success** are those that the evaluation again would give: the outcome depends only on the input at p,
   the environment that the carry holds, the insertion path, and the nesting, and the enclosing level is no deeper.
 - **Nesting:** the evaluation made no call deeper than the limit at the carried depth, and the enclosing level is no

@@ -1078,27 +1078,27 @@ another value other than one that backtracking undid (an assignment of a value
 equal to the one the variable holds keeps the environment), takes the settled
 outcome instead of evaluating the
 `skip` and the operator parts again, and makes its own checks with it: its
-binding level, the associativity of the operator that it applied last, and
-whether an application would consume no input. When a level parses the right
-operand of the selected infix part and that right operand fails, the carry
-records the failure, keyed by the part and the minimum binding level of the
-right operand, and a level around it that took the carry and would parse the
-same right operand takes the failure instead. A level saves the carry before it
-parses the right operand of the selected infix part and restores it, with the
-failure, when the right operand fails; a level that evaluates the `skip` and
-the operator parts replaces the carry, and a backtrack before its position
+binding level, the operator that it applied last or the prefix operator at its
+start, and whether an application would consume no input. A level saves the
+carry before it parses the right operand of the selected infix part and
+restores it when that right operand fails; a level that evaluates the `skip`
+and the operator parts replaces the carry, and a backtrack before its position
 clears it. A call of a rule saves the carry and restores it when
 the call returns, so a carry never passes into or out of a call. Taking the
-carry or a recorded failure gives what the evaluation again would give ([Operator
+carry gives what the evaluation again would give ([Operator
 Carries proof](../proofs/operator-carries.md)) and costs a constant; it
 evaluates nothing, so it attempts no insertion and charges nothing to the
-budget of missing tokens ([`#missing`](../language/pragmas.md#missing)). So the
+budget of missing tokens ([`#missing`](../language/pragmas.md#missing)). A part
+whose right operand failed is not parsed again either: the levels around take
+the carry, and each refuses the part because it binds more tightly than the
+operator whose right operand ended before it
+([Parsing Rules](../language/operators-rule.md#parsing-rules)). So the
 levels that end at one position evaluate the `skip`, the operator parts and the
 right operand of a refused part once there, however many they are. With
 `level low { prefix "-" }`, `level mid { infix left "*" }` and
 `level high { infix right "^" }`, the right operand of `*` in
-`a^-a^-b*--;` scans the `-` and fails at `;` once, and each `^` level around
-takes that failure.
+`a^-a^-b*--;` scans the `-` and fails at `;` once, and each level around
+takes the carry at `*` and refuses it.
 
 ### Skip Runs
 
