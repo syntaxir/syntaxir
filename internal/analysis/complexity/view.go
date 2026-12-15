@@ -16,17 +16,17 @@ import (
 type Law string
 
 const (
-	N1  Law = "N1"  // splice groups and sequences, flatten choices (S1, C2)
+	N1  Law = "N1"  // splice groups and sequences, flatten choices, unwrap one item (S1, S4, C2, C0)
 	N2  Law = "N2"  // drop the alternatives after one that always succeeds (C3)
 	N3  Law = "N3"  // drop duplicate and subsumed alternatives (C1, C5)
 	N4  Law = "N4"  // drop bottom alternatives, cut sequences after a leading bottom (C4, S2)
 	N5  Law = "N5"  // canonicalize stacked lookaheads (K1, K2)
 	N6  Law = "N6"  // drop harmless cuts and recoveries that never fire (T2, V1)
-	N7  Law = "N7"  // drop labels: @error and @diagnostic
+	N7  Law = "N7"  // drop labels: @error and @diagnostic (L1)
 	N8  Law = "N8"  // merge runs of single-character alternatives (C9)
 	N9  Law = "N9"  // merge repetitions in a row (R3, R4, R5)
 	N10 Law = "N10" // flatten nested repetitions (R6)
-	N11 Law = "N11" // unroll X* (Y X*)* and absorb X* (X / Y)* (R7)
+	N11 Law = "N11" // unroll X* (Y X*)* and absorb X* (X / Y)* (R7, R8)
 	N12 Law = "N12" // replace !X X by bottom, left-factor alternatives (K4, C6)
 	N13 Law = "N13" // inline calls (P1)
 )

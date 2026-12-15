@@ -51,8 +51,8 @@ analyses of matching only, which compare what a parse matches and where it ends 
 | N7, for labels | a label (`@error`, `@diagnostic`) by its body | it changes the expectations and the run sites |
 | N13 | a call by the body of the called rule | it changes which evaluations the memo answers |
 
-Of N7, the view applies only the part that removes labels. The law also removes `#atomic`, discards and captures that
-no predicate reads; the view keeps them.
+Of N7, the view applies only the part that removes labels. The rule also removes `#atomic`, discards and captures
+that no predicate or action reads; the view keeps them.
 
 ## Writing the View as a Grammar
 

@@ -263,7 +263,7 @@ func (b *builder) seq(s *core.Seq) core.Node {
 	if len(items) == 1 && b.on(N1) {
 		_, bottom := items[0].(*core.FailNode)
 		if bottom || b.depth == 0 && !b.values.observed(b.cur, items[0]) {
-			// A sequence of one item matches as the item does, and has the value of a tuple of
+			// S4: a sequence of one item matches as the item does, and has the value of a tuple of
 			// one element where the item does not: a predicate that reads it sees the difference
 			// (spec/language/parser-expressions.md, Values), so the sequence stays where one can.
 			if len(s.Items) != 1 || changed {
@@ -422,6 +422,7 @@ func (b *builder) choice(ch *core.Choice) core.Node {
 		b.view.Applied = applied
 		return ch
 	case len(alts) == 1 && (b.depth == 0 && !b.values.observed(b.cur, alts[0]) || b.sameValueBare(alts[0])):
+		// C0: the choice of one alternative without a loose cut matches as the alternative does.
 		return alts[0]
 	case !changed:
 		return ch
@@ -435,14 +436,14 @@ func (b *builder) choice(ch *core.Choice) core.Node {
 
 func looseCutAlt(a *core.Alt) bool { return corepass.LooseCut(a.Body) }
 
-// unroll applies R7 to X* (Y X*)*, giving (X / Y)*, and the absorption X* (X / Y)* to (X / Y)*.
+// unroll applies R7 to X* (Y X*)*, giving (X / Y)*, and R8, the absorption X* (X / Y)* to (X / Y)*.
 func (b *builder) unroll(rx, ry *core.Repeat) core.Node {
 	x := rx.Body
 	if b.src.Facts.Nullable(x) || corepass.LooseCut(x) {
 		return nil
 	}
 	if ch, ok := ry.Body.(*core.Choice); ok && len(ch.Alts) > 1 && b.same(ch.Alts[0].Body, x) && b.idempotent(x) {
-		// The absorption: the second repetition evaluates X again where the first stopped.
+		// R8: the second repetition evaluates X again where the first stopped.
 		b.count(N11)
 		return ry
 	}
