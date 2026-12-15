@@ -87,6 +87,7 @@ func subs[N any](n *chunkNode[N], d int32) []sub[N]
 func writeAll(w io.Writer, data []byte) error
 method (*Chunked[N]) All() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) AppendTo(dst []*N, shift Shifter[N]) []*N
+method (*Chunked[N]) AppendToAt(dst []*N, dist int32, shift Shifter[N]) []*N
 method (*Chunked[N]) Backward() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) Cursor() ElemCursor[N]
 method (*Chunked[N]) Elem(i int) (*N, int32)
@@ -141,6 +142,7 @@ method (*Data[N]) Terminal() bool
 method (*Data[N]) Text() string
 method (*Data[N]) chunkedAll() iter.Seq2[int, Ref[N]]
 method (*Data[N]) chunkedAppend(dst []*N, shift Shifter[N]) []*N
+method (*Data[N]) chunkedAppendAt(dst []*N, dist int32, shift Shifter[N]) []*N
 method (*Data[N]) chunkedBackward() iter.Seq2[int, Ref[N]]
 method (*Data[N]) chunkedElem(i int) (*N, int32)
 method (*Data[N]) chunkedSet(i int, x *N, shift Shifter[N])
