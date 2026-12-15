@@ -2,6 +2,7 @@ package state
 
 import (
 	"slices"
+	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -142,13 +143,18 @@ func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *valueimpl.
 	return el.V
 }
 
-// runAdd is run.add.
+// runAdd is run.add. A list of new elements that grows charges its new capacity: the list it
+// leaves is not returned.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
 	el := RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp, V: v}
+	l := &r.Mid
 	if after {
-		r.Post = append(r.Post, el)
-	} else {
-		r.Mid = append(r.Mid, el)
+		l = &r.Post
+	}
+	c := cap(*l)
+	*l = append(*l, el)
+	if cap(*l) != c {
+		p.runBytes += uint64(cap(*l)) * runElemBytes
 	}
 }
 
@@ -168,15 +174,58 @@ func (p *Parser) reachedInsertionIn(r *RunState) bool {
 	return p.Missing != nil && p.Missing.Reached != r.reached0 && p.tune.RunMut != RunIgnoresInsertions
 }
 
-// runRecord is run.record.
+// runRecord is run.record. It charges the record, its entry in the map when the key is new, and
+// its elements when they do not fit in the old run's list, which it then updates in place.
 func (p *Parser) runRecord(r *RunState) {
-	var elems []RunElem
-	if r.J < 0 {
-		elems = append(r.Old[:r.K], r.Mid...)
-	} else {
-		elems = append(slices.Replace(r.Old[:r.J+r.T], r.K, r.J, r.Mid...), r.Post...)
-	}
+	elems, fresh := RecordElems(r.Old, r.Mid, r.Post, r.K, r.J, r.T)
+	n := len(p.Runs)
 	p.Runs[r.Key] = &RunRecord{gen: p.Gen, Elems: elems}
+	p.runBytes += runRecordBytes
+	if len(p.Runs) != n {
+		p.runBytes += runEntryBytes
+	}
+	if fresh {
+		p.runBytes += uint64(cap(elems)) * runElemBytes
+	}
+}
+
+// RecordElems returns the elements of a run that takes over old: old[:k] and mid, and, when j is not
+// negative, old[j:j+t] and post after them. It builds them in old's list when they fit there, and
+// otherwise in a new list of exactly their number, which it reports as fresh.
+func RecordElems[E any](old, mid, post []E, k, j, t int) (elems []E, fresh bool) {
+	n := k + len(mid)
+	if j >= 0 {
+		n += t + len(post)
+	}
+	if n > cap(old) {
+		elems = append(make([]E, 0, n), old[:k]...)
+		elems = append(elems, mid...)
+		if j >= 0 {
+			elems = append(append(elems, old[j:j+t]...), post...)
+		}
+		return elems, true
+	}
+	if j < 0 {
+		return append(old[:k], mid...), false
+	}
+	return append(slices.Replace(old[:j+t], k, j, mid...), post...), false
+}
+
+// The bytes a run record takes: the record, its entry in a map of runs, and an element.
+const (
+	runRecordBytes = uint64(unsafe.Sizeof(RunRecord{}))
+	runEntryBytes  = uint64(unsafe.Sizeof(RunKey{})) + ptrBytes
+	runElemBytes   = uint64(unsafe.Sizeof(RunElem{}))
+)
+
+// RunsBytes returns the bytes of the run records runs, as a parse under a memory limit counts them:
+// each record, its entry in the map and its list of elements by capacity.
+func RunsBytes(runs map[RunKey]*RunRecord) uint64 {
+	var n uint64
+	for _, run := range runs {
+		n += runRecordBytes + runEntryBytes + uint64(cap(run.Elems))*runElemBytes
+	}
+	return n
 }
 
 // RunOpenGrowthsOnly records a run that read only seeds of growths that started and ended within it.

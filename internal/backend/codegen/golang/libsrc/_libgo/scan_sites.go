@@ -177,8 +177,13 @@ func (p *TParser) ScanKids(site, start, base, count int) []any {
 	return kids
 }
 
-// scanStore records the walk of the site that began at start, charging one step.
+// scanStore records the walk of the site that began at start, charging one step. A record that
+// holds elements, which a stream's commit may let go of, is a holder, as a memo entry is, so a prune
+// keeps them counted while it remains.
 func (p *Parser) scanStore(site, start int, rec scanRecord) {
+	if rec.kids != nil || rec.tkids != nil {
+		p.noteStored(start)
+	}
 	if site >= len(p.scanTables) {
 		p.scanTables = append(p.scanTables, make([]map[int]scanRecord, site+1-len(p.scanTables))...)
 	}

@@ -67,11 +67,11 @@ func (p *TParser) runTake(r *TRunState, i, shift, valueShift, _ int) any {
 
 // runAdd is run.add.
 func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any) {
-	r.add(after, start, end, from, examined, far, exp, v)
+	r.add(p.Parser, after, start, end, from, examined, far, exp, v)
 }
 
 // runClean is run.clean.
 func (p *TParser) runClean(r *TRunState) bool { return runCleanOf(p.Parser, r) }
 
 // runRecord is run.record.
-func (p *TParser) runRecord(r *TRunState) { p.truns[r.key] = recordOf(r, p.gen) }
+func (p *TParser) runRecord(r *TRunState) { recordRun(p.Parser, p.truns, r) }
