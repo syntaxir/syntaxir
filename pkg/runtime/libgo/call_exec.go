@@ -1233,8 +1233,8 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
 // positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
+// Applying the edits is work of the Document, which no limit counts (spec/runtime/documents.md, Work of a Document
+// Parse). The entry changes only if it is still valid, and after every edit: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
 // first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
 // when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
@@ -1281,8 +1281,8 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
 // positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
+// Applying the edits is work of the Document, which no limit counts (spec/runtime/documents.md, Work of a Document
+// Parse). The entry changes only if it is still valid, and after every edit: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
 // first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
 // when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
@@ -1329,8 +1329,8 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
 // positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
+// Applying the edits is work of the Document, which no limit counts (spec/runtime/documents.md, Work of a Document
+// Parse). The entry changes only if it is still valid, and after every edit: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
 // first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
 // when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.
@@ -1377,8 +1377,8 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 // that examined only input after it moves by the edit's change in length (in offsets, and its value in
 // positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
-// A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
-// from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
+// Applying the edits is work of the Document, which no limit counts (spec/runtime/documents.md, Work of a Document
+// Parse). The entry changes only if it is still valid, and after every edit: one that is not valid
 // stays in its slot until a store replaces it, and a lookup before that applies the same edits again. The
 // first test, of memo.seed, is a guard that no production path reaches: the seed of a growth lives within one parse,
 // when no edit is pending, and a lookup applies edits only to an entry of an earlier parse.

@@ -15225,8 +15225,8 @@ Lemma 6. Each bound is a constant times $K (L + 1) \hat{n}$, so the sum is too.
 $\square$
 
 The theorem holds for a parse of a [Document](../runtime/documents.md) as for
-any other, in the units of $C$. That parse also does the Document units, which no
-Compute limit counts and the corollary of Lemma 12 bounds.
+any other, in the units of $C$. That parse also does the work of the Document,
+which charges no unit of Compute and which the corollary of Lemma 12 bounds.
 
 The classifier reports the two classes only when the conditions hold, and it
 over-approximates where it cannot decide them
@@ -15238,19 +15238,18 @@ names the check that decides each condition.
 ## Lemma 12 (Document Units)
 
 Let a [Document](../runtime/documents.md) parse of the engine, on any of its
-backends, satisfy the setting. Its **Document units** are the units of Compute
-that it charges for the work that
-[Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
-bounds and that $C$ does not count, apart from the decoding of characters, which
-the corollary counts with $C$: the edits that lookups apply; the steps along
-a chain beyond the entries that the lookup of $C$ compares, the removal of
-lagging entries, and the hashing and probing of the indexes of chains; the shifts
-of reused values; the operations of the runs; and the growth of the slots of the
-memo. The steps along chains, the removals, the hashing and probing and the
-growth of the slots charge no unit of Compute, since the call paid for its key
-([Cost](../runtime/parsing.md#cost)); the lemma counts each step of them as one
-Document unit of work, so its bound covers the units that the parse charges and
-the time of that work alike.
+backends, satisfy the setting. Its **Document units** are the units of work, in
+the sense of [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse),
+of the work that the Document does for the parse and that $C$ does not count,
+apart from the decoding of characters, which the corollary counts with $C$: the
+edits that lookups apply; the steps along a chain beyond the entries that the
+lookup of $C$ compares, the removal of lagging entries, and the hashing and
+probing of the indexes of chains; the shifts of reused values; the operations of
+the runs; and the growth of the slots of the memo. That work is no event of the
+parse ([Cost](../runtime/parsing.md#cost)): it charges no unit of Compute, and no
+limit counts it. The lemma counts each step of it as one Document unit, so its
+bound is a bound on the time of that work, beside the units of Compute that the
+parse charges.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus
 the size of the key of each memo entry, the number of iterations of the run
@@ -15350,11 +15349,11 @@ its creation, and so are their charges
 ([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)).
 
 *The units that a limit counts.* No Compute limit, the default or an explicit one, counts
-the Document units of Lemma 12 that the parse reserves in regions
-of Document work: the edits that a lookup applies, the shifts of reused values, the operations of recorded runs, the extra units that decoding a piece of the
-text costs, the copy of the diagnostics that the parse publishes, and the capture below. The other Document units of
-Lemma 12, the walks, removals, hashing and probing of chains and the growth of the slots, charge
-no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
+the Document units of Lemma 12, which charge no unit of Compute in any parse: the edits that
+a lookup applies, the shifts of reused values, the operations of recorded runs, the walks,
+removals, hashing and probing of chains and the growth of the slots, nor the extra work that
+decoding a piece of the text costs, the copy of the diagnostics that the parse publishes, and
+the capture below. Every other unit is counted: the unit that opens a call, the key of each
 call of a rule that a parse from scratch memoizes, the evaluation of the body of a rule, the
 examination of the input, the values that the parse builds, and the operations on the recovered
 errors of an entry, which Lemma 14 bounds by a constant times $C$. A call of a transient rule,
@@ -15385,10 +15384,10 @@ its units is the Document work. A parse after edits
 evaluates a call again where an entry lagged behind by more than 128 edits. This holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
-the default budget is argued not to fail where the parse from scratch of its text does not. Its
-default budget, raised by the Document units, is at most that budget plus the bound on the
-Document units above (the terms $W$, $G$ and $Q$ are bounded by the retained state, not by
-$n$, $K$ and $L$, as step 6 leaves open). A grammar whose counted units alone pass the default is
+the default budget is argued not to fail where the parse from scratch of its text does not. The
+default budget does not count the Document units, so what the Document retains does not bring a
+parse closer to it; the bound on the Document units above bounds only their time (the terms $W$,
+$G$ and $Q$ are bounded by the retained state, not by $n$, $K$ and $L$, as step 6 leaves open). A grammar whose counted units alone pass the default is
 stopped by it, whatever the Document retains: the operations on the recovered errors count
 (Lemma 14), and the tests run a grammar of recovered errors at lengths that a parse from scratch
 completes and expect a Document parse to complete with a constant factor of its units. A grammar
@@ -15480,13 +15479,14 @@ enters no term of its own.
 
 Under the conditions of the theorem and given Lemmas 4 to 6, a parse of a
 Document on a backend of the engine, outside the missing-token mode, charges at
-most
+most $c \cdot K (L + 1) \hat{n}$ units of Compute, and its work, those units with
+its Document units, is at most
 
 $$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
 
-units of Compute, for a constant $c$, whether or not it recovers errors. Here a
-parse is the run of the grammar over the text, up to its outcome. Of these
-units, the calls and their lookups, with the edits that the lookups apply, take
+for a constant $c$, whether or not it recovers errors. Here a
+parse is the run of the grammar over the text, up to its outcome. Of that
+work, the calls and their lookups, with the edits that the lookups apply, take
 at most $c \cdot K (L + T + 1) \hat{n}$ when no chain exceeds 32 entries. That
 part is linear in $n$ whatever the log; the other terms
 depend on what the Document retains, so the whole bound has the form of a
@@ -15496,7 +15496,7 @@ constant times $K \hat{n}$ for a given retained state.
 $A\,T$ units, where $A$ counts the calls, the body evaluations and the activations of the
 parse, and $A \le c\,K \hat{n}$ by the theorem. So they are a constant times the work of the parse, and the
 constant does not depend on the number of pending edits $E$, up to the 65,536 of the log. This is the
-whole of the constant factor that the proof gives. The other Document units are not a constant factor of
+whole of the constant factor that the proof gives for the work. The other Document units are not a constant factor of
 $K \hat{n}$: the removals and the builds of indexes cost a term in the size $W$ that the Document
 retains, and the walks, the growth of the slots and $G$ depend on what earlier texts left
 in the memo (step 6 of [Open Steps](#open-steps)). The total of a Document parse is therefore bounded by
@@ -15507,16 +15507,16 @@ times the units of a parse from scratch on each backend, and 2.2 at 6,000 edits 
 entries lag behind by more than $T$ edits; the test enforces 6, and fails when a lookup applies the edits
 without the limit.
 
-*Proof.* The units of Compute of a parse are those of the steps that $C$ counts,
-those of the recovered errors, which $C$ does not count, the extra units of
-decoding the characters of the text, and the Document units. The theorem bounds
+*Proof.* The units of Compute of a parse are those of the steps that $C$ counts
+and those of the recovered errors, which $C$ does not count. The theorem bounds
 the first by a constant times $K (L + 1) \hat{n}$. Lemma 14
 bounds the second by a constant times $C$, and so by the same bound: they are
-the units that the takes charge, and no list moves in a Document. Decoding a
-character charges at most three units beyond the examination of the input that
-$C$ counts for it
+the units that the takes charge, and no list moves in a Document. Its work adds
+the extra work of decoding the characters of the text and the Document units.
+Decoding a character takes at most three units of work beyond the examination
+of the input that $C$ counts for it
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
-so the third is at most $3C$. Lemma 12 bounds the fourth.
+so at most $3C$. Lemma 12 bounds the Document units.
 The part of the lookups is the theorem's bound of the calls, plus the edits and
 the walks of Lemma 12. $\square$
 
@@ -15527,7 +15527,7 @@ the parse matched, which a Document parse need not examine. In the
 missing-token mode, the parse records the errors of every reused result one by
 one, and no lemma bounds those units.
 
-That these four are all the units of a parse is a reading of the charges of the
+That these are all the units and the work of a parse is a reading of the charges of the
 engine, not a derivation: no lemma relates a charge to $C$ in general.
 A store of a key that a chain holds walks the chain to relink it. Here $Q$ counts
 that walk; outside a Document no bound of this proof does, and it has not been
@@ -15537,8 +15537,8 @@ has a constant number of keys.
 The corollary does not cover the work that follows the outcome in the same
 Control: the capture and sharing of `SnapshotWith`, the comparison of change
 notifications, and the publication of diagnostics. Nor does it cover the
-generated Document runtimes: they move a copy of a reused value, so a node is not
-moved once for a parse.
+generated Document runtimes, whose work beyond the units the
+[Documents proof](documents.md#lemma-6-work-beyond-the-units) bounds.
 
 ## Lemma 14 (Shared Recovered Errors)
 
