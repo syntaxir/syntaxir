@@ -177,9 +177,12 @@ jobs, and a different light slot count changes which light slots a job may take.
   or written still waits until `queue-status.sh` shows no job of the old version queued or running. An old
   version's worktree is removed once no process runs from it. Lanes run the queue scripts from the shared copy
   (`$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts/run-gate.sh`, `testslot.sh`, `benchlock.sh`, `benchstop.sh`,
-  `benchwindow.sh`, `queue-status.sh`) with their own worktree as the current directory: `run-gate.sh` gates the
-  worktree it runs in, and `testslot.sh` and `benchlock.sh` run the command in the current directory, so a switch
-  of the link reaches every lane at its next job without a rebase. A lane that runs its own copy instead
+  `benchwindow.sh`, `queue-status.sh`, `alpha-check.sh`) with their own worktree as the current directory:
+  `run-gate.sh` and `alpha-check.sh` check the worktree they run in, and `testslot.sh` and `benchlock.sh` run the
+  command in the current directory, so a switch of the link reaches every lane at its next job without a rebase.
+  The link moves the queue scripts and the `hack/memguard.sh` and `hack/memguard-lib.sh` beside them, not the
+  lane's `hack/gate.sh`: a gate runs the gate script of the worktree it checks, so its steps and their levels stay
+  the lane's own until it rebases. A lane that runs its own copy of the queue scripts instead
   (`.agents/scripts/...` of its worktree) queues with the version of its last rebase.
 - Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
   run measures the product's own GC; a timed job nested inside a guarded binary drops the outer

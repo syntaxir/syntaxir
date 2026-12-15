@@ -27,4 +27,8 @@ mkdir -p "$(dirname "$excl")"
 grep -qx '/.scratch/' "$excl" 2>/dev/null || echo '/.scratch/' >> "$excl"
 echo "$wt"
 echo "branch $branch at $(git -C "$wt" rev-parse --short HEAD) (base $base)" >&2
-echo "queue scripts: $sxir_state/wt/slot-tools/.agents/scripts/ (run them from inside $wt)" >&2
+if [ -d "$sxir_state/wt/slot-tools/.agents/scripts" ]; then
+  echo "queue scripts: $sxir_state/wt/slot-tools/.agents/scripts/ (run them from inside $wt)" >&2
+else
+  echo "lane-new.sh: warning: $sxir_state/wt/slot-tools is missing, so there is no shared copy of the queue scripts; ask the integrator to create it (machine-load.md)" >&2
+fi

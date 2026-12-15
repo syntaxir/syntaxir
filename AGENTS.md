@@ -57,19 +57,18 @@ and jobs run together while the reservations fit; light steps wait in a slot and
 passes its reservation reruns beside the others with the reservation of its peak, and alone only
 when that reaches the most its class may reserve; a timed run runs alone. A job that memory stopped exits 76.
 Each job keeps `-p` times `GOMAXPROCS` within its CPU share, timed runs included, and runs at nice 10.
-Run the queue scripts (run-gate, testslot, benchlock, benchstop, benchwindow and queue-status) from their
-shared copy, `$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts/`, with your lane worktree as the current
-directory, so that every job on the queue runs one version of them; the list below names them by their
-path in the repository.
+Run the queue scripts from their shared copy, `Q=$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts`, with
+your lane worktree as the current directory, never the lane's own `.agents/scripts/` copy of them, so that
+every job on the queue runs one version of them.
 
 - Start a lane: `.agents/scripts/lane-new.sh <name> <branch>`
-- Gate in the right run class: `.agents/scripts/run-gate.sh [-t tag] LEVEL...`
-- Targeted `go test`: `.agents/scripts/testslot.sh <cmd...>`
-- Timed run (alone on the machine): `.agents/scripts/benchlock.sh <tag> <cmd...>`;
-  other heavy run: `BENCHLOCK_CLASS=shared .agents/scripts/benchlock.sh <tag> <cmd...>`
-- Stop your own job: `.agents/scripts/benchstop.sh <tag>`
-- Queue stuck?: `.agents/scripts/queue-status.sh`
-- Alpha-parsers check: `.agents/scripts/alpha-check.sh [-c]`
+- Gate in the right run class: `$Q/run-gate.sh [-t tag] LEVEL...`
+- Targeted `go test`: `$Q/testslot.sh <cmd...>`
+- Timed run (alone on the machine): `$Q/benchlock.sh <tag> <cmd...>`;
+  other heavy run: `BENCHLOCK_CLASS=shared $Q/benchlock.sh <tag> <cmd...>`
+- Stop your own job: `$Q/benchstop.sh <tag>`
+- Queue stuck?: `$Q/queue-status.sh`
+- Alpha-parsers check: `$Q/alpha-check.sh [-c]`
 - Before and for a push: `hack/check-commits.sh [base]`, `.agents/scripts/push-branch.sh [branch...]`
 - Submit to the landing train: `.agents/scripts/ready.sh [--base REV] "<scope>" "<checks>"`
 - Integrator: `.agents/scripts/train.sh stack|gate|land <name>` (`land` also deletes the landed branches and worktrees: `.agents/scripts/land-cleanup.sh`)
