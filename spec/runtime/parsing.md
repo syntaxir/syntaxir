@@ -2278,6 +2278,19 @@ The conditions below use these action expressions.
   call examines a bounded amount of the input. Otherwise the path is compared
   as any other.
 
+  In a cycle with more than one leader, only a left call of the leader whose
+  alternative the alternative is enters the growth again. A left call of
+  another leader reads no growing result: it starts a growth of that leader
+  at the position, in each step of the growth around it, and is a scanning
+  source. The alternatives of that leader that are not growing can match what
+  the alternative examined and give a seed after the alternative failed, as
+  `"x"` of `R` does in `S = "x" S "z" / S "x" / R` with `R = "x" / R "b" / S`,
+  where the growth of `S` at each position then covers the rest of a run of
+  `x` again. A path that reaches such a call is compared from the call on as
+  any other. For an alternative of a rule that is not a leader, which the
+  growth of any leader of the cycle can evaluate, that holds for the left
+  calls of every leader of the cycle.
+
 A grammar's cost from a start rule is at most proportional to n, times a
 constant that depends only on the grammar, when every rule that the start rule
 reaches satisfies all of the following. The conditions are sufficient, not

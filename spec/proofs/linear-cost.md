@@ -10535,7 +10535,14 @@ states.
 
 A path of a later alternative that enters the growth again calls a leader R
 of the cycle at the position $q$ where the failed alternative A started,
-before it examines input. Two cases bound the call.
+before it examines input. In a cycle with more than one leader, R is the
+leader whose alternative A is, and A is an alternative of a leader: a left
+call of another leader of the cycle does not enter the growth again. It starts a growth of that leader at $q$
+inside the growth in progress, once in each step of it, whose alternatives
+that are not growing can match what A examined and give a seed after A
+failed, so it is a scanning source and condition 2 compares A with the path
+from that call on, as with any other continuation; the cases below do not
+bound it. Two cases bound the call of R.
 
 - *A growth of the cycle is in progress there.* At $q$, the call reads the
   growing result and makes no further call, by (G1) as used in
