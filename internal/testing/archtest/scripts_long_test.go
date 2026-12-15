@@ -1218,15 +1218,17 @@ func waitWithin(t *testing.T, what string, cmd *exec.Cmd, d time.Duration) {
 	}
 }
 
-// Waiters of testslot.sh are admitted in the order they started: with one slot held, six waiters
-// started in sequence run in that order. Admission by whoever polls first would reorder them.
+// Waiters of testslot.sh are admitted in the order they started: with one slot held until all
+// of them wait, six waiters started in sequence run in that order. Admission by whoever polls first
+// would reorder them.
 func TestTestslotAdmitsInArrivalOrder(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
 	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
 	work, run := overlapWork(t)
-	holder := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "h", "3")
+	hold := filepath.Join(run, "hold")
+	holder := startQueued(t, append(slices.Clone(env), "WORK_HOLD="+hold), run, scriptPath(t, "testslot.sh"), work, run, "h", "0")
 	var cmds []*exec.Cmd
 	var names []string
 	for i := 0; i < 6; i++ {
@@ -1240,6 +1242,7 @@ func TestTestslotAdmitsInArrivalOrder(t *testing.T) {
 		cmds = append(cmds, c)
 		waitRecords(t, state, i+1)
 	}
+	write(t, hold, "", 0o644)
 	waitOverlap(t, "arrival order", run, 7, append([]*exec.Cmd{holder}, cmds...)...)
 	ev := events(t, run)
 	for i := 1; i < len(names); i++ {
@@ -1305,7 +1308,8 @@ func TestQueueStatusListsSlotWaiters(t *testing.T) {
 	state := t.TempDir()
 	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
 	work, run := overlapWork(t)
-	holder := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "h", "3")
+	hold := filepath.Join(run, "hold")
+	holder := startQueued(t, append(slices.Clone(env), "WORK_HOLD="+hold), run, scriptPath(t, "testslot.sh"), work, run, "h", "0")
 	c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "w", "0.1")
 	c.Env = env
 	if err := c.Start(); err != nil {
@@ -1318,6 +1322,7 @@ func TestQueueStatusListsSlotWaiters(t *testing.T) {
 			t.Errorf("queue-status.sh output lacks %q:\n%s", want, out)
 		}
 	}
+	write(t, hold, "", 0o644)
 	waitOverlap(t, "status", run, 2, holder, c)
 }
 
