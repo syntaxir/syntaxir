@@ -381,11 +381,15 @@ be skipped, and its evaluation would exceed the limit.
 **Backends.** Each backend of the engine and each generated parser implements
 the rules of the specification that Lemma 1 cites, with the memo, the records,
 the Documents, the twins and the skips that Lemmas 2 to 5 allow. The proof cites the
-specification only, so that a backend follows those rules is its conformance
-to the specification, which the tests of each backend check against the
-others, and not a statement of this proof. Given it, the theorem holds of
-every backend, and two backends report the same errors for a parse that no
-limit stops. What a compute limit, a memory limit or a cancellation reports,
+specification only. That the functions the compiler makes follow those
+rules is shown by [Lowering](lowering.md), given the contracts of their
+operations; that a backend of the engine does is (B2) and (B5) of
+[Backend Conformance](backend-conformance.md#the-contract), and that a
+generated parser does is
+[The Printing Contract](lowering.md#the-printing-contract), each a contract
+with the tests that are its evidence and not a statement of this proof.
+Given them, the theorem holds of every backend, and two backends report
+the same errors for a parse that no limit stops. What a compute limit, a memory limit or a cancellation reports,
 and where it stops a parse, are those of [Interruptions](interruptions.md),
 and the error of the nesting limit is that of Lemma 6.
 

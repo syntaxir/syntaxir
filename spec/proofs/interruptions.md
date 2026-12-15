@@ -556,9 +556,14 @@ hold of every controlled invocation.
 
 ## What the Proof Does Not Show
 
-**Conformance.** That a backend counts the events of (U) and places the
-checks of (K), with paths within $K$ between them, is its conformance to the
-specification, which the tests of each backend check against the others. The
+**Conformance.** That the functions the compiler makes count the events of
+(U) is [Theorem 2 of Lowering](lowering.md#theorem-2-code-ir), given the
+contracts of their operations. That a backend of the engine counts them
+and places the checks of (K), with paths within $K$ between them, is (B3)
+and (B4) of [Backend Conformance](backend-conformance.md#the-contract),
+and that a generated parser does is (P2) and (P5) of
+[The Printing Contract](lowering.md#the-printing-contract); both name the
+tests that check each backend against the others. The
 equality of the totals across backends is the rule (B), which the proof
 cites; part 1 of Lemma 1 derives from it and from the rule on skips that the
 sums before each delivery are equal too.
