@@ -36,10 +36,10 @@ type builder struct {
 	// that the view builds adds to.
 	exps    map[string]core.ExpID
 	classes map[string]*core.Class
-	// inlined holds the view of the body of each rule whose calls N13 replaces, or nil for a rule
-	// whose calls stay; inlining holds the rules whose bodies are being rewritten for it.
-	inlined  map[int]core.Node
-	inlining map[int]bool
+	// inlinableRules holds whether N13 replaces the calls of each rule that it has decided, and
+	// inlined the view of the body of each inlinable rule that it has built.
+	inlinableRules map[int]bool
+	inlined        map[int]core.Node
 }
 
 // on reports whether the rule l applies.
@@ -545,49 +545,66 @@ func (b *builder) lookahead(l *core.Look) core.Node {
 	return b.built(&c, l)
 }
 
-// inline returns the view of the body of the rule that c calls when P1 lets the call be replaced
-// by it, or nil: the rule is not memoized, so the call costs what its body costs, it is on no
-// left-recursion cycle, it is not a start rule, and its body has no action, binding, capture or
-// cut that the call would delimit, and does not call the rule itself.
+// inline returns the view of the body of the rule that c calls when N13 replaces the call by it,
+// or nil: the call makes no binding level and the rule is inlinable.
 func (b *builder) inline(c *core.Call) core.Node {
-	id := c.Rule
+	if c.Level != 0 || !b.inlinable(c.Rule) {
+		return nil
+	}
+	return b.inlineBody(c.Rule)
+}
+
+// inlinable reports whether P1 lets the calls of the rule id be replaced by its body: the rule is
+// not memoized, so a call costs what its body costs; it is on no call cycle, so inlining ends
+// (spec/proofs/grammar-laws.md, Termination); it is not a start rule; it has no action; and its
+// body has no binding, capture, cut that the call would delimit, Operators Rule, stream, recovery,
+// #missing or nest.
+func (b *builder) inlinable(id int) bool {
+	if ok, done := b.inlinableRules[id]; done {
+		return ok
+	}
 	r, f := b.src.Module.Rules[id], &b.src.Facts.Rules[id]
 	// Every parse memoizes a rule that is neither transient nor on a path to a #missing insertion:
 	// it stores the result of every evaluation at a position after the first, so a call of it is
 	// not its body evaluated again.
 	memo := !f.Transient && !f.Missing
-	if c.Level != 0 || memo || f.Cyclic() || b.inlining[id] || r.Finish.Kind == core.FinishAction ||
-		slices.Contains(b.src.Module.Starts, id) {
-		return nil
+	ok := !memo && !f.Rec && r.Finish.Kind != core.FinishAction && !slices.Contains(b.src.Module.Starts, id) &&
+		!corepass.LooseCut(r.Body)
+	if ok {
+		core.Walk(r.Body, func(n core.Node) {
+			switch n.(type) {
+			case *core.Capture, *core.BindNode, *core.OperatorsRule, *core.Stream, *core.Recover, *core.Missing, *core.Nest:
+				ok = false
+			}
+		})
 	}
+	if b.inlinableRules == nil {
+		b.inlinableRules, b.inlined = map[int]bool{}, map[int]core.Node{}
+	}
+	b.inlinableRules[id] = ok
+	return ok
+}
+
+// inlineBody returns the view of the body of the inlinable rule id, which it builds once: the
+// normal form of the body in the rule's own context, after those of the inlinable rules that the
+// body calls. The rule is on no call cycle, so the recursion ends, and no body is built while
+// another one is.
+func (b *builder) inlineBody(id int) core.Node {
 	if body, ok := b.inlined[id]; ok {
 		return body
 	}
-	ok := !corepass.LooseCut(r.Body)
-	core.Walk(r.Body, func(n core.Node) {
-		switch n := n.(type) {
-		case *core.Capture, *core.BindNode, *core.OperatorsRule, *core.Stream, *core.Recover, *core.Missing, *core.Nest:
-			ok = false
-		case *core.Call:
-			ok = ok && n.Rule != id
+	for _, callee := range b.src.Module.Calls[id] {
+		if b.inlinable(callee) {
+			b.inlineBody(callee)
 		}
-	})
-	if b.inlined == nil {
-		b.inlined, b.inlining = map[int]core.Node{}, map[int]bool{}
 	}
-	if !ok {
-		b.inlined[id] = nil
-		return nil
-	}
-	b.inlining[id] = true
-	depth := b.depth
-	b.depth = 0
+	cur, depth := b.cur, b.depth
+	b.cur, b.depth = id, 0
 	if b.values.valued[id] {
 		b.depth = 1
 	}
-	body := b.fix(r.Body)
-	b.depth = depth
-	b.inlining[id] = false
+	body := b.fix(b.src.Module.Rules[id].Body)
+	b.cur, b.depth = cur, depth
 	b.inlined[id] = body
 	return body
 }
