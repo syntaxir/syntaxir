@@ -28,10 +28,11 @@ import (
 //     value apart and holds the captures of nodes;
 //   - the JSON of a value as value.Node and the TypeScript runtime write it (CheckJSON), which is
 //     what the harnesses of the generated parsers print. The JSON writes a tuple and a list both as
-//     an array, and every number alike, and leaves out the captures. So an array has the tuple type
-//     or the list type that it is checked against, as the type decides which of the two it is; a
-//     number has type int when it is an integer, whether the TypeScript runtime held it as a number
-//     or a bigint; and the captures of a node are not checked.
+//     an array, and every number alike, and holds the captures of a node only with source
+//     information, as their locations. So an array has the tuple type or the list type that it is
+//     checked against, as the type decides which of the two it is; a number has type int when it
+//     is an integer, whether the TypeScript runtime held it as a number or a bigint; and the
+//     captures of a node are checked when the JSON holds them.
 type ValueTypes struct {
 	env typeEnv
 }
@@ -380,8 +381,8 @@ func (v *tv) parts() []*tv {
 // fromJSON reads a value in its JSON form, as value.Node writes it (CanonicalEngine lists the
 // shapes): a node is an object with "start", "end" and "value", and "type" for a named node type; a
 // struct is an object with "type" and "fields"; an error value has "error", and a missing value also
-// "expected". The keys of source information ("rule", "captures") are read past: the captures are
-// written as their locations, not their values.
+// "expected". Of the keys of source information, "rule" is read past and "captures" holds the
+// locations of the captures, which readCaptures resolves into the value.
 func fromJSON(x any) *tv {
 	switch x := x.(type) {
 	case nil:
@@ -457,9 +458,72 @@ func fromJSON(x any) *tv {
 		default:
 			v.bad = fmt.Sprintf("a node whose value is %T", val)
 		}
+		if caps, ok := x["captures"]; ok && v.bad == "" {
+			v.readCaptures(caps)
+		}
 		return v
 	}
 	return &tv{bad: fmt.Sprintf("a JSON value of the Go type %T", x)}
+}
+
+// readCaptures reads the captures of the node v from their JSON form, which source information
+// writes: an object from each capture's name to its location, {"path": [i, ...]} for a value that is
+// an element of the node's value or of a tuple node nested in it (each index selects an element of
+// the value of the node reached so far), and {"value": x} for any other value. A capture that the
+// object leaves out is nil, so the captures are known.
+func (v *tv) readCaptures(x any) {
+	m, ok := x.(map[string]any)
+	if !ok {
+		v.bad = fmt.Sprintf("captures of the JSON type %T", x)
+		return
+	}
+	v.capsKnown, v.caps = true, map[string]*tv{}
+	for name, loc := range m {
+		l, ok := loc.(map[string]any)
+		if !ok || len(l) != 1 {
+			v.bad = fmt.Sprintf("the capture %s at %v", name, loc)
+			return
+		}
+		if side, ok := l["value"]; ok {
+			c := fromJSON(side)
+			if c != nil && c.bad != "" {
+				v.bad = c.bad
+				return
+			}
+			v.caps[name] = c
+			continue
+		}
+		path, ok := l["path"].([]any)
+		if !ok || len(path) == 0 {
+			v.bad = fmt.Sprintf("the capture %s at %v", name, loc)
+			return
+		}
+		cur := v
+		for _, step := range path {
+			i, ok := jsonIndex(step)
+			if !ok || cur == nil || cur.k != vNode || cur.val == nil || cur.val.k != vArray || i >= len(cur.val.elems) {
+				v.bad = fmt.Sprintf("the capture %s at the path %v, which leads to no element", name, path)
+				return
+			}
+			cur = cur.val.elems[i]
+		}
+		v.caps[name] = cur
+	}
+}
+
+// jsonIndex reads an index of a capture path, decoded with or without UseNumber.
+func jsonIndex(x any) (int, bool) {
+	switch x := x.(type) {
+	case float64:
+		if x >= 0 && x == math.Trunc(x) && x <= math.MaxInt32 {
+			return int(x), true
+		}
+	case json.Number:
+		if i, err := strconv.Atoi(string(x)); err == nil && i >= 0 {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 // relation decides v : T for the values of one check.

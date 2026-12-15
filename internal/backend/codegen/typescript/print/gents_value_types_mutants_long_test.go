@@ -28,3 +28,22 @@ func TestTSValueTypesDetectWrongValues(t *testing.T) {
 	}
 	codegentest.RequireValueTypeMismatch(t, "an int action returns a string", got)
 }
+
+// TestTSCaptureTypesDetectWrongCaptures is the negative control of TestTSCapturesHaveTheirTypes: a
+// TypeScript parser that records the captures of a node under each other's names, so that the
+// capture of a named node holds an int and the reverse, returns values whose own parts all have their
+// types and that the check reports as not of their types.
+func TestTSCaptureTypesDetectWrongCaptures(t *testing.T) {
+	codegentest.PinOrdinary(t)
+	node := tooltest.RequireNode(t)
+	from, to := `"main", ["a", "n"],`, `"main", ["n", "a"],`
+	applied := false
+	got := codegentest.TSValueTypesMismatches(t, node, []codegentest.Case{codegentest.ValueTypesCaptureMutantCase}, common.GenOptions{SourceInfo: true}, func(code string) string {
+		applied = strings.Contains(code, from)
+		return strings.Replace(code, from, to, 1)
+	})
+	if !applied {
+		t.Fatalf("the generated parser has no %q", from)
+	}
+	codegentest.RequireValueTypeMismatch(t, "captures under each other's names", got)
+}
