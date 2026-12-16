@@ -6,6 +6,8 @@ hack/gate.sh --passes DIR and .agents/scripts/train.sh land run this; it is not 
     gate-carry.py start  --passes DIR --plan FILE --name NAME --base REV --levels "LEVEL..."
         Opens the record of a gate run on HEAD and prints its directory on the first line. Each line after it is
         "STEP<TAB>RUN<TAB>TIP": a step of the plan whose pass in the run RUN, on the commit TIP, holds for HEAD too.
+    gate-carry.py begin  --run DIR --step STEP
+        Marks that the run starts a step, before it does.
     gate-carry.py record --run DIR --step STEP --exit N --seconds N
         Records the exit status of a step that the run executed. A carried step is never recorded.
     gate-carry.py check  --passes DIR --repo DIR --tip REV --base REV --levels "LEVEL..."
@@ -31,10 +33,18 @@ A pass of a step on the commit T1 holds for the commit T2 when all of these hold
      skip (internal/testing/mutanttest).
   5. There are no chains: a record exists only for a step that ran, and T2 is compared with the commit it ran on.
 
-The newest record with the same inputs decides, so that a failure voids an older pass. A failure is recorded in any
-state of the tree, a pass only on the clean commit. A run that cannot be read in full may hold a failure: no step that it
-planned with the same inputs has a pass, no step at all when its plan cannot be read, and it does not stand for the gate of
-its tip in a landing. Such a run counts until a person has read it and moved its directory out of DIR. The level all carries nothing,
+The newest record with the same inputs decides, so that a failure voids an older pass, and so does a step that started and
+has no result: it is still running, or its gate was killed before it could record a failure. A record counts as one with
+other inputs only when they are known to differ: another base, command or environment, or a changed path that the table
+lists for the step. Where that cannot be decided, because a commit is gone, a version is not known or a path outside the
+table changed, a pass is not carried, and a failure or a start without a result makes the step run. A failure is recorded in
+any state of the tree, a pass only on the clean commit.
+
+A run that cannot be read in full may hold a failure: no step that it planned carries a pass, unless its inputs are known to
+differ, no step at all when its plan cannot be read, and it does not stand for the gate of its tip in a landing. Such a run
+counts until a person has read it and moved its directory out of DIR.
+
+The level all carries nothing,
 and nothing is carried in a gate that does not run the tests of internal/testing/archtest, which check the table.
 
 The limit of the table: the check reads the paths that the source of the tests states, and a person has read the places
@@ -91,19 +101,29 @@ def environment():
             "variables": env}
 
 
-def environment_differs(a, b):
-    for k in ("go", "go settings", "node", "tsc", "system"):
-        if a[k] != b[k]:
-            return k
+# The verdicts on the inputs of a step in an earlier run and in this one. A pass holds only when they are the same, and a
+# failure is passed over only when they are known to differ.
+SAME, DIFFERENT, UNDECIDED = "same", "different", "undecided"
+
+
+def compare_environments(a, b):
+    """The verdict of condition 2, and its reason."""
     skip = a["variables"].get("SKIP_NODE") == "sha256:" + hashlib.sha256(b"1").hexdigest()
-    for k in ("go", "go settings") + (() if skip else ("node", "tsc")):
-        if not a[k]:
-            return "the version of %s is not known" % k
+    unknown = None
+    for k in ("go", "go settings", "node", "tsc", "system"):
+        if skip and k in ("node", "tsc") and a[k] == b[k]:
+            continue
+        if not a[k] or not b[k]:
+            unknown = "the version of %s is not known" % k
+        elif a[k] != b[k]:
+            return DIFFERENT, k
     x, y = ({k: v for k, v in e["variables"].items() if not SCHEDULING.match(k)} for e in (a, b))
     for k in sorted(set(x) | set(y)):
         if x.get(k) != y.get(k):
-            return k
-    return None
+            return DIFFERENT, k
+    if unknown:
+        return UNDECIDED, unknown
+    return SAME, None
 
 
 def read_plan(path):
@@ -157,18 +177,19 @@ def read_run(path):
 def load_runs(passes):
     """Every run, with the records of the steps that it executed, and as damaged why it cannot be read in full, or None.
 
-    start writes run.json before the first step, each file appears whole, under its name, and nothing else is written
-    there. So a directory without run.json and without a record is a run that was killed before its first step."""
+    start writes run.json before the first step and begin marks each step before it runs, each file appears whole, under
+    its name, and nothing else is written there, except by the Finder of macOS. So a directory without run.json, a mark or a
+    record is a run that was killed before its first step."""
     runs = []
     for name in sorted(os.listdir(passes)) if os.path.lexists(passes) else []:
         d = os.path.join(passes, name)
         if not os.path.isdir(d):
             continue
         run = {"plan": None}
-        steps, damaged = {}, None
+        steps, started, damaged = {}, {}, None
         try:
-            files = sorted(os.listdir(d))
-            if not any(f == "run.json" or f.startswith("step-") for f in files):
+            files = sorted(f for f in os.listdir(d) if f != ".DS_Store")
+            if not any(f == "run.json" or f.startswith(("started-", "step-")) for f in files):
                 continue
             run = read_run(os.path.join(d, "run.json"))
             if run is None:
@@ -176,14 +197,19 @@ def load_runs(passes):
             for f in files:
                 if f == "run.json":
                     continue
-                expect(f.startswith("step-") and f.endswith(".json"), "%s is no record" % f)
+                kind, _, name_of = f.partition("-")
+                expect(kind in ("started", "step") and f.endswith(".json"), "%s is no record" % f)
                 r = read_json(os.path.join(d, f))
-                expect(r["step"] == f[len("step-"):-len(".json")] and isinstance(r["exit"], int) and isinstance(r["finished"], (int, float)),
-                       "%s is incomplete" % f)
-                steps[r["step"]] = r
+                expect(r["step"] == name_of[:-len(".json")], "%s is the record of another step" % f)
+                if kind == "started":
+                    expect(isinstance(r["started"], (int, float)), "%s is incomplete" % f)
+                    started[r["step"]] = r["started"]
+                else:
+                    expect(isinstance(r["exit"], int) and isinstance(r["finished"], (int, float)), "%s is incomplete" % f)
+                    steps[r["step"]] = r
         except (OSError, ValueError, LookupError, TypeError) as e:
             damaged = "%s: %s" % (type(e).__name__, e)
-        run.update(id=name, steps=steps, damaged=damaged)
+        run.update(id=name, steps=steps, started=started, damaged=damaged)
         runs.append(run)
     return runs
 
@@ -237,7 +263,7 @@ def owner(repo, t1, t2, path):
 
 
 class Comparison:
-    """What differs between two commits, as conditions 3 and 4 ask it. all is the reason why no pass holds."""
+    """What differs between two commits, as conditions 3 and 4 ask it. all is the reason why no step can be decided."""
 
     def __init__(self, repo, base, t1, t2):
         self.owners, self.table, self.all = {}, {}, None
@@ -292,21 +318,21 @@ class Comparison:
                 table.setdefault(words[0], set()).update(words[1:])
         return table
 
-    def differs(self, packages):
-        """The reason why the inputs of the tests of the packages may differ, or None."""
+    def verdict(self, packages):
+        """Whether the inputs of the tests of the packages are the same, and why not."""
         if self.all:
-            return self.all
+            return UNDECIDED, self.all
         if not packages:
-            return "its inputs are not known"
+            return UNDECIDED, "its inputs are not known"
         for p in packages:
             p = p.removeprefix(MODULE)
             row = self.table.get(p, set())
             if p not in row:
-                return "%s has no row for %s" % (TABLE, p)
+                return UNDECIDED, "%s has no row for %s" % (TABLE, p)
             for path, d in self.owners.items():
                 if d in row or any("*" in i and fnmatch.fnmatchcase(os.path.basename(path), i) for i in row):
-                    return "%s changed, which the tests of %s read" % (path, p)
-        return None
+                    return DIFFERENT, "%s changed, which the tests of %s read" % (path, p)
+        return SAME, None
 
 
 class Decider:
@@ -323,18 +349,20 @@ class Decider:
         elif not any(ARCHTEST in s["packages"] and not s["skipped"] for s in plan.values()):
             self.never = "the plan does not check the table (internal/testing/archtest)"
 
-    def differs(self, name, run):
-        """The reason why the record of the step in the run was made from other inputs, or None."""
+    def verdict(self, name, run):
+        """Whether the step had the same inputs in the run, and why not."""
+        if run["plan"] is None:
+            return UNDECIDED, "its plan cannot be read"
         step, old = self.plan[name], run["plan"].get(name)
         if run["base"] != self.base:
-            return "another base"
+            return DIFFERENT, "another base"
         if old is None or any(old[k] != step[k] for k in ("command", "packages", "env")):
-            return "another command"
-        d = environment_differs(run["environment"], self.env)
-        if d:
-            return "another environment (%s)" % d
+            return DIFFERENT, "another command"
+        verdict, d = compare_environments(run["environment"], self.env)
+        if verdict != SAME:
+            return verdict, "another environment (%s)" % d
         if not run["clean"]:
-            return "a tree that was not clean"
+            return UNDECIDED, "a tree that was not clean"
         if run["tip"] not in self.compared:
             try:
                 self.compared[run["tip"]] = Comparison(self.repo, self.base, run["tip"], self.tip)
@@ -342,7 +370,7 @@ class Decider:
                 c = Comparison.__new__(Comparison)
                 c.all = str(e)
                 self.compared[run["tip"]] = c
-        return self.compared[run["tip"]].differs(step["packages"])
+        return self.compared[run["tip"]].verdict(step["packages"])
 
     def decide(self, name):
         """(run, None) when the pass in run holds for the step, or (None, why it runs)."""
@@ -350,17 +378,24 @@ class Decider:
             return None, self.never
         if ARCHTEST in self.plan[name]["packages"]:
             return None, "it checks the table"
+        why, records = "no run of it is recorded", []
         for run in self.runs:
-            if run["damaged"] and (run["plan"] is None or self.differs(name, run) is None):
-                return None, "the run %s is damaged and may hold a failure (%s)" % (run["id"], run["damaged"])
-        why = "no run of it is recorded"
-        records = sorted((r for r in self.runs if name in r["steps"]), key=lambda r: r["steps"][name]["finished"], reverse=True)
-        for i, run in enumerate(records):
-            d = self.differs(name, run)
-            if d is None:
-                if run["steps"][name]["exit"] == 0:
+            if run["damaged"]:
+                # When its records were made is not known, so it counts as the newest.
+                if self.verdict(name, run)[0] != DIFFERENT:
+                    return None, "the run %s is damaged and may hold a failure (%s)" % (run["id"], run["damaged"])
+            elif name in run["steps"]:
+                r = run["steps"][name]
+                records.append((r["finished"], run, "passed" if r["exit"] == 0 else "failed"))
+            elif name in run["started"]:
+                records.append((run["started"][name], run, "started and has no result"))
+        for i, (_, run, how) in enumerate(sorted(records, key=lambda r: r[0], reverse=True)):
+            verdict, d = self.verdict(name, run)
+            if how == "passed":
+                if verdict == SAME:
                     return run, None
-                return None, "it failed with the same inputs in %s" % run["id"]
+            elif verdict != DIFFERENT:
+                return None, "it %s with %s in %s" % (how, "the same inputs" if verdict == SAME else "inputs that cannot be compared (%s)" % d, run["id"])
             if i == 0:
                 why = "%s: %s" % (run["id"], d)
         return None, why
@@ -395,11 +430,21 @@ def start(a):
         print("\t".join(c))
 
 
-def record(a):
-    with open(os.path.join(a.run, "run.json")) as f:
-        run = json.load(f)
-    if a.step not in run["plan"]:
+def planned(a):
+    """The run of the arguments, whose plan has their step."""
+    run = read_run(os.path.join(a.run, "run.json"))
+    if run is None or a.step not in run["plan"]:
         raise Unknown("%s is no step of the plan" % a.step)
+    return run
+
+
+def begin(a):
+    planned(a)
+    write_json(os.path.join(a.run, "started-%s.json" % a.step), {"step": a.step, "started": time.time()})
+
+
+def record(a):
+    run = planned(a)
     if a.exit == 0:  # a failure is recorded whatever the tree is, so that it voids the older passes
         # A step beside this one may hold a file in the tree for a moment; a change that stays is none of the commit's.
         for left in range(30, -1, -1):
@@ -459,7 +504,7 @@ def check(a):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
-    for fn, args in ((start, "passes plan name base levels"), (record, "run step exit seconds"), (check, "passes repo tip base levels")):
+    for fn, args in ((start, "passes plan name base levels"), (begin, "run step"), (record, "run step exit seconds"), (check, "passes repo tip base levels")):
         q = sub.add_parser(fn.__name__)
         q.set_defaults(fn=fn)
         for n in args.split():

@@ -194,6 +194,9 @@ these hold, and the step runs when one does not or cannot be decided:
    test data its tests read. A package without a row always runs, and so does every step that names no package.
 5. The record is of a run that executed the step, never of one that carried it.
 
+A failure voids every older pass, and so does a step that started and has no result, because its gate may have been
+killed before it could record a failure. A failure is passed over only when its inputs are known to differ.
+
 A run whose records cannot be read in full may hold a failure, so no step carries a pass past it, and `train.sh land`
 refuses it as the gate of its tip. The message names the run: read it, then move its directory out of `gates/passes`.
 

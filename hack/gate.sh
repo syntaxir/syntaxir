@@ -492,6 +492,11 @@ fi
 export GATE_BASE=$base
 # Mutant runners skip when what they depend on is unchanged since the base (internal/testing/mutanttest).
 export SXIR_MUTANTS_BASE=$base
+# begin_step NAME: mark that a step starts. Without the mark a killed gate could hide that the step failed, so the step does
+# not run then, and counts as failed.
+begin_step() {
+	[ -z "$run_dir" ] || python3 -I hack/gate-carry.py begin --run "$run_dir" --step "$1"
+}
 # record_step NAME EXIT SECONDS: record a step that ran. A landing needs the record, so the loss of one is an error.
 record_step() {
 	[ -z "$run_dir" ] || python3 -I hack/gate-carry.py record --run "$run_dir" --step "$1" --exit "$2" --seconds "$3"
@@ -556,7 +561,7 @@ while [ "$i" -lt "$total" ]; do
 			lead=$k
 		else
 			others="$others ${names[$k]}"
-			( s=$SECONDS; r=0; run_step "${names[$k]}" "${cmds[$k]}" "${envs[$k]}" "$gdir/$k.ran" >"$gdir/$k.out" 2>&1 || r=$?; s=$((SECONDS - s)); echo "$r $s" >"$gdir/$k.rc"; record_step "${names[$k]}" "$r" "$s" || : >"$gdir/unrecorded" ) &
+			( s=$SECONDS; r=0; { begin_step "${names[$k]}" && run_step "${names[$k]}" "${cmds[$k]}" "${envs[$k]}" "$gdir/$k.ran"; } >"$gdir/$k.out" 2>&1 || r=$?; s=$((SECONDS - s)); echo "$r $s" >"$gdir/$k.rc"; record_step "${names[$k]}" "$r" "$s" || : >"$gdir/unrecorded" ) &
 			bg_pids+=("$!")
 		fi
 		k=$((k + 1))
@@ -565,7 +570,7 @@ while [ "$i" -lt "$total" ]; do
 		if [ -n "$others" ]; then echo "gate: == ${names[$lead]} (beside:$others)" >&2; else echo "gate: == ${names[$lead]}" >&2; fi
 		start=$SECONDS
 		rc=0
-		run_step "${names[$lead]}" "${cmds[$lead]}" "${envs[$lead]}" "$gdir/$lead.ran" || rc=$?
+		{ begin_step "${names[$lead]}" && run_step "${names[$lead]}" "${cmds[$lead]}" "${envs[$lead]}" "$gdir/$lead.ran"; } || rc=$?
 		start=$((SECONDS - start))
 		echo "$rc $start" >"$gdir/$lead.rc"
 		record_step "${names[$lead]}" "$rc" "$start" || : >"$gdir/unrecorded"

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -131,6 +132,14 @@ func (r *carryRepo) record(dir, step string, exit int) {
 	}
 }
 
+// begin marks the start of a step, as the gate does before it runs the step.
+func (r *carryRepo) begin(dir, step string) {
+	r.t.Helper()
+	if out, err := r.run("begin", "--run", dir, "--step", step); err != nil {
+		r.t.Fatalf("begin: %v\n%s", err, out)
+	}
+}
+
 // carryMutants makes TestGateCarryConditions take each condition out of the script too (the long tier).
 var carryMutants = false
 
@@ -156,7 +165,7 @@ func TestGateCarryConditions(t *testing.T) {
 	}
 	undecided := mutant{"if d is None:\n                self.all", "if d is None:\n                continue\n                self.all"}
 	step := mutant{`for k in ("command", "packages", "env")`, "for k in ()"}
-	env := mutant{"        d = environment_differs(run[\"environment\"], self.env)\n", "        d = None\n"}
+	env := mutant{"        verdict, d = compare_environments(run[\"environment\"], self.env)\n", "        verdict, d = SAME, None\n"}
 	before := func(kv ...string) func(*carryRepo) {
 		return func(r *carryRepo) { r.env = append(r.env, kv...) }
 	}
@@ -173,13 +182,30 @@ func TestGateCarryConditions(t *testing.T) {
 	cut := func(file, text string) func(string) {
 		return func(dir string) { write(t, filepath.Join(dir, file), text, 0o600) }
 	}
+	// The version of a tool is not known in the run.
+	unknown := func(tool string) func(string) {
+		return func(dir string) {
+			p := filepath.Join(dir, "run.json")
+			b, err := os.ReadFile(p)
+			if err != nil {
+				t.Error(err)
+			}
+			now := regexp.MustCompile(`"`+tool+`": "[^"]*"`).ReplaceAll(b, []byte(`"`+tool+`": null`))
+			if string(now) == string(b) {
+				t.Errorf("run.json names no %s:\n%s", tool, b)
+			}
+			write(t, p, string(now), 0o600)
+		}
+	}
 	remove := func(t *testing.T, file string) {
 		if err := os.Remove(file); err != nil {
 			t.Error(err)
 		}
 	}
-	damaged := mutant{`if run["damaged"] and (`, "if False and ("}
-	known := mutant{"        if not a[k]:\n", "        if False:\n"}
+	damaged := mutant{`if self.verdict(name, run)[0] != DIFFERENT:`, "if False:"}
+	undecidable := mutant{"elif verdict != DIFFERENT:", "elif verdict == SAME:"}
+	unfinished := mutant{`elif name in run["started"]:`, "elif False:"}
+	known := mutant{"    if unknown:\n", "    if False:\n"}
 	anywhere := mutant{"    if a.exit == 0:  #", "    if True:  #"}
 	for _, c := range []struct {
 		name   string
@@ -278,12 +304,12 @@ func TestGateCarryConditions(t *testing.T) {
 
 		// 5. A pass is a record of a step that ran, and the newest one counts.
 		{"a failure", func(r *carryRepo) {}, func(r *carryRepo, run string) { r.record(run, "long.a", 1) },
-			&mutant{`if run["steps"][name]["exit"] == 0:`, "if True:"}},
+			&mutant{`"passed" if r["exit"] == 0 else "failed"`, `"passed"`}},
 		{"a newer failure with the same inputs", nil, func(r *carryRepo, _ string) {
 			r.change("c/c_test.go")
 			dir, _ := r.start()
 			r.record(dir, "long.a", 1)
-		}, &mutant{`                return None, "it failed`, `                continue; return None, "it failed`}},
+		}, &mutant{`                return None, "it %s with`, `                continue; return None, "it %s with`}},
 
 		{"a newer failure whose record is cut short", nil, failed(cut("step-long.a.json", "{")), &damaged},
 		{"a newer failure whose record cannot be opened", nil, failed(func(dir string) {
@@ -309,6 +335,46 @@ func TestGateCarryConditions(t *testing.T) {
 			r.base = base
 		}, nil, nil},
 		{"a newer run without a record", nil, func(r *carryRepo, _ string) { r.start() }, nil},
+		{"a file of the Finder beside the record", nil, func(r *carryRepo, run string) { write(t, filepath.Join(run, ".DS_Store"), "x", 0o600) }, nil},
+		{"a newer failure on a commit that is gone", nil, func(r *carryRepo, _ string) {
+			r.change("c/c_test.go")
+			dir, _ := r.start()
+			r.record(dir, "long.a", 1)
+			mustRun(t, r.w, r.env, "git", "reset", "-q", "--hard", "HEAD~1")
+			r.change("c/testdata/x.golden")
+			mustRun(t, r.w, r.env, "git", "reflog", "expire", "--expire=now", "--all")
+			mustRun(t, r.w, r.env, "git", "gc", "-q", "--prune=now")
+		}, &undecidable},
+		{"a newer failure with an unknown Node", nil, failed(unknown("node")), &undecidable},
+		{"a newer failure with an unknown tsc", nil, failed(unknown("tsc")), &undecidable},
+		{"a newer failure with unknown settings of Go", nil, failed(unknown("go settings")), &undecidable},
+		{"a newer failure beside a product change that was taken back", nil, func(r *carryRepo, _ string) {
+			r.change("c/c.go")
+			dir, _ := r.start()
+			r.record(dir, "long.a", 1)
+			mustRun(t, r.w, r.env, "git", "revert", "--no-edit", "HEAD")
+		}, &undecidable},
+		{"a newer failure with another command", nil, func(r *carryRepo, _ string) {
+			r.plan[1][4] = "go test -race a"
+			dir, _ := r.start()
+			r.record(dir, "long.a", 1)
+			r.plan[1][4] = "go test a"
+		}, nil},
+		{"a newer start without a result", nil, func(r *carryRepo, _ string) {
+			r.change("c/c_test.go")
+			dir, _ := r.start()
+			r.begin(dir, "long.a")
+		}, &unfinished},
+		{"a newer start with another command", nil, func(r *carryRepo, _ string) {
+			r.plan[1][4] = "go test -race a"
+			dir, _ := r.start()
+			r.begin(dir, "long.a")
+			r.plan[1][4] = "go test a"
+		}, nil},
+		{"an older start without a result", func(r *carryRepo) {
+			dir, _ := r.start()
+			r.begin(dir, "long.a")
+		}, nil, nil},
 		{"a newer failure in a tree that changed", nil, func(r *carryRepo, _ string) {
 			r.change("c/c_test.go")
 			dir, _ := r.start()

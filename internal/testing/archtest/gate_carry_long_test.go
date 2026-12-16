@@ -18,8 +18,8 @@ const carryGo = `#!/bin/sh
 case $1 in
 env) echo go1.27.1; exit 0 ;;
 test) ;;
-vet) # the first step: every run has its run.json by now
-	for d in "$CARRY_PASSES"/*/; do [ -s "$d/run.json" ] || { echo "no run.json in $d"; exit 1; }; done
+vet) # the first step: every run has its run.json and the mark of this step by now
+	for d in "$CARRY_PASSES"/*/; do [ -s "$d/run.json" ] && [ -s "$d/started-vet.json" ] || { echo "no run.json or mark in $d"; exit 1; }; done
 	exit 0 ;;
 *) exit 0 ;;
 esac
