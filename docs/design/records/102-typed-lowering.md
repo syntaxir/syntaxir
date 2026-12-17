@@ -58,7 +58,7 @@ field for its whole parse.
 
 In CPU profiles of the same probe, 30% (JSON), 36% (XML) and 36% (CSV) of the typed samples have one of these on the
 stack: `NewMatchOrdinary`, `ScopeValue`, `TConvertResultOwned`, `tmk_*`, `tv*`, `tl*`, `publish`, `UseCtx`, `Finish`,
-`ActionPushItems`, `Kids`, `tvalItems` and the arena. This is the largest single cause of the typed gap against the
+`ActionPushItems`, `Kids`, the read of a list's elements and the arena. This is the largest single cause of the typed gap against the
 standard library on three of the five typed rows of the board of 2026-12-09:
 
 - JSON 1.22×, XML 1.19× and CSV 3.31× the standard library's time;
@@ -76,10 +76,10 @@ The generated JSON parser of `internal/bench/parsers/json` (base `8c25111a5`) do
 | A string node (`chars`, `number`) | A match cell from the scratch arena (`NewMatchOrdinary`), `TFreshNode`, `ScopeValue` with a shaper, `TSetFresh`, `TConvertResultOwned`; later `tv4` tests the node-type index and `TMatchAs` copies the node into result storage ([record 090](090-scratch-match-cells.md)) | The cell, the copy, the shaper, the freshness state, the index test |
 | A repetition | `PushKid(any)`, then `NewNodeOrdinary("list", …)` makes a `TSeq` | The `TSeq` and the `[]any` |
 | `concat(list($first), map($rest, (r) => r.$m))` | `ActionPush`, `UnitsOfItems`, `ActionPushItems` push the items on the kid stack again, and `ActionHullLogical` makes a second `TSeq` with the hull of the ranges | A second gather, a second node, a hull that no reader reads |
-| `Object{Members: concat($ms)}` | `ActionPushItems` gathers a third time, and `tmk_Object_e1` converts each element with `rt.TAs` | Two of three gathers, a type assertion per element |
-| `Member{Key: $k, Value: $v}` | `tmk_Member` converts `$k` through `tv4` and `$v` through `tv0`, a type switch and a second switch on the node-type index | Both switches |
+| `Object{Members: concat($ms)}` | `ActionPushItems` gathers a third time, and the generated constructor of `Object` converts each element with `rt.TAs` | Two of three gathers, a type assertion per element |
+| `Member{Key: $k, Value: $v}` | The generated constructor of `Member` converts `$k` through `tv4` and `$v` through `tv0`, a type switch and a second switch on the node-type index | Both switches |
 | An action | `UseCtx(TActCtx{…})`, `p.Where = …`, the body, `c.Finish(v)` | The context, and the finish that clears freshness of values that the action built itself |
-| A memo entry | `tmemoEntry.val any` | Nothing: for a struct it already holds the published value |
+| A memo entry | Its value, as `any` | Nothing: for a struct it already holds the published value |
 
 The matching skeleton is shared with `Recognize` and is not the subject of this record: terminals, guards, units of
 terminals and calls, expectations, the first-call record and nesting.
@@ -170,8 +170,8 @@ included:
 Typed lowering has two halves, one in each segment that owns the facts it needs.
 
 - **The action half** is a module-level Action step of the typed table, `typed-actions!`, placed after the
-  per-function slots, beside `go-in-place!`. It runs where `TypedFeature` is defined
-  (`internal/driver/actions.go`, `action-config`). The module that `actionlower` makes carries the static value types
+  per-function slots, beside `go-in-place!`. It runs where the feature of typed
+  tables is defined (the step `action-config` of the driver). The module that `actionlower` makes carries the static value types
   of the type table and the static type of each action's value (see [Types of Registers](#types-of-registers)). The step reads the functions as the slots left them and adds, beside
   each action function, its **typed variant**: the same action over typed registers (constructors, field reads, the
   list built-ins, casts and the compositions), which reads its captures in the types of the registers that hold them
@@ -197,21 +197,21 @@ Typed lowering has two halves, one in each segment that owns the facts it needs.
 - **The selection** is a named analysis, `typed-selection`, that decides the representation of every register of the
   typed table ([Representation Selection](#representation-selection)). Its pre-plan inputs are the checker's types,
   the readers of each register in actions and rule bodies, the shared Core facts of rule ends and `direct-lists`, and
-  the commit sites of record 088. Its post-plan inputs are the plan of the typed table (`flowplan.PlanTyped`): which
+  the commit sites of record 088. Its post-plan inputs are the plan of the typed table: which
   functions are framed bodies, Operators Rule lines and memo doors. The action half reads the pre-plan part, which
   fixes the Go row of each action's result type, and makes a variant for every action whose result type has one. The
   rule half reads the whole analysis.
-- **The rule half** is a table-level step on `Table[code.Exec]`, `typed-rules`, placed after `trivia-skips!` and before
+- **The rule half** is a table-level step at the Exec stage, `typed-rules`, placed after `trivia-skips!` and before
   the per-function slots. It handles what lies outside actions: rule signatures and returns, captures, gathers of
   repetitions, scratch stacks, memo doors, framed bodies and the calls of action functions. At each call of an action
   function it picks the variant: the typed one in a function that the selection lowers, the dynamic one in a function
   that stays in the off form. It removes a variant that no call selects. It runs on the typed table only
-  (`plandata.Plan.Typed`) and reads the type table that the Action module carries, so both halves agree on one type per
+  and reads the type table that the Action module carries, so both halves agree on one type per
   register.
 
 Neither half can be a per-function pass. The slots `action-target-passes` and `target-passes` run per function, and
 their units go back through `Module.PutFuncUnit`, which rejects a unit that changes a declaration other than its
-operations; the Action segment's `putActionUnit` (`internal/ir/code/stage.go`) also rejects a unit that adds a function.
+operations; the Action segment's write-back of a function unit also rejects a unit that adds a function.
 A typed variant is a new function with typed parameters, and rule signatures, register types and the type table are
 module declarations. `execlower!`, `trivia-skips!` and `go-in-place!` are steps for the same reason.
 
@@ -505,14 +505,14 @@ reads it as today, and the conversion has a stated cost.
 
 | Boundary | What the library reads today | Form that crosses | Conversion, cost and `Memory` |
 |:--|:--|:--|:--|
-| The result of a framed body (`invoke`, then `Finish`) | `TFreshNode`, `finishValue` (`ScopeValue`, `AttachCaptures`), `TConvertResultOwned` and `tretype` read cells and sequences (`*TMatch`, `*TSeq`) and their freshness | The dynamic form: the framed body is in the off form until stage 6, so its registers are `value` from their definition (Selection rule 1) | None at the crossing; the framed body costs what it costs today |
+| The result of a framed body (`invoke`, then `Finish`) | `TFreshNode`, the end of the frame (`ScopeValue`, `AttachCaptures`) and `TConvertResultOwned` read cells and sequences (`*TMatch`, `*TSeq`) and their freshness | The dynamic form: the framed body is in the off form until stage 6, so its registers are `value` from their definition (Selection rule 1) | None at the crossing; the framed body costs what it costs today |
 | A value that a framed body or a line reads from a lowered callee | The working forms above, and structs, which implement `TVal` | A struct pointer as it is. A string node that the register holds as offsets: `NewMatch` of the offsets at the crossing. A list, a tuple, or a join register that may hold a published string node: no conversion exists, so Selection rule 1 applies and the callee returns `value` | A string node: one cell, 40 bytes, counted as today. Nothing else |
 | A capture slot of a library frame (`f.Vals`) | Working forms, by `AttachCaptures` and the actions of the frame | As the row above | As above |
-| `$lhs`, `$rhs`, `$op` of an Operators Rule line (`operatorsRuleBuild`) | `AsTval(lhs).TSpan()` for the range; action-less lines build a `TSeq` of (lhs, op, rhs) | The dynamic form, as above | None at the crossing. Under `spanless-values` the line takes the range of `lhs` where the library takes it today: from the internal range that the range-demand analysis (`common.RangeDemand`) keeps on the operand, or from the offset `lstart` of the attempt. The lowering does not change which, since `lhs` crosses in today's form |
+| `$lhs`, `$rhs`, `$op` of an Operators Rule line (`operatorsRuleBuild`) | `AsTval(lhs).TSpan()` for the range; action-less lines build a `TSeq` of (lhs, op, rhs) | The dynamic form, as above | None at the crossing. Under `spanless-values` the line takes the range of `lhs` where the library takes it today: from the internal range that the range-demand analysis keeps on the operand, or from the offset `lstart` of the attempt. The lowering does not change which, since `lhs` crosses in today's form |
 | A seed and a growth step of a left-recursion leader | The end position, to decide growth; the value only to store and return it | The dynamic form (a leader is a framed body) | None |
 | A carried attempt of an Operators Rule | The attempt record; its value only to pass on | The dynamic form | None |
 | `p.Created`, for the range of a struct that an action returns directly | The list of values that the action made | Not reached on lowered paths: the action half sets the range itself (constructor literal or `made` flag). Library actions keep it | None |
-| A memo entry (`tmemoEntry.val`) | Nothing: the library returns the value on a hit | A pointer or interface as it is; another form by a pointer to its side slot | One store into the side slab per non-pointer store, counted in `Memory` as a typed value |
+| A memo entry | Nothing: the library returns the value on a hit | A pointer or interface as it is; another form by a pointer to its side slot | One store into the side slab per non-pointer store, counted in `Memory` as a typed value |
 | A value from the library into a lowered register (`tval.unbox`) | — | — | Today's conversion (`TPubIn`, the `tv*` of the types package), at that site only |
 
 **The memo door split.** `CallMemo(r, inv)` runs the body through a function value and returns `any`, so every call
@@ -877,7 +877,7 @@ value (shared job, no window) and in the window that follows its train.
   - The slot it would run in, `target-passes`, is per function, and `PutFuncUnit` rejects changes of declarations,
     which typed signatures are.
   - Rejected for the split into an action half and a table-level rule half over one type table.
-- **The action half as a pass in `action-target-passes`.** That slot runs per function, and `putActionUnit` rejects a
+- **The action half as a pass in `action-target-passes`.** That slot runs per function, and its write-back rejects a
   unit that adds a function or changes a declaration, which a typed variant is. Rewriting each action function in place
   would also leave no dynamic function for the off form. Rejected for a module-level step that adds the variants beside
   the dynamic functions.
@@ -1033,7 +1033,7 @@ The skeleton residue is negative: the skeleton runs about 6.9 million instructio
 both units, because the typed table's control path (the memo doors' inline first-call check, one saved position per
 choice, list loops without run-site records) is leaner than the recognizer's. The plain ratio, lowered against
 generated with `Recognize` subtracted from both, therefore credits that difference to the lowering. The deciding figure
-is the ratio of the values alone to today's is the ratio of the values alone to today's figure, (lowered − skeleton) / (generated − rec): 0.46 in code points and
+is the ratio of the values alone to today's figure, (lowered − skeleton) / (generated − rec): 0.46 in code points and
 0.32 in bytes, both under the 0.5 bar, with little margin in code points. The record goes on, on the condition that
 the prototype's parity and Compute-stop tests pass ([Testing](#testing)). No stage may count on the leaner control
 path: stage 1 reports the deciding ratio again on its generated output, and stages 2 and 3 take their acceptance
