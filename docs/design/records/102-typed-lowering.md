@@ -891,7 +891,8 @@ value (shared job, no window) and in the window that follows its train.
    - `foldl`, `foldr`, and lists that a predicate or another operation reads;
    - a list whose range an action reads, or of a field that some action reads;
    - ranges that do not follow each other on the stack, in place of `tval.gather`;
-   - a list rule called in a loop or inside a lookahead, and a capture that is not at the top level of its rule.
+   - a list rule called in a loop or inside a lookahead, and a capture that is not at the top level of its rule;
+   - every list of a struct with a field whose list is one of these, or the empty `list()`.
 
    Each is a missed gain and not a different value; the largest grammars of the corpus have many such lists.
 

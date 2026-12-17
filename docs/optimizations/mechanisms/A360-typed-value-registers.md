@@ -71,14 +71,15 @@ Flat rules of the typed table of a Go parser whose value is a struct or a join o
 - string nodes, tuples, scalars and optionals, and joins with a member that is not a struct;
 - lists that are not fields of a struct that such a rule makes; lists made with `filter`, a fold, or a `map` whose
   function does more than read a part of its element; lists whose range an action reads; lists whose parts do not
-  follow each other on the stack; repetitions that a later evaluation may resume; and the values of memoized list rules;
+  follow each other on the stack; repetitions that a later evaluation may resume; the values of memoized list rules; and
+  the other lists of a struct with such a field, or with the empty `list()`;
 - parsers with typed Documents, whose memo keeps the values of rules between edits: `sxir gen` says so when the
   setting is asked for;
-- parses that insert missing tokens.
+- parses that insert missing tokens, and the elements that a `-stream` parser gives out, which are converted from nodes.
 
 ## Controls and Measurements
 
-The setting `typed-lowering` (backend, typed Go) is the control. Off, the output is the same as without the steps, byte
+The setting `typed-lowering` (backend, typed Go) is the control. Off, the parser is the same as without the steps, byte
 for byte. Its witness is the corpus case `typed list fields`. `sxir gen -stats` prints the functions added, the rules
 and registers of static types, the conversions between the two forms, the rules that gather lists, and the rules that
 return ranges.

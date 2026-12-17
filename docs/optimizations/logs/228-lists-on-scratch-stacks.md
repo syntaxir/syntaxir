@@ -27,7 +27,9 @@ pushed or stored.
 | Closure engine, VMs, Go Node, Go recognizer, TypeScript | Not applicable | Their actions build values without typed constructors |
 
 A memoized list rule, a repetition that a later evaluation may resume, `filter`, folds, a `map` that computes, a list
-whose range an action reads, and parts that do not follow each other on the stack keep the dynamic form.
+whose range an action reads, and parts that do not follow each other on the stack keep the dynamic form. So do all
+lists of a struct when one of its fields is not such a list, for example the empty `list()`. A list field that the
+struct leaves out does not matter.
 
 ## Reproduction
 
@@ -35,6 +37,8 @@ whose range an action reads, and parts that do not follow each other on the stac
 go run ./bench/value-instructions -compare typed-lowering
 go test -run 'TestTypedLowering|TestTypedStacks' ./internal/backend/codegen/golang/print
 go test -run 'TestCheckStacks' ./internal/ir/code/tval
+go test -run 'Stack' ./internal/ir/code/exec/conform
+go test -run 'TestLibExecConformance' ./pkg/runtime/libgo
 ```
 
 The counts are those of [record 227](227-typed-value-registers.md), with the same command on the same machine: Go
@@ -44,8 +48,10 @@ The tests of record 227 cover the lists as well: the grammars written for the me
 that rules return, several on one stack, and alternatives that fail after elements were pushed. `TestTypedLoweringShape`
 checks that these rules return ranges. In the long tier, a list that counts its elements otherwise, a range that starts
 at the bottom of the stack, a failed alternative that leaves its elements, and a list without its last element must be
-caught. `TestCheckStacks` gives the verifier functions that break each rule of the stacks. Further tests parse with one
-parser again after a limit stopped it, and check that the pool keeps no pointer to a finished parse.
+caught. `TestTypedLoweringStorage` compares the parsers with the setting on and off for each form of the storage, with
+the embedded library, and for streams. `TestCheckStacks` gives the verifier functions that break each rule of the
+stacks, and the conformance cases of the scratch stacks run the library in lock-step with a model. Further tests parse
+with one parser again after a limit stopped it, and check that the pool keeps no pointer to a finished parse.
 
 ## Results
 
@@ -70,9 +76,17 @@ parser again after a limit stopped it, and check that the pool keeps no pointer 
 A change within 0.25% is none. The first count of CSV in bytes differed by 0.53% between its two runs; the row is from a
 second run. Time is not measured.
 
-The deciding ratio of the design record compares the cost of the values alone with the cost beyond `Recognize` before.
-With a skeleton of the generated parser, which has the same control path and builds no value, at 135.3 (code points) and
-135.0 (bytes) instructions per byte for JSON and 72.0 for CSV, it is 0.86 and 0.85 for JSON, and 0.75 and 0.68 for CSV.
+The deciding ratio of the design record compares the cost of the values alone, (`ParseValue` with the setting on −
+skeleton) / values, with the cost beyond `Recognize` with it off. It is 0.86 (code points) and 0.85 (bytes) for JSON,
+and 0.75 and 0.68 for CSV.
+
+The skeleton has the control path of the generated parser and builds no value. It takes 135.3 (code points) and 135.0
+(bytes) instructions per input byte for JSON, and 72.0 in both units for CSV. It was made from the parser that record
+227 generates with the setting on: a script removed the calls that make or copy a value (the actions, the constructors
+of structs and string nodes, the pushes and the list conversions). The skeleton was then counted by
+`go run ./bench/value-instructions -opt typed-lowering=1` in place of the generated parser, with the inputs of the
+table. The script and the edited parsers are not in the repository, so the command under Reproduction does not give
+these three counts.
 
 Memory of one parse in code points, off and on:
 
@@ -97,7 +111,16 @@ The steps, as `sxir gen -stats` counts them:
 The elements go on the stack in the form that the slice holds, in the order of the list, and the slice copies them, so
 the field is the one that the conversion gave ([Typed Direct Route](../../../spec/proofs/typed-direct.md)). Each event
 of the compute units that depends on a length keeps its own call, so the totals and the points where a limit stops a
-parse stay. With the setting off, the output is the same as before, byte for byte.
+parse stay. With the setting off, the generated parser is the same as before, byte for byte. The library gains the
+stacks, so an embedded copy of it differs.
+
+The elements of a `-stream` parser are converted from nodes with the setting on as well: `ParseStreamValue` and
+`IterateValue` do not run the typed table. `ParseValue` of such a parser does, and gathers its lists.
+
+The list is stored as the parser stores its other values, with every storage setting (`typed-chunk-growth`,
+`typed-list-slabs`, `typed-object-slabs`, `typed-output-bootstrap`) and in the memory profile. Where the parser prints
+its own storage, `Memory` counts the stacks but not the typed values, which it does not count with the setting off
+either.
 
 The stacks are storage that a parser keeps between parses, up to the bound that its other stacks have.
 
