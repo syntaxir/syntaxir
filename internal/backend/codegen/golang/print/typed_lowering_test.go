@@ -242,7 +242,7 @@ func TestTypedLoweringValues(t *testing.T) {
 			{"a memo adapter that reports a failed call as a match", `(func \w+Boxed\(p \*\w+\.TParser\) \(any, bool\) \{\n\tv, )ok( := \w+\(p\)\n)\tif !ok \{\n\t\treturn nil, false\n\t\}\n`, "${1}_${2}"},
 			{"a range from the bottom of the scratch stack", `StackRange\{Start: (lm\d+),`, "StackRange{Start: $1 * 0,"},
 			{"a failed alternative that leaves its elements", `(?m)^\t+\w+\.\w+\.Cut\(\w+\.End\)\n`, ""},
-			{"a list that leaves out its last element", `\.Take\((&\w+\.\w+), (\w+)\.Start, (\w+)\.End\)`, ".Take($1, $2.Start, max($2.Start, $3.End-1))"},
+			{"a list that leaves out its last element", `\.Take\((\w+\.AllocSlice\(&\w+\.\w+, )([^()]+(?:\(\))?)\), `, ".Take(${1}max(0, $2-1)), "},
 			{"a join conversion that gives another member", `any\((v\d+)\)\.\(types\.E\)`, "func() types.E { _ = $1; return types.E(&types.A{}) }()"},
 		} {
 			changed, re := 0, regexp.MustCompile(c.old)
@@ -436,7 +436,8 @@ var (
 
 // TestTypedLoweringGenerates generates a parser with typed-lowering on of each grammar of the repository with each
 // combination of options that gives the typed table another form, and checks that the parser declares the
-// constructors that it calls. The default tier takes three small grammars.
+// constructors that it calls. It builds the parsers of the memory profile, whose storage is the parser's own. The
+// default tier takes three small grammars.
 func TestTypedLoweringGenerates(t *testing.T) {
 	t.Parallel()
 	options := []struct {
@@ -500,6 +501,9 @@ func TestTypedLoweringGenerates(t *testing.T) {
 					t.Errorf("%s: %v", o.name, err)
 					continue
 				}
+				if opts.Optimize == "memory" {
+					buildGenerated(t, files)
+				}
 				code := codegentest.MergeGenerated(files)
 				declared := map[string]bool{}
 				for _, m := range constructorDecl.FindAllStringSubmatch(string(code), -1) {
@@ -513,5 +517,18 @@ func TestTypedLoweringGenerates(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// buildGenerated builds the generated package of files, whose module is example.com/p.
+func buildGenerated(t *testing.T, files []common.GeneratedFile) {
+	t.Helper()
+	dir := t.TempDir()
+	codegentest.WriteGenerated(t, dir, "example.com/p", files)
+	cmd := childexec.Command("go", "build", "./...")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("the parser does not build: %v\n%s", err, out[:min(len(out), 8000)])
 	}
 }

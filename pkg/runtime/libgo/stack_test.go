@@ -15,14 +15,14 @@ func TestStackTake(t *testing.T) {
 		s.Push(x)
 	}
 	r := StackRange{Start: 1, End: s.Len()}
-	got := s.Take(&c, r.Start, r.End)
+	got := s.Take(AllocSlice(&c, r.Len()), r.Start)
 	s.Cut(0)
 	s.Push(new(int))
 	s.Push(new(int))
 	if r.Len() != 2 || !slices.Equal(got, v[1:]) || cap(got) != 2 {
 		t.Errorf("took %v with capacity %d, want %v", got, cap(got), v[1:])
 	}
-	if l := s.Take(&c, 1, 1); l == nil || len(l) != 0 {
+	if l := s.Take(AllocSlice(&c, 0), 1); l == nil || len(l) != 0 {
 		t.Errorf("an empty range gave %v", l)
 	}
 }

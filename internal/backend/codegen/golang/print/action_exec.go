@@ -131,7 +131,11 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return "p.UnitsSized(" + a[0] + ")"
 			case tval.OpTake:
 				list := string(c.Imm.(tval.Type))
-				return fmt.Sprintf("%s.%s.Take(&%[1]s.%[3]sChunk, %[4]s.Start, %[5]s.End)", g.scratch, g.stackOf(list), g.listName(list), a[0], a[len(a)-1])
+				n := a[0] + ".Len()"
+				if len(a) > 1 {
+					n = a[len(a)-1] + ".End-" + a[0] + ".Start"
+				}
+				return fmt.Sprintf("%s.%s.Take(astSlice(&%[1]s.%[3]sChunk, %[4]s), %[5]s.Start)", g.scratch, g.stackOf(list), g.listName(list), n, a[0])
 			case tval.OpNew:
 				return g.typedGen.staticNew(c, a, g.staticStart)
 			case action.OpActionConst:

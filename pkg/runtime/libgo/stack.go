@@ -3,7 +3,7 @@ package libgo
 import "unsafe"
 
 // Stack is the scratch stack on which a generated parser gathers the elements of the lists of one type
-// before it makes each list at its exact size (Take). The elements above a height that the parse cuts stay
+// before it makes each list at its exact size and copies them there (Take). The elements above a height that the parse cuts stay
 // reachable until others take their places or the parse ends. The pooled parser keeps the stack for later
 // parses (StackSet).
 //
@@ -27,10 +27,10 @@ func (s *Stack[T]) Push(v T) { s.vals = append(s.vals, v) }
 // Cut drops the elements above the height n.
 func (s *Stack[T]) Cut(n int) { s.vals = s.vals[:n] }
 
-// Take returns a new list of the elements [start, end), allocated from c (AllocSlice).
-func (s *Stack[T]) Take(c *Chunk[T], start, end int) []T {
-	out := AllocSlice(c, end-start)
-	copy(out, s.vals[start:end])
+// Take fills the new list out with the elements from the height start on and returns it. The parser allocates
+// the list, since how it stores its values depends on the options that it was generated with.
+func (s *Stack[T]) Take(out []T, start int) []T {
+	copy(out, s.vals[start:start+len(out)])
 	return out
 }
 
