@@ -22,7 +22,7 @@ their dynamic form.
 
 | Execution profile | Status | Reason |
 |:--|:--|:--|
-| Generated Go typed parses | Partial | Flat rules whose value is a struct or a join of structs |
+| Generated Go typed parses, observed or not | Partial | Flat rules whose value is a struct or a join of structs |
 | Generated Go typed Documents, and parses that insert missing tokens | Not applied | The memo of a Document keeps dynamic values; an inserted token is not a struct |
 | Closure engine, VMs, Go Node, Go recognizer, TypeScript | Not applicable | Their actions build values without typed constructors |
 
@@ -40,7 +40,10 @@ Value](../../performance.md#instructions-per-value)). Go 1.27.4, Apple M5 Max.
 `TestTypedLowering` compares the typed parsers with the setting on with the engine, over grammars written for the
 mechanism and the corpus of the typed parsers: errors and compute units. `TestTypedLoweringValues` compares the typed
 values with those of the engine and with the conversion of the Node result, with and without limit controls; in the
-long tier, constructors that set another range must be caught. `TestTypedLoweringSpanless` compares
+long tier, constructors that set another range, memo answers and adapters that give another outcome, and join
+conversions that give another member must be caught. `TestTypedLoweringObserved` compares the values, errors, traces and
+profiles of observed parses with the setting on and off, and `TestTypedLoweringGenerates` generates the grammars of the
+repository under the options that change the typed table. `TestTypedLoweringSpanless` compares
 the setting on and off with `spanless-values`. In the long tier, `TestTypedLoweringSampled` repeats
 the comparisons with the engine on inputs sampled from each grammar and edits of them, for a fixed seed.
 `TestTypedLoweringLimitBoundary` finds the least compute
@@ -50,25 +53,27 @@ below them.
 ## Results
 
 Instructions per value built, (`ParseValue` − `Recognize`) / values, with limit controls. The two counts of a row
-differ by at most 0.2%, so a difference of `ParseValue` below that is no difference.
+differ by at most 0.23%, so a difference of `ParseValue` below that is no difference.
 
 | Workload | Unit | Off | On | Ratio | `ParseValue` |
 |:--|:--|--:|--:|--:|--:|
-| JSON | code points | 655.7 | 639.6 | 0.975 | −1.09% |
-| JSON | bytes | 512.2 | 500.2 | 0.977 | −0.90% |
-| CSV | code points | 922.3 | 922.6 | 1.000 | +0.01% |
-| CSV | bytes | 662.9 | 661.8 | 0.998 | −0.07% |
-| XML | code points | 706.1 | 703.7 | 0.997 | −0.13% |
-| XML | bytes | 638.7 | 634.8 | 0.994 | −0.24% |
-| Calculator, Operators Rule | code points | 601.5 | 600.9 | 0.999 | −0.04% |
-| Calculator, Operators Rule | bytes | 590.4 | 590.5 | 1.000 | +0.01% |
-| Calculator, left recursion | code points | 549.7 | 549.9 | 1.000 | +0.01% |
-| Calculator, left recursion | bytes | 549.3 | 549.3 | 1.000 | +0.00% |
-| Minilang | code points | 1658.4 | 1653.3 | 0.997 | −0.11% |
-| Minilang | bytes | 1572.6 | 1568.0 | 0.997 | −0.10% |
+| JSON | code points | 652.5 | 641.3 | 0.983 | −0.77% |
+| JSON | bytes | 512.4 | 497.6 | 0.971 | −1.13% |
+| CSV | code points | 923.0 | 922.6 | 1.000 | −0.04% |
+| CSV | bytes | 662.7 | 661.9 | 0.999 | −0.08% |
+| XML | code points | 706.8 | 703.6 | 0.995 | −0.17% |
+| XML | bytes | 638.5 | 634.5 | 0.994 | −0.24% |
+| Calculator, Operators Rule | code points | 601.9 | 601.0 | 0.999 | −0.05% |
+| Calculator, Operators Rule | bytes | 591.0 | 591.9 | 1.002 | +0.06% |
+| Calculator, left recursion | code points | 550.1 | 549.5 | 0.999 | −0.03% |
+| Calculator, left recursion | bytes | 550.1 | 550.0 | 1.000 | 0.00% |
+| Minilang | code points | 1658.0 | 1652.4 | 0.997 | −0.12% |
+| Minilang | bytes | 1573.2 | 1565.8 | 0.995 | −0.16% |
 
-Without limit controls, `ParseValue` of JSON takes 0.93% (code points) and 1.21% (bytes) fewer instructions, and every
-other workload is within 0.2%. `Recognize` is the same code in both forms. Time is not measured.
+Without limit controls, `ParseValue` of JSON takes 1.35% (code points) and 1.05% (bytes) fewer instructions, Minilang
+in bytes 0.34% fewer, and every other row is within 0.2%; the two counts of a row differ by at most 0.38% there.
+`Recognize` is the same code in both forms. Time is not measured. Nor is the deciding ratio of the design record,
+which needs the cost of the typed table when it builds no value.
 
 The steps of JSON, CSV and XML, as `sxir gen -stats` counts them:
 

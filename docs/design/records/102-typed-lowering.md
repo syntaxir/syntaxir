@@ -837,6 +837,12 @@ value (shared job, no window) and in the window that follows its train.
    - Boundaries at framed bodies, Operators Rule lines and memo doors. The door calls today's `CallMemo` through an
      adapter that boxes the result. Its split comes with stage 3, where the entry of a string node takes another
      form than the one that the library keeps.
+   - A value that comes back into a static register, from the door, a dynamic capture or a dynamic body value, is
+     asserted: a value of another type, or none, stops the program, since only an error of the generator can give one.
+   - The traced copy of the table, which an observed parse runs, is lowered as the table is. The tables of a parser
+     with typed Documents and the table that inserts missing tokens are not.
+   - The verifier checks each call of a typed variant, its captures and its result, against the variant, and each rule
+     call against the result of the rule.
    - The amendment of the typed direct route proof, for the rows of this stage.
    - The pass reports, as its own counters (`sxir gen -stats`), the typed variants, the rules and registers of static
      types, and the boxes and unboxes it inserts.
@@ -849,10 +855,11 @@ value (shared job, no window) and in the window that follows its train.
    - no witness slower in instructions.
 
    Result ([record 227](../../optimizations/logs/227-typed-value-registers.md)): instructions per value of JSON at
-   0.975 (code points) and 0.977 (bytes) of the off form, XML at 0.997 and 0.994, CSV and the calculators unchanged. These
-   are measured ratios of the plain metric. The deciding ratio ([Performance](#performance-and-results)) is inferred
-   from them, not measured: both forms keep today's control path, so the recognizer stands for the skeleton, which
-   gives the same 0.975 and 0.977. No skeleton of the generated parser was measured.
+   0.983 (code points) and 0.971 (bytes) of the off form, XML at 0.995 and 0.994, CSV and the calculators unchanged. These
+   are ratios of the plain metric. The deciding ratio of stage 1 ([Performance](#performance-and-results)) is unknown:
+   it needs a skeleton of the generated parser, which was not measured, and the recognizer does not stand for it, as
+   the negative residue of stage 0 shows. A skeleton of the generated parser is measured before that ratio judges
+   stage 2.
 2. **Lists.** Typed scratch stacks for repetitions and for the list built-ins, `tval.take` into exact storage, and
    closed-form units. This removes the kid stack, `TSeq` and the triple gather. Acceptance: the stage-2 figure that the
    prototype fixes.
@@ -1036,8 +1043,8 @@ generated with `Recognize` subtracted from both, therefore credits that differen
 is the ratio of the values alone to today's figure, (lowered − skeleton) / (generated − rec): 0.46 in code points and
 0.32 in bytes, both under the 0.5 bar, with little margin in code points. The record goes on, on the condition that
 the prototype's parity and Compute-stop tests pass ([Testing](#testing)). No stage may count on the leaner control
-path: stage 1 reports the deciding ratio again on its generated output, and stages 2 and 3 take their acceptance
-figures from it.
+path: the deciding ratio is measured again, with a skeleton of the generated parser, before it judges stage 2, and
+stages 2 and 3 take their acceptance figures from it.
 
 **Memory and retention.** Each stage reports, on and off, the `Memory` count of a parse (the least `Limits.Memory` with
 which it completes, found by bisection) and the retained heap of `ParseValue` results (`settingsprobe -what retained`).

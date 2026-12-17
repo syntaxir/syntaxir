@@ -38,7 +38,14 @@ constructor takes the parser and the two offsets of the rule. The finish of a co
 that the action made, which the constructor sets already.
 
 The memo keeps dynamic values: a memoized rule of a static type has an adapter that boxes its result, and its caller
-asserts the type of what the memo returns.
+asserts the type of what the memo returns. `tval.unbox` is the same assertion for a capture or a body value that the
+rule holds dynamically. An assertion that fails stops the program: the checker proved the type, so only an error of the
+generator gives another value.
+
+The traced copy of the typed table, which an observed parse runs, is lowered as the table is.
+
+The verifier of a table checks that each call of a typed action passes its captures and takes its result in the types
+of the function, and that each rule call takes the type that the rule returns.
 
 Values, ranges, errors, compute units and the points where they are counted and checked do not change.
 
