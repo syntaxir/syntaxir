@@ -311,7 +311,7 @@ func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
 	}
 	var errs []error
 	for _, f := range m.Funcs {
-		if err := checkStacks(f); err != nil {
+		if err := checkStacks(m, f); err != nil {
 			errs = append(errs, fmt.Errorf("func %s: %w", f.Name, err))
 		}
 		code.Walk(f.Body, nil, func(x code.Expr) {

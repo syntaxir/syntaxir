@@ -11,7 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 )
 
-// checkStacks checks the use of the scratch stacks in the function f of a rule, on every way through it:
+// checkStacks checks the use of the scratch stacks in the function f of m, the function of a rule, on every way through it:
 //
 //   - no mark or range is read after a cut below it, or where some way did not assign it;
 //   - the parts of one list type that an action takes follow each other on the stack, with no other element between;
@@ -20,20 +20,18 @@ import (
 //
 // With each function checked, a call of a rule changes a stack only by the range that it returns, which is what the
 // check takes of a call. The height of a stack is known only by its order with the marks and ranges that the locals
-// hold, so the check keeps that order (heights).
-func checkStacks(f *code.Func) error {
-	c := &stackChecker{lists: map[string]string{}, leave: map[string]stacks{}}
+// hold, so the check keeps that order (heights). A height whose order it does not know, such as one read from a
+// register, is an error where an operation takes it.
+func checkStacks(m *code.Module, f *code.Func) error {
+	s := stacksOf(m, f)
+	if len(s) == 0 {
+		return nil
+	}
+	c := &stackChecker{module: m, lists: map[string]string{}, leave: map[string]stacks{}}
 	for _, p := range slices.Concat(f.Params, f.Locals) {
 		if p.Type.Kind == code.KMark || p.Type.Kind == code.KRange {
 			c.lists[p.Name] = p.Type.Handle
 		}
-	}
-	if len(c.lists) == 0 {
-		return nil
-	}
-	s := stacks{}
-	for _, list := range c.lists {
-		s[list] = heights{entry: 0, top: 0}
 	}
 	if a := prim.AttrsOf(f); a != nil {
 		c.result = a.Result
@@ -45,6 +43,47 @@ func checkStacks(f *code.Func) error {
 	c.atEntry(c.leave[label], "fails", "")
 	c.atEntry(s, "succeeds", c.result)
 	return errors.Join(c.errs...)
+}
+
+// stacksOf returns the stacks that f uses, at the height of the entry: those of the marks and the ranges that it
+// holds, of the operations that name a list type and of the calls of the rules that return a range.
+func stacksOf(m *code.Module, f *code.Func) stacks {
+	s := stacks{}
+	use := func(list string) { s[list] = heights{entry: 0, top: 0} }
+	for _, p := range slices.Concat(f.Params, f.Locals) {
+		if p.Type.Kind == code.KMark || p.Type.Kind == code.KRange {
+			use(p.Type.Handle)
+		}
+	}
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		c, ok := e.(*code.Call)
+		if !ok {
+			return
+		}
+		switch imm := c.Imm.(type) {
+		case Type:
+			if c.Callee == OpMark || c.Callee == OpPush {
+				use(string(imm))
+			}
+		case Eval:
+			for _, p := range imm.Parts {
+				use(p.List)
+			}
+		case prim.RuleCall:
+			if list := rangeOf(m, imm); list != "" {
+				use(list)
+			}
+		}
+	})
+	return s
+}
+
+// rangeOf returns the list type whose range the rule call c returns, or "" if it returns another value.
+func rangeOf(m *code.Module, c prim.RuleCall) string {
+	if t := m.Static(c.Static); t != nil && t.IsList() {
+		return c.Static
+	}
+	return ""
 }
 
 // item is a height that a state orders: the start or the end of the mark or range that a local holds, the
@@ -166,8 +205,9 @@ type held struct {
 }
 
 type stackChecker struct {
-	// lists holds the list types of the locals that hold marks and ranges, and result is the local of the
-	// result.
+	module *code.Module
+	// lists holds the list types of the locals that hold marks and ranges, those that a let binds among
+	// them, and result is the local of the result.
 	lists  map[string]string
 	result string
 	// leave holds the state of the ways that leave a block or a loop by its label, and, under the label
@@ -240,36 +280,36 @@ func (c *stackChecker) expr(e code.Expr, s stacks) held {
 }
 
 func (c *stackChecker) call(e *code.Call, args []held, s stacks) held {
+	// known reports whether the state orders a, which e takes.
+	known := func(a held) bool {
+		if a.list == "" {
+			c.fail("%s takes a height that the check does not know", e.Callee)
+		}
+		return a.list != ""
+	}
 	switch e.Callee {
 	case OpMark:
 		list := string(e.Imm.(Type))
-		if h := s[list]; h != nil {
-			return held{list, h[top], h[top]}
-		}
+		return held{list, s[list][top], s[list][top]}
 	case OpPush:
-		if h := s[string(e.Imm.(Type))]; h != nil {
-			h.grow()
-		} else {
-			c.fail("a push on the stack of %s without a mark", e.Imm)
-		}
+		s[string(e.Imm.(Type))].grow()
 	case OpRange:
-		if a := args[1]; a.list != "" {
+		if a := args[1]; known(a) {
 			return held{a.list, a.start, s[a.list][top]}
 		}
 	case OpEnd:
-		if a := args[0]; a.list != "" {
+		if a := args[0]; known(a) {
 			return held{a.list, a.end, a.end}
 		}
 	case OpCut:
-		if a := args[1]; a.list != "" {
+		if a := args[1]; known(a) {
 			s[a.list].cut(a.start)
 		}
 	case OpEval:
 		return c.eval(e.Imm.(Eval), args)
-	case prim.OpCallRule:
-		if s[e.Imm.(prim.RuleCall).Static] != nil {
-			c.fail("a call of the rule %d, which returns a range, without a branch for its failure", e.Imm.(prim.RuleCall).Rule)
-		}
+	}
+	if r, ok := e.Imm.(prim.RuleCall); ok && rangeOf(c.module, r) != "" {
+		c.fail("a call of the rule %d, which returns a range, without a branch for its failure", r.Rule)
 	}
 	return held{}
 }
@@ -280,8 +320,9 @@ func (c *stackChecker) eval(e Eval, args []held) held {
 	last := map[string]held{}
 	for k, p := range e.Parts {
 		i := slices.Index(e.Names, p.Name)
-		if i < 0 || i+2 >= len(args) || args[i+2].list == "" {
-			return held{} // a wrong argument is an error already
+		if i < 0 || i+2 >= len(args) || args[i+2].list != p.List {
+			c.fail("the part $%s is not a range on the stack of %s that the check knows", p.Name, p.List)
+			return held{}
 		}
 		a := args[i+2]
 		if before, ok := last[p.List]; ok && before.end != a.start {
@@ -335,7 +376,8 @@ func (c *stackChecker) set(st *code.Set, s stacks) stacks {
 }
 
 // called returns the rule call of st and the state where it succeeded, if the call returns a range and st
-// is the branch for its failure: if r, ok = call; !ok { ... }.
+// is the branch for its failure: if r, ok = call; !ok { ... }. The elements are on the stack whether a local takes the
+// range or none does.
 func (c *stackChecker) called(st *code.If, s stacks) (stacks, bool) {
 	if st.Init == nil || len(st.Init.Values) != 1 || len(st.Init.Dst) != 2 {
 		return nil, false
@@ -344,17 +386,21 @@ func (c *stackChecker) called(st *code.If, s stacks) (stacks, bool) {
 	if !ok || call.Callee != prim.OpCallRule {
 		return nil, false
 	}
-	list := call.Imm.(prim.RuleCall).Static
+	list := rangeOf(c.module, call.Imm.(prim.RuleCall))
 	not, ok := st.Cond.(*code.Unary)
-	if s[list] == nil || !ok || not.Op != "!" {
+	if list == "" || !ok || not.Op != "!" {
 		return nil, false
 	}
-	if v, ok := not.X.(*code.Local); !ok || v.Name != st.Init.Dst[1].Name || st.Init.Dst[0].Reg || c.lists[st.Init.Dst[0].Name] != list {
+	if v, ok := not.X.(*code.Local); !ok || v.Name != st.Init.Dst[1].Name || st.Init.Dst[1].Reg {
 		return nil, false
 	}
-	name := st.Init.Dst[0].Name
 	s = s.clone()
 	h := s[list]
+	if d := st.Init.Dst[0]; d.Reg || c.lists[d.Name] != list {
+		h.grow()
+		return s, true
+	}
+	name := st.Init.Dst[0].Name
 	delete(h, item{name, false})
 	delete(h, item{name, true})
 	h[item{name, false}] = h[top]
@@ -403,7 +449,11 @@ func (c *stackChecker) stmt(st code.Stmt, s stacks) stacks {
 	case *code.Set:
 		return c.set(st, s)
 	case *code.Let:
-		c.expr(st.Value, s)
+		v := c.expr(st.Value, s)
+		for _, name := range st.Names { // an operation that gives a mark or a range has no other result
+			c.lists[name] = v.list
+			c.assign(name, v, s)
+		}
 	case *code.Do:
 		c.expr(st.Call, s)
 	case *code.Assert:

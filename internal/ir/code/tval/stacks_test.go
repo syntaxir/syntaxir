@@ -1,6 +1,7 @@
 package tval
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,9 +61,22 @@ func TestCheckStacks(t *testing.T) {
 	}
 	// repeat pushes an element in each round of a loop that a failed call ends.
 	repeat := loop(block("round", call("x", "", exit("round")), push(a), maybe(brk), func(b *code.Builder) { b.Continue("loop") }), brk)
+	// let binds z to the value of the local from.
+	let := func(from string) body { return func(b *code.Builder) { b.Let("z", code.L(from)) } }
+	// drop calls a rule that returns a range of list and drops the range.
+	drop := func(list string, failed ...body) body {
+		return func(b *code.Builder) {
+			b.Append(&code.If{Init: &code.Set{Dst: []code.Place{{}, {Name: "ok"}}, Values: []code.Expr{code.CI(prim.OpCallRule, prim.RuleCall{Rule: 1, Static: list})}},
+				Cond: code.Not(code.L("ok")), Then: &code.Block{Stmts: code.Stmts(&code.Func{}, seq(failed...))}})
+		}
+	}
+	// bare marks the functions that have no local of a mark or a range.
+	const bare = "bare"
+	m := code.NewModule("stacks")
+	m.Statics = []*code.StaticType{{Name: "A"}, {Name: "B"}, {Name: a, Elem: code.TStatic("A")}, {Name: b, Elem: code.TStatic("B")}}
 	for _, c := range []struct {
 		name string
-		// list is the list type of the result if the function returns a range.
+		// list is the list type of the result if the function returns a range, or bare.
 		list string
 		body body
 		want string
@@ -81,6 +95,20 @@ func TestCheckStacks(t *testing.T) {
 		{"two parts, cut to the second", "", seq(mark("m", a), push(a), rng("r", "m"), mark("m2", a), repeat, rng("r2", "m2"), eval("A", a, "r", "r2"), cut("m2")), "where it succeeds, it leaves elements"},
 		{"two lists", "", seq(mark("m", a), push(a), rng("r", "m"), mark("n", b), push(b), rng("q", "n"), call("x", "", cut("m"), cut("n"), exit("fail")), cut("m"), cut("n")), ""},
 		{"two lists, one not cut", "", seq(mark("m", a), push(a), rng("r", "m"), mark("n", b), push(b), rng("q", "n"), call("x", "", cut("m"), exit("fail")), cut("m"), cut("n")), "where it fails, it leaves elements on the stack of []B"},
+
+		{"a push without a mark", bare, push(a), "where it succeeds, it leaves elements on the stack of []A"},
+		{"a push without a mark, beside marks of another list", "", seq(mark("n", b), push(a), cut("n")), "where it succeeds, it leaves elements on the stack of []A"},
+		{"a dropped range of a call", bare, drop(a, exit("fail")), "where it succeeds, it leaves elements on the stack of []A"},
+		{"a dropped range of a call, beside marks of another list", "", seq(mark("n", b), drop(a, cut("n"), exit("fail")), cut("n")), "where it succeeds, it leaves elements on the stack of []A"},
+		{"a dropped range of a call, cut", "", seq(mark("m", a), drop(a, exit("fail")), cut("m")), ""},
+		{"a dropped range of a call without a branch", bare, func(b *code.Builder) {
+			b.SetN([]code.Place{{}, {Name: "ok"}}, code.CI(prim.OpCallRule, prim.RuleCall{Rule: 1, Static: a}))
+		}, "without a branch for its failure"},
+		{"a cut to a bound mark", "", seq(mark("m", a), push(a), let("m"), rng("r", "m"), eval("A", a, "r"), cut("z")), ""},
+		{"a cut to a bound mark before the action", "", seq(mark("m", a), push(a), rng("r", "m"), let("m"), cut("z"), eval("A", a, "r"), cut("m")), "read of r"},
+		{"a cut to a bound mark that a cut dropped", "", seq(mark("m", a), push(a), mark("m2", a), let("m2"), cut("m"), cut("z")), "read of z"},
+		{"a bound range as a part", "", seq(mark("m", a), push(a), rng("r", "m"), func(b *code.Builder) { b.Let("z", code.L("r")) }, eval("A", a, "z"), cut("m")), ""},
+		{"a cut to a mark of a register", "", seq(mark("m", a), push(a), func(b *code.Builder) { b.Do(OpCut, code.L("s"), &code.Reg{Name: "mark"}) }, cut("m")), "does not know"},
 
 		{"a range of a call", "", seq(mark("m", a), call("r", a, exit("fail")), eval("A", a, "r"), cut("m")), ""},
 		{"a range of a call, not cut", "", seq(mark("m", a), call("r", a, exit("fail")), eval("A", a, "r")), "where it succeeds, it leaves elements"},
@@ -102,7 +130,7 @@ func TestCheckStacks(t *testing.T) {
 		{"a range as the value, left where it fails", a, seq(mark("m", a), push(a), rng("v", "m"), call("x", "", exit("fail"))), "where it fails, it leaves elements"},
 	} {
 		result := code.TStatic("A")
-		if c.list != "" {
+		if c.list != "" && c.list != bare {
 			result = code.TRange(c.list)
 		}
 		f := &code.Func{Name: "f", Attrs: &prim.Attrs{Result: "v"}, Locals: []code.Param{
@@ -110,9 +138,12 @@ func TestCheckStacks(t *testing.T) {
 			code.P("m", code.TMark(a)), code.P("m2", code.TMark(a)), code.P("r", code.TRange(a)), code.P("r2", code.TRange(a)),
 			code.P("n", code.TMark(b)), code.P("q", code.TRange(b)),
 		}}
+		if c.list == bare {
+			f.Locals = slices.DeleteFunc(f.Locals, func(p code.Param) bool { return p.Type.Kind == code.KMark || p.Type.Kind == code.KRange })
+		}
 		f.Body = &code.Block{Label: "fail"}
 		f.Body.Stmts = code.Stmts(f, c.body)
-		err := checkStacks(f)
+		err := checkStacks(m, f)
 		switch {
 		case c.want == "" && err != nil:
 			t.Errorf("%s: %v", c.name, err)
