@@ -1025,7 +1025,8 @@ in [What the Generator Emits per Rule](#what-the-generator-emits-per-rule), in t
 Both are measured with the probe beside the generated parser of the same commit. The skeleton's instructions less
 `Recognize`'s are the **skeleton residue**: what the typed table costs beyond the recognizer when it builds nothing.
 The lowered parser's instructions less the skeleton's, per value, are the cost of the values alone. The residue is
-reported with every figure of a stage, so that a gain in the per-value figure that comes from the skeleton, or a loss
+reported with every figure of a stage except stage 1, which did not measure it ([Implementation
+Sequence](#implementation-sequence)), so that a gain in the per-value figure that comes from the skeleton, or a loss
 hidden in it, is visible. The prototype's figures are the go/no-go of this record: if the lowered prototype does not
 reach at most half of today's instructions per value on JSON, the record stops at stage 0 and reports why. Otherwise
 its figures, rounded up, become the acceptance figures of stages 2 and 3.
