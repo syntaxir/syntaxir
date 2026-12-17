@@ -220,6 +220,13 @@ Flow operation and no Flow attribute remains. Operations of the Action dialect a
 are kept. The rules of a grammar enter the
 Exec stage only this way; the compositions are written in the Exec dialect directly.
 
+A value of the grammar is an opaque handle to both dialects. The typed table of a Go parser may also hold values in
+registers of **static value types**: a struct type of the grammar, or a join of struct types, which the module declares
+with its fields or members. The dialect `tval`, legal at the Action and the Exec stage, has the operations on such
+registers. Their results depend on the types of their operands and their immediates, so each declares a typing rule
+that the verifier applies in place of a fixed signature, and a value passes between a static type and the handle only
+through `tval.box` and `tval.unbox`.
+
 The properties that passes ask of an operation are derived from its declaration, not declared beside it, so they cannot
 disagree with it. An operation is **pure**, that is, a call of it can be removed, when it writes nothing, cannot end the
 parse and, while the budget is on, has no cost: a call that charges the budget is not pure in a budget-controlled build,

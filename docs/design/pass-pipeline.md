@@ -147,6 +147,9 @@ declarations.
   the parses that may take it, the read of the run of the trivia, the tests of the terminal's first characters, the
   walk of the run through its scan site where the run is long enough, the expectations and the units, so that no
   library call is paid for the guard. The VM realizes the same Flow operation as its instruction `TRIVIAGUARD`.
+- **`typed-rules`**, a step of Go targets after `trivia-skips`, acts with the setting `typed-lowering` on the typed
+  table: it gives the rules whose values are structs results and registers of their static types (see
+  [Typed Go Printing](implementation/typed-go-printing.md)).
 - **Dialect-independent passes** run on the Exec stage, in the `codepass` package. They are described in their own
   section below.
 - **Host language passes** legalize and optimize the Exec stage for one host language before it is printed. They are
@@ -193,7 +196,8 @@ before the plan:
 - The Action passes run on the function of each site, in the slot `action-passes` for every target and the slot
   `action-target-passes` for those of the target: `text-dispatch` for the targets that print predicates, and on the
   typed table of a Go parser `field-compare`, the step `go-struct-call` and `go-list-fields`. A Go target then runs `go-in-place`, which
-  adds the function that evaluates a rule's action in place, and every target ends with `action-finish`, which names
+  adds the function that evaluates a rule's action in place, and `typed-actions`, which with the setting
+  `typed-lowering` adds beside it the function that gives the same value in its static type, and every target ends with `action-finish`, which names
   the locals in order and drops the facts that only the passes read.
 - The join of the split sets the Action module of each table. The Flow and Exec operations that evaluate an action
   expression name its site by number, so no operation of Code IR holds an action expression of Core IR.

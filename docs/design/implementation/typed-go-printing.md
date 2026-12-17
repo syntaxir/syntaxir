@@ -30,6 +30,13 @@ by the pipeline of the compilation, and printed from Exec IR. There are two form
   that recover use full rollback marks, isolate and keep expectations, and keep failed skips, zero progress and the
   rollback of captures and environment exact.
 
+**Static types.** With the setting `typed-lowering`, a flat rule whose value is a struct, or a join of structs, returns
+the pointer or the interface of its Go type instead of `any`, and the locals that receive it have that type. Its action
+makes the struct with a constructor that returns the static type, and opens no evaluation context when it reads only
+captures and constants. Framed bodies, the memo and the operations of the library take the same value as `any`, through
+an adapter for a memoized rule and for an entry of the rule table. See
+[A360](../../optimizations/mechanisms/A360-typed-value-registers.md).
+
 **Capture layouts.** The layout of a rule's captures comes from the capture metadata of its Node rule; the layouts of
 independent Operators Rule scopes and of owned or projected repetitions are collected with the same build mode,
 predicate visibility, projection and order as the rule's. Syntax that the plan shows dead contributes captures that

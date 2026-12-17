@@ -97,7 +97,12 @@ in a local and, when `conforms` rejects it, returns the failure that `action.cas
 the failure: a predicate or a binding fails, and an action ends the parse with an evaluation error. A Go parser
 may evaluate the action of a rule in place, inside the function of its rule: its step `go-in-place` adds,
 beside the function of each rule's action, a function that assigns the value instead of returning it and ends the parse
-at each failure with `action.raise`. A logical operator calls `logic` on its left
+at each failure with `action.raise`. It may also add a function that gives the same value in its static type, where
+that is a struct type or a join of struct types (`typed-actions`): its last constructor is `tval.new`, which takes all
+fields and the range of the rule's body and returns the struct, and `tval.capture` reads a capture that the rule holds
+in a register of its static type. Such a rule evaluates the function with `tval.eval`, which has the value, the units and the failures of `runtime.eval`, and
+returns the value in that type; `tval.box` gives the value of the runtime that it is, wherever another operation takes
+it. A logical operator calls `logic` on its left
 operand, and evaluates its right operand and calls `logic` on it only when the left one does not decide the result.
 An equality or inequality of two calls of `text` compares the two strings with `action.textEqual`, without making a
 value of either.
