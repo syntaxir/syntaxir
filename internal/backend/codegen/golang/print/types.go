@@ -487,12 +487,14 @@ type TypedGen struct {
 	// a list, and elemCtors the masks of the fields given as elements (action.New.Elems) of the constructors
 	// that take them, by struct type.
 	elemLists map[string]bool
-	// staticCtors holds the constructors of struct types that return their static type (staticNew), which
-	// typedLib declares.
+	elemCtors map[string]map[uint64]bool
+	// staticCtors holds the constructors of struct types that return their static type (staticNew).
 	staticCtors map[staticCtor]bool
-	elemCtors   map[string]map[uint64]bool
-	// elemsDeclared is set once typedLib has declared them; a table printed later (traced) only calls them.
-	elemsDeclared bool
+	// elemsDeclared is set once typedLib has declared the constructors of elemCtors and staticCtors, and
+	// listsDeclared once it has declared the converters of elemLists. lateCtors holds the declarations of the
+	// constructors that only a table printed later (traced) calls (elemCtorsDecls).
+	elemsDeclared, listsDeclared bool
+	lateCtors                    strings.Builder
 	// fieldNames maps grammar field names to Go field names, which differ only for the names of
 	// the methods and the embedded field of typed values (LibMethodNames).
 	fieldNames  map[string]string
@@ -1807,6 +1809,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 			break
 		}
 	}
+	t.listsDeclared = true
 	t.rangeFuncs(&convs)
 	b.WriteString("// tinit sets up the typed rules (called at the end of init, after the rule tables).\nfunc tinit() {\n" + reg.String() + "}\n\n")
 	b.WriteString(cons.String())

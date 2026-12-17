@@ -85,56 +85,60 @@ func (t *TypedGen) staticNew(c *code.Call, a []string, start string) string {
 		args = append(args, x)
 	}
 	if t.elemsDeclared && !t.staticCtors[k] {
-		panic("internal error: a typed table printed after the typed values calls " + k.name() + ", which they do not declare")
+		t.staticCtorDecl(&t.lateCtors, k)
 	}
 	t.staticCtors[k] = true
 	return k.name() + "(" + strings.Join(args, ", ") + ")"
 }
 
-// staticCtorsDecls writes the constructors that staticNew calls: each makes the struct as tmk_T does for the
-// result of a rule, with the same conversion steps (elemCtorsDecls), from the fields that it takes in their own
-// types as they are.
+// staticCtorsDecls writes the constructors that staticNew calls for the tables printed so far; a table printed later
+// declares the others that it calls in lateCtors (elemCtorsDecls).
 func (t *TypedGen) staticCtorsDecls(b *strings.Builder) {
-	keys := slices.SortedFunc(maps.Keys(t.staticCtors), func(x, y staticCtor) int { return cmp.Compare(x.name(), y.name()) })
-	for _, k := range keys {
-		fields := t.Info.Fields[k.typ]
-		params, parser := []string{"p *TParser"}, "p"
-		if k.ctx {
-			params, parser = []string{"c *TActCtx"}, "c.P"
-		} else if !t.spanless() {
-			params = append(params, "start, end int32")
-		}
-		for i, f := range fields {
-			typ := "any"
-			switch bit := uint64(1) << i; {
-			case k.elems&bit != 0:
-				typ = "[]any"
-			case k.static&bit != 0:
-				typ = t.goType(f.T)
-			}
-			params = append(params, fmt.Sprintf("f%d %s", i, typ))
-		}
-		ref := "*" + t.ref(k.typ)
-		fmt.Fprintf(b, "// %[1]s makes the %[2]s that is the result of a rule.\nfunc %[1]s(%[3]s) %[4]s {\n\ta := %[5]s.Ext.(*tslabs)\n\tv := astNew(&a.t%[2]s)\n", k.name(), k.typ, strings.Join(params, ", "), ref, parser)
-		for i, f := range fields {
-			x := fmt.Sprintf("f%d", i)
-			switch bit := uint64(1) << i; {
-			case k.elems&bit != 0:
-				b.WriteString("\ta.spend()\n")
-				x = t.elemsConv(f.T.(types.ListTy), x, "a")
-			case k.static&bit == 0:
-				x = t.dconv(f.T, x, "a")
-			}
-			fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), x)
-		}
-		b.WriteString(t.rangeStatements(k.typ))
-		switch {
-		case t.spanless():
-		case k.ctx:
-			b.WriteString("\ts, e := c.Range()\n\tv.Span = Span{Start: int32(s), End: int32(e)}\n")
-		default:
-			b.WriteString("\tv.Span = Span{Start: start, End: end}\n")
-		}
-		b.WriteString("\treturn v\n}\n\n")
+	for _, k := range slices.SortedFunc(maps.Keys(t.staticCtors), func(x, y staticCtor) int { return cmp.Compare(x.name(), y.name()) }) {
+		t.staticCtorDecl(b, k)
 	}
+}
+
+// staticCtorDecl writes the constructor k: it makes the struct as tmk_T does for the result of a rule, with the same
+// conversion steps (elemCtorDecl), from the fields that it takes in their own types as they are.
+func (t *TypedGen) staticCtorDecl(b *strings.Builder, k staticCtor) {
+	fields := t.Info.Fields[k.typ]
+	params, parser := []string{"p *TParser"}, "p"
+	if k.ctx {
+		params, parser = []string{"c *TActCtx"}, "c.P"
+	} else if !t.spanless() {
+		params = append(params, "start, end int32")
+	}
+	for i, f := range fields {
+		typ := "any"
+		switch bit := uint64(1) << i; {
+		case k.elems&bit != 0:
+			typ = "[]any"
+		case k.static&bit != 0:
+			typ = t.goType(f.T)
+		}
+		params = append(params, fmt.Sprintf("f%d %s", i, typ))
+	}
+	ref := "*" + t.ref(k.typ)
+	fmt.Fprintf(b, "// %[1]s makes the %[2]s that is the result of a rule.\nfunc %[1]s(%[3]s) %[4]s {\n\ta := %[5]s.Ext.(*tslabs)\n\tv := astNew(&a.t%[2]s)\n", k.name(), k.typ, strings.Join(params, ", "), ref, parser)
+	for i, f := range fields {
+		x := fmt.Sprintf("f%d", i)
+		switch bit := uint64(1) << i; {
+		case k.elems&bit != 0:
+			b.WriteString("\ta.spend()\n")
+			x = t.elemsConv(f.T.(types.ListTy), x, "a")
+		case k.static&bit == 0:
+			x = t.dconv(f.T, x, "a")
+		}
+		fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), x)
+	}
+	b.WriteString(t.rangeStatements(k.typ))
+	switch {
+	case t.spanless():
+	case k.ctx:
+		b.WriteString("\ts, e := c.Range()\n\tv.Span = Span{Start: int32(s), End: int32(e)}\n")
+	default:
+		b.WriteString("\tv.Span = Span{Start: start, End: end}\n")
+	}
+	b.WriteString("\treturn v\n}\n\n")
 }

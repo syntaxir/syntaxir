@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -308,5 +309,65 @@ func TestEmptyScopesDecisions(t *testing.T) {
 	want := []string{"[rules/L]", "[rules/e/line1]", "[rules/e/line3]", "[recRules/L]", "[recRules/e/line1]", "[recRules/e/line2]", "[recRules/e/line3]", "[recRules/r/repeat1]"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("the empty-scopes decisions are\n%v\nwant\n%v\nlog:\n%s", got, want, log)
+	}
+}
+
+// TestBisectionTracedTypedLowering checks that a typed parser with observability is generated at every limit between
+// the first and the last decision of typed-lowering, where the rules of the typed table are lowered and those of its
+// traced copy, or some of them, are not: the parser declares each constructor that either table calls, once.
+func TestBisectionTracedTypedLowering(t *testing.T) {
+	t.Parallel()
+	s, err := GenSettings(common.GenOptions{Opt: map[string]int{"typed-lowering": 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := checkSource(t, `type A = { X string }
+type P = { L []A }
+type Out = { P P; Q P }
+@start
+rule main Out = p:p q:q $$ => Out{P: $p, Q: $q}
+rule p P = "p" xs:(x:a ",")* => P{L: map($xs, (e) => e.$x)}
+rule q P = "q" => P{L: []A{}}
+rule a A = "a" => A{X: "a"}
+`, common.CompileOptions{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tg := Target{Backend: result.Go, Gen: common.GenOptions{Module: "example.com/p", Lib: common.LibEmbed, LibGo: libsrc.FS, Types: true, Observability: true}}
+	beyond := 1 << 30
+	_, log := bisectCompile(t, p, s, &beyond, tg)
+	first, last := 0, 0
+	for _, line := range strings.Split(log, "\n") {
+		if f := strings.Fields(line); len(f) >= 4 && f[3] == "typed-rules/typed-lowering" {
+			n, err := strconv.Atoi(f[1])
+			if err != nil {
+				t.Fatalf("%q: %v", line, err)
+			}
+			if first == 0 {
+				first = n
+			}
+			last = n
+		}
+	}
+	if first == 0 || last-first+1 < 8 {
+		t.Fatalf("the decisions of typed-lowering are %d to %d, want those of the four rules of two tables", first, last)
+	}
+	call, decl := regexp.MustCompile(`\b(?:tnewc?|tmk)_\w+\(`), regexp.MustCompile(`(?m)^func ((?:tnewc?|tmk)_\w+\()`)
+	late := false
+	for limit := first - 1; limit <= last; limit++ {
+		files, _ := bisectCompile(t, p, s, &limit, tg)
+		declared := map[string]int{}
+		for _, m := range decl.FindAllStringSubmatch(files, -1) {
+			declared[m[1]]++
+		}
+		for _, c := range call.FindAllString(files, -1) {
+			if declared[c] != 1 {
+				t.Errorf("limit %d: the parser declares the constructor %s) %d times", limit, c, declared[c])
+			}
+		}
+		late = late || declared["tmk_P_e1("] == 1 && declared["tnewc_P_e1("] == 1
+	}
+	if !late {
+		t.Error("at no limit do the two tables call the constructors of both forms of a struct with a list field")
 	}
 }

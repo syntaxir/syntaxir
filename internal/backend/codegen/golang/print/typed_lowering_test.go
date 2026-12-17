@@ -154,10 +154,6 @@ func TestTypedLoweringValues(t *testing.T) {
 	on := common.GenOptions{Opt: typedLoweringOn}
 	codegentest.EachMode(t, func(t *testing.T) {
 		codegentest.GeneratedTypesCorpusTyped(t, goBin, append(append([]codegentest.Case{}, typedLoweringCases...), codegentest.GeneratedTypesCases(t)...), on, codegentest.ConvertRoute())
-		observed := common.GenOptions{Opt: typedLoweringOn, Observability: true}
-		for _, m := range codegentest.GeneratedTypesMismatchesTyped(t, goBin, typedLoweringCases, observed, codegentest.ConvertRoute(), nil, len(typedLoweringCases)) {
-			t.Errorf("with observability: %s", m)
-		}
 		if !codegentest.Long() {
 			return
 		}
@@ -230,4 +226,209 @@ func TestTypedLoweringLimitBoundary(t *testing.T) {
 		t.Skip("builds generated typed consumers")
 	}
 	limitBoundary(t, typedlower.TypedLowering, typedLoweringCases, common.GenOptions{Opt: typedLoweringOn}, common.GenOptions{})
+}
+
+// tracedStatic matches a function of a traced table that returns a value of a static type.
+var tracedStatic = regexp.MustCompile(`func \w+Traced(ObservedBody)?\(p \*\w+\.TParser\) \((\*?types\.\w+), bool\)`)
+
+// TestTypedLoweringObserved compares the observed parses of parsers with typed-lowering on and off, which run the
+// traced tables: the values, the errors, the trace and the profile are equal, and so are the value and the error
+// of the parse that is not observed. The long tier runs the corpus of the typed parsers too.
+func TestTypedLoweringObserved(t *testing.T) {
+	t.Parallel()
+	codegentest.EachMode(t, testTypedLoweringObserved)
+}
+
+func testTypedLoweringObserved(t *testing.T) {
+	cases := append(append([]codegentest.Case{}, typedLoweringCases...), codegentest.ListFieldsCases...)
+	if codegentest.Long() {
+		cases = append(append([]codegentest.Case{}, typedLoweringCases...), codegentest.GeneratedTypesCases(t)...)
+	}
+	dir := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", codegentest.GoMod("typedobserved"))
+	lowered := 0
+	for i, c := range cases {
+		g, err := parseTest(c.Src)
+		if err != nil {
+			t.Fatalf("%s: %v", c.Name, err)
+		}
+		for pkg, on := range map[string]int{"off": 0, "on": 1} {
+			code := codegentest.GeneratePackageIn(t, dir, "typedobserved", fmt.Sprintf("c%d%s", i, pkg), g, common.GenOptions{Start: "main", Types: true, Observability: true,
+				Opt: map[string]int{typedlower.TypedLowering: on}})
+			if tracedStatic.MatchString(code) {
+				if on == 0 {
+					t.Errorf("%s: off, a traced function returns a static type", c.Name)
+				}
+				lowered++
+			} else if on == 1 && i < len(typedLoweringCases) {
+				t.Errorf("%s: no traced function returns a static type", c.Name)
+			}
+		}
+		inputs := make([][]byte, len(c.Inputs)) // as bytes, since an input need not be valid UTF-8
+		for k, in := range c.Inputs {
+			inputs[k] = []byte(in)
+		}
+		write(fmt.Sprintf("t%d/cmp_test.go", i), strings.NewReplacer("OFF", fmt.Sprintf("typedobserved/c%doff", i), "ON", fmt.Sprintf("typedobserved/c%don", i), "INPUTS", fmt.Sprintf("%#v", inputs)).Replace(typedLoweringObservedTest))
+	}
+	if lowered < len(typedLoweringCases) {
+		t.Errorf("%d parsers have traced functions of static types, want at least %d", lowered, len(typedLoweringCases))
+	}
+	t.Logf("%d of %d parsers have traced functions of static types", lowered, len(cases))
+	cmd := childexec.Command("go", "test", "./...")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+const typedLoweringObservedTest = `package t
+
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	off "OFF"
+	on "ON"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
+)
+
+func show(v any, err error, more ...any) string {
+	b, jerr := json.Marshal(append([]any{v}, more...))
+	return fmt.Sprint(string(b), " ", err, " ", jerr)
+}
+
+func TestEqual(t *testing.T) {
+	events := 0
+	for _, b := range INPUTS {
+		in := string(b)
+		for _, bytes := range []bool{false, true} {
+			u, w := off.CodePoints, on.CodePoints
+			if bytes {
+				u, w = off.Bytes, on.Bytes
+			}
+			v1, e1 := off.ParseValue(in, off.WithUnit(u))
+			v2, e2 := on.ParseValue(in, on.WithUnit(w))
+			if a, b := show(v1, e1), show(v2, e2); a != b {
+				t.Errorf("%q, not observed:\noff %s\non  %s", in, a, b)
+			}
+			var t1 []off.TraceEvent
+			var t2 []on.TraceEvent
+			v1, e1 = off.ParseValue(in, off.WithUnit(u), off.WithTrace(func(e off.TraceEvent) { t1 = append(t1, e) }))
+			v2, e2 = on.ParseValue(in, on.WithUnit(w), on.WithTrace(func(e on.TraceEvent) { t2 = append(t2, e) }))
+			if a, b := show(v1, e1, t1), show(v2, e2, t2); a != b {
+				t.Errorf("%q, traced:\noff %s\non  %s", in, a, b)
+			}
+			events += len(t2)
+			var p1, p2 sxirinstrument.Profile
+			v1, e1 = off.ParseValue(in, off.WithUnit(u), off.WithProfile(&p1))
+			v2, e2 = on.ParseValue(in, on.WithUnit(w), on.WithProfile(&p2))
+			if a, b := show(v1, e1, p1), show(v2, e2, p2); a != b {
+				t.Errorf("%q, profiled:\noff %s\non  %s", in, a, b)
+			}
+		}
+	}
+	if events == 0 {
+		t.Error("no parse was traced")
+	}
+}
+`
+
+// constructorCall and constructorDecl match the calls and the declarations of the constructors of typed structs.
+var (
+	constructorCall = regexp.MustCompile(`\b(?:tnewc?|tmk)_\w+\(`)
+	constructorDecl = regexp.MustCompile(`(?m)^func ((?:tnewc?|tmk)_\w+\()`)
+)
+
+// TestTypedLoweringGenerates generates a parser with typed-lowering on of each grammar of the repository with each
+// combination of options that gives the typed table another form, and checks that the parser declares the
+// constructors that it calls. The default tier takes three small grammars.
+func TestTypedLoweringGenerates(t *testing.T) {
+	t.Parallel()
+	options := []struct {
+		name string
+		opts common.GenOptions
+	}{
+		{"plain", common.GenOptions{}},
+		{"observability", common.GenOptions{Observability: true}},
+		{"observability, typed only", common.GenOptions{Observability: true, TypedOnly: true}},
+		{"observability, no limits", common.GenOptions{Observability: true, NoLimitControls: true}},
+		{"observability, typed only, no limits", common.GenOptions{Observability: true, TypedOnly: true, NoLimitControls: true}},
+		{"observability, document", common.GenOptions{Observability: true, Document: true}},
+		{"observability, recognize, expectations", common.GenOptions{Observability: true, Recognize: true, Expectations: true}},
+		{"observability, spanless", common.GenOptions{Observability: true, Opt: map[string]int{"spanless-values": 1}}},
+		{"observability, unfused actions", common.GenOptions{Observability: true, NoOpt: []string{"concat-fusion", "go-list-fields", "fused-fields"}}},
+		{"typed only", common.GenOptions{TypedOnly: true}},
+		{"no limits", common.GenOptions{NoLimitControls: true}},
+		{"document", common.GenOptions{Document: true}},
+		{"stream", common.GenOptions{Stream: true}},
+		{"stream, observability", common.GenOptions{Stream: true, Observability: true}},
+		{"size", common.GenOptions{Optimize: "size", Observability: true}},
+		{"memory", common.GenOptions{Optimize: "memory", Observability: true}},
+	}
+	var paths []string
+	grammars, err := filepath.Glob("../../../../../testdata/grammars/*/*.sxir")
+	if err != nil || len(grammars) == 0 {
+		t.Fatalf("%d grammars of testdata/grammars, %v", len(grammars), err)
+	}
+	examples, err := filepath.Glob("../../../../../examples/*/*.sxir")
+	if err != nil || len(examples) == 0 {
+		t.Fatalf("%d grammars of examples, %v", len(examples), err)
+	}
+	paths = append(append(paths, grammars...), examples...)
+	for _, path := range paths {
+		name := strings.TrimSuffix(filepath.Base(path), ".sxir")
+		t.Run(name, func(t *testing.T) {
+			if !codegentest.Long() && name != "json" && name != "csv" && name != "minilang" {
+				t.Skip("long tier only: a larger grammar, or one without another shape")
+			}
+			t.Parallel()
+			src, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := parseTest(string(src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, o := range options {
+				if o.opts.Stream && !strings.Contains(string(src), "#stream") {
+					continue // a stream parser needs a #stream repetition
+				}
+				opts := o.opts
+				opts.Package, opts.Module, opts.Types, opts.Lib = "p", "example.com/p", true, common.LibImport
+				opts.Opt = map[string]int{typedlower.TypedLowering: 1}
+				for k, v := range o.opts.Opt {
+					opts.Opt[k] = v
+				}
+				files, err := codegentest.GenerateRaw(t, g, opts)
+				if err != nil {
+					t.Errorf("%s: %v", o.name, err)
+					continue
+				}
+				code := codegentest.MergeGenerated(files)
+				declared := map[string]bool{}
+				for _, m := range constructorDecl.FindAllStringSubmatch(string(code), -1) {
+					declared[m[1]] = true
+				}
+				for _, c := range constructorCall.FindAllString(string(code), -1) {
+					if !declared[c] {
+						t.Errorf("%s: the parser calls %s), which it does not declare", o.name, c)
+						declared[c] = true
+					}
+				}
+			}
+		})
+	}
 }

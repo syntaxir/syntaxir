@@ -1353,6 +1353,9 @@ func (g *Generator) tracedTables(prog, rec *common.Program, insertion []insertio
 	if len(g.Descs) != descs {
 		return "", fmt.Errorf("internal error: the traced bodies record expectations that the rule tables do not")
 	}
+	if g.typedGen != nil {
+		g.Methods.WriteString(g.typedGen.lateCtors.String())
+	}
 	traced := g.Init.String()
 	g.Init.Reset()
 	g.Init.WriteString(init)

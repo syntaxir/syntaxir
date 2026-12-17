@@ -59,10 +59,11 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 }
 
 // eligible reports whether the step lowers the table t: a typed table with typed action functions, outside
-// Documents, which keep the values of their calls, and the insertion program, whose values may be a
-// missing token.
+// parsers with Documents, which keep the values of their calls, and the insertion program, whose values may be
+// a missing token. A traced table records the examined input as a Document parse does (Options.Document), but
+// keeps no runs or values (Options.Resume), so it is lowered as the table that it is a copy of.
 func eligible(t *plandata.Table[code.Exec]) bool {
-	return t.Plan != nil && t.Plan.Typed && t.IR != nil && !t.IR.Opts.Document && !t.IR.Opts.Inserts && !t.IR.Opts.Suspend &&
+	return t.Plan != nil && t.Plan.Typed && t.IR != nil && !t.IR.Opts.Resume && !t.IR.Opts.Inserts && !t.IR.Opts.Suspend &&
 		t.IR.Actions.Module() != nil && slices.Contains(t.IR.Actions.Module().Dialects, tval.Dialect)
 }
 
