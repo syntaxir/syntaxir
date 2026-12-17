@@ -548,6 +548,8 @@ type Generator struct {
 	// params are the parameters of the printing (Params), whose common part is common.Generator.Params.
 	params              Params
 	directTypedDocument bool
+	// boxed holds the functions that boxedCall has written.
+	boxed map[string]bool
 	// rangeDemand, for a grammar generated with spanless-values, says which rules build string nodes that keep
 	// their range while the parse runs (TMatch, whose public form is a TView of it) and which build them without
 	// one (TMatchV); see common.RangeDemand. Nil otherwise.
@@ -583,6 +585,9 @@ type Generator struct {
 	// caps maps capture names to the Go variables that hold them in a flat rule of the typed
 	// library (see rule_shapes.go), instead of frame slots.
 	caps map[string]string
+	// staticStart is the variable of the offset at which the rule was entered, for the typed action function being
+	// printed (typedActionStmts), or empty if the function reads the context.
+	staticStart string
 	// streamStart is the start rule of ParseStream, whose separate body
 	// (generated while streamBody is set) emits its #stream elements.
 	streamStart *common.Rule
@@ -1119,6 +1124,24 @@ func (g *Generator) ownsBody(r *common.Rule) bool {
 	return r.NodeType != "" && !r.Novalue && r.Action == nil
 }
 
+// boxedName returns the name of the function that calls the rule function name, whose value has a static
+// type, and returns the value as the library takes it.
+func (g *Generator) boxedName(name string) string { return name + "Boxed" }
+
+// boxedCall writes the function boxedName(name) of the rule r, once, and returns its name. The value of a
+// failed call is nil, not a nil pointer in an interface.
+func (g *Generator) boxedCall(r *common.Rule, name string) string {
+	boxed := g.boxedName(name)
+	if !g.boxed[boxed] {
+		if g.boxed == nil {
+			g.boxed = map[string]bool{}
+		}
+		g.boxed[boxed] = true
+		fmt.Fprintf(&g.Methods, "// %s, with its value as the library holds it.\nfunc %s(p *TParser) (any, bool) {\n\tv, ok := %s(p)\n\tif !ok {\n\t\treturn nil, false\n\t}\n\treturn v, true\n}\n\n", r.Name, boxed, name)
+	}
+	return boxed
+}
+
 // typedCall writes the methods that call the rule r in the typed library: s<id> for a rule never
 // memoized and without captures (what invokePlain does), and otherwise u<id> (what call does, the
 // memo kept by callMemo) and i<id> (what invoke does). Each calls the body's method and the action
@@ -1138,6 +1161,9 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	}
 	if g.typedEntry[r.ID] {
 		// Only a typed entry point runs an Entry; every other call names the function.
+		if d != nil && d.static != "" {
+			entry = g.boxedCall(r, entry)
+		}
 		fmt.Fprintf(&g.Init, "\t%s[%d].Entry = %s\n", g.tableVar(), r.ID, entry)
 	}
 	ncaps := len(s.Names)
@@ -1175,7 +1201,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			return
 		}
 		if g.Observability && g.Plain(r) && !g.directTypedDocument {
-			name = g.tracePlainWrapper(r, name)
+			name = g.tracePlainWrapper(r, name, g.valType())
 		}
 		fmt.Fprintf(m, "// %s, called as by invokePlain\nfunc %s(p *TParser) (any, bool) {\n", r.Name, name)
 		if call {
@@ -1193,7 +1219,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		if g.directTypedDocument {
 			name := g.ruleFunc("s", r.ID)
 			if g.Observability {
-				name = g.traceCallWrapper(r, name, false)
+				name = g.traceCallWrapper(r, name, g.valType(), false)
 			}
 			ds := g.ruleFunc("ds", r.ID)
 			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n return %[4]s(p)\n}\n", name, g.Table, r.ID, ds)
@@ -1206,9 +1232,9 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	// u<id>: the call. An unmemoized call of a rule without captures is plain.
 	name := g.ruleFunc("u", r.ID)
 	if g.Observability {
-		name = g.traceCallWrapper(r, name, false)
+		name = g.traceCallWrapper(r, name, g.resultType(d), false)
 	}
-	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser) (any, bool) {\n", r.Name, name)
+	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser) (%s, bool) {\n", r.Name, name, g.resultType(d))
 	// The invocation of a flat rule without captures is its plain method: the two bodies differ
 	// only in the rollback to the start on failure, which the callers of the invocation repeat
 	// harmlessly, so one body serves both. A Document records the exact end of the input the body
@@ -1234,7 +1260,11 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if memo && g.Logical && len(r.Vars) > 0 {
 		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
 	}
-	if memo {
+	if memo && d != nil && d.static != "" {
+		// The memo keeps the value as the runtime holds it.
+		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\treturn TAs[%s](v), ok\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), d.static)
+		defer g.boxedCall(r, iname)
+	} else if memo {
 		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
 	}
 	if ncaps == 0 {
@@ -1525,7 +1555,7 @@ func shaperLit(prog *common.Program, e ast.Expr) string {
 func (g *Generator) plainCall(r *common.Rule, body string) {
 	name := g.ruleFunc(g.plainPrefix(), r.ID)
 	if g.Observability {
-		name = g.tracePlainWrapper(r, name)
+		name = g.tracePlainWrapper(r, name, g.valType())
 	}
 	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s", r.Name, name, g.recv(), g.valType(), g.callUnit("p", r))
 	g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")

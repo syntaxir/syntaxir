@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/exec/stores"
+	"syntaxir.dev/sxir/internal/ir/code/tval"
 	irc "syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 )
@@ -166,7 +167,7 @@ func (p *primPrinter) target() *Target {
 				return strings.TrimSuffix(p.peekText(dst[0], dst[1], dst[2]), "\n"), true
 			case prim.OpAppend:
 				return p.appendText(c, args), true
-			case prim.OpEval:
+			case prim.OpEval, tval.OpEval:
 				v := p.op(c, args)
 				pre := p.pre
 				p.pre = ""
@@ -211,9 +212,14 @@ func (g *Generator) execFlatRule(p *primPrinter, l *execdata.Lowered) *flatRule 
 	a := prim.AttrsOf(fn)
 	read := func(v string) bool { return v != "" && st.Read[v] }
 	out := &flatRule{fail: res.Exited, succeed: res.End, binds: a.Binds, start: read(a.Start), ctx: read(a.Ctx)}
+	for _, v := range fn.Locals {
+		if v.Name == a.Result && v.Type.Kind == code.KStatic {
+			out.static = p.varType(l.Module, v.Type)
+		}
+	}
 	var unread []string
 	for _, v := range prim.VarsOf(fn) {
-		out.vars = append(out.vars, dvar{v.Name, goType(prim.TypeOf(v.Type))})
+		out.vars = append(out.vars, dvar{v.Name, p.varType(l.Module, v.Type)})
 		switch {
 		case st.Dead[v.Name]:
 			out.markVar(v.Name, true)
@@ -282,7 +288,7 @@ func (g *Generator) execFramed(p *primPrinter, l *execdata.Lowered, slots []irc.
 	dead, quiet := map[string]bool{}, map[string]bool{}
 	var unread []string
 	for _, v := range prim.VarsOf(fn) {
-		vars = append(vars, dvar{v.Name, p.goType(prim.TypeOf(v.Type))})
+		vars = append(vars, dvar{v.Name, p.varType(l.Module, v.Type)})
 		switch {
 		case st.Dead[v.Name]:
 			dead[v.Name] = true

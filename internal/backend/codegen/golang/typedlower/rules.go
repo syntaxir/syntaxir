@@ -1,0 +1,620 @@
+package typedlower
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+
+	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/action"
+	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
+	"syntaxir.dev/sxir/internal/ir/code/tval"
+	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
+	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
+	"syntaxir.dev/sxir/internal/pass"
+	"syntaxir.dev/sxir/internal/pass/pipe"
+)
+
+// PassRules is the name of the step typed-rules, and the other names are its counters: the rules that
+// return a value of their static type, the registers of static types, and the calls of tval.box and
+// tval.unbox.
+const (
+	PassRules        = "typed-rules"
+	CounterRules     = "rules"
+	CounterRegisters = "registers"
+	CounterBoxes     = "boxes"
+	CounterUnboxes   = "unboxes"
+)
+
+// Rules returns the step typed-rules, which runs after the step named after on a table at the Exec stage.
+// In the typed table, a flat rule whose value has a static type returns it in that type if its body ends
+// by evaluating an action that has a typed function (Actions), or by passing on the value of a register
+// of such a type. A local that only values of one static type reach holds them in that type. Every other
+// place takes the value of the runtime (tval.box), and a typed place that only such a value reaches takes
+// tval.unbox. spanless names the parameter that leaves structs without ranges.
+func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *plandata.Table[code.Exec]] {
+	return pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[code.Exec]]{
+		Decl: pipe.Decl{Name: PassRules, Required: true, After: []string{after},
+			Params: []string{TypedLowering, spanless}, Patterns: []string{TypedLowering},
+			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes},
+			Obligation: "Every rule returns the value that it returned, in the form of its static type where its signature has one, after the same events."},
+		In: plandata.ExecTable, Out: plandata.ExecTable,
+		Run: func(c *pipe.Ctx[*plandata.Table[code.Exec]], t *plandata.Table[code.Exec]) (*plandata.Table[code.Exec], pass.PreservedSet, error) {
+			if c.Value(TypedLowering) == 0 || !eligible(t) {
+				return t, pass.PreserveAll(), nil
+			}
+			l := &lowering{t: t, m: t.Module.Module(), spanless: c.Value(spanless) != 0}
+			n, err := l.run(func(rule string) bool { return c.Allow(TypedLowering, RuleSite(rule)) })
+			if err != nil || n.rules == 0 {
+				return t, pass.PreserveAll(), err
+			}
+			c.Count(CounterRules, n.rules)
+			c.Count(CounterRegisters, n.registers)
+			c.Count(CounterBoxes, n.boxes)
+			c.Count(CounterUnboxes, n.unboxes)
+			return t, pass.PreserveNone(), nil
+		},
+	})
+}
+
+// eligible reports whether the step lowers the table t: a typed table with typed action functions, outside
+// Documents, which keep the values of their calls, and the insertion program, whose values may be a
+// missing token.
+func eligible(t *plandata.Table[code.Exec]) bool {
+	return t.Plan != nil && t.Plan.Typed && t.IR != nil && !t.IR.Opts.Document && !t.IR.Opts.Inserts && !t.IR.Opts.Suspend &&
+		t.IR.Actions.Module() != nil && slices.Contains(t.IR.Actions.Module().Dialects, tval.Dialect)
+}
+
+// counts are the counters of a run.
+type counts struct{ rules, registers, boxes, unboxes int }
+
+// lowering is one run of typed-rules on a table.
+type lowering struct {
+	t        *plandata.Table[code.Exec]
+	m        *code.Module
+	spanless bool
+	// typed holds the rules that return a value of their static type, by ID.
+	typed map[int]*typedRule
+}
+
+// typedRule is a rule that returns a value of its static type.
+type typedRule struct {
+	f *code.Func
+	// static is the static type, and end the form of the end of the body.
+	static *code.StaticType
+	end    ending
+}
+
+// ending is the end of the body of a flat rule that gives the value: the statements from at, which
+// evaluate an action whose typed function is action, or pass on the value of the local pass.
+type ending struct {
+	at     int
+	action *code.Func
+	eval   *code.Call
+	// drop is the statement that drops the structs that the action created, or nil.
+	drop code.Stmt
+	pass string
+}
+
+// run lowers the table, for the rules that allow allows, and returns what it counted. It changes nothing
+// if no rule returns a static value.
+func (l *lowering) run(allow func(rule string) bool) (counts, error) {
+	act := l.t.IR.Actions.Module()
+	for _, s := range act.Statics {
+		x := *s
+		x.Fields = slices.Clone(s.Fields)
+		for i, f := range x.Fields {
+			if f.Type.Kind == code.KHandle {
+				x.Fields[i].Type = code.THandle(prim.TValue)
+			}
+		}
+		l.m.Statics = append(slices.Clip(l.m.Statics), &x)
+	}
+	l.candidates(act, allow)
+	for l.settle() {
+	}
+	if len(l.typed) == 0 {
+		l.m.Statics = nil
+		return counts{}, nil
+	}
+	l.m.Ops = slices.Clone(l.m.Ops)
+	for i, o := range l.m.Ops {
+		if o.Name == prim.OpCallRule {
+			l.m.Ops[i] = tval.CallRule(o)
+		}
+	}
+	l.m.Dialects = append(slices.Clone(l.m.Dialects), tval.Dialect)
+	slices.Sort(l.m.Dialects)
+	tval.Declare(l.m, prim.TValue, prim.TCtx)
+	byFunc := map[*code.Func]*typedRule{}
+	for _, r := range l.typed {
+		byFunc[r.f] = r
+	}
+	for _, f := range l.m.Funcs {
+		if err := l.rewrite(f, byFunc[f]); err != nil {
+			return counts{}, err
+		}
+	}
+	return l.count(), nil
+}
+
+// candidates sets the typed rules to every flat rule that has the end of one, whose calls all have the
+// shape of a call that leaves where it fails, and which allow allows.
+func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
+	l.typed = map[int]*typedRule{}
+	_, _, variants := action.SiteFuncs(act)
+	for i, s := range l.t.Plan.Funcs {
+		if s.Form != lowerdata.Flat || s.Key != (plandata.Key{Use: plandata.RuleBody, Rule: s.Key.Rule}) {
+			continue
+		}
+		r := l.t.IR.M.Rules[s.Key.Rule]
+		static := l.m.Static(r.Static)
+		f := l.m.Funcs[i]
+		a := prim.AttrsOf(f)
+		if static == nil || a == nil || a.Frame || a.Resumable || r.Policy.Leader || r.Policy.NoValue {
+			continue
+		}
+		if _, ok := r.Body.(*core.OperatorsRule); ok {
+			continue
+		}
+		if end, ok := endOf(f, a, variants); ok && (end.action == nil || action.SiteOf(end.action).Static == static.Name) {
+			l.typed[s.Key.Rule] = &typedRule{f: f, static: static, end: end}
+		}
+	}
+	for _, f := range l.m.Funcs {
+		for _, r := range loose(f) {
+			delete(l.typed, r)
+		}
+	}
+	for i := range l.t.IR.M.Rules {
+		if r := l.typed[i]; r != nil && !allow(l.t.IR.M.Rules[i].Name) {
+			delete(l.typed, i)
+		}
+	}
+}
+
+// settle drops the typed rules that pass on a local which the typed rules do not give a static type that
+// the rule's type holds, and reports whether it dropped one.
+func (l *lowering) settle() bool {
+	dropped := false
+	for id, r := range l.typed {
+		if r.end.pass == "" {
+			continue
+		}
+		t := l.m.Static(l.locals(r.f, r)[r.end.pass])
+		if t == nil || !r.static.Holds(t) {
+			delete(l.typed, id)
+			dropped = true
+		}
+	}
+	return dropped
+}
+
+// endOf returns the end of the body of the flat rule f that gives the rule's value, which must be the
+// only place that assigns it, given the typed functions of the action sites.
+func endOf(f *code.Func, a *prim.Attrs, variants map[int]*code.Func) (ending, bool) {
+	stmts := f.Body.Stmts
+	assigned := 0
+	code.Walk(f.Body, func(s code.Stmt) {
+		if set, ok := s.(*code.Set); ok {
+			for _, d := range set.Dst {
+				if !d.Reg && d.Name == a.Result {
+					assigned++
+				}
+			}
+		}
+	}, nil)
+	for at := len(stmts) - 1; at >= 0 && at >= len(stmts)-4; at-- {
+		c := assignedCall(stmts[at], a.Result)
+		if c == nil {
+			continue
+		}
+		rest := stmts[at+1:]
+		switch c.Callee {
+		case prim.OpEval:
+			end := ending{at: at, eval: c, action: variants[c.Imm.(prim.Action).Action]}
+			if at < 2 || end.action == nil || len(rest) > 1 {
+				return ending{}, false
+			}
+			use, where := assignedCall(stmts[at-2], a.Ctx), doneCall(stmts[at-1])
+			if use == nil || use.Callee != prim.OpUseCtx || where == nil || where.Callee != prim.OpSetWhere {
+				return ending{}, false
+			}
+			want := 1
+			if len(rest) == 1 {
+				if fin := assignedCall(rest[0], a.Result); fin != nil && fin.Callee == prim.OpCtxFinish {
+					// The finish of a value that the action only passes on does nothing to a struct.
+					if tval.ReadsContext(end.action) {
+						return ending{}, false
+					}
+					want = 2
+				} else if d := doneCall(rest[0]); d != nil && d.Callee == prim.OpDropCreated {
+					end.drop = rest[0]
+				} else {
+					return ending{}, false
+				}
+			}
+			end.at = at - 2
+			return end, assigned == want
+		case prim.OpScopeValue:
+			shape := c.Imm.(prim.Shape)
+			x, ok := c.Args[0].(*code.Local)
+			if !ok || shape.Tuple || shape.Elems || shape.K != 1 || shape.Mode != prim.SinglePass || len(rest) != 1 || assigned != 1 {
+				return ending{}, false
+			}
+			if d := doneCall(rest[0]); d == nil || d.Callee != prim.OpUnfresh {
+				return ending{}, false
+			}
+			return ending{at: at, pass: x.Name}, true
+		}
+	}
+	return ending{}, false
+}
+
+// assignedCall returns the call whose one result the statement s assigns to the local name, or nil.
+func assignedCall(s code.Stmt, name string) *code.Call {
+	set, ok := s.(*code.Set)
+	if !ok || len(set.Dst) != 1 || len(set.Values) != 1 || set.Dst[0].Reg || set.Dst[0].Name != name {
+		return nil
+	}
+	c, _ := set.Values[0].(*code.Call)
+	return c
+}
+
+// doneCall returns the call that the statement s makes for its effects, or nil.
+func doneCall(s code.Stmt) *code.Call {
+	if d, ok := s.(*code.Do); ok {
+		return d.Call
+	}
+	return nil
+}
+
+// ruleCall returns the call of a rule whose results the assignment s takes, or nil.
+func ruleCall(s *code.Set) *code.Call {
+	if s == nil || len(s.Values) != 1 || len(s.Dst) != 2 {
+		return nil
+	}
+	if c, ok := s.Values[0].(*code.Call); ok && c.Callee == prim.OpCallRule {
+		return c
+	}
+	return nil
+}
+
+// checked returns the call of a rule that the branch s makes and leaves the code after it where the call
+// fails: if x, ok = call; !ok { ... leave }. Otherwise it returns nil.
+func checked(s *code.If) *code.Call {
+	c := ruleCall(s.Init)
+	if c == nil || s.Else != nil || s.Then == nil || len(s.Then.Stmts) == 0 || s.Init.Dst[0].Reg {
+		return nil
+	}
+	not, ok := s.Cond.(*code.Unary)
+	if !ok || not.Op != "!" {
+		return nil
+	}
+	if v, ok := not.X.(*code.Local); !ok || v.Name != s.Init.Dst[1].Name {
+		return nil
+	}
+	switch s.Then.Stmts[len(s.Then.Stmts)-1].(type) {
+	case *code.Exit, *code.Break, *code.Continue, *code.Return:
+		return c
+	}
+	return nil
+}
+
+// loose returns the rules that f calls for their value other than as checked does.
+func loose(f *code.Func) []int {
+	ok := map[*code.Call]bool{}
+	code.Walk(f.Body, func(s code.Stmt) {
+		switch s := s.(type) {
+		case *code.If:
+			if c := checked(s); c != nil {
+				ok[c] = true
+			}
+		case *code.Set:
+			if c := ruleCall(s); c != nil && s.Dst[0].Name == "" {
+				ok[c] = true
+			}
+		}
+	}, nil)
+	var out []int
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, isCall := e.(*code.Call); isCall && c.Callee == prim.OpCallRule && !ok[c] {
+			out = append(out, c.Imm.(prim.RuleCall).Rule)
+		}
+	})
+	return out
+}
+
+// callType returns the name of the static type that the rule call c returns, or "".
+func (l *lowering) callType(c *code.Call) string {
+	if r := l.typed[c.Imm.(prim.RuleCall).Rule]; r != nil {
+		return r.static.Name
+	}
+	return ""
+}
+
+// locals returns the static types of the locals of f, whose typed rule is r or nil: those of the value
+// locals that only values of static types reach, in the one type they have or in the type of r where that
+// holds each of them, and which are assigned on every way to each of their reads.
+func (l *lowering) locals(f *code.Func, r *typedRule) map[string]string {
+	const dynamic = "\x00"
+	a := prim.AttrsOf(f)
+	if a == nil {
+		return nil
+	}
+	types := map[string]string{}
+	candidate := map[string]bool{}
+	for _, p := range f.Locals {
+		if p.Type == code.THandle(prim.TValue) && p.Name != a.Result && slices.Contains(a.Vars, p.Name) {
+			candidate[p.Name] = true
+		}
+	}
+	meet := func(name, t string) bool {
+		old, seen := types[name]
+		switch {
+		case !seen || old == t:
+		case old == dynamic:
+			return false
+		case t != dynamic && r != nil && r.static.Holds(l.m.Static(old)) && r.static.Holds(l.m.Static(t)):
+			t = r.static.Name
+		default:
+			t = dynamic
+		}
+		types[name] = t
+		return !seen || old != t
+	}
+	sources := func() {
+		for changed := true; changed; {
+			changed = false
+			code.Walk(f.Body, func(s code.Stmt) {
+				set, ok := s.(*code.Set)
+				if !ok {
+					return
+				}
+				c := ruleCall(set)
+				for i, d := range set.Dst {
+					if d.Reg || !candidate[d.Name] {
+						continue
+					}
+					t := dynamic
+					switch {
+					case c != nil && i == 0:
+						if s := l.callType(c); s != "" {
+							t = s
+						}
+					case len(set.Dst) == 1 && isNull(set.Values[0]):
+						continue
+					case len(set.Values) == len(set.Dst):
+						if x, ok := set.Values[i].(*code.Local); ok && candidate[x.Name] {
+							from, seen := types[x.Name]
+							if !seen {
+								continue
+							}
+							t = from
+						}
+					}
+					changed = meet(d.Name, t) || changed
+				}
+			}, nil)
+		}
+	}
+	for {
+		sources()
+		typed := map[string]bool{}
+		for name, t := range types {
+			if t != dynamic {
+				typed[name] = true
+			}
+		}
+		unset := unassigned(f, typed)
+		if len(unset) == 0 {
+			break
+		}
+		// A read that a path without an assignment reaches reads null, which no static type has.
+		for name := range unset {
+			types[name] = dynamic
+		}
+	}
+	for name, t := range types {
+		if t == dynamic {
+			delete(types, name)
+		}
+	}
+	return types
+}
+
+// isNull reports whether e is the null value.
+func isNull(e code.Expr) bool {
+	c, ok := e.(*code.Const)
+	return ok && c.Value == nil && c.Type.Kind == code.KHandle
+}
+
+// rewriter rewrites one function with the static types of its locals.
+type rewriter struct {
+	l     *lowering
+	f     *code.Func
+	a     *prim.Attrs
+	types map[string]string
+	next  int
+	// typed holds the reads of typed locals that take the static value; every other read is boxed.
+	typed map[*code.Local]bool
+}
+
+// rewrite gives the calls, the locals and the end of f their static types, where r is the typed rule of
+// f or nil.
+func (l *lowering) rewrite(f *code.Func, r *typedRule) error {
+	a := prim.AttrsOf(f)
+	if a == nil {
+		return nil
+	}
+	w := &rewriter{l: l, f: f, a: a, types: l.locals(f, r), typed: map[*code.Local]bool{}}
+	for i, p := range f.Locals {
+		if t := w.types[p.Name]; t != "" {
+			f.Locals[i].Type = code.TStatic(t)
+		} else if r != nil && p.Name == a.Result {
+			f.Locals[i].Type = code.TStatic(r.static.Name)
+		}
+	}
+	if r != nil {
+		if err := w.end(r); err != nil {
+			return err
+		}
+	}
+	code.EachList(f.Body, w.list)
+	code.RewriteExprs(f.Body, func(e code.Expr) code.Expr {
+		if x, ok := e.(*code.Local); ok && w.types[x.Name] != "" && !w.typed[x] {
+			w.typed[x] = true
+			return code.C(tval.OpBox, x)
+		}
+		return e
+	})
+	return nil
+}
+
+// end rewrites the end of the body of the typed rule r.
+func (w *rewriter) end(r *typedRule) error {
+	stmts := w.f.Body.Stmts[:r.end.at:r.end.at]
+	if r.end.pass != "" {
+		w.f.Body.Stmts = append(stmts, code.Assign(w.a.Result, w.convert(code.L(r.end.pass), w.types[r.end.pass], r.static.Name)))
+		return nil
+	}
+	act := r.end.eval.Imm.(prim.Action)
+	ctx, start := code.Null(code.THandle(prim.TCtx)), code.Expr(code.Int(0))
+	if tval.ReadsContext(r.end.action) {
+		stmts = append(stmts, w.f.Body.Stmts[r.end.at], w.f.Body.Stmts[r.end.at+1])
+		ctx = code.L(w.a.Ctx)
+	} else if !w.l.spanless && tval.Makes(r.end.action) {
+		start = code.L(w.a.Start)
+	}
+	reads := tval.Captures(r.end.action)
+	args := []code.Expr{ctx, start}
+	caps := r.end.eval.Args[1:]
+	if len(caps) != len(act.Names) {
+		return fmt.Errorf("internal error: %s: %d captures for the %d names of its action", w.f.Name, len(caps), len(act.Names))
+	}
+	for i, x := range caps {
+		from := ""
+		if v, ok := x.(*code.Local); ok {
+			from = w.types[v.Name]
+		}
+		args = append(args, w.convert(x, from, reads[act.Names[i]]))
+	}
+	stmts = append(stmts, code.Assign(w.a.Result, code.CI(tval.OpEval, tval.Eval{Action: act, Type: r.static.Name}, args...)))
+	if r.end.drop != nil && tval.ReadsContext(r.end.action) {
+		stmts = append(stmts, r.end.drop)
+	}
+	w.f.Body.Stmts = stmts
+	return nil
+}
+
+// convert returns the value x of the static type from, or of the runtime if from is empty, as a value of
+// the static type to, or of the runtime if to is empty.
+func (w *rewriter) convert(x code.Expr, from, to string) code.Expr {
+	if v, ok := x.(*code.Local); ok && from != "" {
+		w.typed[v] = true
+	}
+	switch {
+	case from == to:
+		return x
+	case to == "":
+		return code.C(tval.OpBox, x)
+	case from != "" && w.l.m.Static(to).Holds(w.l.m.Static(from)):
+		return code.CI(tval.OpUp, tval.Type(to), x)
+	case from != "":
+		x = code.C(tval.OpBox, x)
+	}
+	return code.CI(tval.OpUnbox, tval.Type(to), x)
+}
+
+// list rewrites the assignments of a statement list: the calls of typed rules and the assignments of typed
+// locals.
+func (w *rewriter) list(stmts []code.Stmt) []code.Stmt {
+	out := make([]code.Stmt, 0, len(stmts))
+	for _, s := range stmts {
+		switch s := s.(type) {
+		case *code.If:
+			out = append(out, s)
+			if c := ruleCall(s.Init); c != nil {
+				if after := w.call(s.Init, c); after != nil {
+					out = append(out, after)
+				}
+			}
+			continue
+		case *code.Set:
+			if c := ruleCall(s); c != nil {
+				w.call(s, c)
+				break
+			}
+			if len(s.Dst) == 1 && !s.Dst[0].Reg && w.types[s.Dst[0].Name] != "" && isNull(s.Values[0]) {
+				continue // every read is after an assignment of a value
+			}
+			if len(s.Values) != len(s.Dst) {
+				break
+			}
+			for i, d := range s.Dst {
+				x, ok := s.Values[i].(*code.Local)
+				if ok && !d.Reg && w.types[d.Name] != "" && !w.typed[x] {
+					s.Values[i] = w.convert(x, w.types[x.Name], w.types[d.Name])
+				}
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// call names the static type of the call c of a rule, whose results s assigns, and returns the statement
+// that assigns the place of its value after it from a new local where the place has another type, or nil.
+func (w *rewriter) call(s *code.Set, c *code.Call) code.Stmt {
+	t := w.l.callType(c)
+	if t == "" {
+		return nil
+	}
+	imm := c.Imm.(prim.RuleCall)
+	imm.Static = t
+	c.Imm = imm
+	to := s.Dst[0].Name
+	if to == "" || w.types[to] == t {
+		return nil
+	}
+	tmp := w.local(t)
+	s.Dst[0].Name = tmp
+	return code.Assign(to, w.convert(code.L(tmp), t, w.types[to]))
+}
+
+// local declares a new local of the static type t.
+func (w *rewriter) local(t string) string {
+	for {
+		w.next++
+		name := "t" + strconv.Itoa(w.next)
+		if !slices.ContainsFunc(w.f.Locals, func(p code.Param) bool { return p.Name == name }) {
+			w.f.Locals = append(w.f.Locals, code.P(name, code.TStatic(t)))
+			w.a.Vars = append(w.a.Vars, name)
+			return name
+		}
+	}
+}
+
+// count returns the counters of the lowered module.
+func (l *lowering) count() counts {
+	n := counts{rules: len(l.typed)}
+	for _, f := range l.m.Funcs {
+		for _, p := range f.Locals {
+			if p.Type.Kind == code.KStatic {
+				n.registers++
+			}
+		}
+		code.Walk(f.Body, nil, func(e code.Expr) {
+			if c, ok := e.(*code.Call); ok {
+				switch c.Callee {
+				case tval.OpBox:
+					n.boxes++
+				case tval.OpUnbox:
+					n.unboxes++
+				}
+			}
+		})
+	}
+	return n
+}

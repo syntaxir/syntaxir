@@ -7,6 +7,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
@@ -168,6 +169,14 @@ func (p *primPrinter) goType(t prim.Type) string {
 		}
 	}
 	return goType(t)
+}
+
+// varType returns the Go type of a variable of the Code IR type t of a function of the module m.
+func (p *primPrinter) varType(m *code.Module, t code.Type) string {
+	if t.Kind == code.KStatic {
+		return p.g.staticType(m, t.Handle)
+	}
+	return p.goType(prim.TypeOf(t))
 }
 
 // primPrinter prints the body of an Exec IR function as the statements of a flat rule or, if

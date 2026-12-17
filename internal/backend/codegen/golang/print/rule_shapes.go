@@ -88,6 +88,17 @@ type flatRule struct {
 	succeed    bool // the body can succeed
 	binds      bool // the body binds variables (the environment is restored)
 	start, ctx bool // the value uses start, the context c
+	// static is the Go type of the rule's value if the rule returns it in its static type (design record
+	// 102), and empty if it returns a value of the runtime.
+	static string
+}
+
+// resultType returns the Go type of the value of the flat rule d, which may be nil.
+func (g *Generator) resultType(d *flatRule) string {
+	if d != nil && d.static != "" {
+		return d.static
+	}
+	return g.valType()
 }
 
 // flatMethod writes the method name that calls the flat rule r: as invokePlain does if plain
@@ -97,10 +108,10 @@ type flatRule struct {
 func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
 	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument)
 	if g.Observability && !observeBody {
-		name = g.tracePlainWrapper(r, name)
+		name = g.tracePlainWrapper(r, name, g.resultType(d))
 	}
 	m := &g.Methods
-	fmt.Fprintf(m, "// %s, %s (body inlined)\nfunc %s(p *%s) (%s, bool) {\n", r.Name, comment, name, g.recv(), g.valType())
+	fmt.Fprintf(m, "// %s, %s (body inlined)\nfunc %s(p *%s) (%s, bool) {\n", r.Name, comment, name, g.recv(), g.resultType(d))
 	if call {
 		m.WriteString(g.callUnit("\tp", r))
 	}
@@ -114,7 +125,7 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		vs = append(vs, dvar{"start", "int"})
 	}
 	if d.succeed {
-		vs = append(vs, dvar{"v", g.valType()})
+		vs = append(vs, dvar{"v", g.resultType(d)})
 	}
 	if d.ctx {
 		vs = append(vs, dvar{"c", "*TActCtx"})

@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec"
+	"syntaxir.dev/sxir/internal/ir/code/tval"
 )
 
 // Action expressions printed from Exec IR.
@@ -45,6 +46,20 @@ func (g *Generator) actionStmts(i int, s *check.Scope, locals map[string]string)
 	f = code.CloneFunc(f)
 	action.Rename(f, map[string]string{action.SiteOf(f).Result: res})
 	return fmt.Sprintf("var %s any\n{\n%s}\n", res, g.siteBody(m, f, s, locals)), res
+}
+
+// typedActionStmts is actionStmts for the typed function of the action at the site i (action.Site.Typed), in a
+// rule entered at the offset start: the local has the static type of the value.
+func (g *Generator) typedActionStmts(i int, start string) (string, string) {
+	m, f := g.TypedSiteFunc(i)
+	at := action.SiteOf(f)
+	res := fmt.Sprintf("tr%d", g.LoweredActions)
+	f = code.CloneFunc(f)
+	action.Rename(f, map[string]string{at.Result: res})
+	if g.staticStart = start; tval.ReadsContext(f) {
+		g.staticStart = ""
+	}
+	return fmt.Sprintf("var %s %s\n{\n%s}\n", res, g.staticType(m, at.Static), g.siteBody(m, f, check.NewScope(), nil)), res
 }
 
 // siteBody prints the body of the function f of the Action module m.
@@ -93,6 +108,14 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 		},
 		Op: func(c *code.Call, a []string) string {
 			switch c.Callee {
+			case tval.OpCapture:
+				return g.caps[c.Imm.(tval.Capture).Name]
+			case tval.OpUp:
+				return g.staticUp(g.Exec.IR.Actions.Module(), c, a[0])
+			case tval.OpBox:
+				return "any(" + a[0] + ")"
+			case tval.OpNew:
+				return g.typedGen.staticNew(c, a, g.staticStart)
 			case action.OpActionConst:
 				switch v := c.Imm.(action.Const).Value.(type) {
 				case nil:

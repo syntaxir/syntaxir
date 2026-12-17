@@ -18,6 +18,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gopass "syntaxir.dev/sxir/internal/backend/codegen/golang/pass"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	"syntaxir.dev/sxir/internal/middleend/actionlower"
 	"syntaxir.dev/sxir/internal/middleend/actionpass"
 	"syntaxir.dev/sxir/internal/middleend/codepass"
@@ -209,15 +210,15 @@ func CheckOptimizable(names ...string) error {
 
 // PrintNames returns the names of the steps and passes that select what to print after, in the order
 // they run: elaborate, the Core passes, dispatch, outline, plan, flowlower, the Flow passes, flow-finish, execlower,
-// trivia-skips, the Exec passes and those of the registered targets (golang/pass, typescript/pass), and "all". A pass
+// trivia-skips, typed-rules, the Exec passes and those of the registered targets (golang/pass, typescript/pass), and "all". A pass
 // that runs at several stages, such as canonicalize, is named once, at its first place.
 func PrintNames() []string {
 	out := []string{Elaborate}
 	out = append(out, corepass.Names()...)
-	out = append(out, actionlower.PassLower, actionpass.PassTextDispatch, gopass.PassFieldCompare, gopass.PassStructCall, gopass.PassListFields, gopass.PassInPlace, actionpass.PassFinish)
+	out = append(out, actionlower.PassLower, actionpass.PassTextDispatch, gopass.PassFieldCompare, gopass.PassStructCall, gopass.PassListFields, gopass.PassInPlace, typedlower.PassActions, actionpass.PassFinish)
 	out = append(out, flowplan.PassDispatch, flowplan.PassOutline, flowplan.PlanName, flowlower.Name)
 	out = append(out, flowpass.Names()...)
-	out = append(out, flowpass.FinishName, execlower.Name, execlower.TriviaSkipsName)
+	out = append(out, flowpass.FinishName, execlower.Name, execlower.TriviaSkipsName, typedlower.PassRules)
 	out = append(out, codepass.Names()...)
 	for _, ps := range targets {
 		for _, p := range ps {

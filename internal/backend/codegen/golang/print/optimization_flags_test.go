@@ -98,6 +98,7 @@ var optimizationTests = map[string]string{
 	"ordinary-modules":       "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"reader-commits":         "TestReaderCommits (internal/runtime/engine)",
 	"typed-direct-rules":     "",
+	"typed-lowering":         "TestTypedLowering",
 	"direct-reads":           "",
 	"lazy-input-count":       "TestLazyInputCountDisabledParity",
 	"method-sharing":         "TestGeneratedUnsharedParsersMatchEngine",
@@ -278,7 +279,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"concat-fusion", "field-compare", "go-list-fields", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "literal-misses", "terminals",
 		"ts-merged-records", "ts-tested-inits",
-		"class-forms", "fused-fields", "go-static-operators", "ordinary-modules", "typed-direct-rules",
+		"class-forms", "fused-fields", "go-static-operators", "ordinary-modules", "typed-direct-rules", "typed-lowering",
 		"direct-reads", "lazy-input-count", "literal-sharing", "method-sharing", "spanless-values", "ts-carry-fields", "ts-deep-calls", "ts-frame-reuse", "ts-growth-in-place", "ts-guarded-lengths", "ts-lazy-fields", "ts-literal-sharing", "ts-owned-conversion", "ts-packed-failures", "ts-pop-shrinks", "ts-settled-limit", "ts-shared-empty-fields", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}

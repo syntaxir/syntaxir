@@ -83,6 +83,8 @@ var layout = []place{
 	{pkg: "internal/ir/code/exec/ref", target: "internal/ir/code/exec/ref"},
 	{pkg: "internal/ir/code/exec/stores", target: "internal/ir/code/exec/stores"},
 	{pkg: "internal/ir/code/exec/spectest", target: "internal/ir/code/exec/spectest"},
+	// tval holds the operations on registers of static value types, at the Action and the Exec stage.
+	{pkg: "internal/ir/code/tval", target: "internal/ir/code/tval"},
 
 	// Middle end.
 	{pkg: "internal/middleend/corepass", target: "internal/middleend/corepass"},
@@ -113,6 +115,7 @@ var layout = []place{
 	{pkg: "internal/backend/codegen/typescript/print", target: "internal/backend/codegen/typescript/print"},
 	{pkg: "internal/backend/codegen/typescript/tsprim", target: "internal/backend/codegen/typescript/tsprim"},
 	{pkg: "internal/backend/codegen/golang/pass", target: "internal/backend/codegen/golang/pass"},
+	{pkg: "internal/backend/codegen/golang/typedlower", target: "internal/backend/codegen/golang/typedlower"},
 	{pkg: "internal/backend/codegen/typescript/pass", target: "internal/backend/codegen/typescript/pass"},
 	{pkg: "internal/backend/closure", target: "internal/backend/closure"},
 	{pkg: "internal/backend/vmlower", target: "internal/backend/vmlower"},
@@ -175,6 +178,8 @@ var layout = []place{
 	// part of the compiler that registers flags.
 	{pkg: "internal/optcatalog/...", target: "internal/optcatalog"},
 	{pkg: "internal/bench/parsers/...", target: "internal/bench/parsers", generated: true},
+	// The hand-lowered form of a generated typed parser (design record 102).
+	{pkg: "internal/bench/typedproto/...", target: "internal/bench/typedproto", generated: true},
 	{pkg: "examples/...", target: "examples"},
 	{pkg: "spec/language/...", target: "spec/language"},
 	{pkg: "spec/language/internal/classretry", target: "spec/language/internal/classretry", generated: true},
@@ -310,6 +315,10 @@ func dialect(a, b string) string {
 	case under(a, code+"/action"):
 		if b != code && !under(b, code+"/action") {
 			return "within internal/ir, code/action imports only code"
+		}
+	case under(a, code+"/tval"):
+		if b != code && b != code+"/action" && b != code+"/exec/prim" {
+			return "within internal/ir, code/tval imports only code, code/action and code/exec/prim"
 		}
 	case a == code+"/exec/prim":
 		if b != code {
@@ -457,7 +466,7 @@ func dialectOf(t string) string {
 	if t == "internal/ir/code/exec/prim" || t == "internal/ir/code/exec/stores" {
 		return ""
 	}
-	for _, d := range []string{"flow", "action", "exec"} {
+	for _, d := range []string{"flow", "action", "exec", "tval"} {
 		if under(t, "internal/ir/code/"+d) {
 			return d
 		}
@@ -466,9 +475,9 @@ func dialectOf(t string) string {
 }
 
 // oneStage reports whether the dialects ds are all legal at one stage of Code IR: the Flow stage has
-// the Flow and Action dialects, the Exec stage the Exec and Action dialects.
+// the Flow and Action dialects, the Exec stage the Exec, Action and tval dialects.
 func oneStage(ds []string) bool {
-	return !slices.Contains(ds, "flow") || !slices.Contains(ds, "exec")
+	return !slices.Contains(ds, "flow") || !slices.Contains(ds, "exec") && !slices.Contains(ds, "tval")
 }
 
 // multiDialect reports whether the package at the layout path t may import the dialects of more

@@ -235,12 +235,19 @@ func TestTypedListFieldsLimitBoundary(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated typed consumers")
 	}
+	limitBoundary(t, "go-list-fields", codegentest.ListFieldsCases, common.GenOptions{}, common.GenOptions{NoOpt: listFieldsOff})
+}
+
+// limitBoundary checks with listFieldsLimitConsumer that the typed parsers of the cases generated with the options
+// on and off, which differ in the setting name, have the same least compute limits and fail alike below them.
+func limitBoundary(t *testing.T, name string, cases []codegentest.Case, on, off common.GenOptions) {
+	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoMod("codegentest")), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var pkgs []string
-	for k, c := range codegentest.ListFieldsCases {
+	for k, c := range cases {
 		g, err := parseTest(c.Src)
 		if err != nil {
 			t.Fatal(err)
@@ -252,15 +259,16 @@ func TestTypedListFieldsLimitBoundary(t *testing.T) {
 		names := map[bool]string{}
 		for _, enabled := range []bool{true, false} {
 			pkg := fmt.Sprintf("lists%d_%v", k, enabled)
-			opts := common.GenOptions{Start: "main", Types: true}
-			if !enabled {
-				opts.NoOpt = listFieldsOff
+			opts := off
+			if enabled {
+				opts = on
 			}
+			opts.Start, opts.Types = "main", true
 			codegentest.GeneratePackage(t, dir, pkg, g, opts)
 			names[enabled] = pkg
 		}
 		test := fmt.Sprintf("limits%d", k)
-		consumer := strings.NewReplacer("ON", names[true], "OFF", names[false], "INPUTS", "[]string{"+strings.Join(in, ",")+"}").Replace(listFieldsLimitConsumer)
+		consumer := strings.NewReplacer("go-list-fields", name, "ON", names[true], "OFF", names[false], "INPUTS", "[]string{"+strings.Join(in, ",")+"}").Replace(listFieldsLimitConsumer)
 		if err := os.MkdirAll(filepath.Join(dir, test), 0o755); err != nil {
 			t.Fatal(err)
 		}

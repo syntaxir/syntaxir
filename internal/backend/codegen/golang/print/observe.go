@@ -7,11 +7,14 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 )
 
-func (g *Generator) tracePlainWrapper(r *common.Rule, name string) string {
-	return g.traceCallWrapper(r, name, true)
+// tracePlainWrapper is traceCallWrapper for a method that counts the evaluation of the rule.
+func (g *Generator) tracePlainWrapper(r *common.Rule, name, value string) string {
+	return g.traceCallWrapper(r, name, value, true)
 }
 
-func (g *Generator) traceCallWrapper(r *common.Rule, name string, evaluated bool) string {
+// traceCallWrapper writes the method name, which observes a direct call of the rule r whose value has the Go
+// type value, and returns the name of the method that it calls for the call itself.
+func (g *Generator) traceCallWrapper(r *common.Rule, name, value string, evaluated bool) string {
 	body := name + "ObservedBody"
 	eval := ""
 	if evaluated {
@@ -28,7 +31,7 @@ func %[1]s(p *%[2]s) (%[3]s, bool) {
  return v, ok
 }
 
-`, name, g.recv(), g.valType(), body, r.Name, eval)
+`, name, g.recv(), value, body, r.Name, eval)
 	return body
 }
 

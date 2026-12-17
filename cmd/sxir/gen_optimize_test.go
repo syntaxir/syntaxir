@@ -46,7 +46,7 @@ func TestGenOptimize(t *testing.T) {
 		{[]string{"-optimize", "nosuch"}, `-optimize: unknown optimization profile "nosuch" (valid: speed, memory, size)`},
 		{[]string{"-no-opt", "nosuch"}, `-no-opt: unknown optimization "nosuch" (valid: direct-left-calls, empty-scopes, operator-terminals, plain-calls, dispatch, guards, outline, reader-commits, scans, trivia-guards,`},
 		{[]string{"-no-opt", "guards,nosuch"}, `unknown optimization "nosuch"`},
-		{[]string{"-print-after", "nosuch"}, `-print-after: unknown pass or step "nosuch" to print after (valid: elaborate, guards, scans, trivia-guards, actionlower, text-dispatch, field-compare, go-struct-call, go-list-fields, go-in-place, action-finish, dispatch, outline, plan, flowlower, terminals,`},
+		{[]string{"-print-after", "nosuch"}, `-print-after: unknown pass or step "nosuch" to print after (valid: elaborate, guards, scans, trivia-guards, actionlower, text-dispatch, field-compare, go-struct-call, go-list-fields, go-in-place, typed-actions, action-finish, dispatch, outline, plan, flowlower, terminals,`},
 	} {
 		_, err := runGenGo(t, append([]string{"-g", g}, c.args...)...)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -226,5 +226,33 @@ func TestGenOptTypeScript(t *testing.T) {
 	}
 	if got := read("-opt", "ts-literal-sharing", "-no-opt", "ts-literal-sharing"); got != def {
 		t.Errorf("-no-opt did not win over -opt")
+	}
+}
+
+// TestGenTypedLoweringNotesDocuments checks that gen says why typed-lowering does nothing where it is asked for on a
+// parser with typed Documents, and says nothing otherwise.
+func TestGenTypedLoweringNotesDocuments(t *testing.T) {
+	g := writeFile(t, "kv.sxir", kv)
+	for _, c := range []struct {
+		args []string
+		note bool
+	}{
+		{[]string{"-types", "-document", "-opt", "typed-lowering"}, true},
+		{[]string{"-types", "-document", "-opt", "typed-lowering", "-no-opt", "typed-lowering"}, false},
+		{[]string{"-types", "-document"}, false},
+		{[]string{"-types", "-opt", "typed-lowering"}, false},
+		{[]string{"-document", "-opt", "typed-lowering"}, false},
+	} {
+		var out strings.Builder
+		old := genDiagnostics
+		genDiagnostics = &out
+		_, err := runGenGo(t, append([]string{"-g", g}, c.args...)...)
+		genDiagnostics = old
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(out.String(), "typed-lowering has no effect on a parser with typed Documents"); got != c.note {
+			t.Errorf("%v: a note: %v, want %v (%q)", c.args, got, c.note, out.String())
+		}
 	}
 }

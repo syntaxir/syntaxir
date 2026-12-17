@@ -34,6 +34,7 @@ pipeline program -> output {
               }
             }
             go-in-place!
+            typed-actions!
             func funcs@action {
               action-finish!
             }
@@ -66,6 +67,7 @@ pipeline program -> output {
               }
               execlower!
               trivia-skips!
+              typed-rules![typed-lowering]
               within module@exec {
                 func funcs@exec {
                   slot exec-passes {

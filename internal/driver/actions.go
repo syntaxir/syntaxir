@@ -7,10 +7,12 @@ import (
 	"syntaxir.dev/sxir/internal/backend/closure"
 	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	gopass "syntaxir.dev/sxir/internal/backend/codegen/golang/pass"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	tsbackend "syntaxir.dev/sxir/internal/backend/codegen/typescript"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/middleend/actionlower"
 	"syntaxir.dev/sxir/internal/middleend/actionpass"
+	"syntaxir.dev/sxir/internal/middleend/execlower"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
 	"syntaxir.dev/sxir/internal/pass/pipe"
@@ -74,12 +76,20 @@ var (
 	goActions = actionTarget{
 		passes:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch},
 		target:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.FieldCompare, gopass.StructCall, gopass.ListFields},
-		steps:   []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.InPlace},
+		steps:   []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.InPlace, typedActions},
 		logical: true,
 	}
 	tsActions = actionTarget{passes: []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch}}
 	vmActions = actionTarget{}
 )
+
+// typedActions adds the typed functions of the actions in place (design record 102).
+var typedActions = typedlower.Actions(gopass.TypedFeature.ID(), func(c *pipe.Ctx[code.At[code.Action]]) bool {
+	return pipe.Feature(c, gopass.TypedFeature)
+}, gopass.PassInPlace)
+
+// typedRules gives the rules of the typed table of a Go parser results and registers of their static types.
+var typedRules = typedlower.Rules(execlower.TriviaSkipsName, gobackend.SpanlessValues)
 
 // actionSegment returns the Action segment of a table for the target t.
 func actionSegment(t actionTarget) pipe.Pipeline[*plandata.TableIR, code.At[code.Action]] {

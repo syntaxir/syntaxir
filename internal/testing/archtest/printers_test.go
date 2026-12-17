@@ -45,7 +45,7 @@ func bannedForPrinters(r string) string {
 	case r == "internal/backend/codegen", r == "internal/backend/codegen/golang", r == "internal/backend/codegen/typescript":
 		return "a backend package, which declares the printing steps"
 	case under("internal/middleend/corepass"), under("internal/middleend/actionpass"), under("internal/middleend/flowpass"), under("internal/middleend/codepass"),
-		under("internal/backend/codegen/golang/pass"), under("internal/backend/codegen/typescript/pass"):
+		under("internal/backend/codegen/golang/pass"), under("internal/backend/codegen/golang/typedlower"), under("internal/backend/codegen/typescript/pass"):
 		return "a pass package"
 	case under("internal/middleend/flowlower"), under("internal/middleend/actionlower"), under("internal/middleend/execlower"), under("internal/backend/vmlower"):
 		return "a lowering"

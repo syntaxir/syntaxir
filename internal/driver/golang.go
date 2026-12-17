@@ -85,7 +85,7 @@ func goTarget(x pipe.SplitCtx) (*gobackend.Target, error) {
 func goPipeline() assembled {
 	p := pipe.Then3(
 		pipe.Then3(pipe.Each(goTables, coreConfig()), pipe.Then(actions(goActions), pipe.Of(flowplan.Dispatching)), pipe.Of(flowplan.Planning)),
-		pipe.Each(plannedTables, lowering(gobackend.FlowTarget, gopass.Pipeline)),
+		pipe.Each(plannedTables, lowering(gobackend.FlowTarget, gopass.Pipeline, typedRules)),
 		pipe.Then3(pipe.Of(gobackend.Operators), pipe.Within(gobackend.LibraryLens, pipe.Of(codepass.Specialization)), pipe.Of(gobackend.Printing)))
 	return assembled{pipeline: p, steps: []string{Elaborate, "each go-tables", gobackend.Printing.Name()}}
 }

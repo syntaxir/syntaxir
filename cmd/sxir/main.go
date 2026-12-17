@@ -38,6 +38,7 @@ import (
 	"strings"
 
 	igen "syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	"syntaxir.dev/sxir/internal/driver"
 	"syntaxir.dev/sxir/internal/driver/entry"
 	"syntaxir.dev/sxir/internal/driver/generate"
@@ -900,6 +901,13 @@ func genCmd(args []string, stdout io.Writer) error {
 		VerifyEach: *verifyEach, Stats: *stats, TimePasses: *timePasses, OptBisectLimit: bisectLimit,
 		PrintPipeline: *printPipeline,
 	})
+	if v, ok := optimize.Values[typedlower.TypedLowering]; ok && v != 0 && !slices.Contains(optimize.Off, typedlower.TypedLowering) {
+		for _, t := range targets {
+			if t.lang == "go" && t.mode != libOnly && t.on("types") && t.on("document") {
+				fmt.Fprintf(genDiagnostics, "sxir gen: %s has no effect on a parser with typed Documents, whose memo keeps the values of rules in the form of the runtime\n", typedlower.TypedLowering)
+			}
+		}
+	}
 	files := make([][]compiler.File, len(targets))
 	if targets[0].mode == libOnly {
 		for i, t := range targets {

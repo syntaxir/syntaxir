@@ -60,6 +60,8 @@ var mechanisms = []Mechanism{
 		Scope: "Fields of struct literals in action programs", Full: Engines},
 	{ID: "A350", Title: "Direct List Fields", Page: "A350-direct-list-fields.md",
 		Scope: "List fields of the final struct literals of typed Go actions", Full: On(BackendTypedGo)},
+	{ID: "A360", Title: "Typed Value Registers", Page: "A360-typed-value-registers.md",
+		Scope: "Values of struct types in the rules of the typed table", Partial: On(BackendTypedGo)},
 	{ID: "E060", Title: "Concat Input Fusion", Page: "E060-concat-input-fusion.md",
 		Scope: "Eligible inputs of concat", Partial: Engines | Generated},
 	{ID: "G010", Title: "Generated Helper Sharing", Page: "G010-generated-helper-sharing.md",

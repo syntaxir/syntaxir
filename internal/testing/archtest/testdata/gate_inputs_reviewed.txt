@@ -22,7 +22,7 @@ internal/backend/codegen/golang/print/gengo_document_examined_test.go testGenera
 internal/backend/codegen/golang/print/gengo_engine_observe_long_test.go runSourceMutants: filepath.Join("..", "..", "..", "..", "..") => -
 internal/backend/codegen/golang/print/gengo_examined_test.go runExaminedProbes: filepath.WalkDir(filepath.Join(dir, pkg)) => -
 internal/backend/codegen/golang/print/gengo_flow_node_test.go testFlowNodeRecognizersOnGrammars: filepath.Glob(filepath.Join(dir, "*.txt")) => -
-internal/backend/codegen/golang/print/gengo_list_fields_test.go TestTypedListFieldsLimitBoundary: "./" => -
+internal/backend/codegen/golang/print/gengo_list_fields_test.go limitBoundary: "./" => -
 internal/backend/codegen/golang/print/gengo_observe_bench_test.go BenchmarkGeneratedObservabilityGeneration: filepath.Join("../../../../..", fixture.path) => -
 internal/backend/codegen/golang/print/gengo_observe_bench_test.go TestExportGeneratedTraceBenchmarks: filepath.Join("../../../../..", c.path) => -
 internal/backend/codegen/golang/print/gengo_profile_bench_test.go TestExportGeneratedGoProfileBenchmarks: filepath.Join("../../../../..", f.path) => -

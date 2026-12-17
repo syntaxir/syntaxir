@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
+	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/ir/core"
 	rprogram "syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -324,6 +325,18 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		stmts, res := g.actionStmts(x.Action, check.NewScope(), nil)
 		p.pre += stmts
 		return res
+	case tval.OpEval:
+		x := c.Imm.(tval.Eval)
+		defer p.caps(x.Names, args[2:])()
+		stmts, res := g.typedActionStmts(x.Action.Action, args[1])
+		p.pre += stmts
+		return res
+	case tval.OpBox:
+		return "any(" + args[0] + ")"
+	case tval.OpUp:
+		return g.staticUp(g.table.Module.Module(), c, args[0])
+	case tval.OpUnbox:
+		return "TAs[" + g.staticType(g.table.Module.Module(), string(c.Imm.(tval.Type))) + "](" + args[0] + ")"
 	case prim.OpCtxFinish:
 		return fmt.Sprintf("%s.Finish(%s)", args[0], args[1])
 	default:

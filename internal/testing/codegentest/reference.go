@@ -499,6 +499,14 @@ func GeneratedTypesCorpusTyped(t *testing.T, goBin string, cases []Case, typed, 
 	}
 }
 
+// GeneratedTypesMismatchesTyped runs the comparisons of GeneratedTypesCorpusTyped and returns a description of
+// each difference instead of failing on it, with the Go files of each typed parser changed with mutate when
+// it is not nil.
+func GeneratedTypesMismatchesTyped(t *testing.T, goBin string, cases []Case, typed, reference common.GenOptions, mutate func([]byte) []byte, requiredTyped ...int) []string {
+	t.Helper()
+	return generatedTypesMismatches(t, goBin, LibCopy(), cases, typed, reference, mutate, nil, 0, requiredTyped...)
+}
+
 // GeneratedTypesMismatches runs the comparisons of GeneratedTypesCorpus and returns a description of each
 // difference instead of failing on it. The Go files of each typed parser (not those of the reference
 // route) are changed with mutate when it is not nil, so that a negative control can require some.

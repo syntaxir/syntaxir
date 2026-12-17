@@ -1,0 +1,72 @@
+<!-- generated:facts -->
+# A360: Typed Value Registers
+
+- **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
+- **Path scope**: Values of struct types in the rules of the typed table
+- **An eligible subset, named under Scope, of**: typed Go
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `typed-lowering` | setting (backend) | off | speed off, memory off, size off | experiment | typed Go | [227](../logs/227-typed-value-registers.md) |
+<!-- /generated:facts -->
+
+A rule of a typed Go parser returns its value as `any`, and the value stays an `any` in the locals of its callers until
+a constructor converts it to the type of a field. Where the value is a struct of the grammar, that form carries
+nothing: the dynamic value is the pointer to the published struct. With the setting, the rules whose values are
+structs return the pointer in its own Go type, the locals that receive it have that type, and the constructors take
+and return it.
+
+## Mechanism and Invariants
+
+A **static value type** is a struct type of the grammar, whose Go form is a pointer to the struct, or a join whose
+members are all struct types, whose Go form is the interface of the join. The front end states them in Core IR with
+the static type of each rule's value.
+
+Two steps act on the typed table:
+
+- `typed-actions` adds, beside the function that evaluates an action in place, a function that gives the same value in
+  its static type. The final struct literal becomes one operation that takes every field and the range of the rule,
+  `tval.new`; a capture that the caller holds in its static type is read with `tval.capture`. Every other expression
+  stays as it is.
+- `typed-rules` finds the flat rules that end in such an action, or that pass on the value of another such rule, and
+  gives them a result of the static type. A local that only values of one static type reach, on every way to each of
+  its reads, has that type. Where such a value meets an operation of the runtime, `tval.box` gives the dynamic form,
+  which is the same pointer.
+
+An action that reads nothing but captures and constants needs no evaluation context: the rule opens none, and the
+constructor takes the parser and the two offsets of the rule. The finish of a context only sets the range of a struct
+that the action made, which the constructor sets already.
+
+The memo keeps dynamic values: a memoized rule of a static type has an adapter that boxes its result, and its caller
+asserts the type of what the memo returns.
+
+Values, ranges, errors, compute units and the points where they are counted and checked do not change.
+
+## Scope
+
+Flat rules of the typed table of a Go parser whose value is a struct or a join of structs. These keep the dynamic form:
+
+- framed bodies (left-recursion leaders and rules that recover) and the lines of Operators Rules;
+- string nodes, lists, tuples, scalars and optionals, and joins with a member that is not a struct;
+- parsers with typed Documents, whose memo keeps the values of rules between edits: `sxir gen` says so when the
+  setting is asked for;
+- parses that insert missing tokens.
+
+## Controls and Measurements
+
+The setting `typed-lowering` (backend, typed Go) is the control. Off, the output is the same as without the steps, byte
+for byte. Its witness is the corpus case `typed list fields`. `sxir gen -stats` prints the functions added, the rules
+and registers of static types, and the conversions between the two forms.
+
+## Evidence and Implementation
+
+Evidence records: [227](../logs/227-typed-value-registers.md). The design is
+[design record 102](../../design/records/102-typed-lowering.md), whose later stages extend the mechanism to lists and
+string nodes.
+
+Source owners: the package `typedlower` of the Go backend, which holds both steps; the dialect `tval`, which declares
+the operations and their typing rules; and the Go printer, which writes the constructors and the adapters.
+
+Related mechanisms: [A060](A060-direct-typed-output-construction.md), [A350](A350-direct-list-fields.md).
+
+[Optimization Catalog](../README.md)

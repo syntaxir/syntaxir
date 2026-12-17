@@ -64,7 +64,7 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 	if info == nil {
 		return nil, fmt.Errorf("typed values need the grammar's types (type checking did not run)")
 	}
-	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, tupleSizes: map[int]bool{}}
+	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, tupleSizes: map[int]bool{}}
 	t.ValueResolver = common.NewValueResolver(g.Prog, func(x types.Ty) bool { _, ok := t.Joins[x.String()]; return ok })
 	if err := t.Name(); err != nil {
 		return nil, err
@@ -487,7 +487,10 @@ type TypedGen struct {
 	// a list, and elemCtors the masks of the fields given as elements (action.New.Elems) of the constructors
 	// that take them, by struct type.
 	elemLists map[string]bool
-	elemCtors map[string]map[uint64]bool
+	// staticCtors holds the constructors of struct types that return their static type (staticNew), which
+	// typedLib declares.
+	staticCtors map[staticCtor]bool
+	elemCtors   map[string]map[uint64]bool
 	// elemsDeclared is set once typedLib has declared them; a table printed later (traced) only calls them.
 	elemsDeclared bool
 	// fieldNames maps grammar field names to Go field names, which differ only for the names of
@@ -1783,6 +1786,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		cons.WriteString(")\n}\n\n")
 	}
 	t.elemCtorsDecls(&cons)
+	t.staticCtorsDecls(&cons)
 	// List converters and the helpers of value-model types (more may be added while writing them,
 	// for lists of lists).
 	var convs strings.Builder
