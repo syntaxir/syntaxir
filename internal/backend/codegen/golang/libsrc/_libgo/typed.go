@@ -1036,6 +1036,10 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	}()
 	p.setControl(o.control)
 	o.control.attachTypedMemory(p, ext)
+	if s, ok := ext.(StackSet); ok {
+		s.LendStacks(p.stacks)
+	}
+	p.stacks = nil
 	p.Observation = newObservation(&o.observe, p.Parser, nil)
 	if c := o.control.memoryControl(); c != nil {
 		if target, ok := ext.(budgetControlSetter); ok {
@@ -1150,6 +1154,10 @@ func (p *TParser) recycle() {
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(tundo{})))
 	kids := keepStack(&b, p.KidStack, anyBytes)
 	saved := keepStack(&b, p.Saved, anyBytes)
+	var stacks any
+	if s, ok := p.Ext.(StackSet); ok {
+		stacks = s.KeepStacks(&b)
+	}
 	free := p.free
 	for i := range free {
 		free[i] = keepStack(&b, free[i], ptrBytes) // the frames are the arena's: none outlives it
@@ -1160,7 +1168,7 @@ func (p *TParser) recycle() {
 	*q = Parser{idx: idx, exp: exp, arena: arena}
 	q.memo = memo
 	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
-		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free}
+		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free, stacks: stacks}
 }
 
 // arena allocates values of type T in chunks that are kept from one parse to the next (tpool):
@@ -1254,6 +1262,7 @@ type TParser struct {
 	ac       TActCtx
 	Saved    []any
 	// Scratch memory, kept for the next parse (recycle).
+	stacks   any // the scratch stacks of the generated parser (StackSet)
 	nodes    tarena[TSeq]
 	vals     tarena[any]
 	frames   tarena[TCaptureFrame]

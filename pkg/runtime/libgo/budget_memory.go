@@ -82,7 +82,7 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	c.attachMemory(p.Parser)
 	c.memT = p
 	c.memExt, _ = ext.(memoryCounter)
-	p.Trail, p.KidStack, p.Saved = nil, nil, nil
+	p.Trail, p.KidStack, p.Saved, p.stacks = nil, nil, nil, nil
 }
 
 // checkMemory fails the parse when the memory count exceeds the limit.

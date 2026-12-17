@@ -189,3 +189,21 @@ func (t *TypedGen) staticCtorDecl(b *strings.Builder, k staticCtor) {
 	}
 	b.WriteString("\treturn v\n}\n\n")
 }
+
+// stacksDecl writes the scratch stacks of the lists that the tables printed so far gather (stackOf), and the methods
+// by which the pooled parser keeps them (StackSet in the library).
+func (t *TypedGen) stacksDecl(b *strings.Builder) {
+	if len(t.stacks) == 0 {
+		return
+	}
+	b.WriteString("// tstacks holds the scratch stacks on which the rules gather the elements of lists.\ntype tstacks struct {\n")
+	var keep strings.Builder
+	for _, l := range t.tlistOrder {
+		if t.stacks[l.name] {
+			fmt.Fprintf(b, "\t%sStack Stack[%s]\n", l.name, t.goType(l.elem))
+			fmt.Fprintf(&keep, "\ta.%sStack.Keep(b)\n", l.name)
+		}
+	}
+	b.WriteString("}\n\nvar _ StackSet = (*tslabs)(nil)\n\n// LendStacks gives the parse the scratch stacks that the parser kept.\nfunc (a *tslabs) LendStacks(kept any) {\n\tif k, ok := kept.(*tstacks); ok {\n\t\ta.kept, a.tstacks = k, *k\n\t}\n}\n\n")
+	b.WriteString("// KeepStacks returns the scratch stacks for later parses, within the budget.\nfunc (a *tslabs) KeepStacks(b *StackBudget) any {\n" + keep.String() + "\tk := a.kept\n\tif k == nil {\n\t\tk = new(tstacks)\n\t}\n\t*k = a.tstacks\n\ta.kept, a.tstacks = nil, tstacks{}\n\treturn k\n}\n\n")
+}
