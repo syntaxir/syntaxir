@@ -84,8 +84,8 @@ func (*String) isValue() {}
 
 func (v *Array) TName() string           { return "Array" }
 func (v *Array) TText() (string, bool)   { return "", false }
-func (v *Array) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Array) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Array) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Array) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Array) TKids() []any            { return nil }
 func (v *Array) TStruct() bool           { return true }
 func (v *Array) TFresh() bool            { return false }
@@ -120,8 +120,8 @@ func (v *Array) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func (v *Member) TName() string           { return "Member" }
 func (v *Member) TText() (string, bool)   { return "", false }
-func (v *Member) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Member) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Member) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Member) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Member) TKids() []any            { return nil }
 func (v *Member) TStruct() bool           { return true }
 func (v *Member) TFresh() bool            { return false }
@@ -144,8 +144,8 @@ func (v *Member) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func (v *Object) TName() string           { return "Object" }
 func (v *Object) TText() (string, bool)   { return "", false }
-func (v *Object) TSpan() (int, int)       { return v.Start, v.End }
-func (v *Object) TSetSpan(start, end int) { v.Start, v.End = start, end }
+func (v *Object) TSpan() (int, int)       { return int(v.Start), int(v.End) }
+func (v *Object) TSetSpan(start, end int) { v.Start, v.End = int32(start), int32(end) }
 func (v *Object) TKids() []any            { return nil }
 func (v *Object) TStruct() bool           { return true }
 func (v *Object) TFresh() bool            { return false }
@@ -227,7 +227,7 @@ func tb3(v *Number) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [5]uint16
 
-// SXIRSchema_aa1ab631a7f15af6 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_c70711e4fe421783 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_aa1ab631a7f15af6 = 0
+const SXIRSchema_c70711e4fe421783 = 0
