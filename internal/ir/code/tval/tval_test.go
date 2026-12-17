@@ -1,11 +1,15 @@
 package tval
 
 import (
+	"maps"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/action"
+	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 )
 
 // testModule returns an Action module with the structs A { X dyn } and B { A A }, the join J = A | B, and the
@@ -84,5 +88,129 @@ func TestFacts(t *testing.T) {
 	m = testModule(func(b *code.Builder) { b.Do("action.dropKids") })
 	if !ReadsContext(m.Funcs[0]) {
 		t.Errorf("an operation of the kid stack reads no context")
+	}
+}
+
+// testExec returns an Exec module with the statics of testModule, the operations of the runtime that Declare and
+// CallRule build on, a function for each of rules whose result r has the type given, and a caller g whose body is
+// body, with the parameters x, a value of the runtime, and a and b of the types A and B.
+func testExec(rules map[string]code.Type, body func(b *code.Builder)) *code.Module {
+	m := code.NewModule("exec")
+	m.AddComponent("host", "The values of the runtime.")
+	dyn, ctx := m.AddHandle(prim.TValue, "host", "A value."), m.AddHandle(prim.TCtx, "host", "A context.")
+	m.Statics = []*code.StaticType{
+		{Name: "A", Fields: []code.Param{code.P("X", dyn)}},
+		{Name: "B", Fields: []code.Param{code.P("A", code.TStatic("A"))}},
+		{Name: "J", Members: []string{"A", "B"}},
+	}
+	m.AddOp(&code.Op{Name: prim.OpEval, Component: "host", Params: []code.Param{code.P("c", ctx)}, Results: []code.Type{dyn}, Contract: "Evaluates an action."})
+	m.AddOp(CallRule(&code.Op{Name: prim.OpCallRule, Component: "host", Results: []code.Type{dyn, code.TBool}, ImmType: reflect.TypeFor[prim.RuleCall](), Imm: "the rule", Contract: "Calls a rule."}))
+	Declare(m, prim.TValue, prim.TCtx)
+	for _, name := range slices.Sorted(maps.Keys(rules)) {
+		f := m.AddFunc(name, nil, nil, nil, func(b *code.Builder) { b.Var("r", rules[name]) })
+		f.Attrs = &prim.Attrs{Result: "r"}
+	}
+	m.AddFunc("g", []code.Param{code.P("c", ctx), code.P("x", dyn), code.P("a", code.TStatic("A")), code.P("b", code.TStatic("B"))}, nil, nil, body)
+	return m
+}
+
+func evalOf(action int, typ string, names, captures []string) Eval {
+	return Eval{prim.Action{Action: action, Capture: prim.Capture{Names: names}}, typ, captures}
+}
+
+// TestExecTyping checks the typing rules of the operations of the Exec module: eval takes each capture in the type
+// that its signature gives it and gives the type that it names, unbox takes a value of the runtime, and a call of a
+// rule gives the static type that it names.
+func TestExecTyping(t *testing.T) {
+	eval := func(e Eval, caps ...code.Expr) func(*code.Builder) {
+		return func(b *code.Builder) {
+			b.Let("v", code.CI(OpEval, e, append([]code.Expr{code.L("c"), code.Int(0)}, caps...)...))
+		}
+	}
+	names := []string{"p", "q"}
+	call := func(static string, to func(b *code.Builder)) func(*code.Builder) {
+		return func(b *code.Builder) {
+			b.LetN([]string{"v", "ok"}, code.CI(prim.OpCallRule, prim.RuleCall{Rule: 0, Static: static}))
+			to(b)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		body func(b *code.Builder)
+		want string
+	}{
+		{"eval", eval(evalOf(1, "B", names, []string{"A", ""}), code.L("a"), code.L("x")), ""},
+		{"eval with a static capture for a value", eval(evalOf(1, "B", names, []string{"", ""}), code.L("a"), code.L("x")), "capture p"},
+		{"eval with a value for a static capture", eval(evalOf(1, "B", names, []string{"A", "A"}), code.L("a"), code.L("x")), "capture q"},
+		{"eval with a capture of another static type", eval(evalOf(1, "B", names, []string{"A", ""}), code.L("b"), code.L("x")), "capture p"},
+		{"eval with a capture missing", eval(evalOf(1, "B", names, []string{"A", ""}), code.L("a")), "1 captures"},
+		{"eval with a capture type missing", eval(evalOf(1, "B", names, []string{"A"}), code.L("a"), code.L("x")), "1 capture types"},
+		{"eval of an undeclared type", eval(evalOf(1, "C", nil, nil)), `undeclared static type "C"`},
+		{"eval boxed as its type", func(b *code.Builder) {
+			b.Let("v", code.C(OpBox, code.CI(OpEval, evalOf(1, "A", nil, nil), code.L("c"), code.Int(0))))
+		}, ""},
+		{"unbox", func(b *code.Builder) { b.Let("v", code.CI(OpUp, Type("J"), code.CI(OpUnbox, Type("A"), code.L("x")))) }, ""},
+		{"unbox of a static value", func(b *code.Builder) { b.Let("v", code.CI(OpUnbox, Type("A"), code.L("a"))) }, "type A"},
+		{"unbox to an undeclared type", func(b *code.Builder) { b.Let("v", code.CI(OpUnbox, Type("C"), code.L("x"))) }, `undeclared static type "C"`},
+		{"rule call of a static type", call("A", func(b *code.Builder) { b.Let("w", code.C(OpBox, code.L("v"))) }), ""},
+		{"rule call of an undeclared type", call("C", func(*code.Builder) {}), `undeclared static type "C"`},
+		{"rule call of a value, boxed", call("", func(b *code.Builder) { b.Let("w", code.C(OpBox, code.L("v"))) }), "not of a static type"},
+	} {
+		err := code.Verify(testExec(nil, c.body))
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%s: %v", c.name, err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+			t.Errorf("%s: %v, want an error with %q", c.name, err, c.want)
+		}
+	}
+}
+
+// TestCheckCalls checks that a call of a typed action whose signature is not that of its function, and a call of a
+// rule whose static type is not that of the rule's result, are rejected.
+func TestCheckCalls(t *testing.T) {
+	// The action 1 makes a B of the capture p, an A, and the action 2 has no typed function.
+	actions := testModule(func(b *code.Builder) {
+		b.Let("v", code.CI(OpNew, newOf("B", 0), code.CI(OpCapture, Capture{"p", "A"})))
+	})
+	actions.Funcs[0].Attrs = &action.Site{Site: 1, Result: "v", Static: "B", Typed: true}
+	names := []string{"p", "q"}
+	for _, c := range []struct {
+		name string
+		imm  any
+		want string
+	}{
+		{"eval", evalOf(1, "B", names, []string{"A", ""}), ""},
+		{"eval of another result", evalOf(1, "A", names, []string{"A", ""}), "gives a value of B, not a value of A"},
+		{"eval with a capture boxed", evalOf(1, "B", names, []string{"", ""}), "reads the capture p as a value of A"},
+		{"eval with a capture of another type", evalOf(1, "B", names, []string{"B", ""}), "reads the capture p as a value of A"},
+		{"eval with a static capture that is read as a value", evalOf(1, "B", names, []string{"A", "A"}), "reads the capture q as a value of the runtime"},
+		{"eval of an action without a typed function", evalOf(2, "B", nil, nil), "no typed function"},
+		{"rule of its type", prim.RuleCall{Rule: 0, Static: "A"}, ""},
+		{"rule of another type", prim.RuleCall{Rule: 0, Static: "B"}, "gives a value of A, not a value of B"},
+		{"static rule called for a value", prim.RuleCall{Rule: 0}, "gives a value of A, not a value of the runtime"},
+		{"rule of values", prim.RuleCall{Rule: 1}, ""},
+		{"rule of values called for a static type", prim.RuleCall{Rule: 1, Static: "A"}, "gives a value of the runtime, not a value of A"},
+		{"rule without a function", prim.RuleCall{Rule: 2, Static: "A"}, "gives a value of the runtime, not a value of A"},
+	} {
+		m := testExec(map[string]code.Type{"r0": code.TStatic("A"), "r1": code.THandle(prim.TValue)}, func(b *code.Builder) {
+			op := OpEval
+			if _, ok := c.imm.(prim.RuleCall); ok {
+				op = prim.OpCallRule
+			}
+			b.Let("v", code.CI(op, c.imm))
+		})
+		err := CheckCalls(m, actions, func(rule int) *code.Func {
+			if rule > 1 {
+				return nil
+			}
+			return m.Funcs[rule]
+		})
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%s: %v", c.name, err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+			t.Errorf("%s: %v, want an error with %q", c.name, err, c.want)
+		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/pass/pipe"
 )
 
@@ -196,15 +197,18 @@ var PlannedIR = pipe.RegisterIR(&pipe.IR[Planned]{Name: "planned"})
 
 // tableIR declares the kind of a table at the stage S, whose module is a unit of the kind k: verified
 // as k verifies its module and checked to hold the functions of its plan, printed as k prints its
-// module, and copied with a copy of its module.
-func tableIR[S code.Stage](name string, k *pipe.IR[code.At[S]]) *pipe.IR[*Table[S]] {
+// module, and copied with a copy of its module. check, if not nil, checks the table as a whole.
+func tableIR[S code.Stage](name string, k *pipe.IR[code.At[S]], check func(*Table[S]) error) *pipe.IR[*Table[S]] {
 	return pipe.RegisterIR(&pipe.IR[*Table[S]]{
 		Name: name,
 		Verify: func(t *Table[S]) error {
 			if err := k.Verify(t.Module); err != nil {
 				return err
 			}
-			return t.holds(t.Module)
+			if err := t.holds(t.Module); err != nil || check == nil {
+				return err
+			}
+			return check(t)
 		},
 		Print: func(w io.Writer, t *Table[S]) { k.Print(w, t.Module) },
 		Copy: func(t *Table[S]) *Table[S] {
@@ -215,11 +219,27 @@ func tableIR[S code.Stage](name string, k *pipe.IR[code.At[S]]) *pipe.IR[*Table[
 	})
 }
 
-// FlowTable and ExecTable are the kinds of a table at the Flow and the Exec stage.
+// FlowTable and ExecTable are the kinds of a table at the Flow and the Exec stage. At the Exec stage the calls of
+// rules and of typed actions are checked against the functions that they call (tval.CheckCalls), which the
+// verifier of the module does not see.
 var (
-	FlowTable = tableIR("table@flow", code.FlowStage)
-	ExecTable = tableIR("table@exec", code.ExecStage)
+	FlowTable = tableIR("table@flow", code.FlowStage, nil)
+	ExecTable = tableIR("table@exec", code.ExecStage, checkCalls)
 )
+
+// checkCalls checks the calls between the functions of the table t at the Exec stage.
+func checkCalls(t *Table[code.Exec]) error {
+	if t.Plan == nil || t.IR == nil {
+		return nil // a module on its own, whose callees are not known
+	}
+	m := t.Module.Module()
+	return tval.CheckCalls(m, t.IR.Actions.Module(), func(rule int) *code.Func {
+		if i, ok := t.Index(Key{Use: RuleBody, Rule: rule}); ok {
+			return m.Funcs[i]
+		}
+		return nil
+	})
+}
 
 // moduleLens declares the lens of the module of a table at the stage S, whose module is a unit of the
 // kind m, for the passes of the stage, which keep the functions of the plan in it (Table.With).

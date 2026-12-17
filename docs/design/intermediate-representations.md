@@ -225,7 +225,8 @@ registers of **static value types**: a struct type of the grammar, or a join of 
 with its fields or members. The dialect `tval`, legal at the Action and the Exec stage, has the operations on such
 registers. Their results depend on the types of their operands and their immediates, so each declares a typing rule
 that the verifier applies in place of a fixed signature, and a value passes between a static type and the handle only
-through `tval.box` and `tval.unbox`.
+through `tval.box` and `tval.unbox`. A call of a typed action and a call of a rule name the static types that they
+take and give, and the verifier of a table checks them against the function that the call runs.
 
 The properties that passes ask of an operation are derived from its declaration, not declared beside it, so they cannot
 disagree with it. An operation is **pure**, that is, a call of it can be removed, when it writes nothing, cannot end the

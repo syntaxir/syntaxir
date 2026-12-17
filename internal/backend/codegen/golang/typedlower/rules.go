@@ -493,14 +493,16 @@ func (w *rewriter) end(r *typedRule) error {
 	if len(caps) != len(act.Names) {
 		return fmt.Errorf("internal error: %s: %d captures for the %d names of its action", w.f.Name, len(caps), len(act.Names))
 	}
+	types := make([]string, len(caps))
 	for i, x := range caps {
 		from := ""
 		if v, ok := x.(*code.Local); ok {
 			from = w.types[v.Name]
 		}
-		args = append(args, w.convert(x, from, reads[act.Names[i]]))
+		types[i] = reads[act.Names[i]]
+		args = append(args, w.convert(x, from, types[i]))
 	}
-	stmts = append(stmts, code.Assign(w.a.Result, code.CI(tval.OpEval, tval.Eval{Action: act, Type: r.static.Name}, args...)))
+	stmts = append(stmts, code.Assign(w.a.Result, code.CI(tval.OpEval, tval.Eval{Action: act, Type: r.static.Name, Captures: types}, args...)))
 	if r.end.drop != nil && tval.ReadsContext(r.end.action) {
 		stmts = append(stmts, r.end.drop)
 	}

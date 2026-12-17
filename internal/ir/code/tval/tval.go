@@ -10,6 +10,7 @@
 package tval
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -54,11 +55,13 @@ func (c Capture) String() string { return "$" + c.Name + " " + c.Type }
 // (action.newN), whose fields it takes in the order the type declares them.
 type New struct{ action.New }
 
-// Eval is the immediate of eval: the action as runtime.eval names it, and the static type of its
-// value.
+// Eval is the immediate of eval: the action as runtime.eval names it, the static type of its value, and the
+// type that it reads each capture in, in the order of Names: the name of a static type, or empty for a value
+// of the runtime. It is the signature of the typed function, which CheckCalls compares with the function.
 type Eval struct {
 	prim.Action
-	Type string
+	Type     string
+	Captures []string
 }
 
 // Declare adds the component and the operations to m, whose values of the runtime are of the handle
@@ -89,7 +92,7 @@ func Declare(m *code.Module, dyn, ctx string) {
 	}
 	op(&code.Op{Name: OpUnbox, Params: []code.Param{code.P("x", value)}, Results: []code.Type{checked}, Typing: typeUnbox,
 		Writes: rw, NoReturn: true, Imm: "the type (Type)", ImmType: reflect.TypeFor[Type](),
-		Contract: "Returns the value x of the runtime, whose type the checker proved to be the type in Imm, as a value of that type."})
+		Contract: "Returns the value x of the runtime, whose type the checker proved to be the type in Imm, as a value of that type. A value of another type, or null, is an error of the compiler, which the target reports by stopping the program."})
 	eval := m.Op(prim.OpEval)
 	op(&code.Op{Name: OpEval, Params: []code.Param{code.P("c", code.THandle(ctx)), code.P("start", code.TInt), code.P("x", checked)}, Variadic: true,
 		Results: []code.Type{checked}, Typing: typeEval(value), Reads: append(append([]string{}, eval.Reads...), Component), Writes: append(append([]string{}, eval.Writes...), Component),
@@ -178,16 +181,92 @@ func typeNew(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]cod
 func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]code.Type, error) {
 	return func(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error) {
 		e := c.Imm.(Eval)
-		if n := len(args) - 2; n != len(e.Names) {
-			return nil, fmt.Errorf("%d captures, want %d", n, len(e.Names))
+		if n := len(args) - 2; n != len(e.Names) || n != len(e.Captures) {
+			return nil, fmt.Errorf("%d captures and %d capture types, want %d", n, len(e.Captures), len(e.Names))
 		}
 		for i, a := range args[2:] {
-			if a != value && a.Kind != code.KStatic {
-				return nil, fmt.Errorf("capture %s: type %s, not a value", e.Names[i], a)
+			want := value
+			if t := e.Captures[i]; t != "" {
+				want = code.TStatic(t)
+			}
+			if a != want {
+				return nil, fmt.Errorf("capture %s: type %s, want %s", e.Names[i], a, want)
 			}
 		}
 		return named(m, e.Type)
 	}
+}
+
+// CheckCalls checks the calls of the Exec module m against what they call, which the typing rules of the
+// operations, which see one module and take the types that a call names, cannot see: the typed function of the
+// action of each eval, in the Action module actions, gives a value of the type that the call names and reads each
+// capture in the type that the call gives it, and the function of the rule of each call of a rule, which body
+// returns (nil for a rule without one), gives its value in the static type that the call names, or in none.
+func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
+	var typed map[int]*code.Func
+	if actions != nil {
+		_, _, typed = action.SiteFuncs(actions)
+	}
+	var errs []error
+	for _, f := range m.Funcs {
+		code.Walk(f.Body, nil, func(x code.Expr) {
+			c, ok := x.(*code.Call)
+			if !ok {
+				return
+			}
+			var err error
+			switch imm := c.Imm.(type) {
+			case Eval:
+				err = checkEval(imm, typed[imm.Action.Action])
+			case prim.RuleCall:
+				if got := resultType(body(imm.Rule)); got != imm.Static {
+					err = fmt.Errorf("the rule %d gives %s, not %s", imm.Rule, typeName(got), typeName(imm.Static))
+				}
+			}
+			if err != nil {
+				errs = append(errs, fmt.Errorf("func %s: call of %s: %w", f.Name, c.Callee, err))
+			}
+		})
+	}
+	return errors.Join(errs...)
+}
+
+// checkEval checks the call e of the typed function f of its action.
+func checkEval(e Eval, f *code.Func) error {
+	if f == nil {
+		return fmt.Errorf("the action %d has no typed function", e.Action.Action)
+	}
+	if got := action.SiteOf(f).Static; got != e.Type {
+		return fmt.Errorf("the action %d gives %s, not %s", e.Action.Action, typeName(got), typeName(e.Type))
+	}
+	reads := Captures(f)
+	for i, name := range e.Names {
+		if i < len(e.Captures) && reads[name] != e.Captures[i] {
+			return fmt.Errorf("the action %d reads the capture %s as %s, not %s", e.Action.Action, name, typeName(reads[name]), typeName(e.Captures[i]))
+		}
+	}
+	return nil
+}
+
+// resultType returns the name of the static type of the result of the function f of a rule, or "".
+func resultType(f *code.Func) string {
+	if f == nil {
+		return ""
+	}
+	a := prim.AttrsOf(f)
+	for _, l := range f.Locals {
+		if a != nil && a.Result != "" && l.Name == a.Result && l.Type.Kind == code.KStatic {
+			return l.Type.Handle
+		}
+	}
+	return ""
+}
+
+func typeName(t string) string {
+	if t == "" {
+		return "a value of the runtime"
+	}
+	return "a value of " + t
 }
 
 // CallRule returns the operation runtime.callRule of a table whose rules may return values of static
