@@ -45,7 +45,8 @@ generator gives another value.
 The traced copy of the typed table, which an observed parse runs, is lowered as the table is.
 
 The verifier of a table checks that each call of a typed action passes its captures and takes its result in the types
-of the function, and that each rule call takes the type that the rule returns.
+of the function, and that each rule call takes the type that the rule returns. The step is required, so a lowered table
+is checked only with the verification after every pass (`-verify-each`), not in a normal build.
 
 Values, ranges, errors, compute units and the points where they are counted and checked do not change.
 

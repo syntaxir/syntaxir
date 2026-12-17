@@ -38,7 +38,7 @@ func verifyCorpus(t *testing.T, keep func(codegentest.VerifyVariant) bool, refus
 			continue
 		}
 		for _, v := range codegentest.VerifyVariants() {
-			if !keep(v) || (v.Stream && !strings.Contains(c.Src, "#stream")) {
+			if v.Go || !keep(v) || (v.Stream && !strings.Contains(c.Src, "#stream")) {
 				continue
 			}
 			opts := v.Opts

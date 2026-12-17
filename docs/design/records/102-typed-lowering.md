@@ -841,8 +841,10 @@ value (shared job, no window) and in the window that follows its train.
      asserted: a value of another type, or none, stops the program, since only an error of the generator can give one.
    - The traced copy of the table, which an observed parse runs, is lowered as the table is. The tables of a parser
      with typed Documents and the table that inserts missing tokens are not.
-   - The verifier checks each call of a typed variant, its captures and its result, against the variant, and each rule
-     call against the result of the rule.
+   - The verifier of a table checks each call of a typed variant, its captures and its result, against the variant, and
+     each rule call against the result of the rule. The step is required, so this check runs on a lowered table only with
+     the verification after every pass (`-verify-each`), as for every required step. The long tier generates the corpus
+     that way, with observability.
    - The amendment of the typed direct route proof, for the rows of this stage.
    - The pass reports, as its own counters (`sxir gen -stats`), the typed variants, the rules and registers of static
      types, and the boxes and unboxes it inserts.

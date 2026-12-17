@@ -10,6 +10,8 @@ type VerifyVariant struct {
 	Name   string
 	Opts   common.GenOptions
 	Stream bool
+	// Go restricts the variant to the Go parsers: it turns on a step that only their pipeline has.
+	Go bool
 	// Long moves the variant to the long tier (build tag sxir_long), which runs it in the
 	// TestCorpusVerifiesEveryPassLong tests, so that the default tier stays within its time.
 	Long bool
@@ -19,7 +21,8 @@ type VerifyVariant struct {
 // package name, the start rule and Debug.VerifyEach themselves. The default tier runs the ordinary
 // set and Optimize "size", which sets class-tables to 5 (driver profile "size"), so it reaches the
 // class-tables pass with the shipped value. The other variants are long: class-tables at the
-// opt-in threshold 2, Recognize, Document and Stream.
+// opt-in threshold 2, Recognize, Document, Stream, and typed-lowering with observability, which
+// lowers the typed table and its traced copy.
 func VerifyVariants() []VerifyVariant {
 	return []VerifyVariant{
 		{Name: "ordinary", Opts: common.GenOptions{Types: true, TypedOnly: true}},
@@ -28,6 +31,7 @@ func VerifyVariants() []VerifyVariant {
 		{Name: "recognize", Opts: common.GenOptions{Types: true, TypedOnly: true, Recognize: true}, Long: true},
 		{Name: "document", Opts: common.GenOptions{Types: true, Document: true}, Long: true},
 		{Name: "stream", Opts: common.GenOptions{Types: true, Stream: true}, Stream: true, Long: true},
+		{Name: "typed-lowering", Opts: common.GenOptions{Types: true, TypedOnly: true, Observability: true, Opt: map[string]int{"typed-lowering": 1}}, Go: true, Long: true},
 	}
 }
 

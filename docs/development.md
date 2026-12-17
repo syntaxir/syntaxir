@@ -78,7 +78,8 @@ build nothing. The grammars are generated in the default-tier option sets of
 `codegentest.VerifyVariants` (ordinary and `Optimize: "size"`, which sets `class-tables` to the value
 the size profile uses), so the passes that the size profile runs are verified in the default tier.
 The long tier (`-tags sxir_long`, `TestCorpusVerifiesEveryPassLong`) adds the `class-tables` opt-in
-at threshold 2, Recognize, Document, and Stream for the grammars with `#stream`.
+at threshold 2, Recognize, Document, Stream for the grammars with `#stream`, and, for Go,
+`typed-lowering` with observability.
 A pass that breaks an invariant of the IR fails there at the pass that broke it. The bulk tests
 report a break only at the stage boundary, and only when an optional pass ran after the broken pass;
 a break that no later optional pass checks passes the bulk tests unreported. A test that needs the
