@@ -275,8 +275,12 @@ component `host`: "a node or a typed value".
 | `tval.field` | A field read, by static field index |
 | `tval.span` | The range of a value that an action reads, from two offsets |
 | `tval.str` | The string node of a range: offsets, text and node type in one value |
+| `tval.scratch` | The storage of the scratch stacks of the parse |
 | `tval.push`, `tval.mark`, `tval.cut` | Push on the stack of an element type; its length as a `mark<E>`; truncation to a mark |
-| `tval.range`, `tval.take`, `tval.gather` | A `range<E>` from a mark to the top; an exact-size list of a range in result storage; a copy of ranges to the top of the stack, in the order given |
+| `tval.range`, `tval.end` | A `range<E>` from a mark to the top; the mark at which a range ends |
+| `tval.part`, `tval.join` | The range that a capture gives a list, in the function of the action; the range of ranges that follow each other |
+| `tval.take`, `tval.made` | An exact-size list, in result storage, of ranges that follow each other; the units of a list that a function leaves as a range |
+| `tval.gather` | A copy of ranges to the top of the stack, in the order given. No stage has it yet ([Implementation Sequence](#implementation-sequence)) |
 | `tval.len`, `tval.at` | Length and element of a list, with the index error of [Actions](../../../spec/language/actions.md) |
 | `tval.up` | A member of a join to the join (static) |
 | `tval.as` | A join or a boxed value to a member type: an assertion, with the run-time error of a failed cast |
@@ -286,16 +290,16 @@ component `host`: "a node or a typed value".
 
 - **Postcondition.** After the pass, no dynamic value operation takes or yields a typed register, and a typed register
   meets a `value` only through `tval.box` and `tval.unbox`. The Exec verifier checks it, and an error names the pass.
-- **Stack discipline.** The verifier checks, within a function:
-  - `tval.cut`, `tval.range` and `tval.take` take a mark or range of the same stack;
-  - a range is read by `tval.take` or `tval.gather` before any `tval.push` to its stack that follows its definition on
-    some path, unless the read is a `tval.gather`;
-  - a `tval.cut` on a success path follows, on every path, the last read of each range of its stack that the function
-    defines or receives from a call, and cuts to a mark no higher than theirs (see
-    [Cuts on the Success Path](#cuts-on-the-success-path)).
+- **Stack discipline.** The typing rules bind each mark and range to the stack of one list type. The verifier of a
+  table then follows every way through each function that uses a stack, and checks:
+  - no mark or range is read after a cut below it, or where some way did not assign it;
+  - the ranges that an action takes or joins for one list follow each other on the stack, with no other element between
+    them;
+  - the function leaves each stack at the height that it had at its entry, where it fails and where it succeeds, except
+    that a function that returns a range leaves the elements of that range above the height, and nothing else.
 
-  The discipline across a rule return is [Lemma R](#lemma-r-ranges-across-a-rule-return), which no verifier checks;
-  the backtracking tests and mutants guard it.
+  The last rule is what a caller relies on: a call changes a stack only by the range that it returns. So
+  [Lemma R](#lemma-r-ranges-across-a-rule-return) holds of a table when each of its functions passes the check.
 - **Compositions.** The compositions of action expressions (`binary`, `unary`, `equal`, `index`, `logic`, `length`,
   `text`, …) keep their semantics. The pass selects the operation that each applies by the static types, as the
   compositions select it by the value kind at run time.
@@ -548,8 +552,8 @@ and then `$b`'s. A cut between the two reads would drop `$b`'s elements. The rul
 success path at one place only: after the last read (`tval.take` or `tval.gather`) of every range of that stack that the
 function holds, to the lowest mark of those ranges, which is the height of the stack before the construct that pushed
 the first of them. In the example both ranges are taken and the stack is then cut to the mark of `$a`. A function that
-returns a range of a stack does not cut that stack on its success path; the elements it leaves below the returned
-range are cut by the enclosing construct's cut, which is at or below them.
+returns a range of a stack does not cut that stack on its success path, and leaves no other element there: a function
+that would keep others below the range does not take this form.
 
 **Lookaheads.** A positive lookahead restores the position when it succeeds, but its captures stay readable after it
 ([Lookahead](../../../spec/language/parser-expressions.md#lookahead)). So a successful `&e` whose captures hold a range of
@@ -865,6 +869,38 @@ value (shared job, no window) and in the window that follows its train.
 2. **Lists.** Typed scratch stacks for repetitions and for the list built-ins, `tval.take` into exact storage, and
    closed-form units. This removes the kid stack, `TSeq` and the triple gather. Acceptance: the stage-2 figure that the
    prototype fixes.
+
+   As built:
+   - A flat rule whose action makes a struct gathers the lists of its fields on the scratch stack of each list type: the
+     elements of a repetition, a capture that `list` or `concat` adds, the elements of a captured list, and a `map` whose
+     function only projects its element.
+   - A **list rule** returns the range of its elements: a flat rule whose value is a list that a struct field has, or an
+     unnamed node around such a list without captures, if every call of it gives a part to a rule that gathers. The set
+     of list rules is the greatest one that satisfies this. The caller holds `null` as the empty range, and cuts the
+     stack to the end of the range that it keeps when an iteration or an alternative after it fails.
+   - Each sized event of the units keeps its own call and check, so the totals and the stops are those of the dynamic
+     form.
+   - The stacks are working stacks of the pooled parser, counted by capacity in `Memory` and kept by the rule of the kid
+     stack: cleared over their capacity within the same bound, and not kept under a finite `Memory` limit.
+
+   These keep the dynamic form, each with the same result as before:
+   - a memoized list rule, which a rule called at several places usually is, a start rule, and a rule whose body is
+     framed;
+   - a repetition that a later evaluation may resume from a record of its iterations;
+   - `filter`, and `map` with a function that computes more than a projection: no rule of the corpus uses `filter`;
+   - `foldl`, `foldr`, and lists that a predicate or another operation reads;
+   - a list whose range an action reads, or of a field that some action reads;
+   - ranges that do not follow each other on the stack, in place of `tval.gather`;
+   - a list rule called in a loop or inside a lookahead, and a capture that is not at the top level of its rule.
+
+   Each is a missed gain and not a different value; the largest grammars of the corpus have many such lists.
+
+   Result ([record 228](../../optimizations/logs/228-lists-on-scratch-stacks.md)): `ParseValue` takes 15% fewer
+   instructions on JSON and CSV and 20% fewer on XML in code points, and 16%, 17% and 20% fewer in bytes; Minilang takes
+   0.6% fewer, and the calculators do not change. The least `Memory` of a parse falls by a third on the three, with the
+   same retained heap. With a skeleton of the generated parsers of JSON and CSV, the deciding ratio is 0.86 (code points)
+   and 0.85 (bytes) for JSON, and 0.75 and 0.68 for CSV. The prototype measured lists and string nodes together, so it
+   gives no figure for this stage alone.
 3. **Build at the store.** Offset captures and rule results, `tval.str` at stores, the commit-site rule, named node
    types built directly, and the split memo door. This removes match cells, shapers, freshness and the publication copy on
    lowered paths.
@@ -1121,5 +1157,5 @@ The expected figures above were written before the prototype; stage 0 replaces t
 - The gap probe's source commit is not recorded, and it predates the inlining fix of the exact tier's character read.
 - Whether representation selection covers the large grammars (duckdb, typescript) without islands beyond the framed
   bodies, and how many registers Selection rule 1 keeps dynamic, is unverified until stage 1's counters.
-- Lemma R is guarded by tests, not by the verifier across rule returns; within a function the verifier checks the
-  stack discipline, success cuts included.
+- The verifier checks the stack discipline of a table only with the verification after every pass (`-verify-each`), as
+  for every required step. A normal build relies on the tests that generate the corpus that way.

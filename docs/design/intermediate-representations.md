@@ -228,6 +228,12 @@ that the verifier applies in place of a fixed signature, and a value passes betw
 through `tval.box` and `tval.unbox`. A call of a typed action and a call of a rule name the static types that they
 take and give, and the verifier of a table checks them against the function that the call runs.
 
+The elements of a list may stay on the **scratch stack** of its list type until the list is made. Two more kinds of
+register serve them: a **mark**, a height of the stack, and a **range**, the elements between two heights. The verifier of
+a table follows every way through a function that uses them. It rejects a range read after its elements were dropped,
+the parts of a list that do not follow each other, and a function that leaves elements on a stack other than those of
+the range that it returns.
+
 The properties that passes ask of an operation are derived from its declaration, not declared beside it, so they cannot
 disagree with it. An operation is **pure**, that is, a call of it can be removed, when it writes nothing, cannot end the
 parse and, while the budget is on, has no cost: a call that charges the budget is not pure in a budget-controlled build,

@@ -33,6 +33,17 @@ Two steps act on the typed table:
   its reads, has that type. Where such a value meets an operation of the runtime, `tval.box` gives the dynamic form,
   which is the same pointer.
 
+**Lists.** A list type of a struct field is a static value type too. A rule whose action makes a struct gathers the
+elements of its lists on a **scratch stack**, one for each list type, in the form that the list holds them. It pushes an
+element where it matches it, every way that drops elements cuts the stack back to the height before them, and the
+action copies each list once, at its exact size, into the storage of the result (`tval.take`). That replaces the kid
+stack, the dynamic list, and the conversion of the list at the field. A rule whose value is such a list, and of which
+every call serves a rule that gathers, returns the range of its elements on the stack, and its caller takes the
+elements from there or adds others after them.
+
+The generated parser holds the stacks, and the pooled parser keeps them as it keeps its kid stack: cleared, within the
+same bound, and not at all under a finite `Memory` limit. `Memory` counts their capacity.
+
 An action that reads nothing but captures and constants needs no evaluation context: the rule opens none, and the
 constructor takes the parser and the two offsets of the rule. The finish of a context only sets the range of a struct
 that the action made, which the constructor sets already.
@@ -46,7 +57,9 @@ The traced copy of the typed table, which an observed parse runs, is lowered as 
 
 The verifier of a table checks that each call of a typed action passes its captures and takes its result in the types
 of the function, and that each rule call takes the type that the rule returns. The step is required, so a lowered table
-is checked only with the verification after every pass (`-verify-each`), not in a normal build.
+is checked only with the verification after every pass (`-verify-each`), not in a normal build. It also follows the
+scratch stacks on every way through each rule: a range is read only while its elements are there, the parts of a list
+follow each other, and a rule leaves nothing but the range that it returns.
 
 Values, ranges, errors, compute units and the points where they are counted and checked do not change.
 
@@ -55,7 +68,10 @@ Values, ranges, errors, compute units and the points where they are counted and 
 Flat rules of the typed table of a Go parser whose value is a struct or a join of structs. These keep the dynamic form:
 
 - framed bodies (left-recursion leaders and rules that recover) and the lines of Operators Rules;
-- string nodes, lists, tuples, scalars and optionals, and joins with a member that is not a struct;
+- string nodes, tuples, scalars and optionals, and joins with a member that is not a struct;
+- lists that are not fields of a struct that such a rule makes; lists made with `filter`, a fold, or a `map` whose
+  function does more than read a part of its element; lists whose range an action reads; lists whose parts do not
+  follow each other on the stack; repetitions that a later evaluation may resume; and the values of memoized list rules;
 - parsers with typed Documents, whose memo keeps the values of rules between edits: `sxir gen` says so when the
   setting is asked for;
 - parses that insert missing tokens.
@@ -64,13 +80,15 @@ Flat rules of the typed table of a Go parser whose value is a struct or a join o
 
 The setting `typed-lowering` (backend, typed Go) is the control. Off, the output is the same as without the steps, byte
 for byte. Its witness is the corpus case `typed list fields`. `sxir gen -stats` prints the functions added, the rules
-and registers of static types, and the conversions between the two forms.
+and registers of static types, the conversions between the two forms, the rules that gather lists, and the rules that
+return ranges.
 
 ## Evidence and Implementation
 
-Evidence records: [227](../logs/227-typed-value-registers.md). The design is
-[design record 102](../../design/records/102-typed-lowering.md), whose later stages extend the mechanism to lists and
-string nodes.
+Evidence records: [227](../logs/227-typed-value-registers.md) for structs and
+[228](../logs/228-lists-on-scratch-stacks.md) for lists. The design is
+[design record 102](../../design/records/102-typed-lowering.md), whose later stages extend the mechanism to string
+nodes.
 
 Source owners: the package `typedlower` of the Go backend, which holds both steps; the dialect `tval`, which declares
 the operations and their typing rules; and the Go printer, which writes the constructors and the adapters.

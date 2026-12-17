@@ -1,6 +1,6 @@
 # Typed Direct Route
 
-Arata Furukawa · Last revised 2026-12-17
+Arata Furukawa · Last revised 2026-12-18
 
 A generated Go parser may build its typed values while it parses, without the
 tree that `Parse` returns
@@ -128,6 +128,15 @@ holds values.
   a struct of `S`, or of a member of J, has such a register, and it is read
   only after a value was assigned to it. A memo entry, a record and an
   element of a sequence hold the pointer as a value of any kind.
+
+  A sequence for a list value or an unnamed list node may be held as a
+  **range**: two heights of the **scratch stack** of a list type `[]T`, between
+  which the stack holds $\mathrm{pub}_T$ of the elements in order, with the
+  units of making the list counted where the sequence would count them. Only a
+  sequence that is read for its elements alone, once, for a field of the type
+  `[]T` of a constructor, is held so: no operation reads its range, its name,
+  its captures or its kind. A place that may hold `nil` holds the empty range
+  for it.
 - **(D3) Publication.** The publication $\mathrm{pub}_T(w)$ of a working value
   $w$ by a type $T$ gives the Go value of the row of $T$ (R1): a scalar as
   itself; a cell as a `*TNode[string]`, or as the `*N` of its name; a sequence
@@ -183,7 +192,11 @@ holds values.
   the mark of the alternative, iteration, optional, lookahead or rule that
   fails. Typed structs, cells and slices are taken from chunks of storage of
   the parse; a chunk only stores the values, and a slice of the result has the
-  elements of its list and no others.
+  elements of its list and no others. A scratch stack (D2) is one of these
+  stacks: an element is pushed where it is matched, and every way that drops
+  it, and every end of a rule, cuts the stack to a height taken before it,
+  except that a rule whose value is a range leaves the elements of that range
+  and no others above the height at its entry.
 - **(D9) Documents and positions.** A typed Document keeps working values in
   its typed memo and repetition records, and never writes to a value that a
   result holds: a reused value whose positions an edit moved is a copy with
@@ -379,6 +392,28 @@ step reads them.
   without a change. Taking it as a value of any kind gives the same pointer.
   So a step that reads it reads the working value that the hypothesis gives,
   whichever way it is held.
+- **Ranges.** A range (D2) that a rule or a repetition leaves holds the
+  published elements of the sequence that it stands for, and it holds them
+  until it is read. Between the two, the stack changes only above the range, by
+  pushes and by cuts to its end or above, or by a cut below its end. Such a cut
+  is made where the part that made the range fails, and then nothing
+  reads the range (Lemma 5), or at the end of a rule, after the last read of
+  the ranges that the rule holds. A called rule cuts to no height below that at
+  its entry and leaves its own range and nothing else (D8). So a range made
+  before a call is unchanged after it.
+
+  Let a constructor take ranges $r_1, \dots, r_n$ for a field of the type
+  `[]T`, each starting where the one before it ends. By the hypothesis their
+  elements are $\mathrm{pub}_T$ of working values that represent the elements
+  of the operands $v_1, \dots, v_n$ of the `concat`, or of the one list, that
+  the evaluation makes; an operand that is `nil` has no elements in both. The
+  slice made of them is the sequence of these publications in order. By Lemma 1
+  it is $\mathrm{conv}_{[]T}$ of the list that the evaluation stores in the
+  field. The struct records no range for the list, since the field is none that
+  an action or predicate reads. For an element that `map` projects, the pushed
+  value is the publication of the part read, which represents the result of the
+  function. The sized events of the list are counted with the same sizes in the
+  same order, so a limit stops both at the same event.
 - **Back into a static register.** A register of a static type also receives
   values that were held as values of any kind, in three places.
   - The answer of a memo entry. An entry is found by the rule of the call, so
@@ -577,6 +612,7 @@ Lemma 4 of that proof says.
 | A field read from a typed struct gives the value that the field holds or its zero value, or, for a transfer, a value that converts as it | Lemma 2 |
 | Without positions, nothing reads the ranges that the values no longer hold | Lemma 3 |
 | Captures, lists, rule calls, Operators Rules, left recursion, recovered errors, missing tokens, actions and reuse keep the representation | Lemma 4 |
+| Elements gathered on a scratch stack make the list that the evaluation stores in the field | Lemma 4, the case of ranges |
 | A failure resets the partial builds | Lemma 5 |
 | A typed Document returns the value of a parse of its text and leaves earlier results as they were | Lemma 6 |
 | A direct parser returns the conversion of the value of the parse | Theorem |

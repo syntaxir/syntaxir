@@ -102,7 +102,10 @@ that is a struct type or a join of struct types (`typed-actions`): its last cons
 fields and the range of the rule's body and returns the struct, and `tval.capture` reads a capture that the rule holds
 in a register of its static type. Such a rule evaluates the function with `tval.eval`, which has the value, the units and the failures of `runtime.eval`, and
 returns the value in that type; `tval.box` gives the value of the runtime that it is, wherever another operation takes
-it. A logical operator calls `logic` on its left
+it. The lists of such a struct may be made from a scratch stack: the rule pushes the elements with `tval.push` where it
+matches them, cuts the stack with `tval.cut` on every way that drops them, and the function takes their range as a
+`tval.part` and makes the list with `tval.take`. A rule that returns such a list may return the `tval.range` instead, and
+its function then counts the units of the list with `tval.made`. A logical operator calls `logic` on its left
 operand, and evaluates its right operand and calls `logic` on it only when the left one does not decide the result.
 An equality or inequality of two calls of `text` compares the two strings with `action.textEqual`, without making a
 value of either.

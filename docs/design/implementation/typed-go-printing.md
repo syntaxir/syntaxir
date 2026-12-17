@@ -34,7 +34,9 @@ by the pipeline of the compilation, and printed from Exec IR. There are two form
 the pointer or the interface of its Go type instead of `any`, and the locals that receive it have that type. Its action
 makes the struct with a constructor that returns the static type, and opens no evaluation context when it reads only
 captures and constants. Framed bodies, the memo and the operations of the library take the same value as `any`, through
-an adapter for a memoized rule and for an entry of the rule table. See
+an adapter for a memoized rule and for an entry of the rule table. The lists of such a struct are gathered on typed
+scratch stacks, one for each list type, and copied once at their exact size; a rule whose list only such rules read
+returns the range of its elements on the stack. See
 [A360](../../optimizations/mechanisms/A360-typed-value-registers.md).
 
 **Capture layouts.** The layout of a rule's captures comes from the capture metadata of its Node rule; the layouts of
