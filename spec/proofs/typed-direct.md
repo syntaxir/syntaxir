@@ -1,6 +1,6 @@
 # Typed Direct Route
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-17
 
 A generated Go parser may build its typed values while it parses, without the
 tree that `Parse` returns
@@ -120,6 +120,14 @@ holds values.
     typed struct holds its range. It also records, for each field that some
     action or predicate reads, the ranges of the lists and tuples within the
     field's value, which the Go types of lists and tuples do not hold.
+
+  A working value that is a typed struct may be held by its **static type**
+  instead of as a value of any kind: in a register of the Go type `*S`, or of
+  the interface of a join J whose members are all struct types and include
+  `S`. The register holds the same pointer. Only a place whose every value is
+  a struct of `S`, or of a member of J, has such a register, and it is read
+  only after a value was assigned to it. A memo entry, a record and an
+  element of a sequence hold the pointer as a value of any kind.
 - **(D3) Publication.** The publication $\mathrm{pub}_T(w)$ of a working value
   $w$ by a type $T$ gives the Go value of the row of $T$ (R1): a scalar as
   itself; a cell as a `*TNode[string]`, or as the `*N` of its name; a sequence
@@ -130,7 +138,10 @@ holds values.
   (R3) says. A node carries its range when the parser has positions.
 - **(D4) Constructors.** A constructor `S{...}` allocates a typed struct, sets
   each field it names to the publication of the argument by the field's
-  declared type, and gives the struct the range of (S2).
+  declared type, and gives the struct the range of (S2). For a struct that a
+  whole-rule action makes and returns directly, the constructor may set that
+  range, the range that the rule body matched, when it makes the struct,
+  instead of the rule after the action.
 - **(D5) Reads of fields.** A generator builds directly only when every read
   `x.F` of a struct field in an action or a predicate is of one of two kinds.
   - A **plain read**: every struct type with a field `F` declares it with one
@@ -225,7 +236,9 @@ $\mathrm{conv}_T(v)$.
 - A struct type `S`: $w$ is a typed struct that publishes as itself (D3). Its
   set fields hold $\mathrm{conv}_{T_F}(v.F)$ and its other fields the zero
   value of their Go types, which is what the struct row and (R4) give
-  $\mathrm{conv}_S(v)$, and with positions it has the range of $v$.
+  $\mathrm{conv}_S(v)$, and with positions it has the range of $v$. Held by a
+  static type (D2), it is the same pointer, and so publishes as the same
+  value.
 - `node[U]` and a named node type: $w$ is a cell or a sequence of the kind,
   name and range of $v$. A cell publishes its text, which is the value of a
   string node (R1). A sequence publishes its elements by the element types of
@@ -358,6 +371,14 @@ step reads them.
   made in a match that backtracking undid is restored with the mark (Lemma 5).
   The captures that a node records are attached to the sequence or cell of the
   rule's value (D7), which then represents the node with its captures.
+- **Static types.** A register of a static type (D2) receives the value of a
+  rule call or of an action whose static type is the struct type or the join
+  of the register, or one that the join includes. By the Type Soundness
+  theorem that value is a struct of `S` or of a member, so its working value is
+  a typed struct and not `nil` or an error cell, and the register holds it
+  without a change. Taking it as a value of any kind gives the same pointer.
+  So a step that reads it reads the working value that the hypothesis gives,
+  whichever way it is held.
 - **Rule calls and names.** A rule without an action produces the value of its
   body, and a rule declared exactly `N` converts its value to `N` (M5), which
   keeps the value and the range of the node and gives it the name (T11). The
