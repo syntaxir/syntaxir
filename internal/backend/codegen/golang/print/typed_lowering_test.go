@@ -56,7 +56,8 @@ rule bang W = ("!") #atomic
 rule dot W = (".") #atomic
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"(a)!(b).", "(a).(b)!(c).", "(a)", "(a).(b", ""}},
 	// Rules whose value is a list: called directly, optionally, twice for one list, as the list itself, and in
-	// alternatives that fail after the call.
+	// alternatives that fail after the call. The calls in several places make the rule memoized, and the repetition that
+	// is all of the body of kids is resumed, so both keep the lists of the runtime.
 	{Name: "static list rules", Src: `type W = node[string]
 type P = { N W }
 type Out = { A []P; B []P; C []P; D []P }
@@ -78,7 +79,42 @@ rule kids = kid*
 rule kid K = tree / leaf
 rule leaf L = t:word => L{Text: $t}
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"<a/>", "<a></a>", "<a b c>x<d e/>y<f>z</f></a>", "<a><b><c>x</c></b><d/></a>", "<a><b>x</c></a>", "<a>x<b", "<a b", ""}},
+	// The same with rules that leave their elements on the scratch stack, all on one: null, two ranges of one list, and
+	// a range that a failed alternative leaves above the one that the list holds before it.
+	{Name: "static list rules on a stack", Src: `type W = node[string]
+type P = { N W }
+type Out = { A []P; B []P; C []P; D []P }
+@start
+rule main Out = a:ia? ";" b:ib c:ic ";" h:ih ";" d:id (e:ie "!" / e:if? "?" / "-" e:ig?) $$ => Out{A: concat($a), B: concat($b, $c), C: $h, D: concat($d, $e)}
+rule ia = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule ib = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule ic = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule ih = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule id = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule ie = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule if = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule ig = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule pair P = n:word => P{N: $n}
+rule word W = ([a-z]) #atomic`, Inputs: []string{"[a,b];[c][d,e];[f];[i][g,h]!", "[a,b];[c][d,e];[f];[i][g,h]?", ";[][];[];[]?", "[];[a][];[b];[c]?", "[a];[b][c];[d];[i]-[e,f]",
+		"[a];[b][c];[d];[i,j]-", "[a];[b][c];[d];[]-[e", "[a];[b][c];[d];[i][e].", "[a];[b];[d];[]?", "[a,b", ""}},
+	{Name: "static nested list rules on a stack", Src: `type W = node[string]
+type T = { Name W; Attrs []A; Kids []K }
+type A = { Name W }
+type K ~ T | L
+type L = { Text W }
+@start
+rule main T = t:tree $$ => $t
+rule tree T = "<" n:word as:(-" " a:attr)* ("/>" / ">" ks:kids "</" e:word {text($e) == text($n)} ">") => T{Name: $n, Attrs: map($as, (x) => x.$a), Kids: concat($ks)}
+rule attr A = n:word => A{Name: $n}
+rule kids = ks:(k:kid)* => map($ks, (x) => x.$k)
+rule kid K = tree / leaf
+rule leaf L = t:word => L{Text: $t}
+rule word W = ([a-z]+) #atomic`, Inputs: []string{"<a/>", "<a></a>", "<a b c>x<d e/>y<f>z</f></a>", "<a><b><c>x</c></b><d/></a>", "<a>x<b>y<c/>z</b>w<d>v</d></a>", "<a><b>x</c></a>", "<a>x<b", "<a b", ""}},
 }
+
+// typedLoweringLists are the numbers of the rules of typedLoweringCases that return a range of elements on a scratch
+// stack, of the cases that have one.
+var typedLoweringLists = map[string]int{"static list rules on a stack": 8, "static nested list rules on a stack": 1}
 
 // TestTypedLowering compares the typed Go parsers generated with typed-lowering on with the engine: errors and the
 // compute units of the typed parse, on typedLoweringCases and the corpus of the typed parsers.
@@ -205,6 +241,7 @@ func TestTypedLoweringValues(t *testing.T) {
 			{"a memo answer that gives another struct", `return v\.\(\*(types\.\w+)\), true`, "_ = v\n\t\treturn new($1), true"},
 			{"a memo adapter that reports a failed call as a match", `(func \w+Boxed\(p \*\w+\.TParser\) \(any, bool\) \{\n\tv, )ok( := \w+\(p\)\n)\tif !ok \{\n\t\treturn nil, false\n\t\}\n`, "${1}_${2}"},
 			{"a range from the bottom of the scratch stack", `StackRange\{Start: (lm\d+),`, "StackRange{Start: $1 * 0,"},
+			{"a failed alternative that leaves its elements", `(?m)^\t+\w+\.\w+\.Cut\(\w+\.End\)\n`, ""},
 			{"a list that leaves out its last element", `\.Take\((&\w+\.\w+), (\w+)\.Start, (\w+)\.End\)`, ".Take($1, $2.Start, max($2.Start, $3.End-1))"},
 			{"a join conversion that gives another member", `any\((v\d+)\)\.\(types\.E\)`, "func() types.E { _ = $1; return types.E(&types.A{}) }()"},
 		} {
@@ -228,8 +265,8 @@ func TestTypedLoweringValues(t *testing.T) {
 var typedLoweringArtifacts = regexp.MustCompile(`\btnewc?_\w+\(|\bi\d+Boxed\(`)
 
 // TestTypedLoweringShape checks the code of typed-lowering: on, each case has constructors of static types and a rule
-// that returns one, and a rule whose action reads no context takes none; off, nothing of it is printed, and a
-// parser with typed Documents is the same byte for byte.
+// that returns one, a rule whose action reads no context takes none, and the rules of typedLoweringLists return
+// ranges; off, nothing of it is printed, and a parser with typed Documents is the same byte for byte.
 func TestTypedLoweringShape(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -250,6 +287,9 @@ func TestTypedLoweringShape(t *testing.T) {
 		on, off := gen(c.Src, common.GenOptions{Opt: typedLoweringOn}), gen(c.Src, common.GenOptions{})
 		if !strings.Contains(on, "tnew_") {
 			t.Errorf("%s: no constructor makes a struct without a context", c.Name)
+		}
+		if got := len(regexp.MustCompile(`(?m)^func i\d+\(.*\(\w+\.StackRange, bool\)`).FindAllString(on, -1)); got != typedLoweringLists[c.Name] {
+			t.Errorf("%s: %d rules return the range of a list, want %d", c.Name, got, typedLoweringLists[c.Name])
 		}
 		if typedLoweringArtifacts.MatchString(off) {
 			t.Errorf("%s: off, the parser has constructors or adapters of static types", c.Name)
