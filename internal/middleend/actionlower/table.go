@@ -78,17 +78,22 @@ var Lowering = pipe.New(pipe.Def[*plandata.TableIR, code.At[code.Action]]{
 })
 
 // statics returns the static value types of the Core module m (ir.Module.Statics) as an Action module
-// declares them. A field without a static type takes a value of the runtime, which its store converts.
+// declares them. A field or an element without a static type takes a value of the runtime, which its store converts.
 func statics(m *ir.Module) []*code.StaticType {
+	named := func(static string) code.Type {
+		if static != "" {
+			return code.TStatic(static)
+		}
+		return code.THandle(action.Datum)
+	}
 	var out []*code.StaticType
 	for _, s := range m.Statics {
 		t := &code.StaticType{Name: s.Name, Members: slices.Clone(s.Members), Source: s.Type}
 		for _, f := range s.Fields {
-			typ := code.THandle(action.Datum)
-			if f.Static != "" {
-				typ = code.TStatic(f.Static)
-			}
-			t.Fields = append(t.Fields, code.P(f.Name, typ))
+			t.Fields = append(t.Fields, code.P(f.Name, named(f.Static)))
+		}
+		if s.List {
+			t.Elem = named(s.Elem)
 		}
 		out = append(out, t)
 	}

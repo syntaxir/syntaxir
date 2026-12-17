@@ -17,14 +17,15 @@ import (
 )
 
 // PassRules is the name of the step typed-rules, and the other names are its counters: the rules that
-// return a value of their static type, the registers of static types, and the calls of tval.box and
-// tval.unbox.
+// return a value of their static type, the registers of static types, the calls of tval.box and
+// tval.unbox, and the rules that gather the elements of lists on scratch stacks.
 const (
 	PassRules        = "typed-rules"
 	CounterRules     = "rules"
 	CounterRegisters = "registers"
 	CounterBoxes     = "boxes"
 	CounterUnboxes   = "unboxes"
+	CounterGathered  = "gathered"
 )
 
 // Rules returns the step typed-rules, which runs after the step named after on a table at the Exec stage.
@@ -37,7 +38,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 	return pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[code.Exec]]{
 		Decl: pipe.Decl{Name: PassRules, Required: true, After: []string{after},
 			Params: []string{TypedLowering, spanless}, Patterns: []string{TypedLowering},
-			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes},
+			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered},
 			Obligation: "Every rule returns the value that it returned, in the form of its static type where its signature has one, after the same events."},
 		In: plandata.ExecTable, Out: plandata.ExecTable,
 		Run: func(c *pipe.Ctx[*plandata.Table[code.Exec]], t *plandata.Table[code.Exec]) (*plandata.Table[code.Exec], pass.PreservedSet, error) {
@@ -53,6 +54,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 			c.Count(CounterRegisters, n.registers)
 			c.Count(CounterBoxes, n.boxes)
 			c.Count(CounterUnboxes, n.unboxes)
+			c.Count(CounterGathered, n.gathered)
 			return t, pass.PreserveNone(), nil
 		},
 	})
@@ -68,7 +70,7 @@ func eligible(t *plandata.Table[code.Exec]) bool {
 }
 
 // counts are the counters of a run.
-type counts struct{ rules, registers, boxes, unboxes int }
+type counts struct{ rules, registers, boxes, unboxes, gathered int }
 
 // lowering is one run of typed-rules on a table.
 type lowering struct {
@@ -77,6 +79,8 @@ type lowering struct {
 	spanless bool
 	// typed holds the rules that return a value of their static type, by ID.
 	typed map[int]*typedRule
+	// variants holds the typed functions of the action sites that take values.
+	variants map[int]*code.Func
 }
 
 // typedRule is a rule that returns a value of its static type.
@@ -85,6 +89,13 @@ type typedRule struct {
 	// static is the static type, and end the form of the end of the body.
 	static *code.StaticType
 	end    ending
+	// lists is the function of the action that takes the elements of lists from scratch stacks, or nil. If the
+	// rule gathers them there (gather), parts holds the locals of the ranges by their captures, scratch is the local
+	// of the storage, and cuts are the statements after the end that drop the elements.
+	lists   *code.Func
+	parts   map[string]string
+	scratch string
+	cuts    []code.Stmt
 }
 
 // ending is the end of the body of a flat rule that gives the value: the statements from at, which
@@ -110,6 +121,9 @@ func (l *lowering) run(allow func(rule string) bool) (counts, error) {
 				x.Fields[i].Type = code.THandle(prim.TValue)
 			}
 		}
+		if s.Elem.Kind == code.KHandle {
+			x.Elem = code.THandle(prim.TValue)
+		}
 		l.m.Statics = append(slices.Clip(l.m.Statics), &x)
 	}
 	l.candidates(act, allow)
@@ -129,22 +143,29 @@ func (l *lowering) run(allow func(rule string) bool) (counts, error) {
 	slices.Sort(l.m.Dialects)
 	tval.Declare(l.m, prim.TValue, prim.TCtx)
 	byFunc := map[*code.Func]*typedRule{}
+	gathered := 0
 	for _, r := range l.typed {
 		byFunc[r.f] = r
+		if l.gather(r) {
+			gathered++
+		}
 	}
 	for _, f := range l.m.Funcs {
 		if err := l.rewrite(f, byFunc[f]); err != nil {
 			return counts{}, err
 		}
 	}
-	return l.count(), nil
+	n := l.count()
+	n.gathered = gathered
+	return n, nil
 }
 
 // candidates sets the typed rules to every flat rule that has the end of one, whose calls all have the
 // shape of a call that leaves where it fails, and which allow allows.
 func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 	l.typed = map[int]*typedRule{}
-	_, _, variants := action.SiteFuncs(act)
+	_, _, l.variants = action.SiteFuncs(act)
+	lists := action.ListFuncs(act)
 	for i, s := range l.t.Plan.Funcs {
 		if s.Form != lowerdata.Flat || s.Key != (plandata.Key{Use: plandata.RuleBody, Rule: s.Key.Rule}) {
 			continue
@@ -159,8 +180,12 @@ func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 		if _, ok := r.Body.(*core.OperatorsRule); ok {
 			continue
 		}
-		if end, ok := endOf(f, a, variants); ok && (end.action == nil || action.SiteOf(end.action).Static == static.Name) {
-			l.typed[s.Key.Rule] = &typedRule{f: f, static: static, end: end}
+		if end, ok := endOf(f, a, l.variants); ok && (end.action == nil || action.SiteOf(end.action).Static == static.Name) {
+			t := &typedRule{f: f, static: static, end: end}
+			if end.action != nil {
+				t.lists = lists[action.SiteOf(end.action).Site]
+			}
+			l.typed[s.Key.Rule] = t
 		}
 	}
 	for _, f := range l.m.Funcs {
@@ -496,6 +521,10 @@ func (w *rewriter) end(r *typedRule) error {
 	}
 	types := make([]string, len(caps))
 	for i, x := range caps {
+		if p := r.parts[act.Names[i]]; p != "" {
+			args = append(args, code.L(p))
+			continue
+		}
 		from := ""
 		if v, ok := x.(*code.Local); ok {
 			from = w.types[v.Name]
@@ -503,7 +532,13 @@ func (w *rewriter) end(r *typedRule) error {
 		types[i] = reads[act.Names[i]]
 		args = append(args, w.convert(x, from, types[i]))
 	}
-	stmts = append(stmts, code.Assign(w.a.Result, code.CI(tval.OpEval, tval.Eval{Action: act, Type: r.static.Name, Captures: types}, args...)))
+	eval := tval.Eval{Action: act, Type: r.static.Name, Captures: types}
+	if r.parts != nil {
+		eval.Parts = tval.Parts(r.end.action)
+		args = append(args, code.L(r.scratch))
+	}
+	stmts = append(stmts, code.Assign(w.a.Result, code.CI(tval.OpEval, eval, args...)))
+	stmts = append(stmts, r.cuts...)
 	if r.end.drop != nil && tval.ReadsContext(r.end.action) {
 		stmts = append(stmts, r.end.drop)
 	}
@@ -536,6 +571,13 @@ func (w *rewriter) list(stmts []code.Stmt) []code.Stmt {
 	out := make([]code.Stmt, 0, len(stmts))
 	for _, s := range stmts {
 		switch s := s.(type) {
+		case *code.Do:
+			if c := s.Call; c.Callee == tval.OpPush {
+				elem := w.l.m.Static(string(c.Imm.(tval.Type))).Elem
+				if x, ok := c.Args[1].(*code.Local); ok && elem.Kind == code.KStatic && w.types[x.Name] != "" {
+					c.Args[1] = w.convert(x, w.types[x.Name], elem.Handle)
+				}
+			}
 		case *code.If:
 			out = append(out, s)
 			if c := ruleCall(s.Init); c != nil {

@@ -58,6 +58,9 @@ type Site struct {
 	// Typed marks the function in place of a rule's action that gives the value as a value of the static
 	// type Static (package tval), from captures held in registers of the types it reads them in.
 	Typed bool
+	// Lists marks a typed function that takes the elements of lists from the scratch stacks on which its
+	// caller put them (tval.part), beside the typed function of the site that takes every capture as a value.
+	Lists bool
 	// Structs are the struct literals that the lowering made of their fields (action.struct), in the
 	// order of their statements.
 	Structs []StructLit
@@ -91,12 +94,14 @@ func SiteOf(f *code.Func) *Site {
 
 // SiteFuncs indexes the functions of the sites of the Action module m by the number of their site:
 // funcs holds those that return the value and the failure, inPlace those in place of a rule's action
-// (Site.Result), and typed those in place that give a value of a static type (Site.Typed).
+// (Site.Result), and typed those in place that give a value of a static type (Site.Typed) from values
+// (ListFuncs holds the others).
 func SiteFuncs(m *code.Module) (funcs, inPlace, typed map[int]*code.Func) {
 	funcs, inPlace, typed = map[int]*code.Func{}, map[int]*code.Func{}, map[int]*code.Func{}
 	for _, f := range m.Funcs {
 		if s := SiteOf(f); s != nil {
 			switch {
+			case s.Lists:
 			case s.Typed:
 				typed[s.Site] = f
 			case s.Result == "":
@@ -109,6 +114,18 @@ func SiteFuncs(m *code.Module) (funcs, inPlace, typed map[int]*code.Func) {
 	return funcs, inPlace, typed
 }
 
+// ListFuncs indexes the typed functions of the Action module m that take elements from scratch stacks
+// (Site.Lists) by the number of their site.
+func ListFuncs(m *code.Module) map[int]*code.Func {
+	out := map[int]*code.Func{}
+	for _, f := range m.Funcs {
+		if s := SiteOf(f); s != nil && s.Lists {
+			out[s.Site] = f
+		}
+	}
+	return out
+}
+
 func init() { code.RegisterStageCheck[code.Action](verifySites) }
 
 // verifySites checks the functions of an Action module beyond Verify: every function with attributes
@@ -116,8 +133,8 @@ func init() { code.RegisterStageCheck[code.Action](verifySites) }
 // form.
 func verifySites(m *code.Module) error {
 	type form struct {
-		site           int
-		inPlace, typed bool
+		site                  int
+		inPlace, typed, lists bool
 	}
 	seen := map[form]string{}
 	act := m.HandleType(Action)
@@ -151,7 +168,10 @@ func verifySites(m *code.Module) error {
 		if s.Typed && s.Result == "" {
 			return fmt.Errorf("function %s: a typed function that is not in place", f.Name)
 		}
-		k := form{s.Site, s.Result != "", s.Typed}
+		if s.Lists && !s.Typed {
+			return fmt.Errorf("function %s: a function of lists that is not typed", f.Name)
+		}
+		k := form{s.Site, s.Result != "", s.Typed, s.Lists}
 		if prev, ok := seen[k]; ok {
 			return fmt.Errorf("functions %s and %s: two functions of site %d of one form", prev, f.Name, s.Site)
 		}

@@ -76,7 +76,7 @@ func zero(t Type) any {
 		return uint32(0)
 	case KU64:
 		return uint64(0)
-	case KHandle, KStatic:
+	case KHandle, KStatic, KMark, KRange:
 		return nil
 	}
 	return int64(0)

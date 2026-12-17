@@ -327,10 +327,29 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return res
 	case tval.OpEval:
 		x := c.Imm.(tval.Eval)
-		defer p.caps(x.Names, args[2:])()
-		stmts, res := g.typedActionStmts(x.Action.Action, args[1])
+		defer p.caps(x.Names, args[2:2+len(x.Names)])()
+		scratch := ""
+		if len(x.Parts) > 0 {
+			scratch = args[len(args)-1]
+		}
+		stmts, res := g.typedActionStmts(x.Action.Action, args[1], scratch)
 		p.pre += stmts
 		return res
+	case tval.OpScratch:
+		return "p.Ext.(*tslabs)"
+	case tval.OpMark:
+		return args[0] + "." + g.stackOf(string(c.Imm.(tval.Type))) + ".Len()"
+	case tval.OpPush:
+		list := string(c.Imm.(tval.Type))
+		x := args[1]
+		if !p.isStatic(c.Args[1]) {
+			x = g.typedGen.dconv(g.listType(list).Elem, x, args[0])
+		}
+		return args[0] + "." + g.stackOf(list) + ".Push(" + x + ")"
+	case tval.OpRange:
+		return "StackRange{Start: " + args[1] + ", End: " + args[0] + "." + g.stackOf(p.handleOf(c.Args[1])) + ".Len()}"
+	case tval.OpCut:
+		return args[0] + "." + g.stackOf(p.handleOf(c.Args[1])) + ".Cut(" + args[1] + ")"
 	case tval.OpBox:
 		return "any(" + args[0] + ")"
 	case tval.OpUp:

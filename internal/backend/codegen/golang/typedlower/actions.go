@@ -10,11 +10,12 @@ import (
 	"syntaxir.dev/sxir/internal/pass/pipe"
 )
 
-// PassActions is the name of the step typed-actions, and CounterVariants its counter: the typed
-// functions that it added.
+// PassActions is the name of the step typed-actions, and the other names are its counters: the typed
+// functions that it added, and those that take the elements of their lists from scratch stacks.
 const (
 	PassActions     = "typed-actions"
 	CounterVariants = "variants"
+	CounterLists    = "lists"
 )
 
 // Actions returns the step typed-actions, which runs after the step named after, that adds the functions in
@@ -26,7 +27,7 @@ const (
 func Actions(typed pipe.FeatureID, isTyped func(*pipe.Ctx[code.At[code.Action]]) bool, after string) *pipe.Pass[code.At[code.Action], code.At[code.Action]] {
 	return pipe.New(pipe.Def[code.At[code.Action], code.At[code.Action]]{
 		Decl: pipe.Decl{Name: PassActions, Required: true, After: []string{after}, Features: []pipe.FeatureID{typed}, Params: []string{TypedLowering},
-			Counters:   []string{CounterVariants},
+			Counters:   []string{CounterVariants, CounterLists},
 			Obligation: "Each typed function gives the value that the function in place gives, in the form of its static type, with the units and the failures of that function."},
 		In: code.ActionStage, Out: code.ActionStage,
 		Run: func(c *pipe.Ctx[code.At[code.Action]], u code.At[code.Action]) (code.At[code.Action], pass.PreservedSet, error) {
@@ -34,7 +35,8 @@ func Actions(typed pipe.FeatureID, isTyped func(*pipe.Ctx[code.At[code.Action]])
 				return u, pass.PreserveAll(), nil
 			}
 			m := u.Module()
-			var add []*code.Func
+			reads := fieldReads(m)
+			var add, lists []*code.Func
 			for _, f := range m.Funcs {
 				s := action.SiteOf(f)
 				if s == nil || s.Result == "" || s.Typed || m.Static(s.Static) == nil {
@@ -42,6 +44,9 @@ func Actions(typed pipe.FeatureID, isTyped func(*pipe.Ctx[code.At[code.Action]])
 				}
 				if g := variant(m, f, s); g != nil {
 					add = append(add, g)
+					if h := listVariant(m, g, reads); h != nil {
+						lists = append(lists, h)
+					}
 				}
 			}
 			if len(add) == 0 {
@@ -50,8 +55,9 @@ func Actions(typed pipe.FeatureID, isTyped func(*pipe.Ctx[code.At[code.Action]])
 			m.Dialects = append(slices.Clone(m.Dialects), tval.Dialect)
 			slices.Sort(m.Dialects)
 			tval.Declare(m, action.Datum, "")
-			m.Funcs = append(m.Funcs, add...)
+			m.Funcs = append(append(m.Funcs, add...), lists...)
 			c.Count(CounterVariants, len(add))
+			c.Count(CounterLists, len(lists))
 			return u, pass.PreserveNone(), nil
 		},
 	})
@@ -95,7 +101,7 @@ func variant(m *code.Module, f *code.Func, s *action.Site) *code.Func {
 		if t == nil || len(t.Fields) != len(c.Args) || !to.Holds(t) {
 			return nil
 		}
-		typeReads(g, c, lit, t)
+		typeReads(m, g, c, lit, t)
 		value = code.CI(tval.OpNew, tval.New{New: lit}, c.Args...)
 		if t.Name != to.Name {
 			value = code.CI(tval.OpUp, tval.Type(to.Name), value)
@@ -125,7 +131,7 @@ func captureRead(c *code.Call) (string, bool) {
 
 // typeReads makes the reads of captures that are fields of the constructor c of the type t typed reads:
 // those of a capture whose every read in f is a field of c of one static type.
-func typeReads(f *code.Func, c *code.Call, lit action.New, t *code.StaticType) {
+func typeReads(m *code.Module, f *code.Func, c *code.Call, lit action.New, t *code.StaticType) {
 	reads := map[string]int{}
 	code.Walk(f.Body, nil, func(e code.Expr) {
 		if x, ok := e.(*code.Call); ok {
@@ -136,7 +142,7 @@ func typeReads(f *code.Func, c *code.Call, lit action.New, t *code.StaticType) {
 	})
 	fields := map[string][]int{}
 	for i, a := range c.Args {
-		if x, ok := a.(*code.Call); ok && i < 64 && lit.Elems&(1<<i) == 0 && t.Fields[i].Type.Kind == code.KStatic {
+		if x, ok := a.(*code.Call); ok && i < 64 && lit.Elems&(1<<i) == 0 && isValue(m, t.Fields[i].Type) {
 			if name, ok := captureRead(x); ok {
 				fields[name] = append(fields[name], i)
 			}
@@ -151,4 +157,9 @@ func typeReads(f *code.Func, c *code.Call, lit action.New, t *code.StaticType) {
 			c.Args[i] = code.CI(tval.OpCapture, tval.Capture{Name: name, Type: typ.Handle})
 		}
 	}
+}
+
+// isValue reports whether registers hold values of the type t of m: a static type other than a list.
+func isValue(m *code.Module, t code.Type) bool {
+	return t.Kind == code.KStatic && !m.Static(t.Handle).IsList()
 }

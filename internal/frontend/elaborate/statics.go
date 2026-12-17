@@ -39,6 +39,21 @@ type staticTypes struct {
 	resolve func(ast.TypeExpr) types.Ty
 }
 
+// field is of for the type t of a field of a struct type, where a list is a static value type too.
+func (s *staticTypes) field(t core.Type) string {
+	l, ok := t.(types.ListTy)
+	if !ok {
+		return s.of(t)
+	}
+	name := l.String()
+	if s.by[name] == nil {
+		x := &core.Static{Name: name, Type: t, List: true}
+		s.by[name] = x
+		x.Elem = s.of(l.Elem)
+	}
+	return name
+}
+
 // of returns the name of the static value type that t is, which it collects, or "" if t is none: an
 // optional type is none, since its nil is no struct.
 func (s *staticTypes) of(t core.Type) string {
@@ -52,7 +67,7 @@ func (s *staticTypes) of(t core.Type) string {
 			x := &core.Static{Name: t.Name, Type: t}
 			s.by[t.Name] = x
 			for _, f := range s.fields(t.Name) {
-				x.Fields = append(x.Fields, core.StaticField{Name: f.Name, Static: s.of(s.resolve(f.Type))})
+				x.Fields = append(x.Fields, core.StaticField{Name: f.Name, Static: s.field(s.resolve(f.Type))})
 			}
 		}
 		return t.Name

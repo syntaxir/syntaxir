@@ -55,17 +55,17 @@ type Generator struct {
 	// sites numbers the action sites of sitesOf, the Core IR of the table last printed (ActionSite).
 	sites   *core.ActionSites
 	sitesOf *core.Module
-	// funcs, inPlace and typedFuncs index the functions of the sites of funcsOf, the Action module of the table
-	// last printed (SiteFunc, action.SiteFuncs).
-	funcs, inPlace, typedFuncs map[int]*code.Func
-	funcsOf                    *code.Module
-	Prog                       *Program
-	Table                      string // the rule table being generated: rules, or recRules for Recognize
-	Cur                        *Rule  // the rule being generated
-	Vars                       strings.Builder
-	Init                       strings.Builder
-	Methods                    strings.Builder
-	n                          int
+	// funcs, inPlace, typedFuncs and listFuncs index the functions of the sites of funcsOf, the Action module of
+	// the table last printed (SiteFunc, action.SiteFuncs, action.ListFuncs).
+	funcs, inPlace, typedFuncs, listFuncs map[int]*code.Func
+	funcsOf                               *code.Module
+	Prog                                  *Program
+	Table                                 string // the rule table being generated: rules, or recRules for Recognize
+	Cur                                   *Rule  // the rule being generated
+	Vars                                  strings.Builder
+	Init                                  strings.Builder
+	Methods                               strings.Builder
+	n                                     int
 	// Descs is the expectation table of the generated parser (descs in runtime); descIDs maps a
 	// description to its ID.
 	Descs   []string
@@ -308,6 +308,7 @@ func (g *Generator) SiteFunc(i int, inPlace bool) (*code.Module, *code.Func) {
 	}
 	if g.funcsOf != m {
 		g.funcs, g.inPlace, g.typedFuncs = action.SiteFuncs(m)
+		g.listFuncs = action.ListFuncs(m)
 		g.funcsOf = m
 	}
 	f := g.funcs[i]
@@ -321,10 +322,14 @@ func (g *Generator) SiteFunc(i int, inPlace bool) (*code.Module, *code.Func) {
 }
 
 // TypedSiteFunc returns the Action module of the table being printed and the typed function of its
-// action site i (action.Site.Typed). A site without one is an internal error.
-func (g *Generator) TypedSiteFunc(i int) (*code.Module, *code.Func) {
+// action site i (action.Site.Typed): the one that takes values or, if lists, the one that takes the elements of
+// lists from scratch stacks (action.Site.Lists). A site without it is an internal error.
+func (g *Generator) TypedSiteFunc(i int, lists bool) (*code.Module, *code.Func) {
 	m, _ := g.SiteFunc(i, true)
 	f := g.typedFuncs[i]
+	if lists {
+		f = g.listFuncs[i]
+	}
 	if f == nil {
 		panic(fmt.Errorf("internal error: rule %s: no typed function of the action site %d", g.Cur.Name, i))
 	}

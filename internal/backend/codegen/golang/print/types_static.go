@@ -25,6 +25,53 @@ func (g *Generator) staticType(m *code.Module, name string) string {
 	return g.typedGen.goType(s.Source.(types.Ty))
 }
 
+// listType returns the list type that the static value type name of the table being printed is.
+func (g *Generator) listType(name string) types.ListTy {
+	return g.Exec.IR.Actions.Module().Static(name).Source.(types.ListTy)
+}
+
+// listName returns the name of the converter of the list type name, by which its chunk and its scratch stack are
+// named.
+func (g *Generator) listName(name string) string {
+	conv := g.typedGen.dconv(g.listType(name), "nil", "a")
+	return conv[:strings.IndexByte(conv, '(')]
+}
+
+// stackOf returns the field of tslabs that is the scratch stack of the list type name.
+func (g *Generator) stackOf(name string) string {
+	t, l := g.typedGen, g.listName(name)
+	if t.listsDeclared && !t.stacks[l] {
+		panic("internal error: a typed table printed after the typed values gathers on the scratch stack of " + l + ", which they do not declare")
+	}
+	t.stacks[l] = true
+	return l + "Stack"
+}
+
+// isStatic reports whether the expression e of the function printed has a static type rather than that of the values
+// of the runtime.
+func (p *primPrinter) isStatic(e code.Expr) bool {
+	switch e := e.(type) {
+	case *code.Local:
+		return p.typeOf(e.Name).Kind == code.KStatic
+	case *code.Call:
+		return e.Callee == tval.OpUp || e.Callee == tval.OpUnbox
+	}
+	return false
+}
+
+// handleOf returns the list type of the local e of the function printed, a height or a range of its stack.
+func (p *primPrinter) handleOf(e code.Expr) string { return p.typeOf(e.(*code.Local).Name).Handle }
+
+// typeOf returns the type of the local name of the function printed.
+func (p *primPrinter) typeOf(name string) code.Type {
+	for _, v := range p.fn.Locals {
+		if v.Name == name {
+			return v.Type
+		}
+	}
+	panic("internal error: no local " + name)
+}
+
 // staticUp returns the value x, the argument of the call c of tval.up in the module m, as a value of the join
 // that c names.
 func (g *Generator) staticUp(m *code.Module, c *code.Call, x string) string {
@@ -79,7 +126,7 @@ func (t *TypedGen) staticNew(c *code.Call, a []string, start string) string {
 			} else {
 				x = "any(c.P.ActionHull(c, false, " + x + "))"
 			}
-		case i < 64 && arg != nil && arg.Callee == tval.OpCapture:
+		case i < 64 && arg != nil && (arg.Callee == tval.OpCapture || arg.Callee == tval.OpTake):
 			k.static |= 1 << i
 		}
 		args = append(args, x)

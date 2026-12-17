@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
+	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
@@ -173,8 +174,15 @@ func (p *primPrinter) goType(t prim.Type) string {
 
 // varType returns the Go type of a variable of the Code IR type t of a function of the module m.
 func (p *primPrinter) varType(m *code.Module, t code.Type) string {
-	if t.Kind == code.KStatic {
+	switch {
+	case t.Kind == code.KStatic:
 		return p.g.staticType(m, t.Handle)
+	case t.Kind == code.KMark:
+		return "int"
+	case t.Kind == code.KRange:
+		return "StackRange"
+	case t == code.THandle(tval.TScratch):
+		return "*tslabs"
 	}
 	return p.goType(prim.TypeOf(t))
 }
@@ -183,6 +191,7 @@ func (p *primPrinter) varType(m *code.Module, t code.Type) string {
 // frame, of a matcher method.
 type primPrinter struct {
 	g     *Generator
+	fn    *code.Func
 	frame bool
 	// document reports that the function is lowered for Documents (prim.Attrs.Document): its in-place reads
 	// are guarded by p.Document == nil, so that a Document parse reads through the recording primitives.
@@ -199,7 +208,7 @@ type primPrinter struct {
 // lowering options of l, which its attributes hold.
 func newPrimPrinter(g *Generator, frame bool, l *execdata.Lowered) *primPrinter {
 	a := prim.AttrsOf(l.Func)
-	return &primPrinter{g: g, frame: frame, document: a.Document, names: map[*prim.Names]string{}}
+	return &primPrinter{g: g, fn: l.Func, frame: frame, document: a.Document, names: map[*prim.Names]string{}}
 }
 
 // scopeNames returns the package variable of the capture names n, naming it on first use.

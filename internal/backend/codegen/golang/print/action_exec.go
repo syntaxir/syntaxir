@@ -49,9 +49,12 @@ func (g *Generator) actionStmts(i int, s *check.Scope, locals map[string]string)
 }
 
 // typedActionStmts is actionStmts for the typed function of the action at the site i (action.Site.Typed), in a
-// rule entered at the offset start: the local has the static type of the value.
-func (g *Generator) typedActionStmts(i int, start string) (string, string) {
-	m, f := g.TypedSiteFunc(i)
+// rule entered at the offset start: the local has the static type of the value. If scratch, the storage of the
+// scratch stacks, is not empty, the function is the one that takes the elements of lists from them
+// (action.Site.Lists).
+func (g *Generator) typedActionStmts(i int, start, scratch string) (string, string) {
+	m, f := g.TypedSiteFunc(i, scratch != "")
+	g.scratch = scratch
 	at := action.SiteOf(f)
 	res := fmt.Sprintf("tr%d", g.LoweredActions)
 	f = code.CloneFunc(f)
@@ -114,6 +117,13 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return g.staticUp(g.Exec.IR.Actions.Module(), c, a[0])
 			case tval.OpBox:
 				return "any(" + a[0] + ")"
+			case tval.OpPart:
+				return g.caps[c.Imm.(tval.Part).Name]
+			case tval.OpLen:
+				return a[0] + ".Len()"
+			case tval.OpTake:
+				list := string(c.Imm.(tval.Type))
+				return fmt.Sprintf("%s.%s.Take(&%[1]s.%[3]sChunk, %[4]s.Start, %[5]s.End)", g.scratch, g.stackOf(list), g.listName(list), a[0], a[len(a)-1])
 			case tval.OpNew:
 				return g.typedGen.staticNew(c, a, g.staticStart)
 			case action.OpActionConst:
@@ -158,6 +168,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 			case action.OpActionElemsAbove:
 				return "c.P.Kids(" + a[0] + ")"
 			case "units.add":
+				if g.scratch != "" {
+					return "p.UnitsSized(" + a[0] + ")" // the function opens no context
+				}
 				return "c.P.UnitsSized(" + a[0] + ")"
 			case "units.items":
 				return "c.P.UnitsOfItems(" + a[0] + ", " + a[1] + ")"

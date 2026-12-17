@@ -64,7 +64,7 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 	if info == nil {
 		return nil, fmt.Errorf("typed values need the grammar's types (type checking did not run)")
 	}
-	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, tupleSizes: map[int]bool{}}
+	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, stacks: map[string]bool{}, tupleSizes: map[int]bool{}}
 	t.ValueResolver = common.NewValueResolver(g.Prog, func(x types.Ty) bool { _, ok := t.Joins[x.String()]; return ok })
 	if err := t.Name(); err != nil {
 		return nil, err
@@ -495,6 +495,8 @@ type TypedGen struct {
 	// constructors that only a table printed later (traced) calls (elemCtorsDecls).
 	elemsDeclared, listsDeclared bool
 	lateCtors                    strings.Builder
+	// stacks holds the converters of tlists whose lists have a scratch stack (stackOf).
+	stacks map[string]bool
 	// fieldNames maps grammar field names to Go field names, which differ only for the names of
 	// the methods and the embedded field of typed values (LibMethodNames).
 	fieldNames  map[string]string
@@ -1839,6 +1841,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	for _, l := range t.tlistOrder {
 		fmt.Fprintf(b, "\t%sChunk astChunk[%s]\n", l.name, t.goType(l.elem))
+		if t.stacks[l.name] {
+			fmt.Fprintf(b, "\t%sStack Stack[%s]\n", l.name, t.goType(l.elem))
+		}
 	}
 	if t.G.directTypedDocument {
 		b.WriteString("\t// move copies the struct values that edits moved in a typed Document parse.\n\tmove typedDocumentMove\n")
@@ -1860,6 +1865,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	for _, l := range t.tlistOrder {
 		chunks = append(chunks, "a."+l.name+"Chunk.MemoryBytes()")
+		if t.stacks[l.name] {
+			chunks = append(chunks, "a."+l.name+"Stack.MemoryBytes()")
+		}
 	}
 	if t.G.directTypedDocument {
 		chunks = append(chunks, "a.move.MemoryBytes()")

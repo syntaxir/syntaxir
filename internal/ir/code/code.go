@@ -49,6 +49,10 @@ const (
 	// KStatic is a value of a declared StaticType, held in the form that the target gives values of
 	// that type.
 	KStatic
+	// KMark is a height of the scratch stack of a list type, and KRange the elements between two
+	// heights of it: Handle names the StaticType of the list.
+	KMark
+	KRange
 )
 
 // Type is the type of a value: a scalar kind, a handle with the name of its HandleType, or a static
@@ -74,6 +78,11 @@ func THandle(name string) Type { return Type{Kind: KHandle, Handle: name} }
 // TStatic returns the type of values of the StaticType name.
 func TStatic(name string) Type { return Type{Kind: KStatic, Handle: name} }
 
+// TMark returns the type of the heights of the scratch stack of the list type name, and TRange that of
+// the ranges of its elements.
+func TMark(name string) Type  { return Type{Kind: KMark, Handle: name} }
+func TRange(name string) Type { return Type{Kind: KRange, Handle: name} }
+
 // TChecked stands, in the signature of an operation with a typing rule, for a type that the rule
 // checks (a parameter) or gives (a result).
 var TChecked = Type{Kind: KStatic}
@@ -95,6 +104,10 @@ func (t Type) String() string {
 			return "checked"
 		}
 		return t.Handle
+	case KMark:
+		return "mark<" + t.Handle + ">"
+	case KRange:
+		return "range<" + t.Handle + ">"
 	}
 	return "invalid"
 }
@@ -155,19 +168,25 @@ type HandleType struct {
 }
 
 // StaticType is a type of values whose form the target fixes when it prints the code, rather than a
-// handle that the runtime inspects: a struct type with the types of its fields, or a join of struct
-// types. A handle type and a static type of one name are different types.
+// handle that the runtime inspects: a struct type with the types of its fields, a join of struct types,
+// or a list with the type of its elements. A handle type and a static type of one name are different types.
 type StaticType struct {
 	Name string
 	// Fields are the fields of a struct type, in the order of its declaration. The type of a field is
 	// a static type of the module, or the handle type of the values of the runtime for a field whose
 	// store converts them.
 	Fields []Param
-	// Members are the names of the struct types that a join holds; nil for a struct type.
+	// Members are the names of the struct types that a join holds; nil for any other type.
 	Members []string
+	// Elem is the type of the elements of a list, a static type or the handle type of the values of the
+	// runtime as for a field; its Kind is KInvalid for any other type.
+	Elem Type
 	// Source is the type of the language that the target names the form of the values by.
 	Source any
 }
+
+// IsList reports whether t is a list type.
+func (t *StaticType) IsList() bool { return t.Elem.Kind != KInvalid }
 
 // Holds reports whether every value of the static type x is one of t: they are the same type, or t is a
 // join that holds x, or every member of the join x.

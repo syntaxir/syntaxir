@@ -1,10 +1,13 @@
 // Package tval is the dialect of the operations on registers of static value types (design record
 // 102): the constructor of a struct, the read of a capture, the join, the call of a typed action
-// function, and the boundary to and from the values that the runtime inspects.
+// function, the lists whose elements a rule gathers on a scratch stack, and the boundary to and from
+// the values that the runtime inspects.
 //
-// A static value type (code.StaticType) is a struct type of the grammar or a join of struct types. A
-// register of one holds the published value in the form that the target gives the type: in Go, a
-// pointer to the struct or the interface of the join. The operations of the typed table that take or
+// A static value type (code.StaticType) is a struct type of the grammar, a join of struct types or the
+// type of a list field. A register of a struct type or a join holds the published value in the form that
+// the target gives the type: in Go, a pointer to the struct or the interface of the join. The elements
+// of a list are gathered on the scratch stack of its type, in the form that the list holds them, between
+// two heights that registers keep (mark and range), and one copy of exact size makes the list. The operations of the typed table that take or
 // give a value of the runtime keep their types: a register of a static type meets such a value only
 // through Box and Unbox, which the verifier checks with the typing rules of the operations.
 package tval
@@ -13,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -21,10 +25,13 @@ import (
 )
 
 // Dialect is the dialect of the operations, and Component the state component they belong to: the
-// result storage of the typed values.
+// result storage of the typed values. Stacks is the component of the scratch stacks, and TScratch the
+// handle type of the storage that holds both.
 const (
 	Dialect   = "tval"
 	Component = "tval"
+	Stacks    = "scratch"
+	TScratch  = "scratch"
 )
 
 // The operations.
@@ -41,7 +48,38 @@ const (
 	OpUnbox = "tval.unbox"
 	// OpEval evaluates the typed function of a rule's action (Exec module).
 	OpEval = "tval.eval"
+
+	// OpScratch is the storage of the scratch stacks of the parse (Exec module).
+	OpScratch = "tval.scratch"
+	// OpMark is the height of a scratch stack (Exec module).
+	OpMark = "tval.mark"
+	// OpPush pushes an element (Exec module).
+	OpPush = "tval.push"
+	// OpRange is the elements above a height (Exec module).
+	OpRange = "tval.range"
+	// OpCut drops the elements above a height (Exec module).
+	OpCut = "tval.cut"
+	// OpPart reads the elements that a capture gives a list (action module).
+	OpPart = "tval.part"
+	// OpLen is the number of elements of a range (action module).
+	OpLen = "tval.len"
+	// OpTake makes a list of the elements of ranges (action module).
+	OpTake = "tval.take"
 )
+
+// Part is the immediate of part: the capture, the list type whose scratch stack holds its elements, and
+// whether the capture is the one element (One) or a list of them.
+type Part struct {
+	Name, List string
+	One        bool
+}
+
+func (p Part) String() string {
+	if p.One {
+		return "$" + p.Name + " in " + p.List
+	}
+	return "$" + p.Name + "... in " + p.List
+}
 
 // Type is the immediate of up and unbox: the name of the static type of the result.
 type Type string
@@ -62,6 +100,9 @@ type Eval struct {
 	prim.Action
 	Type     string
 	Captures []string
+	// Parts, if not empty, are the captures whose elements the function takes from scratch stacks
+	// (action.Site.Lists), in the order in which the caller pushed them.
+	Parts []Part
 }
 
 // Declare adds the component and the operations to m, whose values of the runtime are of the handle
@@ -76,6 +117,11 @@ func Declare(m *code.Module, dyn, ctx string) {
 		m.AddOp(o)
 	}
 	checked := code.TChecked
+	m.AddComponent(Stacks, "The scratch stacks of the elements of lists, one for each list type.")
+	stack := func(o *code.Op) {
+		o.Component, o.Kind, o.Dialect = Stacks, code.OpPrimitive, Dialect
+		m.AddOp(o)
+	}
 	op(&code.Op{Name: OpUp, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{checked}, Typing: typeUp,
 		Imm: "the join (Type)", ImmType: reflect.TypeFor[Type](),
 		Contract: "Returns x as a value of the join in Imm, which holds its type: the same value."})
@@ -88,16 +134,36 @@ func Declare(m *code.Module, dyn, ctx string) {
 		op(&code.Op{Name: OpCapture, Results: []code.Type{checked}, Typing: typeCapture,
 			Imm: "the capture and its type (Capture)", ImmType: reflect.TypeFor[Capture](),
 			Contract: "Returns the value of the capture in Imm, which the caller of the function holds in a register of its static type."})
+		stack(&code.Op{Name: OpPart, Results: []code.Type{checked}, Typing: typePart,
+			Imm: "the capture and the list type (Part)", ImmType: reflect.TypeFor[Part](),
+			Contract: "Returns the elements that the capture in Imm gives a list, which the caller of the function gathered on the scratch stack of the list type: the capture itself, or the elements of the list that it is."})
+		stack(&code.Op{Name: OpLen, Params: []code.Param{code.P("r", checked)}, Results: []code.Type{code.TInt}, Typing: typeLen,
+			Contract: "Returns the number of elements of the range r."})
+		stack(&code.Op{Name: OpTake, Params: []code.Param{code.P("r", checked)}, Variadic: true, Results: []code.Type{checked}, Typing: typeTake,
+			Reads: []string{Stacks}, Writes: rw, Imm: "the list type (Type)", ImmType: reflect.TypeFor[Type](),
+			Contract: "Returns a new list of exactly the elements of the ranges r, in their order. Each range starts where the one before it ends, and no element was pushed or dropped below the end of the last since it was made. It evaluates nothing and counts no unit."})
 		return
 	}
 	op(&code.Op{Name: OpUnbox, Params: []code.Param{code.P("x", value)}, Results: []code.Type{checked}, Typing: typeUnbox,
 		Writes: rw, NoReturn: true, Imm: "the type (Type)", ImmType: reflect.TypeFor[Type](),
 		Contract: "Returns the value x of the runtime, whose type the checker proved to be the type in Imm, as a value of that type. A value of another type, or null, is an error of the compiler, which the target reports by stopping the program."})
+	scratch := m.AddHandle(TScratch, Stacks, "The storage of the scratch stacks of a parse.")
+	stack(&code.Op{Name: OpScratch, Results: []code.Type{scratch}, Contract: "Returns the storage of the scratch stacks of the parse."})
+	stack(&code.Op{Name: OpMark, Params: []code.Param{code.P("s", scratch)}, Results: []code.Type{checked}, Typing: typeMark, Reads: []string{Stacks},
+		Imm: "the list type (Type)", ImmType: reflect.TypeFor[Type](),
+		Contract: "Returns the height of the scratch stack of the list type in Imm."})
+	stack(&code.Op{Name: OpPush, Params: []code.Param{code.P("s", scratch), code.P("x", checked)}, Typing: typePush(value), Reads: []string{Stacks}, Writes: []string{Stacks, Component}, NoReturn: true,
+		Imm: "the list type (Type)", ImmType: reflect.TypeFor[Type](),
+		Contract: "Pushes x on the scratch stack of the list type in Imm. A value of the runtime is converted to the form of the elements, as the list converts its elements. It evaluates nothing and counts no unit."})
+	stack(&code.Op{Name: OpRange, Params: []code.Param{code.P("s", scratch), code.P("m", checked)}, Results: []code.Type{checked}, Typing: typeRange, Reads: []string{Stacks},
+		Contract: "Returns the elements of the scratch stack of m above the height m."})
+	stack(&code.Op{Name: OpCut, Params: []code.Param{code.P("s", scratch), code.P("m", checked)}, Typing: typeCut, Reads: []string{Stacks}, Writes: []string{Stacks},
+		Contract: "Drops the elements of the scratch stack of m above the height m."})
 	eval := m.Op(prim.OpEval)
 	op(&code.Op{Name: OpEval, Params: []code.Param{code.P("c", code.THandle(ctx)), code.P("start", code.TInt), code.P("x", checked)}, Variadic: true,
 		Results: []code.Type{checked}, Typing: typeEval(value), Reads: append(append([]string{}, eval.Reads...), Component), Writes: append(append([]string{}, eval.Writes...), Component),
 		NoReturn: true, Imm: "the action and the type of its value (Eval)", ImmType: reflect.TypeFor[Eval](),
-		Contract: "Evaluates the typed function of the action in Imm (action.Site.Static) over the captures x, one for each name in Imm, in a rule entered at start, and returns its value. Its value, its units and their checks, and its failure are those of runtime.eval of the action. The context c is null for a function that reads none (ReadsContext); start is read only by a function that makes a struct and reads no context."})
+		Contract: "Evaluates the typed function of the action in Imm (action.Site.Static) over the captures x, one for each name in Imm, in a rule entered at start, and returns its value. Its value, its units and their checks, and its failure are those of runtime.eval of the action. The context c is null for a function that reads none (ReadsContext); start is read only by a function that makes a struct and reads no context. With Parts in Imm the function is that of action.Site.Lists, the captures that Parts names are ranges, and the last argument is the storage of the scratch stacks."})
 }
 
 // static returns the static type that t names in m, or an error.
@@ -181,6 +247,13 @@ func typeNew(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]cod
 func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]code.Type, error) {
 	return func(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error) {
 		e := c.Imm.(Eval)
+		if len(e.Parts) > 0 {
+			last := len(args) - 1
+			if args[last] != code.THandle(TScratch) {
+				return nil, fmt.Errorf("the last argument has the type %s, not %s", args[last], TScratch)
+			}
+			args = args[:last]
+		}
 		if n := len(args) - 2; n != len(e.Names) || n != len(e.Captures) {
 			return nil, fmt.Errorf("%d captures and %d capture types, want %d", n, len(e.Captures), len(e.Names))
 		}
@@ -188,6 +261,11 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 			want := value
 			if t := e.Captures[i]; t != "" {
 				want = code.TStatic(t)
+			}
+			for _, p := range e.Parts {
+				if p.Name == e.Names[i] {
+					want = code.TRange(p.List)
+				}
 			}
 			if a != want {
 				return nil, fmt.Errorf("capture %s: type %s, want %s", e.Names[i], a, want)
@@ -203,9 +281,10 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 // capture in the type that the call gives it, and the function of the rule of each call of a rule, which body
 // returns (nil for a rule without one), gives its value in the static type that the call names, or in none.
 func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
-	var typed map[int]*code.Func
+	var typed, lists map[int]*code.Func
 	if actions != nil {
 		_, _, typed = action.SiteFuncs(actions)
+		lists = action.ListFuncs(actions)
 	}
 	var errs []error
 	for _, f := range m.Funcs {
@@ -217,7 +296,11 @@ func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
 			var err error
 			switch imm := c.Imm.(type) {
 			case Eval:
-				err = checkEval(imm, typed[imm.Action.Action])
+				if len(imm.Parts) > 0 {
+					err = checkEval(imm, lists[imm.Action.Action])
+				} else {
+					err = checkEval(imm, typed[imm.Action.Action])
+				}
 			case prim.RuleCall:
 				if got := resultType(body(imm.Rule)); got != imm.Static {
 					err = fmt.Errorf("the rule %d gives %s, not %s", imm.Rule, typeName(got), typeName(imm.Static))
@@ -244,6 +327,9 @@ func checkEval(e Eval, f *code.Func) error {
 		if i < len(e.Captures) && reads[name] != e.Captures[i] {
 			return fmt.Errorf("the action %d reads the capture %s as %s, not %s", e.Action.Action, name, typeName(reads[name]), typeName(e.Captures[i]))
 		}
+	}
+	if parts := Parts(f); !slices.Equal(parts, e.Parts) {
+		return fmt.Errorf("the action %d takes the parts %v, not %v", e.Action.Action, parts, e.Parts)
 	}
 	return nil
 }
@@ -293,7 +379,8 @@ func IsOp(name string) bool { return strings.HasPrefix(name, Dialect+".") }
 
 // ReadsContext reports whether the typed function f (action.Site.Typed) reads the context of the action:
 // it has an operation other than the reads of captures, the constants and the operations of this package.
-// The caller of any other function opens no context for it.
+// The caller of any other function opens no context for it. The units of a function (units.add) are those of the
+// parse, and need none.
 func ReadsContext(f *code.Func) bool {
 	reads := false
 	code.Walk(f.Body, nil, func(e code.Expr) {
@@ -302,7 +389,7 @@ func ReadsContext(f *code.Func) bool {
 			return
 		}
 		switch c.Callee {
-		case action.OpActionConst, action.OpActionReadText:
+		case action.OpActionConst, action.OpActionReadText, "units.add":
 		case action.OpActionRead:
 			reads = reads || c.Imm.(action.Read).Kind == action.ReadVar
 		default:
@@ -333,4 +420,112 @@ func Captures(f *code.Func) map[string]string {
 		}
 	})
 	return out
+}
+
+// Parts returns the captures whose elements the typed function f takes from scratch stacks (OpPart), in the order of
+// the takes that read them, which is the order in which the caller pushes them.
+func Parts(f *code.Func) []Part {
+	lets := map[string]Part{}
+	code.Walk(f.Body, func(s code.Stmt) {
+		if l, ok := s.(*code.Let); ok && len(l.Names) == 1 {
+			if c, ok := l.Value.(*code.Call); ok && c.Callee == OpPart {
+				lets[l.Names[0]] = c.Imm.(Part)
+			}
+		}
+	}, nil)
+	var out []Part
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == OpTake {
+			for _, a := range c.Args {
+				if l, ok := a.(*code.Local); ok {
+					if p, ok := lets[l.Name]; ok {
+						out = append(out, p)
+					}
+				}
+			}
+		}
+	})
+	return out
+}
+
+// list returns the list type that t, a mark or a range as kind says, is of, or an error.
+func list(m *code.Module, t code.Type, kind code.Kind) (*code.StaticType, error) {
+	if s := m.Static(t.Handle); t.Kind == kind && s != nil && s.IsList() {
+		return s, nil
+	}
+	want := "a height"
+	if kind == code.KRange {
+		want = "a range"
+	}
+	return nil, fmt.Errorf("a value of type %s, not %s of a scratch stack", t, want)
+}
+
+// listNamed returns the list type name of m, or an error.
+func listNamed(m *code.Module, name string) (*code.StaticType, error) {
+	if s := m.Static(name); s != nil && s.IsList() {
+		return s, nil
+	}
+	return nil, fmt.Errorf("%s is not a list type of the module", name)
+}
+
+func typeMark(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {
+	s, err := listNamed(m, string(c.Imm.(Type)))
+	if err != nil {
+		return nil, err
+	}
+	return []code.Type{code.TMark(s.Name)}, nil
+}
+
+func typePush(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]code.Type, error) {
+	return func(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error) {
+		s, err := listNamed(m, string(c.Imm.(Type)))
+		if err != nil {
+			return nil, err
+		}
+		if args[1] != value && args[1] != s.Elem {
+			return nil, fmt.Errorf("an element of type %s, want %s", args[1], s.Elem)
+		}
+		return nil, nil
+	}
+}
+
+func typeRange(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
+	s, err := list(m, args[1], code.KMark)
+	if err != nil {
+		return nil, err
+	}
+	return []code.Type{code.TRange(s.Name)}, nil
+}
+
+func typeCut(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
+	_, err := list(m, args[1], code.KMark)
+	return nil, err
+}
+
+func typePart(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {
+	s, err := listNamed(m, c.Imm.(Part).List)
+	if err != nil {
+		return nil, err
+	}
+	return []code.Type{code.TRange(s.Name)}, nil
+}
+
+func typeLen(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
+	if _, err := list(m, args[0], code.KRange); err != nil {
+		return nil, err
+	}
+	return []code.Type{code.TInt}, nil
+}
+
+func typeTake(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error) {
+	s, err := listNamed(m, string(c.Imm.(Type)))
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range args {
+		if a != code.TRange(s.Name) {
+			return nil, fmt.Errorf("a value of type %s, want %s", a, code.TRange(s.Name))
+		}
+	}
+	return []code.Type{code.TStatic(s.Name)}, nil
 }

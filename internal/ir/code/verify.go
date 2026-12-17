@@ -63,10 +63,12 @@ func names[T any](xs []T, name func(T) string) []string {
 }
 
 func (v *verifier) typ(t Type, where string) {
-	if t.Kind == KInvalid || t.Kind > KStatic {
+	if t.Kind == KInvalid || t.Kind > KRange {
 		v.errorf("%s: invalid type", where)
 	} else if t.Kind == KStatic && v.m.Static(t.Handle) == nil {
 		v.errorf("%s: undeclared static type %s", where, t)
+	} else if (t.Kind == KMark || t.Kind == KRange) && (v.m.Static(t.Handle) == nil || !v.m.Static(t.Handle).IsList()) {
+		v.errorf("%s: %s of a type that is not a declared list type", where, t)
 	} else if t.Kind == KHandle && v.m.handle(t.Handle) == nil {
 		v.errorf("%s: undeclared handle type %s", where, t.Handle)
 	}

@@ -60,15 +60,20 @@ type Module struct {
 	Origin Origin
 }
 
-// Static is a static value type: a struct type, or a join of struct types. Every value of a rule or
-// of a field with the static type is a struct of the type, or of a member of the join.
+// Static is a static value type: a struct type, a join of struct types, or the type of a list that is
+// a field of a struct type. Every value of a rule or of a field with the static type is a struct of the
+// type or of a member of the join, or such a list. No rule has the static type of a list.
 type Static struct {
 	// Name is the name of the struct type, or the members of the join as the type prints them.
 	Name string
 	// Fields are the fields of a struct type, in the order it declares them.
 	Fields []StaticField
-	// Members are the names of the struct types of a join; nil for a struct type.
+	// Members are the names of the struct types of a join; nil for any other type.
 	Members []string
+	// List says that the type is a list, and Elem is the static value type of its elements, or empty if
+	// they have none.
+	List bool
+	Elem string
 	// Type is the checked type.
 	Type Type
 }

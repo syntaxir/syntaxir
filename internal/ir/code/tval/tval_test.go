@@ -115,7 +115,7 @@ func testExec(rules map[string]code.Type, body func(b *code.Builder)) *code.Modu
 }
 
 func evalOf(action int, typ string, names, captures []string) Eval {
-	return Eval{prim.Action{Action: action, Capture: prim.Capture{Names: names}}, typ, captures}
+	return Eval{prim.Action{Action: action, Capture: prim.Capture{Names: names}}, typ, captures, nil}
 }
 
 // TestExecTyping checks the typing rules of the operations of the Exec module: eval takes each capture in the type

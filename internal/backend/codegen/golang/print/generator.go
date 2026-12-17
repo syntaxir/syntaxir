@@ -588,6 +588,9 @@ type Generator struct {
 	// staticStart is the variable of the offset at which the rule was entered, for the typed action function being
 	// printed (typedActionStmts), or empty if the function reads the context.
 	staticStart string
+	// scratch is the variable of the storage of the scratch stacks, for a typed action function that takes the
+	// elements of lists from them, or empty.
+	scratch string
 	// streamStart is the start rule of ParseStream, whose separate body
 	// (generated while streamBody is set) emits its #stream elements.
 	streamStart *common.Rule
