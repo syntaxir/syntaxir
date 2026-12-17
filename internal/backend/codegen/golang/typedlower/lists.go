@@ -62,6 +62,9 @@ func listVariant(m *code.Module, g *code.Func, reads map[string]bool) *code.Func
 		if i >= 64 || t.Fields[i].Type.Kind != code.KStatic || list == nil || !list.IsList() {
 			continue
 		}
+		if c, ok := a.(*code.Call); ok && c.Callee == action.OpActionConst && c.Imm.(action.Const).Value == nil {
+			continue // the literal leaves the field out, so its list is nil
+		}
 		if reads[t.Fields[i].Name] {
 			return nil
 		}

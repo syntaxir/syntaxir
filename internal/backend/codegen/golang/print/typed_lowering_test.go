@@ -110,7 +110,22 @@ rule kids = ks:(k:kid)* => map($ks, (x) => x.$k)
 rule kid K = tree / leaf
 rule leaf L = t:word => L{Text: $t}
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"<a/>", "<a></a>", "<a b c>x<d e/>y<f>z</f></a>", "<a><b><c>x</c></b><d/></a>", "<a>x<b>y<c/>z</b>w<d>v</d></a>", "<a><b>x</c></a>", "<a>x<b", "<a b", ""}},
+	{Name: omittedLists, Src: `type W = node[string]
+type P = { N W; Tags []P; Subs []P }
+type Out = { A []P; B []P; C W; D []P }
+@start
+rule main Out = a:pair (";" b:quad)* e:word $$ => Out{A: list($a), C: $e}
+rule pair P = n:word "(" s:(-","? p:leaf)* ")" => P{N: $n, Subs: map($s, (x) => x.$p)}
+rule quad P = n:word "[" s:(-","? p:leaf)* "]" => P{N: $n, Tags: list(), Subs: map($s, (x) => x.$p)}
+rule leaf P = n:word => P{N: $n}
+rule word W = ([a-z]) #atomic`, Inputs: []string{"a(b,c)d", "a()d", "a(b);c[d,e];f[]g", "a(b);c[d", "a(b,c", "a(b)", ""}},
 }
+
+// omittedLists is the case whose structs leave a list field out while the elements of another are gathered.
+const omittedLists = "static omitted lists"
+
+// omittedTake matches the constructor call of such a struct.
+var omittedTake = regexp.MustCompile(`tnew_\w+\(.*(any\(nil\).*\.Take\(|\.Take\(.*any\(nil\))`)
 
 // typedLoweringLists are the numbers of the rules of typedLoweringCases that return a range of elements on a scratch
 // stack, of the cases that have one.
@@ -290,6 +305,9 @@ func TestTypedLoweringShape(t *testing.T) {
 		}
 		if got := len(regexp.MustCompile(`(?m)^func i\d+\(.*\(\w+\.StackRange, bool\)`).FindAllString(on, -1)); got != typedLoweringLists[c.Name] {
 			t.Errorf("%s: %d rules return the range of a list, want %d", c.Name, got, typedLoweringLists[c.Name])
+		}
+		if got := len(omittedTake.FindAllString(on, -1)); c.Name == omittedLists && got != 2 {
+			t.Errorf("%s: %d structs that leave a list out gather another, want 2", c.Name, got)
 		}
 		if typedLoweringArtifacts.MatchString(off) {
 			t.Errorf("%s: off, the parser has constructors or adapters of static types", c.Name)
