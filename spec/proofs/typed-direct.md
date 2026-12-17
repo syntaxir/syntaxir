@@ -379,6 +379,34 @@ step reads them.
   without a change. Taking it as a value of any kind gives the same pointer.
   So a step that reads it reads the working value that the hypothesis gives,
   whichever way it is held.
+- **Back into a static register.** A register of a static type also receives
+  values that were held as values of any kind, in three places.
+  - The answer of a memo entry. An entry is found by the rule of the call, so
+    its value is one that an evaluation of that rule gave (M9). Only an
+    outcome that matched has a value, and the route takes the value of such an
+    outcome alone. By the hypothesis and the Type Soundness theorem it is a
+    typed struct of the rule's type `S`, or of a member of its type J.
+  - A capture that an action reads into a register. The read is written where
+    a value of the type `S` or J is made into a field, or is the value of the
+    action of a rule of that type, so the checker proved the static type of the
+    capture assignable to `S` or J. That type admits neither `nil`, which a
+    capture that may not have matched has and which needs `*S`, nor an error
+    value, which a recovered operand adds to the type. By the Type Soundness
+    theorem the value is a typed struct of `S` or of a member of J. A table
+    that can insert tokens, whose captures may hold a `missing` value in place
+    of another, has no static registers.
+  - The value of a rule without an action of its own, which passes on the
+    value of its body, where the register of that value has no static type or
+    one that the type of the rule does not include. The value passed on is the
+    value of the rule, so by the Type Soundness theorem it is a typed struct
+    of the rule's type `S`, or of a member of its type J. A move between two
+    other registers is never such a step: a register has a static type only
+    where that type includes the type of every value assigned to it.
+
+  In each the value holds a pointer of the Go type of the register, or one
+  that implements its interface, so the conversion succeeds and gives the same
+  pointer. The generator does not rely on this step silently: the conversion
+  is an assertion that stops the program on any other value, `nil` included.
 - **Rule calls and names.** A rule without an action produces the value of its
   body, and a rule declared exactly `N` converts its value to `N` (M5), which
   keeps the value and the range of the node and gives it the name (T11). The

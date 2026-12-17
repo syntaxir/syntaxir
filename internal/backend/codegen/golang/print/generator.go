@@ -1261,8 +1261,9 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
 	}
 	if memo && d != nil && d.static != "" {
-		// The memo keeps the value as the runtime holds it.
-		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\treturn TAs[%s](v), ok\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), d.static)
+		// The memo keeps the value as the runtime holds it. The value of a match has the static type: an entry
+		// that holds another is an error of the generator, and the assertion panics.
+		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn nil, false\n\t\t}\n\t\treturn v.(%s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), d.static)
 		defer g.boxedCall(r, iname)
 	} else if memo {
 		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)

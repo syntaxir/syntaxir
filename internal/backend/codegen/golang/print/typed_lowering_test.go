@@ -147,7 +147,7 @@ func TestEqual(t *testing.T) {
 
 // TestTypedLoweringValues compares the typed values and the errors of the same parsers with the engine and with the
 // conversion of the Node result, with and without limit controls. In the long tier, parsers whose constructors
-// set another range must be caught.
+// set another range, whose memo gives another value or whose joins hold another member must be caught.
 func TestTypedLoweringValues(t *testing.T) {
 	t.Parallel()
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
@@ -162,13 +162,16 @@ func TestTypedLoweringValues(t *testing.T) {
 			return
 		}
 		for _, c := range []struct{ name, old, new string }{
-			{"a struct whose range starts at its end", "p.At(start), p.At(p.Pos)", "p.At(start+p.Pos-start), p.At(p.Pos)"},
-			{"a struct whose range is in offsets", "p.At(start), p.At(p.Pos)", "int32(start), int32(p.Pos)"},
-			{"a constructor that leaves the range out", "\tv.Span = sxirinput.Span{Start: start, End: end}\n", "\t_, _ = start, end\n"},
+			{"a struct whose range starts at its end", `p\.At\(start\), p\.At\(p\.Pos\)`, "p.At(start+p.Pos-start), p.At(p.Pos)"},
+			{"a struct whose range is in offsets", `p\.At\(start\), p\.At\(p\.Pos\)`, "int32(start), int32(p.Pos)"},
+			{"a constructor that leaves the range out", `\tv\.Span = sxirinput\.Span\{Start: start, End: end\}\n`, "\t_, _ = start, end\n"},
+			{"a memo answer that gives another struct", `return v\.\(\*(types\.\w+)\), true`, "_ = v\n\t\treturn new($1), true"},
+			{"a memo adapter that reports a failed call as a match", `(func \w+Boxed\(p \*\w+\.TParser\) \(any, bool\) \{\n\tv, )ok( := \w+\(p\)\n)\tif !ok \{\n\t\treturn nil, false\n\t\}\n`, "${1}_${2}"},
+			{"a join conversion that gives another member", `any\((v\d+)\)\.\(types\.E\)`, "func() types.E { _ = $1; return types.E(&types.A{}) }()"},
 		} {
-			changed := 0
+			changed, re := 0, regexp.MustCompile(c.old)
 			mutate := func(b []byte) []byte {
-				out := strings.ReplaceAll(string(b), c.old, c.new)
+				out := re.ReplaceAllString(string(b), c.new)
 				if out != string(b) {
 					changed++
 				}
