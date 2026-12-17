@@ -1,0 +1,78 @@
+package elaborate
+
+import (
+	"slices"
+	"strings"
+
+	"syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/frontend/types"
+	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/pkg/grammar/ast"
+)
+
+// statics gives each of the rules whose value has a static value type (core.Static) the name of the
+// type, and returns those types, with those of their fields, in the order of their names. specs are the
+// type declarations of the grammar by name, which k resolves.
+func statics[S any](rules []*core.Rule, specs map[string]S, k *check.TypeResolver) []*core.Static {
+	s := &staticTypes{by: map[string]*core.Static{}, fields: func(name string) []*ast.Field {
+		spec, ok := any(specs[name]).(*ast.TypeDef)
+		if !ok {
+			return nil
+		}
+		return check.DefFields(spec)
+	}, resolve: k.Resolve}
+	for _, r := range rules {
+		r.Static = s.of(r.Type)
+	}
+	out := make([]*core.Static, 0, len(s.by))
+	for _, t := range s.by {
+		out = append(out, t)
+	}
+	slices.SortFunc(out, func(a, b *core.Static) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// staticTypes collects the static value types.
+type staticTypes struct {
+	by      map[string]*core.Static
+	fields  func(name string) []*ast.Field
+	resolve func(ast.TypeExpr) types.Ty
+}
+
+// of returns the name of the static value type that t is, which it collects, or "" if t is none: an
+// optional type is none, since its nil is no struct.
+func (s *staticTypes) of(t core.Type) string {
+	switch t := t.(type) {
+	case types.NamedTy:
+		if t.Kind != 's' {
+			return ""
+		}
+		if s.by[t.Name] == nil {
+			// The type is collected before its fields, which may have the type themselves.
+			x := &core.Static{Name: t.Name, Type: t}
+			s.by[t.Name] = x
+			for _, f := range s.fields(t.Name) {
+				x.Fields = append(x.Fields, core.StaticField{Name: f.Name, Static: s.of(s.resolve(f.Type))})
+			}
+		}
+		return t.Name
+	case types.JoinTy:
+		var members []string
+		for _, a := range t.Alts {
+			n, ok := a.(types.NamedTy)
+			if !ok || n.Kind != 's' {
+				return ""
+			}
+			members = append(members, n.Name)
+		}
+		for _, a := range t.Alts {
+			s.of(a)
+		}
+		name := t.String()
+		if s.by[name] == nil {
+			s.by[name] = &core.Static{Name: name, Members: members, Type: t}
+		}
+		return name
+	}
+	return ""
+}

@@ -22,6 +22,7 @@ func (m *Module) FuncUnit(i int) *Module {
 	u.Components = slices.Clip(m.Components)
 	u.Registers = slices.Clip(m.Registers)
 	u.Handles = slices.Clip(m.Handles)
+	u.Statics = slices.Clip(m.Statics)
 	u.Ops = slices.Clip(m.Ops)
 	u.Funcs = []*Func{m.Funcs[i]}
 	return &u
@@ -38,7 +39,7 @@ func (m *Module) PutFuncUnit(i int, u *Module) error {
 	}
 	name := u.Funcs[0].Name
 	if !slices.Equal(u.Dialects, m.Dialects) || !slices.Equal(u.Features, m.Features) || !slices.Equal(u.Components, m.Components) ||
-		!slices.Equal(u.Registers, m.Registers) || !slices.Equal(u.Handles, m.Handles) {
+		!slices.Equal(u.Registers, m.Registers) || !slices.Equal(u.Handles, m.Handles) || !slices.Equal(u.Statics, m.Statics) {
 		return fmt.Errorf("a pass on the function %s of %s changed a declaration other than its operations", name, m.Name)
 	}
 	// The operations that u shares with m come first, as FuncUnit made them.

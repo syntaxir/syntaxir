@@ -20,7 +20,7 @@ type Cloner struct {
 // Clone returns a copy of m that a pass may change without changing m: new functions with new
 // statements, expressions and attributes (AttrsCloner), and new lists of the declarations. What no
 // pass changes in place is shared: the declarations themselves (components, registers, handle
-// types, operations) and the immediate operands of calls.
+// types, static types, operations) and the immediate operands of calls.
 func (m *Module) Clone() *Module {
 	c := &Cloner{stmts: map[Stmt]Stmt{}, exprs: map[Expr]Expr{}}
 	out := *m
@@ -29,6 +29,7 @@ func (m *Module) Clone() *Module {
 	out.Components = slices.Clone(m.Components)
 	out.Registers = slices.Clone(m.Registers)
 	out.Handles = slices.Clone(m.Handles)
+	out.Statics = slices.Clone(m.Statics)
 	out.Ops = slices.Clone(m.Ops)
 	out.Funcs = make([]*Func, len(m.Funcs))
 	for i, f := range m.Funcs {

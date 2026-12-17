@@ -90,7 +90,7 @@ func TestActionSitesLoweredOncePerMode(t *testing.T) {
 			return
 		}
 		runs[e.Label.String()]++
-		funcs, _ := action.SiteFuncs(r.Unit.(code.At[code.Action]).Module())
+		funcs, _, _ := action.SiteFuncs(r.Unit.(code.At[code.Action]).Module())
 		if n := r.Counters[actionlower.CounterSites]; n != sites || len(funcs) != sites {
 			t.Errorf("%s: actionlower counts %d sites and gives %d site functions, want %d", e.Label, n, len(funcs), sites)
 		}

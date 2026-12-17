@@ -29,7 +29,7 @@ func compile(in Input, fusedFields bool) (*bytecode.Module, map[string]int, erro
 	if actions == nil {
 		return nil, nil, fmt.Errorf("internal error: the table of the bytecode module has no Action module")
 	}
-	funcs, _ := action.SiteFuncs(actions)
+	funcs, _, _ := action.SiteFuncs(actions)
 	c := &compiler{in: in, fusedFields: fusedFields, core: in.Table.IR.M, sites: ir.ActionSitesOf(in.Table.IR.M), actions: actions, funcs: funcs,
 		tab: prim.TablesOf(in.Table.Module.Module()),
 		m: &bytecode.Module{SourceInfo: in.Run.RecordsSourceInfo, DefaultValue: in.Run.MakesDefaultValue,

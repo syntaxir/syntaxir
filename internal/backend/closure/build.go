@@ -77,7 +77,7 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 func newBuilder(prog *program.Program, c *check.Checker, m *ir.Module, actions *code.Module) (*Builder, error) {
 	b := &Builder{prog: prog, checker: c, m: m, sites: ir.ActionSitesOf(m), actions: actions, accepts: map[*ir.Class]func(*state.Parser, rune) bool{}, walked: map[*ir.Class]bool{}}
 	if actions != nil {
-		b.funcs, _ = action.SiteFuncs(actions)
+		b.funcs, _, _ = action.SiteFuncs(actions)
 	}
 	b.static = append(append([]*program.Rule(nil), prog.RuleList...), prog.Twins...)
 	ids := make(map[string]state.ExpID, len(prog.DescTable))

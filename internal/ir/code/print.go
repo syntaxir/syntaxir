@@ -34,6 +34,14 @@ func String(m *Module) string {
 		}
 		p.doc(1, h.Doc)
 	}
+	for _, s := range m.Statics {
+		p.line(0, "")
+		if s.Members != nil {
+			p.line(0, "static %s = %s", s.Name, strings.Join(s.Members, " | "))
+		} else {
+			p.line(0, "static %s {%s}", s.Name, params(s.Fields))
+		}
+	}
 	for _, o := range m.Ops {
 		p.line(0, "")
 		p.op(o)

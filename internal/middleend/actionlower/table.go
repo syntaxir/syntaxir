@@ -69,10 +69,31 @@ var Lowering = pipe.New(pipe.Def[*plandata.TableIR, code.At[code.Action]]{
 		if err != nil {
 			return code.At[code.Action]{}, pass.PreserveNone(), err
 		}
+		if !t.Opts.Node {
+			u.Module().Statics = statics(t.M)
+		}
 		c.Count(CounterSites, n)
 		return u, pass.PreserveNone(), nil
 	},
 })
+
+// statics returns the static value types of the Core module m (ir.Module.Statics) as an Action module
+// declares them. A field without a static type takes a value of the runtime, which its store converts.
+func statics(m *ir.Module) []*code.StaticType {
+	var out []*code.StaticType
+	for _, s := range m.Statics {
+		t := &code.StaticType{Name: s.Name, Members: slices.Clone(s.Members), Source: s.Type}
+		for _, f := range s.Fields {
+			typ := code.THandle(action.Datum)
+			if f.Static != "" {
+				typ = code.TStatic(f.Static)
+			}
+			t.Fields = append(t.Fields, code.P(f.Name, typ))
+		}
+		out = append(out, t)
+	}
+	return out
+}
 
 // SiteFunc returns the name of the function of the site i in an Action module.
 func SiteFunc(i int) string { return "site" + strconv.Itoa(i) }
@@ -104,7 +125,11 @@ func lowerTable(m *ir.Module, visits bool, ranges func(ir.Slot) bool, fuse func(
 		if err != nil {
 			return code.At[code.Action]{}, 0, fmt.Errorf("rule %s: %w", m.Rules[s.Rule].Name, err)
 		}
-		f.Attrs = &action.Site{Site: i, Kind: siteKind(s.Kind), Rule: s.Rule, Membership: l.membership, Structs: l.structs}
+		at := &action.Site{Site: i, Kind: siteKind(s.Kind), Rule: s.Rule, Membership: l.membership, Structs: l.structs}
+		if at.Kind == action.SiteRule {
+			at.Static = m.Rules[s.Rule].Static
+		}
+		f.Attrs = at
 	}
 	return code.EnterAction(mod), len(sites.Sites), nil
 }

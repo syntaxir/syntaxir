@@ -67,6 +67,10 @@ type RuleCall struct {
 	// Commit reports a committed call: the callee's frame is committed when the caller's is and the
 	// guard that the call is passed, if any, holds.
 	Commit bool
+	// Static is the name of the static value type (code.StaticType) that the rule returns its value
+	// in, or empty where it returns a value of the runtime: only the typed rules of a Go parser
+	// return static values (design record 102).
+	Static string
 }
 
 // Keep is the immediate of anchor: the offsets from the start of a choice that its later
@@ -207,6 +211,9 @@ func ImmString(imm any) string {
 		s := fmt.Sprintf("rule %d level %d", x.Rule, x.Level)
 		if x.Commit {
 			s += " commit"
+		}
+		if x.Static != "" {
+			s += " static " + strconv.Quote(x.Static)
 		}
 		return s
 	case Keep:

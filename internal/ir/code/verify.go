@@ -63,8 +63,10 @@ func names[T any](xs []T, name func(T) string) []string {
 }
 
 func (v *verifier) typ(t Type, where string) {
-	if t.Kind == KInvalid || t.Kind > KHandle {
+	if t.Kind == KInvalid || t.Kind > KStatic {
 		v.errorf("%s: invalid type", where)
+	} else if t.Kind == KStatic && v.m.Static(t.Handle) == nil {
+		v.errorf("%s: undeclared static type %s", where, t)
 	} else if t.Kind == KHandle && v.m.handle(t.Handle) == nil {
 		v.errorf("%s: undeclared handle type %s", where, t.Handle)
 	}
@@ -78,12 +80,26 @@ func (v *verifier) decls() {
 	v.unique("state", append(names(m.Components, func(c *Component) string { return c.Name }),
 		names(m.Registers, func(r *Register) string { return r.Name })...))
 	v.unique("handle type", names(m.Handles, func(h *HandleType) string { return h.Name }))
+	v.unique("static type", names(m.Statics, func(t *StaticType) string { return t.Name }))
+	for _, t := range m.Statics {
+		if t.Fields != nil && t.Members != nil {
+			v.errorf("static type %s: a struct type and a join", t.Name)
+		}
+		for _, f := range t.Fields {
+			v.typ(f.Type, "static type "+t.Name+" field "+f.Name)
+		}
+		for _, n := range t.Members {
+			if s := m.Static(n); s == nil || s.Members != nil {
+				v.errorf("static type %s: the member %s is not a struct type of the module", t.Name, n)
+			}
+		}
+	}
 	// Operations and functions share the namespace of calls.
 	v.unique("callee", append(names(m.Ops, func(o *Op) string { return o.Name }),
 		names(m.Funcs, func(f *Func) string { return f.Name })...))
 	for _, r := range m.Registers {
 		v.typ(r.Type, "register "+r.Name)
-		if r.Type.Kind == KHandle {
+		if r.Type.Kind >= KHandle {
 			v.errorf("register %s: a register holds a scalar", r.Name)
 		}
 	}
@@ -158,10 +174,14 @@ func (v *verifier) op(o *Op) {
 		v.errorf("%s: variadic without parameters", where)
 	}
 	for _, p := range o.Params {
-		v.typ(p.Type, where+" parameter "+p.Name)
+		if p.Type != TChecked || o.Typing == nil {
+			v.typ(p.Type, where+" parameter "+p.Name)
+		}
 	}
 	for _, t := range o.Results {
-		v.typ(t, where+" result")
+		if t != TChecked || o.Typing == nil {
+			v.typ(t, where+" result")
+		}
 	}
 	for _, s := range o.Reads {
 		if m.component(s) == nil && m.register(s) == nil {
@@ -568,6 +588,10 @@ func (v *verifier) call(c *Call, s *scope) []Type {
 		v.errorf("call of %s with %d arguments, want %d", c.Callee, len(c.Args), len(params))
 		return nil
 	}
+	o := v.m.Op(c.Callee)
+	if o != nil && o.Typing != nil {
+		return v.typing(o, c, params, s)
+	}
 	for i, a := range c.Args {
 		v.want(a, s, params[i].Type, c.Callee+" argument "+params[i].Name)
 	}
@@ -575,6 +599,36 @@ func (v *verifier) call(c *Call, s *scope) []Type {
 		results = []Type{}
 	}
 	return results
+}
+
+// typing checks the call c of the operation o, whose parameters are params, with its typing rule and
+// returns its result types (nil after an error).
+func (v *verifier) typing(o *Op, c *Call, params []Param, s *scope) []Type {
+	args := make([]Type, len(c.Args))
+	for i, a := range c.Args {
+		t, ok := v.expr(a, s)
+		if !ok {
+			return nil
+		}
+		if p := params[i].Type; t != p && p != TChecked {
+			v.errorf("%s argument %s: type %s, want %s", o.Name, params[i].Name, t, p)
+			return nil
+		}
+		args[i] = t
+	}
+	results, err := o.Typing(v.m, c, args)
+	if err != nil {
+		v.errorf("call of %s: %v", o.Name, err)
+		return nil
+	}
+	if len(results) != len(o.Results) {
+		v.errorf("call of %s: its typing rule gives %d results, want %d", o.Name, len(results), len(o.Results))
+		return nil
+	}
+	for i, t := range results {
+		v.typ(t, fmt.Sprintf("call of %s result %d", o.Name, i+1))
+	}
+	return append([]Type{}, results...)
 }
 
 // apply checks the application of a callable handle and returns its result types (nil after an error):

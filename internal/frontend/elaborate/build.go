@@ -171,6 +171,7 @@ func coreModule(prog Program, origin, project bool, control *cancel.Control, dec
 		for name := range in.Types {
 			b.m.Types[name] = k.ResolveNamed(name, ast.Pos{})
 		}
+		b.m.Statics = statics(b.m.Rules, in.Types, k)
 	}
 	if in.Vars != nil {
 		for _, d := range in.Vars.List {

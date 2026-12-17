@@ -28,6 +28,7 @@ package code
 import (
 	"fmt"
 	"reflect"
+	"slices"
 )
 
 // Kind is the kind of a Type.
@@ -45,9 +46,14 @@ const (
 	KU64
 	// KHandle is an opaque value of a declared HandleType.
 	KHandle
+	// KStatic is a value of a declared StaticType, held in the form that the target gives values of
+	// that type.
+	KStatic
 )
 
-// Type is the type of a value: a scalar kind, or a handle with the name of its HandleType.
+// Type is the type of a value: a scalar kind, a handle with the name of its HandleType, or a static
+// value type with the name of its StaticType. As a parameter or a result of an operation with a typing
+// rule (Op.Typing), KStatic with no name stands for a type that the rule checks.
 type Type struct {
 	Kind   Kind
 	Handle string
@@ -65,6 +71,13 @@ var (
 // THandle returns the type of handles of the HandleType name.
 func THandle(name string) Type { return Type{Kind: KHandle, Handle: name} }
 
+// TStatic returns the type of values of the StaticType name.
+func TStatic(name string) Type { return Type{Kind: KStatic, Handle: name} }
+
+// TChecked stands, in the signature of an operation with a typing rule, for a type that the rule
+// checks (a parameter) or gives (a result).
+var TChecked = Type{Kind: KStatic}
+
 func (t Type) String() string {
 	switch t.Kind {
 	case KBool:
@@ -77,7 +90,10 @@ func (t Type) String() string {
 		return "u32"
 	case KU64:
 		return "u64"
-	case KHandle:
+	case KHandle, KStatic:
+		if t == TChecked {
+			return "checked"
+		}
 		return t.Handle
 	}
 	return "invalid"
@@ -102,8 +118,11 @@ type Module struct {
 	Components []*Component
 	Registers  []*Register
 	Handles    []*HandleType
-	Ops        []*Op
-	Funcs      []*Func
+	// Statics are the static value types of the module, which its operations with typing rules and
+	// the registers of its functions name.
+	Statics []*StaticType
+	Ops     []*Op
+	Funcs   []*Func
 	// Attrs holds the attributes that a dialect gives the module, such as the tables that the
 	// immediates of grammar code index (prim.Tables). No pass changes them, so a copy of the module
 	// (Clone) shares them.
@@ -133,6 +152,51 @@ type HandleType struct {
 	// the types of the arguments and of the results of that application. The type is how a target holds
 	// code that Exec IR does not write as a function of the module (an action expression of a predicate or a binding).
 	Callable *Signature
+}
+
+// StaticType is a type of values whose form the target fixes when it prints the code, rather than a
+// handle that the runtime inspects: a struct type with the types of its fields, or a join of struct
+// types. A handle type and a static type of one name are different types.
+type StaticType struct {
+	Name string
+	// Fields are the fields of a struct type, in the order of its declaration. The type of a field is
+	// a static type of the module, or the handle type of the values of the runtime for a field whose
+	// store converts them.
+	Fields []Param
+	// Members are the names of the struct types that a join holds; nil for a struct type.
+	Members []string
+	// Source is the type of the language that the target names the form of the values by.
+	Source any
+}
+
+// Holds reports whether every value of the static type x is one of t: they are the same type, or t is a
+// join that holds x, or every member of the join x.
+func (t *StaticType) Holds(x *StaticType) bool {
+	if t.Name == x.Name {
+		return true
+	}
+	if t.Members == nil {
+		return false
+	}
+	if x.Members == nil {
+		return slices.Contains(t.Members, x.Name)
+	}
+	for _, m := range x.Members {
+		if !slices.Contains(t.Members, m) {
+			return false
+		}
+	}
+	return true
+}
+
+// Static returns the static value type name that m declares, or nil.
+func (m *Module) Static(name string) *StaticType {
+	for _, t := range m.Statics {
+		if t.Name == name {
+			return t
+		}
+	}
+	return nil
 }
 
 // Signature is the parameter and result types of the application of a callable handle.
@@ -190,6 +254,11 @@ type Op struct {
 	// ImmType, if not nil, is the Go type of the immediate operand: Verify checks that Call.Imm has
 	// it (or implements it, for an interface type).
 	ImmType reflect.Type
+	// Typing, if not nil, is the typing rule of the operation beyond its signature: given the types of
+	// the arguments of the call c in the module m, which have the types of the parameters other than
+	// TChecked, it returns the types of the results, or an error if the call has no type. Verify
+	// applies it to each call.
+	Typing func(m *Module, c *Call, args []Type) ([]Type, error)
 	// FormatImm, if not nil, returns the immediate operand of a call as listings of the module print
 	// it (FuncStringIn); otherwise they print it with %v.
 	FormatImm func(imm any) string
@@ -375,7 +444,7 @@ type Expr interface{ expr() }
 
 // Const is a constant: Value holds a bool for KBool, an int64 for KInt, an int32 for KI32, a
 // uint32 for KU32 and a uint64 for KU64. The only constant of a handle type is the null handle,
-// whose Value is nil.
+// whose Value is nil; a static value type has none.
 type Const struct {
 	Type  Type
 	Value any

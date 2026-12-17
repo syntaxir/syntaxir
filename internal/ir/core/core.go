@@ -28,6 +28,10 @@ type Module struct {
 	Classes []*Class
 	// Types holds the named types of the grammar by name.
 	Types map[string]Type
+	// Statics holds the static value types of the module in the order of their names: the struct types
+	// and the joins of struct types that the value of a rule, or a field of one of them, has. It is
+	// empty unless Typed.
+	Statics []*Static
 	// Vars holds the declared variables, in declaration order.
 	Vars []*VarDecl
 	// Calls holds, for each rule, the rules its body calls (Call nodes), in increasing order.
@@ -56,6 +60,23 @@ type Module struct {
 	Origin Origin
 }
 
+// Static is a static value type: a struct type, or a join of struct types. Every value of a rule or
+// of a field with the static type is a struct of the type, or of a member of the join.
+type Static struct {
+	// Name is the name of the struct type, or the members of the join as the type prints them.
+	Name string
+	// Fields are the fields of a struct type, in the order it declares them.
+	Fields []StaticField
+	// Members are the names of the struct types of a join; nil for a struct type.
+	Members []string
+	// Type is the checked type.
+	Type Type
+}
+
+// StaticField is a field of a struct type: Static is the name of its static value type, or empty if
+// it has none.
+type StaticField struct{ Name, Static string }
+
 // Type is a checked type: a handle that the engine makes and the backends read. Core compares
 // handles only for identity.
 type Type any
@@ -80,6 +101,9 @@ type Rule struct {
 	// Type is the checked type of the rule's value, or nil if it is not known (a value-free
 	// twin).
 	Type Type
+	// Static is the name of the static value type of the rule's value (Module.Statics), or empty if it
+	// has none.
+	Static string
 	// Body is the expression the rule matches; an *OperatorsRule for an Operators Rule.
 	Body Node
 	// Want reports that the body's value is used: false for a value-free twin and for a rule

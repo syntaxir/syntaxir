@@ -52,6 +52,12 @@ type Site struct {
 	// Membership, if not nil, says that the action expression compares the text of one capture or
 	// local with string literals, text($x) == "a" || ..., as the lowering wrote it.
 	Membership *Membership
+	// Static is the static value type of the rule of the action (code.StaticType) if it has one and
+	// the function may return its value so. In a typed function (Typed) it is the type of Result.
+	Static string
+	// Typed marks the function in place of a rule's action that gives the value as a value of the static
+	// type Static (package tval), from captures held in registers of the types it reads them in.
+	Typed bool
 	// Structs are the struct literals that the lowering made of their fields (action.struct), in the
 	// order of their statements.
 	Structs []StructLit
@@ -85,19 +91,22 @@ func SiteOf(f *code.Func) *Site {
 
 // SiteFuncs indexes the functions of the sites of the Action module m by the number of their site:
 // funcs holds those that return the value and the failure, inPlace those in place of a rule's action
-// (Site.Result).
-func SiteFuncs(m *code.Module) (funcs, inPlace map[int]*code.Func) {
-	funcs, inPlace = map[int]*code.Func{}, map[int]*code.Func{}
+// (Site.Result), and typed those in place that give a value of a static type (Site.Typed).
+func SiteFuncs(m *code.Module) (funcs, inPlace, typed map[int]*code.Func) {
+	funcs, inPlace, typed = map[int]*code.Func{}, map[int]*code.Func{}, map[int]*code.Func{}
 	for _, f := range m.Funcs {
 		if s := SiteOf(f); s != nil {
-			if s.Result == "" {
+			switch {
+			case s.Typed:
+				typed[s.Site] = f
+			case s.Result == "":
 				funcs[s.Site] = f
-			} else {
+			default:
 				inPlace[s.Site] = f
 			}
 		}
 	}
-	return funcs, inPlace
+	return funcs, inPlace, typed
 }
 
 func init() { code.RegisterStageCheck[code.Action](verifySites) }
@@ -107,8 +116,8 @@ func init() { code.RegisterStageCheck[code.Action](verifySites) }
 // form.
 func verifySites(m *code.Module) error {
 	type form struct {
-		site    int
-		inPlace bool
+		site           int
+		inPlace, typed bool
 	}
 	seen := map[form]string{}
 	act := m.HandleType(Action)
@@ -131,11 +140,18 @@ func verifySites(m *code.Module) error {
 			if s.Kind != SiteRule {
 				return fmt.Errorf("function %s: a %s site evaluated in place", f.Name, s.Kind)
 			}
-			if len(f.Results) != 0 || !slices.Contains(f.Locals, code.P(s.Result, code.THandle(Datum))) {
+			result := code.THandle(Datum)
+			if s.Typed {
+				result = code.TStatic(s.Static)
+			}
+			if len(f.Results) != 0 || !slices.Contains(f.Locals, code.P(s.Result, result)) {
 				return fmt.Errorf("function %s: a function in place has no results and declares its local %s", f.Name, s.Result)
 			}
 		}
-		k := form{s.Site, s.Result != ""}
+		if s.Typed && s.Result == "" {
+			return fmt.Errorf("function %s: a typed function that is not in place", f.Name)
+		}
+		k := form{s.Site, s.Result != "", s.Typed}
 		if prev, ok := seen[k]; ok {
 			return fmt.Errorf("functions %s and %s: two functions of site %d of one form", prev, f.Name, s.Site)
 		}
