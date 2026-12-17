@@ -180,7 +180,7 @@ func (p *primPrinter) varType(m *code.Module, t code.Type) string {
 	case t.Kind == code.KMark:
 		return "int"
 	case t.Kind == code.KRange:
-		return "StackRange"
+		return stackRange
 	case t == code.THandle(tval.TScratch):
 		return "*tslabs"
 	}

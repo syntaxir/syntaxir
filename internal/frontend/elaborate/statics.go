@@ -10,9 +10,10 @@ import (
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
-// statics gives each of the rules whose value has a static value type (core.Static) the name of the
-// type, and returns those types, with those of their fields, in the order of their names. specs are the
-// type declarations of the grammar by name, which k resolves.
+// statics gives each of the rules whose value has a static value type (core.Static) the name of the type,
+// and each whose value is a list of the type that some field has, or a node of one, the name of that type.
+// It returns the static value types, with those of their fields, in the order of their names. specs are
+// the type declarations of the grammar by name, which k resolves.
 func statics[S any](rules []*core.Rule, specs map[string]S, k *check.TypeResolver) []*core.Static {
 	s := &staticTypes{by: map[string]*core.Static{}, fields: func(name string) []*ast.Field {
 		spec, ok := any(specs[name]).(*ast.TypeDef)
@@ -21,8 +22,21 @@ func statics[S any](rules []*core.Rule, specs map[string]S, k *check.TypeResolve
 		}
 		return check.DefFields(spec)
 	}, resolve: k.Resolve}
+	byName := map[string]types.Ty{}
 	for _, r := range rules {
 		r.Static = s.of(r.Type)
+		if t, ok := r.Type.(types.Ty); ok {
+			byName[r.Name] = t
+		}
+	}
+	for _, r := range rules {
+		l, ok := elementsOf(r.Type)
+		if !ok {
+			continue
+		}
+		if name := (types.ListTy{Elem: valueOf(l.Elem, byName)}).String(); s.by[name] != nil {
+			r.List = name
+		}
 	}
 	out := make([]*core.Static, 0, len(s.by))
 	for _, t := range s.by {
@@ -30,6 +44,28 @@ func statics[S any](rules []*core.Rule, specs map[string]S, k *check.TypeResolve
 	}
 	slices.SortFunc(out, func(a, b *core.Static) int { return strings.Compare(a.Name, b.Name) })
 	return out
+}
+
+// elementsOf returns the type of the list whose elements a value of the type t has: t itself, or the
+// list that a node without captures and without a kind of its own holds.
+func elementsOf(t core.Type) (types.ListTy, bool) {
+	if n, ok := t.(types.NodeTy); ok && n.Name == "" && len(n.Caps) == 0 {
+		t = n.Value
+	}
+	l, ok := t.(types.ListTy)
+	return l, ok
+}
+
+// valueOf returns the type of the values of t: of a rule's name, the type of the rule in rules.
+func valueOf(t types.Ty, rules map[string]types.Ty) types.Ty {
+	for range len(rules) {
+		r, ok := t.(types.RuleTy)
+		if !ok || rules[r.Name] == nil {
+			break
+		}
+		t = rules[r.Name]
+	}
+	return t
 }
 
 // staticTypes collects the static value types.

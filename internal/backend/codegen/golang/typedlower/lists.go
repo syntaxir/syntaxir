@@ -97,6 +97,75 @@ func listVariant(m *code.Module, g *code.Func, reads map[string]bool) *code.Func
 	return out
 }
 
+// rangeVariant returns the function that the function in place f of a site whose value is a list
+// (action.Site.List) becomes when the rule leaves the elements on a scratch stack and returns their range,
+// or nil if f makes the list otherwise than of the elements of captures, as listVariant says of a field.
+func rangeVariant(m *code.Module, f *code.Func, s *action.Site) *code.Func {
+	out := code.CloneFunc(f)
+	out.Name = f.Name + "_lists"
+	at := *s
+	at.Typed, at.Lists, at.Static = true, true, s.List
+	out.Attrs = &at
+	stmts := out.Body.Stmts
+	last, ok := stmts[len(stmts)-1].(*code.Set)
+	if !ok || len(last.Values) != 1 {
+		return nil
+	}
+	l := &listAction{m: m, f: out, stmts: stmts[:len(stmts)-1], drop: map[int]bool{}, replace: map[int]code.Stmt{}, names: map[string]string{}}
+	var parts []code.Expr
+	k, c := l.let(last.Values[0])
+	if c == nil {
+		c, _ = last.Values[0].(*code.Call)
+	}
+	switch {
+	case c == nil:
+		return nil
+	case c.Callee == action.OpActionFromObj:
+		// The list that concat makes of the elements it gathered.
+		at, hull := l.let(c.Args[0])
+		if hull == nil || hull.Callee != "hull" {
+			return nil
+		}
+		if tuple, ok := hull.Args[1].(*code.Const); !ok || tuple.Value != false {
+			return nil
+		}
+		parts = l.gathered(hull.Args[2], s.List)
+		l.drop[at] = true
+	case c.Callee == action.OpActionCopyList:
+		if parts, l.size = l.mapped(c, s.List); k >= 0 {
+			l.drop[k] = true
+		}
+	default:
+		parts = l.whole(last.Values[0], s.List)
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	body := slices.Clone(l.parts)
+	for k, s := range l.stmts {
+		if r := l.replace[k]; r != nil {
+			s = r
+		}
+		if !l.drop[k] {
+			body = append(body, s)
+		}
+	}
+	if l.size != nil {
+		body = append(body, &code.Do{Call: code.C(tval.OpMade, l.size)})
+	}
+	last.Values[0] = code.C(tval.OpJoin, parts...)
+	out.Body.Stmts = append(body, last)
+	for i, p := range out.Locals {
+		if p.Name == s.Result {
+			out.Locals[i].Type = code.TRange(s.List)
+		}
+	}
+	if !l.once() {
+		return nil
+	}
+	return out
+}
+
 // listAction is the rewriting of one typed function to take its lists from scratch stacks.
 type listAction struct {
 	m     *code.Module
@@ -105,17 +174,24 @@ type listAction struct {
 	// parts are the lets of the parts (tval.part), and names their locals by the capture.
 	parts []code.Stmt
 	names map[string]string
+	// size is the number of the elements that the last call of gathered took.
+	size code.Expr
 	// drop and replace are the statements of stmts that the parts make superfluous, and those that they change.
 	drop    map[int]bool
 	replace map[int]code.Stmt
 }
 
-// part declares the local of the elements that the capture name gives the list type list, and returns a read of it.
+// part declares the local of the elements that the capture name gives the list type list, and returns a
+// read of it.
 func (l *listAction) part(name, list string, one bool) code.Expr {
-	v := "tp_" + name
-	if l.names[name] == "" {
-		l.names[name] = v
-		l.parts = append(l.parts, &code.Let{Names: []string{v}, Value: code.CI(tval.OpPart, tval.Part{Name: name, List: list, One: one})})
+	return l.add(tval.Part{Name: name, List: list, One: one})
+}
+
+func (l *listAction) add(p tval.Part) code.Expr {
+	v := "tp_" + p.Name
+	if l.names[p.Name] == "" {
+		l.names[p.Name] = v
+		l.parts = append(l.parts, &code.Let{Names: []string{v}, Value: code.CI(tval.OpPart, p)})
 	}
 	return code.L(v)
 }
@@ -153,10 +229,39 @@ func (l *listAction) raises(k int, fail string) bool {
 	return ok && v.Name == fail && d != nil && d.Callee == action.OpActionRaise
 }
 
-// whole returns the parts of the argument a that is a captured list itself, or its value ($x.Value), or nil.
+// mapped returns the part whose elements the list c (action.copyList) holds that map makes of a captured
+// list, where the elements stand for the results of its function, and the units that making the list
+// counts, or nil.
+func (l *listAction) mapped(c *code.Call, list string) ([]code.Expr, code.Expr) {
+	i, items := l.let(c.Args[0])
+	if items == nil || items.Callee != "items" || !l.raises(i+1, l.stmts[i].(*code.Let).Names[1]) {
+		return nil, nil
+	}
+	read, _ := items.Args[1].(*code.Call)
+	if read == nil {
+		return nil, nil
+	}
+	name, ok := captureRead(read)
+	if !ok {
+		return nil, nil
+	}
+	l.drop[i], l.drop[i+1] = true, true
+	p := l.part(name, list, false)
+	return []code.Expr{p}, &code.Binary{Op: "*", X: code.Int(2), Y: code.C(tval.OpLen, p)}
+}
+
+// whole returns the parts of the argument a that is a captured list itself, or its value ($x.Value), or
+// the list that map makes of one (mapped), or nil.
 func (l *listAction) whole(a code.Expr, list string) []code.Expr {
 	c, _ := a.(*code.Call)
 	if k, d := l.let(a); d != nil {
+		if d.Callee == action.OpActionCopyList {
+			parts, size := l.mapped(d, list)
+			if parts != nil {
+				l.replace[k] = &code.Do{Call: code.C(tval.OpMade, size)}
+			}
+			return parts
+		}
 		names := l.stmts[k].(*code.Let).Names
 		if d.Callee != "member" || len(names) != 2 || len(d.Args) != 5 || !l.raises(k+1, names[1]) {
 			return nil
@@ -174,7 +279,7 @@ func (l *listAction) whole(a code.Expr, list string) []code.Expr {
 	if !ok {
 		return nil
 	}
-	return []code.Expr{l.part(name, list, false)}
+	return []code.Expr{l.add(tval.Part{Name: name, List: list, Whole: true})}
 }
 
 // gathered returns the parts of the elements a (action.elemsAbove) that the function gathers of captures on the
@@ -250,6 +355,7 @@ func (l *listAction) gathered(a code.Expr, list string) []code.Expr {
 		}
 	}
 	l.drop[first], l.drop[top] = true, true
+	l.size = size
 	return parts
 }
 
@@ -268,7 +374,7 @@ func (l *listAction) once() bool {
 			ok = ok && l.names[c.Imm.(action.Read).Name] == ""
 		case tval.OpCapture:
 			ok = ok && l.names[c.Imm.(tval.Capture).Name] == ""
-		case tval.OpTake:
+		case tval.OpTake, tval.OpJoin:
 			for _, a := range c.Args {
 				taken[a.(*code.Local).Name]++
 			}

@@ -55,6 +55,10 @@ type Site struct {
 	// Static is the static value type of the rule of the action (code.StaticType) if it has one and
 	// the function may return its value so. In a typed function (Typed) it is the type of Result.
 	Static string
+	// List is the name of the type of the value if that is a list type of the module (core.Rule.List). A
+	// function of lists of such a site gives the range of the elements in place of the value, and its Static is
+	// the list type.
+	List string
 	// Typed marks the function in place of a rule's action that gives the value as a value of the static
 	// type Static (package tval), from captures held in registers of the types it reads them in.
 	Typed bool
@@ -160,6 +164,9 @@ func verifySites(m *code.Module) error {
 			result := code.THandle(Datum)
 			if s.Typed {
 				result = code.TStatic(s.Static)
+				if t := m.Static(s.Static); s.Lists && t != nil && t.IsList() {
+					result = code.TRange(s.Static)
+				}
 			}
 			if len(f.Results) != 0 || !slices.Contains(f.Locals, code.P(s.Result, result)) {
 				return fmt.Errorf("function %s: a function in place has no results and declares its local %s", f.Name, s.Result)

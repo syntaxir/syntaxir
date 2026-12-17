@@ -55,6 +55,29 @@ rule pair P = "(" n:word ")" => P{Name: $n}
 rule bang W = ("!") #atomic
 rule dot W = (".") #atomic
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"(a)!(b).", "(a).(b)!(c).", "(a)", "(a).(b", ""}},
+	// Rules whose value is a list: called directly, optionally, twice for one list, as the list itself, and in
+	// alternatives that fail after the call.
+	{Name: "static list rules", Src: `type W = node[string]
+type P = { N W }
+type Out = { A []P; B []P; C []P; D []P }
+@start
+rule main Out = a:items? ";" b:items c:items ";" d:items ";" (e:items "!" / e:items? "?" / "-" e:items?) $$ => Out{A: concat($a), B: concat($b, $c), C: $d, D: concat($e)}
+rule items = "[" xs:(-","? p:pair)* "]" => map($xs, (x) => x.$p)
+rule pair P = n:word => P{N: $n}
+rule word W = ([a-z]) #atomic`, Inputs: []string{"[a,b];[c][d,e];[f];[g,h]!", ";[][];[];?", "[];[a][];[b];[c]?", "[a];[b][c];[d];-[e,f]", "[a];[b][c];[d];-", "[a];[b][c];[d];[e", "[a];[b][c];[d];[e].", "[a];[b];[d];?", "[a,b", ""}},
+	{Name: "static nested list rules", Src: `type W = node[string]
+type T = { Name W; Attrs []A; Kids []K }
+type A = { Name W }
+type K ~ T | L
+type L = { Text W }
+@start
+rule main T = t:tree $$ => $t
+rule tree T = "<" n:word as:(-" " a:attr)* ("/>" / ">" ks:kids "</" e:word {text($e) == text($n)} ">") => T{Name: $n, Attrs: map($as, (x) => x.$a), Kids: concat($ks)}
+rule attr A = n:word => A{Name: $n}
+rule kids = kid*
+rule kid K = tree / leaf
+rule leaf L = t:word => L{Text: $t}
+rule word W = ([a-z]+) #atomic`, Inputs: []string{"<a/>", "<a></a>", "<a b c>x<d e/>y<f>z</f></a>", "<a><b><c>x</c></b><d/></a>", "<a><b>x</c></a>", "<a>x<b", "<a b", ""}},
 }
 
 // TestTypedLowering compares the typed Go parsers generated with typed-lowering on with the engine: errors and the
@@ -66,6 +89,24 @@ func TestTypedLowering(t *testing.T) {
 	cases := append(append([]codegentest.Case{}, typedLoweringCases...), codegentest.GeneratedTypesCases(t)...)
 	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{Opt: typedLoweringOn}, nil) {
 		t.Error(m)
+	}
+	if codegentest.Long() {
+		for _, c := range []struct{ name, old, new string }{
+			{"a mapped list that counts its elements once", `p\.UnitsSized\(2 \* (tp_\w+\.Len\(\))\)`, "p.UnitsSized($1)"},
+			{"a concatenated list that counts nothing", `p\.UnitsSized\((tp_\w+)\.Len\(\)\)`, "_ = $1"},
+		} {
+			changed, re := 0, regexp.MustCompile(c.old)
+			mutate := func(b []byte) []byte {
+				out := re.ReplaceAllString(string(b), c.new)
+				if out != string(b) {
+					changed++
+				}
+				return []byte(out)
+			}
+			if got := codegentest.GeneratedParsersUnitsMismatches(t, goBin, typedLoweringCases, common.GenOptions{Opt: typedLoweringOn}, mutate); len(got) == 0 || changed == 0 {
+				t.Errorf("%s (%d parsers changed) agrees with the engine", c.name, changed)
+			}
+		}
 	}
 	// The unfused form of an action gives another function to lower.
 	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, typedLoweringCases, common.GenOptions{Opt: typedLoweringOn, NoOpt: []string{"concat-fusion"}}, nil) {
@@ -163,6 +204,8 @@ func TestTypedLoweringValues(t *testing.T) {
 			{"a constructor that leaves the range out", `\tv\.Span = sxirinput\.Span\{Start: start, End: end\}\n`, "\t_, _ = start, end\n"},
 			{"a memo answer that gives another struct", `return v\.\(\*(types\.\w+)\), true`, "_ = v\n\t\treturn new($1), true"},
 			{"a memo adapter that reports a failed call as a match", `(func \w+Boxed\(p \*\w+\.TParser\) \(any, bool\) \{\n\tv, )ok( := \w+\(p\)\n)\tif !ok \{\n\t\treturn nil, false\n\t\}\n`, "${1}_${2}"},
+			{"a range from the bottom of the scratch stack", `StackRange\{Start: (lm\d+),`, "StackRange{Start: $1 * 0,"},
+			{"a list that leaves out its last element", `\.Take\((&\w+\.\w+), (\w+)\.Start, (\w+)\.End\)`, ".Take($1, $2.Start, max($2.Start, $3.End-1))"},
 			{"a join conversion that gives another member", `any\((v\d+)\)\.\(types\.E\)`, "func() types.E { _ = $1; return types.E(&types.A{}) }()"},
 		} {
 			changed, re := 0, regexp.MustCompile(c.old)

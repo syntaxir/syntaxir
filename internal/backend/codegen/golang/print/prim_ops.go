@@ -348,6 +348,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return args[0] + "." + g.stackOf(list) + ".Push(" + x + ")"
 	case tval.OpRange:
 		return "StackRange{Start: " + args[1] + ", End: " + args[0] + "." + g.stackOf(p.handleOf(c.Args[1])) + ".Len()}"
+	case tval.OpEnd:
+		return args[0] + ".End"
 	case tval.OpCut:
 		return args[0] + "." + g.stackOf(p.handleOf(c.Args[1])) + ".Cut(" + args[1] + ")"
 	case tval.OpBox:

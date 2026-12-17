@@ -39,7 +39,15 @@ func Actions(typed pipe.FeatureID, isTyped func(*pipe.Ctx[code.At[code.Action]])
 			var add, lists []*code.Func
 			for _, f := range m.Funcs {
 				s := action.SiteOf(f)
-				if s == nil || s.Result == "" || s.Typed || m.Static(s.Static) == nil {
+				if s == nil || s.Result == "" || s.Typed {
+					continue
+				}
+				if m.Static(s.List) != nil {
+					if h := rangeVariant(m, f, s); h != nil {
+						lists = append(lists, h)
+					}
+				}
+				if m.Static(s.Static) == nil {
 					continue
 				}
 				if g := variant(m, f, s); g != nil {

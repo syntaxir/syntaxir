@@ -25,6 +25,18 @@ func (g *Generator) staticType(m *code.Module, name string) string {
 	return g.typedGen.goType(s.Source.(types.Ty))
 }
 
+// pickRange returns the Go type in which a rule or an action returns a value of the static value type name of
+// the module m: the type itself, or a range of the scratch stack for a list type.
+func (g *Generator) pickRange(m *code.Module, name string) string {
+	if m.Static(name).IsList() {
+		return stackRange
+	}
+	return g.staticType(m, name)
+}
+
+// stackRange is the Go type of a range of a scratch stack.
+const stackRange = "StackRange"
+
 // listType returns the list type that the static value type name of the table being printed is.
 func (g *Generator) listType(name string) types.ListTy {
 	return g.Exec.IR.Actions.Module().Static(name).Source.(types.ListTy)
@@ -60,7 +72,12 @@ func (p *primPrinter) isStatic(e code.Expr) bool {
 }
 
 // handleOf returns the list type of the local e of the function printed, a height or a range of its stack.
-func (p *primPrinter) handleOf(e code.Expr) string { return p.typeOf(e.(*code.Local).Name).Handle }
+func (p *primPrinter) handleOf(e code.Expr) string {
+	if c, ok := e.(*code.Call); ok && c.Callee == tval.OpEnd {
+		e = c.Args[0]
+	}
+	return p.typeOf(e.(*code.Local).Name).Handle
+}
 
 // typeOf returns the type of the local name of the function printed.
 func (p *primPrinter) typeOf(name string) code.Type {

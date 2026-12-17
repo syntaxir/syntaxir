@@ -63,15 +63,22 @@ const (
 	OpPart = "tval.part"
 	// OpLen is the number of elements of a range (action module).
 	OpLen = "tval.len"
+	// OpEnd is the height at which a range ends (Exec module).
+	OpEnd = "tval.end"
+	// OpJoin is the range of the elements of ranges that follow each other (action module).
+	OpJoin = "tval.join"
+	// OpMade counts the units of a list that the function leaves as a range (action module).
+	OpMade = "tval.made"
 	// OpTake makes a list of the elements of ranges (action module).
 	OpTake = "tval.take"
 )
 
 // Part is the immediate of part: the capture, the list type whose scratch stack holds its elements, and
-// whether the capture is the one element (One) or a list of them.
+// whether the capture is the one element (One) or a list of them. Whole says that the list that the function makes
+// of the part is the capture itself, which is null where the capture is, rather than a new list of its elements.
 type Part struct {
 	Name, List string
-	One        bool
+	One, Whole bool
 }
 
 func (p Part) String() string {
@@ -139,6 +146,10 @@ func Declare(m *code.Module, dyn, ctx string) {
 			Contract: "Returns the elements that the capture in Imm gives a list, which the caller of the function gathered on the scratch stack of the list type: the capture itself, or the elements of the list that it is."})
 		stack(&code.Op{Name: OpLen, Params: []code.Param{code.P("r", checked)}, Results: []code.Type{code.TInt}, Typing: typeLen,
 			Contract: "Returns the number of elements of the range r."})
+		stack(&code.Op{Name: OpJoin, Params: []code.Param{code.P("r", checked)}, Variadic: true, Results: []code.Type{checked}, Typing: typeJoin,
+			Contract: "Returns the range of the elements of the ranges r, in their order. Each range starts where the one before it ends."})
+		stack(&code.Op{Name: OpMade, Params: []code.Param{code.P("n", code.TInt)}, Reads: []string{Stacks}, Writes: rw, NoReturn: true,
+			Contract: "Counts the units that making a list counts, n, in a function that gives the range of its elements in place of the list. A target that bounds no work does nothing."})
 		stack(&code.Op{Name: OpTake, Params: []code.Param{code.P("r", checked)}, Variadic: true, Results: []code.Type{checked}, Typing: typeTake,
 			Reads: []string{Stacks}, Writes: rw, Imm: "the list type (Type)", ImmType: reflect.TypeFor[Type](),
 			Contract: "Returns a new list of exactly the elements of the ranges r, in their order. Each range starts where the one before it ends, and no element was pushed or dropped below the end of the last since it was made. It evaluates nothing and counts no unit."})
@@ -159,6 +170,8 @@ func Declare(m *code.Module, dyn, ctx string) {
 		Contract: "Returns the elements of the scratch stack of m above the height m."})
 	stack(&code.Op{Name: OpCut, Params: []code.Param{code.P("s", scratch), code.P("m", checked)}, Typing: typeCut, Reads: []string{Stacks}, Writes: []string{Stacks},
 		Contract: "Drops the elements of the scratch stack of m above the height m."})
+	stack(&code.Op{Name: OpEnd, Params: []code.Param{code.P("r", checked)}, Results: []code.Type{checked}, Typing: typeEnd,
+		Contract: "Returns the height at which the range r ends."})
 	eval := m.Op(prim.OpEval)
 	op(&code.Op{Name: OpEval, Params: []code.Param{code.P("c", code.THandle(ctx)), code.P("start", code.TInt), code.P("x", checked)}, Variadic: true,
 		Results: []code.Type{checked}, Typing: typeEval(value), Reads: append(append([]string{}, eval.Reads...), Component), Writes: append(append([]string{}, eval.Writes...), Component),
@@ -216,6 +229,15 @@ func named(m *code.Module, name string) ([]code.Type, error) {
 	return []code.Type{code.TStatic(name)}, nil
 }
 
+// result returns the type of the result of a function whose value has the static type name of m: that type,
+// or a range of the elements of a list type.
+func result(m *code.Module, name string) ([]code.Type, error) {
+	if s := m.Static(name); s != nil && s.IsList() {
+		return []code.Type{code.TRange(name)}, nil
+	}
+	return named(m, name)
+}
+
 // typeNew checks the fields of a constructor: one for each declared field of the struct type, a value of
 // the field's static type, a value of the runtime for a field that converts it, or the elements of a
 // list for a field of a bit of Elems.
@@ -271,7 +293,7 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 				return nil, fmt.Errorf("capture %s: type %s, want %s", e.Names[i], a, want)
 			}
 		}
-		return named(m, e.Type)
+		return result(m, e.Type)
 	}
 }
 
@@ -279,7 +301,8 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 // operations, which see one module and take the types that a call names, cannot see: the typed function of the
 // action of each eval, in the Action module actions, gives a value of the type that the call names and reads each
 // capture in the type that the call gives it, and the function of the rule of each call of a rule, which body
-// returns (nil for a rule without one), gives its value in the static type that the call names, or in none.
+// returns (nil for a rule without one), gives its value in the static type that the call names, or in none. It checks
+// the use of the scratch stacks too (checkStacks), which depends on what the calls leave there.
 func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
 	var typed, lists map[int]*code.Func
 	if actions != nil {
@@ -288,6 +311,9 @@ func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
 	}
 	var errs []error
 	for _, f := range m.Funcs {
+		if err := checkStacks(f); err != nil {
+			errs = append(errs, fmt.Errorf("func %s: %w", f.Name, err))
+		}
 		code.Walk(f.Body, nil, func(x code.Expr) {
 			c, ok := x.(*code.Call)
 			if !ok {
@@ -341,7 +367,7 @@ func resultType(f *code.Func) string {
 	}
 	a := prim.AttrsOf(f)
 	for _, l := range f.Locals {
-		if a != nil && a.Result != "" && l.Name == a.Result && l.Type.Kind == code.KStatic {
+		if a != nil && a.Result != "" && l.Name == a.Result && (l.Type.Kind == code.KStatic || l.Type.Kind == code.KRange) {
 			return l.Type.Handle
 		}
 	}
@@ -357,13 +383,13 @@ func typeName(t string) string {
 
 // CallRule returns the operation runtime.callRule of a table whose rules may return values of static
 // types: o with the typing rule that the first result has the static type that the call names
-// (prim.RuleCall.Static), if it names one.
+// (prim.RuleCall.Static), if it names one, or is a range of it if it is a list type.
 func CallRule(o *code.Op) *code.Op {
 	x := *o
 	x.Typing = func(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {
 		out := append([]code.Type{}, o.Results...)
 		if t := c.Imm.(prim.RuleCall).Static; t != "" {
-			s, err := named(m, t)
+			s, err := result(m, t)
 			if err != nil {
 				return nil, err
 			}
@@ -409,6 +435,12 @@ func Makes(f *code.Func) bool {
 	return makes
 }
 
+// GivesRange reports whether the typed function f gives the range of the elements of a list (action.Site.List).
+func GivesRange(f *code.Func) bool {
+	s := action.SiteOf(f)
+	return slices.ContainsFunc(f.Locals, func(p code.Param) bool { return p.Name == s.Result && p.Type.Kind == code.KRange })
+}
+
 // Captures returns the static types of the captures that the typed function f reads typed (OpCapture), by
 // their names.
 func Captures(f *code.Func) map[string]string {
@@ -423,7 +455,7 @@ func Captures(f *code.Func) map[string]string {
 }
 
 // Parts returns the captures whose elements the typed function f takes from scratch stacks (OpPart), in the order of
-// the takes that read them, which is the order in which the caller pushes them.
+// the takes and joins that read them, which is the order in which the caller pushes them.
 func Parts(f *code.Func) []Part {
 	lets := map[string]Part{}
 	code.Walk(f.Body, func(s code.Stmt) {
@@ -435,7 +467,7 @@ func Parts(f *code.Func) []Part {
 	}, nil)
 	var out []Part
 	code.Walk(f.Body, nil, func(e code.Expr) {
-		if c, ok := e.(*code.Call); ok && c.Callee == OpTake {
+		if c, ok := e.(*code.Call); ok && (c.Callee == OpTake || c.Callee == OpJoin) {
 			for _, a := range c.Args {
 				if l, ok := a.(*code.Local); ok {
 					if p, ok := lets[l.Name]; ok {
@@ -500,6 +532,30 @@ func typeRange(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, err
 func typeCut(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
 	_, err := list(m, args[1], code.KMark)
 	return nil, err
+}
+
+func typeEnd(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
+	s, err := list(m, args[0], code.KRange)
+	if err != nil {
+		return nil, err
+	}
+	return []code.Type{code.TMark(s.Name)}, nil
+}
+
+func typeJoin(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
+	if len(args) == 0 {
+		return nil, errors.New("no range")
+	}
+	s, err := list(m, args[0], code.KRange)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range args[1:] {
+		if a != args[0] {
+			return nil, fmt.Errorf("a value of type %s, want %s", a, args[0])
+		}
+	}
+	return []code.Type{code.TRange(s.Name)}, nil
 }
 
 func typePart(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {

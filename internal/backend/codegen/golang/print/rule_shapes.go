@@ -165,7 +165,11 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		if d.binds {
 			m.WriteString("\tp.Env = prevEnv\n")
 		}
-		m.WriteString("\treturn nil, false\n")
+		zero := "nil"
+		if d.static == stackRange {
+			zero = stackRange + "{}"
+		}
+		m.WriteString("\treturn " + zero + ", false\n")
 	}
 	m.WriteString("}\n\n")
 }

@@ -62,7 +62,8 @@ func (g *Generator) typedActionStmts(i int, start, scratch string) (string, stri
 	if g.staticStart = start; tval.ReadsContext(f) {
 		g.staticStart = ""
 	}
-	return fmt.Sprintf("var %s %s\n{\n%s}\n", res, g.staticType(m, at.Static), g.siteBody(m, f, check.NewScope(), nil)), res
+	typ := g.pickRange(m, at.Static)
+	return fmt.Sprintf("var %s %s\n{\n%s}\n", res, typ, g.siteBody(m, f, check.NewScope(), nil)), res
 }
 
 // siteBody prints the body of the function f of the Action module m.
@@ -121,6 +122,13 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return g.caps[c.Imm.(tval.Part).Name]
 			case tval.OpLen:
 				return a[0] + ".Len()"
+			case tval.OpJoin:
+				return fmt.Sprintf("StackRange{Start: %s.Start, End: %s.End}", a[0], a[len(a)-1])
+			case tval.OpMade:
+				if !g.Logical {
+					return "_ = " + a[0]
+				}
+				return "p.UnitsSized(" + a[0] + ")"
 			case tval.OpTake:
 				list := string(c.Imm.(tval.Type))
 				return fmt.Sprintf("%s.%s.Take(&%[1]s.%[3]sChunk, %[4]s.Start, %[5]s.End)", g.scratch, g.stackOf(list), g.listName(list), a[0], a[len(a)-1])

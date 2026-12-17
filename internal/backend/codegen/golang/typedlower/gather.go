@@ -9,44 +9,71 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/tval"
 )
 
-// gather makes the typed rule r put the elements of the lists of its action on their scratch stacks, if the
-// action has a function that takes them from there (listVariant) and the body of the rule gives each part in the form
-// that this needs: at the top level of the body, in the order in which the lists hold them, a capture that is one
-// element, or a captured repetition. The elements go on the stack where the rule matches them, every way that leaves
-// the rule after the first of them cuts the stack to its height before it, and the values that nothing reads then (the
-// lists of the runtime) go. It reports whether it changed the rule; otherwise r keeps the typed function that
-// takes values.
-func (l *lowering) gather(r *typedRule) bool {
-	if r.end.action == nil || r.lists == nil {
-		return false
+// gather makes the typed rule r put the elements of the lists of its action on their scratch stacks, if
+// the action has a function that takes them from there (listVariant) and the body of the rule gives each
+// part in the form that this needs: at the top level of the body, in the order in which the lists hold
+// them, a capture that is one element, or a captured repetition. The elements go on the stack where the
+// rule matches them, every way that leaves the rule after the first of them cuts the stack to its height
+// before it, and the values that nothing reads then (the lists of the runtime) go. It returns nil if it
+// cannot; then r keeps the typed function that takes values. A list rule (listRule) leaves the elements of
+// its list there, and the elements of a captured list may be those that a call of a list rule left. It
+// changes nothing: commit does.
+func (l *lowering) gather(r *typedRule) *gatherer {
+	if r.lists == nil && !r.list {
+		return nil
 	}
-	g := code.CloneFunc(r.f)
 	a := prim.AttrsOf(r.f)
-	end, ok := endOf(g, a, l.variants)
-	if !ok {
-		return false
+	w := &gatherer{l: l, f: code.CloneFunc(r.f), a: a, vars: slices.Clone(a.Vars), before: map[int][]code.Stmt{}, instead: map[int][]code.Stmt{}, entry: map[string]entry{}, calls: map[int]int{}}
+	variants := l.variants
+	if r.list {
+		variants = l.lists
 	}
-	w := &gatherer{l: l, f: g, a: a, vars: slices.Clone(a.Vars), end: end, before: map[int][]code.Stmt{}, instead: map[int][]code.Stmt{}, entry: map[string]entry{}}
-	for _, p := range tval.Parts(r.lists) {
-		if !w.part(p) {
-			return false
+	var ok bool
+	if w.end, ok = endOf(w.f, a, variants); !ok {
+		return nil
+	}
+	at := w.end.at
+	tail := slices.Clone(w.f.Body.Stmts[at:])
+	if r.lists != nil {
+		for _, p := range tval.Parts(r.lists) {
+			act := w.end.eval.Imm.(prim.Action)
+			k := slices.Index(act.Names, p.Name)
+			if k < 0 || k+1 >= len(w.end.eval.Args) {
+				return nil
+			}
+			c, ok := w.end.eval.Args[k+1].(*code.Local)
+			if !ok || !w.part(p, c.Name) {
+				return nil
+			}
+			w.end.eval.Args[k+1] = code.Null(code.THandle(prim.TValue)) // the part takes the place of the capture
 		}
+	} else {
+		if !w.part(tval.Part{List: r.static.Name, Whole: true}, w.end.pass) {
+			return nil
+		}
+		tail = []code.Stmt{code.Assign(a.Result, code.L(w.parts[""]))}
 	}
-	body := w.body()
-	g.Body.Stmts = append(body, g.Body.Stmts[end.at:]...)
+	if !r.list {
+		w.after = w.cuts(at + len(tail))
+	}
+	w.f.Body.Stmts = append(w.body(), tail...)
 	w.dead()
 	for _, name := range w.gone {
 		if w.reads(name) > 0 {
-			return false
+			return nil
 		}
 	}
 	w.prune()
-	end.at = len(g.Body.Stmts) - (len(r.f.Body.Stmts) - r.end.at)
-	end.action = r.lists
-	r.end, r.cuts = end, w.cuts(len(r.f.Body.Stmts))
-	r.f.Body, r.f.Locals, a.Vars = g.Body, g.Locals, w.vars
+	w.end.at = len(w.f.Body.Stmts) - len(tail)
+	w.end.action = r.lists
+	return w
+}
+
+// commit makes r the rule that w rewrote.
+func (w *gatherer) commit(r *typedRule) {
+	r.end, r.cuts = w.end, w.after
+	r.f.Body, r.f.Locals, w.a.Vars = w.f.Body, w.f.Locals, w.vars
 	r.parts, r.scratch = w.parts, w.scratch
-	return true
 }
 
 // entry is the height of a scratch stack before the first element of a rule: the local that holds it, and the
@@ -54,6 +81,8 @@ func (l *lowering) gather(r *typedRule) bool {
 type entry struct {
 	mark string
 	at   int
+	// inside reports that the statement itself may leave the rule after it pushed elements.
+	inside bool
 }
 
 // gatherer rewrites the body of one rule for gather.
@@ -67,19 +96,24 @@ type gatherer struct {
 	next int
 	// before and instead are the statements put before and in place of those of the body, by index.
 	before, instead map[int][]code.Stmt
-	// entry holds the entry heights, types the list types in the order of their first parts, and last the statement
-	// at which the last part so far of a list type ends.
+	// entry holds the entry heights, types the list types in the order of their first parts, and last the
+	// statement at which the last part so far of a list type ends.
 	entry map[string]entry
 	types []string
 	last  map[string]int
-	// parts are the locals of the ranges of the parts by their captures, scratch that of the storage, and gone the
-	// locals that nothing may read in the rewritten body.
+	// parts are the locals of the ranges of the parts by their captures, scratch that of the storage, and
+	// gone the locals that nothing may read in the rewritten body.
 	parts   map[string]string
 	scratch string
 	gone    []string
+	// calls counts the calls of list rules that give the parts, by rule, and after are the statements that
+	// drop the elements at the end of the rule.
+	calls map[int]int
+	after []code.Stmt
 }
 
-// local declares a new local of the type t.
+// local declares a new local of the type t. The prefix is none that a target gives its functions (ls, lm,
+// lr), so that no local hides one that the body calls.
 func (w *gatherer) local(prefix string, t code.Type) string {
 	for {
 		w.next++
@@ -131,23 +165,24 @@ func (w *gatherer) assigned(name string) (int, code.Expr) {
 	return -1, nil
 }
 
-// part makes the body put the elements of the part p on their scratch stack, and reports whether it can.
-func (w *gatherer) part(p tval.Part) bool {
-	act := w.end.eval.Imm.(prim.Action)
-	k := slices.Index(act.Names, p.Name)
-	if k < 0 || k+1 >= len(w.end.eval.Args) {
-		return false
-	}
-	c, ok := w.end.eval.Args[k+1].(*code.Local)
-	if !ok || !slices.Contains(w.a.Vars, c.Name) || w.reads(c.Name) != 1 {
-		return false
-	}
-	at, x := w.assigned(c.Name)
-	if at < 0 || len(w.f.Body.Stmts[at].(*code.Set).Dst) != 1 {
+// part makes the body put the elements of the part p, which the local c gives the end of the body, on
+// their scratch stack, and reports whether it can.
+func (w *gatherer) part(p tval.Part, c string) bool {
+	if !slices.Contains(w.a.Vars, c) || w.reads(c) != 1 && p.One {
 		return false
 	}
 	if w.parts == nil {
 		w.parts, w.last = map[string]string{}, map[string]int{}
+	}
+	if x, ok := w.flowOf(c, p.List); ok && !p.One {
+		return w.called(p, c, x)
+	}
+	if w.reads(c) != 1 {
+		return false
+	}
+	at, x := w.assigned(c)
+	if at < 0 || len(w.f.Body.Stmts[at].(*code.Set).Dst) != 1 {
+		return false
 	}
 	from := at
 	var base string
@@ -162,17 +197,11 @@ func (w *gatherer) part(p tval.Part) bool {
 		return false
 	}
 	w.last[p.List] = at
-	if w.scratch == "" {
-		w.scratch = w.local("s", code.THandle(tval.TScratch))
-	}
-	mark, rng := w.local("m", code.TMark(p.List)), w.local("r", code.TRange(p.List))
-	if _, ok := w.entry[p.List]; !ok {
-		w.entry[p.List] = entry{mark, from}
-		w.types = append(w.types, p.List)
-	}
+	w.storage()
+	mark, rng := w.local("lm", code.TMark(p.List)), w.local("lr", code.TRange(p.List))
+	w.enter(p.List, entry{mark, from, false})
 	w.parts[p.Name] = rng
-	w.gone = append(w.gone, c.Name)
-	w.end.eval.Args[k+1] = code.Null(code.THandle(prim.TValue)) // the part takes the place of the capture
+	w.gone = append(w.gone, c)
 	start := code.Assign(mark, code.CI(tval.OpMark, tval.Type(p.List), code.L(w.scratch)))
 	end := code.Assign(rng, code.C(tval.OpRange, code.L(w.scratch), code.L(mark)))
 	if p.One {
@@ -188,13 +217,51 @@ func (w *gatherer) part(p tval.Part) bool {
 	return true
 }
 
+// storage declares the local of the storage of the scratch stacks, once.
+func (w *gatherer) storage() {
+	if w.scratch == "" {
+		w.scratch = w.local("ls", code.THandle(tval.TScratch))
+	}
+}
+
+// enter records the entry height e of the stack of list, if it is the first.
+func (w *gatherer) enter(list string, e entry) {
+	if _, ok := w.entry[list]; !ok {
+		w.entry[list] = e
+		w.types = append(w.types, list)
+	}
+}
+
+// called makes the local c of the part p hold the range that the calls of the flow x return.
+func (w *gatherer) called(p tval.Part, c string, x flow) bool {
+	if last, seen := w.last[p.List]; seen && last >= x.first {
+		return false
+	}
+	w.last[p.List] = x.last
+	w.storage()
+	mark := w.local("lm", code.TMark(p.List))
+	first := w.carried(x, c, p.List, mark)
+	if p.Whole && (x.null || len(first) > 0) {
+		return false // a list that is null is not an empty one
+	}
+	start := code.Assign(mark, code.CI(tval.OpMark, tval.Type(p.List), code.L(w.scratch)))
+	w.before[x.first] = append(append(w.before[x.first], start), first...)
+	_, simple := w.f.Body.Stmts[x.call].(*code.If)
+	w.enter(p.List, entry{mark, x.first, !simple})
+	w.parts[p.Name] = c
+	for id, n := range x.rules {
+		w.calls[id] += n
+	}
+	return true
+}
+
 func (w *gatherer) push(list string, x code.Expr) code.Stmt {
 	return &code.Do{Call: code.CI(tval.OpPush, tval.Type(list), code.L(w.scratch), x)}
 }
 
-// repetition returns the statements of the body between which the repetition is matched whose list the statement at
-// assigns as x, and the local of the height of the kid stack before its elements, or a negative index if its elements
-// are not just those that the statements between push.
+// repetition returns the statements of the body between which the repetition is matched whose list the
+// statement at assigns as x, and the local of the height of the kid stack before its elements, or a
+// negative index if its elements are not just those that the statements between push.
 func (w *gatherer) repetition(x code.Expr, at int) (int, int, string) {
 	if v, ok := x.(*code.Local); ok {
 		k, y := w.assigned(v.Name)
@@ -247,8 +314,8 @@ func (w *gatherer) repetition(x code.Expr, at int) (int, int, string) {
 	return from, at, base.Name
 }
 
-// elements makes the statement s push the elements that it pushes on the kid stack on the scratch stack of list, and
-// cut it to mark where it drops them.
+// elements makes the statement s push the elements that it pushes on the kid stack on the scratch stack of
+// list, and cut it to mark where it drops them.
 func (w *gatherer) elements(s code.Stmt, list, mark string) {
 	code.EachList(&code.Block{Stmts: []code.Stmt{s}}, func(stmts []code.Stmt) []code.Stmt {
 		for i, s := range stmts {
@@ -268,8 +335,9 @@ func (w *gatherer) cut(mark string) code.Stmt {
 	return &code.Do{Call: code.C(tval.OpCut, code.L(w.scratch), code.L(mark))}
 }
 
-// source returns the value of which x is a copy after the statements before: that of the local that the last of them
-// assigns to x, directly or as the value of a scope that is the value itself (prim.OpScopeValue).
+// source returns the value of which x is a copy after the statements before: that of the local that the
+// last of them assigns to x, directly or as the value of a scope that is the value itself
+// (prim.OpScopeValue).
 func source(before []code.Stmt, x code.Expr) code.Expr {
 	for {
 		v, ok := x.(*code.Local)
@@ -303,7 +371,8 @@ func source(before []code.Stmt, x code.Expr) code.Expr {
 	}
 }
 
-// copied returns the value that x gives as it is: the argument of the value of a scope of one element, otherwise x.
+// copied returns the value that x gives as it is: the argument of the value of a scope of one element,
+// otherwise x.
 func copied(x code.Expr) code.Expr {
 	if c, ok := x.(*code.Call); ok && isCopy(c) {
 		return c.Args[0]
@@ -317,8 +386,8 @@ func isCopy(c *code.Call) bool {
 	return ok && c.Callee == prim.OpScopeValue && !s.Tuple && !s.Elems && s.K == 1 && s.Mode == prim.SinglePass
 }
 
-// body returns the statements before the end of the body with the changes of the parts, and with a cut of each stack
-// to its entry height before every exit that fails after it.
+// body returns the statements before the end of the body with the changes of the parts, and with a cut of
+// each stack to its entry height before every exit that fails after it.
 func (w *gatherer) body() []code.Stmt {
 	first := len(w.f.Body.Stmts)
 	for _, e := range w.entry {
@@ -330,11 +399,10 @@ func (w *gatherer) body() []code.Stmt {
 			out = append(out, code.Assign(w.scratch, code.C(tval.OpScratch)))
 		}
 		out = append(out, w.before[i]...)
-		if in, ok := w.instead[i]; ok {
-			out = append(out, in...)
-			continue
-		}
 		b := &code.Block{Stmts: []code.Stmt{s}}
+		if in, ok := w.instead[i]; ok {
+			b.Stmts = in
+		}
 		if cuts := w.cuts(i); len(cuts) > 0 {
 			code.EachList(b, func(stmts []code.Stmt) []code.Stmt {
 				var to []code.Stmt
@@ -352,23 +420,27 @@ func (w *gatherer) body() []code.Stmt {
 	return out
 }
 
-// cuts returns the cuts of the stacks to their entry heights that a way which leaves the rule at the statement i makes.
+// cuts returns the cuts of the stacks to their entry heights that a way which leaves the rule at the
+// statement i makes.
 func (w *gatherer) cuts(i int) []code.Stmt {
 	var out []code.Stmt
 	for _, t := range w.types {
-		if e := w.entry[t]; e.at < i {
+		if e := w.entry[t]; e.at < i || e.inside && e.at == i {
 			out = append(out, w.cut(e.mark))
 		}
 	}
 	return out
 }
 
-// dead removes the assignments of variables that nothing reads, if their values have no effect but the storage that
-// they take: the values that only the lists of the runtime needed.
+// dead removes the assignments of variables that nothing reads, if their values have no effect but the
+// storage that they take: the values that only the lists of the runtime needed.
 func (w *gatherer) dead() {
 	for changed := true; changed; {
 		changed = false
 		read := map[string]bool{}
+		for name := range w.late() {
+			read[name] = true
+		}
 		// A read in the one assignment that a local is the place of does not make the local live.
 		own := map[code.Expr]bool{}
 		code.Walk(w.f.Body, func(s code.Stmt) {
@@ -417,8 +489,23 @@ func (w *gatherer) dead() {
 	}
 }
 
-// effectless reports whether the value e has no effect but the storage that it takes: it counts no unit and changes no
-// state that the parse observes.
+// late returns the locals that the statements read which follow the rewritten body (rewriter.end): those of the
+// ranges of the parts, and of the heights to which the stacks are cut at the end.
+func (w *gatherer) late() map[string]bool {
+	names := map[string]bool{}
+	for _, name := range w.parts {
+		names[name] = true
+	}
+	code.Walk(&code.Block{Stmts: w.after}, nil, func(e code.Expr) {
+		if x, ok := e.(*code.Local); ok {
+			names[x.Name] = true
+		}
+	})
+	return names
+}
+
+// effectless reports whether the value e has no effect but the storage that it takes: it counts no unit
+// and changes no state that the parse observes.
 func effectless(e code.Expr) bool {
 	ok := true
 	code.Walk(&code.Block{Stmts: []code.Stmt{&code.Assert{Cond: e}}}, nil, func(e code.Expr) {
@@ -428,7 +515,7 @@ func effectless(e code.Expr) bool {
 			ok = ok && (e.Op == "+" || e.Op == "-")
 		case *code.Call:
 			switch e.Callee {
-			case prim.OpNewVals, prim.OpAppend, prim.OpNewNode, prim.OpKidsLen:
+			case prim.OpNewVals, prim.OpAppend, prim.OpNewNode, prim.OpKidsLen, tval.OpMark:
 			default:
 				ok = ok && isCopy(e)
 			}

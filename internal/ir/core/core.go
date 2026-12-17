@@ -109,6 +109,9 @@ type Rule struct {
 	// Static is the name of the static value type of the rule's value (Module.Statics), or empty if it
 	// has none.
 	Static string
+	// List is the name of the type of the rule's value if that is the type of a list that some struct
+	// type of Module.Statics has as a field, otherwise empty.
+	List string
 	// Body is the expression the rule matches; an *OperatorsRule for an Operators Rule.
 	Body Node
 	// Want reports that the body's value is used: false for a value-free twin and for a rule

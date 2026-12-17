@@ -132,7 +132,7 @@ func lowerTable(m *ir.Module, visits bool, ranges func(ir.Slot) bool, fuse func(
 		}
 		at := &action.Site{Site: i, Kind: siteKind(s.Kind), Rule: s.Rule, Membership: l.membership, Structs: l.structs}
 		if at.Kind == action.SiteRule {
-			at.Static = m.Rules[s.Rule].Static
+			at.Static, at.List = m.Rules[s.Rule].Static, m.Rules[s.Rule].List
 		}
 		f.Attrs = at
 	}
