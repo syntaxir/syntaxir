@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-19
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -351,11 +351,15 @@ extends to such a Document, given the theorem of the
 parse that answers no call of a rule that inserts, starting from a table of
 sound entries of rules that do not insert, has the outcome of $\mathcal{R}$,
 with the same insertions and the same attempts charged to the budget, or the
-same `MissingTokenLimitError`. Its invariant is (I1) to (I3) with the
-insertion path and the attempts in the state and in the outcome. A rule
+same `MissingTokenLimitError`. Its invariant is (I1) to (I3), with the
+insertion path, the activation and the label in the state and the events that
+an evaluation appends in its outcome; the count of attempts is not part of the
+state, and the two parses take the same attempts in the same order (*The
+budget*, in the proof of that theorem). A rule
 **inserts** when its body holds a `#missing` literal or calls, anywhere in
 it, a rule that inserts. The evaluation of a call of a rule that does not
-insert makes no step at a `#missing` literal, so it neither reads nor changes
+insert makes no step at a `#missing` literal
+([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)), so it neither reads nor changes
 the insertion path and charges no attempt, and its outcome is the function of
 its key and lookahead state of
 [Lemma 1 of the memoization proof](memoization.md#lemma-1-context).
