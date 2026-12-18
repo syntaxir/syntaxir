@@ -934,8 +934,12 @@ leaders from the analysis with insertion
 leaves unmemoized every rule other than a leader that contains `#missing`,
 directly or through the rules it calls. A leader that contains `#missing` in
 that way keeps its growths, and the memo answers no call of it: it grows at
-every call that its own growing result does not answer, since what a rule that
-can insert matches depends on the insertions already on the path. Such a parse
+every call that its own growing result does not answer, since what a rule that can insert matches depends on the insertions already on the
+path. A call of such a leader inside a lookahead or the `skip` line of an
+Operators Rule, where no token is inserted, reads no growth of it that began
+where tokens are inserted, whose results may hold insertions: it reads only a
+growth of it at its position that began where no token is inserted, and
+otherwise grows it anew there, without insertion. Such a parse
 is outside the classes of [Classification](#classification).
 
 A parser may skip an alternative of a choice by the next character, without
@@ -1038,8 +1042,9 @@ which every backend keeps.
   call of `e`, the number of levels looser than the named one. A restriction to
   the loosest level applies every level, as a call without one does
   ([Level-Restricted Calls](../language/operators-rule.md#level-restricted-calls)),
-  so the two are the same call and share a growth. A call reads the current
-  result only of the growth of its own leader and level at its position; a left
+  so the two are the same call and share a growth. A call reads the current result only of the growth of its own leader and level at its position,
+  and in a parse with insertion a call of a leader that contains `#missing` only as
+  [Evaluations of Rules](#evaluations-of-rules) states; a left
   call of the same leader at another level starts a growth of its own there. The values of variables do not tell
   growths apart (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
 - **A leader grows at every call.** A leader is memoized in every case (see

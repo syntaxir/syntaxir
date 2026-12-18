@@ -280,7 +280,8 @@ in parses with insertion enabled ([Left Recursion](parser-expressions.md#left-re
 Each growth round attempts its insertions again, so its attempts count toward
 the limit like any other.
 
-Lookahead always disables insertion, including rule calls. Insertion consumes no
+A lookahead and the `skip` line of an [Operators Rule](operators-rule.md#skip)
+always disable insertion, including in the rules they call. Insertion consumes no
 input and does not change repetition or LR progress: one zero-progress repetition
 iteration counts once, then stops; later LR growth must advance input. Ordered
 choice still selects its first successful alternative, including one that inserts.
