@@ -1,4 +1,4 @@
-protocol 77
+protocol 78
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -309,6 +309,12 @@ method (*Parser) TooDeep()
 method (*Parser) Unisolate(ExpMark) (int, []ExpID)
 method (*Parser) UnitsOfItems(any, int)
 method (*Parser) UnitsSized(int)
+method (*Stack) Cut(int)
+method (*Stack) Keep(*StackBudget)
+method (*Stack) Len() int
+method (*Stack) MemoryBytes() uint64
+method (*Stack) Push(T)
+method (*Stack) Take([]T, int) []T
 method (*StreamPull) Close()
 method (*StreamPull) Next() (T, bool, error)
 method (*TActCtx) ActionCastFailed(any, *FieldType, int, int) any
@@ -558,6 +564,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Start() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Type() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Value() any
+method (StackRange) Len() int
 method (recEntry) None() bool
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithBox(any) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithElems([]*N) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
@@ -595,6 +602,10 @@ type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope
 type RunState = RunStateOf[*syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 type RunStateOf[V any] struct{Min int; Max int; Shiftable bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; EditShift int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}
 type Shaper struct{Elems bool; K int; Mode singleMode; Tuple bool; Shared bool}
+type StackBudget = keepBudget
+type StackRange struct{Start int; End int}
+type StackSet interface{KeepStacks(*StackBudget) any; LendStacks(any)}
+type Stack[T any] struct{}
 type StoredNode = syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 type StreamPull[T any] struct{}
 type TActCtx struct{P *TParser; F *TCaptureFrame; Start int; End int; Cbase int; Lhs any; Rhs any; Op any; Value any}
@@ -629,6 +640,7 @@ type TypedDocumentCloneTask struct{Source any; Target any}
 type budgetControlSetter interface{SetBudgetControl(*BudgetControl)}
 type documentState struct{}
 type grammar struct{Starts []string; DefaultStart string; Descs []string; Expectations bool; StructFields map[string]*structFields; TypeKinds map[string]*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; NodeTypes map[string]*nodeTypeKinds; SourceInfo bool; Observable bool; NoBudgetControls bool; HasMissing bool; EagerInputCount bool}
+type keepBudget struct{}
 type matcher = func(*Parser) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 type missingSeed []missingToken
 type missingToken struct{}
