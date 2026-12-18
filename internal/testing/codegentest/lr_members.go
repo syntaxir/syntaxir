@@ -118,10 +118,11 @@ func randomCycleGrammar(seed int64, cut, recovering bool) Case {
 // LeftRecursionMemberCases are grammars whose cycles have members besides their leaders, where a
 // memoized member result could go stale while a leader grows: a leader that grows again at a
 // position where member results read its earlier result, a leader whose result read the seed of
-// another leader, an Operators Rule leader that grows at one position at two binding levels, and a
-// member that reads such a leader result by finishing the leader's growth.
+// another leader, an Operators Rule leader that grows at one position at two binding levels, a
+// member that reads such a leader result by finishing the leader's growth, and a member result
+// stored where a leader grew at one binding level and called where it grows at two.
 func LeftRecursionMemberCases() []Case {
-	return []Case{
+	cases := []Case{
 		// r1 grows at 1 inside the lookahead of its own body, where r0 at 1 reads its result; outside
 		// the lookahead r1 grows there again, and r0 at 1 must read the new seed.
 		{"member read by a leader that grows again", `@start
@@ -161,6 +162,49 @@ rule r9 = #operators {
     level l2 { postfix "c" }
 }`, []string{"bcaa", "bcab", "bcac", "abcaa", "bbcab", "bcaab", "bcaca", "bca", "b", "a", ""}},
 	}
+	return append(cases, levelGrowthCases()...)
+}
+
+// levelGrowthCases are grammars where one leader grows at one position at two binding levels and
+// a member result is memoized in a context of one of the growths: f grows e at the level of mul
+// itself (inside the lookahead &e, where only the growth of e at level 0 is open) and reads no
+// growing result. Later a call of f is made where e grows at both levels, and must read the
+// growth of e at the level of mul instead of reusing that result, which a growth of e at level 0
+// alone would allow.
+func levelGrowthCases() []Case {
+	variant := func(operand string) string {
+		return `rule e = #operators {
+    operand ` + operand + `
+    operand f
+    operand [0-9]+ #atomic
+    level { infix left "+" }
+    level mul { infix left "*" }
+}
+rule f = level(e, mul) "!"`
+	}
+	ops := variant(`&f a:"1" => $a`)
+	mains := []struct{ name, src string }{
+		{"lookahead then level call", `rule main = &e x:level(e, mul) "!" $$ => $x
+` + ops},
+		{"lookahead then level call with a repetition", `rule main = &e x:level(e, mul) rest:"!"* $$ => $x
+` + ops},
+		{"lookahead then plain call", `rule main = &e x:e rest:"!"* $$ => $x
+` + ops},
+		{"level lookahead then plain call", `rule main = &level(e, mul) x:e rest:"!"* $$ => $x
+` + ops},
+		{"group lookahead then level call", `rule main = &(e) x:level(e, mul) rest:[!*+0-9]* $$ => $x
+` + ops},
+		{"positive lookahead operand", `rule main = &e x:level(e, mul) rest:[!*+0-9]* $$ => $x
+` + variant(`&f [0-9]+ "?"`)},
+		{"negative lookahead operand", `rule main = &e x:level(e, mul) rest:[!*+0-9]* $$ => $x
+` + variant(`!f [0-9]+ "!"`)},
+	}
+	inputs := []string{"1", "1!", "1!!", "1*2!", "1+2!", "1!*2!", "1*2!!", "1!!!", "1+2", "1*2", ""}
+	var cases []Case
+	for _, m := range mains {
+		cases = append(cases, Case{"growths of one leader at two binding levels: " + m.name, m.src, inputs})
+	}
+	return cases
 }
 
 // LeftRecursionMemberSeeds are the seeds of RandomCycleGrammar (without cuts) whose grammars gave

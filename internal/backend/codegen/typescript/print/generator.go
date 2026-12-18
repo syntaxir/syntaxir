@@ -39,11 +39,6 @@ const tsLibMarker = "// --- Library ---\n"
 // the Go library. opts.Package is not used. opts.Types adds declarations and Node-to-value
 // conversion entry points.
 
-// maxLeaderBits is the number of leaders of each left-recursion cycle that have a bit in the present
-// sets of the library's dependency memo (Rule.leaderBit), as in the Go library. The sign bit stays
-// clear: a negative present set is the identity of a larger one (Parser.presentOf).
-const maxLeaderBits = 31
-
 // Hooks change how print-ts prints, for tests only: a test sets them on its target
 // (driver.Target.TSHooks), and production leaves them nil.
 type Hooks struct {
@@ -592,7 +587,14 @@ func (g *Generator) rules() {
 	}
 	// Each rule is a constant, which the generated code refers to.
 	var vars []string
-	leaders := map[int]int{}
+	// The leaders of each cycle are numbered in order, and each knows how many its cycle has: the
+	// library numbers the growths of a cycle by both (growthNumber).
+	leaders, cycleLeaders := map[int]int{}, map[int]int{}
+	for _, r := range all {
+		if g.tableRow(r) && r.Cycle != 0 && r.Leader {
+			cycleLeaders[r.Cycle]++
+		}
+	}
 	for _, r := range all {
 		if !g.tableRow(r) {
 			continue
@@ -627,15 +629,11 @@ func (g *Generator) rules() {
 		if r.Cycle != 0 {
 			fmt.Fprintf(init, "%s.cycle = %d;\n", g.ruleVar(r), r.Cycle)
 			if r.Leader {
-				// The leaders of each cycle are numbered, and the first maxLeaderBits have a bit in
-				// present sets.
 				k := leaders[r.Cycle]
 				if k > 0 {
 					fmt.Fprintf(init, "%s.leaderIndex = %d;\n", g.ruleVar(r), k)
 				}
-				if k < maxLeaderBits {
-					fmt.Fprintf(init, "%s.leaderBit = %d;\n", g.ruleVar(r), 1<<k)
-				}
+				fmt.Fprintf(init, "%s.cycleLeaders = %d;\n", g.ruleVar(r), cycleLeaders[r.Cycle])
 				leaders[r.Cycle]++
 			}
 		}

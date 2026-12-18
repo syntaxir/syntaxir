@@ -808,16 +808,24 @@ exceptions are these.
   A call there of a rule on none of their cycles is in no context of
   growths: the memo answers and stores it as any call outside a growth.
   Its result is the result of evaluating its body with the growing results
-  that they have reached. A memo entry records the leaders whose growths at
-  its position formed the context of the call that stored it, none for a call
-  outside every context, and a store that keeps one entry for two results
-  records the leaders of both. The memo stores a result only if it read no
-  growing result and observed no lookahead that read one; such a result is
-  the one that the call has outside every context, and its evaluation calls
-  no leader that it records at its position, so it is the result in any
-  context whose leaders it records. A call in a context reuses a memoized
-  result only if the entry records every leader whose growth is in its
-  context; a call outside every context does not look at the leaders.
+  that they have reached. A growth is of a leader at a binding level: a
+  leader that grows at a position at two binding levels has two growths
+  there, and a call of the leader there reads only the growth at its own
+  level. A memo entry records the growths, each a leader and a binding
+  level, that formed at its position the context of the call that stored it,
+  none for a call outside every context, and a store that keeps one entry for
+  two results records the growths of both. The memo stores a result only if
+  it read no growing result and observed no lookahead that read one; such a
+  result is the one that the call has outside every context, and its
+  evaluation makes at its position no call of a leader at the binding level
+  of a growth that it records, so it is the result in any context whose
+  growths it records. A call in a context reuses a memoized result only if
+  the entry records every growth in its context, its leader at its binding
+  level. That the entry records the leader at another level does not
+  suffice: the evaluation that stored the result may have started its own
+  growth of the leader at the level that grows in the context now, where the
+  call would read the growing result instead. A call outside every context
+  does not look at the growths.
   Otherwise it reuses a result computed in a context of the same growths only
   if every growing result that it read is equal to the one there now and every
   such lookahead has the same outcome. In a parse of a

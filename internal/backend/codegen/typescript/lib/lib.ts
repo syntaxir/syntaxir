@@ -1222,10 +1222,10 @@ export interface Rule {
   // cycle numbers the left-recursion cycle of a leader or member from 1, or is 0 for a rule on no
   // cycle. The results of the rules of a cycle depend on the growths of its leaders (CtxCall).
   cycle: number;
-  // leaderIndex numbers the leaders of each cycle from 0, and leaderBit is the bit of a leader in
-  // the present sets of the results of its cycle, or 0: the first 31 leaders of each cycle have one.
+  // leaderIndex numbers the leaders of each cycle from 0, and cycleLeaders is the number of leaders
+  // of the cycle of a leader: they number its growths (growthNumber).
   leaderIndex: number;
-  leaderBit: number;
+  cycleLeaders: number;
   // seen is the rule's index among the memoized rules whose memoization is deferred to the second
   // call at a position (firstCall), or -1.
   seen: number;
@@ -1308,7 +1308,7 @@ export function mkRule(
     rec: false,
     cycle: 0,
     leaderIndex: 0,
-    leaderBit: 0,
+    cycleLeaders: 0,
     seen,
     operatorsRule: null,
     novalue,
@@ -2654,8 +2654,9 @@ export interface MemoEntry {
   // silent means the result was computed inside a lookahead without recording expectations;
   // outside lookaheads it is computed again.
   silent: boolean;
-  // present is the set of leaders (Rule.leaderBit) that grew at the position when the result of a
-  // rule of a cycle was evaluated; it answers a call where no other leader grows (memoAllows).
+  // present is the set of growths (growthBit), each a leader at a binding level, that were in
+  // progress at the position when the result of a rule of a cycle was evaluated; it answers a call
+  // where no other growth is in progress (memoAllows).
   present: number;
   // examined is the end of the input that the call examined in a Document or observed parse, and, in
   // a Document parse, from its start: the position of the entry, or the unit before it when the call
@@ -3106,6 +3107,23 @@ function foldASCII(r: number): number {
 // failSeed is the identity of the failure that every growth starts from.
 const failSeed = 1;
 
+// maxGrowthBits is the number of growths of a cycle that have a bit in present sets, those numbered
+// below it (growthNumber), as in the Go library. The sign bit stays clear: a negative present set is
+// the identity of a larger one (Parser.presentOf).
+const maxGrowthBits = 31;
+
+// growthNumber returns the number of the growth of the leader r at the binding level min among the
+// growths of its cycle at a position: each leader and binding level of a cycle has its own, and the
+// growths at binding level 0 have the numbers of their leaders.
+function growthNumber(r: Rule, min: number): number {
+  return r.leaderIndex + r.cycleLeaders * min;
+}
+
+// growthBit returns the bit of the growth numbered n in present sets, or 0 if it has none.
+function growthBit(n: number): number {
+  return n < maxGrowthBits ? 1 << n : 0;
+}
+
 // The value of an observation for which no outcome is memoized. Outcomes are not negative
 // (Parser.obsOutcome).
 const obsNone = -1;
@@ -3172,8 +3190,8 @@ export function memoAllows(c: CtxCall, present: number): boolean {
   return !c.ctx || (c.present & ~present) === 0;
 }
 
-// GrowRec is a growth in progress: the leader's key, its position, cycle, bit and index, its current
-// seed and the seed's identity. The key holds ms, which reports a growth in a lookahead of the
+// GrowRec is a growth in progress: the leader's key, its position, cycle, number (growthNumber) and
+// bit, its current seed and the seed's identity. The key holds ms, which reports a growth in a lookahead of the
 // missing-token mode, whose seeds are its own (Parser.missingSilent).
 interface GrowRec {
   rule: number;
@@ -3182,7 +3200,7 @@ interface GrowRec {
   pos: number;
   cycle: number;
   bit: number;
-  idx: number;
+  num: number;
   seed: CtxResult;
   id: number;
 }
@@ -3929,8 +3947,9 @@ export class Parser {
   // calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x
   // stays if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes
   // its present set, to which the caller adds that of e's context. Both read no growing result, so
-  // each is the result of the call outside every context: neither calls a leader of either present
-  // set at the position, and the result holds in every context whose leaders are in their union.
+  // each is the result of the call outside every context: neither makes a call at the position that
+  // a growth of either present set would answer, and the result holds in every context whose growths
+  // are in their union.
   // Every entry in the table answers a lookup: an edit removes those it does not keep.
   joinStored(x: MemoEntry, e: MemoEntry): MemoEntry {
     if (x === e) return e;
@@ -5471,8 +5490,8 @@ export class Parser {
     return -1;
   }
 
-  // presentOf returns the present set of the context gamma[gp:]: the bits of its leaders, or, if a
-  // leader has no bit, the negated number that intern gives its words of bits (presentWide), which
+  // presentOf returns the present set of the context gamma[gp:]: the bits of its growths, or, if a
+  // growth has no bit, the negated number that intern gives its words of bits (presentWide), which
   // no set of bits equals. A memo entry holds bits, so a result in such a context goes to the table
   // of the context even if it read no seed (ctxPop), and no entry answers a call there (memoAllows).
   presentOf(gp: number): number {
@@ -5488,11 +5507,11 @@ export class Parser {
   }
 
   // presentWide returns the identity of the present set of the context gamma[gp:]: its words of
-  // bits, by Rule.leaderIndex, interned and negated.
+  // bits, by the numbers of its growths, interned and negated.
   presentWide(gp: number): number {
     const w: number[] = [];
     for (let i = gp; i < this.gamma.length; i++) {
-      const k = this.gamma[i]!.idx;
+      const k = this.gamma[i]!.num;
       while (w.length <= k >> 5) {
         w.push(0);
       }
@@ -6055,7 +6074,8 @@ export class Parser {
     const seed = newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start);
     if (g === undefined || rec === undefined) {
       g = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, exp: 0, run: [], pendID: 0, pendStep: null };
-      rec = { rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: r.leaderBit, idx: r.leaderIndex, seed, id: failSeed };
+      const num = growthNumber(r, min);
+      rec = { rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: growthBit(num), num, seed, id: failSeed };
       this.growStates[gi] = g;
       this.growRecs[gi] = rec;
     } else {
@@ -6072,8 +6092,8 @@ export class Parser {
       rec.ms = ms;
       rec.pos = start;
       rec.cycle = r.cycle;
-      rec.bit = r.leaderBit;
-      rec.idx = r.leaderIndex;
+      rec.num = growthNumber(r, min);
+      rec.bit = growthBit(rec.num);
       rec.seed = seed;
       rec.id = failSeed;
     }

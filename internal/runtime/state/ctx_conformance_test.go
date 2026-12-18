@@ -52,12 +52,17 @@ func newCtxMachine(cfg ref.Config, controlled bool) conform.Impl {
 		r := &Rule{}
 		r.ID, r.Cycle, r.Leader = i, int(cr.Cycle), cr.Leader
 		if cr.Leader && cr.Cycle != 0 {
-			// The leaders have their bits from their numbers (growRec.leaderBit), so that the model,
-			// whose leaders from ref.CtxLeaderBits on have none, checks that width too.
+			// The growths have their bits from their numbers (growRec.growthBit), so that the model,
+			// whose growths from ref.CtxGrowthBits on have none, checks that width too.
 			r.LeaderIndex = leaders[cr.Cycle]
 			leaders[cr.Cycle]++
 		}
 		m.ctxRules = append(m.ctxRules, r)
+	}
+	for _, r := range m.ctxRules {
+		if r.Leader && r.Cycle != 0 {
+			r.CycleLeaders = leaders[int64(r.Cycle)]
+		}
 	}
 	methods := confCtxBindings(m.p)
 	methods["grow.end"] = m.growEnd
@@ -137,7 +142,7 @@ func (m *ctxMachine) testOp(name string, args []any) {
 	case ref.CtxGrowOp:
 		r := args[0].(*Rule)
 		p.gamma = append(p.gamma, growRec{key: MemoKey{Rule: r.ID, Pos: p.Pos, Min: int(args[1].(int64))},
-			seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64)), idx: int32(r.LeaderIndex), cycle: int32(r.Cycle)})
+			seed: seed(args[2].(bool), args[3].(int64)), id: uint64(args[4].(int64)), num: growthNumber(r, int(args[1].(int64))), cycle: int32(r.Cycle)})
 	case ref.CtxReseedOp:
 		g := &p.gamma[len(p.gamma)-1]
 		pos := p.Pos

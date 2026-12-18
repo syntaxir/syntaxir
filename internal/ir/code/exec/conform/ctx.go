@@ -50,8 +50,8 @@ func CtxModule() *code.Module {
 		Params: []code.Param{code.P("r", rule), code.P("min", i), code.P("ok", b), code.P("end", i), code.P("id", i)},
 		Contract: `Begins the growth of the leader r at the binding level min at the position with the seed
 that ended at end, matched if ok, with the identity id.`,
-		Requires: `r is a leader that does not grow at the position; a growth of another cycle at the position
-is not the innermost.`})
+		Requires: `r is a leader that does not grow at the position at the binding level min; a growth of
+another cycle at the position is not the innermost.`})
 	m.AddOp(&code.Op{Name: ref.CtxReseedOp, Component: exec.Growth, Writes: []string{exec.Growth},
 		Params:   []code.Param{code.P("ok", b), code.P("end", i), code.P("id", i)},
 		Contract: `Gives the innermost growth the seed that ended at end, matched if ok, with the identity id.`,
@@ -221,6 +221,53 @@ func CtxCases() []Case {
 		b.Do("memo.setPresent", e2, c4)
 		b.Do("ctx.done", c4)
 		b.Assert(code.C("ctx.allows", c4, e2), "is reused there")
+	})
+	// A growth of a leader at another binding level is another growth of the context: a result stored where
+	// the leader grew at one level answers no call where it grows at two, since the call there may read the
+	// growth at the other level, which the evaluation of the result began afresh.
+	add("ctx_present_levels", func(b *code.Builder) {
+		grow(b, ctxLeaderA, 0, true, 3, 7)
+		c, _ := enter(b, "c", ctxMember)
+		b.Do("ctx.push", c)
+		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "a result that read no seed goes to the memo")
+		e := b.Let("e", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(0)), t, i(1), f, noValue, noErrs, f))
+		b.Do("memo.setPresent", e, c)
+		b.Do("ctx.done", c)
+		grow(b, ctxLeaderA, 1, false, 0, 1)
+		c2, _ := enter(b, "c2", ctxMember)
+		b.Assert(code.Not(code.C("ctx.allows", c2, e)), "not where the leader grows at another binding level too")
+		b.Do("ctx.push", c2)
+		b.Assert(eq(code.C("ctx.pop", c2), code.C("ctx.storeMemo")), "a result in the context of both levels")
+		e2 := b.Let("e2", code.C("memo.store", i(ctxMember), i(0), i(0), code.C(ValuesOp, i(1)), t, i(1), f, noValue, noErrs, f))
+		b.Do("memo.setPresent", e2, c2)
+		b.Do("ctx.done", c2)
+		b.Assert(code.C("ctx.allows", c2, e2), "is reused there")
+		b.Do(ref.CtxUngrowOp)
+		c3, _ := enter(b, "c3", ctxMember)
+		b.Assert(code.C("ctx.allows", c3, e2), "and where the leader grows at one of the levels")
+		b.Assert(code.C("ctx.allows", c3, e), "the first result is reused again where only its level grows")
+	})
+	// The growths of a cycle are numbered k + n*min for the leader k of n at the binding level min: the second
+	// leader of a cycle of two has a bit at level 14 (29) and none at level 15 (31), and the first leader of a
+	// cycle of 33 has none at level 1 (33).
+	add("ctx_wide_level", func(b *code.Builder) {
+		grow(b, ctxLeaderB, 14, true, 1, 7)
+		c, _ := enter(b, "c", ctxMember)
+		b.Do("ctx.push", c)
+		b.Assert(eq(code.C("ctx.pop", c), code.C("ctx.storeMemo")), "the growth numbered 29 has a bit")
+		b.Do("ctx.done", c)
+		b.Do(ref.CtxUngrowOp)
+		grow(b, ctxLeaderB, 15, true, 1, 7)
+		c2, _ := enter(b, "c2", ctxMember)
+		b.Do("ctx.push", c2)
+		b.Assert(eq(code.C("ctx.pop", c2), code.C("ctx.storeCtx")), "the growth numbered 31 has none")
+		b.Do("ctx.done", c2)
+		b.Do(ref.CtxUngrowOp)
+		grow(b, ctxNarrowLead, 1, true, 1, 7)
+		c3, _ := enter(b, "c3", ctxWide)
+		b.Do("ctx.push", c3)
+		b.Assert(eq(code.C("ctx.pop", c3), code.C("ctx.storeCtx")), "the growth numbered 33 has none")
+		b.Do("ctx.done", c3)
 	})
 	// A lookup that hits a kept result inside another call replays the dependencies of that result into the
 	// call: the call read the seed through it, so its own result goes to the context, not to the memo.

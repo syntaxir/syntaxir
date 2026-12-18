@@ -224,7 +224,6 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 		return nil, c.errs
 	}
 	prog.NSeen = NumberSeen(prog.RuleList, prog.Twins)
-	NumberLeaders(prog.RuleList)
 	kinds := prog.Checker().Kinds(control.Poll)
 	prog.TypeKinds, prog.NodeKinds = kinds.Types, kinds.Nodes
 	for _, rs := range [][]*Rule{prog.RuleList, prog.Twins} {
@@ -291,18 +290,6 @@ func NumberSeen(lists ...[]*Rule) int {
 		}
 	}
 	return n
-}
-
-// NumberLeaders numbers the leaders of each cycle of rules, in order (Rule.LeaderIndex).
-func NumberLeaders(rules []*Rule) {
-	n := map[int]int{}
-	for _, r := range rules {
-		r.LeaderIndex = 0
-		if r.Leader {
-			r.LeaderIndex = n[r.Cycle]
-			n[r.Cycle]++
-		}
-	}
 }
 
 // defsByName returns the rule definitions of the program by name.

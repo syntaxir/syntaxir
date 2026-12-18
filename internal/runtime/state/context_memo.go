@@ -6,9 +6,10 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 // and spec/proofs/memoization.md).
 //
 // The result of a call of rule A at position p is a function of the growths of A's cycle in
-// progress at p, the context: the leaders that grow there and the seeds they have reached (gamma,
-// gammaAt). A leader called at p while it grows there reads its seed; a leader that does not grow
-// there grows from failure, with the seeds of the context visible. Only growths at p matter: a call
+// progress at p, the context: the leaders that grow there, each at a binding level, and the seeds
+// they have reached (gamma, gammaAt). A leader called at p at a binding level at which it grows
+// there reads its seed; a leader called at a binding level at which it does not grow there grows
+// from failure, with the seeds of the context visible. Only growths at p matter: a call
 // at p evaluates nothing before p, and a growth at a later position ends before the parse returns
 // to p. Nor do growths of other cycles: the call reads none of their seeds.
 //
@@ -21,11 +22,13 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 //     gives it, the same for equal results of the same leader at p (canonicalSeed);
 //   - for each lookahead at p whose evaluation read a seed, its outcome (an observation), in place
 //     of those seeds;
-//   - which leaders were growing at p (the present set): a leader that was not growing may have
-//     grown from failure within the call, and one that was growing and was not read did not matter.
+//   - which growths were in progress at p (the present set), each a leader at a binding level: a
+//     growth that was not in progress may have been started from failure within the call, and one
+//     that was in progress and was not read did not matter. A leader that grows at one binding
+//     level is not growing at another: a call at the other level starts a growth of its own.
 //
 // A result that read no seed and made no observation is stored in the memo table with its present
-// set (MemoEntry.Present) and is reused in any context whose leaders it includes. Any other result
+// set (MemoEntry.Present) and is reused in any context whose growths it includes. Any other result
 // is stored in the table of the context (ctxTable), which exists while its first growth lasts,
 // and is reused in a context with the same present set where the seeds it read have the same
 // identities and the lookaheads it observed have the same outcomes there. An observation is
@@ -70,8 +73,14 @@ type growRec struct {
 	key   MemoKey
 	seed  *MemoEntry
 	id    uint64
-	idx   int32 // Rule.LeaderIndex
+	num   int32 // the number of the growth in its cycle (growthNumber)
 	cycle int32 // Rule.Cycle
+}
+
+// growthNumber returns the number of the growth of the leader r at the binding level min among the
+// growths of its cycle (program.GrowthNumber), by which present sets name it.
+func growthNumber(r *Rule, min int) int32 {
+	return int32(program.GrowthNumber(r.LeaderIndex, r.CycleLeaders, min))
 }
 
 // keptSeedResult is a result that read a seed, kept for CtxKeepSeedResults.
@@ -153,14 +162,14 @@ func (g *growRec) gkey() growKey {
 // at returns the position of the growth.
 func (g *growRec) at() int { return g.key.Pos }
 
-// maxLeaderBits is the number of leaders of a cycle that have a bit in present sets
-// (program.MaxLeaderBits).
-const maxLeaderBits = program.MaxLeaderBits
+// maxGrowthBits is the number of growths of a cycle that have a bit in present sets
+// (program.MaxGrowthBits).
+const maxGrowthBits = program.MaxGrowthBits
 
-// presentSet is a present set: the bits of the leaders of a context (growRec.leaderBit), or
+// presentSet is a present set: the bits of the growths of a context (growRec.growthBit), or
 // presentWide and an identity. The engine computes with a word of 64 bits, but a stored set is
-// MemoEntry.Present, a uint32 as in the Go library: its leader bits are below 32 (MaxLeaderBits) and
-// presentWide is 1<<31, so the stored value holds every set.
+// MemoEntry.Present, a uint32 as in the Go library: its growth bits are below 32 (MaxGrowthBits)
+// and presentWide is 1<<31, so the stored value holds every set.
 type presentSet = uint64
 
 // missingBit is the missing-silent bit of a key (MemoKey.MissingSilent): the key of a seed of a
