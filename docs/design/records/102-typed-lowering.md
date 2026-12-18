@@ -306,7 +306,7 @@ component `host`: "a node or a typed value".
 - **Reference semantics.** The reference interpreter of the Exec dialect (`internal/ir/code/exec/ref`) and the
   conformance suite (`internal/ir/code/exec/conform`) compare implementations that a library has. They gain each
   operation that the Go library implements, which start with the stacks of stage 2, the failing cast and `tval.errnil`
-  included. The stacks are checked against a model of their own in that package, `ref.Stacks`, and not through the
+  included. The stacks are checked against a model of the stacks in the reference package, and not through the
   interpreter: `tval.mark` and `tval.push` name the list type of their stack in an immediate, which the interpreter of
   Code IR does not pass to a library call. So each case is a Go function that runs every operation on the model and on
   the implementation in lock-step and compares the stacks and the lists taken. An operation that the printer writes in
@@ -981,7 +981,7 @@ value (shared job, no window) and in the window that follows its train.
   with the setting on, so that a lowered form differs from the reference evaluator of action expressions and not only
   from a backend that shares its lowering.
 - **Exec IR.** The conformance cases of each `tval` operation and verifier rule against the reference semantics: the
-  interpreter of the Exec dialect, and for the stacks the model `ref.Stacks` in lock-step
+  interpreter of the Exec dialect, and for the stacks the reference package's model of them in lock-step
   ([Value Types in Exec IR](#value-types-in-exec-ir), Reference semantics).
 - **Boundaries.**
   - A left-recursive grammar, a recovering rule, an Operators Rule with actions over `$lhs` and `$rhs` and an
