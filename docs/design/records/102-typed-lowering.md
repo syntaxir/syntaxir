@@ -1,7 +1,7 @@
 # 102. Typed Lowering
 
 - **Status**: Accepted (2026-12-14: accepted after review, with [Decisions](#decisions) 1 to 5; the owner decided the
-  control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3)
+  control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3 and the acceptance of stage 2)
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -867,8 +867,16 @@ value (shared job, no window) and in the window that follows its train.
    the negative residue of stage 0 shows. A skeleton of the generated parser is measured before that ratio judges
    stage 2.
 2. **Lists.** Typed scratch stacks for repetitions and for the list built-ins, `tval.take` into exact storage, and
-   closed-form units. This removes the kid stack, `TSeq` and the triple gather. Acceptance: the stage-2 figure that the
-   prototype fixes.
+   closed-form units. This removes the kid stack, `TSeq` and the triple gather. Acceptance:
+   - equal values, errors and units on the corpus and on sampled inputs ([Testing](#testing));
+   - no witness slower in instructions;
+   - no rise of `Memory` or of the retained heap of `ParseValue` results on the witnesses;
+   - CSV with limit controls at or below 187.6 instructions per input byte in code points and 148.7 in bytes, the figures
+     of a hand edit of the generated parser that gathers its lists on typed stacks.
+
+   (Amended 2026-12-18: the owner decided this acceptance. It first was the stage-2 figure that the prototype fixes. The
+   prototype's deciding ratios, 0.46 in code points and 0.32 in bytes, measure lists and string nodes together, so they
+   judge the end of stage 3.)
 
    As built:
    - A flat rule whose action makes a struct gathers the lists of its fields on the scratch stack of each list type: the
@@ -1084,7 +1092,8 @@ is the ratio of the values alone to today's figure, (lowered − skeleton) / (ge
 0.32 in bytes, both under the 0.5 bar, with little margin in code points. The record goes on, on the condition that
 the prototype's parity and Compute-stop tests pass ([Testing](#testing)). No stage may count on the leaner control
 path: the deciding ratio is measured again, with a skeleton of the generated parser, before it judges stage 2, and
-stages 2 and 3 take their acceptance figures from it.
+stages 2 and 3 take their acceptance figures from it. (Amended 2026-12-18: stage 2 has its own acceptance, see
+[Implementation Sequence](#implementation-sequence); the prototype's ratios judge the end of stage 3.)
 
 **Memory and retention.** Each stage reports, on and off, the `Memory` count of a parse (the least `Limits.Memory` with
 which it completes, found by bisection) and the retained heap of `ParseValue` results (`settingsprobe -what retained`).
