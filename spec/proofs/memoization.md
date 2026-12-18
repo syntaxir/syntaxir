@@ -737,11 +737,20 @@ following.
 If $x$ is a call whose outcome $\mathcal{M}$ stores, then by (S) $x$ read no
 growth open at its start, and by (N) its rule is not inserting. By Lemma 1 its outcome in $\mathcal{R}$ is
 $F(\kappa, \lambda)$. Its present set, and each present set that (S) joins
-with it, is that of a call of $\kappa$ that read no growth open at its start:
-$\mathcal{R}$ makes that call too, at the same point and in the same context,
-since the two parses make the same calls with the same outcomes by (I1), and a
-call of an earlier parse is carried over by the
-[Documents proof](documents.md#lemma-2-carried-entries). So by (I1) and (I2)
+with it, is that of a call of $\kappa$ that read no growth open at its start
+in $\mathcal{M}$: $\mathcal{R}$ makes that call too, at the same point and in
+the same context, since the two parses make the same calls with the same
+outcomes by (I1), and a call of an earlier parse is carried over by the
+[Documents proof](documents.md#lemma-2-carried-entries). In $\mathcal{R}$ that
+call reads no growth open at its start either, by induction on the calls
+nested in it. A growth open at its start is open at the start of each of
+them. A nested call answered with a current result in $\mathcal{M}$ is
+answered so in $\mathcal{R}$ (item 3), and one answered from what (D) keeps
+counts in $\mathcal{M}$ as reading what it reads in $\mathcal{R}$, so neither
+reads a growth open at the start of the call. A nested call answered from an
+entry reads, by the conclusion of Lemma 3, no growth open at its own start in
+$\mathcal{R}$, and so none open at the start of the call. A nested call that
+$\mathcal{M}$ evaluates reads none by the induction. So by (I1) and (I2)
 the stored entry is sound, and (I3) holds after storing it.
 
 The parse is the call of the start rule at $0$ with no open growth, followed for
