@@ -335,3 +335,44 @@ func assignments(b *code.Block, name string) int {
 	}, nil)
 	return n
 }
+
+// holdsNodes reports whether a static type of m is a join that holds a string node type.
+func holdsNodes(m *code.Module) bool {
+	return slices.ContainsFunc(m.Statics, func(t *code.StaticType) bool { return joinOfNodes(m, t) })
+}
+
+// joinOfNodes reports whether t is a join of m that holds a string node type.
+func joinOfNodes(m *code.Module, t *code.StaticType) bool {
+	return slices.ContainsFunc(t.Members, func(n string) bool {
+		s := m.Static(n)
+		return s != nil && s.String
+	})
+}
+
+// nodeBoxes returns the joins of string node types whose values the functions of m box (tval.box).
+func nodeBoxes(m *code.Module) map[string]bool {
+	out := map[string]bool{}
+	for _, f := range m.Funcs {
+		code.Walk(f.Body, nil, func(e code.Expr) {
+			c, ok := e.(*code.Call)
+			if !ok || c.Callee != tval.OpBox {
+				return
+			}
+			var t string
+			switch x := c.Args[0].(type) {
+			case *code.Local:
+				if i := slices.IndexFunc(f.Locals, func(p code.Param) bool { return p.Name == x.Name }); i >= 0 && f.Locals[i].Type.Kind == code.KStatic {
+					t = f.Locals[i].Type.Handle
+				}
+			case *code.Call:
+				if x.Callee == tval.OpUp || x.Callee == tval.OpUnbox {
+					t = string(x.Imm.(tval.Type))
+				}
+			}
+			if s := m.Static(t); s != nil && joinOfNodes(m, s) {
+				out[t] = true
+			}
+		})
+	}
+	return out
+}
