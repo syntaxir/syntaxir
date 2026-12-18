@@ -184,7 +184,8 @@ type StaticType struct {
 	// a static type of the module, or the handle type of the values of the runtime for a field whose
 	// store converts them.
 	Fields []Param
-	// Members are the names of the struct types that a join holds; nil for any other type.
+	// Members are the names of the struct types and string node types that a join holds; nil for any other
+	// type.
 	Members []string
 	// Elem is the type of the elements of a list, a static type or the handle type of the values of the
 	// runtime as for a field; its Kind is KInvalid for any other type.

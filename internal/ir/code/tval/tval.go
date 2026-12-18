@@ -138,7 +138,7 @@ func Declare(m *code.Module, dyn, ctx string) {
 		Imm: "the join (Type)", ImmType: reflect.TypeFor[Type](),
 		Contract: "Returns x as a value of the join in Imm, which holds its type: the same value."})
 	op(&code.Op{Name: OpBox, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{value}, Typing: typeBox(value),
-		Contract: "Returns the value of the runtime that x is: the published value itself, which the runtime reads as it reads every struct. A value of a string node type held as offsets is the match cell of the runtime that the rule's own end makes of the same input, with the node type: a new cell for each box."})
+		Contract: "Returns the value of the runtime that x is: the published value itself, which the runtime reads as it reads every struct. A value of a string node type held as offsets is the match cell of the runtime that the rule's own end makes of the same input, with the node type: a new cell for each box. A published string node, and a join that may hold one, have no such value: the runtime reads the cell, which the published node no longer has."})
 	if ctx == "" {
 		op(&code.Op{Name: OpNew, Params: []code.Param{code.P("f", checked)}, Variadic: true, Results: []code.Type{checked}, Typing: typeNew(value),
 			Writes: rw, NoReturn: true, Imm: "the struct literal (New)", ImmType: reflect.TypeFor[New](),
@@ -221,11 +221,27 @@ func typeBox(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]cod
 			if _, err := stringNode(m, args[0].Handle); err != nil {
 				return nil, err
 			}
-		} else if _, err := static(m, args[0]); err != nil {
+		} else if t, err := static(m, args[0]); err != nil {
 			return nil, err
+		} else if HoldsNode(m, t) {
+			return nil, fmt.Errorf("%s may hold a published string node, which the runtime does not read", t.Name)
 		}
 		return []code.Type{value}, nil
 	}
+}
+
+// HoldsNode reports whether a value of the static type t of m may be a published string node: t is a string
+// node type, or a join that holds one.
+func HoldsNode(m *code.Module, t *code.StaticType) bool {
+	if t.String {
+		return true
+	}
+	for _, n := range t.Members {
+		if s := m.Static(n); s != nil && s.String {
+			return true
+		}
+	}
+	return false
 }
 
 // stringNode returns the string node type name of m, or an error.
@@ -289,7 +305,7 @@ func typeNew(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]cod
 	return func(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error) {
 		n := c.Imm.(New)
 		t := m.Static(n.Type)
-		if t == nil || t.Members != nil {
+		if t == nil || t.Members != nil || t.String {
 			return nil, fmt.Errorf("%s is not a struct type of the module", n.Type)
 		}
 		if len(args) != len(t.Fields) {
