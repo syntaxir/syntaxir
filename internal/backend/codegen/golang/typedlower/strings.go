@@ -5,6 +5,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
+	flowops "syntaxir.dev/sxir/internal/ir/code/flow"
 	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/ir/core"
 )
@@ -15,20 +16,52 @@ import (
 // offsets only where its one read makes one value: the push of an element of a list and the evaluation of an
 // action that stores the value into a struct, which make the node (tval.str), the end of a rule that gives the
 // offsets on, or a copy. Any other local takes the match cell of today where it is assigned (tval.box). A rule
-// that an ordinary parse memoizes keeps the value of the runtime, as do the rules of a table whose parses commit
-// input (record 088) and those of a parser whose values have no ranges.
+// that an ordinary parse memoizes keeps the value of the runtime, as do the functions that may reach a commit
+// point of a parse that commits input (record 088), whose text the node needs, and a parser whose values have
+// no ranges.
 
-// holdsOffsets reports whether the table may hold the values of string node types as offsets.
-func (l *lowering) holdsOffsets() bool {
+// holdsOffsets reports whether the function f may hold the values of string node types as offsets: the parser's
+// values have ranges, and no commit point of a parse that commits input (record 088) can drop the text of
+// offsets that f holds (commits). It is Representation Selection rule 2, checked per function.
+func (l *lowering) holdsOffsets(f *code.Func) bool {
+	return !l.spanless && !l.commits(f)
+}
+
+// commits reports whether the function f may reach a commit point while it runs: it has a commit site, or it
+// calls a rule whose call some commit site lies below (corepass.Commits.Calls). It is the commit sites
+// reached while a register of f is live, taken over the whole function.
+func (l *lowering) commits(f *code.Func) bool {
 	c := l.t.IR.Opts.Commits
-	return !l.spanless && (c == nil || len(c.Sites) == 0)
+	if c == nil || len(c.Sites) == 0 {
+		return false
+	}
+	if l.committed == nil {
+		l.committed = map[int]bool{}
+		for call := range c.Calls {
+			l.committed[call.Rule] = true
+		}
+	}
+	found := false
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		x, ok := e.(*code.Call)
+		if !ok {
+			return
+		}
+		switch x.Callee {
+		case prim.OpCommit, flowops.OpCommit:
+			found = true
+		case prim.OpCallRule:
+			found = found || l.committed[x.Imm.(prim.RuleCall).Rule]
+		}
+	})
+	return found
 }
 
 // stringRule returns the rule of the flat function f, the body of the rule r of the string node type static, as
 // a rule that returns the offsets of its value, or nil: the value is the match of the body, or a capture that
 // the action passes on.
 func (l *lowering) stringRule(r *core.Rule, static *code.StaticType, f *code.Func, a *prim.Attrs) *typedRule {
-	if r.Policy.Memo && !r.Policy.Transient || !l.holdsOffsets() {
+	if r.Policy.Memo && !r.Policy.Transient || !l.holdsOffsets(f) {
 		return nil
 	}
 	if end, ok := matchEnd(f, a, r.ID); ok {

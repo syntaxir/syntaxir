@@ -90,6 +90,8 @@ type lowering struct {
 	variants, lists map[int]*code.Func
 	// listRules holds the rules that leave the elements of their list on a scratch stack (listRule), by ID.
 	listRules map[int]*typedRule
+	// committed holds the rules whose calls may reach a commit point (commits), by ID.
+	committed map[int]bool
 }
 
 // typedRule is a rule that returns a value of its static type.
@@ -469,7 +471,7 @@ func (l *lowering) locals(f *code.Func, r *typedRule) map[string]string {
 		// made. Any other local holds the value of the runtime, made where the local is assigned, so that each of
 		// its reads reads one value (Representation Selection rule 3).
 		for name := range typed {
-			if s := l.m.Static(types[name]); s != nil && s.String && !l.storedOnce(f, r, name, s.Name) {
+			if s := l.m.Static(types[name]); s != nil && s.String && (!l.storedOnce(f, r, name, s.Name) || l.commits(f)) {
 				drop[name] = true
 			}
 		}
