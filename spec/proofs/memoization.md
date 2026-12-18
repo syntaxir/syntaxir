@@ -1,6 +1,6 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-19
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
@@ -49,15 +49,23 @@ appending $\varepsilon$ to its recovered errors, replacing its own record $c$
 by $c \cdot o$ and its range by the hull with $\rho$.
 
 **Growths.** A call of a leader $L$ at $p$ is evaluated by growing a seed
-([Left Recursion](../language/parser-expressions.md#left-recursion)). The
-growth of $L$ at $p$ is **open** from the start of that call to its end, and
-while it is open it has a **current result**. A call of $L$ at $p$ while the
-growth is open is answered with the current result, whatever its $\eta$. A
-call **reads** an open growth when it, or a call evaluated within it, is
-answered with that growth's current result. The **context** of a call of $A$
-at $p$ is $\Gamma$, the sequence of the growths of the leaders of the cycle of
-$A$ that are open at $p$ when it starts, each with its leader and its current
-result, and its **present set** $P$ is the set of those leaders. By Lemma 2 a
+([Left Recursion](../language/parser-expressions.md#left-recursion)). A growth
+has an **identity** $g = (L, p, \ell)$, its leader, its position and its
+binding level, as
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) tells
+growths apart: the growths of $L$ at $p$ for two binding levels are two
+growths, each with its own seed and current result. The growth $g$ is
+**open** from the start of the call that grows it to its end, and while it is
+open it has a **current result**. The **identity of a call** of $L$ at $p$
+is $(L, p, \ell)$ for its level $\ell$, so that a call of $L$ at $p$ whose
+identity is $g$, made while that growth is open, is answered with the current
+result, whatever its $\eta$, and a call of $L$ at $p$ of another identity
+is not, and grows a growth of its own. A call **reads** an open growth when
+it, or a call evaluated within it, is answered with that growth's current
+result. The **context** of a call of $A$ at $p$ is $\Gamma$, the sequence of
+the growths of the leaders of the cycle of $A$ that are open at $p$ when it
+starts, each with its identity and its current result, and its **present
+set** $P$ is the set of their identities. By Lemma 2 a
 call reads no other open growth. A lookahead at $p$ in a context can **observe** its outcome: whether
 its expression matched, and its examined range; (D) states which lookaheads do.
 
@@ -102,15 +110,17 @@ inserting rule, anywhere in it, a lookahead included: the fact Missing of
 [Rule Facts](../core-ir/attributes.md#rule-facts). A rule that is not
 inserting calls only rules that are not inserting, so a left-recursion cycle
 holds only inserting rules or none. The growths, contexts and present sets
-above enter the conditions below only for rules that are not inserting. Which
-growth answers a call of an inserting leader, and whether a growth of it that
-began inside a lookahead is told apart from one that began outside, is the
-same in both parses and changes nothing below.
+above enter the conditions below only for rules that are not inserting. A call of an inserting leader inside a lookahead or the `skip` line of an
+Operators Rule, where nothing is inserted, reads no growth of it that began
+where tokens are inserted, and grows it anew otherwise
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)); which
+growth answers such a call is the same in both parses and changes nothing
+below.
 
 **The two parses.** The **reference parse** $\mathcal{R}$ evaluates every call
 as the language chapters define it: the body of the rule is evaluated, except
-that a leader grows, and a call of a leader at the position where it grows
-reads the current result. Nothing else is reused. The **memoized parse**
+that a leader grows, and a call of a leader at the position where it grows,
+of the identity of that growth, reads the current result. Nothing else is reused. The **memoized parse**
 $\mathcal{M}$ does the same, and in addition keeps a table of **entries**
 $(\kappa, \lambda) \mapsto (\omega, \rho)$. It may store the outcome of a call
 that it evaluated, and it may answer a later call from an entry instead of
@@ -133,7 +143,7 @@ evaluating it, under these conditions:
   state $\lambda'$ only if $\lambda \le \lambda'$.
 - **(C) Contexts.** A call of a rule of a left-recursion cycle with the present
   set $P'$ is answered from an entry with the present set $P$ only if
-  $P' \subseteq P$.
+  $P' \subseteq P$, as sets of growth identities.
 - **(D) Dependent results.** While a growth is open at $p$, $\mathcal{M}$ may
   also keep, apart from the table, the outcome and range of a call at $p$ that
   read open growths, with its key, state and present set $P$, the current
@@ -479,8 +489,10 @@ so $A$ and $L$ are on one left-recursion cycle. $\square$
 
 An entry $(\kappa, \lambda) \mapsto (\omega, \rho)$ is **sound** when
 $\omega = F(\kappa, 0)$ if $\lambda = 0$, $\omega$ agrees with $F(\kappa, 1)$
-if $\lambda = 1$, and $\rho$ contains the examined range that Lemma 1 gives
-for $\kappa$. In a parse with insertion the rule of $\kappa$ is not
+if $\lambda = 1$, $\rho$ contains the examined range that Lemma 1 gives
+for $\kappa$, and each identity in the present set $P$ of the entry is in
+the present set of a call of $\kappa$ in $\mathcal{R}$ that reads no growth
+open at its start. In a parse with insertion the rule of $\kappa$ is not
 inserting, as Lemma 1 asks: by (N) the table holds no entry of an inserting
 rule.
 
@@ -495,21 +507,25 @@ that contains the range of the call in $\mathcal{R}$.
 *Proof.* Suppose that the call reads a growth open at its start. By Lemma 2
 it is a call, at the position $p$ of an open growth, of a rule of its cycle, so
 by (C) its present set $P'$ is a subset of the present set $P$ of the entry,
-the union of the present sets of calls of its key that read no growth open at
-their start, by (S). Two evaluations in $\mathcal{R}$ of one key at $p$
-take the same steps from their start until one of them is answered with a
-current result, apart from the lookahead state, which as in Lemma 1 changes
-no decision. A growth that started within one started within the other too,
-so the first difference is a call of a leader $L$ at $p$ that one of them
-makes and that is answered there with the current result of a growth open at
-its start, which by Lemma 2 is on the cycle of the rule. Two of the calls
-whose present sets make up $P$ therefore take the same steps throughout: at
-their first difference one of them would read a growth open at its start.
-So none of them calls at $p$ a leader of $P$: the one whose present set holds
-that leader would read its current result, the call being made in it too.
-Now compare the call with one of them. At the first difference the call reads
-the current result of a growth of a leader $L \in P' \subseteq P$, and the
-other makes the same call of $L$ at $p$, which none of them makes. So
+and, the entry being sound, each identity in $P$ is in the present set of a
+call of its key in $\mathcal{R}$ that reads no growth open at its start; call
+these the **witnesses** of $P$. Two evaluations in $\mathcal{R}$ of one key
+at $p$ take the same steps from their start until one of them is answered
+with a current result, apart from the lookahead state, which as in Lemma 1
+changes no decision. A growth that started within one started within the
+other too, so the first difference is a call at $p$, of a leader $L$ of the
+cycle of the rule (Lemma 2) with some identity $g$, that both make and that
+one of them has answered with the current result of the growth $g$ open at
+its start, and the other not. Two witnesses therefore take the same steps
+throughout: at their first difference one of them would read a growth open at
+its start. So no witness makes at $p$ a call whose identity is in $P$: the
+witness whose present set holds that identity would have it answered with the
+current result of that growth, the call being made in it too, and would read
+a growth open at its start. Now compare the call with a witness. At their
+first difference the call reads the current result of a growth open at its
+start, whose identity $g$ is in its present set $P' \subseteq P$, through a
+call of identity $g$ at $p$ that the witness makes too, which no witness
+makes. So
 the call reads no growth open at its start, and by Lemma 1 its outcome in
 $\mathcal{R}$ is $F(\kappa, \lambda')$, with the range that Lemma 1 gives for
 $\kappa$, which $\rho$ contains.
@@ -556,8 +572,11 @@ differently or raises a different run-time error, as in the proof of Lemma 1.
 A step inside a lookahead within $x$ is in state $1$ in both.
 
 A call of a leader at $p$ is answered with a current result in both or in
-neither: only a growth of the cycle of the rule can answer it (Lemma 2), and
-the present sets are equal; when it is, the results match, since $x$ read it,
+neither: it is answered exactly when a growth of its identity is open at $p$;
+only a growth of the cycle of the rule can answer it (Lemma 2); the growths of
+the cycle open at the start of $x$ and $y$ have the same identities, those of
+the present set $P$; and a growth that started within one started within the
+other too, as below. When it is, the results match, since $x$ read it,
 so they have the same $s$ and $q$ and values that agree. A
 lookahead at $p$ that reads such a growth and that
 $x$ observed matched in both or failed in both, and nothing else of it
@@ -717,8 +736,13 @@ following.
 
 If $x$ is a call whose outcome $\mathcal{M}$ stores, then by (S) $x$ read no
 growth open at its start, and by (N) its rule is not inserting. By Lemma 1 its outcome in $\mathcal{R}$ is
-$F(\kappa, \lambda)$, by (I1) and (I2) the stored entry is sound, and (I3)
-holds after storing it.
+$F(\kappa, \lambda)$. Its present set, and each present set that (S) joins
+with it, is that of a call of $\kappa$ that read no growth open at its start:
+$\mathcal{R}$ makes that call too, at the same point and in the same context,
+since the two parses make the same calls with the same outcomes by (I1), and a
+call of an earlier parse is carried over by the
+[Documents proof](documents.md#lemma-2-carried-entries). So by (I1) and (I2)
+the stored entry is sound, and (I3) holds after storing it.
 
 The parse is the call of the start rule at $0$ with no open growth, followed for
 a whole-input parse by the check for the end of the input
@@ -776,7 +800,8 @@ the parse evaluated before it.
 **Variables.** A call is answered from an entry only with an equal $\eta$, so a
 rule that reads variables is memoized per combination of their values. The
 exception of Left Recursion, where every call of a growing leader at its
-position reads the current result whatever $\eta$ is, holds in both parses
+position, of the identity of the growth, reads the current result whatever
+$\eta$ is, holds in both parses
 alike.
 
 **Order of storing.** The theorem holds for every choice of which outcomes to
