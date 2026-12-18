@@ -6,24 +6,34 @@ import (
 )
 
 // TestStackTake checks that a list taken from a stack has the elements of the range at its exact size and shares no
-// storage with the stack, and that an empty range gives a list that is not nil.
+// storage with the stack, and that an empty range gives a list that is not nil, for each storage that a generated
+// parser may give Take: a part of a chunk of the library, and a slice made for the list alone, which the parser's own
+// helper gives without list chunks.
 func TestStackTake(t *testing.T) {
-	var s Stack[*int]
 	var c Chunk[*int]
-	v := []*int{new(int), new(int), new(int)}
-	for _, x := range v {
-		s.Push(x)
-	}
-	r := StackRange{Start: 1, End: s.Len()}
-	got := s.Take(AllocSlice(&c, r.Len()), r.Start)
-	s.Cut(0)
-	s.Push(new(int))
-	s.Push(new(int))
-	if r.Len() != 2 || !slices.Equal(got, v[1:]) || cap(got) != 2 {
-		t.Errorf("took %v with capacity %d, want %v", got, cap(got), v[1:])
-	}
-	if l := s.Take(AllocSlice(&c, 0), 1); l == nil || len(l) != 0 {
-		t.Errorf("an empty range gave %v", l)
+	for _, st := range []struct {
+		name  string
+		alloc func(n int) []*int
+	}{
+		{"chunk", func(n int) []*int { return AllocSlice(&c, n) }},
+		{"slice", func(n int) []*int { return make([]*int, n) }},
+	} {
+		var s Stack[*int]
+		v := []*int{new(int), new(int), new(int)}
+		for _, x := range v {
+			s.Push(x)
+		}
+		r := StackRange{Start: 1, End: s.Len()}
+		got := s.Take(st.alloc(r.Len()), r.Start)
+		s.Cut(0)
+		s.Push(new(int))
+		s.Push(new(int))
+		if r.Len() != 2 || !slices.Equal(got, v[1:]) || cap(got) != 2 {
+			t.Errorf("%s: took %v with capacity %d, want %v", st.name, got, cap(got), v[1:])
+		}
+		if l := s.Take(st.alloc(0), 1); l == nil || len(l) != 0 {
+			t.Errorf("%s: an empty range gave %v", st.name, l)
+		}
 	}
 }
 
