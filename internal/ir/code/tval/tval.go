@@ -71,6 +71,11 @@ const (
 	OpMade = "tval.made"
 	// OpTake makes a list of the elements of ranges (action module).
 	OpTake = "tval.take"
+
+	// OpOffsets is a value of a string node type as the offsets of its match (Exec module).
+	OpOffsets = "tval.offsets"
+	// OpStr makes the node of a value held as offsets (Exec module).
+	OpStr = "tval.str"
 )
 
 // Part is the immediate of part: the capture, the list type whose scratch stack holds its elements, and
@@ -133,7 +138,7 @@ func Declare(m *code.Module, dyn, ctx string) {
 		Imm: "the join (Type)", ImmType: reflect.TypeFor[Type](),
 		Contract: "Returns x as a value of the join in Imm, which holds its type: the same value."})
 	op(&code.Op{Name: OpBox, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{value}, Typing: typeBox(value),
-		Contract: "Returns the value of the runtime that x is: the published value itself, which the runtime reads as it reads every struct."})
+		Contract: "Returns the value of the runtime that x is: the published value itself, which the runtime reads as it reads every struct. A value of a string node type held as offsets is the match cell of the runtime that the rule's own end makes of the same input, with the node type: a new cell for each box."})
 	if ctx == "" {
 		op(&code.Op{Name: OpNew, Params: []code.Param{code.P("f", checked)}, Variadic: true, Results: []code.Type{checked}, Typing: typeNew(value),
 			Writes: rw, NoReturn: true, Imm: "the struct literal (New)", ImmType: reflect.TypeFor[New](),
@@ -170,6 +175,12 @@ func Declare(m *code.Module, dyn, ctx string) {
 		Contract: "Returns the elements of the scratch stack of m above the height m."})
 	stack(&code.Op{Name: OpCut, Params: []code.Param{code.P("s", scratch), code.P("m", checked)}, Typing: typeCut, Reads: []string{Stacks}, Writes: []string{Stacks},
 		Contract: "Drops the elements of the scratch stack of m above the height m."})
+	op(&code.Op{Name: OpOffsets, Params: []code.Param{code.P("s", code.TInt), code.P("e", code.TInt)}, Results: []code.Type{checked}, Typing: typeOffsets,
+		Imm: "the string node type (Type)", ImmType: reflect.TypeFor[Type](),
+		Contract: "Returns the value of the string node type in Imm that the input between the offsets s and e makes, held as the two offsets: it makes no node and counts no unit."})
+	op(&code.Op{Name: OpStr, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{checked}, Typing: typeStr,
+		Writes: rw, NoReturn: true,
+		Contract: "Returns a new node of the string node type of x, in result storage: the text of the input between its offsets, and their range through the position conversion of the parse. It evaluates nothing and counts no unit."})
 	stack(&code.Op{Name: OpEnd, Params: []code.Param{code.P("r", checked)}, Results: []code.Type{checked}, Typing: typeEnd,
 		Contract: "Returns the height at which the range r ends."})
 	eval := m.Op(prim.OpEval)
@@ -206,11 +217,42 @@ func typeUp(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error)
 
 func typeBox(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]code.Type, error) {
 	return func(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
-		if _, err := static(m, args[0]); err != nil {
+		if args[0].Kind == code.KStr {
+			if _, err := stringNode(m, args[0].Handle); err != nil {
+				return nil, err
+			}
+		} else if _, err := static(m, args[0]); err != nil {
 			return nil, err
 		}
 		return []code.Type{value}, nil
 	}
+}
+
+// stringNode returns the string node type name of m, or an error.
+func stringNode(m *code.Module, name string) (*code.StaticType, error) {
+	if s := m.Static(name); s != nil && s.String {
+		return s, nil
+	}
+	return nil, fmt.Errorf("%s is not a string node type of the module", name)
+}
+
+func typeOffsets(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {
+	s, err := stringNode(m, string(c.Imm.(Type)))
+	if err != nil {
+		return nil, err
+	}
+	return []code.Type{code.TStr(s.Name)}, nil
+}
+
+func typeStr(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
+	if args[0].Kind != code.KStr {
+		return nil, fmt.Errorf("a value of type %s, not the offsets of a string node", args[0])
+	}
+	s, err := stringNode(m, args[0].Handle)
+	if err != nil {
+		return nil, err
+	}
+	return []code.Type{code.TStatic(s.Name)}, nil
 }
 
 func typeUnbox(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {
@@ -230,10 +272,12 @@ func named(m *code.Module, name string) ([]code.Type, error) {
 }
 
 // result returns the type of the result of a function whose value has the static type name of m: that type,
-// or a range of the elements of a list type.
+// a range of the elements of a list type, or the offsets of a string node type.
 func result(m *code.Module, name string) ([]code.Type, error) {
 	if s := m.Static(name); s != nil && s.IsList() {
 		return []code.Type{code.TRange(name)}, nil
+	} else if s != nil && s.String {
+		return []code.Type{code.TStr(name)}, nil
 	}
 	return named(m, name)
 }
@@ -367,7 +411,7 @@ func resultType(f *code.Func) string {
 	}
 	a := prim.AttrsOf(f)
 	for _, l := range f.Locals {
-		if a != nil && a.Result != "" && l.Name == a.Result && (l.Type.Kind == code.KStatic || l.Type.Kind == code.KRange) {
+		if a != nil && a.Result != "" && l.Name == a.Result && (l.Type.Kind == code.KStatic || l.Type.Kind == code.KRange || l.Type.Kind == code.KStr) {
 			return l.Type.Handle
 		}
 	}
