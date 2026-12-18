@@ -88,7 +88,7 @@ func statics(m *ir.Module) []*code.StaticType {
 	}
 	var out []*code.StaticType
 	for _, s := range m.Statics {
-		t := &code.StaticType{Name: s.Name, Members: slices.Clone(s.Members), Source: s.Type}
+		t := &code.StaticType{Name: s.Name, Members: slices.Clone(s.Members), String: s.String, Source: s.Type}
 		for _, f := range s.Fields {
 			t.Fields = append(t.Fields, code.P(f.Name, named(f.Static)))
 		}
