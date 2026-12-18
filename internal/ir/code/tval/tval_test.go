@@ -102,6 +102,7 @@ func testExec(rules map[string]code.Type, body func(b *code.Builder)) *code.Modu
 		{Name: "A", Fields: []code.Param{code.P("X", dyn)}},
 		{Name: "B", Fields: []code.Param{code.P("A", code.TStatic("A"))}},
 		{Name: "J", Members: []string{"A", "B"}},
+		{Name: "S", String: true},
 	}
 	m.AddOp(&code.Op{Name: prim.OpEval, Component: "host", Params: []code.Param{code.P("c", ctx)}, Results: []code.Type{dyn}, Contract: "Evaluates an action."})
 	m.AddOp(CallRule(&code.Op{Name: prim.OpCallRule, Component: "host", Results: []code.Type{dyn, code.TBool}, ImmType: reflect.TypeFor[prim.RuleCall](), Imm: "the rule", Contract: "Calls a rule."}))
@@ -155,6 +156,18 @@ func TestExecTyping(t *testing.T) {
 		{"rule call of a static type", call("A", func(b *code.Builder) { b.Let("w", code.C(OpBox, code.L("v"))) }), ""},
 		{"rule call of an undeclared type", call("C", func(*code.Builder) {}), `undeclared static type "C"`},
 		{"rule call of a value, boxed", call("", func(b *code.Builder) { b.Let("w", code.C(OpBox, code.L("v"))) }), "not of a static type"},
+		{"offsets, made a node and boxed", func(b *code.Builder) {
+			b.Let("o", code.CI(OpOffsets, Type("S"), code.Int(0), code.Int(1)))
+			b.Let("n", code.C(OpStr, code.L("o")))
+			b.Let("w", code.C(OpBox, code.L("o")))
+			b.Let("u", code.C(OpBox, code.L("n")))
+		}, ""},
+		{"offsets of a struct type", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Type("A"), code.Int(0), code.Int(1))) }, "A is not a string node type"},
+		{"offsets of an int", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Type("S"), code.BoolC(true), code.Int(1))) }, "bool"},
+		{"node of a static value", func(b *code.Builder) { b.Let("n", code.C(OpStr, code.L("a"))) }, "not the offsets of a string node"},
+		{"rule call of a string node type", call("S", func(b *code.Builder) { b.Let("n", code.C(OpStr, code.L("v"))) }), ""},
+		{"rule call of a string node type, read as a node", call("S", func(b *code.Builder) { b.Let("n", code.CI(OpUp, Type("J"), code.L("v"))) }), "not of a static type"},
+		{"offsets of a struct type in a local", func(b *code.Builder) { b.Var("o", code.TStr("A")) }, "not a declared string node type"},
 	} {
 		err := code.Verify(testExec(nil, c.body))
 		switch {
@@ -211,6 +224,21 @@ func TestCheckCalls(t *testing.T) {
 			t.Errorf("%s: %v", c.name, err)
 		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
 			t.Errorf("%s: %v, want an error with %q", c.name, err, c.want)
+		}
+	}
+}
+
+// TestStringNodeTypes checks that the verifier rejects a string node type that has fields, members or elements.
+func TestStringNodeTypes(t *testing.T) {
+	for _, s := range []*code.StaticType{
+		{Name: "T", String: true, Fields: []code.Param{code.P("X", code.TStatic("A"))}},
+		{Name: "T", String: true, Members: []string{"A"}},
+		{Name: "T", String: true, Elem: code.TStatic("A")},
+	} {
+		m := testExec(nil, func(*code.Builder) {})
+		m.Statics = append(m.Statics, s)
+		if err := code.Verify(m); err == nil || !strings.Contains(err.Error(), "a string node type with fields, members or elements") {
+			t.Errorf("%+v: %v", s, err)
 		}
 	}
 }

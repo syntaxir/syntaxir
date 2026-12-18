@@ -265,6 +265,9 @@ component `host`: "a node or a typed value".
   `string`, `bool`, or an optional of one of them. The type indexes the shared type table.
 - **Stack types.** Each typed scratch stack has an element type. A **mark** of a stack is a register of type
   `mark<E>`, and a **range** of a stack is a register of type `range<E>`: a mark and a length.
+- **Offsets.** A string node type is a static value type too: a named node type whose value is a string and which
+  has no captures. A register of type `str<T>` holds a value of the string node type T as the two offsets of its
+  match, of which no node is made yet.
 - **Value operations.** A component `tval` holds the operations on typed registers. Each has a typing rule that the
   verifier checks against the type table.
 
@@ -275,7 +278,8 @@ component `host`: "a node or a typed value".
 | `tval.eval` | The value of a rule's action, by its typed variant, over the captures in the registers of the rule |
 | `tval.field` | A field read, by static field index |
 | `tval.span` | The range of a value that an action reads, from two offsets |
-| `tval.str` | The string node of a range: offsets, text and node type in one value |
+| `tval.offsets` | A value of a string node type as the two offsets of its match, a `str<T>`: no node is made |
+| `tval.str` | The node of a `str<T>` in result storage: its text, its range through the position conversion, and the node type |
 | `tval.scratch` | The storage of the scratch stacks of the parse |
 | `tval.push`, `tval.mark`, `tval.cut` | Push on the stack of an element type; its length as a `mark<E>`; truncation to a mark |
 | `tval.range`, `tval.end` | A `range<E>` from a mark to the top; the mark at which a range ends |
