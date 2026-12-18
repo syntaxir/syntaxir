@@ -91,7 +91,7 @@ func (s *staticTypes) field(t core.Type) string {
 }
 
 // of returns the name of the static value type that t is, which it collects, or "" if t is none: an
-// optional type is none, since its nil is no struct.
+// optional type is none, since its nil is no struct, and so is a join that holds a string node type.
 func (s *staticTypes) of(t core.Type) string {
 	switch t := t.(type) {
 	case types.NamedTy:
@@ -105,6 +105,14 @@ func (s *staticTypes) of(t core.Type) string {
 			for _, f := range s.fields(t.Name) {
 				x.Fields = append(x.Fields, core.StaticField{Name: f.Name, Static: s.field(s.resolve(f.Type))})
 			}
+		}
+		return t.Name
+	case types.NodeTy:
+		if t.Name == "" || t.Value != types.TyString || len(t.Caps) != 0 {
+			return ""
+		}
+		if s.by[t.Name] == nil {
+			s.by[t.Name] = &core.Static{Name: t.Name, String: true, Type: t}
 		}
 		return t.Name
 	case types.JoinTy:
