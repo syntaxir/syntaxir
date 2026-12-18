@@ -49,8 +49,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 			if c.Value(TypedLowering) == 0 || !eligible(t) {
 				return t, pass.PreserveAll(), nil
 			}
-			l := &lowering{t: t, m: t.Module.Module(), spanless: c.Value(spanless) != 0}
-			n, err := l.run(func(rule string) bool { return c.Allow(TypedLowering, RuleSite(rule)) })
+			n, err := lower(t, c.Value(spanless) != 0, func(rule string) bool { return c.Allow(TypedLowering, RuleSite(rule)) })
 			if err != nil || n.rules == 0 {
 				return t, pass.PreserveAll(), err
 			}
@@ -64,6 +63,36 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 			return t, pass.PreserveNone(), nil
 		},
 	})
+}
+
+// lower lowers the table t, for the rules that allow allows, and returns what it counted. A join that holds a
+// string node type is the static type of no rule where a register of it would be boxed for the runtime, which
+// cannot read a published string node (Representation Selection rule 1): such a box makes the lowering start
+// again from the module as it was, with the join left out, until no such box is left.
+func lower(t *plandata.Table[code.Exec], spanless bool, allow func(rule string) bool) (counts, error) {
+	m := t.Module.Module()
+	if !holdsNodes(t.IR.Actions.Module()) {
+		return (&lowering{t: t, m: m, spanless: spanless}).run(allow)
+	}
+	unread := map[string]bool{}
+	for {
+		l := &lowering{t: t, m: m.Clone(), spanless: spanless, unread: unread}
+		n, err := l.run(allow)
+		if err != nil {
+			return counts{}, err
+		}
+		boxed := nodeBoxes(l.m)
+		if len(boxed) == 0 {
+			*m = *l.m
+			return n, nil
+		}
+		for name := range boxed {
+			if unread[name] {
+				return counts{}, fmt.Errorf("internal error: a register of %s, which no rule returns, is boxed", name)
+			}
+			unread[name] = true
+		}
+	}
 }
 
 // eligible reports whether the step lowers the table t: a typed table with typed action functions, outside
@@ -92,6 +121,8 @@ type lowering struct {
 	listRules map[int]*typedRule
 	// committed holds the rules whose calls may reach a commit point (commits), by ID.
 	committed map[int]bool
+	// unread holds the joins of string node types that no rule returns, since a box would read them (lower).
+	unread map[string]bool
 }
 
 // typedRule is a rule that returns a value of its static type.
@@ -191,6 +222,9 @@ func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 		}
 		r := l.t.IR.M.Rules[s.Key.Rule]
 		static := l.m.Static(r.Static)
+		if static != nil && l.unread[static.Name] {
+			continue
+		}
 		f := l.m.Funcs[i]
 		a := prim.AttrsOf(f)
 		if a == nil || a.Frame || a.Resumable || r.Policy.Leader || r.Policy.NoValue {
@@ -617,6 +651,10 @@ func (l *lowering) register(t string) code.Type {
 func (w *rewriter) convert(x code.Expr, from, to string) code.Expr {
 	if v, ok := x.(*code.Local); ok && from != "" {
 		w.typed[v] = true
+	}
+	if from != "" && to != "" && from != to && w.l.m.Static(from).String {
+		// A store into a register of another type, which holds the node.
+		x = code.C(tval.OpStr, x)
 	}
 	switch {
 	case from == to:

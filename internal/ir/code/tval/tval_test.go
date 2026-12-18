@@ -24,6 +24,7 @@ func testModule(body func(b *code.Builder)) *code.Module {
 		{Name: "A", Fields: []code.Param{code.P("X", dyn)}},
 		{Name: "B", Fields: []code.Param{code.P("A", code.TStatic("A"))}},
 		{Name: "J", Members: []string{"A", "B"}},
+		{Name: "S", String: true},
 	}
 	Declare(m, "Val", "")
 	m.AddFunc("f", []code.Param{code.P("x", dyn), code.P("e", code.THandle(action.Seq))}, nil, nil, body)
@@ -52,6 +53,7 @@ func TestTyping(t *testing.T) {
 		{"field count", func() code.Expr { return code.CI(OpNew, newOf("A", 0)) }, "0 fields of A, which declares 1"},
 		{"undeclared struct", func() code.Expr { return code.CI(OpNew, newOf("C", 0)) }, "C is not a struct type of the module"},
 		{"struct of a join", func() code.Expr { return code.CI(OpNew, newOf("J", 0)) }, "J is not a struct type of the module"},
+		{"node of a string node type", func() code.Expr { return code.CI(OpNew, newOf("S", 0)) }, "S is not a struct type of the module"},
 		{"static value in a field of the runtime", func() code.Expr { return code.CI(OpNew, newOf("A", 0), a()) }, "field X of A"},
 		{"field of another struct", func() code.Expr {
 			return code.CI(OpNew, newOf("B", 0), code.CI(OpNew, newOf("B", 0), code.L("x")))
@@ -102,6 +104,7 @@ func testExec(rules map[string]code.Type, body func(b *code.Builder)) *code.Modu
 		{Name: "A", Fields: []code.Param{code.P("X", dyn)}},
 		{Name: "B", Fields: []code.Param{code.P("A", code.TStatic("A"))}},
 		{Name: "J", Members: []string{"A", "B"}},
+		{Name: "K", Members: []string{"A", "S"}},
 		{Name: "S", String: true},
 	}
 	m.AddOp(&code.Op{Name: prim.OpEval, Component: "host", Params: []code.Param{code.P("c", ctx)}, Results: []code.Type{dyn}, Contract: "Evaluates an action."})
@@ -160,8 +163,16 @@ func TestExecTyping(t *testing.T) {
 			b.Let("o", code.CI(OpOffsets, Type("S"), code.Int(0), code.Int(1)))
 			b.Let("n", code.C(OpStr, code.L("o")))
 			b.Let("w", code.C(OpBox, code.L("o")))
-			b.Let("u", code.C(OpBox, code.L("n")))
+			b.Let("u", code.CI(OpUp, Type("K"), code.L("n")))
 		}, ""},
+		{"node boxed", func(b *code.Builder) {
+			b.Let("n", code.C(OpStr, code.CI(OpOffsets, Type("S"), code.Int(0), code.Int(1))))
+			b.Let("u", code.C(OpBox, code.L("n")))
+		}, "S may hold a published string node"},
+		{"join of a node boxed", func(b *code.Builder) {
+			b.Let("n", code.CI(OpUp, Type("K"), code.C(OpStr, code.CI(OpOffsets, Type("S"), code.Int(0), code.Int(1)))))
+			b.Let("u", code.C(OpBox, code.L("n")))
+		}, "K may hold a published string node"},
 		{"offsets of a struct type", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Type("A"), code.Int(0), code.Int(1))) }, "A is not a string node type"},
 		{"offsets of an int", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Type("S"), code.BoolC(true), code.Int(1))) }, "bool"},
 		{"node of a static value", func(b *code.Builder) { b.Let("n", code.C(OpStr, code.L("a"))) }, "not the offsets of a string node"},
