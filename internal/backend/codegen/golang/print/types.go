@@ -64,7 +64,7 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 	if info == nil {
 		return nil, fmt.Errorf("typed values need the grammar's types (type checking did not run)")
 	}
-	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, stacks: map[string]bool{}, tupleSizes: map[int]bool{}}
+	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, stacks: map[string]bool{}, strs: map[string]bool{}, tupleSizes: map[int]bool{}}
 	t.ValueResolver = common.NewValueResolver(g.Prog, func(x types.Ty) bool { _, ok := t.Joins[x.String()]; return ok })
 	if err := t.Name(); err != nil {
 		return nil, err
@@ -497,6 +497,8 @@ type TypedGen struct {
 	lateCtors                    strings.Builder
 	// stacks holds the converters of tlists whose lists have a scratch stack (stackOf).
 	stacks map[string]bool
+	// strs holds the string node types whose values the tables printed hold as offsets (strNode).
+	strs map[string]bool
 	// fieldNames maps grammar field names to Go field names, which differ only for the names of
 	// the methods and the embedded field of typed values (LibMethodNames).
 	fieldNames  map[string]string
@@ -1791,6 +1793,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	t.elemCtorsDecls(&cons)
 	t.staticCtorsDecls(&cons)
+	t.strDecls(&cons)
 	// List converters and the helpers of value-model types (more may be added while writing them,
 	// for lists of lists).
 	var convs strings.Builder
@@ -1825,6 +1828,10 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	// They are the library's nodes: the types package's TNode is the library's TValue in a parser without
 	// ranges.
 	fmt.Fprintf(b, "\tpubMatch astChunk[%[1]s.TNode[string]]\n\tpubMatchV astChunk[%[1]s.TValue[string]]\n", libAlias)
+	// The nodes of the string node types whose values the rules hold as offsets, which tval.str makes.
+	for _, name := range t.strNames() {
+		fmt.Fprintf(b, "\tstr%s astChunk[%s]\n", name, t.ref(name))
+	}
 	// The public forms of tuple and list nodes of named node types are made from chunks and
 	// remembered by their values; string nodes are their own public forms (tmatchAs).
 	var remembered []string
@@ -1874,6 +1881,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	for _, name := range remembered {
 		chunks = append(chunks, "a.t"+name+".MemoryBytes()")
+	}
+	for _, name := range t.strNames() {
+		chunks = append(chunks, "a.str"+name+".MemoryBytes()")
 	}
 	for _, l := range t.tlistOrder {
 		chunks = append(chunks, "a."+l.name+"Chunk.MemoryBytes()")
