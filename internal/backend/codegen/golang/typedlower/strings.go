@@ -1,26 +1,22 @@
 package typedlower
 
 import (
-	"syntaxir.dev/sxir/internal/frontend/types"
+	"slices"
+
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/ir/core"
 )
 
-// The rules of string node types (design record 102, Representation Selection rule 3). A rule whose value is
-// the match of its body, of a named node type whose value is a string, returns the two offsets of the match
-// (tval.offsets) in place of a match cell. A local of its caller keeps the offsets only where its one read
-// pushes the value on the scratch stack of a list, which makes the node (tval.str); any other local takes the
-// match cell of today where it is assigned (tval.box). A rule that an ordinary parse memoizes keeps the value
-// of the runtime, as do the rules of a table whose parses commit input (record 088) and those of a parser
-// whose values have no ranges.
-
-// stringNode returns the named node type of string value, without captures, that the rule r has, or false.
-func stringNode(r *core.Rule) (types.NodeTy, bool) {
-	n, ok := r.Type.(types.NodeTy)
-	return n, ok && n.Name != "" && n.Value == types.TyString && len(n.Caps) == 0
-}
+// The rules of string node types (design record 102, Representation Selection rule 3). A rule of a named node
+// type whose value is a string returns the two offsets of its value (tval.offsets) in place of a match cell: of
+// the match of its body, or of a capture of the type that its action gives on. A local of its caller keeps the
+// offsets only where its one read makes one value: the push of an element of a list and the evaluation of an
+// action that stores the value into a struct, which make the node (tval.str), the end of a rule that gives the
+// offsets on, or a copy. Any other local takes the match cell of today where it is assigned (tval.box). A rule
+// that an ordinary parse memoizes keeps the value of the runtime, as do the rules of a table whose parses commit
+// input (record 088) and those of a parser whose values have no ranges.
 
 // holdsOffsets reports whether the table may hold the values of string node types as offsets.
 func (l *lowering) holdsOffsets() bool {
@@ -28,18 +24,70 @@ func (l *lowering) holdsOffsets() bool {
 	return !l.spanless && (c == nil || len(c.Sites) == 0)
 }
 
-// stringRule returns the rule of the flat function f, the body of the rule r, as a rule that returns the
-// offsets of its match, or nil.
-func (l *lowering) stringRule(r *core.Rule, f *code.Func, a *prim.Attrs) *typedRule {
-	n, ok := stringNode(r)
-	if !ok || r.Policy.Memo && !r.Policy.Plain || !l.holdsOffsets() {
+// stringRule returns the rule of the flat function f, the body of the rule r of the string node type static, as
+// a rule that returns the offsets of its value, or nil: the value is the match of the body, or a capture that
+// the action passes on.
+func (l *lowering) stringRule(r *core.Rule, static *code.StaticType, f *code.Func, a *prim.Attrs) *typedRule {
+	if r.Policy.Memo && !r.Policy.Transient || !l.holdsOffsets() {
 		return nil
 	}
-	end, ok := matchEnd(f, a, r.ID)
+	if end, ok := matchEnd(f, a, r.ID); ok {
+		return &typedRule{f: f, static: static, end: end}
+	}
+	end, ok := endOf(converted(f, a, r.ID), a, l.variants)
+	if !ok || end.action == nil {
+		return nil
+	}
+	name, ok := passed(end.action)
 	if !ok {
 		return nil
 	}
-	return &typedRule{f: f, static: &code.StaticType{Name: n.Name, String: true, Source: n}, end: end}
+	act := end.eval.Imm.(prim.Action)
+	at := slices.Index(act.Names, name)
+	if at < 0 || at+1 >= len(end.eval.Args) {
+		return nil
+	}
+	x, ok := end.eval.Args[at+1].(*code.Local)
+	if !ok {
+		return nil
+	}
+	return &typedRule{f: f, static: static, end: ending{at: end.at, eval: end.eval, pass: x.Name}}
+}
+
+// converted returns f, or a copy of it without the last statement where that converts the rule's value to its
+// node type (runtime.convertResult, not owned): the conversion gives a value of the type as it is, and the end of a
+// rule that gives a capture on keeps the offsets only where the capture has the type of the rule (settle).
+func converted(f *code.Func, a *prim.Attrs, id int) *code.Func {
+	stmts := f.Body.Stmts
+	if len(stmts) == 0 {
+		return f
+	}
+	c := assignedCall(stmts[len(stmts)-1], a.Result)
+	if c == nil || c.Callee != prim.OpConvertResult {
+		return f
+	}
+	if x := c.Imm.(prim.Conversion); x.Rule != id || x.Owned || len(c.Args) != 1 || !isLocal(c.Args[0], a.Result) {
+		return f
+	}
+	g := *f
+	g.Body = &code.Block{Label: f.Body.Label, Stmts: stmts[:len(stmts)-1]}
+	return &g
+}
+
+// passed returns the capture whose value the typed function f gives as it is, or false if f does anything else.
+func passed(f *code.Func) (string, bool) {
+	if len(f.Body.Stmts) != 1 {
+		return "", false
+	}
+	set, ok := f.Body.Stmts[0].(*code.Set)
+	if !ok || len(set.Values) != 1 {
+		return "", false
+	}
+	c, ok := set.Values[0].(*code.Call)
+	if !ok || c.Callee != tval.OpCapture {
+		return "", false
+	}
+	return c.Imm.(tval.Capture).Name, true
 }
 
 // matchEnd returns the end of the body of the flat rule f of the ID id whose value is the match of the body,
@@ -139,32 +187,6 @@ func entered(f *code.Func, name string, at int) bool {
 	return false
 }
 
-// declareStrings adds to the module the string node types of the rules that return offsets, and makes them
-// the elements of the list types whose elements have them.
-func (l *lowering) declareStrings() {
-	for _, r := range l.typed {
-		if !r.static.String {
-			continue
-		}
-		if s := l.m.Static(r.static.Name); s != nil {
-			r.static = s
-			continue
-		}
-		l.m.Statics = append(l.m.Statics, r.static)
-		for i, s := range l.m.Statics {
-			src, ok := s.Source.(types.ListTy)
-			if !ok || s.Elem.Kind != code.KHandle {
-				continue
-			}
-			if n, ok := src.Elem.(types.NodeTy); ok && n.Name == r.static.Name {
-				x := *s
-				x.Elem = code.TStatic(r.static.Name)
-				l.m.Statics[i] = &x
-			}
-		}
-	}
-}
-
 // strEnd rewrites the end of the body of the rule r, which returns the offsets of its match.
 func (w *rewriter) strEnd(r *typedRule) {
 	stmts := w.f.Body.Stmts[:r.end.at:r.end.at]
@@ -172,21 +194,111 @@ func (w *rewriter) strEnd(r *typedRule) {
 	w.f.Body.Stmts = append(stmts, code.Assign(w.a.Result, end))
 }
 
-// storedOnce reports whether the function f reads the local name once, as the element that a push on the
-// scratch stack of a list of the string node type typ stores. Copies to other locals are reads too.
-func (l *lowering) storedOnce(f *code.Func, name, typ string) bool {
+// storedOnce reports whether the function f, whose typed rule is r or nil, reads the local name of the string
+// node type typ once, in a statement that makes one value of it each time it runs: the push of an element of a
+// list of typ, which makes the node (tval.str); the evaluation of the action at the end of r, which makes the
+// node that the action stores into a struct or gives the offsets on; the end of r that gives them on; or a
+// copy to another local. The read must also run no more often than the local is assigned: no loop holds it
+// that does not hold every assignment of the local. Any other local holds the value of the runtime, made where
+// it is assigned.
+func (l *lowering) storedOnce(f *code.Func, r *typedRule, name, typ string) bool {
 	reads, stored := 0, false
 	code.Walk(f.Body, func(s code.Stmt) {
-		d, ok := s.(*code.Do)
-		if !ok || d.Call.Callee != tval.OpPush || !isLocal(d.Call.Args[1], name) {
-			return
+		switch s := s.(type) {
+		case *code.Do:
+			if s.Call.Callee == tval.OpPush && isLocal(s.Call.Args[1], name) {
+				stored = l.m.Static(string(s.Call.Imm.(tval.Type))).Elem == code.TStatic(typ)
+			}
+		case *code.Set:
+			if !readsLocal(s, name) || len(s.Values) != 1 {
+				return
+			}
+			c, isCall := s.Values[0].(*code.Call)
+			switch {
+			case len(s.Dst) == 1 && !s.Dst[0].Reg && isLocal(s.Values[0], name):
+				stored = true
+			case isCall && r != nil && r.end.pass == name:
+				stored = true
+			case isCall && r != nil && c == r.end.eval:
+				stored = endReads(r, c, name) == typ
+			}
 		}
-		elem := l.m.Static(string(d.Call.Imm.(tval.Type))).Elem
-		stored = elem == code.TStatic(typ)
 	}, func(e code.Expr) {
 		if isLocal(e, name) {
 			reads++
 		}
 	})
-	return reads == 1 && stored
+	return reads == 1 && stored && !inLoopAlone(f.Body, name)
+}
+
+// readsLocal reports whether the statement s, an assignment, reads the local name.
+func readsLocal(s *code.Set, name string) bool {
+	found := false
+	code.Walk(&code.Block{Stmts: []code.Stmt{s}}, nil, func(e code.Expr) {
+		found = found || isLocal(e, name)
+	})
+	return found
+}
+
+// endReads returns the static type in which the typed function of the action at the end of r reads the
+// argument name of its evaluation c, or "".
+func endReads(r *typedRule, c *code.Call, name string) string {
+	if r.end.action == nil {
+		return ""
+	}
+	act := c.Imm.(prim.Action)
+	for i, x := range c.Args[1:] {
+		if isLocal(x, name) && i < len(act.Names) {
+			return tval.Captures(r.end.action)[act.Names[i]]
+		}
+	}
+	return ""
+}
+
+// inLoopAlone reports whether a loop of b holds a read of the local name but not every assignment of it.
+func inLoopAlone(b *code.Block, name string) bool {
+	found := false
+	var visit func(b *code.Block)
+	visit = func(b *code.Block) {
+		code.Walk(b, func(s code.Stmt) {
+			lp, ok := s.(*code.Loop)
+			if !ok || found {
+				return
+			}
+			reads, sets := 0, 0
+			code.Walk(lp.Body, func(s code.Stmt) {
+				if st, ok := s.(*code.Set); ok {
+					for _, d := range st.Dst {
+						if !d.Reg && d.Name == name {
+							sets++
+						}
+					}
+				}
+			}, func(e code.Expr) {
+				if isLocal(e, name) {
+					reads++
+				}
+			})
+			if reads > 0 && sets < assignments(b, name) {
+				found = true
+			}
+		}, nil)
+	}
+	visit(b)
+	return found
+}
+
+// assignments returns the number of the statements of b that assign the local name.
+func assignments(b *code.Block, name string) int {
+	n := 0
+	code.Walk(b, func(s code.Stmt) {
+		if st, ok := s.(*code.Set); ok {
+			for _, d := range st.Dst {
+				if !d.Reg && d.Name == name {
+					n++
+				}
+			}
+		}
+	}, nil)
+	return n
 }

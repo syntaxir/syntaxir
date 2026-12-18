@@ -122,16 +122,22 @@ rule leaf P = n:word => P{N: $n}
 rule word W = ([a-z]) #atomic`, Inputs: []string{"a(b,c)d", "a()d", "a(b);c[d,e];f[]g", "a(b);c[d", "a(b,c", "a(b)", ""}},
 }
 
-// stringNodes is the case of rules of string node types that return the offsets of their matches: their values are
-// gathered into a list, stored into a struct, read twice, read by a predicate and given as the result of the parse.
+// stringNodes is the case of rules of string node types that return the offsets of their values: the matches of
+// their bodies, and a capture that an action gives on. Their values are gathered into a list, stored into structs,
+// read twice, read by a predicate and given as the result of the parse.
 var stringNodes = codegentest.Case{Name: "static string nodes", Src: `type F = node[string]
 type R = { Fields []F }
-type Out = { Rs []R; Tail F }
+type P = { K F; V F }
+type Out = { Rs []R; Tail F; Pair P; Q F }
 @start
-rule main Out = rs:(r:record)* ";" t:same $$ => Out{Rs: map($rs, (x) => x.$r), Tail: $t}
+rule main Out = rs:(r:record)* ";" t:same ";" p:pair q:quoted $$ => Out{Rs: map($rs, (x) => x.$r), Tail: $t, Pair: $p, Q: $q}
 rule record R = !$$ first:field rest:(-"," f:field)* "\n" => R{Fields: concat(list($first), map($rest, (x) => x.$f))}
-rule field F = ("\"" [^"]* "\"" / [^,"\n]*) #atomic
-rule same F = a:field "=" b:field {text($a) == text($b)} => $a`, Inputs: []string{"a,b\n;x=x", "a,\"b,c\",d\nx\n;\"y\"=\"y\"", "é,😁\n\n;é=é", ";=", "a,b\n;x=y", "a,\"b\n;x=x", "\"", "a,b", ""}}
+rule field F = ("\"" [^"]* "\"" / [^,"\n;]*) #atomic
+rule same F = a:field "=" b:field {text($a) == text($b)} => $a
+rule pair P = k:word "=" v:word => P{K: $k, V: $v}
+rule quoted F = "<" q:word ">" => $q
+rule word F = ([a-zé😁]+) #atomic`, Inputs: []string{"a,b\n;\"x\"=\"x\";k=v<q>", "a,\"b,c\",d\nx\n;\"y\"=\"y\";é=😁<😁>", "é,😁\n\n;=;a=a<a>",
+	";\"x\"=\"x\";k=v<q>", "a,b\n;\"x\"=\"y\";k=v<q>", ";=;k=<q>", ";=;k=v<>", ";=;k=v<q", "a,\"b\n;x=x", "\"", "a,b", ""}}
 
 // omittedLists is the case whose structs leave a list field out while the elements of another are gathered.
 const omittedLists = "static omitted lists"
@@ -291,7 +297,7 @@ func TestTypedLoweringValues(t *testing.T) {
 // adapters of the rules that return them.
 var typedLoweringArtifacts = regexp.MustCompile(`\btnewc?_\w+\(|\bi\d+Boxed\(`)
 
-// stringRule matches a function that returns the offsets of the match of a rule of a string node type.
+// stringRule matches a function that returns the offsets of the value of a rule of a string node type.
 var stringRule = regexp.MustCompile(`(?m)^func \w+\(p \*\w+\.TParser\) \(tstr, bool\)`)
 
 // TestTypedLoweringShape checks the code of typed-lowering: on, each case has constructors of static types and a rule
@@ -322,11 +328,14 @@ func TestTypedLoweringShape(t *testing.T) {
 			t.Errorf("%s: %d rules return the range of a list, want %d", c.Name, got, typedLoweringLists[c.Name])
 		}
 		if c.Name == stringNodes.Name {
-			if got := len(stringRule.FindAllString(on, -1)); got != 1 {
-				t.Errorf("%s: %d rules return the offsets of their matches, want 1", c.Name, got)
+			if got := len(stringRule.FindAllString(on, -1)); got != 4 {
+				t.Errorf("%s: %d functions return the offsets of string nodes, want 4", c.Name, got)
 			}
 			if got := strings.Count(on, ".Push(tstr_F(p, "); got != 2 {
 				t.Errorf("%s: %d pushes make the node of offsets, want 2", c.Name, got)
+			}
+			if got := strings.Count(on, " = tstr_F(p, "); got != 3 {
+				t.Errorf("%s: %d nodes of offsets are made for the fields of structs, want 3", c.Name, got)
 			}
 		}
 		if got := len(omittedTake.FindAllString(on, -1)); c.Name == omittedLists && got != 2 {

@@ -197,11 +197,13 @@ func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 		if _, ok := r.Body.(*core.OperatorsRule); ok {
 			continue
 		}
-		if static == nil {
-			if t := l.stringRule(r, f, a); t != nil {
+		if static != nil && static.String {
+			if t := l.stringRule(r, static, f, a); t != nil {
 				l.typed[s.Key.Rule] = t
-				continue
 			}
+			continue
+		}
+		if static == nil {
 			if t := l.listRule(s.Key.Rule, f); t != nil {
 				l.listRules[s.Key.Rule] = t
 			}
@@ -227,7 +229,6 @@ func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 			delete(l.listRules, i)
 		}
 	}
-	l.declareStrings()
 }
 
 // settle drops the typed rules that pass on a local which the typed rules do not give a static type that
@@ -468,7 +469,7 @@ func (l *lowering) locals(f *code.Func, r *typedRule) map[string]string {
 		// made. Any other local holds the value of the runtime, made where the local is assigned, so that each of
 		// its reads reads one value (Representation Selection rule 3).
 		for name := range typed {
-			if s := l.m.Static(types[name]); s != nil && s.String && !l.storedOnce(f, name, s.Name) {
+			if s := l.m.Static(types[name]); s != nil && s.String && !l.storedOnce(f, r, name, s.Name) {
 				drop[name] = true
 			}
 		}
@@ -523,7 +524,7 @@ func (l *lowering) rewrite(f *code.Func, r *typedRule) error {
 			}
 		}
 	}
-	if r != nil && r.static.String {
+	if r != nil && r.end.match != "" {
 		w.strEnd(r)
 	} else if r != nil {
 		if err := w.end(r); err != nil {
@@ -576,6 +577,14 @@ func (w *rewriter) end(r *typedRule) error {
 			from = w.types[v.Name]
 		}
 		types[i] = reads[act.Names[i]]
+		if v, ok := x.(*code.Local); ok && from == types[i] && from != "" && w.l.m.Static(from).String {
+			// The function stores the node into a struct: it is made once, before the action, where printed
+			// targets that put the arguments in place of the captures would otherwise make one per read.
+			n := w.node(from)
+			stmts = append(stmts, code.Assign(n, w.store(v, from, from)))
+			args = append(args, code.L(n))
+			continue
+		}
 		args = append(args, w.convert(x, from, types[i]))
 	}
 	eval := tval.Eval{Action: act, Type: r.static.Name, Captures: types}
@@ -704,6 +713,13 @@ func (w *rewriter) local(t string) string {
 			return name
 		}
 	}
+}
+
+// node declares a new local that holds a node of the string node type t, and returns its name.
+func (w *rewriter) node(t string) string {
+	name := w.local(t)
+	w.f.Locals[len(w.f.Locals)-1].Type = code.TStatic(t)
+	return name
 }
 
 // count returns the counters of the lowered module.

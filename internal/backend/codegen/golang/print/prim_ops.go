@@ -8,6 +8,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/frontend/types"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/tval"
@@ -364,9 +365,14 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case tval.OpUp:
 		return g.staticUp(g.table.Module.Module(), c, args[0])
 	case tval.OpUnbox:
+		m := g.table.Module.Module()
+		if s := m.Static(string(c.Imm.(tval.Type))); s.String {
+			// The runtime holds a string node as a match cell, which publication copies into the node.
+			return g.typedGen.dconv(s.Source.(types.Ty), args[0], "p.Ext.(*tslabs)")
+		}
 		// The checker proved the type, so a value of another type, or none, is an error of the generator: the
 		// assertion panics rather than going on with a nil struct.
-		return args[0] + ".(" + g.staticType(g.table.Module.Module(), string(c.Imm.(tval.Type))) + ")"
+		return args[0] + ".(" + g.staticType(m, string(c.Imm.(tval.Type))) + ")"
 	case prim.OpCtxFinish:
 		return fmt.Sprintf("%s.Finish(%s)", args[0], args[1])
 	default:
