@@ -1133,14 +1133,18 @@ func (g *Generator) boxedName(name string) string { return name + "Boxed" }
 
 // boxedCall writes the function boxedName(name) of the rule r, once, and returns its name. The value of a
 // failed call is nil, not a nil pointer in an interface.
-func (g *Generator) boxedCall(r *common.Rule, name string) string {
+func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 	boxed := g.boxedName(name)
 	if !g.boxed[boxed] {
 		if g.boxed == nil {
 			g.boxed = map[string]bool{}
 		}
 		g.boxed[boxed] = true
-		fmt.Fprintf(&g.Methods, "// %s, with its value as the library holds it.\nfunc %s(p *TParser) (any, bool) {\n\tv, ok := %s(p)\n\tif !ok {\n\t\treturn nil, false\n\t}\n\treturn v, true\n}\n\n", r.Name, boxed, name)
+		v := "v"
+		if d.str != "" {
+			v = g.typedGen.strBox(d.str, g.helper("NewMatch"), "v")
+		}
+		fmt.Fprintf(&g.Methods, "// %s, with its value as the library holds it.\nfunc %s(p *TParser) (any, bool) {\n\tv, ok := %s(p)\n\tif !ok {\n\t\treturn nil, false\n\t}\n\treturn %s, true\n}\n\n", r.Name, boxed, name, v)
 	}
 	return boxed
 }
@@ -1165,7 +1169,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if g.typedEntry[r.ID] {
 		// Only a typed entry point runs an Entry; every other call names the function.
 		if d != nil && d.static != "" {
-			entry = g.boxedCall(r, entry)
+			entry = g.boxedCall(r, d, entry)
 		}
 		fmt.Fprintf(&g.Init, "\t%s[%d].Entry = %s\n", g.tableVar(), r.ID, entry)
 	}
@@ -1263,11 +1267,14 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if memo && g.Logical && len(r.Vars) > 0 {
 		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
 	}
+	if memo && d != nil && d.str != "" {
+		panic("internal error: the memoized rule " + r.Name + " returns the offsets of its match")
+	}
 	if memo && d != nil && d.static != "" {
 		// The memo keeps the value as the runtime holds it. The value of a match has the static type: an entry
 		// that holds another is an error of the generator, and the assertion panics.
 		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn nil, false\n\t\t}\n\t\treturn v.(%s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), d.static)
-		defer g.boxedCall(r, iname)
+		defer g.boxedCall(r, d, iname)
 	} else if memo {
 		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
 	}

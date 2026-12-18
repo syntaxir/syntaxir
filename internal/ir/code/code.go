@@ -53,6 +53,9 @@ const (
 	// heights of it: Handle names the StaticType of the list.
 	KMark
 	KRange
+	// KStr is a value of a string node type (StaticType.String) held as the two offsets of its match,
+	// of which no node is made yet: Handle names the StaticType.
+	KStr
 )
 
 // Type is the type of a value: a scalar kind, a handle with the name of its HandleType, or a static
@@ -83,6 +86,9 @@ func TStatic(name string) Type { return Type{Kind: KStatic, Handle: name} }
 func TMark(name string) Type  { return Type{Kind: KMark, Handle: name} }
 func TRange(name string) Type { return Type{Kind: KRange, Handle: name} }
 
+// TStr returns the type of the offsets of a value of the string node type name.
+func TStr(name string) Type { return Type{Kind: KStr, Handle: name} }
+
 // TChecked stands, in the signature of an operation with a typing rule, for a type that the rule
 // checks (a parameter) or gives (a result).
 var TChecked = Type{Kind: KStatic}
@@ -108,6 +114,8 @@ func (t Type) String() string {
 		return "mark<" + t.Handle + ">"
 	case KRange:
 		return "range<" + t.Handle + ">"
+	case KStr:
+		return "str<" + t.Handle + ">"
 	}
 	return "invalid"
 }
@@ -181,6 +189,10 @@ type StaticType struct {
 	// Elem is the type of the elements of a list, a static type or the handle type of the values of the
 	// runtime as for a field; its Kind is KInvalid for any other type.
 	Elem Type
+	// String says that the type is a string node type: a named node type of the grammar whose value is a
+	// string and which has no captures. A register of the type holds the node, and one of TStr the offsets
+	// of the match that it is made of.
+	String bool
 	// Source is the type of the language that the target names the form of the values by.
 	Source any
 }

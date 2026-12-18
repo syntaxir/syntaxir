@@ -38,6 +38,8 @@ func String(m *Module) string {
 		p.line(0, "")
 		if s.Members != nil {
 			p.line(0, "static %s = %s", s.Name, strings.Join(s.Members, " | "))
+		} else if s.String {
+			p.line(0, "static %s = string node", s.Name)
 		} else {
 			p.line(0, "static %s {%s}", s.Name, params(s.Fields))
 		}

@@ -22,6 +22,7 @@ var typedLoweringOn = map[string]int{typedlower.TypedLowering: 1}
 // context of their action, pass on the struct of another rule, join two struct types in a choice, are memoized,
 // called in loops, as options and in predicates, and fail after a part that made a struct.
 var typedLoweringCases = []codegentest.Case{
+	stringNodes,
 	{Name: "static structs", Src: `type W = node[string]
 type P = { Name W; Value W }
 type L = { Items []P }
@@ -120,6 +121,17 @@ rule quad P = n:word "[" s:(-","? p:leaf)* "]" => P{N: $n, Tags: list(), Subs: m
 rule leaf P = n:word => P{N: $n}
 rule word W = ([a-z]) #atomic`, Inputs: []string{"a(b,c)d", "a()d", "a(b);c[d,e];f[]g", "a(b);c[d", "a(b,c", "a(b)", ""}},
 }
+
+// stringNodes is the case of rules of string node types that return the offsets of their matches: their values are
+// gathered into a list, stored into a struct, read twice, read by a predicate and given as the result of the parse.
+var stringNodes = codegentest.Case{Name: "static string nodes", Src: `type F = node[string]
+type R = { Fields []F }
+type Out = { Rs []R; Tail F }
+@start
+rule main Out = rs:(r:record)* ";" t:same $$ => Out{Rs: map($rs, (x) => x.$r), Tail: $t}
+rule record R = !$$ first:field rest:(-"," f:field)* "\n" => R{Fields: concat(list($first), map($rest, (x) => x.$f))}
+rule field F = ("\"" [^"]* "\"" / [^,"\n]*) #atomic
+rule same F = a:field "=" b:field {text($a) == text($b)} => $a`, Inputs: []string{"a,b\n;x=x", "a,\"b,c\",d\nx\n;\"y\"=\"y\"", "é,😁\n\n;é=é", ";=", "a,b\n;x=y", "a,\"b\n;x=x", "\"", "a,b", ""}}
 
 // omittedLists is the case whose structs leave a list field out while the elements of another are gathered.
 const omittedLists = "static omitted lists"
@@ -279,9 +291,12 @@ func TestTypedLoweringValues(t *testing.T) {
 // adapters of the rules that return them.
 var typedLoweringArtifacts = regexp.MustCompile(`\btnewc?_\w+\(|\bi\d+Boxed\(`)
 
+// stringRule matches a function that returns the offsets of the match of a rule of a string node type.
+var stringRule = regexp.MustCompile(`(?m)^func \w+\(p \*\w+\.TParser\) \(tstr, bool\)`)
+
 // TestTypedLoweringShape checks the code of typed-lowering: on, each case has constructors of static types and a rule
-// that returns one, a rule whose action reads no context takes none, and the rules of typedLoweringLists return
-// ranges; off, nothing of it is printed, and a parser with typed Documents is the same byte for byte.
+// that returns one, a rule whose action reads no context takes none, the rules of typedLoweringLists return
+// ranges, and the rule of string nodes returns offsets whose nodes are made at the pushes; off, nothing of it is printed, and a parser with typed Documents is the same byte for byte.
 func TestTypedLoweringShape(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -305,6 +320,14 @@ func TestTypedLoweringShape(t *testing.T) {
 		}
 		if got := len(regexp.MustCompile(`(?m)^func i\d+\(.*\(\w+\.StackRange, bool\)`).FindAllString(on, -1)); got != typedLoweringLists[c.Name] {
 			t.Errorf("%s: %d rules return the range of a list, want %d", c.Name, got, typedLoweringLists[c.Name])
+		}
+		if c.Name == stringNodes.Name {
+			if got := len(stringRule.FindAllString(on, -1)); got != 1 {
+				t.Errorf("%s: %d rules return the offsets of their matches, want 1", c.Name, got)
+			}
+			if got := strings.Count(on, ".Push(tstr_F(p, "); got != 2 {
+				t.Errorf("%s: %d pushes make the node of offsets, want 2", c.Name, got)
+			}
 		}
 		if got := len(omittedTake.FindAllString(on, -1)); c.Name == omittedLists && got != 2 {
 			t.Errorf("%s: %d structs that leave a list out gather another, want 2", c.Name, got)
