@@ -23,6 +23,8 @@ var typedLoweringOn = map[string]int{typedlower.TypedLowering: 1}
 // called in loops, as options and in predicates, and fail after a part that made a struct.
 var typedLoweringCases = []codegentest.Case{
 	stringNodes,
+	nodeJoins,
+	nodeJoinsBoxed,
 	{Name: "static structs", Src: `type W = node[string]
 type P = { Name W; Value W }
 type L = { Items []P }
@@ -138,6 +140,30 @@ rule pair P = k:word "=" v:word => P{K: $k, V: $v}
 rule quoted F = "<" q:word ">" => $q
 rule word F = ([a-zé😁]+) #atomic`, Inputs: []string{"a,b\n;\"x\"=\"x\";k=v<q>", "a,\"b,c\",d\nx\n;\"y\"=\"y\";é=😁<😁>", "é,😁\n\n;=;a=a<a>",
 	";\"x\"=\"x\";k=v<q>", "a,b\n;\"x\"=\"y\";k=v<q>", ";=;k=<q>", ";=;k=v<>", ";=;k=v<q", "a,\"b\n;x=x", "\"", "a,b", ""}}
+
+// nodeJoins is the case of a join of a struct type and a string node type: a rule of the join makes the node of the
+// offsets where its register takes it, and the values are gathered into a list and stored into a struct.
+var nodeJoins = codegentest.Case{Name: "static joins of string nodes", Src: `type F = node[string]
+type A = { X F }
+type V ~ A | F
+type Out = { Vs []V; Last V }
+@start
+rule main Out = vs:(v:val ";")* l:val $$ => Out{Vs: map($vs, (e) => e.$v), Last: $l}
+rule val V = a / word
+rule a A = "(" x:word ")" => A{X: $x}
+rule word F = ([a-zé😁]+) #atomic`, Inputs: []string{"a;(b);c", "(a)", "é;(😁)", "a;", "(a", "a;;b", ""}}
+
+// nodeJoinsBoxed is nodeJoins with a tuple that holds a value of the join as a value of the runtime, which cannot
+// read a published string node: the join is the static type of no rule.
+var nodeJoinsBoxed = codegentest.Case{Name: "static joins of string nodes read by the runtime", Src: `type F = node[string]
+type A = { X F }
+type V ~ A | F
+type Out = { Vs []V; Last (V, V) }
+@start
+rule main Out = vs:(v:val ";")* l:val $$ => Out{Vs: map($vs, (e) => e.$v), Last: ($l, $l)}
+rule val V = a / word
+rule a A = "(" x:word ")" => A{X: $x}
+rule word F = ([a-z]+) #atomic`, Inputs: []string{"a;(b);c", "(a)", "a;(z)", "a;", ""}}
 
 // omittedLists is the case whose structs leave a list field out while the elements of another are gathered.
 const omittedLists = "static omitted lists"
@@ -336,6 +362,11 @@ func TestTypedLoweringShape(t *testing.T) {
 			}
 			if got := strings.Count(on, " = tstr_F(p, "); got != 3 {
 				t.Errorf("%s: %d nodes of offsets are made for the fields of structs, want 3", c.Name, got)
+			}
+		}
+		if want, ok := map[string]int{nodeJoins.Name: 1, nodeJoinsBoxed.Name: 0}[c.Name]; ok {
+			if got := strings.Count(on, "any(tstr_F(p, "); got != want {
+				t.Errorf("%s: %d nodes of offsets are made into a join, want %d", c.Name, got, want)
 			}
 		}
 		if got := len(omittedTake.FindAllString(on, -1)); c.Name == omittedLists && got != 2 {

@@ -29,8 +29,8 @@ type Module struct {
 	// Types holds the named types of the grammar by name.
 	Types map[string]Type
 	// Statics holds the static value types of the module in the order of their names: the struct types,
-	// the string node types and the joins of struct types that the value of a rule, or a field of one of
-	// them, has. It is empty unless Typed.
+	// the string node types and the joins of them that the value of a rule, or a field of one of them, has.
+	// It is empty unless Typed.
 	Statics []*Static
 	// Vars holds the declared variables, in declaration order.
 	Vars []*VarDecl
@@ -61,9 +61,9 @@ type Module struct {
 }
 
 // Static is a static value type: a struct type, a string node type (a named node type whose value is a
-// string and which has no captures), a join of struct types, or the type of a list that is a field of a
-// struct type. Every value of a rule or of a field with the static type is a struct or a node of the type,
-// a struct of a member of the join, or such a list. No rule has the static type of a list.
+// string and which has no captures), a join of such types, or the type of a list that is a field of a
+// struct type. Every value of a rule or of a field with the static type is a struct or a node of the type
+// or of a member of the join, or such a list. No rule has the static type of a list.
 type Static struct {
 	// Name is the name of the struct type or the string node type, or the members of the join as the type
 	// prints them.
@@ -72,7 +72,7 @@ type Static struct {
 	String bool
 	// Fields are the fields of a struct type, in the order it declares them.
 	Fields []StaticField
-	// Members are the names of the struct types of a join; nil for any other type.
+	// Members are the names of the struct types and string node types of a join; nil for any other type.
 	Members []string
 	// List says that the type is a list, and Elem is the static value type of its elements, or empty if
 	// they have none.

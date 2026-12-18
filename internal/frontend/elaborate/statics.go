@@ -91,7 +91,7 @@ func (s *staticTypes) field(t core.Type) string {
 }
 
 // of returns the name of the static value type that t is, which it collects, or "" if t is none: an
-// optional type is none, since its nil is no struct, and so is a join that holds a string node type.
+// optional type is none, since its nil is no struct.
 func (s *staticTypes) of(t core.Type) string {
 	switch t := t.(type) {
 	case types.NamedTy:
@@ -108,7 +108,7 @@ func (s *staticTypes) of(t core.Type) string {
 		}
 		return t.Name
 	case types.NodeTy:
-		if t.Name == "" || t.Value != types.TyString || len(t.Caps) != 0 {
+		if !stringNode(t) {
 			return ""
 		}
 		if s.by[t.Name] == nil {
@@ -118,11 +118,20 @@ func (s *staticTypes) of(t core.Type) string {
 	case types.JoinTy:
 		var members []string
 		for _, a := range t.Alts {
-			n, ok := a.(types.NamedTy)
-			if !ok || n.Kind != 's' {
+			switch n := a.(type) {
+			case types.NamedTy:
+				if n.Kind != 's' {
+					return ""
+				}
+				members = append(members, n.Name)
+			case types.NodeTy:
+				if !stringNode(n) {
+					return ""
+				}
+				members = append(members, n.Name)
+			default:
 				return ""
 			}
-			members = append(members, n.Name)
 		}
 		for _, a := range t.Alts {
 			s.of(a)
@@ -134,4 +143,10 @@ func (s *staticTypes) of(t core.Type) string {
 		return name
 	}
 	return ""
+}
+
+// stringNode reports whether t is a string node type: a named node type whose value is a string and which has
+// no captures.
+func stringNode(t types.NodeTy) bool {
+	return t.Name != "" && t.Value == types.TyString && len(t.Caps) == 0
 }

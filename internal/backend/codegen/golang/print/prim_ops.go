@@ -366,8 +366,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return g.staticUp(g.table.Module.Module(), c, args[0])
 	case tval.OpUnbox:
 		m := g.table.Module.Module()
-		if s := m.Static(string(c.Imm.(tval.Type))); s.String {
-			// The runtime holds a string node as a match cell, which publication copies into the node.
+		if s := m.Static(string(c.Imm.(tval.Type))); tval.HoldsNode(m, s) {
+			// The runtime holds a string node as a match cell, which publication copies into the node, also as a
+			// member of a join.
 			return g.typedGen.dconv(s.Source.(types.Ty), args[0], "p.Ext.(*tslabs)")
 		}
 		// The checker proved the type, so a value of another type, or none, is an error of the generator: the
