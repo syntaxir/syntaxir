@@ -66,7 +66,7 @@ func (p *primPrinter) isStatic(e code.Expr) bool {
 	case *code.Local:
 		return p.typeOf(e.Name).Kind == code.KStatic
 	case *code.Call:
-		return e.Callee == tval.OpUp || e.Callee == tval.OpUnbox
+		return e.Callee == tval.OpUp || e.Callee == tval.OpUnbox || e.Callee == tval.OpStr
 	}
 	return false
 }
@@ -223,4 +223,40 @@ func (t *TypedGen) stacksDecl(b *strings.Builder) {
 	}
 	b.WriteString("}\n\nvar _ StackSet = (*tslabs)(nil)\n\n// LendStacks gives the parse the scratch stacks that the parser kept.\nfunc (a *tslabs) LendStacks(kept any) {\n\tif k, ok := kept.(*tstacks); ok {\n\t\ta.kept, a.tstacks = k, *k\n\t}\n}\n\n")
 	b.WriteString("// KeepStacks returns the scratch stacks for later parses, within the budget.\nfunc (a *tslabs) KeepStacks(b *StackBudget) any {\n" + keep.String() + "\tk := a.kept\n\tif k == nil {\n\t\tk = new(tstacks)\n\t}\n\t*k = a.tstacks\n\ta.kept, a.tstacks = nil, tstacks{}\n\treturn k\n}\n\n")
+}
+
+// strType is the Go type of a register that holds a value of a string node type as the offsets of its match.
+const strType = "tstr"
+
+// strNode returns the name of the function that makes the node of the string node type name from the offsets
+// of its match (tval.str), recording that the tables printed hold its values as offsets.
+func (t *TypedGen) strNode(name string) string {
+	if t.listsDeclared && !t.strs[name] {
+		panic("internal error: a typed table printed after the typed values makes nodes of " + name + ", whose storage they do not declare")
+	}
+	t.strs[name] = true
+	return "tstr_" + name
+}
+
+// strBox returns the value of the runtime of the offsets o of a value of the string node type name: the match
+// cell that the rule's end makes, made with the helper newMatch of the table printed.
+func (t *TypedGen) strBox(name, newMatch, o string) string {
+	t.strNode(name)
+	return fmt.Sprintf("tbox_%s(p.%s(%s.start, %s.end, p.Text(%[3]s.start, %[3]s.end), false))", name, newMatch, o, o)
+}
+
+// strNames returns the string node types of strs, sorted.
+func (t *TypedGen) strNames() []string { return slices.Sorted(maps.Keys(t.strs)) }
+
+// strDecls writes the type of the offsets and, for each string node type of strs, the function that makes its
+// node from them and the one that gives a match cell its node type.
+func (t *TypedGen) strDecls(b *strings.Builder) {
+	if len(t.strs) == 0 {
+		return
+	}
+	fmt.Fprintf(b, "// %s holds a value of a string node type as the offsets of its match.\ntype %[1]s struct{ start, end int }\n\n", strType)
+	for _, name := range t.strNames() {
+		fmt.Fprintf(b, "// tstr_%[1]s makes the %[1]s node of the input between the offsets of o.\nfunc tstr_%[1]s(p *TParser, o %[2]s) *%[3]s {\n\ta := p.Ext.(*tslabs)\n\tv := astNew(&a.str%[1]s)\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn v\n}\n\n", name, strType, t.ref(name))
+		fmt.Fprintf(b, "// tbox_%[1]s gives the match cell m the node type %[1]s, as the end of its rule does.\nfunc tbox_%[1]s(m *TMatch) any {\n\tm.Nt = %[2]s\n\treturn m\n}\n\n", name, t.G.nodeTypeID(name))
+	}
 }

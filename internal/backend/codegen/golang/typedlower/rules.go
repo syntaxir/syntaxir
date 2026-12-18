@@ -28,6 +28,8 @@ const (
 	CounterUnboxes   = "unboxes"
 	CounterGathered  = "gathered"
 	CounterListRules = "list-rules"
+	// CounterStringRules counts the rules of string node types that return the offsets of their matches.
+	CounterStringRules = "string-rules"
 )
 
 // Rules returns the step typed-rules, which runs after the step named after on a table at the Exec stage.
@@ -40,7 +42,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 	return pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[code.Exec]]{
 		Decl: pipe.Decl{Name: PassRules, Required: true, After: []string{after},
 			Params: []string{TypedLowering, spanless}, Patterns: []string{TypedLowering},
-			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered, CounterListRules},
+			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered, CounterListRules, CounterStringRules},
 			Obligation: "Every rule returns the value that it returned, in the form of its static type where its signature has one, after the same events."},
 		In: plandata.ExecTable, Out: plandata.ExecTable,
 		Run: func(c *pipe.Ctx[*plandata.Table[code.Exec]], t *plandata.Table[code.Exec]) (*plandata.Table[code.Exec], pass.PreservedSet, error) {
@@ -58,6 +60,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 			c.Count(CounterUnboxes, n.unboxes)
 			c.Count(CounterGathered, n.gathered)
 			c.Count(CounterListRules, n.lists)
+			c.Count(CounterStringRules, n.strings)
 			return t, pass.PreserveNone(), nil
 		},
 	})
@@ -73,7 +76,7 @@ func eligible(t *plandata.Table[code.Exec]) bool {
 }
 
 // counts are the counters of a run.
-type counts struct{ rules, registers, boxes, unboxes, gathered, lists int }
+type counts struct{ rules, registers, boxes, unboxes, gathered, lists, strings int }
 
 // lowering is one run of typed-rules on a table.
 type lowering struct {
@@ -115,6 +118,9 @@ type ending struct {
 	// drop is the statement that drops the structs that the action created, or nil.
 	drop code.Stmt
 	pass string
+	// match is the local of the position at which the body of a rule of a string node type was entered, whose
+	// value is the match of the body (matchEnd).
+	match string
 }
 
 // run lowers the table, for the rules that allow allows, and returns what it counted. It changes nothing
@@ -192,6 +198,10 @@ func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 			continue
 		}
 		if static == nil {
+			if t := l.stringRule(r, f, a); t != nil {
+				l.typed[s.Key.Rule] = t
+				continue
+			}
 			if t := l.listRule(s.Key.Rule, f); t != nil {
 				l.listRules[s.Key.Rule] = t
 			}
@@ -217,6 +227,7 @@ func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 			delete(l.listRules, i)
 		}
 	}
+	l.declareStrings()
 }
 
 // settle drops the typed rules that pass on a local which the typed rules do not give a static type that
@@ -452,12 +463,20 @@ func (l *lowering) locals(f *code.Func, r *typedRule) map[string]string {
 				typed[name] = true
 			}
 		}
-		unset := unassigned(f, typed)
-		if len(unset) == 0 {
+		drop := unassigned(f, typed)
+		// A local keeps the offsets of a string node only if its one read stores the value, where the node is
+		// made. Any other local holds the value of the runtime, made where the local is assigned, so that each of
+		// its reads reads one value (Representation Selection rule 3).
+		for name := range typed {
+			if s := l.m.Static(types[name]); s != nil && s.String && !l.storedOnce(f, name, s.Name) {
+				drop[name] = true
+			}
+		}
+		if len(drop) == 0 {
 			break
 		}
 		// A read that a path without an assignment reaches reads null, which no static type has.
-		for name := range unset {
+		for name := range drop {
 			types[name] = dynamic
 		}
 	}
@@ -496,15 +515,17 @@ func (l *lowering) rewrite(f *code.Func, r *typedRule) error {
 	w := &rewriter{l: l, f: f, a: a, types: l.locals(f, r), typed: map[*code.Local]bool{}}
 	for i, p := range f.Locals {
 		if t := w.types[p.Name]; t != "" {
-			f.Locals[i].Type = code.TStatic(t)
+			f.Locals[i].Type = l.register(t)
 		} else if r != nil && p.Name == a.Result {
-			f.Locals[i].Type = code.TStatic(r.static.Name)
+			f.Locals[i].Type = l.register(r.static.Name)
 			if r.list {
 				f.Locals[i].Type = code.TRange(r.static.Name)
 			}
 		}
 	}
-	if r != nil {
+	if r != nil && r.static.String {
+		w.strEnd(r)
+	} else if r != nil {
 		if err := w.end(r); err != nil {
 			return err
 		}
@@ -571,6 +592,15 @@ func (w *rewriter) end(r *typedRule) error {
 	return nil
 }
 
+// register returns the type of a register that holds a value of the static type t: the offsets of a
+// string node, or the value.
+func (l *lowering) register(t string) code.Type {
+	if l.m.Static(t).String {
+		return code.TStr(t)
+	}
+	return code.TStatic(t)
+}
+
 // convert returns the value x of the static type from, or of the runtime if from is empty, as a value of
 // the static type to, or of the runtime if to is empty.
 func (w *rewriter) convert(x code.Expr, from, to string) code.Expr {
@@ -590,6 +620,16 @@ func (w *rewriter) convert(x code.Expr, from, to string) code.Expr {
 	return code.CI(tval.OpUnbox, tval.Type(to), x)
 }
 
+// store returns the value x of the static type from as the value of the static type to that a store keeps:
+// that of convert, or the node of the offsets of a string node.
+func (w *rewriter) store(x *code.Local, from, to string) code.Expr {
+	if from == to && w.l.m.Static(from).String {
+		w.typed[x] = true
+		return code.C(tval.OpStr, x)
+	}
+	return w.convert(x, from, to)
+}
+
 // list rewrites the assignments of a statement list: the calls of typed rules and the assignments of typed
 // locals.
 func (w *rewriter) list(stmts []code.Stmt) []code.Stmt {
@@ -600,7 +640,7 @@ func (w *rewriter) list(stmts []code.Stmt) []code.Stmt {
 			if c := s.Call; c.Callee == tval.OpPush {
 				elem := w.l.m.Static(string(c.Imm.(tval.Type))).Elem
 				if x, ok := c.Args[1].(*code.Local); ok && elem.Kind == code.KStatic && w.types[x.Name] != "" {
-					c.Args[1] = w.convert(x, w.types[x.Name], elem.Handle)
+					c.Args[1] = w.store(x, w.types[x.Name], elem.Handle)
 				}
 			}
 		case *code.If:
@@ -659,7 +699,7 @@ func (w *rewriter) local(t string) string {
 		w.next++
 		name := "t" + strconv.Itoa(w.next)
 		if !slices.ContainsFunc(w.f.Locals, func(p code.Param) bool { return p.Name == name }) {
-			w.f.Locals = append(w.f.Locals, code.P(name, code.TStatic(t)))
+			w.f.Locals = append(w.f.Locals, code.P(name, w.l.register(t)))
 			w.a.Vars = append(w.a.Vars, name)
 			return name
 		}
@@ -669,9 +709,14 @@ func (w *rewriter) local(t string) string {
 // count returns the counters of the lowered module.
 func (l *lowering) count() counts {
 	n := counts{rules: len(l.typed)}
+	for _, r := range l.typed {
+		if r.static.String {
+			n.strings++
+		}
+	}
 	for _, f := range l.m.Funcs {
 		for _, p := range f.Locals {
-			if p.Type.Kind == code.KStatic {
+			if p.Type.Kind == code.KStatic || p.Type.Kind == code.KStr {
 				n.registers++
 			}
 		}

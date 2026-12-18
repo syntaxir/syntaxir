@@ -89,8 +89,9 @@ type flatRule struct {
 	binds      bool // the body binds variables (the environment is restored)
 	start, ctx bool // the value uses start, the context c
 	// static is the Go type of the rule's value if the rule returns it in its static type (design record
-	// 102), and empty if it returns a value of the runtime.
-	static string
+	// 102), and empty if it returns a value of the runtime. str is the string node type of a rule that
+	// returns the offsets of its match.
+	static, str string
 }
 
 // resultType returns the Go type of the value of the flat rule d, which may be nil.
@@ -166,8 +167,8 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 			m.WriteString("\tp.Env = prevEnv\n")
 		}
 		zero := "nil"
-		if d.static == stackRange {
-			zero = stackRange + "{}"
+		if d.static == stackRange || d.str != "" {
+			zero = d.static + "{}"
 		}
 		m.WriteString("\treturn " + zero + ", false\n")
 	}

@@ -63,12 +63,14 @@ func names[T any](xs []T, name func(T) string) []string {
 }
 
 func (v *verifier) typ(t Type, where string) {
-	if t.Kind == KInvalid || t.Kind > KRange {
+	if t.Kind == KInvalid || t.Kind > KStr {
 		v.errorf("%s: invalid type", where)
 	} else if t.Kind == KStatic && v.m.Static(t.Handle) == nil {
 		v.errorf("%s: undeclared static type %s", where, t)
 	} else if (t.Kind == KMark || t.Kind == KRange) && (v.m.Static(t.Handle) == nil || !v.m.Static(t.Handle).IsList()) {
 		v.errorf("%s: %s of a type that is not a declared list type", where, t)
+	} else if t.Kind == KStr && (v.m.Static(t.Handle) == nil || !v.m.Static(t.Handle).String) {
+		v.errorf("%s: %s of a type that is not a declared string node type", where, t)
 	} else if t.Kind == KHandle && v.m.handle(t.Handle) == nil {
 		v.errorf("%s: undeclared handle type %s", where, t.Handle)
 	}
@@ -86,6 +88,9 @@ func (v *verifier) decls() {
 	for _, t := range m.Statics {
 		if t.Fields != nil && t.Members != nil {
 			v.errorf("static type %s: a struct type and a join", t.Name)
+		}
+		if t.String && (t.Fields != nil || t.Members != nil || t.IsList()) {
+			v.errorf("static type %s: a string node type with fields, members or elements", t.Name)
 		}
 		for _, f := range t.Fields {
 			v.typ(f.Type, "static type "+t.Name+" field "+f.Name)
