@@ -580,7 +580,7 @@ func (p *Parser) GrowBegin(key MemoKey, r *Rule) GrowState {
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
-	p.gamma = append(p.gamma, growRec{key: key, seed: g.Best, id: failSeed, idx: int32(r.LeaderIndex), cycle: int32(cycle)})
+	p.gamma = append(p.gamma, growRec{key: key, seed: g.Best, id: failSeed, num: growthNumber(r, key.Min), cycle: int32(cycle)})
 	if gp < g.gi && !p.strictCtx() && !p.inserts(r) {
 		g.present = p.present(gp)
 		g.ctx = p.recordsIn(g.present)

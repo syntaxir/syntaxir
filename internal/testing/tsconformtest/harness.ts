@@ -424,12 +424,14 @@ class CtxM extends ExpM {
         if (cr.leader) {
           const k = leaders.get(cr.cycle) ?? 0;
           r.leaderIndex = k;
-          if (k < 31) r.leaderBit = 1 << k;
           leaders.set(cr.cycle, k + 1);
         }
       }
       return r;
     });
+    for (const r of this.rules) {
+      if (r.cycle !== 0 && r.leader) r.cycleLeaders = leaders.get(r.cycle)!;
+    }
   }
 
   setRegs(regs: Regs): void {
@@ -475,7 +477,9 @@ class CtxM extends ExpM {
       case "test.grow": {
         const r = a[0] as p.Rule;
         // The conformance cases run outside the missing-token mode, so no growth is silenced (GrowRec.ms).
-        P.gamma.push({ rule: r.id, min: a[1], ms: false, pos: P.pos, cycle: r.cycle, bit: r.leaderBit, idx: r.leaderIndex, seed: this.seed(a[2], a[3]), id: a[4] });
+        // The growth's number and bit, as the library's growthNumber and growthBit give them.
+        const num = r.leaderIndex + r.cycleLeaders * a[1];
+        P.gamma.push({ rule: r.id, min: a[1], ms: false, pos: P.pos, cycle: r.cycle, bit: num < 31 ? 1 << num : 0, num, seed: this.seed(a[2], a[3]), id: a[4] });
         break;
       }
       case "test.reseed": {

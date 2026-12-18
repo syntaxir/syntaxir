@@ -195,7 +195,8 @@ func (p *Parser) ctxEnter(c *CtxState, r *Rule, min int) *MemoEntry {
 }
 
 // ctxAllows reports whether the call in a context with the state c may reuse the memo entry e:
-// when every leader that grows here grew when e was evaluated, and did not matter to it. No entry
+// when every growth in progress here, a leader at a binding level, was in progress when e was
+// evaluated, and did not matter to it. No entry
 // answers a call in a context whose present set has no word of bits (presentWide).
 func (p *Parser) ctxAllows(c *CtxState, e *MemoEntry) bool {
 	return p.tune.MemoMut == CtxIgnorePresent || !p.strictCtx() && uint64(c.present)&^uint64(e.Present()) == 0

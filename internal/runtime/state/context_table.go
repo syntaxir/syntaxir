@@ -295,29 +295,29 @@ func (p *Parser) gammaFind(gp int, k growKey) int {
 	return -1
 }
 
-// presentWide tags the present set of a context with a leader that has no bit, one of index
-// maxLeaderBits or more in its cycle: the identity that intern gives the set, which no set of bits
-// has, as their bits are below maxLeaderBits. A memo entry holds a set of bits, so a result in such a
+// presentWide tags the present set of a context with a growth that has no bit, one numbered
+// maxGrowthBits or more in its cycle: the identity that intern gives the set, which no set of bits
+// has, as their bits are below maxGrowthBits. A memo entry holds a set of bits, so a result in such a
 // context goes to the table of the context even if it read no seed (ctxPop), and no memo entry
 // answers a call there.
-const presentWide presentSet = 1 << maxLeaderBits
+const presentWide presentSet = 1 << maxGrowthBits
 
-// leaderBit returns the bit of the growth's leader in present sets, or 0 if it has none: the bit
-// 1<<idx of the first maxLeaderBits leaders of its cycle (Rule.leaderIndex in the library,
-// Rule.LeaderIndex in the engine). This is the one place that derives a leader's bit.
-func (g *growRec) leaderBit() presentSet {
-	if g.idx >= maxLeaderBits {
+// growthBit returns the bit of the growth in present sets, or 0 if it has none: the bit 1<<num of
+// the growths numbered below maxGrowthBits in its cycle (growthNumber). This is the one place that
+// derives a growth's bit.
+func (g *growRec) growthBit() presentSet {
+	if g.num >= maxGrowthBits {
 		return 0
 	}
-	return 1 << g.idx
+	return 1 << g.num
 }
 
-// present returns the present set of the context gamma[gp:]: the bits of its leaders, or the
-// identity of the set if a leader has no bit (presentWide).
+// present returns the present set of the context gamma[gp:]: the bits of its growths, or the
+// identity of the set if a growth has no bit (presentWide).
 func (p *Parser) present(gp int) presentSet {
 	var m presentSet
 	for i := gp; i < len(p.gamma); i++ {
-		b := p.gamma[i].leaderBit()
+		b := p.gamma[i].growthBit()
 		if b == 0 {
 			return p.presentWide(gp)
 		}
@@ -350,7 +350,7 @@ const (
 	ctxMutNarrowOutcome               // a lookahead whose examined range needs more than a word is not stored
 	ctxMutStrictMissing               // a parse with missing-token insertion keeps no result in a context
 	ctxMutStoreInserts                // rules that insert tokens keep their results in contexts too
-	ctxMutConstWide                   // all present sets of leaders without bits have one identity
+	ctxMutConstWide                   // all present sets of growths without bits have one identity
 	ctxMutNoReplayLookup              // a reused result of a lookup passes no dependencies to the enclosing call
 	ctxMutNoStepMemo                  // a growth in a context takes no memoized step or jump and evaluates the body
 	ctxMutKeepInPlace                 // the keep of a leader's result changes the result that grow.end returned
@@ -372,12 +372,12 @@ const (
 )
 
 // presentWide returns the identity of the present set of the context gamma[gp:]: its words of bits,
-// by the leader index of its rules, interned.
+// by the numbers of its growths, interned.
 func (p *Parser) presentWide(gp int) presentSet {
 	var w []uint64
 	for i := gp; i < len(p.gamma); i++ {
 		p.spendMemo()
-		k := int(p.gamma[i].idx)
+		k := int(p.gamma[i].num)
 		for len(w) <= k/64 {
 			w = append(w, 0)
 		}

@@ -257,9 +257,9 @@ type Rule struct {
 	// any other rule: a call of a rule of a cycle can read the seeds of the cycle's leaders that grow
 	// at its position (context_memo.go).
 	Cycle int32
-	// leaderIndex numbers the leaders of each cycle from 0 (numberLeaders); the first maxLeaderBits
-	// of a cycle have the bit 1<<leaderIndex in the present sets of its results.
-	leaderIndex int32
+	// leaderIndex numbers the leaders of each cycle from 0, and cycleLeaders is the number of leaders
+	// of the cycle of a leader (numberLeaders): they number its growths (growthNumber).
+	leaderIndex, cycleLeaders int32
 	// DocMemo means Documents memoize the rule, transient or not, as the engine does for a leader
 	// and for a rule marked for memoization.
 	DocMemo bool
@@ -1409,11 +1409,11 @@ const sparseMemo = true
 //     key's slice and its length, which keep its array alive and count its bytes as the slice did;
 //   - the expectations at far, in place when there is one, which every memoized failure of the
 //     corpus grammars has (form);
-//   - the present set of left recursion, in place when its leaders are among the first 16 of their
+//   - the present set of left recursion, in place when its growths are among the first 16 of their
 //     cycles (form);
 //   - in memoExt, the edits of a Document that the entry accounts for;
 //   - in memoRare, the errors recovered in the call, a set of more than one expectation, and a present
-//     set of other leaders.
+//     set of other growths.
 //
 // An entry without a record reads each of its fields as zero, and a setter that writes zero to an
 // absent record takes none. The records come from the parse's memoSides, which counts them, or from
@@ -1616,9 +1616,10 @@ func (m *memoSide) setVgenExt(s *memoSides, g uint32) {
 	m.ext(s).vgen = g
 }
 
-// presentSet returns the present set of the entry: the set of leaders (growRec.leaderBit) that grew
-// at the position when a result of a rule of their cycle was evaluated; it is reused only where every
-// leader that grows there is in the set (ctxCallState.memoAllows). Its bits are below 32; one of 16 or
+// presentSet returns the present set of the entry: the set of growths (growRec.growthBit), each a
+// leader at a binding level, that were in progress at the position when a result of a rule of their
+// cycle was evaluated; it is reused only where every growth in progress there is in the set
+// (ctxCallState.memoAllows). Its bits are below 32; one of 16 or
 // more puts it in the rare part.
 func (m *memoSide) presentSet() uint32 {
 	if m.form&memoWidePresent != 0 {

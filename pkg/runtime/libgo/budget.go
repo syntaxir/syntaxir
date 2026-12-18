@@ -570,8 +570,9 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 // calls that a current entry answers (see "Evaluations of Rules" in spec/runtime/parsing.md). x
 // stays if it was computed outside a lookahead and e inside one; otherwise e replaces it and takes
 // its present set, to which the caller adds that of e's context. Both read no growing result, so
-// each is the result of the call outside every context: neither calls a leader of either present
-// set at the position, and the result holds in every context whose leaders are in their union.
+// each is the result of the call outside every context: neither makes a call at the position that
+// a growth of either present set would answer, and the result holds in every context whose growths
+// are in their union.
 // An entry that a lookup would not return, one that lags behind an edit it cannot be advanced past
 // (advanceEntry), is not current: e replaces it as before.
 func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {

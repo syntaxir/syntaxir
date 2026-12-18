@@ -94,9 +94,9 @@ type Rule struct {
 	// Cycle numbers the left-recursion cycle of a leader or member from 1, and is 0 for any other
 	// rule.
 	Cycle int
-	// LeaderIndex numbers the leaders of each cycle from 0 (NumberLeaders); the first
-	// MaxLeaderBits leaders of a cycle have the bit 1<<LeaderIndex in present sets.
-	LeaderIndex int
+	// LeaderIndex numbers the leaders of each cycle from 0, and CycleLeaders is the number of
+	// leaders of the cycle of a leader (NumberLeaders): they number its growths (GrowthNumber).
+	LeaderIndex, CycleLeaders int
 	// Stream reports that the top level of the rule body has a #stream repetition.
 	Stream bool
 	// Positional reports that the result may depend on position values.
@@ -152,23 +152,37 @@ func NumberSeen(lists ...[]*Rule) int {
 	return n
 }
 
-// MaxLeaderBits is the number of leaders of a cycle that have a bit (Rule.LeaderIndex): the width of
-// present sets, the same on every backend, so that every backend memoizes the same results and
-// charges the same units. It fits the 32-bit operations of JavaScript with the sign bit left
-// clear, and the bit above the set's bits tags the identity of a set with more leaders.
-const MaxLeaderBits = 31
+// MaxGrowthBits is the number of growths of a cycle that have a bit in present sets: those whose
+// GrowthNumber is below it. It is the width of present sets, the same on every backend, so that
+// every backend memoizes the same results and charges the same units. It fits the 32-bit
+// operations of JavaScript with the sign bit left clear, and the bit above the set's bits tags
+// the identity of a set with a growth that has none.
+const MaxGrowthBits = 31
 
-// NumberLeaders numbers the leaders of each cycle of rules, in order (Rule.LeaderIndex).
+// NumberLeaders numbers the leaders of each cycle of rules, in order (Rule.LeaderIndex), and gives
+// each leader the number of leaders of its cycle (Rule.CycleLeaders).
 func NumberLeaders(rules []*Rule) {
 	n := map[int]int{}
 	for _, r := range rules {
-		r.LeaderIndex = 0
+		r.LeaderIndex, r.CycleLeaders = 0, 0
 		if r.Leader {
 			r.LeaderIndex = n[r.Cycle]
 			n[r.Cycle]++
 		}
 	}
+	for _, r := range rules {
+		if r.Leader {
+			r.CycleLeaders = n[r.Cycle]
+		}
+	}
 }
+
+// GrowthNumber returns the number of the growth of the leader with the index k among the n leaders
+// of its cycle at the binding level min, which identifies the growth among those of the cycle at
+// a position: k + n*min, so that every leader and binding level of a cycle has its own number and
+// the growths at binding level 0 have the numbers 0 to n-1. A present set has a bit for each of
+// the growths numbered below MaxGrowthBits.
+func GrowthNumber(k, n, min int) int { return k + n*min }
 
 // Type is a declared struct or node type.
 type Type struct {
