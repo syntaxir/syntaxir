@@ -1,7 +1,8 @@
 # 102. Typed Lowering
 
 - **Status**: Accepted (2026-12-14: accepted after review, with [Decisions](#decisions) 1 to 5; the owner decided the
-  control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3 and the acceptance of stage 2)
+  control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3 and the acceptance of
+  stage 2. Amended 2026-12-19: the acceptance of stage 3)
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -917,9 +918,35 @@ value (shared job, no window) and in the window that follows its train.
    types built directly, and the split memo door. This removes match cells, shapers, freshness and the publication copy on
    lowered paths.
    The amendment of (T) of Reader Inputs. Acceptance:
-   - the stage-3 figure that the prototype fixes, on top of record 100 part 1;
-   - no rise of `Memory` at the end of a parse, and no rise of the retained heap of `ParseValue` results, on the
-     witnesses and on record 090's.
+   - equal values, errors and units on the corpus and on sampled inputs ([Testing](#testing));
+   - CSV with limit controls at or below 139.4 instructions per input byte in code points and 100.2 in bytes, with a
+     margin of 2%;
+   - JSON and XML judged by their instructions per value against stage 2, as the generator prints them;
+   - no rise of the least `Memory` of a parse, and no rise of the retained heap of `ParseValue` results, on JSON, CSV,
+     XML and record 090's witnesses.
+
+   The CSV figures are those of the record's own form, measured before the pass on a hand edit of the parser that
+   stage 2 generates with limit controls: the field rule returns the two offsets of its match, and the node is built
+   only where the record stores it, in typed result storage that `Memory` counts. Its values, errors and unit totals
+   equal those of the generated parser on the workload, 59 smaller inputs and edge cases with quotes, carriage
+   returns, a byte order mark and errors, in both units. Instructions are those retired per call, the difference of
+   21 calls and one divided by 20, with the collector off, each count taken twice, on `inputs.CSVInput(5000)` (211,425
+   bytes, 35,008 values):
+
+   | | Code points | Bytes |
+   |:--|--:|--:|
+   | Stage 2, per byte | 185.8 | 146.9 |
+   | Built at the store, per byte | 139.4 | 100.2 |
+   | `Recognize`, per byte | 66.2 | 66.1 |
+   | Per value, stage 2 → built at the store | 722 → 442 (0.61) | 488 → 206 (0.42) |
+
+   The least `Memory` of the parse falls from 2,480,728 to 1,251,608 bytes, and the retained heap of the result stays
+   at 1,293,200 bytes (1,293,104). The prototype's deciding ratios of stage 0 ([Performance](#performance-and-results))
+   are reported beside these at the end of this stage, for stages 2 and 3 together.
+
+   (Amended 2026-12-19: the acceptance first was the stage-3 figure that the prototype fixes, on top of record 100
+   part 1. The prototype measured lists and string nodes together and only JSON, so the figure of this stage is taken
+   from its own form.)
 4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
    it.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage
