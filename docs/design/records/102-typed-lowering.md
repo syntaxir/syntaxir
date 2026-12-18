@@ -1,7 +1,7 @@
 # 102. Typed Lowering
 
 - **Status**: Accepted (2026-12-14: accepted after review, with [Decisions](#decisions) 1 to 5; the owner decided the
-  control, Decision 1)
+  control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3)
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -734,10 +734,10 @@ and stage 3 accepts no retention regression on record 090's witnesses.
 - **Record 101 (per-rule printed node constructors).** It decomposes the end of a rule into what the rule needs for
   Node `Parse`, with `rule-ends`, and its `direct-lists` analysis decides where the elements of a repetition stay on the
   working stack until an action takes them.
-  - The static decisions of a rule end and the `direct-lists` facts, including the case across rules, where a rule
-    returns a list that only a caller's `concat`, `map` or `filter` reads, are one analysis each over Core facts.
-    `flowlower`, `actionlower` and typed lowering read them; none re-derives them from Exec
-    ([Decisions](#decisions), Decision 3).
+  - The static decisions of a rule end are one analysis over Core facts. `flowlower`, `actionlower` and typed lowering
+    read them; none re-derives them from Exec. Where the elements of a list stay, the case across rules included, each
+    table decides on the form that it rewrites: typed lowering on its Exec form, record 101's `direct-lists` for Node
+    parses ([Decisions](#decisions), Decision 3, as amended on 2026-12-18).
   - The three conditions under which record 101 returns the operand of `concat` itself hold for typed lowering too.
 - **Mechanisms A060, A320 and A350, and the passes `go-struct-call`, `go-list-fields` and `field-compare`.** These are
   partial lowerings of the dynamic model: typed constructors, converted list fields, unboxed field comparisons.
@@ -1136,12 +1136,41 @@ The expected figures above were written before the prototype; stage 0 replaces t
    setting enters a profile, and the control's "Acts with" lists Documents. Rejected: lowering the Document
    specialization with generated movers of published values, which record 082 would delete; and two typed tables per
    such grammar, which doubles the code.
-3. **One source for rule-end decisions and list fusion.** The static decisions of a rule end (finish kind, action,
-   shape, node type, splice) and the `direct-lists` facts of record 101, the case across rules included, are one
-   analysis each over Core facts, defined by whichever record lands first. `flowlower`, `actionlower` and typed
-   lowering read them, and none re-derives them from Exec. Rejected: typed lowering deriving its own facts, which would
-   have to agree with record 101's forever; and waiting for record 101's Flow operations, which typed lowering does not
-   need.
+3. **One source for rule-end decisions; list representations are chosen per table.** The static decisions of a rule end
+   (finish kind, action, shape, node type, splice) are one analysis over Core facts, defined by whichever record lands
+   first; `flowlower`, `actionlower` and typed lowering read it, and none re-derives it from Exec. Where the elements of
+   a list stay until an action takes them is a choice of representation, and each table makes its own: typed lowering on
+   the Exec form that it rewrites, and the `direct-lists` analysis of record 101 for Node parses.
+
+   A rule of the typed table may return the range of its elements under these conditions, all of them decided on the
+   form that is rewritten:
+   - its value has one list type, which a struct field has, and is a list value or an unnamed list node without
+     captures;
+   - nothing keeps the value: the rule is flat, is not a start rule, and neither a memo nor a resumed repetition
+     holds it;
+   - every call of the rule gives a part of a list that the caller makes, and the caller reads the value once, for its
+     elements alone: not its range, kind, name or captures, and it does not test it for `nil`, which counts as no
+     elements;
+   - where the field is the captured list itself and some way leaves the capture `null`, the field would be `null` too,
+     which a range cannot say: the rule keeps the dynamic form;
+   - no action or predicate reads the field by name, since the struct would have to keep the range of its list;
+   - the function leaves the elements of its range on the stack and nothing else, on every way, and the caller reads
+     them before any cut below them, in the order of the list. The verifier checks this last condition on each
+     function;
+   - each event of the compute units that depends on the length of a list is counted at the same point of the action,
+     with the same size, as in the dynamic form.
+
+   A rule that fails a condition keeps the dynamic form, whose result is the same. Neither analysis reads the answer of
+   the other, and each table has its own Action functions. So where the two differ, one table gathers a list that the
+   other does not. That changes the work of a parse and its `Memory` count, which already depends on the artifact, and
+   so whether and where a finite `Memory` limit stops it. It changes no value, compute unit or error other than that of
+   a `Memory` limit. Rejected: one Core analysis for both. Typed lowering needs the conditions
+   on the form in any case, since ranges must follow each other on the stack, so the Core facts would be a second
+   test of the same rules and not a replacement.
+
+   (Amended 2026-12-18: the owner decided that each table chooses where the elements of its lists stay, on the form
+   that it rewrites, and that the stack verifier checks the choice. The decision first made the `direct-lists` facts
+   of record 101 one analysis over Core facts too, which typed lowering would read.)
 4. **Acceptance.** Instructions per value stays the acceptance metric. Its figures are fixed after the stage-0
    prototype ([Performance](#performance-and-results)), not before.
 5. **Retention.** Marks and pins of result storage are a later amendment with a storage control, but stage 3 accepts no
