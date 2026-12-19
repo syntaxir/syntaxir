@@ -664,6 +664,137 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	return v, ok
 }
 
+// CallMemoBegin begins the memoized part of a call of rule r at binding level 0, which is not a
+// leader, in a parse that reads no Document: it returns hit set with a result that the call reuses, and
+// otherwise saves in st what memoEnd needs.
+//
+// Printed from Exec IR function memoBegin of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
+func (p *TParser) CallMemoBegin(r *TRule, st *TCallState) (any, bool, bool) {
+	start := p.Pos
+	env := p.memoEnv(r.Rule)
+	var c ctxCallState
+	var seed *ctxResult
+	if r.Cycle != 0 && len(p.gamma) != 0 {
+		seed = p.ctxEnter(&c, r.Rule, 0)
+	}
+	if seed != nil {
+		p.Observation.memoHit()
+		if p.track {
+			p.documentTouch(seed.examined)
+		}
+		if !seed.ok {
+			return nil, false, true
+		}
+		p.Pos = seed.end
+		if p.Inserting() {
+			p.ReplayMissing(seed.ins, seed.errs, true)
+		} else {
+			p.RecAdd(seed.errs)
+		}
+		return seed.val, true, true
+	}
+	e := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	found := e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+		p.Observation.memoHit()
+		if p.track {
+			p.documentTouch(int(e.examined))
+		}
+		p.MergeExpected(int(e.far), e.exps())
+		if !e.ok {
+			return nil, false, true
+		}
+		p.Pos = int(e.end)
+		p.RecAdd(e.recs())
+		return e.val, true, true
+	}
+	if c.ctx {
+		held := p.ctxLookup(&c, r.Id, 0, env)
+		if held != nil {
+			p.Observation.memoHit()
+			if p.track {
+				p.documentTouch(held.examined)
+			}
+			p.MergeExpected(held.far, held.expected)
+			if !held.ok {
+				return nil, false, true
+			}
+			p.Pos = held.end
+			if p.Inserting() {
+				p.ReplayMissing(held.ins, held.errs, true)
+			} else {
+				p.RecAdd(held.errs)
+			}
+			return held.val, true, true
+		}
+	}
+	rec := len(p.Recovered)
+	p.ctxPush(&c)
+	m := p.Isolate(start)
+	st.start, st.key, st.ctx, st.rec, st.exp = start, env, c, rec, m
+	st.missing = p.MissingLen()
+	return nil, false, false
+}
+
+// CallMemoEnd ends the memoized part of the call of rule r whose state memoBegin saved in st, with the
+// value v and success ok of its body: it records the result where its dependencies send it, and
+// restores the state from before the call, as callMemo does after it runs the body.
+//
+// Printed from Exec IR function memoEnd of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
+func (p *TParser) CallMemoEnd(r *TRule, st *TCallState, v any, ok bool) (any, bool) {
+	start := st.start
+	env := st.key
+	c := st.ctx
+	rec := st.rec
+	m := st.exp
+	if !ok {
+		p.Recovered = p.Recovered[:rec]
+		p.ResetMissing(st.missing)
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	store := p.ctxPop(&c)
+	if store == storeMemo {
+		if (len(p.Recovered) - rec) > 0 {
+			p.Units += uint64(len(p.Recovered) - rec)
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		entry := p.memoSlab.one()
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setVgen(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.RecSince(rec))
+		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
+		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
+		if !(p.Silent > 0) || entry.silent {
+			entry.far = int32(far)
+			entry.setExps(&p.memoSides, kept)
+			if p.track {
+				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			}
+		}
+	} else if store == storeCtx {
+		if (len(p.Recovered) - rec) > 0 {
+			p.Units += uint64(len(p.Recovered) - rec)
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		p.ctxKeep(&c, r.Id, start, 0, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
+	}
+	p.ctxDone(&c)
+	p.MergeExpected(far, inner)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
 // grow grows the seed of a left-recursive leader from a failure: it evaluates the body again while
 // the match gets longer, and returns the last longer result. A growth in a context takes its steps
 // through the context, which may give them without evaluating the body. Outside a context, the form
