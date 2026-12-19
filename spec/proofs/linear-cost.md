@@ -410,9 +410,13 @@ proof as above.
   rule that has no action and whose body is made only of literals, character
   classes, `.`, anchors, `_`, `_|_`, sequences, choices, options,
   repetitions, discards, lookaheads, `#atomic` and captures; the twin builds
-  no value, and the calls whose value is not used evaluate it. A Document
-  parse stores an entry of such a rule only for a long evaluation, and every
-  call of it looks its key up.
+  no value of its own, and the calls whose value is not used evaluate it. A
+  Document parse stores an entry of such a rule only for a long evaluation,
+  and every call of it looks its key up. This departs from
+  [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules), by which
+  a twin is memoized exactly when its rule is: in a Document the twin of such
+  a rule keeps only the entries of its long evaluations while its rule is
+  memoized at every call, an assumed rule like the others here.
 - (R1′) a call that an entry of a threshold rule answers leaves what the
   evaluation that stored the entry would leave if the call evaluated it: the
   same outcome and end, the same value, the same farthest failure and
@@ -16222,7 +16226,8 @@ The outlines leave steps 1, 4 and 6 to be made precise, step 3 records the
 proof of the claims on the Operators Rules, step 2 lists what
 Lemma 5 proves of the continuations of growing units, step 5 states how
 Lemma 11 bounds the values of variables, step 7 states how Lemma 18 covers
-the elements of reshaped captures, and step 8 lists what the records leave.
+the elements of reshaped captures, step 8 lists what the records leave, and
+step 9 lists what the other theorems do not show of the threshold entries.
 
 Step 1 concerns only the *Sources without records* of Lemma 17, among them
 the candidate sites that are no recorded sites of the parse: for the
