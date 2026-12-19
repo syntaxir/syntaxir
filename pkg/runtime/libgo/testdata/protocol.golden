@@ -1,4 +1,4 @@
-protocol 78
+protocol 79
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -105,6 +105,7 @@ func TMoveError[E any](*TMove, *E) *E
 func TMoveMatchV[N any](*TMove, *N) *N
 func TMoveMatch[N any](*TMove, *N) *N
 func TMoveMissing[M any](*TMove, *M) *M
+func TNodeAs[N any](*TNode[string]) *N
 func TParseResolved[T any](*TRule, string, parseOptions, any, func(any) T) (T, error)
 func TParseSource[T any](*TRule, ReaderSource, []syntaxir.dev/sxir/pkg/runtime.ParseOption, any, func(any) T) (T, error)
 func TParse[T any](*TRule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption, any, func(any) T) (T, error)
