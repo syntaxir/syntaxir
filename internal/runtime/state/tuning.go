@@ -63,9 +63,11 @@ type Tuning struct {
 	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
 	// missed changes the result.
 	PoisonDropped bool
-	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
-	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
-	// parse reads it.
+	// Stats, when not nil, counts in the parses that carry it the sites that turn hot, the scan walks
+	// answered from a record, the walks of run sites that take the rest from a record and those among
+	// them without values that take the record of a walk with values, and the elements that Document
+	// runs take from the records of run sites and scan sites, for tests that check a parse reaches the
+	// hot paths. Nothing in a parse reads it.
 	Stats *HotStats
 }
 
