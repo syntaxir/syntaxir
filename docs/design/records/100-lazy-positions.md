@@ -429,8 +429,9 @@ that built the value, which a later edit replaces.
 - An edit rebuilds the blocks of the chunks that it rewrites, from each chunk's start, whose length the chunk size
   bounds. Chunks that the edit does not touch keep their blocks, since their counts are relative to their starts.
 - **Memory.** The blocks of every chunk are built when the chunk is cut, and they are part of the Document's text as
-  the chunks and their sampled offsets are today. They are counted from the start of every parse with the chunks,
-  12 bytes per block of each chunk, whatever the parse converts. A Document parse converts through the chunks and
+  the chunks and their sampled offsets are today. A chunk of ASCII text has no blocks: each of its offsets is its
+  position from the chunk's start. They are counted from the start of every parse with the chunks, 12 bytes per block
+  of each chunk with non-ASCII text, in whole 8-byte words, whatever the parse converts. A Document parse converts through the chunks and
   builds no index of its own, so the observer rule has nothing to separate there. The chunks' blocks take about 0.19
   bytes per byte of text, against 4 bytes per 32 code points of sampled offsets today.
 - Typed Document cells keep their ranges in the position unit, since their published nodes are write-once and shared
@@ -549,7 +550,8 @@ Under [record 080](080-optimization-management.md):
   - At every check the default counts at most what the build under `sxir_reference_eager_positions` counts.
   - A stream's count of the index stays within its window's blocks over an input many windows long, and a reader
     parse with commits likewise.
-  - A Document's count of its chunks' blocks equals 12 bytes per block of its text after random edits.
+  - A Document's count of its chunks' blocks equals 12 bytes per block of its chunks with non-ASCII text, in whole
+    8-byte words, after random edits, and a chunk of ASCII text has no blocks.
   - An action that reads `text` of a frontier cell over multi-byte and invalid input leaves the count equal, at every
     check, to the reference build's, which converts the cell at its build. Likewise for the inverse lookup and the
     decoded text of a range with invalid bytes.
