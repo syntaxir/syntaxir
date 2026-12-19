@@ -52,10 +52,6 @@ type skipRecord struct {
 	from, examined int
 	state          uint8
 	list           bool
-	// unrecordable reports that an iteration of the rest of the walk did what a Document run does not
-	// record (a recovered error, a read of a growth's seed, a key of variables), so that a run that
-	// takes the record is not recorded. It sits in the padding before errBytes.
-	unrecordable bool
 	// errBytes is what skipBytes counts for the error entries that the record made (skipLink), none
 	// for those it shares with the record of the rest of its walk.
 	errBytes uint32
