@@ -16532,21 +16532,24 @@ records of scan sites is outside the theorem, which asks (R4) of the
    repeated evaluations*). Such a link can lead to
    an activation held by a head. The activations include
    those of the copying operations, the units of the own spans that they read
-   (Lemma 6). One point of the claims proved in step 1 is left to make
-   precise. The covered keys list the ways in which the parse does not
+   (Lemma 6). Two remarks on the claims proved in step 1. The covered keys list the ways in which the parse does not
    evaluate what the reference parse evaluates, among them the iterations
    that a record answers, their case (d), and *Heads in a parse that keeps
    records* shows that this case ends the comparison of a link only for an
    activation inside an iteration of a walk of a site that keeps records;
    the replays leave out the evaluations inside such iterations; what is
    then not shown of a parse that keeps records is in step 8. The
-   statement on twins that the counterparts take over is a requirement
-   on the implementation, from which *Counterparts in the reference
-   parse* derives the values that the predicates and bindings of a twin
-   read. It is tested on the Core IR of the generated parsers and on the
+   statement on twins that the counterparts take over is a rule of
+   [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules), which
+   defines what a twin evaluates, and *Counterparts in the reference parse*
+   derives from it the values that the predicates and bindings of a twin
+   read; the proof takes it over as it takes the other rules of the
+   specification, so it leaves no step open here. That an implementation
+   follows it is the conformance of that implementation, as for every rule:
+   its tests check it on the Core IR of the generated parsers and on the
    calls and their outcomes in the engine, for rules on no cycle that read
-   no variable, and not for the values that the captures of a twin build,
-   which is evidence for an implementation, not a step of this proof.
+   no variable, and not yet for the values that the captures of a twin
+   build.
    **(S) Sources of scan-only rules.** Let $\sigma$ be a scanning source of
    a scan-only rule $\rho$, other than a bounded scan. At each position $p$,
    (R4) leaves a constant number of the evaluations of calls of $\rho$ at $p$
