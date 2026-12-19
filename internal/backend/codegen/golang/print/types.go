@@ -499,6 +499,8 @@ type TypedGen struct {
 	stacks map[string]bool
 	// strs holds the string node types whose values the tables printed hold as offsets (strNode).
 	strs map[string]bool
+	// memoSlots reports whether a memoized rule keeps the offsets of its match in a side slot (slotCall).
+	memoSlots bool
 	// fieldNames maps grammar field names to Go field names, which differ only for the names of
 	// the methods and the embedded field of typed values (LibMethodNames).
 	fieldNames  map[string]string
@@ -1832,6 +1834,10 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	for _, name := range t.strNames() {
 		fmt.Fprintf(b, "\tstr%s astChunk[%s]\n", name, t.ref(name))
 	}
+	// The side slots of the memo entries of the rules that return the offsets of their match.
+	if t.memoSlots {
+		fmt.Fprintf(b, "\tmemoSlots astChunk[%s]\n", strType)
+	}
 	// The public forms of tuple and list nodes of named node types are made from chunks and
 	// remembered by their values; string nodes are their own public forms (tmatchAs).
 	var remembered []string
@@ -1884,6 +1890,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	for _, name := range t.strNames() {
 		chunks = append(chunks, "a.str"+name+".MemoryBytes()")
+	}
+	if t.memoSlots {
+		chunks = append(chunks, "a.memoSlots.MemoryBytes()")
 	}
 	for _, l := range t.tlistOrder {
 		chunks = append(chunks, "a."+l.name+"Chunk.MemoryBytes()")

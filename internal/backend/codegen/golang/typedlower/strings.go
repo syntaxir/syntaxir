@@ -15,10 +15,10 @@ import (
 // the match of its body, or of a capture of the type that its action gives on. A local of its caller keeps the
 // offsets only where its one read makes one value: the push of an element of a list and the evaluation of an
 // action that stores the value into a struct, which make the node (tval.str), the end of a rule that gives the
-// offsets on, or a copy. Any other local takes the match cell of today where it is assigned (tval.box). A rule
-// that an ordinary parse memoizes keeps the value of the runtime, as do the functions that may reach a commit
-// point of a parse that commits input (record 088), whose text the node needs, and a parser whose values have
-// no ranges.
+// offsets on, or a copy. Any other local takes the match cell of today where it is assigned (tval.box). The memo
+// entry of such a rule holds its offsets in a side slot that the generator allocates. The functions that may
+// reach a commit point of a parse that commits input (record 088), whose text the node needs, keep the value of
+// the runtime, as does a parser whose values have no ranges.
 
 // holdsOffsets reports whether the function f may hold the values of string node types as offsets: the parser's
 // values have ranges, and no commit point of a parse that commits input (record 088) can drop the text of
@@ -61,7 +61,7 @@ func (l *lowering) commits(f *code.Func) bool {
 // a rule that returns the offsets of its value, or nil: the value is the match of the body, or a capture that
 // the action passes on.
 func (l *lowering) stringRule(r *core.Rule, static *code.StaticType, f *code.Func, a *prim.Attrs) *typedRule {
-	if r.Policy.Memo && !r.Policy.Transient || !l.holdsOffsets(f) {
+	if !l.holdsOffsets(f) {
 		return nil
 	}
 	if end, ok := matchEnd(f, a, r.ID); ok {
