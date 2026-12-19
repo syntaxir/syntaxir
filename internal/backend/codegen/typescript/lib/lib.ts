@@ -2137,6 +2137,7 @@ export class RunState {
   // Node parse hands none out, so it stays 0.
   pending = 0;
   elemStart = 0;
+  lastExamined = 0;
   outerExamined = 0;
   outerLow = 0;
   markFar = 0;
@@ -9281,7 +9282,9 @@ export class DocumentParser extends TrackedParser {
   }
 
   // scanFinish ends the walk of the scan site of the run r of a repetition that matched: unless it took
-  // the rest from a record, a walk that looked for one at a hot site records itself.
+  // the rest from a record, a walk that looked for one at a hot site records itself, with the input that
+  // the last element the run evaluated examined, the test that ended the walk, as an ordinary walk
+  // records it.
   scanFinish(r: RunState): void {
     const w = r.scan;
     r.scan = null;
@@ -9293,7 +9296,7 @@ export class DocumentParser extends TrackedParser {
       }
       kids = w.kids;
     }
-    this.scanStore(w.site, w.start, { end: this.pos, count: w.count, examined: w.examined, kids });
+    this.scanStore(w.site, w.start, { end: this.pos, count: w.count, examined: Math.max(w.examined, r.lastExamined), kids });
   }
 
   // freeRun keeps the run r for the next run that starts.
@@ -9326,6 +9329,7 @@ export class DocumentParser extends TrackedParser {
     r.barred = 0;
     r.pending = 0;
     r.elemStart = 0;
+    r.lastExamined = 0;
     r.outerExamined = 0;
     r.outerLow = 0;
     r.markFar = 0;

@@ -1662,6 +1662,7 @@ func (p *Parser) ResumeEnd(r *RunState, ok bool, v *valueimpl.Node) {
 	p.MergeExpected(far, inner)
 	from := p.docLow
 	examined := p.docExamined
+	r.LastExamined = examined
 	p.docExamined = max(r.OuterExamined, p.docExamined)
 	if r.OuterLow < p.docLow {
 		p.docLow = r.OuterLow
@@ -1908,6 +1909,7 @@ func (p *TParser) ResumeEnd(r *TRunState, ok bool, v any) {
 	p.MergeExpected(far, inner)
 	from := p.docLow
 	examined := p.docExamined
+	r.LastExamined = examined
 	p.docExamined = max(r.OuterExamined, p.docExamined)
 	if r.OuterLow < p.docLow {
 		p.docLow = r.OuterLow

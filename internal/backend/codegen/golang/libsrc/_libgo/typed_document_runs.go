@@ -52,6 +52,7 @@ type TRunState struct {
 	Pending                 int
 	Seek, Barred            int
 	ElemStart               int
+	LastExamined            int
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	key                     runKey
@@ -101,7 +102,7 @@ func (p *TParser) ResumeStart(site, min, max int, shiftable, build bool) *TRunSt
 //
 // ResumeFinish is for generated parsers; not a stable API.
 func (p *TParser) ResumeFinish(r *TRunState) {
-	p.scanFinish(r.scan, r.build)
+	p.scanFinish(r.scan, r.build, r.LastExamined)
 	r.scan = nil
 	p.runFinish(r)
 	clear(r.mid)
