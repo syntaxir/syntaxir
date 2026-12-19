@@ -24,9 +24,16 @@ func statics[S any](rules []*core.Rule, specs map[string]S, k *check.TypeResolve
 	}, resolve: k.Resolve}
 	byName := map[string]types.Ty{}
 	for _, r := range rules {
-		r.Static = s.of(r.Type)
 		if t, ok := r.Type.(types.Ty); ok {
 			byName[r.Name] = t
+		}
+	}
+	for _, r := range rules {
+		// A rule whose type is that of another rule, which it gives on, has the static type of that rule.
+		if t, ok := r.Type.(types.Ty); ok {
+			r.Static = s.of(valueOf(t, byName))
+		} else {
+			r.Static = s.of(r.Type)
 		}
 	}
 	for _, r := range rules {
