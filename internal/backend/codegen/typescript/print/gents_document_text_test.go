@@ -207,7 +207,7 @@ console.log(JSON.stringify(out));
 	}
 
 	// The negative control: a library that keeps the invalid bytes of CodePoints texts.
-	const old, keep = "if (invalid === 0) return b;", "return b;"
+	const old, keep = "    cps[j++] = cp;\n", "    cps[j++] = cp === 0xfffd && decodedSize === 1 ? b[i]! : cp;\n"
 	mutated, observable := run(func(src string) string {
 		if strings.Count(src, old) != 1 {
 			t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, old), old)

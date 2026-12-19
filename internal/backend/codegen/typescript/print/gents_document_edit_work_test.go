@@ -14,7 +14,8 @@ import (
 // documentEditWorkScript measures the work of an edit and the parse after it on Documents of the same
 // statements repeated 1, 2 and 4 times, in each position unit: the code points that the library turns into
 // strings (String.fromCodePoint) and the elements of the typed arrays that it allocates by length. Both
-// are wrapped before any Document is made. Each Document is parsed, takes one insertion, which may grow its
+// are wrapped before any Document is made and restored at the end, as the worker that runs the script keeps
+// its globals. Each Document is parsed, takes one insertion, which may grow its
 // buffer, and is parsed again; then four edits near its start (a replacement, an insertion, a deletion and
 // a replacement), each followed by a parse, are measured. It prints the work of each scale.
 const documentEditWorkScript = `
@@ -26,8 +27,9 @@ const documentEditWorkScript = `
     work += cps.length;
     return fromCodePoint(...cps);
   };
-  for (const name of ["Uint8Array", "Int32Array"]) {
-    const Base = g[name] as new (...args: unknown[]) => object;
+  const typed = ["Uint8Array", "Int32Array"].map(name => [name, g[name]] as const);
+  for (const [name, original] of typed) {
+    const Base = original as new (...args: unknown[]) => object;
     g[name] = class extends Base {
       constructor(...args: unknown[]) {
         if (typeof args[0] === "number") work += args[0];
@@ -36,31 +38,36 @@ const documentEditWorkScript = `
     };
   }
   const out: string[] = [];
-  for (const unit of [CodePoints, Bytes]) {
-    for (const scale of [1, 2, 4]) {
-      const { document: d, error } = createDocument("é = 1;\n".repeat(2000 * scale), { unit });
-      if (d === null) throw error;
-      const parse = () => {
-        const r = d.parse();
-        if (r.error !== null) throw r.error;
-      };
-      // line is the start of line k before the warm-up edit, and e the length of its "é" in the unit.
-      const line = (k: number) => k * (unit === Bytes ? 8 : 7);
-      const e = unit === Bytes ? 2 : 1;
-      const edit = (start: number, end: number, text: string) => {
-        const err = d.edit(start, end, text);
-        if (err !== null) throw err;
+  try {
+    for (const unit of [CodePoints, Bytes]) {
+      for (const scale of [1, 2, 4]) {
+        const { document: d, error } = createDocument("é = 1;\n".repeat(2000 * scale), { unit });
+        if (d === null) throw error;
+        const parse = () => {
+          const r = d.parse();
+          if (r.error !== null) throw r.error;
+        };
+        // line is the start of line k before the warm-up edit, and e the length of its "é" in the unit.
+        const line = (k: number) => k * (unit === Bytes ? 8 : 7);
+        const e = unit === Bytes ? 2 : 1;
+        const edit = (start: number, end: number, text: string) => {
+          const err = d.edit(start, end, text);
+          if (err !== null) throw err;
+          parse();
+        };
         parse();
-      };
-      parse();
-      edit(line(10) + e + 3, line(10) + e + 3, "2");
-      work = 0;
-      edit(line(3) + e + 3, line(3) + e + 4, "7");
-      edit(line(5), line(5), "x");
-      edit(line(7) + 1 + e, line(7) + 2 + e, "");
-      edit(line(9) + e + 3, line(9) + e + 4, "8");
-      out.push(String(work));
+        edit(line(10) + e + 3, line(10) + e + 3, "2");
+        work = 0;
+        edit(line(3) + e + 3, line(3) + e + 4, "7");
+        edit(line(5), line(5), "x");
+        edit(line(7) + 1 + e, line(7) + 2 + e, "");
+        edit(line(9) + e + 3, line(9) + e + 4, "8");
+        out.push(String(work));
+      }
     }
+  } finally {
+    String.fromCodePoint = fromCodePoint;
+    for (const [name, original] of typed) g[name] = original;
   }
   console.log(out.join(" "));
 }

@@ -323,9 +323,9 @@ var documentMutants = []struct {
 	copies         int
 }{
 	// The replacement is dropped: the edit only deletes the range.
-	{"dropped splice", "out.set(r, startByte);", "", 1},
-	// A position in code points is taken as one byte per character after the start.
-	{"mis-mapped unit offset", "endByte = documentByteOffset(b, end);", "endByte = startByte + (end - start);", 1},
+	{"dropped splice", "    buf.set(r, start);\n", "", 1},
+	// The replacement in CodePoints is taken as one character per byte.
+	{"undecoded replacement", "units = decodeUTF8CodePoints(r);", "units = Int32Array.from(r);", 1},
 	// No result is kept between parses.
 	{"memo not kept", "d.slots = document.slots;", "", 1},
 	// A result whose examined input reaches into an edit is kept as it is.

@@ -2313,7 +2313,8 @@ function decodeUTF8CodePoints(b: Uint8Array): Int32Array {
   const cps = new Int32Array(b.length);
   let j = 0;
   for (let i = 0; i < b.length; i += decodedSize) {
-    cps[j++] = decodeRune(b, i, b.length);
+    const cp = decodeRune(b, i, b.length);
+    cps[j++] = cp;
   }
   return j === b.length ? cps : cps.slice(0, j);
 }
