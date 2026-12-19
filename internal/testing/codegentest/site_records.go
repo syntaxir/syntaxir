@@ -89,7 +89,9 @@ rule M = ("ab" "c"?)*`
 //     character: after an insertion inside a walk longer than the span at which a walk looks for its
 //     record, the first run resumed at the insertion records the walk again, and the runs resumed at the
 //     positions before it look for that record once they have matched that span, before their reused
-//     spans reach its end, and take the characters after it from the record (resumeScan);
+//     spans reach its end, and take the characters after it from the record (resumeScan); its text
+//     fails to parse at "b", and scan ok is the same without it, whose parses succeed, so that the
+//     backends compare their trees after the takes;
 //   - growths resumes the repetition of L, whose iterations grow F and so read seeds: L calls a rule of
 //     a left-recursion cycle, so it is no run site and keeps no walk records, and a Document run of it
 //     is not recorded, as one that read seeds is not;
@@ -110,6 +112,8 @@ rule D = "ab" D "!" / L`),
 		[]DocumentEdit{{100, 110, ""}, {50, 50, "abcdefghij"}, {0, 10, "abcdefghijabcdefghij"}, {205, 205, "abcde"}, {205, 210, ""}, {300, 300, "!"}}, SiteRecordTakes{Walk: true, ValueFree: true, Run: true}},
 	{"scan", "@start\nrule main = L \"c\" !.\nrule L = ([a]* \"!\" / [a])*", strings.Repeat("a", 40) + "bc",
 		[]DocumentEdit{{20, 20, strings.Repeat("a", 30)}, {60, 60, strings.Repeat("a", 25)}, {20, 20, "aa"}, {42, 43, "a"}, {10, 12, ""}, {0, 0, "aaa"}, {30, 31, "!"}, {30, 31, "a"}, {41, 41, "b"}}, SiteRecordTakes{Scan: true}},
+	{"scan ok", "@start\nrule main = L \"c\" !.\nrule L = ([a]* \"!\" / [a])*", strings.Repeat("a", 40) + "c",
+		[]DocumentEdit{{20, 20, strings.Repeat("a", 30)}, {60, 60, strings.Repeat("a", 25)}, {20, 20, "aa"}, {42, 43, "a"}, {10, 12, ""}, {0, 0, "aaa"}, {30, 31, "!"}, {30, 31, "a"}}, SiteRecordTakes{Scan: true}},
 	{"growths", "@start\nrule main = A / B\nrule A = L \"x\"\nrule B = l:L !. => $l\nrule L = (F \";\")*\nrule F = F \"+\" \"a\" / \"a\"",
 		strings.Repeat("a+a;a;", 20),
 		[]DocumentEdit{{6, 6, "a+a;"}, {30, 34, ""}, {0, 0, "a;"}, {50, 50, "+a"}, {119, 119, "x"}, {119, 120, ""}}, SiteRecordTakes{}},
