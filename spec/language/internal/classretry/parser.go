@@ -284,4 +284,4 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol80

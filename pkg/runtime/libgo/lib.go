@@ -1162,8 +1162,16 @@ type Parser struct {
 	memUsed, memKept uint64
 	// nodeChunks counts the node chunks the parse has started; a #stream repetition compares it
 	// with its count at the last split (Stream.splitChunks). The builders count unconditionally,
-	// which keeps them within the inlining budget.
-	nodeChunks int
+	// and count nothing else, which keeps them within the inlining budget: the bytes of the chunks
+	// started since nodeBase are nodeMemory, which the memory count reads.
+	nodeChunks, nodeBase int
+	// valueShift is 0, or log2(nodeChunk) in a Document parse that may reuse the values of earlier
+	// parses (reuseHistory). Then a node or side chunk holds one value, and the pointer, field and
+	// value lists are each allocated on their own, so that no chunk holds both a value that a later
+	// parse reuses and one that it drops: a chunk stays alive while any of its values is referenced,
+	// and the values that the next edit replaces reference those that this parse reused, which
+	// would chain the storage of every parse of the Document.
+	valueShift uint8
 	// sideRecords counts the side records the parse has taken (NewSide): one per node that holds
 	// both a payload and fields, such as a captured node, whether the result reaches it or not.
 	sideRecords int
@@ -1246,6 +1254,8 @@ type documentStats struct {
 	Evaluated int
 	Reused    int
 	Resumed   int
+	// oneByOne reports that the parse built its values one by one (reusesHistory).
+	oneByOne bool
 }
 
 // setGrammar prepares p to parse with the rules of g.
@@ -1995,8 +2005,9 @@ type CaptureFrame struct{ Vals []*valueimpl.Node }
 var EmptyFrame = &CaptureFrame{}
 
 const (
-	nodeChunk = 256
-	ptrChunk  = 1024
+	nodeChunk     = 256
+	nodeChunkBits = 8 // log2(nodeChunk)
+	ptrChunk      = 1024
 )
 
 // NewNode returns a copy of v allocated from the node slab, charging a unit for a value that an action expression
@@ -2033,8 +2044,7 @@ func (p *Parser) blankNode() *valueimpl.Node { return p.buildNode(Data{}) }
 // parse builds are not an item of the cost (spec/runtime/parsing.md#cost).
 func (p *Parser) buildNode(v Data) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.valueShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2059,8 +2069,7 @@ func (p *Parser) NewNodeElems(v Data, elems []*valueimpl.Node) *valueimpl.Node {
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.valueShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2077,8 +2086,7 @@ func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 // small enough to inline.
 func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.valueShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2090,8 +2098,7 @@ func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
 // NewTerminalOrdinary is NewTerminal in an ordinary parse.
 func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.valueShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2106,8 +2113,7 @@ func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.N
 // the call would take it over the inlining budget.
 func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.valueShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2119,8 +2125,7 @@ func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*v
 // NewBranchOrdinary is NewBranch in an ordinary parse.
 func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
-		p.memUsed += nodeChunk * nodeBytes
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk>>p.valueShift)
 		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
@@ -2128,6 +2133,14 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, child
 	*D(n) = valueimpl.NewElems(kind, start, end, children, valueimpl.FlagFresh)
 	return n
 }
+
+// nodeMemory returns the bytes of the node chunks the parse has started since nodeBase.
+func (p *Parser) nodeMemory() uint64 {
+	return uint64(p.nodeChunks-p.nodeBase) * uint64(nodeChunk>>p.valueShift) * nodeBytes
+}
+
+// reuseHistory makes the values of the parse come one by one (valueShift).
+func (p *Parser) reuseHistory() { p.valueShift = nodeChunkBits }
 
 // Nodes returns a child list of length and capacity n from the pointer slab.
 func (p *Parser) Nodes(n int) []*valueimpl.Node {
@@ -2139,6 +2152,11 @@ func (p *Parser) Nodes(n int) []*valueimpl.Node {
 		return make([]*valueimpl.Node, n)
 	}
 	if len(p.ptrSlab) < n {
+		if p.valueShift != 0 {
+			// Values one by one (reuseHistory): the slab stays empty, so every list comes here.
+			p.memUsed += uint64(n) * ptrBytes
+			return make([]*valueimpl.Node, n)
+		}
 		p.ptrSlab = make([]*valueimpl.Node, ptrChunk)
 		p.memUsed += ptrChunk * ptrBytes
 	}
@@ -2155,6 +2173,11 @@ func (p *Parser) fields(n int) valueimpl.Fields {
 		return make(valueimpl.Fields, 0, n)
 	}
 	if len(p.fieldSlab) < n {
+		if p.valueShift != 0 {
+			// Values one by one (reuseHistory): the slab stays empty, so every list comes here.
+			p.memUsed += uint64(n) * fieldBytes
+			return make(valueimpl.Fields, 0, n)
+		}
 		p.fieldSlab = make([]valueimpl.NodeField, nodeChunk)
 		p.memUsed += nodeChunk * fieldBytes
 	}
@@ -2171,6 +2194,11 @@ func (p *Parser) values(n int) []any {
 		return make([]any, 0, n)
 	}
 	if len(p.valueSlab) < n {
+		if p.valueShift != 0 {
+			// Values one by one (reuseHistory): the slab stays empty, so every list comes here.
+			p.memUsed += uint64(n) * anyBytes
+			return make([]any, 0, n)
+		}
 		p.valueSlab = make([]any, nodeChunk)
 		p.memUsed += nodeChunk * anyBytes
 	}
@@ -2193,8 +2221,8 @@ func (p *Parser) NewBox(v any, start, end int32) *valueimpl.Node {
 func (p *Parser) NewSide() *valueimpl.Side {
 	p.sideRecords++
 	if len(p.sideSlab) == 0 {
-		p.sideSlab = make([]valueimpl.Side, nodeChunk)
-		p.memUsed += nodeChunk * sideBytes
+		p.sideSlab = make([]valueimpl.Side, nodeChunk>>p.valueShift)
+		p.memUsed += uint64(len(p.sideSlab)) * sideBytes
 	}
 	s := &p.sideSlab[0]
 	p.sideSlab = p.sideSlab[1:]

@@ -175,21 +175,35 @@ func TestMatchCellsFirstChunk(t *testing.T) {
 
 // Every allocator of node cells charges the chunk it takes, in the branch that takes it, whatever node
 // it builds: the bodies of a generated parser without Documents call the Ordinary forms also under a
-// memory limit.
+// memory limit. In a Document parse that may reuse earlier values (reuseHistory), each node is a
+// chunk of its own and charges its own size.
 func TestNodeChunksCharged(t *testing.T) {
 	for name, alloc := range map[string]func(p *Parser){
 		"buildNode":           func(p *Parser) { p.buildNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)) },
 		"NewNodeOrdinary":     func(p *Parser) { p.NewNodeOrdinary(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)) },
+		"NewTerminal":         func(p *Parser) { p.NewTerminal(0, 0, "") },
 		"NewTerminalOrdinary": func(p *Parser) { p.NewTerminalOrdinary(0, 0, "") },
+		"NewBranch":           func(p *Parser) { p.NewBranch(valueimpl.SeqKind, 0, 0, nil) },
 		"NewBranchOrdinary":   func(p *Parser) { p.NewBranchOrdinary(valueimpl.SeqKind, 0, 0, nil) },
 	} {
-		p := &Parser{}
 		const n = 3*nodeChunk + 1
+		p := &Parser{}
 		for range n {
 			alloc(p)
 		}
-		if want := uint64(4) * nodeChunk * nodeBytes; p.memUsed != want {
-			t.Errorf("%s: %d nodes charged %d bytes, want the 4 chunks, %d", name, n, p.memUsed, want)
+		if got, want := p.memUsed+p.nodeMemory(), uint64(4)*nodeChunk*nodeBytes; got != want {
+			t.Errorf("%s: %d nodes charged %d bytes, want the 4 chunks, %d", name, n, got, want)
+		}
+		one := &Parser{}
+		one.reuseHistory()
+		for range n {
+			alloc(one)
+			if len(one.nodeSlab) != 0 || cap(one.nodeSlab) != 0 {
+				t.Fatalf("%s reusing history: the node slab keeps %d of %d nodes, want none", name, len(one.nodeSlab), cap(one.nodeSlab))
+			}
+		}
+		if got, want := one.memUsed+one.nodeMemory(), uint64(n)*nodeBytes; got != want {
+			t.Errorf("%s reusing history: %d nodes charged %d bytes, want their own %d", name, n, got, want)
 		}
 	}
 }

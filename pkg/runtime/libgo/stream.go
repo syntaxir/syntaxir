@@ -236,8 +236,8 @@ func (p *Parser) StreamStart() {
 	p.Stream.splitChunks = p.nodeChunks
 	// The chunks of the prefix stay in use for the whole stream; commits return only those taken
 	// since.
-	p.memKept += p.memUsed
-	p.memUsed = 0
+	p.memKept += p.memUsed + p.nodeMemory()
+	p.memUsed, p.nodeBase = 0, p.nodeChunks
 }
 
 // streamReport delivers the recovered errors committed since the last report; an error of the
@@ -290,7 +290,8 @@ func (p *Parser) streamRelease() {
 	// would chain every emitted element to the parser. New chunks start once
 	// the node chunk is nearly used up or more than one chunk was started.
 	if len(p.nodeSlab) < nodeChunk/8 || p.nodeChunks-s.splitChunks >= 2 {
-		letGo := p.memUsed
+		letGo := p.memUsed + p.nodeMemory()
+		p.nodeBase = p.nodeChunks
 		p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 		if !nodeFrameScratch {
 			p.frameSlab = nil

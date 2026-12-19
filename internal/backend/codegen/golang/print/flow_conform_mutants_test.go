@@ -108,7 +108,7 @@ var flowConformMutants = []flowConformMutant{
 		from: "p.Stream.start == id", to: "p.Stream.start != id",
 		cases: []string{"stream"}},
 	{name: "a stream that forgets the bytes in use", op: flow.OpStreamStart, file: "stream.go",
-		from: "\tp.memKept += p.memUsed\n", to: "",
+		from: "\tp.memKept += p.memUsed + p.nodeMemory()\n", to: "",
 		cases: []string{"stream"}},
 	{name: "an element that is committed but not delivered", op: flow.OpEmitStream, file: "stream_exec.go",
 		from: "\tp.streamDeliver(v)\n", to: "\t_ = v\n",

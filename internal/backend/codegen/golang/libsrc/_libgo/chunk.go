@@ -9,8 +9,21 @@ type Chunk[T any] struct {
 	free      []T
 	next      int
 	bootstrap uint8
+	// single allocates every value and list on its own (OneByOne).
+	single bool
 	// allocated counts the values allocated (MemoryBytes).
 	allocated int
+}
+
+// OneByOne makes s allocate every later value and list on its own, in a typed Document parse that
+// may reuse the values of earlier parses (TypedDocumentParse): a chunk that held both a value that a
+// later parse reuses and one that it drops would keep the dropped one alive, with everything it
+// references, for as long as the reused one lives.
+//
+// OneByOne is for generated parsers; not a stable API.
+func (s *Chunk[T]) OneByOne() {
+	// Without free values every allocation takes the path that allocates on its own.
+	s.single, s.free = true, nil
 }
 
 // chunkRatio bounds a chunk by what its allocator has handed out: a chunk is at most the larger of its fixed
@@ -48,8 +61,8 @@ func (s *Chunk[T]) grow(n, initial, limit int) {
 // Alloc is for generated parsers; not a stable API.
 func Alloc[T any](s *Chunk[T]) *T {
 	if len(s.free) == 0 {
-		if s.bootstrap < 3 {
-			s.bootstrap++
+		if s.bootstrap < 3 || s.single {
+			s.bootstrap = min(s.bootstrap+1, 3)
 			s.allocated++
 			return new(T)
 		}
@@ -75,7 +88,7 @@ func AllocSlice[T any](s *Chunk[T], n int) []T {
 		return make([]T, n)
 	}
 	if len(s.free) < n {
-		if s.bootstrap == 0 {
+		if s.bootstrap == 0 || s.single {
 			s.bootstrap = 1
 			s.allocated += n
 			return make([]T, n)

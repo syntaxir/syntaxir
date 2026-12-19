@@ -1,4 +1,4 @@
-protocol 78
+protocol 80
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -125,7 +125,7 @@ func TView[T any](*TNode[T]) *TValue[T]
 func TraceRule(*Rule) *Rule
 func TraceRules([]*Rule) []*Rule
 func TraceTRules([]*TRule) []*TRule
-func TypedDocumentParse[T any](*Document, *TRule, parseOptions, budgetControlSetter, TMover, func(any) T) (T, error)
+func TypedDocumentParse[T any](*Document, *TRule, parseOptions, TypedDocumentStore, TMover, func(any) T) (T, error)
 func UnboxNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) any
 func UnboxValue(any) any
 method (*ActCtx) ActionCastFailed(any, *FieldType, int, int) any
@@ -138,6 +138,7 @@ method (*ActCtx) NewListLogical([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) Var(int) any
 method (*BudgetControl) Check()
 method (*Chunk) MemoryBytes() uint64
+method (*Chunk) OneByOne()
 method (*Class) Has(rune) bool
 method (*Document) BeginParse() error
 method (*Document) CacheStats() syntaxir.dev/sxir/pkg/runtime.CacheStats
@@ -637,6 +638,7 @@ type TerminalProgram struct{Code []uint16; Classes []*Class; Literals []Terminal
 type TerminalText struct{Runes []rune; Text string; Replacement bool}
 type TypedDocumentCloneBase struct{Control *BudgetControl; Values map[any]any; Slices map[DocumentSliceKey]any; Tasks []TypedDocumentCloneTask}
 type TypedDocumentCloneTask struct{Source any; Target any}
+type TypedDocumentStore interface{budgetControlSetter; ReuseHistory()}
 type budgetControlSetter interface{SetBudgetControl(*BudgetControl)}
 type documentState struct{}
 type grammar struct{Starts []string; DefaultStart string; Descs []string; Expectations bool; StructFields map[string]*structFields; TypeKinds map[string]*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; NodeTypes map[string]*nodeTypeKinds; SourceInfo bool; Observable bool; NoBudgetControls bool; HasMissing bool; EagerInputCount bool}

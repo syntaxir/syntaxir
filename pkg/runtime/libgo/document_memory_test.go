@@ -109,6 +109,7 @@ func typedTestRules() *TRule {
 type noChunks struct{}
 
 func (noChunks) SetBudgetControl(*BudgetControl) {}
+func (noChunks) ReuseHistory()                   {}
 
 // A typed Document parse under a memory limit counts the edit log once beside the estimate of its
 // typed memo, and a Document whose typed memo and edit log alone pass the limit drops its whole

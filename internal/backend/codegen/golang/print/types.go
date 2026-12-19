@@ -1851,6 +1851,23 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	b.WriteString("}\n\n")
 	t.stacksDecl(b)
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
+	if t.G.directTypedDocument {
+		// A typed Document parse that may reuse the values of earlier parses takes no chunk
+		// (TypedDocumentParse): every chunk of the values, the moved copies included, allocates one
+		// by one.
+		b.WriteString("// ReuseHistory makes every chunk allocate its values one by one, for a typed Document parse that\n// may reuse the values of earlier parses.\nfunc (a *tslabs) ReuseHistory() {\n")
+		for _, name := range t.structs {
+			fmt.Fprintf(b, "\ta.t%s.OneByOne()\n", name)
+		}
+		b.WriteString("\ta.pubMatch.OneByOne()\n\ta.pubMatchV.OneByOne()\n")
+		for _, name := range remembered {
+			fmt.Fprintf(b, "\ta.t%s.OneByOne()\n", name)
+		}
+		for _, l := range t.tlistOrder {
+			fmt.Fprintf(b, "\ta.%sChunk.OneByOne()\n", l.name)
+		}
+		b.WriteString("\ta.move.reuseHistory()\n}\n\n")
+	}
 	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself.\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
 	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
 	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local
@@ -1966,8 +1983,13 @@ type astChunk[T any] struct {
 	free []T
 	next int
 	bootstrap uint8
+	single bool // every value and list on its own (OneByOne)
 	allocated int // the values allocated so far
 }
+
+// OneByOne makes s allocate every later value and list on its own, in a typed Document parse that
+// may reuse the values of earlier parses.
+func (s *astChunk[T]) OneByOne() { s.single = true }
 
 // astChunkRatio bounds a chunk by what its allocator has handed out: a chunk is at most the larger of its
 // fixed limit and 1/astChunkRatio of the values allocated before it, so the chunks of a parse grow
@@ -2000,8 +2022,13 @@ type astChunk[T any] struct {
 	free []T
 	next int
 	bootstrap uint8
+	single bool // every value and list on its own (OneByOne)
 	allocated int // the values allocated so far
 }
+
+// OneByOne makes s allocate every later value and list on its own, in a typed Document parse that
+// may reuse the values of earlier parses.
+func (s *astChunk[T]) OneByOne() { s.single = true }
 
 // grow starts small and doubles up to limit. The request is always satisfied.
 func (s *astChunk[T]) grow(n, initial, limit int) {
@@ -2022,6 +2049,10 @@ func (s *astChunk[T]) grow(n, initial, limit int) {
 const astObjectSlabHelper = `// astNew returns a new zero value from a chunk that grows from 8 values to at least 256 (astChunkRatio).
 func astNew[T any](s *astChunk[T]) *T {
 	if len(s.free) == 0 {
+		if s.single {
+			s.allocated++
+			return new(T)
+		}
 		s.grow(1, 8, 256)
 	}
 	v := &s.free[0]
@@ -2036,8 +2067,8 @@ const astBootstrapObjectHelper = `// astNew allocates the first three values ind
 // Later values use the original chunk growth.
 func astNew[T any](s *astChunk[T]) *T {
 	if len(s.free) == 0 {
-		if s.bootstrap < 3 {
-			s.bootstrap++
+		if s.bootstrap < 3 || s.single {
+			s.bootstrap = min(s.bootstrap+1, 3)
 			s.allocated++
 			return new(T)
 		}
@@ -2056,7 +2087,7 @@ func astSlice[T any](s *astChunk[T], n int) []T {
 	if n == 0 {
 		return []T{} // an empty list, not nil
 	}
-	if n > 256 {
+	if n > 256 || s.single {
 		s.allocated += n
 		return make([]T, n)
 	}
@@ -2076,7 +2107,7 @@ func astSlice[T any](s *astChunk[T], n int) []T {
 	if n == 0 {
 		return []T{} // an empty list, not nil
 	}
-	if n > 256 {
+	if n > 256 || s.single {
 		s.allocated += n
 		return make([]T, n)
 	}

@@ -131,6 +131,11 @@ builds, as [Memory Limit](parsing.md#memory-limit) lets them: `Parse` and `Parse
 storage, so a memory limit between their counts can end one of them and not the other, while their compute units are
 the same.
 
+A generated Go document keeps alive no value of an earlier parse that its memo, its repetition records, its kept
+stacks and the results its caller holds do not reach, beyond the storage of the last parse of each form, `Parse` and
+`ParseValue`, that started without reusable history of that form: what it retains is bounded by what it reuses, not by
+the number of its edits.
+
 ### Statistics
 
 | Operation | Behavior |

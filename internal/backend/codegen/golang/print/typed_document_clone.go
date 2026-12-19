@@ -385,6 +385,16 @@ type typedDocumentClone struct {
 	} else {
 		b.WriteString("}\n")
 	}
+	if move {
+		b.WriteString("// reuseHistory makes the chunks of the copies allocate one by one (tslabs.ReuseHistory).\nfunc (c *typedDocumentMove) reuseHistory() {\n")
+		for _, name := range t.structs {
+			fmt.Fprintf(b, " c.t%s.OneByOne()\n", name)
+		}
+		for _, list := range lists {
+			fmt.Fprintf(b, " c.%sChunk.OneByOne()\n", list.name)
+		}
+		b.WriteString("}\n")
+	}
 	fmt.Fprintf(b, `func (c *%s) Finish() {
  for len(c.Tasks) > 0 {
   i := len(c.Tasks)-1

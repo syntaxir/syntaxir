@@ -25,7 +25,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 <!-- generated:index -->
 | ID | Mechanism | Path scope | closure | recursive VM | iterative VM | Go Node | Go recognizer | typed Go | TypeScript | Controls |
 |:--|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:--|
-| [A020](mechanisms/A020-node-and-list-slabs.md) | Node and List Slabs | Nodes and child lists of the engine and of generated Go Node parsers | ✓ | ✓ | ✓ | ✓ | — | — | — | none yet |
+| [A020](mechanisms/A020-node-and-list-slabs.md) | Node and List Slabs | Nodes and child lists of the engine, and of generated Go Node parsers outside the Document parses that may reuse earlier values | ✓ | ✓ | ✓ | ✓ | — | — | — | none yet |
 | [A030](mechanisms/A030-parser-frame-reuse.md) | Iterative VM Frame Reuse | Frames of the iterative VM | — | — | ✓ | — | — | — | — | none yet |
 | [A040](mechanisms/A040-action-operand-scratch.md) | Action Operand Scratch | Operands of actions | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none yet |
 | [A060](mechanisms/A060-direct-typed-output-construction.md) | Direct Typed Output Construction | Typed output of the rules the typed plan prints directly | — | — | — | — | — | Partial | — | `typed-direct-rules` |
@@ -43,10 +43,10 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A220](mechanisms/A220-stream-prefix-isolation.md) | Stream Prefix Isolation | Streams of the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_stream_prefix` (reference) |
 | [A230](mechanisms/A230-stream-undo-cleanup.md) | Stream Undo Cleanup | Streams of the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_stream_undo` (reference) |
 | [A240](mechanisms/A240-stream-vm-stack-cleanup.md) | Stream VM Stack Cleanup | Streams of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_stream_stack` (reference) |
-| [A250](mechanisms/A250-typed-object-slabs.md) | Typed Object Slabs | Typed Go output | — | — | — | — | — | ✓ | — | `typed-object-slabs` |
-| [A260](mechanisms/A260-typed-list-slabs.md) | Typed List Slabs | Typed Go output | — | — | — | — | — | ✓ | — | `typed-list-slabs` |
+| [A250](mechanisms/A250-typed-object-slabs.md) | Typed Object Slabs | Typed Go output, except the Document parses that may reuse earlier values | — | — | — | — | — | ✓ | — | `typed-object-slabs` |
+| [A260](mechanisms/A260-typed-list-slabs.md) | Typed List Slabs | Typed Go output, except the Document parses that may reuse earlier values | — | — | — | — | — | ✓ | — | `typed-list-slabs` |
 | [A270](mechanisms/A270-shared-empty-capture-frame.md) | Shared Empty Capture Frame | Scopes without captures | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `empty-scopes` |
-| [A280](mechanisms/A280-typed-chunk-growth.md) | Typed Chunk Growth | Typed Go output | — | — | — | — | — | ✓ | — | `typed-chunk-growth` |
+| [A280](mechanisms/A280-typed-chunk-growth.md) | Typed Chunk Growth | Typed Go output, except the Document parses that may reuse earlier values | — | — | — | — | — | ✓ | — | `typed-chunk-growth` |
 | [A290](mechanisms/A290-reader-commit-points.md) | Reader Commit Points | Parses from readers of grammars with commit sites | — | Partial | Partial | — | — | — | — | `reader-commits` |
 | [A300](mechanisms/A300-spanless-typed-values.md) | Spanless Typed Values | Typed Go output | — | — | — | — | — | ✓ | — | `spanless-values` |
 | [A310](mechanisms/A310-direct-capture-actions.md) | Direct Capture Actions | Rule actions that return one of their captures | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_action_direct` (reference) |

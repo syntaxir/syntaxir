@@ -141,6 +141,13 @@ func (d *Document) Unit() sxirinput.PositionUnit { return d.State.unit }
 // earlier movement.
 func (d *Document) ResetHistory() { d.State.resetHistory() }
 
+// reusesHistory reports whether a Node parse of d may reuse values of earlier Node parses: whether
+// it starts with a memo table or run records. Such a parse builds its values one by one
+// (Parser.reuseHistory). One that does not, the first parse and the first after the history was
+// dropped (ResetHistory, a full edit log, a memory limit, a stopped parse), builds them from chunks,
+// which then hold values of that parse only.
+func (d *documentState) reusesHistory() bool { return d.memo.slots != nil || d.runs != nil }
+
 // resetHistory is ResetHistory.
 func (d *documentState) resetHistory() {
 	d.memo, d.typedMemo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil, nil
@@ -475,6 +482,9 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 		d.resetHistory()
 	}
 	p := &Parser{unit: d.unit, MaxDepth: o.maxDepth}
+	if d.reusesHistory() {
+		p.reuseHistory()
+	}
 	p.setControl(o.control)
 	p.setGrammar(d.root.g)
 	p.Expectations = o.expectations
@@ -506,7 +516,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	if o.control != nil && o.control.limits.Memory != 0 {
 		o.control.retained = d.historyBytes()
 	}
-	d.stats = documentStats{}
+	d.stats = documentStats{oneByOne: p.valueShift != 0}
 	defer func() {
 		if x := recover(); x != nil {
 			// The parse stopped inside growths and runs: none of its state is kept.

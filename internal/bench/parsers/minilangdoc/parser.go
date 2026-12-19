@@ -3753,4 +3753,4 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	}
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol80

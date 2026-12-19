@@ -2,7 +2,7 @@
 # A280: Typed Chunk Growth
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Typed Go output
+- **Path scope**: Typed Go output, except the Document parses that may reuse earlier values
 - **Every parser of**: typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
@@ -37,6 +37,10 @@ Generated Go typed output, with the library imported or embedded, in both direct
 conversion. Where object or list slabs are off ([A250](A250-typed-object-slabs.md),
 [A260](A260-typed-list-slabs.md)) it acts only on the slabs that remain. Ordinary
 Node parses, the engine backends and TypeScript are unchanged.
+
+A typed Document parse that may reuse values of earlier parses takes no slab, so the mechanism acts there only on
+the first parse and the first after the history is dropped
+([record 104](../../design/records/104-document-reparse-values.md)).
 
 ## Controls and Measurements
 

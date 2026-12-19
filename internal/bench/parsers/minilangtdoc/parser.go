@@ -548,6 +548,31 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
+func (a *tslabs) ReuseHistory() {
+	a.tArrayLit.OneByOne()
+	a.tAssign.OneByOne()
+	a.tBinary.OneByOne()
+	a.tBlock.OneByOne()
+	a.tCall.OneByOne()
+	a.tCond.OneByOne()
+	a.tExprStmt.OneByOne()
+	a.tFunc.OneByOne()
+	a.tIf.OneByOne()
+	a.tIndex.OneByOne()
+	a.tLet.OneByOne()
+	a.tMember.OneByOne()
+	a.tProgram.OneByOne()
+	a.tReturn.OneByOne()
+	a.tUnary.OneByOne()
+	a.tWhile.OneByOne()
+	a.pubMatch.OneByOne()
+	a.pubMatchV.OneByOne()
+	a.tl0Chunk.OneByOne()
+	a.tl1Chunk.OneByOne()
+	a.tl2Chunk.OneByOne()
+	a.move.reuseHistory()
+}
+
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -1375,6 +1400,28 @@ type typedDocumentMove struct {
 
 func (c *typedDocumentMove) MemoryBytes() uint64 {
 	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
+}
+
+func (c *typedDocumentMove) reuseHistory() {
+	c.tArrayLit.OneByOne()
+	c.tAssign.OneByOne()
+	c.tBinary.OneByOne()
+	c.tBlock.OneByOne()
+	c.tCall.OneByOne()
+	c.tCond.OneByOne()
+	c.tExprStmt.OneByOne()
+	c.tFunc.OneByOne()
+	c.tIf.OneByOne()
+	c.tIndex.OneByOne()
+	c.tLet.OneByOne()
+	c.tMember.OneByOne()
+	c.tProgram.OneByOne()
+	c.tReturn.OneByOne()
+	c.tUnary.OneByOne()
+	c.tWhile.OneByOne()
+	c.list0Chunk.OneByOne()
+	c.list1Chunk.OneByOne()
+	c.list2Chunk.OneByOne()
 }
 func (c *typedDocumentMove) Finish() {
 	for len(c.Tasks) > 0 {
@@ -9706,4 +9753,4 @@ fail:
 
 const _ = types.SXIRSchema_3d80f28183f628e3
 
-const _ = rt.Protocol78
+const _ = rt.Protocol80

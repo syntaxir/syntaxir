@@ -30,7 +30,13 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol78 is declared because the library implements protocol version 78. Version 78 adds
+// Protocol80 is declared because the library implements protocol version 80. Version 80 lets a
+// typed Document parse that may reuse the values of earlier parses allocate its values one by one:
+// TypedDocumentParse takes a TypedDocumentStore, whose ReuseHistory generated code implements by
+// calling the new OneByOne of each Chunk of its values and of its moved copies. Generated code of
+// version 80 calls OneByOne, so it does not build against the library of an earlier version, and
+// code of an earlier version lacks ReuseHistory.
+// Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
 // lends the stacks of an earlier parse to the storage of the typed values and keeps them after it.
@@ -134,7 +140,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol78 = 78
+const Protocol80 = 80
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
