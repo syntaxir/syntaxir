@@ -1149,6 +1149,25 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 	return boxed
 }
 
+// slotName names the function slotCall writes.
+func (g *Generator) slotName(name string) string { return name + "Slot" }
+
+// slotCall writes the function slotName(name) of the rule r, which returns the offsets of its match, once: it
+// calls name and returns, for its memo entry, the offsets in a new side slot of the parse (memoSlots). The value
+// of a failed call is nil.
+func (g *Generator) slotCall(r *common.Rule, name string) {
+	slot := g.slotName(name)
+	if g.boxed[slot] {
+		return
+	}
+	if g.boxed == nil {
+		g.boxed = map[string]bool{}
+	}
+	g.boxed[slot] = true
+	g.typedGen.memoSlots = true
+	fmt.Fprintf(&g.Methods, "// %s, with its offsets in a side slot.\nfunc %s(p *TParser) (any, bool) {\n\tv, ok := %s(p)\n\tif !ok {\n\t\treturn nil, false\n\t}\n\ts := astNew(&p.Ext.(*tslabs).memoSlots)\n\t*s = v\n\treturn s, true\n}\n\n", r.Name, slot, name)
+}
+
 // typedCall writes the methods that call the rule r in the typed library: s<id> for a rule never
 // memoized and without captures (what invokePlain does), and otherwise u<id> (what call does, the
 // memo kept by callMemo) and i<id> (what invoke does). Each calls the body's method and the action
@@ -1268,9 +1287,11 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
 	}
 	if memo && d != nil && d.str != "" {
-		panic("internal error: the memoized rule " + r.Name + " returns the offsets of its match")
-	}
-	if memo && d != nil && d.static != "" {
+		// The memo keeps the offsets in a side slot of the parse, which the entry points to: the runtime
+		// reads no entry of the rule, since every call of it names this method.
+		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn %s{}, false\n\t\t}\n\t\treturn *v.(*%[6]s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.slotName(iname), strType)
+		defer g.slotCall(r, iname)
+	} else if memo && d != nil && d.static != "" {
 		// The memo keeps the value as the runtime holds it. The value of a match has the static type: an entry
 		// that holds another is an error of the generator, and the assertion panics.
 		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn nil, false\n\t\t}\n\t\treturn v.(%s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), d.static)
