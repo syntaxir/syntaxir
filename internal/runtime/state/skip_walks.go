@@ -289,6 +289,12 @@ func (p *Parser) SkipHit() bool {
 		p.RecAdd(*r.errs)
 	}
 	w.hit, w.hitOK = r, true
+	if st := p.tune.Stats; st != nil {
+		st.WalkHits.Add(1)
+		if !w.build && r.list {
+			st.ValueFreeHits.Add(1)
+		}
+	}
 	return true
 }
 
