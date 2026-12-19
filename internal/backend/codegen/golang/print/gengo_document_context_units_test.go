@@ -5,14 +5,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/enginetest"
 )
 
 // documentContextGrammar grows b at the start of a in the context of a's growth, so that the steps
@@ -37,10 +38,6 @@ var documentContextEdits = []contextEdit{
 	{0, 1, "7"}, {8, 9, "6"}, {4, 4, "8"}, {0, 0, "9"}, {2, 2, " "}, {5, 6, ""}, {10, 11, "-3"},
 	{3, 3, "x"}, {3, 4, ""}, {0, 2, "1"}, {6, 6, "+2-2"},
 }
-
-// engineOnly matches what the JSON form of an engine tree has and a generated Go tree does not: the
-// rule name of a node and the paths of its captures.
-var engineOnly = regexp.MustCompile(`,"rule":"[A-Za-z0-9_]+"|,"captures":\{("[a-z]+":\{"path":\[[0-9,]*\]\},?)*\}`)
 
 // TestGeneratedDocumentContextUnitsAgreeWithEngine holds generated Go Documents whose results grow
 // in the contexts of other growths to the engine's Documents over a series of edits: each parse
@@ -95,8 +92,10 @@ func contextUnitsAgree(t *testing.T, goBin, grammar, text string, edits []contex
 			t.Fatal(err)
 		}
 	}
-	write("go.mod", []byte(codegentest.GoMod("docctx")))
-	files, err := codegentest.Generate(t, g, common.GenOptions{Module: "docctx/g", Package: "g", Start: "main", Lib: common.LibEmbed, Document: true})
+	// The parser imports the copy of the library, which the library mutants of the observation tests
+	// change (codegentest.GoLibPatchEnv); an embedded copy comes from the generator, which they do not.
+	write("go.mod", []byte(codegentest.GoModAt("docctx", codegentest.PatchedLib(t))))
+	files, err := codegentest.Generate(t, g, common.GenOptions{Module: "docctx/g", Package: "g", Start: "main", Lib: common.LibImport, Document: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +154,9 @@ func main() {
 	if len(got) != len(edits)+1 {
 		t.Fatalf("%d lines for %d parses:\n%s", len(got), len(edits)+1, out)
 	}
-	prog := mustCompile(t, grammar)
+	// A generated Go node keeps no source information: neither the name of its rule nor where its
+	// captures are. The engine's program is compiled without it, so that the trees compare whole.
+	prog := enginetest.CompileBare(t, grammar, check.Options{})
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		d, err := prog.NewDocumentWith("main", text, engine.ParseOptions{Backend: b})
 		if err != nil {
@@ -175,9 +176,6 @@ func main() {
 				t.Fatal(jerr)
 			}
 			s := d.Stats()
-			// A generated Go node names no rule of its own and keeps no capture paths; the trees
-			// compare without them.
-			tree = engineOnly.ReplaceAll(tree, nil)
 			want := fmt.Sprintf("%d %v %d %d %s", n, err == nil, s.Evaluated, s.Reused, tree)
 			if got[i] != want {
 				t.Errorf("%s, parse %d of %q:\ngenerated %s\nengine    %s", b, i, d.Text(), got[i], want)
