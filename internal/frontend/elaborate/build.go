@@ -895,6 +895,12 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 	if n.Site == 0 && (stream || build || !singleChar(e.Expr)) && b.prog.Resumable(e.Expr) {
 		b.resumes++
 		n.Resume, n.Shiftable = b.resumes, !b.prog.Positional(e.Expr)
+		// A Document run that takes the record of its site's walk stays recordable only if the walk has
+		// no key: resumable repetitions read no variable, so a resumed run site is free of the
+		// environment.
+		if n.Run != 0 && !n.RunEnvFree {
+			return nil, fmt.Errorf("internal error: the resumed repetition of run site %d is not free of the environment", n.Run)
+		}
 	}
 	es := s
 	if field != "" || check.ElementScoped(e.Expr) {

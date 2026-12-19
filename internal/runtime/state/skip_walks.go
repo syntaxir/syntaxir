@@ -100,11 +100,8 @@ type skipVisit struct {
 	key    walkKey
 	vi, e0 int
 	errs   recEntry
-	// si is the number of iteration starts collected before it (skipWalk.starts), and seed0 the reads
-	// of growing seeds before it (seedMark); unrecordable reports what skipRecord.unrecordable does
-	// for the iteration.
-	si, seed0    int
-	unrecordable bool
+	// si is the number of iteration starts collected before it (skipWalk.starts).
+	si int
 	// seg reports a segment of iterations that a Document run reused instead of evaluating them
 	// (SkipSegmentBegin): the walk goes on after them, and the rest of the walk from its position
 	// is recorded nowhere, as the walk did not visit it. end is where its last iteration ended.
@@ -309,7 +306,7 @@ func (p *Parser) SkipVisit() {
 		return
 	}
 	p.skipClose()
-	w.visits = append(w.visits, skipVisit{pos: p.Pos, key: p.walkKey(), vi: w.valCount(), e0: len(p.Recovered), si: len(w.starts.vals), seed0: p.seedMark()})
+	w.visits = append(w.visits, skipVisit{pos: p.Pos, key: p.walkKey(), vi: w.valCount(), e0: len(p.Recovered), si: len(w.starts.vals)})
 	w.open = true
 	w.savedFrom, w.savedExamined = p.examinedRange()
 	p.isolateRange(p.Pos)
@@ -388,7 +385,6 @@ func (p *Parser) skipClose() {
 	p.MergeExpected(far, inner)
 	v.from, v.examined = p.examinedRange()
 	v.errs = p.RecSince(v.e0)
-	v.unrecordable = w.key != nil || p.seedMark() != v.seed0 || !v.errs.None()
 	p.widenRange(w.savedFrom, w.savedExamined)
 	if p.skipMut(skipEarlyStore) {
 		p.putSkip(p.skipTable(), v.pos, v.key, skipRecord{end: p.Pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, bind: p.walkBind()})
@@ -439,7 +435,7 @@ func (p *Parser) skipEnd() {
 		if v.seg {
 			end = v.end
 		}
-		next = skipRecord{end: end, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, list: w.build, bind: endBind, unrecordable: v.unrecordable}
+		next = skipRecord{end: end, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, list: w.build, bind: endBind}
 		p.skipLink(w, &next, v, nil)
 		if !v.seg {
 			p.skipPut(v.pos, v.key, next)
@@ -447,7 +443,7 @@ func (p *Parser) skipEnd() {
 	}
 	for i := len(vs) - 1; i >= 0; i-- {
 		v := vs[i]
-		r := skipRecord{end: next.end, far: next.far, exp: next.exp, from: min(v.from, next.from), examined: max(v.examined, next.examined), state: skipRecorded, list: w.build, bind: endBind, unrecordable: v.unrecordable || next.unrecordable}
+		r := skipRecord{end: next.end, far: next.far, exp: next.exp, from: min(v.from, next.from), examined: max(v.examined, next.examined), state: skipRecorded, list: w.build, bind: endBind}
 		switch {
 		case v.far > next.far:
 			r.far, r.exp = v.far, v.exp
