@@ -145,8 +145,8 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-tested-inits` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
 | `fused-fields` | A320 | backend | adopted (speed, memory, size) | closure, recursive VM, iterative VM | [179](logs/179-the-fused-fields-setting.md) |
-| `go-static-operators` | G550 | backend | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [219](logs/219-operators-rules-printed-per-rule.md) |
 | `go-fast-tier` | G480 | backend | experiment | Go recognizer | [212](logs/212-the-go-fast-tier-setting.md) |
+| `go-static-operators` | G550 | backend | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [219](logs/219-operators-rules-printed-per-rule.md) |
 | `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `typed-lowering` | A360 | backend | experiment | typed Go | [227](logs/227-typed-value-registers.md) |

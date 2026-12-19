@@ -195,7 +195,7 @@ A limit or context error that a check raises, in the fast tier's code or inside 
 interruption, which `FinishFast` reports. Since the counter is exact at every check and the checks are the exact
 tier's, a `LimitCompute` error raised inside the host reports the `Used` that the exact tier reports at the same
 check. A bail-out returns the host to the pool, and the exact tier parses with a parser of its own. `StartFast`,
-`FinishFast`, `FastDoor` and `FastStore` are a new library interface, protocol 67.
+`FinishFast`, `FastDoor` and `FastStore` are a new library interface, protocol 85.
 
 ### Soundness of the bail-out
 
@@ -498,7 +498,7 @@ The differential tests run every corpus grammar both with and without limit cont
   within the overshoot. [Optimization settings](../../../spec/runtime/optimization-settings.md) states this
   exception.
 - **Library.** The library interface grows by `rt.StartFast`, `rt.FinishFast`, `FastDoor` and `FastStore`, which
-  is protocol 67.
+  is protocol 85.
 - **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. The setting
   `go-fast-tier` turned off prints the exact tier only and keeps today's size.
 - **Serialized formats, the VM and generated TypeScript.** No change.

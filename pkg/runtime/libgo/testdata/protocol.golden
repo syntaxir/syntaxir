@@ -1,6 +1,10 @@
-protocol 78
+protocol 85
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
+const FastEvaluate untyped int = 0
+const FastFailed untyped int = 3
+const FastMatched untyped int = 2
+const FastStore untyped int = 1
 const IdAny ExpID = 0
 const IdBeginInput ExpID = 1
 const IdBeginLine ExpID = 3
@@ -56,6 +60,8 @@ func BaseNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir
 func D(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *Data
 func DocumentParseConverted[T any](*documentState, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl, error) T) (T, error)
 func ElemNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+func FastBail()
+func FinishFast(*Parser, func(*Parser, int) (int, bool)) (error, bool)
 func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
 func IterateStream[T any](*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(T) error) error) (*StreamPull[T], error)
 func KindOf(string, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
@@ -91,6 +97,7 @@ func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetStorageReport(*syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts)
 func SetTInsertion([]*TRule, []*TRule)
+func StartFast(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*Parser, bool)
 func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
@@ -190,6 +197,11 @@ method (*Parser) ErrorAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value
 method (*Parser) ExaminedBegin() int
 method (*Parser) ExaminedEnd(int) int
 method (*Parser) Expect(int, ExpID)
+method (*Parser) FastDoor(*Rule) int
+method (*Parser) FastHasChar(int, rune, bool) bool
+method (*Parser) FastLiteral([]rune, int, bool) (int, bool)
+method (*Parser) FastPeek(int) (rune, int, bool)
+method (*Parser) FastStore(*Rule, int, bool)
 method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FirstCall(*Rule) bool
 method (*Parser) FrameTop() FrameMark

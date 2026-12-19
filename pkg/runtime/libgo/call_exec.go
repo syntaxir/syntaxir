@@ -712,7 +712,7 @@ func (p *Parser) FastStore(r *Rule, start int, ok bool) {
 	entry.node, entry.next = nil, nil
 	entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 	entry.setVgen(&p.memo.sides, p.gen)
-	entry.setRecs(&p.memo.sides, p.recSince(len(p.Recovered)))
+	entry.setRecs(&p.memo.sides, p.RecSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
 }
 
