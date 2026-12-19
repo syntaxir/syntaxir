@@ -287,6 +287,7 @@ func (p *Parser) SkipHit() bool {
 		p.RecAdd(*r.errs)
 	}
 	w.hit, w.hitOK = r, true
+	p.noteWalkHit(w.build, r.list)
 	return true
 }
 
