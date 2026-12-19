@@ -12169,6 +12169,9 @@ scan-only rules, since *Calls of scan-only rules* needs those records. For a
 source of a scan-only rule, the activations, the copies and the suffix copies
 of the parse are counted in the parse itself instead: at one position by (R4),
 and over the positions by part (S) of step 1 of [Open Steps](#open-steps).
+$\mathcal{P}$ evaluates every call of a threshold rule as well, so for a
+source of a threshold rule the same holds in a parse with (R4′): at one start
+by (R4′), and over the positions by part (S′) of that step.
 
 **Families in every parse.** Let the parse be a parse of the
 [Setting](#setting) whose records are exact, (R1), and that stops at no
@@ -16650,7 +16653,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    runs and of the links at one start and of the heads and the activations
    that one head holds for the leaf links, are not needed for the sources of
    a threshold rule in a parse with (R4′): the count over the positions holds
-   for them with $\sum_q X_q$, as for every source. The evaluations that
+   for them with $\sum_q X_q$, as for every source, and it bounds the
+   activations, the copies and the suffix copies of the sources of threshold
+   rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
+   sources, as (S) does for the scan-only rules. The evaluations that
    resume a repetition of a Document are those of the eighth part of step 8.
    (S′) rests on (R4′), which no implementation shows yet ([Setting](#setting)),
    so for a parse without it the first two parts stay open for the sources
