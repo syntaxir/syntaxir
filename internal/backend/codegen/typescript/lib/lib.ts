@@ -2120,24 +2120,25 @@ export interface DocumentStats {
  */
 export class DocumentText {
   readonly unit: Unit;
-  // buf holds the units of the text in [0, length) and room for insertions after them.
+  // buf holds the units of the text in [0, size) and room for insertions after them.
   private buf: Uint8Array | Int32Array;
-  length: number;
+  // size is the number of units of the text.
+  size: number;
 
   constructor(unit: Unit, b: Uint8Array) {
     this.unit = unit;
     this.buf = unit === Bytes ? b : decodeUTF8CodePoints(b);
-    this.length = this.buf.length;
+    this.size = this.buf.length;
   }
 
   // units returns the units of the text, a view of the buffer that the next edit changes.
   units(): Uint8Array | Int32Array {
-    return this.buf.subarray(0, this.length);
+    return this.buf.subarray(0, this.size);
   }
 
   // replace replaces the units [start, end) with r, units of the text's unit.
   replace(start: number, end: number, r: Uint8Array | Int32Array): void {
-    const n = this.length;
+    const n = this.size;
     const m = n - (end - start) + r.length;
     let buf = this.buf;
     if (m > buf.length) {
@@ -2150,7 +2151,7 @@ export class DocumentText {
       buf.copyWithin(start + r.length, end, n);
     }
     buf.set(r, start);
-    this.length = m;
+    this.size = m;
   }
 
   // string returns the text: in Bytes with invalid UTF-8 bytes as the surrogates U+DC80-U+DCFF
@@ -2225,7 +2226,7 @@ export class DocumentBase {
   edit(start: number, end: number, replacement: string | Uint8Array): Error | null {
     if (this.parsing) return new Error(documentBusyMessage);
     const t = this.input;
-    const length = t.length;
+    const length = t.size;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end > length) {
       return new Error(`invalid range [${start},${end}) for text of length ${length}`);
     }

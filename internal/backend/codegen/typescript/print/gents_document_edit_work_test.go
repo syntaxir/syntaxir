@@ -123,7 +123,7 @@ rule stmt = [a-zé]+ " "* "=" " "* [0-9]+ ";" "\n"*`)
 	if work := run(mutate("      this.n = units.length;\n", "      this.src = unit === Bytes ? documentText(this.bs, Bytes) : codePointsString(this.cps);\n")); independent(work) {
 		t.Errorf("the library whose Document parse joins the text into a string passes: %v", work)
 	}
-	if work := run(mutate("    t.replace(start, end, units);\n", "    t.replace(0, t.length, t.units().slice());\n")); independent(work) {
+	if work := run(mutate("    t.replace(start, end, units);\n", "    t.replace(0, t.size, t.units().slice());\n")); independent(work) {
 		t.Errorf("the library whose edit copies the text passes: %v", work)
 	}
 }

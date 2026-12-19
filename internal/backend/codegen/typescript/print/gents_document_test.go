@@ -326,6 +326,13 @@ var documentMutants = []struct {
 	{"dropped splice", "    buf.set(r, start);\n", "", 1},
 	// The replacement in CodePoints is taken as one character per byte.
 	{"undecoded replacement", "units = decodeUTF8CodePoints(r);", "units = Int32Array.from(r);", 1},
+	// A replacement of another length moves the tail of the text from the start of the range, not from
+	// its end.
+	{"tail moved from the start", "buf.copyWithin(start + r.length, end, n);", "buf.copyWithin(start + r.length, start, n);", 1},
+	// A replacement that grows the buffer puts the tail at the start of the replacement.
+	{"grown tail misplaced", "grown.set(buf.subarray(end, n), start + r.length);", "grown.set(buf.subarray(end, n), start);", 1},
+	// The parses read the whole buffer, with the room after the text.
+	{"units with the room", "return this.buf.subarray(0, this.size);", "return this.buf;", 1},
 	// No result is kept between parses.
 	{"memo not kept", "d.slots = document.slots;", "", 1},
 	// A result whose examined input reaches into an edit is kept as it is.

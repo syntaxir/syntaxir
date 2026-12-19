@@ -414,7 +414,8 @@ and, with `-types`, `parseValue(options?)`.
 - `edit` follows the Go `Edit` and returns an `Error` or null. A string replacement
   is its UTF-8 encoding, with lone surrogates as U+FFFD; a `Uint8Array` replacement
   is taken as it is. `text()` returns the text as nodes hold it in the unit, and
-  `bytes()` a copy of the exact input.
+  `bytes()` a copy of the exact input. A CodePoints Document keeps its text decoded between
+  parses, at 4 bytes per character.
 - A parse returns what `parse` of the whole current text returns, and `parseValue`
   what `parseValue` returns. An invocation MUST NOT change the unit or the
   expectations. A `parse` or `edit` made while the Document parses, from a trace
