@@ -82,6 +82,7 @@ type RunState struct {
 	// Barred (runResync).
 	Seek, Barred            int
 	ElemStart               int
+	LastExamined            int
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	key                     runKey
@@ -143,7 +144,7 @@ func (p *Parser) ResumeStart(site, min, max int, shiftable, build bool) *RunStat
 //
 // ResumeFinish is for generated parsers; not a stable API.
 func (p *Parser) ResumeFinish(r *RunState) {
-	p.scanFinish(r.scan, r.build)
+	p.scanFinish(r.scan, r.build, r.LastExamined)
 	r.scan = nil
 	p.runFinish(r)
 	if !r.build {

@@ -121,6 +121,7 @@ func RunFields() []RunField {
 		f("seek", code.TInt, "The old element at which the search for the old element after the edit that the run resyncs at resumes (runResync)."),
 		f("barred", code.TInt, "The number of old elements that the run cannot resync at: one past the last old element that the scan found to examine input before the end of the edit (runResync)."),
 		f("elemStart", code.TInt, "Where the element being evaluated started."),
+		f("lastExamined", code.TInt, "The examined end of the last element evaluated, matched or not: the walk of a scan site ends with the test that fails there, which its record includes."),
 		f("outerExamined", code.TInt, "The examined end of the enclosing call, set aside while an element is evaluated (doc.enter)."),
 		f("outerLow", code.TInt, "The examined start of the enclosing call, set aside while an element is evaluated (doc.enter)."),
 		f("mark", code.THandle(Mark), "The isolation of the expectations of the element being evaluated (exp.isolate)."),

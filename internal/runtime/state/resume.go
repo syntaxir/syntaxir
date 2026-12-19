@@ -135,6 +135,7 @@ type RunState struct {
 	// Barred (runResync).
 	Seek, Barred            int
 	ElemStart               int
+	LastExamined            int
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	Key                     RunKey
@@ -612,7 +613,9 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 }
 
 // ScanFinish ends the walk of the scan site of the run r of a repetition that matched: unless it took
-// the rest from a record, a walk that looked for one at a hot site records itself.
+// the rest from a record, a walk that looked for one at a hot site records itself, with the input that
+// the last element the run evaluated examined, the test that ended the walk, as an ordinary walk
+// records it (ScanStore of the high-water mark).
 func (p *Parser) ScanFinish(r *RunState) {
 	w := r.scan
 	if w == nil {
@@ -624,6 +627,6 @@ func (p *Parser) ScanFinish(r *RunState) {
 		if r.Build {
 			kids = w.kids
 		}
-		p.ScanStore(w.site, w.start, w.examined, w.count, kids)
+		p.ScanStore(w.site, w.start, max(w.examined, r.LastExamined), w.count, kids)
 	}
 }

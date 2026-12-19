@@ -306,6 +306,7 @@ func (p *Parser) RunEnd(r *RunState, ok bool, v *valueimpl.Node) {
 	p.MergeExpected(far, inner)
 	from := p.lw
 	examined := p.Hw
+	r.LastExamined = examined
 	p.Hw = max(r.OuterExamined, p.Hw)
 	p.lw = Min2(r.OuterLow, p.lw)
 	if ok {

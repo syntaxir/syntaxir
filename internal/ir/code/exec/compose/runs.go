@@ -241,6 +241,7 @@ apart from those of the enclosing call, so that the run can record them with the
 			b.Do("mergeExpected", L("far"), L("inner"))
 			from := b.Let("from", C("doc.low"))
 			examined := b.Let("examined", C("doc.examined"))
+			set(b, "lastExamined", examined)
 			b.Do("doc.leave", field("outerExamined"), field("outerLow"))
 			b.If(L("ok"), func(b *Builder) {
 				set(b, "count", Add(field("count"), Int(1)))

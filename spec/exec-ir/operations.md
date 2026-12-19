@@ -464,6 +464,8 @@ The operations of the component `runs`.
 | `host op run.setBarred(r Run, x int) [document]` | reads runs; writes runs | `0` | Sets the field barred of the run r to x. |
 | `host op run.elemStart(r Run) int [document]` | reads runs | `0` | Returns the field elemStart of the run r: Where the element being evaluated started. |
 | `host op run.setElemStart(r Run, x int) [document]` | reads runs; writes runs | `0` | Sets the field elemStart of the run r to x. |
+| `host op run.lastExamined(r Run) int [document]` | reads runs | `0` | Returns the field lastExamined of the run r: The examined end of the last element evaluated, matched or not: the walk of a scan site ends with the test that fails there, which its record includes. |
+| `host op run.setLastExamined(r Run, x int) [document]` | reads runs; writes runs | `0` | Sets the field lastExamined of the run r to x. |
 | `host op run.outerExamined(r Run) int [document]` | reads runs | `0` | Returns the field outerExamined of the run r: The examined end of the enclosing call, set aside while an element is evaluated (doc.enter). |
 | `host op run.setOuterExamined(r Run, x int) [document]` | reads runs; writes runs | `0` | Sets the field outerExamined of the run r to x. |
 | `host op run.outerLow(r Run) int [document]` | reads runs | `0` | Returns the field outerLow of the run r: The examined start of the enclosing call, set aside while an element is evaluated (doc.enter). |

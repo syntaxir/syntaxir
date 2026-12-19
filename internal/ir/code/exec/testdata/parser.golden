@@ -2280,6 +2280,23 @@ host op run.setElemStart(r Run, x int)
   contract:
     // Sets the field elemStart of the run r to x.
 
+host op run.lastExamined(r Run) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns the field lastExamined of the run r: The examined end of the last element evaluated, matched or not: the walk of a scan site ends with the test that fails there, which its record includes.
+
+host op run.setLastExamined(r Run, x int)
+  component runs
+  reads runs
+  writes runs
+  features document
+  cost <= 0
+  contract:
+    // Sets the field lastExamined of the run r to x.
+
 host op run.outerExamined(r Run) int
   component runs
   reads runs
