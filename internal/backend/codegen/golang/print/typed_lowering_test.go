@@ -22,6 +22,12 @@ var typedLoweringOn = map[string]int{typedlower.TypedLowering: 1}
 // called in loops, as options and in predicates, and fail after a part that made a struct.
 var typedLoweringCases = []codegentest.Case{
 	stringNodes,
+	splitMemoHits,
+	splitContextHits,
+	splitMemoErrors,
+	splitContextErrors,
+	splitLookahead,
+	splitGrowths,
 	nodeJoins,
 	nodeJoinsBoxed,
 	memoizedNodes,
@@ -377,7 +383,7 @@ func TestTypedLoweringShape(t *testing.T) {
 				t.Errorf("%s: %d nodes of offsets are made for the fields of structs, want 3", c.Name, got)
 			}
 		}
-		if c.Name == memoizedNodes.Name && !strings.Contains(on, "Slot)\n") {
+		if c.Name == memoizedNodes.Name && !strings.Contains(on, "(&p.Ext.(*tslabs).memoSlots)") {
 			t.Errorf("%s: no memo entry holds offsets in a side slot", c.Name)
 		}
 		if want, ok := map[string]int{nodeJoins.Name: 1, nodeJoinsBoxed.Name: 0}[c.Name]; ok {

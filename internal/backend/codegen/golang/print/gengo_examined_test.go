@@ -140,11 +140,22 @@ func examinedCases(t *testing.T) []codegentest.Case {
 	return cases
 }
 
+// examinedBuild says how runExaminedProbes builds the packages of its cases.
+type examinedBuild struct {
+	// lib is the directory of the library: codegentest.LibCopy or a changed copy.
+	lib string
+	// lowered turns typed-lowering on. It changes the typed parse alone, so only that entry is built and run.
+	lowered bool
+	// mutate, if not nil, changes the code of every package.
+	mutate func([]byte) []byte
+	// stderr, if not nil, receives what the consumer writes to its standard error.
+	stderr *strings.Builder
+}
+
 // runExaminedProbes builds the cases with observability, the typed library and the recognizer, and with
 // ParseStream where the start rule has a #stream repetition, as the packages f0..fN of a module that
-// imports the library from lib (codegentest.LibCopy or a copy with a mutant). mutate, if not nil, changes
-// the code of every package. It returns the reports of the consumer.
-func runExaminedProbes(t *testing.T, cases []codegentest.Case, lib string, mutate func([]byte) []byte) []examinedReport {
+// imports the library, as build says. It returns the reports of the consumer.
+func runExaminedProbes(t *testing.T, cases []codegentest.Case, build examinedBuild) []examinedReport {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name string, content []byte) {
@@ -154,7 +165,7 @@ func runExaminedProbes(t *testing.T, cases []codegentest.Case, lib string, mutat
 			t.Fatal(err)
 		}
 	}
-	write("go.mod", []byte(codegentest.GoModAt("examinedprobe", lib)))
+	write("go.mod", []byte(codegentest.GoModAt("examinedprobe", build.lib)))
 	var imports, entries strings.Builder
 	var inputs [][][]byte
 	for i, c := range cases {
@@ -163,6 +174,9 @@ func runExaminedProbes(t *testing.T, cases []codegentest.Case, lib string, mutat
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		o := common.GenOptions{Start: "main", Types: true, Recognize: true, Observability: true, Stream: true}
+		if build.lowered {
+			o.Opt, o.Recognize, o.Stream = typedLoweringOn, false, false
+		}
 		// The package keeps its types in a package of their own: merged into one file, the types of some
 		// grammars would collide with the parser's names.
 		if _, err := codegentest.GenerateCode(t, g, o); err != nil {
@@ -173,7 +187,7 @@ func runExaminedProbes(t *testing.T, cases []codegentest.Case, lib string, mutat
 		}
 		pkg := fmt.Sprintf("f%d", i)
 		codegentest.GeneratePackageIn(t, dir, "examinedprobe", pkg, g, o)
-		if mutate != nil {
+		if build.mutate != nil {
 			filepath.WalkDir(filepath.Join(dir, pkg), func(path string, d fs.DirEntry, err error) error {
 				if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 					return err
@@ -182,15 +196,18 @@ func runExaminedProbes(t *testing.T, cases []codegentest.Case, lib string, mutat
 				if err != nil {
 					t.Fatal(err)
 				}
-				return os.WriteFile(path, mutate(code), 0o644)
+				return os.WriteFile(path, build.mutate(code), 0o644)
 			})
 		}
 		fmt.Fprintf(&imports, "\tf%d \"examinedprobe/f%d\"\n", i, i)
 		fmt.Fprintf(&entries, `	{
-		{"value", func(in string, o ...sxirruntime.ParseOption) error { _, err := f%[1]d.ParseValue(in, o...); return err }},
-		{"parse", func(in string, o ...sxirruntime.ParseOption) error { _, err := f%[1]d.Parse(in, o...); return err }},
+		{"value", func(in string, o ...sxirruntime.ParseOption) error { _, err := f%d.ParseValue(in, o...); return err }},
+`, i)
+		if !build.lowered {
+			fmt.Fprintf(&entries, `		{"parse", func(in string, o ...sxirruntime.ParseOption) error { _, err := f%[1]d.Parse(in, o...); return err }},
 		{"recognize", func(in string, o ...sxirruntime.ParseOption) error { return f%[1]d.Recognize(in, o...) }},
 `, i)
+		}
 		if o.Stream {
 			fmt.Fprintf(&entries, `		{"stream", func(in string, o ...sxirruntime.ParseOption) error {
 			return f%d.ParseStream(&oneByte{in}, func(sxirvalue.Node) error { return nil }, o...)
@@ -215,6 +232,9 @@ func runExaminedProbes(t *testing.T, cases []codegentest.Case, lib string, mutat
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("go run: %v\n%s", err, stderr.String())
+	}
+	if build.stderr != nil {
+		build.stderr.WriteString(stderr.String())
 	}
 	var reports []examinedReport
 	for _, l := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
@@ -297,7 +317,7 @@ func TestObservedExaminedEndsAreExact(t *testing.T) {
 	}
 	codegentest.EachMode(t, func(t *testing.T) {
 		cases := examinedCases(t)
-		compared, diffs := examinedMismatches(t, cases, runExaminedProbes(t, cases, codegentest.LibCopy(), nil))
+		compared, diffs := examinedMismatches(t, cases, runExaminedProbes(t, cases, examinedBuild{lib: codegentest.LibCopy()}))
 		t.Logf("exits compared by entry: %v", compared)
 		for _, entry := range []string{"value", "parse", "recognize", "stream"} {
 			if compared[entry] == 0 {
@@ -313,6 +333,78 @@ func TestObservedExaminedEndsAreExact(t *testing.T) {
 		}
 	})
 }
+
+// TestObservedExaminedEndsAreExactLowered is TestObservedExaminedEndsAreExact for the typed parse with
+// typed-lowering on, also on the grammars of its own tests. A memoized call of a
+// lowered rule goes through the split memo door of the library, whose first half (CallMemoBegin) replays the
+// examined end of a result that it reuses. The library here notes each replay of that function in an observed
+// parse: the cases must reach those from the memo and from the context of a growth. That of a seed must stay
+// unreached: only a leader has a seed, and the generator gives a leader no split door.
+func TestObservedExaminedEndsAreExactLowered(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("builds generated consumers")
+	}
+	codegentest.EachMode(t, func(t *testing.T) {
+		cases := append(examinedCases(t), typedLoweringCases...)
+		lib := codegentest.LibCopyWith(t, func(name, src string) string {
+			if name != "call_exec.go" {
+				return src
+			}
+			for _, r := range splitDoorReplays {
+				var n int
+				if src, n = replaceInLibFunc(t, src, splitDoorBegin, r.touch, "replayReached(\""+r.route+"\")\n"+r.touch); n != 1 {
+					t.Fatalf("CallMemoBegin has %d copies of %q, want 1", n, r.touch)
+				}
+			}
+			return src
+		}, map[string]string{"zz_replays.go": replayReachedSrc})
+		var reached strings.Builder
+		compared, diffs := examinedMismatches(t, cases, runExaminedProbes(t, cases, examinedBuild{lib: lib, lowered: true, stderr: &reached}))
+		t.Logf("exits compared: %d", compared["value"])
+		for _, r := range splitDoorReplays {
+			if got := strings.Contains(reached.String(), "replay reached: "+r.route+"\n"); got != r.reached {
+				t.Errorf("CallMemoBegin replays from the %s: %v, want %v", r.route, got, r.reached)
+			}
+		}
+		for i, msg := range diffs["value"] {
+			if i == 10 {
+				t.Errorf("%d more differences", len(diffs["value"])-i)
+				break
+			}
+			t.Error(msg)
+		}
+	})
+}
+
+// splitDoorReplays are the replays of an examined end in CallMemoBegin: the statement that records it, and
+// whether a parse can reach it.
+var splitDoorReplays = []struct {
+	route, touch string
+	reached      bool
+}{
+	{"memo", "p.documentTouch(int(e.examined))\n", true},
+	{"context", "p.documentTouch(held.examined)\n", true},
+	{"seed", "p.documentTouch(seed.examined)\n", false},
+}
+
+// replayReachedSrc is the file of the library with the function that notes a replay, once for each route.
+const replayReachedSrc = `package libgo
+
+import (
+	"fmt"
+	"os"
+	"sync"
+)
+
+var replaysReached sync.Map
+
+func replayReached(route string) {
+	if _, seen := replaysReached.LoadOrStore(route, true); !seen {
+		fmt.Fprintf(os.Stderr, "replay reached: %s\n", route)
+	}
+}
+`
 
 // examinedExtras are shapes that reach records the library replays only on particular inputs:
 // a lookahead at the start of a member called where its leader grows, whose outcome a context keeps, a

@@ -507,6 +507,13 @@ func GeneratedTypesMismatchesTyped(t *testing.T, goBin string, cases []Case, typ
 	return generatedTypesMismatches(t, goBin, LibCopy(), cases, typed, reference, mutate, nil, 0, requiredTyped...)
 }
 
+// GeneratedTypesMismatchesTypedWithLib is GeneratedTypesMismatchesTyped, without a change of the parsers, with
+// the parsers built against the copy of the library in the module directory lib (LibCopyWith).
+func GeneratedTypesMismatchesTypedWithLib(t *testing.T, goBin, lib string, cases []Case, typed, reference common.GenOptions, requiredTyped ...int) []string {
+	t.Helper()
+	return generatedTypesMismatches(t, goBin, lib, cases, typed, reference, nil, nil, 0, requiredTyped...)
+}
+
 // GeneratedTypesMismatches runs the comparisons of GeneratedTypesCorpus and returns a description of each
 // difference instead of failing on it. The Go files of each typed parser (not those of the reference
 // route) are changed with mutate when it is not nil, so that a negative control can require some.
