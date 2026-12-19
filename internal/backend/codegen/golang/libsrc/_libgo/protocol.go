@@ -33,8 +33,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol83 is declared because the library implements protocol version 83. Version 83 adds
 // TNodeAs, through which the typed table of a generated parser hands out a string node that it makes
 // from the offsets of a match, in the storage of the published string nodes, as a node of its named
-// type. Generated code of version 83 uses it, so it does not build against the library of an earlier
-// version.
+// type, and the split memo door of the typed library: CallMemoBegin and CallMemoEnd, which are
+// CallMemo with the state of the call held between them in a TCallState that the caller keeps, so that
+// a generated call runs the body of a rule directly and asserts the value of a memo entry only where it
+// reuses one. Generated code of version 83 uses them, so it does not build against the library of an
+// earlier version.
 // Version 82 counts one
 // compute unit for each element of a list or a tuple that ActionConforms, the check of a cast,
 // examines, so a parser of an earlier version, whose units leave them out, does not count what

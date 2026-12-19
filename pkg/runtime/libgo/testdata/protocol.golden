@@ -396,6 +396,8 @@ method (*TParser) BacktrackCarry(int)
 method (*TParser) Bind(int, func(*TActCtx) (any, any)) bool
 method (*TParser) Call(*TRule, int) (any, bool)
 method (*TParser) CallMemo(*TRule, func(*TParser) (any, bool)) (any, bool)
+method (*TParser) CallMemoBegin(*TRule, *TCallState) (any, bool, bool)
+method (*TParser) CallMemoEnd(*TRule, *TCallState, any, bool) (any, bool)
 method (*TParser) ClassFast(*Class) bool
 method (*TParser) ClassFastLogical(*Class) bool
 method (*TParser) ClassSkip(*Class, ExpID) bool
@@ -610,6 +612,7 @@ type Stack[T any] struct{}
 type StoredNode = syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 type StreamPull[T any] struct{}
 type TActCtx struct{P *TParser; F *TCaptureFrame; Start int; End int; Cbase int; Lhs any; Rhs any; Op any; Value any}
+type TCallState struct{}
 type TCaptureFrame struct{Vals []any}
 type TError struct{TErrorValue}
 type TErrorValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Message string}

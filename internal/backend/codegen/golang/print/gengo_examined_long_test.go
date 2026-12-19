@@ -17,9 +17,11 @@ import (
 // the number of copies of old in its file (copies), so that a change of the library that adds a copy
 // on another route, or removes one, fails the mutant instead of widening or narrowing what it
 // removes; a code mutant replaces every copy in every generated parser, whose number depends on the
-// cases, and needs at least one.
+// cases, and needs at least one. A mutant with fn changes only the function of the file that begins with it,
+// one half of the split memo door, and runs with typed-lowering on, on splitDoorCases.
 type examinedMutant struct {
 	name, file, old, new string
+	fn                   string
 	copies               int
 	code                 bool
 	entries              []string
@@ -45,14 +47,25 @@ var examinedMutants = []examinedMutant{
 		old:     "p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(int(e.examined))\n",
 		new:     "p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(0)\n",
 		entries: []string{"parse", "recognize"}},
-	{name: "a typed memo hit records nothing", file: "call_exec.go", copies: 2,
+	{name: "a typed memo hit records nothing", file: "call_exec.go", copies: 3,
 		old:     "(!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(int(e.examined))\n",
 		new:     "(!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\tp.documentTouch(0)\n",
 		entries: []string{"value"}},
-	{name: "a context replay records nothing", file: "call_exec.go", copies: 4, old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)",
+	{name: "a context replay records nothing", file: "call_exec.go", copies: 5, old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)",
 		entries: []string{"parse"}},
-	{name: "a seed replay records nothing", file: "call_exec.go", copies: 4, old: "p.documentTouch(seed.examined)", new: "p.documentTouch(0)",
+	{name: "a seed replay records nothing", file: "call_exec.go", copies: 5, old: "p.documentTouch(seed.examined)", new: "p.documentTouch(0)",
 		entries: []string{"parse"}},
+	// The records of the split memo door alone, which the mutants above change beside those of the other
+	// calls. It has no mutant of the replay of a seed, which it cannot reach
+	// (TestObservedExaminedEndsAreExactLowered).
+	{name: "a memo hit of the split door records nothing", file: "call_exec.go", fn: splitDoorBegin, copies: 1,
+		old: "p.documentTouch(int(e.examined))", new: "p.documentTouch(0)", entries: []string{"value"}},
+	{name: "a context replay of the split door records nothing", file: "call_exec.go", fn: splitDoorBegin, copies: 1,
+		old: "p.documentTouch(held.examined)", new: "p.documentTouch(0)", entries: []string{"value"}},
+	{name: "the split door stores a memo entry without its examined end", file: "call_exec.go", fn: splitDoorEnd, copies: 1,
+		old: "= uint32(p.docExamined), int32(p.docLow), false", new: "= 0, int32(p.docLow), false", entries: []string{"value"}},
+	{name: "the split door keeps a result in the context without its examined end", file: "call_exec.go", fn: splitDoorEnd, copies: 1,
+		old: "examined: p.examinedNow()", new: "examined: 0", entries: []string{"value"}},
 	// examinedExtras reaches the last step of a growth taken from the context; the known case that
 	// needs its record is a recognizer's (the grammar reduced from random cycle grammar 210).
 	{name: "a growth step taken from the context records nothing", file: "context_grow.go", copies: 1, old: "\t\tp.touchRange(s.examined, s.from)\n", new: "\t\t_ = s\n",
@@ -64,8 +77,8 @@ var examinedMutants = []examinedMutant{
 		entries: []string{"parse"}},
 }
 
-// TestObservedExaminedEndsMutants checks that TestObservedExaminedEndsAreExact notices a record of the
-// examined end left out on each route: each mutant must change the examined end of some exit of each of
+// TestObservedExaminedEndsMutants checks that TestObservedExaminedEndsAreExact, and for the split memo door
+// TestObservedExaminedEndsAreExactLowered, notice a record of the examined end left out on each route: each mutant must change the examined end of some exit of each of
 // its entries.
 func TestObservedExaminedEndsMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
@@ -91,11 +104,20 @@ func TestObservedExaminedEndsMutants(t *testing.T) {
 					if name != m.file {
 						return src
 					}
+					if m.fn != "" {
+						src, n := replaceInLibFunc(t, src, m.fn, m.old, m.new)
+						replaced += n
+						return src
+					}
 					replaced += strings.Count(src, m.old)
 					return strings.ReplaceAll(src, m.old, m.new)
 				}, nil)
 			}
-			reports := runExaminedProbes(t, cases, lib, mutate)
+			cases := cases
+			if m.fn != "" {
+				cases = splitDoorCases
+			}
+			reports := runExaminedProbes(t, cases, examinedBuild{lib: lib, lowered: m.fn != "", mutate: mutate})
 			if replaced == 0 {
 				t.Fatalf("no %q in the code", m.old)
 			}

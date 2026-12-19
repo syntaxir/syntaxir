@@ -44,7 +44,7 @@ func TestGeneratedGoExaminedCharacterComparisons(t *testing.T) {
 				t.Errorf("%s, %s: no exit of atom at 0", c.Name, entry)
 			}
 		}
-		for _, r := range runExaminedProbes(t, cases, codegentest.LibCopy(), nil) {
+		for _, r := range runExaminedProbes(t, cases, examinedBuild{lib: codegentest.LibCopy()}) {
 			if c := chars[r.Case]; r.Bytes == c.Bytes {
 				check(c, r.Entry, r.Events)
 			}
