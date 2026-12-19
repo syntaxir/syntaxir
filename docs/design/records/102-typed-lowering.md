@@ -1009,7 +1009,7 @@ value (shared job, no window) and in the window that follows its train.
   the typed corpus: values, errors and units on inputs that `pkg/sample` draws from each grammar and on edits of them,
   for a fixed seed and a fixed number of inputs per grammar, with a wrong range as the negative control. The edit fuzzer
   is no substitute: it edits Documents of the engine and runs no generated typed parser.
-- **Mutants.** A test hook turns off each part of the lowering as the fast tier's tests do (`fastLowerings`). The parity
+- **Mutants.** A test hook turns off each part of the lowering as the fast tier's tests do. The parity
   tests must kill every mutant:
   1. the units of `map` visits left out;
   2. `concat` of one fused list counting 0 instead of its length;
