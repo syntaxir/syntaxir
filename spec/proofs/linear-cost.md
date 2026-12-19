@@ -405,8 +405,12 @@ proof as above.
   rules among them, except the value-less lexical threshold rules, and keys a
   transient rule by the value of each string variable that it reads, the
   string interned so that the lookup costs a constant for each variable. A
-  **value-less lexical threshold rule** is a threshold rule that has no
-  action and no capture and that reads and binds no variable. A Document
+  **value-less lexical threshold rule** is the
+  [value-free twin](../runtime/parsing.md#evaluations-of-rules) of a threshold
+  rule that has no action and whose body is made only of literals, character
+  classes, `.`, anchors, `_`, `_|_`, sequences, choices, options,
+  repetitions, discards, lookaheads, `#atomic` and captures; the twin builds
+  no value, and the calls whose value is not used evaluate it. A Document
   parse stores an entry of such a rule only for a long evaluation, and every
   call of it looks its key up.
 - (R1′) a call that an entry of a threshold rule answers leaves what the
