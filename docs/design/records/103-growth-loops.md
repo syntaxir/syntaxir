@@ -1,6 +1,6 @@
 # 103. Growth Loops
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-19: the owner decided the four questions as recommended; see [Decisions](#decisions))
 - **Author**: @ornew
 - **Date**: 2026-12-19
 
@@ -108,7 +108,7 @@ leader needs the growth as a loop, with a typed local for the seed. The growth l
 - **Parses that keep every call.** Document parses, observed parses and parses that insert missing tokens keep the
   growth, as they keep M180's general calls.
 - **Dropping memo doors.** The leader's door stays, and so do the doors of the rules that the loop calls. A cheaper or
-  elided door is a mechanism of its own ([Open Questions](#limitations-and-open-questions), 4).
+  elided door is a mechanism of its own ([Decisions](#decisions), 4).
 - **Inlining other rules.** The loop inlines the step rules of its leader, because the left call must read the loop's
   locals. Inlining of other single-use rules is the Flow `inline` pass's.
 - **The specification.** No rule of the language, the units, the memo policy or the limits changes.
@@ -385,7 +385,7 @@ backend keeps the conformance of units across backends a property of one lowerin
 Each stage lands on its own, with the setting off by default, and keeps equal values, errors, units and limit
 decisions with the setting on and off.
 
-1. **This record**, reviewed and accepted with its open questions answered.
+1. **This record**, reviewed and accepted with its questions decided.
 2. **Go.** The build fact, the plan's use and fallback, the Flow operations and their verifier rules, the lowering, the
    Go runtime's door, the proof's theorem, the mechanism page and the first log. Accepted on the parity tests below
    and on instructions per byte of the witnesses with the setting on and off.
@@ -404,7 +404,7 @@ decisions with the setting on and off.
   memo policy and the site records make them cost at that point, which depends on the parse so far; record 098 gives the
   counterexample with `unary`, and the prototype confirms it: skipping the final step's evaluation of `unary` changes
   the units. Constants are exact only where the cost is provably state-independent, which is the question of a cheaper
-  final step ([Open Questions](#limitations-and-open-questions), 4), not of the loop.
+  final step ([Decisions](#decisions), 4), not of the loop.
 - **No leader memo.** F2's eligibility asked that nothing read the leader's memo. The specification memoizes every
   leader (A6), and the memo is observable through units: in the calculator, the final step of `expr` calls `term` at
   the position where `term` just grew, and the memo answers it for one unit. Dropping the door would change units on
@@ -459,53 +459,52 @@ retired with the collector off, two runs each:
 
 The typed parse of today is 4.80 times as slow as `go/parser` in time at 5.1 times its instructions. If that ratio
 holds, 2.0 times in time is about 590 instructions per byte. The loop and record 102 together are expected to reach
-about 1,000. The rest of the distance is in the memo doors of the leaders and of `unary` and `primary`, in the rule
-calls and frames of the single-use rules between them, and in the scan sites of `ws`, which F2 removes by inlining
-everything; a CPU profile of the prototype attributes about a quarter of its samples to the memo doors. Those are
-mechanisms outside this record, each with its own exactness argument; this record's numbers are the evidence for
-planning them.
+about 1,000; [Remaining Cost](#remaining-cost) lists what the rest is made of.
 
-## Limitations and Open Questions
+### Remaining Cost
 
-The questions below need the owner's decision before stage 2. Each lists the alternatives and a recommendation.
+This record leaves the costs below to planned follow-up records, scheduled after the current performance milestone:
+exact memo answers without the table where the build can prove the answer, expectations recorded only on a failed
+parse, single-use rules without a frame of their own, and `ws` scan sites with one check per run. The costs were measured on the prototype at 12c3d66cd, with the same workload
+and method as the table above, each by removing one kind of work from the loop's parser and comparing with that
+parser's own count. The removals are not exact: each changes the units, the expectations or which calls the memo
+answers, so they measure cost only.
 
-1. **Placement.**
-   - (a) A Flow-stage loop function with the leader's door in each runtime choosing between the loop and the growth.
-   - (b) An Exec-stage pass of the Go target only.
-   - (c) A specialized `grow` in each runtime, without a compiler change.
+| Work removed | instr/B | Required by the specification |
+|:--|--:|:--|
+| memo doors of `unary` and `primary`, their repeated calls answered from locals | −307 | which calls the memo answers, through the units; not the table |
+| memo doors of `expr` and `term`, the base call of a later step answered from a local | −131 | the same; every leader is memoized |
+| all four doors, as above | −432 | |
+| all four doors, with nothing in their place | not countable | the parse exceeds the default compute limit |
+| expectation recording | −130 | only on a failed parse, where errors report them |
+| the scan of `ws` with one check per run instead of one per character | −22 | no; equal unit totals on 6,013 inputs |
+| the three removals of doors, expectations and `ws` together | −524 | |
 
-   Recommended: (a). It is the only placement that serves the typed row (through record 102) and every backend with
-   one lowering. (b) leaves three runtimes on the general growth, and (c) keeps the typed row dynamic.
-2. **Backends and staging.**
-   - (a) Go first (stage 2), then the engines and TypeScript (stage 4).
-   - (b) Every backend in one landing.
-   - (c) Go only.
+The locals answered fewer calls than the memo: the units differed on 2,750 of 6,013 inputs, because the memo also
+answers calls made from other sites, such as a second evaluation of an enclosing rule under the store policy of
+[Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules). An exact replacement would have to
+reproduce those answers.
 
-   Recommended: (a). The typed row and its measurement are on Go; the Flow function is shared from the start, so stage
-   4 adds only each runtime's door and the VM's operations.
-3. **Control.**
-   - (a) A new build setting `growth-loops` (mechanism M200), independent of `direct-left-calls`.
-   - (b) An extension of `direct-left-calls`, with no new control.
+## Decisions
 
-   Recommended: (a). The two are separable mechanisms with different costs (the loop adds code for the fallback), so
-   record 080 asks for a control of each.
-4. **A cheaper final step.** The final step evaluates the base alternatives again, which for `term` is a call of
-   `unary` that its memo usually answers.
-   - (a) Keep the evaluation, as this record does.
-   - (b) Later, a separately toggled mechanism that answers the final step's base call from the seed's local where the
-     door reports that it stored the seed's result, making the call's events (its unit, key, policy counts and
-     recorded entries) without the lookup.
-   - (c) Elide memo doors in general where their units are provably state-independent.
+The owner decided the questions of the proposal on 2026-12-19, each as recommended.
 
-   Recommended: (a) now, and (b) or (c) only after stage 3 measures what remains; both need their own exactness
-   argument and belong with the memo-door work that the remaining distance calls for.
-5. **The remaining distance.** The loop and record 102 are expected to stop near 1,000 instructions per byte, against
-   about 590 for 2.0 times `go/parser` in time. Reaching the target needs cheaper memo doors and fewer rule calls on
-   this grammar, which are not left-recursion mechanisms.
-   - (a) Plan those as separate records now, measured on this workload with this record's prototype as the base.
-   - (b) Wait for stage 3's measurement before planning them.
+1. **Placement.** A Flow-stage loop function, with the leader's door in each runtime choosing between the loop and the
+   growth. Rejected: an Exec-stage pass of the Go target only, which leaves three runtimes on the general growth, and a
+   specialized `grow` in each runtime, which keeps the typed row dynamic.
+2. **Backends and staging.** Go's three tables first, then the engines and TypeScript. Rejected: every backend in one
+   landing, and Go only.
+3. **Control.** A build setting of its own, `growth-loops` (mechanism M200), independent of `direct-left-calls`.
+   Rejected: an extension of `direct-left-calls`.
+4. **The final step.** The final step evaluates the base alternatives again, as the growth does. A cheaper final step,
+   answered from the seed's local or by eliding memo doors, would be a mechanism of its own with its own exactness
+   argument; it belongs to the planned memo-door work of [Remaining Cost](#remaining-cost).
 
-   Recommended: (a), since the target date does not allow them to wait for stage 3.
+The distance that remains to the target of 2.0 times `go/parser` on this grammar
+([Remaining Cost](#remaining-cost)) is deferred to the follow-up records planned there, after the current performance
+milestone; until they land, the left-recursive row is published as a stated loss against `go/parser`.
+
+## Limitations
 
 Unverified so far: the generator's output, as opposed to the hand-written prototype; the instruction count of the
 loop under record 102; the engines and TypeScript; generated code size; any timing.
