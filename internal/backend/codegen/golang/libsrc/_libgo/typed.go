@@ -421,6 +421,14 @@ func TMatchAs[N any](a any, x *TMatch) *N {
 	return (*N)(unsafe.Pointer(x.publish(a)))
 }
 
+// TNodeAs returns n, a string node that the storage of a parse allocated (TPubStore), as the node of a named
+// string node type N, which has the layout of TNode[string].
+//
+// TNodeAs is for generated parsers; not a stable API.
+func TNodeAs[N any](n *TNode[string]) *N {
+	return (*N)(unsafe.Pointer(n))
+}
+
 // TMatchAsV is TMatchAs for the string node of a parser without ranges: N has the layout of
 // TValue[string]. In a parser with Ranged hooks every node handed out must be the view of a node that keeps its
 // range (TBack casts it back), so a cell without one is given a node with an empty range: the printer
