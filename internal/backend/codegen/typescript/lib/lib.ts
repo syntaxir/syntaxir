@@ -1514,12 +1514,21 @@ function resolveInput(n: number): number {
 const defaultBudgetFloor = 1 << 20;
 const defaultBudgetPerUnit = 1024;
 
-// inputUnits returns the length of input in the position unit. Inputs of at most defaultBudgetPerUnit units
-// are not counted exactly: their default budget is the floor whatever their length.
-function inputUnits(input: string | Uint8Array, unit: Unit, exact = false): number {
+// inputUnits returns the length of input in the position unit: a string, UTF-8 bytes, or the code points of
+// the text of a Document in CodePoints (DocumentText), which hold no surrogate. Inputs of at most
+// defaultBudgetPerUnit units are not counted exactly: their default budget is the floor whatever their length.
+function inputUnits(input: string | Uint8Array | Int32Array, unit: Unit, exact = false): number {
   const n = input.length;
   if (!exact && n <= defaultBudgetPerUnit) return n;
   let units = 0;
+  if (input instanceof Int32Array) {
+    if (unit !== Bytes) return n;
+    for (let i = 0; i < n; i++) {
+      const c = input[i]!;
+      units += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    }
+    return units;
+  }
   if (typeof input === "string") {
     for (let i = 0; i < n; i++) {
       const c = input.charCodeAt(i);
@@ -1544,10 +1553,11 @@ function inputUnits(input: string | Uint8Array, unit: Unit, exact = false): numb
 
 // inputOverMax returns the length of input in the position unit when it exceeds max, and null
 // otherwise. It counts only when the length of the input does not already bound the count by max.
-function inputOverMax(input: string | Uint8Array, unit: Unit, max: number): number | null {
+function inputOverMax(input: string | Uint8Array | Int32Array, unit: Unit, max: number): number | null {
   const n = input.length;
-  // A UTF-16 code unit is at most three bytes; a code point is at most one unit.
-  if ((typeof input === "string" && unit === Bytes ? n * 3 : n) <= max) return null;
+  // A UTF-16 code unit is at most three bytes, a code point at most four, and either at most one code point;
+  // a byte is at most one unit.
+  if ((unit === Bytes ? (typeof input === "string" ? n * 3 : input instanceof Int32Array ? n * 4 : n) : n) <= max) return null;
   const units = inputUnits(input, unit, true);
   return units > max ? units : null;
 }
@@ -1573,10 +1583,10 @@ export type PlainStreamOptions = Omit<StreamOptions, "signal" | "computeReport" 
 const parseOptionKeys = new Set(["unit", "expectations", "signal", "computeReport", "limits", "trace", "traceRules", "traceMaxDepth", "profile", "diagnostic", "diagnosticLimit", "missingTokens"]);
 const limitKeys = new Set(["compute", "memory", "input", "depth"]);
 
-// resolveOptions validates options for a parse of input, a stream if stream is set: only a stream takes
+// resolveOptions validates options for a parse of input (as inputUnits takes it), a stream if stream is set: only a stream takes
 // the diagnostic options. A zero compute limit of a parser generated with limit controls resolves to the
 // default budget of the input, and Unlimited resolves to no budget (zero).
-export function resolveOptions(g: Grammar, options: StreamOptions | undefined, input: string | Uint8Array, stream = false): ResolvedParseOptions | Error {
+export function resolveOptions(g: Grammar, options: StreamOptions | undefined, input: string | Uint8Array | Int32Array, stream = false): ResolvedParseOptions | Error {
   // An option that is not one is an error rather than ignored, so that a misspelled limit cannot
   // leave a parse unbounded. Listing the keys reads no option.
   if (options != null) {
@@ -1690,7 +1700,7 @@ function observers<T>(value: T | readonly (T | null)[] | null | undefined, is: (
 // functions or profiles and no document, with the parser of an observed parse (ObservedParser). With a
 // positive missing-token limit in traceOptions it runs the entry point of r in the table of the
 // insertion program (forMissing) in the missing-token mode.
-export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Array, unit: Unit | undefined, maxDepth = g.maxDepth, control: BudgetControl | null = null, traceOptions: ResolvedParseOptions | null = null, document: DocumentMemo | null = null): ParseResult {
+export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Array | DocumentText, unit: Unit | undefined, maxDepth = g.maxDepth, control: BudgetControl | null = null, traceOptions: ResolvedParseOptions | null = null, document: DocumentMemo | null = null): ParseResult {
   let p: Parser | null = null;
   try {
     // Made inside the try, so that decoding the input fails as parsing does.
@@ -2099,6 +2109,63 @@ export interface DocumentStats {
 }
 
 /**
+ * DocumentText is the text of a Document as its parses read it: in Bytes its bytes, and in
+ * CodePoints its code points, decoded once when the Document is made, each invalid UTF-8 byte as
+ * U+FFFD, in a buffer that edits change in place. An edit decodes only its replacement, moves the
+ * units after it by its change in length and, when the buffer lacks room, grows it by an eighth of
+ * the text, so that a run of insertions reallocates it a logarithmic number of times. A parse reads
+ * the units in place (Parser) and makes the text of a token from them (DocumentParser.text), so that
+ * no parse decodes the whole text again or builds a string of it, and no token text keeps a string
+ * of a whole earlier revision alive.
+ */
+export class DocumentText {
+  readonly unit: Unit;
+  // buf holds the units of the text in [0, length) and room for insertions after them.
+  private buf: Uint8Array | Int32Array;
+  length: number;
+
+  constructor(unit: Unit, b: Uint8Array) {
+    this.unit = unit;
+    this.buf = unit === Bytes ? b : decodeUTF8CodePoints(b);
+    this.length = this.buf.length;
+  }
+
+  // units returns the units of the text, a view of the buffer that the next edit changes.
+  units(): Uint8Array | Int32Array {
+    return this.buf.subarray(0, this.length);
+  }
+
+  // replace replaces the units [start, end) with r, units of the text's unit.
+  replace(start: number, end: number, r: Uint8Array | Int32Array): void {
+    const n = this.length;
+    const m = n - (end - start) + r.length;
+    let buf = this.buf;
+    if (m > buf.length) {
+      const room = m + (m >> 3);
+      const grown = this.unit === Bytes ? new Uint8Array(room) : new Int32Array(room);
+      grown.set(buf.subarray(0, start));
+      grown.set(buf.subarray(end, n), start + r.length);
+      this.buf = buf = grown;
+    } else if (r.length !== end - start) {
+      buf.copyWithin(start + r.length, end, n);
+    }
+    buf.set(r, start);
+    this.length = m;
+  }
+
+  // string returns the text: in Bytes with invalid UTF-8 bytes as the surrogates U+DC80-U+DCFF
+  // (documentText).
+  string(): string {
+    return this.unit === Bytes ? documentText(this.units() as Uint8Array, Bytes) : codePointsString(this.units() as Int32Array);
+  }
+
+  // bytes returns a copy of the text as UTF-8 bytes; in CodePoints, valid UTF-8.
+  bytes(): Uint8Array {
+    return this.unit === Bytes ? this.units().slice() as Uint8Array : encodeUTF8(codePointsString(this.units() as Int32Array));
+  }
+}
+
+/**
  * DocumentBase is the Document of a generated parser: a text that edits change, and the parse of
  * the configured start rule over it. A parse returns what a parse of the whole current text returns,
  * reusing the memoized results and resuming the runs of repetitions of the parse before that the edits
@@ -2116,7 +2183,8 @@ export class DocumentBase {
   // table's results.
   private readonly missingTokens: number;
   private readonly defaults: ParseOptions | undefined;
-  private input: Uint8Array;
+  // input is the current text, as the parses read it (DocumentText).
+  private readonly input: DocumentText;
   private parsing = false;
   private readonly memo = new DocumentMemo();
 
@@ -2124,7 +2192,7 @@ export class DocumentBase {
     this.g = g;
     this.start = start;
     this.seen = seen;
-    this.input = input;
+    this.input = new DocumentText(resolved.unit, input);
     this.defaults = defaults;
     this.unit = resolved.unit;
     this.expectations = resolved.expectations;
@@ -2134,10 +2202,10 @@ export class DocumentBase {
   /**
    * text returns the current text. In Bytes it holds the exact bytes, its invalid UTF-8 bytes as the
    * surrogates U+DC80-U+DCFF, as in the text of nodes; in CodePoints each invalid UTF-8 byte of the
-   * initial text and of every replacement has been replaced by U+FFFD (normalizeCodePoints).
+   * initial text and of every replacement has been replaced by U+FFFD (DocumentText).
    */
   text(): string {
-    return documentText(this.input, this.unit);
+    return this.input.string();
   }
 
   /**
@@ -2145,7 +2213,7 @@ export class DocumentBase {
    * included, and in CodePoints the normalized text, which is valid UTF-8.
    */
   bytes(): Uint8Array {
-    return this.input.slice();
+    return this.input.bytes();
   }
 
   /**
@@ -2156,39 +2224,31 @@ export class DocumentBase {
    */
   edit(start: number, end: number, replacement: string | Uint8Array): Error | null {
     if (this.parsing) return new Error(documentBusyMessage);
-    const b = this.input;
-    const length = this.unit === Bytes ? b.length : documentRuneCount(b);
+    const t = this.input;
+    const length = t.length;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end > length) {
       return new Error(`invalid range [${start},${end}) for text of length ${length}`);
     }
-    let r = typeof replacement === "string" ? encodeUTF8(replacement) : replacement;
-    let startByte: number;
-    let endByte: number;
-    let ed: DocumentEdit;
+    const r = typeof replacement === "string" ? encodeUTF8(replacement) : replacement;
+    let units: Uint8Array | Int32Array;
     if (this.unit === Bytes) {
+      const b = t.units() as Uint8Array;
       for (const pos of [start, end]) {
         if (!documentByteBoundary(b, pos)) return new Error(`position ${pos} is not at a character boundary`);
       }
-      startByte = start;
-      endByte = end;
       // The replacement can complete an incomplete UTF-8 sequence before start. Decoding that
       // sequence examined the bytes up to the first that made it invalid, or the end of the text
       // (decodedEnd), so every result that depended on its decoding examined start, and the edit
       // [start, end) drops it as it drops any result that examined the replaced text.
-      ed = { start, end, delta: r.length - (end - start) };
+      units = r;
     } else {
       // The text is valid UTF-8 and so is the normalized replacement, so no sequence joins across
-      // the ends of the edit: the characters around it decode as before.
-      r = normalizeCodePoints(r);
-      startByte = documentByteOffset(b, start);
-      endByte = documentByteOffset(b, end);
-      ed = { start, end, delta: documentRuneCount(r) - (end - start) };
+      // the ends of the edit: the characters around it decode as before, and the code points of the
+      // replacement are those of its own decoding.
+      units = decodeUTF8CodePoints(r);
     }
-    const out = new Uint8Array(b.length - (endByte - startByte) + r.length);
-    out.set(b.subarray(0, startByte), 0);
-    out.set(r, startByte);
-    out.set(b.subarray(endByte), startByte + r.length);
-    this.input = out;
+    const ed: DocumentEdit = { start, end, delta: units.length - (end - start) };
+    t.replace(start, end, units);
     this.memo.edit(ed);
     return null;
   }
@@ -2217,7 +2277,7 @@ export class DocumentBase {
     const invocation = optionsSnapshot(options);
     const merged = mergeOptions(this.defaults, invocation);
     const input = this.input;
-    const o = resolveOptions(this.g, merged, input);
+    const o = resolveOptions(this.g, merged, input.units());
     if (o instanceof Error) return fail(o);
     if (o.unit !== this.unit) return fail(new Error("document parse cannot change unit"));
     if (o.expectations !== this.expectations) return fail(new Error("document parse cannot change expectations"));
@@ -2244,32 +2304,18 @@ export function createDocumentBase<D>(g: Grammar, input: string | Uint8Array, op
   // Preparing the input is free: withBudgetControl makes only the check at the start.
   const error = withBudgetControl<Error | null>(o, () => null, e => e);
   if (error !== null) return { document: null, error };
-  return { document: make(o.unit === Bytes ? bytes : normalizeCodePoints(bytes), defaults, o), error: null };
+  return { document: make(bytes, defaults, o), error: null };
 }
 
-// normalizeCodePoints returns b with each byte that is not part of a valid UTF-8 encoding replaced by
-// U+FFFD, the text of b in CodePoints, where each such byte decodes as one replacement character
-// (decodeRune). It returns b itself when b is valid UTF-8.
-function normalizeCodePoints(b: Uint8Array): Uint8Array {
-  let invalid = 0;
-  for (let i = 0; i < b.length; i += decodedSize) {
-    if (decodeRune(b, i, b.length) === 0xfffd && decodedSize === 1) invalid++;
-  }
-  if (invalid === 0) return b;
-  // An invalid byte becomes the 3 bytes of U+FFFD.
-  const out = new Uint8Array(b.length + 2 * invalid);
+// decodeUTF8CodePoints returns the code points of the UTF-8 bytes b, decoded as a parse decodes them
+// (decodeRune): each byte that is not part of a valid UTF-8 encoding is one U+FFFD.
+function decodeUTF8CodePoints(b: Uint8Array): Int32Array {
+  const cps = new Int32Array(b.length);
   let j = 0;
   for (let i = 0; i < b.length; i += decodedSize) {
-    if (decodeRune(b, i, b.length) === 0xfffd && decodedSize === 1) {
-      out[j++] = 0xef;
-      out[j++] = 0xbf;
-      out[j++] = 0xbd;
-    } else {
-      out.set(b.subarray(i, i + decodedSize), j);
-      j += decodedSize;
-    }
+    cps[j++] = decodeRune(b, i, b.length);
   }
-  return out;
+  return j === b.length ? cps : cps.slice(0, j);
 }
 
 // documentText returns the text of the UTF-8 bytes b: invalid bytes are U+FFFD in CodePoints and the
@@ -2285,26 +2331,6 @@ function documentText(b: Uint8Array, unit: Unit): string {
     cps[j++] = c;
   }
   return codePointsString(cps.subarray(0, j));
-}
-
-// documentRuneCount returns the number of characters of the UTF-8 bytes b, an invalid byte each.
-function documentRuneCount(b: Uint8Array): number {
-  let n = 0;
-  for (let i = 0; i < b.length; i += decodedSize) {
-    decodeRune(b, i, b.length);
-    n++;
-  }
-  return n;
-}
-
-// documentByteOffset returns the offset in b of the character index of b.
-function documentByteOffset(b: Uint8Array, index: number): number {
-  let i = 0;
-  for (let k = 0; k < index && i < b.length; k++) {
-    decodeRune(b, i, b.length);
-    i += decodedSize;
-  }
-  return i;
 }
 
 // documentByteBoundary reports whether pos is outside every valid UTF-8 sequence of b, or at its start.
@@ -3607,7 +3633,7 @@ export class Parser {
     }
   }
 
-  constructor(g: Grammar, input: string | Uint8Array, unit: Unit, stride: number, maxDepth: number, control: BudgetControl | null = null) {
+  constructor(g: Grammar, input: string | Uint8Array | DocumentText, unit: Unit, stride: number, maxDepth: number, control: BudgetControl | null = null) {
     this.g = g;
     this.sourceInfo = g.sourceInfo;
     this.control = control;
@@ -3634,7 +3660,15 @@ export class Parser {
     this.bs = new Uint8Array(0);
     this.offs = null;
     // Preparing the input is free (spec/runtime/parsing.md, Compute Units).
-    if (unit === Bytes) {
+    if (input instanceof DocumentText) {
+      // A Document parse reads the units of the Document's text in place, which it neither decodes
+      // nor joins into a string: its text comes from the units (DocumentParser.text).
+      const units = input.units();
+      if (unit === Bytes) this.bs = units as Uint8Array;
+      else this.cps = units as Int32Array;
+      this.n = units.length;
+      this.src = "";
+    } else if (unit === Bytes) {
       this.bs = typeof input === "string" ? encodeUTF8(input) : input;
       this.n = this.bs.length;
       this.src = this.decodeBytes();
@@ -8562,6 +8596,15 @@ export class DocumentParser extends TrackedParser {
   gen = 0;
   freeRuns: RunState[] = [];
 
+  // text returns the text of [start, end), made from the units of the Document's text that the parse
+  // reads in place (DocumentText): a string of its own, which keeps no other text alive. It costs a
+  // constant whatever its length, as Parser.text does.
+  override text(start: number, end: number): string {
+    const s = this.unit === Bytes ? documentText(this.bs.subarray(start, end), Bytes) : codePointsString(this.cps.subarray(start, end));
+    this.allocValue(sliceBytes(s.length));
+    return s;
+  }
+
   override call(r: Rule, min: number): R {
     const o = this.observation;
     this.enterCall(r);
@@ -9021,8 +9064,9 @@ export class DocumentParser extends TrackedParser {
 
 // codePointsString returns the string of the code points cps.
 export function codePointsString(cps: Int32Array): string {
-  const parts: string[] = [];
   const chunk = 4096;
+  if (cps.length <= chunk) return String.fromCodePoint(...cps);
+  const parts: string[] = [];
   for (let i = 0; i < cps.length; i += chunk) {
     parts.push(String.fromCodePoint(...cps.subarray(i, Math.min(i + chunk, cps.length))));
   }
