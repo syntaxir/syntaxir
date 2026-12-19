@@ -112,6 +112,9 @@ func (p *Parser) runHotSpan() int { return RunHotSpan }
 // of their iterations and whose sites are hot from the start.
 func (p *Parser) docWalks() bool { return p.Document != nil }
 
+// noteWalkHit records that a walk took the rest from a record. The library counts nothing.
+func (p *Parser) noteWalkHit(build, list bool) {}
+
 // noteHot records that a run site turned hot. The library counts nothing.
 func (p *Parser) noteHot() {}
 

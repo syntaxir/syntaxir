@@ -118,6 +118,18 @@ func (p *Parser) runHotSpan() int { return p.tune.RunHotSpan() }
 // of their iterations and whose sites are hot from the start.
 func (p *Parser) docWalks() bool { return p.Runs != nil }
 
+// noteWalkHit counts a walk that took the rest from a record (SkipHit), and whether it was a walk
+// without values that took the record of a walk with values: build tells that the walk builds values,
+// and list that the record holds them.
+func (p *Parser) noteWalkHit(build, list bool) {
+	if st := p.tune.Stats; st != nil {
+		st.WalkHits.Add(1)
+		if !build && list {
+			st.ValueFreeHits.Add(1)
+		}
+	}
+}
+
 // noteHot counts a run site that turned hot.
 func (p *Parser) noteHot() {
 	if st := p.tune.Stats; st != nil {
