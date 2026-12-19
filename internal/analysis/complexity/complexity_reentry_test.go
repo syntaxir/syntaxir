@@ -87,6 +87,7 @@ func TestReentryThroughAnotherLeader(t *testing.T) {
 		{"the same alternative in the choice of the unit", "rule S = \"x\" S \"z\" / S \"x\" / \"x\"\n", ClassUnknown},
 		{"another leader whose growth covers what the unit examined", "rule S = S \"c\" / \"c\" S \"b\" / R \"b\"\nrule R = R \"c\" / \"c\" / S \"b\"\n", ClassUnknown},
 		{"another leader that begins as the unit only through the leader that grows", "rule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"y\" / R \"b\" / S\n", ClassUnknown},
+		{"a unit of a rule that is not a leader before another leader", "rule S = S \"x\" / M / \"y\"\nrule M = \"x\" S \"z\" / R\nrule R = R \"b\" / \"x\" / M\n", ClassUnknown},
 	} {
 		got := classifySource(t, "@start\nrule main = S $$\n"+c.body)
 		if got.Class != c.class {

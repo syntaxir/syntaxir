@@ -10544,7 +10544,7 @@ failed, so it is a scanning source and condition 2 compares A with the path
 from that call on, as with any other continuation; the cases below do not
 bound it. Two cases bound the call of R.
 
-- *A growth of the cycle is in progress there.* At $q$, the call reads the
+- *A growth of R is in progress there.* At $q$, the call reads the
   growing result and makes no further call, by (G1) as used in
   [Lemma 1 of the left-recursion proof](left-recursion.md#lemma-1-chains-at-one-position),
   so it costs a constant. By
