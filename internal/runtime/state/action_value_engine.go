@@ -100,8 +100,11 @@ func (c *EvalCtx) setSpan(start, end int) { c.bs, c.be, c.built = start, end, tr
 
 // elemSpan is the operation seq.span.
 func (c *EvalCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
-	s, e := c.span()
-	return elemSpan(it, s, e)
+	s, e, box, has := elemSpan(it)
+	if box {
+		s, e = c.span()
+	}
+	return s, e, has
 }
 
 // box is the operation val.box: x in a box with the build range of c.

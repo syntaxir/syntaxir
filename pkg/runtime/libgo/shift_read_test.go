@@ -119,8 +119,32 @@ func TestActionReadsFollowShifts(t *testing.T) {
 	if n, _ := valLen(s); n != 2 {
 		t.Errorf("valLen = %d, want 2", n)
 	}
-	if st, en, ok := elemSpan(s, 0, 0); !ok || st != 10 || en != 12 {
-		t.Errorf("elemSpan = [%d, %d) %v", st, en, ok)
+	if st, en, box, ok := elemSpan(s); !ok || box || st != 10 || en != 12 {
+		t.Errorf("elemSpan = [%d, %d) box %v %v", st, en, box, ok)
+	}
+	// seq.span in a context: a node adds its range at its distance, a box, shifted or not, adds the
+	// build range whatever range it holds, and nil adds none.
+	c := &ActCtx{P: p, start: 3, end: 9, conv: true}
+	boxed := p.NewBox(1, 4, 5)
+	for _, tc := range []struct {
+		name   string
+		it     *valueimpl.Node
+		st, en int
+		has    bool
+	}{
+		{"node", tuple, 0, 2, true},
+		{"shifted node", s, 10, 12, true},
+		{"box", boxed, 3, 9, true},
+		{"shifted box", p.shift(boxed, 20), 3, 9, true},
+		{"nil", nil, 0, 0, false},
+	} {
+		if st, en, ok := c.elemSpan(tc.it); st != tc.st || en != tc.en || ok != tc.has {
+			t.Errorf("%s: elemSpan = [%d, %d) %v, want [%d, %d) %v", tc.name, st, en, ok, tc.st, tc.en, tc.has)
+		}
+	}
+	c.setSpan(5, 7)
+	if st, en, _ := c.elemSpan(boxed); st != 5 || en != 7 {
+		t.Errorf("box after setSpan: elemSpan = [%d, %d), want [5, 7)", st, en)
 	}
 	// The value of a shifted node is the value of its target at its distance.
 	v, _ := p.nodeValue(s).(*valueimpl.Node)

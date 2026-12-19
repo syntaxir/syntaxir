@@ -99,18 +99,20 @@ func seqKind(tuple bool) *valueimpl.Kind {
 	return valueimpl.ListValueKind
 }
 
-// elemSpan is the operation seq.span in a context whose build range is start and end: an element of a list or
-// a tuple is a node, boxed if it was a scalar, a box adds the build range whatever range it holds, and nil adds
-// no range.
-func elemSpan(it *valueimpl.Node, start, end int) (int, int, bool) {
-	if it == nil {
-		return 0, 0, false
+// elemSpan is the operation seq.span without the build range of its context: an element of a list or a tuple
+// is a node, boxed if it was a scalar. A node that is not a box adds its range, resolved at its distance; a box
+// adds the build range of the context whatever range it holds, which elemSpan reports with box for the caller
+// to read; and nil adds no range. The context reads its build range only for a box, so that a hull of many
+// nodes resolves each element once and nothing else.
+func elemSpan(it *valueimpl.Node) (start, end int, box, has bool) {
+	t, d := valueimpl.Follow(it, 0)
+	if t == nil {
+		return
 	}
-	if D(valueimpl.Target(it)).Kind() == valueimpl.BoxKind {
-		return start, end, true
+	if D(t).Kind() == valueimpl.BoxKind {
+		return 0, 0, true, true
 	}
-	s, e := nodeSpan(it)
-	return s, e, true
+	return int(D(t).Start + d), int(D(t).End + d), false, true
 }
 
 // nodeSpan is the operation node.span: the range of the node n, resolved at its distance.

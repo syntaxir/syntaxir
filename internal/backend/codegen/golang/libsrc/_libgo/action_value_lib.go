@@ -43,8 +43,11 @@ func (c *TActCtx) elemSpan(it any) (int, int, bool) {
 
 // elemSpan is the operation seq.span.
 func (c *ActCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
-	s, e := c.span()
-	return elemSpan(it, s, e)
+	s, e, box, has := elemSpan(it)
+	if box {
+		s, e = c.span()
+	}
+	return s, e, has
 }
 
 // span is the operation act.span: the build range of c, the range of the rule until setSpan sets it.
