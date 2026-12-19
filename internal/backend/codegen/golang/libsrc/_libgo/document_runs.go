@@ -108,8 +108,7 @@ type RunState struct {
 	reached0           int // the insertion sites reached at the start (missingState.reached)
 	// walk tells that the run is a walk of its run site, the innermost walk between its iterations, from
 	// the first ResumeHit on: the spans that it reuses are segments of the walk (runSegment).
-	// unrecordable tells that it took a site record that a Document run does not record.
-	walk, unrecordable bool
+	walk bool
 	// scan is the walk of the scan site of a run whose repetition is one, from the first element that
 	// the run evaluates on (ResumeScan); nil before, and for a run of another repetition.
 	scan *runScan
@@ -294,7 +293,7 @@ func (r *RunState) addElem(after bool, el runElem) {
 // parse has anew, even where it recovered no error: its insertion backtracked, or the site had
 // inserted at the position already.
 func (p *Parser) runClean(r *RunState) bool {
-	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0 && !r.unrecordable
+	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0
 }
 
 // runRecord is run.record: the old elements before K, shared with the old run, then mid, the old
@@ -383,7 +382,6 @@ func (p *Parser) ResumeHit(r *RunState) bool {
 	}
 	r.Count += len(starts)
 	r.Done = true
-	r.unrecordable = r.unrecordable || rec.unrecordable
 	return true
 }
 

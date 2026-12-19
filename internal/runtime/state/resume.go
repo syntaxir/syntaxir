@@ -153,10 +153,9 @@ type RunState struct {
 	reached0           int // the insertion sites reached at the start (MissingTokenState.Reached)
 	// Walk tells that the run is a walk of its run site, the innermost walk between its iterations:
 	// the spans that it reuses are segments of the walk (runSegment), and the iterations that it
-	// evaluates are visits. unrecordable tells that it took a site record that a Document run does not
-	// record (skipRecord.unrecordable).
-	Walk, unrecordable bool
-	gamma0, log0       int // for RunOpenGrowthsOnly: the growths open and the reads logged at the start
+	// evaluates are visits.
+	Walk         bool
+	gamma0, log0 int // for RunOpenGrowthsOnly: the growths open and the reads logged at the start
 	// scan is the walk of the scan site of a run whose repetition is one, from the first element that
 	// the run evaluates on (ResumeScan); nil before, and for a run of another repetition.
 	scan *runScan
@@ -335,7 +334,7 @@ func (p *Parser) runAddElem(r *RunState, after bool, el RunElem) {
 
 // runClean is run.clean.
 func (p *Parser) runClean(r *RunState) bool {
-	return len(p.Recovered) == r.rec0 && !p.readSeedIn(r) && !p.reachedInsertionIn(r) && !r.unrecordable
+	return len(p.Recovered) == r.rec0 && !p.readSeedIn(r) && !p.reachedInsertionIn(r)
 }
 
 // RunIgnoresInsertions records a run whose elements reached an insertion site (Tuning.RunMut).
@@ -528,8 +527,11 @@ func (p *Parser) runSegment(r *RunState, i, n, shift, valueShift int) {
 
 // runTakeRecord takes the record that the walk of the run r took (SkipHit) as the rest of the run:
 // each iteration of the rest of the walk is an element, with its start, end and value and the
-// examined range, farthest failure and expectations of the rest, and the run ends. A run that takes
-// a record that a Document run does not record is not recorded.
+// examined range, farthest failure and expectations of the rest, and the run ends. The run stays
+// recordable exactly when its own evaluations are: the walk of a resumed run site is free of the
+// environment (elaboration checks it), so the record has no key; the site's expression calls no rule
+// of a left-recursion cycle, so no iteration read a seed; and the errors that an iteration recovered
+// come back with the take (SkipHit), so a run that takes them records nothing (runClean).
 func (p *Parser) runTakeRecord(r *RunState) {
 	rec := p.SkipHitRecord()
 	starts := rec.starts.slice()
@@ -552,7 +554,6 @@ func (p *Parser) runTakeRecord(r *RunState) {
 	}
 	r.Count += len(starts)
 	r.Done = true
-	r.unrecordable = r.unrecordable || rec.unrecordable
 }
 
 // ResumeHit is flow.resumeHit: in the walk of the run r, a walk of its run site that is the innermost

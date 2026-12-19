@@ -118,10 +118,6 @@ func (p *Parser) runHotSpan() int { return p.tune.RunHotSpan() }
 // of their iterations and whose sites are hot from the start.
 func (p *Parser) docWalks() bool { return p.Runs != nil }
 
-// seedMark returns the count of the reads of growing seeds so far, which a walk compares across an
-// iteration (skipVisit.unrecordable).
-func (p *Parser) seedMark() int { return p.SeedReads }
-
 // noteHot counts a run site that turned hot.
 func (p *Parser) noteHot() {
 	if st := p.tune.Stats; st != nil {

@@ -64,9 +64,8 @@ type TRunState struct {
 	// build tells that the repetition builds a list. walk tells that the run is a walk of its run site,
 	// the innermost walk between its iterations, from the first ResumeHit on: the spans that it takes are
 	// segments of the walk (runSegment), and segVals that the walk keeps the values that runHandOut hands
-	// out of the span queued last. unrecordable tells that it took a site record that a Document run
-	// does not record.
-	build, walk, segVals, unrecordable bool
+	// out of the span queued last.
+	build, walk, segVals bool
 	// scan is the walk of the scan site of a run whose repetition is one (Parser.ResumeScan), and
 	// scanVals tells that the walk keeps the values that runHandOut hands out of the span queued last.
 	scan     *runScan
@@ -286,7 +285,7 @@ func (r *TRunState) addElem(after bool, el trunElem) {
 
 // runClean is run.clean.
 func (p *TParser) runClean(r *TRunState) bool {
-	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0 && !r.unrecordable
+	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0
 }
 
 // runRecord is run.record.
@@ -341,7 +340,6 @@ func (p *TParser) ResumeHit(r *TRunState) bool {
 	}
 	r.Count += len(starts)
 	r.Done = true
-	r.unrecordable = r.unrecordable || rec.unrecordable
 	return true
 }
 

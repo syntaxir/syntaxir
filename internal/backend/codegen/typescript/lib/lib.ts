@@ -2116,10 +2116,8 @@ export class RunState {
   build = false;
   base = 0;
   // walk tells that the run is a walk of its run site, the innermost walk between its iterations, from
-  // the first resumeHit on: the spans that it takes are segments of the walk (runSegment). unrecordable
-  // tells that it took a site record that a Document run does not record.
+  // the first resumeHit on: the spans that it takes are segments of the walk (runSegment).
   walk = false;
-  unrecordable = false;
   // scan is the walk of the scan site of a run whose repetition is one, from the first element that the
   // run evaluates on (resumeScan); null before, and for a run of another repetition.
   scan: RunScan | null = null;
@@ -2786,10 +2784,6 @@ interface SkipRecord {
   // has each iteration's start, end and value; null outside a Document parse.
   starts: StartBuf | null;
   si: number;
-  // unrecordable reports that an iteration of the rest of the walk did what a Document run does not
-  // record (a recovered error, a read of a growth's seed, a key of variables), so that a run that takes
-  // the record is not recorded.
-  unrecordable: boolean;
 }
 
 // StartBuf holds the starts of the iterations that the walks of a Document parse collected, shared
@@ -3004,11 +2998,8 @@ interface SkipVisit {
   from: number;
   examined: number;
   errs: Errs;
-  // si is the number of iteration starts collected before it (SkipWalk.starts), seed0 the reads of
-  // growing seeds before it, and unrecordable what SkipRecord.unrecordable is for the iteration.
+  // si is the number of iteration starts collected before it (SkipWalk.starts).
   si: number;
-  seed0: number;
-  unrecordable: boolean;
   // seg reports a segment of iterations that a Document run reused instead of evaluating them
   // (skipSegmentBegin): the walk goes on after them, and the rest of the walk from its position is
   // recorded nowhere. end is where its last iteration ended.
@@ -4776,7 +4767,7 @@ export class Parser {
       return;
     }
     this.skipClose();
-    w.visits.push({ pos: this.pos, key: this.walkKey(), vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, seed0: this.seedReads, unrecordable: false, seg: false, end: 0 });
+    w.visits.push({ pos: this.pos, key: this.walkKey(), vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, seg: false, end: 0 });
     w.open = true;
     // The visit measures the input it examines from its position on.
     w.savedLow = this.docLow;
@@ -4810,7 +4801,6 @@ export class Parser {
     v.from = this.docLow;
     v.examined = this.docExamined;
     v.errs = this.recSince(v.e0);
-    v.unrecordable = w.key !== null || this.seedReads !== v.seed0 || v.errs !== null;
     this.docLow = Math.min(w.savedLow, this.docLow);
     this.docExamined = Math.max(w.savedExamined, this.docExamined);
   }
@@ -4877,13 +4867,13 @@ export class Parser {
       // The last iteration failed or matched nothing: the walk ended at its start. A segment that a
       // Document run reused last ends the walk where its last iteration ended.
       const v = vs[--n]!;
-      next = { end: v.seg ? v.end : v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, unrecordable: v.unrecordable };
+      next = { end: v.seg ? v.end : v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0 };
       this.skipLink(w, next, v, null);
       if (!v.seg) this.skipPut(v.pos, v.key, next);
     }
     for (let i = n - 1; i >= 0; i--) {
       const v = vs[i]!;
-      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, unrecordable: v.unrecordable || next!.unrecordable };
+      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0 };
       if (v.far > r.far) {
         r.far = v.far;
         r.exp = v.exp;
@@ -5011,7 +5001,7 @@ export class Parser {
       return false;
     }
     this.skipClose();
-    w.visits.push({ pos: this.pos, key: noKey, vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, seed0: 0, unrecordable: false, seg: true, end: 0 });
+    w.visits.push({ pos: this.pos, key: noKey, vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, seg: true, end: 0 });
     return true;
   }
 
@@ -9141,7 +9131,6 @@ export class DocumentParser extends TrackedParser {
     }
     r.count += n;
     r.done = true;
-    r.unrecordable = r.unrecordable || rec.unrecordable;
     return true;
   }
 
@@ -9270,7 +9259,6 @@ export class DocumentParser extends TrackedParser {
     r.seedReads0 = this.seedReads;
     r.reached0 = this.missingReached();
     r.walk = false;
-    r.unrecordable = false;
     r.scan = null;
   }
 
@@ -9410,7 +9398,7 @@ export class DocumentParser extends TrackedParser {
   // parse has anew, even where it recovered no error: its insertion backtracked, or the site had
   // inserted at the position already.
   runClean(r: RunState): boolean {
-    return this.recovered.length === r.rec0 && this.seedReads === r.seedReads0 && this.missingReached() === r.reached0 && !r.unrecordable;
+    return this.recovered.length === r.rec0 && this.seedReads === r.seedReads0 && this.missingReached() === r.reached0;
   }
 
   // runRecord is run.record.
