@@ -56,16 +56,21 @@ func siteRecordRunsDiff(d, ref *document.Document) string {
 // TestDocumentSiteRecordsAfterEdits parses the Documents of codegentest.SiteRecordCases after each of
 // their edits, which change the length of the text across recorded segments: each parse gives the
 // result of a parse of its text from scratch and counts at most its units, and records the runs of a
-// Document that takes no site record (siteRecordRunsDiff).
+// Document that takes no site record (siteRecordRunsDiff). The parses make the takes that the case
+// names (codegentest.SiteRecordTakes).
 func TestDocumentSiteRecordsAfterEdits(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("built without budget controls")
 	}
 	for _, c := range codegentest.SiteRecordCases {
+		if err := c.CheckEdits(); err != nil {
+			t.Fatalf("case data: %v", err)
+		}
 		prog := mustCompile(t, c.Grammar)
 		for _, b := range siteRecordBackends {
 			t.Run(c.Name+"/"+b.String(), func(t *testing.T) {
-				d, err := prog.NewDocumentWith("main", c.Text, ParseOptions{Backend: b})
+				var stats state.HotStats
+				d, err := prog.NewDocumentWith("main", c.Text, ParseOptions{Backend: b, Tune: state.Tuning{Stats: &stats}})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -98,6 +103,9 @@ func TestDocumentSiteRecordsAfterEdits(t *testing.T) {
 					if diff := siteRecordRunsDiff(d, ref); diff != "" {
 						t.Fatalf("%s: %s", step, diff)
 					}
+				}
+				if m := c.Takes.Missing(stats.WalkHits.Load(), stats.ValueFreeHits.Load(), stats.RunTakes.Load(), stats.ScanTakes.Load()); m != "" {
+					t.Errorf("the parses made no %s take from a site record", m)
 				}
 			})
 		}

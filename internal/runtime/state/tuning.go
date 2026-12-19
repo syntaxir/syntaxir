@@ -78,6 +78,12 @@ type HotStats struct {
 	RunHotTurns atomic.Int64
 	// ScanHits counts the walks answered from a record.
 	ScanHits atomic.Int64
+	// WalkHits counts the walks of run sites that took the rest of the walk from a record (SkipHit),
+	// and ValueFreeHits those of them without values that took the record of a walk with values.
+	WalkHits, ValueFreeHits atomic.Int64
+	// RunTakes and ScanTakes count the elements that Document runs took from the records of run
+	// sites (ResumeHit) and of scan sites (ResumeScan).
+	RunTakes, ScanTakes atomic.Int64
 }
 
 // MissingLimitPerElement gives each element of a stream the whole missing-token limit, rather

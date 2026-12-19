@@ -1,6 +1,9 @@
 package codegentest
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // DocumentEdit replaces the text from Start to End of a Document with Text.
 type DocumentEdit struct {
@@ -9,10 +12,48 @@ type DocumentEdit struct {
 }
 
 // SiteRecordCase is a Document whose parses take the records of run sites and scan sites, and edits
-// after each of which it is parsed again.
+// after each of which it is parsed again. Takes are the takes from site records that its parses must
+// make on the engine, over the first parse and the parses after the edits.
 type SiteRecordCase struct {
 	Name, Grammar, Text string
 	Edits               []DocumentEdit
+	Takes               SiteRecordTakes
+}
+
+// SiteRecordTakes names the kinds of takes from site records that a SiteRecordCase makes: walks of run
+// sites that take the rest from a record (Walk), walks without values among them that take the record
+// of a walk with values (ValueFree), elements that Document runs take from the records of run sites
+// (Run) and of scan sites (Scan). The engine counts each (state.HotStats).
+type SiteRecordTakes struct {
+	Walk, ValueFree, Run, Scan bool
+}
+
+// Missing returns the kinds of takes that t names and whose counts are zero, or "".
+func (t SiteRecordTakes) Missing(walk, valueFree, run, scan int64) string {
+	var out []string
+	for _, k := range []struct {
+		want bool
+		n    int64
+		name string
+	}{{t.Walk, walk, "walk"}, {t.ValueFree, valueFree, "value-free walk"}, {t.Run, run, "run"}, {t.Scan, scan, "scan"}} {
+		if k.want && k.n == 0 {
+			out = append(out, k.name)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// CheckEdits reports an edit of c that does not fit the text it applies to: an error of the case's
+// data, which a test reports as such rather than as a failure of the parser.
+func (c SiteRecordCase) CheckEdits() error {
+	n := len(c.Text)
+	for i, e := range c.Edits {
+		if e.Start < 0 || e.Start > e.End || e.End > n {
+			return fmt.Errorf("case %s: edit %d %v does not fit a text of length %d", c.Name, i+1, e, n)
+		}
+		n += len(e.Text) - (e.End - e.Start)
+	}
+	return nil
 }
 
 // siteRecordWarmText is the text of the walk grammars of SiteRecordCases: forty "ab" that warm the
@@ -41,8 +82,9 @@ rule M = ("ab" "c"?)*`
 // that a later parse takes old spans under a shift and walks that take records made of those spans:
 //   - runs nests a repetition of a literal in the run site of L, which walks it at every position;
 //   - walks v1 and c1 are the witnesses of the first walks of a Document (TestDocumentSiteRecordWitnesses);
-//   - twins walks the run site of S with values (V) and then without (Nn), which takes the record of
-//     the first walk;
+//   - twins walks the run site of S with values (V) and then, one element further, without (Nn): the
+//     call of S there starts where no call of S did, so no entry answers it, and its walk takes the
+//     record of the walk with values at that position;
 //   - scan walks the scan site [a]* at every position of the run of L, whose iterations each match one
 //     character: after an insertion inside a walk longer than the span at which a walk looks for its
 //     record, the first run resumed at the insertion records the walk again, and the runs resumed at the
@@ -53,22 +95,26 @@ rule M = ("ab" "c"?)*`
 //     is not recorded, as one that read seeds is not;
 //   - keyed has a run site whose predicate reads a variable: its walks are keyed, so it is not resumed,
 //     and elaboration fails if it were, as a Document run that takes the record of a keyed walk would
-//     record what a run evaluating its iterations does not.
+//     record what a run evaluating its iterations does not; keyed calls has a run site that calls a
+//     rule reading a variable, with the same outcome.
 var SiteRecordCases = []SiteRecordCase{
 	{"runs", "@start\nrule main = L \"y\"\nrule L = (\"abcde\"* \"!\" / \"abcde\")*", strings.Repeat("abcde", 40) + "y",
-		[]DocumentEdit{{0, 0, "abcde"}, {100, 105, ""}, {50, 50, "abcde!"}, {50, 56, ""}, {0, 5, ""}, {150, 150, "abcdeabcde"}, {12, 13, "!"}, {12, 13, "c"}}},
+		[]DocumentEdit{{0, 0, "abcde"}, {100, 105, ""}, {50, 50, "abcde!"}, {50, 56, ""}, {0, 5, ""}, {150, 150, "abcdeabcde"}, {12, 13, "!"}, {12, 13, "c"}}, SiteRecordTakes{Walk: true, Run: true}},
 	{"walks v1", siteRecordWalkGrammar(`rule R2 = &(l:L "x") / "ab" &(l:L "x") / "abab" &(L "x") / "ababab" &(L "x") / "abababab" &(l:L ";") M`),
-		siteRecordWarmText(100), []DocumentEdit{{81, 82, "2"}, {10, 10, "ab"}, {92, 96, ""}, {100, 100, "ababab"}, {0, 2, ""}, {150, 151, "c"}, {150, 151, ""}, {81, 82, "1"}}},
+		siteRecordWarmText(100), []DocumentEdit{{81, 82, "2"}, {10, 10, "ab"}, {92, 96, ""}, {100, 100, "ababab"}, {0, 2, ""}, {150, 151, "c"}, {150, 151, ""}, {81, 82, "1"}}, SiteRecordTakes{Walk: true, ValueFree: true}},
 	{"walks c1", siteRecordWalkGrammar(`rule R2 = &(l:L "x") / "ab" &(l:L "x") / "abab" &(d:D) M
 rule D = "ab" D "!" / L`),
-		siteRecordWarmText(100), []DocumentEdit{{81, 82, "2"}, {10, 10, "ab"}, {92, 96, ""}, {100, 100, "ababab"}, {0, 2, ""}, {150, 151, "c"}, {150, 151, ""}}},
-	{"twins", DocumentTwinEntriesGrammar, DocumentTwinEntriesText(30),
-		[]DocumentEdit{{100, 110, ""}, {50, 50, "abcdefghij"}, {0, 10, "abcdefghijabcdefghij"}, {205, 205, "abcde"}, {205, 210, ""}, {300, 300, "!"}}},
+		siteRecordWarmText(100), []DocumentEdit{{81, 82, "2"}, {10, 10, "ab"}, {92, 96, ""}, {100, 100, "ababab"}, {0, 2, ""}, {150, 151, "c"}, {150, 151, ""}}, SiteRecordTakes{Walk: true}},
+	{"twins", "@start\nrule main = (V \"!\" / Nn \"?\" / lam)* \";\"\nrule V = x:S => \"v\"\nrule Nn = lam S => \"n\"\nrule S = lam*\nrule lam = \"abcdefghij\" e\nrule e = \"\"",
+		DocumentTwinEntriesText(30),
+		[]DocumentEdit{{100, 110, ""}, {50, 50, "abcdefghij"}, {0, 10, "abcdefghijabcdefghij"}, {205, 205, "abcde"}, {205, 210, ""}, {300, 300, "!"}}, SiteRecordTakes{Walk: true, ValueFree: true, Run: true}},
 	{"scan", "@start\nrule main = L \"c\" !.\nrule L = ([a]* \"!\" / [a])*", strings.Repeat("a", 40) + "bc",
-		[]DocumentEdit{{20, 20, strings.Repeat("a", 30)}, {75, 75, strings.Repeat("a", 25)}, {20, 20, "aa"}, {42, 43, "a"}, {10, 12, ""}, {0, 0, "aaa"}, {30, 31, "!"}, {30, 31, "a"}, {41, 41, "b"}}},
+		[]DocumentEdit{{20, 20, strings.Repeat("a", 30)}, {60, 60, strings.Repeat("a", 25)}, {20, 20, "aa"}, {42, 43, "a"}, {10, 12, ""}, {0, 0, "aaa"}, {30, 31, "!"}, {30, 31, "a"}, {41, 41, "b"}}, SiteRecordTakes{Scan: true}},
 	{"growths", "@start\nrule main = A / B\nrule A = L \"x\"\nrule B = l:L !. => $l\nrule L = (F \";\")*\nrule F = F \"+\" \"a\" / \"a\"",
 		strings.Repeat("a+a;a;", 20),
-		[]DocumentEdit{{6, 6, "a+a;"}, {30, 34, ""}, {0, 0, "a;"}, {50, 50, "+a"}, {119, 119, "x"}, {119, 120, ""}}},
+		[]DocumentEdit{{6, 6, "a+a;"}, {30, 34, ""}, {0, 0, "a;"}, {50, 50, "+a"}, {119, 119, "x"}, {119, 120, ""}}, SiteRecordTakes{}},
 	{"keyed", "var k int\n@start\nrule main = {k := 1} L \"y\"\nrule L = ((\"ab\" {k == 1})* \"!\" / [ab])*", strings.Repeat("ab", 100) + "y",
-		[]DocumentEdit{{0, 0, "ab"}, {100, 102, ""}, {50, 50, "abab"}}},
+		[]DocumentEdit{{0, 0, "ab"}, {100, 102, ""}, {50, 50, "abab"}}, SiteRecordTakes{Walk: true}},
+	{"keyed calls", "var k int\n@start\nrule main = {k := 1} L \"y\"\nrule L = (K* \"!\" / [ab])*\nrule K = \"ab\" {k == 1}", strings.Repeat("ab", 100) + "y",
+		[]DocumentEdit{{0, 0, "ab"}, {100, 102, ""}, {50, 50, "abab"}}, SiteRecordTakes{Walk: true}},
 }
