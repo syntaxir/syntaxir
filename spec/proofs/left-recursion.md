@@ -1,6 +1,6 @@
 # Left-Recursion Growth
 
-Arata Furukawa · Last revised 2026-11-09
+Arata Furukawa · Last revised 2026-12-19
 
 This proof shows that the growth of a left-recursive rule at a position ends,
 after a number of steps that the input it consumes bounds, and that its result
@@ -274,6 +274,74 @@ it. Agreeing outcomes both match or both fail and end at the same position, so
 the decision whether to adopt it (a match that ends farther than $r_{i-1}$) is
 the same, and so is the stop. The
 two parses stop after $k + 1$ steps with the result $r_k$. $\square$
+
+## Theorem 3 (Growth Loop)
+
+A **growth-loop function** of a leader $L$ ([Growth Loops](../flow-ir/lowering.md#growth-loops))
+evaluates $L$'s body $b$ in a loop, from a register $r$ that holds the failure,
+with each call of a step rule $B_i$ of $b$ replaced by $B_i$'s body and each
+left call of $L$ at binding level 0 replaced by a read of $r$; an iteration
+that matches and ends farther than $r$ (or matches while $r$ is the failure)
+sets $r$ to its outcome, and the loop ends at the first iteration that does
+not. Each iteration counts the unit of a step of a growth and takes $L$'s
+nesting level, each replaced call of $B_i$ counts the units of its call and
+takes $B_i$'s level, and each read of $r$ counts the units of a call of $L$.
+$L$ is eligible: it reads no variables and is not nullable, and $b$ is a choice
+whose alternatives are a sequence that begins with a left call of $L$, a call
+of a step rule $B_i$ that is called nowhere else, no leader, memoized by no
+parse that runs the loop, without variables, whose body is such a sequence,
+or an alternative that makes no left call reaching $L$. Neither $b$ nor a $B_i$
+holds a recovery, a `#missing` literal, a predicate, a binding or a `#stream`
+repetition, and no rule that $b$ reaches recovers. The loop runs where the
+growth of $L$ at level 0 would run, outside a Document, an observed parse and
+the missing-token mode.
+
+**Theorem.** For a call of an eligible $L$ at $p$ with key $(L, 0)$, state
+$\sigma$ and context $\Gamma$, the $i$-th iteration of the loop starts with $r =
+r_{i-1}$ and its outcome is $\omega_i$ of the growth, with the same calls made
+in the same states and the same units, checks, nesting levels and
+expectations; the loop makes $k + 1$ iterations and ends with $r = r_k$.
+
+*Proof.* By induction on $i$. Iteration $i$ starts at $p$ in $\sigma$, as each
+step of the growth does, with $r = r_{i-1}$ (for $i = 1$, $r = r_0 = \bot$).
+
+*Left calls.* A left call of $L$ in $b$ or in the body of a $B_i$ is made at
+$p$: it is the first item of a sequence that the alternative starts at $p$,
+and by (A3) at no other position. With key $(L, 0)$ it reads $r_{i-1}$ (G1,
+A4), which the read of $r$ gives. The call's door would count its unit, its
+check, and the units of $L$'s key, which are none since $L$ reads no
+variables; the read counts the same. A call of $L$ in a sequence after input is
+consumed, or at another level, is not a left call of this growth and is made
+as in the growth, through the call.
+
+*Step rules.* $B_i$ is not memoized by the parse and is no leader, so its
+call is unmemoized: it counts its unit and check, takes its nesting level if it
+is on a cycle, evaluates its body in a frame of its own and makes its value,
+or restores the position and gives the level back on failure
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The
+replaced call does these in this order. Its body's cut is discarded at its top,
+as the call's own frame discards it. $B_i$ reads no variables and binds none,
+so the environment is the call's.
+
+*Other calls.* Every other call is made from the same state in both: the loop
+lowers every other node as a local function does, and the state at each node is
+that of the growth's evaluation by the previous two cases.
+
+So $B(r_{i-1})$ and the iteration make the same calls in the same states,
+and their outcomes agree: $\omega_i$. The iteration adopts or stops by the rule
+of (G1), which the growth applies to the same outcome, so it sets $r = r_i$ when
+the growth adopts $\omega_i$ and ends when the growth stops. Each step of the
+growth counts one unit and its check before it takes $L$'s nesting level and
+evaluates $b$, and so does each iteration. Since no rule that $b$ reaches
+recovers, the recovered errors that the growth takes, drops and replaces are
+none. By Theorem 1 the growth stops, after $k + 1$ steps, and so does the
+loop, with $r_k$. $\square$
+
+**Corollary.** The call's result, its units and the points where a limit stops
+it are those of the growth. The memo door around the loop is the growth's, so
+the memo, the context and the store after it are unchanged, and the bounds of
+[Linear Cost](linear-cost.md) and [Cost View](cost-view.md) on growth steps
+apply to the loop as they stand.
 
 ## Consequences
 

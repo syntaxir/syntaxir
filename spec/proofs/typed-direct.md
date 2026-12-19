@@ -1,6 +1,6 @@
 # Typed Direct Route
 
-Arata Furukawa · Last revised 2026-12-18
+Arata Furukawa · Last revised 2026-12-19
 
 A generated Go parser may build its typed values while it parses, without the
 tree that `Parse` returns
@@ -463,6 +463,10 @@ step reads them.
   ([Left-Recursion Growth](left-recursion.md)). Each step is an evaluation of
   the body, to which the hypothesis applies, with a seed that represents the
   seed of the evaluation; the result kept is that of the same step in both.
+  A growth-loop function makes the same steps with the same outcomes
+  ([Growth Loop](left-recursion.md#theorem-3-growth-loop)); its register of the
+  current result holds the working value of the step adopted last, which the
+  read of a left call gives, so the hypothesis applies to each iteration.
 - **Recovered errors.** A `#recover` whose expression fails and whose skip
   consumes input produces an error value of the range skipped, in place of the
   value of the expression (M3). The route restores the mark of the expression

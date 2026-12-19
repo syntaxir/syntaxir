@@ -298,11 +298,11 @@ flowchart LR
   fallback, as the plan already holds a framed body in place of a refused flat function. The step rules keep their
   functions for the fallback.
 - **Flow stage.** `flowlower` lowers the loop from L's body with the step rules inlined, which needs two Flow
-  operations: the step of a growth (one unit and a check, `grow.step`) and the left read (the unit, check and key of
-  the left call, failing when there is no current result, `grow.left`). The loop's locals are ordinary registers, and
-  the inlined step rule keeps its call unit, check and nesting entry with the operations that a call already lowers
-  to. The verifier checks that a left read occurs only inside the loop of its own leader and that the step occurs once
-  per iteration.
+  operations: the step of a growth (one unit and a check, `flow.growStep`), the units and check of a call made in
+  place (`flow.callUnits`, for the left read and for an inlined step rule), and a rule's nesting level taken and given
+  back in place (`flow.enterRule`, `flow.leaveRule`). The left read is `flow.callUnits` of L followed by a branch on
+  whether there is a current result. The loop's locals are ordinary registers. The verifier accepts the four
+  operations only in a growth-loop function.
 - **Runtimes.** In each runtime, the leader's call protocol runs the loop function in place of `grow` when the parse
   takes direct calls, and the framed body otherwise. The door around it is unchanged.
 - **Exec stage.** `execlower` lowers the two operations; record 102's `typed-rules` types the current-result register
@@ -320,7 +320,7 @@ A mechanism of its own under [record 080](080-optimization-management.md), becau
 | Field | Value |
 |:--|:--|
 | Setting | `growth-loops`, kind `build` (the elaboration decides it, as for `direct-left-calls`) |
-| Mechanism | M200, "Growth Loops", page and log with the first stage |
+| Mechanism | M210, "Growth Loops", page and log with the first stage |
 | Default | Off while the stages land |
 | Lifecycle state | Experiment, with its parity tests, until a window measures it |
 | Expected values | On in `speed`; `memory` and `size` decided by the window (less `Memory`, more code) |
@@ -374,7 +374,7 @@ backend keeps the conformance of units across backends a property of one lowerin
   states this as a corollary.
 - **[Typed Direct Route](../../../spec/proofs/typed-direct.md).** One line: a growth loop is a local function, whose
   current-result register is a working value under (D2).
-- **Flow IR.** The contracts of `grow.step` and `grow.left` in
+- **Flow IR.** The contracts of `flow.growStep`, `flow.callUnits`, `flow.enterRule` and `flow.leaveRule` in
   [Operations](../../../spec/flow-ir/operations.md), and the verifier rule for them in
   [Invariants](../../../spec/flow-ir/invariants.md).
 - **[Generated Parsers](../../../spec/runtime/generated-parsers.md)** and the bytecode specification only if the VM's
@@ -394,6 +394,24 @@ decisions with the setting on and off.
 4. **Engines and TypeScript.** The door in the engine state and the TypeScript runtime, the VM's operations, and the
    conformance suite across every backend.
 5. **Window.** A timed window measures the setting; the state change follows record 080.
+
+### Stage 2 as Implemented
+
+Stage 2 lands with the narrower scope below. Each point leaves the leader on the growth, which is exact, so the setting
+stays exact on every grammar.
+
+- **Plan.** The plan keeps the leader's own function and adds the growth-loop function beside it under a use of its
+  own; the leader's row holds both, and the call runs the loop when the parse takes direct calls and the row has one. A
+  loop function that the plan refuses is dropped rather than replaced, since the leader's own function is the fallback.
+- **Node table.** The local functions of the Node table hold no values, so its loop is refused wherever L or a step
+  rule keeps a value. The Node table runs loops for value-free leaders only; a leader that builds nodes grows in the
+  Node parse. Values in the Node table's loop need a framed form of the loop function.
+- **Recovered errors and bindings.** No loop is planned when L's body reaches a rule that can recover errors or binds
+  a level. The loop's handling of the recovered-error entries of [The Loop](#the-loop) is not built; it comes with the
+  first grammar that needs it.
+- **Tables.** The traced, observed and inserting tables of Go plan no loop, as they take the growth by design. No
+  committed call and no call of a rule that is not lowered in place (a recovery, a nesting or an Operators Rule) is
+  inlined into the loop, which leaves such leaders on the growth.
 
 ## Alternatives Considered
 
@@ -494,7 +512,7 @@ The owner decided the questions of the proposal on 2026-12-19, each as recommend
    specialized `grow` in each runtime, which keeps the typed row dynamic.
 2. **Backends and staging.** Go's three tables first, then the engines and TypeScript. Rejected: every backend in one
    landing, and Go only.
-3. **Control.** A build setting of its own, `growth-loops` (mechanism M200), independent of `direct-left-calls`.
+3. **Control.** A build setting of its own, `growth-loops` (mechanism M210), independent of `direct-left-calls`.
    Rejected: an extension of `direct-left-calls`.
 4. **The final step.** The final step evaluates the base alternatives again, as the growth does. A cheaper final step,
    answered from the seed's local or by eliding memo doors, would be a mechanism of its own with its own exactness
@@ -506,5 +524,6 @@ milestone; until they land, the left-recursive row is published as a stated loss
 
 ## Limitations
 
-Unverified so far: the generator's output, as opposed to the hand-written prototype; the instruction count of the
-loop under record 102; the engines and TypeScript; generated code size; any timing.
+The generator's output for Go is compared with the growth by the generator tests of the setting; the instruction count
+of the loop under record 102, the engines and TypeScript, generated code size and any timing are unverified. The scope
+of stage 2 is narrower than the design ([Stage 2 as Implemented](#stage-2-as-implemented)).
