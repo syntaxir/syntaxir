@@ -445,6 +445,41 @@ nodes an observed parse too (tracked).`
 	callMemo.Doc = `callMemo is the memoized part of a rule call, for the rule r at binding level 0 invoked by inv:
 the rule is called at the position again, or its memoization is no longer deferred.`
 
+	// The split memo door of the typed runtime: memoBegin and memoEnd are callMemo with the state of the
+	// call held between them in a record that the caller keeps (call.state), so that a generated call runs
+	// the body of a lowered rule between them directly and asserts the value of an entry only where it
+	// reuses one. callMemo stays one implementation with them: it differs only in running inv between
+	// them and in handing a Document parse to its tracked path, which a lowered rule never meets.
+	memoSplit := []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}
+	mst := L("st")
+	memoBegin := m.AddFunc("memoBegin", []Param{P("r", rule), P("st", THandle(exec.CallState))},
+		[]Type{value, TBool, TBool}, memoSplit, func(b *Builder) {
+			b.Let("start", R(exec.Pos))
+			reuse(b, Int(0), typedTrack, hit)
+			b.Do("call.save", mst, L("start"), Int(0), L("env"), L("c"), L("rec"), L("m"))
+			b.If(F(exec.Missing), func(b *Builder) { b.Do("call.saveMissing", mst, C("missing.mark")) })
+			b.Return(Null(value), BoolC(false), BoolC(false))
+		})
+	memoBegin.Doc = `memoBegin begins the memoized part of a call of rule r at binding level 0, which is not a
+leader, in a parse that reads no Document: it returns hit set with a result that the call reuses, and
+otherwise saves in st what memoEnd needs.`
+	memoEnd := m.AddFunc("memoEnd", []Param{P("r", rule), P("st", THandle(exec.CallState)), P("v", value), P("ok", TBool)},
+		result, memoSplit, func(b *Builder) {
+			b.Let("start", C("call.start", mst))
+			b.Let("env", C("call.key", mst))
+			b.Let("c", C("call.ctx", mst))
+			b.Let("rec", C("call.rec", mst))
+			b.Let("m", C("call.mark", mst))
+			b.If(Not(L("ok")), func(b *Builder) {
+				b.Do("rec.truncate", L("rec"))
+				b.If(F(exec.Missing), func(b *Builder) { b.Do("missing.reset", C("call.missing", mst)) })
+			})
+			finish(b, Int(0), typedTrack)
+		})
+	memoEnd.Doc = `memoEnd ends the memoized part of the call of rule r whose state memoBegin saved in st, with the
+value v and success ok of its body: it records the result where its dependencies send it, and
+restores the state from before the call, as callMemo does after it runs the body.`
+
 	// step counts, in a parse that counts compute units, a step of a growth: one unit, checked.
 	step := func(b *Builder) {
 		b.If(F(exec.Units), func(b *Builder) {

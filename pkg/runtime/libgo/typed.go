@@ -421,6 +421,19 @@ func TMatchAs[N any](a any, x *TMatch) *N {
 	return (*N)(unsafe.Pointer(x.publish(a)))
 }
 
+// TCallState is the state of the memoized part of a rule call that CallMemoBegin saves for CallMemoEnd, which
+// its caller holds between them while it runs the body of the rule.
+//
+// TCallState is for generated parsers; not a stable API.
+type TCallState struct {
+	start   int
+	key     []any
+	ctx     ctxCallState
+	rec     int
+	exp     ExpMark
+	missing int
+}
+
 // TNodeAs returns n, a string node that the storage of a parse allocated (TPubStore), as the node of a named
 // string node type N, which has the layout of TNode[string].
 //
