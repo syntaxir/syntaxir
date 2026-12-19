@@ -30,6 +30,8 @@ type Attrs struct {
 	// Frame reports a framed function, which returns its value and true on success and the null value
 	// and false on failure.
 	Frame bool
+	// Loop reports a growth-loop function (flow.Attrs.Loop).
+	Loop bool
 	// Node reports a function that builds the values of the Node runtime (newTerminalNode,
 	// newBranchNode) and none of the typed runtime.
 	Node bool

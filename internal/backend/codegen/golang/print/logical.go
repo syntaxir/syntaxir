@@ -25,6 +25,20 @@ func (g *Generator) callUnit(recv string, r *common.Rule) string {
 	return s
 }
 
+// callUnits prints the units of the entry of a call of the rule k that a growth-loop function makes in
+// place of the call (flow.callUnits): those of callUnit, and the units of the rule's memo key for a
+// leader and a rule that a parse from scratch memoizes, as the general call counts them (compose call).
+func (p *primPrinter) callUnits(k int) string {
+	g := p.g
+	r := g.RuleOf(k)
+	s := strings.TrimSuffix(g.callUnit("p", r), "\n")
+	pol := g.Core().Rules[k].Policy
+	if len(pol.Vars) > 0 && (pol.Leader || pol.Memo && !pol.Transient) {
+		s += fmt.Sprintf("\np.KeyUnits(%s[%d])", g.nodeRows(), r.ID)
+	}
+	return s
+}
+
 // logicalPoll is the check of the counter at a loop's iteration.
 const logicalPoll = "if p.Units > p.UnitsCheck {\np.PollUnits()\n}"
 

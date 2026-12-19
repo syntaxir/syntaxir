@@ -22,6 +22,7 @@ operation that belongs to features exists only in builds that have all of them.
 | `stream` | Can parse a stream, delivering the elements of a `#stream` repetition as they complete |
 | `typed` | Makes typed values, as a typed parser does, instead of nodes |
 | `units` | Counts logical compute units: the events of the [Compute Units](../runtime/parsing.md#compute-units) table, checked at the points of [Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions), in place of the charges of `budget` |
+| `loops` | Has growth-loop functions: the function of a left-recursion leader that evaluates its growth as one loop over its body, which the calls run in place of the growth in the parses that take direct calls |
 
 ## State
 

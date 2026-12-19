@@ -33,7 +33,9 @@ import (
 // table is lowered (Unit), so that every backend that lowers the table from the plan runs the same
 // functions.
 func Plan(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) bool) *plandata.Plan {
-	return route(t.M, rules, live)
+	p := route(t.M, rules, live)
+	growthLoops(p, t, rules, live)
+	return p
 }
 
 // PlanTyped plans the typed table t, whose rules, value-free twins included, are rules by ID. live
@@ -64,7 +66,30 @@ func PlanTyped(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) 
 		}
 	}
 	operatorsRules(p, m, rules, live, names)
+	growthLoops(p, t, rules, live)
 	return p
+}
+
+// growthLoops adds to the plan p of the table t the growth-loop function of each live leader that
+// flowlower.LoopOK accepts (plandata.GrowthLoop), after the other functions, when the table lowers them
+// (lowerdata.Options.Loops). The leader keeps its body (plandata.RuleBody), which the parses that keep
+// the growth run. A growth-loop function of the Node or recognizer table that flowplan.Refused rejects
+// is left out (Unit), and the leader grows in every parse; one of the typed table is never refused.
+func growthLoops(p *plandata.Plan, t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) bool) {
+	if !t.Opts.Loops {
+		return
+	}
+	names := funcNames(rules)
+	loops := flowlower.Loops(t.M, t.Opts)
+	for i, r := range rules {
+		if live != nil && !live(r.ID) || !loops[r.ID] {
+			continue
+		}
+		if _, ok := p.Func(plandata.Key{Use: plandata.RuleBody, Rule: r.ID}); !ok {
+			continue
+		}
+		p.Add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.GrowthLoop, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Loop, Rule: t.M.Rules[r.ID], Name: names[i] + "/loop"}})
+	}
 }
 
 // TypedFrameOK reports whether the body of the typed rule r runs in place under the frame the typed
@@ -221,7 +246,19 @@ func operators(cr *core.Rule, r *plandata.Rule, rule string, e *ast.OperatorsRul
 // value-free flat rule does not keep (stores.RefusesFlat). The plan decides on f as the lowering
 // writes it (Unit); a backend that prints a flat function in forms of its own asserts that they keep
 // the decision by asking stores.RefusesFlat again on the function at the Exec stage.
+//
+// A growth-loop function (flow.Attrs.Loop) reads its entry position, the start of the growth, which the
+// method that runs it takes itself, so only its context and its variables decide.
 func Refused(f *code.Func) bool {
 	a := flow.AttrsOf(f)
-	return stores.RefusesFlat(f, a.Start, a.Ctx, flow.VarsOf(f))
+	return stores.RefusesFlat(f, flatStart(a.Start, a.Loop), a.Ctx, flow.VarsOf(f))
+}
+
+// flatStart is the entry position that decides whether a flat rule can run a function whose entry
+// position is the local start: none for a growth-loop function (loop).
+func flatStart(start string, loop bool) string {
+	if loop {
+		return ""
+	}
+	return start
 }

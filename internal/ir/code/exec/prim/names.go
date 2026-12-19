@@ -21,6 +21,10 @@ const (
 	OpExpect            = "runtime.expect"
 	OpSkippedCalls      = "runtime.skippedCalls"
 	OpSkipUnits         = "runtime.skipUnits"
+	OpGrowStep          = "runtime.growStep"
+	OpCallUnits         = "runtime.callUnits"
+	OpEnterRule         = "runtime.enterRule"
+	OpLeaveRule         = "runtime.leaveRule"
 	OpInDocument        = "runtime.inDocument"
 	OpUntrackedInPlace  = "runtime.untrackedInPlace"
 	OpObserveSkip       = "runtime.observeSkip"
@@ -141,6 +145,10 @@ var imms = map[string]reflect.Type{
 	OpExpect:            reflect.TypeFor[Expectation](),
 	OpSkippedCalls:      reflect.TypeFor[SkippedCalls](),
 	OpSkipUnits:         nil,
+	OpGrowStep:          nil,
+	OpCallUnits:         reflect.TypeFor[RuleOf](),
+	OpEnterRule:         reflect.TypeFor[RuleOf](),
+	OpLeaveRule:         reflect.TypeFor[RuleOf](),
 	OpInDocument:        nil,
 	OpUntrackedInPlace:  nil,
 	OpObserveSkip:       reflect.TypeFor[ObservedSkip](),

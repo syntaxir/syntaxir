@@ -227,6 +227,10 @@ type Rule struct {
 	// the shared EmptyFrame (the setting empty-scopes off at the rule).
 	FreshFrame bool
 	Body       func(p *Parser, min int) (*valueimpl.Node, bool)
+	// Loop, if not nil, is the growth-loop function of a leader (design record 103): it evaluates the
+	// rule's growth at the position as one loop over its body, which Call runs in place of the growth
+	// in the parses that take direct calls (directCalls).
+	Loop func(p *Parser) (*valueimpl.Node, bool)
 	// Action returns the value of the rule's action and the failure that ends its evaluation, nil if
 	// it does not fail.
 	Action func(c *ActCtx) (any, any)

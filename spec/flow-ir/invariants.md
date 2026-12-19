@@ -29,6 +29,7 @@ violation it finds in a function, naming the function. Every function that lower
   function builds no terminal, branch or error node of the node runtime.
 - StreamStart and EmitStream appear only in a framed Node function.
 - DropTrail and FreeFrame appear only in a typed function.
+- GrowStep, CallUnits, EnterRule and LeaveRule appear only in a growth-loop function, which is local.
 - The site of a SkipBegin is positive.
 
 ## Tables

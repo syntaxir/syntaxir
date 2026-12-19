@@ -387,9 +387,26 @@ func Build() *Module {
 	// evaluate evaluates the call after reuse found nothing to reuse: it grows a leader's seed, and
 	// otherwise evaluates the body with run, dropping the errors recovered, and in the missing-token mode
 	// the tokens inserted, by a failure.
+	//
+	// In the calls outside a Document parse (typedTrack), where the target has growth loops (exec.Loops),
+	// a leader that has one grows by running it when the parse takes direct calls (rule.loops): the loop
+	// is the growth, made in the same order with the same counts.
 	evaluate := func(b *Builder, level Expr, doc docMode, run func(b *Builder)) {
 		b.IfElse(C("rule.leader", r), func(b *Builder) {
-			b.SetN(pair, C("grow", r, level))
+			if doc != typedTrack {
+				b.SetN(pair, C("grow", r, level))
+				return
+			}
+			// The loop grows the rule at binding level 0, the level of every left call that it answers.
+			cond := And(F(exec.Loops), C("rule.loops", r))
+			if k, ok := level.(*Const); !ok || k.Value != int64(0) {
+				cond = And(cond, Eq(level, Int(0)))
+			}
+			b.IfElse(cond, func(b *Builder) {
+				b.SetN(pair, C("rule.runLoop", r))
+			}, func(b *Builder) {
+				b.SetN(pair, C("grow", r, level))
+			})
 		}, func(b *Builder) {
 			undoing(b, run, func(b *Builder) { b.Do("rec.truncate", L("rec")) })
 		})
@@ -417,7 +434,7 @@ variable environments do work that the memo does not share. A parse that memoize
 rule without a seen index and an eager rule are memoized at once.`
 
 	call := m.AddFunc("call", []Param{P("r", rule), P("min", TInt)}, result,
-		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
+		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Budget, exec.Units, exec.Loops}, func(b *Builder) {
 			locals(b)
 			tracked(b, L("min"), Null(THandle(exec.Body)))
 			enter(b)
@@ -434,7 +451,7 @@ parses first hands a Document parse to its tracked path (typedDocument for typed
 nodes an observed parse too (tracked).`
 
 	callMemo := m.AddFunc("callMemo", []Param{P("r", rule), P("inv", THandle(exec.Body))}, result,
-		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, func(b *Builder) {
+		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units, exec.Loops}, func(b *Builder) {
 			locals(b)
 			tracked(b, Int(0), L("inv"))
 			b.Let("start", R(exec.Pos))

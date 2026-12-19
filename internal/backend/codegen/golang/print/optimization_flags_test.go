@@ -89,6 +89,7 @@ var optimizationTests = map[string]string{
 	"plain-calls":            "",
 	"empty-scopes":           "",
 	"direct-left-calls":      "TestOptimizationDisabledUnits",
+	"growth-loops":           "TestGrowthLoops",
 	"operator-terminals":     "TestOperatorTerminalsUnits",
 	"trivia-guards":          "TestOptimizationDisabledUnits",
 	"concat-fusion":          "",
@@ -275,7 +276,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 // and the profiles over it are valid, and the profiles resolve to the values they declare.
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
-		"direct-left-calls", "empty-scopes", "operator-terminals", "plain-calls", "dispatch", "guards", "outline", "reader-commits", "scans", "trivia-guards",
+		"direct-left-calls", "empty-scopes", "growth-loops", "operator-terminals", "plain-calls", "dispatch", "guards", "outline", "reader-commits", "scans", "trivia-guards",
 		"concat-fusion", "field-compare", "go-list-fields", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "literal-misses", "terminals",
 		"ts-merged-records", "ts-tested-inits",

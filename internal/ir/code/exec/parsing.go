@@ -151,6 +151,18 @@ time: for it the operation reports false and clears the mark that says so.`})
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool}, Contract: a.doc})
 	}
+	m.AddOp(&code.Op{Name: "rule.loops", Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool}, Features: []string{Loops},
+		Contract: `Reports whether the call of the rule, a leader, grows it by running its growth-loop function
+(rule.runLoop): the rule has one, and the parse takes direct calls, outside a Document, an observed
+parse and the missing-token mode.`})
+	m.AddOp(&code.Op{Name: "rule.runLoop", Component: Rules, Params: ruleArg, Results: result, Writes: append([]string{Rules}, regs...),
+		Features: []string{Loops}, NoReturn: true, Cost: body,
+		Contract: `Runs the growth-loop function of the leader at the position, which evaluates the growth of the
+rule at binding level 0 as grow does: each step counts its unit and takes the rule's nesting level as
+rule.invoke does, the left calls of the rule read the result of the previous step, and the loop stops
+at the first step that fails or ends no further than that result. It returns the last result, with the
+position at its end; on failure the position is unspecified.`,
+		Requires: `rule.loops is true of r.`})
 	m.AddOp(&code.Op{Name: "rule.id", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},
 		Contract: `Returns the rule's index, the rule of its memo keys.`})
 	m.AddOp(&code.Op{Name: "rule.slots", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},

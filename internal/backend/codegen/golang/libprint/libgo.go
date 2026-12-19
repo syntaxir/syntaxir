@@ -44,7 +44,7 @@ type goSpec struct {
 var goSpecs = []goSpec{
 	// Parser.Call hands observed and Document parses to the tracked path, so it neither observes nor
 	// reads a Document itself beyond that test.
-	{fn: "call", on: []string{exec.Document, exec.Observe, exec.Missing, exec.Units}, name: "Call"},
+	{fn: "call", on: []string{exec.Document, exec.Observe, exec.Missing, exec.Units, exec.Loops}, name: "Call"},
 	// The deferral of memoization: the node library's is the one that generated parsers call, also for
 	// the typed library's rules; the typed library's compositions call their own, of a typed rule.
 	{fn: "firstCall", name: "FirstCall"},
@@ -55,8 +55,9 @@ var goSpecs = []goSpec{
 	{fn: "expect", on: []string{exec.Units}, name: "Expect", cold: "expectSlow"},
 	{fn: "mergeExpected", on: []string{exec.Units}, name: "MergeExpected"},
 	{fn: "keep", on: []string{exec.Units}, name: "Keep"},
-	{fn: "call", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "callBody"},
-	{fn: "callMemo", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemo"},
+	// The calls of both libraries run the growth-loop functions of the leaders that have one (exec.Loops).
+	{fn: "call", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units, exec.Loops}, name: "callBody"},
+	{fn: "callMemo", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units, exec.Loops}, name: "CallMemo"},
 	{fn: "grow", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "grow"},
 	// The observed calls and plain invocations of both libraries, which their callers take in an
 	// observed parse.
@@ -518,6 +519,10 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("if p.Inserting() {\np.ReplayMissing(%s.Ins, %[1]s.Errs, false)\n} else if !%[1]s.Errs.None() {\np.RecAdd(%[1]s.Errs)\n}", a[0])
 		case "rule.leader":
 			return a[0] + ".Leader"
+		case "rule.loops":
+			return "(" + a[0] + ".Loop != nil && p.directCalls())"
+		case "rule.runLoop":
+			return a[0] + ".Loop(p)"
 		case "rule.plain":
 			return "len(" + a[0] + ".Scope) == 0"
 		case "rule.docMemo":

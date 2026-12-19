@@ -806,7 +806,9 @@ func (r *TRule) forParse(p *Parser) *TRule {
 // TRule is for generated parsers; not a stable API.
 type TRule struct {
 	*Rule
-	Body          func(p *TParser, min int) (any, bool)
+	Body func(p *TParser, min int) (any, bool)
+	// Loop is the growth-loop function of a leader, as Rule.Loop, which the typed calls run.
+	Loop          func(p *TParser) (any, bool)
 	Action        func(c *TActCtx) (any, any) // as Rule.Action
 	OperatorsRule *TOperatorsRule
 	// Entry is the generated method that calls the rule as call(r, 0) does (u<id> or s<id>). The

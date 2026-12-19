@@ -393,7 +393,7 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 		// Node is false: a function lowered with the options of one runtime is never printed for the other.
 		// A typed Document parse resumes the runs of its repetitions, as a Node one does.
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: d.guards, Recovers: flowlower.Recovers(m), Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, TextRanges: true}}
+			Resume: o.Document, Traced: s.traced, TextRanges: true, Loops: !s.traced}}
 	}
 	if s.table == "insTrules" {
 		// The typed table of the insertion program lowers the #missing sites with their insertions and
@@ -413,7 +413,10 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 		// A parser with Documents resumes the runs of its repetitions; an observed parse records the
 		// examined input (Document) but keeps no runs (lowerdata.Options.Resume). Its #missing sites
 		// lower as their literals, so that the parses without insertion pay nothing for them.
-		Resume: o.Document, Traced: s.traced})
+		Resume: o.Document, Traced: s.traced,
+		// The Go runtime runs the growth-loop functions of the leaders (design record 103) in the parses
+		// that take direct calls, which the traced tables never serve.
+		Loops: !s.traced})
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.

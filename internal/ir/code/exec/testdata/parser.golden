@@ -1,5 +1,5 @@
 module parser
-features budget, document, observe, missing, stream, typed, units
+features budget, document, observe, missing, stream, typed, units, loops
 
 component memo
   // The memo table: results of rule calls by key. A key is a rule, a position,
@@ -734,6 +734,30 @@ op rule.freshFrame(r Rule) bool
   cost <= 0
   contract:
     // Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots.
+
+op rule.loops(r Rule) bool
+  component rules
+  features loops
+  cost <= 0
+  contract:
+    // Reports whether the call of the rule, a leader, grows it by running its growth-loop function
+    // (rule.runLoop): the rule has one, and the parse takes direct calls, outside a Document, an observed
+    // parse and the missing-token mode.
+
+op rule.runLoop(r Rule) (Value, bool)
+  component rules
+  writes rules, pos, silent
+  features loops
+  noreturn
+  cost <= 0 + 1*body
+  contract:
+    // Runs the growth-loop function of the leader at the position, which evaluates the growth of the
+    // rule at binding level 0 as grow does: each step counts its unit and takes the rule's nesting level as
+    // rule.invoke does, the left calls of the rule read the result of the previous step, and the loop stops
+    // at the first step that fails or ends no further than that result. It returns the last result, with the
+    // position at its end; on failure the position is unspecified.
+  requires:
+    // rule.loops is true of r.
 
 op rule.id(r Rule) int
   component rules

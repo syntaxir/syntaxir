@@ -20,7 +20,7 @@ const minRecordedRun = 16
 // parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
 // nodes an observed parse too (tracked).
 //
-// Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, units.
+// Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, units, loops.
 func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	var v *valueimpl.Node
 	var ok bool
@@ -107,7 +107,11 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.ctxPush(&c)
 	m := p.Isolate(start)
 	if r.Leader {
-		v, ok = p.grow(r, min)
+		if (r.Loop != nil && p.directCalls()) && min == 0 {
+			v, ok = r.Loop(p)
+		} else {
+			v, ok = p.grow(r, min)
+		}
 	} else {
 		{
 			mm := p.MissingLen()
@@ -385,7 +389,7 @@ copy:
 // parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
 // nodes an observed parse too (tracked).
 //
-// Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
+// Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units, loops.
 func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	var v any
 	var ok bool
@@ -484,7 +488,11 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	p.ctxPush(&c)
 	m := p.Isolate(start)
 	if r.Leader {
-		v, ok = p.grow(r, min)
+		if (r.Loop != nil && p.directCalls()) && min == 0 {
+			v, ok = r.Loop(p)
+		} else {
+			v, ok = p.grow(r, min)
+		}
 	} else {
 		{
 			mm := p.MissingLen()
@@ -539,7 +547,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 // CallMemo is the memoized part of a rule call, for the rule r at binding level 0 invoked by inv:
 // the rule is called at the position again, or its memoization is no longer deferred.
 //
-// Printed from Exec IR function callMemo of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units.
+// Printed from Exec IR function callMemo of internal/ir/code/exec/compose, specialized for document, observe, missing, typed, units, loops.
 func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool) {
 	var v any
 	var ok bool
@@ -612,7 +620,11 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	p.ctxPush(&c)
 	m := p.Isolate(start)
 	if r.Leader {
-		v, ok = p.grow(r, 0)
+		if r.Loop != nil && p.directCalls() {
+			v, ok = r.Loop(p)
+		} else {
+			v, ok = p.grow(r, 0)
+		}
 	} else {
 		{
 			mm := p.MissingLen()

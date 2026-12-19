@@ -23,6 +23,10 @@ const (
 	// Compute Units): the compositions count the events of the call protocol and check the counter
 	// at the points that the specification lists. It replaces Budget, whose charges it does not make.
 	Units = "units"
+	// Loops is the feature of a target whose rules can have growth-loop functions (design record 103):
+	// the function of a left-recursion leader that evaluates its growth as one loop over its body, which
+	// the target's calls run in place of the growth in the parses that take direct calls (rule.loops).
+	Loops = "loops"
 )
 
 // State components.
@@ -117,7 +121,7 @@ func Parser() *code.Module {
 // functions: the memo table, deferred memoization, the budget, the nesting depth, the variable
 // environment and the recovered errors, with the host and the rules they refer to.
 func memoizedCall() *code.Module {
-	m := code.NewModule("parser", Budget, Document, Observe, Missing, Stream, Typed, Units)
+	m := code.NewModule("parser", Budget, Document, Observe, Missing, Stream, Typed, Units, Loops)
 	m.AddComponent(Memo, `The memo table: results of rule calls by key. A key is a rule, a position,
 a binding level and the values of the rule's variables.`)
 	m.AddComponent(Seen, `The record of deferred memoization: which rules were called at which positions,

@@ -260,6 +260,8 @@ type lowerer struct {
 	regions   map[core.Node]bool
 	// frame reports a framed function.
 	frame bool
+	// growth is the growth loop of a growth-loop function (lowerLoop), nil in any other function.
+	growth *growthLoop
 	// stream lowers the #stream repetition as the one that delivers the elements (lowerdata.Func.Stream).
 	stream bool
 	// streaming is the repetition of the Stream node being lowered in a stream parse (lowerdata.Func.Stream).
@@ -779,6 +781,11 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		l.failIf(nil, code.Not(use(ok)), fail, do(flow.OpExpect, prim.Expectation{Exp: 0}, pos()))
 		return l.single(size, build)
 	case *core.Call:
+		if l.growth != nil {
+			if v, ok := l.growthCall(n, build, fail); ok {
+				return v
+			}
+		}
 		return l.callRule(l.ruleCall(n), build, fail)
 	case *core.Seq:
 		return l.seq(n, s, build, fail)

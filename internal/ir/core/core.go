@@ -166,6 +166,10 @@ type Policy struct {
 	// Documents, observed parses and token insertion, its call from the leader's body leaves out the
 	// generic call protocol, and its left call is answered from the growth of the leader in progress.
 	Step bool
+	// Loop reports a left-recursion leader whose growth a parse that is not a Document, not observed and
+	// inserts no tokens evaluates as a growth loop (elaborate.DecideLoops, LoopAlts): one loop over the
+	// leader's body with its step rules inlined and its left calls answered by the loop's current result.
+	Loop bool
 	// Rec reports that the rule is on a cycle of the call graph: its entries count against the
 	// nesting limit.
 	Rec bool

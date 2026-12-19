@@ -19,6 +19,10 @@ const (
 	Frame
 	// Outline is a function that a CallOutline of a framed function runs (flowlower.LowerOutline).
 	Outline
+	// Loop is the growth-loop function of a left-recursion leader (flowlower.LowerLoop): a local
+	// function of the rule Rule, which core.Policy.Loop marks, that evaluates the growth of the rule
+	// at the position as one loop over its body. Node, Slots and Build are unused.
+	Loop
 )
 
 // Func is one function to lower, as the planner of a table (plandata.FuncSpec) lists it: the rule
@@ -37,8 +41,8 @@ type Func struct {
 	// gathering it, when the invocation streams (StreamOn), and gathers it otherwise. The function is the
 	// body of the start rule that ParseStream runs.
 	Stream bool
-	// Fallback is, for a flat function, the function that the table runs in its place if the
-	// function is refused (Unit.Refuse), or nil if the rule has none.
+	// Fallback is, for a flat function or a growth-loop function, the function that the table runs in
+	// its place if the function is refused (Unit.Refuse), or nil if the rule has none.
 	Fallback *Func
 }
 
@@ -49,7 +53,7 @@ type Unit struct {
 	Module *core.Module
 	Opts   Options
 	Funcs  []Func
-	// Refuse, if not nil, decides on each flat function right after it is lowered, before any pass:
+	// Refuse, if not nil, decides on each flat or growth-loop function right after it is lowered, before any pass:
 	// it is called with the index of the function in Funcs and the function as the lowering wrote
 	// it, and a function that it refuses is replaced in the module by its lowered Fallback, or left
 	// out if it has none. The planner of the table decides (flowplan.Refused).
@@ -138,6 +142,10 @@ type Options struct {
 	// rules as the ranges of their matches (TextRange). False, every text capture builds the value of
 	// the rule it reads (core.Capture.Of).
 	TextRanges bool
+	// Loops lowers the growth-loop functions that the plan of the table holds (Loop): the plans of the Go
+	// tables set it, and the plans of the backends whose runtimes have no door for a growth loop leave
+	// it unset, so that their tables keep every leader's growth.
+	Loops bool
 	// Commits holds the commit sites of the module, its committed calls and anchors
 	// (corepass.ComputeCommits on the module that the functions are lowered from), whose operations
 	// (flow.commit, flow.minReached, flow.scanHot, flow.anchor, flow.unanchor and committed calls) the

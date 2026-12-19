@@ -21,8 +21,8 @@ Document's own work count nothing. The loops of an Operators Rule check the coun
 | Declaration | Meaning |
 |:--|:--|
 | `func firstCall(r Rule) bool` | Records a call of the memoized rule r at the position and reports whether its memoization is deferred, so that the call is not memoized: in a parse that defers memoization (seen.defers), for a rule with a seen index (rule.seen), as seen.first decides. A result is reused only when a rule is called again at a position, which is rare, so deferring memoization to the second call saves a memo entry for each position where the rule is called once, and evaluates the body of a rule at most twice per position, binding level and combination of variable values. |
-| `func call(r Rule, min int) (Value, bool) [document, observe, missing, typed, budget, units]` | Calls rule r at binding level min: unmemoized while its memoization is deferred, and otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of a left-recursion leader. A call that is also the entry of Document parses first hands a Document parse to its tracked path (typedDocument for typed values), and for nodes an observed parse too (tracked). |
-| `func callMemo(r Rule, inv Body) (Value, bool) [document, observe, missing, typed, units]` | The memoized part of a rule call, for the rule r at binding level 0 invoked by inv: the rule is called at the position again, or its memoization is no longer deferred. |
+| `func call(r Rule, min int) (Value, bool) [document, observe, missing, typed, budget, units, loops]` | Calls rule r at binding level min: unmemoized while its memoization is deferred, and otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of a left-recursion leader. A call that is also the entry of Document parses first hands a Document parse to its tracked path (typedDocument for typed values), and for nodes an observed parse too (tracked). Specialized for loops, a call of a leader at binding level 0 that has a growth-loop function runs it in place of the growth when the parse takes direct calls (rule.loops). |
+| `func callMemo(r Rule, inv Body) (Value, bool) [document, observe, missing, typed, units, loops]` | The memoized part of a rule call, for the rule r at binding level 0 invoked by inv: the rule is called at the position again, or its memoization is no longer deferred. Specialized for loops, it grows a leader with its growth-loop function as call does. |
 | `func grow(r Rule, min int) (Value, bool) [typed, missing, units]` | Grows the seed of a left-recursive leader from a failure: it evaluates the body again while the match gets longer, and returns the last longer result. A growth in a context takes its steps through the context, which may give them without evaluating the body. Outside a context, the form specialized for missing also drops the tokens that each adopted step inserted. |
 | `func observed(r Rule, min int) (Value, bool) [document, observe, typed]` | A rule call in an observed parse: it reports the call to the observation, with how far it examined the input, which an observed parse tracks (doc.tracking), around the call without observation: the typed call, which observes nothing itself, or the node call of the tracked path without observation. |
 | `func observedPlain(r Rule, min int) (Value, bool) [document, observe]` | The plain invocation of a rule in an observed parse: it reports the invocation to the observation as observed reports a call. |
@@ -168,8 +168,8 @@ row includes what its backends print into packages of their own.
 | Composition | Generated Go, nodes | Generated Go, typed values | The engine | TypeScript |
 |:--|:--|:--|:--|:--|
 | firstCall | `[]` | `[]` | `[]` | `[]` |
-| call | `[document, observe, missing, units]` | `[document, observe, missing, typed, units]` |  | `[missing, units]` |
-| callMemo |  | `[document, observe, missing, typed, units]` |  |  |
+| call | `[document, observe, missing, units, loops]` | `[document, observe, missing, typed, units, loops]` |  | `[missing, units]` |
+| callMemo |  | `[document, observe, missing, typed, units, loops]` |  |  |
 | grow | `[missing, units]` | `[missing, typed, units]` | `[missing, units]` | `[missing, units]` |
 | invoke |  |  |  | `[]` |
 | invokePlain |  |  |  | `[missing]` |

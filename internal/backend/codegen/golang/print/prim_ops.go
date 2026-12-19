@@ -146,6 +146,15 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return p.skippedCalls(c.Imm.(prim.SkippedCalls))
 	case prim.OpSkipUnits:
 		return fmt.Sprintf("p.SkipRunUnits(%s, %s)", args[0], args[1])
+	case prim.OpGrowStep:
+		// The step of a growth loop: one unit, checked, as the general growth counts it.
+		return "p.Units++\n" + logicalPoll
+	case prim.OpCallUnits:
+		return p.callUnits(int(c.Imm.(prim.RuleOf)))
+	case prim.OpEnterRule:
+		return "p.Enter()"
+	case prim.OpLeaveRule:
+		return "p.Depth--"
 	case prim.OpSetEnv:
 		return "p.Env = " + args[0]
 	case prim.OpSetFrame:
