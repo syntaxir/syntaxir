@@ -574,7 +574,7 @@ Each stage amends this record and lands on its own.
 ## Stage F1 as Implemented
 
 Stage F1 implements the captures and the in-place fragment in the Go printer, with these choices of form:
-- **Start of a capture.** `setCapture` names the local of the position where the capture's match began, as an
+- **Start of a capture.** `flow.setCapture` names the local of the position where the capture's match began, as an
   immediate of the operation, so the exact tier's liveness and printed code are unchanged
   ([operations](../../../spec/flow-ir/operations.md)). A slot is four locals of its frame: start, end, iteration
   count and whether it is set.
