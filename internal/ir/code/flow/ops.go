@@ -114,6 +114,10 @@ const (
 	OpObserveSkip       = "flow.observeSkip"
 	OpSkippedCalls      = "flow.skippedCalls"
 	OpSkipUnits         = "flow.skipUnits"
+	OpGrowStep          = "flow.growStep"
+	OpCallUnits         = "flow.callUnits"
+	OpEnterRule         = "flow.enterRule"
+	OpLeaveRule         = "flow.leaveRule"
 	OpInDocument        = "flow.inDocument"
 	OpUntrackedInPlace  = "flow.untrackedInPlace"
 	OpRestore           = "flow.restore"
@@ -317,6 +321,17 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 		"the calls (SkippedCalls)", immOf[prim.SkippedCalls]())
 	op(&code.Op{Name: OpSkipUnits, Params: []code.Param{P("n", i), P("from", i)}, Writes: []string{State}, NoReturn: true,
 		Contract: "Counts the units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: n, one for each call on the way, and the position units of the run of the trivia, the input from the position from to the current position, none of them of a memoized rule, and checks the counter. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
+	op(&code.Op{Name: OpGrowStep, Writes: []string{State}, NoReturn: true, Cost: unit,
+		Contract: "The step of a growth loop: it counts one unit, as a growth counts one before each evaluation of the leader's body, and checks the counter (spec/runtime/parsing.md#compute-units). Only a growth-loop function makes the call, once in each iteration of its loop and under logical units."})
+	withImm(op(&code.Op{Name: OpCallUnits, Writes: []string{State}, NoReturn: true, Cost: unit,
+		Contract: "Counts the units of the entry of a call of the rule that a growth-loop function makes in place of the call, as the composition call counts them (spec/exec-ir/compositions.md#calls): one unit, a check of the counter if the rule is on a cycle of calls, and the units of the rule's memo key if the rule is a leader or a parse from scratch memoizes it. Only a growth-loop function makes the call, under logical units: for the call of a step rule that it inlines and for a left call that its current result answers."}),
+		"the rule (RuleOf)", immOf[prim.RuleOf]())
+	withImm(op(&code.Op{Name: OpEnterRule, Writes: []string{State}, NoReturn: true,
+		Contract: "Takes a nesting level for an evaluation of the body of the rule, which is on a cycle of calls, and ends the parse with the error of the nesting limit past the limit (spec/runtime/parsing.md#limits), as an invocation of the rule takes one. Only a growth-loop function makes the call: before each evaluation of the body of its leader and of each step rule that it inlines."}),
+		"the rule (RuleOf)", immOf[prim.RuleOf]())
+	withImm(op(&code.Op{Name: OpLeaveRule, Writes: []string{State}, NoReturn: true,
+		Contract: "Gives back the nesting level that flow.enterRule took for the evaluation of the body of the rule, which has ended. Only a growth-loop function makes the call."}),
+		"the rule (RuleOf)", immOf[prim.RuleOf]())
 	op(&code.Op{Name: OpInDocument, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). It counts no event and charges nothing."})
 	op(&code.Op{Name: OpUntrackedInPlace, Results: []code.Type{b}, Laws: []string{pure},
@@ -740,6 +755,11 @@ type Attrs struct {
 	// Frame reports a framed function, which returns its value and true on success and the null value
 	// and false on failure.
 	Frame bool
+	// Loop reports a growth-loop function: a local function of a left-recursion leader that evaluates
+	// the growth of the leader at the position as one loop over its body (lowerdata.Loop). Only such a
+	// function makes the operations of a growth loop (flow.growStep, flow.callUnits, flow.enterRule,
+	// flow.leaveRule).
+	Loop bool
 	// Node reports a function that builds the values of the Node runtime (newTerminalNode,
 	// newBranchNode). A function builds the values of one runtime: a Node function has no typed value
 	// operation, and a typed function has no Node one (VerifyModule).

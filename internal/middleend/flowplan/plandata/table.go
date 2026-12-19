@@ -17,8 +17,8 @@ import (
 // a copy (Refusing).
 type Plan struct {
 	// Funcs holds the functions in the order a backend lowers them: the bodies of the rules by ID,
-	// then the skip and the lines of each Operators Rule, then the outlined nodes that the lowering
-	// adds (Outlining).
+	// then the skip and the lines of each Operators Rule, then the growth-loop functions of the leaders,
+	// then the outlined nodes that the lowering adds (Outlining).
 	Funcs []*FuncSpec
 	// Layouts holds the capture-slot layout of each rule's frame by rule ID, which the rows of the Node
 	// and recognizer tables keep; nil in the typed table, whose rows have their own scopes.
@@ -92,7 +92,7 @@ func (p *Plan) CheckLayout(rule int, name string, slots []string) error {
 	return nil
 }
 
-// Refusing returns the plan p with the decisions of its lowering taken: each flat function of refused
+// Refusing returns the plan p with the decisions of its lowering taken: each flat or growth-loop function of refused
 // is replaced by its fallback, or left out if its rule has none. p is unchanged, and is returned if
 // refused is empty.
 func (p *Plan) Refusing(refused []*FuncSpec) *Plan {

@@ -38,7 +38,7 @@ func lowerUnit(u lowerdata.Unit, sites *core.ActionSites, tb *tables) (*code.Mod
 		if err != nil {
 			return nil, err
 		}
-		if f.Form == lowerdata.Flat && u.Refuse != nil && u.Refuse(i, flow.FuncOf(m)) {
+		if (f.Form == lowerdata.Flat || f.Form == lowerdata.Loop) && u.Refuse != nil && u.Refuse(i, flow.FuncOf(m)) {
 			if f.Fallback == nil {
 				continue
 			}
@@ -65,6 +65,8 @@ func lowerFunc(m *core.Module, sites *core.ActionSites, tb *tables, f lowerdata.
 	switch f.Form {
 	case lowerdata.Flat:
 		return lowerFlat(m, sites, tb, f.Rule, f.Name, opts)
+	case lowerdata.Loop:
+		return lowerLoop(m, sites, tb, f.Rule, f.Name, opts)
 	case lowerdata.Frame, lowerdata.Outline:
 		return lowerFrameBody(m, sites, tb, f.Rule, f.Body, f.Slots, f.Build, f.Stream, f.Form == lowerdata.Outline, f.Name, opts)
 	}

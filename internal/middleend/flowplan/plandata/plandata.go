@@ -30,6 +30,10 @@ const (
 	// (flow.CallOutline), which the lowering of the table adds after the planned functions; Line
 	// numbers the outlined nodes of a rule in the order the lowering reaches them.
 	Outlined
+	// GrowthLoop is the growth-loop function of a left-recursion leader (lowerdata.Loop), which the
+	// leader's call runs in place of its growth when the parse takes direct calls; the leader's body
+	// keeps its own function (RuleBody) for the other parses.
+	GrowthLoop
 )
 
 // Key names a planned function by its use, its rule's ID and, for an Operators Rule line, the line's
@@ -81,6 +85,9 @@ type TableConfig struct {
 	// Inserts lowers the #missing sites with their insertions (lowerdata.Options.Inserts), for a
 	// module that parses inserting missing tokens run; without it they lower as their literals.
 	Inserts bool
+	// Loops lowers the growth-loop functions of the leaders that core.Policy.Loop marks
+	// (lowerdata.Options.Loops): set for the Go tables whose runtime runs them.
+	Loops bool
 }
 
 // TableIR is the Core IR of a Node or recognizer table after its Core passes, the options that

@@ -1004,6 +1004,7 @@ func (g *Generator) rules() {
 			}
 			continue
 		}
+		g.growthLoop(r)
 		if d := flats[r]; d != nil && g.typed() {
 			g.typedCall(r, "", scopes[r], d)
 			continue

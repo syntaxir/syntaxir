@@ -36,6 +36,7 @@ function of the table counts, records and builds:
 | Guarded | The alternatives that keep their guard, and what the skip of each makes ([Guards](#guards)) |
 | TextRanges | Hold the text slots (`Slot.Text`) as the ranges of their matches in the typed functions of an ordinary parse (not Node, Document, Traced or Observe): a text capture that sets such a slot sets the range instead of building the value of the rule it captures. Without it, or in the other functions, the capture builds that value from the match. The calls, the results and the compute units are the same either way |
 | Commits | The commit sites, committed calls and anchors of the module, whose operations the functions emit ([Commit Points](#commit-points)) |
+| Loops | Lower the growth-loop functions of the leaders that the build marks ([Growth Loops](#growth-loops)); without it, a leader has no growth-loop function |
 
 ## The Plan
 
@@ -62,6 +63,11 @@ scope.
   module that the passes see. The flat functions of a typed table are never refused.
 - The frame layout of each rule MUST be the one that every backend uses for the rule's frame: a backend that runs a
   framed function of the rule checks its frame against it.
+- A growth-loop function is refused as a flat function is, except that its entry position, the start of the growth,
+  does not refuse it, and it has no fallback: a leader whose growth-loop function is refused has none, and grows. The
+  growth-loop functions of a typed table are never refused. A backend runs a growth-loop function only if its table's
+  options ask for it, and MUST then count the compute units, raise the errors and reach the limits of the growth that
+  it replaces.
 
 A rule that the plan gives no function, other than an Operators Rule, whose runtime runs the functions of its skip and
 lines, cannot run from Flow IR; a generated parser reports it as a rule that it cannot print.
@@ -75,6 +81,7 @@ lines, cannot run from Flow IR; a generated parser reports it as a rule that it 
 | `OperatorsLine` | Framed | A line of an Operators Rule, its operands in order and then its operators in the order of their levels, in the frame of the line's scope, building the line's value unless the rule has none or the line's action does not read it |
 | `StreamBody` | Framed | The body of the start rule that a stream parse runs, in the rule's frame, whose `#stream` repetition delivers each committed element to the callback instead of gathering it when the invocation streams |
 | `Outlined` | Framed | A node of a function of the table, run under the caller's current frame ([Outlined Nodes](#outlined-nodes)) |
+| `GrowthLoop` | Growth loop | The growth of a left-recursion leader at the position as one loop over its body ([Growth Loops](#growth-loops)), which the runtime runs in place of the growth in the parses that take direct calls; the leader keeps its `RuleBody` function for the other parses |
 
 ### Routes
 
@@ -90,6 +97,9 @@ rule that recovers is a framed function, which builds its value when the rule's 
 the slots of the frame that the typed runtime shares with the Node table. The lines of an Operators Rule are planned as framed functions when they have no
 inlined call and no Operators Rule. The rules that no entry point reaches are left out, and those of the Node and
 recognizer tables are lowered as a part of their own, so that the expectation table keeps a row for every rule.
+
+The Go tables plan a growth-loop function for each leader that the setting growth-loops marks
+([Growth Loops](#growth-loops)), after the other functions; the bytecode machine and the TypeScript tables plan none.
 
 ## Functions
 
@@ -109,6 +119,8 @@ the module before any pass sees it, and a function that it rejects is an interna
   has no entry variables, and returns its value and true on success, and nil and false on failure. If its node cuts,
   its outermost scope reads the cut flag from the register `cut` on entry and publishes it to that register on both
   returns.
+- A **growth loop** is a local function of a left-recursion leader, with the entry variables of one, that evaluates the
+  leader's growth at its start ([Growth Loops](#growth-loops)).
 
 A node that begins at a point that no reachable statement leads to is not lowered.
 
@@ -284,6 +296,31 @@ rule, so it counts only what its node counts.
 **Current choice.** Only the TypeScript pipeline outlines, in its Node and recognizer tables: a large node, the large
 parts of one, and, in a table that builds values, a structure that occurs more than once where it would not already be
 shared.
+
+### Growth Loops
+
+A growth-loop function is a local function of a left-recursion leader whose body is a choice of alternatives of three
+kinds: a step in place, a sequence that begins with a left call of the leader at binding level 0; a step through a
+rule, a call of a step rule, which is no leader, has no variables, is called nowhere else, is memoized only by Documents and has a step
+in place as its body; and a base, which reaches no left call of the leader. The leader has no variables and is not
+nullable, neither its body nor a step rule's holds a recovery, a `#missing` literal, a semantic predicate, a binding, a
+`#stream` repetition, an inlined call or an Operators Rule, and no rule that the leader's body reaches recovers.
+
+The function evaluates the growth from the failure: its loop counts the step of the growth (`flow.growStep`), takes the
+leader's nesting level (`flow.enterRule`), lowers the leader's body as a local function does and gives the level back
+(`flow.leaveRule`) before the finish of the leader. A left call counts the units of the entry of a call of the leader
+(`flow.callUnits`), then fails in the first step and otherwise moves the position to the end of the current result and
+takes its value. A step through a rule is lowered in place: it counts the units of the entry of the call, takes the
+step rule's nesting level when the rule is on a cycle, lowers the rule's body in a scope of its own, at whose top a cut
+is discarded, gives the level back and makes the rule's value with its finish, whose action runs in the function's context, or on failure gives the level back and
+restores the position. The loop ends at the first step that fails or that ends no further than the current result, and
+otherwise adopts the step as the current result and evaluates the body again from the start. The function then moves
+the position to the end of the current result and returns its value, or fails if no step matched. So it makes the
+events of the growth in its order: the units, the checks, the nesting levels and the expectations of each evaluation of
+the body.
+
+**Current choice.** The leaders that the build setting growth-loops marks, off by default, in the Go tables that are not
+traced and do not insert missing tokens.
 
 ## Requirements
 

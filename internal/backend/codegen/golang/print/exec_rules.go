@@ -244,7 +244,13 @@ func (g *Generator) execFlatRule(p *primPrinter, l *execdata.Lowered) *flatRule 
 func (g *Generator) execRecRule(p *primPrinter, l *execdata.Lowered) *flatRule {
 	fn := l.Func
 	res := p.execPrint(l)
-	if a := prim.AttrsOf(fn); stores.RefusesFlat(fn, a.Start, a.Ctx, prim.VarsOf(fn)) {
+	a := prim.AttrsOf(fn)
+	start := a.Start
+	if a.Loop {
+		// The method of a growth-loop function takes its start itself (growthLoop).
+		start = ""
+	}
+	if stores.RefusesFlat(fn, start, a.Ctx, prim.VarsOf(fn)) {
 		if g.PrintErr == nil {
 			g.PrintErr = fmt.Errorf("internal error: the plan runs %s flat, but in the forms of the Go passes it reads its start or its context, or keeps a value", fn.Name)
 		}
@@ -254,7 +260,7 @@ func (g *Generator) execRecRule(p *primPrinter, l *execdata.Lowered) *flatRule {
 	vars := prim.VarsOf(fn)
 	p.execVars(l, &res)
 	p.execCount()
-	out := &flatRule{fail: res.Exited, succeed: res.End}
+	out := &flatRule{fail: res.Exited, succeed: res.End, start: a.Loop && st.Read[a.Start]}
 	var unread []string
 	for _, v := range vars {
 		t, ok := untypedGoType(prim.TypeOf(v.Type))

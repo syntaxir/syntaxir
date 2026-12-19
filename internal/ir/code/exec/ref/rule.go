@@ -125,6 +125,9 @@ func (m *Model) callRule(o *code.Op, args []any) ([]any, bool) {
 		})
 	case "rule.leader":
 		return flag(func(s RuleSpec) bool { return s.Leader })
+	case "rule.loops":
+		// The model grows every leader: it has no growth-loop functions.
+		return flag(func(RuleSpec) bool { return false })
 	case "rule.plain":
 		return flag(func(s RuleSpec) bool { return s.Captures == 0 })
 	case "rule.docMemo":

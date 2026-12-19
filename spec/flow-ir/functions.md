@@ -16,6 +16,7 @@ attributes of the function.
 | Entry variables | The start, the position at which the rule was entered, set before the body runs; the result, the rule's value; and the context of the rule's action. The code that holds the function declares them. A framed function has none |
 | Binds | The body may bind variables of the grammar, which the entry restores |
 | Framed | The function is framed (below) |
+| Growth loop | The function is the growth-loop function of a left-recursion leader, a local function ([Growth Loops](lowering.md#growth-loops)) |
 | Value | The value with which a framed function succeeds; none where it cannot succeed |
 | Cut | The cut flag of the outermost scope of a framed function, a variable, which it reads from the register of the cut flag on entry |
 | Node | The function builds the values of the node runtime, and none of the typed runtime |

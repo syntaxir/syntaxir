@@ -24,7 +24,9 @@ type tables struct {
 	// outlines holds the outlined calls by number, and calls their numbers.
 	outlines []outlineCall
 	calls    map[outlineKey]int
-	// growing holds the left calls that read a growing result (core.GrowthShape.Left).
+	// shapes holds the growth shapes of the module's leaders, the inline form included, by the leader's
+	// ID, and growing the left calls of them that read a growing result (core.GrowthShape.Left).
+	shapes  map[int]core.GrowthShape
 	growing map[*core.Call]bool
 	// control is the control of the lowering of the table (cancel.New of the context of the step), or nil, which the
 	// lowering polls once for each Core node it lowers and each statement it emits.
@@ -49,7 +51,7 @@ type outlineKey struct {
 // newTables returns the tables of the Core module m, whose attributes must be current (core.Analyze).
 func newTables(m *core.Module) *tables {
 	tb := &tables{t: &prim.Tables{Exps: slices.Clone(m.Exps), Classes: make([]prim.Class, len(m.Classes))},
-		classes: make(map[*core.Class]prim.ClassID, len(m.Classes))}
+		classes: make(map[*core.Class]prim.ClassID, len(m.Classes)), shapes: m.GrowthShapes(true)}
 	for i, c := range m.Classes {
 		ranges := make([]prim.Range, len(c.Ranges))
 		for j, r := range c.Ranges {
@@ -58,7 +60,7 @@ func newTables(m *core.Module) *tables {
 		tb.t.Classes[i] = prim.Class{Ranges: ranges, Negated: c.Negated, Exp: prim.ExpID(c.Exp)}
 		tb.classes[c] = prim.ClassID(i)
 	}
-	for _, g := range m.GrowthShapes(true) {
+	for _, g := range tb.shapes {
 		for _, c := range g.Left {
 			if tb.growing == nil {
 				tb.growing = map[*core.Call]bool{}

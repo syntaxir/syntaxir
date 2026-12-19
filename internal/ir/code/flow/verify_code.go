@@ -27,6 +27,8 @@ import (
 //     call has one; flow.minReached compares pairs of a count and its least value;
 //   - a stream start and a stream element are in framed Node functions only, and a frame trail and
 //     a frame release are not in a Node function;
+//   - the step of a growth, the units of a call made in place and a rule's nesting level taken and
+//     given back in place are in local growth-loop functions (Attrs.Loop) only;
 //   - a Node function calls no typed value operation (opsTyped), and a typed one no Node one (opsNode);
 //   - a traced function (Attrs.Traced) reads no input in place (opsInPlace);
 //   - in a Document function (Attrs.Document), an in-place literal read is the whole condition of a
@@ -231,6 +233,10 @@ func (v *flowVerifier) call(c *code.Call) {
 	case OpStreamStart, OpEmitStream:
 		if !a.Node || !a.Frame {
 			v.fail("%s outside a framed Node function", c.Callee)
+		}
+	case OpGrowStep, OpCallUnits, OpEnterRule, OpLeaveRule:
+		if !a.Loop || a.Frame {
+			v.fail("%s outside a growth-loop function", c.Callee)
 		}
 	case OpDropTrail, OpFreeFrame:
 		if a.Node {

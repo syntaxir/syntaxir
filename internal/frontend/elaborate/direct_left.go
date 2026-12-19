@@ -1,6 +1,7 @@
 package elaborate
 
 import (
+	"maps"
 	"slices"
 
 	"syntaxir.dev/sxir/internal/ir/core"
@@ -33,13 +34,8 @@ const DirectLeftCalls = "direct-left-calls"
 // rest of Bi starts after the position in every step whose left call succeeded.
 func DecideSteps(m *core.Module, decide Decide) int {
 	shapes := m.GrowthShapes(false)
-	leaders := make([]int, 0, len(shapes))
-	for id := range shapes {
-		leaders = append(leaders, id)
-	}
-	slices.Sort(leaders)
 	set := 0
-	for _, id := range leaders {
+	for _, id := range slices.Sorted(maps.Keys(shapes)) {
 		for i, s := range shapes[id].Steps {
 			b := m.Rules[s]
 			if decide == nil || decide(DirectLeftCalls, RuleSite{b.ID, b.Name}) {
@@ -47,6 +43,31 @@ func DecideSteps(m *core.Module, decide Decide) int {
 				shapes[id].Left[i].Left = true
 				set++
 			}
+		}
+	}
+	return set
+}
+
+// GrowthLoops makes a growth loop of each left-recursion leader L of the shape of design record 103
+// (core.GrowthShape, the inline form included): L's body is a choice of step alternatives, each a call of a step rule of the shape of
+// DecideSteps or a sequence that begins with the left call of L, and of base alternatives whose left
+// calls do not reach L. A parse that is not a Document, not observed and inserts no tokens evaluates
+// the growth of L at a position as one loop over L's body with the step rules inlined and the left
+// calls answered by the loop's current result, making every event of the growth in the same order.
+// Off, every leader grows through the call protocol. It acts on its own: with direct-left-calls off
+// the loop still applies, and with the loop off direct-left-calls still applies.
+const GrowthLoops = "growth-loops"
+
+// DecideLoops sets core.Policy.Loop on the leaders of m that have the shape of a growth loop
+// (core.Module.GrowthShapes, with the inline form) and whose site decide allows (GrowthLoops), and returns how many it set. The
+// attributes of m must be current (core.Analyze).
+func DecideLoops(m *core.Module, decide Decide) int {
+	set := 0
+	for _, id := range slices.Sorted(maps.Keys(m.GrowthShapes(true))) {
+		l := m.Rules[id]
+		if decide == nil || decide(GrowthLoops, RuleSite{l.ID, l.Name}) {
+			l.Policy.Loop = true
+			set++
 		}
 	}
 	return set
