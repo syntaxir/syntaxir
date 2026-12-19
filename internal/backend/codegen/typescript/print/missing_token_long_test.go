@@ -69,20 +69,30 @@ func TestTSDocumentsInsertMissingTokensDetectsMutation(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
 	node := tooltest.RequireNode(t)
-	const clean = " && this.missingReached() === r.reached0;\n"
-	patched := 0
+	// The mutant drops the insertion term of runClean, whatever terms follow it.
+	const runClean, reached = "  runClean(r: RunState): boolean {\n", " && this.missingReached() === r.reached0"
+	patched, mutated := 0, 0
 	every := everyRun(&patched)
 	ignoring := func(src string) string {
 		src = every(src)
-		if !strings.Contains(src, clean) {
+		i := strings.Index(src, runClean)
+		if i < 0 {
 			return src // the parser records no runs
 		}
-		return strings.Replace(src, clean, ";\n", 1)
+		body, _, ok := strings.Cut(src[i:], "\n  }\n")
+		if !ok || !strings.Contains(body, reached) {
+			t.Fatalf("runClean of the library has no %q", reached)
+		}
+		mutated++
+		return src[:i] + strings.Replace(body, reached, "", 1) + src[i+len(body):]
 	}
 	if len(tsDocumentInsertionMismatches(t, node, codegentest.IncrementalInsertionCorpus(), ignoring, false, false)) == 0 {
 		t.Error("runs that ignore insertions: every Document parse matched the parse from scratch")
 	}
 	if patched == 0 {
 		t.Fatal("no Document of the corpus records runs")
+	}
+	if mutated == 0 {
+		t.Fatal("no library of the corpus has runClean")
 	}
 }
