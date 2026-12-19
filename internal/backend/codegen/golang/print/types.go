@@ -1826,14 +1826,11 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		fmt.Fprintf(b, "\tt%s astChunk[%s]\n", name, t.ref(name))
 	}
 	// The string nodes that publication hands to the result (TPubStore): the match cells of the
-	// parse are scratch of the parser, so the result holds these copies of their nodes.
+	// parse are scratch of the parser, so the result holds these copies of their nodes. The nodes that
+	// tval.str makes from offsets come from here too (strDecls).
 	// They are the library's nodes: the types package's TNode is the library's TValue in a parser without
 	// ranges.
 	fmt.Fprintf(b, "\tpubMatch astChunk[%[1]s.TNode[string]]\n\tpubMatchV astChunk[%[1]s.TValue[string]]\n", libAlias)
-	// The nodes of the string node types whose values the rules hold as offsets, which tval.str makes.
-	for _, name := range t.strNames() {
-		fmt.Fprintf(b, "\tstr%s astChunk[%s]\n", name, t.ref(name))
-	}
 	// The side slots of the memo entries of the rules that return the offsets of their match.
 	if t.memoSlots {
 		fmt.Fprintf(b, "\tmemoSlots astChunk[%s]\n", strType)
@@ -1887,9 +1884,6 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	for _, name := range remembered {
 		chunks = append(chunks, "a.t"+name+".MemoryBytes()")
-	}
-	for _, name := range t.strNames() {
-		chunks = append(chunks, "a.str"+name+".MemoryBytes()")
 	}
 	if t.memoSlots {
 		chunks = append(chunks, "a.memoSlots.MemoryBytes()")
