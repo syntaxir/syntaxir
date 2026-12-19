@@ -263,6 +263,17 @@ rule main = sum $$
 rule sum = sum "+" n:[0-9] ps:(a:[a-z] b:[0-9])* / [0-9]
 `, opts: common.GenOptions{Types: true}, inputs: []string{"1+2+3", "1+", "1+2a1b2+3"},
 		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
+	// Growth loops: a leader with a step rule and a step in place, grown by its loop.
+	{name: "growthloops", src: `type N = node[string]
+type B = { L E; R N }
+type E ~ N | B
+@start
+rule main E = e:sum $$ => $e
+rule sum E = add / (l:sum "-" [0-9] => $l) / num
+rule add E = l:sum "+" r:num => B{L: $l, R: $r}
+rule num N = ([0-9]+) #atomic
+`, opts: common.GenOptions{Types: true, Recognize: true, Opt: map[string]int{"growth-loops": 1}}, inputs: []string{"1+2-3+4", "1+", "", "12-x", "1+2+3+4+5+6+7+8+9"},
+		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)", "err = Recognize(in, opts...)"}},
 	// Logical compute units: the guards of x, u and item skip chains of calls through memoized rules,
 	// which flow.skippedCalls makes the calls of.
 	{name: "logical", src: `@start
@@ -1001,6 +1012,8 @@ const flowUnbounded = 1 << 30
 //     a memoized rule, the steps of a growing left-recursive rule, the entries of recovered errors
 //     that a stored result takes, the insertions that it copies and that a reused result records
 //     again, and the errors that a reused result records one by one;
+//   - flow.growStep counts the step of a growth, one unit, and flow.callUnits the call that a growth
+//     loop makes in place, one unit, and the facts of the rule's key;
 //   - flow.skippedCalls counts the calls that the skip makes, and their keys;
 //   - flow.runBegin, flow.skipHit and flow.skipKids count the keys and the suffix copies of run walks;
 //   - every other operation makes no event and counts nothing.
@@ -1016,7 +1029,7 @@ func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses:
 		// The cases parse in code points, and the offsets are in bytes.
 		n += in.Position(e.PosAfter) - in.Position(e.Pos)
-	case flow.OpMakeError, flow.OpCallRule:
+	case flow.OpMakeError, flow.OpCallRule, flow.OpGrowStep, flow.OpCallUnits:
 		n++
 	case flow.OpInsertMissing:
 		// The error counts where the call inserts, and where the limit of missing tokens, which it
