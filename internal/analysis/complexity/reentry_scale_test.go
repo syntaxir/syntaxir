@@ -56,22 +56,28 @@ func TestReentryWitnessScale(t *testing.T) {
 // first, the alternative "x" of R gives a seed after "x" S "z" failed, so the growth of S at each
 // position covers the rest of x^n again. In the second, R grows from its seed "c" over the rest of
 // the c at each position. The cost is quadratic on every backend, and the classifier does not
-// classify the grammars linear.
+// classify the grammars linear. The third grammar differs from the first only in the seed "y" of
+// R, which cannot begin as the unit does: it measures linear, and the classifier refuses it too,
+// since it compares the left call of the other leader as a whole.
 func TestReentryOtherLeaderScale(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("the reference build has no compute limit")
 	}
 	for _, c := range []struct {
-		name, src string
-		input     func(n int) string
-		linear    bool
+		name, src      string
+		input          func(n int) string
+		classLinear    bool
+		measuredLinear bool
 	}{
 		{"another leader that can begin as the unit",
 			"@start\nrule main = S $$\nrule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"x\" / R \"b\" / S\n",
-			func(n int) string { return strings.Repeat("x", n) }, false},
+			func(n int) string { return strings.Repeat("x", n) }, false, false},
 		{"another leader whose growth covers what the unit examined",
 			"@start\nrule main = S $$\nrule S = S \"c\" / \"c\" S \"b\" / R \"b\"\nrule R = R \"c\" / \"c\" / S \"b\"\n",
-			func(n int) string { return strings.Repeat("c", n) + "b" }, false},
+			func(n int) string { return strings.Repeat("c", n) + "b" }, false, false},
+		{"another leader that begins as the unit only through the leader that grows",
+			"@start\nrule main = S $$\nrule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"y\" / R \"b\" / S\n",
+			func(n int) string { return strings.Repeat("x", n) }, false, true},
 	} {
 		g, err := enginetest.ParseGrammar(c.src)
 		if err != nil {
@@ -81,8 +87,8 @@ func TestReentryOtherLeaderScale(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if (class.Class == complexity.ClassLinear) != c.linear {
-			t.Errorf("%s: class %v, want linear %v", c.name, class.Class, c.linear)
+		if (class.Class == complexity.ClassLinear) != c.classLinear {
+			t.Errorf("%s: class %v, want linear %v", c.name, class.Class, c.classLinear)
 		}
 		p, err := enginetest.Compile(starttest.MarkAll(g), "main")
 		if err != nil {
@@ -101,8 +107,8 @@ func TestReentryOtherLeaderScale(t *testing.T) {
 				}
 			}
 			t.Logf("%s: %s: costs %v (slopes %.2f)", c.name, complexitytest.BackendName(b), s.Costs, s.Slopes())
-			if got := complexitytest.Classify(s); (got == complexitytest.Linear) != c.linear {
-				t.Errorf("%s: %s: costs %v (slopes %.2f) measured %v, want linear %v", c.name, complexitytest.BackendName(b), s.Costs, s.Slopes(), got, c.linear)
+			if got := complexitytest.Classify(s); (got == complexitytest.Linear) != c.measuredLinear {
+				t.Errorf("%s: %s: costs %v (slopes %.2f) measured %v, want linear %v", c.name, complexitytest.BackendName(b), s.Costs, s.Slopes(), got, c.measuredLinear)
 			}
 		}
 	}
