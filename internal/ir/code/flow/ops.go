@@ -521,8 +521,9 @@ record; the memory count is that of the flat list.`,
 		Contract: `In the walk of the run r, a walk of its run site, reports whether the walk has a record of the position,
 as flow.skipHit does, and takes the rest of the walk from it; the run then takes each iteration of the record as
 an element, with its start, end and value and the examined input, farthest failure and expectations of the rest
-of the walk, pushes the values of a run that builds a list, and ends. A run that takes a record that a Document
-run does not record (a recovered error, a read of a growth's seed, a key of variables) is not recorded. It
+of the walk, pushes the values of a run that builds a list, and ends. The run is recorded exactly when its own
+evaluations allow it: the walk of a resumed run site has no key, no iteration of it reads a growth's seed, and
+the errors that the record holds are recovered again by the take, so a run that takes them is not recorded. It
 charges the units of flow.skipHit and nothing for the elements it takes.`,
 		Requires: "the run r was started for a repetition with a run site (Resume.Walk) whose walk is the innermost one in progress; flow.resumeMore of r holds."})
 	withImm(op(&code.Op{Name: OpResumeScan, Params: []code.Param{P("r", run)}, Results: []code.Type{i}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true,
