@@ -95,62 +95,71 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 		{"by value m2", codegentest.GrowthCompareWitnesses[1].Grammar, codegentest.GrowthCompareWitnesses[1].Text, codegentest.GrowthCompareWitnesses[1].Edits},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			g, err := parseTest(c.grammar)
-			if err != nil {
-				t.Fatal(err)
-			}
-			prog := mustCompile(t, c.grammar)
-			d, err := prog.NewDocumentWith("main", c.text, engine.ParseOptions{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var want []string
-			for i := 0; i <= len(c.edits); i++ {
-				if i > 0 {
-					e := c.edits[i-1]
-					if err := d.Edit(e.Start, e.End, e.Text); err != nil {
-						t.Fatal(err)
-					}
-				}
-				var units uint64
-				o := d.ParseDefaults()
-				o.ComputeReport = &units
-				_, err := d.ParseWith(o)
-				s := d.Stats()
-				want = append(want, fmt.Sprintf("%d %v %d %d", units, err == nil, s.Evaluated, s.Reused))
-			}
-			text, err := json.Marshal(c.text)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var edits []any
-			for _, e := range c.edits {
-				edits = append(edits, []any{e.Start, e.End, e.Text})
-			}
-			quoted, err := json.Marshal(edits)
-			if err != nil {
-				t.Fatal(err)
-			}
-			script := strings.NewReplacer("TEXT", string(text), "EDITS", string(quoted)).Replace(documentContextScript)
-			run := func() string {
-				code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", Document: true})
-				if err != nil {
-					t.Fatal(err)
-				}
-				src := string(code)
-				dir := t.TempDir()
-				for name, content := range map[string]string{"package.json": `{"type": "module"}`, "parser.ts": src + script, "main.ts": `import "./parser.ts";` + "\n"} {
-					if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-						t.Fatal(err)
-					}
-				}
-				out, _ := tooltest.NodeCombinedOutput(t, node, dir, "main.ts")
-				return strings.TrimSpace(string(out))
-			}
-			w := strings.Join(want, "\n")
-			if got := run(); got != w {
-				t.Fatalf("Document parses:\n%s\nwant the engine's\n%s", codegentest.Clip(got, 0), w)
-			}
+			tsDocumentParsesAgree(t, node, c.grammar, c.text, c.edits)
 		})
+	}
+}
+
+// tsDocumentParsesAgree holds a TypeScript Document of grammar over text and edits to the engine's
+// Document: each parse counts the same compute units, succeeds or fails alike, and evaluates and reuses
+// as many results.
+func tsDocumentParsesAgree(t *testing.T, node, grammar, text string, edits []contextEdit) {
+	t.Helper()
+	g, err := parseTest(grammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog := mustCompile(t, grammar)
+	d, err := prog.NewDocumentWith("main", text, engine.ParseOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for i := 0; i <= len(edits); i++ {
+		if i > 0 {
+			e := edits[i-1]
+			if err := d.Edit(e.Start, e.End, e.Text); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var units uint64
+		o := d.ParseDefaults()
+		o.ComputeReport = &units
+		_, err := d.ParseWith(o)
+		s := d.Stats()
+		want = append(want, fmt.Sprintf("%d %v %d %d", units, err == nil, s.Evaluated, s.Reused))
+	}
+	quotedText, err := json.Marshal(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire []any
+	for _, e := range edits {
+		wire = append(wire, []any{e.Start, e.End, e.Text})
+	}
+	quoted, err := json.Marshal(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := strings.NewReplacer("TEXT", string(quotedText), "EDITS", string(quoted)).Replace(documentContextScript)
+	run := func() string {
+		// The library mutants of the observation tests come through codegentest.TSLibPatchEnv.
+		code, err := codegentest.GenerateTSBundle(g, codegentest.MutantOptions(common.GenOptions{Start: "main", Document: true}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(codegentest.PatchTSLib(t, code))
+		dir := t.TempDir()
+		for name, content := range map[string]string{"package.json": `{"type": "module"}`, "parser.ts": src + script, "main.ts": `import "./parser.ts";` + "\n"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, _ := tooltest.NodeCombinedOutput(t, node, dir, "main.ts")
+		return strings.TrimSpace(string(out))
+	}
+	w := strings.Join(want, "\n")
+	if got := run(); got != w {
+		t.Fatalf("Document parses:\n%s\nwant the engine's\n%s", codegentest.Clip(got, 0), w)
 	}
 }

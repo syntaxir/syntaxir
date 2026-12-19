@@ -1,0 +1,83 @@
+//go:build sxir_long
+
+package print_test
+
+import (
+	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
+)
+
+var (
+	// The tests of codegentest.SiteRecordCases on the engine, the generated Go parsers and the
+	// TypeScript ones.
+	engineSiteRecordsRun = engineObservationRun{"./internal/runtime/document", "TestDocumentSiteRecordsAfterEdits", ""}
+	goSiteRecordsRun     = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentSiteRecordsAgreeWithEngine", ""}
+	tsSiteRecordsRun     = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestTSDocumentSiteRecordsAgreeWithEngine", ""}
+)
+
+// siteRecordMutants change, one way each, what a Document run takes from a site record on each backend:
+// the start, end, examined range of the elements that a run takes from the record of a run site
+// (runTakeRecord, ResumeHit) or of a scan site (ResumeScan). A run that takes a record is recorded as
+// one that evaluated its iterations would be: the walks of the run sites that Documents resume have no
+// key, which elaboration checks, so a mutant that lets a repetition reading a variable be resumed
+// breaks that check.
+//
+// Two changes of the same code are not mutants, as no parse can tell them apart. An element taken
+// from the record of a run site that examines from its own start instead of the record's: each
+// element of a walk examines from its start, as the record's range covers it, so the narrower range
+// is that of the element evaluated. A record of a scan site stored by a resumed run that leaves out
+// the test ending the walk (RunState.LastExamined): the run that takes the record evaluates that test
+// again, which examines the same input, so the record holds it as the record of a walk from scratch
+// does, without a parse depending on it.
+var siteRecordMutants = []engineObservationMutant{
+	{name: "repetitions whose predicates read variables are resumed", edit: mutanttest.Edit{File: "internal/frontend/result.go",
+		Old: "\t\tcase *ast.Predicate:\n\t\t\tok = false\n", New: "\t\tcase *ast.Predicate:\n"},
+		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "not free of the environment")}},
+	{name: "engine record elements start after their starts", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "RunElem{Start: start, end: end, From: rec.from,", New: "RunElem{Start: start + 1, end: end, From: rec.from,"},
+		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "starts at")}},
+	{name: "engine record elements end at their starts", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "RunElem{Start: start, end: end, From: rec.from,", New: "RunElem{Start: start, end: start, From: rec.from,"},
+		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "FAIL")}},
+	{name: "engine record elements examine up to their ends", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "From: rec.from, examined: rec.examined,", New: "From: rec.from, examined: end,"},
+		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "a parse from scratch")}},
+	{name: "engine scan record elements start after their characters", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "RunElem{Start: pos, end: pos + size, From: pos,", New: "RunElem{Start: pos + size, end: pos + size, From: pos,"},
+		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "starts at")}},
+	{name: "engine scan record elements examine from their ends", edit: mutanttest.Edit{File: "internal/runtime/state/resume.go",
+		Old: "end: pos + size, From: pos, examined: rec.examined}", New: "end: pos + size, From: pos + size, examined: rec.examined}"},
+		runs: []engineObservationRun{expecting(engineSiteRecordsRun, "not all of the")}},
+
+	{name: "generated record elements end at their starts", edit: mutanttest.Edit{File: "pkg/runtime/libgo/document_runs.go",
+		Old: "end := rec.end\n\t\tif x+1 < len(starts) {\n\t\t\tend = starts[x+1]\n\t\t}\n", New: "end := start\n"},
+		runs: []engineObservationRun{expecting(goSiteRecordsRun, "parse ")}},
+	{name: "generated record elements examine up to their ends", edit: mutanttest.Edit{File: "pkg/runtime/libgo/document_runs.go",
+		Old: "from: rec.from, examined: rec.examined, far: rec.far", New: "from: rec.from, examined: end, far: rec.far"},
+		runs: []engineObservationRun{expecting(goSiteRecordsRun, "parse ")}},
+	{name: "generated scan record elements examine their characters only", edit: mutanttest.Edit{File: "pkg/runtime/libgo/document_runs.go",
+		Old: "runElem{start: start, end: end, from: start, examined: rec.examined})", New: "runElem{start: start, end: end, from: end, examined: rec.examined})"},
+		runs: []engineObservationRun{expecting(goSiteRecordsRun, "parse ")}},
+
+	{name: "typescript record elements end at their starts", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "const end = x + 1 < n ? sb!.a[rec.si + x + 1]! : rec.end;", New: "const end = start;"},
+		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
+	{name: "typescript record elements examine up to their ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "push({ start, end, from: rec.from, examined: rec.examined, far: rec.far, exp: rec.exp, v });", New: "push({ start, end, from: rec.from, examined: end, far: rec.far, exp: rec.exp, v });"},
+		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
+	{name: "typescript scan record elements examine their characters only", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "push({ start, end, from: start, examined: rec.examined, far: 0, exp: [],", New: "push({ start, end, from: end, examined: rec.examined, far: 0, exp: [],"},
+		runs: []engineObservationRun{expecting(tsSiteRecordsRun, "Document parses")}},
+}
+
+// TestSiteRecordMutants is the proof that the tests of codegentest.SiteRecordCases hold what a Document
+// run takes from site records on every backend: each mutant fails the test of its backend.
+func TestSiteRecordMutants(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("builds the engine again for each mutant")
+	}
+	runSourceMutants(t, siteRecordMutants)
+}
