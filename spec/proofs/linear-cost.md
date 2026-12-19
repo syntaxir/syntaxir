@@ -50,15 +50,25 @@ proved claims *Operators Rules* and *Tries at one position* of Lemma 4.
 Lemmas 13 and 15 are proved
 for the [cost view](#setting) that the classifier reads, and the
 [Cost View](cost-view.md) proof transfers every bound on the view to the grammar
-as written, except for the values that actions build from values that the view
-reshapes and the run-time errors of those actions, which Lemma 18 covers,
-step 7 of [Open Steps](#open-steps) included. Lemma 18 proves its claims 1 to 5,
-claim 5 by carrying the inductions of Lemma 7 over to the values of the written
-grammar, and claim 6 rests on Lemma 6, so on step 1 as well.
+as written, with two exceptions. The first is the scan cost: it bounds the
+cost of the written grammar apart from the evaluations of its scan-only
+rules, $C'_G - S_G$, and the cost $S^R_G$ of those evaluations with their
+records is bounded at each position by (R4), but over the positions it is
+not shown, since the starts of the scan-only rules in the parse of the
+written grammar are not shown to be, up to a constant, those in the parse
+of the view ([Scope](cost-view.md#scope)). The second is the values that
+actions build from values that the view reshapes and the run-time errors of
+those actions, which Lemma 18 covers, step 7 of [Open Steps](#open-steps)
+included. Lemma 18 proves its claims 1 to 5, claim 5 by carrying the
+inductions of Lemma 7 over to the values of the written grammar, and claim
+6 rests on Lemma 6, so on step 1 as well, and for the scan cost on the
+bound of $S^R_G$ over the positions that the first exception leaves.
 Lemma 6 is proved given the count
 of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)). The theorem is
 proved from the others, so the promise of the class Linear rests on Lemmas 4 and
-5, which are outlines, and on Lemma 6, which is proved given step 1. Lemma 12
+5, which are outlines, on Lemma 6, which is proved given step 1, and, for
+the grammar as written, on a bound of its scan cost $S^R_G$ over the
+positions, which the Cost View proof does not show. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
@@ -147,8 +157,11 @@ written ones match, and the written grammar costs at most a constant factor more
 on every input, which is the condition of the cost view. So a bound on the parse
 of the view is a bound on the parse of the grammar. The [Cost View](cost-view.md)
 proof shows that condition for every rewrite that the view applies, with explicit
-constants, except for the values that actions build from a value that a rewrite
-reshapes and the run-time errors of those actions. Lemma 18 covers those: the
+constants, for the cost apart from the scan cost $S_G$ of the scan-only rules,
+whose cost $S^R_G$ with records it bounds at each position but not over the
+positions ([Scope](cost-view.md#scope)), and except for the values that actions
+build from a value that a rewrite reshapes and the run-time errors of those
+actions. Lemma 18 covers those: the
 errors only end the parse early, and the judgments that the classifier makes on
 the captures of the view hold of the values of the written grammar, the size
 degrees of an element taken by index from a reshaped capture included (step 7
@@ -396,8 +409,8 @@ evaluation and every call of it looks its key up, as outside a Document, so
 (R4′) holds of it by the argument above. The caveat of (R4) on resumed
 repetitions carries over as it stands. These are rules of the language that
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) and
-[Documents](../runtime/documents.md) do not state yet, and no implementation
-keeps them yet; this proof assumes them as they are decided above, and so
+[Documents](../runtime/documents.md) do not state, and no implementation
+keeps them; this proof assumes them as they are stated above, and so
 shows (R4′) of a parse that keeps them.
 
 Fix a constant $c_R \ge 1$ that depends only on the grammar and the backend.
@@ -14986,7 +14999,9 @@ it did before it stopped.
    reshapes included (*Elements of reshaped captures* below).
 6. Given 5 for the actions of $\Omega$, $C^{\Omega}_G$ is at most a constant
    times the bound of Lemma 6 on the parse of $V$, and the bound of the
-   theorem holds for $C_G$ with a constant that also depends on $A$.
+   theorem holds for $C_G$ apart from the scan cost, with a constant that
+   also depends on $A$, and for $C_G$ given a bound of the scan cost
+   $S^R_G$ over the positions, which is not shown.
 
 *Proof of 1.* By Lemma 1 of the [Cost View](cost-view.md#lemma-1-context)
 proof, a predicate observes a value only by naming a read capture of its rule,
@@ -15331,7 +15346,9 @@ the own cost. So $\rho$ in $G$ is at most $A$ times $\rho$ in $V$, and the
 evaluation in $G$ costs at most a constant times what the proof of Lemma 6
 charges to its evaluation in $V$. Summing with the multiplicity three,
 $C^{\Omega}_G$ is at most a constant times the sum that Lemma 6 bounds for the
-parse of $V$, and with 3 the bound of the theorem holds for $C_G$. $\square$
+parse of $V$, and with 3 the bound of the theorem holds for $C_G$ apart from
+the scan cost, and for $C_G$ as far as $S^R_G$ is bounded over the
+positions. $\square$
 
 The same argument bounds the compute units of each backend, with the factor
 $u_b$ of the [Cost View](cost-view.md#theorem-cost-view) theorem, since a
@@ -15377,8 +15394,8 @@ The theorem rests on Lemmas 4 and 5, which are outlines, and on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps). For the sources
 of the threshold rules, step 1 counts the activations over the positions
 from (R4′) of the [Setting](#setting), part (S′) there, which the threshold
-entries give; the proof assumes those rules of the language as decided
-there, before the specification and the implementations state them. It
+entries give; the proof assumes those rules of the language as stated
+there, which the specification does not state and no implementation keeps. It
 takes as a hypothesis the order of the bounds that *Order* after Lemma 17 states, and it leaves the parts that step 8 lists. So
 the promises of the classes Linear and Linear Given an Environment Bound
 rest on these too.
@@ -16075,7 +16092,9 @@ names a definition or condition of the specification and the lemmas that use it.
   crossings, settled rules and guards: Lemma 15.
 - The [cost view](../runtime/parsing.md#cost-view), with its rewrites, cheap
   rules and value conditions: the [Cost View](cost-view.md) proof, which
-  transfers every bound on the view to the grammar as written.
+  transfers every bound on the view to the grammar as written apart from the
+  scan cost $S^R_G$ over the positions, which it does not show, and the
+  values that actions build from reshaped values, which Lemma 18 covers.
 - Reused skips of [Skip Runs](../runtime/parsing.md#skip-runs), which are no
   scanning source: Lemma 9, and Lemma 4 for the units whose only source was
   such a skip. Skip-run sites: the [Skip Runs proof](skip-runs.md), as the
@@ -16568,7 +16587,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    follows it is the conformance of that implementation, as for every rule:
    its tests check it on the Core IR of the generated parsers and on the
    calls and their outcomes in the engine, for rules on no cycle that read
-   no variable, and not yet for the values that the captures of a twin
+   no variable, and not for the values that the captures of a twin
    build.
    **(S) Sources of scan-only rules.** Let $\sigma$ be a scanning source of
    a scan-only rule $\rho$, other than a bounded scan. At each position $p$,
@@ -16677,8 +16696,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    resume a repetition of a Document are those of the eighth part of step 8.
    (S′) rests on (R4′), which the threshold entries of the
    [Setting](#setting) give; the proof assumes those rules of the language
-   as they are decided there, before the specification and the
-   implementations state them. A rule with `#stream` in its body is covered
+   as they are stated there, which the specification does not state and no
+   implementation keeps. A rule with `#stream` in its body is covered
    wherever a call other than the top call of a stream evaluates it, where
    it is a threshold rule; the top call is made once.
 
