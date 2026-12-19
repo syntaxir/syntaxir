@@ -256,7 +256,9 @@ func (t *TypedGen) strDecls(b *strings.Builder) {
 	}
 	fmt.Fprintf(b, "// %s holds a value of a string node type as the offsets of its match.\ntype %[1]s struct{ start, end int }\n\n", strType)
 	for _, name := range t.strNames() {
-		fmt.Fprintf(b, "// tstr_%[1]s makes the %[1]s node of the input between the offsets of o.\nfunc tstr_%[1]s(p *TParser, o %[2]s) *%[3]s {\n\ta := p.Ext.(*tslabs)\n\tv := astNew(&a.str%[1]s)\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn v\n}\n\n", name, strType, t.ref(name))
+		// The node comes from the storage of the published string nodes, as publication's copy of a match
+		// cell does (TMatchAs).
+		fmt.Fprintf(b, "// tstr_%[1]s makes the %[1]s node of the input between the offsets of o.\nfunc tstr_%[1]s(p *TParser, o %[2]s) *%[3]s {\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.ref(name))
 		fmt.Fprintf(b, "// tbox_%[1]s gives the match cell m the node type %[1]s, as the end of its rule does.\nfunc tbox_%[1]s(m *TMatch) any {\n\tm.Nt = %[2]s\n\treturn m\n}\n\n", name, t.G.nodeTypeID(name))
 	}
 }
