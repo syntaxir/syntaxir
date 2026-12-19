@@ -346,18 +346,21 @@ for each level, about $n^2$ steps; with the records of (R4), all but a
 constant number of those walks take a record.
 
 **Threshold rules.** A **threshold rule** is a rule that calls no rule, is
-not a scan-only rule, has no `#stream` in its body, and whose body has a
-repetition without an upper bound or a `#recover`, or is an Operators Rule;
-the value-free twin of a threshold rule is one too. The definition reads the
-grammar alone. A rule that calls no rule and is neither a scan-only rule, a
-threshold rule nor a rule with `#stream` in its body matches, in each of its
-evaluations, a number of characters that the grammar bounds, since its body
-has no repetition without an upper bound, no skip of a `#recover`, no
-operators and no call; so it has no scanning source, each of its
-evaluations has only the local cost of Lemma 1, and Lemma 10 counts its
-evaluations. The
-count of step 1 of [Open Steps](#open-steps) for the
-sources of the threshold rules closes in a parse with the property:
+not a scan-only rule, and whose body has a repetition without an upper bound
+or a `#recover`, or is an Operators Rule; the value-free twin of a threshold
+rule is one too. A rule with `#stream` in its body is a threshold rule by the
+same test, read with its `#stream` repetition as the ordinary repetition that
+it is in every call but the top call of a stream
+([Streaming](../runtime/streaming.md)); that top call is made once and keeps
+no entry, so (R4′) below asks nothing of it. The definition reads the
+grammar alone. A rule that calls no rule and is neither a scan-only rule nor
+a threshold rule matches, in each of its evaluations, a number of characters
+that the grammar bounds, since its body has no repetition without an upper
+bound, no skip of a `#recover`, no operators and no call; so it has no
+scanning source, each of its evaluations has only the local cost of Lemma 1,
+and Lemma 10 counts its evaluations. The count of step 1 of
+[Open Steps](#open-steps) for the sources of the threshold rules closes in a
+parse with the property:
 
 - (R4′) for every threshold rule $\rho$, every position $p$, every level
   restriction and every combination of the values of the variables that
@@ -370,22 +373,32 @@ sources of the threshold rules closes in a parse with the property:
   a call of $\rho$ that the parse answers without an evaluation costs at
   most a constant beyond the lookup of its key.
 
-A policy of **threshold entries** gives (R4′) to a parse that is no Document
-parse and inserts no missing token: an evaluation of a threshold rule is long
-when it charges at least a fixed number of units, the parse stores an entry
-for the start of each long evaluation, and from one start, in each lookahead
-state, variant, level restriction and combination of the values, at most one
-evaluation that is long finds no entry, every later call there takes the
-entry, and an evaluation that is not long costs at most a constant fixed by
-that number. [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)
-does not state such a policy and no implementation keeps one, so (R4′) is
-shown of no parse here. In a Document parse the memo of the transient rules
-gives (R4′) for a threshold rule that reads no string variable, as
-[Documents](../runtime/documents.md) memoizes those rules at every call; for
-one that reads a string variable, the key of a transient rule holds the
-assignment that bound each string, so equal strings from distinct
-assignments are distinct keys, whose number at one position is not bounded
-here. The caveat of (R4) on resumed repetitions carries over as it stands.
+The language keeps **threshold entries**, which give (R4′) to every parse of
+this proof, a parse with missing-token insertion being outside it as above.
+An evaluation of a threshold rule is **long** when it charges at least
+$T = 16$ units. A parse that is no Document parse stores an entry of a
+threshold rule for each long evaluation, keyed by its start, its lookahead
+state, its variant, its level restriction and the values of the variables
+that the rule reads, and every call of the rule looks its key up. So from one
+start, in each lookahead state, variant, level restriction and combination of
+the values, at most one long evaluation finds no entry, every later call
+there takes the entry, and an evaluation that is not long costs at most a
+constant fixed by $T$; a long evaluation makes the walks of the first or
+takes the records that its sites keep, so it costs at most a constant factor
+of the first. A Document parse memoizes the transient rules at every call,
+the threshold rules among them, and keys a transient rule by the value of
+each string variable that it reads, the string interned so that the lookup
+costs a constant for each variable; so the evaluations of a threshold rule
+from one start with one combination of values are those of a key, and
+(R4′) holds. The exception is a value-less lexical threshold rule, which a
+Document does not memoize at every call: it stores an entry only for a long
+evaluation and every call of it looks its key up, as outside a Document, so
+(R4′) holds of it by the argument above. The caveat of (R4) on resumed
+repetitions carries over as it stands. These are rules of the language that
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) and
+[Documents](../runtime/documents.md) do not state yet, and no implementation
+keeps them yet; this proof assumes them as they are decided above, and so
+shows (R4′) of a parse that keeps them.
 
 Fix a constant $c_R \ge 1$ that depends only on the grammar and the backend.
 A candidate site $\sigma$ is a **recorded site** of a parse when its
@@ -12170,8 +12183,8 @@ source of a scan-only rule, the activations, the copies and the suffix copies
 of the parse are counted in the parse itself instead: at one position by (R4),
 and over the positions by part (S) of step 1 of [Open Steps](#open-steps).
 $\mathcal{P}$ evaluates every call of a threshold rule as well, so for a
-source of a threshold rule the same holds in a parse with (R4′): at one start
-by (R4′), and over the positions by part (S′) of that step.
+source of a threshold rule the same holds: at one start by (R4′), and over
+the positions by part (S′) of that step.
 
 **Families in every parse.** Let the parse be a parse of the
 [Setting](#setting) whose records are exact, (R1), and that stops at no
@@ -14119,9 +14132,9 @@ the top level of one body evaluation, as in Lemma 2.
 *Evaluations by call.* A rule $r$ that is not memoized is no leader, so it
 does not grow, and the memo of an ordinary parse answers no call of it. Each
 call of $r$ therefore evaluates its body at most once; a Document parse, which
-can answer a call of $r$ from its memo, and a parse with the threshold entries
-of (R4′), which can answer a call of a threshold rule, evaluate it no more
-often. Apart from its calls, the body of
+can answer a call of $r$ from its memo, and a parse that keeps the threshold
+entries of the [Setting](#setting), which can answer a call of a threshold
+rule, evaluate it no more often. Apart from its calls, the body of
 $r$ is evaluated only when the parse begins at $r$: the parse of an operand
 inside an Operators Rule is part of the same call
 ([Whole-Rule Action](../language/operators-rule.md#whole-rule-action)), and
@@ -15362,9 +15375,10 @@ records.
 
 The theorem rests on Lemmas 4 and 5, which are outlines, and on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps). For the sources
-of the threshold rules, step 1 counts the activations over the positions in
-a parse that also has (R4′) of the [Setting](#setting), part (S′) there,
-which no implementation shows yet. It
+of the threshold rules, step 1 counts the activations over the positions
+from (R4′) of the [Setting](#setting), part (S′) there, which the threshold
+entries give; the proof assumes those rules of the language as decided
+there, before the specification and the implementations state them. It
 takes as a hypothesis the order of the bounds that *Order* after Lemma 17 states, and it leaves the parts that step 8 lists. So
 the promises of the classes Linear and Linear Given an Environment Bound
 rest on these too.
@@ -15560,9 +15574,8 @@ examination of the input, the values that the parse builds, and the operations o
 errors of an entry, which Lemma 14 bounds by a constant times $C$. A call of a transient rule,
 whose results only a Document stores (a parse from scratch memoizes none of them), pays no key,
 as in a parse from scratch; its lookup compares each string variable of the key by the
-assignment that bound its value, at a constant cost, and a string that another assignment bound
-is a miss even when it is equal, which is sound, since the rule is then evaluated and that work
-counts as a parse from scratch counts it. So the counted units of a
+interned value of the string, at a constant cost (the threshold entries of the
+[Setting](#setting)). So the counted units of a
 Document parse depend on the grammar and the text, not on what the Document retains: the
 comparisons with the entries of earlier texts charge nothing, and their work is bounded by the
 window of 128 edits (step 6 of [Open Steps](#open-steps)). The claim that the counted units of a
@@ -16222,16 +16235,20 @@ records of scan sites is outside the theorem, which asks (R4) of the
    in a Document parse that resumes runs; for the activations that memoized
    evaluations hold, *Classes in a Document parse* moves case (a) and the
    resumed runs to $\mathcal{S}$ of that claim, the parse from scratch
-   that keeps no records, apart from case (b) there. Three parts are open.
+   that keeps no records, apart from case (b) there. Three parts follow
+   that the argument through the links leaves open; the first two are not
+   needed, and the third is open.
    The first two are for a source in a rule that calls no rule and is not
    memoized at its calls. For a scan-only rule, part (S) below counts the
    activations over the positions without the links, so the first two parts
    concern the rules that call no rule, are not memoized at their calls and
    are not scan-only. Such a rule with a scanning source is a threshold rule
-   or has `#stream` in its body ([Setting](#setting)), and part (S′) below
-   counts the sources of the threshold rules over the positions without the
-   links in a parse with (R4′); what follows is open for the parses without
-   (R4′) and for the rules with `#stream`. These are not rare: the trivia rule of a real grammar,
+   ([Setting](#setting)), and part (S′) below counts the sources of the
+   threshold rules over the positions without the links, from (R4′), which
+   the threshold entries of the Setting give to every parse of this proof.
+   So the first two parts, what the argument through the links would still
+   have to show for those rules, are kept as a record of that route and are
+   not steps of the theorem. These are not rare: the trivia rule of a real grammar,
    which repeats spaces or comments, is often such a rule, as are rules for
    quoted bodies and runs of digits, some of which hold a repetition whose
    element repeats without a bound, which no record covers, and some read
@@ -16658,14 +16675,12 @@ records of scan sites is outside the theorem, which asks (R4) of the
    rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
    sources, as (S) does for the scan-only rules. The evaluations that
    resume a repetition of a Document are those of the eighth part of step 8.
-   (S′) rests on (R4′), which no implementation shows yet ([Setting](#setting)),
-   so for a parse without it the first two parts stay open for the sources
-   of the threshold rules. They stay open as well for a rule that calls no
-   rule, is not scan-only and has `#stream` in its body, wherever a call
-   other than the top call of a stream evaluates it, where its `#stream`
-   repetition is an ordinary repetition
-   ([Streaming](../runtime/streaming.md)): no threshold entry and no record
-   bounds the evaluations of such a call from one start.
+   (S′) rests on (R4′), which the threshold entries of the
+   [Setting](#setting) give; the proof assumes those rules of the language
+   as they are decided there, before the specification and the
+   implementations state them. A rule with `#stream` in its body is covered
+   wherever a call other than the top call of a stream evaluates it, where
+   it is a threshold rule; the top call is made once.
 
 2. **Continuations of growing units.** Lemma 5 bounds, in all but a constant
    number of steps of a growth, a unit followed by a growing unit with which it
