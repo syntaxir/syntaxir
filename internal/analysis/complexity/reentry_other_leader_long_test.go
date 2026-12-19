@@ -14,7 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/starttest"
 )
 
-// TestReentryOtherLeaderScale measures two grammars whose later alternative reaches a left call
+// TestReentryOtherLeaderScale measures grammars whose later alternative reaches a left call
 // of another leader of the cycle after an alternative failed at the end of the input. In the
 // first, the alternative "x" of R gives a seed after "x" S "z" failed, so the growth of S at each
 // position covers the rest of x^n again. In the second, R grows from its seed "c" over the rest of
@@ -23,6 +23,9 @@ import (
 // R, which cannot begin as the unit does: it measures linear, and the classifier refuses it too,
 // since it compares the left call of the other leader as a whole. Its parse of x^n fails at the end
 // of the input, which a seed "y" would need; the cost of the failing parse is what is measured.
+// In the fourth, the unit "x" S "z" is an alternative of M, which is no leader, and its later
+// alternative R is a left call of a leader whose seed "x" matches what the unit examined; the
+// cost is quadratic, as in the first.
 func TestReentryOtherLeaderScale(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("the reference build has no compute limit")
@@ -42,6 +45,9 @@ func TestReentryOtherLeaderScale(t *testing.T) {
 		{"another leader that begins as the unit only through the leader that grows",
 			"@start\nrule main = S $$\nrule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"y\" / R \"b\" / S\n",
 			func(n int) string { return strings.Repeat("x", n) }, false, true},
+		{"a unit of a rule that is not a leader before another leader",
+			"@start\nrule main = S $$\nrule S = S \"x\" / M / \"y\"\nrule M = \"x\" S \"z\" / R\nrule R = R \"b\" / \"x\" / M\n",
+			func(n int) string { return strings.Repeat("x", n) }, false, false},
 	} {
 		g, err := enginetest.ParseGrammar(c.src)
 		if err != nil {
