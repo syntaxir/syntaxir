@@ -33,8 +33,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol79 is declared because the library implements protocol version 79. Version 79 adds
 // TNodeAs, through which the typed table of a generated parser hands out a string node that it makes
 // from the offsets of a match, in the storage of the published string nodes, as a node of its named
-// type. Generated code of version 79 uses it, so it does not build against the library of an earlier
-// version.
+// type, and the split memo door of the typed library: CallMemoBegin and CallMemoEnd, which are
+// CallMemo with the state of the call held between them in a TCallState that the caller keeps, so that
+// a generated call runs the body of a rule directly and asserts the value of a memo entry only where it
+// reuses one. Generated code of version 79 uses them, so it does not build against the library of an
+// earlier version.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
