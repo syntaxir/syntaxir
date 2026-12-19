@@ -1149,23 +1149,26 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 	return boxed
 }
 
-// slotName names the function slotCall writes.
-func (g *Generator) slotName(name string) string { return name + "Slot" }
-
-// slotCall writes the function slotName(name) of the rule r, which returns the offsets of its match, once: it
-// calls name and returns, for its memo entry, the offsets in a new side slot of the parse (memoSlots). The value
-// of a failed call is nil.
-func (g *Generator) slotCall(r *common.Rule, name string) {
-	slot := g.slotName(name)
-	if g.boxed[slot] {
-		return
+// splitDoor writes the memo door of the lowered rule r, whose body the method name runs: the split door of the
+// library (CallMemoBegin and CallMemoEnd), between which the method runs the body directly, as CallMemo runs
+// it through a function value. A hit asserts the entry's value to the rule's representation, and only a hit
+// does. A struct or join value is stored as it is; the offsets of a string node are stored in a new side
+// slot of the parse (memoSlots), which the entry points to. Every call of the rule names this method, so the
+// runtime reads no entry of it, and a lowered table has no Document parse, which CallMemo hands to its path.
+func (g *Generator) splitDoor(r *common.Rule, d *flatRule, name string) {
+	m := &g.Methods
+	zero, hit, stored := "nil", "v.(%s)", "v"
+	if d.str != "" {
+		g.typedGen.memoSlots = true
+		zero, hit, stored = strType+"{}", "*v.(*%s)", "s"
 	}
-	if g.boxed == nil {
-		g.boxed = map[string]bool{}
+	fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tvar st TCallState\n", g.nodeRows(), r.ID)
+	fmt.Fprintf(m, "\t\tif v, ok, hit := p.CallMemoBegin(%s[%d], &st); hit {\n\t\t\tif !ok {\n\t\t\t\treturn %s, false\n\t\t\t}\n\t\t\treturn "+hit+", true\n\t\t}\n", g.Table, r.ID, zero, g.resultType(d))
+	fmt.Fprintf(m, "\t\tv, ok := %s(p)\n\t\tif !ok {\n\t\t\tp.CallMemoEnd(%s[%d], &st, nil, false)\n\t\t\treturn %s, false\n\t\t}\n", name, g.Table, r.ID, zero)
+	if d.str != "" {
+		m.WriteString("\t\ts := astNew(&p.Ext.(*tslabs).memoSlots)\n\t\t*s = v\n")
 	}
-	g.boxed[slot] = true
-	g.typedGen.memoSlots = true
-	fmt.Fprintf(&g.Methods, "// %s, with its offsets in a side slot.\nfunc %s(p *TParser) (any, bool) {\n\tv, ok := %s(p)\n\tif !ok {\n\t\treturn nil, false\n\t}\n\ts := astNew(&p.Ext.(*tslabs).memoSlots)\n\t*s = v\n\treturn s, true\n}\n\n", r.Name, slot, name)
+	fmt.Fprintf(m, "\t\tp.CallMemoEnd(%s[%d], &st, %s, true)\n\t\treturn v, true\n\t}\n", g.Table, r.ID, stored)
 }
 
 // typedCall writes the methods that call the rule r in the typed library: s<id> for a rule never
@@ -1286,16 +1289,8 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if memo && g.Logical && len(r.Vars) > 0 {
 		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
 	}
-	if memo && d != nil && d.str != "" {
-		// The memo keeps the offsets in a side slot of the parse, which the entry points to: the runtime
-		// reads no entry of the rule, since every call of it names this method.
-		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn %s{}, false\n\t\t}\n\t\treturn *v.(*%[6]s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.slotName(iname), strType)
-		defer g.slotCall(r, iname)
-	} else if memo && d != nil && d.static != "" {
-		// The memo keeps the value as the runtime holds it. The value of a match has the static type: an entry
-		// that holds another is an error of the generator, and the assertion panics.
-		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tv, ok := p.CallMemo(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn nil, false\n\t\t}\n\t\treturn v.(%s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), d.static)
-		defer g.boxedCall(r, d, iname)
+	if memo && d != nil && (d.str != "" || d.static != "") {
+		g.splitDoor(r, d, iname)
 	} else if memo {
 		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
 	}

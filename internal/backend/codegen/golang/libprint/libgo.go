@@ -57,6 +57,8 @@ var goSpecs = []goSpec{
 	{fn: "keep", on: []string{exec.Units}, name: "Keep"},
 	{fn: "call", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "callBody"},
 	{fn: "callMemo", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemo"},
+	{fn: "memoBegin", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemoBegin"},
+	{fn: "memoEnd", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemoEnd"},
 	{fn: "grow", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "grow"},
 	// The observed calls and plain invocations of both libraries, which their callers take in an
 	// observed parse.
@@ -292,12 +294,13 @@ func goTarget(s goSpec) *print.Target {
 		t.Recv = "p *TParser"
 		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "*tmemoEntry", "*TRunState"
 		handles[exec.Body] = "func(*TParser) (any, bool)"
+		handles[exec.CallState] = "*TCallState"
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
 		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "TOperatorsRuleAttempt", "TOperatorsRuleCarry"
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
-		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
+		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "memoBegin": "CallMemoBegin", "memoEnd": "CallMemoEnd", "grow": "grow", "keep": "Keep",
 			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
 		for _, s := range goOperatorSpecs {
 			names[s.fn] = s.name
@@ -538,6 +541,14 @@ func goTarget(s goSpec) *print.Target {
 			return a[0] + "(p)"
 		case "env.key":
 			return "p.memoEnv(" + rule(a[0]) + ")"
+		case "call.save":
+			return fmt.Sprintf("%s.start, %[1]s.key, %[1]s.ctx, %[1]s.rec, %[1]s.exp = %s, %s, %s, %s, %s", a[0], a[1], a[3], a[4], a[5], a[6])
+		case "call.saveMissing":
+			return a[0] + ".missing = " + a[1]
+		case "call.start", "call.key", "call.ctx", "call.rec", "call.missing":
+			return a[0] + "." + strings.TrimPrefix(c.Callee, "call.")
+		case "call.mark":
+			return a[0] + ".exp"
 		case "rec.mark":
 			return "len(p.Recovered)"
 		case "rec.truncate":
