@@ -116,6 +116,9 @@ var fastOps = map[string]bool{
 	prim.OpHasLit: true, prim.OpMatchLit: true, prim.OpInClass: true, prim.OpGuardFails: true,
 	prim.OpGuardLitFails: true, prim.OpAtEnd: true, prim.OpCallRule: true, prim.OpPred: true,
 	prim.OpSkipValue: true, prim.OpSkipKids: true,
+	// The host reads the whole input in place and tracks nothing, as the exact tier's parser does
+	// (StartFast), so a literal missed in place reads the host's flag as the exact tier does.
+	prim.OpUntrackedInPlace: true,
 }
 
 func init() {
