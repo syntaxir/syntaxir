@@ -16,6 +16,9 @@ func TestTSDocumentSiteRecordsAgreeWithEngine(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	codegentest.NeedsBudgetControls(t)
 	for _, c := range codegentest.SiteRecordCases {
+		if err := c.CheckEdits(); err != nil {
+			t.Fatalf("case data: %v", err)
+		}
 		t.Run(c.Name, func(t *testing.T) {
 			edits := make([]contextEdit, len(c.Edits))
 			for i, e := range c.Edits {

@@ -554,6 +554,9 @@ func (p *Parser) runTakeRecord(r *RunState) {
 	}
 	r.Count += len(starts)
 	r.Done = true
+	if st := p.tune.Stats; st != nil {
+		st.RunTakes.Add(int64(len(starts)))
+	}
 }
 
 // ResumeHit is flow.resumeHit: in the walk of the run r, a walk of its run site that is the innermost
@@ -609,6 +612,9 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 		}
 		pos += size
 		r.Count++
+	}
+	if st := p.tune.Stats; st != nil {
+		st.ScanTakes.Add(int64(max(rec.Count()-w.count, 0)))
 	}
 	return max(rec.Count()-w.count, 0)
 }
