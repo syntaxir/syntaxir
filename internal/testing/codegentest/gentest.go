@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	tslib "syntaxir.dev/sxir/internal/backend/codegen/typescript/lib"
 )
 
 // LibGoSource is the Go library source that tests give to the generator: the live directory
@@ -19,9 +20,15 @@ import (
 func LibGoSource() fs.FS { return os.DirFS(filepath.Join(moduleRoot(), "pkg", "runtime", "libgo")) }
 
 // TSLibSource is the TypeScript library source that tests give to the generator: the live
-// directory internal/backend/codegen/typescript/lib of this module.
+// directory internal/backend/codegen/typescript/lib of this module, with the reference regions of
+// lib.ts resolved for the build (tslib.Resolve), so that a reference tag reaches the parsers that
+// tests generate.
 func TSLibSource() fs.FS {
-	return os.DirFS(filepath.Join(moduleRoot(), "internal", "backend", "codegen", "typescript", "lib"))
+	f, err := tslib.Resolve(os.DirFS(filepath.Join(moduleRoot(), "internal", "backend", "codegen", "typescript", "lib")))
+	if err != nil {
+		panic("codegentest: " + err.Error())
+	}
+	return f
 }
 
 // WithLib returns opts with the library sources set to the live library directories.
