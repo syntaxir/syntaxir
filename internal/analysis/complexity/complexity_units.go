@@ -1512,6 +1512,12 @@ func (k *classifier) leftPaths(start *cont, cycle int, grower string) (paths, fi
 // the first step: it is a path of first, and the unit is checked as an alternative that is not
 // growing on all its paths.
 func (k *classifier) leftPathsOf(start *cont, cycle int, grower string, member bool) (paths, first []*cont, ok bool) {
+	return k.leftWalk(start, cycle, grower, member, false)
+}
+
+// leftWalk is leftPathsOf. With seeds set and a grower, a left call of another leader Q of the
+// cycle is looked through (otherLeaderSeeds) instead of being a path of first as a whole.
+func (k *classifier) leftWalk(start *cont, cycle int, grower string, member, seeds bool) (paths, first []*cont, ok bool) {
 	ok = true
 	others := member && memberStartOn && k.leaderCount(cycle) > 1
 	budget := leadBudget
@@ -1570,6 +1576,13 @@ func (k *classifier) leftPathsOf(start *cont, cycle int, grower string, member b
 					return
 				}
 				if k.an.Leaders[name] {
+					if seeds && grower != "" && name != grower && otherLeaderSeedsOn {
+						if rests, seedPaths, ok := k.otherLeaderSeeds(rest, cycle, grower, name); ok {
+							paths = append(paths, rests...)
+							first = append(first, seedPaths...)
+							return
+						}
+					}
 					paths = append(paths, rest)
 					if grower != "" && name != grower || others {
 						first = append(first, p)
@@ -1591,6 +1604,107 @@ func (k *classifier) leftPathsOf(start *cont, cycle int, grower string, member b
 	visit(start, 0)
 	return paths, first, ok
 }
+
+// otherLeaderSeeds looks through a left call of the leader other, which is not grower, at a
+// position where the growth of grower is in progress, with after what follows the call. The call
+// starts a growth of other there, each step of which evaluates the alternatives of other at the
+// position:
+//
+//   - An alternative that reaches a left call of grower reads the growing result of grower, and
+//     one that reaches a left call of other reads the growing result of other; neither examines
+//     input before. What follows those calls, and then after, is returned in rests, which the
+//     caller requires to be bounded as it does the rests after a left call of grower.
+//   - Any other alternative is a seed of other, which examines the input from the position. It
+//     is returned as a path of first up to the end of the body of other, which goes on as the
+//     end of a rule body does: the first characters there are the FOLLOW set of other, which
+//     holds what follows its left calls in its own body, and so what the later steps of its
+//     growth examine first, as well as what follows each call of it.
+//
+// It reports false, so that the caller compares the call as a whole, when an alternative reaches
+// a left call of a third leader of the cycle or the walk cannot be followed within its budget.
+func (k *classifier) otherLeaderSeeds(after *cont, cycle int, grower, other string) (rests, seeds []*cont, ok bool) {
+	mark := &cont{next: after, end: endRule, rule: other}
+	ok = true
+	budget := otherLeaderBudget
+	// The walk enters a rule of the cycle that is not a leader only by a left call and ends at
+	// every leader, and each cycle of left calls holds a leader, so it enters no rule twice in one
+	// nesting and needs no bound on its depth. otherLeaderBudget bounds its steps whatever
+	// happens, and running out of it compares the call as a whole.
+	var visit func(p *cont)
+	visit = func(p *cont) {
+		for ok {
+			k.control.Poll()
+			budget--
+			if budget < 0 || p == nil || len(p.items) == 0 {
+				ok = false
+				return
+			}
+			rest := p.rest()
+			switch n := p.items[0].(type) {
+			case *core.Capture:
+				p = rest.then(n.Body)
+			case *core.Drop:
+				p = rest.then(n.Body)
+			case *core.Text:
+				p = rest.then(n.Body)
+			case *core.Seq:
+				if len(n.Items) == 0 {
+					seeds = append(seeds, k.seedPath(rest, mark))
+					return
+				}
+				p = rest.then(n.Items...)
+			case *core.Choice:
+				for _, alt := range n.Alts {
+					visit(rest.then(alt.Body))
+				}
+				return
+			case *core.Call, *core.Nest:
+				name, called := k.calledRule(n)
+				if _, plain := k.plainCall(n); !called || !k.an.Cyclic[name] || k.an.Cycle[name] != cycle || !plain {
+					seeds = append(seeds, k.seedPath(p, mark))
+					return
+				}
+				if k.an.Leaders[name] {
+					if name != grower && name != other {
+						ok = false
+						return
+					}
+					rests = append(rests, rest)
+					return
+				}
+				p = rest.then(k.ruleBody(name))
+			default:
+				// A predicate, a cut or anything that examines input begins a seed: it is
+				// compared from there, and what it examines is among the first characters.
+				seeds = append(seeds, k.seedPath(p, mark))
+				return
+			}
+		}
+	}
+	visit(mark.then(k.ruleBody(other)))
+	return rests, seeds, ok
+}
+
+// seedPath returns the path p of a seed of a leader up to mark, the end of the body of that
+// leader, where it ends as the end of a rule body does, without what follows the call.
+func (k *classifier) seedPath(p, mark *cont) *cont {
+	if p == mark {
+		return &cont{end: endRule, rule: mark.rule}
+	}
+	if p == nil {
+		return nil
+	}
+	return &cont{items: p.items, next: k.seedPath(p.next, mark), end: p.end, rule: p.rule, inner: p.inner}
+}
+
+// otherLeaderSeedsOn makes withoutReentry look through a left call of another leader of the cycle
+// (otherLeaderSeeds). It is on by default; the variable is a test hook, whose off setting compares
+// the call as a whole, which refused grammars such as S = S "w" / "(" S #cut ")" / R "z";
+// R = (R "b" / "c") / S "y", whose seed "c" of R cannot begin as the unit "(" S #cut ")" does.
+var otherLeaderSeedsOn = true
+
+// otherLeaderBudget bounds the steps of otherLeaderSeeds; a test hook lowers it.
+var otherLeaderBudget = leadBudget
 
 // memberStartOn makes leftPathsOf count, for a unit of a rule that is not a leader, a left call of
 // a leader of a cycle with more than one leader as a path of first. It is on by default; the
