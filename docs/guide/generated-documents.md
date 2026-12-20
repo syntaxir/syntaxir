@@ -98,7 +98,10 @@ each parse: it returns objects equal to those of `parseValue`, whose properties 
 them when they are first read, so a parse after a small edit costs what `parse` costs. With
 `-observability`, `parse` takes the `trace` and `profile` options of `parse`: a reused result is reported as a
 memo hit, so a profile's evaluations and memo hits are the `evaluated` and `memoHits` of `stats()`. A returned tree can share nodes with later results, so do not
-mutate a tree while the Document is in use.
+mutate a tree while the Document is in use. A later parse changes no node of an earlier tree: a reused node that an
+edit moved is returned as a view, an object with the node's properties at the new positions whose `children` and
+field values are made when first read, and a node of the text at one position is one object across the results that
+hold it.
 
 ## Related Topics
 

@@ -181,7 +181,7 @@ do not.
   small object that holds how far its positions moved: constant work for each reused line, however large it is. No node
   is visited or changed, and trees from earlier parses keep their positions. Reading the elements of a shifted list, or
   the children of a shifted node, builds each of them at its position, which takes time in proportion to their number.
-  Generated `ParseValue` and generated TypeScript parsers copy such a reused value instead.
+  Generated Go `ParseValue` copies such a reused value instead.
 - **The gain depends on how much a reused unit costs.** An Operators Rule-expression line costs much more to parse than
   a `key = value` line, and no more to reuse, so a reparse saves more there. A file that one rule parses still gains:
   its repetition resumes.
