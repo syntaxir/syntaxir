@@ -451,7 +451,8 @@ and, with `-types`, `parseValue(options?)`.
   view, an assignment to one of its properties, changes that object only: its
   own properties and `field` show the write, while later parses, their actions,
   units and memory, and the typed values of `parseValue` read the node that the
-  view shows and never the write. A write to a node that is not a view changes
+  view shows and never the write. A view is one object across the results that
+  hold it, so the write shows in each of those trees. A write to a node that is not a view changes
   the node that later parses reuse.
 
 ### Streaming

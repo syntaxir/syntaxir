@@ -102,7 +102,8 @@ mutate a tree while the Document is in use. A later parse changes no node of an 
 edit moved is returned as a view, an object with the node's properties at the new positions whose `children` and
 field values are made when first read, and a node of the text at one position is one object across the results that
 hold it. A write to a view changes that object only: the host reads it back, but later parses read the node that the
-view shows and never see it.
+view shows and never see it. As a view is one object across the results that hold it, the write shows in each of those
+trees.
 
 ## Related Topics
 
