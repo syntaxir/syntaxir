@@ -238,27 +238,35 @@ func (t *TypedGen) strNode(name string) string {
 	return "tstr_" + name
 }
 
-// strBox returns the value of the runtime of the offsets o of a value of the string node type name: the match
-// cell that the rule's end makes, made with the helper newMatch of the table printed.
-func (t *TypedGen) strBox(name, newMatch, o string) string {
+// strBox returns the value of the runtime of the offsets o of a value of the string node type name (tbox_name).
+func (t *TypedGen) strBox(name, o string) string {
 	t.strNode(name)
-	return fmt.Sprintf("tbox_%s(p.%s(%s.start, %s.end, p.Text(%[3]s.start, %[3]s.end), false))", name, newMatch, o, o)
+	return fmt.Sprintf("tbox_%s(p, %s)", name, o)
 }
 
 // strNames returns the string node types of strs, sorted.
 func (t *TypedGen) strNames() []string { return slices.Sorted(maps.Keys(t.strs)) }
 
 // strDecls writes the type of the offsets and, for each string node type of strs, the function that makes its
-// node from them and the one that gives a match cell its node type.
+// node from offsets and the one that makes the match cell of the runtime that holds them.
+//
+// The runtime holds one match cell per memoized match, which it publishes once, so every value that holds the
+// cell shares its node. A node is made at the place that stores the value (tval.str), which a parse may
+// evaluate more than once for one memoized match, so the memo entry holds a match cell as the runtime's entry
+// does, and the offsets that it hands out are that cell: a place that stores them publishes the cell, and the
+// cell of the runtime that holds them (tbox_name) is that cell, which publication makes the node of when the
+// result takes it. Offsets that no memo entry handed out have no cell, as the match cell of a call that the
+// runtime does not memoize is its own: a place makes the node of them, and the runtime a cell.
 func (t *TypedGen) strDecls(b *strings.Builder) {
 	if len(t.strs) == 0 {
 		return
 	}
-	fmt.Fprintf(b, "// %s holds a value of a string node type as the offsets of its match.\ntype %[1]s struct{ start, end int }\n\n", strType)
+	fmt.Fprintf(b, "// %[1]s holds a value of a string node type as the offsets of its match, or as the match cell that the\n// memo entry of a rule handed out, which stands for the offsets.\ntype %[1]s struct {\n\tstart, end int\n\tc          *%[2]s.TMatch\n}\n\n", strType, libAlias)
 	for _, name := range t.strNames() {
+		id := t.G.nodeTypeID(name)
 		// The node comes from the storage of the published string nodes, as publication's copy of a match
 		// cell does (TMatchAs).
-		fmt.Fprintf(b, "// tstr_%[1]s makes the %[1]s node of the input between the offsets of o.\nfunc tstr_%[1]s(p *TParser, o %[2]s) *%[3]s {\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.ref(name))
-		fmt.Fprintf(b, "// tbox_%[1]s gives the match cell m the node type %[1]s, as the end of its rule does.\nfunc tbox_%[1]s(m *TMatch) any {\n\tm.Nt = %[2]s\n\treturn m\n}\n\n", name, t.G.nodeTypeID(name))
+		fmt.Fprintf(b, "// tstr_%[1]s returns the %[1]s node of the input between the offsets of o: the published node of their\n// memo entry's cell, or a new node if they have none.\nfunc tstr_%[1]s(p *TParser, o %[2]s) *%[3]s {\n\tif o.c != nil {\n\t\treturn TMatchAs[%[3]s](p.Ext, o.c)\n\t}\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.ref(name))
+		fmt.Fprintf(b, "// tbox_%[1]s returns the match cell of the runtime of the %[1]s value of the offsets o: the cell of their memo\n// entry, or a new cell if they have none.\nfunc tbox_%[1]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[4]s(o.start, o.end, p.Text(o.start, o.end), false)\n\tm.Nt = %[3]s\n\treturn m\n}\n\n", name, strType, id, t.G.newMatch())
 	}
 }
