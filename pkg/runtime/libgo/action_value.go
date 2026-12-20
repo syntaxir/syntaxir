@@ -83,6 +83,16 @@ func valLen(x any) (int, bool) {
 	return D(valueimpl.Target(n)).Len(), true
 }
 
+// valGet is the operation seq.get in the node library: element i of the list or the tuple x, placed at the
+// distance of x and of its path in the list, without placing any other element. It reads the element of a flat
+// list in constant time and descends a chunked list (valueimpl.Data.Elem), so that an index into a list takes
+// no time in proportion to its length, where valItems materializes every element.
+func (p *Parser) valGet(x any, i int) *valueimpl.Node {
+	t, d := valueimpl.Follow(x.(*valueimpl.Node), 0)
+	e, ed := D(t).Elem(i)
+	return p.shift(e, d+ed)
+}
+
 // nodeOf is the operation node.of in the node library: x as a node, list, tuple or struct.
 func nodeOf(x any) (*valueimpl.Node, bool) {
 	n, ok := x.(*valueimpl.Node)

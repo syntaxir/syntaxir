@@ -554,6 +554,10 @@ so it counts nothing:
 - the scalar operations of actions (arithmetic, Boolean and member operations
   and literals) and `text` outside a stream, whose result denotes a range of
   the input;
+- `[]` on a list or a tuple, which takes the one element it indexes without
+  visiting the others, whatever their number: a backend that keeps a list as
+  a tree of shared parts descends the tree, whose depth the [`Input`
+  limit](#default-limits) bounds;
 - preparing the input (validating UTF-8, indexing code points, encoding it for
   a TypeScript host), which is linear in the input once and which the
   [`Input` limit](#default-limits) bounds;

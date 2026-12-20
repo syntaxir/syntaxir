@@ -49,6 +49,7 @@ internal/runtime/engine/flow_fused_test.go TestFusedFlowInstructionsChargeAsComp
 internal/runtime/engine/flow_fused_test.go TestFusedFlowInstructionsChargeAsComposed: filepath.Glob(filepath.Join(filepath.Dir(path), "*.txt")) => -
 internal/runtime/engine/hooks_parallel_test.go TestRuntimeHasNoPackageSettings: os.ReadDir(dir) => -
 internal/runtime/engine/storage_counts_long_test.go TestStorageCountsCorpus: "./" => -
+internal/runtime/state/action_index_mutants_long_test.go TestActionIndexMutants: filepath.Join("..", "..", "..") => -
 internal/runtime/state/run_sites_corpus_long_test.go TestRunSitesCorpusMatchWithoutRecords: filepath.Glob(filepath.Join(filepath.Dir(g), "*.txt")) => -
 internal/testing/codegentest/compiled_schema.go CorpusWithParsers: filepath.Glob(path(t, "../../../testdata/grammars/*/*.sxir")) => -
 internal/testing/codegentest/compiled_schema.go CorpusWithParsersSkipped: filepath.Glob(path(t, "../../../testdata/grammars/*/*.sxir")) => -

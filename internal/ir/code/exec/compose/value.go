@@ -54,16 +54,17 @@ which equals only nil, a box counting as the value it holds. It returns false fo
 equality, which is every other pair.`
 
 	index := m.AddFunc("index", []Param{P("l", datum), P("r", datum)}, val, nil, func(b *Builder) {
-		it := b.LetN([]string{"items", "ok"}, C("seq.items", l))
-		b.If(Not(it[1]), func(b *Builder) { fail(b, action.ErrNotList, l, none, k(action.OpIndex), Int(0)) })
+		cnt := b.LetN([]string{"n", "ok"}, C("seq.count", l))
+		b.If(Not(cnt[1]), func(b *Builder) { fail(b, action.ErrNotList, l, none, k(action.OpIndex), Int(0)) })
 		b.If(Bin("!=", kind(r), k(action.KindInt)), func(b *Builder) { fail(b, action.ErrIndexType, r, none, Int(0), Int(0)) })
-		b.Let("n", C("seq.len", it[0]))
-		at := b.LetN([]string{"i", "inside"}, C("int.index", r, L("n")))
-		b.If(Not(at[1]), func(b *Builder) { fail(b, action.ErrIndexRange, r, none, Int(0), L("n")) })
-		b.Return(C("seq.at", it[0], at[0]), ok)
+		at := b.LetN([]string{"i", "inside"}, C("int.index", r, cnt[0]))
+		b.If(Not(at[1]), func(b *Builder) { fail(b, action.ErrIndexRange, r, none, Int(0), cnt[0]) })
+		b.Return(C("seq.get", l, at[0]), ok)
 	})
 	index.Doc = `index returns element r of l, a list or a tuple (nil has no elements), with a box opened. It fails if l is
-another value, if r is not an int, and if r is not an index of l.`
+another value, if r is not an int, and if r is not an index of l. It counts the elements and places element r alone
+(seq.count, seq.get), so that one index takes constant work for a flat list and logarithmic work for a chunked one,
+whatever the number of the elements.`
 
 	binary := m.AddFunc("binary", []Param{P("op", TInt), P("l", datum), P("r", datum)}, val, nil, func(b *Builder) {
 		b.If(opIs(action.OpIndex), func(b *Builder) {

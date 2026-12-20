@@ -793,6 +793,10 @@ var tsTarget = &Target{
 			return "seqItems(" + a[0] + ")"
 		case "seq.len":
 			return a[0] + ".length"
+		case "seq.count":
+			return "seqCount(" + a[0] + ")"
+		case "seq.get":
+			return "seqGet(" + a[0] + ", " + a[1] + ")"
 		case "seq.at":
 			return "unboxValue(" + a[0] + "[" + a[1] + "]!)"
 		case "val.name", "val.fromInt":

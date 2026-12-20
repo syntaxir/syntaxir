@@ -9451,6 +9451,23 @@ export function seqItems(x: Value): [readonly (Node | null)[], boolean] {
   return [noNodes, false];
 }
 
+// seqCount is the operation seq.count: the number of the elements that seqItems returns for x, and
+// whether it returns them.
+export function seqCount(x: Value): [number, boolean] {
+  if (x === null) {
+    return [0, true];
+  }
+  if (x instanceof Node) {
+    return [x.children.length, true];
+  }
+  return [0, false];
+}
+
+// seqGet is the operation seq.get: element i of the list or the tuple x, with a box opened.
+export function seqGet(x: Value, i: number): Value {
+  return unboxValue((x as Node).children[i]!);
+}
+
 
 // --- OperatorsRule expressions ---
 

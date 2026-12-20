@@ -430,6 +430,16 @@ of the shorter operand; a target that otherwise bounds the work charges for the 
 	pure(&code.Op{Name: "seq.items", Params: []code.Param{x}, Results: []code.Type{code.THandle(Seq), code.TBool},
 		Contract: `Returns the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
+	pure(&code.Op{Name: "seq.count", Params: []code.Param{x}, Results: []code.Type{code.TInt, code.TBool},
+		Contract: `Returns the number of the elements of x and true if x is nil (no elements), a list or a tuple, and 0 and
+false otherwise: the number that seq.len returns for the elements seq.items returns, read without placing any element.`,
+		Laws: []string{"pure: equal arguments give equal results"}})
+	pure(&code.Op{Name: "seq.get", Params: []code.Param{x, code.P("i", code.TInt)}, Results: []code.Type{datum},
+		Contract: `Returns element i of x as a value, as seq.at returns element i of the elements that seq.items returns for
+x: the value a box holds, and nil for a missing element. It places element i alone: in constant time for the elements
+of a flat list, and in time logarithmic in their number for a chunked list, which it descends.`,
+		Requires: `seq.count(x) returns n and true, and 0 <= i < n.`,
+		Laws:     []string{"pure: equal arguments give equal results"}})
 	obj := m.AddHandle(Obj, Val, "A value that has members: a node, a list, a tuple or a struct, as node.of returns it.")
 	name := m.AddHandle(Name, Val, "The name of a member: a string of the target.")
 	act := m.AddHandle(Act, Val, "The context of the action expression being evaluated, in which a value is made.")

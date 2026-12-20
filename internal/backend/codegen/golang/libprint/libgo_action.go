@@ -270,6 +270,16 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		return "p.valItems(" + a[0] + ")", true
 	case "seq.len":
 		return "len(" + a[0] + ")", true
+	case "seq.count":
+		if typed {
+			return "tvalLen(" + a[0] + ")", true
+		}
+		return "valLen(" + a[0] + ")", true
+	case "seq.get":
+		if typed {
+			return fmt.Sprintf("tvalGet(%s, %s)", a[0], a[1]), true
+		}
+		return fmt.Sprintf("UnboxNode(p.valGet(%s, %s))", a[0], a[1]), true
 	case "val.name", "val.fromInt":
 		return "any(" + a[0] + ")", true
 	case "node.elem":
@@ -511,6 +521,10 @@ func engineValueOp(callee string, a []string) (string, bool) {
 		return "p.valItems(" + a[0] + ")", true
 	case "seq.at":
 		return fmt.Sprintf("nodes.UnboxNode(%s[%s])", a[0], a[1]), true
+	case "seq.count":
+		return "valLen(" + a[0] + ")", true
+	case "seq.get":
+		return fmt.Sprintf("nodes.UnboxNode(p.valGet(%s, %s))", a[0], a[1]), true
 	case "node.isNode":
 		return "nodes.IsNode(" + a[0] + ")", true
 	case "node.start":

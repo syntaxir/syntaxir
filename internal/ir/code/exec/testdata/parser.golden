@@ -3487,6 +3487,25 @@ op seq.items(x Datum) (Seq, bool)
     // Returns the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.
   law: pure: equal arguments give equal results
 
+op seq.count(x Datum) (int, bool)
+  component value
+  cost <= 0
+  contract:
+    // Returns the number of the elements of x and true if x is nil (no elements), a list or a tuple, and 0 and
+    // false otherwise: the number that seq.len returns for the elements seq.items returns, read without placing any element.
+  law: pure: equal arguments give equal results
+
+op seq.get(x Datum, i int) Datum
+  component value
+  cost <= 0
+  contract:
+    // Returns element i of x as a value, as seq.at returns element i of the elements that seq.items returns for
+    // x: the value a box holds, and nil for a missing element. It places element i alone: in constant time for the elements
+    // of a flat list, and in time logarithmic in their number for a chunked list, which it descends.
+  requires:
+    // seq.count(x) returns n and true, and 0 <= i < n.
+  law: pure: equal arguments give equal results
+
 op node.of(x Datum) (Obj, bool)
   component value
   cost <= 0
