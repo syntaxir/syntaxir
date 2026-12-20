@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-20
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -295,6 +295,19 @@ memo. $\square$
 The statistics of a parse and the identity of nodes are not part of the
 outcome
 ([Parsing](../runtime/documents.md#parsing)).
+
+**Shifted values.** A Document keeps the outcome $\omega$ shifted by
+$\delta$ that Lemma 2 carries as the stored value of $\omega$ under a shift of
+$\delta$, and a later shift composes with it by adding its distance, so a kept
+value is a stored value under at most one shift. Reading a member or an element
+of a value under a shift reads it under the same distance, so every range that a
+reference reached from the root of a result resolves to is the range of the
+stored node plus the sum of the distances on the path to it, which is the range
+of $\omega$ shifted by $\delta$. A position-free evaluation holds no position
+as a number, so nothing else in $\omega$ changes. A recorded iteration that a
+run reuses after the edit (Lemma 3) is placed under the distance of the edits
+in the same way. So the theorem holds with shifted values as it would with
+values whose positions were rewritten.
 
 ## Cost of a Document Parse
 

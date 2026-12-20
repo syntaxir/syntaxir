@@ -105,6 +105,11 @@ document. A later parse shares the nodes it reuses and places them at their new
 positions without changing them, so a tree from an earlier parse keeps the positions
 and the text of its revision, and it can be read, also from another goroutine, while
 the document edits and parses.
+No storage that a published result reaches is returned
+to a pool, reused by a later parse or written after publication: a string node holds
+its text, so `Text` of an earlier tree returns the text of its revision, and `Len` is
+the length that the node was built with. The lazy properties of TypeScript are written
+on first read, in the single thread of their result; Go has no lazy property.
 Typed values returned by a generated parser's
 `Document.ParseValue` are read-only and shared with the document and earlier results;
 its generated `CloneValue` returns an independent copy (see
@@ -741,7 +746,8 @@ differences.
 The first capture reports `OutputMayHaveChanged`. Later complete captures report
 `OutputUnchanged` or a conservative `OutputChanged`, comparing immutable node
 metadata, positions, string text, elements, scalar fields, syntax diagnostics
-and graph sharing. Alias topology and nil versus empty collection differences
+and graph sharing, which it compares by the identity of nodes, a stored node at a
+distance ([Nodes and Values](nodes.md)). Alias topology and nil versus empty collection differences
 count as changes; this is a refresh policy and not language value equality.
 Unknown non-syntax diagnostic types count as changed. Source text and parse
 statistics are not part of output equality.
