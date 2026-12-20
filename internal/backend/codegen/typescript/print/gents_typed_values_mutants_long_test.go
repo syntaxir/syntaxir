@@ -21,7 +21,7 @@ var typedConversionMutants = []struct{ name, from, to string }{
 	{"a tuple converts its elements as absent", `array[i] = get(astKid(work.node, i), recipe.elems![i]!);`, `array[i] = get(null, recipe.elems![i]!);`},
 	{"a node starts one position late", `start: v.start, end: v.end, value: null }`, `start: v.start + 1, end: v.end, value: null }`},
 	{"a string node loses its text", `if (recipe.mode === "text") obj["value"] = n.text;`, `if (recipe.mode === "text") obj["value"] = "";`},
-	{"a struct field converts as absent", `obj[f.name] = get(work.node.field(f.name), f.repr);`, `obj[f.name] = get(null, f.repr);`},
+	{"a struct field converts as absent", `obj[f.name] = get(fieldOf(work.node, f.name), f.repr);`, `obj[f.name] = get(null, f.repr);`},
 	{"a recovered value loses its message", `obj["message"] = typeof msg === "string" ? msg : "";`, `obj["message"] = "";`},
 	{"a missing value loses what it expects", `obj["expected"] = typeof expected === "string" ? expected : "";`, `obj["expected"] = "";`},
 	{"an absent option of an int converts as zero", `case "optint": return isInt(v) ? v : null;`, `case "optint": return isInt(v) ? v : 0;`},

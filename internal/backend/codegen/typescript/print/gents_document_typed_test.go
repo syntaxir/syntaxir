@@ -221,7 +221,7 @@ var typedDocumentMutants = []struct{ name, old, new string }{
 	// Each read makes a new value: a node that two fields hold gives two objects.
 	{"no identity", "this.cache.set(v, reps);\n      }\n      if (reps.has(id)) return reps.get(id);", "this.cache.set(v, reps);\n      }"},
 	// A field read lazily is read from the wrong field.
-	{"lazy field misread", "this.value(k.field(f.name), f.repr)", "this.value(k.field(fs[0]!.name), f.repr)"},
+	{"lazy field misread", "this.value(fieldOf(k, f.name), f.repr)", "this.value(fieldOf(k, fs[0]!.name), f.repr)"},
 }
 
 // TestTSTypedDocumentLazy checks how the typed values of a Document are lazy: a field that holds a
