@@ -1,7 +1,6 @@
 package lib
 
 import (
-	"embed"
 	"fmt"
 	"io/fs"
 	"strings"
@@ -36,16 +35,25 @@ const (
 const libName = "lib.ts"
 
 // mustResolve returns files with lib.ts resolved by resolve.
-func mustResolve(files embed.FS, rs []region) fs.FS {
-	data, err := files.ReadFile(libName)
-	if err != nil {
-		panic(err)
-	}
-	src, err := resolve(string(data), rs)
+func mustResolve(files fs.FS, rs []region) fs.FS {
+	f, err := resolveFS(files, rs)
 	if err != nil {
 		panic("internal/backend/codegen/typescript/lib: " + err.Error())
 	}
-	return libFS{files, src}
+	return f
+}
+
+// resolveFS returns files with lib.ts resolved by resolve.
+func resolveFS(files fs.FS, rs []region) (fs.FS, error) {
+	data, err := fs.ReadFile(files, libName)
+	if err != nil {
+		return nil, err
+	}
+	src, err := resolve(string(data), rs)
+	if err != nil {
+		return nil, err
+	}
+	return libFS{files, src}, nil
 }
 
 // resolve returns src with the marker lines of the regions rs dropped, and the lines between them
@@ -112,9 +120,10 @@ func resolve(src string, rs []region) (string, error) {
 	return out.String(), nil
 }
 
-// libFS is the library with lib.ts resolved. It is a comparable value, as the embedded files are.
+// libFS is the library with lib.ts resolved. It is a comparable value when files is, as the embedded
+// files and a directory of os.DirFS are.
 type libFS struct {
-	files embed.FS
+	files fs.FS
 	lib   string
 }
 
@@ -127,12 +136,12 @@ func (f libFS) Open(name string) (fs.File, error) {
 
 func (f libFS) ReadFile(name string) ([]byte, error) {
 	if name != libName {
-		return f.files.ReadFile(name)
+		return fs.ReadFile(f.files, name)
 	}
 	return []byte(f.lib), nil
 }
 
-func (f libFS) ReadDir(name string) ([]fs.DirEntry, error) { return f.files.ReadDir(name) }
+func (f libFS) ReadDir(name string) ([]fs.DirEntry, error) { return fs.ReadDir(f.files, name) }
 
 // libFile is the resolved lib.ts opened.
 type libFile struct {
