@@ -169,7 +169,7 @@ rule word F = ([a-z]+) #atomic`, Inputs: []string{"a;(b);c", "(a)", "a;(z)", "a;
 
 // memoizedNodes is the case of a rule of a string node type that a parse memoizes, called again at a position by
 // the other alternative of a choice, and of a rule that gives its value on without a type of its own: the memo
-// entry holds the offsets in a side slot.
+// entry holds the match cell of the offsets.
 var memoizedNodes = codegentest.Case{Name: "memoized string nodes", Src: `type W = node[string]
 type J ~ P | W
 type P = { A W; B J }
@@ -389,14 +389,17 @@ func TestTypedLoweringShape(t *testing.T) {
 				t.Errorf("%s: %d nodes of offsets are made for the fields of structs, want 3", c.Name, got)
 			}
 		}
-		if c.Name == memoizedNodes.Name && !strings.Contains(on, "(&p.Ext.(*tslabs).memoSlots)") {
-			t.Errorf("%s: no memo entry holds offsets in a side slot", c.Name)
+		if c.Name == memoizedNodes.Name && !strings.Contains(on, "v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)") {
+			t.Errorf("%s: no memo entry holds the match cell of offsets", c.Name)
+		}
+		if c.Name == memoizedNodes.Name && !strings.Contains(on, "return tstr{c: v.(*rt.TMatch)}, true") {
+			t.Errorf("%s: a memo hit hands out offsets without their slot, whose match cell every store shares", c.Name)
 		}
 		if c.Name == choiceNodes.Name {
 			if got := len(stringRule.FindAllString(on, -1)); got != 3 {
 				t.Errorf("%s: %d functions return the offsets of string nodes, want 3", c.Name, got)
 			}
-			if strings.Contains(on, "tbox_W(p.") {
+			if strings.Contains(on, "tbox_W(p, ") {
 				t.Errorf("%s: a node of offsets is boxed", c.Name)
 			}
 		}
