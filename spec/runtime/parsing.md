@@ -717,6 +717,10 @@ in any parse:
   of its range in the position unit, and for any other node, a tuple or a
   list node, its number of elements
   ([Built-In Functions](../language/actions.md#built-in-functions));
+- `[]` on a list or a tuple, which takes the one element it indexes without
+  visiting the others, whatever their number: a backend that keeps a list as
+  a tree of shared parts descends the tree, whose depth the [`Input`
+  limit](#default-limits) bounds;
 - preparing the input (validating UTF-8, indexing code points, encoding it for
   a TypeScript host), which is linear in the input once and which the
   [`Input` limit](#default-limits) bounds;

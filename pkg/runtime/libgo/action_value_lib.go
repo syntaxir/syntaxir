@@ -21,6 +21,21 @@ func tvalItems(x any) ([]any, bool) {
 	return nil, false
 }
 
+// tvalLen is the operation seq.count in the typed library: the number of the elements that tvalItems returns
+// for x, and whether it returns them.
+func tvalLen(x any) (int, bool) {
+	if x == nil {
+		return 0, true
+	}
+	if n, ok := x.(TVal); ok {
+		return len(n.TKids()), true
+	}
+	return 0, false
+}
+
+// tvalGet is the operation seq.get in the typed library: element i of the elements that tvalItems returns for x.
+func tvalGet(x any, i int) any { return x.(TVal).TKids()[i] }
+
 // elemSpan is the operation seq.span in the typed library: a node adds its range, and an int, a string or a
 // bool adds the build range of c. The library's own nodes that elements most often are, match cells and
 // sequences, are matched by their concrete types before TVal: they need neither the interface switch nor the dynamic
