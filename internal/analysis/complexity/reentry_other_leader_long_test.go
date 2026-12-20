@@ -20,8 +20,9 @@ import (
 // position covers the rest of x^n again. In the second, R grows from its seed "c" over the rest of
 // the c at each position. The cost is quadratic on every backend, and the classifier does not
 // classify the grammars linear. The third grammar differs from the first only in the seed "y" of
-// R, which cannot begin as the unit does: it measures linear, and the classifier refuses it too,
-// since it compares the left call of the other leader as a whole. Its parse of x^n fails at the end
+// R, which cannot begin as the unit does: it measures linear, and the classifier classifies it
+// linear, since R begins as the unit only through its left call of S, which reads the growing
+// result of S. Its parse of x^n fails at the end
 // of the input, which a seed "y" would need; the cost of the failing parse is what is measured.
 // In the fourth, the unit "x" S "z" is an alternative of M, which is no leader, and its later
 // alternative R is a left call of a leader whose seed "x" matches what the unit examined; the
@@ -44,7 +45,7 @@ func TestReentryOtherLeaderScale(t *testing.T) {
 			func(n int) string { return strings.Repeat("c", n) + "b" }, false, false},
 		{"another leader that begins as the unit only through the leader that grows",
 			"@start\nrule main = S $$\nrule S = \"x\" S \"z\" / S \"x\" / R\nrule R = \"y\" / R \"b\" / S\n",
-			func(n int) string { return strings.Repeat("x", n) }, false, true},
+			func(n int) string { return strings.Repeat("x", n) }, true, true},
 		{"a unit of a rule that is not a leader before another leader",
 			"@start\nrule main = S $$\nrule S = S \"x\" / M / \"y\"\nrule M = \"x\" S \"z\" / R\nrule R = R \"b\" / \"x\" / M\n",
 			func(n int) string { return strings.Repeat("x", n) }, false, false},

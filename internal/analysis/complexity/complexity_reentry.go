@@ -25,8 +25,11 @@ import (
 //     alternatives of that leader that are not growing examine what the alternative examined,
 //     one that matches gives a seed after the alternative failed, and the steps of that growth
 //     go on over the input from it. Such a call is a scanning source like any call that grows a
-//     leader, so the path does not re-enter the cycle there and is compared as any other; only
-//     a left call of the leader whose alternative the unit is ends a path.
+//     leader, so the path does not re-enter the cycle there; only a left call of the leader whose
+//     alternative the unit is ends a path. For a unit of a leader, the path goes on through the
+//     alternatives of the other leader (otherLeaderSeeds): those that reach a left call of the
+//     leader of the unit or of the other leader re-enter a growth, and the others are seeds,
+//     compared up to the end of the other leader's body.
 //
 // Such a path is left out of the comparison when the alternative evaluates its scanning sources
 // only inside memoized calls, the bodies of the cycle evaluate theirs that way at the positions
@@ -50,9 +53,10 @@ func (k *classifier) withoutReentry(u *unit) []contSpec {
 	if !k.fixedMemoized(cycle) || !k.memoOnly(u.self[0].items[0], cycle) {
 		return u.conts
 	}
-	// With the leader of the unit as the grower, or the unit as one of a rule that is not a
-	// leader, leftPathsOf returns the left calls of the other leaders of a cycle with more than
-	// one leader as paths of first, from the call on, so they are kept and compared.
+	// With the leader of the unit as the grower, leftWalk looks through the left calls of the
+	// other leaders of a cycle with more than one leader and returns their seeds as paths of
+	// first; with the unit as one of a rule that is not a leader, it returns those calls as paths
+	// of first, from the call on. Either way they are kept and compared.
 	grower := ""
 	if k.an.Leaders[u.rule] {
 		grower = u.rule
@@ -61,7 +65,7 @@ func (k *classifier) withoutReentry(u *unit) []contSpec {
 	for _, cs := range u.conts {
 		var paths []*cont
 		for _, p := range cs.paths {
-			rests, first, ok := k.leftPathsOf(p, cycle, grower, grower == "")
+			rests, first, ok := k.leftWalk(p, cycle, grower, grower == "", true)
 			if !ok || len(rests) == 0 || !k.restBounded(rests) {
 				paths = append(paths, p)
 				continue

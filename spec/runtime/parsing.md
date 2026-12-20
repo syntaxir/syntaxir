@@ -2286,10 +2286,20 @@ The conditions below use these action expressions.
   the alternative examined and give a seed after the alternative failed, as
   `"x"` of `R` does in `S = "x" S "z" / S "x" / R` with `R = "x" / R "b" / S`,
   where the growth of `S` at each position then covers the rest of a run of
-  `x` again. A path that reaches such a call is compared from the call on as
-  any other. For an alternative of a rule that is not a leader, which the
-  growth of any leader of the cycle can evaluate, that holds for the left
-  calls of every leader of the cycle.
+  `x` again. A path that reaches such a call is compared through the
+  alternatives of that leader. One that reaches, before it examines input, a
+  left call of the leader whose alternative the alternative is, or of that
+  leader itself, reads a growing result, and what follows that call must
+  examine a bounded amount of the input as above. Any other is a seed, which is
+  compared with the alternative from its start up to the end of the body of its
+  leader, where it goes on with any character that can follow a call of that
+  leader. So `R = "y" / R "b" / S` in place of `R` above, whose seed `"y"`
+  cannot begin as `"x" S "z"` does, does not count against the alternative.
+  When an alternative of that leader reaches a left call of a third leader of
+  the cycle first, the path is compared from the call on as any other. For an
+  alternative of a rule that is not a leader, which the growth of any leader of
+  the cycle can evaluate, a path is compared from the left call of every
+  leader of the cycle on.
 
 A grammar's cost from a start rule is at most proportional to n, times a
 constant that depends only on the grammar, when every rule that the start rule

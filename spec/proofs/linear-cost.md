@@ -10536,13 +10536,43 @@ states.
 A path of a later alternative that enters the growth again calls a leader R
 of the cycle at the position $q$ where the failed alternative A started,
 before it examines input. In a cycle with more than one leader, R is the
-leader whose alternative A is, and A is an alternative of a leader: a left
-call of another leader of the cycle does not enter the growth again. It starts a growth of that leader at $q$
-inside the growth in progress, once in each step of it, whose alternatives
-that are not growing can match what A examined and give a seed after A
-failed, so it is a scanning source and condition 2 compares A with the path
-from that call on, as with any other continuation; the cases below do not
-bound it. Two cases bound the call of R.
+leader whose alternative A is, and A is an alternative of a leader. A left
+call of another leader Q of the cycle does not enter the growth again: it
+starts a growth of Q at $q$ inside the growth of R in progress, once in each
+step of it, and is a scanning source. Condition 2 compares A with the seeds of
+Q, after which the cases below bound what is left.
+
+- *The alternatives of Q.* Each step of the growth of Q evaluates the
+  alternatives of Q at $q$. One that reaches a left call of R before it
+  examines input reads the growing result of R at $q$, and one that reaches a
+  left call of Q reads the growing result of Q there, each at a constant cost
+  by (G1) as below; what follows those calls, and then the call of Q, contains
+  no scanning source up to the end of the parse, as condition 2 requires of
+  them. Any other alternative is a seed, which examines the input from $q$.
+  Condition 2 compares A with each seed up to the end of the body of Q, where
+  the seed goes on with the FOLLOW set of Q. That set holds what follows each
+  call of Q, its left calls in its own body among them, and so what each later
+  step of the growth of Q and the path after the call of Q examine first. A
+  seed that cannot begin as A does therefore fails at $q$ within what A
+  examined, at a constant cost when A examined beyond $q$, as with any
+  continuation that condition 2 accepts.
+- *The growth of Q from the growing result of R.* The seeds of Q that reach
+  beyond a constant amount of what A examined are then the ones that begin
+  with the growing result of R, which ends where the previous step of R
+  ended. The growth of Q from them is part of the evaluation of the later
+  alternative L of R that holds the call, which every step of R that reaches
+  L makes whether or not A failed. When L wins the step, that growth lies
+  within the result of the step, which the growth of R reads in the next
+  step. When L fails and a later alternative wins the step, L is a unit that
+  fails after the growth of Q, a scanning source, and condition 2 compares it
+  with that later alternative. When no later alternative wins, the growth of
+  R at $q$ ends with that step. So the growth of Q adds nothing to what A
+  examined beyond these bounds.
+- *A third leader.* When an alternative of Q reaches a left call of a third
+  leader of the cycle before it examines input, condition 2 compares A with
+  the path from the call of Q on, as with any other continuation.
+
+Two cases bound the call of R.
 
 - *A growth of R is in progress there.* At $q$, the call reads the
   growing result and makes no further call, by (G1) as used in
@@ -10551,7 +10581,7 @@ bound it. Two cases bound the call of R.
   [Lemma 2 of the memoization proof](memoization.md#lemma-2-reading-an-open-growth)
   only a call at $q$ of a rule of the cycle reads that growth, and this call
   is one.
-- *No growth of the cycle is in progress there.* If the growth of R at $q$
+- *No growth of R is in progress there.* If the growth of R at $q$
   has ended, the memo answers the call with its result, which read no growth
   open at the start of the call
   ([Lemma 3 of the memoization proof](memoization.md#lemma-3-answering-from-a-sound-entry)),
