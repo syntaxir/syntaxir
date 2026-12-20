@@ -287,11 +287,18 @@ A node under a shift is therefore a **view object**:
 - **Creation.** A shift that the parse places is a view object: it has the own properties of the node in the same key
   order, with `start` and `end` resolved. Making it is constant work. A view of a view composes the distances, so a
   view always targets a stored node.
-- **Children and fields.** `children` and `fields` of a view are lazy own accessors, as `children` of a chunked list in
-  record 081 (Decision 3 there): the first read builds the views of the elements or field values once, and the
-  property becomes a data property that holds them (Decision 4).
-- **Identity.** Each parse result keeps a map keyed by the stored node and the distance, so one node of the result has
-  one view, and the two nodes of an insertion point have two. The map lives as long as the result.
+- **Children and fields.** `children` and the internal array of field values of a view are lazy own accessors, as
+  `children` of a chunked list in record 081 (Decision 3 there): the first read builds the views of the elements or
+  field values once, and the property becomes a data property that holds them (Decision 4). `fields` stays the
+  getter of the node prototype, which makes the field records from the field values on its first read for every
+  node, so a view that has been read has the own keys of a node built from scratch and no others. (Amended
+  2026-12-20: `fields` is no own property of a TypeScript node.)
+- **Identity.** One table of the library, keyed by the stored node and then by the distance and holding each view by a
+  weak reference, gives one view for each reference, also across the results of several parses, so one node of a
+  result has one view, and the two nodes of an insertion point have two. A view lives as long as a value reaches it,
+  and its entry goes after it. Generated TypeScript requires ES2021 for the weak references. (Amended 2026-12-20: a
+  map per result made a second view of a node that an insertion and a deletion of the same length bring back to the
+  same distance, and kept the maps of earlier results.)
 - **The runtime's reads.** An action that reads a member of a view reads the target's slot and makes or finds the view
   of the child through the map, at constant expected cost. It does not trigger the lazy properties, which would cost
   in proportion to the children.
@@ -636,7 +643,9 @@ Memory is accounted exactly. The memory limit counts, in both builds, the storag
 takes into use as it takes it:
 
 - **Default build.** Each shift object counts as one node of node storage, and each chunk entry's distance as part of
-  the chunk it belongs to. Shifts are at most c · (U + S) per parse, by Lemma 4.
+  the chunk it belongs to. Shifts are at most c · (U + S) per parse, by Lemma 4. In TypeScript each placement counts
+  one node, whether it makes the view or finds it in the identity table, so that the count does not depend on which
+  views the host's garbage collector has kept. (Amended 2026-12-20.)
 - **Reference build** (see [Classification](#classification)). Each copied node counts as node storage, the M copies
   included. They are real storage, and nothing bounds them by the units.
 - **Retained bytes.** A Document counts the storage it retains as it does today, for the values that its entries and
@@ -651,7 +660,8 @@ Other effects:
 - **Nodes.** A node no longer carries the edit count of its positions. The saving depends on the layout and is
   measured.
 - **Go handles** are 16 bytes on 64-bit hosts in the reader's variables. Stored graphs hold pointers, not handles.
-- **TypeScript views.** One object per view that the parse places or a reader reads, and one map per parse result.
+- **TypeScript views.** One object per reference that a live value reaches, and one entry of the library's table for
+  each, which goes with the view. (Amended 2026-12-20, with the identity table.)
 - **Typed Go Documents** keep one Node history instead of a Node history and a typed one.
 - **Snapshots.** `SnapshotNode` grows from 24 to 32 bytes on 64-bit hosts.
 

@@ -1,0 +1,44 @@
+  // placeReused returns the value v of a reused result placed d further: in the reference control of
+  // record 082, a copy of v with its ranges resolved, counted as storage of the parse. The parse's one
+  // map, keyed by the stored node and the distance, copies a node that two reused values share once,
+  // so that its copies are one object where the default build has one view. It keeps its own stack of
+  // the nodes whose slots remain to be copied, as the trees it copies are as deep as the nesting of the
+  // input.
+  copies: Map<Node, Map<number, Node>> | null = null;
+  placeReused(v: Node, d: number): Node {
+    const copies = this.copies ?? (this.copies = new Map<Node, Map<number, Node>>());
+    const todo: Node[] = [];
+    const copy = (k: Node): Node => {
+      let m = copies.get(k);
+      if (m === undefined) {
+        m = new Map<number, Node>();
+        copies.set(k, m);
+      }
+      const done = m.get(d);
+      if (done !== undefined) return done;
+      const c: Node = Object.assign(Object.create(Object.getPrototypeOf(k)), k);
+      // The copy makes its own records of its fields when they are read.
+      c.cache = null;
+      c.start += d;
+      c.end += d;
+      m.set(d, c);
+      this.allocValue(nodeBytes);
+      todo.push(k);
+      return c;
+    };
+    const root = copy(v);
+    while (todo.length !== 0) {
+      const k = todo.pop()!;
+      const c = copies.get(k)!.get(d)!;
+      if (k.children.length !== 0) {
+        c.children = k.children.map(x => (x === null ? null : copy(x)));
+        this.allocValue(arrayBytes(k.children.length));
+      }
+      if (k.vals.length !== 0) {
+        c.vals = k.vals.map(x => (x instanceof Node ? copy(x) : x));
+        this.allocValue(fieldBytes(k.vals.length));
+        keepFieldRecords(c);
+      }
+    }
+    return root;
+  }

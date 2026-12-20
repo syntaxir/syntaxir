@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Values that a Document reuses
-- **Every parser of**: closure, recursive VM, iterative VM, Go Node
+- **Every parser of**: closure, recursive VM, iterative VM, Go Node, TypeScript
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `sxir_reference_document_copies` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go Node | [188](../logs/188-shifted-document-values.md) |
+| `sxir_reference_document_copies` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go Node, TypeScript | [188](../logs/188-shifted-document-values.md) |
 <!-- /generated:facts -->
 
 A Document reuses a value that an edit moved by placing it under a shift,
@@ -36,9 +36,17 @@ that the resumed iterations already cost.
 
 ## Scope
 
-Engine Documents in the closure engine and both VMs, and generated Go Node
-Documents. Generated typed Go Documents and generated TypeScript Documents
+Engine Documents in the closure engine and both VMs, generated Go Node
+Documents and generated TypeScript Documents. Generated typed Go Documents
 copy a reused value that an edit moved.
+
+In TypeScript a shift is a view: an object with the own properties of its
+target in the same key order, whose start and end are moved and whose
+children and field values are own accessors until first read. A table of
+the library, keyed by the stored node and the distance and holding each view
+by a weak reference, gives one view for each reference. The runtime reads a
+view's slots through its target, and places each value it reads, so that an
+action never triggers the accessors.
 
 ## Controls and Measurements
 
@@ -49,19 +57,20 @@ identities, statistics and units must equal that of the default build.
 ## Evidence and Implementation
 
 The reference transcripts of the Document sessions that move, run, insert,
-share captures and grow agree between the two builds. On every backend in
-scope, a reused result costs one shift object and one step of the Document's
-work, which the polls count and no unit does, whatever its size, where a move
-visited every node of the result. The copies of generated typed Go Documents
-and generated TypeScript Documents take no poll; their steps follow with the
-typed views and the TypeScript views, stages 3 and 4 of
+share captures, grow and read members of shifted values agree between the
+two builds. On every backend in scope, a reused result costs one shift object
+and one step of the Document's work, which no unit counts, whatever its size,
+where a move visited every node of the result; the engine and generated Go
+also count the step toward their polls, which TypeScript does not have. The
+copies of generated typed Go Documents take no poll; their steps follow with
+the typed views, stage 3 of
 [design record 082](../../design/records/082-relative-positions-of-reused-values.md#implementation-sequence).
 
 Evidence records: [188](../logs/188-shifted-document-values.md).
 
 Source owners: the Document operations of the engine's state package, the
-Document of the Go library, and the shift objects of the value representation
-package.
+Document of the Go library, the shift objects of the value representation
+package, and the views of the TypeScript library.
 
 Related mechanisms: [R070](R070-document-memo-edits.md), [R130](R130-document-snapshot-record-sharing.md).
 

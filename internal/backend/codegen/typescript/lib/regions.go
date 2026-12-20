@@ -23,7 +23,7 @@ type region struct {
 }
 
 // regions are the reference regions of lib.ts.
-var regions = []region{inputPreparation}
+var regions = []region{inputPreparation, documentCopies}
 
 // The marker lines of a region.
 const (

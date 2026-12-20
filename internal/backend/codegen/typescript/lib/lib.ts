@@ -195,6 +195,8 @@ export class Node {
   labeled = false;
   /** @internal The value carried by a box. */
   box: Value = null;
+  /** @internal On a view of a Document result, the stored node it shows and the distance it shows it at (placeNode). */
+  declare [viewLink]: ViewLink | undefined;
   /**
    * @internal For a node of a named node type (type T = node[U]), the shape of the string, tuple or
    * list node it was converted from (shapeString, shapeTuple or shapeList); -1 for every other node.
@@ -243,7 +245,7 @@ export class Node {
   /** Returns the value of the field name (null if there is none). */
   field(name: string): Value {
     const i = fieldIndex(this, name);
-    return i < 0 ? null : this.vals[i]!;
+    return i < 0 ? null : valAt(this, i);
   }
 
   /** Reports whether the node is a terminal. */
@@ -314,6 +316,180 @@ export class Node {
   }
 }
 
+// --- Views of Document results ---
+//
+// A Document places a value that a parse reused after an edit before it under a distance: the value
+// it stored, with every range moved by the distance (record 082). The parse does not copy the value:
+// it reaches the stored node through a view, an object with the own properties of the node in the same
+// key order, whose start and end are moved and whose children and field values are views too. A view
+// is made in constant time: its children and the internal vals are own accessors that make the views
+// of the elements and field values when first read and then become the data properties that hold them,
+// so that JSON, Object.keys, spread, structuredClone and deep equality see a node built from scratch;
+// the prototype's fields reads vals as for any node. The runtime reads a view's slots through its link
+// (ViewLink) and places each value it reads (kidAt, valAt), and never triggers the accessors.
+
+// viewLink is the hidden property of a view that links it to the node it shows. It is a symbol and not
+// enumerable, so readers of values do not see it.
+const viewLink: unique symbol = Symbol("view");
+
+// ViewLink is the stored node that a view shows and the distance it shows it at, never 0. The target is
+// never a view (placeNode). kids and vals report whether the children and the field values of the view are
+// still its accessors: once a read or an assignment made one a data property, the view's own property
+// holds the slots, and a field set on the view (setField) is read there.
+interface ViewLink {
+  readonly target: Node;
+  readonly dist: number;
+  kids: boolean;
+  vals: boolean;
+}
+
+// lazyKids returns the link of n when n is a view whose children are still its accessor, and lazyVals
+// when its field values are: the slots are then the target's, placed at the distance.
+function lazyKids(n: Node): ViewLink | undefined {
+  const l = n[viewLink];
+  return l !== undefined && l.kids ? l : undefined;
+}
+
+function lazyVals(n: Node): ViewLink | undefined {
+  const l = n[viewLink];
+  return l !== undefined && l.vals ? l : undefined;
+}
+
+// views keeps one view for each stored node and distance that a live value reaches, so that a value
+// reached twice is one object, as the node a parse from scratch builds at the position is: by the
+// stored node and then by the distance. A view that no value reaches any more may go, and the entry
+// with it (viewsGone).
+const views = new WeakMap<Node, Map<number, WeakRef<Node>>>();
+const viewsGone = new FinalizationRegistry<{ m: Map<number, WeakRef<Node>>; d: number }>(({ m, d }) => {
+  if (m.get(d)?.deref() === undefined) m.delete(d);
+});
+
+// placeNode returns the value x placed d further, in normal form: x itself when the distances add
+// up to 0, and otherwise the one view of the stored node that x is or shows at the summed distance.
+export function placeNode(x: Node, d: number): Node {
+  const l = x[viewLink];
+  if (l !== undefined) {
+    x = l.target;
+    d += l.dist;
+  }
+  if (d === 0) return x;
+  let m = views.get(x);
+  if (m === undefined) {
+    m = new Map();
+    views.set(x, m);
+  }
+  let v = m.get(d)?.deref();
+  if (v === undefined) {
+    v = makeView(x, d);
+    m.set(d, new WeakRef(v));
+    viewsGone.register(v, { m, d });
+  }
+  return v;
+}
+
+// placeValue is placeNode for a value: a node is placed, and every other value has no position.
+export function placeValue(v: Value, d: number): Value {
+  return v instanceof Node && d !== 0 ? placeNode(v, d) : v;
+}
+
+// makeView returns a new view of the stored node x at the distance d.
+function makeView(x: Node, d: number): Node {
+  const v: Node = Object.assign(Object.create(Object.getPrototypeOf(x)), x);
+  v.start = x.start + d;
+  v.end = x.end + d;
+  // The view makes its own records of its fields when they are read.
+  v.cache = null;
+  // Redefining a property keeps its place in the order of the keys.
+  const kids = x.children.length !== 0, vals = x.vals.length !== 0;
+  if (kids) Object.defineProperty(v, "children", viewChildren);
+  if (vals) Object.defineProperty(v, "vals", viewVals);
+  const l: ViewLink = { target: x, dist: d, kids, vals };
+  Object.defineProperty(v, viewLink, { value: l });
+  if (x.vals.length !== 0) keepFieldRecords(v);
+  return v;
+}
+
+// viewData makes the property name of the view v, an accessor until now, the data property of the
+// value x.
+function viewData(v: Node, name: "children" | "vals", x: unknown): void {
+  Object.defineProperty(v, name, { value: x, writable: true, enumerable: true, configurable: true });
+  const l = v[viewLink]!;
+  if (name === "children") l.kids = false;
+  else l.vals = false;
+}
+
+// viewChildren is the accessor of the children of a view: the views of the target's elements.
+const viewChildren: PropertyDescriptor = {
+  get(this: Node): readonly (Node | null)[] {
+    const l = this[viewLink]!;
+    const c = placedKids(l.target, l.dist);
+    viewData(this, "children", c);
+    return c;
+  },
+  set(this: Node, x: readonly (Node | null)[]): void {
+    viewData(this, "children", x);
+  },
+  enumerable: true,
+  configurable: true,
+};
+
+// viewVals is the accessor of the field values of a view: the target's, with each node placed.
+const viewVals: PropertyDescriptor = {
+  get(this: Node): Value[] {
+    const l = this[viewLink]!;
+    const vals = l.target.vals.map(x => placeValue(x, l.dist));
+    viewData(this, "vals", vals);
+    return vals;
+  },
+  set(this: Node, x: Value[]): void {
+    viewData(this, "vals", x);
+  },
+  enumerable: true,
+  configurable: true,
+};
+
+// placedKids returns the elements of the stored node t placed d further, in a new array.
+function placedKids(t: Node, d: number): (Node | null)[] {
+  const ks = t.children, out: (Node | null)[] = new Array(ks.length);
+  for (let i = 0; i < ks.length; i++) {
+    const k = ks[i]!;
+    out[i] = k === null ? null : placeNode(k, d);
+  }
+  return out;
+}
+
+// viewTarget returns the stored node that n is or shows.
+export function viewTarget(n: Node): Node {
+  const l = n[viewLink];
+  return l === undefined ? n : l.target;
+}
+
+// kidCount returns the number of elements of n, kidAt the element i of n, and valAt the value of the
+// field i of n, reading the target of a view whose slots are still accessors without triggering them.
+export function kidCount(n: Node): number {
+  const l = lazyKids(n);
+  return (l === undefined ? n : l.target).children.length;
+}
+
+export function kidAt(n: Node, i: number): Node | null {
+  const l = lazyKids(n);
+  if (l === undefined) return n.children[i]!;
+  const k = l.target.children[i]!;
+  return k === null ? null : placeNode(k, l.dist);
+}
+
+export function valAt(n: Node, i: number): Value {
+  const l = lazyVals(n);
+  return l === undefined ? n.vals[i]! : placeValue(l.target.vals[i]!, l.dist);
+}
+
+// kidsOf returns the elements of n: its children, or for a view whose children are still an accessor
+// the placed elements of its target in a new array.
+export function kidsOf(n: Node): readonly (Node | null)[] {
+  const l = lazyKids(n);
+  return l === undefined ? n.children : placedKids(l.target, l.dist);
+}
+
 // typedNode returns a new node of the named node type typ (type T = node[U]) with the content of a
 // string, tuple or list node of the shape base (shapeString, shapeTuple or shapeList).
 function typedNode(typ: string, start: number, end: number, text: string, children: readonly (Node | null)[], layout: FieldLayout, vals: Value[], terminal: boolean, base: number): Node {
@@ -343,6 +519,11 @@ export function convertNode(typ: string, v: Value): Node | null {
 export function retypeNode(v: Node, typ: string): Node {
   if (v.type === typ) {
     return v;
+  }
+  const l = v[viewLink];
+  if (l !== undefined) {
+    // The copy of the target stands at the distance of the view.
+    return placeNode(retypeNode(l.target, typ), l.dist);
   }
   // The node keeps what it holds now: the rule that made a fresh node may still change it.
   const n = typedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.layout, v.vals === noVals ? noVals : v.vals.slice(), v.terminal, nodeShape(v));
@@ -437,7 +618,7 @@ export function unboxValue(v: Value): Value {
 // lookupField returns the value of the field name of n, or undefined if n has none.
 export function lookupField(n: Node, name: string): Value | undefined {
   const i = fieldIndex(n, name);
-  return i < 0 ? undefined : n.vals[i];
+  return i < 0 ? undefined : valAt(n, i);
 }
 
 // fieldIndex returns the index of the field name among the fields of n, or -1 if n has none.
@@ -1273,7 +1454,7 @@ export const singleTuple = 2; // the node of the tuple of the elements
 // shaperOne returns the one element of the result v.
 export function shaperOne(s: Shaper, v: Node | null): Node | null {
   if ((s & shaperElems) !== 0) {
-    return v === null || v.children.length === 0 ? null : v.children[0]!;
+    return v === null || kidCount(v) === 0 ? null : kidAt(v, 0);
   }
   return v;
 }
@@ -2103,11 +2284,6 @@ export class RunState {
   reached0 = 0;
 }
 
-// basicValue reports whether v holds no positions: null, a boolean, a number or a string.
-function basicValue(v: unknown): boolean {
-  return v === null || v === undefined || typeof v === "boolean" || typeof v === "number" || typeof v === "bigint" || typeof v === "string";
-}
-
 /** DocumentStats are the statistics of the last parse of a Document. */
 export interface DocumentStats {
   /** evaluated is the number of rule evaluations. */
@@ -2707,7 +2883,7 @@ export interface MemoEntry {
   pinned: boolean;
   // pos is the position of the entry, and vgen the number of edits of the Document's log that pos,
   // end, examined, from and far account for (DocumentParser.memoAdvance); shift is how far those edits
-  // moved the entry since its value was last moved (DocumentParser.documentMove).
+  // moved the entry since its value was last placed (DocumentParser.documentMove).
   pos: number;
   vgen: number;
   shift: number;
@@ -3574,6 +3750,47 @@ export class Parser {
     this.unitsCheck = c === null ? Infinity : c.poll(this.units);
   }
 
+  // place is placeNode for the parse, which counts the view it reaches as one node of the storage it
+  // takes into use, whether or not an earlier read made it: what a parse counts does not depend on
+  // which views the host has kept. placeKids is placedKids, counting the views of the elements.
+  place(x: Node, d: number): Node {
+    const v = placeNode(x, d);
+    if (v[viewLink] !== undefined) this.allocValue(nodeBytes);
+    return v;
+  }
+  placeKids(t: Node, d: number): (Node | null)[] {
+    const ks = placedKids(t, d);
+    for (const k of ks) if (k !== null && k[viewLink] !== undefined) this.allocValue(nodeBytes);
+    return ks;
+  }
+  // elems is kidsOf for the parse, items is seqItems, appendKids appends the elements of n to dst, and
+  // field is lookupField, counting the views they place. They read a view's target even where a read
+  // has made its slots data, so that what a parse counts does not depend on what the host has read. The array that elems makes for a view is no
+  // value, as the engine's is not: the operations on elements read it and copy what they keep.
+  elems(n: Node): readonly (Node | null)[] {
+    const l = n[viewLink];
+    return l === undefined ? n.children : this.placeKids(l.target, l.dist);
+  }
+  items(x: Value): [readonly (Node | null)[], boolean] {
+    return x instanceof Node ? [this.elems(x), true] : seqItems(x);
+  }
+  appendKids(dst: (Node | null)[], n: Node): void {
+    const l = n[viewLink];
+    const ks = l === undefined ? n.children : l.target.children;
+    for (let i = 0; i < ks.length; i++) {
+      const k = ks[i]!;
+      dst.push(l === undefined || k === null ? k : this.place(k, l.dist));
+    }
+  }
+  field(n: Node, name: string): Value | undefined {
+    const i = fieldIndex(n, name);
+    if (i < 0) return undefined;
+    const l = n[viewLink];
+    if (l === undefined) return n.vals[i];
+    const x = l.target.vals[i]!;
+    return x instanceof Node ? this.place(x, l.dist) : x;
+  }
+
   // unitsSized counts a sized event of n units and checks the counter, before the work it covers.
   unitsSized(n: number): void {
     this.units += n;
@@ -3582,7 +3799,7 @@ export class Parser {
 
   // unitsOfItems counts k units for each element of the list or tuple v, and checks the counter.
   unitsOfItems(v: Value, k: number): void {
-    if (v instanceof Node) this.unitsSized(k * v.children.length);
+    if (v instanceof Node) this.unitsSized(k * kidCount(v));
   }
 
   // callUnit counts the unit of a call of a rule that does not go through call, and checks the
@@ -3637,13 +3854,15 @@ export class Parser {
   }
   // retyped is the operation node.convert: retypeNode, counting the copy it makes.
   retyped(v: Node, typ: string): Node { const n = retypeNode(v, typ); this.allocRetyped(v, n); return n; }
-  // allocRetyped counts n when it is a copy that retypeNode made of the node v.
+  // allocRetyped counts n when it is a copy that retypeNode made of the node v: of a view, a copy of
+  // its target and a view of the copy.
   allocRetyped(v: Value, n: Value): void {
     if (this.memControl !== null && n instanceof Node && n !== v && v instanceof Node) {
+      const t = viewTarget(v), c = viewTarget(n);
       // The copy has its own values and records, if it has fields; without fields it shares noVals, or has
       // an empty array of values when ts-shared-empty-fields is off.
-      const fields = n.vals === noVals ? 0 : n.vals.length === 0 ? arrayBytes(0) : fieldBytes(n.vals.length);
-      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + fields);
+      const fields = c.vals === noVals ? 0 : c.vals.length === 0 ? arrayBytes(0) : fieldBytes(c.vals.length);
+      this.allocValue(nodeBytes + (t.fresh ? arrayBytes(t.children.length) : 0) + fields + (c !== n ? nodeBytes : 0));
     }
   }
 
@@ -6471,9 +6690,31 @@ export class Parser {
   // nodesEqual reports whether two trees are equal, comparing at most budget.n pairs of distinct
   // nodes (false beyond: two results that are not shown equal get different identities, which costs
   // only reuse). Trees are equal by their values, as the engine compares them: fresh, which says
-  // whether the rule that made a node may still change it, is no part of its value.
+  // whether the rule that made a node may still change it, is no part of its value. Two values that
+  // show the same stored node at the same distance are one value, and the comparison does not look
+  // inside; a view is no pair of its own: the comparison counts the pair of the nodes it shows and
+  // reads their slots at its distance, without making views.
   nodesEqual(a: Node | null, b: Node | null, budget: { n: number }): boolean {
-    if (a === b) {
+    return this.nodesEqualAt(a, 0, b, 0, budget);
+  }
+
+  // nodesEqualAt is nodesEqual for the node a placed da further and the node b placed db further.
+  nodesEqualAt(a: Node | null, da: number, b: Node | null, db: number, budget: { n: number }): boolean {
+    if (a !== null) {
+      const l = a[viewLink];
+      if (l !== undefined) {
+        a = l.target;
+        da += l.dist;
+      }
+    }
+    if (b !== null) {
+      const l = b[viewLink];
+      if (l !== undefined) {
+        b = l.target;
+        db += l.dist;
+      }
+    }
+    if (a === b && da === db) {
       return true;
     }
     if (a === null || b === null) {
@@ -6482,14 +6723,14 @@ export class Parser {
     if (--budget.n < 0) {
       return false;
     }
-    if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) || a.type !== b.type || a.rule !== b.rule || a.start !== b.start || a.end !== b.end ||
+    if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) || a.type !== b.type || a.rule !== b.rule || a.start + da !== b.start + db || a.end + da !== b.end + db ||
       a.text !== b.text || a.terminal !== b.terminal || a.labeled !== b.labeled || a.box !== null || b.box !== null ||
       a.base !== b.base ||
       a.children.length !== b.children.length || a.vals.length !== b.vals.length) {
       return false;
     }
     for (let i = 0; i < a.children.length; i++) {
-      if (!this.nodesEqual(a.children[i] ?? null, b.children[i] ?? null, budget)) {
+      if (!this.nodesEqualAt(a.children[i] ?? null, da, b.children[i] ?? null, db, budget)) {
         return false;
       }
     }
@@ -6499,7 +6740,7 @@ export class Parser {
       }
       const va = a.vals[i]!, vb = b.vals[i]!;
       if (va instanceof Node || vb instanceof Node) {
-        if (!(va instanceof Node && vb instanceof Node) || !this.nodesEqual(va, vb, budget)) {
+        if (!(va instanceof Node && vb instanceof Node) || !this.nodesEqualAt(va, da, vb, db, budget)) {
           return false;
         }
       } else if (va !== vb) {
@@ -6662,6 +6903,13 @@ export class Parser {
     if ((s & shaperElems) !== 0) {
       if ((s & shaperShared) !== 0 && v !== null) {
         this.allocValue(nodeBytes);
+        const l = v[viewLink];
+        if (l !== undefined) {
+          // The copy of a view holds the views of its elements, which the rule may change.
+          const kids = this.placeKids(l.target, l.dist);
+          this.allocValue(arrayBytes(kids.length));
+          return new Node("tuple", "", v.start, v.end, "", kids, noFields, true, false);
+        }
         return new Node("tuple", "", v.start, v.end, "", v.children, noFields, true, false);
       }
       return v as Node;
@@ -6707,6 +6955,12 @@ export class Parser {
       return n.text;
     }
     this.allocValue(nodeBytes);
+    const l = n[viewLink];
+    if (l !== undefined) {
+      // The value of a view is the view of the value of its target.
+      const t = l.target;
+      return this.place(new Node(nodeShape(t) === shapeList ? typeListValue : typeTupleValue, "", t.start, t.end, "", t.children, noFields, false, false), l.dist);
+    }
     return new Node(nodeShape(n) === shapeList ? typeListValue : typeTupleValue, "", n.start, n.end, "", n.children, noFields, false, false);
   }
 
@@ -8770,83 +9024,27 @@ export class DocumentParser extends TrackedParser {
     return super.joinStored(x, e);
   }
 
-  // documentMove moves the nodes of the value of e by the shift that edits gave e (memoAdvance), in
-  // copies, since the value may be part of a result already returned, and reports true: every value
-  // moves. The values of the language are nodes and basic values, so no value holds a host value that
-  // cannot move; one that did would be an internal error, which ends the parse rather than drop the
-  // entry. Moving the value is work of the Document, which counts no units.
+  // documentMove places the value of e under the distance that edits gave e (memoAdvance) and reports
+  // true: every value can be placed. e keeps the value it placed, so that the next hit reaches it in
+  // normal form. Placing the value is work of the Document, which counts no units.
   documentMove(e: MemoEntry): boolean {
-    const n = e.node;
     if (e.shift === 0) return true;
-    if (n === null || n === undefined) {
-      // A result without a node holds no positions.
-      e.shift = 0;
-      return true;
+    const n = e.node;
+    if (n !== null && n !== undefined) {
+      e.node = this.placeReused(n, e.shift);
     }
-    if (!this.movable(n, new Set())) {
-      throw new Error("internal error: the value of a memo entry holds a host value that cannot move");
-    }
-    e.node = this.moveNode(n, e.shift, new Map());
     e.shift = 0;
     return true;
   }
 
-  // movable reports whether moveNode can move n: its fields and box hold only nodes and basic values.
-  // visited holds the nodes already checked. It keeps its own stack, as the trees it checks are as deep as the
-  // nesting of the input.
-  movable(n: Node | null, visited: Set<Node>): boolean {
-    const todo: (Node | null)[] = [n];
-    while (todo.length !== 0) {
-      const x = todo.pop()!;
-      if (x === null || visited.has(x)) continue;
-      visited.add(x);
-      if (!basicValue(x.box)) return false;
-      for (const c of x.children) {
-        todo.push(c);
-      }
-      for (const v of x.vals) {
-        if (v instanceof Node) {
-          todo.push(v);
-        } else if (!basicValue(v)) {
-          return false;
-        }
-      }
-    }
-    return true;
+  // sxir:reference document-copies begin
+  // placeReused returns the value v of a reused result placed d further: the stored node under a view
+  // (placeNode). Nothing of v is visited or changes, so trees that earlier parses returned keep their
+  // positions.
+  placeReused(v: Node, d: number): Node {
+    return this.place(v, d);
   }
-
-  // moveNode returns a copy of the movable node n with its positions and those of its descendants
-  // moved by shift. moved maps the nodes copied so far
-  // to their copies, so that a node that occurs more than once is copied once and its copies are
-  // shared as it was. It keeps its own stack of the nodes whose children remain to be copied, as the trees it
-  // moves are as deep as the nesting of the input.
-  moveNode(n: Node | null, shift: number, moved: Map<Node, Node>): Node | null {
-    if (n === null) return null;
-    const todo: Node[] = [];
-    const copy = (k: Node): Node => {
-      const done = moved.get(k);
-      if (done !== undefined) return done;
-      const c: Node = Object.assign(Object.create(Object.getPrototypeOf(k)), k);
-      // The copy makes its own records of its fields when they are read.
-      c.cache = null;
-      moved.set(k, c);
-      c.start += shift;
-      c.end += shift;
-      todo.push(k);
-      return c;
-    };
-    const root = copy(n);
-    while (todo.length !== 0) {
-      const k = todo.pop()!;
-      const c = moved.get(k)!;
-      if (k.children.length !== 0) c.children = k.children.map(x => (x === null ? null : copy(x)));
-      if (k.vals.length !== 0) {
-        c.vals = k.vals.map(v => (v instanceof Node ? copy(v) : v));
-        keepFieldRecords(c);
-      }
-    }
-    return root;
-  }
+  // sxir:reference document-copies end
 
   // resumeOn reports whether a repetition resumes its run: outside lookaheads and skip expressions.
   override resumeOn(): boolean {
@@ -8940,15 +9138,14 @@ export class DocumentParser extends TrackedParser {
     return true;
   }
 
-  // runTake is run.take: it moves the old element i of r by shift, and its value by valueShift, which
-  // is shift since offsets are positions here. The value moves in a copy, as a memo entry's does
-  // (documentMove), since it may be part of a result already returned; the copy needs no generation
-  // gen of the value's positions.
+  // runTake is run.take: it moves the old element i of r by shift, and places its value valueShift
+  // further, which is shift since offsets are positions here, as a memo entry's value is placed
+  // (documentMove). The placed value needs no generation gen of the value's positions.
   runTake(r: RunState, i: number, shift: number, valueShift: number, gen: number): Node | null {
     void gen;
     const el = r.old[i]!;
-    if (valueShift !== 0) {
-      el.v = this.moveRunValue(el.v, valueShift);
+    if (valueShift !== 0 && el.v !== null) {
+      el.v = this.placeReused(el.v, valueShift);
     }
     if (shift !== 0) {
       el.start += shift;
@@ -8958,17 +9155,6 @@ export class DocumentParser extends TrackedParser {
       el.far += shift;
     }
     return el.v;
-  }
-
-  // moveRunValue returns a copy of the value v of a recorded element moved by shift. Moving it is work
-  // of the Document that a parse from scratch does not do.
-  moveRunValue(v: Node | null, shift: number): Node | null {
-    if (v === null) return null;
-    if (!this.movable(v, new Set())) {
-      // A run whose values may move holds nodes and basic values only (flow.resumeStart).
-      throw new Error("internal error: the value of an element of a run holds a host value that cannot move");
-    }
-    return this.moveNode(v, shift, new Map());
   }
 
   // runAdd is run.add.
@@ -9288,7 +9474,7 @@ export function typeName(v: unknown): string {
     if (isTyped(v)) {
       return v.type;
     }
-    return v.type === typeBox ? typeName(v.box) : valueTypeName(nodeShape(v), v.type, v.children.length);
+    return v.type === typeBox ? typeName(v.box) : valueTypeName(nodeShape(v), v.type, kidCount(v));
   }
   switch (typeof v) {
     case "number":

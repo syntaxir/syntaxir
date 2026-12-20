@@ -654,8 +654,7 @@ interface ValuePending { readonly node: Node; readonly repr: number; readonly ou
 
 // astKid returns the value of the i-th element of a tuple or list node.
 function astKid(n: Node, i: number): Value {
-  const kid = n.children[i];
-  return kid === undefined ? null : unboxNode(kid);
+  return i < kidCount(n) ? unboxNode(kidAt(n, i)) : null;
 }
 
 // astResult converts the result of a parse. A parse without a result, failed or nil, has a null value,
@@ -735,7 +734,7 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
       let out: ValueObject | unknown[] | null = null;
       if (recipe.kind === "list") {
         step();
-        out = new Array<unknown>(v.children.length);
+        out = new Array<unknown>(kidCount(v));
       } else if (recipe.kind === "tuple") {
         step();
         out = new Array<unknown>(recipe.elems!.length);
@@ -768,7 +767,7 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
     const recipe = valueRecipes[work.repr]!;
     if (recipe.kind === "list") {
       const array = work.out as unknown[];
-      for (let i = 0; i < work.node.children.length; i++) {
+      for (let i = 0; i < kidCount(work.node); i++) {
         step();
         array[i] = get(astKid(work.node, i), recipe.elem!);
       }
@@ -787,7 +786,7 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
       else {
         // The elements of an open value, converted like any other open value.
         step();
-        obj["value"] = n.children.map((_, i) => get(astKid(n, i), recipe.elem!));
+        obj["value"] = Array.from({ length: kidCount(n) }, (_, i) => get(astKid(n, i), recipe.elem!));
       }
     } else {
       const obj = work.out as ValueObject;
@@ -909,7 +908,7 @@ class LazyValues {
       if (reps.has(id)) return reps.get(id);
       let out: unknown = null;
       if (recipe.kind === "list" || recipe.kind === "tuple") {
-        const array = new Array<unknown>(recipe.kind === "list" ? v.children.length : recipe.elems!.length);
+        const array = new Array<unknown>(recipe.kind === "list" ? kidCount(v) : recipe.elems!.length);
         this.pending.push({ node: v, repr: id, out: array });
         out = array;
       } else if (recipe.kind === "tnode") {
@@ -948,7 +947,7 @@ class LazyValues {
         if (recipe.mode === "self") return this.value(k, elem);
         if (k.terminal) return this.value(k.text, elem);
         if (valueRecipes[elem]!.kind !== "any") return this.value(null, elem);
-        return k.children.map((_, i) => this.value(astKid(k, i), elem));
+        return Array.from({ length: kidCount(k) }, (_, i) => this.value(astKid(k, i), elem));
       })];
       this.accessors.set(id, accessors);
     }
