@@ -206,7 +206,7 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.read(c.Args...)
 		a := args()
 		if c.Imm.(prim.Spread) {
-			p.write(fmt.Sprintf("for (const k of (%s as Node).children) {\n  %s.push(k);\n}\n", a[1], a[0]))
+			p.write(fmt.Sprintf("p.appendKids(%s, %s as Node);\n", a[0], a[1]))
 		} else {
 			p.write(fmt.Sprintf("%s.push(%s);\n", a[0], a[1]))
 		}

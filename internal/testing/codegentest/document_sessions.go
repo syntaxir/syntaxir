@@ -147,6 +147,18 @@ rule x = "x"
 rule e = e "+" n / n
 rule n = [0-9]+ #atomic`, Text: "1+2+3",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 6, "+4"), parse, edit(0, 1, ""), parse}},
+	// An edit inside pair before its items makes pair evaluated again over the items reused after the
+	// edit: its action reads a member of each and the position of a node of one, at the distance the
+	// edits gave them, also through two edits whose distances add up and one that cancels them.
+	{Name: "shifted reads", Grammar: `type I = { N node[string] }
+type P = { A I; B I; E int; L node[string] }
+@start
+rule main = x* pair $$
+rule x = "x"
+rule pair P = "(" " "* a:item b:item ")" => P{A: $a, B: $b, E: $b.N.End, L: $a.N}
+rule item I = n:name ";" => I{N: $n}
+rule name = [a-z]+ #atomic`, Text: "(ab;cd;)",
+		Steps: []DocumentStep{parse, edit(1, 1, " "), parse, edit(0, 0, "x"), parse, edit(0, 1, ""), parse, edit(1, 2, ""), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }

@@ -55,8 +55,8 @@ rule item = "a;" / "b;"`, Text: strings.Repeat("a;", 20*256),
 // parse, its evaluations, reuses, memo hits and resumed elements, the end of its result, whether the
 // tree equals the tree of a parse of the text from scratch, and, with a signal, the observations of the
 // signal and how the parse ended. It prints last whether the tree of the first parse kept its
-// positions, which a resumed element that moved must leave as they were, since the element moves in a
-// copy.
+// positions, which a resumed element that moved must leave as they were, since the element is placed
+// under a view (a copy in the reference build of record 082).
 const documentRunsScript = `
 {
   const c: { text: string; edits: [number, number, string][]; signal: number } = CASE;
@@ -94,8 +94,8 @@ var documentRunsMutants = []struct{ name, old, new string }{
 	{"the reused prefix ignores the edit", "if (r.old[r.k]!.examined > r.editStart) {", "if (false) {"},
 	{"the reused tail does not move", "this.runReuse(r, i, r.editDelta,", "this.runReuse(r, i, 0,"},
 	{"a run resyncs at an old element that starts elsewhere", "r.seek === n || r.old[r.seek]!.start !== at", "r.seek === n"},
-	{"a moved element keeps the positions of its value", "      el.v = this.moveRunValue(el.v, valueShift);\n", ""},
-	{"a moved element moves in place", "      el.v = this.moveRunValue(el.v, valueShift);\n", "      moveNodeInPlace(el.v, valueShift);\n"},
+	{"a moved element keeps the positions of its value", "      el.v = this.placeReused(el.v, valueShift);\n", ""},
+	{"a moved element moves in place", "      el.v = this.placeReused(el.v, valueShift);\n", "      moveNodeInPlace(el.v, valueShift);\n"},
 	{"the elements after the edit are recorded before the old ones", "(after ? r.post : r.mid)", "(r.mid)"},
 	{"no run of the parse before is taken", "    r.old = rec.elems;\n    t!.delete(at);\n", ""},
 	{"no run is recorded", "    t.set(r.start, { gen: this.gen, elems });\n", ""},

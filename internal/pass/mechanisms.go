@@ -169,7 +169,7 @@ var mechanisms = []Mechanism{
 	{ID: "R150", Title: "Cached Snapshot Child Descriptors", Page: "R150-cache-snapshot-child-run-descriptors.md",
 		Scope: "Records of Document snapshots", Full: Engines},
 	{ID: "R230", Title: "Shifted Document Values", Page: "R230-shifted-document-values.md",
-		Scope: "Values that a Document reuses", Full: Engines | On(BackendGoNode)},
+		Scope: "Values that a Document reuses", Full: Engines | On(BackendGoNode, BackendTypeScript)},
 	{ID: "R160", Title: "Relative Snapshot Position Overlays", Page: "R160-relative-snapshot-position-overlays.md",
 		Scope: "Document snapshots, when the tag is on", Partial: Engines, Experiment: "sxir_snapshot_position_overlays"},
 	{ID: "R200", Title: "ASCII-Prefix Positions", Page: "R200-ascii-prefix-positions.md",
@@ -207,7 +207,7 @@ var referenceControls = []ReferenceControl{
 	{Mechanism: "R200", Tag: "sxir_reference_ascii_positions", Backends: GeneratedGo, Witnesses: []string{"multibyte positions", "capture frames", "typed text fields"}, Record: 176},
 	{Mechanism: "R210", Tag: "sxir_reference_index_ahead", Backends: GeneratedGo, Witnesses: []string{"multibyte positions"}, Record: 176},
 	{Mechanism: "R220", Tag: "sxir_reference_position_cursor", Backends: GeneratedGo, Witnesses: []string{"multibyte positions", "capture frames"}, Record: 176},
-	{Mechanism: "R230", Tag: "sxir_reference_document_copies", Backends: Engines | On(BackendGoNode), Witnesses: []string{"document moves", "document runs", "document insertion point", "document shared captures", "document moved growth"}, Record: 188},
+	{Mechanism: "R230", Tag: "sxir_reference_document_copies", Backends: Engines | On(BackendGoNode, BackendTypeScript), Witnesses: []string{"document moves", "document runs", "document insertion point", "document shared captures", "document moved growth", "document shifted reads"}, Record: 188},
 	{Mechanism: "R130", Tag: "sxir_snapshot_sharing_reference", Backends: Engines, Witnesses: []string{"document moves", "document pinned", "document lag moved"}, Record: 97},
 	{Mechanism: "R140", Tag: "sxir_snapshot_child_chunks_reference", Backends: Engines, Witnesses: []string{"document runs", "document moves"}, Record: 99},
 }

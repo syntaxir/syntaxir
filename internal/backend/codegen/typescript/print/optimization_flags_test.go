@@ -216,16 +216,16 @@ func TestDocumentModeDetectsMutants(t *testing.T) {
 	mode := tsParseModes[slices.IndexFunc(tsParseModes, func(m tsMode) bool { return m.name == "document" })]
 	var found atomic.Bool
 	got := mode.mismatches(t, node, codegentest.FlagParityCases(), mode.opts, func(src string) string {
-		out := strings.Replace(src, "      c.start += shift;\n", "", 1)
+		out := strings.Replace(src, documentStartShift, documentStartKept, 1)
 		if out != src {
 			found.Store(true)
 		}
 		return out
 	})
 	if !found.Load() {
-		t.Fatal("the library has no move of a node to change: the control proves nothing")
+		t.Fatal("the library has no placement of a node to change: the control proves nothing")
 	}
 	if len(got) == 0 {
-		t.Error("a Document whose moved nodes keep their start gives the results of the engine")
+		t.Error("a Document whose placed nodes keep their start gives the results of the engine")
 	}
 }
