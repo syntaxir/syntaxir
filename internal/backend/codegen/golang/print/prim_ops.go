@@ -355,11 +355,11 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return args[0] + "." + g.stackOf(p.handleOf(c.Args[1])) + ".Cut(" + args[1] + ")"
 	case tval.OpBox:
 		if x, ok := c.Args[0].(*code.Local); ok && p.typeOf(x.Name).Kind == code.KStr {
-			return g.typedGen.strBox(p.typeOf(x.Name).Handle, g.helper("NewMatch"), args[0])
+			return g.typedGen.strBox(p.typeOf(x.Name).Handle, args[0])
 		}
 		return "any(" + args[0] + ")"
 	case tval.OpOffsets:
-		return strType + "{" + args[0] + ", " + args[1] + "}"
+		return strType + "{start: " + args[0] + ", end: " + args[1] + "}"
 	case tval.OpStr:
 		return g.typedGen.strNode(p.typeOf(c.Args[0].(*code.Local).Name).Handle) + "(p, " + args[0] + ")"
 	case tval.OpUp:
