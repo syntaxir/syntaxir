@@ -63,14 +63,41 @@ func elementsOf(t core.Type) (types.ListTy, bool) {
 	return l, ok
 }
 
-// valueOf returns the type of the values of t: of a rule's name, the type of the rule in rules.
+// valueOf returns the type of the values of t: of a rule's name, the type of the rule in rules, and of a join, the
+// join of the types of the values of its members (spec/language/type-checking.md, Rule call and `a / b`). A rule
+// whose type reaches its own name again keeps that name there.
 func valueOf(t types.Ty, rules map[string]types.Ty) types.Ty {
-	for range len(rules) {
-		r, ok := t.(types.RuleTy)
-		if !ok || rules[r.Name] == nil {
-			break
+	return (&ruleValues{rules: rules, done: map[string]types.Ty{}, open: map[string]bool{}}).of(t)
+}
+
+// ruleValues resolves the names of rules in types (valueOf): done holds the resolved type of each rule, and open the
+// rules whose types are being resolved.
+type ruleValues struct {
+	rules map[string]types.Ty
+	done  map[string]types.Ty
+	open  map[string]bool
+}
+
+func (v *ruleValues) of(t types.Ty) types.Ty {
+	switch u := t.(type) {
+	case types.RuleTy:
+		if r, ok := v.done[u.Name]; ok {
+			return r
 		}
-		t = rules[r.Name]
+		if v.rules[u.Name] == nil || v.open[u.Name] {
+			return t
+		}
+		v.open[u.Name] = true
+		r := v.of(v.rules[u.Name])
+		delete(v.open, u.Name)
+		v.done[u.Name] = r
+		return r
+	case types.JoinTy:
+		alts := make([]types.Ty, len(u.Alts))
+		for i, a := range u.Alts {
+			alts[i] = v.of(a)
+		}
+		return types.Vjoin(alts...)
 	}
 	return t
 }
