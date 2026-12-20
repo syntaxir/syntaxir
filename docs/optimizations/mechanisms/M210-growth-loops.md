@@ -32,7 +32,7 @@ answered from the current result, and the loop stops at the first step that fail
 result. Each inlined Bi counts the units of its call and takes its own nesting level, so every event of the growth's
 evaluation of the body is made in the same order with the same checks, and the values, errors, expectations, compute
 units and the points where a limit stops the parse are those of the growth
-([Growth Loop](../../../spec/proofs/left-recursion.md#growth-loop)).
+([Growth Loop](../../../spec/proofs/left-recursion.md#theorem-3-growth-loop)).
 
 The leader's call keeps its door: the memo lookup, the isolation of expectations, the left-recursion context and the
 store of the result. Only the growth inside it becomes the loop, when the parse takes direct calls: not a Document, not
@@ -57,9 +57,9 @@ off.
 Record [229](../logs/229-growth-loops.md) introduces the setting. The design is
 [design record 103](../../design/records/103-growth-loops.md).
 
-The elaboration decides the leaders (`DecideLoops`), the plan adds the function (`plandata.GrowthLoop`), `flowlower`
-lowers it with the operations `flow.growStep`, `flow.callUnits`, `flow.enterRule` and `flow.leaveRule`, and the Go
-printer prints it as the `Loop` of the leader's row, which the library's calls run (`rule.loops`, `rule.runLoop`).
+The elaboration decides the leaders, the flow plan adds the function under a use of its own, the Flow lowering lowers it
+with the operations `flow.growStep`, `flow.callUnits`, `flow.enterRule` and `flow.leaveRule`, and the Go printer prints
+it into the leader's row, which the library's calls run in place of the growth.
 
 Related mechanisms: [Direct Left-Recursion Steps](M180-direct-left-recursion-steps.md),
 [Left-Recursion Growth State](M060-left-recursion-growth.md).
