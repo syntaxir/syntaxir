@@ -440,7 +440,14 @@ and, with `-types`, `parseValue(options?)`.
   `parseValue`.
 - A returned tree can share nodes with the results of later parses, so mutating it
   can change what they contain. A reused result whose position an edit moved is
-  returned in copies, which leave earlier trees unchanged.
+  returned as views of its nodes: objects with the own properties of the nodes in
+  the same key order, whose `start` and `end` are moved, and whose `children` and
+  field values are own accessors that make the views of the elements and values
+  when first read. A later parse changes no node of an earlier tree. A node of the
+  text at one position is one object, in a result and across the results of later
+  parses while a value holds it. `Object.getOwnPropertyDescriptor` shows the
+  accessors before the first read; `JSON`, `Object.keys`, spread, `structuredClone`
+  and deep equality see the node that a parse from scratch builds.
 
 ### Streaming
 

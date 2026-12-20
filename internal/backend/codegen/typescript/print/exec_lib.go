@@ -790,7 +790,7 @@ var tsTarget = &Target{
 		case "str.add", "str.cmp", "str.eq":
 			return "this.str" + strings.ToUpper(c.Callee[4:5]) + c.Callee[5:] + "(" + strings.Join(a, ", ") + ")"
 		case "seq.items":
-			return "seqItems(" + a[0] + ")"
+			return "this.items(" + a[0] + ")"
 		case "seq.len":
 			return a[0] + ".length"
 		case "seq.at":
@@ -806,7 +806,7 @@ var tsTarget = &Target{
 		case "node.width":
 			return "(" + a[0] + ".end - " + a[0] + ".start)"
 		case "node.count":
-			return a[0] + ".children.length"
+			return "kidCount(" + a[0] + ")"
 		case "node.rangeText":
 			// The text of a node in a stream is an event (Parser.heldText, Parser.rangeText).
 			return "this.rangeText(" + a[0] + ".start, " + a[0] + ".end)"
@@ -849,7 +849,7 @@ var tsTarget = &Target{
 		case "node.isMissing":
 			return "(" + a[0] + `.type === "missing")`
 		case "node.children":
-			return a[0] + ".children"
+			return "this.elems(" + a[0] + ")"
 		case "seq.step":
 			// A step over the elements that a value of an action holds or that a cast checks is no
 			// event: the action counts the elements it builds (units.items, units.since).
@@ -1208,7 +1208,7 @@ var tsTarget = &Target{
 			}
 			return strings.Join(lines, "\n"), true
 		case "node.field":
-			return absent(fmt.Sprintf("lookupField(%s, %s)", a[0], a[1])), true
+			return absent(fmt.Sprintf("this.field(%s, %s)", a[0], a[1])), true
 		case "node.zero":
 			return absent(fmt.Sprintf("%s.memberZero(%s, %s)", a[0], a[1], a[2])), true
 		case "depth.enter":
