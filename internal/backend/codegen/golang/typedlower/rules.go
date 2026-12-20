@@ -65,21 +65,19 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 	})
 }
 
-// lower lowers the table t, for the rules that allow allows, and returns what it counted. A join that holds a
+// lower lowers the table t, for the rules that allow allows, and returns what it counted. It lowers a copy of
+// the module, which replaces the module only if a rule returns a value of its static type. A join that holds a
 // string node type is the static type of no rule where a register of it would be boxed for the runtime, which
 // cannot read a published string node (Representation Selection rule 1): such a box makes the lowering start
 // again from the module as it was, with the join left out, until no such box is left.
 func lower(t *plandata.Table[code.Exec], spanless bool, allow func(rule string) bool) (counts, error) {
 	m := t.Module.Module()
-	if !holdsNodes(t.IR.Actions.Module()) {
-		return (&lowering{t: t, m: m, spanless: spanless}).run(allow)
-	}
 	unread := map[string]bool{}
 	for {
 		l := &lowering{t: t, m: m.Clone(), spanless: spanless, unread: unread}
 		n, err := l.run(allow)
-		if err != nil {
-			return counts{}, err
+		if err != nil || n.rules == 0 {
+			return n, err
 		}
 		boxed := nodeBoxes(l.m)
 		if len(boxed) == 0 {
@@ -172,6 +170,9 @@ func (l *lowering) run(allow func(rule string) bool) (counts, error) {
 			x.Elem = code.THandle(prim.TValue)
 		}
 		l.m.Statics = append(slices.Clip(l.m.Statics), &x)
+	}
+	for _, f := range l.m.Funcs {
+		unsetSaves(f)
 	}
 	l.candidates(act, allow)
 	for l.settle() {

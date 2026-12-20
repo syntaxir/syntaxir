@@ -26,6 +26,7 @@ var typedLoweringCases = []codegentest.Case{
 	nodeJoins,
 	nodeJoinsBoxed,
 	memoizedNodes,
+	choiceNodes,
 	{Name: "static structs", Src: `type W = node[string]
 type P = { Name W; Value W }
 type L = { Items []P }
@@ -178,6 +179,16 @@ rule val J = pair / quoted
 rule pair P = a:quoted "=" b:val => P{A: $a, B: $b}
 rule quoted = "<" w:word ">" => $w
 rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"<a>", "<a>=<b>", "<a>=<b>=<c>", "<é>=<😁>", "a", "<a>=", "<a>=b", ""}}
+
+// choiceNodes is the case of a rule without a type of its own that gives on the value of one of two alternatives,
+// each a call of the same rule of a string node type: the rule has the type of that rule, and returns the offsets
+// that either alternative captures, saved and restored around the alternatives.
+var choiceNodes = codegentest.Case{Name: "string nodes given on from a choice", Src: `type W = node[string]
+type P = { K W; V W }
+@start
+rule main P = k:word "=" v:quoted $$ => P{K: $k, V: $v}
+rule quoted = "<" v:word ">" / "'" v:word "'" => $v
+rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"a=<b>", "a='b'", "é=<😁>", "a=<b'", "a='b>", "a=<>", "a=", ""}}
 
 // omittedLists is the case whose structs leave a list field out while the elements of another are gathered.
 const omittedLists = "static omitted lists"
@@ -380,6 +391,14 @@ func TestTypedLoweringShape(t *testing.T) {
 		}
 		if c.Name == memoizedNodes.Name && !strings.Contains(on, "(&p.Ext.(*tslabs).memoSlots)") {
 			t.Errorf("%s: no memo entry holds offsets in a side slot", c.Name)
+		}
+		if c.Name == choiceNodes.Name {
+			if got := len(stringRule.FindAllString(on, -1)); got != 3 {
+				t.Errorf("%s: %d functions return the offsets of string nodes, want 3", c.Name, got)
+			}
+			if strings.Contains(on, "tbox_W(p.") {
+				t.Errorf("%s: a node of offsets is boxed", c.Name)
+			}
 		}
 		if want, ok := map[string]int{nodeJoins.Name: 1, nodeJoinsBoxed.Name: 0}[c.Name]; ok {
 			if got := strings.Count(on, "any(tstr_F(p, "); got != want {
