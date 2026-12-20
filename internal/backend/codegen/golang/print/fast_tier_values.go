@@ -9,7 +9,6 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
-	"syntaxir.dev/sxir/internal/ir/code/flow"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/fastsubset"
 )
@@ -124,10 +123,10 @@ func (g *Generator) fastValues(f *code.Func, sub *fastsubset.Analysis) (map[*cod
 // fastFrameConflict is the frame of a point that paths reach with different current frames.
 const fastFrameConflict = "?"
 
-// fastFrameFlow follows the current frame through the control flow of a function (fastValuer.frames):
+// fastFrameTracker follows the current frame through the control flow of a function (fastValuer.frames):
 // a frame is a local that newFrame made, "" the frame that the function was called in, or
 // fastFrameConflict. A point that two paths reach with different frames takes fastFrameConflict.
-type fastFrameFlow struct {
+type fastFrameTracker struct {
 	v *fastValuer
 	// made holds the locals that hold a frame that the function made; saved, the frame that each
 	// local that saved the current frame (frame()) holds, and savedAt the one statement that saves
@@ -141,7 +140,7 @@ type fastFrameFlow struct {
 }
 
 // join returns the frame of a point that paths with the frames fs reach, and whether one reaches it.
-func (*fastFrameFlow) join(fs ...string) (string, bool) {
+func (*fastFrameTracker) join(fs ...string) (string, bool) {
 	out, live := "", false
 	for _, f := range fs {
 		switch {
@@ -158,7 +157,7 @@ func (*fastFrameFlow) join(fs ...string) (string, bool) {
 // function, not the order of its statements, and fails when one is reached with different frames:
 // the predicate would then read slots that the exact tier does not.
 func (v *fastValuer) frames() {
-	ff := &fastFrameFlow{v: v, made: map[string]bool{}, saved: map[string]string{}, savedAt: map[string]*code.Set{},
+	ff := &fastFrameTracker{v: v, made: map[string]bool{}, saved: map[string]string{}, savedAt: map[string]*code.Set{},
 		exits: map[string][]string{}, breaks: map[string][]string{}, continues: map[string][]string{}}
 	ff.block(v.f.Body, "", true)
 	for c, f := range v.frameOf {
@@ -171,7 +170,7 @@ func (v *fastValuer) frames() {
 
 // block follows the frame through b, entered with the frame cur if live, and returns the frame
 // with which control leaves its end or an exit to its label.
-func (ff *fastFrameFlow) block(b *code.Block, cur string, live bool) (string, bool) {
+func (ff *fastFrameTracker) block(b *code.Block, cur string, live bool) (string, bool) {
 	if b == nil {
 		return cur, live
 	}
@@ -194,7 +193,7 @@ func (ff *fastFrameFlow) block(b *code.Block, cur string, live bool) (string, bo
 }
 
 // stmt follows the frame through st, entered with the frame cur.
-func (ff *fastFrameFlow) stmt(st code.Stmt, cur string) (string, bool) {
+func (ff *fastFrameTracker) stmt(st code.Stmt, cur string) (string, bool) {
 	switch s := st.(type) {
 	case *code.Block:
 		return ff.block(s, cur, true)
@@ -297,7 +296,7 @@ func (ff *fastFrameFlow) stmt(st code.Stmt, cur string) (string, bool) {
 
 // loop follows the frame through the loop s, entered with the frame cur: its body is followed again
 // with the frames that its continues and its end bring back until they agree.
-func (ff *fastFrameFlow) loop(s *code.Loop, cur string) (string, bool) {
+func (ff *fastFrameTracker) loop(s *code.Loop, cur string) (string, bool) {
 	if s.Init != nil {
 		ff.exprs(cur, s.Init.Values...)
 	}
@@ -327,7 +326,7 @@ func (ff *fastFrameFlow) loop(s *code.Loop, cur string) (string, bool) {
 }
 
 // exprs records the frame cur at the calls of pred and setCapture in xs.
-func (ff *fastFrameFlow) exprs(cur string, xs ...code.Expr) {
+func (ff *fastFrameTracker) exprs(cur string, xs ...code.Expr) {
 	for _, x := range xs {
 		if x == nil {
 			continue
@@ -817,7 +816,7 @@ func (v *fastValuer) list(name string, kids code.Expr) []code.Stmt {
 	case prim.OpScanKids:
 		// The walk ends as the value-free walk of the site does (Parser.ScanKids, Parser.ScanEnd).
 		start, base, n := v.expr(c.Args[0]), v.expr(c.Args[1]), v.expr(c.Args[2])
-		threshold := int64(flow.ScanHotSpan - 1)
+		threshold := int64(prim.ScanHotSpan - 1)
 		if !fastLowerings["scanThreshold"] {
 			threshold++
 		}
