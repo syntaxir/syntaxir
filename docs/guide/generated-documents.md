@@ -101,7 +101,8 @@ memo hit, so a profile's evaluations and memo hits are the `evaluated` and `memo
 mutate a tree while the Document is in use. A later parse changes no node of an earlier tree: a reused node that an
 edit moved is returned as a view, an object with the node's properties at the new positions whose `children` and
 field values are made when first read, and a node of the text at one position is one object across the results that
-hold it.
+hold it. A write to a view changes that object only: the host reads it back, but later parses read the node that the
+view shows and never see it.
 
 ## Related Topics
 
