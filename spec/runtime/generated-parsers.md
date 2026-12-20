@@ -448,12 +448,11 @@ and, with `-types`, `parseValue(options?)`.
   parses while a value holds it. `Object.getOwnPropertyDescriptor` shows the
   accessors before the first read; `JSON`, `Object.keys`, spread, `structuredClone`
   and deep equality see the node that a parse from scratch builds. A write to a
-  view, an assignment to a property or `setField`, changes that object only: its
+  view, an assignment to one of its properties, changes that object only: its
   own properties and `field` show the write, while later parses, their actions,
   units and memory, and the typed values of `parseValue` read the node that the
-  view shows and never the write, so a field that the host adds to a view is
-  absent to them. A write to a node that is not a view changes the node that
-  later parses reuse.
+  view shows and never the write. A write to a node that is not a view changes
+  the node that later parses reuse.
 
 ### Streaming
 
