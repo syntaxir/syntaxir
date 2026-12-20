@@ -50,12 +50,21 @@ const (
 //     exactly 16 characters that turn a site hot for the longer walks after them;
 //   - captures whose value building runs an action, at depth or inline, which the fast tier cannot
 //     hold as offsets, and an action outside every capture that a predicate reads, which it skips;
+//   - memoized rules that fail after a scan, whose memo entries hold the position where the
+//     failure ended, past the scan, as the exact tier's do;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
 //   - the constructs outside the subset, which keep the entry point exact-only.
 func FastTierCases() []FastTierCase {
 	long := strings.Repeat("a", 5000)
 	longE := strings.Repeat("é", 2500)
 	return []FastTierCase{
+		{Case: Case{Name: "memoized failures after a scan", Src: `@start
+rule main = (a ";" / a ":" / b ";" / b ":" / c ";" / c ":" / [;: ])* $$
+rule a = ws "x"
+rule b = ws "y"
+rule c = ws "z"
+rule ws = [ ]*
+`, Inputs: []string{"   ", "   z:", "x;y: z;", "  q", ""}}},
 		{Case: Case{Name: "end tag match", Src: `@start
 rule main = "<" n:name ">" "</" e:name {text($e) == text($n)} ">" $$
 rule name = [a-zA-Zé]+
