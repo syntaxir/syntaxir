@@ -198,6 +198,9 @@ const documentViewsScript = `
     d.edit(0, 1, "");
     const r2 = edit(d, 1, 1, " ");
     check("host writes", wrap(r2).children[0] === u, () => "the use is another object than the one the host wrote");
+    // The use nodes are unlabeled, so the JSON of r2 holds their elements and no field: the host's
+    // writes cannot reach it, and r2 differs from a parse from scratch only when the wrap's action,
+    // which reads $u.$e.$z and $v.$e.$z, reads a write.
     same("host", d, r2);
     check("host writes", checks["results"] === true, () => String(checks["results"]));
   }
