@@ -646,6 +646,14 @@ takes into use as it takes it:
   the chunk it belongs to. Shifts are at most c · (U + S) per parse, by Lemma 4. In TypeScript each placement counts
   one node, whether it makes the view or finds it in the identity table, so that the count does not depend on which
   views the host's garbage collector has kept. (Amended 2026-12-20.)
+- **Placements across backends.** Go and TypeScript place the same values, one placement each, at a memo hit on a
+  shifted entry, at a run part taken after an edit, at an action's read of a member or an element of a shifted value,
+  and for the elements of a shifted list that an action takes. They differ at the copy that a line takes of a
+  shared splice tuple: Go builds a fresh copy of the stored tuple and places that one copy, while TypeScript builds a
+  fresh tuple of the placed elements, one placement for each, because the line's captures attach to the copy and the
+  library writes no view. With Go's node storage counted by chunks of nodes, the memory counts of the two differ, as the
+  specification allows; what agrees across the backends are the units and the decisions of the limits, which the
+  Document sessions compare. (Amended 2026-12-20.)
 - **Reference build** (see [Classification](#classification)). Each copied node counts as node storage, the M copies
   included. They are real storage, and nothing bounds them by the units.
 - **Retained bytes.** A Document counts the storage it retains as it does today, for the values that its entries and
