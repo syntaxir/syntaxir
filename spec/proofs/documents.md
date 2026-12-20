@@ -476,14 +476,16 @@ comparison of change notifications lie outside the bounds
 ([Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)).
 Let $X_{\text{chain}}$ be the work of removing the lagging entries that its
 lookups and stores meet, of building and probing the indexes of chains and of
-the walks of its stores beyond the first 32 entries of a chain; $X_{\text{search}}$ the steps of the searches
+the walks of its stores beyond the first 32 entries of a chain; $X_{\text{index}}$ the
+placements of the elements of shifted lists that indexes take beyond one for each index
+(below); $X_{\text{search}}$ the steps of the searches
 in the recorded runs of the previous parse for the iteration at which a run
 resumes after the edit; and $X_{\text{slots}}$ the work of growing the slots of
 its memo table. Then the work of $P$ is at most
 
-$$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
+$$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{index}} + X_{\text{search}} + X_{\text{slots}}$$
 
-for a constant $c$. The three terms are the work that the list after "Until the
+for a constant $c$. The four terms are the work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 names for the engine; each is zero where its work does not arise.
@@ -554,8 +556,13 @@ or an element of a shifted value places it at a constant, and a run places the
 iterations it reuses after the edit under one distance as part of the
 operation on them. There is at most one lookup for each call and step, an
 action reads at most a constant for each event by (W1), and the reused
-iterations are $R$, so the shifts come to at most $c \cdot (U + R)$. No
-node of a reused value is visited to bring its positions up to date.
+iterations are $R$, so these shifts come to at most $c \cdot (U + R)$. No
+node of a reused value is visited to bring its positions up to date. An index
+into a list that an action takes is the exception: the implementation takes
+all $K$ elements of the list before it reads one, placing each when the list is
+read at a distance, so an index of a reused list of $K$ elements places $K$
+elements where its evaluation counts no unit for them. The work of these
+placements beyond one for each index is $X_{\text{index}}$.
 
 *Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
 when it reuses one, the merge of its expected items and the placing of its
@@ -637,14 +644,14 @@ $U_0$; item 2 keeps $D$ as a term there.
 ## Corollary (Work of a Document Parse)
 
 Let $P$ satisfy Lemma 6. Then its work is at most
-$c \cdot (U + R + D + J)$ wherever $X_{\text{chain}}$,
+$c \cdot (U + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{index}}$,
 $X_{\text{search}}$ and $X_{\text{slots}}$ are each at most a constant times
 $U + R$, which is item 3. If in addition $U \le U_0$ (item 1)
 and $R \le c \cdot U_0$, then the work is at most
 $c \cdot (U_0 + J)$, which is item 2, for every outcome but a success with
 missing-token insertion, and at most $c \cdot (U_0 + D + J)$ for that one.
 
-*Proof.* Lemma 6 under the hypothesis on its three terms gives item 3.
+*Proof.* Lemma 6 under the hypothesis on its four terms gives item 3.
 Substituting the hypotheses, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
 start call, gives item 2. $\square$
 
@@ -680,12 +687,15 @@ that needs it.
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
   way, it is argued, not proved.
-- **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
-  earlier texts left at a position, $X_{\text{search}}$ with the recorded
+- **The four terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
+  earlier texts left at a position, $X_{\text{index}}$ with the length of the
+  reused lists that indexes read, $X_{\text{search}}$ with the recorded
   iterations of the previous parse, and $X_{\text{slots}}$ with the length of the
   memo table: by [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units)
   it is at most $2 (\hat{n} + G)$, where $G$ is the gap that deletions leave, and
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6: they resume no run.
+  Lemma 6, which is stated for the engine's Document. They resume recorded runs
+  and place reused values as the engine does, but the lemma does not take
+  their conformance to (W1) and (W2) as given.

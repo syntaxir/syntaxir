@@ -681,6 +681,10 @@ grow with what the Document retains:
   that earlier texts left at a position;
 - the search in a recorded run of the previous parse, which passes the
   recorded iterations of that parse;
+- an index into a list in an action, which takes every element of the list
+  before it reads one: a list that a parse reused under a shift has each
+  element placed, and a chunked list is copied into one sequence, so the index
+  does work in proportion to the length of the list;
 - the growth of the slots of the memo table, which grows with the slots that
   deletions leave;
 - the typed values of a generated Go `Document.ParseValue`, which a parse
