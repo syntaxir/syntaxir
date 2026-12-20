@@ -1868,6 +1868,17 @@ interface DocumentEdit {
   delta: number;
 }
 
+// moveSlots moves the n slots of a memo from from to to, ranges that may overlap. It is
+// slots.copyWithin(to, from, from + n) without the generic path that V8 takes for an array of
+// objects, which costs about twenty times this loop per slot.
+function moveSlots(slots: (MemoEntry | null | undefined)[], to: number, from: number, n: number): void {
+  if (to < from) {
+    for (let k = 0; k < n; k++) slots[to + k] = slots[from + k];
+  } else {
+    for (let k = n - 1; k >= 0; k--) slots[to + k] = slots[from + k];
+  }
+}
+
 /**
  * DocumentMemo is the memo that a Document keeps from one parse to the next, with the log of the edits
  * since it was last dropped. Its slots are a gap buffer: an edit moves the gap to the edited positions,
@@ -1968,11 +1979,12 @@ export class DocumentMemo {
       // Room for position end, where an entry kept at start may go.
       for (let k = slots.length; k <= end + this.gapLen; k++) slots.push(null);
     }
-    if (this.gap > start) {
-      slots.copyWithin(start + this.gapLen, start, this.gap);
+    // An empty gap is at every position already: moving it moves no slot.
+    if (this.gapLen !== 0 && this.gap > start) {
+      moveSlots(slots, start + this.gapLen, start, this.gap - start);
       slots.fill(null, start, Math.min(this.gap, start + this.gapLen));
-    } else if (this.gap < start) {
-      slots.copyWithin(this.gap, this.gap + this.gapLen, start + this.gapLen);
+    } else if (this.gapLen !== 0 && this.gap < start) {
+      moveSlots(slots, this.gap, this.gap + this.gapLen, start - this.gap);
       slots.fill(null, Math.max(start, this.gap + this.gapLen), start + this.gapLen);
     }
     this.gap = start;
