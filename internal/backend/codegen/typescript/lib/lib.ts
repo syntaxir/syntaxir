@@ -245,7 +245,7 @@ export class Node {
   /** Returns the value of the field name (null if there is none). */
   field(name: string): Value {
     const i = fieldIndex(this, name);
-    return i < 0 ? null : valAt(this, i);
+    return i < 0 ? null : this.vals[i]!;
   }
 
   /** Reports whether the node is a terminal. */
@@ -326,33 +326,22 @@ export class Node {
 // of the elements and field values when first read and then become the data properties that hold them,
 // so that JSON, Object.keys, spread, structuredClone and deep equality see a node built from scratch;
 // the prototype's fields reads vals as for any node. The runtime reads a view's slots through its link
-// (ViewLink) and places each value it reads (kidAt, valAt), and never triggers the accessors.
+// (ViewLink) and places each value it reads (kidAt, Parser.field), and never triggers the accessors.
 
 // viewLink is the hidden property of a view that links it to the node it shows. It is a symbol and not
 // enumerable, so readers of values do not see it.
 const viewLink: unique symbol = Symbol("view");
 
 // ViewLink is the stored node that a view shows and the distance it shows it at, never 0. The target is
-// never a view (placeNode). kids and vals report whether the children and the field values of the view are
-// still its accessors: once a read or an assignment made one a data property, the view's own property
-// holds the slots, and a field set on the view (setField) is read there.
+// never a view (placeNode).
+//
+// The library reads a view through its link, and the host through the view's own properties. A write of
+// the host to a view (an assignment, or setField) changes that object only: its own properties show it,
+// and the library, which reads the target, never does. So a later parse, its actions, units and memory,
+// and the typed values that a Document converts, read the node that the parse stored.
 interface ViewLink {
   readonly target: Node;
   readonly dist: number;
-  kids: boolean;
-  vals: boolean;
-}
-
-// lazyKids returns the link of n when n is a view whose children are still its accessor, and lazyVals
-// when its field values are: the slots are then the target's, placed at the distance.
-function lazyKids(n: Node): ViewLink | undefined {
-  const l = n[viewLink];
-  return l !== undefined && l.kids ? l : undefined;
-}
-
-function lazyVals(n: Node): ViewLink | undefined {
-  const l = n[viewLink];
-  return l !== undefined && l.vals ? l : undefined;
 }
 
 // views keeps one view for each stored node and distance that a live value reaches, so that a value
@@ -400,10 +389,9 @@ function makeView(x: Node, d: number): Node {
   // The view makes its own records of its fields when they are read.
   v.cache = null;
   // Redefining a property keeps its place in the order of the keys.
-  const kids = x.children.length !== 0, vals = x.vals.length !== 0;
-  if (kids) Object.defineProperty(v, "children", viewChildren);
-  if (vals) Object.defineProperty(v, "vals", viewVals);
-  const l: ViewLink = { target: x, dist: d, kids, vals };
+  if (x.children.length !== 0) Object.defineProperty(v, "children", viewChildren);
+  if (x.vals.length !== 0) Object.defineProperty(v, "vals", viewVals);
+  const l: ViewLink = { target: x, dist: d };
   Object.defineProperty(v, viewLink, { value: l });
   if (x.vals.length !== 0) keepFieldRecords(v);
   return v;
@@ -413,9 +401,6 @@ function makeView(x: Node, d: number): Node {
 // value x.
 function viewData(v: Node, name: "children" | "vals", x: unknown): void {
   Object.defineProperty(v, name, { value: x, writable: true, enumerable: true, configurable: true });
-  const l = v[viewLink]!;
-  if (name === "children") l.kids = false;
-  else l.vals = false;
 }
 
 // viewChildren is the accessor of the children of a view: the views of the target's elements.
@@ -464,30 +449,28 @@ export function viewTarget(n: Node): Node {
   return l === undefined ? n : l.target;
 }
 
-// kidCount returns the number of elements of n, kidAt the element i of n, and valAt the value of the
-// field i of n, reading the target of a view whose slots are still accessors without triggering them.
+// fieldOf returns the value of the field name of n, or null if n has none, reading the target of a view
+// without its accessors, as the library does (Node.field reads the node's own properties, as the host
+// does).
+export function fieldOf(n: Node, name: string): Value {
+  const l = n[viewLink];
+  const t = l === undefined ? n : l.target;
+  const i = fieldIndex(t, name);
+  if (i < 0) return null;
+  return l === undefined ? n.vals[i]! : placeValue(t.vals[i]!, l.dist);
+}
+
+// kidCount returns the number of elements of n and kidAt the element i of n, reading the target of a
+// view without its accessors.
 export function kidCount(n: Node): number {
-  const l = lazyKids(n);
-  return (l === undefined ? n : l.target).children.length;
+  return viewTarget(n).children.length;
 }
 
 export function kidAt(n: Node, i: number): Node | null {
-  const l = lazyKids(n);
+  const l = n[viewLink];
   if (l === undefined) return n.children[i]!;
   const k = l.target.children[i]!;
   return k === null ? null : placeNode(k, l.dist);
-}
-
-export function valAt(n: Node, i: number): Value {
-  const l = lazyVals(n);
-  return l === undefined ? n.vals[i]! : placeValue(l.target.vals[i]!, l.dist);
-}
-
-// kidsOf returns the elements of n: its children, or for a view whose children are still an accessor
-// the placed elements of its target in a new array.
-export function kidsOf(n: Node): readonly (Node | null)[] {
-  const l = lazyKids(n);
-  return l === undefined ? n.children : placedKids(l.target, l.dist);
 }
 
 // typedNode returns a new node of the named node type typ (type T = node[U]) with the content of a
@@ -618,7 +601,7 @@ export function unboxValue(v: Value): Value {
 // lookupField returns the value of the field name of n, or undefined if n has none.
 export function lookupField(n: Node, name: string): Value | undefined {
   const i = fieldIndex(n, name);
-  return i < 0 ? undefined : valAt(n, i);
+  return i < 0 ? undefined : n.vals[i];
 }
 
 // fieldIndex returns the index of the field name among the fields of n, or -1 if n has none.
@@ -3763,7 +3746,7 @@ export class Parser {
     for (const k of ks) if (k !== null && k[viewLink] !== undefined) this.allocValue(nodeBytes);
     return ks;
   }
-  // elems is kidsOf for the parse, items is seqItems, appendKids appends the elements of n to dst, and
+  // elems returns the elements of n, items is seqItems, appendKids appends the elements of n to dst, and
   // field is lookupField, counting the views they place. They read a view's target even where a read
   // has made its slots data, so that what a parse counts does not depend on what the host has read. The array that elems makes for a view is no
   // value, as the engine's is not: the operations on elements read it and copy what they keep.
@@ -3783,9 +3766,9 @@ export class Parser {
     }
   }
   field(n: Node, name: string): Value | undefined {
-    const i = fieldIndex(n, name);
-    if (i < 0) return undefined;
     const l = n[viewLink];
+    const i = fieldIndex(l === undefined ? n : l.target, name);
+    if (i < 0) return undefined;
     if (l === undefined) return n.vals[i];
     const x = l.target.vals[i]!;
     return x instanceof Node ? this.place(x, l.dist) : x;
