@@ -36,9 +36,21 @@ rule pair P = "(" " "* a:item b:item ")" => P{A: $a, B: $b, L: $a.N}
 rule item I = n:name ";" => I{N: $n}
 rule name = [a-z]+ #atomic`
 
+// documentHostGrammar has a rule, wrap, whose action reads a capture of a capture of a use that a
+// Document reuses under a shift when an edit lands inside the wrap before it: the capture z that one
+// alternative of entry has and the other lacks.
+const documentHostGrammar = `@start
+rule main = x* body $$
+rule x = "x"
+rule body = wrap*
+rule wrap = "[" " "* u:use v:use "]" => ($u, $v, $u.$e.$z, $v.$e.$z)
+rule use = "(" e:entry ")"
+rule entry = k:word "=" v:word / k:word "!" z:word
+rule word = [a-z]+ #atomic`
+
 // documentViewsScript runs Documents and prints a JSON object of named checks, each true or a string
-// that says what failed: those of PART "views" on documentViewsGrammar, and that of PART "work" on
-// documentWorkGrammar. VIEWS is whether the library places reused values under views (false in the
+// that says what failed: those of PART "views" on documentViewsGrammar, that of PART "work" on
+// documentWorkGrammar, and that of PART "host" on documentHostGrammar. VIEWS is whether the library places reused values under views (false in the
 // reference build, which copies them); the checks of views are not made there.
 const documentViewsScript = `
 {
@@ -168,6 +180,27 @@ const documentViewsScript = `
       placeNode = place;
     }
   }
+  if (views && part === "host") {
+    // A write of the host to a view changes that object only: the host reads it there, and a later
+    // parse, which reads the node that the view shows, does not. A field that the host adds to a view
+    // is absent to the parse, and a field that it sets keeps the stored value for the parse.
+    const d = doc("[(a=b)(c!d)][(e=f)(g!h)]");
+    d.parse();
+    const wrap = (r: ParseResult): Node => (r.node!.children[1]!.children[0] as Node);
+    const r1 = edit(d, 0, 0, "x");
+    const u = wrap(r1).children[0]!, v = wrap(r1).children[1]!;
+    const eu = u.field("e") as Node, ev = v.field("e") as Node;
+    setField(eu, "z", "added");
+    setField(ev, "z", "set");
+    check("host writes", eu.field("z") === "added" && ev.field("z") === "set", () => "the host reads " + eu.field("z") + " and " + ev.field("z") + " from the views it wrote");
+    // Removing the x and inserting a space inside the first wrap places its uses at the distance of r1
+    // again, so the parse reads the same view objects, and evaluates the wrap again.
+    d.edit(0, 1, "");
+    const r2 = edit(d, 1, 1, " ");
+    check("host writes", wrap(r2).children[0] === u, () => "the use is another object than the one the host wrote");
+    same("host", d, r2);
+    check("host writes", checks["results"] === true, () => String(checks["results"]));
+  }
   console.log(JSON.stringify(checks));
 }
 `
@@ -175,6 +208,8 @@ const documentViewsScript = `
 // documentViewsMutants are the broken libraries of the negative control of TestTSDocumentViews: each
 // replaces old with new, and the check named fails.
 var documentViewsMutants = []struct{ name, old, new, check string }{
+	// An action read of a field of a view reads the view's own properties, which the host can write.
+	{"parse reads host writes", "    const i = fieldIndex(l === undefined ? n : l.target, name);\n    if (i < 0) return undefined;\n    if (l === undefined) return n.vals[i];\n    const x = l.target.vals[i]!;\n    return x instanceof Node ? this.place(x, l.dist) : x;\n", "    const i = fieldIndex(n, name);\n    return i < 0 ? undefined : n.vals[i];\n", "host writes"},
 	// A memo hit returns the value at its stored positions.
 	{"shift not placed", "      e.node = this.placeReused(n, e.shift);\n", "", "results"},
 	// A view of a view adds the distance of the view twice.
@@ -195,7 +230,8 @@ var documentViewsMutants = []struct{ name, old, new, check string }{
 // normal form and give the stored node back when the distances of edits cancel, an action read of a
 // member of a view does not trigger its accessors, a view has the keys and the JSON of the node built
 // from scratch, and the views placed by a parse after an edit before the pairs do not depend on the
-// length of the text, on a grammar whose pairs read no position. In the reference build, which copies reused values, the checks of views pass by
+// length of the text, on a grammar whose pairs read no position; and a write of the host to a view is
+// read by the host from that view and never by a later parse. In the reference build, which copies reused values, the checks of views pass by
 // construction. The mutants of documentViewsMutants must each fail their check.
 func TestTSDocumentViews(t *testing.T) {
 	g, err := parseTest(documentViewsGrammar)
@@ -212,6 +248,14 @@ func TestTSDocumentViews(t *testing.T) {
 		t.Fatal(err)
 	}
 	work, err := codegentest.GenerateTSBundle(gw, common.GenOptions{Start: "main", Document: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gh, err := parseTest(documentHostGrammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, err := codegentest.GenerateTSBundle(gh, common.GenOptions{Start: "main", Document: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,6 +282,11 @@ func TestTSDocumentViews(t *testing.T) {
 	for name, v := range run(string(work), "work") {
 		checks[name] = v
 	}
+	for name, v := range run(string(host), "host") {
+		if name != "results" || v != true {
+			checks[name] = v
+		}
+	}
 	for name, v := range checks {
 		if v != true {
 			t.Errorf("%s: %v", name, v)
@@ -245,7 +294,7 @@ func TestTSDocumentViews(t *testing.T) {
 	}
 	want := []string{"results", "earlier trees", "sharing"}
 	if documentViews {
-		want = append(want, "normal form", "lazy reads", "keys", "work")
+		want = append(want, "normal form", "lazy reads", "keys", "work", "host writes")
 	}
 	for _, name := range want {
 		if _, ok := checks[name]; !ok {
@@ -256,11 +305,14 @@ func TestTSDocumentViews(t *testing.T) {
 		return
 	}
 	for _, m := range documentViewsMutants {
-		src := string(code)
+		src, part := string(code), "views"
+		if m.check == "host writes" {
+			src, part = string(host), "host"
+		}
 		if n := strings.Count(src, m.old); n != 1 {
 			t.Fatalf("mutant %q: the library has %d copies of %q, want 1", m.name, n, m.old)
 		}
-		got := run(strings.Replace(src, m.old, m.new, 1), "views")
+		got := run(strings.Replace(src, m.old, m.new, 1), part)
 		if got[m.check] == true {
 			t.Errorf("mutant %q passes the check %q: %v", m.name, m.check, got)
 		}
