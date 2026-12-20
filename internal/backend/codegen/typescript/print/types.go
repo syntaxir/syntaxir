@@ -744,11 +744,11 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
       } else if (v.type === recipe.name) {
         const obj: ValueObject = { type: v.type, start: v.start, end: v.end };
         if (recipe.kind === "missing") {
-          const expected = v.field("expected");
+          const expected = fieldOf(v, "expected");
           obj["expected"] = typeof expected === "string" ? expected : "";
         }
         if (recipe.kind === "error" || recipe.kind === "missing") {
-          const msg = v.field("message");
+          const msg = fieldOf(v, "message");
           obj["message"] = typeof msg === "string" ? msg : "";
         }
         out = obj;
@@ -792,7 +792,7 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
       const obj = work.out as ValueObject;
       for (const f of recipe.fields!) {
         step();
-        obj[f.name] = get(work.node.field(f.name), f.repr);
+        obj[f.name] = get(fieldOf(work.node, f.name), f.repr);
       }
     }
   }
@@ -916,11 +916,11 @@ class LazyValues {
       } else if (v.type === recipe.name) {
         const obj: LazyObject = { type: v.type, start: v.start, end: v.end };
         if (recipe.kind === "missing") {
-          const expected = v.field("expected");
+          const expected = fieldOf(v, "expected");
           obj["expected"] = typeof expected === "string" ? expected : "";
         }
         if (recipe.kind === "error" || recipe.kind === "missing") {
-          const msg = v.field("message");
+          const msg = fieldOf(v, "message");
           obj["message"] = typeof msg === "string" ? msg : "";
         } else {
           this.fields(obj, v, id, recipe);
@@ -962,14 +962,14 @@ class LazyValues {
     const fs = recipe.fields!;
     let accessors = this.accessors.get(id);
     if (accessors === undefined) {
-      accessors = fs.map(f => (scalarRecipe(f.repr) ? null : this.accessor(f.name, (k: Node): unknown => this.value(k.field(f.name), f.repr))));
+      accessors = fs.map(f => (scalarRecipe(f.repr) ? null : this.accessor(f.name, (k: Node): unknown => this.value(fieldOf(k, f.name), f.repr))));
       this.accessors.set(id, accessors);
     }
     let hidden = false;
     for (let i = 0; i < fs.length; i++) {
       const f = fs[i]!, a = accessors[i] ?? null;
       if (a === null) {
-        obj[f.name] = this.get(n.field(f.name), f.repr);
+        obj[f.name] = this.get(fieldOf(n, f.name), f.repr);
         continue;
       }
       if (!hidden) {
