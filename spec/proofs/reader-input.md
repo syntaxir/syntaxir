@@ -135,7 +135,9 @@ A repetition $R$ is a **commit site** when these conditions hold:
   alternative $i$ are disjoint from $F$.
 - **(T) Texts.** No predicate or action that runs after the commit point takes
   the text of a range that begins before it, unless the value is a string
-  node.
+  node that the parser built before the commit point. A typed parser that
+  holds a string node as offsets builds it at its match when a commit site
+  lies between the match and a read of it.
 
 A rule $X$ is **guarded** when some call site of $X$ in a rule $Y$ lies on
 a structural path of $Y$, $Y$ is reached from $S$ along such call sites, and
@@ -357,7 +359,9 @@ iterations of repetitions on the path that share the frame's scope, and the
 rule actions. (T) excludes every text that one of them takes of a capture
 made before $c$, or of a lambda parameter of a statement that reads one,
 unless the capture holds a string node, whose text the parser copies when it
-builds it. $\square$
+builds it, and the parser built it before $c$: a node that a typed parser holds
+as offsets is built at its match wherever a commit site lies between the match
+and a read of it. $\square$
 
 ## Theorem (Reader Parses Follow String Parses)
 
