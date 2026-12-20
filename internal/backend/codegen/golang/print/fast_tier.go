@@ -48,7 +48,7 @@ import (
 //   - poll off does not check the counter at the call of a rule on a cycle of calls.
 //   - nesting off enters no nesting level at the call of a rule on a cycle of calls.
 //   - door off calls a memoized rule as a plain one, without the memo.
-//   - storeEnd off stores the start of a match in the memo instead of its end.
+//   - storeEnd off stores the start of a call in the memo instead of the position its body ended at.
 //   - silent off keeps the lookahead depth out of the host.
 //   - wideRead off reads every character in place as one byte, multi-byte and invalid ones too.
 //   - fold off matches a literal of a case-insensitive match without folding the input.
@@ -452,13 +452,14 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn) {
 		m.WriteString(leaveRec(r))
 	}
 	if !plain {
-		// The memo stores the end of a match, and the start of a failure, which the exact tier's body
-		// restores before the store.
+		// The memo stores the position where the body ended, as the exact tier's call stores it: the
+		// end of a match, and for a failure the position that the body left, which the body's own
+		// restores set as the exact tier's do.
 		end := "end"
 		if !fastLowerings["storeEnd"] {
 			end = "pos"
 		}
-		fmt.Fprintf(m, "\tif door == FastStore {\n\t\tp.Pos = pos\n\t\tif ok {\n\t\t\tp.Pos = %s\n\t\t}\n\t\tp.FastStore(%s, pos, ok)\n\t}\n", end, row)
+		fmt.Fprintf(m, "\tif door == FastStore {\n\t\tp.Pos = %s\n\t\tp.FastStore(%s, pos, ok)\n\t}\n", end, row)
 	}
 	m.WriteString("\tif !ok {\n\t\treturn pos, false\n\t}\n\treturn end, true\n}\n\n")
 }
