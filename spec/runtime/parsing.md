@@ -889,17 +889,23 @@ exceptions are these.
   are equal and, in a parse of a Document, they have the same examined range;
   the comparison of values decides by visiting pairs of values depth first:
 
-  - two values that are one value, built once and held by both results, are
-    equal, and the comparison does not look inside them;
+  - two values that denote the same node, a stored node at the same distance,
+    are equal, and the comparison does not look inside them;
   - nil, ints, strings and bools are equal when `==` finds them equal, and a
-    box that holds another value is equal only to itself;
+    box that holds another value is equal only to a value that denotes the same
+    box;
   - a node, a list, a tuple or a struct is a composite, and two composites
     are equal when they have the same kind and type (the type and rule of a
     node, a list, a tuple, or the type of a struct), the same range, the same
     string if they are string nodes, the same answers to whether a terminal
     made them and whether their captures are output, the same number of
     elements and the same number of fields, and then their elements are equal in order and their
-    fields, in order, have the same names and equal values.
+    fields, in order, have the same names and equal values. Ranges are compared
+    resolved, at the distances at which the values are read.
+
+  A shift that a Document places to read a stored node at a distance is not a
+  composite: the comparison visits the pair of the composites that the values
+  denote, so a pair counts as it does without the shift.
 
   Each pair of composites that the comparison visits counts toward a cap of
   64 pairs: a comparison that would visit a 65th pair finds the results

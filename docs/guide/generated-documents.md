@@ -43,9 +43,8 @@ and resumes as `Parse` does, so its `Stats` and compute units are those of `Pars
 Both kinds of Document keep the memo results that examined only text before an edit where they are, and move those
 that examined only text after it by the edit's change in length; the others are evaluated again. A result of a rule
 whose actions or predicates read positions (`.Start`, `.End`), or that recovered errors, is not moved. The Node
-Document moves the nodes of a moved result in place when a parse reuses it, as the engine's Document does, so a tree
-returned earlier carries the new positions in the nodes that the parse reused: take `Node.Clone` before the next parse
-to keep a tree as it was. `Edit`
+Document shares the nodes of a moved result when a parse reuses it, placed at their new positions without being
+changed, as the engine's Document does, so a tree returned earlier keeps the positions of its revision. `Edit`
 applies itself at once only to the results at the text it replaced; a later parse moves any other result when it
 looks the result up, so an edit costs time in proportion to those results and to its distance from the previous
 edit, not to the size of the memo. A typed Document keeps its results the same way; since the values of its earlier
@@ -99,7 +98,10 @@ each parse: it returns objects equal to those of `parseValue`, whose properties 
 them when they are first read, so a parse after a small edit costs what `parse` costs. With
 `-observability`, `parse` takes the `trace` and `profile` options of `parse`: a reused result is reported as a
 memo hit, so a profile's evaluations and memo hits are the `evaluated` and `memoHits` of `stats()`. A returned tree can share nodes with later results, so do not
-mutate a tree while the Document is in use.
+mutate a tree while the Document is in use. A later parse changes no node of an earlier tree: a reused node that an
+edit moved is returned as a view, an object with the node's properties at the new positions whose `children` and
+field values are made when first read, and a node of the text at one position is one object across the results that
+hold it.
 
 ## Related Topics
 

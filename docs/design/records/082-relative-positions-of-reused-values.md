@@ -863,7 +863,11 @@ record; the correction of record 081 lands in record 081's train.
 4. **TypeScript views**, with the identity map and the lazy accessors, for nodes and for typed objects; the copy at
    each reuse removed.
 5. **The specification and the documents** listed above, and the Document item of the strategy. They land with stage
-   4, the last backend, since the contract of Decision 2 and the bound without M hold only then.
+   4, since the contract of Decision 2 and the bound without M hold for nodes on every backend only then. Stage 4
+   lands before stage 3, so the specification names one exception until stage 3 lands: in the list of work that
+   exceeds the bounds in [Bound of a Document Parse](../../../spec/runtime/documents.md#bound-of-a-document-parse),
+   the typed values of a generated Go `Document.ParseValue` are copied once in a parse instead of placed. Stage 3
+   removes that item and this sentence.
 6. **Snapshots**: shift records and handles with a distance; the overlay experiment's tag, code and page removed and
    its record closed as superseded.
 7. **The optimization record of R230**, with the counts and the timing of the measurement plan.
