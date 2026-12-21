@@ -5,6 +5,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -74,17 +75,17 @@ func TestHeldJoins(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			gen := func(hold bool) string {
+			gen := func(hold bool, debug common.Debug) string {
 				t.Helper()
 				defer typedlower.SetHoldJoins(hold)()
 				code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Types: true, Recognize: true,
-					Opt: map[string]int{typedlower.TypedLowering: 1}})
+					Opt: map[string]int{typedlower.TypedLowering: 1}, Debug: debug})
 				if err != nil {
 					t.Fatal(err)
 				}
 				return string(code)
 			}
-			on, off := gen(true), gen(false)
+			on, off := gen(true, common.Debug{}), gen(false, common.Debug{})
 			var held []string
 			for _, m := range heldJoin.FindAllStringSubmatch(on, -1) {
 				if !slices.Contains(held, m[1]) {
@@ -94,6 +95,15 @@ func TestHeldJoins(t *testing.T) {
 			slices.Sort(held)
 			if !slices.Equal(held, c.held) {
 				t.Fatalf("held joins %v, want %v", held, c.held)
+			}
+			// The lowering starts again for each held join; the statistics, which take each answer of the setting
+			// once, count them and change nothing.
+			var stats strings.Builder
+			if gen(true, common.Debug{Stats: true, Output: &stats}) != on {
+				t.Error("the parser generated with statistics differs")
+			}
+			if want := fmt.Sprintf(" held-joins %d ", len(c.held)); !strings.Contains(stats.String(), want) {
+				t.Errorf("the statistics lack %q:\n%s", want, stats.String())
 			}
 			if len(held) == 0 {
 				if on != off {
