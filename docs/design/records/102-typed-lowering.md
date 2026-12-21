@@ -279,7 +279,8 @@ component `host`: "a node or a typed value".
 | `tval.field` | A field read, by static field index |
 | `tval.span` | The range of a value that an action reads, from two offsets |
 | `tval.offsets` | A value of a string node type as the two offsets of its match, a `str<T>`: no node is made |
-| `tval.str` | The node of a `str<T>` in result storage: its text, its range through the position conversion, and the node type |
+| `tval.str` | The node of a `str<T>` in result storage: its text, its range through the position conversion, and the node type. Of a held join, the value of the join: that node, or the value of another member |
+| `tval.hold` | A value of a held join (Selection rule 3), in the register of the join in the offsets form |
 | `tval.scratch` | The storage of the scratch stacks of the parse |
 | `tval.push`, `tval.mark`, `tval.cut` | Push on the stack of an element type; its length as a `mark<E>`; truncation to a mark |
 | `tval.range`, `tval.end` | A `range<E>` from a mark to the top; the mark at which a range ends |
@@ -287,7 +288,7 @@ component `host`: "a node or a typed value".
 | `tval.take`, `tval.made` | An exact-size list, in result storage, of ranges that follow each other; the units of a list that a function leaves as a range |
 | `tval.gather` | A copy of ranges to the top of the stack, in the order given. No stage has it yet ([Implementation Sequence](#implementation-sequence)) |
 | `tval.len`, `tval.at` | Length and element of a list, with the index error of [Actions](../../../spec/language/actions.md) |
-| `tval.up` | A member of a join to the join (static) |
+| `tval.up` | A member of a join to the join (static); from offsets, the join in the offsets form |
 | `tval.as` | A join or a boxed value to a member type: an assertion, with the run-time error of a failed cast |
 | `tval.errnil` | The `nil` that an error value becomes where a struct type is expected (R4), as distinct from a failed cast |
 | `tval.box`, `tval.unbox` | The static boundary to and from `value`: the dynamic form that the library holds |
@@ -351,8 +352,23 @@ and its fallback is `value`, the form of today. The rules are applied in order; 
 3. **String nodes.** A capture of a terminal, a class or an `#atomic` rule of string node type, and the value of a
    rule of string node type, that no missing token can replace, is **two offsets and a node type**. The node is built
    by `tval.str` only when the value is stored into a struct field, a list or the result, once per register. A memo
-   entry of such a rule holds the offsets in its side slot. Building at the store rather than at the rule end leaves no
-   node behind when a caller backtracks.
+   entry of such a rule holds the match cell of the offsets, as the runtime's entry does, and a hit hands out that
+   cell, so a memoized match has one node however often a parse stores it. Building at the store rather than at the
+   rule end leaves no node behind when a caller backtracks.
+
+   A join that holds a string node type is **held** when a function may drop a value of it on a way that the parse
+   goes on from: a way from an assignment of a register of the join reaches another assignment of the register, the
+   end of a body that gives another value, or a failure of a body that the parse may go on from, without reading the
+   register. The parse may go on from every failure of a rule's body except where each call of the rule is a branch
+   that fails its caller with it, in a body whose failure the parse may not go on from either; the body of the start
+   rule, which no rule calls, is one. The property is static, decided per join over the lowered module. A register
+   of a held join holds the offsets of a string node in the same form until a store takes the join's value. A
+   register of any other join holds the value, made where the register takes it: every value it takes is read
+   wherever the parse goes on, so the node made there is the one that a read would make, and the register costs no
+   more than the join's own Go type. (Amended 2026-12-21: the memo entry first held the offsets in a side slot of
+   their own, and every join held the built node. A slot charges memory that the runtime's entry does not, and a join
+   that held the node built one on every way that failed after its register took it, which grammars that try a field
+   before an expression at one position do on most inputs.)
 4. **Lists read only for their elements.** The value of a rule whose value is a list, when the rule is not memoized
    and the only readers are `concat`, `map` or `filter` reading elements, in the calling rule, is a `range<E>` of the
    scratch stack. No list is made. Ranges read out of order or interleaved with other pushes are gathered by copying.
@@ -404,9 +420,11 @@ of the call, check, memo door, position restore) and the body, with these differ
   - on a hit, the generated code asserts the entry's value to R, and only there;
   - on a miss, it calls the lowered body directly and stores the result;
   - a pointer or interface R is stored as the interface word, with no allocation;
-  - a non-pointer R (a slice, an offset pair, a scalar, a tuple, a range is never memoized) is stored in a per-rule
-    side slab of the generated parser, and the entry holds a pointer to the slot. A value is immutable after its rule
-    ends, so a hit never copies.
+  - the offsets of a string node, alone or held by a join, are stored as their match cell, which the runtime's entry
+    holds for a node of the runtime too (Representation Selection rule 3), and a hit hands out the cell;
+  - another non-pointer R (a slice, a scalar, a tuple, a range is never memoized) is stored in a per-rule side slab of
+    the generated parser, and the entry holds a pointer to the slot. A value is immutable after its rule ends, so a hit
+    never copies.
 - **Framed bodies and Operators Rule lines.** They stay in the off form until stage 6. Their values cross as
   [Boundaries](#boundaries) says.
 - **Entry points.** `ParseValue` returns the start rule's register through the static conversion of its type. For a
@@ -951,6 +969,43 @@ value (shared job, no window) and in the window that follows its train.
    (Amended 2026-12-19: the acceptance first was the stage-3 figure that the prototype fixes, on top of record 100
    part 1. The prototype measured lists and string nodes together and only JSON, so the figure of this stage is taken
    from its own form.)
+
+   As built:
+   - A flat rule of a string node type returns the two offsets of its value (`tval.offsets`): of the match of its body,
+     or of a capture that its action gives on. A rule without a type of its own whose value is that of rules of one
+     string node type, directly or through a choice, has that type, as the type checker gives it.
+   - A local keeps the offsets where its one read makes one value: the push of an element, the store into a struct
+     field, the end of a rule that gives them on, or a copy. A capture that a rule saves before alternatives and
+     restores where one fails keeps them as well: a save that runs before any assignment of the capture, outside every
+     loop, reads null, so it and the restores of its local are assignments of null.
+   - A held join (Selection rule 3) has an offsets form of its own: a register of the join holds either a value of a
+     struct type or the offsets of a string node (`tval.hold` puts a struct value in it, and `tval.up` from a string
+     node type the offsets). `tval.str` makes the value of the join where a struct or a list stores it, an action
+     reads it, or the parse publishes it, so a way that fails after its join register took offsets builds no node,
+     as a match cell held in a join built none in stage 2. The Go register is a type per join: two `int32` offsets,
+     which the Input limit bounds, the match cell of a memo entry, and the join's value, which for offsets is a nil
+     pointer of the string node's type and so marks them without a field of its own. Every other join register holds
+     the join's Go type, and the parser is the same, byte for byte, as one whose lowering holds no join wherever no
+     function names a held join. The lowering decides the held joins by starting again from the module as it was,
+     as it does for Selection rule 1, until no function drops a value of a join that is not held.
+   - `tval.str` builds the node in the storage of the parse's published string nodes, the storage that record 090's
+     publication copies into, so a node built at the store and a node published from a cell are alike.
+   - A memoized rule of a static type calls its body between the two halves of the split door, `memoBegin` and
+     `memoEnd` of the Exec IR (`CallMemoBegin` and `CallMemoEnd` of the Go library), which share the steps of
+     `callMemo` and keep the state of the call in a record of the caller. A memo entry of a string node type, or of a
+     join in the offsets form that holds offsets, holds the match cell of the offsets, made where the entry is stored
+     unless a hit of another entry handed the offsets out with their cell. Every hit hands on that cell, which a store
+     publishes, so a memoized match has one node however often it is stored, as in stage 2.
+   - A register of a join that would be boxed for the library, which cannot read a node built at the store, is the
+     type of no rule (Selection rule 1): the pass starts again without it until no such box is left.
+   - Selection rule 2 applies per function. The commit sites of reader parses exist for the VMs only, so a Go parser
+     holds offsets in every function.
+
+   These keep the dynamic form, each with the same result as before:
+   - a capture that a predicate reads, which the library's evaluator reads as a value, such as the name that XML's
+     `element` compares with its end tag;
+   - an optional field of a string node type, which a capture that may not be made, or no capture, fills;
+   - a join of string node types whose values reach an action of the library.
 4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
    it.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage
