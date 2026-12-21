@@ -2,7 +2,7 @@
 # M210: Growth Loops
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Value-free and typed growths of left-recursion leaders whose body is a choice of steps
+- **Path scope**: Recognizer and typed growths of left-recursion leaders whose body is a choice of steps
 - **An eligible subset, named under Scope, of**: Go recognizer, typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
@@ -40,8 +40,9 @@ observed, and inserting no missing tokens. The other parses grow the leader.
 
 ## Scope
 
-The generated Go recognizer and typed Go. The Node table runs a growth-loop function only where the leader and its
-step rules keep no value, since its local functions hold no values; a leader that builds nodes grows in the Node parse.
+The generated Go recognizer and typed Go. The Node table plans a growth-loop function too, but refuses it as it refuses
+a flat function that holds values: its loop keeps the elements of the nodes in value variables, and no grammar tried,
+a hidden leader whose items are all discarded included, keeps a Node loop. Go Node parses grow every leader.
 A loop is not planned when a rule that L's body reaches can recover errors, which the growth takes as the list of each
 adopted step. The engines, the VMs and TypeScript grow every leader.
 
@@ -58,8 +59,8 @@ Record [229](../logs/229-growth-loops.md) introduces the setting. The design is
 [design record 103](../../design/records/103-growth-loops.md).
 
 The elaboration decides the leaders, the flow plan adds the function under a use of its own, the Flow lowering lowers it
-with the operations `flow.growStep`, `flow.callUnits`, `flow.enterRule` and `flow.leaveRule`, and the Go printer prints
-it into the leader's row, which the library's calls run in place of the growth.
+with the operations `flow.growStep`, `flow.callUnits`, `flow.leftRead`, `flow.enterRule` and `flow.leaveRule`, and the
+Go printer prints it into the leader's row, which the library's calls run in place of the growth.
 
 Related mechanisms: [Direct Left-Recursion Steps](M180-direct-left-recursion-steps.md),
 [Left-Recursion Growth State](M060-left-recursion-growth.md).

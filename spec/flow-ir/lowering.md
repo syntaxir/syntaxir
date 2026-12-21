@@ -309,15 +309,15 @@ nullable, neither its body nor a step rule's holds a recovery, a `#missing` lite
 The function evaluates the growth from the failure: its loop counts the step of the growth (`flow.growStep`), takes the
 leader's nesting level (`flow.enterRule`), lowers the leader's body as a local function does and gives the level back
 (`flow.leaveRule`) before the finish of the leader. A left call counts the units of the entry of a call of the leader
-(`flow.callUnits`), then fails in the first step and otherwise moves the position to the end of the current result and
-takes its value. A step through a rule is lowered in place: it counts the units of the entry of the call, takes the
-step rule's nesting level when the rule is on a cycle, lowers the rule's body in a scope of its own, at whose top a cut
-is discarded, gives the level back and makes the rule's value with its finish, whose action runs in the function's context, or on failure gives the level back and
-restores the position. The loop ends at the first step that fails or that ends no further than the current result, and
-otherwise adopts the step as the current result and evaluates the body again from the start. The function then moves
-the position to the end of the current result and returns its value, or fails if no step matched. So it makes the
-events of the growth in its order: the units, the checks, the nesting levels and the expectations of each evaluation of
-the body.
+(`flow.leftRead`), then fails in the first step and otherwise moves the position to the end of the current result and
+takes its value. A step through a rule is lowered in place: it counts the units of the entry of the call
+(`flow.callUnits`), takes the step rule's nesting level when the rule is on a cycle, lowers the rule's body in a scope
+of its own, at whose top a cut is discarded, gives the level back and makes the rule's value with its finish, whose
+action runs in the function's context, or on failure gives the level back and restores the position. The loop ends at
+the first step that fails or that ends no further than the current result, and otherwise adopts the step as the current
+result and evaluates the body again from the start. The function then moves the position to the end of the current
+result and returns its value, or fails if no step matched. So it makes the events of the growth in its order: the units,
+the checks, the nesting levels and the expectations of each evaluation of the body.
 
 **Current choice.** The leaders that the build setting growth-loops marks, off by default, in the Go tables that are not
 traced and do not insert missing tokens.

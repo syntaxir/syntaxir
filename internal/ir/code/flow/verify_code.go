@@ -27,8 +27,14 @@ import (
 //     call has one; flow.minReached compares pairs of a count and its least value;
 //   - a stream start and a stream element are in framed Node functions only, and a frame trail and
 //     a frame release are not in a Node function;
-//   - the step of a growth, the units of a call made in place and a rule's nesting level taken and
-//     given back in place are in local growth-loop functions (Attrs.Loop) only;
+//   - the step of a growth, the units of a call made in place, a left read and a rule's nesting level
+//     taken and given back in place are in local growth-loop functions (Attrs.Loop) only;
+//   - a growth-loop function that makes the step of a growth makes it once, as the first statement of
+//     its outermost loop, the growth loop, so that each iteration counts one step before it evaluates
+//     the body; it makes the step exactly when it makes a left read, and each left read is of the
+//     function's leader (Attrs.Rule) and inside the growth loop, the only place where the current
+//     result that it reads is that of the growth; flow.callUnits counts no call of the leader, whose
+//     left calls are the left reads;
 //   - a Node function calls no typed value operation (opsTyped), and a typed one no Node one (opsNode);
 //   - a traced function (Attrs.Traced) reads no input in place (opsInPlace);
 //   - in a Document function (Attrs.Document), an in-place literal read is the whole condition of a
@@ -107,6 +113,12 @@ func verifyFunc(fn *code.Func) error {
 	v := &flowVerifier{a: a, labels: map[string]bool{}}
 	v.label(fn.Body.Label)
 	v.block(fn.Body)
+	if v.steps > 1 {
+		v.fail("%d growth steps, not one in the growth loop", v.steps)
+	}
+	if (v.steps == 0) != (v.reads == 0) {
+		v.fail("%d growth steps and %d left reads: a growth loop counts its step exactly when it reads its result", v.steps, v.reads)
+	}
 	if v.err == nil {
 		code.Walk(fn.Body, nil, func(x code.Expr) {
 			if c, ok := x.(*code.Call); ok {
@@ -122,7 +134,11 @@ type flowVerifier struct {
 	loops []*code.Loop // the enclosing loops, innermost last
 	// labels holds the labels of the blocks and loops seen so far.
 	labels map[string]bool
-	err    error
+	// growth is the loop of the growth of a growth-loop function, whose first statement is the step of
+	// the growth (flow.growStep); steps and reads count the steps and the left reads (flow.leftRead).
+	growth       *code.Loop
+	steps, reads int
+	err          error
 }
 
 func (v *flowVerifier) fail(format string, args ...any) {
@@ -189,9 +205,34 @@ func (v *flowVerifier) stmt(s code.Stmt) {
 		if _, outer := v.innermost(s.Label); outer {
 			v.fail("continue of a loop that is not the innermost one")
 		}
+	case *code.Do:
+		if v.a.Loop && !v.a.Frame {
+			v.growthOp(s)
+		}
 	case *code.Set:
 		if c := callOf(s.Values); c != nil && c.Callee == OpPeek && (len(s.Dst) != 3 || s.Dst[2].Name == "") {
 			v.fail("peek without a variable for whether there is a character")
+		}
+	}
+}
+
+// growthOp checks the place of the step of a growth and of a left read, the statement s, in the
+// growth loop: the step is the first statement of the outermost loop, which is then the growth loop,
+// and a left read is inside that loop. Outside a growth-loop function the calls themselves are the
+// error (call).
+func (v *flowVerifier) growthOp(s *code.Do) {
+	switch s.Call.Callee {
+	case OpGrowStep:
+		v.steps++
+		if len(v.loops) != 1 || v.loops[0].Body.Stmts[0] != code.Stmt(s) {
+			v.fail("%s not the first statement of the outermost loop", s.Call.Callee)
+			return
+		}
+		v.growth = v.loops[0]
+	case OpLeftRead:
+		v.reads++
+		if v.growth == nil || len(v.loops) == 0 || v.loops[0] != v.growth {
+			v.fail("%s outside the growth loop", s.Call.Callee)
 		}
 	}
 }
@@ -234,9 +275,15 @@ func (v *flowVerifier) call(c *code.Call) {
 		if !a.Node || !a.Frame {
 			v.fail("%s outside a framed Node function", c.Callee)
 		}
-	case OpGrowStep, OpCallUnits, OpEnterRule, OpLeaveRule:
+	case OpGrowStep, OpCallUnits, OpLeftRead, OpEnterRule, OpLeaveRule:
 		if !a.Loop || a.Frame {
 			v.fail("%s outside a growth-loop function", c.Callee)
+		}
+		if r, _ := c.Imm.(prim.RuleOf); c.Callee == OpLeftRead && int(r) != a.Rule {
+			v.fail("%s of rule %d in the growth loop of rule %d", c.Callee, r, a.Rule)
+		}
+		if r, _ := c.Imm.(prim.RuleOf); c.Callee == OpCallUnits && int(r) == a.Rule {
+			v.fail("%s of the leader %d, whose left calls are left reads", c.Callee, r)
 		}
 	case OpDropTrail, OpFreeFrame:
 		if a.Node {

@@ -1012,8 +1012,8 @@ const flowUnbounded = 1 << 30
 //     a memoized rule, the steps of a growing left-recursive rule, the entries of recovered errors
 //     that a stored result takes, the insertions that it copies and that a reused result records
 //     again, and the errors that a reused result records one by one;
-//   - flow.growStep counts the step of a growth, one unit, and flow.callUnits the call that a growth
-//     loop makes in place, one unit, and the facts of the rule's key;
+//   - flow.growStep counts the step of a growth, one unit, and flow.callUnits and flow.leftRead the
+//     call that a growth loop makes in place and its left call, one unit, and the facts of the key;
 //   - flow.skippedCalls counts the calls that the skip makes, and their keys;
 //   - flow.runBegin, flow.skipHit and flow.skipKids count the keys and the suffix copies of run walks;
 //   - every other operation makes no event and counts nothing.
@@ -1029,7 +1029,7 @@ func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses:
 		// The cases parse in code points, and the offsets are in bytes.
 		n += in.Position(e.PosAfter) - in.Position(e.Pos)
-	case flow.OpMakeError, flow.OpCallRule, flow.OpGrowStep, flow.OpCallUnits:
+	case flow.OpMakeError, flow.OpCallRule, flow.OpGrowStep, flow.OpCallUnits, flow.OpLeftRead:
 		n++
 	case flow.OpInsertMissing:
 		// The error counts where the call inserts, and where the limit of missing tokens, which it

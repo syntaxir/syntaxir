@@ -29,7 +29,11 @@ violation it finds in a function, naming the function. Every function that lower
   function builds no terminal, branch or error node of the node runtime.
 - StreamStart and EmitStream appear only in a framed Node function.
 - DropTrail and FreeFrame appear only in a typed function.
-- GrowStep, CallUnits, EnterRule and LeaveRule appear only in a growth-loop function, which is local.
+- GrowStep, CallUnits, LeftRead, EnterRule and LeaveRule appear only in a growth-loop function, which is local.
+- A growth-loop function makes GrowStep at most once, as the first statement of its outermost loop, the growth loop, so
+  that each iteration counts one step before it evaluates the body. It makes GrowStep exactly when it makes LeftRead
+  (both come with logical units). Each LeftRead names the function's leader and is inside the growth loop, and no
+  CallUnits names the leader.
 - The site of a SkipBegin is positive.
 
 ## Tables
