@@ -3,6 +3,7 @@
 package print_test
 
 import (
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -120,30 +121,30 @@ func TestGrowthLoopsMutants(t *testing.T) {
 	}
 }
 
-// growthLoopDoors are the conditions of the library's call protocol (call_exec.go) under which a call of
-// a leader runs its growth-loop function in place of the growth, as the compositions call and callMemo
-// print them.
-var growthLoopDoors = []string{"(r.Loop != nil && p.directCalls()) && min == 0", "r.Loop != nil && p.directCalls()"}
+// neverLoop are the edits of the library's call protocol that make a call of a leader grow it always: the
+// conditions under which the compositions call and callMemo run the growth-loop function in place of the
+// growth turn false.
+var neverLoop = []mutanttest.Edit{
+	{File: "pkg/runtime/libgo/call_exec.go", Old: "if (r.Loop != nil && p.directCalls()) && min == 0 {", New: "if false {", Count: 2},
+	{File: "pkg/runtime/libgo/call_exec.go", Old: "if r.Loop != nil && p.directCalls() {", New: "if false {"},
+}
 
-// libWithDoor returns a library copy whose call protocol runs the growth-loop function under the
-// condition door in place of each of growthLoopDoors.
-func libWithDoor(t *testing.T, door string) string {
+// libWithEdits returns a library copy with the edits applied.
+func libWithEdits(t *testing.T, edits []mutanttest.Edit) string {
 	t.Helper()
-	patched := 0
-	lib := codegentest.LibCopyWith(t, func(name, src string) string {
-		if name != "call_exec.go" {
-			return src
-		}
-		for _, d := range growthLoopDoors {
-			patched += strings.Count(src, "if "+d+" {")
-			src = strings.ReplaceAll(src, "if "+d+" {", "if "+door+" {")
+	return codegentest.LibCopyWith(t, func(name, src string) string {
+		for _, e := range edits {
+			if name != path.Base(e.File) {
+				continue
+			}
+			out, err := e.Apply(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src = out
 		}
 		return src
 	}, nil)
-	if patched == 0 {
-		t.Fatalf("call_exec.go has none of the conditions %q", growthLoopDoors)
-	}
-	return lib
 }
 
 // TestGrowthLoopsDoorMutants checks that the tests of growth loops notice a mutant of the choice
@@ -163,7 +164,7 @@ func TestGrowthLoopsDoorMutants(t *testing.T) {
 	on := common.GenOptions{Document: true, Opt: growthLoopsOn}
 	t.Run("never the loop", func(t *testing.T) {
 		t.Parallel()
-		runs := codegentest.GeneratedOptionRuns(t, goBin, libWithDoor(t, "false"), codegentest.CalcLR,
+		runs := codegentest.GeneratedOptionRuns(t, goBin, libWithEdits(t, neverLoop), codegentest.CalcLR,
 			[]codegentest.OptionVariant{off, {Gen: on, Mutate: requireMutated(t, growthLoopMutants[0].apply)}}, options, inputs)
 		if runs[0] != runs[1] {
 			t.Errorf("a parse runs a growth loop under a protocol that never runs one:\n%s", strings.Join(runDiffs(runs[0], runs[1], 3), "\n"))
