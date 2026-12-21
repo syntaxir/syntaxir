@@ -339,7 +339,7 @@ func (t *TypedGen) strDecls(b *strings.Builder) {
 		// The node comes from the storage of the published string nodes, as publication's copy of a match
 		// cell does (TMatchAs).
 		fmt.Fprintf(b, "// tstr_%[1]s returns the %[1]s node of the input between the offsets of o: the published node of their\n// memo entry's cell, or a new node if they have none.\nfunc tstr_%[1]s(p *TParser, o %[2]s) *%[3]s {\n\tif o.c != nil {\n\t\treturn TMatchAs[%[3]s](p.Ext, o.c)\n\t}\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.ref(name))
-		fmt.Fprintf(b, "// tbox_%[1]s returns the match cell of the runtime of the %[1]s value of the offsets o: the cell of their memo\n// entry, or a new cell if they have none.\nfunc tbox_%[1]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[4]s(o.start, o.end, p.Text(o.start, o.end), false)\n\tm.Nt = %[3]s\n\treturn m\n}\n\n", name, strType, id, t.G.newMatch())
+		fmt.Fprintf(b, "// tbox_%[1]s returns the match cell of the runtime of the %[1]s value of the offsets o: the cell of their memo\n// entry, or a new cell if they have none.\nfunc tbox_%[1]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[4]s(o.start, o.end, p.Text(o.start, o.end), false)\n\tm.Nt = %[3]s\n\treturn m\n}\n\n", name, strType, id, t.G.offsetsCellMethod())
 	}
 	for _, reg := range slices.Sorted(maps.Keys(t.joins)) {
 		t.joinDecls(b, reg, t.joins[reg])
@@ -379,6 +379,6 @@ func (t *TypedGen) joinDecls(b *strings.Builder, reg string, j *heldJoin) {
 	}
 	fmt.Fprintf(b, "// %s returns the value of a memo entry of a rule of the join: the offsets that its match cell stands for, or\n// its value.\nfunc %[1]s(v any) %s {\n\tif c, ok := v.(*%s.TMatch); ok {\n\t\tswitch c.Nt {\n%s\t\t}\n\t}\n\treturn %[2]s{v: v.(%[5]s)}\n}\n\n", joinHelper("Hit", reg), reg, libAlias, hits.String(), j.goType)
 	fmt.Fprintf(b, "// %s returns what the memo entry of a rule of the join keeps of x: the match cell of its offsets, which it\n// makes if no memo entry handed them out, or its value.\nfunc %[1]s(p *TParser, x *%s) any {\n\tswitch v := x.v.(type) {\n%s\t}\n\treturn x.v\n}\n\n", joinHelper("Memo", reg), reg, cases(func(name string) string {
-		return fmt.Sprintf("\t\t\tif x.c == nil {\n\t\t\t\tx.c = p.%s(int(x.start), int(x.end), p.Text(int(x.start), int(x.end)), false)\n\t\t\t\tx.c.Nt = %s\n\t\t\t}\n\t\t\treturn x.c\n", t.G.newMatch(), t.G.nodeTypeID(name))
+		return fmt.Sprintf("\t\t\tif x.c == nil {\n\t\t\t\tx.c = p.%s(int(x.start), int(x.end), p.Text(int(x.start), int(x.end)), false)\n\t\t\t\tx.c.Nt = %s\n\t\t\t}\n\t\t\treturn x.c\n", t.G.offsetsCellMethod(), t.G.nodeTypeID(name))
 	}))
 }
