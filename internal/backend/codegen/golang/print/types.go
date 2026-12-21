@@ -64,7 +64,7 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 	if info == nil {
 		return nil, fmt.Errorf("typed values need the grammar's types (type checking did not run)")
 	}
-	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, stacks: map[string]bool{}, strs: map[string]bool{}, tupleSizes: map[int]bool{}}
+	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, staticCtors: map[staticCtor]bool{}, stacks: map[string]bool{}, strs: map[string]bool{}, joins: map[string]*heldJoin{}, joinUps: map[[2]string]bool{}, tupleSizes: map[int]bool{}}
 	t.ValueResolver = common.NewValueResolver(g.Prog, func(x types.Ty) bool { _, ok := t.Joins[x.String()]; return ok })
 	if err := t.Name(); err != nil {
 		return nil, err
@@ -497,12 +497,13 @@ type TypedGen struct {
 	lateCtors                    strings.Builder
 	// stacks holds the converters of tlists whose lists have a scratch stack (stackOf).
 	stacks map[string]bool
-	// strs holds the string node types whose values the tables printed hold as offsets (strNode), and joins
-	// reports that they hold values of joins in the offsets form (joinReg).
+	// strs holds the string node types whose values the tables printed hold as offsets (strNode), and joins the
+	// held joins whose values they hold in the offsets form, by the names of their registers (joinReg).
 	strs  map[string]bool
-	joins bool
-	// joinMemo reports whether a memoized rule returns a join that holds string node types (splitDoor).
-	joinMemo bool
+	joins map[string]*heldJoin
+	// joinUps holds the pairs of held joins, the join and the join that it holds, whose values the tables printed
+	// convert (joinUp).
+	joinUps map[[2]string]bool
 	// fieldNames maps grammar field names to Go field names, which differ only for the names of
 	// the methods and the embedded field of typed values (LibMethodNames).
 	fieldNames  map[string]string
