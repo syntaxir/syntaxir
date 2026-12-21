@@ -354,22 +354,44 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case tval.OpCut:
 		return args[0] + "." + g.stackOf(p.handleOf(c.Args[1])) + ".Cut(" + args[1] + ")"
 	case tval.OpBox:
-		if x, ok := c.Args[0].(*code.Local); ok && p.typeOf(x.Name).Kind == code.KStr {
-			return g.typedGen.strBox(p.typeOf(x.Name).Handle, args[0])
+		m := g.table.Module.Module()
+		if t := p.exprType(c.Args[0]); t.Kind == code.KStr && m.Static(t.Handle).String {
+			return g.typedGen.strBox(t.Handle, args[0])
+		} else if t.Kind == code.KStr {
+			panic("internal error: a box of a join that may hold a published string node")
 		}
 		return "any(" + args[0] + ")"
 	case tval.OpOffsets:
 		return strType + "{start: " + args[0] + ", end: " + args[1] + "}"
 	case tval.OpStr:
-		return g.typedGen.strNode(p.typeOf(c.Args[0].(*code.Local).Name).Handle) + "(p, " + args[0] + ")"
+		m := g.table.Module.Module()
+		t := p.exprType(c.Args[0])
+		if m.Static(t.Handle).String {
+			return g.typedGen.strNode(t.Handle) + "(p, " + args[0] + ")"
+		}
+		return joinType + "Node(p, " + args[0] + ")"
+	case tval.OpHold:
+		return p.varType(g.table.Module.Module(), p.exprType(c)) + "{v: " + args[0] + "}"
 	case tval.OpUp:
-		return g.staticUp(g.table.Module.Module(), c, args[0])
+		m := g.table.Module.Module()
+		to := p.varType(m, p.exprType(c))
+		switch t := p.exprType(c.Args[0]); {
+		case t.Kind == code.KStr && m.Static(t.Handle).String:
+			return to + "{o: " + args[0] + ", nt: " + g.nodeTypeID(t.Handle) + "}"
+		case t.Kind == code.KStr:
+			return strings.Replace(to, "[", "Up[", 1) + "(" + args[0] + ")"
+		}
+		return g.staticUp(m, c, args[0])
 	case tval.OpUnbox:
 		m := g.table.Module.Module()
 		if s := m.Static(string(c.Imm.(tval.Type))); tval.HoldsNode(m, s) {
 			// The runtime holds a string node as a match cell, which publication copies into the node, also as a
-			// member of a join.
-			return g.typedGen.dconv(s.Source.(types.Ty), args[0], "p.Ext.(*tslabs)")
+			// member of a join, which a register holds in the offsets form as a published value.
+			v := g.typedGen.dconv(s.Source.(types.Ty), args[0], "p.Ext.(*tslabs)")
+			if t := p.exprType(c); t.Kind == code.KStr {
+				return p.varType(m, t) + "{v: " + v + "}"
+			}
+			return v
 		}
 		// The checker proved the type, so a value of another type, or none, is an error of the generator: the
 		// assertion panics rather than going on with a nil struct.

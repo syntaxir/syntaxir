@@ -66,21 +66,30 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 }
 
 // lower lowers the table t, for the rules that allow allows, and returns what it counted. It lowers a copy of
-// the module, which replaces the module only if a rule returns a value of its static type. A join that holds a
-// string node type is the static type of no rule where a register of it would be boxed for the runtime, which
-// cannot read a published string node (Representation Selection rule 1): such a box makes the lowering start
-// again from the module as it was, with the join left out, until no such box is left.
+// the module, which replaces the module only if a rule returns a value of its static type. It starts with every
+// join in the form of its values, and starts again from the module as it was while the lowering leaves a reason
+// to change it:
+//
+//   - A join that holds a string node type is the static type of no rule where a register of it would be boxed for
+//     the runtime, which cannot read a published string node that the join may hold (Representation Selection
+//     rule 1).
+//   - A join of whose values a function may drop one (dropped) is held: its registers hold the offsets of the
+//     matches of string nodes, of which nodes are made where a store or a box reads them (Representation
+//     Selection rule 3).
 func lower(t *plandata.Table[code.Exec], spanless bool, allow func(rule string) bool) (counts, error) {
 	m := t.Module.Module()
-	unread := map[string]bool{}
+	unread, held := map[string]bool{}, map[string]bool{}
 	for {
-		l := &lowering{t: t, m: m.Clone(), spanless: spanless, unread: unread}
+		l := &lowering{t: t, m: m.Clone(), spanless: spanless, unread: unread, held: held}
 		n, err := l.run(allow)
 		if err != nil || n.rules == 0 {
 			return n, err
 		}
-		boxed := nodeBoxes(l.m)
-		if len(boxed) == 0 {
+		boxed, drops := nodeBoxes(l.m), map[string]bool(nil)
+		if holdJoins {
+			drops = l.dropped()
+		}
+		if len(boxed) == 0 && len(drops) == 0 {
 			*m = *l.m
 			return n, nil
 		}
@@ -90,8 +99,18 @@ func lower(t *plandata.Table[code.Exec], spanless bool, allow func(rule string) 
 			}
 			unread[name] = true
 		}
+		for name := range drops {
+			if held[name] {
+				return counts{}, fmt.Errorf("internal error: a value of the held join %s is dropped in the form of its values", name)
+			}
+			held[name] = true
+		}
 	}
 }
+
+// holdJoins says whether the lowering holds the joins of which a function may drop a value. Only tests turn it off,
+// to compare the lowering with one that holds no join.
+var holdJoins = true
 
 // eligible reports whether the step lowers the table t: a typed table with typed action functions, outside
 // parsers with Documents, which keep the values of their calls, and the insertion program, whose values may be
@@ -119,8 +138,9 @@ type lowering struct {
 	listRules map[int]*typedRule
 	// committed holds the rules whose calls may reach a commit point (commits), by ID.
 	committed map[int]bool
-	// unread holds the joins of string node types that no rule returns, since a box would read them (lower).
-	unread map[string]bool
+	// unread holds the joins of string node types that no rule returns, since a box would read them, and held
+	// those whose registers hold offsets (lower).
+	unread, held map[string]bool
 }
 
 // typedRule is a rule that returns a value of its static type.
@@ -169,6 +189,7 @@ func (l *lowering) run(allow func(rule string) bool) (counts, error) {
 		if s.Elem.Kind == code.KHandle {
 			x.Elem = code.THandle(prim.TValue)
 		}
+		x.Held = l.held[x.Name]
 		l.m.Statics = append(slices.Clip(l.m.Statics), &x)
 	}
 	for _, f := range l.m.Funcs {
@@ -239,6 +260,9 @@ func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 				l.typed[s.Key.Rule] = t
 			}
 			continue
+		}
+		if static != nil && l.m.Offsets(static.Name) && !l.holdsOffsets(f) {
+			continue // a join of the offsets form, which f may not hold (Representation Selection rule 2)
 		}
 		if static == nil {
 			if t := l.listRule(s.Key.Rule, f); t != nil {
@@ -502,11 +526,11 @@ func (l *lowering) locals(f *code.Func, r *typedRule) map[string]string {
 			}
 		}
 		drop := unassigned(f, typed)
-		// A local keeps the offsets of a string node only if its one read stores the value, where the node is
-		// made. Any other local holds the value of the runtime, made where the local is assigned, so that each of
-		// its reads reads one value (Representation Selection rule 3).
+		// A local keeps the offsets of a string node, also in a join, only if its one read stores the value, where
+		// the node is made. Any other local holds the value of the runtime, made where the local is assigned, so
+		// that each of its reads reads one value (Representation Selection rule 3).
 		for name := range typed {
-			if s := l.m.Static(types[name]); s != nil && s.String && (!l.storedOnce(f, r, name, s.Name) || l.commits(f)) {
+			if t := types[name]; l.m.Offsets(t) && (!l.storedOnce(f, r, name, t) || l.commits(f)) {
 				drop[name] = true
 			}
 		}
@@ -614,7 +638,7 @@ func (w *rewriter) end(r *typedRule) error {
 			from = w.types[v.Name]
 		}
 		types[i] = reads[act.Names[i]]
-		if v, ok := x.(*code.Local); ok && from == types[i] && from != "" && w.l.m.Static(from).String {
+		if v, ok := x.(*code.Local); ok && from == types[i] && from != "" && w.l.m.Offsets(from) {
 			// The function stores the node into a struct: it is made once, before the action, where printed
 			// targets that put the arguments in place of the captures would otherwise make one per read.
 			n := w.node(from)
@@ -622,14 +646,18 @@ func (w *rewriter) end(r *typedRule) error {
 			args = append(args, code.L(n))
 			continue
 		}
-		args = append(args, w.convert(x, from, types[i]))
+		args = append(args, w.value(x, from, types[i]))
 	}
 	eval := tval.Eval{Action: act, Type: r.static.Name, Captures: types}
 	if r.parts != nil {
 		eval.Parts = tval.Parts(r.end.action)
 		args = append(args, code.L(r.scratch))
 	}
-	stmts = append(stmts, code.Assign(w.a.Result, code.CI(tval.OpEval, eval, args...)))
+	var value code.Expr = code.CI(tval.OpEval, eval, args...)
+	if !r.list && w.l.m.Offsets(r.static.Name) {
+		value = code.C(tval.OpHold, value)
+	}
+	stmts = append(stmts, code.Assign(w.a.Result, value))
 	stmts = append(stmts, r.cuts...)
 	if r.end.drop != nil && tval.ReadsContext(r.end.action) {
 		stmts = append(stmts, r.end.drop)
@@ -638,22 +666,22 @@ func (w *rewriter) end(r *typedRule) error {
 	return nil
 }
 
-// register returns the type of a register that holds a value of the static type t: the offsets of a
-// string node, or the value.
+// register returns the type of a register that holds a value of the static type t: the offsets form of a
+// string node type or a join that holds one (code.Module.Offsets), or the value.
 func (l *lowering) register(t string) code.Type {
-	if l.m.Static(t).String {
+	if l.m.Offsets(t) {
 		return code.TStr(t)
 	}
 	return code.TStatic(t)
 }
 
 // convert returns the value x of the static type from, or of the runtime if from is empty, as a value of
-// the static type to, or of the runtime if to is empty.
+// the static type to, or of the runtime if to is empty, each in the form of its register (register).
 func (w *rewriter) convert(x code.Expr, from, to string) code.Expr {
 	if v, ok := x.(*code.Local); ok && from != "" {
 		w.typed[v] = true
 	}
-	if from != "" && to != "" && from != to && w.l.m.Static(from).String {
+	if from != "" && to != "" && from != to && w.l.m.Offsets(from) && !w.l.m.Offsets(to) {
 		// A store into a register of another type, which holds the node.
 		x = code.C(tval.OpStr, x)
 	}
@@ -663,21 +691,32 @@ func (w *rewriter) convert(x code.Expr, from, to string) code.Expr {
 	case to == "":
 		return code.C(tval.OpBox, x)
 	case from != "" && w.l.m.Static(to).Holds(w.l.m.Static(from)):
-		return code.CI(tval.OpUp, tval.Type(to), x)
+		x = code.CI(tval.OpUp, tval.Type(to), x)
+		if !w.l.m.Offsets(from) && w.l.m.Offsets(to) {
+			x = code.C(tval.OpHold, x)
+		}
+		return x
 	case from != "":
 		x = code.C(tval.OpBox, x)
 	}
 	return code.CI(tval.OpUnbox, tval.Type(to), x)
 }
 
-// store returns the value x of the static type from as the value of the static type to that a store keeps:
-// that of convert, or the node of the offsets of a string node.
-func (w *rewriter) store(x *code.Local, from, to string) code.Expr {
-	if from == to && w.l.m.Static(from).String {
-		w.typed[x] = true
+// value returns the value x of the static type from, or of the runtime if from is empty, as the value of the
+// static type to that a store keeps: that of convert, made a node or a value of the join where convert gives it
+// in the offsets form (tval.str), which a value of the runtime unboxed to a string node type is not.
+func (w *rewriter) value(x code.Expr, from, to string) code.Expr {
+	x = w.convert(x, from, to)
+	if to != "" && w.l.m.Offsets(to) && (from != "" || !w.l.m.Static(to).String) {
 		return code.C(tval.OpStr, x)
 	}
-	return w.convert(x, from, to)
+	return x
+}
+
+// store returns the value x of the static type from as the value of the static type to that a store keeps
+// (value).
+func (w *rewriter) store(x *code.Local, from, to string) code.Expr {
+	return w.value(x, from, to)
 }
 
 // list rewrites the assignments of a statement list: the calls of typed rules and the assignments of typed

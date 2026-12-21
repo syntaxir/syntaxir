@@ -69,8 +69,8 @@ func (v *verifier) typ(t Type, where string) {
 		v.errorf("%s: undeclared static type %s", where, t)
 	} else if (t.Kind == KMark || t.Kind == KRange) && (v.m.Static(t.Handle) == nil || !v.m.Static(t.Handle).IsList()) {
 		v.errorf("%s: %s of a type that is not a declared list type", where, t)
-	} else if t.Kind == KStr && (v.m.Static(t.Handle) == nil || !v.m.Static(t.Handle).String) {
-		v.errorf("%s: %s of a type that is not a declared string node type", where, t)
+	} else if t.Kind == KStr && !v.m.Offsets(t.Handle) {
+		v.errorf("%s: %s of a type that is not a declared string node type or a held join", where, t)
 	} else if t.Kind == KHandle && v.m.handle(t.Handle) == nil {
 		v.errorf("%s: undeclared handle type %s", where, t.Handle)
 	}
@@ -91,6 +91,9 @@ func (v *verifier) decls() {
 		}
 		if t.String && (t.Fields != nil || t.Members != nil || t.IsList()) {
 			v.errorf("static type %s: a string node type with fields, members or elements", t.Name)
+		}
+		if t.Held && !v.m.HoldsString(t) {
+			v.errorf("static type %s: held but not a join that holds a string node type", t.Name)
 		}
 		for _, f := range t.Fields {
 			v.typ(f.Type, "static type "+t.Name+" field "+f.Name)

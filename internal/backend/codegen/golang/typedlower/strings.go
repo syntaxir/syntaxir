@@ -336,20 +336,8 @@ func assignments(b *code.Block, name string) int {
 	return n
 }
 
-// holdsNodes reports whether a static type of m is a join that holds a string node type.
-func holdsNodes(m *code.Module) bool {
-	return slices.ContainsFunc(m.Statics, func(t *code.StaticType) bool { return joinOfNodes(m, t) })
-}
-
-// joinOfNodes reports whether t is a join of m that holds a string node type.
-func joinOfNodes(m *code.Module, t *code.StaticType) bool {
-	return slices.ContainsFunc(t.Members, func(n string) bool {
-		s := m.Static(n)
-		return s != nil && s.String
-	})
-}
-
-// nodeBoxes returns the joins of string node types whose values the functions of m box (tval.box).
+// nodeBoxes returns the joins of string node types whose values the functions of m box (tval.box): a join may hold
+// a published string node, which the runtime does not read.
 func nodeBoxes(m *code.Module) map[string]bool {
 	out := map[string]bool{}
 	for _, f := range m.Funcs {
@@ -361,7 +349,7 @@ func nodeBoxes(m *code.Module) map[string]bool {
 			var t string
 			switch x := c.Args[0].(type) {
 			case *code.Local:
-				if i := slices.IndexFunc(f.Locals, func(p code.Param) bool { return p.Name == x.Name }); i >= 0 && f.Locals[i].Type.Kind == code.KStatic {
+				if i := slices.IndexFunc(f.Locals, func(p code.Param) bool { return p.Name == x.Name }); i >= 0 && (f.Locals[i].Type.Kind == code.KStatic || f.Locals[i].Type.Kind == code.KStr) {
 					t = f.Locals[i].Type.Handle
 				}
 			case *code.Call:
@@ -369,7 +357,7 @@ func nodeBoxes(m *code.Module) map[string]bool {
 					t = string(x.Imm.(tval.Type))
 				}
 			}
-			if s := m.Static(t); s != nil && joinOfNodes(m, s) {
+			if s := m.Static(t); s != nil && m.HoldsString(s) {
 				out[t] = true
 			}
 		})

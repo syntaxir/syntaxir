@@ -27,6 +27,7 @@ var typedLoweringCases = []codegentest.Case{
 	nodeJoinsBoxed,
 	memoizedNodes,
 	choiceNodes,
+	droppedJoins,
 	{Name: "static structs", Src: `type W = node[string]
 type P = { Name W; Value W }
 type L = { Items []P }
@@ -143,8 +144,9 @@ rule quoted F = "<" q:word ">" => $q
 rule word F = ([a-zé😁]+) #atomic`, Inputs: []string{"a,b\n;\"x\"=\"x\";k=v<q>", "a,\"b,c\",d\nx\n;\"y\"=\"y\";é=😁<😁>", "é,😁\n\n;=;a=a<a>",
 	";\"x\"=\"x\";k=v<q>", "a,b\n;\"x\"=\"y\";k=v<q>", ";=;k=<q>", ";=;k=v<>", ";=;k=v<q", "a,\"b\n;x=x", "\"", "a,b", ""}}
 
-// nodeJoins is the case of a join of a struct type and a string node type: a rule of the join makes the node of the
-// offsets where its register takes it, and the values are gathered into a list and stored into a struct.
+// nodeJoins is the case of a join of a struct type and a string node type: a rule of the join holds the offsets of
+// the string node in its register of the join, and the node is made where the values are gathered into a list and
+// stored into a struct.
 var nodeJoins = codegentest.Case{Name: "static joins of string nodes", Src: `type F = node[string]
 type A = { X F }
 type V ~ A | F
@@ -166,6 +168,23 @@ rule main Out = vs:(v:val ";")* l:val $$ => Out{Vs: map($vs, (e) => e.$v), Last:
 rule val V = a / word
 rule a A = "(" x:word ")" => A{X: $x}
 rule word F = ([a-z]+) #atomic`, Inputs: []string{"a;(b);c", "(a)", "a;(z)", "a;", ""}}
+
+// droppedJoins is the case of a join of a struct type and a string node type whose value a struct stores on a way
+// that fails after the store, where the other alternative parses the same input again: the register of the join
+// holds the offsets until the store, and the failed way leaves its node behind as a match cell would.
+var droppedJoins = codegentest.Case{Name: "static joins of string nodes on failed ways", Src: `type F = node[string]
+type A = { X F }
+type L ~ A | F
+type Fld = { Name L; V F }
+type E = { Name F }
+type Out ~ Fld | E
+@start
+rule main Out = o:(field / expr) $$ => $o
+rule field Fld = n:label ":" v:word => Fld{Name: $n, V: $v}
+rule label L = a / word
+rule a A = "(" x:word ")" => A{X: $x}
+rule expr E = n:word => E{Name: $n}
+rule word F = ([a-zé😁]+) #atomic`, Inputs: []string{"a:b", "a", "(a):b", "(a)", "é:😁", "a:", ":b", ""}}
 
 // memoizedNodes is the case of a rule of a string node type that a parse memoizes, called again at a position by
 // the other alternative of a choice, and of a rule that gives its value on without a type of its own: the memo
@@ -192,6 +211,9 @@ rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"a=<b>", "a='b'", "é=<�
 
 // omittedLists is the case whose structs leave a list field out while the elements of another are gathered.
 const omittedLists = "static omitted lists"
+
+// heldOffsets matches the offsets of a string node in a local put into a register of a join.
+var heldOffsets = regexp.MustCompile(`tjoin\[(\w+\.)?\w+\]\{o: \w+, nt: `)
 
 // omittedTake matches the constructor call of such a struct.
 var omittedTake = regexp.MustCompile(`tnew_\w+\(.*(any\(nil\).*\.Take\(|\.Take\(.*any\(nil\))`)
@@ -403,9 +425,12 @@ func TestTypedLoweringShape(t *testing.T) {
 				t.Errorf("%s: a node of offsets is boxed", c.Name)
 			}
 		}
-		if want, ok := map[string]int{nodeJoins.Name: 1, nodeJoinsBoxed.Name: 0}[c.Name]; ok {
-			if got := strings.Count(on, "any(tstr_F(p, "); got != want {
-				t.Errorf("%s: %d nodes of offsets are made into a join, want %d", c.Name, got, want)
+		if want, ok := map[string]int{nodeJoins.Name: 1, nodeJoinsBoxed.Name: 0, droppedJoins.Name: 1}[c.Name]; ok {
+			if got := strings.Count(on, "any(tstr_F(p, "); got != 0 {
+				t.Errorf("%s: %d nodes of offsets are made into a join, want 0", c.Name, got)
+			}
+			if got := len(heldOffsets.FindAllString(on, -1)); got != want {
+				t.Errorf("%s: %d offsets are held in a register of the join, want %d", c.Name, got, want)
 			}
 		}
 		if got := len(omittedTake.FindAllString(on, -1)); c.Name == omittedLists && got != 2 {

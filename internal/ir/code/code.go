@@ -53,8 +53,9 @@ const (
 	// heights of it: Handle names the StaticType of the list.
 	KMark
 	KRange
-	// KStr is a value of a string node type (StaticType.String) held as the two offsets of its match,
-	// of which no node is made yet: Handle names the StaticType.
+	// KStr is a value of a static type of the offsets form (Module.Offsets), of which no node is made yet:
+	// of a string node type (StaticType.String), the two offsets of its match; of a join that holds one, such
+	// offsets with the string node type, or a value of another member. Handle names the StaticType.
 	KStr
 )
 
@@ -86,7 +87,7 @@ func TStatic(name string) Type { return Type{Kind: KStatic, Handle: name} }
 func TMark(name string) Type  { return Type{Kind: KMark, Handle: name} }
 func TRange(name string) Type { return Type{Kind: KRange, Handle: name} }
 
-// TStr returns the type of the offsets of a value of the string node type name.
+// TStr returns the type of a value of the static type name in the offsets form (Module.Offsets).
 func TStr(name string) Type { return Type{Kind: KStr, Handle: name} }
 
 // TChecked stands, in the signature of an operation with a typing rule, for a type that the rule
@@ -194,6 +195,9 @@ type StaticType struct {
 	// string and which has no captures. A register of the type holds the node, and one of TStr the offsets
 	// of the match that it is made of.
 	String bool
+	// Held says that the registers of a join that holds a string node type hold its values in the offsets form
+	// (Module.Offsets), of which no node is made until a store or a box needs one; false for any other type.
+	Held bool
 	// Source is the type of the language that the target names the form of the values by.
 	Source any
 }
@@ -229,6 +233,22 @@ func (m *Module) Static(name string) *StaticType {
 		}
 	}
 	return nil
+}
+
+// Offsets reports whether a register of the static type name holds its values in the offsets form (TStr):
+// name is a string node type, or a held join (StaticType.Held), whose values a register may hold as the
+// offsets of the match of a string node, of which no node is made yet.
+func (m *Module) Offsets(name string) bool {
+	t := m.Static(name)
+	return t != nil && (t.String || t.Held && m.HoldsString(t))
+}
+
+// HoldsString reports whether the static type t is a join that holds a string node type.
+func (m *Module) HoldsString(t *StaticType) bool {
+	return slices.ContainsFunc(t.Members, func(n string) bool {
+		s := m.Static(n)
+		return s != nil && s.String
+	})
 }
 
 // Signature is the parameter and result types of the application of a callable handle.

@@ -36,7 +36,9 @@ func String(m *Module) string {
 	}
 	for _, s := range m.Statics {
 		p.line(0, "")
-		if s.Members != nil {
+		if s.Members != nil && s.Held {
+			p.line(0, "static %s = %s held", s.Name, strings.Join(s.Members, " | "))
+		} else if s.Members != nil {
 			p.line(0, "static %s = %s", s.Name, strings.Join(s.Members, " | "))
 		} else if s.String {
 			p.line(0, "static %s = string node", s.Name)
