@@ -992,7 +992,7 @@ value (shared job, no window) and in the window that follows its train.
      publication copies into, so a node built at the store and a node published from a cell are alike.
    - A memoized rule of a static type calls its body between the two halves of the split door, `memoBegin` and
      `memoEnd` of the Exec IR (`CallMemoBegin` and `CallMemoEnd` of the Go library), which share the steps of
-     `callMemo` and keep the state of the call in a record of the caller. A memo entry of a string node type, or of a
+     `CallMemo` and keep the state of the call in a record of the caller. A memo entry of a string node type, or of a
      join in the offsets form that holds offsets, holds the match cell of the offsets, made where the entry is stored
      unless a hit of another entry handed the offsets out with their cell. Every hit hands on that cell, which a store
      publishes, so a memoized match has one node however often it is stored, as in stage 2.
