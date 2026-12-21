@@ -1142,7 +1142,7 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 		g.boxed[boxed] = true
 		v := "v"
 		if g.joinStr(d) {
-			v = joinType + "Box(p, v)"
+			v = joinHelper("Box", d.static) + "(p, v)"
 		} else if d.str != "" {
 			v = g.typedGen.strBox(d.str, "v")
 		}
@@ -1165,8 +1165,8 @@ func (g *Generator) splitDoor(r *common.Rule, d *flatRule, name string) {
 	zero, hit, stored := "nil", "v.("+g.resultType(d)+")", "v"
 	switch {
 	case g.joinStr(d):
-		g.typedGen.joinMemo = true
-		zero, hit, stored = d.static+"{}", strings.Replace(d.static, "[", "Hit[", 1)+"(v)", joinType+"Memo(p, &v)"
+		g.typedGen.joins[d.static].memo = true
+		zero, hit, stored = d.static+"{}", joinHelper("Hit", d.static)+"(v)", joinHelper("Memo", d.static)+"(p, &v)"
 	case d.str != "":
 		zero, hit, stored = strType+"{}", strType+"{c: v.(*"+libAlias+".TMatch)}", "v.c"
 	}
