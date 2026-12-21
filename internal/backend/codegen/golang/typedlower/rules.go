@@ -18,18 +18,18 @@ import (
 
 // PassRules is the name of the step typed-rules, and the other names are its counters: the rules that
 // return a value of their static type, the registers of static types, the calls of tval.box and
-// tval.unbox, the rules that gather the elements of lists on scratch stacks, and those that return the range of the
-// elements of their list there.
+// tval.unbox, the rules that gather the elements of lists on scratch stacks, those that return the range of the
+// elements of their list there, the rules of string node types that return offsets, and the held joins.
 const (
-	PassRules        = "typed-rules"
-	CounterRules     = "rules"
-	CounterRegisters = "registers"
-	CounterBoxes     = "boxes"
-	CounterUnboxes   = "unboxes"
-	CounterGathered  = "gathered"
-	CounterListRules = "list-rules"
-	// CounterStringRules counts the rules of string node types that return the offsets of their matches.
+	PassRules          = "typed-rules"
+	CounterRules       = "rules"
+	CounterRegisters   = "registers"
+	CounterBoxes       = "boxes"
+	CounterUnboxes     = "unboxes"
+	CounterGathered    = "gathered"
+	CounterListRules   = "list-rules"
 	CounterStringRules = "string-rules"
+	CounterHeldJoins   = "held-joins"
 )
 
 // Rules returns the step typed-rules, which runs after the step named after on a table at the Exec stage.
@@ -42,7 +42,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 	return pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[code.Exec]]{
 		Decl: pipe.Decl{Name: PassRules, Required: true, After: []string{after},
 			Params: []string{TypedLowering, spanless}, Patterns: []string{TypedLowering},
-			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered, CounterListRules, CounterStringRules},
+			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered, CounterListRules, CounterStringRules, CounterHeldJoins},
 			Obligation: "Every rule returns the value that it returned, in the form of its static type where its signature has one, after the same events."},
 		In: plandata.ExecTable, Out: plandata.ExecTable,
 		Run: func(c *pipe.Ctx[*plandata.Table[code.Exec]], t *plandata.Table[code.Exec]) (*plandata.Table[code.Exec], pass.PreservedSet, error) {
@@ -60,6 +60,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 			c.Count(CounterGathered, n.gathered)
 			c.Count(CounterListRules, n.lists)
 			c.Count(CounterStringRules, n.strings)
+			c.Count(CounterHeldJoins, n.held)
 			return t, pass.PreserveNone(), nil
 		},
 	})
@@ -79,6 +80,18 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 func lower(t *plandata.Table[code.Exec], spanless bool, allow func(rule string) bool) (counts, error) {
 	m := t.Module.Module()
 	unread, held := map[string]bool{}, map[string]bool{}
+	// The pass may ask about a site once: each run after the first takes the answers of the first.
+	answers := map[string]bool{}
+	allow = func(ask func(string) bool) func(string) bool {
+		return func(rule string) bool {
+			a, ok := answers[rule]
+			if !ok {
+				a = ask(rule)
+				answers[rule] = a
+			}
+			return a
+		}
+	}(allow)
 	for {
 		l := &lowering{t: t, m: m.Clone(), spanless: spanless, unread: unread, held: held}
 		n, err := l.run(allow)
@@ -122,7 +135,7 @@ func eligible(t *plandata.Table[code.Exec]) bool {
 }
 
 // counts are the counters of a run.
-type counts struct{ rules, registers, boxes, unboxes, gathered, lists, strings int }
+type counts struct{ rules, registers, boxes, unboxes, gathered, lists, strings, held int }
 
 // lowering is one run of typed-rules on a table.
 type lowering struct {
@@ -805,6 +818,11 @@ func (w *rewriter) node(t string) string {
 // count returns the counters of the lowered module.
 func (l *lowering) count() counts {
 	n := counts{rules: len(l.typed)}
+	for _, h := range l.held {
+		if h {
+			n.held++
+		}
+	}
 	for _, r := range l.typed {
 		if r.static.String {
 			n.strings++
