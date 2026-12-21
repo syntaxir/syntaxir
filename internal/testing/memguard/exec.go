@@ -116,7 +116,13 @@ func runExec(bin string, args []string) int {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = append(childEnv(os.Environ()), activeEnv+"=1", "TMPDIR="+tmp)
 	if c.soft && os.Getenv("GOMEMLIMIT") == "" {
-		cmd.Env = append(cmd.Env, "GOMEMLIMIT="+strconv.FormatUint(c.cap/uint64(c.procs), 10), softEnv+"=1")
+		limit, err := binaryLimit(c, bin)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "memguard: %s: %v; the binary does not run\n", me.label, err)
+			logEvent(c.dir, fmt.Sprintf("job=%s %s: %v", c.job, me.label, err))
+			return 1
+		}
+		cmd.Env = append(cmd.Env, "GOMEMLIMIT="+strconv.FormatUint(limit, 10), softEnv+"=1")
 	}
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintf(os.Stderr, "memguard: %v\n", err)
@@ -293,4 +299,38 @@ func exitCode(err error) int {
 	}
 	fmt.Fprintf(os.Stderr, "memguard: %v\n", err)
 	return 1
+}
+
+// binaryLimit is the GOMEMLIMIT of a binary that exec starts: its share of the reservation, less what
+// the guard counts for the job and that GOMEMLIMIT does not bound. The runtime's limit covers the Go
+// heap, the stacks and the runtime's own structures. It does not cover the binary's image (text and
+// data, resident from its file), nor the go command that runs the binary, which the watch counts as
+// part of the job. Both are measured here, when the binary starts: the image as the file's size, an
+// upper bound of what it can keep resident, and the go command as the footprint of exec's parent.
+// With the share less both, the binary and its go command together stay within the share, and a
+// binary that keeps its limit cannot cross the reservation through them.
+func binaryLimit(c config, bin string) (uint64, error) {
+	path, err := exec.LookPath(bin)
+	if err != nil {
+		return 0, err
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0, fmt.Errorf("cannot read the size of the binary: %w", err)
+	}
+	goCmd, err := sumFootprint([]int{os.Getppid()})
+	if err != nil {
+		return 0, fmt.Errorf("cannot read the footprint of the go command: %w", err)
+	}
+	return softLimit(c.cap/uint64(c.procs), uint64(fi.Size()), goCmd)
+}
+
+// softLimit is the share less the uncounted parts: the binary's image and the go command's footprint. It
+// fails when they do not fit in the share at all, since the binary could then not keep to its share.
+func softLimit(share, image, goCmd uint64) (uint64, error) {
+	if image >= share || goCmd >= share-image {
+		return 0, fmt.Errorf("the share of %s GB does not leave room for the binary (%s GB) and its go command (%s GB)",
+			gb(share), gb(image), gb(goCmd))
+	}
+	return share - image - goCmd, nil
 }
