@@ -62,8 +62,10 @@ jobs, and a different light slot count changes which light slots a job may take.
   the test that hangs, still fires first, and refuses to start a binary that waited longer than
   that timeout. The guard reads the footprint every 100 ms. `N`, the binaries and builds that go
   runs at once, is the budget over `SXIR_MEM_PER_TEST_GB` (default 4), and at most
-  `GOMAXPROCS`; each binary's `GOMEMLIMIT` is the budget over `N`, so that the GC works before a
-  stop is needed.
+  `GOMAXPROCS`; each binary's `GOMEMLIMIT` is its share of the budget less the binary's image (its file's
+  size) and the go command that runs it (the footprint of exec's parent, measured as the binary starts), so
+  that the GC works before a stop is needed and the binary with its go command stays within the share. Its
+  children inherit the same `GOMEMLIMIT` each; the reservation stops their sum.
 - Every job under a watch. A watch measures the job's process group and its leader's
   descendants every second and writes the job's entry.
 - The stop. When a binary alone passes the budget, its guard stops it; when a whole job does, its
@@ -361,7 +363,12 @@ own `GOMAXPROCS` matters more than how many run at once.
   shared job (`BENCHLOCK_CLASS=shared`) runs beside up to K-1 other shared jobs and never beside
   an exclusive one; K is `BENCHLOCK_SHARED`, default one per six cores between 1 and 3. Every job
   also reserves memory (below), so shared jobs run together while their reservations fit. A queued
-  exclusive job holds back the shared jobs queued after it, so it is not starved. The rule:
+  exclusive job does not hold back every shared job behind it: a shared job may run before each queued
+  exclusive job ahead of it, at most `SXIR_BENCHLOCK_PASSES` times per exclusive job (default 2), each job
+  counting on its own. Once that count is spent, every later shared job waits behind the exclusive job, so
+  the exclusive job starts after at most that many jobs ahead of it, whatever a gate's length: a gate's steps
+  are separate jobs and count too, which is the reason a long gate cannot hold the exclusive job back
+  (`sxir_pass_take` in `lib.sh`). The rule:
   every heavy run that measures no time is shared; only timed runs (benchmarks, A/B runs,
   profiles) are exclusive. A
   line in `benchlock-stalls.log` is a queue bug: report it. A job that memory or CPU threads

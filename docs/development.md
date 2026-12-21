@@ -135,7 +135,9 @@ that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`).
 run every step through `benchlock.sh` (the shared class, for the code, engine, full and all levels) or `testslot.sh`
 (the code level) instead of holding the machine for the whole gate. The gate itself reserves no memory, so a targeted
 test or a docs gate runs beside a gate's long step while their reservations fit. The gate holds a shared slot only
-for the steps that run; an exclusive (timed) job can start between two steps, and a step then waits for it. A run
+for the steps that run; an exclusive (timed) job can start between two steps, and a step then waits for it, unless
+the step passes that job: a shared job may run before a queued exclusive job, at most `SXIR_BENCHLOCK_PASSES` times
+(default 2) per exclusive job, each job counting on its own, gate steps included, so a long gate cannot hold the timed job back. A run
 outside `run-gate.sh` keeps the whole-gate job (`hack/memguard-lib.sh` `mg_run`), and so does a worktree whose `hack/gate.sh`
 predates the steps as jobs: `run-gate.sh` then runs its gate as one job and notes that a rebase onto main gives each step its own
 reservation. The tests of the affected packages
@@ -147,7 +149,8 @@ reservation, so that a history measured one binary at a time does not keep it at
 reservation and CPU share of its job, the queue admits each step with the memory and threads of its own history, and
 no job holds the memory of another's packages.
 The guard bounds the binaries that run at once by memory, and sets each one's
-`GOMEMLIMIT` to its share of the budget. A gate that memory
+`GOMEMLIMIT` to its share of the reservation less the binary's own image and its go command (what the guard counts
+that the limit does not bound; `hack/memguard.sh` header). A gate that memory
 stopped exits 76 with the reason as its last line. The gate exits with the status of the
 first step that failed (the summary names it): 1 for a step that exited 1, 76 for a step that memory stopped,
 and 2 for a usage error before any step ran. When the guard cannot measure or cannot be set up, the gate stops

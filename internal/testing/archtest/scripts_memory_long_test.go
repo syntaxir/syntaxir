@@ -490,7 +490,8 @@ func TestExclusiveRunDrainsReservationsWithoutNewAdmissions(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	// No passes: the drain alone holds the shared job back (the pass budget is TestSharedJobsPassAQueuedExclusiveJobWithinTheBudget).
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1", "SXIR_BENCHLOCK_PASSES=0")
 	work, run := overlapWork(t)
 	hold := filepath.Join(run, "hold")
 	s1 := benchlockClass(t, append(slices.Clone(env), "WORK_HOLD="+hold), "shared", "s1", work, run, "s1", "0")

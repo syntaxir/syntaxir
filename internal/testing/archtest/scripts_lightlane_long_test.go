@@ -172,7 +172,8 @@ func TestLightJobsDoNotStallPastAnExclusiveJob(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(lightLaneEnv(t, state), "TESTSLOT_N=1")
+	// No passes: the light job waits for the exclusive job queued before it (the pass budget is checked elsewhere).
+	env := append(lightLaneEnv(t, state), "TESTSLOT_N=1", "SXIR_BENCHLOCK_PASSES=0")
 	env = slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "BENCHLOCK_STALL=") })
 	env = append(env, "BENCHLOCK_STALL=2")
 	pid := os.Getpid()

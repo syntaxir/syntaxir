@@ -9,8 +9,10 @@
 # An exclusive job starts only when no holder of either class runs, and no test slot (testslot.sh) has
 # a live holder; inside a test slot job (SXIR_IN_TESTSLOT) it would wait for its own slot, so it
 # refuses at once with status 2. The queue is first come, first
-# served across both classes: a queued exclusive job blocks the shared jobs queued after it, so a
-# stream of shared jobs cannot starve it. A holder whose PID is dead is taken over.
+# served across both classes, with one exception: a shared job queued behind a queued exclusive job may run
+# before it, at most SXIR_BENCHLOCK_PASSES times per exclusive job, and the steps of a gate that has passed
+# one pass it again (lib.sh, sxir_pass_take). So a stream of shared jobs cannot starve the exclusive job, and
+# a gate's steps are not held for its whole run. A holder whose PID is dead is taken over.
 # The command runs in a process group of its own, recorded in runs/<tag>.<pid> while it runs, so
 # benchstop.sh can stop exactly the groups this script started and nothing else.
 #
@@ -200,7 +202,7 @@ scan() {
   local f w ft mine pids=() recs=() run_st run_t run_s run_c
   sxir_run_read "$rec" || true
   mine="$run_t $run_s"
-  ahead=0; ahead_x=0; ahead_l=0
+  ahead=0; ahead_x=0; ahead_l=0; ex_ahead=()
   for f in "$R"/*; do
     [ -f "$f" ] && [ "$f" != "$rec" ] || continue
     pids+=("${f##*.}") recs+=("$f")
@@ -220,7 +222,7 @@ scan() {
     fi
     if [[ "$run_t $run_s" < "$mine" ]]; then
       ahead=$((ahead + 1))
-      [ "$run_c" = shared ] || ahead_x=$((ahead_x + 1))
+      if [ "$run_c" != shared ]; then ahead_x=$((ahead_x + 1)); ex_ahead+=("$ft"); fi
     fi
   done
 }
@@ -276,29 +278,32 @@ with_flock() {
 # exclusive job queued before it, and a slot that the shared jobs queued before it leave free.
 # After BENCHLOCK_STALL seconds of a free lock, either takes a free lock regardless of rank.
 admit() {
-  local stalled=0 h
+  local stalled=0 h passed=0
   memwait=0
   [ "$free" -lt "$stall" ] || stalled=1
   [ -f "$rec" ] || printf '%s\n' "$recline" > "$rec"
   reclaim
   scan
   if [ "$lane" = light ]; then
-    # An exclusive job queued before it holds a light job back, the stall backstop included.
+    # A light job waits for an exclusive job that runs or is queued ahead of it, unless it passes that job (pass_ahead),
+    # and for a window; the stall backstop still takes a free lock.
     ! sxir_window_live || return 1
-    [ ! -f "$L/owner" ] && [ "$ahead_x" = 0 ] || return 1
+    [ ! -f "$L/owner" ] || return 1
     reclaim_light
     h=$(sxir_light_bench_held)
     [ "$h" -lt "$kl" ] || return 1
     { [ $((ahead_l + h)) -lt "$kl" ] || [ "$stalled" = 1 ]; } || return 1
+    pass_ahead || return 1
     # The light holder holds benchlock/ as a shared one does; benchlock/ without shared/ is an exclusive job's
     # (an earlier version's, which takes no flock, between its mkdir and its owner file).
     if [ ! -d "$L" ]; then
-      mkdir "$L" 2>/dev/null || return 1
-      mkdir "$S" || { rmdir "$L"; return 1; }
-      if ! mem_admit; then memwait=1; rmdir "$S"; rmdir "$L"; return 1; fi
+      mkdir "$L" 2>/dev/null || { pass_undo; return 1; }
+      mkdir "$S" || { rmdir "$L"; pass_undo; return 1; }
+      if ! mem_admit; then memwait=1; pass_undo; rmdir "$S"; rmdir "$L"; return 1; fi
     elif [ -d "$S" ]; then
-      mem_admit || { memwait=1; return 1; }
+      mem_admit || { memwait=1; pass_undo; return 1; }
     else
+      pass_undo
       return 1
     fi
     echo "$tag $$ $(sxir_lstart $$)" > "$hold"
@@ -314,15 +319,16 @@ admit() {
     return 0
   fi
   ! sxir_window_live || return 1
+  # The shared jobs ahead of this one take the slots; the exclusive jobs ahead are passed (pass_ahead) or hold it back.
   if [ ! -d "$L" ]; then
-    { { [ "$ahead_x" = 0 ] && [ "$ahead" -lt "$k" ]; } || [ "$stalled" = 1 ]; } || return 1
-    mkdir "$L" 2>/dev/null || return 1
-    mkdir "$S" || { rmdir "$L"; return 1; }
-    if ! mem_admit; then memwait=1; rmdir "$S"; rmdir "$L"; return 1; fi
+    { { [ $((ahead - ahead_x)) -lt "$k" ] && pass_ahead; } || [ "$stalled" = 1 ]; } || return 1
+    mkdir "$L" 2>/dev/null || { pass_undo; return 1; }
+    mkdir "$S" || { rmdir "$L"; pass_undo; return 1; }
+    if ! mem_admit; then memwait=1; pass_undo; rmdir "$S"; rmdir "$L"; return 1; fi
   elif [ -d "$S" ] && [ ! -f "$L/owner" ]; then
     h=$(shared_held)
-    [ "$ahead_x" = 0 ] && [ $((ahead + h)) -lt "$k" ] || return 1
-    mem_admit || { memwait=1; return 1; }
+    [ $((ahead - ahead_x + h)) -lt "$k" ] && pass_ahead || return 1
+    mem_admit || { memwait=1; pass_undo; return 1; }
   else
     return 1
   fi
@@ -333,6 +339,19 @@ admit() {
 try_admit() {
   if [ -z "${SXIR_MEM_RESERVED:-}" ] && mg_res_held; then memwait=1; return 1; fi
   with_flock admit
+}
+# pass_ahead takes a pass before each queued exclusive job ahead of this one (scan's ex_ahead), for the gate of this
+# job (see sxir_pass_take in lib.sh). It sets passed when it took any, so that pass_undo gives them back
+# when the job is not admitted after all; it returns 1 when one of them has no pass left.
+pass_ahead() {
+  [ "${#ex_ahead[@]}" -eq 0 ] && return 0
+  sxir_pass_take ${ex_ahead[@]+"${ex_ahead[@]}"} || return 1
+  passed=1
+}
+pass_undo() {
+  [ "$passed" = 1 ] || return 0
+  sxir_pass_undo
+  passed=0
 }
 # mem_admit takes this job's memory reservation (memguard-lib.sh mg_res_try) as the queue admits it, so
 # that a waiting job holds nothing. A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer one.

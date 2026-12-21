@@ -57,8 +57,10 @@
 # the group, waits for it, frees the slot and exits 143. The command runs as a background job,
 # so its standard input is /dev/null, not the terminal: a queued command must not read it.
 # A claim waits while a measurement window is open (benchwindow.sh) and while an exclusive
-# benchlock.sh job holds the lock or is the first job of the queue: a timed run has the machine
-# alone, and the claims queued meanwhile go on when it ends. The commands that hold slots when the
+# benchlock.sh job holds the lock: a timed run has the machine alone, and the claims queued meanwhile go on
+# when it ends. A claim may pass a queued exclusive job, the pass budget of benchlock.sh (lib.sh,
+# sxir_pass_take), so that a stream of test runs cannot starve the timed job and the timed job cannot hold
+# every test run for its whole queue wait. The commands that hold slots when the
 # window opens run to their end; the exclusive job waits for them (benchlock.sh). The command runs
 # with SXIR_IN_TESTSLOT=1, so that an exclusive benchlock.sh inside it, which would wait for its own
 # slot to drain, refuses at once.
@@ -250,14 +252,22 @@ claim_once() {
   ! must_wait || return 1
   exec 9>> "$D/.lock"
   try_flock "$lock_wait" || { exec 9>&-; return 1; }
-  # A measurement window or a first exclusive job holds every claim, ranked or not.
-  if sxir_window_live || sxir_exclusive_first; then exec 9>&-; return 1; fi
+  # A measurement window, or a running exclusive job, holds every claim, ranked or not. A queued exclusive job
+  # does not: the claim passes it (the pass budget of lib.sh), and gives the passes back when it does not claim.
+  if sxir_window_live || sxir_exclusive_running; then exec 9>&-; return 1; fi
   # Ranking applies to the waiters of this version: a waiter that is not first leaves a free slot
   # to the first, and counts how long it has seen one free (see the backstop in the header).
   if [ "$free" -lt "$stall" ] && ! first_waiter; then
     if slot_free; then free=$((free + 1)); else free=0; fi
     exec 9>&-
     return 1
+  fi
+  passed=0
+  ex=$(sxir_queued_exclusives)
+  if [ -n "$ex" ]; then
+    # shellcheck disable=SC2086  # the records are names without spaces
+    sxir_pass_take $ex || { exec 9>&-; return 1; }
+    passed=1
   fi
   if [ -d "$D/.mutex" ] && mutex_stale; then rm -f "$D/.mutex/owner"; rmdir "$D/.mutex" 2>/dev/null || true; fi
   if mkdir "$D/.mutex" 2>/dev/null; then
@@ -274,9 +284,11 @@ claim_once() {
   fi
   if [ -n "$mine" ] && [ -z "$outer_reserved" ] && ! mg_res_try; then
     rm -f "$mine/pid" "$mine.start"; rmdir "$mine" 2>/dev/null || true; mine=
+    [ "$passed" = 0 ] || sxir_pass_undo
     exec 9>&-
     return 1
   fi
+  if [ -z "$mine" ] && [ "$passed" = 1 ]; then sxir_pass_undo; fi
   if [ -n "$mine" ]; then
     if [ "$free" -ge "$stall" ]; then
       printf '%s stall: slot free %ss, %s took %s of %s ahead of the queue: %s\n' "$(date +%FT%T)" "$free" "$$" "${mine#"$D"/}" "$lane_n" \
