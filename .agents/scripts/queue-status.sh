@@ -96,12 +96,12 @@ for f in "$D"/slots/light/queue/[0-9]*; do
 done
 M=${SXIR_MEM_DIR:-$D/mem}
 res_state() { if [ -n "${1:-}" ] && sxir_holder_alive "$1" "${2:-}"; then echo live; else echo gone; fi; }
-mem_used=0; mem_cpu=0; mem_heavy=0
+mem_used=0; mem_cpu=0; mem_heavy=0; live_res=0
 for f in "$M"/reserve/holders/[0-9]*; do
   [ -f "$f" ] || continue
   read -r rp rb rc rtag rcl rst < "$f" || true
   if [ -n "${rp:-}" ] && sxir_holder_alive "$rp" "${rst:-}"; then
-    mem_used=$((mem_used + ${rb:-0})); mem_cpu=$((mem_cpu + ${rc:-0}))
+    mem_used=$((mem_used + ${rb:-0})); mem_cpu=$((mem_cpu + ${rc:-0})); live_res=$((live_res + 1))
     [ "${rcl:-}" = light ] || mem_heavy=$((mem_heavy + ${rc:-0}))
     echo "  reserved ${rtag:-} pid ${rp}: $(awk -v b="${rb:-0}" 'BEGIN { printf "%.2f", b / 2^30 }') GB, ${rc:-0} threads, ${rcl:-} ($(res_state "$rp" "$rst"))"
   fi
@@ -164,12 +164,22 @@ if [ -s "$D/benchlock-power.log" ]; then echo "power guard log (last 5):"; tail 
 if [ -n "$why" ] && [ "$x" -gt 0 ]; then echo "POWER: $x exclusive job(s) queued or running while the machine is $why"; rc=1; fi
 for m in ${stale[@]+"${stale[@]}"}; do echo "STALE: $m"; rc=1; done
 if [ "${#stale[@]}" -gt 0 ]; then echo "(any current benchlock.sh run takes back what is stale)"; fi
-echo "queued: $q running: $r"
-if [ "$q" -gt 0 ] && [ "$r" -eq 0 ]; then
+echo "queued: $q running: $r reserved: $live_res"
+# Running work is benchlock runs and live memory holders, which include the test slot jobs. STUCK means queued
+# jobs and no running work at all; with holders running, the queue waits for them, and when they fill the CPU or
+# the memory budget that is saturated.
+if [ "$q" -gt 0 ] && [ "$r" -eq 0 ] && [ "$live_res" -eq 0 ]; then
   if sxir_window_live; then
     echo "paused: jobs are queued behind the measurement window"
   else
     echo "STUCK: jobs are queued and none runs"; rc=1
+  fi
+elif [ "$q" -gt 0 ] && [ "$live_res" -gt 0 ]; then
+  full_cpu=0; full_mem=0
+  [ "$mem_cpu" -ge $((cpu_total - 1)) ] && [ "$cpu_total" -ge 2 ] && full_cpu=1
+  awk -v u="$mem_used" -v t="$mem_budget" 'BEGIN { exit !(u >= t * 2^30) }' && full_mem=1
+  if [ "$full_cpu" = 1 ] || [ "$full_mem" = 1 ]; then
+    echo "saturated: the $live_res running holder(s) reserve $mem_cpu of $cpu_total CPU threads and $(awk -v b="$mem_used" -v t="$mem_budget" 'BEGIN { printf "%.2f of %s GB", b / 2^30, t }') of memory; the $q queued job(s) wait for them"
   fi
 fi
 exit "$rc"
