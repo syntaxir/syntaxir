@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -121,13 +122,37 @@ func TestExecStopsABinaryOverTheBudget(t *testing.T) {
 	}
 }
 
+// checkLimit checks the GOMEMLIMIT that the hog printed for a share of share bytes: the share less the
+// binary's image (its file's size) and the go command's footprint, which is this test process, at most
+// 512 MiB here (binaryLimit).
+func checkLimit(t *testing.T, out string, share uint64) {
+	t.Helper()
+	m := regexp.MustCompile(`GOMEMLIMIT=(\d+)`).FindStringSubmatch(out)
+	if m == nil {
+		t.Fatalf("the binary printed no GOMEMLIMIT:\n%s", out)
+	}
+	limit, _ := strconv.ParseUint(m[1], 10, 64)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit > share-uint64(fi.Size()) || share-uint64(fi.Size())-limit > 512<<20 {
+		t.Errorf("GOMEMLIMIT %d is not the share %d less the image %d and the go command (at most 512 MiB)", limit, share, fi.Size())
+	}
+}
+
 // Within the budget, the binary runs to its end with its own status, and GOMEMLIMIT is the budget's
 // share (SXIR_MEM_PROCS), or unset with SXIR_MEM_SOFT=0.
 func TestExecRunsWithinTheBudget(t *testing.T) {
 	r := execHog(t, t.TempDir(), "1", 64, "SXIR_MEM_PROCS=4")
-	if r.status != 0 || !strings.Contains(r.out, "GOMEMLIMIT="+strconv.Itoa(1<<30/4)+"\n") {
-		t.Fatalf("status %d, output %q; want 0 and GOMEMLIMIT of a quarter GiB", r.status, r.out)
+	if r.status != 0 {
+		t.Fatalf("status %d, want 0:\n%s", r.status, r.out)
 	}
+	checkLimit(t, r.out, 1<<30/4)
 	r = execHog(t, t.TempDir(), "1", 8, "SXIR_MEM_SOFT=0")
 	if r.status != 0 || !strings.Contains(r.out, "GOMEMLIMIT=\n") {
 		t.Fatalf("SXIR_MEM_SOFT=0: status %d, output %q; want 0 and no GOMEMLIMIT", r.status, r.out)
@@ -705,9 +730,7 @@ func TestExecRunsWithinItsReservation(t *testing.T) {
 	if r.status != 0 {
 		t.Fatalf("status %d, want 0:\n%s", r.status, r.out)
 	}
-	if !strings.Contains(r.out, "GOMEMLIMIT=134217728") {
-		t.Errorf("GOMEMLIMIT is not the reservation's share (128 MiB of 0.25 GB over 2 binaries):\n%s", r.out)
-	}
+	checkLimit(t, r.out, 1<<30/4/2)
 }
 
 // The watch stops a job whose processes pass its reservation, when the machine has room, with the
@@ -742,5 +765,21 @@ func TestExecRefusesAReservationAboveTheBudget(t *testing.T) {
 	r := execHog(t, t.TempDir(), "1", 8, "SXIR_MEM_CAP_GB=2")
 	if r.status != 125 || !strings.Contains(r.out, "SXIR_MEM_CAP_GB") {
 		t.Fatalf("status %d, want 125 naming SXIR_MEM_CAP_GB:\n%s", r.status, r.out)
+	}
+}
+
+// softLimit takes the image and the go command out of the share, and fails when they do not fit in it.
+func TestSoftLimit(t *testing.T) {
+	const gib = 1 << 30
+	if l, err := softLimit(gib, 20<<20, 50<<20); err != nil || l != gib-70<<20 {
+		t.Errorf("softLimit(1 GiB, 20 MiB, 50 MiB) = %d, %v; want 1 GiB less 70 MiB", l, err)
+	}
+	if l, err := softLimit(gib, 0, 0); err != nil || l != gib {
+		t.Errorf("softLimit without image or go command = %d, %v; want the share", l, err)
+	}
+	for _, c := range [][2]uint64{{gib, 0}, {0, gib}, {512 << 20, 512 << 20}, {gib - 10<<20, 10 << 20}} {
+		if _, err := softLimit(gib, c[0], c[1]); err == nil {
+			t.Errorf("softLimit(1 GiB, %d, %d) returned no error; the share leaves no room", c[0], c[1])
+		}
 	}
 }
