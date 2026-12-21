@@ -1174,7 +1174,7 @@ func (g *Generator) splitDoor(r *common.Rule, d *flatRule, name string) {
 	fmt.Fprintf(m, "\t\tif v, ok, hit := p.CallMemoBegin(%s[%d], &st); hit {\n\t\t\tif !ok {\n\t\t\t\treturn %s, false\n\t\t\t}\n\t\t\treturn %s, true\n\t\t}\n", g.Table, r.ID, zero, hit)
 	fmt.Fprintf(m, "\t\tv, ok := %s(p)\n\t\tif !ok {\n\t\t\tp.CallMemoEnd(%s[%d], &st, nil, false)\n\t\t\treturn %s, false\n\t\t}\n", name, g.Table, r.ID, zero)
 	if d.str != "" && !g.joinStr(d) {
-		fmt.Fprintf(m, "\t\tif v.c == nil {\n\t\t\tv.c = p.%s(v.start, v.end, p.Text(v.start, v.end), false)\n\t\t\tv.c.Nt = %s\n\t\t}\n", g.newMatch(), g.nodeTypeID(d.str))
+		fmt.Fprintf(m, "\t\tif v.c == nil {\n\t\t\tv.c = p.%s(v.start, v.end, p.Text(v.start, v.end), false)\n\t\t\tv.c.Nt = %s\n\t\t}\n", g.offsetsCellMethod(), g.nodeTypeID(d.str))
 	}
 	fmt.Fprintf(m, "\t\tp.CallMemoEnd(%s[%d], &st, %s, true)\n\t\treturn v, true\n\t}\n", g.Table, r.ID, stored)
 }
@@ -1834,18 +1834,18 @@ func (g *Generator) atEnd() string { return g.helper("AtEnd") }
 
 func (g *Generator) atLineStart() string { return g.helper("AtLineStart") }
 
-// helper names the library method that a generated execution function calls on its parser. A
-// parser generated without budget controls and without Documents has no controlled form of its
-// bodies, so they call the Ordinary form of the method.
-// newMatch returns the library method that makes the match cell of offsets held by the typed table, whose
-// values have ranges (Representation Selection rule 3): the form of NewMatch for the parse.
-func (g *Generator) newMatch() string {
+// offsetsCellMethod returns the library method that makes the match cell of offsets held by the typed table,
+// whose values have ranges (Representation Selection rule 3): the form of NewMatch for the parse.
+func (g *Generator) offsetsCellMethod() string {
 	if g.Ordinary {
 		return "NewMatchOrdinary"
 	}
 	return "NewMatch"
 }
 
+// helper names the library method that a generated execution function calls on its parser. A
+// parser generated without budget controls and without Documents has no controlled form of its
+// bodies, so they call the Ordinary form of the method.
 func (g *Generator) helper(name string) string {
 	if name == "NewMatch" && g.cellsV(g.Cur) {
 		// The string node of a parser without ranges, which no action reads the range of.
