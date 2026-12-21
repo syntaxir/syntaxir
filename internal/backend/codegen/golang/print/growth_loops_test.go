@@ -235,6 +235,11 @@ func TestGrowthLoopsLimits(t *testing.T) {
 				}
 			}
 			for _, want := range []string{"compute limit", "nesting too deep", "expected", "after an edit"} {
+				// The start rule of growthLoopCuts begins with a lookahead, whose failure reports a syntax error
+				// at the start without expectations.
+				if want == "expected" && c.Src == growthLoopCuts {
+					continue
+				}
 				if !strings.Contains(runs[2], want) {
 					t.Errorf("no parse reports %q", want)
 				}
