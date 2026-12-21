@@ -28,6 +28,10 @@ type DocumentSession struct {
 	Steps []DocumentStep `json:"steps"`
 	// Long marks a case of the long tier.
 	Long bool `json:"-"`
+	// Converts marks a grammar whose typed Documents in generated Go convert the Node results rather
+	// than parse typed values directly: an action reads the position of a node that a field holds,
+	// which the direct typed parse does not take.
+	Converts bool `json:"-"`
 }
 
 // DocumentStep is a step of a DocumentSession: with Parse set, a parse; otherwise Times repetitions
@@ -157,7 +161,7 @@ rule main = x* pair $$
 rule x = "x"
 rule pair P = "(" " "* a:item b:item ")" => P{A: $a, B: $b, E: $b.N.End, L: $a.N}
 rule item I = n:name ";" => I{N: $n}
-rule name = [a-z]+ #atomic`, Text: "(ab;cd;)",
+rule name = [a-z]+ #atomic`, Text: "(ab;cd;)", Converts: true,
 		Steps: []DocumentStep{parse, edit(1, 1, " "), parse, edit(0, 0, "x"), parse, edit(0, 1, ""), parse, edit(1, 2, ""), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
@@ -442,8 +446,8 @@ rule cell Cell = c:[a-z] #atomic => Cell{V: text($c)}`
 // RunTypedDocumentSessionGo returns the transcript of the session on the typed Document of the
 // generated Go parser (Document.ParseValue): for each parse, the evaluated and reused counts of the
 // Document's statistics, the compute units that the parse reports (WithComputeReport) and whether it
-// failed, the columns of DocumentSessionLine but the end. With convert, the parser converts the
-// Node results of the Document (ConvertIf). The program fails where a value
+// failed, the columns of DocumentSessionLine but the end. With convert, or for a session that
+// Converts, the parser converts the Node results of the Document (ConvertIf). The program fails where a value
 // or an error differs from those of ParseValue on the Document's text, which a parse from scratch
 // returns.
 func RunTypedDocumentSessionGo(t *testing.T, s DocumentSession, convert bool) string {
@@ -453,8 +457,8 @@ func RunTypedDocumentSessionGo(t *testing.T, s DocumentSession, convert bool) st
 		t.Fatal(err)
 	}
 	code := GeneratePackageIn(t, dir, "fixture", "p", s.Parse(t), common.GenOptions{Start: "main", Document: true, Types: true, NoOpt: ConvertIf(convert)})
-	if direct := strings.Contains(code, "TypedDocumentParse("); direct == convert {
-		t.Fatalf("%s: the typed Document parses directly: %v, want %v", s.Name, direct, !convert)
+	if direct, want := strings.Contains(code, "TypedDocumentParse("), !convert && !s.Converts; direct != want {
+		t.Fatalf("%s: the typed Document parses directly: %v, want %v", s.Name, direct, want)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "main"), 0o755); err != nil {
 		t.Fatal(err)
