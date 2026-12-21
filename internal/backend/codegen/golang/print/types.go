@@ -497,8 +497,12 @@ type TypedGen struct {
 	lateCtors                    strings.Builder
 	// stacks holds the converters of tlists whose lists have a scratch stack (stackOf).
 	stacks map[string]bool
-	// strs holds the string node types whose values the tables printed hold as offsets (strNode).
-	strs map[string]bool
+	// strs holds the string node types whose values the tables printed hold as offsets (strNode), and joins
+	// reports that they hold values of joins in the offsets form (joinReg).
+	strs  map[string]bool
+	joins bool
+	// joinMemo reports whether a memoized rule returns a join that holds string node types (splitDoor).
+	joinMemo bool
 	// fieldNames maps grammar field names to Go field names, which differ only for the names of
 	// the methods and the embedded field of typed values (LibMethodNames).
 	fieldNames  map[string]string

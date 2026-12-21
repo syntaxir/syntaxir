@@ -62,13 +62,42 @@ func (g *Generator) stackOf(name string) string {
 // isStatic reports whether the expression e of the function printed has a static type rather than that of the values
 // of the runtime.
 func (p *primPrinter) isStatic(e code.Expr) bool {
+	return p.exprType(e).Kind == code.KStatic
+}
+
+// exprType returns the type of the expression e of the function printed where it is a local or a value of
+// the typed result storage, and the zero type otherwise.
+func (p *primPrinter) exprType(e code.Expr) code.Type {
 	switch e := e.(type) {
 	case *code.Local:
-		return p.typeOf(e.Name).Kind == code.KStatic
+		return p.typeOf(e.Name)
 	case *code.Call:
-		return e.Callee == tval.OpUp || e.Callee == tval.OpUnbox || e.Callee == tval.OpStr
+		m := p.g.table.Module.Module()
+		switch e.Callee {
+		case tval.OpUp:
+			if p.exprType(e.Args[0]).Kind == code.KStr {
+				return code.TStr(string(e.Imm.(tval.Type)))
+			}
+			return code.TStatic(string(e.Imm.(tval.Type)))
+		case tval.OpUnbox:
+			name := string(e.Imm.(tval.Type))
+			if s := m.Static(name); s != nil && !s.String && m.Offsets(name) {
+				return code.TStr(name)
+			}
+			return code.TStatic(name)
+		case tval.OpHold:
+			return code.TStr(p.exprType(e.Args[0]).Handle)
+		case tval.OpStr:
+			return code.TStatic(p.exprType(e.Args[0]).Handle)
+		case tval.OpOffsets:
+			return code.TStr(string(e.Imm.(tval.Type)))
+		case tval.OpEval:
+			if name := e.Imm.(tval.Eval).Type; !m.Static(name).IsList() {
+				return code.TStatic(name)
+			}
+		}
 	}
-	return false
+	return code.Type{}
 }
 
 // handleOf returns the list type of the local e of the function printed, a height or a range of its stack.
@@ -244,6 +273,22 @@ func (t *TypedGen) strBox(name, o string) string {
 	return fmt.Sprintf("tbox_%s(p, %s)", name, o)
 }
 
+// joinType is the generic Go type of a register that holds a value of a join that holds string node types
+// (code.Module.Offsets).
+const joinType = "tjoin"
+
+// joinReg returns the Go type of a register that holds a value of the join name of m, of the Go type goType, in
+// the offsets form, recording that the tables printed hold its string node types as offsets.
+func (t *TypedGen) joinReg(m *code.Module, name, goType string) string {
+	for _, n := range m.Static(name).Members {
+		if s := m.Static(n); s != nil && s.String {
+			t.strNode(n)
+		}
+	}
+	t.joins = true
+	return joinType + "[" + goType + "]"
+}
+
 // strNames returns the string node types of strs, sorted.
 func (t *TypedGen) strNames() []string { return slices.Sorted(maps.Keys(t.strs)) }
 
@@ -268,5 +313,27 @@ func (t *TypedGen) strDecls(b *strings.Builder) {
 		// cell does (TMatchAs).
 		fmt.Fprintf(b, "// tstr_%[1]s returns the %[1]s node of the input between the offsets of o: the published node of their\n// memo entry's cell, or a new node if they have none.\nfunc tstr_%[1]s(p *TParser, o %[2]s) *%[3]s {\n\tif o.c != nil {\n\t\treturn TMatchAs[%[3]s](p.Ext, o.c)\n\t}\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.ref(name))
 		fmt.Fprintf(b, "// tbox_%[1]s returns the match cell of the runtime of the %[1]s value of the offsets o: the cell of their memo\n// entry, or a new cell if they have none.\nfunc tbox_%[1]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[4]s(o.start, o.end, p.Text(o.start, o.end), false)\n\tm.Nt = %[3]s\n\treturn m\n}\n\n", name, strType, id, t.G.newMatch())
+	}
+	if !t.joins {
+		return
+	}
+	// A join holds the offsets of a string node, as a register of the string node type does, until a store
+	// takes its value; tnodeOf and tboxOf make the node and the match cell of the offsets of each string node
+	// type that a join holds, by its node type.
+	var nodes, boxes strings.Builder
+	for _, name := range t.strNames() {
+		id := t.G.nodeTypeID(name)
+		fmt.Fprintf(&nodes, "\tcase %s:\n\t\treturn tstr_%s(p, o)\n", id, name)
+		fmt.Fprintf(&boxes, "\tcase %s:\n\t\treturn tbox_%s(p, o)\n", id, name)
+	}
+	fmt.Fprintf(b, "// %[1]s holds a value of the join J, which holds string node types: a string node as the offsets of its match\n// with its node type nt, of which no node is made yet, or with nt 0 the value v of another member.\ntype %[1]s[J any] struct {\n\to  %[2]s\n\tnt uint16\n\tv  J\n}\n\n", joinType, strType)
+	fmt.Fprintf(b, "// tnodeOf returns the node of the string node type nt of the offsets o.\nfunc tnodeOf(p *TParser, o %[1]s, nt uint16) any {\n\tswitch nt {\n%[2]s\t}\n\tpanic(\"internal error: offsets of no string node type\")\n}\n\n", strType, nodes.String())
+	fmt.Fprintf(b, "// tboxOf returns the match cell of the runtime of the string node type nt of the offsets o.\nfunc tboxOf(p *TParser, o %[1]s, nt uint16) any {\n\tswitch nt {\n%[2]s\t}\n\tpanic(\"internal error: offsets of no string node type\")\n}\n\n", strType, boxes.String())
+	fmt.Fprintf(b, "// %[1]sUp returns x as a value of the join J, which holds the join K.\nfunc %[1]sUp[J, K any](x %[1]s[K]) %[1]s[J] {\n\tv, _ := any(x.v).(J)\n\treturn %[1]s[J]{x.o, x.nt, v}\n}\n\n", joinType)
+	fmt.Fprintf(b, "// %[1]sNode returns the value of x that a store keeps: the node of its offsets, or its value.\nfunc %[1]sNode[J any](p *TParser, x %[1]s[J]) J {\n\tif x.nt == 0 {\n\t\treturn x.v\n\t}\n\treturn tnodeOf(p, x.o, x.nt).(J)\n}\n\n", joinType)
+	fmt.Fprintf(b, "// %[1]sBox returns the value of the runtime of x: the match cell of its offsets, or its value.\nfunc %[1]sBox[J any](p *TParser, x %[1]s[J]) any {\n\tif x.nt == 0 {\n\t\treturn x.v\n\t}\n\treturn tboxOf(p, x.o, x.nt)\n}\n\n", joinType)
+	if t.joinMemo {
+		fmt.Fprintf(b, "// %[1]sHit returns the value of a memo entry of a rule of the join J: the offsets that its match cell stands\n// for, or its value.\nfunc %[1]sHit[J any](v any) %[1]s[J] {\n\tif c, ok := v.(*%[2]s.TMatch); ok {\n\t\treturn %[1]s[J]{o: %[3]s{c: c}, nt: c.Nt}\n\t}\n\treturn %[1]s[J]{v: v.(J)}\n}\n\n", joinType, libAlias, strType)
+		fmt.Fprintf(b, "// %[1]sMemo returns what the memo entry of a rule of the join J keeps of x: the match cell of its offsets, which\n// it makes if no memo entry handed them out, or its value.\nfunc %[1]sMemo[J any](p *TParser, x *%[1]s[J]) any {\n\tif x.nt == 0 {\n\t\treturn x.v\n\t}\n\tif x.o.c == nil {\n\t\tx.o.c = p.%[2]s(x.o.start, x.o.end, p.Text(x.o.start, x.o.end), false)\n\t\tx.o.c.Nt = x.nt\n\t}\n\treturn x.o.c\n}\n\n", joinType, t.G.newMatch())
 	}
 }

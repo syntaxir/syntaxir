@@ -76,6 +76,8 @@ const (
 	OpOffsets = "tval.offsets"
 	// OpStr makes the node of a value held as offsets (Exec module).
 	OpStr = "tval.str"
+	// OpHold is a value of a join that holds a string node type in the offsets form (Exec module).
+	OpHold = "tval.hold"
 )
 
 // Part is the immediate of part: the capture, the list type whose scratch stack holds its elements, and
@@ -136,9 +138,9 @@ func Declare(m *code.Module, dyn, ctx string) {
 	}
 	op(&code.Op{Name: OpUp, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{checked}, Typing: typeUp,
 		Imm: "the join (Type)", ImmType: reflect.TypeFor[Type](),
-		Contract: "Returns x as a value of the join in Imm, which holds its type: the same value."})
+		Contract: "Returns x as a value of the join in Imm, which holds its type: the same value. A value x held in the offsets form (code.Module.Offsets) is the value of the join in that form, which keeps its offsets and their string node type and makes no node."})
 	op(&code.Op{Name: OpBox, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{value}, Typing: typeBox(value),
-		Contract: "Returns the value of the runtime that x is: the published value itself, which the runtime reads as it reads every struct. A value of a string node type held as offsets is the match cell of the runtime that the rule's own end makes of the same input, with the node type: a new cell for each box. A published string node, and a join that may hold one, have no such value: the runtime reads the cell, which the published node no longer has."})
+		Contract: "Returns the value of the runtime that x is: the published value itself, which the runtime reads as it reads every struct. A value of a string node type held as offsets is the match cell of the runtime that the rule's own end makes of the same input, with the node type: the cell of the memo entry that handed the offsets out, or a new cell for each box. A published string node, and a join that may hold one, also in the offsets form, have no such value: the runtime reads the cell, which the published node no longer has."})
 	if ctx == "" {
 		op(&code.Op{Name: OpNew, Params: []code.Param{code.P("f", checked)}, Variadic: true, Results: []code.Type{checked}, Typing: typeNew(value),
 			Writes: rw, NoReturn: true, Imm: "the struct literal (New)", ImmType: reflect.TypeFor[New](),
@@ -162,7 +164,7 @@ func Declare(m *code.Module, dyn, ctx string) {
 	}
 	op(&code.Op{Name: OpUnbox, Params: []code.Param{code.P("x", value)}, Results: []code.Type{checked}, Typing: typeUnbox,
 		Writes: rw, NoReturn: true, Imm: "the type (Type)", ImmType: reflect.TypeFor[Type](),
-		Contract: "Returns the value x of the runtime, whose type the checker proved to be the type in Imm, as a value of that type. A value of another type, or null, is an error of the compiler, which the target reports by stopping the program."})
+		Contract: "Returns the value x of the runtime, whose type the checker proved to be the type in Imm, as a value of that type, in the offsets form for a join that has it (code.Module.Offsets), which holds the published value. A value of another type, or null, is an error of the compiler, which the target reports by stopping the program."})
 	scratch := m.AddHandle(TScratch, Stacks, "The storage of the scratch stacks of a parse.")
 	stack(&code.Op{Name: OpScratch, Results: []code.Type{scratch}, Contract: "Returns the storage of the scratch stacks of the parse."})
 	stack(&code.Op{Name: OpMark, Params: []code.Param{code.P("s", scratch)}, Results: []code.Type{checked}, Typing: typeMark, Reads: []string{Stacks},
@@ -180,7 +182,9 @@ func Declare(m *code.Module, dyn, ctx string) {
 		Contract: "Returns the value of the string node type in Imm that the input between the offsets s and e makes, held as the two offsets: it makes no node and counts no unit."})
 	op(&code.Op{Name: OpStr, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{checked}, Typing: typeStr,
 		Writes: rw, NoReturn: true,
-		Contract: "Returns a new node of the string node type of x, in result storage: the text of the input between its offsets, and their range through the position conversion of the parse. It evaluates nothing and counts no unit."})
+		Contract: "Returns the value x held in the offsets form as the value of its static type, in result storage. Offsets of a string node make its node: the text of the input between them, and their range through the position conversion of the parse; offsets that a memo entry handed out make the node of its match cell, which publication shares. A join gives the node of the offsets that it holds, or its value of another member. It evaluates nothing and counts no unit."})
+	op(&code.Op{Name: OpHold, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{checked}, Typing: typeHold,
+		Contract: "Returns x, a value of a join that holds a string node type, in the offsets form (code.Module.Offsets) in which a register of the join holds it: the same value, which no offsets stand for."})
 	stack(&code.Op{Name: OpEnd, Params: []code.Param{code.P("r", checked)}, Results: []code.Type{checked}, Typing: typeEnd,
 		Contract: "Returns the height at which the range r ends."})
 	eval := m.Op(prim.OpEval)
@@ -201,9 +205,17 @@ func static(m *code.Module, t code.Type) (*code.StaticType, error) {
 }
 
 func typeUp(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error) {
-	x, err := static(m, args[0])
-	if err != nil {
-		return nil, err
+	var x *code.StaticType
+	if args[0].Kind == code.KStr {
+		if !m.Offsets(args[0].Handle) {
+			return nil, fmt.Errorf("%s is not a type of the offsets form", args[0])
+		}
+		x = m.Static(args[0].Handle)
+	} else {
+		var err error
+		if x, err = static(m, args[0]); err != nil {
+			return nil, err
+		}
 	}
 	to := m.Static(string(c.Imm.(Type)))
 	if to == nil || to.Members == nil {
@@ -212,14 +224,26 @@ func typeUp(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error)
 	if !to.Holds(x) {
 		return nil, fmt.Errorf("the join %s does not hold %s", to.Name, x.Name)
 	}
+	if args[0].Kind == code.KStr {
+		return []code.Type{code.TStr(to.Name)}, nil
+	}
 	return []code.Type{code.TStatic(to.Name)}, nil
+}
+
+// register returns the type of a register of the static type name of m as the one result of a call: the offsets
+// form of a type that has it, or the static type.
+func register(m *code.Module, name string) []code.Type {
+	if m.Offsets(name) {
+		return []code.Type{code.TStr(name)}
+	}
+	return []code.Type{code.TStatic(name)}
 }
 
 func typeBox(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]code.Type, error) {
 	return func(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
 		if args[0].Kind == code.KStr {
 			if _, err := stringNode(m, args[0].Handle); err != nil {
-				return nil, err
+				return nil, fmt.Errorf("%s may hold a published string node, which the runtime does not read", args[0].Handle)
 			}
 		} else if t, err := static(m, args[0]); err != nil {
 			return nil, err
@@ -261,18 +285,29 @@ func typeOffsets(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, erro
 }
 
 func typeStr(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
-	if args[0].Kind != code.KStr {
-		return nil, fmt.Errorf("a value of type %s, not the offsets of a string node", args[0])
+	if args[0].Kind != code.KStr || !m.Offsets(args[0].Handle) {
+		return nil, fmt.Errorf("a value of type %s, not one held in the offsets form", args[0])
 	}
-	s, err := stringNode(m, args[0].Handle)
+	return []code.Type{code.TStatic(args[0].Handle)}, nil
+}
+
+func typeHold(m *code.Module, _ *code.Call, args []code.Type) ([]code.Type, error) {
+	t, err := static(m, args[0])
 	if err != nil {
 		return nil, err
 	}
-	return []code.Type{code.TStatic(s.Name)}, nil
+	if t.String || !m.Offsets(t.Name) {
+		return nil, fmt.Errorf("%s is not a held join", t.Name)
+	}
+	return []code.Type{code.TStr(t.Name)}, nil
 }
 
 func typeUnbox(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {
-	return named(m, string(c.Imm.(Type)))
+	name := string(c.Imm.(Type))
+	if s := m.Static(name); s != nil && !s.String && m.Offsets(name) {
+		return []code.Type{code.TStr(name)}, nil
+	}
+	return named(m, name)
 }
 
 func typeCapture(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {
@@ -288,11 +323,11 @@ func named(m *code.Module, name string) ([]code.Type, error) {
 }
 
 // result returns the type of the result of a function whose value has the static type name of m: that type,
-// a range of the elements of a list type, or the offsets of a string node type.
+// a range of the elements of a list type, or the offsets form of a type that has it (code.Module.Offsets).
 func result(m *code.Module, name string) ([]code.Type, error) {
 	if s := m.Static(name); s != nil && s.IsList() {
 		return []code.Type{code.TRange(name)}, nil
-	} else if s != nil && s.String {
+	} else if s != nil && m.Offsets(name) {
 		return []code.Type{code.TStr(name)}, nil
 	}
 	return named(m, name)

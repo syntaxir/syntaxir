@@ -1141,7 +1141,9 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 		}
 		g.boxed[boxed] = true
 		v := "v"
-		if d.str != "" {
+		if g.joinStr(d) {
+			v = joinType + "Box(p, v)"
+		} else if d.str != "" {
 			v = g.typedGen.strBox(d.str, "v")
 		}
 		fmt.Fprintf(&g.Methods, "// %s, with its value as the library holds it.\nfunc %s(p *TParser) (any, bool) {\n\tv, ok := %s(p)\n\tif !ok {\n\t\treturn nil, false\n\t}\n\treturn %s, true\n}\n\n", r.Name, boxed, name, v)
@@ -1152,25 +1154,38 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 // splitDoor writes the memo door of the lowered rule r, whose body the method name runs: the split door of the
 // library (CallMemoBegin and CallMemoEnd), between which the method runs the body directly, as CallMemo runs
 // it through a function value. A hit asserts the entry's value to the rule's representation, and only a hit
-// does. A struct or join value is stored as it is. The offsets of a string node are stored as the match cell
-// that the runtime keeps for a node of the runtime: the cell of the offsets if a memo entry handed them out,
-// which the rule passes on, or a new one. A hit hands out the cell, which the places that store or publish
-// the value publish, so a memoized match has one node (strDecls). Every call of the rule names this method,
-// so the runtime reads no entry of it, and a lowered table has no Document parse, which CallMemo hands to its
-// path.
+// does. A struct value is stored as it is. The offsets of a string node, also in a join, are stored as the
+// match cell that the runtime keeps for a node of the runtime: the cell of the offsets if a memo entry handed
+// them out, which the rule passes on, or a new one. A hit hands out the cell, which the places that store or
+// publish the value publish, so a memoized match has one node (strDecls). Every call of the rule names this
+// method, so the runtime reads no entry of it, and a lowered table has no Document parse, which CallMemo hands
+// to its path.
 func (g *Generator) splitDoor(r *common.Rule, d *flatRule, name string) {
 	m := &g.Methods
 	zero, hit, stored := "nil", "v.("+g.resultType(d)+")", "v"
-	if d.str != "" {
+	switch {
+	case g.joinStr(d):
+		g.typedGen.joinMemo = true
+		zero, hit, stored = d.static+"{}", strings.Replace(d.static, "[", "Hit[", 1)+"(v)", joinType+"Memo(p, &v)"
+	case d.str != "":
 		zero, hit, stored = strType+"{}", strType+"{c: v.(*"+libAlias+".TMatch)}", "v.c"
 	}
 	fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tvar st TCallState\n", g.nodeRows(), r.ID)
 	fmt.Fprintf(m, "\t\tif v, ok, hit := p.CallMemoBegin(%s[%d], &st); hit {\n\t\t\tif !ok {\n\t\t\t\treturn %s, false\n\t\t\t}\n\t\t\treturn %s, true\n\t\t}\n", g.Table, r.ID, zero, hit)
 	fmt.Fprintf(m, "\t\tv, ok := %s(p)\n\t\tif !ok {\n\t\t\tp.CallMemoEnd(%s[%d], &st, nil, false)\n\t\t\treturn %s, false\n\t\t}\n", name, g.Table, r.ID, zero)
-	if d.str != "" {
+	if d.str != "" && !g.joinStr(d) {
 		fmt.Fprintf(m, "\t\tif v.c == nil {\n\t\t\tv.c = p.%s(v.start, v.end, p.Text(v.start, v.end), false)\n\t\t\tv.c.Nt = %s\n\t\t}\n", g.newMatch(), g.nodeTypeID(d.str))
 	}
 	fmt.Fprintf(m, "\t\tp.CallMemoEnd(%s[%d], &st, %s, true)\n\t\treturn v, true\n\t}\n", g.Table, r.ID, stored)
+}
+
+// joinStr reports whether the flat rule d returns a value of a join that holds string node types, in the
+// offsets form (joinReg).
+func (g *Generator) joinStr(d *flatRule) bool {
+	if d == nil || d.str == "" {
+		return false
+	}
+	return !g.table.Module.Module().Static(d.str).String
 }
 
 // typedCall writes the methods that call the rule r in the typed library: s<id> for a rule never
