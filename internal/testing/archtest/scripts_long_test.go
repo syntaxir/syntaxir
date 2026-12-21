@@ -938,7 +938,8 @@ func TestBenchlockStallBackstop(t *testing.T) {
 	needTools(t)
 	for _, class := range []string{"shared", "exclusive"} {
 		state := t.TempDir()
-		env := append(scriptEnv(t, state), "BENCHLOCK_STALL=3")
+		// No passes: the late job must wait behind the queued record, which is the stall the backstop frees.
+		env := append(scriptEnv(t, state), "BENCHLOCK_STALL=3", "SXIR_BENCHLOCK_PASSES=0")
 		fake := filepath.Join(t.TempDir(), "benchlock.sh")
 		write(t, fake, "sleep \"$2\"\n", 0o755)
 		blocker := exec.Command("bash", fake, "blocker", "60")
