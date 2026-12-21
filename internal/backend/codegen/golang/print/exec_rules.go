@@ -167,7 +167,7 @@ func (p *primPrinter) target() *Target {
 				return strings.TrimSuffix(p.peekText(dst[0], dst[1], dst[2]), "\n"), true
 			case prim.OpAppend:
 				return p.appendText(c, args), true
-			case prim.OpEval, tval.OpEval:
+			case prim.OpEval, tval.OpEval, tval.OpHold:
 				v := p.op(c, args)
 				pre := p.pre
 				p.pre = ""
