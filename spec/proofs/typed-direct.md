@@ -123,11 +123,25 @@ holds values.
 
   A working value that is a typed struct may be held by its **static type**
   instead of as a value of any kind: in a register of the Go type `*S`, or of
-  the interface of a join J whose members are all struct types and include
-  `S`. The register holds the same pointer. Only a place whose every value is
-  a struct of `S`, or of a member of J, has such a register, and it is read
-  only after a value was assigned to it. A memo entry, a record and an
-  element of a sequence hold the pointer as a value of any kind.
+  the interface of a join J whose members are struct types and named string
+  node types and include `S`. The register holds the same pointer. Only a
+  place whose every value is a struct of `S`, or of a member of J, has such a
+  register, and it is read only after a value was assigned to it. A memo
+  entry, a record and an element of a sequence hold the pointer as a value of
+  any kind. A cell of a named string node type held so is published (D3) where
+  the register takes it, and the register holds the published node.
+
+  A cell of a named string node type `N` may be held as **offsets** instead:
+  the two positions between which the text of the cell was matched, and the
+  match cell of a memo entry when such an entry handed them out. Publication
+  (D3) gives the published node of that match cell when there is one, and
+  otherwise a new cell of the text between the two positions, with the name of
+  `N` and the range of the two positions. Only a place whose every value is a
+  string node of `N` has a register of offsets, or a **held** join: a join of
+  the previous paragraph whose register holds either the pointer of a member
+  or the offsets of a string node of a member. Offsets are published only where
+  a constructor, an element of a sequence, a memo entry or the entry point
+  takes the value, or an action reads it.
 
   A sequence for a list value or an unnamed list node may be held as a
   **range**: two heights of the **scratch stack** of a list type `[]T`, between
@@ -185,7 +199,9 @@ holds values.
   own body made, attaches captures to it, or sets the range of the struct that
   its action returns directly. Every other change makes a copy. A cell
   publishes one node per type, which the result holds wherever the cell is
-  published by that type.
+  published by that type. Offsets without a match cell make a new cell each
+  time they are published; which parts of a result are one node is not
+  specified (S1).
 - **(D8) Scratch.** The elements of a sequence under construction, the
   captures of a rule, the variables, the recovered errors and the inserted
   tokens are kept in stacks and slots that a mark restores: a failure restores
@@ -213,6 +229,10 @@ induction on $v$:
 
 - a scalar or `nil` represents itself;
 - a cell represents a string node of the same text, name and range;
+- offsets of a named string node type `N` represent the string node of the
+  text of the input between them, with the name of `N` and the range of the
+  two positions, and offsets with a match cell represent what the cell
+  represents, which is the same node;
 - a sequence represents a tuple node, a list node, a tuple value or a list
   value of the same kind, name and range, whose elements it represents element
   by element, and whose recorded captures it represents capture by capture;
@@ -253,8 +273,9 @@ $\mathrm{conv}_T(v)$.
   static type (D2), it is the same pointer, and so publishes as the same
   value.
 - `node[U]` and a named node type: $w$ is a cell or a sequence of the kind,
-  name and range of $v$. A cell publishes its text, which is the value of a
-  string node (R1). A sequence publishes its elements by the element types of
+  name and range of $v$, or offsets. A cell publishes its text, which is the
+  value of a string node (R1). Offsets publish the cell that they represent
+  (D2), and so publish as that cell does. A sequence publishes its elements by the element types of
   $U$, and the hypothesis applies to each element, which is smaller. The
   typed node has the range of $v$ where typed values carry ranges (R7).
 - A tuple and a list: element by element, by the hypothesis; the empty list
@@ -360,7 +381,11 @@ step reads them.
 
 - **Text.** A literal, a character class, `.` and `#atomic` produce a string
   node of the text and range matched (M2); the route makes a cell of the same
-  text and range.
+  text and range, or holds the offsets of the match, which represent the same
+  node. A memo entry of a rule of a string node type holds the match cell of
+  the offsets, which represents the node of the match, and a hit gives offsets
+  with that cell. A held join takes the offsets of a member or the pointer of
+  a struct, each representing the value by the hypothesis.
 - **Sequences and groups.** A sequence produces a tuple node of the values of
   its elements that have one (M2). The route pushes the working value of each
   such element on the element stack and makes a sequence of them with the
@@ -613,6 +638,7 @@ Lemma 4 of that proof says.
 | Without positions, nothing reads the ranges that the values no longer hold | Lemma 3 |
 | Captures, lists, rule calls, Operators Rules, left recursion, recovered errors, missing tokens, actions and reuse keep the representation | Lemma 4 |
 | Elements gathered on a scratch stack make the list that the evaluation stores in the field | Lemma 4, the case of ranges |
+| A string node held as the offsets of its match publishes the node that the evaluation holds | Lemma 1 and Lemma 4, the case of text |
 | A failure resets the partial builds | Lemma 5 |
 | A typed Document returns the value of a parse of its text and leaves earlier results as they were | Lemma 6 |
 | A direct parser returns the conversion of the value of the parse | Theorem |

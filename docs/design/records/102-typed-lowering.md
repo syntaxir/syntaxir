@@ -1006,6 +1006,20 @@ value (shared job, no window) and in the window that follows its train.
      `element` compares with its end tag;
    - an optional field of a string node type, which a capture that may not be made, or no capture, fills;
    - a join of string node types whose values reach an action of the library.
+
+   Result ([record 229](../../optimizations/logs/229-string-nodes-built-at-the-store.md)): CSV with limit controls takes
+   140.7 instructions per input byte in code points and 101.9 in bytes, within 2% of 139.4 and 100.2. Against stage 2,
+   the instructions per value fall to 0.40 (code points) and 0.11 (bytes) on JSON, 0.17 and 0.05 on XML, and 0.62 and
+   0.44 on CSV. The prototype's deciding ratios, with a skeleton of the generated parsers of stage 3, are 0.455 (code
+   points) and 0.310 (bytes) for JSON, at or under the prototype's 0.46 and 0.32, and 0.444 and 0.261 for CSV; at the
+   end of stage 2 they were 0.86 and 0.85 for JSON and 0.75 and 0.68 for CSV. The least `Memory` of a parse falls from
+   2,480,728 to 1,251,608 bytes on CSV, from 3,113,982 to 1,846,462 on JSON and from 6,523,549 to 5,662,349 on XML,
+   with the same retained heap. JSON and CSV hold no join, and
+   print the parser that they print with every join in the form of its values; XML holds two joins of its document
+   type declarations, which the benchmark input does not reach, and counts the same instructions within 0.1%. Of record
+   090's witnesses, cue's string literals take 0.84% more instructions with its three held joins than with every join
+   in the form of its values, and its expressions 0.31% more, with the least `Memory` and the retained heap of stage 2;
+   the other witnesses differ by at most 0.5%, and none rises in `Memory` or in retained heap.
 4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
    it.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage

@@ -36,7 +36,12 @@ makes the struct with a constructor that returns the static type, and opens no e
 captures and constants. Framed bodies, the memo and the operations of the library take the same value as `any`, through
 an adapter for a memoized rule and for an entry of the rule table. The lists of such a struct are gathered on typed
 scratch stacks, one for each list type, and copied once at their exact size; a rule whose list only such rules read
-returns the range of its elements on the stack. See
+returns the range of its elements on the stack. A rule of a string node type returns the two offsets of its match, in a
+`tstr` with the match cell that a memo entry handed out, and the node is made where a struct field, a list or the result
+stores it; a memo entry of such a rule holds that cell. A join of struct and string node types that a function may drop
+on a way the parse goes on from is held: its register is a struct type of its own, `tjoin_` and the join's name, with
+two `int32` offsets, the cell and the value, and per-join helpers make its node. Every other join register holds the
+join's interface. See
 [A360](../../optimizations/mechanisms/A360-typed-value-registers.md).
 
 **Capture layouts.** The layout of a rule's captures comes from the capture metadata of its Node rule; the layouts of
