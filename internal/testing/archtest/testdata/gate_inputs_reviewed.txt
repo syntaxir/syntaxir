@@ -33,6 +33,7 @@ internal/backend/codegen/golang/print/optimization_flags_test.go testExists: fil
 internal/backend/codegen/golang/print/optimization_flags_test.go var: "../../../../.." => -
 internal/backend/codegen/golang/print/static_operators_protocol_test.go libDeclared: os.ReadDir(dir) => -
 internal/backend/codegen/golang/print/typed_transfer_test.go sourceGrammarCase: filepath.Join("..", "..", "..", "..", "..", name) => -
+internal/backend/codegen/typescript/print/gents_document_typed_test.go TestTSTypedDocumentMatchesParseValue: filepath.Join("..", "..", "..", "..", "..", w.path) => -
 internal/backend/codegen/typescript/print/gents_observe_bench_test.go TestExportGeneratedTSTraceBenchmarks: filepath.Join("../../../../..", fixture.path) => -
 internal/backend/codegen/typescript/print/gents_observe_test.go TestGeneratedTSTrace: "./" => -
 internal/backend/codegen/typescript/print/gents_profile_test.go TestGeneratedTSProfile: "./" => -
