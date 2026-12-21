@@ -213,7 +213,7 @@ rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"a=<b>", "a='b'", "é=<�
 const omittedLists = "static omitted lists"
 
 // heldOffsets matches the offsets of a string node in a local put into a register of a join.
-var heldOffsets = regexp.MustCompile(`tjoin\[(\w+\.)?\w+\]\{o: \w+, nt: `)
+var heldOffsets = regexp.MustCompile(`tjoin_\w+\{start: int32\(`)
 
 // omittedTake matches the constructor call of such a struct.
 var omittedTake = regexp.MustCompile(`tnew_\w+\(.*(any\(nil\).*\.Take\(|\.Take\(.*any\(nil\))`)

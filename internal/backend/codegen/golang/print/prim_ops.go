@@ -369,7 +369,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		if m.Static(t.Handle).String {
 			return g.typedGen.strNode(t.Handle) + "(p, " + args[0] + ")"
 		}
-		return joinType + "Node(p, " + args[0] + ")"
+		return joinHelper("Node", p.varType(m, t)) + "(p, " + args[0] + ")"
 	case tval.OpHold:
 		return p.varType(g.table.Module.Module(), p.exprType(c)) + "{v: " + args[0] + "}"
 	case tval.OpUp:
@@ -377,9 +377,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		to := p.varType(m, p.exprType(c))
 		switch t := p.exprType(c.Args[0]); {
 		case t.Kind == code.KStr && m.Static(t.Handle).String:
-			return to + "{o: " + args[0] + ", nt: " + g.nodeTypeID(t.Handle) + "}"
+			return g.typedGen.joinHold(to, t.Handle, args[0])
 		case t.Kind == code.KStr:
-			return strings.Replace(to, "[", "Up[", 1) + "(" + args[0] + ")"
+			return g.typedGen.joinUp(to, p.varType(m, t)) + "(" + args[0] + ")"
 		}
 		return g.staticUp(m, c, args[0])
 	case tval.OpUnbox:

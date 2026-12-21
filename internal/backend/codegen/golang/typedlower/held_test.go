@@ -16,7 +16,7 @@ import (
 func init() { enginetest.UseEngine() }
 
 // heldGrammars are grammars of the typed parsers, each with the joins that the lowering holds (Representation
-// Selection rule 4).
+// Selection rule 3).
 var heldGrammars = []struct {
 	name, src string
 	held      []string
@@ -49,8 +49,8 @@ rule word F = ([a-zé😁]+) #atomic`, held: []string{"L"}},
 }
 
 var (
-	// heldJoin matches the type of a register of a held join and gives the join.
-	heldJoin = regexp.MustCompile(`tjoin\[(\w+)\]`)
+	// heldJoin matches the declaration of the register type of a held join and gives the join.
+	heldJoin = regexp.MustCompile(`(?m)^type tjoin_(\w+) struct`)
 	// goFunc matches a function of a generated parser and gives its name.
 	goFunc = regexp.MustCompile(`(?ms)^func (\w+)\(.*?^}\n`)
 )
@@ -87,7 +87,7 @@ func TestHeldJoins(t *testing.T) {
 			on, off := gen(true), gen(false)
 			var held []string
 			for _, m := range heldJoin.FindAllStringSubmatch(on, -1) {
-				if m[1] != "J" && m[1] != "K" && !slices.Contains(held, m[1]) {
+				if !slices.Contains(held, m[1]) {
 					held = append(held, m[1])
 				}
 			}
