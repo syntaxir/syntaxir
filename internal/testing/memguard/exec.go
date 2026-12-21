@@ -33,7 +33,6 @@ func runExec(bin string, args []string) int {
 	}
 	c := loadConfig()
 	poll := time.Duration(envInt("SXIR_MEM_POLL_MS", 100)) * time.Millisecond
-	listEvery := time.Duration(envInt("SXIR_MEM_LIST_MS", 1000)) * time.Millisecond
 	report := os.Getenv("SXIR_MEM_REPORT") == "1"
 	// The self-check: a guard that cannot measure does not run the binary.
 	if _, err := measure(os.Getpid()); err != nil {
@@ -134,19 +133,17 @@ func runExec(bin string, args []string) int {
 
 	ids := map[int]uint64{me.child: me.cstart}
 	desc := []int{me.child}
-	var lastList time.Time
 	// measureOnce polls once and returns why the binary must stop, or "".
 	measureOnce := func() (stop string) {
 		ps := lazyProcesses()
-		if time.Since(lastList) >= listEvery {
-			list, err := ps()
-			if err != nil {
-				return "the memory guard cannot list the processes: " + err.Error()
-			}
-			desc = tree(list, me.child, 0)
-			ids = identify(desc)
-			lastList = time.Now()
+		// The descendants are listed at every poll: a child that lives less than a poll interval is counted
+		// in the footprint of the poll it is alive in, and no stop check reads a stale list.
+		list, err := ps()
+		if err != nil {
+			return "the memory guard cannot list the processes: " + err.Error()
 		}
+		desc = tree(list, me.child, 0)
+		ids = identify(desc)
 		fp, err := sumFootprint(desc)
 		if err != nil {
 			return "the memory guard cannot measure its test binary: " + err.Error()
@@ -157,6 +154,9 @@ func runExec(bin string, args []string) int {
 		}
 		me.fp = fp
 		me.peak = max(me.peak, fp, own)
+		if trace := os.Getenv("SXIR_MEM_TRACE"); trace != "" {
+			traceSample(trace, me.child, ps, fp, own)
+		}
 		if me.fp > c.cap {
 			return overCap(c, me.fp, "this test binary and its children")
 		}
@@ -333,4 +333,27 @@ func softLimit(share, image, goCmd uint64) (uint64, error) {
 			gb(share), gb(image), gb(goCmd))
 	}
 	return share - image - goCmd, nil
+}
+
+// traceSample appends one poll of the binary to the trace file (SXIR_MEM_TRACE, a measurement aid): the
+// time, the footprint of the binary's tree, its own peak, the footprint of the go command that started it and of
+// the whole process group of that command (the job's footprint, which the watch measures).
+func traceSample(path string, child int, ps func() ([]proc, error), fp uint64, own uint64) {
+	list, err := ps()
+	if err != nil {
+		return
+	}
+	ppid := os.Getppid()
+	goCmd, _ := sumFootprint([]int{ppid})
+	pgid, err := syscall.Getpgid(ppid)
+	if err != nil {
+		pgid = 0
+	}
+	job, _ := sumFootprint(tree(list, 0, pgid))
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%d child=%d tree=%d own=%d gocmd=%d job=%d\n", time.Now().UnixMilli(), child, fp, own, goCmd, job)
 }

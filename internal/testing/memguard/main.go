@@ -28,9 +28,10 @@
 //	SXIR_MEM_SOFT        0 leaves GOMEMLIMIT alone (timed runs measure the product's own GC).
 //	SXIR_MEM_JOB         the job's id, for the messages and events.log.
 //	SXIR_MEM_POLL_MS     the poll interval of exec (default 100).
-//	SXIR_MEM_LIST_MS     how often exec lists the descendants of its binary (default 1000).
 //	SXIR_MEM_WATCH_MS    the poll interval of watch (default 1000).
 //	SXIR_MEM_REPORT      1 makes exec print each binary's peak when it ends.
+//	SXIR_MEM_TRACE      a file that exec appends one line to per poll: the time, the child, the footprint of the
+//	                     binary's tree, its own peak, the go command's footprint and the job group's (a measurement aid).
 //	SXIR_MEM_SWAP_GB     the swap growth since the job started at which watch stops a job that
 //	                     holds at least an eighth of the budget (default 4).
 //	SXIR_TIME_DEADLINE   the deadline of the job that watch guards, in Unix seconds (default none): its

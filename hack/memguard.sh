@@ -361,10 +361,9 @@ fi
 if [ "$mode" = build ]; then echo "$bin"; exit 0; fi
 
 # timed_polls: a timed run polls less often, so that the guard takes less of the machine it measures:
-# each binary every 250 ms (its descendants listed every 5 s) and the job every 2 s.
+# each binary every 250 ms and the job every 2 s.
 timed_polls() {
 	q SXIR_MEM_POLL_MS 250
-	q SXIR_MEM_LIST_MS 5000
 	q SXIR_MEM_WATCH_MS 2000
 }
 flags=${GOFLAGS:-}
