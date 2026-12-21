@@ -1,0 +1,150 @@
+# 229. String Nodes Built at the Store
+
+- **Status**: Experiment
+- **Date**: 2026-12-21
+- **Mechanisms**: [A360](../mechanisms/A360-typed-value-registers.md)
+- **Flags**: `typed-lowering`
+- **Decides**: `typed-lowering` experiment
+
+## Problem and Mechanism
+
+[Record 228](228-lists-on-scratch-stacks.md) left string nodes in their dynamic form. A rule of a string node type
+made a match cell where its body matched, its callers held the cell as `any`, the conversion at a field read the cell
+again, and the publication of the result copied it into a node of its named type. A rule that matched and then failed
+in its caller had made the cell for nothing.
+
+With `typed-lowering`, a rule of a string node type now returns the two offsets of its match, or of the capture that
+its action gives on, and its callers hold them until a struct field, a list or the result stores the value. Only there
+is the node made, directly in the storage of the published string nodes, so a way that fails after the match makes
+none. The memo entry of such a rule holds the match cell of the offsets, as the runtime's entry does, and a hit hands
+out the cell, so a memoized match has one node however often the parse stores it. A join of struct and string node
+types holds its value in the join's own type wherever every value that its register takes is read on every way the
+parse goes on from. Where a function may drop such a value, as where a label is tried as a field before an expression
+at the same position, the join is held: its register keeps the offsets, and the node is made where the value is read.
+This is the third stage of [design record 102](../../design/records/102-typed-lowering.md).
+
+## Applicability
+
+| Execution profile | Status | Reason |
+|:--|:--|:--|
+| Generated Go typed parses, observed or not | Partial | String nodes of the rules of the typed table that structs, lists and joins store, and the captures of terminals, classes and `#atomic` rules |
+| Generated Go typed Documents, and parses that insert missing tokens | Not applied | As for structs |
+| Closure engine, VMs, Go Node, Go recognizer, TypeScript | Not applicable | Their actions build values without typed constructors |
+
+A capture that a predicate reads keeps the dynamic form, since the library's evaluator reads it as a value, for
+example the name that XML's `element` compares with its end tag. So do an optional field of a string node type, a join
+of string node types whose values reach an action of the library, and the string nodes of the rules that record 228
+leaves in the dynamic form.
+
+## Reproduction
+
+```sh
+go run ./bench/value-instructions -compare typed-lowering
+go test -run 'TestTypedLowering' ./internal/backend/codegen/golang/print
+go test -run 'TestHeldJoins' ./internal/backend/codegen/golang/typedlower
+go test -run 'TestCheck|TestHeldTypes' ./internal/ir/code/tval
+```
+
+The counts are those of [record 227](227-typed-value-registers.md), with the same command on the same machine: Go
+1.27.4, Apple M5 Max. The setting off is the form before all three stages.
+
+`TestTypedLoweringValues` compares the values, errors and units of the parsers of the corpus with the setting on and
+with the conversion of their Node results, with and without limit controls. The grammars written for this stage have
+string nodes stored into structs and lists, joins of a struct and a string node type, one of them held, memoized string
+nodes that a third call at a position takes from the memo entry, and rules that give on the value of a choice. In the
+long tier, a string node whose range starts at its end, one made of no text, a memo hit that hands out no match cell,
+and a held join that makes the node of other offsets must be caught. `TestHeldJoins` checks which joins each grammar
+holds, and that every function that names no held join is the same, byte for byte, as with no join held: JSON and CSV
+hold none and print the parser of the stage before held joins, and XML holds two joins of its document type
+declarations. The verifier rejects offsets in a join that is not held.
+
+## Results
+
+`ParseValue` with limit controls, in instructions per input byte, and the instructions per value built,
+(`ParseValue` − `Recognize`) / values. Each row is the median of three runs; the counts of a row differ by at most
+0.5%, except CSV with the setting on in bytes, which differed by 0.56% and 0.51% in two of its runs, and off in
+code points, by 0.66% in one.
+
+| Workload | Unit | Per byte, off | On | Change | Per value, off | On | Ratio |
+|:--|:--|--:|--:|--:|--:|--:|--:|
+| JSON | code points | 292.2 | 195.8 | −33.0% | 654.1 | 171.8 | 0.263 |
+| JSON | bytes | 263.5 | 168.0 | −36.2% | 511.9 | 33.6 | 0.066 |
+| CSV | code points | 219.1 | 140.7 | −35.8% | 922.8 | 450.3 | 0.488 |
+| CSV | bytes | 176.2 | 101.9 | −42.2% | 663.7 | 215.0 | 0.324 |
+| XML | code points | 319.3 | 210.8 | −34.0% | 708.4 | 55.2 | 0.078 |
+| XML | bytes | 287.9 | 183.8 | −36.2% | 640.1 | 13.5 | 0.021 |
+| Calculator, Operators Rule | code points | 687.9 | 668.3 | −2.8% | 600.9 | 560.8 | 0.933 |
+| Calculator, Operators Rule | bytes | 683.1 | 663.5 | −2.9% | 591.1 | 550.5 | 0.931 |
+| Calculator, left recursion | code points | 1415.6 | 1395.3 | −1.4% | 551.2 | 509.3 | 0.924 |
+| Calculator, left recursion | bytes | 1410.6 | 1390.0 | −1.5% | 550.3 | 507.9 | 0.923 |
+| Minilang | code points | 1240.4 | 1218.2 | −1.8% | 1661.8 | 1577.4 | 0.949 |
+| Minilang | bytes | 1218.5 | 1194.4 | −2.0% | 1580.5 | 1488.5 | 0.942 |
+
+Against record 228, the setting on, the instructions per value fall to 0.40 (code points) and 0.11 (bytes) on JSON,
+0.62 and 0.44 on CSV, and 0.17 and 0.05 on XML; the calculators take 0.93, and Minilang 0.97 and 0.96. Time is not
+measured here; the timed comparison below is of the held joins alone.
+
+The deciding ratio of the design record compares the cost of the values alone, (`ParseValue` with the setting on −
+skeleton) / values, with the cost beyond `Recognize` with it off. It is 0.455 (code points) and 0.310 (bytes) for
+JSON, against 0.46 and 0.32 of the hand-lowered prototype that the record measured first and 0.86 and 0.85 of record
+228, and 0.444 and 0.261 for CSV, against 0.75 and 0.68 of record 228.
+
+The skeleton was made as in record 228, from the parser that this record generates with the setting on: a script
+removed the struct and list constructors with the takes of their lists, the pushes on the scratch stacks, the nodes
+made from offsets, the conversions of members to their joins, the offsets themselves and the match cells of memo
+entries, and a memo hit hands out a zero value. It keeps the calls, the memo doors, the positions, the units, the marks
+and cuts of the stacks, the loops and the depth. It takes 136.2 (code points) and 136.0 (bytes) instructions per input
+byte for JSON, below `Recognize` as in record 228, and 72.8 in both units for CSV. The script and the edited parsers
+are not in the repository, so the command under Reproduction does not give these counts.
+
+Memory of one parse in code points, off and on, after twenty warm parses, the bytes and allocations the least of
+five parses:
+
+| Input | Least `Memory` limit | Bytes allocated | Allocations | Retained heap |
+|:--|--:|--:|--:|--:|
+| CSV, 5,000 records | 3,887,784 → 1,251,608 | 1,376,848 → 1,294,992 | 152 → 151 | 1,293,880 → 1,293,880 |
+| JSON, 256 KiB | 4,845,790 → 1,846,462 | 1,894,304 → 1,808,320 | 216 → 213 | 1,807,176 → 1,807,176 |
+| XML, 256 KiB | 9,733,405 → 5,662,349 | 2,158,032 → 2,101,072 | 193 → 191 | 2,098,552 → 2,098,552 |
+
+Against record 228, the least `Memory` falls from 2,480,728 to 1,251,608 on CSV, the figure of the hand edit that set
+the acceptance of the stage, from 3,113,982 to 1,846,462 on JSON and from 6,523,549 to 5,662,349 on XML, with the same
+retained heap. The bytes and allocations were counted by another program than record 228's, which counts one more
+allocation of 136 bytes in both forms.
+
+The steps, as `sxir gen -stats` counts them with `-types -recognize -lib import`:
+
+| Workload | Rules that return offsets | Held joins |
+|:--|--:|--:|
+| JSON | 5 | 0 |
+| CSV | 1 | 0 |
+| XML | 35 | 2 |
+
+Of the larger grammars of the corpus, cue holds three joins, TypeScript seven, and DuckDB, Go, Python and YAML one
+each. A held join costs instructions where it holds offsets: on the witnesses of design record 090 with 256 KiB inputs,
+the collector off and the median of three counts, cue's string literals take 0.84% more than with every join in the
+form of its values and cue's expressions 0.31% more, and the other witnesses of Python, TypeScript, DuckDB and YAML
+differ by at most 0.5% either way. A timed comparison of the held joins against every join in the form of its values,
+twelve rounds on the same machine, found every ratio within the spread of the same parser timed against itself.
+
+## Correctness and Tradeoffs
+
+The offsets stand for the cell of the text between them, with the name of the type and with their range, so the node
+made at the store is the one that the dynamic form publishes
+([Typed Direct Route](../../../spec/proofs/typed-direct.md)).
+A reader parse drops its input below each commit point, so where a commit site lies between a match and a read of its
+offsets, the parser makes the node at the match, as (T) of [Reader Inputs](../../../spec/proofs/reader-input.md)
+requires; a Go parser has no commit sites, and holds offsets in every function. Each event of the
+compute units keeps its own call, so the totals and the points where a limit stops a parse stay. With the setting off,
+the generated parser is the same as before, byte for byte. The library gains the constructor of a named string node in
+the storage of the published nodes and the two halves of the memo door, and its protocol goes to 79.
+
+A join held in the form of its values makes the node where its register takes the value, as before; held, it makes the
+node where the value is read, and a way that fails in between makes none. Which joins are held is a static property of
+the grammar, decided over the lowered module, so it does not depend on the input.
+
+`Memory` counts the nodes made at the store in the typed result storage, as it counts structs.
+
+## Decision and Limits
+
+An experiment, off in every profile. The setting is decided for a profile when a window has timed it. The large
+grammars of the corpus keep many values in the dynamic form, for the reasons under Applicability and in record 228.

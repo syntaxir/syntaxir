@@ -2,7 +2,7 @@
 # A360: Typed Value Registers
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Values of struct types in the rules of the typed table
+- **Path scope**: Values of struct types and string nodes in the rules of the typed table
 - **An eligible subset, named under Scope, of**: typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
@@ -41,6 +41,15 @@ stack, the dynamic list, and the conversion of the list at the field. A rule who
 every call serves a rule that gathers, returns the range of its elements on the stack, and its caller takes the
 elements from there or adds others after them.
 
+**String nodes.** A rule of a string node type returns the two offsets of its match, or of the capture that its action
+gives on, and its callers hold them until a struct field, a list or the result stores the value: only there does
+`tval.str` make the node, so a way that fails after the match makes none. A join of struct and string node types holds
+its values in the join's own type where every value that a register takes is read on every way that the parse goes on
+from. Where a function may drop a value of the join on such a way, as where a label is tried as a field before an
+expression at the same position, the join is **held**: its register is a type of its own with two `int32` offsets, the
+match cell of a memo entry and the value, and the node is made where the value is read. The lowering decides the held
+joins statically, over the lowered module, and a parser that holds none prints every function as it would without them.
+
 The generated parser holds the stacks, and the pooled parser keeps them as it keeps its kid stack: cleared, within the
 same bound, and not at all under a finite `Memory` limit. `Memory` counts their capacity.
 
@@ -48,8 +57,10 @@ An action that reads nothing but captures and constants needs no evaluation cont
 constructor takes the parser and the two offsets of the rule. The finish of a context only sets the range of a struct
 that the action made, which the constructor sets already.
 
-The memo keeps dynamic values: a memoized rule of a static type has an adapter that boxes its result, and its caller
-asserts the type of what the memo returns. `tval.unbox` is the same assertion for a capture or a body value that the
+The memo keeps dynamic values: a memoized rule of a static type calls its body between the two halves of the memo
+door, and its caller asserts the type of what a hit returns. The entry of a rule of a string node type, or of a held
+join in the form of offsets, holds the match cell of the offsets, as the runtime's entry does, and a hit hands out the
+cell, so a memoized match has one node however often the parse stores it. `tval.unbox` is the same assertion for a capture or a body value that the
 rule holds dynamically. An assertion that fails stops the program: the checker proved the type, so only an error of the
 generator gives another value.
 
@@ -59,16 +70,20 @@ The verifier of a table checks that each call of a typed action passes its captu
 of the function, and that each rule call takes the type that the rule returns. The step is required, so a lowered table
 is checked only with the verification after every pass (`-verify-each`), not in a normal build. It also follows the
 scratch stacks on every way through each rule: a range is read only while its elements are there, the parts of a list
-follow each other, and a rule leaves nothing but the range that it returns.
+follow each other, and a rule leaves nothing but the range that it returns. Offsets go only into a register of a
+string node type or of a held join.
 
 Values, ranges, errors, compute units and the points where they are counted and checked do not change.
 
 ## Scope
 
-Flat rules of the typed table of a Go parser whose value is a struct or a join of structs. These keep the dynamic form:
+Flat rules of the typed table of a Go parser whose value is a struct, a string node, or a join of structs and string
+nodes. These keep the dynamic form:
 
 - framed bodies (left-recursion leaders and rules that recover) and the lines of Operators Rules;
-- string nodes, tuples, scalars and optionals, and joins with a member that is not a struct;
+- tuples, scalars and optionals, and joins with a member that is neither a struct nor a string node;
+- a capture that a predicate reads, an optional field of a string node type, and a join of string node types whose
+  values reach an action of the library;
 - lists that are not fields of a struct that such a rule makes; lists made with `filter`, a fold, or a `map` whose
   function does more than read a part of its element; lists whose range an action reads; lists whose parts do not
   follow each other on the stack; repetitions that a later evaluation may resume; the values of memoized list rules; and
@@ -81,15 +96,14 @@ Flat rules of the typed table of a Go parser whose value is a struct or a join o
 
 The setting `typed-lowering` (backend, typed Go) is the control. Off, the parser is the same as without the steps, byte
 for byte. Its witness is the corpus case `typed list fields`. `sxir gen -stats` prints the functions added, the rules
-and registers of static types, the conversions between the two forms, the rules that gather lists, and the rules that
-return ranges.
+and registers of static types, the conversions between the two forms, the rules that gather lists, the rules that
+return ranges, the rules that return offsets, and the held joins.
 
 ## Evidence and Implementation
 
 Evidence records: [227](../logs/227-typed-value-registers.md) for structs and
-[228](../logs/228-lists-on-scratch-stacks.md) for lists. The design is
-[design record 102](../../design/records/102-typed-lowering.md), whose later stages extend the mechanism to string
-nodes.
+[228](../logs/228-lists-on-scratch-stacks.md) for lists, and [229](../logs/229-string-nodes-built-at-the-store.md) for
+string nodes. The design is [design record 102](../../design/records/102-typed-lowering.md).
 
 Source owners: the package `typedlower` of the Go backend, which holds both steps; the dialect `tval`, which declares
 the operations and their typing rules; and the Go printer, which writes the constructors and the adapters.
