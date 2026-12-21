@@ -222,7 +222,7 @@ scan() {
     fi
     if [[ "$run_t $run_s" < "$mine" ]]; then
       ahead=$((ahead + 1))
-      if [ "$run_c" != shared ]; then ahead_x=$((ahead_x + 1)); ex_ahead+=("$ft"); fi
+      if [ "$run_c" != shared ]; then ahead_x=$((ahead_x + 1)); ex_ahead+=("${f##*/}"); fi
     fi
   done
 }
