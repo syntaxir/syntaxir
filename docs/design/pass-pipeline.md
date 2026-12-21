@@ -148,8 +148,9 @@ declarations.
   walk of the run through its scan site where the run is long enough, the expectations and the units, so that no
   library call is paid for the guard. The VM realizes the same Flow operation as its instruction `TRIVIAGUARD`.
 - **`typed-rules`**, a step of Go targets after `trivia-skips`, acts with the setting `typed-lowering` on the typed
-  table: it gives the rules whose values are structs results and registers of their static types, and gathers the lists
-  of those structs on typed scratch stacks (see [Typed Go Printing](implementation/typed-go-printing.md)).
+  table: it gives the rules whose values are structs results and registers of their static types, gathers the lists
+  of those structs on typed scratch stacks, and keeps string nodes as the offsets of their matches until they are
+  stored, deciding which joins hold offsets (see [Typed Go Printing](implementation/typed-go-printing.md)).
 - **Dialect-independent passes** run on the Exec stage, in the `codepass` package. They are described in their own
   section below.
 - **Host language passes** legalize and optimize the Exec stage for one host language before it is printed. They are
