@@ -26,6 +26,7 @@ var typedLoweringCases = []codegentest.Case{
 	nodeJoins,
 	nodeJoinsBoxed,
 	memoizedNodes,
+	memoHitNodes,
 	choiceNodes,
 	droppedJoins,
 	{Name: "static structs", Src: `type W = node[string]
@@ -199,6 +200,20 @@ rule pair P = a:quoted "=" b:val => P{A: $a, B: $b}
 rule quoted = "<" w:word ">" => $w
 rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"<a>", "<a>=<b>", "<a>=<b>=<c>", "<é>=<😁>", "a", "<a>=", "<a>=b", ""}}
 
+// memoHitNodes is the case of a memoized rule of a string node type called three times at a position, by two
+// alternatives that fail after it and by a third that gives on its value: the first call runs the rule, the second
+// stores the memo entry, and the third takes the value from the entry's match cell.
+var memoHitNodes = codegentest.Case{Name: "memo hits of string nodes", Src: `type W = node[string]
+type J ~ P | W
+type P = { A W; B W }
+@start
+rule main J = v:val $$ => $v
+rule val J = eq / colon / quoted
+rule eq P = a:quoted "=" b:quoted => P{A: $a, B: $b}
+rule colon P = a:quoted ":" b:quoted => P{A: $a, B: $b}
+rule quoted = "<" w:word ">" => $w
+rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"<a>", "<é😁>", "<a>=<b>", "<a>:<b>", "<a>=", "<a>:", "<a", "a", ""}}
+
 // choiceNodes is the case of a rule without a type of its own that gives on the value of one of two alternatives,
 // each a call of the same rule of a string node type: the rule has the type of that rule, and returns the offsets
 // that either alternative captures, saved and restored around the alternatives.
@@ -330,7 +345,8 @@ func TestEqual(t *testing.T) {
 
 // TestTypedLoweringValues compares the typed values and the errors of the same parsers with the engine and with the
 // conversion of the Node result, with and without limit controls. In the long tier, parsers whose constructors
-// set another range, whose memo gives another value or whose joins hold another member must be caught.
+// set another range, whose memo gives another value, whose joins hold another member, or whose string
+// nodes take another range or text or come from another match cell must be caught.
 func TestTypedLoweringValues(t *testing.T) {
 	t.Parallel()
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
@@ -347,9 +363,13 @@ func TestTypedLoweringValues(t *testing.T) {
 			{"a memo answer that gives another struct", `return v\.\(\*(types\.\w+)\), true`, "_ = v\n\t\treturn new($1), true"},
 			{"a memo adapter that reports a failed call as a match", `(func \w+Boxed\(p \*\w+\.TParser\) \(any, bool\) \{\n\tv, )ok( := \w+\(p\)\n)\tif !ok \{\n\t\treturn nil, false\n\t\}\n`, "${1}_${2}"},
 			{"a range from the bottom of the scratch stack", `StackRange\{Start: (lm\d+),`, "StackRange{Start: $1 * 0,"},
-			{"a failed alternative that leaves its elements", `(?m)^\t+\w+\.\w+\.Cut\(\w+\.End\)\n`, ""},
+			{"a failed alternative that leaves its elements", `(?m)^(\t+p\.Pos = x\d+\n)\t+\w+\.\w+\.Cut\((?:lm\d+|\w+\.End)\)\n`, "$1"},
 			{"a list that leaves out its last element", `\.Take\((\w+\.AllocSlice\(&\w+\.\w+, )([^()]+(?:\(\))?)\), `, ".Take(${1}max(0, $2-1)), "},
 			{"a join conversion that gives another member", `any\((v\d+)\)\.\(types\.E\)`, "func() types.E { _ = $1; return types.E(&types.A{}) }()"},
+			{"a string node whose range starts at its end", `Span\{Start: p\.At\(o\.start\)`, "Span{Start: p.At(o.end)"},
+			{"a string node made of no text", `v\.Value = p\.Text\(o\.start, o\.end\)`, "v.Value = p.Text(o.start, o.start)"},
+			{"a memo hit that hands out no match cell", `return tstr\{c: v\.\(\*(\w+)\.TMatch\)\}, true`, "_ = v.(*$1.TMatch)\n\t\t\treturn tstr{}, true"},
+			{"a held join that makes the node of other offsets", `tstr\{int\(x\.start\), int\(x\.end\), x\.c\}`, "tstr{int(x.end), int(x.end), x.c}"},
 		} {
 			changed, re := 0, regexp.MustCompile(c.old)
 			mutate := func(b []byte) []byte {
