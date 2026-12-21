@@ -297,15 +297,16 @@ flowchart LR
 - **Plan.** A marked leader is planned as a flat function of a new use, the growth loop, with its framed body as its
   fallback, as the plan already holds a framed body in place of a refused flat function. The step rules keep their
   functions for the fallback.
-- **Flow stage.** `flowlower` lowers the loop from L's body with the step rules inlined, which needs two Flow
+- **Flow stage.** `flowlower` lowers the loop from L's body with the step rules inlined, which needs five Flow
   operations: the step of a growth (one unit and a check, `flow.growStep`), the units and check of a call made in
-  place (`flow.callUnits`, for the left read and for an inlined step rule), and a rule's nesting level taken and given
-  back in place (`flow.enterRule`, `flow.leaveRule`). The left read is `flow.callUnits` of L followed by a branch on
-  whether there is a current result. The loop's locals are ordinary registers. The verifier accepts the four
-  operations only in a growth-loop function.
+  place (`flow.callUnits`, for an inlined step rule, and `flow.leftRead`, for the left read), and a rule's nesting level
+  taken and given back in place (`flow.enterRule`, `flow.leaveRule`). The left read is `flow.leftRead` of L followed by
+  a branch on whether there is a current result. The loop's locals are ordinary registers. The verifier accepts the
+  operations only in a growth-loop function, and checks the places of the step and the left reads
+  ([Stage 2 as Implemented](#stage-2-as-implemented)).
 - **Runtimes.** In each runtime, the leader's call protocol runs the loop function in place of `grow` when the parse
   takes direct calls, and the framed body otherwise. The door around it is unchanged.
-- **Exec stage.** `execlower` lowers the two operations; record 102's `typed-rules` types the current-result register
+- **Exec stage.** `execlower` lowers the five operations; record 102's `typed-rules` types the current-result register
   like any value register of a local function.
 
 The alternative placements are an Exec-stage pass of the Go target and a specialized `grow` in each runtime. The first
@@ -374,11 +375,11 @@ backend keeps the conformance of units across backends a property of one lowerin
   states this as a corollary.
 - **[Typed Direct Route](../../../spec/proofs/typed-direct.md).** One line: a growth loop is a local function, whose
   current-result register is a working value under (D2).
-- **Flow IR.** The contracts of `flow.growStep`, `flow.callUnits`, `flow.enterRule` and `flow.leaveRule` in
+- **Flow IR.** The contracts of `flow.growStep`, `flow.callUnits`, `flow.leftRead`, `flow.enterRule` and `flow.leaveRule` in
   [Operations](../../../spec/flow-ir/operations.md), and the verifier rule for them in
   [Invariants](../../../spec/flow-ir/invariants.md).
 - **[Generated Parsers](../../../spec/runtime/generated-parsers.md)** and the bytecode specification only if the VM's
-  instruction set gains the two operations.
+  instruction set gains the five operations.
 
 ### Implementation Sequence
 
@@ -403,15 +404,35 @@ stays exact on every grammar.
 - **Plan.** The plan keeps the leader's own function and adds the growth-loop function beside it under a use of its
   own; the leader's row holds both, and the call runs the loop when the parse takes direct calls and the row has one. A
   loop function that the plan refuses is dropped rather than replaced, since the leader's own function is the fallback.
-- **Node table.** The local functions of the Node table hold no values, so its loop is refused wherever L or a step
-  rule keeps a value. The Node table runs loops for value-free leaders only; a leader that builds nodes grows in the
-  Node parse. Values in the Node table's loop need a framed form of the loop function.
+- **Node table.** The local functions of the Node table hold no values, so its loop function is refused as a flat
+  function that holds values is. Its loop keeps the elements of the nodes in value variables, and no grammar tried, a
+  hidden leader whose items are all discarded included, keeps a Node loop: Go Node parses grow every leader, and the
+  registry lists the setting for the recognizer and typed Go only. Values in the Node table's loop need a framed form
+  of the loop function.
+- **Memory limit.** The outcome of a parse under a `Memory` limit may differ with the setting on, as
+  [Memory and the Nesting Limit](#memory-and-the-nesting-limit) allows, since the loop takes no growth record. The
+  generator tests compare values, errors, units, compute limits, nesting limits, expectations, both position units,
+  observed parses and Documents, and leave the `Memory` limit untested.
+- **Door tests.** Mutants of the five operations' units and of the record's listed shapes each change a parse; a call
+  protocol that never runs the loop leaves them all unnoticed, which fails the mutant test. A protocol that runs the
+  loop in a Document parse, the only parse with a growth-loop table that takes no direct calls, changes no parse of
+  the test grammars, before or after an edit: that part of the door is not tested. It stays, since Theorem 3 does not
+  cover Document parses, where step rules may be memoized.
 - **Recovered errors and bindings.** No loop is planned when L's body reaches a rule that can recover errors or binds
   a level. The loop's handling of the recovered-error entries of [The Loop](#the-loop) is not built; it comes with the
   first grammar that needs it.
 - **Tables.** The traced, observed and inserting tables of Go plan no loop, as they take the growth by design. No
   committed call and no call of a rule that is not lowered in place (a recovery, a nesting or an Operators Rule) is
   inlined into the loop, which leaves such leaders on the growth.
+- **Left read and verifier.** The left read is an operation of its own, `flow.leftRead`, rather than `flow.callUnits`
+  of L, so that the verifier can tell it from the call of a step rule. The verifier holds a growth-loop function to
+  what Theorem 3 relies on: `flow.growStep` at most once, as the first statement of the function's outermost loop, so
+  that each iteration counts one step before it evaluates the body; `flow.leftRead` exactly when `flow.growStep`, each
+  naming the function's leader and inside that loop; and no `flow.callUnits` of the leader. Both operations come only
+  with logical units. Without them the left read is a read of the loop's registers alone, which no operation marks:
+  the verifier cannot find it, and what stands in for the check is that the registers are locals of the function,
+  which only its loop writes, so that a read of them reads the current result of the function's own leader. The
+  lowering is the only place that makes such a read, and the generator tests compare it with the growth.
 
 ## Alternatives Considered
 

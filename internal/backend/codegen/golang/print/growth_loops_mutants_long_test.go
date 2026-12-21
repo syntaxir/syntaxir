@@ -1,0 +1,172 @@
+//go:build sxir_long
+
+package print_test
+
+import (
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
+)
+
+// growthLoopFunc matches the start of a printed growth-loop function, which the printer names g, the
+// table's prefix and the leader's ID.
+var growthLoopFunc = regexp.MustCompile(`\nfunc g[a-z]+\d+\(p \*rt\.`)
+
+// unitsChecked is the printed count of one unit and its check, as the step of a growth and the units of
+// a call made in place print it.
+const unitsChecked = `\t*p\.Units\+\+\n\t*if p\.Units > p\.UnitsCheck \{\n\t*p\.PollUnits\(\)\n\t*\}\n`
+
+// growthLoopMutant changes the printed growth-loop functions of a parser.
+type growthLoopMutant struct {
+	name string
+	edit func(body string) string
+}
+
+// growthLoopMutants drop or weaken, in every growth-loop function, one of the five operations of a growth
+// loop: the step's unit or its check (flow.growStep), the unit of a step rule's call made in place
+// (flow.callUnits), the unit of a left read (flow.leftRead), the leader's nesting level (flow.enterRule)
+// and the levels given back (flow.leaveRule); and they make the mutants that design record 103 lists:
+// the three units at a step's head checked once, and the steps after the seed without the evaluation of
+// the base alternatives, whose outcome the growth discards but whose units it counts.
+var growthLoopMutants = []growthLoopMutant{
+	{"no step unit", drop(regexp.MustCompile(`(\n\tfor \{\n)` + unitsChecked))},
+	{"step unit unchecked", drop(regexp.MustCompile(`(\n\tfor \{\n\t\tp\.Units\+\+\n)\t\tif p\.Units > p\.UnitsCheck \{\n\t\t\tp\.PollUnits\(\)\n\t\t\}\n`))},
+	{"no unit of a step rule's call", drop(regexp.MustCompile(`(\n\t*x\d+ = p\.Pos\n)` + unitsChecked + `(\t*p\.Enter\(\)\n)`))},
+	{"no unit of a left read", drop(regexp.MustCompile(unitsChecked + `(\t*if !g\d+ \{)`))},
+	{"three units at a step's head under one check", drop(regexp.MustCompile(`(\n\tfor \{\n\t\tp\.Units\+\+\n)\t\tif p\.Units > p\.UnitsCheck \{\n\t\t\tp\.PollUnits\(\)\n\t\t\}\n` +
+		`(\t\tp\.Enter\(\)\n\t\tx\d+ = p\.Pos\n\t\tp\.Units\+\+\n)\t\tif p\.Units > p\.UnitsCheck \{\n\t\t\tp\.PollUnits\(\)\n\t\t\}\n`))},
+	{"no base alternative in a step after the first", skipBases},
+	{"no nesting level of the leader", func(body string) string { return strings.Replace(body, "\t\tp.Enter()\n", "", 1) }},
+	{"no nesting level given back", func(body string) string { return strings.ReplaceAll(body, "p.Depth--\n", "") }},
+}
+
+// growthOK finds the local of a typed growth-loop function that tells whether it has a current result,
+// and growthBase a call of a rule that a base alternative makes at the loop's start.
+var (
+	growthOK   = regexp.MustCompile(`\n\t(g\d+) = false\n\tfor \{`)
+	growthBase = regexp.MustCompile(`(\n\t*p\.Pos = x\d+\n)(\t*if v\d+, ok = p\.Call\(trules\[\d+\], 0\); !ok \{\n\t*goto (L\d+)\n)`)
+)
+
+// skipBases fails the base alternatives of the leader's body that call a rule in each step that has a
+// current result, as a loop that left out the evaluation of the bases in the steps after the seed would.
+func skipBases(body string) string {
+	m := growthOK.FindStringSubmatch(body)
+	if m == nil {
+		return body
+	}
+	return growthBase.ReplaceAllString(body, "${1}if "+m[1]+" {\ngoto ${3}\n}\n${2}")
+}
+
+// drop returns an edit that drops the text that re matches outside its groups, which it keeps.
+func drop(re *regexp.Regexp) func(string) string {
+	return func(body string) string { return re.ReplaceAllString(body, "${1}${2}") }
+}
+
+// apply changes the body of each growth-loop function of code with the mutant's edit.
+func (m growthLoopMutant) apply(code []byte) []byte {
+	src := string(code)
+	locs := growthLoopFunc.FindAllStringIndex(src, -1)
+	if len(locs) == 0 {
+		return code
+	}
+	var b strings.Builder
+	last := 0
+	for _, loc := range locs {
+		end := len(src)
+		if i := strings.Index(src[loc[1]:], "\nfunc "); i >= 0 {
+			end = loc[1] + i
+		}
+		if loc[0] < last {
+			continue
+		}
+		b.WriteString(src[last:loc[0]])
+		b.WriteString(m.edit(src[loc[0]:end]))
+		last = end
+	}
+	b.WriteString(src[last:])
+	return []byte(b.String())
+}
+
+// growthLoopMutantInputs are the inputs of the mutant runs: those of TestGrowthLoopsLimits.
+func growthLoopMutantInputs() []string {
+	return append(growthLoopInputs(6), "1", "1+2", "(1)", "-1", "1^-2", "x", "1+", "(1", "1 )", "", "((((1))))+2*3", "1-2-3-4-5-6-7-8-9")
+}
+
+// TestGrowthLoopsMutants checks that the comparisons of TestGrowthLoopsLimits notice each mutant of
+// growthLoopMutants: the parsers of the calculator with left recursion, generated with growth-loops on
+// and a Document and changed by the mutant, differ from those generated with growth-loops off in some
+// parse. That every mutant is noticed also shows that the parses from scratch run the loops.
+func TestGrowthLoopsMutants(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	on := common.GenOptions{Document: true, Opt: growthLoopsOn}
+	variants := []codegentest.OptionVariant{{Gen: common.GenOptions{Document: true}}}
+	for _, m := range growthLoopMutants {
+		variants = append(variants, codegentest.OptionVariant{Gen: on, Mutate: requireMutated(t, m.apply)})
+	}
+	runs := codegentest.GeneratedOptionRuns(t, goBin, codegentest.LibCopy(), codegentest.CalcLR, variants, growthLoopsLimitOptions(), growthLoopMutantInputs())
+	for k, m := range growthLoopMutants {
+		if runs[k+1] == runs[0] {
+			t.Errorf("the mutant %q changes no parse", m.name)
+		}
+	}
+}
+
+// growthLoopDoors are the conditions of the library's call protocol (call_exec.go) under which a call of
+// a leader runs its growth-loop function in place of the growth, as the compositions call and callMemo
+// print them.
+var growthLoopDoors = []string{"(r.Loop != nil && p.directCalls()) && min == 0", "r.Loop != nil && p.directCalls()"}
+
+// libWithDoor returns a library copy whose call protocol runs the growth-loop function under the
+// condition door in place of each of growthLoopDoors.
+func libWithDoor(t *testing.T, door string) string {
+	t.Helper()
+	patched := 0
+	lib := codegentest.LibCopyWith(t, func(name, src string) string {
+		if name != "call_exec.go" {
+			return src
+		}
+		for _, d := range growthLoopDoors {
+			patched += strings.Count(src, "if "+d+" {")
+			src = strings.ReplaceAll(src, "if "+d+" {", "if "+door+" {")
+		}
+		return src
+	}, nil)
+	if patched == 0 {
+		t.Fatalf("call_exec.go has none of the conditions %q", growthLoopDoors)
+	}
+	return lib
+}
+
+// TestGrowthLoopsDoorMutants checks that the tests of growth loops notice a mutant of the choice
+// between the loop and the growth in the library's calls of a leader. A protocol that never runs the
+// loop leaves every mutant of growthLoopMutants unnoticed, which fails TestGrowthLoopsMutants: here a
+// mutant that drops the step's unit changes no parse with it. (A protocol that runs the loop in a
+// Document parse, the one parse with a growth-loop table that takes no direct calls, changes no parse of
+// the calculator or of growthLoopCuts and growthLoopNested, edits included: design record 103 states it.)
+func TestGrowthLoopsDoorMutants(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	inputs := growthLoopMutantInputs()
+	options := growthLoopsLimitOptions()
+	off := codegentest.OptionVariant{Gen: common.GenOptions{Document: true}}
+	on := common.GenOptions{Document: true, Opt: growthLoopsOn}
+	t.Run("never the loop", func(t *testing.T) {
+		t.Parallel()
+		runs := codegentest.GeneratedOptionRuns(t, goBin, libWithDoor(t, "false"), codegentest.CalcLR,
+			[]codegentest.OptionVariant{off, {Gen: on, Mutate: requireMutated(t, growthLoopMutants[0].apply)}}, options, inputs)
+		if runs[0] != runs[1] {
+			t.Errorf("a parse runs a growth loop under a protocol that never runs one:\n%s", strings.Join(runDiffs(runs[0], runs[1], 3), "\n"))
+		}
+	})
+}

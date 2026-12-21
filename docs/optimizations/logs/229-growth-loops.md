@@ -24,7 +24,7 @@ memo door and runs the loop in place of the growth when the parse takes direct c
 | Execution profile | Status | Reason |
 |:--|:--|:--|
 | Generated Go recognizer and typed parses | Partial | Leaders of the step shape whose body reaches no recovery and no binding |
-| Generated Go Node parses | Partial | Value-free leaders only: the local functions of the Node table hold no values |
+| Generated Go Node parses | Not applied | The Node table refuses its loop functions, which keep the elements of their nodes in value variables; they grow every leader |
 | Documents, observed parses, parses that insert missing tokens | Not applied | They take the growth, as for `direct-left-calls` |
 | Closure engine, VMs, TypeScript | Not applicable | Not built yet; they grow every leader |
 

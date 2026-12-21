@@ -23,6 +23,7 @@ const (
 	OpSkipUnits         = "runtime.skipUnits"
 	OpGrowStep          = "runtime.growStep"
 	OpCallUnits         = "runtime.callUnits"
+	OpLeftRead          = "runtime.leftRead"
 	OpEnterRule         = "runtime.enterRule"
 	OpLeaveRule         = "runtime.leaveRule"
 	OpInDocument        = "runtime.inDocument"
@@ -147,6 +148,7 @@ var imms = map[string]reflect.Type{
 	OpSkipUnits:         nil,
 	OpGrowStep:          nil,
 	OpCallUnits:         reflect.TypeFor[RuleOf](),
+	OpLeftRead:          reflect.TypeFor[RuleOf](),
 	OpEnterRule:         reflect.TypeFor[RuleOf](),
 	OpLeaveRule:         reflect.TypeFor[RuleOf](),
 	OpInDocument:        nil,

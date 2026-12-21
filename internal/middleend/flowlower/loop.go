@@ -226,7 +226,7 @@ func (l *lowerer) growthCall(n *core.Call, build bool, fail string) (code.Expr, 
 func (l *lowerer) leftRead(build bool, fail string) code.Expr {
 	g := l.growth
 	if l.opts.Logical {
-		l.emit(do(flow.OpCallUnits, prim.RuleOf(g.leader.ID)))
+		l.emit(do(flow.OpLeftRead, prim.RuleOf(g.leader.ID)))
 	}
 	l.failIf(nil, code.Not(use(g.ok)), fail)
 	l.setPos(use(g.end))

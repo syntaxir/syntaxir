@@ -68,6 +68,24 @@ func TestVerifyModule(t *testing.T) {
 	setNode := func(a *Attrs) { a.Node = true }
 	document := func(a *Attrs) { a.Document = true }
 
+	// growthFn makes a growth-loop function of rule 1, and growthBody its growth loop with the step at its
+	// head and the statements in the body.
+	growthFn := func(a *Attrs) { a.Loop, a.Rule = true, 1 }
+	growthBody := func(stmts ...code.Stmt) []code.Stmt {
+		body := append(append([]code.Stmt{do(OpGrowStep, nil)}, stmts...), &code.Break{Label: "L1"})
+		return []code.Stmt{loop("L1", nil, body...)}
+	}
+	growthBody2 := func() []code.Stmt {
+		return []code.Stmt{loop("L3", nil, do(OpGrowStep, nil), do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L3"})}
+	}
+	validGrowth := fn{attrs: growthFn, body: growthBody(do(OpEnterRule, prim.RuleOf(1)), do(OpCallUnits, prim.RuleOf(2)), do(OpLeftRead, prim.RuleOf(1)),
+		&code.Block{Label: "B1", Stmts: []code.Stmt{do(OpLeftRead, prim.RuleOf(1))}}, do(OpLeaveRule, prim.RuleOf(1)))}
+	if err := VerifyModule(build(validGrowth)); err != nil {
+		t.Fatalf("valid growth-loop function: %v", err)
+	}
+	if err := VerifyModule(build(fn{attrs: growthFn, body: []code.Stmt{loop("L1", nil, do(OpEnterRule, prim.RuleOf(1)), &code.Break{Label: "L1"})}})); err != nil {
+		t.Fatalf("growth-loop function without logical units: %v", err)
+	}
 	valid := fn{vars: []code.Param{ok}, body: []code.Stmt{
 		do(OpStep, nil),
 		matchLit(),
@@ -98,6 +116,26 @@ func TestVerifyModule(t *testing.T) {
 		{"skip-run begin without a site", fn{body: []code.Stmt{do(OpSkipBegin, prim.Site(0))}}, "flow.skipBegin site 0"},
 		{"stream start in a typed function", fn{body: []code.Stmt{do(OpStreamStart, nil)}}, "flow.streamStart outside a framed Node function"},
 		{"growth step outside a growth loop", fn{body: []code.Stmt{do(OpGrowStep, nil)}}, "flow.growStep outside a growth-loop function"},
+		{"left read outside a growth loop", fn{body: []code.Stmt{do(OpLeftRead, prim.RuleOf(0))}}, "flow.leftRead outside a growth-loop function"},
+		{"left read of another rule", fn{attrs: growthFn, body: growthBody(do(OpLeftRead, prim.RuleOf(2)))}, "flow.leftRead of rule 2 in the growth loop of rule 1"},
+		{"left read before the growth loop", fn{attrs: growthFn, body: append([]code.Stmt{do(OpLeftRead, prim.RuleOf(1))}, growthBody(do(OpLeftRead, prim.RuleOf(1)))...)},
+			"flow.leftRead outside the growth loop"},
+		{"left read after the growth loop", fn{attrs: growthFn, body: append(growthBody(do(OpLeftRead, prim.RuleOf(1))), do(OpLeftRead, prim.RuleOf(1)))},
+			"flow.leftRead outside the growth loop"},
+		{"left read in another loop", fn{attrs: growthFn, body: append(growthBody(do(OpLeftRead, prim.RuleOf(1))),
+			loop("L2", nil, do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L2"}))}, "flow.leftRead outside the growth loop"},
+		{"call units of the leader", fn{attrs: growthFn, body: growthBody(do(OpLeftRead, prim.RuleOf(1)), do(OpCallUnits, prim.RuleOf(1)))},
+			"flow.callUnits of the leader 1"},
+		{"left read without a growth step", fn{attrs: growthFn, body: []code.Stmt{loop("L1", nil, do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L1"})}},
+			"flow.leftRead outside the growth loop"},
+		{"growth step without a left read", fn{attrs: growthFn, body: growthBody()}, "1 growth steps and 0 left reads"},
+		{"growth step after the head of the loop", fn{attrs: growthFn, body: []code.Stmt{loop("L1", nil, do(OpEnterRule, prim.RuleOf(1)), do(OpGrowStep, nil),
+			do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L1"})}}, "flow.growStep not the first statement of the outermost loop"},
+		{"growth step in an inner loop", fn{attrs: growthFn, body: []code.Stmt{loop("L1", nil, loop("L2", nil, do(OpGrowStep, nil), &code.Break{Label: "L2"}),
+			do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L1"})}}, "flow.growStep not the first statement of the outermost loop"},
+		{"growth step before the loop", fn{attrs: growthFn, body: []code.Stmt{do(OpGrowStep, nil), loop("L1", nil, do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L1"})}},
+			"flow.growStep not the first statement of the outermost loop"},
+		{"two growth steps", fn{attrs: growthFn, body: append(growthBody(do(OpLeftRead, prim.RuleOf(1))), growthBody2()...)}, "2 growth steps"},
 		{"growth step in a framed function", fn{attrs: func(a *Attrs) { a.Loop, a.Frame, a.Start, a.Result, a.Ctx = true, true, "", "", "" }, body: []code.Stmt{do(OpGrowStep, nil)}},
 			"flow.growStep outside a growth-loop function"},
 		{"frame release in a Node function", fn{attrs: setNode, vars: []code.Param{code.P("fr", h(prim.TFrame))},

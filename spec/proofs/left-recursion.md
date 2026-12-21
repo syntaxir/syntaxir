@@ -1,6 +1,6 @@
 # Left-Recursion Growth
 
-Arata Furukawa · Last revised 2026-12-19
+Arata Furukawa · Last revised 2026-12-21
 
 This proof shows that the growth of a left-recursive rule at a position ends,
 after a number of steps that the input it consumes bounds, and that its result
@@ -296,6 +296,54 @@ repetition, and no rule that $b$ reaches recovers. The loop runs where the
 growth of $L$ at level 0 would run, outside a Document, an observed parse and
 the missing-token mode.
 
+The loop is lowered with five Flow operations: `flow.growStep` for the unit of
+each iteration, `flow.leftRead` for the units of each read of $r$,
+`flow.callUnits` for those of each replaced call of $B_i$, and `flow.enterRule`
+and `flow.leaveRule` for the nesting levels. The proof relies on two facts of
+their placement, which the Flow verifier checks
+([Invariants](../flow-ir/invariants.md)): each iteration counts exactly one
+step, first, and each read of $r$ is in the loop of $L$'s own function. Without
+logical units neither unit operation is made, and a read of $r$ is a read of
+the function's own locals, which only its loop writes.
+
+**Lemma (No growth record).** The loop keeps the current result in $r$ and
+opens no growth of $L$ in the parse's record of open growths, where the growth
+of $L$ is open while its steps run. No evaluation inside an iteration can tell.
+
+*Proof.* The record of a growth is read in two ways: by a call of $L$ at $p$
+with key $(L, 0)$, which reads the current result, and in finding the context
+of a call of a rule $C$ at a position $q$, which is the run of innermost open
+growths at $q$ that are of $C$'s cycle (G5). The first kind of read is a left
+call, which the loop replaces with a read of $r$. For the second, the growths
+open below $L$'s are at positions up to $p$, since they enclose the call, and
+those opened inside an iteration are above it and are the same with and
+without it. If $q 
+e p$, the run of growths at $q$ ends at $L$'s position
+either way, since a growth below it at $q$ would be at a position before $p$,
+and the call is at $q \ge p$. If $q = p$, the call is in a base alternative,
+since a step's sequence begins with a left read and a read moves to the end of
+$r$, after $p$ as $L$ is not nullable. A base makes no left call that reaches
+$L$, so $C$ does not reach $L$ by left calls and is not on $L$'s cycle. Nor is
+it on the cycle of a growth open at $p$ below $L$'s: the leader $M$ of such a
+growth reaches $L$ by left calls, as $L$ is called at $p$ inside it, so a $C$ on
+$M$'s cycle would reach $L$ too. So the run of growths of $C$'s cycle at $p$
+stops at $L$'s position with the record, whose cycle is not $C$'s, and stops
+there without it, as the next growth below is of another cycle. The context of
+every call is the same, and with it the present set and every current result
+that the call can read.
+
+The same argument covers a lookahead made at $p$ in a base. With the record, the
+innermost growth at $p$ is $L$'s, so the lookahead opens a frame of its own to
+record the current results that it reads, which the loop does not open. By the
+paragraph above, the calls inside the lookahead read the current result of no
+growth that encloses it. So the frame records no current result and no
+observation: an observation is made only by an inner lookahead that read the
+current result of a growth outside its own frame, and at this frame's depth that
+is a growth enclosing the lookahead. The lookahead therefore ends without
+storing an outcome and gives the frame below nothing, which is what it records
+in the loop, where its reads go straight to the frame below. The range it
+examined joins the enclosing range either way. $\square$
+
 **Theorem.** For a call of an eligible $L$ at $p$ with key $(L, 0)$, state
 $\sigma$ and context $\Gamma$, the $i$-th iteration of the loop starts with $r =
 r_{i-1}$ and its outcome is $\omega_i$ of the growth, with the same calls made
@@ -324,8 +372,9 @@ as the call's own frame discards it. $B_i$ reads no variables and binds none,
 so the environment is the call's.
 
 *Other calls.* Every other call is made from the same state in both: the loop
-lowers every other node as a local function does, and the state at each node is
-that of the growth's evaluation by the previous two cases.
+lowers every other node as a local function does, the state at each node is
+that of the growth's evaluation by the previous two cases, and each call finds
+the same context by the lemma.
 
 So $B(r_{i-1})$ and the iteration make the same calls in the same states,
 and their outcomes agree: $\omega_i$. The iteration adopts or stops by the rule

@@ -149,7 +149,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpGrowStep:
 		// The step of a growth loop: one unit, checked, as the general growth counts it.
 		return "p.Units++\n" + logicalPoll
-	case prim.OpCallUnits:
+	case prim.OpCallUnits, prim.OpLeftRead:
 		return p.callUnits(int(c.Imm.(prim.RuleOf)))
 	case prim.OpEnterRule:
 		return "p.Enter()"
