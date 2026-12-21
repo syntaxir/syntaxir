@@ -715,7 +715,8 @@ func TestBenchlockExclusiveIsNotStarved(t *testing.T) {
 	needTools(t)
 	for _, waiter := range []string{"current", "earlier"} {
 		state := t.TempDir()
-		env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3")
+		// No passes: the shared job queued behind the exclusive one waits for it (see the pass budget tests).
+		env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "SXIR_BENCHLOCK_PASSES=0")
 		work, run := overlapWork(t)
 		h := benchlockClass(t, env, "shared", "s1", work, run, "s1", "3")
 		for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
@@ -1492,7 +1493,8 @@ func TestTestslotWaitsForAnExclusiveJob(t *testing.T) {
 	})
 	t.Run("first", func(t *testing.T) {
 		state := t.TempDir()
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1")
+		// No passes: the claim behind the queued timed job waits for it (the pass budget is checked elsewhere).
+		env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_BENCHLOCK_PASSES=0")
 		work, run := overlapWork(t)
 		s := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "s", "3")
 		x := startScript(t, env, scriptPath(t, "benchlock.sh"), "timed", work, run, "x", "1")
@@ -1600,7 +1602,8 @@ func TestBenchlockSharedBehindDrainingExclusive(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
+	// No passes: the shared job waits for the draining exclusive job (the pass budget is checked elsewhere).
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_BENCHLOCK_PASSES=0")
 	work, run := overlapWork(t)
 	s := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "s", "5")
 	x := startScript(t, env, scriptPath(t, "benchlock.sh"), "timed", work, run, "x", "0.5")

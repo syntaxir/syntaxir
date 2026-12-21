@@ -71,6 +71,7 @@ func scriptEnv(t *testing.T, state string) []string {
 		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
 			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") || strings.HasPrefix(kv, "GOMAXPROCS=") ||
 			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_") ||
+			strings.HasPrefix(kv, "SXIR_BENCHLOCK_PASSES=") ||
 			strings.HasPrefix(kv, "SXIR_LIGHT_") || strings.HasPrefix(kv, "SXIR_TIME_") ||
 			strings.HasPrefix(kv, "SXIR_TRAIN=")
 	})

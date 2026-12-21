@@ -331,6 +331,108 @@ sxir_exclusive_first() {
   [ "$bestc" = exclusive ]
 }
 
+# sxir_exclusive_running: an exclusive benchlock.sh job holds the lock (benchlock/owner names a live job).
+sxir_exclusive_running() {
+  local otag='' opid=''
+  { read -r otag opid _ < "$sxir_state/benchlock/owner"; } 2>/dev/null || true
+  [ -n "$opid" ] || return 1
+  sxir_bench_ps "$opid"
+  sxir_bench_seen "$opid" "$otag"
+}
+
+# sxir_queued_exclusives prints the names (tag.pid, the runs/ record) of the live queued exclusive jobs of
+# benchlock.sh, in rank order (start, seq).
+sxir_queued_exclusives() {
+  local f ft pids=() recs=() run_st run_t run_s run_c
+  for f in "$sxir_state"/runs/*; do
+    [ -f "$f" ] || continue
+    pids+=("${f##*.}") recs+=("$f")
+  done
+  [ "${#recs[@]}" -gt 0 ] || return 0
+  sxir_bench_ps "${pids[@]}"
+  for f in "${recs[@]}"; do
+    ft=${f##*/}
+    sxir_bench_seen "${ft##*.}" "${ft%.*}" || continue
+    sxir_run_read "$f" || continue
+    [ "$run_st" = queued ] && [ "$run_c" = exclusive ] || continue
+    printf '%s %s %s\n' "$run_t" "$run_s" "$ft"
+  done | sort -k1,1 -k2,2n | awk '{ print $3 }'
+}
+
+# The pass budget of the queued exclusive jobs (benchlock.sh and testslot.sh). A queued exclusive job waits for
+# the machine to drain, and a shared job queued behind it waits for it, which holds the shared jobs back for the
+# whole exclusive run. A shared job may instead run before the queued exclusive jobs ahead of it, while they wait:
+# at most SXIR_BENCHLOCK_PASSES times per exclusive job (default 2), so that the exclusive job still starts after
+# a bounded number of jobs. Every job passes on its own count: a gate's steps are separate jobs and each one takes a
+# pass, so a long gate cannot hold a queued exclusive job back beyond the budget. The state is $sxir_state/passes,
+# one line each: "count <record> <passes>", where record is the name of an exclusive job's runs/ record. Every change is made under
+# the flock on passes.lock (fd 7), which is taken last: nothing is waited for while it is held. A record without a
+# runs/ file (its job ended) is dropped.
+# sxir_pass_take RECORD...: takes a pass before each RECORD that the caller's job is behind (its queued
+# exclusive jobs, in rank order). It takes nothing and returns 1 when a RECORD has no pass
+# left. It sets sxir_pass_log to the changes, which sxir_pass_undo gives back when the caller does not admit the job.
+sxir_pass_log=
+sxir_pass_take() { sxir_pass_edit take "$@"; }
+sxir_pass_undo() { sxir_pass_edit undo; }
+sxir_pass_edit() {
+  local mode=$1 e lim=${SXIR_BENCHLOCK_PASSES:-2} f=$sxir_state/passes l k1 k2 k3 n j1 j2 j3 c found who
+  local -a lines=() out=() logs=() pass=() recs=()
+  case $lim in '' | *[!0-9]*) die "SXIR_BENCHLOCK_PASSES must be a nonnegative integer, not '$lim'" ;; esac
+  if [ "$mode" = take ]; then
+    shift
+    recs=("$@")
+  fi
+  exec 7>> "$sxir_state/passes.lock" || return 1
+  perl -e 'use Fcntl ":flock"; open(my $f, ">&=", 7) or exit 2; flock($f, LOCK_EX) or exit 2' \
+    || { exec 7>&-; return 1; }
+  if [ -f "$f" ]; then while IFS= read -r l; do lines+=("$l"); done < "$f"; fi
+  if [ "$mode" = undo ]; then
+    # Each logged change is reverted: a "count" gives its pass back, a "bind" is removed.
+    while IFS= read -r l; do
+      [ -n "$l" ] || continue
+      read -r k1 k2 k3 <<< "$l"
+      for ((n = 0; n < ${#lines[@]}; n++)); do
+        read -r j1 j2 j3 <<< "${lines[$n]}"
+        if [ "$k1" = count ] && [ "$j1 $j2" = "count $k2" ]; then
+          c=$((j3 - 1)); if [ "$c" -gt 0 ]; then lines[$n]="count $k2 $c"; else lines[$n]=; fi
+        elif [ "$k1" = bind ] && [ "$j1 $j2 $j3" = "bind $k2 $k3" ]; then lines[$n]=; fi
+      done
+    done <<< "$sxir_pass_log"
+    sxir_pass_log=
+  else
+    # Every record is checked before any pass is taken: nothing changes when one of them has none left.
+    for e in ${recs[@]+"${recs[@]}"}; do
+      c=0
+      for l in ${lines[@]+"${lines[@]}"}; do read -r k1 k2 k3 <<< "$l"; [ "$k1 $k2" = "count $e" ] && c=$k3; done
+      if [ "$c" -ge "$lim" ]; then exec 7>&-; return 1; fi
+      case " ${pass[*]-} " in *" $e "*) ;; *) pass+=("$e") ;; esac
+    done
+    for e in ${pass[@]+"${pass[@]}"}; do
+      found=0
+      for ((n = 0; n < ${#lines[@]}; n++)); do
+        read -r k1 k2 k3 <<< "${lines[$n]}"
+        if [ "$k1 $k2" = "count $e" ]; then lines[$n]="count $e $((k3 + 1))"; found=1; break; fi
+      done
+      [ "$found" = 1 ] || lines+=("count $e 1")
+      logs+=("count $e")
+    done
+    sxir_pass_log=$(printf '%s\n' ${logs[@]+"${logs[@]}"})
+  fi
+  # A record of an exclusive job that has ended is dropped, and the file is written.
+  for l in ${lines[@]+"${lines[@]}"}; do
+    [ -n "$l" ] || continue
+    read -r k1 k2 k3 <<< "$l"
+    case $k1 in count) who=$k2 ;; *) continue ;; esac
+    [ -f "$sxir_state/runs/$who" ] && out+=("$l")
+  done
+  if [ "${#out[@]}" -gt 0 ]; then
+    printf '%s\n' "${out[@]}" > "$f.$$" && mv -f "$f.$$" "$f"
+  else
+    rm -f "$f"
+  fi
+  exec 7>&-
+}
+
 # sxir_power prints the power state of the machine as one line "source=ac|battery|unknown charge=N|-
 # probe=P". On macOS (the timing host) it reads pmset -g batt (probe=pmset): a machine without a battery
 # reports charge=-, and an output that names neither AC nor battery is source=unknown; when pmset fails
