@@ -104,7 +104,8 @@ func testExec(rules map[string]code.Type, body func(b *code.Builder)) *code.Modu
 		{Name: "A", Fields: []code.Param{code.P("X", dyn)}},
 		{Name: "B", Fields: []code.Param{code.P("A", code.TStatic("A"))}},
 		{Name: "J", Members: []string{"A", "B"}},
-		{Name: "K", Members: []string{"A", "S"}},
+		{Name: "K", Members: []string{"A", "S"}, Held: true},
+		{Name: "L", Members: []string{"A", "S"}},
 		{Name: "S", String: true},
 	}
 	m.AddOp(&code.Op{Name: prim.OpEval, Component: "host", Params: []code.Param{code.P("c", ctx)}, Results: []code.Type{dyn}, Contract: "Evaluates an action."})
@@ -175,10 +176,27 @@ func TestExecTyping(t *testing.T) {
 		}, "K may hold a published string node"},
 		{"offsets of a struct type", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Type("A"), code.Int(0), code.Int(1))) }, "A is not a string node type"},
 		{"offsets of an int", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Type("S"), code.BoolC(true), code.Int(1))) }, "bool"},
-		{"node of a static value", func(b *code.Builder) { b.Let("n", code.C(OpStr, code.L("a"))) }, "not the offsets of a string node"},
+		{"node of a static value", func(b *code.Builder) { b.Let("n", code.C(OpStr, code.L("a"))) }, "not one held in the offsets form"},
 		{"rule call of a string node type", call("S", func(b *code.Builder) { b.Let("n", code.C(OpStr, code.L("v"))) }), ""},
-		{"rule call of a string node type, read as a node", call("S", func(b *code.Builder) { b.Let("n", code.CI(OpUp, Type("J"), code.L("v"))) }), "not of a static type"},
+		{"rule call of a string node type, read as a node", call("S", func(b *code.Builder) { b.Let("n", code.CI(OpUp, Type("J"), code.L("v"))) }), "the join J does not hold S"},
 		{"offsets of a struct type in a local", func(b *code.Builder) { b.Var("o", code.TStr("A")) }, "not a declared string node type"},
+		{"offsets of a join without string node types in a local", func(b *code.Builder) { b.Var("o", code.TStr("J")) }, "not a declared string node type"},
+		{"offsets held in a join, made its value", call("S", func(b *code.Builder) {
+			b.Var("k", code.TStr("K"))
+			b.Set("k", code.CI(OpUp, Type("K"), code.L("v")))
+			b.Set("k", code.C(OpHold, code.CI(OpUp, Type("K"), code.L("a"))))
+			b.Let("n", code.C(OpStr, code.L("k")))
+			b.Let("u", code.CI(OpUp, Type("K"), code.L("n")))
+		}), ""},
+		{"struct value held in a join of the offsets form", func(b *code.Builder) { b.Let("k", code.C(OpHold, code.L("a"))) }, "not a held join"},
+		{"offsets of a join that is not held in a local", func(b *code.Builder) { b.Var("o", code.TStr("L")) }, "not a declared string node type or a held join"},
+		{"struct value held in a join that is not held", func(b *code.Builder) {
+			b.Let("l", code.C(OpHold, code.CI(OpUp, Type("L"), code.L("a"))))
+		}, "L is not a held join"},
+		{"offsets put into a join that is not held", call("S", func(b *code.Builder) { b.Let("l", code.CI(OpUp, Type("L"), code.L("v"))) }), "not a declared string node type or a held join"},
+		{"join of the offsets form boxed", call("S", func(b *code.Builder) {
+			b.Let("w", code.C(OpBox, code.CI(OpUp, Type("K"), code.L("v"))))
+		}), "K may hold a published string node"},
 	} {
 		err := code.Verify(testExec(nil, c.body))
 		switch {
@@ -249,6 +267,21 @@ func TestStringNodeTypes(t *testing.T) {
 		m := testExec(nil, func(*code.Builder) {})
 		m.Statics = append(m.Statics, s)
 		if err := code.Verify(m); err == nil || !strings.Contains(err.Error(), "a string node type with fields, members or elements") {
+			t.Errorf("%+v: %v", s, err)
+		}
+	}
+}
+
+// TestHeldTypes checks that the verifier rejects a held static type that is not a join that holds a string node type.
+func TestHeldTypes(t *testing.T) {
+	for _, s := range []*code.StaticType{
+		{Name: "T", Members: []string{"A", "B"}, Held: true},
+		{Name: "T", String: true, Held: true},
+		{Name: "T", Fields: []code.Param{code.P("X", code.TStatic("A"))}, Held: true},
+	} {
+		m := testExec(nil, func(*code.Builder) {})
+		m.Statics = append(m.Statics, s)
+		if err := code.Verify(m); err == nil || !strings.Contains(err.Error(), "held but not a join that holds a string node type") {
 			t.Errorf("%+v: %v", s, err)
 		}
 	}
