@@ -741,6 +741,17 @@ func (in *Input) decodeSource() {
 	in.dec, in.decOffs, in.decoded = s, append(offs, int32(len(s))), true
 }
 
+// decodedBytes returns the bytes of what the first text of a code-point source built where the
+// source cannot be sliced by int32 offsets (decodeSource, setWideSource): the offset table, and the
+// decoded input unless it is the source itself. The source string is the caller's and not counted.
+func (in *Input) decodedBytes() uint64 {
+	n := uint64(len(in.decOffs))*4 + uint64(len(in.decWide))*uint64(unsafe.Sizeof(int(0)))
+	if len(in.dec) > 0 && unsafe.StringData(in.dec) != unsafe.StringData(in.Src) {
+		n += uint64(len(in.dec))
+	}
+	return n
+}
+
 // isNewline reports whether position i holds a newline character (used to detect line starts).
 func (in *Input) isNewline(i int) bool {
 	if DocumentPieceInput && in.Pieces != nil {
