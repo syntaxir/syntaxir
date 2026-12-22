@@ -36,7 +36,8 @@ const PassResumable = "resumable"
 // (core.Module.SCC), and the outlined functions and the lines of that rule that call such a function: a call of a rule
 // of another component, or of a rule off every cycle, adds a nesting bounded by the longest chain of components, so
 // it stays on the host stack. The functions
-// get the flag as flow.Attrs.Resumable, which the TypeScript printer reads to print them as generators. The pass
+// get the flag as flow.Attrs.Resumable, which the TypeScript printer reads to print them as generators and
+// the Go printer to print their resumable forms beside them. The pass
 // runs right after the lowering, before the Flow passes, so that it sees the demands the lowering emitted.
 var Resumable = pipe.New(pipe.Def[*plandata.Table[code.Flow], *plandata.Table[code.Flow]]{
 	Decl: pipe.Decl{Name: PassResumable, Required: true, Obligation: "A function of a suspended table is resumable exactly when it demands input or calls a resumable function of its table; a function of a deep table is resumable exactly when it calls a rule of its own rule's cycle of the call graph, or an outlined function or a line of its own rule that is resumable.",

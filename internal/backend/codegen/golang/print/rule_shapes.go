@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 )
 
 // Flat and framed rules of the Node and recognizer tables, as the printer shapes them.
@@ -91,6 +92,10 @@ type flatRule struct {
 	// static is the Go type of the rule's value if the rule returns it in its static type (design record
 	// 102), and empty if it returns a value of the runtime.
 	static string
+	// printer and lowered are the printer of a rule of the Node library and its function, which also
+	// prints the function's resumable form (deepForm).
+	printer *primPrinter
+	lowered *execdata.Lowered
 }
 
 // resultType returns the Go type of the value of the flat rule d, which may be nil.
@@ -113,6 +118,9 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	m := &g.Methods
 	fmt.Fprintf(m, "// %s, %s (body inlined)\nfunc %s(p *%s) (%s, bool) {\n", r.Name, comment, name, g.recv(), g.resultType(d))
 	if call {
+		if plain && !g.typed() {
+			m.WriteString(g.deepPlainEntry(r))
+		}
 		m.WriteString(g.callUnit("\tp", r))
 	}
 	if observeBody {
