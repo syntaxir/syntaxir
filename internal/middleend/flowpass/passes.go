@@ -26,6 +26,7 @@ const (
 	PassClassTables    = "class-tables"
 	PassInlineLiterals = "inline-literals"
 	PassLiteralMisses  = "literal-misses"
+	PassScanChunks     = "scan-chunks"
 )
 
 // guardsFlag is the registry flag of the Core pass guards (corepass.PassGuards), which guarded-classes
@@ -153,6 +154,22 @@ var FormPasses = []*pipe.Pass[Unit, Unit]{
 		Run: run(PassLiteralMisses, func(fn *code.Func, _ *flow.Attrs, c *pipe.Ctx[Unit]) {
 			literalMisses(fn, func(site any) bool { return c.Allow(PassLiteralMisses, site) }, cancel.New(c.Context()))
 		}),
+	}),
+	pipe.New(pipe.Def[Unit, Unit]{
+		Decl: pipe.Decl{
+			Name:       PassScanChunks,
+			After:      []string{PassLiteralMisses},
+			Obligation: "A scan loop reads, tests and advances over the same characters and counts the same units; it checks the counter after each chunk of at most B = 4096 units instead of at each character.",
+			Features:   []pipe.FeatureID{TargetFeature.ID()},
+		},
+		In: code.FlowStage, Out: code.FlowStage,
+		// A function of a suspended stream demands each character of a scan, and the demand checks
+		// (flow.inputDemand); run refuses it, as it does for every pass that is not demand-aware.
+		Applies: func(c *pipe.Ctx[Unit]) bool {
+			return pipe.Feature(c, TargetFeature).ScanChunks &&
+				funcIs(c, func(a *flow.Attrs) bool { return !a.Suspend })
+		},
+		Run: run(PassScanChunks, func(fn *code.Func, a *flow.Attrs, c *pipe.Ctx[Unit]) { scanChunks(fn, a, cancel.New(c.Context())) }),
 	}),
 }
 

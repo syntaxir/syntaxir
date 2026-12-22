@@ -29,9 +29,9 @@ import (
 // (Target.Cores, flowplan.Planning), lowered to the Exec stage by the pipeline of the compilation
 // and printed from it (Printing).
 
-// FlowTarget is the forms of the Flow passes that TypeScript prints: none of the forms that only Go
-// prints.
-var FlowTarget = flowpass.Target{}
+// FlowTarget is the forms of the Flow passes that TypeScript prints: the chunks of scans, and none of
+// the forms that only Go prints.
+var FlowTarget = flowpass.Target{ScanChunks: true}
 
 // TableLabels are the names of the tables that a TypeScript parser can have, in the order in which
 // they are built: the Node table and the recognizer, the tables of the insertion program and of its

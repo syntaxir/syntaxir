@@ -14,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
+	"syntaxir.dev/sxir/internal/middleend/flowpass"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -290,16 +291,19 @@ func allOptimizationsOff(keep ...string) []string {
 // the typed Go parsers has a setting of its own (typed, typedNoOpt): it compares the charges of the
 // typed library, so with every other optimization off it leaves on typed-direct-rules, which chooses
 // that route. With the setting off the typed parsers convert the Node parse, which the arm without
-// types compares. opt turns on settings that the default leaves off; the arm of block units, a setting
-// of the Go printer, compares only the Go parsers.
+// types compares. opt turns on settings that the default leaves off in the Go parsers, and tsOpt in the
+// TypeScript parsers; an arm with opt and without tsOpt, as those of block units, a setting of the Go
+// printer, compares only the Go parsers.
 var chargeSettings = []struct {
 	name, typed       string
 	noOpt, typedNoOpt []string
-	opt               map[string]int
+	opt, tsOpt        map[string]int
 }{
-	{"default", "default", nil, nil, nil},
-	{"optimizations off", "optimizations off except typed-direct-rules", allOptimizationsOff(), allOptimizationsOff(gobackend.TypedDirectRules), nil},
-	{"block units", "block units", nil, nil, map[string]int{print.BlockUnits: 1}},
+	{"default", "default", nil, nil, nil, nil},
+	{"optimizations off", "optimizations off except typed-direct-rules", allOptimizationsOff(), allOptimizationsOff(gobackend.TypedDirectRules), nil, nil},
+	{"block units", "block units", nil, nil, map[string]int{print.BlockUnits: 1}, nil},
+	{"scan chunks", "scan chunks", nil, nil, map[string]int{flowpass.PassScanChunks: 1}, map[string]int{flowpass.PassScanChunks: 1}},
+	{"block units and scan chunks", "block units and scan chunks", nil, nil, map[string]int{print.BlockUnits: 1, flowpass.PassScanChunks: 1}, nil},
 }
 
 // generatedGoCharges generates a Go parser for each case, with the optimizations noOpt off, and
@@ -366,7 +370,7 @@ func generatedGoCharges(t *testing.T, cases []chargeCase, refs []chargeRef, noOp
 }
 
 // generatedTSCharges is generatedGoCharges for a generated TypeScript parser of one case.
-func generatedTSCharges(t *testing.T, c chargeCase, ref chargeRef, noOpt []string) string {
+func generatedTSCharges(t *testing.T, c chargeCase, ref chargeRef, noOpt []string, opt map[string]int) string {
 	t.Helper()
 	g, err := parseTest(c.grammar)
 	if err != nil {
@@ -374,7 +378,7 @@ func generatedTSCharges(t *testing.T, c chargeCase, ref chargeRef, noOpt []strin
 	}
 	inputs, limits := ref.literals(c, true)
 	script := strings.NewReplacer("INPUTS", inputs, "LIMITS", limits).Replace(chargeTSScript)
-	return codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Expectations: true, NoOpt: noOpt}, codegentest.GenerateTSBundle)
+	return codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Expectations: true, NoOpt: noOpt, Opt: opt}, codegentest.GenerateTSBundle)
 }
 
 // TestChargeAgreementGenerated compares the units of generated Go parsers (Parse, and ParseValue of
@@ -404,7 +408,7 @@ func TestChargeAgreementGenerated(t *testing.T) {
 				refs[k].compare(t, cases[k], "generated Go typed "+s.typed, out)
 			}
 		})
-		if s.opt != nil {
+		if s.opt != nil && s.tsOpt == nil {
 			continue
 		}
 		t.Run(s.name+"/typescript", func(t *testing.T) {
@@ -413,7 +417,7 @@ func TestChargeAgreementGenerated(t *testing.T) {
 			for k, c := range cases {
 				t.Run(c.name, func(t *testing.T) {
 					t.Parallel()
-					refs[k].compare(t, c, "generated TypeScript "+s.name, generatedTSCharges(t, c, refs[k], s.noOpt))
+					refs[k].compare(t, c, "generated TypeScript "+s.name, generatedTSCharges(t, c, refs[k], s.noOpt, s.tsOpt))
 				})
 			}
 		})
@@ -509,7 +513,7 @@ func checkVariantsGenerated(t *testing.T, what string, vs []unitVariant) {
 			t.Parallel()
 			check(t, "generated Go typed "+s.typed, generatedGoCharges(t, cases, refs, s.typedNoOpt, s.opt, true))
 		})
-		if s.opt != nil {
+		if s.opt != nil && s.tsOpt == nil {
 			continue
 		}
 		t.Run(s.name+"/typescript", func(t *testing.T) {
@@ -518,8 +522,8 @@ func checkVariantsGenerated(t *testing.T, what string, vs []unitVariant) {
 			for k, v := range vs {
 				t.Run(v.name, func(t *testing.T) {
 					t.Parallel()
-					out := generatedTSCharges(t, cases[2*k], refs[2*k], s.noOpt)
-					ref := generatedTSCharges(t, cases[2*k+1], refs[2*k+1], s.noOpt)
+					out := generatedTSCharges(t, cases[2*k], refs[2*k], s.noOpt, s.tsOpt)
+					ref := generatedTSCharges(t, cases[2*k+1], refs[2*k+1], s.noOpt, s.tsOpt)
 					checkOne(t, "generated TypeScript "+s.name, k, out, ref)
 				})
 			}

@@ -32,7 +32,7 @@ import (
 // pipeline of the compilation and printed from it (Printing).
 
 // FlowTarget is the forms of the Flow passes that Go prints: every one.
-var FlowTarget = flowpass.Target{Terminals: true, ClassRuns: true, ClassTables: true, GuardedClasses: true, InlineLiterals: true, LiteralMisses: true}
+var FlowTarget = flowpass.Target{Terminals: true, ClassRuns: true, ClassTables: true, GuardedClasses: true, InlineLiterals: true, LiteralMisses: true, ScanChunks: true}
 
 // TableLabels are the names of the tables that a Go parser can have, in the order in which they are
 // built: the Node table, the recognizer, the typed table, the Node table, the recognizer and the typed
