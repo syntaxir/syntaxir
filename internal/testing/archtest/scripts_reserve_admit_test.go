@@ -218,7 +218,8 @@ func TestReserveAdmitsAtPlanOnlyWithThePlannedThreads(t *testing.T) {
 // TestReserveStartsTheBarrierJobWithTheFreeThreads checks the one exception to SXIR_CPU_AT_PLAN: the job first in
 // line starts with the threads that are free, and says the share it was admitted with and the time limit that share
 // gives it (the plan's over the share), once no job takes the threads that free up while it waits: no job may pass
-// it (its passes are used up, or it is a train's), or no heavy waiter fits in the free threads. A long holder (another
+// it (its passes are used up, or it is a train's), or other heavy jobs wait and none fits in the free threads. It
+// takes at least half its plan; a job alone in line waits for its plan, since it holds nobody back. A long holder (another
 // step of its gate, with 8 threads) would otherwise leave them idle for its whole run. While a waiter that fits may
 // still pass it, it waits for its plan as before; a job that runs alone (a rerun, or a timed run) is never admitted
 // below its plan.
@@ -236,9 +237,12 @@ func TestReserveStartsTheBarrierJobWithTheFreeThreads(t *testing.T) {
 	}{
 		{"passes used up: the 4 free threads", "heavy", "6", "2", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", waived},
 		{"passes left, a waiter that fits: waits for the plan", "heavy", "6", "2", []string{"P_AT_PLAN=1"}, waits, ""},
-		{"passes left, no waiter: none will pass", "heavy", "6", "", []string{"P_AT_PLAN=1"}, "admitted cpu=4", waived},
+		{"passes left, alone in line: waits for the plan, holding nobody back", "heavy", "6", "", []string{"P_AT_PLAN=1"}, waits, ""},
 		{"passes left, a waiter that needs more than is free: none will pass", "heavy", "6", "8", []string{"P_AT_PLAN=1"}, "admitted cpu=4", waived},
 		{"a train's job, a waiter that fits: no job may pass it", "heavy", "6", "2", []string{"P_AT_PLAN=1", "P_ARRIVAL=5"}, "admitted cpu=4", waived},
+		{"passes used up, 4 free of a plan of 12: below half the plan, waits", "heavy", "12", "2", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused: the reservations hold 8 of the 14 CPU threads, leaving 4 to heavy jobs besides the 2 kept for light jobs (SXIR_CPU_LIGHT_RESERVE), and this job needs at least 6, half the threads of its plan as the first job in line that no job takes threads from (SXIR_CPU_AT_PLAN=1)", ""},
+		{"passes used up, 4 free of a plan of 8: half the plan", "heavy", "8", "2", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4",
+			"memguard: probe is first in line and no job takes the threads that free up, so it starts with 4 of the 8 threads of its plan (SXIR_CPU_AT_PLAN=1), with a time limit of 1200s for that share"},
 		{"passes used up, a plan the free threads cover: no word", "heavy", "4", "2", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", ""},
 		{"a job without SXIR_CPU_AT_PLAN: the free threads, no word", "heavy", "6", "2", []string{"SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", ""},
 		{"a rerun that runs alone waits for its plan", "alone", "14", "", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused:", ""},

@@ -15,7 +15,9 @@
 # command without such runs takes; at admission it is the threads free when fewer are free, and at least 2 (1
 # when the CPU budget is 1); a job planned with SXIR_CPU_AT_PLAN=1 (each step of a gate under a step wrapper) is
 # admitted only with every thread of its plan, since it keeps its share for its whole run, except as the first
-# job in line once no job may pass it, when it starts with the free threads (mg_res_judge). A job is admitted when
+# job in line once no other job takes the threads that free up (no job may pass it, or other heavy jobs wait and none
+# fits in the free threads), when it starts with the free threads, at least half its plan, and a time limit grown by
+# its plan over its share (mg_res_judge). A job is admitted when
 # its memory reservation fits the budget and its share is at least that minimum; the threads it gets are recorded with it, and its -p and GOMAXPROCS are set within them
 # (memguard.sh env). The heavy jobs together hold at most the CPU budget less SXIR_CPU_LIGHT_RESERVE threads (default
 # 2), the reserve of the light jobs (the class of the admission, memguard.sh plan), even while it is idle; a light job
@@ -328,12 +330,13 @@ mg_res_limits() {
   case $mrsv in *[!0-9]*) mrsv=0 ;; esac
 }
 
-# mg_res_none_fits FREE ROOM returns 0 when no heavy memory waiter but this job could be admitted with FREE threads
-# and ROOM bytes: its recorded need of threads (reserve/waitcpu/<pid>) or its memory (reserve/waitbytes/<pid>) does
-# not fit. A waiter without records (an older copy's) counts as one that may fit. Light waiters do not count: they
-# pass the barrier within the reserves of the light jobs, which a heavy job cannot use.
+# mg_res_none_fits FREE ROOM returns 0 when another heavy memory waiter than this job waits and none of them could be
+# admitted with FREE threads and ROOM bytes: its recorded need of threads (reserve/waitcpu/<pid>) or its memory
+# (reserve/waitbytes/<pid>) does not fit. A waiter without records (an older copy's) counts as one that may fit.
+# Light waiters do not count: they pass the barrier within the reserves of the light jobs, which a heavy job cannot
+# use. With no other heavy waiter it returns 1: a job alone in line holds nobody back by waiting for its plan.
 mg_res_none_fits() {
-  local d=$SXIR_MEM_DIR/reserve f wp wa wc c b
+  local d=$SXIR_MEM_DIR/reserve f wp wa wc c b seen=0
   for f in "$d"/waiters/*; do
     [ -f "$f" ] || continue
     case ${f##*/} in .* | "$$") continue ;; esac
@@ -345,8 +348,9 @@ mg_res_none_fits() {
     { read -r b < "$d/waitbytes/$wp"; } 2>/dev/null || true
     case $c$b in '' | *[!0-9]*) return 1 ;; esac
     [ "$c" -gt "$1" ] || [ "$b" -gt "$2" ] || return 1
+    seen=1
   done
-  return 0
+  [ "$seen" = 1 ]
 }
 
 # mg_res_snap, under the reservation lock, reads the processes of the holders, the waiters and the barrier (mg_ps).
@@ -421,16 +425,17 @@ mg_res_judge() {
   # A light job is short and is admitted with the minimum, so that the reserve admits it.
   # The job that holds the barrier is not held to its plan once no other job takes the threads that free up: when
   # no job may pass the barrier (its passes are used up, or it is a train's), or when no heavy waiter fits in the
-  # heavy jobs' free threads and memory (mg_res_none_fits), so that no pass will come. Waiting for all of its plan
-  # would leave the threads idle until enough holders end, and a long holder (another step of its own gate) can hold
-  # them for hours. It starts with the free threads instead, and its share bounds it as any job's does; its time
-  # limit grows by its plan over its share (mg_res_try). A job that must run alone (a rerun after its reservation
+  # heavy jobs' free threads and memory while some do wait (mg_res_none_fits), so that no pass will come. Waiting for
+  # all of its plan would leave the threads idle until enough holders end, and a long holder (another step of its own
+  # gate) can hold them for hours. It starts with the free threads instead, at least half its plan (rounded up), and
+  # its share bounds it as any job's does; its time limit grows by its plan over its share (mg_res_try). A job that must run alone (a rerun after its reservation
   # stopped it, or a timed run) always waits for its plan.
   if [ "${mg_cpu_at_plan:-}" = 1 ] && [ "$rcl" != light ] && [ "$mg_cpu_max" -gt "$need" ]; then
     if [ "$rcl" = heavy ] && [ "$mg_plan_class" = heavy ] && [ "$other" = 0 ] && [ "$mg_res_oldest" = "$$" ] \
       && { [ -n "$mg_res_oldest_train" ] || [ "$ownpasses" -ge "$limit" ] \
         || mg_res_none_fits "$free" $((mg_res_budget - mrsv - (used - lused))); }; then
       atplan_waived=1
+      need=$(( (mg_cpu_max + 1) / 2 )); [ "$need" -ge 2 ] || need=2
     else
       need=$mg_cpu_max
     fi
@@ -584,7 +589,11 @@ mg_res_try() {
       else
         mg_res_why="the reservations hold $cpus of the $mg_cpu_total CPU threads, leaving $free, and this job needs at least $need"
       fi
-      [ "${mg_cpu_at_plan:-}" != 1 ] || mg_res_why="$mg_res_why, the threads of its plan (SXIR_CPU_AT_PLAN=1)"
+      if [ "$atplan_waived" = 1 ]; then
+        mg_res_why="$mg_res_why, half the threads of its plan as the first job in line that no job takes threads from (SXIR_CPU_AT_PLAN=1)"
+      elif [ "${mg_cpu_at_plan:-}" = 1 ]; then
+        mg_res_why="$mg_res_why, the threads of its plan (SXIR_CPU_AT_PLAN=1)"
+      fi
     fi
   fi
   mg_res_refused=1
