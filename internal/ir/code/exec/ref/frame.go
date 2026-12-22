@@ -35,6 +35,13 @@ type Mark struct {
 	env                      *Scope
 }
 
+// FrameTop is the model's mark of the frames opened so far: the number of frames that frame.open returned
+// and frame.rewind has not ended since, and whether a frame.rewind to an earlier mark passed it.
+type FrameTop struct {
+	n      int
+	passed bool
+}
+
 type frameUndo struct {
 	f    *Frame
 	slot int64
@@ -51,6 +58,10 @@ type frameState struct {
 	saved   []any
 	savedOf *Frame
 	missing int64
+	// opened is the frames that frame.open returned, other than the shared one, in their order, less those
+	// that a frame.rewind ended; tops is the marks that frame.top returned and no frame.rewind passed.
+	opened []*Frame
+	tops   []*FrameTop
 }
 
 func isFrameOp(name string) bool {
@@ -83,6 +94,17 @@ func (m *Model) allowsFrame(o *code.Op, args []any) bool {
 		}
 		f := args[0].(*Frame)
 		return f != s.current && !slices.ContainsFunc(s.trail, func(u frameUndo) bool { return u.f == f })
+	case "frame.rewind":
+		t, ok := args[0].(*FrameTop)
+		if !ok || t == nil || t.passed || t.n > len(s.opened) {
+			return false
+		}
+		for _, f := range s.opened[t.n:] {
+			if !f.closed && (f == s.current || slices.ContainsFunc(s.trail, func(u frameUndo) bool { return u.f == f })) {
+				return false
+			}
+		}
+		return true
 	case "frame.slots", "frame.save":
 		return liveFrame(args[0])
 	case "frame.restore":
@@ -145,7 +167,28 @@ func (m *Model) callFrame(o *code.Op, args []any) ([]any, bool) {
 			}
 			return []any{s.empty}, true
 		}
-		return []any{&Frame{vals: make([]any, n)}}, true
+		f := &Frame{vals: make([]any, n)}
+		s.opened = append(s.opened, f)
+		return []any{f}, true
+	case "frame.top":
+		t := &FrameTop{n: len(s.opened)}
+		s.tops = append(s.tops, t)
+		return []any{t}, true
+	case "frame.rewind":
+		t := args[0].(*FrameTop)
+		for _, f := range s.opened[t.n:] {
+			f.closed = true
+		}
+		s.opened = s.opened[:t.n]
+		// The marks taken after t name frames that no longer are; t itself stays a mark of the frames before it.
+		s.tops = slices.DeleteFunc(s.tops, func(u *FrameTop) bool {
+			if u.n > t.n {
+				u.passed = true
+				return true
+			}
+			return false
+		})
+		return nil, true
 	case "frame.set":
 		m.frameSet(args[0].(int64), args[1])
 		return nil, true

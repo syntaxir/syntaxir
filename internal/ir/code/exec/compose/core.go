@@ -957,6 +957,8 @@ func addInvoke(m *Module) {
 	// the body inserted too.
 	plainBody := func(b *Builder, start, rec, mm Expr) {
 		trail := b.Let("trail", C("frame.trail"))
+		// The frames that the body opens end when the call does.
+		frames := b.Let("frames", C("frame.top"))
 		env := b.Let("prevEnv", C("env.scope"))
 		cut := b.Let("prevCut", R(exec.Cut))
 		b.SetReg(exec.Cut, BoolC(false))
@@ -979,6 +981,7 @@ func addInvoke(m *Module) {
 			}
 		})
 		b.Do("env.restore", env)
+		b.Do("frame.rewind", frames)
 		b.Return(L("v"), L("ok"))
 	}
 	invokePlain := m.AddFunc("invokePlain", []Param{P("r", rule), P("min", TInt)}, []Type{value, TBool}, []string{exec.Missing, exec.Units}, func(b *Builder) {
@@ -993,6 +996,8 @@ func addInvoke(m *Module) {
 			func(b *Builder) { plainBody(b, start, rec, nil) })
 	})
 	invoke := m.AddFunc("invoke", []Param{P("r", rule), P("min", TInt)}, []Type{value, TBool}, nil, func(b *Builder) {
+		// The rule's frame and the frames that the body opens end when the call does.
+		frames := b.Let("frames", C("frame.top"))
 		f := b.Let("f", C("frame.open", C("rule.slots", r), C("rule.freshFrame", r)))
 		frame := b.Let("prevFrame", C("frame.current"))
 		env := b.Let("prevEnv", C("env.scope"))
@@ -1012,18 +1017,20 @@ func addInvoke(m *Module) {
 		// Nothing refers to the frame any more: the trail is dropped, the caller's frame is current, and the
 		// value has copied the captures.
 		b.Do("frame.close", f)
+		b.Do("frame.rewind", frames)
 		b.Return(L("v"), L("ok"))
 	})
 	invoke.Doc = `invoke runs the body of rule r at binding level min in a frame of its own and returns the rule's
 value: what rule.invoke does after the unit of the call, outside Document parses and the missing-token
 mode. The rule takes a nesting level while the body runs with the cut flag cleared, and the caller's
-frame, cut flag, trail and variable environment are restored after it, and the rule's frame is closed once
-the value has been made from it; on failure the position is unspecified, as for rule.invoke.`
+frame, cut flag, trail and variable environment are restored after it, and the rule's frame and the frames
+that the body opened are ended once the value has been made from it; on failure the position is
+unspecified, as for rule.invoke.`
 	invokePlain.Doc = `invokePlain runs the body of rule r, which has no captures, at binding level min, and returns the
 rule's value: what rule.invokePlain does. Specialized for units, it counts the unit of the call,
 checked for a rule on a cycle of calls, before the rule takes a nesting level; it runs the body in the
 caller's frame with the cut flag cleared, and restores the flag, the trail and the variable
-environment; a failure restores the position and drops the errors the body recovered, and, specialized
-for missing, the tokens it inserted. A target may print it for one rule, with the body of that rule in
-place of rule.body.`
+environment, and ends the frames that the body opened; a failure restores the position and drops the
+errors the body recovered, and, specialized for missing, the tokens it inserted. A target may print it
+for one rule, with the body of that rule in place of rule.body.`
 }
