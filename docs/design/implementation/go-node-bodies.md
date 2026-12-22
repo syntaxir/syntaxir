@@ -13,6 +13,10 @@ under the frame it owns. The wrapper of a rule keeps its depth, memoization, nam
 bodies may call framed rules through the rule table. The entry bodies of an external rule table leave the invocation to
 their caller.
 
+A framed body marks the state that each expression it may undo can change, as the lowering states it. A mark whose
+expression can change no part of the state besides the position is printed as the position alone, and a return to it
+restores the position alone ([record 232](../../optimizations/logs/232-position-only-choice-marks.md)).
+
 ## Scope
 
 Generated Go Node parsing and recognition. Typed Go prints its rules through [its own route](typed-go-printing.md);
