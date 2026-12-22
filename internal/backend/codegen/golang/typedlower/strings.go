@@ -5,7 +5,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
-	flowops "syntaxir.dev/sxir/internal/ir/code/flow"
 	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/ir/core"
 )
@@ -48,7 +47,7 @@ func (l *lowering) commits(f *code.Func) bool {
 			return
 		}
 		switch x.Callee {
-		case prim.OpCommit, flowops.OpCommit:
+		case prim.OpCommit:
 			found = true
 		case prim.OpCallRule:
 			found = found || l.committed[x.Imm.(prim.RuleCall).Rule]

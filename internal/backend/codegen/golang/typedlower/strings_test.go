@@ -5,7 +5,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
-	flowops "syntaxir.dev/sxir/internal/ir/code/flow"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/corepass"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
@@ -36,7 +35,7 @@ func TestHoldsOffsets(t *testing.T) {
 		{"no ranges", nil, true, fn(), false},
 		{"a call of a rule that commits nothing", commits, false, fn(call(2)), true},
 		{"a call of a rule that commits", commits, false, fn(call(2), call(3)), false},
-		{"a commit site", commits, false, fn(code.C(flowops.OpCommit, code.L("g"))), false},
+		{"a commit site with a guard", commits, false, fn(code.C(prim.OpCommit, code.L("g"))), false},
 		{"a commit site of the runtime", commits, false, fn(code.C(prim.OpCommit)), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
