@@ -990,8 +990,8 @@ or without limit controls. With limit controls it also counts the
 evaluation would make them ([Checks and Interruptions](#checks-and-interruptions)):
 the test of the next character demands nothing, and the skip demands the
 position of the terminal after it counts the units of the calls on the way, if
-the evaluation would examine that position. A parser that cannot do both
-evaluates the alternative.
+the evaluation would examine that position. A parser that cannot meet
+what applies to it evaluates the alternative.
 The test of the next character is no event: it examines input without
 advancing, so a guard counts nothing of its own. The skip passes each call on
 the way, outermost first, and with limit controls counts its unit and the key

@@ -66,11 +66,11 @@ func guardedAlts(m *core.Module) []*core.Alt {
 	return out
 }
 
-// The pass dispatch keeps every guard where the skip makes nothing that the parse observes, makes the
-// calls that core.GuardCalls describes under logical units, keeps only the guards whose skip makes
-// none of them under lowerdata.GuardsEvent and every guard, with no calls, under
-// lowerdata.GuardsKeep, and leaves a guard over a call of a memoized rule to the parses that are not
-// a Document's.
+// The pass dispatch keeps the guards whose skip core.GuardCalls describes and makes those calls, on
+// every lowering, since the memo entries that the calls store decide where the nesting limit ends a
+// parse; it keeps only the guards whose skip makes none of them under lowerdata.GuardsEvent and every
+// guard, with no calls, under lowerdata.GuardsKeep, and leaves a guard over a call of a memoized rule
+// to the parses that are not a Document's.
 func TestGuardedFollowsTheOptions(t *testing.T) {
 	ir, _ := tableIR(t, dispatchGrammar, check.BuildValues)
 	m := ir.M
@@ -98,7 +98,7 @@ func TestGuardedFollowsTheOptions(t *testing.T) {
 		o    lowerdata.Options
 		keep func(calls []int, described bool) bool
 	}{
-		{"ordinary", lowerdata.Options{}, func([]int, bool) bool { return true }},
+		{"ordinary", lowerdata.Options{}, func(_ []int, d bool) bool { return d }},
 		{"keep", lowerdata.Options{Logical: true, Guards: lowerdata.GuardsKeep}, func([]int, bool) bool { return true }},
 		{"exact", lowerdata.Options{Logical: true}, func(_ []int, d bool) bool { return d }},
 		{"event", lowerdata.Options{Logical: true, Guards: lowerdata.GuardsEvent}, func(c []int, d bool) bool { return d && len(c) == 0 }},
@@ -118,7 +118,7 @@ func TestGuardedFollowsTheOptions(t *testing.T) {
 					continue
 				}
 				wantCalls := []int(nil)
-				if tc.o.Logical && tc.o.Guards != lowerdata.GuardsKeep {
+				if !(tc.o.Logical && tc.o.Guards == lowerdata.GuardsKeep) {
 					wantCalls = calls
 				}
 				if !slices.Equal(g.Calls, wantCalls) {
