@@ -14,7 +14,8 @@
 # plan), at most the class maximum (heavy and gate 12 threads, light 4, alone the whole CPU budget), which a
 # command without such runs takes; at admission it is the threads free when fewer are free, and at least 2 (1
 # when the CPU budget is 1); a job planned with SXIR_CPU_AT_PLAN=1 (each step of a gate under a step wrapper) is
-# admitted only with every thread of its plan, since it keeps its share for its whole run. A job is admitted when
+# admitted only with every thread of its plan, since it keeps its share for its whole run, except as the first
+# job in line once no job may pass it, when it starts with the free threads (mg_res_judge). A job is admitted when
 # its memory reservation fits the budget and its share is at least that minimum; the threads it gets are recorded with it, and its -p and GOMAXPROCS are set within them
 # (memguard.sh env). The heavy jobs together hold at most the CPU budget less SXIR_CPU_LIGHT_RESERVE threads (default
 # 2), the reserve of the light jobs (the class of the admission, memguard.sh plan), even while it is idle; a light job
@@ -367,8 +368,14 @@ mg_res_usage() {
 # times), fits when this job fits beside the reservations with want threads (at least need), inrsv when it
 # fits in the reserves of the light jobs, and held when it must wait for the barrier.
 mg_res_judge() {
-  local d=$SXIR_MEM_DIR/reserve sp= sn= bbytes= bneed= hfree=0
-  other=0 bpid= bclass= bypassed=0 fits=0 inrsv=0 held=0
+  local d=$SXIR_MEM_DIR/reserve sp= sn= bbytes= bneed= hfree=0 ownpasses=0
+  other=0 bpid= bclass= bypassed=0 fits=0 inrsv=0 held=0 atplan_waived=0
+  if [ "${mg_res_oldest:-}" = "$$" ]; then
+    { read -r sp _ sn < "$d/barrier.state"; } 2>/dev/null || true
+    case ${sn:-} in '' | *[!0-9]*) sn=0 ;; esac
+    [ "${sp:-}" != "$$" ] || ownpasses=$sn
+    sp= sn=
+  fi
   if [ -n "$mg_res_legacy" ] && [ "$mg_res_legacy" != "$$" ]; then other=1 bpid=$mg_res_legacy
   elif [ -n "$mg_res_oldest" ] && [ "$mg_res_oldest" != "$$" ] && { [ -z "$mg_train" ] || [ -n "$mg_res_oldest_train" ]; }; then
     other=1 bpid=$mg_res_oldest bclass=$mg_res_oldest_class
@@ -391,7 +398,19 @@ mg_res_judge() {
   # A job planned with SXIR_CPU_AT_PLAN=1 is admitted only with every thread of its plan (mg_cpu_max, at most the
   # budget): it keeps its share for its whole run, so it waits for the threads rather than starting with fewer.
   # A light job is short and is admitted with the minimum, so that the reserve admits it.
-  if [ "${mg_cpu_at_plan:-}" = 1 ] && [ "$rcl" != light ] && [ "$mg_cpu_max" -gt "$need" ]; then need=$mg_cpu_max; fi
+  # The job that holds the barrier is not held to its plan once no other job may pass the barrier (its passes are
+  # used up, or it is a train's): from then on no job takes the threads that free up, so waiting for all of its
+  # plan would leave them idle until enough holders end, and a long holder (another step of its own gate) can hold
+  # them for hours. It starts with the free threads instead, and its share bounds it as any job's does. A job that
+  # must run alone (a rerun after its reservation stopped it, or a timed run) always waits for its plan.
+  if [ "${mg_cpu_at_plan:-}" = 1 ] && [ "$rcl" != light ] && [ "$mg_cpu_max" -gt "$need" ]; then
+    if [ "$rcl" = heavy ] && [ "$mg_plan_class" = heavy ] && [ "$other" = 0 ] && [ "$mg_res_oldest" = "$$" ] \
+      && { [ -n "$mg_res_oldest_train" ] || [ "$ownpasses" -ge "$limit" ]; }; then
+      atplan_waived=1
+    else
+      need=$mg_cpu_max
+    fi
+  fi
   # The memory reserve of the light jobs (mrsv, memguard.sh plan: SXIR_MEM_LIGHT_RESERVE_GB, default
   # SXIR_MEM_LIGHT_GB times SXIR_LIGHT_SLOTS): the heavy jobs together reserve at most the budget less the reserve,
   # even while it is idle, as with the CPU reserve. A light job reserves from the whole budget.
@@ -488,7 +507,7 @@ mg_res_judge() {
 # a waiter that the barrier holds back does not come here at each poll (mg_res_held).
 mg_res_try() {
   local d=$SXIR_MEM_DIR/reserve a n=$$ me=
-  local used lused cpus lcpus other free want need fits bpid bclass bypassed inrsv mrsv rsv limit rcl held
+  local used lused cpus lcpus other free want need fits bpid bclass bypassed inrsv mrsv rsv limit rcl held atplan_waived
   mg_res_limits
   mg_res_lock
   mg_res_snap
@@ -512,6 +531,10 @@ mg_res_try() {
     fi
   elif [ "$fits" = 1 ]; then
     mg_cpu=$want
+    # The share of a job admitted below its plan (mg_res_judge) is said, since it runs with fewer threads than the
+    # plan of its step.
+    [ "$atplan_waived" = 0 ] || [ "$mg_cpu" -ge "$mg_cpu_max" ] \
+      || echo "memguard: ${mg_tag:-job} is first in line and no job may pass it, so it starts with $mg_cpu of the $mg_cpu_max threads of its plan (SXIR_CPU_AT_PLAN=1)" >&2
     printf '%s %s %s %s %s %s\n' "$n" "$mg_res_bytes" "$mg_cpu" "${mg_tag// /_}" "$rcl" "$me" > "$d/holders/.$n.tmp" \
       && mv -f "$d/holders/.$n.tmp" "$d/holders/$n" || mg_die "cannot write the reservation"
     rm -f "$d/waiters/$n" "$d/waitbytes/$n" "$d/waitcpu/$n"
@@ -661,7 +684,7 @@ mg_res_mine() {
 mg_look_max=60
 mg_res_held() {
   local d=$SXIR_MEM_DIR/reserve a= p= wp= wa= wc= ws= bp= sp=
-  local used lused cpus lcpus other free want need fits bpid bclass bypassed inrsv mrsv rsv limit rcl held
+  local used lused cpus lcpus other free want need fits bpid bclass bypassed inrsv mrsv rsv limit rcl held atplan_waived
   [ -n "$mg_res_refused" ] || return 1
   { read -r p a _ < "$d/waiters/$$"; } 2>/dev/null || true
   { read -r bp _ < "$d/barrier"; } 2>/dev/null || true
