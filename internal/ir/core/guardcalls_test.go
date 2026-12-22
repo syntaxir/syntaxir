@@ -43,7 +43,8 @@ func TestGuardCalls(t *testing.T) {
 	}
 	if calls, ok := GuardCalls(m, &Call{Rule: 2, Level: 1}); ok {
 		t.Errorf("a call with a binding level: calls %v, want none", calls)
-	}	// A threshold rule on the path stays in the list: its evaluation fails at the terminal, so it
+	}
+	// A threshold rule on the path stays in the list: its evaluation fails at the terminal, so it
 	// stores nothing. One that reads variables, whose call counts its key where the start table
 	// marks the position, and one that stores every evaluation have no list.
 	m.Rules[2].Policy.Threshold = true
