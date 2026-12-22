@@ -182,16 +182,25 @@ func TestBenchstopStopsAGatesQueuedSteps(t *testing.T) {
 	}
 	target := sleeper("benchlock.sh t-gate.vet bash -c x")
 	bystander := sleeper("benchlock.sh t-gate2.vet bash -c x")
-	record := func(job string, pid int) {
-		rec := "state=queued seq=1 class=shared tag=" + job + " wrapper=" + strconv.Itoa(pid) + " cwd=/ start=2026-12-10T00:00:00 cmd=bash -c x\n"
+	record := func(job string, pid int, cwd string) {
+		rec := "state=queued seq=1 class=shared tag=" + job + " wrapper=" + strconv.Itoa(pid) + " cwd=" + cwd + " start=2026-12-10T00:00:00 cmd=bash -c x\n"
 		write(t, filepath.Join(runs, job+"."+strconv.Itoa(pid)), rec, 0o644)
 	}
-	record("t-gate.vet", target.Process.Pid)
-	record("t-gate2.vet", bystander.Process.Pid)
+	// A job of another worktree is refused, and nothing of the tag is stopped, unless --any is given.
+	record("t-gate.vet", target.Process.Pid, "/")
+	record("t-gate2.vet", bystander.Process.Pid, moduleRoot)
+	out, err := runIn(t, moduleRoot, env, "bash", scriptPath(t, "benchstop.sh"), "t-gate")
+	if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 3 || !strings.Contains(out, "--any") {
+		t.Errorf("benchstop.sh t-gate of a job in another worktree: %v, want exit 3 naming --any:\n%s", err, out)
+	}
+	if err := target.Process.Signal(syscall.Signal(0)); err != nil {
+		t.Fatalf("benchstop.sh t-gate stopped a job of another worktree: %v", err)
+	}
+	record("t-gate.vet", target.Process.Pid, moduleRoot)
 
 	exited := make(chan error, 1)
 	go func() { exited <- target.Wait() }()
-	out := mustRun(t, moduleRoot, env, "bash", scriptPath(t, "benchstop.sh"), "t-gate")
+	out = mustRun(t, moduleRoot, env, "bash", scriptPath(t, "benchstop.sh"), "t-gate")
 	select {
 	case <-exited:
 	case <-time.After(10 * time.Second):
@@ -199,5 +208,18 @@ func TestBenchstopStopsAGatesQueuedSteps(t *testing.T) {
 	}
 	if err := bystander.Process.Signal(syscall.Signal(0)); err != nil {
 		t.Errorf("benchstop.sh t-gate stopped the job of another tag that shares its prefix: %v\n%s", err, out)
+	}
+}
+
+// TestBenchlockRefusesTheTagsOfOtherJobs checks that benchlock.sh refuses an owner tag that names the jobs of another
+// kind: light.<n>, the holders of the light lane, and testslot.<pid>, the testslot.sh jobs that benchstop.sh stops.
+func TestBenchlockRefusesTheTagsOfOtherJobs(t *testing.T) {
+	needTools(t)
+	env := scriptEnv(t, t.TempDir())
+	for _, tag := range []string{"light.1", "testslot.123"} {
+		out, err := runIn(t, ".", env, "bash", scriptPath(t, "benchlock.sh"), tag, "true")
+		if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(out, "name the job otherwise") {
+			t.Errorf("benchlock.sh %s: %v, want exit 2 refusing the tag:\n%s", tag, err, out)
+		}
 	}
 }
