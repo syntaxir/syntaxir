@@ -37,6 +37,9 @@ type StaticOperators struct {
 	Typed bool
 	// Skip reports whether the rule skips trivia between its operands and operators.
 	Skip bool
+	// Threshold reports whether the rule is a threshold rule, whose lines test where they end
+	// (thr.reach).
+	Threshold bool
 	// Operands are the operand lines, and Prefix and Led the prefix and the infix and postfix
 	// operators, in declaration order, as opr.operand, opr.prefix and opr.led give them.
 	Operands    []StaticLine
@@ -204,10 +207,19 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 		b.Do(rec+".setPrevCut", st, L("prevCut"))
 		b.Do(rec+".setF", st, L("f"))
 	}
+	// reach is the test of the threshold policy where an operand or the application of an operator
+	// part ends (thr.reach), in a parse that keeps threshold entries of r. The functions of a static
+	// rule that is no threshold rule leave it out.
+	reach := func(b *Builder) {
+		if s == nil || s.Threshold {
+			b.If(C("rule.threshold", r), func(b *Builder) { b.Do("thr.reach", Int(1)) })
+		}
+	}
 	// apply moves the parse to the end of the match a, with its environment and its recovered
-	// errors.
+	// errors: the application of an operator part.
 	apply := func(b *Builder, a Expr) {
 		b.SetReg(exec.Pos, C("opr.end", a))
+		reach(b)
 		b.Do("env.restore", C("opr.env", a))
 		b.IfElse(F(exec.Missing), func(b *Builder) { b.Do("opr.replay", a) }, func(b *Builder) {
 			b.If(Not(C("rec.none", C("opr.errs", a))), func(b *Builder) { b.Do("rec.add", C("opr.errs", a)) })
@@ -443,7 +455,10 @@ position, with the captures of each candidate in its frame.`
 	}
 	// operandEnd ends the operand line that ran: matched returns its value, failed fails the start.
 	operandEnd := func(b *Builder, m0 Expr, matched, failed func(*Builder)) {
-		b.If(L("ok"), matched)
+		b.If(L("ok"), func(b *Builder) {
+			reach(b)
+			matched(b)
+		})
 		b.Do("reset", m0)
 		b.If(L("cut"), failed)
 	}
