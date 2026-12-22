@@ -286,7 +286,8 @@ admit() {
   scan
   if [ "$lane" = light ]; then
     # A light job waits for an exclusive job that runs or is queued ahead of it, unless it passes that job (pass_ahead),
-    # and for a window; the stall backstop still takes a free lock.
+    # and for a window. The stall backstop takes it past the light jobs queued before it only: while an exclusive job
+    # or a window holds it back, the wait below counts no free time.
     ! sxir_window_live || return 1
     [ ! -f "$L/owner" ] || return 1
     reclaim_light

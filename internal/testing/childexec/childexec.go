@@ -17,12 +17,15 @@
 // add memory and no speed.
 //
 // The guard's limit is the binary's share of the job's planned peak, and the children count in that share
-// too: the guard measures a binary with its children. So while children hold slots, the binary's own limit
-// is lowered by ChildBytes for each (debug.SetMemoryLimit), to no less than half the guard's limit, and it
-// goes back up as they end. The heap and the children together then stay within the share, and a binary
-// whose live heap fits does not pass its reservation through its children, which would put its peak with
-// them into the history as the next run's need. The slots take at most half the limit, so the floor binds
-// only for a limit below two children, where one child must still run.
+// too: the guard measures a binary with its children. So in a guarded binary each slot has a size, ChildBytes or
+// less, such that the slots together take at most half the limit: a binary whose limit is below two children
+// gets one slot of half its limit, and SXIR_TEST_CHILD_BUILDS slots share that half. A child gets its slot's size
+// as its GOMEMLIMIT, and while children hold slots, the binary's own limit is lowered by the size of each
+// (debug.SetMemoryLimit), going back up as they end. The limits of the binary and of its children then add up to
+// at most the binary's share. They are soft limits: a heap or a child whose live memory passes its limit grows past
+// it, the guard stops the job at its reservation, and the job reruns with the peak it reached, as a binary
+// without children does. A node or tsc child does not read GOMEMLIMIT; its memory counts in the binary's limit all
+// the same.
 package childexec
 
 import (
@@ -54,6 +57,7 @@ var (
 	slotsOnce sync.Once
 	slots     chan struct{}
 	slotsN    int
+	slotSize  uint64 // the memory of one slot in a guarded binary, or 0
 	slotsWhy  string
 	shown     sync.Once
 )
@@ -63,6 +67,7 @@ var (
 func Slots() (int, string) {
 	slotsOnce.Do(func() {
 		slotsN, slotsWhy = plan(os.Getenv, runtime.GOMAXPROCS(0))
+		slotSize = slotBytes(guardLimit(os.Getenv), slotsN)
 		slots = make(chan struct{}, slotsN)
 	})
 	return slotsN, slotsWhy
@@ -112,22 +117,22 @@ func releaseSlot() {
 }
 
 var (
-	heldMu    sync.Mutex
-	heldN     int
-	guardOnce sync.Once
-	guardLim  uint64 // the GOMEMLIMIT that the guard set, or 0
+	heldMu sync.Mutex
+	heldN  int
+	// setLimit sets the binary's memory limit; a test replaces it.
+	setLimit = func(n int64) { debug.SetMemoryLimit(n) }
 )
 
 // held counts a slot taken (+1) or given back (-1) and sets the binary's memory limit for the children that
-// hold slots: the guard's limit less ChildBytes for each, at least half the guard's limit. Without a limit
-// set by the guard it changes nothing.
+// hold slots: the guard's limit less the size of a slot for each (heapLimit). Without a limit set by the guard it
+// changes nothing.
 func held(d int) {
-	guardOnce.Do(func() { guardLim = guardLimit(os.Getenv) })
+	Slots()
 	heldMu.Lock()
 	defer heldMu.Unlock()
 	heldN += d
-	if guardLim != 0 {
-		debug.SetMemoryLimit(int64(heapLimit(guardLim, heldN)))
+	if slotSize != 0 {
+		setLimit(int64(heapLimit(guardLimit(os.Getenv), slotSize, heldN)))
 	}
 }
 
@@ -143,13 +148,19 @@ func guardLimit(getenv func(string) string) uint64 {
 	return n
 }
 
-// heapLimit is the memory limit of a binary whose guard set limit, while n children hold slots.
-func heapLimit(limit uint64, n int) uint64 {
-	room := uint64(max(n, 0)) * ChildBytes
-	if room > limit/2 {
-		return limit - limit/2
+// slotBytes is the size of each of n slots in a binary whose guard set limit (0 for none, when it is 0 too):
+// ChildBytes, or less, so that the n slots take at most half the limit.
+func slotBytes(limit uint64, n int) uint64 {
+	if limit == 0 {
+		return 0
 	}
-	return limit - room
+	return min(ChildBytes, limit/2/uint64(max(n, 1)))
+}
+
+// heapLimit is the memory limit of a binary whose guard set limit, while n children hold slots of size each. The
+// slots take at most half the limit, so it is at least half the limit.
+func heapLimit(limit, size uint64, n int) uint64 {
+	return limit - min(uint64(max(n, 0))*size, limit)
 }
 
 // Cmd is a child of a test: an exec.Cmd whose Run, Output, CombinedOutput and Start hold a slot while
@@ -236,12 +247,21 @@ func Acquire() (release func()) {
 	return sync.OnceFunc(releaseSlot)
 }
 
-// prepare gives a go child the GOFLAGS -p=1: one package built at a time.
+// prepare gives a child of a guarded binary its slot's size as its GOMEMLIMIT, and a go child the GOFLAGS -p=1:
+// one package built at a time.
 func (c *Cmd) prepare() {
+	Slots()
+	env := c.Env
+	if slotSize != 0 && !c.worker {
+		if env == nil {
+			env = os.Environ()
+		}
+		env = append(env, "GOMEMLIMIT="+strconv.FormatUint(slotSize, 10))
+		c.Env = env
+	}
 	if filepath.Base(c.Path) != "go" && filepath.Base(c.Args[0]) != "go" {
 		return
 	}
-	env := c.Env
 	if env == nil {
 		env = os.Environ()
 	}

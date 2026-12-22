@@ -153,8 +153,11 @@ The guard bounds the binaries that run at once by memory, and sets each one's
 the binary's own image and its go command (what the guard counts that the limit does not bound; `hack/memguard.sh`
 header). The limit is the planned peak, not the reservation, because a Go heap grows up to its limit when its live
 heap is more than half of it: with the reservation as the limit, each run filled what it got and the next one reserved
-more. While a test's children (go builds, node) run, the binary's limit gives up their planned memory
-(`internal/testing/childexec`), so that the binary and its children stay within the share together. A gate that memory
+more. A test's children (go builds, node) take slots of at most half the binary's limit together: each child gets its
+slot as its `GOMEMLIMIT`, and the binary's limit gives the slot up while the child runs (`internal/testing/childexec`).
+The limits of the binary and its children then add up to its share; they are soft limits, so a live heap past them
+passes the reservation, and the job reruns with the peak it reached. A share too small for the binary's image and go
+command is a reservation stop as well. A gate that memory
 stopped exits 76 with the reason as its last line. The gate exits with the status of the
 first step that failed (the summary names it): 1 for a step that exited 1, 76 for a step that memory stopped,
 and 2 for a usage error before any step ran. When the guard cannot measure or cannot be set up, the gate stops

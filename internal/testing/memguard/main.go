@@ -23,8 +23,9 @@
 //	SXIR_MEM_BUDGET_GB   the budget in GiB (required).
 //	SXIR_MEM_CAP_GB      the job's reservation in GiB, at most the budget (default the budget). A stop past
 //	                     a cap below the budget says "memory reservation exceeded", which the wrapper reruns.
-//	SXIR_MEM_PROCS       how many test binaries the job runs at once; the GOMEMLIMIT of each is
-//	                     the budget divided by it (default 1).
+//	SXIR_MEM_PROCS       how many test binaries the job runs at once; the GOMEMLIMIT of each is its share
+//	                     of the peak that the reservation was planned for, less its image and go command
+//	                     (binaryLimit; default 1).
 //	SXIR_MEM_SOFT        0 leaves GOMEMLIMIT alone (timed runs measure the product's own GC).
 //	SXIR_MEM_JOB         the job's id, for the messages and events.log.
 //	SXIR_MEM_POLL_MS     the poll interval of exec (default 100).
