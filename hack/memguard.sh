@@ -164,8 +164,8 @@ fi
 #   known:   res = peak * 21/16 + 256 MiB, at most the budget. The 21/16 (a quarter, and 5% more)
 #            covers the watch's one-second sampling and the run-to-run variation of a command; the
 #            256 MiB covers the process start-up of a small job. A job that passes its reservation is stopped, and its peak goes into the
-#            history; it reruns shared with the reservation of that peak (rerun, below), and alone only
-#            when that reservation reaches the most its class may reserve shared (the budget, less lrsv when heavy).
+#            history; it reruns shared with at least twice the reservation it passed (rerun, below), and alone
+#            only when that reservation reaches the most its class may reserve shared (the budget, less lrsv when heavy).
 #   unknown: heavy reserves the typical peak of its kind of command with the same margin, at least
 #            SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB): the SXIR_MEM_DEFAULT_PCT percentile (default 90) of
 #            the peaks of the heavy commands in the history (light runs of a few tests and timed runs do
@@ -183,9 +183,13 @@ fi
 #            passes it is stopped and reruns, as with any reservation.
 #   rerun:   SXIR_MEM_RERUN=<bytes>, set by the wrapper of a job that passed its reservation of <bytes>
 #            (hack/memguard-lib.sh mg_rerun_how): the job plans as known from the larger of its history's
-#            peak and <bytes>, which the stop shows it reached, in place of a declared reservation. Each
-#            rerun so reserves more than the one it passed; when that reaches the most its class may reserve shared, the job
-#            reruns alone instead, once.
+#            peak and <bytes>, which the stop shows it reached, in place of a declared reservation, and
+#            reserves at least 2 * <bytes>. The stop cuts the run off at its reservation, so the peak it records
+#            is a bound from below, not the run's peak: a reservation planned from it with the margin of a known
+#            command grows by about a third per rerun, and a job that needs much more is stopped again and again,
+#            each time after running most of its course. Doubling the reservation it passed reaches the job's
+#            need, or the most its class may reserve shared, in few reruns. When the reservation reaches that
+#            most, the job reruns alone instead, once.
 # tlim is the job's time limit, in seconds of run time, the time it waits in the queue left out, its reruns
 # included (hack/memguard-lib.sh mg_deadline_begin); 0 is none. It is SXIR_TIME_LIMIT when that is set (seconds,
 # or with the unit s, m or h). Otherwise it is twice the longest of the command's last runs (the history's
@@ -287,7 +291,7 @@ if [ "$mode" = plan ]; then
 		gib = 2 ^ 30; b = int(B * gib)
 		if (C == "alone") r = b
 		else if (D != "") { r = int(D * gib); if (r > b || r <= 0) r = b }
-		else if (P != "") { r = margin(P); if (r > b) r = b }
+		else if (P != "") { r = margin(P); if (RR != "" && r < 2 * RR) r = 2 * RR; if (r > b) r = b }
 		else if (Y != "") { r = margin(Y); f = int((C == "light" ? L : F) * gib); if (r < f) r = f; if (r > b) r = b }
 		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
 		else r = b

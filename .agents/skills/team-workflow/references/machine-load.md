@@ -142,11 +142,14 @@ jobs, and a different light slot count changes which light slots a job may take.
 - The cap and the rerun. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
   that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
   into the history, and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
-  rerun reserves its peak as a known command does (peak × 21/16 + 256 MiB, from the larger of the history's
-  peak and the bytes it passed, in place of a declared reservation), so it reserves more than it passed.
+  rerun reserves twice the bytes it passed, or its peak as a known command does when that is more (peak × 21/16
+  + 256 MiB, from the larger of the history's peak and the bytes it passed, in place of a declared
+  reservation). The stop cuts the run off at its reservation, so the peak it records only bounds the run's
+  peak from below; a margin of about a third would take a job that needs much more through many reruns,
+  each of which runs most of its course, while doubling reaches its need in few.
   While that is less than the most its class may reserve shared (the budget less the memory reserve for a
   heavy job, the whole budget for a light one), the rerun is shared and runs beside the other jobs; a shared
-  rerun that is stopped again reruns the same way, each time with more. When it reaches that most,
+  rerun that is stopped again reruns the same way, each time with twice as much. When it reaches that most,
   the job reruns alone (`SXIR_MEM_ALONE=1`), once. A reservation of the whole budget is never stopped as a
   reservation: passing it is a stop for the budget. The rerun starts from the caller's environment (`mg_env_restore`), so it
   plans the machine's CPU budget and wires its guard anew rather than keep the stopped run's share. This holds for `testslot.sh` and `benchlock.sh` (shared jobs), and for a direct
