@@ -181,11 +181,6 @@ func (c *ShapeCache) Facts(e ast.Expr) (k int, mode SingleMode, tuple bool) {
 // or is a scope.
 type Shaper = program.Shaper
 
-// ShaperOf returns the Shaper of e.
-func ShaperOf(p *Checker, e ast.Expr) Shaper {
-	return Shaper{Elems: IsElems(p, e), Shared: SharesTuple(p, e), K: ValuedCount(p, e)}
-}
-
 // SharesTuple reports whether the tuple node e builds (isElems) is the result of a splice rule,
 // shared through its memo entry: a node that takes it as its own takes a copy.
 func SharesTuple(p *Checker, e ast.Expr) bool {

@@ -56,12 +56,6 @@ func (p *Parser) SpendValue(n int) { p.spendValue(n) }
 // CompareText compares two strings bytewise, charging the comparison under a budget (compareText).
 func (p *Parser) CompareText(l, r string) int { return p.compareText(l, r) }
 
-// CopySpend copies src to dst, charging the copy under a budget (copySpend).
-func CopySpend[T any](p *Parser, dst, src []T) { copySpend(p, dst, src) }
-
-// ClearSpend clears values, charging the work under a budget (clearSpend).
-func ClearSpend[T any](p *Parser, values []T) { clearSpend(p, values) }
-
 // D returns the representation of the node n (nodes.D), under the name the shared files use.
 func D(n *valueimpl.Node) *nodes.Data { return nodes.D(n) }
 

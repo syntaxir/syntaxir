@@ -69,9 +69,6 @@ func OperatorIdent(sym string, unary, logical bool) string {
 // BinaryCode returns the code of the binary operator sym.
 func BinaryCode(sym string) int { return opCode(BinaryOps, sym) }
 
-// UnaryCode returns the code of the unary operator sym.
-func UnaryCode(sym string) int { return opCode(UnaryOps, sym) }
-
 func opCode(list []string, sym string) int {
 	for i, s := range list {
 		if s == sym {

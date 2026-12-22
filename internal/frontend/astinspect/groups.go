@@ -2,11 +2,6 @@ package astinspect
 
 import "syntaxir.dev/sxir/pkg/grammar/ast"
 
-// UngroupType removes source-only grouping without changing its input.
-func UngroupType(t ast.TypeExpr) ast.TypeExpr {
-	return ungroupType(t, nil)
-}
-
 // UngroupTypeWithPoll also visits each traversed node and copied slice element.
 // The callback may panic to interrupt lowering; the source is never modified.
 func UngroupTypeWithPoll(t ast.TypeExpr, poll func()) ast.TypeExpr {

@@ -122,10 +122,6 @@ const widePrelude = "type Leaf = { V int; S string }\n" +
 	"type Inner = { N int; Q Leaf }\n" +
 	"type R = { A int; B string; C bool; L []int; T (int, string); O *string; In Inner }\n@start\n"
 
-// ActionInputs are the inputs of a generated case: "a" is what the rule main matches; "ab" shows
-// whether a predicate holds.
-var ActionInputs = []string{"a", "ab"}
-
 // ActionCases returns n well-typed action expressions generated from seed, as grammars. The action expressions read the capture
 // $x, a string node of the input "a", and use integer and string literals small enough that
 // division by zero, an index out of range, a cast that fails and a nil field often occur. The grammars

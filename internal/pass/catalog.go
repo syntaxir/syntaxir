@@ -165,9 +165,6 @@ func LookupMechanism(id string) (Mechanism, bool) {
 // ReferenceControls returns the declared reference controls.
 func ReferenceControls() []ReferenceControl { return slices.Clone(referenceControls) }
 
-// RemovedFlags returns the names of the removed optimizations.
-func RemovedFlags() []Removed { return slices.Clone(removedFlags) }
-
 // Unclassified returns the IDs of the catalog's mechanisms that are not classified yet as an
 // optimization or an implementation design. The list is empty at a release.
 func Unclassified() []string { return slices.Clone(unclassified) }

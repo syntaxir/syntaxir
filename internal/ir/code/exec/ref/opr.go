@@ -284,10 +284,6 @@ func (m *Model) oprOperands(i int64) []*OprLine {
 	return m.operands[i]
 }
 
-// IsOprOp reports whether the model has the operation o of the Operators Rule descriptors, the
-// matches and the records.
-func IsOprOp(o *code.Op) bool { return isOpr(o.Name) }
-
 func isOpr(name string) bool {
 	if strings.HasPrefix(name, "opr.") || strings.HasPrefix(name, "test.value") {
 		return true

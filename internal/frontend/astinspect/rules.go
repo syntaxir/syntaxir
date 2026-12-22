@@ -63,16 +63,6 @@ func WalkRuleActionsControlled(r *ast.RuleDef, f func(ast.ActionExpr), control *
 	}, control)
 }
 
-// HasPragma reports whether e carries the pragma or attribute name.
-func HasPragma(e *ast.Attributed, name string) bool {
-	for _, a := range e.Attrs {
-		if a.Name == name {
-			return true
-		}
-	}
-	return false
-}
-
 // RecoverSkip returns the skip expression of a #recover on e, if it has one.
 func RecoverSkip(e *ast.Attributed) ast.Expr {
 	for _, a := range e.Attrs {
