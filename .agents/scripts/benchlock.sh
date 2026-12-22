@@ -127,6 +127,7 @@ k=$(sxir_shared_slots)
 tag=$1; shift
 [ -n "$tag" ] || { echo "benchlock.sh: the owner tag is empty; name the job (the usage is benchlock.sh <owner-tag> <command...>)" >&2; exit 2; }
 case $tag in light.*) echo "benchlock.sh: the owner tag '$tag' starts with light., which names the holders of the light lane; name the job otherwise" >&2; exit 2 ;; esac
+case $tag in testslot.*) echo "benchlock.sh: the owner tag '$tag' starts with testslot., which names the jobs of testslot.sh (benchstop.sh testslot.<pid>); name the job otherwise" >&2; exit 2 ;; esac
 mg_tag=$tag
 mg_refuse_env_words "$@" || exit 2
 P=$D/power
