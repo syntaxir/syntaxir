@@ -65,6 +65,11 @@ RUNS	fmt.Println("call", rt.LevelBytes(1))
 // enough apart that the call stack of the levels between them outweighs what else the parses count.
 var deepMemoryNestings = []int{200, 400}
 
+// deepMemorySiblings is the number of calls that end one after another on the deepest level of the grammars
+// "siblings" of TestGeneratedDeepMemory: more frames than a chunk of the frame stack holds, so that a call that
+// kept its frames would raise the count.
+const deepMemorySiblings = 600
+
 // deepMemoryChain is the number of calls that a level of the grammar "chain" of TestGeneratedDeepMemory holds.
 const deepMemoryChain = 5
 
@@ -75,6 +80,8 @@ const deepMemoryChain = 5
 // calls that a level of the grammar holds at most: a recursive rule whose operand goes through a chain of rules
 // off every cycle before it matches counts the chain on every level. A guard that skips the calls of a failing
 // terminal counts the nesting that they would reach: a parse counts the same with the guards and without them.
+// Calls that end one after another past the threshold give their frames back as they do below it: a parse
+// counts the same in every build.
 func TestGeneratedDeepMemory(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -88,6 +95,13 @@ func TestGeneratedDeepMemory(t *testing.T) {
 		{"chain", "@start\nrule main = s $$\nrule s = \"(\" v:s \")\" / t\nrule t = u\nrule u = v\nrule v = w\nrule w = \"x\"\n", "(", "x", ")", nil},
 		{"guards", guarded, "(", "x", ")", nil},
 		{"no guards", guarded, "(", "x", ")", []string{"guards", "trivia-guards"}},
+		// Calls that end one after another on a level past the threshold: each takes a frame, which it gives
+		// back at its end, so the frames open at once do not grow with the calls. In "siblings" the calls are
+		// those of invoke, a frame each; in "plain siblings" those of invokePlain, whose bodies open the
+		// frames of their repetition elements.
+		{"siblings", "@start\nrule main = R $$\nrule R = \"(\" a:R* \")\" / \"x\"\n", "(", strings.Repeat("x", deepMemorySiblings), ")", nil},
+		{"plain siblings", "@start\nrule main = P $$\nrule P = \"(\" (a:P)* \")\" / \"x\"\n", "(",
+			strings.Repeat("("+strings.Repeat("x", deepMemorySiblings)+")", 2), ")", nil},
 	}
 	dir := t.TempDir()
 	write := func(name, src string) {

@@ -66,8 +66,8 @@ func resumeFrame(name string) string { return "F_" + name }
 
 // resumeProgram returns the Go test program of the resumable forms of the module m: every call of a
 // function of the module suspends, and main runs each entry under the driver and prints its results
-// as exectest.Want does.
-func resumeProgram(t *testing.T, m *ir.Module) string {
+// as exectest.Want does. addressed, if not nil, is Resumable.Addressed.
+func resumeProgram(t *testing.T, m *ir.Module, addressed func(ir.Type) bool) string {
 	var b strings.Builder
 	b.WriteString(strings.Replace(testPrelude, "type P struct {", "type P struct {\n\tst stack", 1))
 	b.WriteString(resumePrelude)
@@ -92,6 +92,7 @@ func resumeProgram(t *testing.T, m *ir.Module) string {
 			}
 			return out
 		},
+		Addressed: addressed,
 	}
 	for _, f := range m.Funcs {
 		r.Frame = resumeFrame(f.Name)
@@ -187,8 +188,35 @@ func TestResumableFunctionsRun(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a Go program")
 	}
+	t.Run("saved", func(t *testing.T) { runResumable(t, nil) })
+	// Every handle local kept in the frame, as the library keeps those whose address its operations take.
+	t.Run("addressed", func(t *testing.T) { runResumable(t, func(x ir.Type) bool { return x.Kind == ir.KHandle }) })
+}
+
+// TestResumableAddressedLocalsStayInTheFrame checks that a local whose address the printed code takes
+// (Resumable.Addressed) lives in the frame for the whole function, so that it keeps one address across a
+// suspension: no Step declares a Go local of its type, and the frames have fields of it.
+func TestResumableAddressedLocalsStayInTheFrame(t *testing.T) {
 	m := resumeModule(t)
-	src := resumeProgram(t, m)
+	src := resumeProgram(t, m, func(x ir.Type) bool { return x.Kind == ir.KHandle })
+	fields := 0
+	for _, line := range strings.Split(src, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(trimmed, "var ") && strings.HasSuffix(trimmed, " *box"):
+			t.Errorf("a Step declares a local of an addressed type: %s", trimmed)
+		case strings.HasPrefix(line, "\t") && !strings.HasPrefix(line, "\t\t") && strings.HasSuffix(trimmed, " *box") && !strings.Contains(trimmed, "("):
+			fields++
+		}
+	}
+	if fields == 0 {
+		t.Fatalf("no frame has a field of an addressed type: the check proves nothing\n%s", numbered(src))
+	}
+}
+
+func runResumable(t *testing.T, addressed func(ir.Type) bool) {
+	m := resumeModule(t)
+	src := resumeProgram(t, m, addressed)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
