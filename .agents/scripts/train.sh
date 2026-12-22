@@ -4,6 +4,7 @@
 #                                          for engine)
 #        train.sh actions <name> [--alpha-ref REF] [SUITE]
 #                                          run the long suites of the tip on GitHub Actions and wait
+#        train.sh alpha <name> [-t tag]    regenerate and test alpha-parsers from the tip, ahead of the queue
 #        train.sh land <name>              push the tip to main and record the landing
 # The integrator's landing train: cherry-pick the candidates onto current origin/main in a detached
 # worktree $SXIR_AGENT_STATE/wt/train-<name>, run one gate on the tip, fast-forward main.
@@ -30,6 +31,10 @@
 #   alpha-parsers' origin (SXIR_ALPHA_REMOTE, default the repository that ci.yml checks out). The run gets the
 #   full commit, and the ACTIONS line and the marker record it as alpha=<commit>. The suite must be engine,
 #   since full does not test alpha-parsers.
+#   alpha: runs alpha-check.sh on the train worktree (tag default train-<name>) as a job of the train, so
+#   that it goes first in the queue like the train's gate: it regenerates the alpha-parsers checkout that
+#   SXIR_ALPHA_PARSERS names (required) from the tip and tests it. It commits nothing: the regenerated
+#   checkout is left for the integrator to review and commit, and its changed files are listed.
 #   land: refuses unless a completed gate marker names this exact tip and covers every level the
 #   stack needs (hack/gate-levels.sh --covers: a level covers itself, engine covers code and full; a
 #   local gate at code with a succeeded Actions run of the engine suite on the tip covers engine, and an
@@ -123,6 +128,24 @@ case $cmd in
     # The marker is written only after the gate exited 0, with the tip and the levels it covered.
     echo "tip=$tip levels=$(printf '%s\n' "$@" | sort -u | tr '\n' ' ')" > "$g/train-$name.ok"
     echo "train-$name: gated $tip with $*"
+    ;;
+  alpha)
+    [ -d "$wt" ] || die "no train worktree $wt"
+    tag=train-$name
+    if [ "${1:-}" = -t ]; then
+      [ -n "${2:-}" ] || usage
+      tag=$2; shift 2
+    fi
+    [ $# -eq 0 ] || usage
+    ap=${SXIR_ALPHA_PARSERS:-}
+    [ -n "$ap" ] && [ "$ap" != skip ] || die "name the alpha-parsers checkout to regenerate with SXIR_ALPHA_PARSERS"
+    tip=$(git -C "$wt" rev-parse HEAD)
+    # The queue counts a job as the train's (hack/memguard-lib.sh mg_train) when SXIR_TRAIN names it and the job
+    # starts inside the train worktree.
+    (cd "$wt" && SXIR_TRAIN=$name "$here/alpha-check.sh" -w "$wt" -t "$tag") || die "the alpha-parsers check of train-$name failed"
+    [ "$(git -C "$wt" rev-parse HEAD)" = "$tip" ] || die "the tip moved during the alpha-parsers check"
+    echo "train-$name: regenerated and tested $ap from $tip; commit its changes there:"
+    git -C "$ap" status --short
     ;;
   actions)
     [ -d "$wt" ] || die "no train worktree $wt"
