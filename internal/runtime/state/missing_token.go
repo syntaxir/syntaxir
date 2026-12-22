@@ -27,8 +27,7 @@ type MissingTokenState struct {
 	Limit, Attempts int
 	Path            []MissingTokenEvent
 	installed       map[MissingTokenSite]bool
-	Seeds           map[*MemoEntry][]MissingTokenEvent // no slice added to every ordinary memo entry
-	label           ExpID                              // outermost enclosing @error, or zero
+	label           ExpID // outermost enclosing @error, or zero
 	// Reached counts the arrivals at an insertion site outside a lookahead and the insertions
 	// replayed: what the parse did depends on the insertions while it changes, so a Document
 	// keeps no run of the repetition elements in which it changed (runClean).
@@ -115,6 +114,11 @@ func (p *Parser) pathChanged() {
 // path.
 func (p *Parser) StartMissing(limit int) {
 	p.Missing, p.MissingLen, p.missingNewest = &MissingTokenState{Limit: limit}, 0, 0
+	if p.Memo != nil {
+		// A Document's table outlives its parses: the insertions of an earlier parse's seeds are
+		// not this parse's.
+		p.Memo.seeds = nil
+	}
 }
 
 func (p *Parser) missingMark() int {
@@ -172,13 +176,13 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 	return true
 }
 
-// Only active/selected LR seeds need insertion snapshots. Keep these in the
-// opt-in invocation state rather than enlarging every ordinary memo entry.
+// MissingSeedEvents returns the insertions recorded for the seed e of left recursion
+// (RecordMissingSeed), which the memo table keeps apart from its entries (MemoTable.seeds).
 func (p *Parser) MissingSeedEvents(e *MemoEntry) []MissingTokenEvent {
 	if p.Missing == nil {
 		return nil
 	}
-	return p.Missing.Seeds[e]
+	return p.Memo.seeds[e]
 }
 
 func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
@@ -187,14 +191,13 @@ func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
 	}
 	events := p.MissingEvents(mark)
 	if len(events) == 0 {
-		// Memo slabs recycle pointers; never inherit a retired seed's events.
-		delete(p.Missing.Seeds, e)
+		delete(p.Memo.seeds, e)
 		return
 	}
-	if p.Missing.Seeds == nil {
-		p.Missing.Seeds = make(map[*MemoEntry][]MissingTokenEvent)
+	if p.Memo.seeds == nil {
+		p.Memo.seeds = make(map[*MemoEntry][]MissingTokenEvent)
 	}
-	p.Missing.Seeds[e] = events
+	p.Memo.seeds[e] = events
 	p.Missing.seedBytes += uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 }
 

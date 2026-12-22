@@ -23,6 +23,11 @@ type MemoTable struct {
 	// keeps for its reuse.
 	exts  memoSideSlab[memoExt]
 	rares memoSideSlab[memoRare]
+	// seeds holds the insertions of the seeds of left recursion in the missing-token mode, by entry
+	// (Parser.RecordMissingSeed), apart from the entries, so that no ordinary entry carries a slice
+	// for them. Retire drops the record of the entry it retires: the entry is reused for other
+	// results, which must not replay the insertions of the seed that it was.
+	seeds map[*MemoEntry][]MissingTokenEvent
 	// Document edits splice positions in and out at the gap (in Document tables, where base is 0):
 	// moving it costs only the distance to the next edit.
 	memoGap
@@ -293,6 +298,9 @@ func (t *MemoTable) ChargedBytes() uint64 {
 // It must not be called on a seed still held by an active GrowState.
 func (t *MemoTable) Retire(e *MemoEntry) {
 	e.clear()
+	if t.seeds != nil {
+		delete(t.seeds, e)
+	}
 	e.Next = t.Free
 	t.Free = e
 }
