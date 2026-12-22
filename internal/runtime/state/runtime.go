@@ -67,10 +67,9 @@ type Parser struct {
 	Input
 	Pos int
 	// thrLimit is the first position at which the evaluation of the threshold rule in progress is long,
-	// and thrLong whether it is (threshold.go). thrAll makes every evaluation of a threshold rule long:
-	// the experiment control of the policy, which the program of the parse carries.
-	thrLimit        int
-	thrLong, thrAll bool
+	// and thrLong whether it is (threshold.go).
+	thrLimit int
+	thrLong  bool
 	// Hw and lw are the input range [lw, hw) examined by the current rule call. They are used by
 	// incremental parsing.
 	Hw int
@@ -437,6 +436,9 @@ type Rule struct {
 	InitVals []any
 	// VarSlots are the slots of vars, in the same order (-1 for a name that no variable declares).
 	VarSlots []int
+	// StoreAll makes every evaluation of the threshold rule long, so that each stores: the
+	// experiment control of the threshold policy, which the build decides for each rule.
+	StoreAll bool
 }
 
 // StaticRuleOf returns the compiled rule that r runs.

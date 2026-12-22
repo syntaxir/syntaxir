@@ -397,7 +397,7 @@ func Build() *Module {
 			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", L("start")))
 		}
 		b.Let("m", C("exp.isolate", L("start")))
-		b.Do("thr.enter", L("start"))
+		b.Do("thr.enter", r, L("start"))
 	}
 	// thresholdFinish ends the evaluated call of the threshold rule r with the value v and success ok of
 	// its body: it keeps the expectations of the call, stores the result if the evaluation was long

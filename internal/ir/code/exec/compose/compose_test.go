@@ -264,7 +264,7 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	case "rule.threshold":
 		return []any{args[0].(*trule).threshold}
 	case "thr.enter":
-		m.thrLimit, m.thrLong = args[0].(int64)+ref.ThresholdUnits, false
+		m.thrLimit, m.thrLong = args[1].(int64)+ref.ThresholdUnits, false
 		return nil
 	case "thr.reach":
 		if args[0].(int64) > 0 && m.pos() >= m.thrLimit {

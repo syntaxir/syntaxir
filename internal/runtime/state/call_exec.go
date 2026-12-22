@@ -362,7 +362,7 @@ func (p *Parser) ThresholdBegin(r *Rule, min int, st *CallState) (*valueimpl.Nod
 	oldExamined, oldLow := p.Hw, p.lw
 	p.Hw, p.lw = start, start
 	m := p.Isolate(start)
-	p.thrEnter(start)
+	p.thrEnter(r, start)
 	st.start, st.min, st.rec, st.exp = start, min, rec, m
 	st.examined, st.low = oldExamined, oldLow
 	return nil, false, false
