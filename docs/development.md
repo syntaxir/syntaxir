@@ -132,8 +132,8 @@ light step that fits in both passes a heavy step waiting first in line, and ligh
 reserves the threads that its runs kept busy (at most 12), and waits until that many are free rather than start
 with fewer: a job keeps the share it was admitted with for its whole run, so a long step started on the few threads
 that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`). The step first in line, once no
-other job takes the threads that free up (none may pass it, or none that waits fits in them), starts with the threads
-that are free instead, with its time limit grown by its plan over its share: no other job takes the threads that free up,
+other job takes the threads that free up (none may pass it, or others wait and none fits in them), starts with the threads
+that are free instead, at least half its plan, with its time limit grown by its plan over its share: no other job takes the threads that free up,
 so waiting would leave them idle while a long holder, such as another step of its gate, runs. `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`
 run every step through `benchlock.sh` (the shared class, for the code, engine, full and all levels) or `testslot.sh`
 (the code level) instead of holding the machine for the whole gate. The gate itself reserves no memory, so a targeted
