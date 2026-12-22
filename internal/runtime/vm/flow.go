@@ -621,6 +621,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			}
 		case bytecode.FlowRunWalked:
 			p.RunWalked(in.k, *at(w, r[0]))
+		case bytecode.FlowReach:
+			p.ThrReach(*at(w, r[0]))
 		case bytecode.FlowSkipVisit:
 			p.SkipVisit()
 		case bytecode.FlowSkipHit:

@@ -254,6 +254,9 @@ type Rule struct {
 	// Threshold means the rule is a threshold rule: a parse that reads no Document and inserts no
 	// missing token keeps threshold entries of it (threshold.go).
 	Threshold bool
+	// StoreAll makes every evaluation of the threshold rule long, so that each stores: the
+	// experiment control of the threshold policy, which the generator decides for each rule.
+	StoreAll bool
 	// Rec means the rule is on a cycle of calls: its entries count against the nesting limit.
 	Rec bool
 	// Cycle numbers the left-recursion cycle of a leader or a member of one from 1, and is 0 for
@@ -1029,11 +1032,10 @@ type Parser struct {
 	// parse (setDeferMemo).
 	deferMemo bool
 	// thrStart is the offset at which the evaluation of the threshold rule in progress began, and
-	// thrLong whether the evaluation is long (threshold.go). thrAll makes every evaluation of a
-	// threshold rule long: the experiment control of the policy. starts is the start table.
-	thrStart        int
-	thrLong, thrAll bool
-	starts          startTable
+	// thrLong whether the evaluation is long (threshold.go). starts is the start table.
+	thrStart int
+	thrLong  bool
+	starts   startTable
 	// Document is set only by the private incremental runner.
 	Document *documentState
 	// edits are the edits of the Document since its memo was last dropped, and gen is their number:

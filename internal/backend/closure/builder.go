@@ -56,6 +56,9 @@ func (b *Builder) rule(id int) *state.Rule {
 	}
 	if b.rules[id] == nil {
 		b.rules[id] = &state.Rule{}
+		if id < len(b.m.Rules) {
+			b.rules[id].StoreAll = b.m.Rules[id].Policy.StoreAll
+		}
 	}
 	return b.rules[id]
 }
