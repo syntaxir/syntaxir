@@ -376,7 +376,7 @@ func TestPlanTyped(t *testing.T) {
 		t.Fatal("sum is not a left-recursion leader")
 	}
 	slots := func(id int) []string { return core.SlotNames(m.Rules[id].Scope) }
-	p := flowplan.PlanTyped(ir, planRules(rules), nil, slots)
+	p := flowplan.PlanTyped(ir, planRules(rules), nil, slots, false)
 	for _, r := range rules {
 		s, ok := p.Func(plandata.Key{Use: plandata.RuleBody, Rule: r.ID})
 		switch {
@@ -402,7 +402,7 @@ func TestPlanTyped(t *testing.T) {
 	if u := flowplan.Unit(p, ir, func(plandata.Key) bool { return true }); u.Refuse != nil {
 		t.Error("the typed table refuses its flat functions")
 	}
-	other := flowplan.PlanTyped(ir, planRules(rules), nil, func(id int) []string { return append(slots(id), "other") })
+	other := flowplan.PlanTyped(ir, planRules(rules), nil, func(id int) []string { return append(slots(id), "other") }, false)
 	if s, ok := other.Func(plandata.Key{Use: plandata.RuleBody, Rule: sum.ID}); ok {
 		t.Errorf("sum: %+v, want none: its frame has other slots than the runtime's", s)
 	}

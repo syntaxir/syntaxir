@@ -309,8 +309,11 @@ func (d *Decision) module(mods []*core.Module, table string) *core.Module {
 // that the planning plans. Every table but the Node table of a typed-only parser, whose rows the
 // typed table shares, leaves out the rules that the plan does not reach unless the options keep them
 // (common.GenOptions.KeepUnreachable); the expectation table is numbered from the Node and
-// recognizer tables with every rule.
-func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
+// recognizer tables with every rule. With operandValues, the typed table of the ordinary parse also
+// plans the operand lines of its Operators Rules as functions that return their values
+// (plandata.Unit.OperandValues), which the functions of each rule's own call; not in a parser with
+// Documents, whose typed table the typed lowering leaves as it is.
+func (d *Decision) Cores(mods []*core.Module, operandValues bool) *plandata.Cores {
 	c := &plandata.Cores{}
 	for _, name := range d.Prog.StartRules {
 		c.Roots = append(c.Roots, plandata.Entry{Table: "rules", ID: d.Prog.ByName[name].ID})
@@ -363,7 +366,8 @@ func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 			Prune:       !d.Opts.KeepUnreachable && !(nodes && s.table == "rules"),
 			NoOperators: nodes && s.table == "rules",
 			Typed:       typedTable(s.table), Frames: framesOf(s.table),
-			Numbered: !s.traced && !typedTable(s.table)}
+			OperandValues: operandValues && s.table == "trules" && !d.Opts.Document && !d.Opts.Observability,
+			Numbered:      !s.traced && !typedTable(s.table)}
 		for j, r := range all {
 			u.Rules[j] = r.PlanRule()
 		}

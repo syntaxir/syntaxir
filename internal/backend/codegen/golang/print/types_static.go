@@ -151,8 +151,9 @@ func (c staticCtor) name() string {
 }
 
 // staticNew returns the call of the constructor that the call c of tval.new with the arguments a stands for, in a
-// rule entered at the offset start, or in an action that reads its context if start is empty.
-func (t *TypedGen) staticNew(c *code.Call, a []string, start string) string {
+// rule entered at the offset start, or in an action that reads its context if start is empty. The struct has the
+// range from start to the position, or between the positions at if they are set.
+func (t *TypedGen) staticNew(c *code.Call, a []string, start string, at [2]string) string {
 	n := c.Imm.(tval.New)
 	k := staticCtor{typ: n.Type, ctx: start == ""}
 	var args []string
@@ -161,6 +162,8 @@ func (t *TypedGen) staticNew(c *code.Call, a []string, start string) string {
 		args = append(args, "c")
 	case t.spanless():
 		args = append(args, "p")
+	case at[0] != "":
+		args = append(args, "p", at[0], at[1])
 	default:
 		args = append(args, "p", "p.At("+start+")", "p.At(p.Pos)")
 	}

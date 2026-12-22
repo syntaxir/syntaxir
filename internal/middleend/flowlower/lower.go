@@ -184,6 +184,51 @@ func lowerFlat(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	if !LocalRule(r) {
 		return nil, fmt.Errorf("rule %s is not lowered to a local function", r.Name)
 	}
+	return lowerLocal(m, sites, tb, r, -1, false, name, opts)
+}
+
+// LocalLine reports whether the lowering can lower the operand line n of an Operators Rule to a local
+// function (lowerdata.Func.Line): its captures can be variables of the function, as LocalRule says of
+// a rule.
+func LocalLine(n *core.OpLine) bool {
+	ok := n != nil && n.Body != nil
+	if ok {
+		core.Walk(n.Body, func(n core.Node) {
+			switch n.(type) {
+			case *core.Recover, *core.Nest, *core.OperatorsRule:
+				ok = false
+			}
+		})
+	}
+	return ok
+}
+
+// lowerFlatLine lowers the operand line n of the Operators Rule r to the local function name: the
+// function of a rule whose body, capture scope and end are the line's, and whose value is the line's
+// (the runtime's lineValue): that of the line's action, evaluated over the range of the line's match,
+// or the value of the line's expression with the line's captures. A cut at the top level of the line
+// sets the Cut register, which the Operators Rule loop reads after the line.
+func lowerFlatLine(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, n *core.OpLine, name string, opts lowerdata.Options) (*code.Module, error) {
+	if !LocalLine(n) {
+		return nil, fmt.Errorf("a line of rule %s is not lowered to a local function", r.Name)
+	}
+	line := &core.Rule{ID: r.ID, Name: r.Name, Where: r.Where, Body: n.Body, Scope: n.Scope, Want: n.Want,
+		Finish: core.Finish{Kind: core.FinishScope, Shape: n.Shape}}
+	site := -1
+	if n.Action != nil {
+		line.Finish = core.Finish{Kind: core.FinishAction, Action: n.Action}
+		site = sites.Of(n)
+	}
+	return lowerLocal(m, sites, tb, line, site, true, name, opts)
+}
+
+// cutRegister stands for the Cut register as the cut flag of the outermost scope of a local function
+// of a line (lowerer.cut).
+const cutRegister = "\x00cut"
+
+// lowerLocal lowers r, a rule or an operand line as a rule, to the local function name. site is the
+// site of the action of the end of a line, and line reports a line, whose cuts at the top level the caller reads.
+func lowerLocal(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, site int, line bool, name string, opts lowerdata.Options) (*code.Module, error) {
 	l := newLowerer(m, sites, tb, opts, name, &flow.Attrs{Rule: r.ID, Start: "start", Result: "v", Ctx: "c",
 		Node:     opts.Node,
 		Document: opts.Document,
@@ -196,11 +241,16 @@ func lowerFlat(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 		}
 	})
 	l.regions = corepass.TerminalRegions(r)
+	l.endSite = site
+	if line && l.localCuts {
+		l.cut = cutRegister
+	}
 	// The #missing sites insert for the activation of the rule, which begins at its entry.
 	l.act = l.at.Start
 	s := newScope(r.Scope)
+	// The action of a line reads its text captures as values: only the scope of a rule holds ranges.
 	for i := range r.Scope {
-		if opts.TextRange(r.Scope[i]) {
+		if !line && opts.TextRange(r.Scope[i]) {
 			if s.texts == nil {
 				s.texts = make([]bool, len(r.Scope))
 			}
@@ -260,6 +310,9 @@ type lowerer struct {
 	regions   map[core.Node]bool
 	// frame reports a framed function.
 	frame bool
+	// endSite is the site of the action of the end of a local function of a line, or -1 in the function
+	// of a rule, whose action has the rule's site (finish).
+	endSite int
 	// stream lowers the #stream repetition as the one that delivers the elements (lowerdata.Func.Stream).
 	stream bool
 	// streaming is the repetition of the Stream node being lowered in a stream parse (lowerdata.Func.Stream).
@@ -923,7 +976,11 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		l.exit(fail)
 		return null()
 	case *core.Cut:
-		if l.cut != "" {
+		switch l.cut {
+		case "":
+		case cutRegister:
+			l.emit(&code.Set{Dst: []code.Place{{Name: prim.Cut, Reg: true}}, Values: []code.Expr{code.BoolC(true)}})
+		default:
 			l.set(l.cut, code.BoolC(true))
 		}
 		return null()
@@ -1941,7 +1998,11 @@ func (l *lowerer) finish(r *core.Rule, s *scope, body code.Expr) {
 		args := append([]code.Expr{use(f.Ctx)}, capArgs(r.Finish.Action, s)...)
 		l.set(f.Ctx, call(flow.OpUseCtx, nil, use(f.Start)))
 		l.emit(do(flow.OpSetWhere, prim.Chars(r.Where)))
-		l.set(f.Result, call(flow.OpEval, prim.Action{Action: l.sites.OfRule(r.ID), Capture: c}, args...))
+		site := l.endSite
+		if site < 0 {
+			site = l.sites.OfRule(r.ID)
+		}
+		l.set(f.Result, call(flow.OpEval, prim.Action{Action: site, Capture: c}, args...))
 		switch r.Finish.Action.(type) {
 		case *core.New, *core.Convert:
 			// A struct made with the rule's range; structs made inside it are dropped.

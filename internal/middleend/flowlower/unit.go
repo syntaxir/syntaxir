@@ -64,6 +64,9 @@ func lowerUnit(u lowerdata.Unit, sites *core.ActionSites, tb *tables) (*code.Mod
 func lowerFunc(m *core.Module, sites *core.ActionSites, tb *tables, f lowerdata.Func, opts lowerdata.Options) (*code.Module, error) {
 	switch f.Form {
 	case lowerdata.Flat:
+		if f.Line != nil {
+			return lowerFlatLine(m, sites, tb, f.Rule, f.Line, f.Name, opts)
+		}
 		return lowerFlat(m, sites, tb, f.Rule, f.Name, opts)
 	case lowerdata.Frame, lowerdata.Outline:
 		return lowerFrameBody(m, sites, tb, f.Rule, f.Body, f.Slots, f.Build, f.Stream, f.Form == lowerdata.Outline, f.Name, opts)
