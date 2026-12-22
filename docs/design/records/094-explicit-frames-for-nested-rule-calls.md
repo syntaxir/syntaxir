@@ -18,7 +18,7 @@ the levels of an Operators Rule (the operand of a prefix operator, the right ope
 or not the rule is recursive. Each runs as today, on the host stack, while the nesting is at most a threshold; past
 it, the nesting continues in a second, resumable form whose live state is a frame on the parser's frame stack. The
 host stack then depends on the grammar alone, the nesting limit is the only limit of the nesting on every backend,
-`Unlimited` depth is accepted everywhere, and the frames are counted by the `Memory` limit as a working stack. Values,
+`Unlimited` depth is accepted everywhere, and the call stack is counted by the `Memory` limit by its levels. Values,
 errors, positions and compute units are unchanged: on generated Go both forms are printed from the same Exec IR, and
 the engine's backends hand the deep part to the iterative VM, which already keeps its calls on the heap.
 
@@ -88,8 +88,9 @@ optimization log 192): its `rule.body` and its `operatorsLevel` switch to the dr
   the grammar on generated Go, generated TypeScript, the closure backend and both VMs.
 - The nesting limit is the only limit of the nesting, the same on every backend: a parse reaches `LimitDepth` at the
   same nesting of the same input everywhere, whatever the grammar, and `Unlimited` is accepted everywhere.
-- The frames of nested calls are parser-owned storage, counted by `Limits.Memory` by capacity, reset and reused by
-  the next parse of a reused parser.
+- The frames of nested calls are parser-owned storage, reset and reused by the next parse of a reused parser.
+  `Limits.Memory` counts the call stack by its levels, a bound of what a level holds for each level of the deepest
+  nesting, the same whether the levels run on the host stack or on a stack of frames (Call Stack in `Memory`).
 - Values, errors, positions, expectations, recovered errors and compute units are those of the plain form, in every
   mode: Node and typed parses, recognition, Documents, observation, missing-token insertion, streams.
 - An ordinary parse whose nesting stays below the threshold runs the code it runs today, with no added work on the
@@ -99,7 +100,7 @@ optimization log 192): its `rule.body` and its `operatorsLevel` switch to the dr
 
 - A thinner plain call path (the protocol frame below the body). The threshold bounds the host stack whatever the
   plain frame weighs; the plain path is the call-path lanes' concern.
-- A smaller default depth or a stack-byte guard. Both were considered and set aside by the owner (2026-12-13).
+- A smaller default depth or a stack-byte guard. Both were considered and set aside by the owner.
 - Changing the default `Depth` of 100,000. With frames of a few hundred bytes a larger default is possible; it is a
   separate decision.
 - Recursion in a user's own code over a deep tree.
@@ -113,8 +114,9 @@ Specification changes (`spec/runtime/parsing.md` Limits, Memory Limit and Modes,
 - The nesting limit is unchanged in what it counts. The sentences that tie `Unlimited` to where the call stack lives
   go: `Unlimited` disables the nesting limit on every backend. A parse with unlimited depth and no finite `Memory`
   then grows its frame stack as its input nests, as every other working stack grows with its input.
-- Memory Limit names the stack of nesting frames among the working stacks counted by their capacity. The host stack
-  is not counted; it is bounded by the grammar.
+- Memory Limit names the call stack of nested rule calls among the working stacks: each level of the deepest nesting
+  of the parse counts the bytes of a level of the grammar on the backend, whether the level runs on the host stack or
+  on a stack of frames (Call Stack in `Memory`).
 - The Modes table no longer says that the backends differ in the limit of nesting depth.
 - Generated Go and TypeScript no longer reject `Unlimited` depth with a configuration error.
 
@@ -201,10 +203,9 @@ Storage and `Memory`:
 - Each frame type has a chunked stack in the parser; chunks never move, so a frame's address is stable while it is
   live. Frames are taken and given back in stack order, and a frame given back is cleared, so that the stack keeps no
   value of an earlier frame alive (as the capture-frame stack clears its slots).
-- The `Memory` count of a parse adds, for each frame stack, the capacity of the chunks this parse has taken into use
-  times the frame size, plus the capacity of the driver's stack: chunks that an earlier parse left and this one does not
-  reach are not counted, as parsing.md excludes what an earlier parse left. The counts are a function of the parse's
-  events, so they are the same on every run.
+- The frame stacks and the driver's stack hold the call stack, which `Memory` counts by its live levels (Call Stack
+  in `Memory`); their chunks are not counted besides, neither the live ones nor those kept for reuse, so that the
+  count does not depend on where the levels ran.
 - Between parses the chunks are kept like the other working stacks, through the parser's keep budget (`keepBudget`):
   a parser keeps them only while what it keeps fits the budget.
 
@@ -230,12 +231,15 @@ values and errors.
 - **Depth.** The resumable `invoke` and `operatorsLevel` count the entry of a recursive rule and the level of an
   Operators Rule exactly where the plain form does, against the same `MaxDepth`, and give the count back when they end;
   record 093's VM frame counts the same entries. The error is the same `LimitError` of kind `LimitDepth` at the same
-  nesting on every backend.
+  nesting on every backend. A call that the limit stops is not an evaluation in either form: the compositions of
+  `invoke` check the limit before `rule.body`, which counts the evaluation for the Document's statistics and the
+  observation.
 - **Threshold on the VM.** `Depth` counts the nesting of the parse whether its levels are on the host or in heap
   frames, so on the recursive VM, whose runs of record 093 put some levels in heap frames, the test `Depth > deepFrom`
   fires while fewer than `deepFrom` levels are on the host, and the handover comes earlier than the host stack needs.
   That is sound: the host stack only gets shallower, and the handover changes no event of the parse.
-- **Memory.** Frames are counted as above. The plain levels below the threshold are host stack and not counted.
+- **Memory.** The call stack is counted by its levels, below the threshold and past it alike (Call Stack in
+  `Memory`).
 
 ### Interactions
 
@@ -268,19 +272,18 @@ level handoff starts the iterative VM inside an activation that is already runni
 that runs one level, taking the activation's state from the parser (carry, missing-token activation, after-empty flag,
 nud bound) as its own level frames do.
 
-- **Iterative VM.** Its frames are already on a heap stack, and the `Memory` count already includes them: each frame
-  that the VM allocates for its pool (`reuse`) adds the frame's size and two slots of its stack to the bytes the parser
-  keeps (`MemKept`), and a frame taken again from the pool adds nothing. This record keeps that formula, and applies it
-  to a handoff from the other backends as well.
+- **Iterative VM.** Its frames are already on a heap stack. The VM's frame pool is the call stack, which `Memory`
+  counts by its live levels (Call Stack in `Memory`), so a frame that the VM allocates for its pool adds nothing besides:
+  the recursive VM, the iterative VM and a handover between them count the same.
 - **Recursive VM.** The recursive and iterative drivers run the same prepared program, so their numberings agree by
   construction. Record 093 (its first stage) provides what the handover stands on: one machine that both drivers
   share by reference instead of `newIVMMachine` copying the parser's VM state by value, runs of the iterative loop that
   start at the top of the one frame stack, record that height as their base and stop when the frame at the base
-  returns, and the discipline that resets and clears that stack. This record adds only the threshold test and the
-  handover run mode on top of them: past the threshold the recursive driver starts a run in handover mode, in which
-  the generic calls of the run are made as call frames on the shared stack, whereas a run that record 093's recursive
-  driver starts for its own reasons makes them on the host. When record 093 retires the recursive driver this
-  handover goes with it.
+  returns, and the discipline that resets and clears that stack. This record adds only the threshold test on top of
+  them: past the threshold the recursive driver runs the body of the rule (`Rule.Deep`) or the level of the
+  Operators Rule (`Rule.DeepLevel`) as a run of the iterative loop, whose calls are call frames on the shared stack.
+  The recursive driver starts no run for reasons of its own, so a run needs no handover mode that tells the two apart.
+  When record 093 retires the recursive driver this handover goes with it.
 - **Closure backend.** Its body is a tree of Go closures over the Core IR, so it has no resumable form of its own. At
   the threshold the call or the level goes to an iterative VM program that is built for the handoff, on the same
   parser, and the closure body resumes when it ends. The two then share every piece of parser state that a number or
@@ -332,11 +335,91 @@ nud bound) as its own level frames do.
 ### TypeScript
 
 The generated TypeScript parser keeps G350, which already switches at both points (the body of a cycle rule and the
-Operators Rule level). This record changes its contract: `Unlimited` depth is accepted, and the driver's stack is
-counted by the memory limit, by its capacity times the logical size of a frame (the generator object and its saved
-locals, `objectBytes` of the printed form's locals), as the other working stacks of the TypeScript library are counted
-by logical size. G350 becomes part of the contract rather than an optimization: with it off, a parser could not reach
+Operators Rule level). This record changes its contract: `Unlimited` depth is accepted, and the call stack is counted
+by the memory limit by its levels (Call Stack in `Memory`), a call of a level as the logical size of the generators
+of a call of the resumable call protocol with their saved locals, whether the level runs on the JavaScript stack or on
+the driver's stack, as the other working stacks of the TypeScript library are counted by logical size. The capture frames of a
+size are a working stack too, counted by the most open at once, so that a frame that the library reuses is counted
+once. G350 becomes part of the contract rather than an optimization: with it off, a parser could not reach
 the limit, so the setting `ts-deep-calls` is removed and G350 leaves the registry of mechanisms with it.
+
+### Call Stack in `Memory`
+
+The memory limit counts the call stack of a parse as the deepest nesting that the parse reaches (the nesting that
+`Depth` counts) times the bytes of a level of the grammar on the backend, `levelBytes`. On the VMs the register banks
+are counted as before, beside it. The count bounds the live call stack, the levels that are open at the deepest point
+of the parse, and it depends neither on the threshold nor on a handover: a call is counted once, as part of its level,
+whether it runs on the host stack or in a frame. The frame pools, frame stacks and driver stacks are not counted
+besides: their storage beyond the live call stack, the frames and chunks that a backend keeps for reuse after the
+stack shrinks, is a cache of the backend, not part of the bound.
+
+- **A level** starts at an entry that counts toward `Depth`: a call of a rule on a cycle of calls, or the entry or a
+  level of an Operators Rule. It holds the frames of that entry and of the calls it makes until the next such entry,
+  which go only through rules that start no level. Those rules are off every cycle of calls, so every path of them is
+  finite, and a level holds at most what the longest such path holds.
+- **One analysis on every backend** (`limits.LevelBytes`) computes `levelBytes` from the call graph of the program,
+  what a call of each rule holds, and which rules start a level: the most that a rule that starts a level and a path of
+  calls from it through rules that start none hold. A level of an Operators Rule within one activation holds at most
+  what its entry does. The call graph is the Core IR's for the generated parsers and the closure backend, and the
+  bytecode module's for the VMs (`program.ModuleCalls`, the graph on which the loader checks the recursive marks);
+  the engine computes `levelBytes` when it builds a VM program or a closure family, and a parse takes it with its
+  start rule. Each backend counts a call with its own sizes:
+  - The engine (the closure backend and both VMs): the frames of a call of the iterative VM, a call frame and the
+    frame of the rule's body (`state.CallLevelBytes`), and for the entry of an Operators Rule the frames of its call,
+    its expression, the beginning of the expression, a longest match or the skip, and the Flow body of a line
+    (`state.OperatorsLevelBytes`), with two slots of the VM's stack for each; package `vm` checks both against the
+    sizes of its frames.
+  - Generated Go: the frames that a call may take from the library's stacks, one of each type of the Node or of the
+    typed library (`deepCallBytes`), and the largest frame of the package's resumable functions, with two entries of
+    a driver's stack for each. The generated parser sets the bytes of a level of its grammars (`SetLevel`,
+    `LevelBytes`) from the analysis and the sizes of its frame types.
+  - Generated TypeScript: a call holds the longest chain of the library's call protocol (the call, the memoized
+    call, the growth of a leader, the wrappers of Document and observed parses, the levels of an Operators Rule),
+    the request of the body and its entry on the driver's stack, and the body of the rule with the longest chain of
+    the outlined functions it calls, each function as a generator with its parameters and locals. The printer
+    computes the bytes from the library specialized for the parser and from the rules' functions, and the parser
+    sets them (`Grammar.levelBytes`).
+- **Skipped calls.** The nesting counted is that of the evaluation: a guard that skips the calls of a failing
+  terminal (the class and literal guards and the trivia guards of every backend) records the nesting that those calls
+  would reach (`SkipNesting` in the engine and generated Go, `skipNesting` in TypeScript), so that a parse counts the
+  same with the guards and without them.
+- **The bound.** A level of a recursive rule calls a chain of rules off every cycle only where the nesting leaves the
+  cycle, which happens a bounded number of times on a call stack; counting the chain on every level is simpler and an
+  upper bound all the same. The calls before the first level, a constant of the grammar, are not counted. On the host
+  stack the bytes of a plain frame are the compiler's, which the count does not read: a level there is counted as the
+  same level in frames would be.
+
+### Capture Frames of a Call
+
+A call that ends gives back every capture frame it took: its rule's own frame and the frames that its body opened,
+those of the elements of its repetitions and of the lines of its Operators Rules, which a value made after them may
+not read. A frame given back is taken again by a later frame of its size, so the frames of a size open at once are a
+working stack, which the memory limit counts by its capacity whether a backend reuses a frame or makes a new one. The
+calls do it with three Exec IR operations of the frames (spec/exec-ir/operations.md), which `invoke`, `invokePlain`
+and the printed plain calls compose in their plain and their resumable forms alike:
+
+- `frame.top` takes the mark of the frames open when the call begins; the resumable form saves it in its frame.
+- `frame.drop` drops the call's writes from the trail without undoing them when it ends: they belong to frames that
+  no reset reaches any more.
+- `frame.rewind` gives back the frames taken since the mark, after the trail is cut back, the caller's frame is
+  current again and the value is made, so that no trail entry, no current frame and no value refers to them.
+
+The frames of a stream's elements do not accumulate over the stream: the engine gives back at each commit the frames
+that the delivered elements took, down to the mark of the frames when the repetition began, and in the generated
+parsers the elements capture into the frame of the start rule's call and every call that they make gives its frames
+back when it returns, so a release has none to give back. Each backend binds the operations to its own storage:
+
+| Backend | `frame.top` | `frame.rewind` | Checks |
+|:--|:--|:--|:--|
+| Generated Go, Node parses | the mark of the parser's frame stack (`FrameMark`: frames, chunk, slot) | gives back and clears the slots of the frames above the mark | the build `sxir_frame_poison` poisons each frame given back and fails where one is used |
+| Generated Go, typed parses | a token of no data | nothing: a typed call frees its own frame (`FreeFrame`) and each element frees its frame after the element | the typed pool's own tests (A180) |
+| Engine (closure backend and VMs) | the mark of `state.frameStack` | gives back and clears the frames above the mark; a stream commit rewinds to the mark taken at its start (`MarkStreamFrames`) | the engine's poison build |
+| Generated TypeScript | the number of frames open (the length of the sizes of the open frames) | gives back and empties the frames above the mark into the pool of their size | the debug library asserts that no frame given back is current or on the trail, and that a frame taken again holds no captures |
+
+In TypeScript `frame.close` prints nothing: a frame ends at the rewind of the call that took it. The setting
+`ts-frame-reuse` (G330) chooses between taking a frame given back again and making a new array in its place; the
+stack, its marks and its count are the same either way. The conformance suite of the frames runs every operation on
+every backend, a frame of each size opened again after a rewind included.
 
 ### Library Walks
 
@@ -348,15 +431,17 @@ typed conversions, Document reuse, observation) and pins each with a test on a t
 ### Settings and Test Hooks
 
 Under record 080 the resumable forms are contract, not settings: a parser without them cannot keep the nesting limit,
-so no setting turns them off and no catalog entry lists them. The threshold is a constant of each library. Tests move
-it with a test hook, as TypeScript's tests set `deepAt`: the Go library's `Parser.deepAt` and the engine's
-`state.Parser.DeepAt`, both set from the constant when a parse starts, and overridden only by the internal test option
-`internal/testing/deeptest`, which sets the threshold of the parses of a test (0 for every call resumable). The option
-is not reachable from the public API.
+so no setting turns them off and no catalog entry lists them. The threshold is a constant of each library, which a
+parse copies into its state when it starts. Tests move it as TypeScript's tests set `deepAt`. The Go library takes the
+constant from a test build: the build tags `sxir_deep_at0` (0, every call of a cycle resumable), `sxir_deep_at1` (1)
+and `sxir_deep_off` (no call resumable) select it, and the default build has 128. A build tag reaches every copy of
+the library in a build, including the copy that a generated parser embeds and that cannot import an internal test
+package, and no public API can reach it. The engine's threshold is the field `state.Parser.DeepAt`, which only its
+tests set, through the test tuning `state.Tuning.DeepAt`.
 
 ### Compatibility
 
-- Library protocol 64: the library gains the driver, the frame stacks and the resumable protocol functions, and the
+- A new library protocol: the library gains the driver, the frame stacks and the resumable protocol functions, and the
   parser state gains the threshold; generated Go parsers are regenerated.
 - Generated Go grows by the resumable forms of the cycle functions, of the Operators Rule protocol and their frame
   types. The TypeScript figures for the same set of functions are +0.4% (csv) to +31% (golang) of `parser.ts`; the Go
@@ -375,9 +460,9 @@ is not reachable from the public API.
    threshold for cycle calls and Operators Rule levels; parity with every call resumable over the corpus grammars, in
    every mode.
 4. **Typed parses of generated Go**: the resumable `TParser` protocol and typed bodies; the same parity.
-5. **Engine**: on record 093's shared machine and based runs, the threshold test and the handover run mode of the
-   recursive VM (the iterative driver in `internal/runtime/vm/ivm.go`: its run loop, call frames and machine; the
-   recursive driver's calls in `internal/runtime/vm/flow.go`); the iterative VM's level entry; the closure backend's
+5. **Engine**: on record 093's shared machine and based runs, the threshold test of the recursive VM, which hands a
+   body or a level to a run of the iterative driver (`internal/runtime/vm/ivm.go`: its run loop, call frames and
+   machine; the recursive driver's calls in `internal/runtime/vm/flow.go`); the iterative VM's level entry; the closure backend's
    handoff programs, one per role, with one numbering, the expectation map, the fixed settings, the table check, their
    build with the closures and their own state.
 6. **Contract**: `Unlimited` everywhere, `Memory` counting, TypeScript's counting, the library walks, the
@@ -388,6 +473,21 @@ is not reachable from the public API.
 
 Stages 2 to 4 land together if a partial Go parser would cross the threshold in a mode with no resumable form;
 otherwise each stage lands with its own tests.
+
+The stages land in four steps, each of which leaves the specification true of what has landed:
+
+1. **The frames of a call, and the call stack by levels on the engine and TypeScript**: record 093's shared machine
+   and based runs, the recursive VM's handover to the iterative driver, the capture frames of a call on every
+   backend, and the `Memory` count of the call stack by levels on the engine's backends and the generated TypeScript
+   parser. Generated Go still nests its calls on the Go stack, which its count leaves out; `Unlimited` stays an option
+   error everywhere but on the iterative VM, and `ts-deep-calls` stays a setting. The closure backend still nests its
+   deep levels on the host stack.
+2. **Generated Go** (stages 2 to 4): the resumable forms of Node and typed parses, the level handover of the printed
+   functions of each Operators Rule, and the count of the call stack by levels.
+3. **The closure backend's handoff** (the rest of stage 5): its deep levels run in the handoff programs, so that it
+   reaches the nesting limit as the other backends do.
+4. **The contract and the removal** (stages 6 to 8): `Unlimited` is accepted on every backend, the library walks are
+   pinned at depth, the metrics are taken, and `ts-deep-calls` leaves the registry with G350's entry.
 
 ## Alternatives Considered
 
@@ -422,11 +522,15 @@ that a switch that is never taken fails on the small frames of the paren grammar
 - Interruptions while frames are on the stack: context, compute and memory limits and action errors at depth, with
   the cleanups run, nested drivers each unwinding only their own frames, and the panic's value preserved (a reused
   parser's next parse is equal to a fresh one's).
-- `Memory`: the frame stacks are counted (a limit just under a deep parse's count stops it; the count is the same on
-  every run, after a reuse, and does not include chunks an earlier deeper parse left).
+- `Memory`: the call stack is counted by its levels (a limit just under a deep parse's count stops it): the count is
+  the same at every threshold (TypeScript with every body on generators, generated Go in the builds `sxir_deep_at0`,
+  `sxir_deep_at1` and `sxir_deep_off`, the engine with every call handed over, none, or the default), the same on every
+  run and after a reuse, and a level counts the calls that a level of the grammar holds (a chain of rules off every
+  cycle counts on every level). A frame taken from a stack or a pool adds nothing besides its level.
 - Mutants, each of which must fail a test: the cycle-call switch never taken; the Operators Rule level switch never
   taken; `Depth` not given back by a resumable return; the threshold or the limit off by one; frames not cleared when
-  given back; frames not counted by `Memory`; a live local left out of a frame; an address-taken local copied instead
+  given back; levels not counted by `Memory`, counted only past the threshold, or counted as one call whatever the
+grammar; a frame of the VM's pool counted besides its level; a live local left out of a frame; an address-taken local copied instead
   of kept in the frame; a cleanup not run on unwind; an inner driver unwinding the frames of an outer one; hoisting
   that moves a call with effects across a suspending call; the handoff's table check disabled.
 
@@ -439,17 +543,20 @@ level on the deep inputs, and the allocations of building a closure program with
 
 ## Decisions
 
-The three decisions below are provisional until the owner confirms them; the stages that do not depend on them
-proceed, and nothing public is removed before the confirmation.
+The owner approved the decisions below.
 
-1. **Closure backend**: the handoff to an iterative VM program per program role, lowered from the Core module that the
-   closures are built from, with one numbering and a check of every shared table, built with the closures. An explicit-stack evaluator of its own
-   would be a second reference evaluator to keep in agreement; retiring the closure backend as the reference instead
-   depends on record 093's later stages and is not decided here.
+1. **Closure backend**: the closure backend is kept and hands its deep calls to an iterative VM program of the same
+   program, one per program role, lowered from the Core module that the closures are built from, with one numbering
+   and a check of every shared table, built with the closures. An explicit-stack evaluator of its own would be a
+   second reference evaluator to keep in agreement; retiring the closure backend as the reference instead depends on
+   record 093's later stages and is not decided here.
 2. **`Unlimited` depth** is accepted on every backend, TypeScript included; the memory of a deep parse is bounded by
    `Memory`, as on the iterative VM.
 3. **`ts-deep-calls`** is removed as an optimization setting, since turning it off breaks the contract of one nesting
-   limit on every backend.
+   limit on every backend. The removal is the last change of the sequence.
+4. **The call stack in `Memory`** is the deepest nesting of the parse times the static bytes of a level of the grammar
+   on the backend, plus the register banks on the VMs ([Call Stack in `Memory`](#call-stack-in-memory)): an upper bound
+   of the storage of the call stack, counted the same way on every backend and independent of the threshold.
 
 ## Limitations and Open Questions
 
