@@ -596,6 +596,10 @@ func goTarget(s goSpec) *print.Target {
 			return a[0] + "[" + a[1] + "]"
 		case "exp.isolate":
 			return "p.Isolate(" + a[0] + ")"
+		case "exp.isolateFrom":
+			return "p.IsolateFrom(" + a[0] + ")"
+		case "exp.unisolateFrom":
+			return "p.UnisolateFrom(" + a[0] + ")"
 		case "exp.unisolate":
 			return "p.Unisolate(" + a[0] + ")"
 		case "exp.empty":

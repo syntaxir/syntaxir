@@ -229,14 +229,14 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 		}
 	}
 	rec := len(p.Recovered)
-	m := p.Isolate(start)
+	m := p.IsolateFrom(start)
 	p.thrEnter(r, start)
 	v, ok = p.invoke(r, min)
 	if !ok {
 		p.Recovered = p.Recovered[:rec]
 		p.Pos = start
 	}
-	far, inner := p.Unisolate(m)
+	far, inner := p.UnisolateFrom(m)
 	if p.thrLong {
 		p.KeyUnits(r)
 		if (len(p.Recovered) - rec) > 0 {
@@ -298,14 +298,14 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 		}
 	}
 	rec := len(p.Recovered)
-	m := p.Isolate(start)
+	m := p.IsolateFrom(start)
 	p.thrEnter(r.Rule, start)
 	v, ok = p.invoke(r, min)
 	if !ok {
 		p.Recovered = p.Recovered[:rec]
 		p.Pos = start
 	}
-	far, inner := p.Unisolate(m)
+	far, inner := p.UnisolateFrom(m)
 	if p.thrLong {
 		p.KeyUnits(r.Rule)
 		if (len(p.Recovered) - rec) > 0 {
@@ -377,7 +377,7 @@ func (p *Parser) ThresholdStore(r *Rule, start int, rec int, m ExpMark, v *value
 		p.Recovered = p.Recovered[:rec]
 		p.Pos = start
 	}
-	far, inner := p.Unisolate(m)
+	far, inner := p.UnisolateFrom(m)
 	if p.thrLong {
 		p.KeyUnits(r)
 		if (len(p.Recovered) - rec) > 0 {
@@ -414,7 +414,7 @@ func (p *Parser) ThresholdLeave(start int, rec int, m ExpMark, ok bool) {
 		p.Recovered = p.Recovered[:rec]
 		p.Pos = start
 	}
-	far, inner := p.Unisolate(m)
+	far, inner := p.UnisolateFrom(m)
 	p.MergeExpected(far, inner)
 }
 
@@ -461,7 +461,7 @@ func (p *TParser) ThresholdStore(r *TRule, start int, rec int, m ExpMark, v any,
 		p.Recovered = p.Recovered[:rec]
 		p.Pos = start
 	}
-	far, inner := p.Unisolate(m)
+	far, inner := p.UnisolateFrom(m)
 	if p.thrLong {
 		p.KeyUnits(r.Rule)
 		if (len(p.Recovered) - rec) > 0 {
