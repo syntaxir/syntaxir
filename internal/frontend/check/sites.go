@@ -24,4 +24,6 @@ type Sites struct {
 	RunKeys map[int]program.RunKey
 	// Seeded holds the seeded repetitions (core.Repeat.Seeded, corepass.Facts.SeededRepeats).
 	Seeded map[*ast.Repeat]bool
+	// Threshold reports, by rule ID, the threshold rules of the program (corepass.ThresholdRules).
+	Threshold []bool
 }
