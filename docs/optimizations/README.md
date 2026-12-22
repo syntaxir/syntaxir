@@ -52,7 +52,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A310](mechanisms/A310-direct-capture-actions.md) | Direct Capture Actions | Rule actions that return one of their captures | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_action_direct` (reference) |
 | [A320](mechanisms/A320-struct-literal-field-lowering.md) | Struct-Literal Field Lowering | Fields of struct literals in action programs | ✓ | ✓ | ✓ | — | — | — | — | `fused-fields` |
 | [A350](mechanisms/A350-direct-list-fields.md) | Direct List Fields | List fields of the final struct literals of typed Go actions | — | — | — | — | — | ✓ | — | `go-list-fields` |
-| [A360](mechanisms/A360-typed-value-registers.md) | Typed Value Registers | Values of struct types in the rules of the typed table | — | — | — | — | — | Partial | — | `typed-lowering` |
+| [A360](mechanisms/A360-typed-value-registers.md) | Typed Value Registers | Values of struct types and string nodes in the rules of the typed table | — | — | — | — | — | Partial | — | `typed-lowering` |
 | [E060](mechanisms/E060-concat-input-fusion.md) | Concat Input Fusion | Eligible inputs of concat | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `concat-fusion` |
 | [G010](mechanisms/G010-generated-helper-sharing.md) | Generated Helper Sharing | Generated parsers with exactly equal bodies | — | — | — | Partial | Partial | Partial | Partial | `method-sharing` |
 | [G020](mechanisms/G020-lazy-backend-preparation.md) | Lazy Backend Preparation | The engine's recognizer and VM setup on first use | Partial | Partial | Partial | — | — | — | — | none yet |
