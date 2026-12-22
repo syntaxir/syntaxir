@@ -3046,9 +3046,8 @@ reference implementation the error is a `LimitError` of kind `LimitDepth`, whose
 message is `nesting too deep: more than N nested recursive rule calls`; the default
 limit is 100,000 on every backend, and the Go API changes it with `Limits.Depth`. `Unlimited` disables the limit on the iterative bytecode VM
 only, whose call stack is on the heap; on every other backend it is an option
-error. The engine's backends and the generated TypeScript parser count their call
-stack by the memory limit, by the levels of the deepest nesting of the parse
-([Memory Limit](#memory-limit)). Every backend reaches the limit at the same
+error. Every backend counts its call stack by the memory limit, by the levels of
+the deepest nesting of the parse ([Memory Limit](#memory-limit)). Every backend reaches the limit at the same
 nesting of the same input: whether a parse exceeds the limit, and at which call, is the same on
 every backend and at every optimization setting, with or without limit controls, because every
 parser evaluates the same calls and answers the same calls from the memo
@@ -3386,8 +3385,7 @@ allocator adds beyond the logical size, such as size-class rounding and map
 overhead. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted by its capacity, so a reused
-frame is counted once. On the engine's backends and the generated TypeScript
-parser, the call stack counts, for each level of the deepest nesting of the parse
+frame is counted once. The call stack counts, for each level of the deepest nesting of the parse
 (the nesting that the [nesting limit](#limits) counts), what a level of the
 grammar holds at most on the backend: the call that enters the level and the
 calls it makes through rules outside every cycle until the next level. It bounds
@@ -3396,8 +3394,7 @@ counts the same whether a level runs on the host stack or on a stack the parser
 keeps on the heap; the storage of those stacks is not counted besides, including
 the frames a parser keeps for reuse after the stack shrinks. Calls that an
 optimization skips without evaluating them count the nesting their evaluation
-would reach, so the deepest nesting is that of the evaluation. The generated Go
-parser nests rule calls on the Go stack, which its count leaves out. A stream
+would reach, so the deepest nesting is that of the evaluation. A stream
 returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
