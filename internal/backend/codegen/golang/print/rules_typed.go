@@ -414,6 +414,13 @@ func (g *Generator) staticValues(r *common.Rule, co *core.OperatorsRule) *Static
 		static: static.Handle, held: static.Kind == code.KStr}
 	var b strings.Builder
 	fmt.Fprintf(&b, "// %s: the position at which the range of the value v starts.\nfunc %s(p *TParser, v %s) int {\n", g.Cur.Name, v.Start, v.Type)
+	if g.typedGen.spanless() {
+		// The values hold no ranges, and the constructors take no positions.
+		b.WriteString("\treturn 0\n}\n\n")
+		g.Methods.WriteString(b.String())
+		g.operatorsApply(r, co, v)
+		return v
+	}
 	x := "v"
 	if v.held {
 		x = "v.v"
