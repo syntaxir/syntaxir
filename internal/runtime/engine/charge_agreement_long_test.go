@@ -13,6 +13,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -289,13 +290,16 @@ func allOptimizationsOff(keep ...string) []string {
 // the typed Go parsers has a setting of its own (typed, typedNoOpt): it compares the charges of the
 // typed library, so with every other optimization off it leaves on typed-direct-rules, which chooses
 // that route. With the setting off the typed parsers convert the Node parse, which the arm without
-// types compares.
+// types compares. opt turns on settings that the default leaves off; the arm of block units, a setting
+// of the Go printer, compares only the Go parsers.
 var chargeSettings = []struct {
 	name, typed       string
 	noOpt, typedNoOpt []string
+	opt               map[string]int
 }{
-	{"default", "default", nil, nil},
-	{"optimizations off", "optimizations off except typed-direct-rules", allOptimizationsOff(), allOptimizationsOff(gobackend.TypedDirectRules)},
+	{"default", "default", nil, nil, nil},
+	{"optimizations off", "optimizations off except typed-direct-rules", allOptimizationsOff(), allOptimizationsOff(gobackend.TypedDirectRules), nil},
+	{"block units", "block units", nil, nil, map[string]int{print.BlockUnits: 1}},
 }
 
 // generatedGoCharges generates a Go parser for each case, with the optimizations noOpt off, and
@@ -303,7 +307,7 @@ var chargeSettings = []struct {
 // its reference. With typed, the parser is the typed parser and the consumer runs ParseValue, whose
 // conversion of the result charges nothing, so that its units are those of the typed parse; noOpt
 // must then leave typed-direct-rules on (chargeSettings).
-func generatedGoCharges(t *testing.T, cases []chargeCase, refs []chargeRef, noOpt []string, typed bool) []string {
+func generatedGoCharges(t *testing.T, cases []chargeCase, refs []chargeRef, noOpt []string, opt map[string]int, typed bool) []string {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoModAt("fixture", codegentest.LibCopy())), 0o644); err != nil {
@@ -315,7 +319,7 @@ func generatedGoCharges(t *testing.T, cases []chargeCase, refs []chargeRef, noOp
 			t.Fatal(err)
 		}
 		pkg := fmt.Sprintf("p%d", k)
-		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", NoOpt: noOpt, Types: typed})
+		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", NoOpt: noOpt, Opt: opt, Types: typed})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -390,16 +394,19 @@ func TestChargeAgreementGenerated(t *testing.T) {
 	for _, s := range chargeSettings {
 		t.Run(s.name+"/go", func(t *testing.T) {
 			t.Parallel()
-			for k, out := range generatedGoCharges(t, cases, refs, s.noOpt, false) {
+			for k, out := range generatedGoCharges(t, cases, refs, s.noOpt, s.opt, false) {
 				refs[k].compare(t, cases[k], "generated Go "+s.name, out)
 			}
 		})
 		t.Run(s.typed+"/go typed", func(t *testing.T) {
 			t.Parallel()
-			for k, out := range generatedGoCharges(t, cases, refs, s.typedNoOpt, true) {
+			for k, out := range generatedGoCharges(t, cases, refs, s.typedNoOpt, s.opt, true) {
 				refs[k].compare(t, cases[k], "generated Go typed "+s.typed, out)
 			}
 		})
+		if s.opt != nil {
+			continue
+		}
 		t.Run(s.name+"/typescript", func(t *testing.T) {
 			tooltest.RequireNode(t)
 			t.Parallel()
@@ -496,12 +503,15 @@ func checkVariantsGenerated(t *testing.T, what string, vs []unitVariant) {
 	for _, s := range chargeSettings {
 		t.Run(s.name+"/go", func(t *testing.T) {
 			t.Parallel()
-			check(t, "generated Go "+s.name, generatedGoCharges(t, cases, refs, s.noOpt, false))
+			check(t, "generated Go "+s.name, generatedGoCharges(t, cases, refs, s.noOpt, s.opt, false))
 		})
 		t.Run(s.typed+"/go typed", func(t *testing.T) {
 			t.Parallel()
-			check(t, "generated Go typed "+s.typed, generatedGoCharges(t, cases, refs, s.typedNoOpt, true))
+			check(t, "generated Go typed "+s.typed, generatedGoCharges(t, cases, refs, s.typedNoOpt, s.opt, true))
 		})
+		if s.opt != nil {
+			continue
+		}
 		t.Run(s.name+"/typescript", func(t *testing.T) {
 			tooltest.RequireNode(t)
 			t.Parallel()
