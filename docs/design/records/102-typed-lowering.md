@@ -1034,7 +1034,7 @@ value (shared job, no window) and in the window that follows its train.
      its values cross as [Boundaries](#boundaries) says:
      - the rule has functions of its own, a value, a static value type S that is a struct type or a join, no action
        of its own, and no named node type of the rule or of its operators; it is no left-recursion leader, and the
-       parser has no Documents and no observation;
+       parser has no Documents, no observation and values with ranges;
      - each operand line is one that the flat lowering takes (no recovery and no inlined call), and it gives a value
        that S holds: by an action that has a typed function, or by one element, whose register has a static type or
        holds the value of a rule;
@@ -1076,7 +1076,8 @@ value (shared job, no window) and in the window that follows its train.
      not make reads it in the same way, and so does the application of an operator whose action may give one of its
      operands (`prefix "+" => $rhs`): the application returns the start with its value, which is the start it was
      given where the action makes the value. No application that makes its value reads the range of an operand.
-     Under `spanless-values` the read gives no position, and the constructors take none.
+     A parser with `spanless-values` keeps today's form: its typed Operators Rules follow when the storage of
+     published string nodes covers the node of an operator.
    - **Calls.** A call of a typed Operators Rule is a call of a rule of a static type that takes the binding level:
      it counts the unit of the call and runs the rule's parse function as the plain invocation of the library does,
      behind the split memo door of stage 3 if the rule is memoized. The door keys calls without a binding level only,
