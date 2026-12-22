@@ -5,7 +5,9 @@ package core
 // First follows (Analyze), which ends in a non-empty literal or class. Every such evaluation makes
 // these calls, each at the position and in this order, and none other: the path passes no choice,
 // repetition, predicate, action or binding, so no character decides it. ok is false when n has no
-// First, or when its path enters an inlined call (a Nest), whose scope the calls do not describe.
+// First, when its path enters an inlined call (a Nest), whose scope the calls do not describe, or when
+// it calls a threshold rule that reads variables, whose call counts the units of its key only at a
+// position where the parse stored a threshold entry.
 //
 // A target that skips an alternative on its guard (Alt.Guard) and must leave the state that the
 // evaluation leaves, as logical compute units must (design record 076), makes the effects of these
@@ -38,6 +40,11 @@ func GuardCalls(m *Module, n Node) (calls []int, ok bool) {
 				return nil, false
 			}
 			if _, ops := r.Body.(*OperatorsRule); ops {
+				return nil, false
+			}
+			if r.Policy.Threshold && len(r.Policy.Vars) > 0 {
+				// The call counts the units of its key only where the start table marks the position
+				// (design record 097), which no static list of calls tells.
 				return nil, false
 			}
 			calls = append(calls, x.Rule)

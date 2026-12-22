@@ -924,6 +924,12 @@ func (g *Generator) rules() {
 			if g.FreshFrame(r) {
 				flags = append(flags, "RuleFreshFrame")
 			}
+			if pol := g.Core().Rules[r.ID].Policy; pol.Threshold {
+				flags = append(flags, "RuleThreshold")
+				if pol.StoreAll {
+					flags = append(flags, "RuleStoreAll")
+				}
+			}
 			flagsLit := "0"
 			if len(flags) > 0 {
 				flagsLit = strings.Join(flags, " | ")
@@ -1170,6 +1176,20 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 	return boxed
 }
 
+// heldValue returns how the lowered rule r whose value d describes stores its value in an entry, of the memo
+// or of a threshold: the value of a failure, the expression of the value that the entry's v gives a hit, and
+// the expression that an entry takes for the value v of a match (splitDoor).
+func (g *Generator) heldValue(r *common.Rule, d *flatRule) (zero, hit, stored string) {
+	switch {
+	case g.joinStr(d):
+		g.typedGen.joins[d.static].memo = true
+		return d.static + "{}", joinHelper("Hit", d.static) + "(v)", joinHelper("Memo", d.static) + "(p, &v)"
+	case d.str != "":
+		return strType + "{}", strType + "{c: v.(*" + libAlias + ".TMatch)}", "v.c"
+	}
+	return "nil", "v.(" + g.resultType(d) + ")", "v"
+}
+
 // splitDoor writes the memo door of the lowered rule r, whose body the method name runs: the split door of the
 // library (CallMemoBegin and CallMemoEnd), between which the method runs the body directly, as CallMemo runs
 // it through a function value. A hit asserts the entry's value to the rule's representation, and only a hit
@@ -1181,14 +1201,7 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 // to its path.
 func (g *Generator) splitDoor(r *common.Rule, d *flatRule, name string) {
 	m := &g.Methods
-	zero, hit, stored := "nil", "v.("+g.resultType(d)+")", "v"
-	switch {
-	case g.joinStr(d):
-		g.typedGen.joins[d.static].memo = true
-		zero, hit, stored = d.static+"{}", joinHelper("Hit", d.static)+"(v)", joinHelper("Memo", d.static)+"(p, &v)"
-	case d.str != "":
-		zero, hit, stored = strType+"{}", strType+"{c: v.(*"+libAlias+".TMatch)}", "v.c"
-	}
+	zero, hit, stored := g.heldValue(r, d)
 	fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tvar st TCallState\n", g.nodeRows(), r.ID)
 	fmt.Fprintf(m, "\t\tif v, ok, hit := p.CallMemoBegin(%s[%d], &st); hit {\n\t\t\tif !ok {\n\t\t\t\treturn %s, false\n\t\t\t}\n\t\t\treturn %s, true\n\t\t}\n", g.Table, r.ID, zero, hit)
 	fmt.Fprintf(m, "\t\tv, ok := %s(p)\n\t\tif !ok {\n\t\t\tp.CallMemoEnd(%s[%d], &st, nil, false)\n\t\t\treturn %s, false\n\t\t}\n", name, g.Table, r.ID, zero)
@@ -1316,6 +1329,17 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	m.WriteString(g.callUnit("\tp", r))
 	if memo && g.Logical && len(r.Vars) > 0 {
 		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
+	}
+	if g.Core().Rules[r.ID].Policy.Threshold {
+		// A parse that keeps threshold entries of the rule takes the threshold route, whose entries
+		// hold the value as the runtime holds it, as the memo does below.
+		if d != nil && (d.str != "" || d.static != "") {
+			zero, hit, _ := g.heldValue(r, d)
+			fmt.Fprintf(m, "\tif p.ThresholdRule(%s[%d]) {\n\t\tv, ok := p.CallThreshold(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn %s, false\n\t\t}\n\t\treturn %s, true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), zero, hit)
+			defer g.boxedCall(r, d, iname)
+		} else {
+			fmt.Fprintf(m, "\tif p.ThresholdRule(%s[%d]) {\n\t\treturn p.CallThreshold(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
+		}
 	}
 	if memo && d != nil && (d.str != "" || d.static != "") {
 		g.splitDoor(r, d, iname)
