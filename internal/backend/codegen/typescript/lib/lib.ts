@@ -3012,8 +3012,12 @@ export class Interned {
   }
 }
 
-// Binding is what the slot of a variable holds, and what the key of a call holds for it.
-export type Binding = Value | Assigned | Interned;
+// Binding is what the slot of a variable holds.
+export type Binding = Value | Assigned;
+
+// KeyBinding is what the key of a call holds for a variable: its binding, or in the key of a threshold
+// rule of a Document parse the interned string of its value.
+export type KeyBinding = Binding | Interned;
 
 // envGet returns the value of the variable in slot i.
 export function envGet(e: Env, i: number, depth: number): Value {
@@ -3046,7 +3050,7 @@ export interface MemoEntry {
   errs: Errs; // errors recovered in this call, recorded again on reuse
   expected: number[]; // expectations at far, recorded again on reuse
   next: MemoEntry | null; // next entry at the same position
-  env: Binding[] | null; // values of the rule's variables at the call (memo key)
+  env: KeyBinding[] | null; // values of the rule's variables at the call (memo key)
   end: number;
   far: number;
   rule: number;
@@ -3435,7 +3439,7 @@ const memoScan = 32;
  * runs. Equal keys have equal hashes. A variable holds an int, a string or a bool, whose whole value is
  * hashed; other values (nodes) would all hash alike and be told apart by the key comparison.
  */
-function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
+function memoKeyHash(rule: number, min: number, env: KeyBinding[] | null): number {
   let h = 0x811c9dc5;
   const mix = (x: number): void => {
     h = Math.imul(h ^ x, 0x01000193);
@@ -3475,7 +3479,7 @@ function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
 }
 
 // sameValues reports whether two lists of variable values are equal.
-export function sameValues(a: Binding[] | null, b: Binding[] | null): boolean {
+export function sameValues(a: KeyBinding[] | null, b: KeyBinding[] | null): boolean {
   if (a === null || b === null) {
     return (a === null ? 0 : a.length) === (b === null ? 0 : b.length);
   }
@@ -3676,12 +3680,12 @@ interface CtxSlot {
   examined: number;
   from: number;
   silent: boolean;
-  env: Binding[] | null;
+  env: KeyBinding[] | null;
   deps: Sdep[];
   next: CtxSlot | null;
 }
 
-function newSlot(e: CtxResult | null, id: number, env: Binding[] | null): CtxSlot {
+function newSlot(e: CtxResult | null, id: number, env: KeyBinding[] | null): CtxSlot {
   return { e, id, far: 0, exp: noExp, examined: 0, from: 0, silent: false, env, deps: noSdeps, next: null };
 }
 
@@ -4297,7 +4301,7 @@ export class Parser {
   // it costs the size of its key and not the length of the chain. It counts no units: the call counted
   // its key (keyUnits). The key of a rule that only a Document memoizes holds the assignments of its
   // strings (memoKey), which are compared and hashed at a constant cost each.
-  memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+  memoGet(rule: number, pos: number, min: number, env: KeyBinding[] | null): MemoEntry | null {
     let e = this.memoHead(pos);
     for (let n = 0; e && n < memoScan; e = e.next, n++) {
       if (e.rule === rule && e.min === min && sameValues(e.env, env)) {
@@ -4356,7 +4360,7 @@ export class Parser {
   // memoPut stores e under the key, replacing an entry with the same key unless the join of the two
   // keeps that entry (joinStored), and returns the entry it keeps. The store counts no units: it
   // follows the evaluation of a body that counted, and its walk costs what memoGet's does.
-  memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
+  memoPut(rule: number, pos: number, min: number, env: KeyBinding[] | null, e: MemoEntry): MemoEntry {
     this.alloc(entryBytes);
     const same = (x: MemoEntry): boolean => x === e || (x.rule === rule && x.min === min && sameValues(x.env, env));
     let prev: MemoEntry | null = null;
@@ -4435,7 +4439,7 @@ export class Parser {
   // memoKey returns the memo key of a call of r (env.key): the values of the variables r reads
   // (keyValues). A Document parse keys a rule that only it memoizes by the bindings instead
   // (DocumentParser.memoKey).
-  memoKey(r: Rule): Binding[] | null {
+  memoKey(r: Rule): KeyBinding[] | null {
     return this.keyValues(r.vars);
   }
 
@@ -6252,7 +6256,7 @@ export class Parser {
 
   // ctxLookup returns the result kept in the context c for a call of rule at level min with the
   // variable values env, or null.
-  ctxLookup(c: CtxCall, rule: number, min: number, env: Binding[] | null): CtxResult | null {
+  ctxLookup(c: CtxCall, rule: number, min: number, env: KeyBinding[] | null): CtxResult | null {
     if (!c.framed) {
       return null;
     }
@@ -6298,7 +6302,7 @@ export class Parser {
 
   // ctxKeep keeps the result res of a call of rule at start and level min with the variable values
   // env in the table of the context c, with the dependencies that ctxPop ended.
-  ctxKeep(c: CtxCall, rule: number, start: number, min: number, env: Binding[] | null, res: CtxResult): void {
+  ctxKeep(c: CtxCall, rule: number, start: number, min: number, env: KeyBinding[] | null, res: CtxResult): void {
     const sd = this.stored(this.popped);
     // The result may be a seed, which the table then holds past its growth.
     this.ctxStore(start, c.gp, headKey(ctxCallKind, rule, min, c.present), sd, newSlot(res, 0, env), ctxResultBytes);
@@ -6542,7 +6546,7 @@ export class Parser {
 
   // ctxFind looks up a result of head h, whose present set is present, in the table of the growths
   // gamma[gp:] at pos for the current context, and leaves its set in foundSet.
-  ctxFind(pos: number, gp: number, h: string, present: number, env: Binding[] | null): CtxSlot | null {
+  ctxFind(pos: number, gp: number, h: string, present: number, env: KeyBinding[] | null): CtxSlot | null {
     const t = this.table(pos, gp, false);
     if (t === null) {
       return null;
@@ -8410,7 +8414,7 @@ export class StreamParser extends Parser {
 
   // --- The memo below the floor ---
 
-  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+  override memoGet(rule: number, pos: number, min: number, env: KeyBinding[] | null): MemoEntry | null {
     return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env);
   }
 
@@ -8425,7 +8429,7 @@ export class StreamParser extends Parser {
   // A store that adds no entry to the memo replaced the entry under its key or kept it, so the memo
   // holds one entry for the key: the count returns the bytes of the one it no longer holds, which
   // memoPrune would never find (spec/runtime/streaming.md, Memory).
-  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
+  override memoPut(rule: number, pos: number, min: number, env: KeyBinding[] | null, e: MemoEntry): MemoEntry {
     if (pos < this.memoFloor) return e;
     if (pos > this.memoHigh) this.memoHigh = pos;
     const entries = this.memoEntries;
@@ -9464,7 +9468,7 @@ export class DocumentParser extends TrackedParser {
 
   // A lookup walks the chain past the stale entries, which it removes, and applies the pending edits to
   // the entry it finds where the printed call reads it (memo.lookup).
-  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+  override memoGet(rule: number, pos: number, min: number, env: KeyBinding[] | null): MemoEntry | null {
     this.unlinkStale(pos, memoScan);
     return super.memoGet(rule, pos, min, env);
   }
@@ -9478,7 +9482,7 @@ export class DocumentParser extends TrackedParser {
   }
 
   // A store records that the entry accounts for every edit of the log.
-  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
+  override memoPut(rule: number, pos: number, min: number, env: KeyBinding[] | null, e: MemoEntry): MemoEntry {
     e.vgen = this.memoState.edits.length;
     e.shift = 0;
     this.unlinkStale(pos, memoScan);
@@ -9506,9 +9510,9 @@ export class DocumentParser extends TrackedParser {
   // The key of a rule that only a Document memoizes holds the bindings of its variables, so that its
   // lookup compares the assignments of strings instead of their bytes, at a constant cost: another
   // assignment of an equal string is a miss. The key of any other rule holds the values.
-  override memoKey(r: Rule): Binding[] | null {
+  override memoKey(r: Rule): KeyBinding[] | null {
     if (!r.docMemo || r.memo || r.leader || r.vars.length === 0) return super.memoKey(r);
-    const vals: Binding[] = new Array(r.vars.length);
+    const vals: KeyBinding[] = new Array(r.vars.length);
     this.chargeHeld(arrayBytes(r.vars.length));
     // The key of a threshold rule holds each string by its interned string: the one that its
     // assignment carries, or for the initial value of a variable, which no assignment bound, the one
