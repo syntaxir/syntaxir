@@ -16,6 +16,35 @@ internal/backend/codegen/golang/print internal/testing/exectest internal/testing
 internal/backend/codegen/golang/print pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/libgo
 internal/backend/codegen/golang/print pkg/runtime/query pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl
 internal/backend/codegen/golang/print pkg/runtime/vm pkg/sample spec/language
+internal/backend/codegen/golang/print internal/bench/parsers/actionsheavy internal/bench/parsers/actionsheavy/types
+internal/backend/codegen/golang/print internal/bench/parsers/actionspred internal/bench/parsers/actionspred/types
+internal/backend/codegen/golang/print internal/bench/parsers/calc internal/bench/parsers/calc/types
+internal/backend/codegen/golang/print internal/bench/parsers/calclr internal/bench/parsers/calclr/types
+internal/backend/codegen/golang/print internal/bench/parsers/chainevent internal/bench/parsers/chainevent/types
+internal/backend/codegen/golang/print internal/bench/parsers/chainlogical internal/bench/parsers/chainlogical/types
+internal/backend/codegen/golang/print internal/bench/parsers/csv internal/bench/parsers/csv/types
+internal/backend/codegen/golang/print internal/bench/parsers/csvdoc internal/bench/parsers/csvstream
+internal/backend/codegen/golang/print internal/bench/parsers/handlogical internal/bench/parsers/json
+internal/backend/codegen/golang/print internal/bench/parsers/json/types internal/bench/parsers/jsonevent
+internal/backend/codegen/golang/print internal/bench/parsers/jsonevent/types internal/bench/parsers/jsonkeepguards
+internal/backend/codegen/golang/print internal/bench/parsers/jsonkeepguards/types internal/bench/parsers/jsonlogical
+internal/backend/codegen/golang/print internal/bench/parsers/jsonlogical/types internal/bench/parsers/jsonplain
+internal/backend/codegen/golang/print internal/bench/parsers/jsonplain/types internal/bench/parsers/keyedevent
+internal/backend/codegen/golang/print internal/bench/parsers/keyedevent/types internal/bench/parsers/keyedlogical
+internal/backend/codegen/golang/print internal/bench/parsers/keyedlogical/types internal/bench/parsers/minilang
+internal/backend/codegen/golang/print internal/bench/parsers/minilang/types internal/bench/parsers/minilangdoc
+internal/backend/codegen/golang/print internal/bench/parsers/minilangtdoc internal/bench/parsers/minilangtdoc/types
+internal/backend/codegen/golang/print internal/bench/parsers/outline internal/bench/parsers/outline/types
+internal/backend/codegen/golang/print internal/bench/parsers/policyevent internal/bench/parsers/policyevent/types
+internal/backend/codegen/golang/print internal/bench/parsers/policylogical internal/bench/parsers/policylogical/types
+internal/backend/codegen/golang/print internal/bench/parsers/recoverevent internal/bench/parsers/recoverevent/types
+internal/backend/codegen/golang/print internal/bench/parsers/recoverlogical
+internal/backend/codegen/golang/print internal/bench/parsers/recoverlogical/types internal/bench/parsers/xml
+internal/backend/codegen/golang/print internal/bench/parsers/xml/types internal/bench/parsers/xmlevent
+internal/backend/codegen/golang/print internal/bench/parsers/xmlevent/types internal/bench/parsers/xmlkeepguards
+internal/backend/codegen/golang/print internal/bench/parsers/xmlkeepguards/types internal/bench/parsers/xmllogical
+internal/backend/codegen/golang/print internal/bench/parsers/xmllogical/types internal/bench/parsers/xmlplain
+internal/backend/codegen/golang/print internal/bench/parsers/xmlplain/types
 
 internal/backend/codegen/typescript/print internal/backend/codegen/typescript/print examples examples/calculator
 internal/backend/codegen/typescript/print internal/backend/codegen/typescript/lib internal/testing/codegentest
@@ -30,10 +59,64 @@ internal/runtime/engine internal/runtime/vm internal/testing/codegentest interna
 internal/runtime/engine internal/testing/factstest pkg/runtime pkg/runtime/input pkg/runtime/instrument
 internal/runtime/engine pkg/runtime/libgo pkg/runtime/query pkg/runtime/schema pkg/runtime/value
 internal/runtime/engine pkg/runtime/value/impl pkg/runtime/vm pkg/sample spec/language
+internal/runtime/engine internal/bench/parsers/actionsheavy internal/bench/parsers/actionsheavy/types
+internal/runtime/engine internal/bench/parsers/actionspred internal/bench/parsers/actionspred/types
+internal/runtime/engine internal/bench/parsers/calc internal/bench/parsers/calc/types internal/bench/parsers/calclr
+internal/runtime/engine internal/bench/parsers/calclr/types internal/bench/parsers/chainevent
+internal/runtime/engine internal/bench/parsers/chainevent/types internal/bench/parsers/chainlogical
+internal/runtime/engine internal/bench/parsers/chainlogical/types internal/bench/parsers/csv
+internal/runtime/engine internal/bench/parsers/csv/types internal/bench/parsers/csvdoc
+internal/runtime/engine internal/bench/parsers/csvstream internal/bench/parsers/handlogical
+internal/runtime/engine internal/bench/parsers/json internal/bench/parsers/json/types internal/bench/parsers/jsonevent
+internal/runtime/engine internal/bench/parsers/jsonevent/types internal/bench/parsers/jsonkeepguards
+internal/runtime/engine internal/bench/parsers/jsonkeepguards/types internal/bench/parsers/jsonlogical
+internal/runtime/engine internal/bench/parsers/jsonlogical/types internal/bench/parsers/jsonplain
+internal/runtime/engine internal/bench/parsers/jsonplain/types internal/bench/parsers/keyedevent
+internal/runtime/engine internal/bench/parsers/keyedevent/types internal/bench/parsers/keyedlogical
+internal/runtime/engine internal/bench/parsers/keyedlogical/types internal/bench/parsers/minilang
+internal/runtime/engine internal/bench/parsers/minilang/types internal/bench/parsers/minilangdoc
+internal/runtime/engine internal/bench/parsers/minilangtdoc internal/bench/parsers/minilangtdoc/types
+internal/runtime/engine internal/bench/parsers/outline internal/bench/parsers/outline/types
+internal/runtime/engine internal/bench/parsers/policyevent internal/bench/parsers/policyevent/types
+internal/runtime/engine internal/bench/parsers/policylogical internal/bench/parsers/policylogical/types
+internal/runtime/engine internal/bench/parsers/recoverevent internal/bench/parsers/recoverevent/types
+internal/runtime/engine internal/bench/parsers/recoverlogical internal/bench/parsers/recoverlogical/types
+internal/runtime/engine internal/bench/parsers/xml internal/bench/parsers/xml/types internal/bench/parsers/xmlevent
+internal/runtime/engine internal/bench/parsers/xmlevent/types internal/bench/parsers/xmlkeepguards
+internal/runtime/engine internal/bench/parsers/xmlkeepguards/types internal/bench/parsers/xmllogical
+internal/runtime/engine internal/bench/parsers/xmllogical/types internal/bench/parsers/xmlplain
+internal/runtime/engine internal/bench/parsers/xmlplain/types
 
 pkg/runtime/libgo pkg/runtime/libgo examples examples/calculator internal/backend/codegen/typescript/lib
 pkg/runtime/libgo internal/testing/codegentest pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/query
 pkg/runtime/libgo pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl pkg/runtime/vm
+pkg/runtime/libgo internal/bench/parsers/actionsheavy internal/bench/parsers/actionsheavy/types
+pkg/runtime/libgo internal/bench/parsers/actionspred internal/bench/parsers/actionspred/types
+pkg/runtime/libgo internal/bench/parsers/calc internal/bench/parsers/calc/types internal/bench/parsers/calclr
+pkg/runtime/libgo internal/bench/parsers/calclr/types internal/bench/parsers/chainevent
+pkg/runtime/libgo internal/bench/parsers/chainevent/types internal/bench/parsers/chainlogical
+pkg/runtime/libgo internal/bench/parsers/chainlogical/types internal/bench/parsers/csv
+pkg/runtime/libgo internal/bench/parsers/csv/types internal/bench/parsers/csvdoc internal/bench/parsers/csvstream
+pkg/runtime/libgo internal/bench/parsers/handlogical internal/bench/parsers/json internal/bench/parsers/json/types
+pkg/runtime/libgo internal/bench/parsers/jsonevent internal/bench/parsers/jsonevent/types
+pkg/runtime/libgo internal/bench/parsers/jsonkeepguards internal/bench/parsers/jsonkeepguards/types
+pkg/runtime/libgo internal/bench/parsers/jsonlogical internal/bench/parsers/jsonlogical/types
+pkg/runtime/libgo internal/bench/parsers/jsonplain internal/bench/parsers/jsonplain/types
+pkg/runtime/libgo internal/bench/parsers/keyedevent internal/bench/parsers/keyedevent/types
+pkg/runtime/libgo internal/bench/parsers/keyedlogical internal/bench/parsers/keyedlogical/types
+pkg/runtime/libgo internal/bench/parsers/minilang internal/bench/parsers/minilang/types
+pkg/runtime/libgo internal/bench/parsers/minilangdoc internal/bench/parsers/minilangtdoc
+pkg/runtime/libgo internal/bench/parsers/minilangtdoc/types internal/bench/parsers/outline
+pkg/runtime/libgo internal/bench/parsers/outline/types internal/bench/parsers/policyevent
+pkg/runtime/libgo internal/bench/parsers/policyevent/types internal/bench/parsers/policylogical
+pkg/runtime/libgo internal/bench/parsers/policylogical/types internal/bench/parsers/recoverevent
+pkg/runtime/libgo internal/bench/parsers/recoverevent/types internal/bench/parsers/recoverlogical
+pkg/runtime/libgo internal/bench/parsers/recoverlogical/types internal/bench/parsers/xml
+pkg/runtime/libgo internal/bench/parsers/xml/types internal/bench/parsers/xmlevent
+pkg/runtime/libgo internal/bench/parsers/xmlevent/types internal/bench/parsers/xmlkeepguards
+pkg/runtime/libgo internal/bench/parsers/xmlkeepguards/types internal/bench/parsers/xmllogical
+pkg/runtime/libgo internal/bench/parsers/xmllogical/types internal/bench/parsers/xmlplain
+pkg/runtime/libgo internal/bench/parsers/xmlplain/types
 
 internal/frontend/parser internal/frontend/parser examples examples/calculator spec/language
 

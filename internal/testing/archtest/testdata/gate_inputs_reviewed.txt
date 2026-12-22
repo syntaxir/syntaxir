@@ -61,6 +61,7 @@ internal/testing/codegentest/goflags.go reapGoCaches: os.ReadDir(dir) => -
 internal/testing/codegentest/reference.go mutatePackage: filepath.WalkDir(dir) => -
 internal/testing/complexitytest/triage_test.go generatedSteps: "../../.." => -
 pkg/runtime/libgo/conformance_test.go libOverlay: os.ReadDir(src) => -
+pkg/runtime/libgo/inline_test.go TestGeneratedCallsInline: filepath.Glob(filepath.Join(codegentest.ModuleRoot(), filepath.FromSlash(pattern))) => -
 pkg/runtime/libgo/surface_test.go exportedNames: parser.ParseDir(dir) => -
 pkg/runtime/value/impl/representation_test.go representation: os.ReadDir(dir) => -
 spec/language/source_adapter_mutation_test.go mutationCorpus: "../.." => -

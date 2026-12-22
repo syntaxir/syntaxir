@@ -61,7 +61,7 @@ func TestGeneratedStorePolicyMutantsFail(t *testing.T) {
 	// position, which the record keys on, and only they see whether the call is inside a lookahead.
 	const dense = "\t\tfirst = f.markSeen(pos, r)\n"
 	const sparse = "\t\tfirst = markSeenPage(page, pos)\n"
-	const seenFirst = "\treturn p.memo.first(p.Pos, s)\n"
+	const seenFirst = "\treturn p.deferMemo && r.Seen >= 0 && p.memo.first(p.Pos, r.Seen)\n"
 	const noStream = "\tp.deferMemo = (p.Stream == nil || p.Stream.whole) && p.Document == nil\n"
 	const document = "\tv, ok := p.callMemo(r, min)\n\treturn v, ok\n}\n\n// callUnmemoized"
 	// An edit replaces old, which the library has copies of (one if zero).
@@ -75,7 +75,7 @@ func TestGeneratedStorePolicyMutantsFail(t *testing.T) {
 		failing string
 	}{
 		{"a first call per lookahead state", []edit{{seenFirst,
-			"\tpos := p.Pos\n\tif p.Silent > 0 {\n\t\tpos += 1 << 12\n\t}\n\treturn p.memo.first(pos, s)\n", 2}}, "inside first"},
+			"\tpos := p.Pos\n\tif p.Silent > 0 {\n\t\tpos += 1 << 12\n\t}\n\treturn p.deferMemo && r.Seen >= 0 && p.memo.first(pos, r.Seen)\n", 2}}, "inside first"},
 		{"a second call deferred as well, dense", []edit{{dense,
 			"\t\tfirst = f.markSeen(pos, r) || f.markSeen(pos+1<<12, r)\n", 0}}, "outside only"},
 		{"a second call deferred as well, sparse", []edit{{sparse,

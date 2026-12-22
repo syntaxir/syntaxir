@@ -76,11 +76,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 //
 // Printed from Exec IR function firstCall of internal/ir/code/exec/compose.
 func (p *Parser) FirstCall(r *Rule) bool {
-	s := r.Seen
-	if !(p.DeferMemo && s >= 0) {
-		return false
-	}
-	return p.Memo.first(p.Pos, s)
+	return p.DeferMemo && r.Seen >= 0 && p.Memo.first(p.Pos, r.Seen)
 }
 
 // callDoc is engineCall for a parse that reads a Document. What a parse from scratch does not do is
