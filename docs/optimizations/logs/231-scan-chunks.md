@@ -35,3 +35,20 @@ decisions do not change:
   block units, against the engine, and stops a long scan past a small compute limit within the
   overshoot K + B. Its mutants, a scan that ends where a chunk ends and chunks ten times as long,
   each fail it.
+
+## Measurements
+
+Counted instructions of a parse of typed Go parsers with limit controls, single-threaded with the
+collector off: the difference between 20 parses and none, divided by 20, over three rounds. The
+totals of units are the same in every arm (319,124 and 229,089).
+
+| Arm | CSV, 5,000 rows | Change | Calculator, 20,000 expressions | Change |
+|:--|--:|--:|--:|--:|
+| No setting | 46.37 M | | 92.58 M | |
+| `block-units` | 47.52 M | +2.5% | 95.14 M | +2.8% |
+| `block-units` and `scan-chunks` | 45.75 M | −1.3% | 96.03 M | +3.7% |
+| `scan-chunks` | 45.40 M | −2.1% | 93.79 M | +1.3% |
+
+The chunks win where the scans are long, the fields of CSV, and lose where they are one to three
+characters long, the numbers and spaces of the calculator: a chunk's start, its end and the test of
+its end cost more there than the check of each character that they save.
