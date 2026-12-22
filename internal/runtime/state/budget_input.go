@@ -40,6 +40,11 @@ func (p *Parser) spendValue(int) {}
 // engine (spec/runtime/parsing.md#compute-units).
 func (p *Parser) spendMemo() {}
 
+// Jump is the member of the shared mechanisms (context_grow.go, skip_walks.go) that moves the
+// position to pos over no input. The engine counts the input of each terminal where it advances
+// (block units are a setting of generated Go parsers only), so a move only sets the position.
+func (p *Parser) Jump(pos int) { p.Pos = pos }
+
 // stepElem is seq.step: a step over an element of a list that an action expression makes (hull) or checks against
 // a type (elemsConform) is no event, so it counts nothing; the actions count the elements of the
 // lists they build by the units operations (spec/runtime/parsing.md#compute-units).

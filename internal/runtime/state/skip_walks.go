@@ -258,7 +258,7 @@ func (p *Parser) SkipHit() bool {
 	p.mutateSkipRecord(&r, p.Pos)
 	p.touchRange(r.examined, r.from)
 	p.MergeExpected(r.far, r.exp)
-	p.Pos = r.end
+	p.Jump(r.end)
 	if w.key != nil && !p.skipMut(skipKeepEnv) {
 		for i, slot := range w.key.bind {
 			p.bindVar(slot, r.bind[i])
