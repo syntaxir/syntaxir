@@ -136,3 +136,35 @@ func sizeofToy() uintptr {
 	s.take()
 	return uintptr(s.bytes() / deepChunk)
 }
+
+// TestDeepStacksFollowTheirPackage runs the frame stacks of two generated packages in turn on one
+// parser, as the parser pool does for every package that imports the library: the packages give
+// different frame types the same index, so a parse for one package must not take a frame from a stack
+// that a parse for the other left, and finds the stacks of its own package again after it.
+func TestDeepStacksFollowTheirPackage(t *testing.T) {
+	type frameA struct{ a int }
+	type frameB struct{ b string }
+	var ownerA, ownerB DeepOwner
+	p := &Parser{}
+	for round := range 3 {
+		p.deep.begin()
+		a := DeepTake[frameA](p, &ownerA, 0)
+		a.a = round + 1
+		DeepGive[frameA](p, 0)
+		b := keepBudgetFor(p)
+		p.deep = p.deep.keep(&b)
+
+		p.deep.begin()
+		x := DeepTake[frameB](p, &ownerB, 0)
+		if x.b != "" {
+			t.Fatalf("round %d: package B took a frame that is not cleared: %+v", round, *x)
+		}
+		x.b = "b"
+		DeepGive[frameB](p, 0)
+		b = keepBudgetFor(p)
+		p.deep = p.deep.keep(&b)
+	}
+}
+
+// keepBudgetFor returns the budget with which the release of p keeps its scratch.
+func keepBudgetFor(*Parser) keepBudget { return newKeepBudget() }

@@ -171,8 +171,8 @@ row includes what its backends print into packages of their own.
 | call | `[document, observe, missing, units]` | `[document, observe, missing, typed, units]` |  | `[missing, units]` |
 | callMemo |  | `[document, observe, missing, typed, units]` |  |  |
 | grow | `[missing, units]` | `[missing, typed, units]` | `[missing, units]` | `[missing, units]` |
-| invoke |  |  |  | `[]` |
-| invokePlain |  |  |  | `[missing]` |
+| invoke | `[]` | `[]` |  | `[]` |
+| invokePlain | `[missing]` | `[missing]` |  | `[missing]` |
 | observed | `[document, observe]` | `[document, observe, typed]` |  |  |
 | observedPlain | `[document, observe]` | `[document, observe]` |  |  |
 | unmemoized | `[missing]` |  |  | `[missing]` |

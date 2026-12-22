@@ -285,6 +285,45 @@ func TPub(h *TPubHooks, v any) any { return TPubIn(h, nil, v) }
 //
 // TPubIn is for generated parsers; not a stable API.
 func TPubIn(h *TPubHooks, a any, v any) any {
+	x, ok := v.(*TSeq)
+	if !ok || x.nt != 0 {
+		return tpubOne(h, a, v)
+	}
+	// The tuple and list nodes and values that nest without a named node type are published from the
+	// deepest up on a stack of their own, so that the host stack does not grow with their nesting.
+	type pending struct {
+		x     *TSeq
+		elems []any
+		i     int
+	}
+	var buf [8]pending
+	stack := append(buf[:0], pending{x, make([]any, len(x.Kids)), 0})
+	for {
+		top := &stack[len(stack)-1]
+		if top.i < len(top.x.Kids) {
+			k := top.x.Kids[top.i]
+			if s, ok := k.(*TSeq); ok && s.nt == 0 {
+				stack = append(stack, pending{s, make([]any, len(s.Kids)), 0})
+				continue
+			}
+			top.elems[top.i] = tpubOne(h, a, k)
+			top.i++
+			continue
+		}
+		out := tpubSeq(h, top.x, top.elems)
+		stack = stack[:len(stack)-1]
+		if len(stack) == 0 {
+			return out
+		}
+		top = &stack[len(stack)-1]
+		top.elems[top.i] = out
+		top.i++
+	}
+}
+
+// tpubOne is TPubIn of a value that is not a tuple or list node or value without a named node type:
+// the public form of a node of a named node type is the one its type registered.
+func tpubOne(h *TPubHooks, a any, v any) any {
 	switch x := v.(type) {
 	case *TMatch:
 		if x.Nt != 0 {
@@ -304,7 +343,7 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 		if x.nt != 0 {
 			return tnodeTypeOf(x.nt).pub(a, x)
 		}
-		return tpubElems(h, a, x)
+		return TPubIn(h, a, x)
 	}
 	return v
 }
@@ -331,10 +370,9 @@ type TPubHooks struct {
 	Back    func(any) any
 }
 
-// tpubElems returns the public form of a tuple or list node, or a tuple or list value, x as a
-// plain node or value (also for a node of a named node type).
-func tpubElems(h *TPubHooks, a any, x *TSeq) any {
-	elems := tpubKids(h, a, x)
+// tpubSeq returns the public form of a tuple or list node, or a tuple or list value, x whose elements
+// have the public forms elems, as a plain node or value (also for a node of a named node type).
+func tpubSeq(h *TPubHooks, x *TSeq, elems []any) any {
 	if x.Typ == TypeTupleValue || x.Typ == TypeListValue {
 		return elems
 	}
@@ -354,6 +392,55 @@ func tpubKids(h *TPubHooks, a any, x *TSeq) []any {
 		elems[i] = TPubIn(h, a, k)
 	}
 	return elems
+}
+
+// TNamedStore is the storage that remembers the public forms of the tuple and list nodes of named node
+// types (a TPubStore of a grammar that has such types): TPublished reports whether it holds the public
+// form of x.
+//
+// TNamedStore is for generated parsers; not a stable API.
+type TNamedStore interface {
+	TPublished(x any) bool
+}
+
+// TPubNamedKids publishes, from the deepest up, the nodes of named node types nested in x (a tuple or
+// list node of a named node type whose public form the storage a, a TNamedStore, does not hold yet)
+// that a does not hold, each by the public form its type registered, which a then remembers. The
+// conversion of x that follows finds each of them remembered, so that neither it nor theirs nests
+// on the host stack with the nesting of named nodes; the walk keeps its own stack and does not enter
+// a node that a holds.
+//
+// TPubNamedKids is for generated parsers; not a stable API.
+func TPubNamedKids(a any, x *TSeq) {
+	store, _ := a.(TNamedStore)
+	if store == nil {
+		return
+	}
+	type pending struct {
+		x *TSeq
+		i int
+	}
+	var buf [8]pending
+	stack := append(buf[:0], pending{x, 0})
+	for {
+		top := &stack[len(stack)-1]
+		if top.i < len(top.x.Kids) {
+			k, _ := top.x.Kids[top.i].(*TSeq)
+			top.i++
+			if k != nil && (k.nt == 0 || !store.TPublished(k)) {
+				stack = append(stack, pending{k, 0})
+			}
+			continue
+		}
+		done := top.x
+		stack = stack[:len(stack)-1]
+		if len(stack) == 0 {
+			return
+		}
+		if done.nt != 0 {
+			tnodeTypeOf(done.nt).pub(a, done)
+		}
+	}
 }
 
 // TPubNode returns the public form of a node of a statically unknown value: a TNode[any], also for
@@ -806,7 +893,14 @@ func (r *TRule) forParse(p *Parser) *TRule {
 // TRule is for generated parsers; not a stable API.
 type TRule struct {
 	*Rule
-	Body          func(p *TParser, min int) (any, bool)
+	Body func(p *TParser, min int) (any, bool)
+	// Deep is Rule.Deep for the typed library: it takes a frame of the resumable form of Body. A flat rule
+	// (Flat) has it, and no Body, when it is on a cycle of calls.
+	Deep func(p *TParser, min int) Frame[*TParser]
+	// Flat reports a rule that the generator prints as one function, which makes the rule's value: the
+	// library runs it only in its resumable form, as the protocol of which the generated call wrapper
+	// is a specialization, and Finish takes its value as it is.
+	Flat          bool
 	Action        func(c *TActCtx) (any, any) // as Rule.Action
 	OperatorsRule *TOperatorsRule
 	// Entry is the generated method that calls the rule as call(r, 0) does (u<id> or s<id>). The
@@ -877,62 +971,94 @@ func TPtr[T any](p *T) any {
 //
 // TBack is for generated parsers; not a stable API.
 func TBack(h *TPubHooks, v any) any {
+	out, kids, more := tbackOne(h, v)
+	if !more {
+		return out
+	}
+	// The elements of tuple and list nodes and values convert on a stack of their own, so that the
+	// host stack does not grow with their nesting.
+	type pending struct {
+		seq  *TSeq
+		kids []any
+		i    int
+	}
+	var buf [8]pending
+	stack := append(buf[:0], pending{out.(*TSeq), kids, 0})
+	for len(stack) > 0 {
+		top := &stack[len(stack)-1]
+		if top.i == len(top.kids) {
+			stack = stack[:len(stack)-1]
+			continue
+		}
+		k, kk, more := tbackOne(h, top.kids[top.i])
+		top.seq.Kids[top.i] = k
+		top.i++
+		if more {
+			stack = append(stack, pending{k.(*TSeq), kk, 0})
+		}
+	}
+	return out
+}
+
+// tbackOne is one step of TBack: the value of the typed library for v, and for a tuple or list node
+// or value the elements to convert into its Kids, which it allocates (more is then set).
+func tbackOne(h *TPubHooks, v any) (out any, kids []any, more bool) {
 	v = h.Back(v)
 	switch x := v.(type) {
 	case *TNode[string]:
 		if x == nil {
-			return nil
+			return nil, nil, false
 		}
-		return &TMatch{Value: x.Value, start: int32(x.Start), end: int32(x.End), pub: x}
+		return &TMatch{Value: x.Value, start: int32(x.Start), end: int32(x.End), pub: x}, nil, false
 	case *TValue[string]:
 		if x == nil {
-			return nil
+			return nil, nil, false
 		}
 		if h.Ranged {
 			// The node is the view of a cell that keeps its range (TPubHooks.Ranged).
 			n := (*TNode[string])(unsafe.Pointer(x))
-			return &TMatch{Value: n.Value, start: int32(n.Start), end: int32(n.End), pub: n}
+			return &TMatch{Value: n.Value, start: int32(n.Start), end: int32(n.End), pub: n}, nil, false
 		}
-		return &TMatchV{TValue: *x, pub: x}
+		return &TMatchV{TValue: *x, pub: x}, nil, false
 	case *TErrorValue:
 		if x == nil {
-			return nil
+			return nil, nil, false
 		}
-		return &TError{TErrorValue: *x}
+		return &TError{TErrorValue: *x}, nil, false
 	case *TMissingValue:
 		if x == nil {
-			return nil
+			return nil, nil, false
 		}
-		return &TMissing{TMissingValue: *x}
+		return &TMissing{TMissingValue: *x}, nil, false
 	case *TValue[any]:
 		if x == nil {
-			return nil
+			return nil, nil, false
 		}
 		if h.Ranged {
-			return TBack(h, (*TNode[any])(unsafe.Pointer(x)))
+			return tbackOne(h, (*TNode[any])(unsafe.Pointer(x)))
 		}
 		switch y := x.Value.(type) {
 		case string:
-			return &TMatchV{TValue: TValue[string]{y}}
+			return &TMatchV{TValue: TValue[string]{y}}, nil, false
 		case []any:
-			return &TSeq{Typ: "tuple", Kids: tbackAll(h, y)}
+			return &TSeq{Typ: "tuple", Kids: make([]any, len(y))}, y, true
 		}
-		return nil
+		return nil, nil, false
 	case *TNode[any]:
 		if x == nil {
-			return nil
+			return nil, nil, false
 		}
 		switch y := x.Value.(type) {
 		case string:
-			return &TMatch{Value: y, start: int32(x.Start), end: int32(x.End)}
+			return &TMatch{Value: y, start: int32(x.Start), end: int32(x.End)}, nil, false
 		case []any:
-			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y)}
+			return &TSeq{Span: x.Span, Typ: "tuple", Kids: make([]any, len(y))}, y, true
 		}
-		return nil
+		return nil, nil, false
 	case []any:
-		return &TSeq{Typ: TypeTupleValue, Kids: tbackAll(h, x)}
+		return &TSeq{Typ: TypeTupleValue, Kids: make([]any, len(x))}, x, true
 	}
-	return v
+	return v, nil, false
 }
 
 // TKid returns element i of a tuple's elements (nil if there is none).
@@ -952,14 +1078,6 @@ func tnodeValue(n *TSeq) any {
 		typ = TypeListValue
 	}
 	return &TSeq{Span: n.Span, Typ: typ, Kids: n.Kids}
-}
-
-func tbackAll(h *TPubHooks, vs []any) []any {
-	out := make([]any, len(vs))
-	for i, v := range vs {
-		out[i] = TBack(h, v)
-	}
-	return out
 }
 
 // TDeref is for generated parsers; not a stable API.
@@ -1040,6 +1158,7 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 		s.LendStacks(p.stacks)
 	}
 	p.stacks = nil
+	p.deep.begin()
 	p.Observation = newObservation(&o.observe, p.Parser, nil)
 	if c := o.control.memoryControl(); c != nil {
 		if target, ok := ext.(budgetControlSetter); ok {
@@ -1165,7 +1284,8 @@ func (p *TParser) recycle() {
 	exp := keepFlat(&b, q.exp, expIDBytes)
 	arena := keepFlat(&b, q.arena, expIDBytes)
 	idx := q.idx.keep(&b)
-	*q = Parser{idx: idx, exp: exp, arena: arena}
+	deep := q.deep.keep(&b)
+	*q = Parser{idx: idx, exp: exp, arena: arena, deep: deep}
 	q.memo = memo
 	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, memoSlots: memoSlots,
 		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free, stacks: stacks}
@@ -1253,6 +1373,9 @@ func (a *arena[T, S]) reset(b *keepBudget) {
 // TParser is for generated parsers; not a stable API.
 type TParser struct {
 	*Parser
+	// DeepTV is Parser.DeepV for the typed library: the value that a resumable form leaves for the
+	// frame below it (design record 094).
+	DeepTV   any
 	Ext      any    // the generated code's allocation chunks
 	Where    string // the rule whose action is being evaluated
 	Frame    *TCaptureFrame
@@ -1814,32 +1937,6 @@ func (p *TParser) Call(r *TRule, min int) (any, bool) {
 	return p.callBody(r, min)
 }
 
-func (p *TParser) invoke(r *TRule, min int) (any, bool) {
-	if p.TypedDocument != nil {
-		p.Document.stats.Evaluated++
-	}
-	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
-	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
-	p.Frame, p.Cut = f, false
-	if r.Rec {
-		p.Enter()
-	}
-	start := p.Pos
-	p.Observation.Evaluated()
-	v, ok := r.Body(p, min)
-	if r.Rec {
-		p.Depth--
-	}
-	p.Frame, p.Cut = prevFrame, prevCut
-	p.DropTrail(trail)
-	if ok {
-		v = p.Finish(r, f, v, start)
-	}
-	p.Env = prevEnv
-	p.FreeFrame(f)
-	return v, ok
-}
-
 // InvokePlain is Parser.InvokePlain for the typed library.
 func (p *TParser) InvokePlain(r *TRule, min int) (any, bool) {
 	p.callUnit(r.Rec)
@@ -1849,38 +1946,12 @@ func (p *TParser) InvokePlain(r *TRule, min int) (any, bool) {
 	return p.invokePlainBody(r, min)
 }
 
-// invokePlainBody is InvokePlain without observation.
-func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
-	if p.TypedDocument != nil {
-		p.Document.stats.Evaluated++
-	}
-	start, rec, trail, mm := p.Pos, len(p.Recovered), len(p.Trail), p.MissingLen()
-	prevEnv, prevCut := p.Env, p.Cut
-	p.Cut = false
-	if r.Rec {
-		p.Enter()
-	}
-	p.Observation.Evaluated()
-	v, ok := r.Body(p, min)
-	if r.Rec {
-		p.Depth--
-	}
-	p.Cut = prevCut
-	p.DropTrail(trail)
-	if ok {
-		v = p.Finish(r, EmptyTFrame, v, start)
-	} else {
-		p.Pos = start
-		p.Recovered = p.Recovered[:rec]
-		p.ResetMissing(mm)
-	}
-	p.Env = prevEnv
-	return v, ok
-}
-
 // Finish makes the rule's value from the value of its body, and checks it against the rule's
 // declared type if needed.
 func (p *TParser) Finish(r *TRule, f *TCaptureFrame, v any, start int) any {
+	if r.Flat {
+		return v
+	}
 	var body any
 	if r.Nt != 0 && r.Action == nil {
 		body = TFreshNode(v)
@@ -2533,7 +2604,9 @@ type tzeroFields interface {
 
 // TOperatorsRule is for generated parsers; not a stable API.
 type TOperatorsRule struct {
-	Skip     tmatcher
+	Skip tmatcher
+	// SkipDeep is OperatorsRule.SkipDeep for the typed library.
+	SkipDeep func(p *TParser) Frame[*TParser]
 	Operands []*TOperatorsRuleLine
 	Prefix   []*TOperatorsRuleOp
 	Led      []*TOperatorsRuleOp
@@ -2551,7 +2624,9 @@ type TOperatorsRuleLine struct {
 	// the application builds no operator node.
 	OpUnused bool
 	M        tmatcher
-	Action   func(*TActCtx) (any, any)
+	// MDeep is OperatorsRuleLine.MDeep for the typed library.
+	MDeep  func(p *TParser) Frame[*TParser]
+	Action func(*TActCtx) (any, any)
 	// Value makes the value of an operand line without an action, and of an operator line's
 	// operator, from the value of the line's expression.
 	Value Shaper

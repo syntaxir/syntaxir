@@ -16,8 +16,8 @@ import (
 )
 
 // engineObservationRun is a test that an engine mutant runs, and what the test must then report (want),
-// or "" if it must pass.
-type engineObservationRun struct{ pkg, test, want string }
+// or "" if it must pass, built with the build tags tags.
+type engineObservationRun struct{ pkg, test, want, tags string }
 
 // engineObservationMutant changes a file of the engine by its edit, and runs tests with the change through the
 // overlay of the go command.
@@ -28,19 +28,19 @@ type engineObservationMutant struct {
 }
 
 var (
-	agreementRun     = engineObservationRun{"./internal/backend/codegen/golang/print", "TestEngineObservationsAgreeWithGenerated", ""}
-	discardRun       = engineObservationRun{"./internal/runtime/engine", "TestProfileStreamMemory", ""}
-	engineOptionsRun = engineObservationRun{"./internal/runtime/engine", "TestTraceOptions", ""}
+	agreementRun     = engineObservationRun{"./internal/backend/codegen/golang/print", "TestEngineObservationsAgreeWithGenerated", "", ""}
+	discardRun       = engineObservationRun{"./internal/runtime/engine", "TestProfileStreamMemory", "", ""}
+	engineOptionsRun = engineObservationRun{"./internal/runtime/engine", "TestTraceOptions", "", ""}
 	// The generated parsers of the agreement use a copy of the library that the overlay does not
 	// change; a mutant of the library changes that copy too (codegentest.GoLibPatchEnv).
-	libOptionsRun = engineObservationRun{"./pkg/runtime/libgo", "TestTraceOption(Selection|Composition)", ""}
+	libOptionsRun = engineObservationRun{"./pkg/runtime/libgo", "TestTraceOption(Selection|Composition)", "", ""}
 	// The Documents of both producers, whose parses share the defaults' trace selection.
-	engineDocumentRun    = engineObservationRun{"./internal/runtime/engine", "TestDocumentTraceSelection", ""}
-	generatedDocumentRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentObservation", ""}
+	engineDocumentRun    = engineObservationRun{"./internal/runtime/engine", "TestDocumentTraceSelection", "", ""}
+	generatedDocumentRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedDocumentObservation", "", ""}
 	// The generated TypeScript parsers, whose library the go command's overlay does not reach: a mutant
 	// of it changes the code that the tests generate (codegentest.TSLibPatchEnv).
-	tsAgreementRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestTSObservationsAgreeWithEngine", ""}
-	tsOptionsRun   = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestGeneratedTSObservationOptions", ""}
+	tsAgreementRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestTSObservationsAgreeWithEngine", "", ""}
+	tsOptionsRun   = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestGeneratedTSObservationOptions", "", ""}
 )
 
 // lookaheadOutcomeKill is the difference that a lookahead outcome identified without its examined end
@@ -264,7 +264,7 @@ func runSourceMutants(t *testing.T, mutants []engineObservationMutant) {
 			}
 			for _, r := range m.runs {
 				// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-				cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "test", "-count=1", "-vet=off", "-overlay="+overlayFile, "-run", "^"+r.test+"$", r.pkg)
+				cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "test", "-count=1", "-vet=off", "-tags="+r.tags, "-overlay="+overlayFile, "-run", "^"+r.test+"$", r.pkg)
 				cmd.Dir = root
 				// The tests run in the module itself, as go test runs them here.
 				cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS=")

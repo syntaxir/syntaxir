@@ -1,0 +1,178 @@
+//go:build sxir_long
+
+package print_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+)
+
+// deepParityBuilds are the builds that TestGeneratedDeepFormsParity compares: the default threshold of
+// the resumable forms, under which the corpus samples run in the plain forms, and the test builds that
+// run every call (sxir_deep_at0) and every call past the first level (sxir_deep_at1) in the resumable
+// forms.
+var deepParityBuilds = []string{"", "sxir_deep_at0", "sxir_deep_at1"}
+
+// TestGeneratedDeepFormsParity parses the samples of the grammars of testdata/grammars, whole and cut at a
+// few points, with the generated Go Node and typed parsers of each grammar, in each build of
+// deepParityBuilds and each form of the fixtures, and requires every build to print what the default
+// build prints: the tree or the value, the error, with its expectations and missing tokens, and the
+// compute units. The resumable forms perform the operations of the plain forms in the same order.
+func TestGeneratedDeepFormsParity(t *testing.T) {
+	t.Parallel()
+	codegentest.EachMode(t, testGeneratedDeepFormsParity)
+}
+
+const deepParityMain = `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+IMPORTS)
+
+var entries = []struct {
+	name  string
+	parse func(string, ...sxirruntime.ParseOption) (string, error)
+}{
+ENTRIES}
+
+func main() {
+	var inputs [][]string
+	data, _ := os.ReadFile(os.Args[1])
+	if err := json.Unmarshal(data, &inputs); err != nil {
+		panic(err)
+	}
+	for i, e := range entries {
+		for j, s := range inputs[i] {
+			for _, c := range []int{len(s), len(s) / 2, len(s) / 3, 2 * len(s) / 3} {
+				for c > 0 && c < len(s) && s[c]&0xC0 == 0x80 {
+					c--
+				}
+				var units uint64
+				out, err := e.parse(s[:c], sxirruntime.WithComputeReport(&units), sxirruntime.WithMissingTokens(3), sxirruntime.WithExpectations())
+				fmt.Printf("%s sample %d cut %d units=%d err=%v\n%s\n", e.name, j, c, units, err, out)
+			}
+		}
+	}
+}
+
+func show(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprint(v, err)
+	}
+	return string(b)
+}
+`
+
+func testGeneratedDeepFormsParity(t *testing.T) {
+	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "..", "testdata", "grammars", "*", "*.sxir"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("corpus grammars: %v (%d found)", err, len(paths))
+	}
+	dir := t.TempDir()
+	write := func(name string, content []byte) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, content, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", []byte(codegentest.GoModAt("deepparity", codegentest.PatchedLib(t))))
+	var imports, entries strings.Builder
+	var inputs [][]string
+	for i, path := range paths {
+		name := filepath.Base(filepath.Dir(path))
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		samples, err := filepath.Glob(filepath.Join(filepath.Dir(path), "*.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var texts []string
+		for _, s := range samples {
+			b, err := os.ReadFile(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			texts = append(texts, string(b))
+		}
+		g, err := parseTest(string(src))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, typed := range []bool{false, true} {
+			pkg := fmt.Sprintf("n%d", i)
+			api, show := "Parse", "fmt.Sprint(v)"
+			if typed {
+				pkg, api, show = fmt.Sprintf("t%d", i), "ParseValue", "show(v)"
+			}
+			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Types: typed, Expectations: true})
+			if err != nil {
+				t.Fatalf("%s (typed %v): %v", name, typed, err)
+			}
+			write(pkg+"/parser.go", []byte(code))
+			fmt.Fprintf(&imports, "\t%s \"deepparity/%s\"\n", pkg, pkg)
+			fmt.Fprintf(&entries, "\t{%q, func(s string, o ...sxirruntime.ParseOption) (string, error) { v, err := %s.%s(s, o...); return %s, err }},\n",
+				fmt.Sprintf("%s %s", name, api), pkg, api, show)
+			inputs = append(inputs, texts)
+		}
+	}
+	write("main/main.go", []byte(strings.NewReplacer("IMPORTS", imports.String(), "ENTRIES", entries.String()).Replace(deepParityMain)))
+	data, _ := json.Marshal(inputs)
+	write("inputs.json", data)
+	goCmd := filepath.Join(runtime.GOROOT(), "bin", "go")
+	outs := map[string]string{}
+	for _, tag := range deepParityBuilds {
+		bin := filepath.Join(dir, "parity"+tag)
+		build := childexec.Command(goCmd, "build", "-tags", tag, "-o", bin, "./main")
+		build.Dir = dir
+		build.Env = append(os.Environ(), "GOTOOLCHAIN=local")
+		if out, err := build.CombinedOutput(); err != nil {
+			t.Fatalf("build %q: %v\n%s", tag, err, out)
+		}
+		run := childexec.Command(bin, "inputs.json")
+		run.Dir = dir
+		out, err := run.CombinedOutput()
+		if err != nil {
+			t.Fatalf("run %q: %v\n%s", tag, err, out)
+		}
+		outs[tag] = string(out)
+	}
+	want := outs[""]
+	if strings.Count(want, "\n") < 2*len(paths) {
+		t.Fatalf("the default build printed %d lines for %d grammars", strings.Count(want, "\n"), len(paths))
+	}
+	for _, tag := range deepParityBuilds[1:] {
+		if got := outs[tag]; got != want {
+			a, b := strings.Split(want, "\n"), strings.Split(got, "\n")
+			for k := range min(len(a), len(b)) {
+				if a[k] != b[k] {
+					t.Errorf("build %s differs from the default build at line %d:\n%.400s\n%.400s", tag, k+1, a[k], b[k])
+					break
+				}
+			}
+			if len(a) != len(b) {
+				t.Errorf("build %s prints %d lines, the default build %d", tag, len(b), len(a))
+			}
+		}
+	}
+	t.Logf("%d grammars, %d lines per build", len(paths), strings.Count(want, "\n"))
+}
