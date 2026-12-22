@@ -5,8 +5,8 @@ import "syntaxir.dev/sxir/internal/ir/code"
 // The reference model of the threshold policy (component threshold): the evaluation of a threshold rule
 // in progress and the start table (spec/runtime/parsing.md, Evaluations of Rules).
 
-// ThresholdUnits is T: an evaluation of a threshold rule is long when the last iteration of a
-// repetition without an upper bound, the skip of a #recover, an operand or the application of an
+// ThresholdUnits is T: an evaluation of a threshold rule is long when a repetition without an upper
+// bound that consumed input, the skip of a #recover, an operand or the application of an
 // operator part ends this many position units past its start or later.
 const ThresholdUnits = 16
 
@@ -32,7 +32,7 @@ func (m *Model) allowsThr(o *code.Op, args []any) (allowed, ok bool) {
 func (m *Model) callThr(o *code.Op, args []any) ([]any, bool) {
 	switch o.Name {
 	case "thr.enter":
-		m.thr.limit, m.thr.long = args[0].(int64)+ThresholdUnits, m.cfg.ThresholdAll
+		m.thr.limit, m.thr.long = args[1].(int64)+ThresholdUnits, m.spec(args[0].(RuleRef).Index).StoreAll
 		return nil, true
 	case "thr.reach":
 		m.reach(args[0].(int64))
@@ -51,7 +51,7 @@ func (m *Model) callThr(o *code.Op, args []any) ([]any, bool) {
 	return nil, false
 }
 
-// reach is thr.reach: n iterations stopped at the position.
+// reach is thr.reach: a repetition that consumed n units stopped at the position.
 func (m *Model) reach(n int64) {
 	if n > 0 && m.regs["pos"].(int64) >= m.thr.limit {
 		m.thr.long = true
