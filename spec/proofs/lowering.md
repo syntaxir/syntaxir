@@ -18,10 +18,7 @@ The proof has three parts.
 - **To Core IR** ([Lemmas 1 to 5](#lemma-1-elaboration), [Theorem 1](#theorem-1-core-ir)).
   The Core module that a backend consumes denotes the evaluation of the
   specification, at both values of every optimization setting of this leg.
-  This part is proved from the rules of the specifications that it cites,
-  and for the units of a Document parse given the hypothesis of
-  [item 4 of Lemma 1](#lemma-1-elaboration) on which repetitions a Document
-  resumes.
+  This part is proved from the rules of the specifications that it cites.
 - **From Core IR to the Exec stage** ([Lemmas 6 to 17](#lemma-6-dispatch),
   [Theorem 2](#theorem-2-code-ir)). The functions of a table, run under the
   contracts of their operations, give the outcome and the units of the Core
@@ -274,21 +271,17 @@ are four.
    [Documents](documents.md) show that a walk that takes a record gives the
    outcome of the walk that evaluates.
 
-   The repetitions that a Document resumes are a hypothesis of this item,
-   not a fact that it proves. [Runs](../runtime/documents.md#reuse-model)
-   lets a Document resume any repetition that meets the conditions stated
-   there, and a resumed repetition does not count the elements it reuses
-   ([Cost](../runtime/parsing.md#cost)), so which repetitions resume
-   changes the units of a Document parse. Elaboration gives a resume number
-   to a repetition that is no skip-run site, whose element meets the
-   conditions, and that is a `#stream` repetition, builds its value, or
-   repeats more than one character. A value-free repetition of one
-   character outside a stream gets none, so a Document parse walks it again
-   where Runs would resume it. Whether the specification or the code is
-   right there is open. Until it is settled, the units that this proof
-   gives a Document parse are those of the specification only where Runs
-   would resume no such repetition in it; the outcome is unaffected, and so
-   is every parse that is not a Document's.
+   Each repetition that [Runs](../runtime/documents.md#reuse-model) lets a
+   Document resume has a resume number. A resumed repetition does not
+   count the elements it reuses ([Cost](../runtime/parsing.md#cost)), so
+   which repetitions resume decides the units of a Document parse.
+   Elaboration numbers every repetition that is no skip-run site and whose
+   element meets the static conditions of Runs: no predicate, no call of a
+   rule that reads variables, and no capture written to an enclosing scope.
+   A value-free repetition of one character is numbered as any other; the
+   conditions that depend on the parse, a lookahead or a `skip` around the
+   repetition, a recovered error, a read of a growth and an insertion, are
+   tested where the run is resumed or recorded, as Runs states them.
 
 Elaboration also records, in the module of a typed table, the static value
 types: the struct types of the grammar, their joins, and the static type of
@@ -415,24 +408,12 @@ projection and no skip-run site, and its element is a class or `.`. A repetition
 literal, even of one character, stays a `Repeat`. A `Stream` whose effects
 do not include the delivery of elements is treated as its repetition.
 
-The pass does not read the resume number of the repetition, and a `Scan`
-resumes no run of a Document. That loses no resumption. By item 4 of Lemma
-1, a value-free repetition of one character is numbered as resumed only
-when it is a `#stream` repetition. A `#stream` stands only at the top level
-of a rule body (the checker rejects it elsewhere), and a rule with a
-`#stream` builds the value of its body in every table that builds values
-and has no twin ((V); item 1 of Lemma 1), so there the repetition builds its
-value and stays a `Repeat`. It is value-free only in the table of a
-recognition, and no Document runs that table: on every backend,
-`NewDocument` with `Recognize` is an error and a Document parse cannot
-change the recognition mode
-([Validation and Errors](../runtime/documents.md#validation-and-errors)), so a
-Document of the engine or of a generated parser runs only the Node, typed
-and insertion tables. The module dumps of
-`sxir gen -document -print-after elaborate,scans` show it, on
-`rule ws = [ ]* #stream` called for its value and discarded: the repetition
-keeps its resume number as a `Repeat` in the Node, typed and insertion
-tables, and becomes a `Scan` only in the table of the recognition.
+The `Scan` keeps the resume number of the repetition and its mark of
+elements that read no positions, and a Document parse resumes its run as it
+resumes that of the repetition, with each character an element
+([Nodes](../core-ir/nodes.md)). So the pass changes no resumption: the
+recorded runs, the reused elements and what they count are those of the
+repetition.
 
 The repetition matches its element while it matches and its maximum allows,
 and each match advances over one character. It fails when it matched fewer
@@ -494,8 +475,7 @@ can keep within the limit. $\square$
 `guards`, `scans` and `trivia-guards`, the Core module that a backend
 consumes denotes the program: an evaluation of it by the meanings of its
 nodes gives the results, the errors and the compute units that the
-specification defines, the units of a Document parse given the hypothesis
-of item 4 of Lemma 1.*
+specification defines.*
 
 *Proof.* By Lemma 1 the module after `elaborate` with the four build
 settings off denotes the program, and by Lemma 2 it does with each of them
@@ -879,7 +859,16 @@ parse is [Streaming](streaming.md).
 
 *`Scan`.* The loop reads one character of the class at each iteration and
 advances over it, ends recording the expectation where it reads none, and
-fails below its minimum: the meaning of the node (Lemma 4).
+fails below its minimum: the meaning of the node (Lemma 4). A scan with a
+resume number, lowered with Resume, has two walks, chosen once by whether
+the parse resumes runs: the walk of a parse that does not is that loop, and
+the walk of one that does is the loop of a resumed repetition
+([Repetitions](../flow-ir/lowering.md#repetitions)) with the character as
+its element, no scan site and no commit site, since only a Document parse
+resumes and it runs in no committed frame
+([Reader Input](../runtime/parsing.md#reader-input)), which by
+[Documents](documents.md) gives the outcome of the walk that evaluates and
+counts only the elements that it evaluates.
 
 *The finish of a rule.* After the body, a local function makes the rule's
 value by the rule's finish: nil, the value of the action site, the value of
@@ -1249,8 +1238,8 @@ uses the scratch stacks.
 combination of the settings of the steps above in which `typed-lowering` is
 off. Then the functions of the
 table at the Flow stage, and at the Exec stage for a generated parser, run
-under the contracts of their operations and given the hypotheses of Lemma 1
-(item 4) and Lemma 7, give for every start rule and
+under the contracts of their operations and given the hypothesis of Lemma
+7, give for every start rule and
 input the outcome that the specification defines; and a table that counts
 units counts the total of [Compute Units](../runtime/parsing.md#compute-units).*
 
@@ -1390,10 +1379,6 @@ A test is named by its function.
   with evidence, here and in Backend Conformance.
 - **Reader parses.** Lemma 8 rests on the theorem of
   [Reader Input](reader-input.md), which is open.
-- **Which repetitions a Document resumes.** Lemma 1 takes the numbering of
-  the resumed repetitions as a hypothesis: the code resumes no value-free
-  repetition of one character outside a stream, which Runs of Documents
-  would resume. The units of a Document parse that reaches one are open.
 - **The completeness of the plan.** Lemma 7 takes it as a hypothesis, which
   the build checks only for the tables of suspended streams and deep
   nestings.
@@ -1412,10 +1397,10 @@ A test is named by its function.
 
 | Statement | Result | Status |
 |:--|:--|:--|
-| The elaborated module denotes the program | Lemma 1 | Proved; the units of Document parses given which repetitions resume (item 4) |
+| The elaborated module denotes the program | Lemma 1 | Proved |
 | The four build settings keep the outcome and the units | Lemma 2 | Proved |
 | `guards`, `scans`, `trivia-guards` preserve the module | Lemmas 3, 4, 5 | Proved |
-| The Core module denotes the program at every setting | Theorem 1 | Proved; the units of Document parses given the hypothesis of Lemma 1, item 4 |
+| The Core module denotes the program at every setting | Theorem 1 | Proved |
 | A kept guard skips only where the skip is the evaluation | Lemma 6 | Proved |
 | Outlining, commit points, the plan and resumable functions decide no outcome | Lemmas 7, 8, 9 | Proved; the plan's completeness a hypothesis; reader parses given Reader Input |
 | Action sites have the value, failure and units of their expressions | Lemmas 10, 11 | Proved given the values of the compositions |
@@ -1423,5 +1408,5 @@ A test is named by its function.
 | In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations |
 | The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations |
 | `typed-actions` and `typed-rules` with `typed-lowering` on keep the outcome and the units | Typed Lowering | Open, with evidence |
-| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts and the hypotheses of Lemma 1, item 4, and Lemma 7, with `typed-lowering` off |
+| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts and the hypothesis of Lemma 7, with `typed-lowering` off |
 | The printed parser does what its functions do | The Printing Contract | Stated, with evidence and gaps |
