@@ -27,9 +27,9 @@ import (
 // (grammar.BlockUnits) keeps the units of the input that terminals advance over in the position
 // instead of adding them at each terminal. The counter is then Units + Pos - Adj (unitsNow): Units is
 // its base, which every other event adds to as before; Adj is the bytes of the input that the position
-// advanced over and that count no unit: in code points the bytes past the units of a terminal's input
-// (termUnits), and the part of a failed literal matched before it failed. A move of the position that advances over no input (Jump) folds the
-// distance into the base, so that the counter does not change. Only checks read the counter, so a
+// advanced over and that count no unit, in code points the bytes past the units of a terminal's input
+// (termUnits). A failed terminal ends at its start, so it leaves the counter as it found it. A move of
+// the position that advances over no input (Jump) folds the distance into the base, so that the counter does not change. Only checks read the counter, so a
 // check sees the same count as under per-event counting, and the decision of the compute limit is the
 // same. The checks fall where the generated code places them, so a parse stopped by the limit may
 // stop at another check, within the overshoot.
@@ -136,10 +136,17 @@ func (p *Parser) observeUnits() {
 }
 
 // unitsNow is the counter of logical units: Units, or under block units the base Units with the
-// position and Adj (Block Units).
+// position and Adj (Block Units). Inside a literal of a stream, whose demands read the counter while
+// the literal advances the position, the position counts only up to the literal's start: a literal
+// is one event, which happens when it has matched, so the counter there is that of per-event
+// counting, whatever reads it (a check, an observation or the report of a stop).
 func (p *Parser) unitsNow() uint64 {
 	if p.blockUnits {
-		return p.Units + uint64(p.Pos-p.Adj)
+		pos := p.Pos
+		if p.litAt > 0 && p.litAt-1 < pos {
+			pos = p.litAt - 1
+		}
+		return p.Units + uint64(pos-p.Adj)
 	}
 	return p.Units
 }
@@ -195,6 +202,16 @@ func (p *Parser) litBegin() int {
 
 // litEnd ends the literal that litBegin started.
 func (p *Parser) litEnd(at int) { p.litAt = at }
+
+// litDone ends a literal that started at start, which litBegin entered from the literal at, and
+// counts it: the input it advanced over if it matched (termUnits), and nothing if it failed. A
+// literal that fails ends at its start, so under block units its moves cancel in the counter.
+func (p *Parser) litDone(start, at int, ok bool) {
+	p.litEnd(at)
+	if ok {
+		p.termUnits(start)
+	}
+}
 
 // unitsExceeded stops the parse if the count exceeds the compute limit. A count past a limit of a
 // lower bound of the input's length first counts the input and sets the limit of its length.
@@ -279,17 +296,7 @@ func (p *Parser) unitsDemand(n int) {
 	if !p.units.adaptive || n <= 0 {
 		return
 	}
-	if p.litAt > 0 && p.litAt-1 < p.Pos {
-		// Under block units the position holds the part of the literal matched so far, which the
-		// literal counts only when it has matched.
-		pos := p.Pos
-		p.Pos = p.litAt - 1
-		over := p.unitsOver()
-		p.Pos = pos
-		if over {
-			p.PollUnits()
-		}
-	} else if p.unitsOver() {
+	if p.unitsOver() {
 		p.PollUnits()
 	}
 	if b := defaultBudget(uint64(n)); b > p.units.limit {
@@ -502,14 +509,7 @@ func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build b
 	} else {
 		v, ok = p.MatchLiteralOrdinary(rs, text, desc, build)
 	}
-	p.litEnd(lit)
-	if ok {
-		p.termUnits(start)
-	} else if p.blockUnits {
-		// A literal that fails may leave the position inside it. It counts nothing, so under block
-		// units the bytes it advanced over go to Adj, and the move back to its start keeps the counter.
-		p.Adj += p.Pos - start
-	}
+	p.litDone(start, lit, ok)
 	return v, ok
 }
 
@@ -518,15 +518,13 @@ func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build b
 //
 // MatchLiteralReplacementLogical is for generated parsers; not a stable API.
 func (p *Parser) MatchLiteralReplacementLogical(rs []rune, text string, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
-	start := p.Pos
+	start, lit := p.Pos, p.litBegin()
 	if p.track {
 		v, ok = p.MatchLiteralReplacementTraced(rs, text, desc, build)
 	} else {
 		v, ok = p.MatchLiteralReplacementOrdinary(rs, text, desc, build)
 	}
-	if ok {
-		p.Units += p.unitsIn(start, p.Pos)
-	}
+	p.litDone(start, lit, ok)
 	return v, ok
 }
 
@@ -541,14 +539,7 @@ func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (v *
 	} else {
 		v, ok = p.MatchLiteralFoldOrdinary(rs, desc, build)
 	}
-	p.litEnd(lit)
-	if ok {
-		p.termUnits(start)
-	} else if p.blockUnits {
-		// A literal that fails may leave the position inside it. It counts nothing, so under block
-		// units the bytes it advanced over go to Adj, and the move back to its start keeps the counter.
-		p.Adj += p.Pos - start
-	}
+	p.litDone(start, lit, ok)
 	return v, ok
 }
 
@@ -624,11 +615,9 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 		return false
 	case TerminalLiteral:
 		lit := &t.Literals[code[pc+2]]
-		start := p.Pos
+		start, at := p.Pos, p.litBegin()
 		ok := p.matchTerminalText(lit, ExpID(code[pc+3]))
-		if ok {
-			p.termUnits(start)
-		}
+		p.litDone(start, at, ok)
 		return ok
 	case TerminalSeq:
 		return p.skipTerminalSeqL(t, pc+2, pc+int(code[pc+1]))
