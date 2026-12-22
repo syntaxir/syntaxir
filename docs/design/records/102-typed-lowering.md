@@ -1026,7 +1026,62 @@ value (shared job, no window) and in the window that follows its train.
    it.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage
    control.
-6. **Framed bodies and Operators Rules.** Typed locals across the frames, with 098 F2 and the printed Operators Rule.
+6. **Operators Rules and framed bodies**, in two parts that land apart.
+
+   **6a. Operators Rules.** The functions of an Operators Rule of its own (the printed Operators Rule) hold the rule's
+   values in registers of its static type, and apply its operators by the typed functions of their actions.
+   - **Selection.** An Operators Rule is typed when all of these hold; otherwise the whole rule keeps today's form, and
+     its values cross as [Boundaries](#boundaries) says:
+     - the rule has functions of its own, a value, a static value type S that is a struct type or a join, and no named
+       node type of its operators;
+     - each operand line is one that the flat lowering takes (no recovery and no inlined call), and it gives a value
+       that S holds: by an action that has a typed function, or by one element whose register has a static type;
+     - each operator line has an action with a typed function, has no captures, and is span-valued or leaves the
+       operator's value unread.
+
+     The decision is part of the fixed point of the pass: a typed Operators Rule gives its callers a register of S, and
+     an Operators Rule whose join would be boxed for the library is not typed (Selection rule 1).
+   - **Operand lines.** An operand line of a typed rule is lowered as the flat function of a rule whose body, capture
+     scope and end are the line's: its captures are locals, its action is evaluated in place by its typed function, and
+     the function returns the register of S. No frame is opened for it, and `opr.lineValue` does not appear. A cut at
+     the top level of the line still reaches the loop, which fails the expression on a failed line that cut, as today.
+   - **Registers of the loop.** The parse, level, expression and operand functions of the rule return the register of
+     S, in the offsets form where S is a held join; the left and right operands are locals of that type. The attempt of
+     a longest match and the carry are unchanged: an operator line of a typed rule has no value and no captures, so an
+     attempt holds the operator, the two offsets of its match, the environment, the cut and the recovered errors, and
+     no value of S. The carried-match contract of record 087 reads only those.
+   - **Application.** In place of `opr.buildTyped`, the loop selects on the operator of the attempt and evaluates the
+     typed function of that operator's action (`tval.eval`) over three operands: `$lhs` and `$rhs` in registers of S,
+     and `$op` as the `str<node[string]>` of the attempt's two offsets. The operator's node is made by `tval.str` where
+     the action stores it, and not at all where the action does not read it. The struct of an application is made by
+     `tval.new` with the range of the application.
+   - **The range of an application.** It runs from the start of the left operand's range, or from the operator's start
+     for a prefix operator, to the position, or to the operator's end for a postfix operator, as today. The loop carries
+     the start beside the left operand as a position, in the register that carries the left operand's start today:
+     the operator's start after a prefix application; unchanged after an infix or postfix application; the line's start
+     after an operand line whose action makes its struct, which takes the line's range; and the start of the offsets of
+     a string node. Only an operand line that passes on a value made elsewhere (`"(" e:expr ")" => $e`) reads the start
+     from the value, once, by `tval.start`: a field read of a struct type, and a selection over the members of a join.
+     No application reads the range of an operand. Under `spanless-values` the register and the read do not exist.
+   - **Calls.** A call of a typed Operators Rule is a call of a rule of a static type, with the split memo door of
+     stage 3 around the rule's parse function and the binding level in the key as today.
+   - **What stays identical.** The loop is the composition that it is today, with the same order of trivia, longest
+     match, carry, checks of the units, cuts, resets and depth. The typed function of an action has the units and the
+     failures of the function in place. `Memory` counts the struct of an application as today; the node of an operator
+     is counted where `tval.str` makes it, in the storage of published string nodes, in place of its match cell.
+   - **Tests.** The parity of this record on the corpus and on sampled inputs, with a witness grammar that has prefix,
+     postfix, left, right and non-associative operators, a parenthesized operand that passes its value on, an operand
+     that is a member of the join by a string node type and one by a struct type, a cut inside an operand line, and an
+     input on which a carried match decides an outer level. Mutants: the start of an application after a
+     passed-on operand taken from the line's start; the node of an unread operator made; the operator of another line
+     applied. The stage is accepted with equal values, errors, expectations and units, and no witness slower in
+     instructions.
+
+   An Operators Rule with a typed operand line that the flat lowering does not take, or with captures in an operator
+   line, waits for 6b.
+
+   **6b. Framed bodies.** Typed locals across the frames of left-recursion leaders and of rules that recover, with
+   098 F2.
 
 ## Alternatives Considered
 
