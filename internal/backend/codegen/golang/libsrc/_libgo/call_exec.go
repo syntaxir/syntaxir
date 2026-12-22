@@ -37,6 +37,10 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
 		p.KeyUnits(r)
 	}
+	if p.thresholdRule(r) {
+		v, ok = p.callThreshold(r, min, nil)
+		return v, ok
+	}
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
 		if len(r.Scope) == 0 {
@@ -190,6 +194,160 @@ func (p *TParser) firstCall(r *TRule) bool {
 		return false
 	}
 	return p.memo.first(p.Pos, s)
+}
+
+// callThreshold calls the threshold rule r at binding level min, invoked by inv when a generated call
+// passes it, in a parse that keeps threshold entries (rule.threshold): it reuses the entry stored for the
+// call if the start table marks the position, and otherwise evaluates the body with the expectations of
+// the call isolated and stores the result only if the evaluation was long. The caller has counted the
+// unit of the call.
+//
+// Printed from Exec IR function threshold of internal/ir/code/exec/compose, specialized for document, observe, units.
+func (p *Parser) callThreshold(r *Rule, min int, inv func(*Parser) (*valueimpl.Node, bool)) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	start := p.Pos
+	if p.thrMarked(start) {
+		p.KeyUnits(r)
+		env := p.memoEnv(r)
+		e := p.memoGet(r.Id, start, min, env, false)
+		found := e != nil
+		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
+			found = false
+		}
+		if found && (!e.silent || p.Silent > 0) {
+			p.Observation.memoHit()
+			if p.track {
+				p.documentTouch(int(e.examined))
+			}
+			p.MergeExpected(int(e.far), e.exps())
+			if !e.ok {
+				return nil, false
+			}
+			p.Pos = int(e.end)
+			p.RecAdd(e.recs())
+			return e.node, true
+		}
+	}
+	rec := len(p.Recovered)
+	m := p.Isolate(start)
+	p.thrEnter(start)
+	if inv != nil {
+		v, ok = inv(p)
+	} else {
+		v, ok = p.invoke(r, min)
+	}
+	if !ok {
+		p.Recovered = p.Recovered[:rec]
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	if p.thrLong {
+		p.KeyUnits(r)
+		if (len(p.Recovered) - rec) > 0 {
+			p.Units += uint64(len(p.Recovered) - rec)
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		env := p.memoEnv(r)
+		entry := p.memo.alloc()
+		entry.node, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setVgen(&p.memo.sides, p.gen)
+		entry.setRecs(&p.memo.sides, p.RecSince(rec))
+		entry = p.memoPut(r.Id, start, min, env, false, entry)
+		p.thrMark(start)
+		if !(p.Silent > 0) || entry.silent {
+			entry.far = int32(far)
+			entry.setExps(&p.memo.sides, kept)
+			if p.track {
+				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			}
+		}
+	}
+	p.MergeExpected(far, inner)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
+// callThreshold calls the threshold rule r at binding level min, invoked by inv when a generated call
+// passes it, in a parse that keeps threshold entries (rule.threshold): it reuses the entry stored for the
+// call if the start table marks the position, and otherwise evaluates the body with the expectations of
+// the call isolated and stores the result only if the evaluation was long. The caller has counted the
+// unit of the call.
+//
+// Printed from Exec IR function threshold of internal/ir/code/exec/compose, specialized for document, observe, typed, units.
+func (p *TParser) callThreshold(r *TRule, min int, inv func(*TParser) (any, bool)) (any, bool) {
+	var v any
+	var ok bool
+	start := p.Pos
+	if p.thrMarked(start) {
+		p.KeyUnits(r.Rule)
+		env := p.memoEnv(r.Rule)
+		e := p.memoGet(r.Id, start, min, env, false)
+		found := e != nil
+		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+			found = false
+		}
+		if found && (!e.silent || p.Silent > 0) {
+			p.Observation.memoHit()
+			if p.track {
+				p.documentTouch(int(e.examined))
+			}
+			p.MergeExpected(int(e.far), e.exps())
+			if !e.ok {
+				return nil, false
+			}
+			p.Pos = int(e.end)
+			p.RecAdd(e.recs())
+			return e.val, true
+		}
+	}
+	rec := len(p.Recovered)
+	m := p.Isolate(start)
+	p.thrEnter(start)
+	if inv != nil {
+		v, ok = inv(p)
+	} else {
+		v, ok = p.invoke(r, min)
+	}
+	if !ok {
+		p.Recovered = p.Recovered[:rec]
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	if p.thrLong {
+		p.KeyUnits(r.Rule)
+		if (len(p.Recovered) - rec) > 0 {
+			p.Units += uint64(len(p.Recovered) - rec)
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		env := p.memoEnv(r.Rule)
+		entry := p.memoSlab.one()
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setVgen(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.RecSince(rec))
+		entry = p.memoPut(r.Id, start, min, env, false, entry)
+		p.thrMark(start)
+		if !(p.Silent > 0) || entry.silent {
+			entry.far = int32(far)
+			entry.setExps(&p.memoSides, kept)
+			if p.track {
+				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			}
+		}
+	}
+	p.MergeExpected(far, inner)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
 }
 
 // grow grows the seed of a left-recursive leader from a failure: it evaluates the body again while
@@ -401,6 +559,10 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
 		p.KeyUnits(r.Rule)
+	}
+	if p.thresholdRule(r.Rule) {
+		v, ok = p.callThreshold(r, min, nil)
+		return v, ok
 	}
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r) {
@@ -1025,6 +1187,10 @@ func (p *Parser) callBody(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	if p.Document != nil {
 		v, ok := p.callDocument(r, min)
+		return v, ok
+	}
+	if p.thresholdRule(r) {
+		v, ok := p.callThreshold(r, min, nil)
 		return v, ok
 	}
 	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {

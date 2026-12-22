@@ -131,6 +131,9 @@ type Input struct {
 	// the window still holds. A read, a text or a line and column below it in a reader parse is
 	// answered by the anchors (anchored) or ends the parse with the error of invalid bytecode.
 	Floor int
+	// starts is the start table of the threshold policy (threshold.go), which covers the input that the
+	// parse holds: Discard drops its bits with the input.
+	starts startTable
 	// anchored is the state of the commit points of a reader parse, set by BeginCommits; nil in every
 	// other parse.
 	anchored *readerCommits
@@ -885,6 +888,7 @@ func (in *Input) Discard(keep int) {
 		in.In = in.In[:CopyStreamPrefix(in.In, in.In[n:])]
 	}
 	in.Base = keep
+	in.starts.drop(keep)
 	in.Floor = max(in.Floor, keep)
 	if StreamTextSnapshots && in.StreamText.End <= keep {
 		in.StreamText.Source = ""

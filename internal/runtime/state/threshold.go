@@ -1,0 +1,47 @@
+package state
+
+// The threshold policy of the rules that call no rule (spec/runtime/parsing.md, Evaluations of Rules):
+// a parse that reads no Document and inserts no missing token stores the result of an evaluation of a
+// threshold rule exactly when the evaluation is long, and looks an entry up only at a start that the
+// start table marks. The calls are the printed compositions ThresholdBegin and ThresholdEnd
+// (call_exec.go); this file holds the state they read and write.
+
+// thresholdRule is rule.threshold: whether the parse keeps threshold entries of r. A threshold rule
+// calls no rule, so the start rule of a stream that is one is called once, at the top call of the
+// stream, which stores nothing.
+func (p *Parser) thresholdRule(r *Rule) bool {
+	return r.Threshold && !p.MemoAll && p.Missing == nil && !(p.Input.Stream && r.ID == p.StreamID)
+}
+
+// ThresholdRule reports whether the parse keeps threshold entries of r, for the backends that call
+// ThresholdBegin and ThresholdEnd themselves.
+func (p *Parser) ThresholdRule(r *Rule) bool { return p.thresholdRule(r) }
+
+// thrEnter is thr.enter: the evaluation of a threshold rule begins at start.
+func (p *Parser) thrEnter(start int) {
+	p.thrLimit, p.thrLong = start+thresholdUnits, p.thrAll
+}
+
+// ThrReach is thr.reach: a repetition without an upper bound stopped at the position after n
+// iterations, or with n = 1 the skip of a #recover, an operand or the application of an operator part
+// ended there. The evaluation of the threshold rule in progress is long if n > 0 and the position is
+// the threshold or more past its start.
+func (p *Parser) ThrReach(n int) {
+	if n > 0 && p.Pos >= p.thrLimit {
+		p.thrLong = true
+	}
+}
+
+// thrMarked is thr.marked.
+func (p *Parser) thrMarked(pos int) bool { return p.starts.marked(pos) }
+
+// ThrMarked reports whether the start table marks pos.
+func (p *Parser) ThrMarked(pos int) bool { return p.starts.marked(pos) }
+
+// thrMark is thr.mark.
+func (p *Parser) thrMark(pos int) {
+	p.starts.mark(pos, p.Base)
+	if s := p.tune.Stats; s != nil {
+		s.ThresholdStores.Add(1)
+	}
+}

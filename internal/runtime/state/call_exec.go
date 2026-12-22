@@ -31,6 +31,16 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.ChargeKey(r)
 	}
 	start := p.Pos
+	if p.thresholdRule(r) {
+		ts := &CallState{}
+		v, ok, hit = p.ThresholdBegin(r, min, ts)
+		if hit {
+			return v, ok
+		}
+		v, ok = p.invoke(r, min)
+		v, ok = p.ThresholdEnd(r, ts, v, ok)
+		return v, ok
+	}
 	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
 	if direct {
 		if len(r.Scope.Names) == 0 {
@@ -309,6 +319,100 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	}
 	if c.framed {
 		p.mergeDeps(c.ds)
+	}
+	p.MergeExpected(far, inner)
+	p.Hw = max(oldExamined, p.Hw)
+	p.lw = Min2(oldLow, p.lw)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
+// ThresholdBegin begins a call of the threshold rule r at binding level min in a parse that keeps
+// threshold entries (rule.threshold), as callBegin begins a memoized call: it returns hit set with the
+// entry that the call reuses, which it looks up only where the start table marks the position, and
+// otherwise saves in st what the end of the call needs.
+//
+// Printed from Exec IR function thresholdBegin of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) ThresholdBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bool, bool) {
+	start := p.Pos
+	if p.thrMarked(start) {
+		p.ChargeKey(r)
+		env := KeyVals{Missing: p.Missing != nil && r.Missing && p.Silent > 0}
+		if len(r.Vars) > 0 {
+			env.Env = p.memoEnv(r)
+		}
+		e, found := p.MemoGet(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: false})
+		if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
+			found = false
+		}
+		if found && (!e.silent || p.Silent > 0) {
+			p.touch(int(e.Examined))
+			p.MergeExpected(int(e.Far), e.Exps())
+			if !e.Ok {
+				return nil, false, true
+			}
+			p.Pos = int(e.End)
+			p.RecAdd(e.Recs())
+			return e.Node, true, true
+		}
+	}
+	rec := len(p.Recovered)
+	oldExamined, oldLow := p.Hw, p.lw
+	p.Hw, p.lw = start, start
+	m := p.Isolate(start)
+	p.thrEnter(start)
+	st.start, st.min, st.rec, st.exp = start, min, rec, m
+	st.examined, st.low = oldExamined, oldLow
+	return nil, false, false
+}
+
+// ThresholdEnd ends the call of the threshold rule r whose state its begin saved in st with the
+// value v and success ok of its body: it stores the result only if the evaluation was long, marks its
+// start in the start table, and restores the state from before the call.
+//
+// Printed from Exec IR function thresholdEnd of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*valueimpl.Node, bool) {
+	var c CtxState
+	_ = c
+	start := st.start
+	min := st.min
+	rec := st.rec
+	m := st.exp
+	oldExamined := st.examined
+	oldLow := st.low
+	if !ok {
+		p.Recovered = p.Recovered[:rec]
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	if p.thrLong {
+		p.ChargeKey(r)
+		if (len(p.Recovered) - rec) > 0 {
+			p.SpendN(uint64(len(p.Recovered) - rec))
+			p.CheckUnits()
+		}
+		env := KeyVals{Missing: p.Missing != nil && r.Missing && p.Silent > 0}
+		if len(r.Vars) > 0 {
+			env.Env = p.memoEnv(r)
+		}
+		var entry *MemoEntry
+		if r.Leader {
+			entry, p.grown = p.grown, nil
+		} else {
+			entry = p.entry(c.ctx)
+			entry.reset(MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), silent: p.Silent > 0})
+			entry.setVgen(p.Memo, p.Gen)
+			entry.SetRecs(p.Memo, p.RecSince(rec))
+		}
+		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: false}, entry)
+		p.thrMark(start)
+		if !(p.Silent > 0) || entry.silent {
+			entry.Far = int32(far)
+			entry.SetExps(p.Memo, kept)
+			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
+		}
 	}
 	p.MergeExpected(far, inner)
 	p.Hw = max(oldExamined, p.Hw)

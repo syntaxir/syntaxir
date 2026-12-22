@@ -95,6 +95,9 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 			break
 		}
 		p.Pos = a.End
+		if p.thresholdRule(r) {
+			p.ThrReach(1)
+		}
 		p.Env = a.Env
 		if p.Missing != nil || !a.Errs.None() {
 			p.ApplyRecovered(&a)
@@ -161,6 +164,9 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 	a := p.Longest(r.OperatorsRule.Prefix)
 	if a.Op != nil {
 		p.Pos = a.End
+		if p.thresholdRule(r) {
+			p.ThrReach(1)
+		}
 		p.Env = a.Env
 		if p.Missing != nil || !a.Errs.None() {
 			p.ApplyRecovered(&a)
@@ -191,6 +197,9 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 		p.Frame = prevFrame
 		p.Cut = prevCut
 		if ok {
+			if p.thresholdRule(r) {
+				p.ThrReach(1)
+			}
 			p.nudBound = 1073741824
 			return p.LineResult(r, o, f, v, start, nil), true
 		}
@@ -408,6 +417,9 @@ func (p *Parser) NudBegin(st *NudState) {
 func (p *Parser) NudPrefix(r *Rule, st *NudState) (int, bool) {
 	if st.A.Op != nil {
 		p.Pos = st.A.End
+		if p.thresholdRule(r) {
+			p.ThrReach(1)
+		}
 		p.Env = st.A.Env
 		if p.Missing != nil || !st.A.Errs.None() {
 			p.ApplyRecovered(&st.A)
@@ -469,6 +481,9 @@ func (p *Parser) NudOperand(r *Rule, st *NudState, v *valueimpl.Node, ok bool) (
 	p.Frame = st.PrevFrame
 	p.Cut = st.PrevCut
 	if ok {
+		if p.thresholdRule(r) {
+			p.ThrReach(1)
+		}
 		p.nudBound = 1073741824
 		return p.LineResult(r, o, st.F, v, st.M0.Pos, nil), true, true
 	}
@@ -555,6 +570,9 @@ func (p *Parser) ExprLed(r *Rule, st *ExprState, took bool) (bool, bool, int) {
 		return true, true, -1
 	}
 	p.Pos = st.A.End
+	if p.thresholdRule(r) {
+		p.ThrReach(1)
+	}
 	p.Env = st.A.Env
 	if p.Missing != nil || !st.A.Errs.None() {
 		p.ApplyRecovered(&st.A)
