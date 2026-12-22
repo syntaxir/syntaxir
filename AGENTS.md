@@ -58,6 +58,9 @@ and jobs run together while the reservations fit; light steps wait in a slot and
 passes its reservation reruns beside the others with twice the reservation it passed, and alone only
 when that reaches the most its class may reserve; a timed run runs alone. A job that memory stopped exits 76.
 Each job keeps `-p` times `GOMAXPROCS` within its CPU share, timed runs included, and runs at nice 10.
+Each job's run time is limited to `SXIR_TIME_LIMIT` (set it when you queue a run that may be long), else to twice
+its command's longest recent run, at least 30 minutes (2 hours for a gate step, 4 for the long tier); past it the
+job exits 77 and is not rerun.
 Run the queue scripts from their shared copy, `Q=$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts`, with
 your lane worktree as the current directory, never the lane's own `.agents/scripts/` copy of them, so that
 every job on the queue runs one version of them.

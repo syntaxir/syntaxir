@@ -6,6 +6,12 @@
 #                            default one per six cores, between 1 and 3 (see lib.sh).
 # The rule: every heavy run that measures no time is shared (gates, test suites, generation, the
 # alpha-parsers check); only timed runs (benchmarks, A/B runs, profiles) are exclusive.
+# Time limit: the job's run time, its queue waits left out and its reruns included, is limited to SXIR_TIME_LIMIT
+# (seconds, or with the unit s, m or h), set when the job is queued; else to twice the longest recent run of its
+# command, at least 30 minutes (2 hours for a gate step, 4 for a long-tier command, one with sxir_long, or a job that
+# runs alone) and at most 8 hours (hack/memguard.sh plan tlim). Past it the job's test binaries get QUIT (their
+# stacks), then TERM and KILL, and the job exits 77 and is not rerun. A command whose runs are all cached has the
+# floor only, so set SXIR_TIME_LIMIT for an uncached run that may take longer.
 # An exclusive job starts only when no holder of either class runs, and no test slot (testslot.sh) has
 # a live holder; inside a test slot job (SXIR_IN_TESTSLOT) it would wait for its own slot, so it
 # refuses at once with status 2. The queue is first come, first
