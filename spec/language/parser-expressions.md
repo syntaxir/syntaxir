@@ -430,7 +430,10 @@ an element of its scope like any other capture: on the input `a`,
 
 The following restrictions apply:
 
-- A capture made in a match that was undone by backtracking does not survive.
+- A capture made in a match that was undone by backtracking does not survive. Its
+  name then holds the value of the last of its captures that survives, or `nil`
+  when none does: in `x:"a" (x:"b" "c" / "b")`, the input `ab` leaves `x` the
+  node of `a`.
 - Captures MUST NOT appear inside `a #atomic`, `-a`, `!a`, the `skip` argument of
   [`#recover`](pragmas.md#recover), or the [`skip`](operators-rule.md#skip) item of a
   Operators Rule.
