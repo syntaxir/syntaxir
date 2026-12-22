@@ -53,6 +53,7 @@ var goSpecs = []goSpec{
 	// The call of a threshold rule in a parse that keeps threshold entries, in both libraries.
 	{fn: "threshold", on: []string{exec.Document, exec.Observe, exec.Units}, name: "callThreshold"},
 	{fn: "threshold", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "callThreshold"},
+	{fn: "thresholdRun", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "CallThreshold"},
 	{fn: "grow", on: []string{exec.Missing, exec.Units}, name: "grow"},
 	// The expectation record, whose guard inlines into the generated code: no form of a parse counts a
 	// unit for it.
@@ -277,8 +278,6 @@ func goTarget(s goSpec) *print.Target {
 		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
-		// The invocation of a rule's body that a generated call passes; the node library's calls pass none.
-		exec.Body: "func(*Parser) (*valueimpl.Node, bool)",
 	}
 	names := map[string]string{"streamEmit": "EmitStream", "streamCommit": "streamCommit", "streamsIn": "StreamsIn", "call": "Call", "firstCall": "FirstCall", "grow": "grow", "unmemoized": "callUnmemoized", "memoized": "callMemo", "threshold": "callThreshold",
 		"document": "callDocument", "body": "callBody", "observed": "callObserved", "tracked": "callTracked", "expect": "Expect", "mergeExpected": "MergeExpected", "keep": "Keep",
@@ -307,7 +306,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
-		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "threshold": "callThreshold", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "memoBegin": "CallMemoBegin", "memoEnd": "CallMemoEnd", "grow": "grow", "keep": "Keep",
+		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "threshold": "callThreshold", "thresholdRun": "CallThreshold", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "memoBegin": "CallMemoBegin", "memoEnd": "CallMemoEnd", "grow": "grow", "keep": "Keep",
 			// The typed parser records an expectation with the method of the parser it embeds.
 			"expect": "Expect", "mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
 		for _, s := range goOperatorSpecs {

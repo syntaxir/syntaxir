@@ -760,6 +760,7 @@ op rule.opensFrames(r Rule) bool
   cost <= 0
   contract:
     // Reports whether the body of the rule may open capture frames besides that of its invocation, for a repetition or a line of an Operators Rule: a call of a rule whose body opens none has none to give back. It may hold for a rule whose body opens none.
+
 op rule.threshold(r Rule) bool
   component rules
   cost <= 0
