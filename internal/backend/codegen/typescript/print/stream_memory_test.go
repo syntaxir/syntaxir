@@ -228,7 +228,7 @@ func TestStreamMemoryWindowMutants(t *testing.T) {
 		// A prune returns the values of the elements that no remaining holder references.
 		{"values", "c.mem -= this.retired[n]!.bytes;", "", nil},
 		// A prune returns the recovered errors and lists that no remaining holder references.
-		{"memo held", "c.mem += bytes - this.memoHeld;", "", nil},
+		{"memo held", "c.mem += bytes - this.memoHeld - taken;", "", nil},
 		// The visits of a walk are held only while the walk is in progress.
 		{"skip visits", "    w.visits.push(", "    this.alloc(objectBytes(9));\n    w.visits.push(", nil},
 		// The seeds of a growth are held only while the growth is in progress.
@@ -243,8 +243,8 @@ func TestStreamMemoryWindowMutants(t *testing.T) {
 		{"memo slots", "return this.n + 1 + this.gapLen;", "return this.n + 1;", nil},
 		// A store that replaces an entry holds one entry for its key.
 		{"memo replace", "if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;", "", nil},
-		// An error that the diagnostic tail drops is no longer held by it.
-		{"tail", " - (dropped === null ? 0 : syntaxErrorBytes(dropped))", "", nil},
+		// A prune counts the errors built since the last settling once, with the holders.
+		{"tail", "      taken = this.errs;\n", "", nil},
 		// A commit returns the skip marks and records before it.
 		{"skip records", "if (c !== null) c.mem -= freed;", "", nil},
 	} {

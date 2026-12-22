@@ -141,8 +141,8 @@ func TestStreamMemoryHeldStreamsMutants(t *testing.T) {
 		{"prefix", "  streamStart(): void {\n    this.values = 0;\n    this.trailFloor = this.trail.length;\n  }", "  streamStart(): void {}", 0},
 		{"release at commit", "if (this.values > 0) this.retired.push({ bytes: this.values, high: this.memoHigh });",
 			"if (this.control !== null) this.control.mem -= this.values;", 1},
-		{"tail", "if (c !== null) c.mem += syntaxErrorBytes(e) - (dropped === null ? 0 : syntaxErrorBytes(dropped));",
-			"if (c !== null && dropped !== null) c.mem -= syntaxErrorBytes(dropped);", 2},
+		{"tail", "    this.tail?.add(e);\n",
+			"    const dropped = this.tail?.add(e);\n    if (dropped != null && this.control !== null) this.control.mem -= syntaxErrorBytes(dropped);\n", 2},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
