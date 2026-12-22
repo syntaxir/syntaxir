@@ -39,6 +39,30 @@ type MemoTable struct {
 	// assignments counts the assignments of string variables that the Document parses of the table
 	// made (assign); Reset, which drops every entry, clears it.
 	assignments uint64
+	// strings numbers from 1 the strings that the Document parses of the table bound to the variables
+	// that threshold rules read, and the initial values of those variables that their keys held
+	// (intern), and stringBytes counts its bytes for the memory limit (ChargedBytes). The table grows
+	// by one entry for each distinct string, and Reset, which drops every entry, drops it.
+	strings     map[string]uint64
+	stringBytes uint64
+}
+
+// internEntryBytes is the count of an entry of the table of interned strings without the bytes of
+// its string: the header of the string and its number.
+const internEntryBytes = 24
+
+// intern returns the number of s in the table of interned strings, which it adds s to if it is new.
+func (t *MemoTable) intern(s string) uint64 {
+	if id, ok := t.strings[s]; ok {
+		return id
+	}
+	if t.strings == nil {
+		t.strings = map[string]uint64{}
+	}
+	id := uint64(len(t.strings)) + 1
+	t.strings[s] = id
+	t.stringBytes += internEntryBytes + uint64(len(s))
+	return id
 }
 
 // assign returns the stamp of an assignment of a string variable in a Document parse: one that no other
@@ -286,7 +310,7 @@ func (t *MemoTable) Alloc() *MemoEntry {
 // (IndexBytes). The chunks are counted from the state that Alloc already keeps, so that it stays
 // inlinable.
 func (t *MemoTable) ChargedBytes() uint64 {
-	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
+	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + t.stringBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
 }
 
 // Retire releases all result references and makes an unlinked entry reusable.

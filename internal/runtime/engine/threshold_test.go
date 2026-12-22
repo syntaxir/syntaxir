@@ -16,8 +16,15 @@ var engineBackends = []Backend{Closure, Bytecode, BytecodeIterative}
 // the tree, the error, the compute units and the number of threshold entries that the parse stored.
 func thresholdParse(t *testing.T, prog *Program, input string, b Backend, unit sxirinput.PositionUnit) (tree, msg string, units uint64, stores int64) {
 	t.Helper()
+	return thresholdParseTuned(t, prog, input, b, unit, state.Tuning{})
+}
+
+// thresholdParseTuned is thresholdParse with the tuning tune.
+func thresholdParseTuned(t *testing.T, prog *Program, input string, b Backend, unit sxirinput.PositionUnit, tune state.Tuning) (tree, msg string, units uint64, stores int64) {
+	t.Helper()
 	stats := new(state.HotStats)
-	n, err := prog.ParseWith("main", input, ParseOptions{Backend: b, Unit: unit, ComputeReport: &units, Tune: state.Tuning{Stats: stats}})
+	tune.Stats = stats
+	n, err := prog.ParseWith("main", input, ParseOptions{Backend: b, Unit: unit, ComputeReport: &units, Tune: tune})
 	if err != nil {
 		msg = err.Error()
 	}
@@ -97,6 +104,61 @@ func TestThresholdStoresLongEvaluations(t *testing.T) {
 							first = got
 						} else if got != first {
 							t.Errorf("%s, %v, %v, %d repetitions and %q:\n %s\nthe closure backend:\n %s", g.name, b, unit, reps, tail, got, first)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// emptyIterationGrammars are grammars whose threshold rule w advances 18 position units with
+// literals and then repeats an element that can match nothing. A repetition makes an evaluation long
+// only if it consumed input, so over an input where the element matches nothing the evaluation is not
+// long although the repetition ends past the threshold, and where the element matches once it is.
+var emptyIterationGrammars = []struct{ name, src string }{
+	{"optional element", `
+rule main = (w "x" / w "y" / w "z") $$
+rule w = "aaaaaaaaaaaaaaaaaa" ("b"? @error("a b"))*
+`},
+	{"lookahead element", `
+rule main = (w "x" / w "y" / w "b"* "z") $$
+rule w = "aaaaaaaaaaaaaaaaaa" (&"b" @error("a b"))*
+`},
+	{"element that fails", `
+rule main = (w "x" / w "y" / w "z") $$
+rule w = "aaaaaaaaaaaaaaaaaa" ("b" @error("a b"))*
+`},
+}
+
+// TestThresholdEmptyIterations pins the repetition past the threshold whose only iteration is empty or
+// fails: it stores no threshold entry, and one that consumed input stores one, with the records of
+// sites on and off, on every backend of the engine, which give the same trees, errors and units.
+func TestThresholdEmptyIterations(t *testing.T) {
+	t.Parallel()
+	for _, g := range emptyIterationGrammars {
+		prog := mustCompile(t, g.src)
+		for _, c := range []struct {
+			input string
+			want  int64
+		}{{strings.Repeat("a", 18) + "z", 0}, {strings.Repeat("a", 18) + "?", 0}, {strings.Repeat("a", 18) + "bz", 1}, {strings.Repeat("a", 18) + "b?", 1}} {
+			want := c.want
+			if g.name == "lookahead element" {
+				want = 0 // the element consumes nothing
+			}
+			for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+				var first string
+				for _, off := range []bool{false, true} {
+					for _, b := range engineBackends {
+						tree, msg, units, stores := thresholdParseTuned(t, prog, c.input, b, unit, state.Tuning{SkipOff: off})
+						if stores != want {
+							t.Errorf("%s, %v, %v, records off %t, %q: %d threshold entries stored, want %d", g.name, b, unit, off, c.input, stores, want)
+						}
+						got := fmt.Sprintf("%s | %s | %d units", tree, msg, units)
+						if first == "" {
+							first = got
+						} else if got != first {
+							t.Errorf("%s, %v, %v, records off %t, %q:\n %s\nthe closure backend with records:\n %s", g.name, b, unit, off, c.input, got, first)
 						}
 					}
 				}
