@@ -194,8 +194,8 @@ var engineObservationMutants = []engineObservationMutant{
 	// A TypeScript package with a Document and a stream marks the rules that a Document memoizes
 	// (Rule.docMemo); a stream that memoized them too would differ from the engine only in such a package.
 	{name: "typescript stream memoizes what a Document memoizes", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
-		Old: "    const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)",
-		New: "    const v = !(r.memo && !this.insertsRule(r)) && !r.docMemo && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)"},
+		Old: "        !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)",
+		New: "        !(r.memo && !this.insertsRule(r)) && !r.docMemo && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, `left recursive elements "1+2;3;" bytes=false stream closure: exit of t@0`)}},
 	{name: "typescript library control", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/trace.ts",
 		Old: "  release(): void {\n", New: "  release(): void {\n    void 0;\n"},
