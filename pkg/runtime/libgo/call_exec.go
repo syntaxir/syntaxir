@@ -231,7 +231,7 @@ func (p *Parser) callThreshold(r *Rule, min int, inv func(*Parser) (*valueimpl.N
 	}
 	rec := len(p.Recovered)
 	m := p.Isolate(start)
-	p.thrEnter(start)
+	p.thrEnter(r, start)
 	if inv != nil {
 		v, ok = inv(p)
 	} else {
@@ -308,7 +308,7 @@ func (p *TParser) callThreshold(r *TRule, min int, inv func(*TParser) (any, bool
 	}
 	rec := len(p.Recovered)
 	m := p.Isolate(start)
-	p.thrEnter(start)
+	p.thrEnter(r.Rule, start)
 	if inv != nil {
 		v, ok = inv(p)
 	} else {

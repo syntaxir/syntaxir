@@ -328,6 +328,9 @@ func init() {
 		{Op: flowpkg.OpResumeFinish, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowResumeFinish, c, dst, nil)
 		}},
+		{Op: flowpkg.OpReach, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowReach, c, dst, nil)
+		}},
 		{Op: flowpkg.OpRunWalked, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowRunWalked, c, dst, int(c.Imm.(prim.Site)))
 		}},
