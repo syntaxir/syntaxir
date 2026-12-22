@@ -223,9 +223,9 @@ input where committed calls recurse, and not with its length otherwise.
 An anchor keeps what the parse would otherwise drop at its position:
 
 - its position, with the line and column there;
-- the memo entries and the first evaluations at its position, those stored
-  after the commit point of the parse has passed it included, for as long as
-  an anchor is held at that position;
+- the memo entries at its position, those stored after the commit point of
+  the parse has passed it included, for as long as an anchor is held at that
+  position;
 - for a choice that has alternatives after the one it is evaluating, the input
   that those alternatives examine from its start before they fail. Each of
   them fails at the first terminal that it reaches (condition 1), so this is at
@@ -251,7 +251,7 @@ parse may drop
 
 - the input before the unit before `c`. It keeps that unit, which a
   beginning-of-line anchor at `c` examines;
-- the memo entries and the first evaluations at the positions before `c`;
+- the memo entries at the positions before `c`;
 - the records of run sites and scan sites and the slots of skip runs at the
   positions before `c`. A walk that ends after `c` drops the marks and records
   that it would store before `c`, its own start included, instead of storing
@@ -259,7 +259,8 @@ parse may drop
 - what converts the positions before the unit before `c` to lines and columns,
 
 in each case except what the anchors and the farthest failures keep. It drops
-nothing else. In particular a commit point keeps the count of attempted
+nothing else. In particular it keeps the record of the first evaluations of
+the whole parse, and a commit point keeps the count of attempted
 insertions and the insertions on the path of a parse with
 [`#missing`](../language/pragmas.md#missing), so the parse inserts where the
 string parse inserts and exhausts the limit where it does. A parse
@@ -273,23 +274,7 @@ keeps all the input that it has read until it ends.
 
 Dropping changes the memory that the parse holds, which the [memory
 limit](#memory-limit) counts, so it may admit a parse that the reader parse
-which keeps its input exceeds. For that count the input of a reader parse is
-its **window** `[base, min(d, loaded))`, where `base` is the first position
-whose input the parse still holds, `d` the end of the furthest input that it
-has demanded, in `Bytes` and wherever a runtime holds the input as UTF-8 the
-bytes that decoding a character examined included, and `loaded` the end of
-the input read so far. Input that the reader supplied beyond `d` is not
-counted. Because `base` enters the count, when the input is discarded is part
-of the decision of the memory limit and no choice of the runtime: a commit
-point `c` discards the input before `keep`, the unit before `c`, and makes
-`keep` the new `base` exactly when `k = keep - base` is positive and
-`2k ≥ min(d, loaded) - base`, that is, once at least half of the window can
-go. The count adds the stack of held anchors, as it counts the other working
-stacks, with the units of input that each anchor keeps below `base`; the memo
-entries that an anchor keeps count as the memo entries they are. `d`, the
-commit points, the anchors and so `base` depend on the grammar and the input
-only, so the decision of the memory limit is the same however the reader
-splits the input.
+which keeps its input exceeds.
 
 Dropped input is visible only to observation: a trace source
 ([Observability](observability.md)) answers the text of a range that begins
@@ -310,7 +295,7 @@ reads or on what the runtime keeps:
 | Access | Answered | Otherwise |
 |:--|:--|:--|
 | Examining a unit of input before the unit before `c` | from the input that a held anchor keeps there | error |
-| Looking up or storing a memo entry or a first evaluation at a position before `c` | by the entries of the position, if an anchor is held there | error |
+| Looking up or storing a memo entry at a position before `c` | by the entries of the position, if an anchor is held there | error |
 | Looking up a record of a run site or a scan site, or a slot of a skip run, at a position before `c` | never | error |
 | Storing such a record or slot at a position before `c` | dropped, without an error | |
 | Taking the text of a range that is not empty and begins before the unit before `c` | from the input that a held anchor keeps, if it keeps the whole range | error |
