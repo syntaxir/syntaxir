@@ -202,13 +202,42 @@ type primPrinter struct {
 	names map[*prim.Names]string
 	// pre holds the statements the expression printed last needs before it: those of the action expression of an Eval.
 	pre string
+	// marks holds the parts of the state that each mark local of fn saves besides the position, over all
+	// the markState operations that set it (markParts).
+	marks map[string]prim.StateMark
+}
+
+// markParts returns the parts of the state that each local of fn saves when a markState sets it, joined
+// over the markState operations that set the same local.
+func markParts(fn *code.Func) map[string]prim.StateMark {
+	marks := map[string]prim.StateMark{}
+	if fn == nil {
+		return marks
+	}
+	code.Walk(fn.Body, func(s code.Stmt) {
+		set, ok := s.(*code.Set)
+		if !ok || len(set.Dst) != 1 || len(set.Values) != 1 || set.Dst[0].Reg {
+			return
+		}
+		if c, ok := set.Values[0].(*code.Call); ok && c.Callee == prim.OpMarkState {
+			st, m := c.Imm.(prim.StateMark), marks[set.Dst[0].Name]
+			marks[set.Dst[0].Name] = prim.StateMark{Env: m.Env || st.Env, Trail: m.Trail || st.Trail, Rec: m.Rec || st.Rec, Missing: m.Missing || st.Missing}
+		}
+	}, nil)
+	return marks
+}
+
+// posOnly reports whether the mark local m saves no part of the state besides the position.
+func (p *primPrinter) posOnly(m string) bool {
+	st, ok := p.marks[m]
+	return ok && st == prim.StateMark{}
 }
 
 // newPrimPrinter returns a printer of the lowered function l, a matcher of a frame if frame, with the
 // lowering options of l, which its attributes hold.
 func newPrimPrinter(g *Generator, frame bool, l *execdata.Lowered) *primPrinter {
 	a := prim.AttrsOf(l.Func)
-	return &primPrinter{g: g, fn: l.Func, frame: frame, document: a.Document, names: map[*prim.Names]string{}}
+	return &primPrinter{g: g, fn: l.Func, frame: frame, document: a.Document, names: map[*prim.Names]string{}, marks: markParts(l.Func)}
 }
 
 // scopeNames returns the package variable of the capture names n, naming it on first use.
