@@ -46,13 +46,16 @@ case $tag in
     pid=${tag#testslot.}
     case $pid in '' | *[!0-9]*) echo "benchstop.sh: a testslot job is named testslot.<pid>, not $tag" >&2; exit 2 ;; esac
     S=$sxir_state/slots M=${SXIR_MEM_DIR:-$sxir_state/mem}
-    # The records of the job: its slot (slots/<i>/pid, with the start time in slots/<i>.start), its waiter's
+    # The records of the job: its slot (slots/<i>/pid, with "<pid> <start>" in slots/<i>.start), its waiter's
     # record in the queue of either lane ("<pid> <start>"), or its reservation (reserve/holders/<pid>, tag testslot,
     # start last). Each gives the start time of the pid it names, so a record left by a job that was killed does
     # not name a later process that took its pid.
     start=
     for f in "$S"/[0-9]*/pid; do
-      [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "$pid" ] && start=$(cat "${f%/pid}.start" 2>/dev/null || true)
+      [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "$pid" ] || continue
+      # slots/<i>.start holds "<pid> <start>", and counts only when that pid wrote it (as in sxir_slot_dead).
+      rec=$(cat "${f%/pid}.start" 2>/dev/null || true)
+      if [ "${rec%% *}" = "$pid" ] && [ "$rec" != "$pid" ]; then start=${rec#* }; fi
     done
     for f in "$S"/queue/*."$pid" "$S"/light/queue/*."$pid"; do
       [ -f "$f" ] && { read -r _ start < "$f"; } 2>/dev/null

@@ -354,6 +354,55 @@ func TestBenchstopStopsATestslotJob(t *testing.T) {
 	}
 }
 
+// benchstop.sh stops a testslot.sh job that runs inside a reserved job (SXIR_MEM_RESERVED from its outer wrapper)
+// by its test slot alone: such a job holds no reservation of its own and has left the queue, so the slot's start
+// record ("<pid> <start>") is the only record that gives its start time.
+func TestBenchstopStopsANestedTestslotJobBySlot(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	mem := filepath.Join(state, "mem")
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "BENCHSTOP_WAIT=20")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	nested := append(slices.Clone(env), "WORK_HOLD="+hold, fmt.Sprintf("SXIR_MEM_RESERVED=outer %d", os.Getpid()))
+	a := startQueued(t, nested, run, scriptPath(t, "testslot.sh"), work, run, "a", "0")
+	guard := time.AfterFunc(60*time.Second, func() {
+		t.Error("the nested testslot job was still running 60 s after the test started; killing it")
+		_ = a.Process.Kill()
+	})
+	defer guard.Stop()
+	pid := strconv.Itoa(a.Process.Pid)
+	slot := ""
+	for begin := time.Now(); slot == "" && time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
+		m, _ := filepath.Glob(filepath.Join(state, "slots", "[0-9]*", "pid"))
+		for _, f := range m {
+			if b, _ := os.ReadFile(f); strings.TrimSpace(string(b)) == pid {
+				slot = filepath.Dir(f)
+			}
+		}
+	}
+	if slot == "" {
+		t.Fatal("the nested job holds no test slot")
+	}
+	if b, _ := os.ReadFile(slot + ".start"); !strings.HasPrefix(string(b), pid+" ") {
+		t.Fatalf("the slot's start record %q does not name the job's pid first", b)
+	}
+	if left := reservations(t, mem); len(left) != 0 {
+		t.Fatalf("the nested job holds a reservation of its own: %v", left)
+	}
+	if m, _ := filepath.Glob(filepath.Join(state, "slots", "queue", "*."+pid)); len(m) != 0 {
+		t.Fatalf("the nested job still has a queue record: %v", m)
+	}
+	out := mustRun(t, ".", env, "bash", scriptPath(t, "benchstop.sh"), "testslot."+pid)
+	if code := waitExit(t, a); code != 143 || !strings.Contains(out, "stopped testslot.") {
+		t.Errorf("the stopped nested job exited %d, want 143:\n%s", code, out)
+	}
+	if held, _ := filepath.Glob(filepath.Join(state, "slots", "[0-9]*", "pid")); len(held) != 0 {
+		t.Errorf("the stopped job's slot stays: %v", held)
+	}
+}
+
 // benchstop.sh stops a light testslot.sh job that waits in the light lane by its record in that lane's queue.
 func TestBenchstopStopsALightLaneWaiter(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
