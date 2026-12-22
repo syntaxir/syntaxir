@@ -18,13 +18,17 @@ The proof has three parts.
 - **To Core IR** ([Lemmas 1 to 5](#lemma-1-elaboration), [Theorem 1](#theorem-1-core-ir)).
   The Core module that a backend consumes denotes the evaluation of the
   specification, at both values of every optimization setting of this leg.
-  This part is proved from the rules of the specifications that it cites.
+  This part is proved from the rules of the specifications that it cites,
+  and for the units of a Document parse given the hypothesis of
+  [item 4 of Lemma 1](#lemma-1-elaboration) on which repetitions a Document
+  resumes.
 - **From Core IR to the Exec stage** ([Lemmas 6 to 17](#lemma-6-dispatch),
   [Theorem 2](#theorem-2-code-ir)). The functions of a table, run under the
   contracts of their operations, give the outcome and the units of the Core
-  module. This part is proved given those contracts: an operation is a rule
-  of the specification of its dialect, and that a runtime implements it is
-  the conformance of the runtime.
+  module. This part is proved given those contracts, and given the
+  completeness of the plan ([Lemma 7](#lemma-7-plan)): an operation is a
+  rule of the specification of its dialect, and that a runtime implements it
+  is the conformance of the runtime.
 - **Printing** ([The Printing Contract](#the-printing-contract)). The steps
   that write Go and TypeScript source, and the bytecode and closures of the
   engine, leave Code IR for a host language that the specifications do not
@@ -419,9 +423,12 @@ of a rule body (the checker rejects it elsewhere), and a rule with a
 `#stream` builds the value of its body in every table that builds values
 and has no twin ((V); item 1 of Lemma 1), so there the repetition builds its
 value and stays a `Repeat`. It is value-free only in the table of a
-recognition, and no Document runs that table: a Document parse rejects
-recognition ([Validation and Errors](../runtime/documents.md#validation-and-errors)), and a generated parser
-with Documents runs its Node, typed and insertion tables. The module dumps of
+recognition, and no Document runs that table: on every backend,
+`NewDocument` with `Recognize` is an error and a Document parse cannot
+change the recognition mode
+([Validation and Errors](../runtime/documents.md#validation-and-errors)), so a
+Document of the engine or of a generated parser runs only the Node, typed
+and insertion tables. The module dumps of
 `sxir gen -document -print-after elaborate,scans` show it, on
 `rule ws = [ ]* #stream` called for its value and discarded: the repetition
 keeps its resume number as a `Repeat` in the Node, typed and insertion
@@ -1408,7 +1415,7 @@ A test is named by its function.
 | The elaborated module denotes the program | Lemma 1 | Proved; the units of Document parses given which repetitions resume (item 4) |
 | The four build settings keep the outcome and the units | Lemma 2 | Proved |
 | `guards`, `scans`, `trivia-guards` preserve the module | Lemmas 3, 4, 5 | Proved |
-| The Core module denotes the program at every setting | Theorem 1 | Proved |
+| The Core module denotes the program at every setting | Theorem 1 | Proved; the units of Document parses given the hypothesis of Lemma 1, item 4 |
 | A kept guard skips only where the skip is the evaluation | Lemma 6 | Proved |
 | Outlining, commit points, the plan and resumable functions decide no outcome | Lemmas 7, 8, 9 | Proved; the plan's completeness a hypothesis; reader parses given Reader Input |
 | Action sites have the value, failure and units of their expressions | Lemmas 10, 11 | Proved given the values of the compositions |
@@ -1416,5 +1423,5 @@ A test is named by its function.
 | In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations |
 | The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations |
 | `typed-actions` and `typed-rules` with `typed-lowering` on keep the outcome and the units | Typed Lowering | Open, with evidence |
-| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts, with `typed-lowering` off |
+| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts and the hypotheses of Lemma 1, item 4, and Lemma 7, with `typed-lowering` off |
 | The printed parser does what its functions do | The Printing Contract | Stated, with evidence and gaps |
