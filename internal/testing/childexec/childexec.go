@@ -11,11 +11,18 @@
 // Slots times the memory of one compile.
 //
 // The number of slots is SXIR_TEST_CHILD_BUILDS when it is set. Otherwise, in a binary that the memory
-// guard runs (hack/memguard.sh), it is the binary's memory share (the GOMEMLIMIT that the guard set) over
-// ChildBytes, at least 1 and at most GOMAXPROCS; and in a binary that no guard runs, GOMAXPROCS, as many as
-// the parallel tests. A slot is one compile, about one thread, so slots past the binary's threads would add
-// memory and no speed; and the memory of the children follows the threads that the job was planned with, not
-// its reservation, so that a reservation planned from a past peak does not reach that peak again by itself.
+// guard runs (hack/memguard.sh), it is half the binary's memory limit (the GOMEMLIMIT that the guard set)
+// over ChildBytes, at least 1 and at most GOMAXPROCS; and in a binary that no guard runs, GOMAXPROCS, as many
+// as the parallel tests. A slot is one compile, about one thread, so slots past the binary's threads would
+// add memory and no speed.
+//
+// The guard's limit is the binary's share of the job's planned peak, and the children count in that share
+// too: the guard measures a binary with its children. So while children hold slots, the binary's own limit
+// is lowered by ChildBytes for each (debug.SetMemoryLimit), to no less than half the guard's limit, and it
+// goes back up as they end. The heap and the children together then stay within the share, and a binary
+// whose live heap fits does not pass its reservation through its children, which would put its peak with
+// them into the history as the next run's need. The slots take at most half the limit, so the floor binds
+// only for a limit below two children, where one child must still run.
 package childexec
 
 import (
@@ -25,6 +32,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -70,11 +78,11 @@ func plan(getenv func(string) string, procs int) (int, string) {
 	}
 	if getenv(guardSoftEnv) == "1" {
 		if share, err := strconv.ParseUint(getenv("GOMEMLIMIT"), 10, 64); err == nil {
-			byMem := max(1, int(share/ChildBytes))
+			byMem := max(1, int(share/(2*ChildBytes)))
 			if procs < byMem {
-				return max(1, procs), fmt.Sprintf("GOMAXPROCS, below the %d children of the memory share of the binary, %d MiB, at %d MiB a child", byMem, share>>20, uint64(ChildBytes)>>20)
+				return max(1, procs), fmt.Sprintf("GOMAXPROCS, below the %d children of half the memory share of the binary, %d MiB, at %d MiB a child", byMem, share>>20, uint64(ChildBytes)>>20)
 			}
-			return byMem, fmt.Sprintf("the memory share of the binary, %d MiB, at %d MiB a child", share>>20, uint64(ChildBytes)>>20)
+			return byMem, fmt.Sprintf("half the memory share of the binary, %d MiB, at %d MiB a child", share>>20, uint64(ChildBytes)>>20)
 		}
 	}
 	return max(1, procs), "GOMAXPROCS, with no memory guard"
@@ -91,13 +99,58 @@ func acquire(ctx context.Context) error {
 	})
 	select {
 	case slots <- struct{}{}:
+		held(1)
 		return nil
 	case <-ctx.Done():
 		return context.Cause(ctx)
 	}
 }
 
-func releaseSlot() { <-slots }
+func releaseSlot() {
+	held(-1)
+	<-slots
+}
+
+var (
+	heldMu    sync.Mutex
+	heldN     int
+	guardOnce sync.Once
+	guardLim  uint64 // the GOMEMLIMIT that the guard set, or 0
+)
+
+// held counts a slot taken (+1) or given back (-1) and sets the binary's memory limit for the children that
+// hold slots: the guard's limit less ChildBytes for each, at least half the guard's limit. Without a limit
+// set by the guard it changes nothing.
+func held(d int) {
+	guardOnce.Do(func() { guardLim = guardLimit(os.Getenv) })
+	heldMu.Lock()
+	defer heldMu.Unlock()
+	heldN += d
+	if guardLim != 0 {
+		debug.SetMemoryLimit(int64(heapLimit(guardLim, heldN)))
+	}
+}
+
+// guardLimit returns the GOMEMLIMIT that the memory guard set, read through getenv, or 0.
+func guardLimit(getenv func(string) string) uint64 {
+	if getenv(guardSoftEnv) != "1" {
+		return 0
+	}
+	n, err := strconv.ParseUint(getenv("GOMEMLIMIT"), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// heapLimit is the memory limit of a binary whose guard set limit, while n children hold slots.
+func heapLimit(limit uint64, n int) uint64 {
+	room := uint64(max(n, 0)) * ChildBytes
+	if room > limit/2 {
+		return limit - limit/2
+	}
+	return limit - room
+}
 
 // Cmd is a child of a test: an exec.Cmd whose Run, Output, CombinedOutput and Start hold a slot while
 // the child runs. Set its fields as those of an exec.Cmd; run it only through its own methods.

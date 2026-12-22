@@ -122,9 +122,9 @@ func TestExecStopsABinaryOverTheBudget(t *testing.T) {
 	}
 }
 
-// checkLimit checks the GOMEMLIMIT that the hog printed for a share of share bytes: the share less the
-// binary's image (its file's size) and the go command's footprint, which is this test process, at most
-// 512 MiB here (binaryLimit).
+// checkLimit checks the GOMEMLIMIT that the hog printed for a share of share bytes of the planned peak
+// (plannedPeak): the share less the binary's image (its file's size) and the go command's footprint, which
+// is this test process, at most 512 MiB here (binaryLimit).
 func checkLimit(t *testing.T, out string, share uint64) {
 	t.Helper()
 	m := regexp.MustCompile(`GOMEMLIMIT=(\d+)`).FindStringSubmatch(out)
@@ -152,7 +152,7 @@ func TestExecRunsWithinTheBudget(t *testing.T) {
 	if r.status != 0 {
 		t.Fatalf("status %d, want 0:\n%s", r.status, r.out)
 	}
-	checkLimit(t, r.out, 1<<30/4)
+	checkLimit(t, r.out, plannedPeak(1<<30)/4)
 	r = execHog(t, t.TempDir(), "1", 8, "SXIR_MEM_SOFT=0")
 	if r.status != 0 || !strings.Contains(r.out, "GOMEMLIMIT=\n") {
 		t.Fatalf("SXIR_MEM_SOFT=0: status %d, output %q; want 0 and no GOMEMLIMIT", r.status, r.out)
@@ -730,7 +730,7 @@ func TestExecRunsWithinItsReservation(t *testing.T) {
 	if r.status != 0 {
 		t.Fatalf("status %d, want 0:\n%s", r.status, r.out)
 	}
-	checkLimit(t, r.out, 1<<30/4/2)
+	checkLimit(t, r.out, plannedPeak(1<<30/4)/2)
 }
 
 // The watch stops a job whose processes pass its reservation, when the machine has room, with the
@@ -781,5 +781,28 @@ func TestSoftLimit(t *testing.T) {
 		if _, err := softLimit(gib, c[0], c[1]); err == nil {
 			t.Errorf("softLimit(1 GiB, %d, %d) returned no error; the share leaves no room", c[0], c[1])
 		}
+	}
+}
+
+// plannedPeak inverts the margin of hack/memguard.sh plan, whose line it reads, and keeps at least half of a
+// small reservation.
+func TestPlannedPeak(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "memguard.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf("function margin(p) { return int(p * %d / %d) + %d * 2 ^ 20 }", marginNum, marginDen, marginAdd>>20)
+	if !strings.Contains(string(b), want) {
+		t.Errorf("hack/memguard.sh does not plan the margin %q that plannedPeak inverts", want)
+	}
+	const gib = 1 << 30
+	for _, peak := range []uint64{4 * gib, 18 * gib, 33*gib + 12345} {
+		res := peak*marginNum/marginDen + marginAdd
+		if got := plannedPeak(res); got > peak || peak-got > marginNum {
+			t.Errorf("plannedPeak of the reservation of a %d-byte peak = %d", peak, got)
+		}
+	}
+	if got := plannedPeak(256 << 20); got != 128<<20 {
+		t.Errorf("plannedPeak(256 MiB) = %d, want half of it", got)
 	}
 }

@@ -149,8 +149,12 @@ reservation, so that a history measured one binary at a time does not keep it at
 reservation and CPU share of its job, the queue admits each step with the memory and threads of its own history, and
 no job holds the memory of another's packages.
 The guard bounds the binaries that run at once by memory, and sets each one's
-`GOMEMLIMIT` to its share of the reservation less the binary's own image and its go command (what the guard counts
-that the limit does not bound; `hack/memguard.sh` header). A gate that memory
+`GOMEMLIMIT` to its share of the peak that the reservation was planned for (the reservation less its margin) less
+the binary's own image and its go command (what the guard counts that the limit does not bound; `hack/memguard.sh`
+header). The limit is the planned peak, not the reservation, because a Go heap grows up to its limit when its live
+heap is more than half of it: with the reservation as the limit, each run filled what it got and the next one reserved
+more. While a test's children (go builds, node) run, the binary's limit gives up their planned memory
+(`internal/testing/childexec`), so that the binary and its children stay within the share together. A gate that memory
 stopped exits 76 with the reason as its last line. The gate exits with the status of the
 first step that failed (the summary names it): 1 for a step that exited 1, 76 for a step that memory stopped,
 and 2 for a usage error before any step ran. When the guard cannot measure or cannot be set up, the gate stops
