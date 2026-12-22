@@ -51,19 +51,23 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 		"memstream/memstream_test.go": []byte(memoryLimitStreamConsumer),
 	}
 	// Streams whose elements carry concatenated strings in struct values, and that recover, and the
-	// stream and the reader parse whose Memory decisions do not depend on the read sizes.
-	for _, c := range []struct{ pkg, grammar, consumer string }{
-		{"memconcat", codegentest.RecordsConcat, memoryLimitConcatConsumer},
-		{"memrecover", codegentest.RecordsRecover, memoryLimitRecoverConsumer},
-		{"memsizes", codegentest.ReadSizesStream, memoryLimitReadSizesConsumer("memsizes", readSizesStreamParse)},
-		{"memwhole", codegentest.ReadSizesWhole, memoryLimitReadSizesConsumer("memwhole", readSizesReaderParse)},
+	// stream and the reader parse whose Memory decisions do not depend on the read sizes; the reader
+	// parse's grammar has no #stream repetition, so it is generated without streams.
+	for _, c := range []struct {
+		pkg, grammar, consumer string
+		stream                 bool
+	}{
+		{"memconcat", codegentest.RecordsConcat, memoryLimitConcatConsumer, true},
+		{"memrecover", codegentest.RecordsRecover, memoryLimitRecoverConsumer, true},
+		{"memsizes", codegentest.ReadSizesStream, memoryLimitReadSizesConsumer("memsizes", readSizesStreamParse), true},
+		{"memwhole", codegentest.ReadSizesWhole, memoryLimitReadSizesConsumer("memwhole", readSizesReaderParse), false},
 	} {
 		g, err := parseTest(c.grammar)
 		if err != nil {
 			t.Fatal(err)
 		}
 		files[c.pkg+"/input.txt"] = []byte(codegentest.ReadSizesInput(600))
-		out, err := codegentest.Generate(t, g, common.GenOptions{Package: c.pkg, Module: "mem/" + c.pkg, Start: "main", Lib: common.LibImport, Stream: true, Types: true})
+		out, err := codegentest.Generate(t, g, common.GenOptions{Package: c.pkg, Module: "mem/" + c.pkg, Start: "main", Lib: common.LibImport, Stream: c.stream, Types: true})
 		if err != nil {
 			t.Fatal(err)
 		}
