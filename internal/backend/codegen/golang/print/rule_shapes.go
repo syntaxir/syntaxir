@@ -118,11 +118,12 @@ func flatExit(r *common.Rule, binds bool) string {
 // flatMethod writes the method name that calls the flat rule r: as invokePlain does if plain
 // (restoring the position and the recovered errors when it fails), otherwise as invoke does. With
 // call the method also counts the unit of the call (callUnit): a call site calls it directly, without
-// the call protocol. A text rule of the Node library, whose body makes no value, ends with its end
-// (finishCall).
+// the call protocol, and an observed parse reports the call and the evaluation there; a method without
+// call is one that the method of the call runs, which reports them. A text rule of the Node library,
+// whose body makes no value, ends with its end (finishCall).
 func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
 	observeBody := g.Observability && g.typed() && !g.Plain(r)
-	if g.Observability && !observeBody {
+	if g.Observability && !observeBody && call {
 		name = g.tracePlainWrapper(r, name, g.resultType(d))
 	}
 	m := &g.Methods
