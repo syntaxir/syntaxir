@@ -47,9 +47,18 @@ func Corpus() []codegentest.Case {
 			strings.Repeat("ab ", 50) + strings.Repeat("日本 é,", 1500), strings.Repeat("𝄞x;", 2000),
 			strings.Repeat("é ", 3000) + "\xff" + strings.Repeat("a ", 100)}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
+		// A rule that calls no rule and repeats under an attribute, so that no record of a site covers it, is
+		// a threshold rule: the inputs call it from one start by several alternatives, over runs shorter and
+		// longer than the threshold, in one-byte and in multi-byte characters.
+		codegentest.Case{Name: "threshold rules", Src: thresholdRules, Inputs: []string{"", "a", "  b", "    c  a", strings.Repeat(" ", 14) + "c", strings.Repeat(" ", 16) + "c",
+			strings.Repeat(" ", 40) + "c" + strings.Repeat(" ", 18) + "b", strings.Repeat("é", 7) + "c", strings.Repeat("é", 8) + "c", strings.Repeat("é", 20) + "b" + strings.Repeat("𝄞", 9) + "c",
+			strings.Repeat(" ", 30) + "d", strings.Repeat(" ", 17)}},
 	)
 	return cases
 }
+
+// thresholdRules calls the threshold rule w from one start by three alternatives.
+const thresholdRules = "rule main = (w \"a\" / w \"b\" / w \"c\")* $$\nrule w = ((\"  \" / \"é\" / \"𝄞\") @error(\"pair\"))*\n"
 
 // classForms is a grammar that matches single characters of classes of one, two and more ranges, negated
 // and beyond ASCII, so that each is a class match of its own.

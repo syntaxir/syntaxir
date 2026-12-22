@@ -79,10 +79,20 @@ and find.
 
 ### Threshold Rules
 
-A **threshold rule** is a rule that calls no rule, is not a scan-only rule, has no `#stream` in its body, and whose
-body has a repetition without an upper bound, a `#recover` or is an Operators Rule. A value-free twin of a threshold
-rule is a threshold rule of its own. A leaf rule without these constructs costs at most a constant of the grammar
-for each evaluation and needs no entry. A scan-only rule keeps the records of its sites and needs none either.
+A **threshold rule** is a rule that calls no rule, whose body has a repetition without an upper bound, a `#recover`
+or is an Operators Rule, and that is not covered by records. A value-free twin of a threshold rule is a threshold
+rule of its own. A leaf rule without these constructs costs at most a constant of the grammar for each evaluation
+and needs no entry.
+
+A rule is **covered by records** when it reads no variable, its body has no `#recover` and no `#stream` and is no
+Operators Rule, it has no action, predicate or binding, and every repetition without an upper bound in its body is
+a scan site, or a run site with a minimum of 0 whose element reads and binds no variable and has no repetition
+without an upper bound. Such a rule keeps the records of its sites and needs no entry. This is the scan-only rule
+stated on the syntax, without the classifier: the classifier's class also depends on its analysis of the whole
+grammar, which the definition must not read.
+
+A `#stream` repetition streams only at the top call of a stream. Anywhere else it is an ordinary repetition, so a
+rule that calls no rule and whose body has one is a threshold rule (Decision 5).
 
 The definition reads the grammar as written and uses no result of the classifier, so every backend and every
 generator finds the same rules. `w = ("  " @error("pair"))*` is a threshold rule: its repetition repeats two
@@ -93,10 +103,17 @@ characters under an attribute, so it is neither a scan site nor a run site, and 
 An evaluation of a threshold rule from a start `s` is **long** when one of these ends at `s + T` or later, with
 `T = 16` position units:
 
-- the last iteration of a repetition without an upper bound of its body, at any depth, inside a lookahead and inside
+- a repetition without an upper bound of its body that consumed input, at any depth, inside a lookahead and inside
   an alternative that later fails included, whether or not the repetition then succeeds;
 - the skip of a `#recover`;
 - an operand or the application of an operator part, in an Operators Rule.
+
+A repetition consumed input when it ends after the position where it began. The test reads these two positions
+and the start of the evaluation, and nothing else. It does not read the number of iterations: the records of skip
+runs and run sites keep a failed iteration and an empty one alike, so a parse that resumes a repetition from a
+record cannot tell whether an iteration at its end was empty, and a test on the last iteration would make the
+entries, and with them the compute units, depend on whether a record answered. A repetition whose iterations were
+all empty, or that matched none, does not make an evaluation long wherever it stands; it costs a constant.
 
 An evaluation that is not long costs at most a constant of the grammar and of `T`. Each of its repetitions without
 an upper bound starts at `s` or later and ends before `s + T`, so it has fewer than `T` iterations that consume
@@ -153,8 +170,17 @@ setting says, and the policy, its entries and its units are the same with `plain
 
 ### The Start Table
 
-The **start table** is one bit for each position unit of the input, shared by the threshold rules of the parse. A
+The **start table** is one bit for each unit of the input, shared by the threshold rules of the parse. A
 store of a threshold entry at a start sets the bit of that start. A call looks up only where the bit is set.
+
+The unit of the table is the unit by which the backend addresses its input: the position unit in the engine and in
+the parsers generated as TypeScript, and the byte of the UTF-8 input in the parsers generated as Go, which address
+the input by byte offsets whatever the position unit. The marked starts, the lookups, the entries and the compute
+units are the same on every backend; only the bytes that `Memory` counts for the table follow the backend's unit,
+as its other counts do. Where this section says position units of the table, read the backend's unit. A backend
+that addresses by offsets finds whether an evaluation is long exactly: a distance below `T` offsets is below `T`
+position units, a distance of four times `T` bytes or more is `T` code points or more, and between the two it
+counts the position units of fewer than `4T` bytes.
 
 The table is normative, because it is storage that the `Memory` count includes. Counts depend on the backend, but
 within one backend they do not depend on the optimization settings
@@ -223,7 +249,14 @@ that property in several places. Each is read as follows.
   that calls the rule there takes the entry after the first.
 - **Operators Rules.** A call from a `skip` is inside the `skip`, which is part of the key. The carry is unchanged:
   it shares the `skip` inside one evaluation, and the entry shares it across calls.
-- **Streams and reader input.** As [The Start Table](#the-start-table) states.
+- **Streams and reader input.** As [The Start Table](#the-start-table) states. The start rule of a stream, where it
+  is a threshold rule, keeps no entry of its top call, which is made once and whose `#stream` repetition delivers
+  its elements.
+- **Guards.** A parser that skips an alternative on its guard counts the units of the evaluation. An evaluation
+  that a guard skips fails at its first terminal, so a threshold rule on its way is not long, stores nothing and
+  has no entry of its key at the position: its call counts 1. If the rule reads variables, the call also counts its
+  key where the start is marked, which the skip cannot know statically, so a parse that counts compute units
+  evaluates such an alternative, on every backend.
 - **Observed parses.** Tracing, profiles and the recording of expectations do not change which evaluations store or
   which calls take an entry, as they do not change the memo of an ordinary parse. A trace shows a call that an entry
   answers as a call that the memo answers.
@@ -258,7 +291,8 @@ on in every build, the reference build included, and the start table is part of 
 
 For the comparison with memoizing at every call, the implementation adds one experiment control under
 [record 080](080-optimization-management.md), off in every profile: with it on, every evaluation of a threshold
-rule stores, as with `T = 0`. Its units differ from the language's, so it is compared within its own mode, as a
+rule stores, as with `T = 0`. The control is a decision of the build of each rule, as the other controls of
+that record are, so a bisection can turn it on for one rule. Its units differ from the language's, so it is compared within its own mode, as a
 bisection is, and the optimization record that decides the comparison removes the control or replaces the policy.
 
 ### The Classifier
@@ -420,6 +454,21 @@ The owner decided the questions of the proposal as recommended:
 4. **Control.** The policy and the start table are part of the language, on in every build, with one experiment
    control for the comparison with memoizing at every call, as [Control](#control) states. Rejected: the policy as
    an optimization setting, which would make the compute units depend on a setting.
+
+The owner decided the cases that the proof of linear cost raised afterwards:
+
+5. **`#stream` in a leaf rule.** A rule that calls no rule and has a `#stream` repetition is a threshold rule;
+   outside the top call of a stream the repetition is an ordinary one.
+6. **Documents and string variables.** In a Document, a transient threshold rule that reads string variables is
+   keyed by the interned value of each string, not by the assignment that bound it, so that its evaluations from
+   one start are bounded by the combinations of values.
+7. **The unit of the start table and the exact test.** The table has one bit for each unit by which the backend
+   addresses its input, and a backend that addresses by offsets tests for a long evaluation exactly, as
+   [The Start Table](#the-start-table) states. Rejected: a table in position units on every backend, which would
+   need an index from offsets to positions that the parsers generated as Go do not keep.
+8. **Repetitions that consumed input.** A repetition makes an evaluation long only if it consumed input, decided
+   from two positions, as [Long Evaluations](#long-evaluations) states. Rejected: a test on the last iteration,
+   which depends on whether a record answered.
 
 ## Limitations and Open Questions
 
