@@ -29,6 +29,12 @@ node evaluations on the language corpus; the second share counts rules with scan
 reuse excludes (Leaf Reuse), so it bounds what reuse can save, and the share without them is measured before reuse
 is built. Both are settings of record 080, on by default once their parity tests pass.
 
+(Amended 2026-12-22: the measurement of the leaf share rejected leaf reuse, as Decision 2 provides for. Slots
+would answer at most 2.2% of the rule evaluations of the corpus samples, and 0.14% of the work by the evaluations
+nested in them ([log 218](../../optimizations/logs/218-leaf-reuse.md)). Leaf reuse, its setting `leaf-reuse`, its
+mechanism G540 and the leaf policy of rules are not built; the sections on them below stay as the design that was
+measured.)
+
 ## Motivation
 
 ### Measurements
@@ -654,7 +660,10 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
    register requests.
 3. Leaf reuse in the closure, the generated libraries (protocol 89) and the VMs (instruction-set version 57), after
    the measurement of the leaf share, which counts the leaves without unbounded repetitions (Leaf Reuse) and
-   decides whether leaf reuse is built (Decisions).
+   decides whether leaf reuse is built (Decisions). (Amended 2026-12-22: the measurement rejected it
+   ([log 218](../../optimizations/logs/218-leaf-reuse.md)), so this step builds nothing. The leaf policy that step 1
+   added and the program of the measurement are kept as the signed tag
+   [`attempt/leaf-reuse`](https://github.com/syntaxir/syntaxir/tree/attempt/leaf-reuse).)
 4. Differential tests and mutants; deterministic counts; logs 217 and 218.
 
 ## Alternatives Considered
@@ -747,7 +756,9 @@ The owner approved the proposal as written:
    would answer, leaving out the leaves with scan sites, run sites or skip-run sites, shows a real benefit.
    Otherwise leaf reuse alone is dropped, as the owner approved for that outcome, and the rest of the record
    stands. A leaf has no unbounded repetition (Leaf Reuse), so no threshold rule (record 097) is a leaf; the
-   measurement counts the leaves by that definition.
+   measurement counts the leaves by that definition. (Amended 2026-12-22: the measurement showed no real benefit
+   ([log 218](../../optimizations/logs/218-leaf-reuse.md)), so leaf reuse is dropped and the rest of the record
+   stands.)
 
 ## Limitations and Open Questions
 
