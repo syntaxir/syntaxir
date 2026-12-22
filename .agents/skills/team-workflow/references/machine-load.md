@@ -68,7 +68,8 @@ jobs, and a different light slot count changes which light slots a job may take.
   and the go command adds up to the share, and a heap that would grow to any limit it gets does not fill the
   margin and raise the next run's reservation. The children of its tests take slots of at most 3 GiB, together at
   most half the limit (`internal/testing/childexec`); each child gets its slot as its `GOMEMLIMIT`, and the binary's
-  limit gives the slot up while the child runs. The limits are soft: the reservation stops a live heap past them,
+  limit gives the slot up while the child runs. A limit bounds one process (the compiler under a go child inherits
+  the slot's), not the child's tree. The limits are soft: the reservation stops a live heap past them,
   and a share too small for the image and the go command is a reservation stop too, so the job reruns with more.
 - Every job under a watch. A watch measures the job's process group and its leader's
   descendants every second and writes the job's entry.

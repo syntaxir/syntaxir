@@ -155,7 +155,8 @@ header). The limit is the planned peak, not the reservation, because a Go heap g
 heap is more than half of it: with the reservation as the limit, each run filled what it got and the next one reserved
 more. A test's children (go builds, node) take slots of at most half the binary's limit together: each child gets its
 slot as its `GOMEMLIMIT`, and the binary's limit gives the slot up while the child runs (`internal/testing/childexec`).
-The limits of the binary and its children then add up to its share; they are soft limits, so a live heap past them
+The limits of the binary and its children then add up to its share, one limit per process: the processes under a
+child, such as the compiler under a go command, inherit the slot's limit as theirs. They are soft limits, so a live heap past them
 passes the reservation, and the job reruns with the peak it reached. A share too small for the binary's image and go
 command is a reservation stop as well. A gate that memory
 stopped exits 76 with the reason as its last line. The gate exits with the status of the

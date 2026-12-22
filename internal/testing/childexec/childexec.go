@@ -21,8 +21,11 @@
 // less, such that the slots together take at most half the limit: a binary whose limit is below two children
 // gets one slot of half its limit, and SXIR_TEST_CHILD_BUILDS slots share that half. A child gets its slot's size
 // as its GOMEMLIMIT, and while children hold slots, the binary's own limit is lowered by the size of each
-// (debug.SetMemoryLimit), going back up as they end. The limits of the binary and of its children then add up to
-// at most the binary's share. They are soft limits: a heap or a child whose live memory passes its limit grows past
+// (debug.SetMemoryLimit), going back up as they end. The limit of the binary and those of its children then add
+// up to at most the binary's share, one limit per process: a go child's own children (the compiler, a test binary)
+// inherit the slot's GOMEMLIMIT as theirs, so a slot bounds each process of a child's tree, not the tree. A go
+// child builds one package at a time, so its tree is the go command and one compile, of which the go command is
+// small. They are soft limits: a heap or a child whose live memory passes its limit grows past
 // it, the guard stops the job at its reservation, and the job reruns with the peak it reached, as a binary
 // without children does. A node or tsc child does not read GOMEMLIMIT; its memory counts in the binary's limit all
 // the same.
@@ -58,6 +61,7 @@ var (
 	slots     chan struct{}
 	slotsN    int
 	slotSize  uint64 // the memory of one slot in a guarded binary, or 0
+	slotGuard uint64 // the GOMEMLIMIT that the guard set, read once, or 0
 	slotsWhy  string
 	shown     sync.Once
 )
@@ -67,7 +71,8 @@ var (
 func Slots() (int, string) {
 	slotsOnce.Do(func() {
 		slotsN, slotsWhy = plan(os.Getenv, runtime.GOMAXPROCS(0))
-		slotSize = slotBytes(guardLimit(os.Getenv), slotsN)
+		slotGuard = guardLimit(os.Getenv)
+		slotSize = slotBytes(slotGuard, slotsN)
 		slots = make(chan struct{}, slotsN)
 	})
 	return slotsN, slotsWhy
@@ -132,7 +137,7 @@ func held(d int) {
 	defer heldMu.Unlock()
 	heldN += d
 	if slotSize != 0 {
-		setLimit(int64(heapLimit(guardLimit(os.Getenv), slotSize, heldN)))
+		setLimit(int64(heapLimit(slotGuard, slotSize, heldN)))
 	}
 }
 
@@ -247,8 +252,9 @@ func Acquire() (release func()) {
 	return sync.OnceFunc(releaseSlot)
 }
 
-// prepare gives a child of a guarded binary its slot's size as its GOMEMLIMIT, and a go child the GOFLAGS -p=1:
-// one package built at a time.
+// prepare gives a child of a guarded binary its slot's size as its GOMEMLIMIT in place of the binary's own, and a
+// go child the GOFLAGS -p=1: one package built at a time. A child whose environment the test set keeps a GOMEMLIMIT
+// of its own, or none when the test left it out; only the binary's limit, inherited, becomes the slot's.
 func (c *Cmd) prepare() {
 	Slots()
 	env := c.Env
@@ -256,7 +262,16 @@ func (c *Cmd) prepare() {
 		if env == nil {
 			env = os.Environ()
 		}
-		env = append(env, "GOMEMLIMIT="+strconv.FormatUint(slotSize, 10))
+		inherited := "GOMEMLIMIT=" + strconv.FormatUint(slotGuard, 10)
+		last := ""
+		for _, kv := range env {
+			if strings.HasPrefix(kv, "GOMEMLIMIT=") {
+				last = kv // the last one counts
+			}
+		}
+		if last == inherited {
+			env = append(env, "GOMEMLIMIT="+strconv.FormatUint(slotSize, 10))
+		}
 		c.Env = env
 	}
 	if filepath.Base(c.Path) != "go" && filepath.Base(c.Args[0]) != "go" {

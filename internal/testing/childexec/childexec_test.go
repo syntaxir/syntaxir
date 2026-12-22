@@ -87,11 +87,11 @@ func TestHeapLimit(t *testing.T) {
 func TestHeldSetsTheMemoryLimit(t *testing.T) {
 	const gib = 1 << 30
 	Slots()
-	saved, savedSet := slotSize, setLimit
-	t.Cleanup(func() { slotSize, setLimit = saved, savedSet })
+	saved, savedGuard, savedSet := slotSize, slotGuard, setLimit
+	t.Cleanup(func() { slotSize, slotGuard, setLimit = saved, savedGuard, savedSet })
 	t.Setenv(guardSoftEnv, "1")
 	t.Setenv("GOMEMLIMIT", strconv.Itoa(8*gib))
-	slotSize = 1 * gib
+	slotSize, slotGuard = 1*gib, 8*gib
 	var got []int64
 	setLimit = func(n int64) { got = append(got, n) }
 	held(1)
@@ -101,10 +101,40 @@ func TestHeldSetsTheMemoryLimit(t *testing.T) {
 	if want := []int64{7 * gib, 6 * gib, 7 * gib, 8 * gib}; !slices.Equal(got, want) {
 		t.Errorf("the memory limits set as two children came and went: %v, want %v", got, want)
 	}
-	c := Command("node", "x.js")
-	c.prepare()
-	if !slices.Contains(c.Env, "GOMEMLIMIT="+strconv.Itoa(gib)) {
-		t.Errorf("a child of a guarded binary does not get its slot's size as its GOMEMLIMIT: %v", c.Env)
+	// The limit is the one read once: a GOMEMLIMIT unset since then changes nothing.
+	os.Unsetenv("GOMEMLIMIT")
+	got = nil
+	held(1)
+	held(-1)
+	if want := []int64{7 * gib, 8 * gib}; !slices.Equal(got, want) {
+		t.Errorf("the memory limits after GOMEMLIMIT went from the environment: %v, want %v", got, want)
+	}
+	t.Setenv("GOMEMLIMIT", strconv.Itoa(8*gib))
+	limitOf := func(env []string) string {
+		v := "none"
+		for _, kv := range env {
+			if x, ok := strings.CutPrefix(kv, "GOMEMLIMIT="); ok {
+				v = x
+			}
+		}
+		return v
+	}
+	for _, c := range []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{"the inherited environment", nil, strconv.Itoa(gib)},
+		{"an environment with the binary's limit", append(os.Environ(), "X=1"), strconv.Itoa(gib)},
+		{"an explicit limit", []string{"GOMEMLIMIT=12345"}, "12345"},
+		{"a limit left out", []string{"PATH=/bin"}, "none"},
+	} {
+		cmd := Command("node", "x.js")
+		cmd.Env = c.env
+		cmd.prepare()
+		if got := limitOf(cmd.Env); got != c.want {
+			t.Errorf("%s: the child's GOMEMLIMIT is %s, want %s", c.name, got, c.want)
+		}
 	}
 }
 

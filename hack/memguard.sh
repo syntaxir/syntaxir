@@ -27,7 +27,8 @@
 # footprint of exec's parent, measured as the binary starts). So the limit and those two add up to the share; a share
 # too small for the two stops the job at its reservation, which reruns it with more. The children of a binary's tests
 # (go builds, node) take slots that together hold at most half the binary's limit: a child gets its slot as its
-# GOMEMLIMIT, and while it runs the binary lowers its own limit by the slot (internal/testing/childexec). The limits
+# GOMEMLIMIT, and while it runs the binary lowers its own limit by the slot (internal/testing/childexec). A limit
+# bounds one process: the processes under a child (the compiler under a go command) inherit the slot as theirs. The limits
 # are soft, so they bound what a heap that fits them takes, not a live heap past them. The
 # margin above the planned peak is for the runtime's soft limit, which the heap may overrun while the collector
 # catches up, and for a live heap past the planned peak, whose peak then becomes the history. An environment that is wired
