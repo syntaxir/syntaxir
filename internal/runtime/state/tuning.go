@@ -49,6 +49,13 @@ type Tuning struct {
 	// MemoMut, when not 0, breaks one check of the dependency memo (the Ctx constants name the
 	// checks).
 	MemoMut int
+	// ThresholdOff makes the parse keep no threshold entry: it evaluates a threshold rule at every
+	// call, for tests that compare parses with and without the entries.
+	ThresholdOff bool
+	// InternMut makes the key of a threshold rule in a Document parse hold the assignments of its
+	// string variables, as the key of any other rule that only a Document memoizes does, instead of
+	// the interned strings.
+	InternMut bool
 	// MissingMut, when not 0, breaks the missing-token limit of a stream parse
 	// (MissingLimitPerElement).
 	MissingMut int
