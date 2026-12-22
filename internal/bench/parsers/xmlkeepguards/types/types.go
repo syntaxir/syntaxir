@@ -27,7 +27,7 @@ var SXIRHooks = &rt.TPubHooks{
 	Error: func(e *rt.TErrorValue) any { return (*Error)(e) },
 	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
 	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
-	Back: func(v any) any {
+	Back: func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *TNode[string]:
 			return (*rt.TNode[string])(x)
@@ -296,13 +296,13 @@ func (v *AttDef) TSetFresh(bool)          {}
 func (v *AttDef) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	case "Default":
-		return tb1(v.Default), true
+		return tb1(v.Default, nil), true
 	case "Value":
-		return tb2(v.Value), true
+		return tb2(v.Value, nil), true
 	}
 	return nil, false
 }
@@ -324,7 +324,7 @@ func (v *AttlistDecl) TSetFresh(bool)          {}
 func (v *AttlistDecl) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Defs":
 		if v.Defs == nil {
 			return nil, false
@@ -362,9 +362,9 @@ func (v *Attribute) TSetFresh(bool)          {}
 func (v *Attribute) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Value":
-		return tb2(v.Value), true
+		return tb2(v.Value, nil), true
 	}
 	return nil, false
 }
@@ -400,7 +400,7 @@ func (v *Choice) TField(name string) (any, bool) {
 			return rt.TListOf(kids)
 		}(), true
 	case "Occur":
-		return tb3(v.Occur), true
+		return tb3(v.Occur, nil), true
 	}
 	return nil, false
 }
@@ -424,7 +424,7 @@ func (v *Doctype) TSetFresh(bool)          {}
 func (v *Doctype) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "ExternalID":
 		return rt.TPtr(v.ExternalID), true
 	case "Subset":
@@ -527,7 +527,7 @@ func (v *Element) TSetFresh(bool)          {}
 func (v *Element) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Attrs":
 		if v.Attrs == nil {
 			return nil, false
@@ -581,7 +581,7 @@ func (v *ElementDecl) TSetFresh(bool)          {}
 func (v *ElementDecl) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Content":
 		return rt.TBack(SXIRHooks, v.Content), true
 	}
@@ -607,13 +607,13 @@ func (v *EntityDecl) TField(name string) (any, bool) {
 	case "Parameter":
 		return any(v.Parameter), true
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Value":
-		return tb4(v.Value), true
+		return tb4(v.Value, nil), true
 	case "ExternalID":
 		return rt.TPtr(v.ExternalID), true
 	case "NData":
-		return tb0(v.NData), true
+		return tb0(v.NData, nil), true
 	}
 	return nil, false
 }
@@ -644,7 +644,7 @@ func (v *Enumeration) TField(name string) (any, bool) {
 			}
 			kids := make([]any, len(v.Values))
 			for i, x := range v.Values {
-				kids[i] = tb5(x)
+				kids[i] = tb5(x, nil)
 			}
 			return rt.TListOf(kids)
 		}(), true
@@ -671,9 +671,9 @@ func (v *ExternalID) TSetFresh(bool)          {}
 func (v *ExternalID) TField(name string) (any, bool) {
 	switch name {
 	case "Public":
-		return tb6(v.Public), true
+		return tb6(v.Public, nil), true
 	case "System":
-		return tb7(v.System), true
+		return tb7(v.System, nil), true
 	}
 	return nil, false
 }
@@ -704,7 +704,7 @@ func (v *Mixed) TField(name string) (any, bool) {
 			}
 			kids := make([]any, len(v.Names))
 			for i, x := range v.Names {
-				kids[i] = tb0(x)
+				kids[i] = tb0(x, nil)
 			}
 			return rt.TListOf(kids)
 		}(), true
@@ -731,9 +731,9 @@ func (v *NameParticle) TSetFresh(bool)          {}
 func (v *NameParticle) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Occur":
-		return tb3(v.Occur), true
+		return tb3(v.Occur, nil), true
 	}
 	return nil, false
 }
@@ -755,7 +755,7 @@ func (v *NotationDecl) TSetFresh(bool)          {}
 func (v *NotationDecl) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "ExternalID":
 		if v.ExternalID == nil {
 			return nil, false
@@ -793,7 +793,7 @@ func (v *NotationType) TField(name string) (any, bool) {
 			}
 			kids := make([]any, len(v.Names))
 			for i, x := range v.Names {
-				kids[i] = tb0(x)
+				kids[i] = tb0(x, nil)
 			}
 			return rt.TListOf(kids)
 		}(), true
@@ -820,9 +820,9 @@ func (v *PI) TSetFresh(bool)          {}
 func (v *PI) TField(name string) (any, bool) {
 	switch name {
 	case "Target":
-		return tb0(v.Target), true
+		return tb0(v.Target, nil), true
 	case "Data":
-		return tb8(v.Data), true
+		return tb8(v.Data, nil), true
 	}
 	return nil, false
 }
@@ -858,7 +858,7 @@ func (v *Sequence) TField(name string) (any, bool) {
 			return rt.TListOf(kids)
 		}(), true
 	case "Occur":
-		return tb3(v.Occur), true
+		return tb3(v.Occur, nil), true
 	}
 	return nil, false
 }
@@ -882,11 +882,11 @@ func (v *XMLDecl) TSetFresh(bool)          {}
 func (v *XMLDecl) TField(name string) (any, bool) {
 	switch name {
 	case "Version":
-		return tb9(v.Version), true
+		return tb9(v.Version, nil), true
 	case "Encoding":
-		return tb10(v.Encoding), true
+		return tb10(v.Encoding, nil), true
 	case "Standalone":
-		return tb11(v.Standalone), true
+		return tb11(v.Standalone, nil), true
 	}
 	return nil, false
 }
@@ -899,180 +899,180 @@ func (v *XMLDecl) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func init() {
 	back := SXIRHooks.Back
-	SXIRHooks.Back = func(v any) any {
+	SXIRHooks.Back = func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *AttValue:
-			return tb2(x)
+			return tb2(x, d)
 		case *CDSect:
-			return tb12(x)
+			return tb12(x, d)
 		case *CharData:
-			return tb13(x)
+			return tb13(x, d)
 		case *CharRef:
-			return tb14(x)
+			return tb14(x, d)
 		case *Comment:
-			return tb15(x)
+			return tb15(x, d)
 		case *EncName:
-			return tb10(x)
+			return tb10(x, d)
 		case *EntityRef:
-			return tb16(x)
+			return tb16(x, d)
 		case *EntityValue:
-			return tb4(x)
+			return tb4(x, d)
 		case *Keyword:
-			return tb1(x)
+			return tb1(x, d)
 		case *Name:
-			return tb0(x)
+			return tb0(x, d)
 		case *Nmtoken:
-			return tb5(x)
+			return tb5(x, d)
 		case *Occurrence:
-			return tb3(x)
+			return tb3(x, d)
 		case *PERef:
-			return tb17(x)
+			return tb17(x, d)
 		case *PIData:
-			return tb8(x)
+			return tb8(x, d)
 		case *PubidLiteral:
-			return tb6(x)
+			return tb6(x, d)
 		case *SystemLiteral:
-			return tb7(x)
+			return tb7(x, d)
 		case *Version:
-			return tb9(x)
+			return tb9(x, d)
 		case *YesNo:
-			return tb11(x)
+			return tb11(x, d)
 		}
-		return back(v)
+		return back(v, d)
 	}
 }
 
-func tb0(v *Name) any {
+func tb0(v *Name, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[10])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[10])
 }
 
-func tb1(v *Keyword) any {
+func tb1(v *Keyword, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[9])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[9])
 }
 
-func tb2(v *AttValue) any {
+func tb2(v *AttValue, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
 }
 
-func tb3(v *Occurrence) any {
+func tb3(v *Occurrence, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[12])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[12])
 }
 
-func tb4(v *EntityValue) any {
+func tb4(v *EntityValue, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[8])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[8])
 }
 
-func tb5(v *Nmtoken) any {
+func tb5(v *Nmtoken, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[11])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[11])
 }
 
-func tb6(v *PubidLiteral) any {
+func tb6(v *PubidLiteral, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[15])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[15])
 }
 
-func tb7(v *SystemLiteral) any {
+func tb7(v *SystemLiteral, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[16])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[16])
 }
 
-func tb8(v *PIData) any {
+func tb8(v *PIData, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[14])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[14])
 }
 
-func tb9(v *Version) any {
+func tb9(v *Version, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[17])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[17])
 }
 
-func tb10(v *EncName) any {
+func tb10(v *EncName, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[6])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[6])
 }
 
-func tb11(v *YesNo) any {
+func tb11(v *YesNo, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[18])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[18])
 }
 
-func tb12(v *CDSect) any {
+func tb12(v *CDSect, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
 }
 
-func tb13(v *CharData) any {
+func tb13(v *CharData, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
 }
 
-func tb14(v *CharRef) any {
+func tb14(v *CharRef, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
 }
 
-func tb15(v *Comment) any {
+func tb15(v *Comment, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[5])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[5])
 }
 
-func tb16(v *EntityRef) any {
+func tb16(v *EntityRef, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[7])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[7])
 }
 
-func tb17(v *PERef) any {
+func tb17(v *PERef, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[13])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[13])
 }
 
 // SXIRNodeTypes holds the registered indexes of the named node types by their generated index; index 0
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_6aff1d23aca0dba5 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_ddb3c62466678b23 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_6aff1d23aca0dba5 = 0
+const SXIRSchema_ddb3c62466678b23 = 0

@@ -3189,6 +3189,7 @@ func init() {
 	sxirGrammar.Starts = []string{"main", "file"}
 	sxirGrammar.DefaultStart = "main"
 	sxirGrammar.SetVars([]string{"ml", "junk"}, []any{false, false})
+	sxirGrammar.SetLevel(rt.LevelBytes(22))
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = u0
@@ -3202,12 +3203,17 @@ func init() {
 	trules[11].Body = e427
 	trules[11].Action = ta11
 	trules[64].Body = e428
+	trules[64].Deep = deepTake0
 	trules[64].Action = ta64
+	trules[65].Flat = true
+	trules[65].Deep = deepTake1
+	trules[66].Flat = true
+	trules[66].Deep = deepTake2
 	trules[67].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e444,
 		Operands: []*rt.TOperatorsRuleLine{
 			&rt.TOperatorsRuleLine{Scope: []string{}, M: e445, Action: nil, Value: sh11},
-			&rt.TOperatorsRuleLine{Scope: []string{"name", "args"}, M: e446, Action: func(c *rt.TActCtx) (any, any) {
+			&rt.TOperatorsRuleLine{Scope: []string{"name", "args"}, MDeep: deepTake51, M: e446, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_TypeApp(c, true, c.Cap(0), c.Cap(1))
 				return tv1, nil
 			}, Value: sh10},
@@ -3215,10 +3221,10 @@ func init() {
 				tv1 := tmk_TypeRef(c, true, c.Cap(0))
 				return tv1, nil
 			}, Value: sh4},
-			&rt.TOperatorsRuleLine{Scope: []string{"t"}, M: e448, Action: func(c *rt.TActCtx) (any, any) {
+			&rt.TOperatorsRuleLine{Scope: []string{"t"}, MDeep: deepTake52, M: e448, Action: func(c *rt.TActCtx) (any, any) {
 				return c.Cap(0), nil
 			}, Value: sh4},
-			&rt.TOperatorsRuleLine{Scope: []string{"t"}, M: e449, Action: func(c *rt.TActCtx) (any, any) {
+			&rt.TOperatorsRuleLine{Scope: []string{"t"}, MDeep: deepTake53, M: e449, Action: func(c *rt.TActCtx) (any, any) {
 				return c.Cap(0), nil
 			}, Value: sh4},
 		},
@@ -3240,10 +3246,21 @@ func init() {
 			}, Value: sh11}}},
 	}
 	trules[67].Body = func(p *rt.TParser, min int) (any, bool) { return operatorsParseTypedOfTyped67(p, trules[67], min) }
+	trules[67].Deep = func(p *rt.TParser, min int) rt.Frame[*rt.TParser] { return p.DeepOperatorsRuleParse(trules[67], min) }
+	trules[68].Flat = true
+	trules[68].Deep = deepTake3
+	trules[69].Flat = true
+	trules[69].Deep = deepTake4
+	trules[70].Flat = true
+	trules[70].Deep = deepTake5
+	trules[71].Flat = true
+	trules[71].Deep = deepTake6
+	trules[72].Flat = true
+	trules[72].Deep = deepTake7
 	trules[86].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e444,
 		Operands: []*rt.TOperatorsRuleLine{
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e456, Action: nil, Value: sh11},
+			&rt.TOperatorsRuleLine{Scope: []string{}, MDeep: deepTake54, M: e456, Action: nil, Value: sh11},
 		},
 		Prefix: []*rt.TOperatorsRuleOp{{Id: 2, Kind: "prefix", Assoc: "", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{"name"}, M: e459, Action: func(c *rt.TActCtx) (any, any) {
 			tv1 := tmk_Capture(c, true, c.Cap(0), (c.Rhs))
@@ -3313,11 +3330,11 @@ func init() {
 				tv4 := tmk_Repeat(c, true, (c.Lhs), tv1, tv2, tv3)
 				return tv4, nil
 			}, Value: sh10}},
-			{Id: 13, Kind: "postfix", Assoc: "", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{"sync"}, M: e477, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 13, Kind: "postfix", Assoc: "", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{"sync"}, MDeep: deepTake55, M: e477, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Recover(c, true, (c.Lhs), c.Cap(0))
 				return tv1, nil
 			}, Value: sh10}},
-			{Id: 14, Kind: "postfix", Assoc: "", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{"a"}, M: e478, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 14, Kind: "postfix", Assoc: "", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{"a"}, MDeep: deepTake56, M: e478, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Attributed(c, true, (c.Lhs), c.Cap(0))
 				return tv1, nil
 			}, Value: sh4}},
@@ -3326,7 +3343,31 @@ func init() {
 			}, Value: sh11}}},
 	}
 	trules[86].Body = func(p *rt.TParser, min int) (any, bool) { return operatorsParseTypedOfTyped86(p, trules[86], min) }
+	trules[86].Deep = func(p *rt.TParser, min int) rt.Frame[*rt.TParser] { return p.DeepOperatorsRuleParse(trules[86], min) }
+	trules[92].Flat = true
+	trules[92].Deep = deepTake8
+	trules[93].Flat = true
+	trules[93].Deep = deepTake9
+	trules[112].Flat = true
+	trules[112].Deep = deepTake10
+	trules[114].Flat = true
+	trules[114].Deep = deepTake11
+	trules[115].Flat = true
+	trules[115].Deep = deepTake12
+	trules[116].Flat = true
+	trules[116].Deep = deepTake13
+	trules[117].Flat = true
+	trules[117].Deep = deepTake14
+	trules[121].Flat = true
+	trules[121].Deep = deepTake15
+	trules[122].Flat = true
+	trules[122].Deep = deepTake16
+	trules[123].Flat = true
+	trules[123].Deep = deepTake17
+	trules[124].Flat = true
+	trules[124].Deep = deepTake18
 	trules[127].Body = e431
+	trules[127].Deep = deepTake19
 	trules[127].Action = ta127
 	trules[130].Body = e433
 	trules[130].Action = ta130
@@ -3334,10 +3375,12 @@ func init() {
 	trules[137].Action = ta137
 	trules[147].Body = e436
 	trules[147].Action = ta147
+	trules[151].Flat = true
+	trules[151].Deep = deepTake20
 	trules[152].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e480,
 		Operands: []*rt.TOperatorsRuleLine{
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e481, Action: nil, Value: sh11},
+			&rt.TOperatorsRuleLine{Scope: []string{}, MDeep: deepTake57, M: e481, Action: nil, Value: sh11},
 		},
 		Prefix: []*rt.TOperatorsRuleOp{{Id: 5, Kind: "prefix", Assoc: "", Level: 6, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e496, Action: func(c *rt.TActCtx) (any, any) {
 			ts1, tf1 := c.P.ActionText((c.Op))
@@ -3399,13 +3442,74 @@ func init() {
 				tv1 := tmk_FieldAccess(c, true, (c.Lhs), c.Cap(0))
 				return tv1, nil
 			}, Value: sh10}},
-			{Id: 9, Kind: "postfix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{"i"}, M: e500, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 9, Kind: "postfix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{"i"}, MDeep: deepTake58, M: e500, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_BinaryOp(c, true, any("[]"), (c.Lhs), c.Cap(0))
 				return tv1, nil
 			}, Value: sh4}}},
 	}
 	trules[152].Body = func(p *rt.TParser, min int) (any, bool) { return operatorsParseTypedOfTyped152(p, trules[152], min) }
+	trules[152].Deep = func(p *rt.TParser, min int) rt.Frame[*rt.TParser] { return p.DeepOperatorsRuleParse(trules[152], min) }
+	trules[154].Flat = true
+	trules[154].Deep = deepTake21
+	trules[156].Flat = true
+	trules[156].Deep = deepTake22
+	trules[160].Flat = true
+	trules[160].Deep = deepTake23
+	trules[162].Flat = true
+	trules[162].Deep = deepTake24
+	trules[163].Flat = true
+	trules[163].Deep = deepTake25
+	trules[164].Flat = true
+	trules[164].Deep = deepTake26
+	trules[165].Flat = true
+	trules[165].Deep = deepTake27
+	trules[166].Flat = true
+	trules[166].Deep = deepTake28
+	trules[167].Flat = true
+	trules[167].Deep = deepTake29
+	trules[168].Flat = true
+	trules[168].Deep = deepTake30
+	trules[169].Flat = true
+	trules[169].Deep = deepTake31
+	trules[170].Flat = true
+	trules[170].Deep = deepTake32
+	trules[196].Flat = true
+	trules[196].Deep = deepTake33
+	trules[197].Flat = true
+	trules[197].Deep = deepTake34
+	trules[198].Flat = true
+	trules[198].Deep = deepTake35
 	trules[204].Body = e437
+	trules[254].Flat = true
+	trules[254].Deep = deepTake36
+	trules[256].Flat = true
+	trules[256].Deep = deepTake37
+	trules[257].Flat = true
+	trules[257].Deep = deepTake38
+	trules[258].Flat = true
+	trules[258].Deep = deepTake39
+	trules[334].Flat = true
+	trules[334].Deep = deepTake40
+	trules[344].Flat = true
+	trules[344].Deep = deepTake41
+	trules[347].Flat = true
+	trules[347].Deep = deepTake42
+	trules[348].Flat = true
+	trules[348].Deep = deepTake43
+	trules[353].Flat = true
+	trules[353].Deep = deepTake44
+	trules[354].Flat = true
+	trules[354].Deep = deepTake45
+	trules[356].Flat = true
+	trules[356].Deep = deepTake46
+	trules[357].Flat = true
+	trules[357].Deep = deepTake47
+	trules[358].Flat = true
+	trules[358].Deep = deepTake48
+	trules[359].Flat = true
+	trules[359].Deep = deepTake49
+	trules[361].Flat = true
+	trules[361].Deep = deepTake50
 	sxirGrammar.Descs = []string{"any character", "beginning of input", "end of input", "beginning of line", "end of line", "\"@\"", "\"package\"", "expected package name", "expected type, var or rule declaration", "[)\\]}]", "expected semicolon, newline, or end of file", "\"=\"", "[=>]", "\"/*\"", "expected semicolon, newline, or closing brace", "\";\"", "\"}\"", "\"[\"", "\"(\"", "\"{\"", "\")\"", "\"]\"", "\"\\\\\"", "[^\\]\\\\\\n]", "\"rule\"", "\"type\"", "\"var\"", "\":\"", "\"/\"", "\"\\\"\"", "\"//\"", "\"~\"", "[:!<>=+*/%&|\\^\\-]", "\"=>\"", "[a-zA-Z0-9_]", "expected type", "expected type name", "\"node[\"", "expected '= {', '= node[' or '~'", "\"struct\"", "\"terminal\"", "a struct type is defined as type Name = { ... }", "a terminal type is the struct type Name = { Text string }", "expected '{' or 'node[' after '='; write type Name ~ Type for an alias", "\",\"", "a node type takes one type argument", "expected field name", "expected field type", "expected closing brace for struct", "expected variable name", "expected the initial value", "expected rule name", "expected '=' after rule header", "\"#\"", "unknown pragma", "an Operators Rule is written #operators { ... }", "\"operators\"", "\"skip\"", "\"operand\"", "\"level\"", "\"prefix\"", "\"postfix\"", "\"infix\"", "[a-zA-Z_]", "\"atomic\"", "\"stream\"", "\"missing\"", "\"ignorecase\"", "\"repeat\"", "\"recover\"", "\"cut\"", "expected closing parenthesis for rule group", "\"level(\"", "expected target rule in level call", "expected comma in level call", "expected level name", "expected closing parenthesis for level call", "\"_\"", "\"_|_\"", "\"^^\"", "\"^\"", "\"$$\"", "\"$\"", "[0-9]", "\".\"", "\"..\"", "\"#cut\"", "\"--\"", "the cut is written #cut", "#repeat requires a count", "expected closing parenthesis for #repeat", "\"-\"", "\"0\"", "expected skip= in #recover", "expected '=' after skip", "expected closing parenthesis for #recover", "expected attribute name", "expected closing parenthesis for attribute arguments", "expected attribute argument value", "\"true\"", "\"false\"", "\"nil\"", "\"#ignorecase\"", "only #ignorecase may follow an Operators Rule", "\"#operators\"", "expected closing brace for operators", "expected skip, operand, or level", "expected skip expression", "expected operand expression", "expected opening brace for level", "expected closing brace for level", "expected prefix, postfix, or infix", "expected prefix expression", "expected postfix expression", "\"left\"", "\"right\"", "\"none\"", "expected left, right, or none associativity", "expected infix expression", "\"...\"", "expected closing brace for action block", "\":=\"", "expected binding value", "\"startPos\"", "\"endPos\"", "\"children\"", "\"expected\"", "\"message\"", "[a-z_]", "a capture is read with .$", "expected closing parenthesis for tuple", "expected closing parenthesis for action expression", "expected closing parenthesis for function call", "\"[]\"", "expected opening brace for list constructor", "expected closing brace for list constructor", "expected closing brace for constructor", "expected initializer field name", "expected initializer value", "a capture is read by name: label the element (x:...) and write $x", "\"\\r\\n\"", "[\\r\\n]", "newline", "[ \\t\\n\\v\\f\\r\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]", "whitespace", "[^\"\\\\\\n]", "comment", "[^\\n\\r]", "\"*/\"", "\"i\"", "unterminated string", "expected closing bracket for character class", "[^\\r\\n]", "\"*\"", "[ \\t\\v\\f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]", "[({,]", "[({]", "\"|\"", "\"&\"", "an expression", "\"!\"", "\"?\"", "\"+\"", "\"#atomic\"", "\"#stream\"", "\"#missing\"", "\"#repeat\"", "\"#recover\"", "a value", "\"||\"", "\"&&\"", "\"==\"", "\"!=\"", "\"<=\"", "\">=\"", "\"<\"", "\">\"", "\"%\"", "identifier"}
 	sxirGrammar.Expectations = true
 }
@@ -3909,6 +4013,3163 @@ fail:
 	return nil, false
 }
 
+var deepOwner rt.DeepOwner
+
+type deepFrame0 struct {
+	pc int32
+	x6 rt.Mark
+	x7 rt.ExpMark
+}
+
+func (fr_ *deepFrame0) Step(p *rt.TParser) bool {
+	var x1, x3, x6 rt.Mark
+	var ok bool
+	var x5, x8 int
+	_ = x5
+	var x7 rt.ExpMark
+	var x9 []rt.ExpID
+	var v12, v13 any
+	var x15 *sxirvalue.SyntaxError
+	switch fr_.pc {
+	case 1:
+		x6 = fr_.x6
+		x7 = fr_.x7
+		v13, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Mark()
+	p.Silent++
+	p.LookBegin(85)
+	_, ok = u180(p)
+	if !ok {
+		goto l5
+	}
+	goto l3
+l5:
+	goto l2
+l3:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
+		goto l6
+	}
+	p.Pos++
+	p.Units += 1
+	goto l7
+l6:
+	if !p.UntrackedInPlace {
+		goto l8
+	}
+	p.Expect(p.Pos, 16)
+	goto l2
+l8:
+	_, ok = p.Parser.MatchLiteralLogical(lit31, "}", 16, false)
+	if !ok {
+		goto l12
+	}
+	goto l10
+l12:
+	goto l2
+l10:
+l7:
+	p.LookEnd(true)
+	p.Silent--
+	p.Reset(x1)
+	goto l1
+l2:
+	p.LookEnd(false)
+	p.Silent--
+	p.Reset(x1)
+	x3 = p.Mark()
+	p.Silent++
+	p.LookBegin(86)
+	_, ok = u290(p)
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l13
+l14:
+	p.LookEnd(true)
+	p.Silent--
+	p.Reset(x3)
+	goto l1
+l13:
+	p.LookEnd(false)
+	p.Silent--
+	p.Reset(x3)
+	x5 = p.Pos
+	x6 = p.Mark()
+	x7 = p.Isolate(p.Pos)
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.pc = 1
+	p.DeepCall(trules[65], 0)
+	return false
+r1:
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l18
+l19:
+	v12 = v13
+	x8, x9 = p.Unisolate(x7)
+	p.MergeExpected(x8, x9)
+	goto l17
+l18:
+	x8, x9 = p.Unisolate(x7)
+	x9 = p.Keep(x9)
+	p.Reset(x6)
+	_, ok = s291(p)
+	if !ok {
+		goto l25
+	}
+	goto l23
+l25:
+	goto l22
+l23:
+	if !(p.Pos == x6.Pos) {
+		goto l26
+	}
+	goto l22
+l26:
+	x15 = p.MakeErrorLogical(x8, x9)
+	p.PushRecovered(x15)
+	v12 = p.NewTError(x6.Pos, p.Pos, x15.Error())
+	goto l17
+l22:
+	p.Reset(x6)
+	p.MergeExpected(x8, x9)
+	goto l1
+l17:
+	p.SetCapture(0, v12)
+	p.DeepTV, p.DeepOK = nil, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame0) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame0](p.Parser, 0)
+}
+
+func deepTake0(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame0](p.Parser, &deepOwner, 0)
+}
+
+type deepFrame1 struct {
+	pc    int32
+	k1    any
+	start int
+}
+
+func (fr_ *deepFrame1) Step(p *rt.TParser) bool {
+	var k1, v3, k4, v6, k10, v12, k13, v15, v any
+	var x2, x5, x7, x11, x14, start int
+	_, _, _, _ = x2, x5, x11, x14
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		start = fr_.start
+		v6, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	v3, ok = u180(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5 = p.Pos
+	fr_.k1 = k1
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[66], 0)
+	return false
+r1:
+	if !ok {
+		goto l7
+	}
+	goto l5
+l7:
+	goto l1
+l5:
+	k4 = v6
+	x7 = p.Pos
+	p.Silent++
+	x11 = p.Pos
+	v12, ok = u213(p)
+	if !ok {
+		goto l12
+	}
+	goto l10
+l12:
+	goto l9
+l10:
+	k10 = v12
+	p.Silent--
+	p.Pos = x7
+	goto l8
+l9:
+	p.Silent--
+	p.Pos = x7
+	goto l1
+l8:
+	x14 = p.Pos
+	v15, ok = u13(p)
+	if !ok {
+		goto l15
+	}
+	goto l13
+l15:
+	goto l1
+l13:
+	k13 = v15
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "field"
+	{
+		var tr53 any
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Type", "Type")
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			tm3 := len(c.P.KidStack)
+			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			tf5 := c.P.ActionPushItems(c, "concat", k13)
+			if tf5 != nil {
+				c.ActionRaise(tf5)
+			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm3)
+			tk6 := c.P.Kids(tm3)
+			tv7 := tmk_Field(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
+			tr53 = tv7
+		}
+		v = tr53
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame1) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame1](p.Parser, 1)
+}
+
+func deepTake1(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame1](p.Parser, &deepOwner, 1)
+}
+
+type deepFrame2 struct {
+	pc    int32
+	k1    any
+	x11   rt.ExpMark
+	start int
+}
+
+func (fr_ *deepFrame2) Step(p *rt.TParser) bool {
+	var k1, v8, k9, v16, v any
+	var x2, x4, x10, x12, start int
+	_, _ = x2, x10
+	var x3, x11 rt.ExpMark
+	var x5, x13 []rt.ExpID
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		x11 = fr_.x11
+		start = fr_.start
+		v16, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	x3 = p.Isolate(p.Pos)
+	v8, ok = u199(p)
+	if !ok {
+		goto l6
+	}
+	goto l4
+l6:
+	goto l3
+l4:
+	x4, x5 = p.Unisolate(x3)
+	p.MergeExpected(x4, x5)
+	goto l2
+l3:
+	x4, x5 = p.Unisolate(x3)
+	p.Expect(x4, rt.MsgBit|46)
+	goto l1
+l2:
+	k1 = v8
+	_, ok = u179(p)
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l1
+l7:
+	x10 = p.Pos
+	x11 = p.Isolate(p.Pos)
+	fr_.k1 = k1
+	fr_.x11 = x11
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[67], 0)
+	return false
+r1:
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l11
+l12:
+	x12, x13 = p.Unisolate(x11)
+	p.MergeExpected(x12, x13)
+	goto l10
+l11:
+	x12, x13 = p.Unisolate(x11)
+	p.Expect(x12, rt.MsgBit|47)
+	goto l1
+l10:
+	k9 = v16
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "field_body"
+	{
+		var tr55 any
+		{
+			tv1 := tmk_FieldBody(c, true, k1, k9)
+			tr55 = tv1
+		}
+		v = tr55
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame2) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame2](p.Parser, 2)
+}
+
+func deepTake2(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame2](p.Parser, &deepOwner, 2)
+}
+
+type deepFrame3 struct {
+	pc    int32
+	k4    any
+	x8    int
+	x9    int
+	x10   int
+	x11   int
+	x12   int
+	start int
+}
+
+func (fr_ *deepFrame3) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1, x5, x8, x9, x10, x11, x12, x15, x19, x22, start int
+	_, _, _ = x5, x15, x19
+	var k4, v6, k7, k13, v16, v17, k18, v20, v any
+	var x21 rt.ExpMark
+	var x23 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k4 = fr_.k4
+		x8 = fr_.x8
+		x9 = fr_.x9
+		x10 = fr_.x10
+		x11 = fr_.x11
+		x12 = fr_.x12
+		start = fr_.start
+		v16, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 19)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit38, "{", 19, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(false), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	x1 = p.Pos
+	p.Silent++
+	x5 = p.Pos
+	v6, ok = u211(p)
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l13
+l14:
+	k4 = v6
+	p.Silent--
+	p.Pos = x1
+	goto l12
+l13:
+	p.Silent--
+	p.Pos = x1
+	goto l1
+l12:
+	x8, x9, x10 = p.Pos, len(p.KidStack), 0
+l17:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x11, x12 = p.Pos, len(p.Recovered)
+	k13 = nil
+	x15 = p.Pos
+	fr_.k4 = k4
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.x10 = x10
+	fr_.x11 = x11
+	fr_.x12 = x12
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[64], 0)
+	return false
+r1:
+	if !ok {
+		goto l23
+	}
+	goto l21
+l23:
+	goto l20
+l21:
+	k13 = v16
+	x10++
+	p.PushKid(k13)
+	if !(p.Pos == x11) {
+		goto l24
+	}
+	goto l19
+l24:
+	goto l18
+l20:
+	p.Restore(x11, x12)
+	goto l19
+l18:
+	goto l17
+l19:
+	v17 = p.NewNodeOrdinary("list", x8, p.Pos, p.Kids(x9))
+	k7 = v17
+	x19 = p.Pos
+	v20, ok = u180(p)
+	if !ok {
+		goto l28
+	}
+	goto l26
+l28:
+	goto l1
+l26:
+	k18 = v20
+	x21 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
+		goto l31
+	}
+	p.Pos++
+	p.Units += 1
+	goto l32
+l31:
+	if !p.UntrackedInPlace {
+		goto l33
+	}
+	p.Expect(p.Pos, 16)
+	goto l30
+l33:
+	_, ok = p.Parser.MatchLiteralLogical(lit31, "}", 16, false)
+	if !ok {
+		goto l37
+	}
+	goto l35
+l37:
+	goto l30
+l35:
+l32:
+	x22, x23 = p.Unisolate(x21)
+	p.MergeExpected(x22, x23)
+	goto l29
+l30:
+	x22, x23 = p.Unisolate(x21)
+	p.Expect(x22, rt.MsgBit|48)
+	goto l1
+l29:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "struct_type"
+	{
+		var tr59 any
+		{
+			ti1, tf1 := c.P.ActionItems("map", k7)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			tv2 := (c.NewListLogical(ti1))
+			tv3 := tmk_StructType(c, true, tv2, k18, k4)
+			tr59 = tv3
+		}
+		v = tr59
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame3) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame3](p.Parser, 3)
+}
+
+func deepTake3(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame3](p.Parser, &deepOwner, 3)
+}
+
+type deepFrame4 struct {
+	pc    int32
+	k1    any
+	x5    int
+	x6    int
+	x7    int
+	x8    int
+	x9    int
+	start int
+}
+
+func (fr_ *deepFrame4) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, v3, k4, k10, v13, v14, v any
+	var x2, x5, x6, x7, x8, x9, x12, x15, x16, start int
+	_, _ = x2, x12
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		x5 = fr_.x5
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		x9 = fr_.x9
+		start = fr_.start
+		v13, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 17)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit39, "[", 17, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[67], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	k1 = v3
+	x5, x6, x7 = p.Pos, len(p.KidStack), 0
+l18:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x8, x9 = p.Pos, len(p.Recovered)
+	k10 = nil
+	_, ok = u179(p)
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l21
+l22:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l25
+	}
+	p.Pos++
+	p.Units += 1
+	goto l26
+l25:
+	if !p.UntrackedInPlace {
+		goto l27
+	}
+	p.Expect(p.Pos, 44)
+	goto l21
+l27:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l21
+l29:
+l26:
+	_, ok = u179(p)
+	if !ok {
+		goto l34
+	}
+	goto l32
+l34:
+	goto l21
+l32:
+	x12 = p.Pos
+	fr_.k1 = k1
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[67], 0)
+	return false
+r2:
+	if !ok {
+		goto l37
+	}
+	goto l35
+l37:
+	goto l21
+l35:
+	k10 = v13
+	x7++
+	p.PushKid(k10)
+	if !(p.Pos == x8) {
+		goto l38
+	}
+	goto l20
+l38:
+	goto l19
+l21:
+	p.Restore(x8, x9)
+	goto l20
+l19:
+	goto l18
+l20:
+	v14 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6))
+	k4 = v14
+	_, ok = u179(p)
+	if !ok {
+		goto l42
+	}
+	goto l40
+l42:
+	goto l1
+l40:
+	x15, x16 = p.Pos, len(p.Recovered)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l45
+	}
+	p.Pos++
+	p.Units += 1
+	goto l46
+l45:
+	if !p.UntrackedInPlace {
+		goto l47
+	}
+	p.Expect(p.Pos, 44)
+	goto l44
+l47:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l51
+	}
+	goto l49
+l51:
+	goto l44
+l49:
+l46:
+	goto l43
+l44:
+	p.Restore(x15, x16)
+l43:
+	_, ok = u179(p)
+	if !ok {
+		goto l54
+	}
+	goto l52
+l54:
+	goto l1
+l52:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
+		goto l55
+	}
+	p.Pos++
+	p.Units += 1
+	goto l56
+l55:
+	if !p.UntrackedInPlace {
+		goto l57
+	}
+	p.Expect(p.Pos, 21)
+	goto l1
+l57:
+	_, ok = p.Parser.MatchLiteralLogical(lit41, "]", 21, false)
+	if !ok {
+		goto l61
+	}
+	goto l59
+l61:
+	goto l1
+l59:
+l56:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "type_args"
+	{
+		var tr63 any
+		{
+			tm1 := len(c.P.KidStack)
+			c.P.UnitsSized(1)
+			tf2 := c.P.ActionPush(c, "list", k1)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			c.P.UnitsOfItems(k4, 2)
+			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			tk4 := c.P.Kids(tm1)
+			tn5 := c.P.ActionHullLogical(c, false, tk4)
+			tr63 = any(tn5)
+		}
+		v = tr63
+	}
+	v = c.Finish(v)
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame4) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame4](p.Parser, 4)
+}
+
+func deepTake4(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame4](p.Parser, &deepOwner, 4)
+}
+
+type deepFrame5 struct {
+	pc    int32
+	x1    int
+	x2    int
+	start int
+}
+
+func (fr_ *deepFrame5) Step(p *rt.TParser) bool {
+	var x1, x2, start int
+	var v3, v7, v10, v any
+	var ok bool
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		start = fr_.start
+		v7, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		start = fr_.start
+		v10, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	x1, x2 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l3
+l4:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[71], 0)
+	return false
+r1:
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l6
+l7:
+	v3 = v7
+	goto l2
+l6:
+	p.Restore(x1, x2)
+l3:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l11
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l10
+l11:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[72], 0)
+	return false
+r2:
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l13
+l14:
+	v3 = v10
+	goto l2
+l13:
+	p.Restore(x1, x2)
+l10:
+	goto l1
+l2:
+	v = p.ScopeValue(sh11, v3, start)
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame5) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame5](p.Parser, 5)
+}
+
+func deepTake5(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame5](p.Parser, &deepOwner, 5)
+}
+
+type deepFrame6 struct {
+	pc    int32
+	start int
+}
+
+func (fr_ *deepFrame6) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, v3, v any
+	var x2, start int
+	_ = x2
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[67], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	k1 = v3
+	_, ok = u179(p)
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l1
+l18:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l21
+	}
+	p.Pos++
+	p.Units += 1
+	goto l22
+l21:
+	if !p.UntrackedInPlace {
+		goto l23
+	}
+	p.Expect(p.Pos, 20)
+	goto l1
+l23:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l1
+l25:
+l22:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "type_paren"
+	{
+		var tr67 any
+		{
+			tv1 := tmk_TypeGroup(c, true, k1)
+			tr67 = tv1
+		}
+		v = tr67
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame6) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame6](p.Parser, 6)
+}
+
+func deepTake6(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame6](p.Parser, &deepOwner, 6)
+}
+
+type deepFrame7 struct {
+	pc    int32
+	k1    any
+	x2    int
+	x3    int
+	x4    int
+	x5    int
+	x6    int
+	x14   int
+	x15   int
+	start int
+}
+
+func (fr_ *deepFrame7) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, k7, v10, v11, k12, v16, v19, v any
+	var x2, x3, x4, x5, x6, x9, x13, x14, x15, start int
+	_, _ = x9, x13
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		x2 = fr_.x2
+		x3 = fr_.x3
+		x4 = fr_.x4
+		x5 = fr_.x5
+		x6 = fr_.x6
+		start = fr_.start
+		v10, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		x14 = fr_.x14
+		x15 = fr_.x15
+		start = fr_.start
+		v19, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2, x3, x4 = p.Pos, len(p.KidStack), 0
+l15:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x5, x6 = p.Pos, len(p.Recovered)
+	k7 = nil
+	x9 = p.Pos
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.x4 = x4
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[67], 0)
+	return false
+r1:
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l18
+l19:
+	k7 = v10
+	_, ok = u179(p)
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l18
+l22:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l25
+	}
+	p.Pos++
+	p.Units += 1
+	goto l26
+l25:
+	if !p.UntrackedInPlace {
+		goto l27
+	}
+	p.Expect(p.Pos, 44)
+	goto l18
+l27:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l18
+l29:
+l26:
+	_, ok = u179(p)
+	if !ok {
+		goto l34
+	}
+	goto l32
+l34:
+	goto l18
+l32:
+	x4++
+	p.PushKid(k7)
+	if !(p.Pos == x5) {
+		goto l35
+	}
+	goto l17
+l35:
+	goto l16
+l18:
+	p.Restore(x5, x6)
+	goto l17
+l16:
+	goto l15
+l17:
+	v11 = p.NewNodeOrdinary("list", x2, p.Pos, p.Kids(x3))
+	k1 = v11
+	x13 = p.Pos
+	x14, x15 = p.Pos, len(p.Recovered)
+	fr_.k1 = k1
+	fr_.x14 = x14
+	fr_.x15 = x15
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[67], 0)
+	return false
+r2:
+	if !ok {
+		goto l41
+	}
+	goto l39
+l41:
+	goto l38
+l39:
+	v16 = v19
+	goto l37
+l38:
+	p.Restore(x14, x15)
+	v16 = nil
+l37:
+	k12 = v16
+	_, ok = u179(p)
+	if !ok {
+		goto l44
+	}
+	goto l42
+l44:
+	goto l1
+l42:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l45
+	}
+	p.Pos++
+	p.Units += 1
+	goto l46
+l45:
+	if !p.UntrackedInPlace {
+		goto l47
+	}
+	p.Expect(p.Pos, 20)
+	goto l1
+l47:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l51
+	}
+	goto l49
+l51:
+	goto l1
+l49:
+l46:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "type_tuple"
+	{
+		var tr71 any
+		{
+			ti1, tf1 := c.P.ActionItems("map", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			tv2 := (c.NewListLogical(ti1))
+			tm3 := len(c.P.KidStack)
+			tf4 := c.P.ActionPush(c, "list", k12)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			tk5 := c.P.Kids(tm3)
+			tn6 := c.P.ActionHullLogical(c, false, tk5)
+			tm7 := len(c.P.KidStack)
+			ti8, tf8 := c.P.ActionItems("filter", any(tn6))
+			if tf8 != nil {
+				c.ActionRaise(tf8)
+			}
+			tj9 := 0
+			for ; tj9 < len(ti8); tj9++ {
+				c.P.Units++
+				tbs11, tbe11 := c.P.ActionEnter(c, ti8, tj9)
+				tp12 := c.P.ActionItemAt(ti8, tj9, false)
+				tv13, tf13 := c.P.ActionBinary(rt.OpNe, (tp12), any(nil))
+				if tf13 != nil {
+					c.ActionRaise(tf13)
+				}
+				tv14 := tv13
+				tb15, tf15 := c.P.ActionFilterKeep(tv14)
+				if tf15 != nil {
+					c.ActionRaise(tf15)
+				}
+				if tb15 {
+					c.P.KidStack = append(c.P.KidStack, ti8[tj9])
+				}
+				c.ActionSetSpan(tbs11, tbe11)
+			}
+			tk16 := c.P.Kids(tm7)
+			tn17 := c.P.ActionHullLogical(c, false, tk16)
+			tm18 := len(c.P.KidStack)
+			tf19 := c.P.ActionPushItems(c, "concat", tv2)
+			if tf19 != nil {
+				c.ActionRaise(tf19)
+			}
+			tf20 := c.P.ActionPushItems(c, "concat", any(tn17))
+			if tf20 != nil {
+				c.ActionRaise(tf20)
+			}
+			tk21 := c.P.Kids(tm18)
+			tn22 := c.P.ActionHullLogical(c, false, tk21)
+			tc23 := any(tn22)
+			if !c.P.ActionConforms(fieldType1, tc23) {
+				c.ActionRaise(c.ActionCastFailed(tc23, fieldType1, 0, 0))
+			}
+			tv24 := tmk_TupleType(c, true, tc23)
+			tr71 = tv24
+		}
+		v = tr71
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame7) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame7](p.Parser, 7)
+}
+
+func deepTake7(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame7](p.Parser, &deepOwner, 7)
+}
+
+type deepFrame8 struct {
+	pc    int32
+	x3    int
+	x4    int
+	start int
+}
+
+func (fr_ *deepFrame8) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, v5, v8, v10, v any
+	var x2, x3, x4, x12, start int
+	_ = x2
+	var x11 rt.ExpMark
+	var x13 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		x3 = fr_.x3
+		x4 = fr_.x4
+		start = fr_.start
+		v8, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		x3 = fr_.x3
+		x4 = fr_.x4
+		start = fr_.start
+		v10, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2 = p.Pos
+	x3, x4 = p.Pos, len(p.Recovered)
+	fr_.x3 = x3
+	fr_.x4 = x4
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[93], 0)
+	return false
+r1:
+	if !ok {
+		goto l19
+	}
+	goto l17
+l19:
+	goto l16
+l17:
+	v5 = v8
+	goto l15
+l16:
+	p.Restore(x3, x4)
+	fr_.x3 = x3
+	fr_.x4 = x4
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[86], 0)
+	return false
+r2:
+	if !ok {
+		goto l23
+	}
+	goto l21
+l23:
+	goto l20
+l21:
+	v5 = v10
+	goto l15
+l20:
+	p.Restore(x3, x4)
+	goto l1
+l15:
+	k1 = v5
+	_, ok = u179(p)
+	if !ok {
+		goto l26
+	}
+	goto l24
+l26:
+	goto l1
+l24:
+	x11 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l29
+	}
+	p.Pos++
+	p.Units += 1
+	goto l30
+l29:
+	if !p.UntrackedInPlace {
+		goto l31
+	}
+	p.Expect(p.Pos, 20)
+	goto l28
+l31:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l35
+	}
+	goto l33
+l35:
+	goto l28
+l33:
+l30:
+	x12, x13 = p.Unisolate(x11)
+	p.MergeExpected(x12, x13)
+	goto l27
+l28:
+	x12, x13 = p.Unisolate(x11)
+	p.Expect(x12, rt.MsgBit|71)
+	goto l1
+l27:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "rule_group"
+	{
+		var tr87 any
+		{
+			tv1 := tmk_RuleGroup(c, true, k1)
+			tr87 = tv1
+		}
+		v = tr87
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame8) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame8](p.Parser, 8)
+}
+
+func deepTake8(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame8](p.Parser, &deepOwner, 8)
+}
+
+type deepFrame9 struct {
+	pc    int32
+	start int
+}
+
+func (fr_ *deepFrame9) Step(p *rt.TParser) bool {
+	var k1, v3, k4, v6, v any
+	var x2, x5, start int
+	_, _ = x2, x5
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[86], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	_, ok = u179(p)
+	if !ok {
+		goto l7
+	}
+	goto l5
+l7:
+	goto l1
+l5:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "=>") {
+		goto l8
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l9
+l8:
+	if !p.UntrackedInPlace {
+		goto l10
+	}
+	p.Expect(p.Pos, 33)
+	goto l1
+l10:
+	_, ok = p.Parser.MatchLiteralLogical(lit69, "=>", 33, false)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	x5 = p.Pos
+	v6, ok = u144(p)
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l1
+l18:
+	k4 = v6
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "inline_action"
+	{
+		var tr89 any
+		{
+			tv1 := tmk_InlineAction(c, true, k1, k4)
+			tr89 = tv1
+		}
+		v = tr89
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame9) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame9](p.Parser, 9)
+}
+
+func deepTake9(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame9](p.Parser, &deepOwner, 9)
+}
+
+type deepFrame10 struct {
+	pc    int32
+	start int
+}
+
+func (fr_ *deepFrame10) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1, x6, x14 rt.ExpMark
+	var x2, x7, x12, x15, start int
+	_ = x12
+	var x3, x8, x16 []rt.ExpID
+	var k11, v13, v any
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v13, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x1 = p.Isolate(p.Pos)
+	if !(p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "skip") {
+		goto l17
+	}
+	p.Pos += 4
+	p.Units += 4
+	goto l18
+l17:
+	if !p.UntrackedInPlace {
+		goto l19
+	}
+	p.Expect(p.Pos, 57)
+	goto l16
+l19:
+	_, ok = p.Parser.MatchLiteralLogical(lit127, "skip", 57, false)
+	if !ok {
+		goto l23
+	}
+	goto l21
+l23:
+	goto l16
+l21:
+l18:
+	x2, x3 = p.Unisolate(x1)
+	p.MergeExpected(x2, x3)
+	goto l15
+l16:
+	x2, x3 = p.Unisolate(x1)
+	p.Expect(x2, rt.MsgBit|93)
+	goto l1
+l15:
+	_, ok = u279(p)
+	if !ok {
+		goto l26
+	}
+	goto l24
+l26:
+	goto l1
+l24:
+	x6 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
+		goto l29
+	}
+	p.Pos++
+	p.Units += 1
+	goto l30
+l29:
+	if !p.UntrackedInPlace {
+		goto l31
+	}
+	p.Expect(p.Pos, 11)
+	goto l28
+l31:
+	_, ok = p.Parser.MatchLiteralLogical(lit20, "=", 11, false)
+	if !ok {
+		goto l35
+	}
+	goto l33
+l35:
+	goto l28
+l33:
+l30:
+	x7, x8 = p.Unisolate(x6)
+	p.MergeExpected(x7, x8)
+	goto l27
+l28:
+	x7, x8 = p.Unisolate(x6)
+	p.Expect(x7, rt.MsgBit|94)
+	goto l1
+l27:
+	_, ok = u179(p)
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l1
+l36:
+	x12 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[86], 0)
+	return false
+r1:
+	if !ok {
+		goto l41
+	}
+	goto l39
+l41:
+	goto l1
+l39:
+	k11 = v13
+	_, ok = u179(p)
+	if !ok {
+		goto l44
+	}
+	goto l42
+l44:
+	goto l1
+l42:
+	x14 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l47
+	}
+	p.Pos++
+	p.Units += 1
+	goto l48
+l47:
+	if !p.UntrackedInPlace {
+		goto l49
+	}
+	p.Expect(p.Pos, 20)
+	goto l46
+l49:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l53
+	}
+	goto l51
+l53:
+	goto l46
+l51:
+l48:
+	x15, x16 = p.Unisolate(x14)
+	p.MergeExpected(x15, x16)
+	goto l45
+l46:
+	x15, x16 = p.Unisolate(x14)
+	p.Expect(x15, rt.MsgBit|95)
+	goto l1
+l45:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "recover_args"
+	{
+		var tr102 any
+		{
+			tr102 = k11
+		}
+		v = tr102
+	}
+	v = c.Finish(v)
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame10) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame10](p.Parser, 10)
+}
+
+func deepTake10(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame10](p.Parser, &deepOwner, 10)
+}
+
+type deepFrame11 struct {
+	pc    int32
+	k1    any
+	x11   int
+	x12   int
+	start int
+}
+
+func (fr_ *deepFrame11) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, v8, k9, v13, v17, v19, v any
+	var x2, x4, x10, x11, x12, start int
+	_, _ = x2, x10
+	var x3 rt.ExpMark
+	var x5 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		x11 = fr_.x11
+		x12 = fr_.x12
+		start = fr_.start
+		v17, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 64) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 5)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit8, "@", 5, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x2 = p.Pos
+	x3 = p.Isolate(p.Pos)
+	v8, ok = u199(p)
+	if !ok {
+		goto l13
+	}
+	goto l11
+l13:
+	goto l10
+l11:
+	x4, x5 = p.Unisolate(x3)
+	p.MergeExpected(x4, x5)
+	goto l9
+l10:
+	x4, x5 = p.Unisolate(x3)
+	p.Expect(x4, rt.MsgBit|96)
+	goto l1
+l9:
+	k1 = v8
+	x10 = p.Pos
+	x11, x12 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l16
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l15
+l16:
+	fr_.k1 = k1
+	fr_.x11 = x11
+	fr_.x12 = x12
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[115], 0)
+	return false
+r1:
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l18
+l19:
+	v13 = v17
+	goto l14
+l18:
+	p.Restore(x11, x12)
+l15:
+	v19, ok = s118(p)
+	if !ok {
+		goto l25
+	}
+	goto l23
+l25:
+	goto l22
+l23:
+	v13 = v19
+	goto l14
+l22:
+	p.Restore(x11, x12)
+	goto l1
+l14:
+	k9 = v13
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "attr"
+	{
+		var tr105 any
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k9, "Args", "Args")
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k9, "KwArgs", "KwArgs")
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			tv3 := tmk_Attr(c, true, k1, tv1, tv2)
+			tr105 = tv3
+		}
+		v = tr105
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame11) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame11](p.Parser, 11)
+}
+
+func deepTake11(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame11](p.Parser, &deepOwner, 11)
+}
+
+type deepFrame12 struct {
+	pc    int32
+	x3    int
+	x4    int
+	start int
+}
+
+func (fr_ *deepFrame12) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, v5, v8, v10, v12, v any
+	var x2, x3, x4, x14, start int
+	_ = x2
+	var x13 rt.ExpMark
+	var x15 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		x3 = fr_.x3
+		x4 = fr_.x4
+		start = fr_.start
+		v10, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		x3 = fr_.x3
+		x4 = fr_.x4
+		start = fr_.start
+		v12, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2 = p.Pos
+	x3, x4 = p.Pos, len(p.Recovered)
+	v8, ok = s119(p)
+	if !ok {
+		goto l19
+	}
+	goto l17
+l19:
+	goto l16
+l17:
+	v5 = v8
+	goto l15
+l16:
+	p.Restore(x3, x4)
+	fr_.x3 = x3
+	fr_.x4 = x4
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[116], 0)
+	return false
+r1:
+	if !ok {
+		goto l23
+	}
+	goto l21
+l23:
+	goto l20
+l21:
+	v5 = v10
+	goto l15
+l20:
+	p.Restore(x3, x4)
+	fr_.x3 = x3
+	fr_.x4 = x4
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[117], 0)
+	return false
+r2:
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l24
+l25:
+	v5 = v12
+	goto l15
+l24:
+	p.Restore(x3, x4)
+	goto l1
+l15:
+	k1 = v5
+	_, ok = u179(p)
+	if !ok {
+		goto l30
+	}
+	goto l28
+l30:
+	goto l1
+l28:
+	x13 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l33
+	}
+	p.Pos++
+	p.Units += 1
+	goto l34
+l33:
+	if !p.UntrackedInPlace {
+		goto l35
+	}
+	p.Expect(p.Pos, 20)
+	goto l32
+l35:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l39
+	}
+	goto l37
+l39:
+	goto l32
+l37:
+l34:
+	x14, x15 = p.Unisolate(x13)
+	p.MergeExpected(x14, x15)
+	goto l31
+l32:
+	x14, x15 = p.Unisolate(x13)
+	p.Expect(x14, rt.MsgBit|97)
+	goto l1
+l31:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "attr_args"
+	{
+		var tr109 any
+		{
+			tr109 = k1
+		}
+		v = tr109
+	}
+	v = c.Finish(v)
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame12) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame12](p.Parser, 12)
+}
+
+func deepTake12(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame12](p.Parser, &deepOwner, 12)
+}
+
+type deepFrame13 struct {
+	pc    int32
+	k1    any
+	x5    int
+	x6    int
+	x7    int
+	x8    int
+	x9    int
+	start int
+}
+
+func (fr_ *deepFrame13) Step(p *rt.TParser) bool {
+	var k1, v3, k4, k10, v13, v14, v any
+	var x2, x5, x6, x7, x8, x9, x12, x15, x16, start int
+	_, _ = x2, x12
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		x5 = fr_.x5
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		x9 = fr_.x9
+		start = fr_.start
+		v13, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[123], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5, x6, x7 = p.Pos, len(p.KidStack), 0
+l5:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x8, x9 = p.Pos, len(p.Recovered)
+	k10 = nil
+	_, ok = u179(p)
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l8
+l9:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l12
+	}
+	p.Pos++
+	p.Units += 1
+	goto l13
+l12:
+	if !p.UntrackedInPlace {
+		goto l14
+	}
+	p.Expect(p.Pos, 44)
+	goto l8
+l14:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l18
+	}
+	goto l16
+l18:
+	goto l8
+l16:
+l13:
+	_, ok = u179(p)
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l8
+l19:
+	x12 = p.Pos
+	fr_.k1 = k1
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[123], 0)
+	return false
+r2:
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l8
+l22:
+	k10 = v13
+	x7++
+	p.PushKid(k10)
+	if !(p.Pos == x8) {
+		goto l25
+	}
+	goto l7
+l25:
+	goto l6
+l8:
+	p.Restore(x8, x9)
+	goto l7
+l6:
+	goto l5
+l7:
+	v14 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6))
+	k4 = v14
+	x15, x16 = p.Pos, len(p.Recovered)
+	_, ok = u179(p)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l28
+l29:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l32
+	}
+	p.Pos++
+	p.Units += 1
+	goto l33
+l32:
+	if !p.UntrackedInPlace {
+		goto l34
+	}
+	p.Expect(p.Pos, 44)
+	goto l28
+l34:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l28
+l36:
+l33:
+	_, ok = u179(p)
+	if !ok {
+		goto l41
+	}
+	goto l39
+l41:
+	goto l28
+l39:
+	goto l27
+l28:
+	p.Restore(x15, x16)
+l27:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "attr_named_args"
+	{
+		var tr111 any
+		{
+			tm1 := len(c.P.KidStack)
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
+			tk2 := c.P.Kids(tm1)
+			tm3 := len(c.P.KidStack)
+			c.P.UnitsSized(1)
+			tf4 := c.P.ActionPush(c, "list", k1)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			c.P.UnitsOfItems(k4, 2)
+			tf5 := c.P.ActionPushItems(c, "concat", k4)
+			if tf5 != nil {
+				c.ActionRaise(tf5)
+			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm3)
+			tk6 := c.P.Kids(tm3)
+			tv7 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk6)))
+			tr111 = tv7
+		}
+		v = tr111
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame13) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame13](p.Parser, 13)
+}
+
+func deepTake13(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame13](p.Parser, &deepOwner, 13)
+}
+
+type deepFrame14 struct {
+	pc    int32
+	k1    any
+	k4    any
+	x6    int
+	x7    int
+	x8    int
+	x9    int
+	x10   int
+	x13   int
+	x14   []any
+	x25   int
+	x26   int
+	start int
+}
+
+func (fr_ *deepFrame14) Step(p *rt.TParser) bool {
+	var k1, v3, k4, k11, v16, v18, v19, v20, v21, v22, k23, v27, v30, v32, v any
+	var x2, x5, x6, x7, x8, x9, x10, x13, x15, x17, x24, x25, x26, start int
+	_, _, _, _ = x2, x5, x17, x24
+	var ok bool
+	var x14 []any
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		x9 = fr_.x9
+		x10 = fr_.x10
+		x13 = fr_.x13
+		x14 = fr_.x14
+		start = fr_.start
+		v18, ok = p.DeepTV, p.DeepOK
+		goto r2
+	case 3:
+		k1 = fr_.k1
+		k4 = fr_.k4
+		x25 = fr_.x25
+		x26 = fr_.x26
+		start = fr_.start
+		v30, ok = p.DeepTV, p.DeepOK
+		goto r3
+	}
+	start = p.Pos
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[122], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5 = p.Pos
+	x6, x7 = p.Pos, len(p.KidStack)
+	x8 = 0
+l5:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x9, x10 = p.Pos, len(p.Recovered)
+	k11 = nil
+	x13 = p.Pos
+	x14 = p.NewVals(2)[:0]
+	_, ok = u179(p)
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l8
+l9:
+	x15 = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l12
+	}
+	p.Pos++
+	p.Units += 1
+	goto l13
+l12:
+	if !p.UntrackedInPlace {
+		goto l14
+	}
+	p.Expect(p.Pos, 44)
+	goto l8
+l14:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l18
+	}
+	goto l16
+l18:
+	goto l8
+l16:
+l13:
+	v16 = p.NewMatchOrdinary(x15, p.Pos, ",", true)
+	x14 = append(x14, v16)
+	_, ok = u179(p)
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l8
+l19:
+	x17 = p.Pos
+	fr_.k1 = k1
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.x10 = x10
+	fr_.x13 = x13
+	fr_.x14 = x14
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[122], 0)
+	return false
+r2:
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l8
+l22:
+	k11 = v18
+	x14 = append(x14, v18)
+	v19 = p.NewNodeOrdinary("tuple", x13, p.Pos, x14)
+	v20 = p.ScopeValue(sh10, v19, x9)
+	v21 = p.AttachCaptures(v20, scope430, []any{k11}, x9, p.Pos)
+	x8++
+	p.PushKid(v21)
+	if !(p.Pos == x9) {
+		goto l25
+	}
+	goto l7
+l25:
+	goto l6
+l8:
+	p.Restore(x9, x10)
+	goto l7
+l6:
+	goto l5
+l7:
+	v22 = p.NewNodeOrdinary("list", x6, p.Pos, p.Kids(x7))
+	k4 = v22
+	x24 = p.Pos
+	x25, x26 = p.Pos, len(p.Recovered)
+	fr_.k1 = k1
+	fr_.k4 = k4
+	fr_.x25 = x25
+	fr_.x26 = x26
+	fr_.start = start
+	fr_.pc = 3
+	p.DeepCall(trules[121], 0)
+	return false
+r3:
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l28
+l29:
+	v27 = v30
+	goto l27
+l28:
+	p.Restore(x25, x26)
+	v32, ok = s120(p)
+	if !ok {
+		goto l35
+	}
+	goto l33
+l35:
+	goto l32
+l33:
+	v27 = v32
+	goto l27
+l32:
+	p.Restore(x25, x26)
+	goto l1
+l27:
+	k23 = v27
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "attr_mixed_args"
+	{
+		var tr113 any
+		{
+			tm1 := len(c.P.KidStack)
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberValue, k1, "Value", "Value")
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			c.P.UnitsSized(1)
+			tf3 := c.P.ActionPush(c, "list", tv2)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			ti4, tf4 := c.P.ActionItems("map", k4)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			tj5 := 0
+			for ; tj5 < len(ti4); tj5++ {
+				c.P.Units++
+				tbs7, tbe7 := c.P.ActionEnter(c, ti4, tj5)
+				tp8 := c.P.ActionItemAt(ti4, tj5, false)
+				tv9, tf9 := c.P.ActionMember(c, rt.MemberCapture, (tp8), "$a", "a")
+				if tf9 != nil {
+					c.ActionRaise(tf9)
+				}
+				tv10, tf10 := c.P.ActionMember(c, rt.MemberValue, tv9, "Value", "Value")
+				if tf10 != nil {
+					c.ActionRaise(tf10)
+				}
+				tv11 := tv10
+				c.P.Units++
+				tf12 := c.P.ActionPush(c, "map", tv11)
+				if tf12 != nil {
+					c.ActionRaise(tf12)
+				}
+				c.ActionSetSpan(tbs7, tbe7)
+			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
+			tk13 := c.P.Kids(tm1)
+			tv14, tf14 := c.P.ActionMember(c, rt.MemberField, k23, "KwArgs", "KwArgs")
+			if tf14 != nil {
+				c.ActionRaise(tf14)
+			}
+			tv15 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk13)), tv14)
+			tr113 = tv15
+		}
+		v = tr113
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame14) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame14](p.Parser, 14)
+}
+
+func deepTake14(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame14](p.Parser, &deepOwner, 14)
+}
+
+type deepFrame15 struct {
+	pc    int32
+	start int
+}
+
+func (fr_ *deepFrame15) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, v3, v any
+	var x2, start int
+	_ = x2
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	_, ok = u179(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l5
+	}
+	p.Pos++
+	p.Units += 1
+	goto l6
+l5:
+	if !p.UntrackedInPlace {
+		goto l7
+	}
+	p.Expect(p.Pos, 44)
+	goto l1
+l7:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+l6:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[116], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	k1 = v3
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "attr_named_tail"
+	{
+		var tr118 any
+		{
+			tr118 = k1
+		}
+		v = tr118
+	}
+	v = c.Finish(v)
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame15) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame15](p.Parser, 15)
+}
+
+func deepTake15(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame15](p.Parser, &deepOwner, 15)
+}
+
+type deepFrame16 struct {
+	pc    int32
+	start int
+}
+
+func (fr_ *deepFrame16) Step(p *rt.TParser) bool {
+	var x1, x2, x5, start int
+	_ = x5
+	var ok bool
+	var k4, v6, v any
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v6, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x1, x2 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(123)
+	_, ok = u298(p)
+	if !ok {
+		goto l5
+	}
+	goto l3
+l5:
+	goto l2
+l3:
+	_, ok = u179(p)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l2
+l6:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
+		goto l9
+	}
+	p.Pos++
+	p.Units += 1
+	goto l10
+l9:
+	if !p.UntrackedInPlace {
+		goto l11
+	}
+	p.Expect(p.Pos, 11)
+	goto l2
+l11:
+	_, ok = p.Parser.MatchLiteralLogical(lit20, "=", 11, false)
+	if !ok {
+		goto l15
+	}
+	goto l13
+l15:
+	goto l2
+l13:
+l10:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x1, x2)
+	goto l1
+l2:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x1, x2)
+	x5 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[124], 0)
+	return false
+r1:
+	if !ok {
+		goto l18
+	}
+	goto l16
+l18:
+	goto l1
+l16:
+	k4 = v6
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "attr_slot"
+	{
+		var tr120 any
+		{
+			tv1 := tmk_AttrSlot(c, true, k4)
+			tr120 = tv1
+		}
+		v = tr120
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame16) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame16](p.Parser, 16)
+}
+
+func deepTake16(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame16](p.Parser, &deepOwner, 16)
+}
+
+type deepFrame17 struct {
+	pc    int32
+	k4    any
+	x9    rt.ExpMark
+	start int
+}
+
+func (fr_ *deepFrame17) Step(p *rt.TParser) bool {
+	var x1, x5, x8, x10, start int
+	_, _ = x5, x8
+	var ok bool
+	var k4, v6, k7, v14, v any
+	var x9 rt.ExpMark
+	var x11 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k4 = fr_.k4
+		x9 = fr_.x9
+		start = fr_.start
+		v14, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x1 = p.Pos
+	p.Silent++
+	p.LookBegin(124)
+	_, ok = u298(p)
+	if !ok {
+		goto l6
+	}
+	goto l4
+l6:
+	goto l3
+l4:
+	_, ok = u179(p)
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l3
+l7:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
+		goto l10
+	}
+	p.Pos++
+	p.Units += 1
+	goto l11
+l10:
+	if !p.UntrackedInPlace {
+		goto l12
+	}
+	p.Expect(p.Pos, 11)
+	goto l3
+l12:
+	_, ok = p.Parser.MatchLiteralLogical(lit20, "=", 11, false)
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l3
+l14:
+l11:
+	p.LookEnd(true)
+	p.Silent--
+	p.Pos = x1
+	goto l2
+l3:
+	p.LookEnd(false)
+	p.Silent--
+	p.Pos = x1
+	goto l1
+l2:
+	x5 = p.Pos
+	v6, ok = u199(p)
+	if !ok {
+		goto l19
+	}
+	goto l17
+l19:
+	goto l1
+l17:
+	k4 = v6
+	_, ok = u179(p)
+	if !ok {
+		goto l22
+	}
+	goto l20
+l22:
+	goto l1
+l20:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
+		goto l23
+	}
+	p.Pos++
+	p.Units += 1
+	goto l24
+l23:
+	if !p.UntrackedInPlace {
+		goto l25
+	}
+	p.Expect(p.Pos, 11)
+	goto l1
+l25:
+	_, ok = p.Parser.MatchLiteralLogical(lit20, "=", 11, false)
+	if !ok {
+		goto l29
+	}
+	goto l27
+l29:
+	goto l1
+l27:
+l24:
+	_, ok = u179(p)
+	if !ok {
+		goto l32
+	}
+	goto l30
+l32:
+	goto l1
+l30:
+	x8 = p.Pos
+	x9 = p.Isolate(p.Pos)
+	fr_.k4 = k4
+	fr_.x9 = x9
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[124], 0)
+	return false
+r1:
+	if !ok {
+		goto l37
+	}
+	goto l35
+l37:
+	goto l34
+l35:
+	x10, x11 = p.Unisolate(x9)
+	p.MergeExpected(x10, x11)
+	goto l33
+l34:
+	x10, x11 = p.Unisolate(x9)
+	p.Expect(x10, rt.MsgBit|98)
+	goto l1
+l33:
+	k7 = v14
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "attr_named"
+	{
+		var tr122 any
+		{
+			tv1 := tmk_AttrNamed(c, true, k4, k7)
+			tr122 = tv1
+		}
+		v = tr122
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame17) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame17](p.Parser, 17)
+}
+
+func deepTake17(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame17](p.Parser, &deepOwner, 17)
+}
+
+type deepFrame18 struct {
+	pc    int32
+	x1    int
+	x2    int
+	start int
+}
+
+func (fr_ *deepFrame18) Step(p *rt.TParser) bool {
+	var x1, x2, start int
+	var v3, v7, v10, v13, v15, v17, v any
+	var ok bool
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		start = fr_.start
+		v17, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x1, x2 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(116, false)) && p.Depth <= p.MaxDepth) {
+		goto l4
+	}
+	p.Expect(p.Pos, 99)
+	p.SkipCall(rules[172], 99)
+	goto l3
+l4:
+	v7, ok = u172(p)
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l6
+l7:
+	v3 = v7
+	goto l2
+l6:
+	p.Restore(x1, x2)
+l3:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(102, false)) && p.Depth <= p.MaxDepth) {
+		goto l11
+	}
+	p.Expect(p.Pos, 100)
+	p.SkipCall(rules[173], 100)
+	goto l10
+l11:
+	v10, ok = u173(p)
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l13
+l14:
+	v3 = v10
+	goto l2
+l13:
+	p.Restore(x1, x2)
+l10:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 110 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(110, false)) && p.Depth <= p.MaxDepth) {
+		goto l18
+	}
+	p.Expect(p.Pos, 101)
+	p.SkipCall(rules[174], 101)
+	goto l17
+l18:
+	v13, ok = u174(p)
+	if !ok {
+		goto l23
+	}
+	goto l21
+l23:
+	goto l20
+l21:
+	v3 = v13
+	goto l2
+l20:
+	p.Restore(x1, x2)
+l17:
+	v15, ok = s125(p)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l24
+l25:
+	v3 = v15
+	goto l2
+l24:
+	p.Restore(x1, x2)
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[86], 0)
+	return false
+r1:
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l28
+l29:
+	v3 = v17
+	goto l2
+l28:
+	p.Restore(x1, x2)
+	goto l1
+l2:
+	v = p.ScopeValue(sh11, v3, start)
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame18) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame18](p.Parser, 18)
+}
+
+func deepTake18(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame18](p.Parser, &deepOwner, 18)
+}
+
 func e431(p *rt.TParser, _ int) (any, bool) {
 	var x2, x9, x11 rt.Mark
 	var v3, v6, v8 any
@@ -3974,6 +7235,139 @@ L12:
 	return nil, true
 fail:
 	return nil, false
+}
+
+type deepFrame19 struct {
+	pc int32
+	x2 rt.Mark
+}
+
+func (fr_ *deepFrame19) Step(p *rt.TParser) bool {
+	var x1 int
+	_ = x1
+	var x2, x9, x11 rt.Mark
+	var v3, v6, v8 any
+	var ok bool
+	switch fr_.pc {
+	case 1:
+		x2 = fr_.x2
+		v6, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Pos
+	x2 = p.Mark()
+	fr_.x2 = x2
+	fr_.pc = 1
+	p.DeepCall(trules[127], 0)
+	return false
+r1:
+	if !ok {
+		goto l6
+	}
+	goto l4
+l6:
+	goto l3
+l4:
+	v3 = v6
+	goto l2
+l3:
+	p.Reset(x2)
+	v8, ok = u129(p)
+	if !ok {
+		goto l10
+	}
+	goto l8
+l10:
+	goto l7
+l8:
+	v3 = v8
+	goto l2
+l7:
+	p.Reset(x2)
+	goto l1
+l2:
+	p.SetCapture(0, v3)
+	_, ok = u179(p)
+	if !ok {
+		goto l13
+	}
+	goto l11
+l13:
+	goto l1
+l11:
+	_, ok = p.Parser.MatchLiteralLogical(lit195, "#ignorecase", 102, false)
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l1
+l14:
+	x9 = p.Mark()
+	p.Silent++
+	p.LookBegin(125)
+	_, ok = s277(p)
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l17
+l18:
+	p.LookEnd(true)
+	p.Silent--
+	p.Reset(x9)
+	goto l1
+l17:
+	p.LookEnd(false)
+	p.Silent--
+	p.Reset(x9)
+	x11 = p.Mark()
+	p.Silent++
+	p.LookBegin(126)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l22
+	}
+	p.Pos++
+	p.Units += 1
+	goto l23
+l22:
+	if !p.UntrackedInPlace {
+		goto l24
+	}
+	p.Expect(p.Pos, 18)
+	goto l21
+l24:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l28
+	}
+	goto l26
+l28:
+	goto l21
+l26:
+l23:
+	p.LookEnd(true)
+	p.Silent--
+	p.Reset(x11)
+	goto l1
+l21:
+	p.LookEnd(false)
+	p.Silent--
+	p.Reset(x11)
+	p.DeepTV, p.DeepOK = nil, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame19) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame19](p.Parser, 19)
+}
+
+func deepTake19(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame19](p.Parser, &deepOwner, 19)
 }
 
 func e433(p *rt.TParser, _ int) (any, bool) {
@@ -4271,6 +7665,3119 @@ fail:
 	return nil, false
 }
 
+type deepFrame20 struct {
+	pc    int32
+	x1    int
+	x2    int
+	start int
+}
+
+func (fr_ *deepFrame20) Step(p *rt.TParser) bool {
+	var x1, x2, start int
+	var v3, v7, v9, v any
+	var ok bool
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		start = fr_.start
+		v7, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		start = fr_.start
+		v9, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	x1, x2 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(2)
+	goto l3
+l4:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[156], 0)
+	return false
+r1:
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l6
+l7:
+	v3 = v7
+	goto l2
+l6:
+	p.Restore(x1, x2)
+l3:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepInvokePlain(trules[152], 0)
+	return false
+r2:
+	if !ok {
+		goto l13
+	}
+	goto l11
+l13:
+	goto l10
+l11:
+	v3 = v9
+	goto l2
+l10:
+	p.Restore(x1, x2)
+	goto l1
+l2:
+	v = p.ScopeValue(sh11, v3, start)
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame20) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame20](p.Parser, 20)
+}
+
+func deepTake20(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame20](p.Parser, &deepOwner, 20)
+}
+
+type deepFrame21 struct {
+	pc    int32
+	start int
+}
+
+func (fr_ *deepFrame21) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, v3, v any
+	var x2, start int
+	_ = x2
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 17)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit39, "[", 17, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[151], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	k1 = v3
+	_, ok = u179(p)
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l1
+l18:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
+		goto l21
+	}
+	p.Pos++
+	p.Units += 1
+	goto l22
+l21:
+	if !p.UntrackedInPlace {
+		goto l23
+	}
+	p.Expect(p.Pos, 21)
+	goto l1
+l23:
+	_, ok = p.Parser.MatchLiteralLogical(lit41, "]", 21, false)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l1
+l25:
+l22:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "index_suffix"
+	{
+		var tr145 any
+		{
+			tr145 = k1
+		}
+		v = tr145
+	}
+	v = c.Finish(v)
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame21) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame21](p.Parser, 21)
+}
+
+func deepTake21(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame21](p.Parser, &deepOwner, 21)
+}
+
+type deepFrame22 struct {
+	pc    int32
+	k1    any
+	start int
+}
+
+func (fr_ *deepFrame22) Step(p *rt.TParser) bool {
+	var k1, v3, k4, v6, v any
+	var x2, x5, start int
+	_, _ = x2, x5
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		start = fr_.start
+		v6, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	v3, ok = u157(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	_, ok = u179(p)
+	if !ok {
+		goto l7
+	}
+	goto l5
+l7:
+	goto l1
+l5:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "=>") {
+		goto l8
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l9
+l8:
+	if !p.UntrackedInPlace {
+		goto l10
+	}
+	p.Expect(p.Pos, 33)
+	goto l1
+l10:
+	_, ok = p.Parser.MatchLiteralLogical(lit69, "=>", 33, false)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	x5 = p.Pos
+	fr_.k1 = k1
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[151], 0)
+	return false
+r1:
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l1
+l18:
+	k4 = v6
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "lambda"
+	{
+		var tr149 any
+		{
+			tv1 := tmk_Lambda(c, true, k1, k4)
+			tr149 = tv1
+		}
+		v = tr149
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame22) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame22](p.Parser, 22)
+}
+
+func deepTake22(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame22](p.Parser, &deepOwner, 22)
+}
+
+type deepFrame23 struct {
+	pc    int32
+	x1    int
+	x2    int
+	start int
+}
+
+func (fr_ *deepFrame23) Step(p *rt.TParser) bool {
+	var x1, x2, start int
+	var v3, v7, v10, v any
+	var ok bool
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		start = fr_.start
+		v10, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x1, x2 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth <= p.MaxDepth) {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l3
+l4:
+	v7, ok = s161(p)
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l6
+l7:
+	v3 = v7
+	goto l2
+l6:
+	p.Restore(x1, x2)
+l3:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l11
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l10
+l11:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[162], 0)
+	return false
+r1:
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l13
+l14:
+	v3 = v10
+	goto l2
+l13:
+	p.Restore(x1, x2)
+l10:
+	goto l1
+l2:
+	v = p.ScopeValue(sh11, v3, start)
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame23) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame23](p.Parser, 23)
+}
+
+func deepTake23(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame23](p.Parser, &deepOwner, 23)
+}
+
+type deepFrame24 struct {
+	pc    int32
+	k1    any
+	x2    int
+	x3    int
+	x4    int
+	x5    int
+	x6    int
+	x14   int
+	x15   int
+	start int
+}
+
+func (fr_ *deepFrame24) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, k7, v10, v11, k12, v16, v19, v any
+	var x2, x3, x4, x5, x6, x9, x13, x14, x15, x21, start int
+	_, _ = x9, x13
+	var x20 rt.ExpMark
+	var x22 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		x2 = fr_.x2
+		x3 = fr_.x3
+		x4 = fr_.x4
+		x5 = fr_.x5
+		x6 = fr_.x6
+		start = fr_.start
+		v10, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		x14 = fr_.x14
+		x15 = fr_.x15
+		start = fr_.start
+		v19, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2, x3, x4 = p.Pos, len(p.KidStack), 0
+l15:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x5, x6 = p.Pos, len(p.Recovered)
+	k7 = nil
+	x9 = p.Pos
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.x4 = x4
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[151], 0)
+	return false
+r1:
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l18
+l19:
+	k7 = v10
+	_, ok = u179(p)
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l18
+l22:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l25
+	}
+	p.Pos++
+	p.Units += 1
+	goto l26
+l25:
+	if !p.UntrackedInPlace {
+		goto l27
+	}
+	p.Expect(p.Pos, 44)
+	goto l18
+l27:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l18
+l29:
+l26:
+	_, ok = u179(p)
+	if !ok {
+		goto l34
+	}
+	goto l32
+l34:
+	goto l18
+l32:
+	x4++
+	p.PushKid(k7)
+	if !(p.Pos == x5) {
+		goto l35
+	}
+	goto l17
+l35:
+	goto l16
+l18:
+	p.Restore(x5, x6)
+	goto l17
+l16:
+	goto l15
+l17:
+	if !(x4 < 1) {
+		goto l37
+	}
+	p.DropKids(x3)
+	goto l1
+l37:
+	v11 = p.NewNodeOrdinary("list", x2, p.Pos, p.Kids(x3))
+	k1 = v11
+	x13 = p.Pos
+	x14, x15 = p.Pos, len(p.Recovered)
+	fr_.k1 = k1
+	fr_.x14 = x14
+	fr_.x15 = x15
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[151], 0)
+	return false
+r2:
+	if !ok {
+		goto l43
+	}
+	goto l41
+l43:
+	goto l40
+l41:
+	v16 = v19
+	goto l39
+l40:
+	p.Restore(x14, x15)
+	v16 = nil
+l39:
+	k12 = v16
+	_, ok = u179(p)
+	if !ok {
+		goto l46
+	}
+	goto l44
+l46:
+	goto l1
+l44:
+	x20 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l49
+	}
+	p.Pos++
+	p.Units += 1
+	goto l50
+l49:
+	if !p.UntrackedInPlace {
+		goto l51
+	}
+	p.Expect(p.Pos, 20)
+	goto l48
+l51:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l55
+	}
+	goto l53
+l55:
+	goto l48
+l53:
+l50:
+	x21, x22 = p.Unisolate(x20)
+	p.MergeExpected(x21, x22)
+	goto l47
+l48:
+	x21, x22 = p.Unisolate(x20)
+	p.Expect(x21, rt.MsgBit|130)
+	goto l1
+l47:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "action_elems"
+	{
+		var tr159 any
+		{
+			ti1, tf1 := c.P.ActionItems("map", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			tv2 := (c.NewListLogical(ti1))
+			tm3 := len(c.P.KidStack)
+			tf4 := c.P.ActionPush(c, "list", k12)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			tk5 := c.P.Kids(tm3)
+			tn6 := c.P.ActionHullLogical(c, false, tk5)
+			tm7 := len(c.P.KidStack)
+			ti8, tf8 := c.P.ActionItems("filter", any(tn6))
+			if tf8 != nil {
+				c.ActionRaise(tf8)
+			}
+			tj9 := 0
+			for ; tj9 < len(ti8); tj9++ {
+				c.P.Units++
+				tbs11, tbe11 := c.P.ActionEnter(c, ti8, tj9)
+				tp12 := c.P.ActionItemAt(ti8, tj9, false)
+				tv13, tf13 := c.P.ActionBinary(rt.OpNe, (tp12), any(nil))
+				if tf13 != nil {
+					c.ActionRaise(tf13)
+				}
+				tv14 := tv13
+				tb15, tf15 := c.P.ActionFilterKeep(tv14)
+				if tf15 != nil {
+					c.ActionRaise(tf15)
+				}
+				if tb15 {
+					c.P.KidStack = append(c.P.KidStack, ti8[tj9])
+				}
+				c.ActionSetSpan(tbs11, tbe11)
+			}
+			tk16 := c.P.Kids(tm7)
+			tn17 := c.P.ActionHullLogical(c, false, tk16)
+			tm18 := len(c.P.KidStack)
+			tf19 := c.P.ActionPushItems(c, "concat", tv2)
+			if tf19 != nil {
+				c.ActionRaise(tf19)
+			}
+			tf20 := c.P.ActionPushItems(c, "concat", any(tn17))
+			if tf20 != nil {
+				c.ActionRaise(tf20)
+			}
+			tk21 := c.P.Kids(tm18)
+			tn22 := c.P.ActionHullLogical(c, false, tk21)
+			tc23 := any(tn22)
+			if !c.P.ActionConforms(fieldType2, tc23) {
+				c.ActionRaise(c.ActionCastFailed(tc23, fieldType2, 0, 0))
+			}
+			tv24 := tmk_ActionTuple(c, true, tc23)
+			tr159 = tv24
+		}
+		v = tr159
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame24) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame24](p.Parser, 24)
+}
+
+func deepTake24(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame24](p.Parser, &deepOwner, 24)
+}
+
+type deepFrame25 struct {
+	pc    int32
+	start int
+}
+
+func (fr_ *deepFrame25) Step(p *rt.TParser) bool {
+	var ok bool
+	var k1, v3, v any
+	var x2, x5, start int
+	_ = x2
+	var x4 rt.ExpMark
+	var x6 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = u179(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[151], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	k1 = v3
+	_, ok = u179(p)
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l1
+l18:
+	x4 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l23
+	}
+	p.Pos++
+	p.Units += 1
+	goto l24
+l23:
+	if !p.UntrackedInPlace {
+		goto l25
+	}
+	p.Expect(p.Pos, 20)
+	goto l22
+l25:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l29
+	}
+	goto l27
+l29:
+	goto l22
+l27:
+l24:
+	x5, x6 = p.Unisolate(x4)
+	p.MergeExpected(x5, x6)
+	goto l21
+l22:
+	x5, x6 = p.Unisolate(x4)
+	p.Expect(x5, rt.MsgBit|131)
+	goto l1
+l21:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "action_group"
+	{
+		var tr163 any
+		{
+			tv1 := tmk_ActionGroup(c, true, k1)
+			tr163 = tv1
+		}
+		v = tr163
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame25) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame25](p.Parser, 25)
+}
+
+func deepTake25(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame25](p.Parser, &deepOwner, 25)
+}
+
+type deepFrame26 struct {
+	pc    int32
+	k1    any
+	x6    int
+	x7    int
+	cut11 bool
+	start int
+}
+
+func (fr_ *deepFrame26) Step(p *rt.TParser) bool {
+	var k1, v3, k4, v8, v12, v any
+	var x2, x5, x6, x7, x14, start int
+	_, _ = x2, x5
+	var ok, cut11 bool
+	var x13 rt.ExpMark
+	var x15 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		x6 = fr_.x6
+		x7 = fr_.x7
+		cut11 = fr_.cut11
+		start = fr_.start
+		v12, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	v3, ok = u177(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l5
+	}
+	p.Pos++
+	p.Units += 1
+	goto l6
+l5:
+	if !p.UntrackedInPlace {
+		goto l7
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l7:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+l6:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	_, ok = u179(p)
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	x5 = p.Pos
+	x6, x7 = p.Pos, len(p.Recovered)
+	cut11 = false
+	fr_.k1 = k1
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.cut11 = cut11
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[165], 0)
+	return false
+r1:
+	if !ok {
+		goto l22
+	}
+	goto l20
+l22:
+	goto l19
+l20:
+	v8 = v12
+	goto l18
+l19:
+	p.Restore(x6, x7)
+	if !cut11 {
+		goto l23
+	}
+	goto l1
+l23:
+	v8 = nil
+l18:
+	k4 = v8
+	_, ok = u179(p)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l1
+l25:
+	x13 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l30
+	}
+	p.Pos++
+	p.Units += 1
+	goto l31
+l30:
+	if !p.UntrackedInPlace {
+		goto l32
+	}
+	p.Expect(p.Pos, 20)
+	goto l29
+l32:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l36
+	}
+	goto l34
+l36:
+	goto l29
+l34:
+l31:
+	x14, x15 = p.Unisolate(x13)
+	p.MergeExpected(x14, x15)
+	goto l28
+l29:
+	x14, x15 = p.Unisolate(x13)
+	p.Expect(x14, rt.MsgBit|132)
+	goto l1
+l28:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "call"
+	{
+		var tr167 any
+		{
+			tm1 := len(c.P.KidStack)
+			tf2 := c.P.ActionPushItems(c, "concat", k4)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
+			tk3 := c.P.Kids(tm1)
+			tv4 := tmk_Call(c, true, k1, any(c.P.ActionHull(c, false, tk3)))
+			tr167 = tv4
+		}
+		v = tr167
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame26) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame26](p.Parser, 26)
+}
+
+func deepTake26(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame26](p.Parser, &deepOwner, 26)
+}
+
+type deepFrame27 struct {
+	pc    int32
+	k1    any
+	x5    int
+	x6    int
+	x7    int
+	x8    int
+	x9    int
+	start int
+}
+
+func (fr_ *deepFrame27) Step(p *rt.TParser) bool {
+	var k1, v3, k4, k10, v13, v14, v any
+	var x2, x5, x6, x7, x8, x9, x12, x15, x16, start int
+	_, _ = x2, x12
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		x5 = fr_.x5
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		x9 = fr_.x9
+		start = fr_.start
+		v13, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[151], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5, x6, x7 = p.Pos, len(p.KidStack), 0
+l5:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x8, x9 = p.Pos, len(p.Recovered)
+	k10 = nil
+	_, ok = u179(p)
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l8
+l9:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l12
+	}
+	p.Pos++
+	p.Units += 1
+	goto l13
+l12:
+	if !p.UntrackedInPlace {
+		goto l14
+	}
+	p.Expect(p.Pos, 44)
+	goto l8
+l14:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l18
+	}
+	goto l16
+l18:
+	goto l8
+l16:
+l13:
+	_, ok = u179(p)
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l8
+l19:
+	x12 = p.Pos
+	fr_.k1 = k1
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[151], 0)
+	return false
+r2:
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l8
+l22:
+	k10 = v13
+	x7++
+	p.PushKid(k10)
+	if !(p.Pos == x8) {
+		goto l25
+	}
+	goto l7
+l25:
+	goto l6
+l8:
+	p.Restore(x8, x9)
+	goto l7
+l6:
+	goto l5
+l7:
+	v14 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6))
+	k4 = v14
+	x15, x16 = p.Pos, len(p.Recovered)
+	_, ok = u179(p)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l28
+l29:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l32
+	}
+	p.Pos++
+	p.Units += 1
+	goto l33
+l32:
+	if !p.UntrackedInPlace {
+		goto l34
+	}
+	p.Expect(p.Pos, 44)
+	goto l28
+l34:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l28
+l36:
+l33:
+	_, ok = u179(p)
+	if !ok {
+		goto l41
+	}
+	goto l39
+l41:
+	goto l28
+l39:
+	goto l27
+l28:
+	p.Restore(x15, x16)
+l27:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "action_args"
+	{
+		var tr169 any
+		{
+			tm1 := len(c.P.KidStack)
+			c.P.UnitsSized(1)
+			tf2 := c.P.ActionPush(c, "list", k1)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			c.P.UnitsOfItems(k4, 2)
+			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			tk4 := c.P.Kids(tm1)
+			tn5 := c.P.ActionHullLogical(c, false, tk4)
+			tr169 = any(tn5)
+		}
+		v = tr169
+	}
+	v = c.Finish(v)
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame27) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame27](p.Parser, 27)
+}
+
+func deepTake27(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame27](p.Parser, &deepOwner, 27)
+}
+
+type deepFrame28 struct {
+	pc    int32
+	k1    any
+	x11   int
+	x12   int
+	cut16 bool
+	start int
+}
+
+func (fr_ *deepFrame28) Step(p *rt.TParser) bool {
+	var ok, cut16 bool
+	var k1, v3, k9, v13, v17, k18, v20, v any
+	var x2, x5, x10, x11, x12, x19, x22, start int
+	_, _, _ = x2, x10, x19
+	var x4, x21 rt.ExpMark
+	var x6, x23 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		x11 = fr_.x11
+		x12 = fr_.x12
+		cut16 = fr_.cut16
+		start = fr_.start
+		v17, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "[]") {
+		goto l2
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 133)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit250, "[]", 133, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	_, ok = u179(p)
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	x2 = p.Pos
+	v3, ok = p.Call(trules[67], 2)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	k1 = v3
+	_, ok = u179(p)
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l1
+l15:
+	x4 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
+		goto l20
+	}
+	p.Pos++
+	p.Units += 1
+	goto l21
+l20:
+	if !p.UntrackedInPlace {
+		goto l22
+	}
+	p.Expect(p.Pos, 19)
+	goto l19
+l22:
+	_, ok = p.Parser.MatchLiteralLogical(lit38, "{", 19, false)
+	if !ok {
+		goto l26
+	}
+	goto l24
+l26:
+	goto l19
+l24:
+l21:
+	x5, x6 = p.Unisolate(x4)
+	p.MergeExpected(x5, x6)
+	goto l18
+l19:
+	x5, x6 = p.Unisolate(x4)
+	p.Expect(x5, rt.MsgBit|134)
+	goto l1
+l18:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l29
+	}
+	goto l27
+l29:
+	goto l1
+l27:
+	_, ok = u179(p)
+	if !ok {
+		goto l32
+	}
+	goto l30
+l32:
+	goto l1
+l30:
+	x10 = p.Pos
+	x11, x12 = p.Pos, len(p.Recovered)
+	cut16 = false
+	fr_.k1 = k1
+	fr_.x11 = x11
+	fr_.x12 = x12
+	fr_.cut16 = cut16
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[165], 0)
+	return false
+r1:
+	if !ok {
+		goto l37
+	}
+	goto l35
+l37:
+	goto l34
+l35:
+	v13 = v17
+	goto l33
+l34:
+	p.Restore(x11, x12)
+	if !cut16 {
+		goto l38
+	}
+	goto l1
+l38:
+	v13 = nil
+l33:
+	k9 = v13
+	x19 = p.Pos
+	v20, ok = u180(p)
+	if !ok {
+		goto l42
+	}
+	goto l40
+l42:
+	goto l1
+l40:
+	k18 = v20
+	x21 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
+		goto l45
+	}
+	p.Pos++
+	p.Units += 1
+	goto l46
+l45:
+	if !p.UntrackedInPlace {
+		goto l47
+	}
+	p.Expect(p.Pos, 16)
+	goto l44
+l47:
+	_, ok = p.Parser.MatchLiteralLogical(lit31, "}", 16, false)
+	if !ok {
+		goto l51
+	}
+	goto l49
+l51:
+	goto l44
+l49:
+l46:
+	x22, x23 = p.Unisolate(x21)
+	p.MergeExpected(x22, x23)
+	goto l43
+l44:
+	x22, x23 = p.Unisolate(x21)
+	p.Expect(x22, rt.MsgBit|135)
+	goto l1
+l43:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "list_constructor"
+	{
+		var tr173 any
+		{
+			tm1 := len(c.P.KidStack)
+			tf2 := c.P.ActionPushItems(c, "concat", k9)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
+			tk3 := c.P.Kids(tm1)
+			tv4 := tmk_ListConstructor_e2(c, k1, tk3, k18)
+			tr173 = tv4
+		}
+		v = tr173
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame28) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame28](p.Parser, 28)
+}
+
+func deepTake28(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame28](p.Parser, &deepOwner, 28)
+}
+
+type deepFrame29 struct {
+	pc    int32
+	k1    any
+	k7    any
+	x10   int
+	x11   int
+	k12   any
+	x13   any
+	k14   any
+	x15   any
+	cut18 bool
+	x19   int
+	x20   int
+	x21   any
+	x22   any
+	cut25 bool
+	cut29 bool
+	start int
+}
+
+func (fr_ *deepFrame29) Step(p *rt.TParser) bool {
+	var k1, v3, k7, v9, k12, x13, k14, x15, x21, x22, v27, v31, k32, v34, v any
+	var x2, x4, x8, x10, x11, x19, x20, x26, x30, x33, x36, start int
+	_, _, _, _, _ = x2, x8, x26, x30, x33
+	var ok, cut18, cut25, cut29 bool
+	var x35 rt.ExpMark
+	var x37 []rt.ExpID
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		k7 = fr_.k7
+		x10 = fr_.x10
+		x11 = fr_.x11
+		x13 = fr_.x13
+		k14 = fr_.k14
+		x15 = fr_.x15
+		cut18 = fr_.cut18
+		x19 = fr_.x19
+		x20 = fr_.x20
+		x21 = fr_.x21
+		x22 = fr_.x22
+		cut25 = fr_.cut25
+		start = fr_.start
+		v27, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		k7 = fr_.k7
+		x10 = fr_.x10
+		x11 = fr_.x11
+		k12 = fr_.k12
+		x13 = fr_.x13
+		x15 = fr_.x15
+		cut18 = fr_.cut18
+		x19 = fr_.x19
+		x20 = fr_.x20
+		x21 = fr_.x21
+		x22 = fr_.x22
+		cut29 = fr_.cut29
+		start = fr_.start
+		v31, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	x2 = p.Pos
+	v3, ok = u177(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	_, ok = u179(p)
+	if !ok {
+		goto l7
+	}
+	goto l5
+l7:
+	goto l1
+l5:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
+		goto l8
+	}
+	p.Pos++
+	p.Units += 1
+	goto l9
+l8:
+	if !p.UntrackedInPlace {
+		goto l10
+	}
+	p.Expect(p.Pos, 19)
+	goto l1
+l10:
+	_, ok = p.Parser.MatchLiteralLogical(lit38, "{", 19, false)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+l9:
+	x4 = p.Pos
+	p.Silent++
+	x8 = p.Pos
+	v9, ok = u211(p)
+	if !ok {
+		goto l19
+	}
+	goto l17
+l19:
+	goto l16
+l17:
+	k7 = v9
+	p.Silent--
+	p.Pos = x4
+	goto l15
+l16:
+	p.Silent--
+	p.Pos = x4
+	goto l1
+l15:
+	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
+		return any(true), nil
+	}) {
+		goto l22
+	}
+	goto l20
+l22:
+	goto l1
+l20:
+	_, ok = u179(p)
+	if !ok {
+		goto l25
+	}
+	goto l23
+l25:
+	goto l1
+l23:
+	x10, x11 = p.Pos, len(p.Recovered)
+	x13 = k12
+	x15 = k14
+	cut18 = false
+	x19, x20 = p.Pos, len(p.Recovered)
+	x21 = k12
+	x22 = k14
+	cut25 = false
+	x26 = p.Pos
+	fr_.k1 = k1
+	fr_.k7 = k7
+	fr_.x10 = x10
+	fr_.x11 = x11
+	fr_.x13 = x13
+	fr_.k14 = k14
+	fr_.x15 = x15
+	fr_.cut18 = cut18
+	fr_.x19 = x19
+	fr_.x20 = x20
+	fr_.x21 = x21
+	fr_.x22 = x22
+	fr_.cut25 = cut25
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[168], 0)
+	return false
+r1:
+	if !ok {
+		goto l32
+	}
+	goto l30
+l32:
+	goto l29
+l30:
+	k12 = v27
+	goto l28
+l29:
+	p.Restore(x19, x20)
+	k12 = x21
+	k14 = x22
+	if !cut25 {
+		goto l33
+	}
+	goto l27
+l33:
+	cut29 = false
+	x30 = p.Pos
+	fr_.k1 = k1
+	fr_.k7 = k7
+	fr_.x10 = x10
+	fr_.x11 = x11
+	fr_.k12 = k12
+	fr_.x13 = x13
+	fr_.x15 = x15
+	fr_.cut18 = cut18
+	fr_.x19 = x19
+	fr_.x20 = x20
+	fr_.x21 = x21
+	fr_.x22 = x22
+	fr_.cut29 = cut29
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[165], 0)
+	return false
+r2:
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l35
+l36:
+	k14 = v31
+	goto l28
+l35:
+	p.Restore(x19, x20)
+	k12 = x21
+	k14 = x22
+	if !cut29 {
+		goto l39
+	}
+	goto l27
+l39:
+	goto l27
+l28:
+	goto l26
+l27:
+	p.Restore(x10, x11)
+	k12 = x13
+	k14 = x15
+	if !cut18 {
+		goto l41
+	}
+	goto l1
+l41:
+l26:
+	x33 = p.Pos
+	v34, ok = u180(p)
+	if !ok {
+		goto l45
+	}
+	goto l43
+l45:
+	goto l1
+l43:
+	k32 = v34
+	x35 = p.Isolate(p.Pos)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
+		goto l48
+	}
+	p.Pos++
+	p.Units += 1
+	goto l49
+l48:
+	if !p.UntrackedInPlace {
+		goto l50
+	}
+	p.Expect(p.Pos, 16)
+	goto l47
+l50:
+	_, ok = p.Parser.MatchLiteralLogical(lit31, "}", 16, false)
+	if !ok {
+		goto l54
+	}
+	goto l52
+l54:
+	goto l47
+l52:
+l49:
+	x36, x37 = p.Unisolate(x35)
+	p.MergeExpected(x36, x37)
+	goto l46
+l47:
+	x36, x37 = p.Unisolate(x35)
+	p.Expect(x36, rt.MsgBit|136)
+	goto l1
+l46:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "constructor"
+	{
+		var tr177 any
+		{
+			tm1 := len(c.P.KidStack)
+			tf2 := c.P.ActionPushItems(c, "concat", k12)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
+			tk3 := c.P.Kids(tm1)
+			tm4 := len(c.P.KidStack)
+			tf5 := c.P.ActionPushItems(c, "concat", k14)
+			if tf5 != nil {
+				c.ActionRaise(tf5)
+			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm4)
+			tk6 := c.P.Kids(tm4)
+			tv7 := tmk_Constructor_e2(c, k1, tk3, any(c.P.ActionHull(c, false, tk6)), k32, k7)
+			tr177 = tv7
+		}
+		v = tr177
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame29) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame29](p.Parser, 29)
+}
+
+func deepTake29(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame29](p.Parser, &deepOwner, 29)
+}
+
+type deepFrame30 struct {
+	pc    int32
+	k1    any
+	x5    int
+	x6    int
+	x7    int
+	x8    int
+	x9    int
+	start int
+}
+
+func (fr_ *deepFrame30) Step(p *rt.TParser) bool {
+	var k1, v3, k4, k10, v13, v14, v any
+	var x2, x5, x6, x7, x8, x9, x12, x15, x16, start int
+	_, _ = x2, x12
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		x5 = fr_.x5
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		x9 = fr_.x9
+		start = fr_.start
+		v13, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[169], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5, x6, x7 = p.Pos, len(p.KidStack), 0
+l5:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x8, x9 = p.Pos, len(p.Recovered)
+	k10 = nil
+	_, ok = u179(p)
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l8
+l9:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l12
+	}
+	p.Pos++
+	p.Units += 1
+	goto l13
+l12:
+	if !p.UntrackedInPlace {
+		goto l14
+	}
+	p.Expect(p.Pos, 44)
+	goto l8
+l14:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l18
+	}
+	goto l16
+l18:
+	goto l8
+l16:
+l13:
+	_, ok = u179(p)
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l8
+l19:
+	x12 = p.Pos
+	fr_.k1 = k1
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[169], 0)
+	return false
+r2:
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l8
+l22:
+	k10 = v13
+	x7++
+	p.PushKid(k10)
+	if !(p.Pos == x8) {
+		goto l25
+	}
+	goto l7
+l25:
+	goto l6
+l8:
+	p.Restore(x8, x9)
+	goto l7
+l6:
+	goto l5
+l7:
+	v14 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6))
+	k4 = v14
+	x15, x16 = p.Pos, len(p.Recovered)
+	_, ok = u179(p)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l28
+l29:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44) {
+		goto l32
+	}
+	p.Pos++
+	p.Units += 1
+	goto l33
+l32:
+	if !p.UntrackedInPlace {
+		goto l34
+	}
+	p.Expect(p.Pos, 44)
+	goto l28
+l34:
+	_, ok = p.Parser.MatchLiteralLogical(lit94, ",", 44, false)
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l28
+l36:
+l33:
+	_, ok = u179(p)
+	if !ok {
+		goto l41
+	}
+	goto l39
+l41:
+	goto l28
+l39:
+	goto l27
+l28:
+	p.Restore(x15, x16)
+l27:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "constructor_fields"
+	{
+		var tr179 any
+		{
+			tm1 := len(c.P.KidStack)
+			c.P.UnitsSized(1)
+			tf2 := c.P.ActionPush(c, "list", k1)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			c.P.UnitsOfItems(k4, 2)
+			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			tk4 := c.P.Kids(tm1)
+			tn5 := c.P.ActionHullLogical(c, false, tk4)
+			tr179 = any(tn5)
+		}
+		v = tr179
+	}
+	v = c.Finish(v)
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame30) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame30](p.Parser, 30)
+}
+
+func deepTake30(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame30](p.Parser, &deepOwner, 30)
+}
+
+type deepFrame31 struct {
+	pc    int32
+	k1    any
+	start int
+}
+
+func (fr_ *deepFrame31) Step(p *rt.TParser) bool {
+	var k1, v3, k4, v6, k10, v12, v any
+	var x2, x5, x7, x11, start int
+	_, _, _ = x2, x5, x11
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		start = fr_.start
+		v6, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	v3, ok = u180(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5 = p.Pos
+	fr_.k1 = k1
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[170], 0)
+	return false
+r1:
+	if !ok {
+		goto l7
+	}
+	goto l5
+l7:
+	goto l1
+l5:
+	k4 = v6
+	x7 = p.Pos
+	p.Silent++
+	x11 = p.Pos
+	v12, ok = s220(p)
+	if !ok {
+		goto l12
+	}
+	goto l10
+l12:
+	goto l9
+l10:
+	k10 = v12
+	p.Silent--
+	p.Pos = x7
+	goto l8
+l9:
+	p.Silent--
+	p.Pos = x7
+	goto l1
+l8:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "init_field"
+	{
+		var tr181 any
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Val", "Val")
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			tv3 := tmk_InitField(c, true, tv1, tv2, k1, k4, k10)
+			tr181 = tv3
+		}
+		v = tr181
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame31) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame31](p.Parser, 31)
+}
+
+func deepTake31(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame31](p.Parser, &deepOwner, 31)
+}
+
+type deepFrame32 struct {
+	pc    int32
+	k1    any
+	x11   rt.ExpMark
+	start int
+}
+
+func (fr_ *deepFrame32) Step(p *rt.TParser) bool {
+	var k1, v8, k9, v16, v any
+	var x2, x4, x10, x12, start int
+	_, _ = x2, x10
+	var x3, x11 rt.ExpMark
+	var x5, x13 []rt.ExpID
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		x11 = fr_.x11
+		start = fr_.start
+		v16, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	x3 = p.Isolate(p.Pos)
+	v8, ok = u199(p)
+	if !ok {
+		goto l6
+	}
+	goto l4
+l6:
+	goto l3
+l4:
+	x4, x5 = p.Unisolate(x3)
+	p.MergeExpected(x4, x5)
+	goto l2
+l3:
+	x4, x5 = p.Unisolate(x3)
+	p.Expect(x4, rt.MsgBit|137)
+	goto l1
+l2:
+	k1 = v8
+	_, ok = u179(p)
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l1
+l7:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 58) {
+		goto l10
+	}
+	p.Pos++
+	p.Units += 1
+	goto l11
+l10:
+	if !p.UntrackedInPlace {
+		goto l12
+	}
+	p.Expect(p.Pos, 27)
+	goto l1
+l12:
+	_, ok = p.Parser.MatchLiteralLogical(lit63, ":", 27, false)
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l1
+l14:
+l11:
+	_, ok = u179(p)
+	if !ok {
+		goto l19
+	}
+	goto l17
+l19:
+	goto l1
+l17:
+	x10 = p.Pos
+	x11 = p.Isolate(p.Pos)
+	fr_.k1 = k1
+	fr_.x11 = x11
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[151], 0)
+	return false
+r1:
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l21
+l22:
+	x12, x13 = p.Unisolate(x11)
+	p.MergeExpected(x12, x13)
+	goto l20
+l21:
+	x12, x13 = p.Unisolate(x11)
+	p.Expect(x12, rt.MsgBit|138)
+	goto l1
+l20:
+	k9 = v16
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "init_field_body"
+	{
+		var tr183 any
+		{
+			tv1 := tmk_InitFieldBody(c, true, k1, k9)
+			tr183 = tv1
+		}
+		v = tr183
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame32) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame32](p.Parser, 32)
+}
+
+func deepTake32(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame32](p.Parser, &deepOwner, 32)
+}
+
+type deepFrame33 struct {
+	pc    int32
+	k1    any
+	x6    int
+	x7    int
+	x8    int
+	x9    int
+	x11   int
+	x12   int
+	start int
+}
+
+func (fr_ *deepFrame33) Step(p *rt.TParser) bool {
+	var k1, v3, k4, v26, k27, v30, v any
+	var x2, x5, x6, x7, x8, x9, x11, x12, x16, x17, x19, x20, size, x28, x29, start int
+	_, _, _ = x2, x5, x28
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		x9 = fr_.x9
+		x11 = fr_.x11
+		x12 = fr_.x12
+		start = fr_.start
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	v3, ok = s192(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5 = p.Pos
+	x6 = p.Pos
+	x7 = 0
+l5:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x8, x9 = p.Pos, len(p.Recovered)
+	x11, x12 = p.Pos, len(p.Recovered)
+	fr_.k1 = k1
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.x11 = x11
+	fr_.x12 = x12
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[196], 0)
+	return false
+r1:
+	if !ok {
+		goto l13
+	}
+	goto l11
+l13:
+	goto l10
+l11:
+	goto l9
+l10:
+	p.Restore(x11, x12)
+	x16, x17 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(161)
+	x19, x20 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth <= p.MaxDepth) {
+		goto l18
+	}
+	p.Expect(p.Pos, 13)
+	goto l17
+l18:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "/*") {
+		goto l21
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l22
+l21:
+	if !p.UntrackedInPlace {
+		goto l23
+	}
+	p.Expect(p.Pos, 13)
+	goto l20
+l23:
+	_, ok = p.Parser.MatchLiteralLogical(lit21, "/*", 13, false)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l20
+l25:
+l22:
+	goto l16
+l20:
+	p.Restore(x19, x20)
+l17:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(42, false)) && p.Depth <= p.MaxDepth) {
+		goto l29
+	}
+	p.Expect(p.Pos, 148)
+	goto l28
+l29:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/") {
+		goto l32
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l33
+l32:
+	if !p.UntrackedInPlace {
+		goto l34
+	}
+	p.Expect(p.Pos, 148)
+	goto l31
+l34:
+	_, ok = p.Parser.MatchLiteralLogical(lit290, "*/", 148, false)
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l31
+l36:
+l33:
+	goto l16
+l31:
+	p.Restore(x19, x20)
+l28:
+	goto l15
+l16:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x16, x17)
+	goto l14
+l15:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x16, x17)
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		_, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		_, size, ok = p.PeekOrdinary()
+	}
+	if !ok {
+		goto l41
+	}
+	goto l39
+l41:
+	p.Expect(p.Pos, rt.IdAny)
+	goto l14
+l39:
+	p.Pos += size
+	p.Units += uint64(1 + (size-1)&p.WideMask)
+	goto l9
+l14:
+	p.Restore(x11, x12)
+	goto l8
+l9:
+	x7++
+	if !(p.Pos == x8) {
+		goto l42
+	}
+	goto l7
+l42:
+	goto l6
+l8:
+	p.Restore(x8, x9)
+	goto l7
+l6:
+	goto l5
+l7:
+	v26 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), true)
+	k4 = v26
+	x28 = p.Pos
+	x29 = p.Pos
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/") {
+		goto l44
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l45
+l44:
+	if !p.UntrackedInPlace {
+		goto l46
+	}
+	p.Expect(p.Pos, 148)
+	goto l1
+l46:
+	_, ok = p.Parser.MatchLiteralLogical(lit290, "*/", 148, false)
+	if !ok {
+		goto l50
+	}
+	goto l48
+l50:
+	goto l1
+l48:
+l45:
+	v30 = p.NewMatchOrdinary(x29, p.Pos, "*/", true)
+	k27 = v30
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "inline_comment"
+	{
+		var tr192 any
+		{
+			tv1 := tmk_InlineComment(c, true, k1, k4, k27)
+			tr192 = tv1
+		}
+		v = tr192
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame33) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame33](p.Parser, 33)
+}
+
+func deepTake33(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame33](p.Parser, &deepOwner, 33)
+}
+
+type deepFrame34 struct {
+	pc    int32
+	k1    any
+	x6    int
+	x7    int
+	x8    int
+	x9    int
+	x11   int
+	x12   int
+	start int
+}
+
+func (fr_ *deepFrame34) Step(p *rt.TParser) bool {
+	var k1, v3, k4, v27, k28, v31, v any
+	var x2, x5, x6, x7, x8, x9, x11, x12, x16, x17, x19, x20, size, x29, x30, start int
+	_, _, _ = x2, x5, x29
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		x9 = fr_.x9
+		x11 = fr_.x11
+		x12 = fr_.x12
+		start = fr_.start
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	v3, ok = s192(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5 = p.Pos
+	x6 = p.Pos
+	x7 = 0
+l5:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x8, x9 = p.Pos, len(p.Recovered)
+	x11, x12 = p.Pos, len(p.Recovered)
+	fr_.k1 = k1
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.x11 = x11
+	fr_.x12 = x12
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[197], 0)
+	return false
+r1:
+	if !ok {
+		goto l13
+	}
+	goto l11
+l13:
+	goto l10
+l11:
+	goto l9
+l10:
+	p.Restore(x11, x12)
+	x16, x17 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(162)
+	x19, x20 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth <= p.MaxDepth) {
+		goto l18
+	}
+	p.Expect(p.Pos, 13)
+	goto l17
+l18:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "/*") {
+		goto l21
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l22
+l21:
+	if !p.UntrackedInPlace {
+		goto l23
+	}
+	p.Expect(p.Pos, 13)
+	goto l20
+l23:
+	_, ok = p.Parser.MatchLiteralLogical(lit21, "/*", 13, false)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l20
+l25:
+l22:
+	goto l16
+l20:
+	p.Restore(x19, x20)
+l17:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(42, false)) && p.Depth <= p.MaxDepth) {
+		goto l29
+	}
+	p.Expect(p.Pos, 148)
+	goto l28
+l29:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/") {
+		goto l32
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l33
+l32:
+	if !p.UntrackedInPlace {
+		goto l34
+	}
+	p.Expect(p.Pos, 148)
+	goto l31
+l34:
+	_, ok = p.Parser.MatchLiteralLogical(lit290, "*/", 148, false)
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l31
+l36:
+l33:
+	goto l16
+l31:
+	p.Restore(x19, x20)
+l28:
+	_, ok = s281(p)
+	if !ok {
+		goto l42
+	}
+	goto l40
+l42:
+	goto l39
+l40:
+	goto l16
+l39:
+	p.Restore(x19, x20)
+	goto l15
+l16:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x16, x17)
+	goto l14
+l15:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x16, x17)
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		_, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		_, size, ok = p.PeekOrdinary()
+	}
+	if !ok {
+		goto l45
+	}
+	goto l43
+l45:
+	p.Expect(p.Pos, rt.IdAny)
+	goto l14
+l43:
+	p.Pos += size
+	p.Units += uint64(1 + (size-1)&p.WideMask)
+	goto l9
+l14:
+	p.Restore(x11, x12)
+	goto l8
+l9:
+	x7++
+	if !(p.Pos == x8) {
+		goto l46
+	}
+	goto l7
+l46:
+	goto l6
+l8:
+	p.Restore(x8, x9)
+	goto l7
+l6:
+	goto l5
+l7:
+	v27 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), true)
+	k4 = v27
+	x29 = p.Pos
+	x30 = p.Pos
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/") {
+		goto l48
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l49
+l48:
+	if !p.UntrackedInPlace {
+		goto l50
+	}
+	p.Expect(p.Pos, 148)
+	goto l1
+l50:
+	_, ok = p.Parser.MatchLiteralLogical(lit290, "*/", 148, false)
+	if !ok {
+		goto l54
+	}
+	goto l52
+l54:
+	goto l1
+l52:
+l49:
+	v31 = p.NewMatchOrdinary(x30, p.Pos, "*/", true)
+	k28 = v31
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "block_no_line"
+	{
+		var tr194 any
+		{
+			tv1 := tmk_InlineComment(c, true, k1, k4, k28)
+			tr194 = tv1
+		}
+		v = tr194
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame34) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame34](p.Parser, 34)
+}
+
+func deepTake34(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame34](p.Parser, &deepOwner, 34)
+}
+
+type deepFrame35 struct {
+	pc    int32
+	k1    any
+	x6    int
+	x27   int
+	x28   int
+	start int
+}
+
+func (fr_ *deepFrame35) Step(p *rt.TParser) bool {
+	var k1, v3, k4, v51, k52, v55, v any
+	var x2, x5, x6, x7, x8, x9, x11, x12, x16, x17, x19, x20, size, x27, x28, x32, x33, x34, x36, x37, x41, x42, x44, x45, x53, x54, start int
+	_, _, _ = x2, x5, x53
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		k1 = fr_.k1
+		x6 = fr_.x6
+		x27 = fr_.x27
+		x28 = fr_.x28
+		start = fr_.start
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	v3, ok = s192(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	x5 = p.Pos
+	x6 = p.Pos
+	x7 = 0
+l5:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x8, x9 = p.Pos, len(p.Recovered)
+	x11, x12 = p.Pos, len(p.Recovered)
+	_, ok = u197(p)
+	if !ok {
+		goto l13
+	}
+	goto l11
+l13:
+	goto l10
+l11:
+	goto l9
+l10:
+	p.Restore(x11, x12)
+	x16, x17 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(163)
+	x19, x20 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth <= p.MaxDepth) {
+		goto l18
+	}
+	p.Expect(p.Pos, 13)
+	goto l17
+l18:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "/*") {
+		goto l21
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l22
+l21:
+	if !p.UntrackedInPlace {
+		goto l23
+	}
+	p.Expect(p.Pos, 13)
+	goto l20
+l23:
+	_, ok = p.Parser.MatchLiteralLogical(lit21, "/*", 13, false)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l20
+l25:
+l22:
+	goto l16
+l20:
+	p.Restore(x19, x20)
+l17:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(42, false)) && p.Depth <= p.MaxDepth) {
+		goto l29
+	}
+	p.Expect(p.Pos, 148)
+	goto l28
+l29:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/") {
+		goto l32
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l33
+l32:
+	if !p.UntrackedInPlace {
+		goto l34
+	}
+	p.Expect(p.Pos, 148)
+	goto l31
+l34:
+	_, ok = p.Parser.MatchLiteralLogical(lit290, "*/", 148, false)
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l31
+l36:
+l33:
+	goto l16
+l31:
+	p.Restore(x19, x20)
+l28:
+	_, ok = s281(p)
+	if !ok {
+		goto l42
+	}
+	goto l40
+l42:
+	goto l39
+l40:
+	goto l16
+l39:
+	p.Restore(x19, x20)
+	goto l15
+l16:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x16, x17)
+	goto l14
+l15:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x16, x17)
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		_, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		_, size, ok = p.PeekOrdinary()
+	}
+	if !ok {
+		goto l45
+	}
+	goto l43
+l45:
+	p.Expect(p.Pos, rt.IdAny)
+	goto l14
+l43:
+	p.Pos += size
+	p.Units += uint64(1 + (size-1)&p.WideMask)
+	goto l9
+l14:
+	p.Restore(x11, x12)
+	goto l8
+l9:
+	x7++
+	if !(p.Pos == x8) {
+		goto l46
+	}
+	goto l7
+l46:
+	goto l6
+l8:
+	p.Restore(x8, x9)
+	goto l7
+l6:
+	goto l5
+l7:
+	x27, x28 = p.Pos, len(p.Recovered)
+	_, ok = s281(p)
+	if !ok {
+		goto l52
+	}
+	goto l50
+l52:
+	goto l49
+l50:
+	goto l48
+l49:
+	p.Restore(x27, x28)
+	fr_.k1 = k1
+	fr_.x6 = x6
+	fr_.x27 = x27
+	fr_.x28 = x28
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[198], 0)
+	return false
+r1:
+	if !ok {
+		goto l56
+	}
+	goto l54
+l56:
+	goto l53
+l54:
+	goto l48
+l53:
+	p.Restore(x27, x28)
+	goto l1
+l48:
+	x32 = 0
+l57:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x33, x34 = p.Pos, len(p.Recovered)
+	x36, x37 = p.Pos, len(p.Recovered)
+	_, ok = u196(p)
+	if !ok {
+		goto l65
+	}
+	goto l63
+l65:
+	goto l62
+l63:
+	goto l61
+l62:
+	p.Restore(x36, x37)
+	x41, x42 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(164)
+	x44, x45 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth <= p.MaxDepth) {
+		goto l70
+	}
+	p.Expect(p.Pos, 13)
+	goto l69
+l70:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "/*") {
+		goto l73
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l74
+l73:
+	if !p.UntrackedInPlace {
+		goto l75
+	}
+	p.Expect(p.Pos, 13)
+	goto l72
+l75:
+	_, ok = p.Parser.MatchLiteralLogical(lit21, "/*", 13, false)
+	if !ok {
+		goto l79
+	}
+	goto l77
+l79:
+	goto l72
+l77:
+l74:
+	goto l68
+l72:
+	p.Restore(x44, x45)
+l69:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(42, false)) && p.Depth <= p.MaxDepth) {
+		goto l81
+	}
+	p.Expect(p.Pos, 148)
+	goto l80
+l81:
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/") {
+		goto l84
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l85
+l84:
+	if !p.UntrackedInPlace {
+		goto l86
+	}
+	p.Expect(p.Pos, 148)
+	goto l83
+l86:
+	_, ok = p.Parser.MatchLiteralLogical(lit290, "*/", 148, false)
+	if !ok {
+		goto l90
+	}
+	goto l88
+l90:
+	goto l83
+l88:
+l85:
+	goto l68
+l83:
+	p.Restore(x44, x45)
+l80:
+	goto l67
+l68:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x41, x42)
+	goto l66
+l67:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x41, x42)
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		_, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		_, size, ok = p.PeekOrdinary()
+	}
+	if !ok {
+		goto l93
+	}
+	goto l91
+l93:
+	p.Expect(p.Pos, rt.IdAny)
+	goto l66
+l91:
+	p.Pos += size
+	p.Units += uint64(1 + (size-1)&p.WideMask)
+	goto l61
+l66:
+	p.Restore(x36, x37)
+	goto l60
+l61:
+	x32++
+	if !(p.Pos == x33) {
+		goto l94
+	}
+	goto l59
+l94:
+	goto l58
+l60:
+	p.Restore(x33, x34)
+	goto l59
+l58:
+	goto l57
+l59:
+	v51 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), true)
+	k4 = v51
+	x53 = p.Pos
+	x54 = p.Pos
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/") {
+		goto l96
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l97
+l96:
+	if !p.UntrackedInPlace {
+		goto l98
+	}
+	p.Expect(p.Pos, 148)
+	goto l1
+l98:
+	_, ok = p.Parser.MatchLiteralLogical(lit290, "*/", 148, false)
+	if !ok {
+		goto l102
+	}
+	goto l100
+l102:
+	goto l1
+l100:
+l97:
+	v55 = p.NewMatchOrdinary(x54, p.Pos, "*/", true)
+	k52 = v55
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "block_with_line"
+	{
+		var tr196 any
+		{
+			tv1 := tmk_InlineComment(c, true, k1, k4, k52)
+			tr196 = tv1
+		}
+		v = tr196
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame35) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame35](p.Parser, 35)
+}
+
+func deepTake35(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame35](p.Parser, &deepOwner, 35)
+}
+
 func e437(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var x2, x13 rt.ExpMark
@@ -4332,6 +10839,2669 @@ L6:
 	return v7, true
 fail:
 	return nil, false
+}
+
+type deepFrame36 struct {
+	pc    int32
+	k1    any
+	x6    int
+	x7    int
+	x8    bool
+	x9    int
+	x10   int
+	x11   int
+	k12   any
+	x15   int
+	x16   []any
+	start int
+}
+
+func (fr_ *deepFrame36) Step(p *rt.TParser) bool {
+	var ok, x8 bool
+	var k1, v3, k4, k12, k13, v18, v24, v25, v26, v27, v28, v any
+	var x2, x5, x6, x7, x9, x10, x11, x15, x17, x19, x20, x23, start int
+	_, _, _, _ = x2, x5, x17, x23
+	var x16 []any
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		k1 = fr_.k1
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		x9 = fr_.x9
+		x10 = fr_.x10
+		x11 = fr_.x11
+		k12 = fr_.k12
+		x15 = fr_.x15
+		x16 = fr_.x16
+		start = fr_.start
+		v24, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	start = p.Pos
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "/*") {
+		goto l2
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 13)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit21, "/*", 13, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[256], 0)
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	k1 = v3
+	x5 = p.Pos
+	x6, x7 = p.Pos, len(p.KidStack)
+	x8 = p.RunHot(33)
+	if !x8 {
+		goto l12
+	}
+	p.RunBegin(33, true, false)
+	goto l13
+l12:
+l13:
+	x9 = 0
+l14:
+	if !x8 {
+		goto l17
+	}
+	if !p.SkipHit() {
+		goto l19
+	}
+	goto l16
+l19:
+	p.SkipVisit()
+	goto l18
+l17:
+l18:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x10, x11 = p.Pos, len(p.Recovered)
+	k12 = nil
+	k13 = nil
+	x15 = p.Pos
+	x16 = p.NewVals(2)[:0]
+	x17 = p.Pos
+	v18, ok = s260(p)
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l21
+l22:
+	k12 = v18
+	x16 = append(x16, v18)
+	_, ok = u311(p)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l21
+l25:
+	x19, x20 = p.Pos, len(p.Recovered)
+	_, ok = s320(p)
+	if !ok {
+		goto l32
+	}
+	goto l30
+l32:
+	goto l29
+l30:
+	goto l28
+l29:
+	p.Restore(x19, x20)
+l28:
+	x23 = p.Pos
+	fr_.k1 = k1
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.x9 = x9
+	fr_.x10 = x10
+	fr_.x11 = x11
+	fr_.k12 = k12
+	fr_.x15 = x15
+	fr_.x16 = x16
+	fr_.start = start
+	fr_.pc = 2
+	p.DeepCall(trules[256], 0)
+	return false
+r2:
+	if !ok {
+		goto l35
+	}
+	goto l33
+l35:
+	goto l21
+l33:
+	k13 = v24
+	x16 = append(x16, v24)
+	v25 = p.NewNodeOrdinary("tuple", x15, p.Pos, x16)
+	v26 = p.ScopeValue(sh10, v25, x10)
+	v27 = p.AttachCaptures(v26, scope441, []any{k12, k13}, x10, p.Pos)
+	x9++
+	if !x8 {
+		goto l36
+	}
+	p.SkipValue(v27)
+	goto l37
+l36:
+	p.PushKid(v27)
+l37:
+	if !(p.Pos == x10) {
+		goto l38
+	}
+	goto l16
+l38:
+	goto l15
+l21:
+	p.Restore(x10, x11)
+	goto l16
+l15:
+	goto l14
+l16:
+	if !x8 {
+		goto l40
+	}
+	v28 = p.NewNodeOrdinary("list", x6, p.Pos, p.SkipKids())
+	goto l41
+l40:
+	if p.Pos-x6 >= rt.RunHotSpan {
+		p.RunWalked(33, x6)
+	}
+	v28 = p.NewNodeOrdinary("list", x6, p.Pos, p.Kids(x7))
+l41:
+	k4 = v28
+	if !(p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/") {
+		goto l42
+	}
+	p.Pos += 2
+	p.Units += 2
+	goto l43
+l42:
+	if !p.UntrackedInPlace {
+		goto l44
+	}
+	p.Expect(p.Pos, 148)
+	goto l1
+l44:
+	_, ok = p.Parser.MatchLiteralLogical(lit290, "*/", 148, false)
+	if !ok {
+		goto l48
+	}
+	goto l46
+l48:
+	goto l1
+l46:
+l43:
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "source_block_comment"
+	{
+		var tr227 any
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			ti2, tf2 := c.P.ActionItems("foldl", k4)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			ta3 := tv1
+			tj4 := 0
+			for ; tj4 < len(ti2); tj4++ {
+				c.P.Units++
+				tp6 := ta3
+				tp7 := c.P.ActionItemAt(ti2, tj4, false)
+				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp7), "$line", "line")
+				if tf8 != nil {
+					c.ActionRaise(tf8)
+				}
+				ts9, tf9 := c.P.ActionText(tv8)
+				if tf9 != nil {
+					c.ActionRaise(tf9)
+				}
+				tv10, tf10 := c.P.ActionBinary(rt.OpAdd, (tp6), any(ts9))
+				if tf10 != nil {
+					c.ActionRaise(tf10)
+				}
+				tv11, tf11 := c.P.ActionMember(c, rt.MemberCapture, (tp7), "$body", "body")
+				if tf11 != nil {
+					c.ActionRaise(tf11)
+				}
+				tv12, tf12 := c.P.ActionMember(c, rt.MemberField, tv11, "Text", "Text")
+				if tf12 != nil {
+					c.ActionRaise(tf12)
+				}
+				tv13, tf13 := c.P.ActionBinary(rt.OpAdd, tv10, tv12)
+				if tf13 != nil {
+					c.ActionRaise(tf13)
+				}
+				tv14 := tv13
+				ta3 = tv14
+			}
+			tv15 := tmk_SourceComment(c, true, ta3)
+			tr227 = tv15
+		}
+		v = tr227
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame36) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame36](p.Parser, 36)
+}
+
+func deepTake36(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame36](p.Parser, &deepOwner, 36)
+}
+
+type deepFrame37 struct {
+	pc    int32
+	x3    int
+	x4    int
+	x5    bool
+	x6    int
+	x7    int
+	x8    int
+	start int
+}
+
+func (fr_ *deepFrame37) Step(p *rt.TParser) bool {
+	var k1, k9, v12, v13, v14, v15, v any
+	var x2, x3, x4, x6, x7, x8, x11, start int
+	_, _ = x2, x11
+	var x5, ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		x3 = fr_.x3
+		x4 = fr_.x4
+		x5 = fr_.x5
+		x6 = fr_.x6
+		x7 = fr_.x7
+		x8 = fr_.x8
+		start = fr_.start
+		v12, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	x3, x4 = p.Pos, len(p.KidStack)
+	x5 = p.RunHot(34)
+	if !x5 {
+		goto l2
+	}
+	p.RunBegin(34, true, false)
+	goto l3
+l2:
+l3:
+	x6 = 0
+l4:
+	if !x5 {
+		goto l7
+	}
+	if !p.SkipHit() {
+		goto l9
+	}
+	goto l6
+l9:
+	p.SkipVisit()
+	goto l8
+l7:
+l8:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x7, x8 = p.Pos, len(p.Recovered)
+	k9 = nil
+	x11 = p.Pos
+	fr_.x3 = x3
+	fr_.x4 = x4
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.x7 = x7
+	fr_.x8 = x8
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepInvokePlain(trules[257], 0)
+	return false
+r1:
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l11
+l12:
+	k9 = v12
+	v13 = p.ScopeValue(sh4, v12, x7)
+	v14 = p.AttachCaptures(v13, scope442, []any{k9}, x7, p.Pos)
+	x6++
+	if !x5 {
+		goto l15
+	}
+	p.SkipValue(v14)
+	goto l16
+l15:
+	p.PushKid(v14)
+l16:
+	if !(p.Pos == x7) {
+		goto l17
+	}
+	goto l6
+l17:
+	goto l5
+l11:
+	p.Restore(x7, x8)
+	goto l6
+l5:
+	goto l4
+l6:
+	if !x5 {
+		goto l19
+	}
+	v15 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+	goto l20
+l19:
+	if p.Pos-x3 >= rt.RunHotSpan {
+		p.RunWalked(34, x3)
+	}
+	v15 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4))
+l20:
+	k1 = v15
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "source_block_line"
+	{
+		var tr229 any
+		{
+			ti1, tf1 := c.P.ActionItems("foldl", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			ta2 := any("")
+			tj3 := 0
+			for ; tj3 < len(ti1); tj3++ {
+				c.P.Units++
+				tp5 := ta2
+				tp6 := c.P.ActionItemAt(ti1, tj3, false)
+				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$c", "c")
+				if tf7 != nil {
+					c.ActionRaise(tf7)
+				}
+				tv8, tf8 := c.P.ActionMember(c, rt.MemberField, tv7, "Text", "Text")
+				if tf8 != nil {
+					c.ActionRaise(tf8)
+				}
+				tv9, tf9 := c.P.ActionBinary(rt.OpAdd, (tp5), tv8)
+				if tf9 != nil {
+					c.ActionRaise(tf9)
+				}
+				tv10 := tv9
+				ta2 = tv10
+			}
+			tv11 := tmk_SourceComment(c, true, ta2)
+			tr229 = tv11
+		}
+		v = tr229
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+}
+
+func (fr_ *deepFrame37) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame37](p.Parser, 37)
+}
+
+func deepTake37(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame37](p.Parser, &deepOwner, 37)
+}
+
+type deepFrame38 struct {
+	pc    int32
+	x1    int
+	x2    int
+	start int
+}
+
+func (fr_ *deepFrame38) Step(p *rt.TParser) bool {
+	var x1, x2, start int
+	var v3, v7, v9, v any
+	var ok bool
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		start = fr_.start
+		v7, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x1, x2 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+2 <= p.MaxDepth && p.SkipNesting(2)) {
+		goto l4
+	}
+	p.Expect(p.Pos, 13)
+	p.SkipCalls(13, rules[258], rules[254])
+	goto l3
+l4:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[258], 0)
+	return false
+r1:
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l6
+l7:
+	v3 = v7
+	goto l2
+l6:
+	p.Restore(x1, x2)
+l3:
+	v9, ok = u259(p)
+	if !ok {
+		goto l13
+	}
+	goto l11
+l13:
+	goto l10
+l11:
+	v3 = v9
+	goto l2
+l10:
+	p.Restore(x1, x2)
+	goto l1
+l2:
+	v = p.ScopeValue(sh11, v3, start)
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame38) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame38](p.Parser, 38)
+}
+
+func deepTake38(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame38](p.Parser, &deepOwner, 38)
+}
+
+type deepFrame39 struct {
+	pc    int32
+	start int
+}
+
+func (fr_ *deepFrame39) Step(p *rt.TParser) bool {
+	var k1, v3, v any
+	var x2, start int
+	_ = x2
+	var ok bool
+	var c *rt.TActCtx
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		v3, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	start = p.Pos
+	x2 = p.Pos
+	fr_.start = start
+	fr_.pc = 1
+	p.DeepCall(trules[254], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	k1 = v3
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "source_nested_piece"
+	{
+		var tr231 any
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			tv2, tf2 := c.P.ActionBinary(rt.OpAdd, any("/*"), tv1)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			tv3, tf3 := c.P.ActionBinary(rt.OpAdd, tv2, any("*/"))
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			tv4 := tmk_SourceComment(c, true, tv3)
+			tr231 = tv4
+		}
+		v = tr231
+	}
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame39) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame39](p.Parser, 39)
+}
+
+func deepTake39(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame39](p.Parser, &deepOwner, 39)
+}
+
+type deepFrame40 struct {
+	pc int32
+	x1 int
+	x2 int
+}
+
+func (fr_ *deepFrame40) Step(p *rt.TParser) bool {
+	var x1, x2, start int
+	_ = start
+	var ok bool
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		_, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	x1, x2 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth) {
+		goto l4
+	}
+	p.Expect(p.Pos, 29)
+	p.SkipCall(rules[352], 29)
+	goto l3
+l4:
+	_, ok = u352(p)
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l6
+l7:
+	goto l2
+l6:
+	p.Restore(x1, x2)
+l3:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth <= p.MaxDepth) {
+		goto l11
+	}
+	p.Expect(p.Pos, 17)
+	p.SkipCall(rules[207], 17)
+	goto l10
+l11:
+	_, ok = u207(p)
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l13
+l14:
+	goto l2
+l13:
+	p.Restore(x1, x2)
+l10:
+	_, ok = u196(p)
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l17
+l18:
+	goto l2
+l17:
+	p.Restore(x1, x2)
+	_, ok = s343(p)
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l21
+l22:
+	goto l2
+l21:
+	p.Restore(x1, x2)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l26
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l25
+l26:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.pc = 1
+	p.DeepInvokePlain(trules[353], 0)
+	return false
+r1:
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l28
+l29:
+	goto l2
+l28:
+	p.Restore(x1, x2)
+l25:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l33
+	}
+	p.Expect(p.Pos, 19)
+	p.SkipUnits(1)
+	goto l32
+l33:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.pc = 2
+	p.DeepInvokePlain(trules[354], 0)
+	return false
+r2:
+	if !ok {
+		goto l38
+	}
+	goto l36
+l38:
+	goto l35
+l36:
+	goto l2
+l35:
+	p.Restore(x1, x2)
+l32:
+	goto l1
+l2:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame40) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame40](p.Parser, 40)
+}
+
+func deepTake40(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame40](p.Parser, &deepOwner, 40)
+}
+
+type deepFrame41 struct {
+	pc int32
+	x1 int
+	x2 int
+	x3 int
+	x5 int
+	x6 int
+}
+
+func (fr_ *deepFrame41) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1, x2, x3, x5, x6, x15, x16, x18, x19, size, start int
+	_ = start
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x3 = fr_.x3
+		x5 = fr_.x5
+		x6 = fr_.x6
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x1 = 0
+l9:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x2, x3 = p.Pos, len(p.Recovered)
+	x5, x6 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l15
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipCall(rules[344], 18)
+	goto l14
+l15:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepCall(trules[344], 0)
+	return false
+r1:
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l17
+l18:
+	goto l13
+l17:
+	p.Restore(x5, x6)
+l14:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth) {
+		goto l22
+	}
+	p.Expect(p.Pos, 29)
+	p.SkipUnits(1)
+	goto l21
+l22:
+	_, ok = s335(p)
+	if !ok {
+		goto l27
+	}
+	goto l25
+l27:
+	goto l24
+l25:
+	goto l13
+l24:
+	p.Restore(x5, x6)
+l21:
+	_, ok = u196(p)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l28
+l29:
+	goto l13
+l28:
+	p.Restore(x5, x6)
+	_, ok = s343(p)
+	if !ok {
+		goto l35
+	}
+	goto l33
+l35:
+	goto l32
+l33:
+	goto l13
+l32:
+	p.Restore(x5, x6)
+	x15, x16 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(260)
+	x18, x19 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth <= p.MaxDepth) {
+		goto l40
+	}
+	p.Expect(p.Pos, 18)
+	goto l39
+l40:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l43
+	}
+	p.Pos++
+	p.Units += 1
+	goto l44
+l43:
+	if !p.UntrackedInPlace {
+		goto l45
+	}
+	p.Expect(p.Pos, 18)
+	goto l42
+l45:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l49
+	}
+	goto l47
+l49:
+	goto l42
+l47:
+l44:
+	goto l38
+l42:
+	p.Restore(x18, x19)
+l39:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 41 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(41, false)) && p.Depth <= p.MaxDepth) {
+		goto l51
+	}
+	p.Expect(p.Pos, 20)
+	goto l50
+l51:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l54
+	}
+	p.Pos++
+	p.Units += 1
+	goto l55
+l54:
+	if !p.UntrackedInPlace {
+		goto l56
+	}
+	p.Expect(p.Pos, 20)
+	goto l53
+l56:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l60
+	}
+	goto l58
+l60:
+	goto l53
+l58:
+l55:
+	goto l38
+l53:
+	p.Restore(x18, x19)
+l50:
+	goto l37
+l38:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x15, x16)
+	goto l36
+l37:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x15, x16)
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		_, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		_, size, ok = p.PeekOrdinary()
+	}
+	if !ok {
+		goto l63
+	}
+	goto l61
+l63:
+	p.Expect(p.Pos, rt.IdAny)
+	goto l36
+l61:
+	p.Pos += size
+	p.Units += uint64(1 + (size-1)&p.WideMask)
+	goto l13
+l36:
+	p.Restore(x5, x6)
+	goto l12
+l13:
+	x1++
+	if !(p.Pos == x2) {
+		goto l64
+	}
+	goto l11
+l64:
+	goto l10
+l12:
+	p.Restore(x2, x3)
+	goto l11
+l10:
+	goto l9
+l11:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l66
+	}
+	p.Pos++
+	p.Units += 1
+	goto l67
+l66:
+	if !p.UntrackedInPlace {
+		goto l68
+	}
+	p.Expect(p.Pos, 20)
+	goto l1
+l68:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l72
+	}
+	goto l70
+l72:
+	goto l1
+l70:
+l67:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame41) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame41](p.Parser, 41)
+}
+
+func deepTake41(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame41](p.Parser, &deepOwner, 41)
+}
+
+type deepFrame42 struct {
+	pc int32
+	x1 int
+	x2 int
+	x5 int
+	x6 int
+}
+
+func (fr_ *deepFrame42) Step(p *rt.TParser) bool {
+	var x1, x2, x5, x6, start int
+	_ = start
+	var ok bool
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x5 = fr_.x5
+		x6 = fr_.x6
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x5 = fr_.x5
+		x6 = fr_.x6
+		_, ok = p.DeepTV, p.DeepOK
+		goto r2
+	case 3:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		_, ok = p.DeepTV, p.DeepOK
+		goto r3
+	case 4:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		_, ok = p.DeepTV, p.DeepOK
+		goto r4
+	}
+	x1, x2 = p.Pos, len(p.Recovered)
+	x5, x6 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l6
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l5
+l6:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepInvokePlain(trules[356], 0)
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l8
+l9:
+	goto l4
+l8:
+	p.Restore(x5, x6)
+l5:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l13
+	}
+	p.Expect(p.Pos, 17)
+	p.SkipCall(rules[357], 17)
+	goto l12
+l13:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.pc = 2
+	p.DeepCall(trules[357], 0)
+	return false
+r2:
+	if !ok {
+		goto l18
+	}
+	goto l16
+l18:
+	goto l15
+l16:
+	goto l4
+l15:
+	p.Restore(x5, x6)
+l12:
+	goto l3
+l4:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.pc = 3
+	p.DeepCall(trules[358], 0)
+	return false
+r3:
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l3
+l19:
+	goto l2
+l3:
+	p.Restore(x1, x2)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l23
+	}
+	p.Expect(p.Pos, 19)
+	p.SkipUnits(1)
+	goto l22
+l23:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.pc = 4
+	p.DeepInvokePlain(trules[359], 0)
+	return false
+r4:
+	if !ok {
+		goto l28
+	}
+	goto l26
+l28:
+	goto l25
+l26:
+	goto l2
+l25:
+	p.Restore(x1, x2)
+l22:
+	goto l1
+l2:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame42) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame42](p.Parser, 42)
+}
+
+func deepTake42(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame42](p.Parser, &deepOwner, 42)
+}
+
+type deepFrame43 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame43) Step(p *rt.TParser) bool {
+	var x1, x2, x5, x6, x7, x8, start int
+	_ = start
+	var ok, x4 bool
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1, x2 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(262)
+	_, ok = s285(p)
+	if !ok {
+		goto l5
+	}
+	goto l3
+l5:
+	goto l2
+l3:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x1, x2)
+	goto l1
+l2:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x1, x2)
+	x5 = p.Pos
+	x4 = p.RunHot(4)
+	if !x4 {
+		goto l6
+	}
+	p.RunBegin(4, false, false)
+	goto l7
+l6:
+l7:
+	x6 = 0
+l8:
+	if !x4 {
+		goto l11
+	}
+	if !(x6 >= 1) {
+		goto l13
+	}
+	if !p.SkipHit() {
+		goto l15
+	}
+	goto l10
+l15:
+	goto l14
+l13:
+l14:
+	p.SkipVisit()
+	goto l12
+l11:
+l12:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x7, x8 = p.Pos, len(p.Recovered)
+	_, ok = s277(p)
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l17
+l18:
+	x6++
+	if !(p.Pos == x7) {
+		goto l21
+	}
+	goto l10
+l21:
+	goto l9
+l17:
+	p.Restore(x7, x8)
+	goto l10
+l9:
+	goto l8
+l10:
+	if !(x6 < 1) {
+		goto l23
+	}
+	if !x4 {
+		goto l25
+	}
+	p.SkipEnd()
+	goto l26
+l25:
+l26:
+	goto l1
+l23:
+	if !x4 {
+		goto l27
+	}
+	p.SkipEnd()
+	goto l28
+l27:
+	if p.Pos-x5 >= rt.RunHotSpan {
+		p.RunWalked(4, x5)
+	}
+l28:
+	fr_.pc = 1
+	p.DeepCall(trules[358], 0)
+	return false
+r1:
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l1
+l29:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame43) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame43](p.Parser, 43)
+}
+
+func deepTake43(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame43](p.Parser, &deepOwner, 43)
+}
+
+type deepFrame44 struct {
+	pc int32
+	x1 int
+	x2 int
+	x3 int
+	x5 int
+	x6 int
+}
+
+func (fr_ *deepFrame44) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1, x2, x3, x5, x6, x10, x11, x13, x14, size, start int
+	_ = start
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x3 = fr_.x3
+		x5 = fr_.x5
+		x6 = fr_.x6
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x1 = 0
+l9:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x2, x3 = p.Pos, len(p.Recovered)
+	x5, x6 = p.Pos, len(p.Recovered)
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepCall(trules[334], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l14
+l15:
+	goto l13
+l14:
+	p.Restore(x5, x6)
+	x10, x11 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(274)
+	x13, x14 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth <= p.MaxDepth) {
+		goto l22
+	}
+	p.Expect(p.Pos, 18)
+	goto l21
+l22:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l25
+	}
+	p.Pos++
+	p.Units += 1
+	goto l26
+l25:
+	if !p.UntrackedInPlace {
+		goto l27
+	}
+	p.Expect(p.Pos, 18)
+	goto l24
+l27:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l24
+l29:
+l26:
+	goto l20
+l24:
+	p.Restore(x13, x14)
+l21:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 41 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(41, false)) && p.Depth <= p.MaxDepth) {
+		goto l33
+	}
+	p.Expect(p.Pos, 20)
+	goto l32
+l33:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l36
+	}
+	p.Pos++
+	p.Units += 1
+	goto l37
+l36:
+	if !p.UntrackedInPlace {
+		goto l38
+	}
+	p.Expect(p.Pos, 20)
+	goto l35
+l38:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l42
+	}
+	goto l40
+l42:
+	goto l35
+l40:
+l37:
+	goto l20
+l35:
+	p.Restore(x13, x14)
+l32:
+	goto l19
+l20:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x10, x11)
+	goto l18
+l19:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x10, x11)
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		_, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		_, size, ok = p.PeekOrdinary()
+	}
+	if !ok {
+		goto l45
+	}
+	goto l43
+l45:
+	p.Expect(p.Pos, rt.IdAny)
+	goto l18
+l43:
+	p.Pos += size
+	p.Units += uint64(1 + (size-1)&p.WideMask)
+	goto l13
+l18:
+	p.Restore(x5, x6)
+	goto l12
+l13:
+	x1++
+	if !(p.Pos == x2) {
+		goto l46
+	}
+	goto l11
+l46:
+	goto l10
+l12:
+	p.Restore(x2, x3)
+	goto l11
+l10:
+	goto l9
+l11:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l48
+	}
+	p.Pos++
+	p.Units += 1
+	goto l49
+l48:
+	if !p.UntrackedInPlace {
+		goto l50
+	}
+	p.Expect(p.Pos, 20)
+	goto l1
+l50:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l54
+	}
+	goto l52
+l54:
+	goto l1
+l52:
+l49:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame44) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame44](p.Parser, 44)
+}
+
+func deepTake44(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame44](p.Parser, &deepOwner, 44)
+}
+
+type deepFrame45 struct {
+	pc int32
+	x1 int
+	x2 int
+	x3 int
+	x5 int
+	x6 int
+}
+
+func (fr_ *deepFrame45) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1, x2, x3, x5, x6, x10, x11, x13, x14, size, start int
+	_ = start
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x3 = fr_.x3
+		x5 = fr_.x5
+		x6 = fr_.x6
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 19)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit38, "{", 19, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x1 = 0
+l9:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x2, x3 = p.Pos, len(p.Recovered)
+	x5, x6 = p.Pos, len(p.Recovered)
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepCall(trules[334], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l14
+l15:
+	goto l13
+l14:
+	p.Restore(x5, x6)
+	x10, x11 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(275)
+	x13, x14 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth <= p.MaxDepth) {
+		goto l22
+	}
+	p.Expect(p.Pos, 19)
+	goto l21
+l22:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
+		goto l25
+	}
+	p.Pos++
+	p.Units += 1
+	goto l26
+l25:
+	if !p.UntrackedInPlace {
+		goto l27
+	}
+	p.Expect(p.Pos, 19)
+	goto l24
+l27:
+	_, ok = p.Parser.MatchLiteralLogical(lit38, "{", 19, false)
+	if !ok {
+		goto l31
+	}
+	goto l29
+l31:
+	goto l24
+l29:
+l26:
+	goto l20
+l24:
+	p.Restore(x13, x14)
+l21:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 125 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(125, false)) && p.Depth <= p.MaxDepth) {
+		goto l33
+	}
+	p.Expect(p.Pos, 16)
+	goto l32
+l33:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
+		goto l36
+	}
+	p.Pos++
+	p.Units += 1
+	goto l37
+l36:
+	if !p.UntrackedInPlace {
+		goto l38
+	}
+	p.Expect(p.Pos, 16)
+	goto l35
+l38:
+	_, ok = p.Parser.MatchLiteralLogical(lit31, "}", 16, false)
+	if !ok {
+		goto l42
+	}
+	goto l40
+l42:
+	goto l35
+l40:
+l37:
+	goto l20
+l35:
+	p.Restore(x13, x14)
+l32:
+	goto l19
+l20:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x10, x11)
+	goto l18
+l19:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x10, x11)
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		_, size, ok = rune(p.Src[p.Pos]), 1, true
+	} else {
+		_, size, ok = p.PeekOrdinary()
+	}
+	if !ok {
+		goto l45
+	}
+	goto l43
+l45:
+	p.Expect(p.Pos, rt.IdAny)
+	goto l18
+l43:
+	p.Pos += size
+	p.Units += uint64(1 + (size-1)&p.WideMask)
+	goto l13
+l18:
+	p.Restore(x5, x6)
+	goto l12
+l13:
+	x1++
+	if !(p.Pos == x2) {
+		goto l46
+	}
+	goto l11
+l46:
+	goto l10
+l12:
+	p.Restore(x2, x3)
+	goto l11
+l10:
+	goto l9
+l11:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
+		goto l48
+	}
+	p.Pos++
+	p.Units += 1
+	goto l49
+l48:
+	if !p.UntrackedInPlace {
+		goto l50
+	}
+	p.Expect(p.Pos, 16)
+	goto l1
+l50:
+	_, ok = p.Parser.MatchLiteralLogical(lit31, "}", 16, false)
+	if !ok {
+		goto l54
+	}
+	goto l52
+l54:
+	goto l1
+l52:
+l49:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame45) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame45](p.Parser, 45)
+}
+
+func deepTake45(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame45](p.Parser, &deepOwner, 45)
+}
+
+type deepFrame46 struct {
+	pc int32
+	x1 int
+	x2 int
+	x3 int
+	x5 int
+	x6 int
+}
+
+func (fr_ *deepFrame46) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1, x2, x3, x5, x6, x10, x11, x13, x14, x16, x17, x19, x20, start int
+	_ = start
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x3 = fr_.x3
+		x5 = fr_.x5
+		x6 = fr_.x6
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 18)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit37, "(", 18, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x1 = 0
+l9:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x2, x3 = p.Pos, len(p.Recovered)
+	x5, x6 = p.Pos, len(p.Recovered)
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepCall(trules[361], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l14
+l15:
+	goto l13
+l14:
+	p.Restore(x5, x6)
+	x10, x11 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(276)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l20
+	}
+	p.Pos++
+	p.Units += 1
+	goto l21
+l20:
+	if !p.UntrackedInPlace {
+		goto l22
+	}
+	p.Expect(p.Pos, 20)
+	goto l19
+l22:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l26
+	}
+	goto l24
+l26:
+	goto l19
+l24:
+l21:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x10, x11)
+	goto l18
+l19:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x10, x11)
+	x13, x14 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(277)
+	_, ok = u283(p)
+	if !ok {
+		goto l30
+	}
+	goto l28
+l30:
+	goto l27
+l28:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x13, x14)
+	goto l18
+l27:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x13, x14)
+	x16, x17 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(278)
+	_, ok = u282(p)
+	if !ok {
+		goto l34
+	}
+	goto l32
+l34:
+	goto l31
+l32:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x16, x17)
+	goto l18
+l31:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x16, x17)
+	x19, x20 = p.Pos, len(p.Recovered)
+	_, ok = u330(p)
+	if !ok {
+		goto l39
+	}
+	goto l37
+l39:
+	goto l36
+l37:
+	goto l35
+l36:
+	p.Restore(x19, x20)
+	_, ok = u328(p)
+	if !ok {
+		goto l43
+	}
+	goto l41
+l43:
+	goto l40
+l41:
+	goto l35
+l40:
+	p.Restore(x19, x20)
+	goto l18
+l35:
+	goto l13
+l18:
+	p.Restore(x5, x6)
+	goto l12
+l13:
+	x1++
+	if !(p.Pos == x2) {
+		goto l44
+	}
+	goto l11
+l44:
+	goto l10
+l12:
+	p.Restore(x2, x3)
+	goto l11
+l10:
+	goto l9
+l11:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l46
+	}
+	p.Pos++
+	p.Units += 1
+	goto l47
+l46:
+	if !p.UntrackedInPlace {
+		goto l48
+	}
+	p.Expect(p.Pos, 20)
+	goto l1
+l48:
+	_, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false)
+	if !ok {
+		goto l52
+	}
+	goto l50
+l52:
+	goto l1
+l50:
+l47:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame46) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame46](p.Parser, 46)
+}
+
+func deepTake46(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame46](p.Parser, &deepOwner, 46)
+}
+
+type deepFrame47 struct {
+	pc int32
+	x1 int
+	x2 int
+	x3 int
+	x5 int
+	x6 int
+}
+
+func (fr_ *deepFrame47) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1, x2, x3, x5, x6, x10, x11, x13, x14, x16, x17, x19, x20, start int
+	_ = start
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x3 = fr_.x3
+		x5 = fr_.x5
+		x6 = fr_.x6
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 17)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit39, "[", 17, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x1 = 0
+l9:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x2, x3 = p.Pos, len(p.Recovered)
+	x5, x6 = p.Pos, len(p.Recovered)
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepCall(trules[361], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l14
+l15:
+	goto l13
+l14:
+	p.Restore(x5, x6)
+	x10, x11 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(279)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
+		goto l20
+	}
+	p.Pos++
+	p.Units += 1
+	goto l21
+l20:
+	if !p.UntrackedInPlace {
+		goto l22
+	}
+	p.Expect(p.Pos, 21)
+	goto l19
+l22:
+	_, ok = p.Parser.MatchLiteralLogical(lit41, "]", 21, false)
+	if !ok {
+		goto l26
+	}
+	goto l24
+l26:
+	goto l19
+l24:
+l21:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x10, x11)
+	goto l18
+l19:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x10, x11)
+	x13, x14 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(280)
+	_, ok = u283(p)
+	if !ok {
+		goto l30
+	}
+	goto l28
+l30:
+	goto l27
+l28:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x13, x14)
+	goto l18
+l27:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x13, x14)
+	x16, x17 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(281)
+	_, ok = u282(p)
+	if !ok {
+		goto l34
+	}
+	goto l32
+l34:
+	goto l31
+l32:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x16, x17)
+	goto l18
+l31:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x16, x17)
+	x19, x20 = p.Pos, len(p.Recovered)
+	_, ok = u330(p)
+	if !ok {
+		goto l39
+	}
+	goto l37
+l39:
+	goto l36
+l37:
+	goto l35
+l36:
+	p.Restore(x19, x20)
+	_, ok = u328(p)
+	if !ok {
+		goto l43
+	}
+	goto l41
+l43:
+	goto l40
+l41:
+	goto l35
+l40:
+	p.Restore(x19, x20)
+	goto l18
+l35:
+	goto l13
+l18:
+	p.Restore(x5, x6)
+	goto l12
+l13:
+	x1++
+	if !(p.Pos == x2) {
+		goto l44
+	}
+	goto l11
+l44:
+	goto l10
+l12:
+	p.Restore(x2, x3)
+	goto l11
+l10:
+	goto l9
+l11:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93) {
+		goto l46
+	}
+	p.Pos++
+	p.Units += 1
+	goto l47
+l46:
+	if !p.UntrackedInPlace {
+		goto l48
+	}
+	p.Expect(p.Pos, 21)
+	goto l1
+l48:
+	_, ok = p.Parser.MatchLiteralLogical(lit41, "]", 21, false)
+	if !ok {
+		goto l52
+	}
+	goto l50
+l52:
+	goto l1
+l50:
+l47:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame47) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame47](p.Parser, 47)
+}
+
+func deepTake47(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame47](p.Parser, &deepOwner, 47)
+}
+
+type deepFrame48 struct {
+	pc int32
+	x1 int
+	x2 int
+	x3 int
+}
+
+func (fr_ *deepFrame48) Step(p *rt.TParser) bool {
+	var x1, x2, x3, x5, x6, start int
+	_ = start
+	var ok bool
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x3 = fr_.x3
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = 0
+l2:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x2, x3 = p.Pos, len(p.Recovered)
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.pc = 1
+	p.DeepCall(trules[357], 0)
+	return false
+r1:
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l5
+l6:
+	x1++
+	if !(p.Pos == x2) {
+		goto l9
+	}
+	goto l4
+l9:
+	goto l3
+l5:
+	p.Restore(x2, x3)
+	goto l4
+l3:
+	goto l2
+l4:
+	x5, x6 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(282)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91) {
+		goto l12
+	}
+	p.Pos++
+	p.Units += 1
+	goto l13
+l12:
+	if !p.UntrackedInPlace {
+		goto l14
+	}
+	p.Expect(p.Pos, 17)
+	goto l11
+l14:
+	_, ok = p.Parser.MatchLiteralLogical(lit39, "[", 17, false)
+	if !ok {
+		goto l18
+	}
+	goto l16
+l18:
+	goto l11
+l16:
+l13:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x5, x6)
+	goto l1
+l11:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x5, x6)
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame48) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame48](p.Parser, 48)
+}
+
+func deepTake48(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame48](p.Parser, &deepOwner, 48)
+}
+
+type deepFrame49 struct {
+	pc int32
+	x1 int
+	x2 int
+	x3 int
+	x5 int
+	x6 int
+}
+
+func (fr_ *deepFrame49) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1, x2, x3, x5, x6, x10, x11, x13, x14, x16, x17, x19, x20, start int
+	_ = start
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		x3 = fr_.x3
+		x5 = fr_.x5
+		x6 = fr_.x6
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 123) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 19)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit38, "{", 19, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x1 = 0
+l9:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	x2, x3 = p.Pos, len(p.Recovered)
+	x5, x6 = p.Pos, len(p.Recovered)
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.x3 = x3
+	fr_.x5 = x5
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepCall(trules[361], 0)
+	return false
+r1:
+	if !ok {
+		goto l17
+	}
+	goto l15
+l17:
+	goto l14
+l15:
+	goto l13
+l14:
+	p.Restore(x5, x6)
+	x10, x11 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(283)
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
+		goto l20
+	}
+	p.Pos++
+	p.Units += 1
+	goto l21
+l20:
+	if !p.UntrackedInPlace {
+		goto l22
+	}
+	p.Expect(p.Pos, 16)
+	goto l19
+l22:
+	_, ok = p.Parser.MatchLiteralLogical(lit31, "}", 16, false)
+	if !ok {
+		goto l26
+	}
+	goto l24
+l26:
+	goto l19
+l24:
+l21:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x10, x11)
+	goto l18
+l19:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x10, x11)
+	x13, x14 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(284)
+	_, ok = u283(p)
+	if !ok {
+		goto l30
+	}
+	goto l28
+l30:
+	goto l27
+l28:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x13, x14)
+	goto l18
+l27:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x13, x14)
+	x16, x17 = p.Pos, len(p.Recovered)
+	p.Silent++
+	p.LookBegin(285)
+	_, ok = u282(p)
+	if !ok {
+		goto l34
+	}
+	goto l32
+l34:
+	goto l31
+l32:
+	p.LookEnd(true)
+	p.Silent--
+	p.Restore(x16, x17)
+	goto l18
+l31:
+	p.LookEnd(false)
+	p.Silent--
+	p.Restore(x16, x17)
+	x19, x20 = p.Pos, len(p.Recovered)
+	_, ok = u330(p)
+	if !ok {
+		goto l39
+	}
+	goto l37
+l39:
+	goto l36
+l37:
+	goto l35
+l36:
+	p.Restore(x19, x20)
+	_, ok = u328(p)
+	if !ok {
+		goto l43
+	}
+	goto l41
+l43:
+	goto l40
+l41:
+	goto l35
+l40:
+	p.Restore(x19, x20)
+	goto l18
+l35:
+	goto l13
+l18:
+	p.Restore(x5, x6)
+	goto l12
+l13:
+	x1++
+	if !(p.Pos == x2) {
+		goto l44
+	}
+	goto l11
+l44:
+	goto l10
+l12:
+	p.Restore(x2, x3)
+	goto l11
+l10:
+	goto l9
+l11:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 125) {
+		goto l46
+	}
+	p.Pos++
+	p.Units += 1
+	goto l47
+l46:
+	if !p.UntrackedInPlace {
+		goto l48
+	}
+	p.Expect(p.Pos, 16)
+	goto l1
+l48:
+	_, ok = p.Parser.MatchLiteralLogical(lit31, "}", 16, false)
+	if !ok {
+		goto l52
+	}
+	goto l50
+l52:
+	goto l1
+l50:
+l47:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame49) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame49](p.Parser, 49)
+}
+
+func deepTake49(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame49](p.Parser, &deepOwner, 49)
+}
+
+type deepFrame50 struct {
+	pc int32
+	x1 int
+	x2 int
+}
+
+func (fr_ *deepFrame50) Step(p *rt.TParser) bool {
+	var x1, x2, start int
+	_ = start
+	var ok bool
+	var v any
+	var c *rt.TActCtx
+	_ = c
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		_, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		_, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	x1, x2 = p.Pos, len(p.Recovered)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 64 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(64, false)) && p.Depth <= p.MaxDepth) {
+		goto l4
+	}
+	p.Expect(p.Pos, 5)
+	p.SkipCall(rules[345], 5)
+	goto l3
+l4:
+	_, ok = u345(p)
+	if !ok {
+		goto l9
+	}
+	goto l7
+l9:
+	goto l6
+l7:
+	goto l2
+l6:
+	p.Restore(x1, x2)
+l3:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth <= p.MaxDepth) {
+		goto l11
+	}
+	p.Expect(p.Pos, 17)
+	p.SkipUnits(1)
+	goto l10
+l11:
+	_, ok = s346(p)
+	if !ok {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l13
+l14:
+	goto l2
+l13:
+	p.Restore(x1, x2)
+l10:
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.pc = 1
+	p.DeepCall(trules[347], 0)
+	return false
+r1:
+	if !ok {
+		goto l20
+	}
+	goto l18
+l20:
+	goto l17
+l18:
+	goto l2
+l17:
+	p.Restore(x1, x2)
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.pc = 2
+	p.DeepCall(trules[348], 0)
+	return false
+r2:
+	if !ok {
+		goto l24
+	}
+	goto l22
+l24:
+	goto l21
+l22:
+	goto l2
+l21:
+	p.Restore(x1, x2)
+	goto l1
+l2:
+	v = nil
+	p.DeepTV, p.DeepOK = v, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame50) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame50](p.Parser, 50)
+}
+
+func deepTake50(p *rt.TParser, _ int) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame50](p.Parser, &deepOwner, 50)
 }
 
 var trules []*rt.TRule
@@ -6136,7 +15306,7 @@ L12:
 	goto fail
 L13:
 	x31, x32 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 19)
 		p.SkipCall(rules[68], 19)
 		goto L35
@@ -6312,6 +15482,9 @@ func ta64(c *rt.TActCtx) (any, any) {
 
 // rule field_spec
 func u64(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[64], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -6346,6 +15519,9 @@ func i64(p *rt.TParser) (any, bool) {
 
 // rule field
 func u65(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[65], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -6429,6 +15605,9 @@ fail:
 
 // rule field_body
 func u66(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[66], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -6482,12 +15661,12 @@ L15:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "field_body"
 	{
-		var tr53 any
+		var tr54 any
 		{
 			tv1 := tmk_FieldBody(c, true, k1, k9)
-			tr53 = tv1
+			tr54 = tv1
 		}
-		v = tr53
+		v = tr54
 	}
 	p.Depth--
 	return v, true
@@ -6533,6 +15712,58 @@ fail:
 	return nil, false
 }
 
+type deepFrame51 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame51) Step(p *rt.TParser) bool {
+	var x1, x3 int
+	_, _ = x1, x3
+	var ok bool
+	var v2, v4 any
+	switch fr_.pc {
+	case 1:
+		v4, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Pos
+	v2, ok = u199(p)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	p.SetCapture(0, v2)
+	x3 = p.Pos
+	fr_.pc = 1
+	p.DeepCall(trules[69], 0)
+	return false
+r1:
+	if !ok {
+		goto l7
+	}
+	goto l5
+l7:
+	goto l1
+l5:
+	p.SetCapture(1, v4)
+	p.DeepTV, p.DeepOK = nil, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame51) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame51](p.Parser, 51)
+}
+
+func deepTake51(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame51](p.Parser, &deepOwner, 51)
+}
+
 func e447(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v2 any
@@ -6557,6 +15788,48 @@ fail:
 	return nil, false
 }
 
+type deepFrame52 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame52) Step(p *rt.TParser) bool {
+	var x1 int
+	_ = x1
+	var ok bool
+	var v2 any
+	switch fr_.pc {
+	case 1:
+		v2, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Pos
+	fr_.pc = 1
+	p.DeepInvokePlain(trules[70], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	p.SetCapture(0, v2)
+	p.DeepTV, p.DeepOK = nil, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame52) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame52](p.Parser, 52)
+}
+
+func deepTake52(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame52](p.Parser, &deepOwner, 52)
+}
+
 func e449(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v2 any
@@ -6567,6 +15840,48 @@ func e449(p *rt.TParser) (any, bool) {
 	return nil, true
 fail:
 	return nil, false
+}
+
+type deepFrame53 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame53) Step(p *rt.TParser) bool {
+	var x1 int
+	_ = x1
+	var ok bool
+	var v2 any
+	switch fr_.pc {
+	case 1:
+		v2, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Pos
+	fr_.pc = 1
+	p.DeepCall(trules[68], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	p.SetCapture(0, v2)
+	p.DeepTV, p.DeepOK = nil, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame53) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame53](p.Parser, 53)
+}
+
+func deepTake53(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame53](p.Parser, &deepOwner, 53)
 }
 
 func e451(p *rt.TParser) (any, bool) {
@@ -6644,10 +15959,10 @@ func operatorsParseTypedOfTyped67(p *rt.TParser, r *rt.TRule, min int) (any, boo
 }
 
 func operatorsLevelTypedOfTyped67(p *rt.TParser, r *rt.TRule, min int) (any, bool) {
-	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.DeepPast() {
+		return p.DeepOperatorsRuleLevel(r, min)
 	}
+	p.Enter()
 	v, ok := operatorsExprTypedOfTyped67(p, r, min)
 	p.Depth--
 	return v, ok
@@ -7040,6 +16355,9 @@ func skipTriviaOfTyped67(p *rt.TParser, r *rt.TRule) {
 
 // rule struct_type
 func u68(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[68], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7142,7 +16460,7 @@ L25:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "struct_type"
 	{
-		var tr55 any
+		var tr57 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k7)
 			if tf1 != nil {
@@ -7150,9 +16468,9 @@ L25:
 			}
 			tv2 := (c.NewListLogical(ti1))
 			tv3 := tmk_StructType(c, true, tv2, k18, k4)
-			tr55 = tv3
+			tr57 = tv3
 		}
-		v = tr55
+		v = tr57
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -7165,6 +16483,9 @@ fail:
 
 // rule type_args
 func u69(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[69], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7276,7 +16597,7 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "type_args"
 	{
-		var tr57 any
+		var tr61 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(1)
@@ -7291,9 +16612,9 @@ L18:
 			}
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr57 = any(tn5)
+			tr61 = any(tn5)
 		}
-		v = tr57
+		v = tr61
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -7306,6 +16627,9 @@ fail:
 }
 
 func s70(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.InvokePlain(trules[70], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7316,7 +16640,7 @@ func s70(p *rt.TParser) (any, bool) {
 	start, rec = p.Pos, len(p.Recovered)
 	p.Enter()
 	x1, x2 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
 		goto L5
@@ -7329,7 +16653,7 @@ func s70(p *rt.TParser) (any, bool) {
 L6:
 	p.Restore(x1, x2)
 L5:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
 		goto L8
@@ -7358,6 +16682,9 @@ fail:
 
 // rule type_paren
 func u71(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[71], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7415,12 +16742,12 @@ func i71(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "type_paren"
 	{
-		var tr59 any
+		var tr65 any
 		{
 			tv1 := tmk_TypeGroup(c, true, k1)
-			tr59 = tv1
+			tr65 = tv1
 		}
-		v = tr59
+		v = tr65
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -7433,6 +16760,9 @@ fail:
 
 // rule type_tuple
 func u72(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[72], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7534,7 +16864,7 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "type_tuple"
 	{
-		var tr61 any
+		var tr69 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k1)
 			if tf1 != nil {
@@ -7590,9 +16920,9 @@ L18:
 				c.ActionRaise(c.ActionCastFailed(tc23, fieldType1, 0, 0))
 			}
 			tv24 := tmk_TupleType(c, true, tc23)
-			tr61 = tv24
+			tr69 = tv24
 		}
-		v = tr61
+		v = tr69
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -7653,7 +16983,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "var_decl"
 	{
-		var tr62 any
+		var tr72 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
 			if tf1 != nil {
@@ -7679,9 +17009,9 @@ L9:
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk7 := c.P.Kids(tm4)
 			tv8 := tmk_VarDef(c, true, tv1, tv2, tv3, any(c.P.ActionHull(c, false, tk7)), k4, k10)
-			tr62 = tv8
+			tr72 = tv8
 		}
-		v = tr62
+		v = tr72
 	}
 	return v, true
 fail:
@@ -7768,12 +17098,12 @@ L24:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "var_def_body"
 	{
-		var tr63 any
+		var tr73 any
 		{
 			tv1 := tmk_VarDefBody(c, true, k1, k9, k18)
-			tr63 = tv1
+			tr73 = tv1
 		}
-		v = tr63
+		v = tr73
 	}
 	return v, true
 fail:
@@ -7807,11 +17137,11 @@ func i76(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "var_type"
 	{
-		var tr64 any
+		var tr74 any
 		{
-			tr64 = k1
+			tr74 = k1
 		}
-		v = tr64
+		v = tr74
 	}
 	v = c.Finish(v)
 	return v, true
@@ -7869,11 +17199,11 @@ L7:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "var_value"
 	{
-		var tr65 any
+		var tr75 any
 		{
-			tr65 = k1
+			tr75 = k1
 		}
-		v = tr65
+		v = tr75
 	}
 	v = c.Finish(v)
 	return v, true
@@ -7931,7 +17261,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "rule_decl"
 	{
-		var tr66 any
+		var tr76 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Attrs", "Attrs")
 			if tf1 != nil {
@@ -7973,9 +17303,9 @@ L9:
 			c.P.UnitsSized(len(c.P.KidStack) - tm7)
 			tk11 := c.P.Kids(tm7)
 			tv12 := tmk_RuleDef(c, true, tv1, tv2, tv3, tv4, tv5, any(c.P.ActionHull(c, false, tk11)), k4, k10)
-			tr66 = tv12
+			tr76 = tv12
 		}
-		v = tr66
+		v = tr76
 	}
 	return v, true
 fail:
@@ -8155,7 +17485,7 @@ L62:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "rule_def_body"
 	{
-		var tr67 any
+		var tr77 any
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k1)
@@ -8212,9 +17542,9 @@ L62:
 				ta15 = tv26
 			}
 			tv27 := tmk_RuleDefBody(c, true, any(c.P.ActionHull(c, false, tk10)), ta15, k22, k30, k44, k56)
-			tr67 = tv27
+			tr77 = tv27
 		}
-		v = tr67
+		v = tr77
 	}
 	return v, true
 fail:
@@ -8308,11 +17638,11 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "decl_attr_same_line"
 	{
-		var tr68 any
+		var tr78 any
 		{
-			tr68 = k1
+			tr78 = k1
 		}
-		v = tr68
+		v = tr78
 	}
 	v = c.Finish(v)
 	return v, true
@@ -8351,7 +17681,7 @@ func i82(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "decl_attr_line_end"
 	{
-		var tr69 any
+		var tr79 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k1)
@@ -8364,9 +17694,9 @@ func i82(p *rt.TParser) (any, bool) {
 			}
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr69 = any(tn5)
+			tr79 = any(tn5)
 		}
-		v = tr69
+		v = tr79
 	}
 	v = c.Finish(v)
 	return v, true
@@ -8465,16 +17795,16 @@ func i83(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "decl_attr_trivia"
 	{
-		var tr70 any
+		var tr80 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tr70 = tv2
+			tr80 = tv2
 		}
-		v = tr70
+		v = tr80
 	}
 	v = c.Finish(v)
 	return v, true
@@ -8516,11 +17846,11 @@ func i84(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "whole_action"
 	{
-		var tr71 any
+		var tr81 any
 		{
-			tr71 = k1
+			tr81 = k1
 		}
-		v = tr71
+		v = tr81
 	}
 	v = c.Finish(v)
 	return v, true
@@ -8559,11 +17889,11 @@ func i85(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "trailing_action"
 	{
-		var tr72 any
+		var tr82 any
 		{
-			tr72 = k1
+			tr82 = k1
 		}
-		v = tr72
+		v = tr82
 	}
 	v = c.Finish(v)
 	return v, true
@@ -8581,7 +17911,7 @@ func e456(p *rt.TParser) (any, bool) {
 	var x50 rune
 	x1 = p.Isolate(p.Pos)
 	x6 = p.Mark()
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
 		goto L9
@@ -8795,6 +18125,368 @@ L5:
 	return v7, true
 fail:
 	return nil, false
+}
+
+type deepFrame54 struct {
+	pc int32
+	x1 rt.ExpMark
+	x6 rt.Mark
+}
+
+func (fr_ *deepFrame54) Step(p *rt.TParser) bool {
+	var x1 rt.ExpMark
+	var x2 int
+	var x3 []rt.ExpID
+	var x6 rt.Mark
+	var v7, v11, v14, v17, v20, v23, v26, v29, v32, v35, v38, v41, v44, v46, v49, v54, v56 any
+	var ok, x51 bool
+	var x50 rune
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x6 = fr_.x6
+		v11, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Isolate(p.Pos)
+	x6 = p.Mark()
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l6
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l5
+l6:
+	fr_.x1 = x1
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepCall(trules[92], 0)
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l8
+l9:
+	v7 = v11
+	goto l4
+l8:
+	p.Reset(x6)
+l5:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth <= p.MaxDepth) {
+		goto l13
+	}
+	p.Expect(p.Pos, 19)
+	p.SkipCalls(19, rules[105], rules[146])
+	goto l12
+l13:
+	v14, ok = u105(p)
+	if !ok {
+		goto l18
+	}
+	goto l16
+l18:
+	goto l15
+l16:
+	v7 = v14
+	goto l4
+l15:
+	p.Reset(x6)
+l12:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(108, false)) && p.Depth <= p.MaxDepth) {
+		goto l20
+	}
+	p.Expect(p.Pos, 72)
+	p.SkipUnits(1)
+	goto l19
+l20:
+	v17, ok = u95(p)
+	if !ok {
+		goto l25
+	}
+	goto l23
+l25:
+	goto l22
+l23:
+	v7 = v17
+	goto l4
+l22:
+	p.Reset(x6)
+l19:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 95 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(95, false)) && p.Depth <= p.MaxDepth) {
+		goto l27
+	}
+	p.Expect(p.Pos, 78)
+	p.SkipUnits(1)
+	goto l26
+l27:
+	v20, ok = s97(p)
+	if !ok {
+		goto l32
+	}
+	goto l30
+l32:
+	goto l29
+l30:
+	v7 = v20
+	goto l4
+l29:
+	p.Reset(x6)
+l26:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 95 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(95, false)) && p.Depth <= p.MaxDepth) {
+		goto l34
+	}
+	p.Expect(p.Pos, 77)
+	p.SkipUnits(1)
+	goto l33
+l34:
+	v23, ok = s96(p)
+	if !ok {
+		goto l39
+	}
+	goto l37
+l39:
+	goto l36
+l37:
+	v7 = v23
+	goto l4
+l36:
+	p.Reset(x6)
+l33:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 94 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(94, false)) && p.Depth <= p.MaxDepth) {
+		goto l41
+	}
+	p.Expect(p.Pos, 79)
+	p.SkipUnits(1)
+	goto l40
+l41:
+	v26, ok = s98(p)
+	if !ok {
+		goto l46
+	}
+	goto l44
+l46:
+	goto l43
+l44:
+	v7 = v26
+	goto l4
+l43:
+	p.Reset(x6)
+l40:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 94 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(94, false)) && p.Depth <= p.MaxDepth) {
+		goto l48
+	}
+	p.Expect(p.Pos, 80)
+	p.SkipUnits(1)
+	goto l47
+l48:
+	v29, ok = s99(p)
+	if !ok {
+		goto l53
+	}
+	goto l51
+l53:
+	goto l50
+l51:
+	v7 = v29
+	goto l4
+l50:
+	p.Reset(x6)
+l47:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 36 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(36, false)) && p.Depth <= p.MaxDepth) {
+		goto l55
+	}
+	p.Expect(p.Pos, 81)
+	p.SkipUnits(1)
+	goto l54
+l55:
+	v32, ok = s100(p)
+	if !ok {
+		goto l60
+	}
+	goto l58
+l60:
+	goto l57
+l58:
+	v7 = v32
+	goto l4
+l57:
+	p.Reset(x6)
+l54:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 36 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(36, false)) && p.Depth <= p.MaxDepth) {
+		goto l62
+	}
+	p.Expect(p.Pos, 82)
+	p.SkipUnits(1)
+	goto l61
+l62:
+	v35, ok = s101(p)
+	if !ok {
+		goto l67
+	}
+	goto l65
+l67:
+	goto l64
+l65:
+	v7 = v35
+	goto l4
+l64:
+	p.Reset(x6)
+l61:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 46 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(46, false)) && p.Depth <= p.MaxDepth) {
+		goto l69
+	}
+	p.Expect(p.Pos, 84)
+	p.SkipUnits(1)
+	goto l68
+l69:
+	v38, ok = s102(p)
+	if !ok {
+		goto l74
+	}
+	goto l72
+l74:
+	goto l71
+l72:
+	v7 = v38
+	goto l4
+l71:
+	p.Reset(x6)
+l68:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 35 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(35, false)) && p.Depth <= p.MaxDepth) {
+		goto l76
+	}
+	p.Expect(p.Pos, 86)
+	p.SkipUnits(1)
+	goto l75
+l76:
+	v41, ok = s103(p)
+	if !ok {
+		goto l81
+	}
+	goto l79
+l81:
+	goto l78
+l79:
+	v7 = v41
+	goto l4
+l78:
+	p.Reset(x6)
+l75:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth) {
+		goto l83
+	}
+	p.Expect(p.Pos, 29)
+	p.SkipCall(rules[203], 29)
+	goto l82
+l83:
+	v44, ok = u203(p)
+	if !ok {
+		goto l88
+	}
+	goto l86
+l88:
+	goto l85
+l86:
+	v7 = v44
+	goto l4
+l85:
+	p.Reset(x6)
+l82:
+	v46, ok = s204(p)
+	if !ok {
+		goto l92
+	}
+	goto l90
+l92:
+	goto l89
+l90:
+	v7 = v46
+	goto l4
+l89:
+	p.Reset(x6)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth <= p.MaxDepth) {
+		goto l94
+	}
+	p.Expect(p.Pos, 17)
+	p.SkipCall(rules[207], 17)
+	goto l93
+l94:
+	v49, ok = u207(p)
+	if !ok {
+		goto l99
+	}
+	goto l97
+l99:
+	goto l96
+l97:
+	v7 = v49
+	goto l4
+l96:
+	p.Reset(x6)
+l93:
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		x50, _, x51 = rune(p.Src[p.Pos]), 1, true
+	} else {
+		x50, _, x51 = p.PeekOrdinary()
+	}
+	if !(!(x51 && (x50 >= 97 && x50 <= 122 || x50 >= 65 && x50 <= 90 || x50 == 95)) && p.Depth <= p.MaxDepth) {
+		goto l101
+	}
+	p.Expect(p.Pos, 63)
+	p.SkipCalls(63, rules[94], rules[199], rules[297])
+	goto l100
+l101:
+	v54, ok = u94(p)
+	if !ok {
+		goto l106
+	}
+	goto l104
+l106:
+	goto l103
+l104:
+	v7 = v54
+	goto l4
+l103:
+	p.Reset(x6)
+l100:
+	v56, ok = s104(p)
+	if !ok {
+		goto l110
+	}
+	goto l108
+l110:
+	goto l107
+l108:
+	v7 = v56
+	goto l4
+l107:
+	p.Reset(x6)
+	goto l3
+l4:
+	x2, x3 = p.Unisolate(x1)
+	p.MergeExpected(x2, x3)
+	goto l2
+l3:
+	x2, x3 = p.Unisolate(x1)
+	p.MergeExpected(x2, rt.RenamedExpected(p.Parser, x3, 159))
+	goto l1
+l2:
+	p.DeepTV, p.DeepOK = v7, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame54) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame54](p.Parser, 54)
+}
+
+func deepTake54(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame54](p.Parser, &deepOwner, 54)
 }
 
 func e457(p *rt.TParser) (any, bool) {
@@ -9363,6 +19055,90 @@ fail:
 	return nil, false
 }
 
+type deepFrame55 struct {
+	pc int32
+	x1 int
+	x2 []any
+}
+
+func (fr_ *deepFrame55) Step(p *rt.TParser) bool {
+	var x1, x3, x7 int
+	_ = x7
+	var x2 []any
+	var ok bool
+	var v4, v8, v9 any
+	var x5 rt.Mark
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x2 = fr_.x2
+		v8, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Pos
+	x2 = p.NewVals(2)[:0]
+	x3 = p.Pos
+	_, ok = p.Parser.MatchLiteralLogical(lit476, "#recover", 167, false)
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	v4 = p.NewMatchOrdinary(x3, p.Pos, "#recover", true)
+	x2 = append(x2, v4)
+	x5 = p.Mark()
+	p.Silent++
+	p.LookBegin(102)
+	_, ok = s277(p)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l5
+l6:
+	p.LookEnd(true)
+	p.Silent--
+	p.Reset(x5)
+	goto l1
+l5:
+	p.LookEnd(false)
+	p.Silent--
+	p.Reset(x5)
+	x7 = p.Pos
+	fr_.x1 = x1
+	fr_.x2 = x2
+	fr_.pc = 1
+	p.DeepCall(trules[112], 0)
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	p.SetCapture(0, v8)
+	x2 = append(x2, v8)
+	v9 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2)
+	p.DeepTV, p.DeepOK = v9, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame55) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame55](p.Parser, 55)
+}
+
+func deepTake55(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame55](p.Parser, &deepOwner, 55)
+}
+
 func e478(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v2 any
@@ -9373,6 +19149,48 @@ func e478(p *rt.TParser) (any, bool) {
 	return v2, true
 fail:
 	return nil, false
+}
+
+type deepFrame56 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame56) Step(p *rt.TParser) bool {
+	var x1 int
+	_ = x1
+	var ok bool
+	var v2 any
+	switch fr_.pc {
+	case 1:
+		v2, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Pos
+	fr_.pc = 1
+	p.DeepCall(trules[114], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	p.SetCapture(0, v2)
+	p.DeepTV, p.DeepOK = v2, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame56) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame56](p.Parser, 56)
+}
+
+func deepTake56(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame56](p.Parser, &deepOwner, 56)
 }
 
 func e479(p *rt.TParser) (any, bool) {
@@ -9397,10 +19215,10 @@ func operatorsParseTypedOfTyped86(p *rt.TParser, r *rt.TRule, min int) (any, boo
 }
 
 func operatorsLevelTypedOfTyped86(p *rt.TParser, r *rt.TRule, min int) (any, bool) {
-	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.DeepPast() {
+		return p.DeepOperatorsRuleLevel(r, min)
 	}
+	p.Enter()
 	v, ok := operatorsExprTypedOfTyped86(p, r, min)
 	p.Depth--
 	return v, ok
@@ -10157,11 +19975,11 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "rule_body_expr"
 	{
-		var tr73 any
+		var tr83 any
 		{
-			tr73 = k4
+			tr83 = k4
 		}
-		v = tr73
+		v = tr83
 	}
 	v = c.Finish(v)
 	return v, true
@@ -10171,6 +19989,9 @@ fail:
 
 // rule rule_group
 func u92(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[92], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -10253,12 +20074,12 @@ L15:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "rule_group"
 	{
-		var tr75 any
+		var tr85 any
 		{
 			tv1 := tmk_RuleGroup(c, true, k1)
-			tr75 = tv1
+			tr85 = tv1
 		}
-		v = tr75
+		v = tr85
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -10271,6 +20092,9 @@ fail:
 
 // rule inline_action
 func u93(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[93], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -10316,12 +20140,12 @@ func i93(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "inline_action"
 	{
-		var tr76 any
+		var tr88 any
 		{
 			tv1 := tmk_InlineAction(c, true, k1, k4)
-			tr76 = tv1
+			tr88 = tv1
 		}
-		v = tr76
+		v = tr88
 	}
 	p.Depth--
 	return v, true
@@ -10394,12 +20218,12 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "rule_ref"
 	{
-		var tr77 any
+		var tr90 any
 		{
 			tv1 := tmk_RuleRef(c, true, k1)
-			tr77 = tv1
+			tr90 = tv1
 		}
-		v = tr77
+		v = tr90
 	}
 	return v, true
 fail:
@@ -10512,12 +20336,12 @@ L26:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "level_call"
 	{
-		var tr79 any
+		var tr92 any
 		{
 			tv1 := tmk_LevelCall(c, true, k1, k14)
-			tr79 = tv1
+			tr92 = tv1
 		}
-		v = tr79
+		v = tr92
 	}
 	p.Env = prevEnv
 	return v, true
@@ -10934,7 +20758,7 @@ func i105(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "predicate"
 	{
-		var tr80 any
+		var tr93 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Actions", "Actions")
 			if tf1 != nil {
@@ -10945,9 +20769,9 @@ func i105(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			tv3 := tmk_Predicate(c, true, tv1, tv2)
-			tr80 = tv3
+			tr93 = tv3
 		}
-		v = tr80
+		v = tr93
 	}
 	return v, true
 fail:
@@ -11042,11 +20866,11 @@ L22:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "repeat_args"
 	{
-		var tr82 any
+		var tr95 any
 		{
-			tr82 = k1
+			tr95 = k1
 		}
-		v = tr82
+		v = tr95
 	}
 	v = c.Finish(v)
 	p.Env = prevEnv
@@ -11145,12 +20969,12 @@ L10:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "repeat_from"
 	{
-		var tr83 any
+		var tr96 any
 		{
 			tv1 := tmk_RepeatBounds(c, true, k1, k4, any(true))
-			tr83 = tv1
+			tr96 = tv1
 		}
-		v = tr83
+		v = tr96
 	}
 	return v, true
 fail:
@@ -11193,12 +21017,12 @@ func i109(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "repeat_to"
 	{
-		var tr84 any
+		var tr97 any
 		{
 			tv1 := tmk_RepeatBounds(c, true, any(nil), k1, any(true))
-			tr84 = tv1
+			tr97 = tv1
 		}
-		v = tr84
+		v = tr97
 	}
 	return v, true
 fail:
@@ -11229,12 +21053,12 @@ func i110(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "repeat_count"
 	{
-		var tr85 any
+		var tr98 any
 		{
 			tv1 := tmk_RepeatBounds(c, true, k1, k1, any(false))
-			tr85 = tv1
+			tr98 = tv1
 		}
-		v = tr85
+		v = tr98
 	}
 	return v, true
 fail:
@@ -11406,6 +21230,9 @@ fail:
 
 // rule recover_args
 func u112(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[112], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -11516,11 +21343,11 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "recover_args"
 	{
-		var tr87 any
+		var tr100 any
 		{
-			tr87 = k11
+			tr100 = k11
 		}
-		v = tr87
+		v = tr100
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -11599,6 +21426,9 @@ fail:
 
 // rule attr
 func u114(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[114], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -11647,7 +21477,7 @@ L6:
 L7:
 	k1 = v8
 	x11, x12 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
 		goto L15
@@ -11673,7 +21503,7 @@ L14:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr"
 	{
-		var tr89 any
+		var tr104 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k9, "Args", "Args")
 			if tf1 != nil {
@@ -11684,9 +21514,9 @@ L14:
 				c.ActionRaise(tf2)
 			}
 			tv3 := tmk_Attr(c, true, k1, tv1, tv2)
-			tr89 = tv3
+			tr104 = tv3
 		}
-		v = tr89
+		v = tr104
 	}
 	p.Depth--
 	return v, true
@@ -11697,6 +21527,9 @@ fail:
 
 // rule attr_args
 func u115(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[115], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -11786,11 +21619,11 @@ L17:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_args"
 	{
-		var tr91 any
+		var tr107 any
 		{
-			tr91 = k1
+			tr107 = k1
 		}
-		v = tr91
+		v = tr107
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -11804,6 +21637,9 @@ fail:
 
 // rule attr_named_args
 func u116(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[116], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -11891,7 +21727,7 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_named_args"
 	{
-		var tr92 any
+		var tr110 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -11910,9 +21746,9 @@ L18:
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
 			tv7 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk6)))
-			tr92 = tv7
+			tr110 = tv7
 		}
-		v = tr92
+		v = tr110
 	}
 	p.Depth--
 	return v, true
@@ -11923,6 +21759,9 @@ fail:
 
 // rule attr_mixed_args
 func u117(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[117], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -12014,7 +21853,7 @@ L28:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_mixed_args"
 	{
-		var tr93 any
+		var tr112 any
 		{
 			tm1 := len(c.P.KidStack)
 			tv2, tf2 := c.P.ActionMember(c, rt.MemberValue, k1, "Value", "Value")
@@ -12058,9 +21897,9 @@ L28:
 				c.ActionRaise(tf14)
 			}
 			tv15 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk13)), tv14)
-			tr93 = tv15
+			tr112 = tv15
 		}
-		v = tr93
+		v = tr112
 	}
 	p.Depth--
 	return v, true
@@ -12099,7 +21938,7 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_no_args"
 	{
-		var tr94 any
+		var tr114 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -12108,9 +21947,9 @@ L3:
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk4 := c.P.Kids(tm3)
 			tv5 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
-			tr94 = tv5
+			tr114 = tv5
 		}
-		v = tr94
+		v = tr114
 	}
 	return v, true
 fail:
@@ -12150,7 +21989,7 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_no_values"
 	{
-		var tr95 any
+		var tr115 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -12159,9 +21998,9 @@ L3:
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk4 := c.P.Kids(tm3)
 			tv5 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
-			tr95 = tv5
+			tr115 = tv5
 		}
-		v = tr95
+		v = tr115
 	}
 	return v, true
 fail:
@@ -12199,7 +22038,7 @@ L4:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_trailing_comma"
 	{
-		var tr96 any
+		var tr116 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -12208,15 +22047,18 @@ L4:
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk4 := c.P.Kids(tm3)
 			tv5 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
-			tr96 = tv5
+			tr116 = tv5
 		}
-		v = tr96
+		v = tr116
 	}
 	return v, true
 }
 
 // rule attr_named_tail
 func u121(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[121], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -12258,11 +22100,11 @@ func i121(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_named_tail"
 	{
-		var tr97 any
+		var tr117 any
 		{
-			tr97 = k1
+			tr117 = k1
 		}
-		v = tr97
+		v = tr117
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -12274,6 +22116,9 @@ fail:
 
 // rule attr_slot
 func u122(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[122], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -12330,12 +22175,12 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_slot"
 	{
-		var tr98 any
+		var tr119 any
 		{
 			tv1 := tmk_AttrSlot(c, true, k4)
-			tr98 = tv1
+			tr119 = tv1
 		}
-		v = tr98
+		v = tr119
 	}
 	p.Depth--
 	return v, true
@@ -12346,6 +22191,9 @@ fail:
 
 // rule attr_named
 func u123(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[123], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -12434,12 +22282,12 @@ L13:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_named"
 	{
-		var tr99 any
+		var tr121 any
 		{
 			tv1 := tmk_AttrNamed(c, true, k4, k7)
-			tr99 = tv1
+			tr121 = tv1
 		}
-		v = tr99
+		v = tr121
 	}
 	p.Depth--
 	return v, true
@@ -12450,6 +22298,9 @@ fail:
 
 // rule attr_value
 func u124(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[124], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -12741,11 +22592,11 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_rule_plain"
 	{
-		var tr100 any
+		var tr123 any
 		{
-			tr100 = k1
+			tr123 = k1
 		}
-		v = tr100
+		v = tr123
 	}
 	v = c.Finish(v)
 	return v, true
@@ -12908,7 +22759,7 @@ L35:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_rule_expr"
 	{
-		var tr102 any
+		var tr125 any
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k13)
@@ -12934,9 +22785,9 @@ L35:
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk10 := c.P.Kids(tm1)
 			tv11 := tmk_OperatorsRule_e1(c, tk10, k28, k10)
-			tr102 = tv11
+			tr125 = tv11
 		}
-		v = tr102
+		v = tr125
 	}
 	p.Env = prevEnv
 	return v, true
@@ -13024,7 +22875,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_skip_stmt"
 	{
-		var tr103 any
+		var tr126 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
 			if tf1 != nil {
@@ -13042,9 +22893,9 @@ L9:
 			c.P.UnitsSized(len(c.P.KidStack) - tm2)
 			tk5 := c.P.Kids(tm2)
 			tv6 := tmk_OperatorsSkip(c, true, tv1, any(c.P.ActionHull(c, false, tk5)), k4, k10)
-			tr103 = tv6
+			tr126 = tv6
 		}
-		v = tr103
+		v = tr126
 	}
 	return v, true
 fail:
@@ -13098,12 +22949,12 @@ L7:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_skip_body"
 	{
-		var tr104 any
+		var tr127 any
 		{
 			tv1 := tmk_OperatorsSkipBody(c, true, k1)
-			tr104 = tv1
+			tr127 = tv1
 		}
-		v = tr104
+		v = tr127
 	}
 	return v, true
 fail:
@@ -13156,7 +23007,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_operand_stmt"
 	{
-		var tr105 any
+		var tr128 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
 			if tf1 != nil {
@@ -13178,9 +23029,9 @@ L9:
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
 			tv7 := tmk_OperatorsOperand(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
-			tr105 = tv7
+			tr128 = tv7
 		}
-		v = tr105
+		v = tr128
 	}
 	return v, true
 fail:
@@ -13243,12 +23094,12 @@ L15:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_operand_body"
 	{
-		var tr106 any
+		var tr129 any
 		{
 			tv1 := tmk_OperatorsOperandBody(c, true, k1, k9)
-			tr106 = tv1
+			tr129 = tv1
 		}
-		v = tr106
+		v = tr129
 	}
 	return v, true
 fail:
@@ -13301,7 +23152,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_level_stmt"
 	{
-		var tr107 any
+		var tr130 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
 			if tf1 != nil {
@@ -13335,9 +23186,9 @@ L9:
 				c.ActionRaise(tf9)
 			}
 			tv10 := tmk_OperatorsLevel(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk8)), tv9, k4, k10)
-			tr107 = tv10
+			tr130 = tv10
 		}
-		v = tr107
+		v = tr130
 	}
 	return v, true
 fail:
@@ -13473,7 +23324,7 @@ L43:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_level_body"
 	{
-		var tr108 any
+		var tr131 any
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k21)
@@ -13499,9 +23350,9 @@ L43:
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk10 := c.P.Kids(tm1)
 			tv11 := tmk_OperatorsLevelBody(c, true, k1, any(c.P.ActionHull(c, false, tk10)), k18, k36)
-			tr108 = tv11
+			tr131 = tv11
 		}
-		v = tr108
+		v = tr131
 	}
 	return v, true
 fail:
@@ -13587,7 +23438,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_prefix"
 	{
-		var tr109 any
+		var tr132 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
 			if tf1 != nil {
@@ -13609,9 +23460,9 @@ L9:
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
 			tv7 := tmk_Prefix(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
-			tr109 = tv7
+			tr132 = tv7
 		}
-		v = tr109
+		v = tr132
 	}
 	return v, true
 fail:
@@ -13674,12 +23525,12 @@ L15:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_prefix_body"
 	{
-		var tr110 any
+		var tr133 any
 		{
 			tv1 := tmk_OperatorsOperatorBody(c, true, any(""), k1, k9)
-			tr110 = tv1
+			tr133 = tv1
 		}
-		v = tr110
+		v = tr133
 	}
 	return v, true
 fail:
@@ -13732,7 +23583,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_postfix"
 	{
-		var tr111 any
+		var tr134 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
 			if tf1 != nil {
@@ -13754,9 +23605,9 @@ L9:
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
 			tv7 := tmk_Postfix(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
-			tr111 = tv7
+			tr134 = tv7
 		}
-		v = tr111
+		v = tr134
 	}
 	return v, true
 fail:
@@ -13819,12 +23670,12 @@ L15:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_postfix_body"
 	{
-		var tr112 any
+		var tr135 any
 		{
 			tv1 := tmk_OperatorsOperatorBody(c, true, any(""), k1, k9)
-			tr112 = tv1
+			tr135 = tv1
 		}
-		v = tr112
+		v = tr135
 	}
 	return v, true
 fail:
@@ -13877,7 +23728,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_infix"
 	{
-		var tr113 any
+		var tr136 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Assoc", "Assoc")
 			if tf1 != nil {
@@ -13903,9 +23754,9 @@ L9:
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk7 := c.P.Kids(tm4)
 			tv8 := tmk_Infix(c, true, tv1, tv2, tv3, any(c.P.ActionHull(c, false, tk7)), k4, k10)
-			tr113 = tv8
+			tr136 = tv8
 		}
-		v = tr113
+		v = tr136
 	}
 	return v, true
 fail:
@@ -14050,16 +23901,16 @@ L41:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_infix_body"
 	{
-		var tr114 any
+		var tr137 any
 		{
 			ts1, tf1 := c.P.ActionText(k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := tmk_OperatorsOperatorBody(c, true, any(ts1), k27, k35)
-			tr114 = tv2
+			tr137 = tv2
 		}
-		v = tr114
+		v = tr137
 	}
 	return v, true
 fail:
@@ -14242,7 +24093,7 @@ L19:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_block"
 	{
-		var tr116 any
+		var tr139 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k1)
 			if tf1 != nil {
@@ -14250,9 +24101,9 @@ L19:
 			}
 			tv2 := (c.NewListLogical(ti1))
 			tv3 := tmk_ActionBlock(c, true, tv2, k12)
-			tr116 = tv3
+			tr139 = tv3
 		}
-		v = tr116
+		v = tr139
 	}
 	p.Env = prevEnv
 	return v, true
@@ -14324,11 +24175,11 @@ func i148(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_block_value"
 	{
-		var tr117 any
+		var tr140 any
 		{
-			tr117 = k1
+			tr140 = k1
 		}
-		v = tr117
+		v = tr140
 	}
 	v = c.Finish(v)
 	return v, true
@@ -14435,12 +24286,12 @@ L10:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_bind_stmt"
 	{
-		var tr118 any
+		var tr141 any
 		{
 			tv1 := tmk_ActionBind(c, true, k1, k4)
-			tr118 = tv1
+			tr141 = tv1
 		}
-		v = tr118
+		v = tr141
 	}
 	return v, true
 fail:
@@ -14449,6 +24300,9 @@ fail:
 
 // rule action_expr
 func u151(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[151], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -14467,7 +24321,7 @@ func v151(p *rt.TParser) (any, bool) {
 	start, rec = p.Pos, len(p.Recovered)
 	p.Enter()
 	x1, x2 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(2)
 		goto L5
@@ -14564,7 +24418,7 @@ func e481(p *rt.TParser) (any, bool) {
 	var ok bool
 	x1 = p.Isolate(p.Pos)
 	x6 = p.Mark()
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 133)
 		p.SkipUnits(1)
 		goto L9
@@ -14598,7 +24452,7 @@ L14:
 	goto L8
 L16:
 	p.Reset(x6)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
 		goto L18
@@ -14704,6 +24558,302 @@ L5:
 	return v7, true
 fail:
 	return nil, false
+}
+
+type deepFrame57 struct {
+	pc int32
+	x1 rt.ExpMark
+	x6 rt.Mark
+}
+
+func (fr_ *deepFrame57) Step(p *rt.TParser) bool {
+	var x1 rt.ExpMark
+	var x2 int
+	var x3 []rt.ExpID
+	var x6 rt.Mark
+	var v7, v11, v13, v15, v17, v20, v22, v25, v28, v31, v34, v36, v38, v40 any
+	var ok bool
+	switch fr_.pc {
+	case 1:
+		x1 = fr_.x1
+		x6 = fr_.x6
+		v11, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		x1 = fr_.x1
+		x6 = fr_.x6
+		v13, ok = p.DeepTV, p.DeepOK
+		goto r2
+	case 3:
+		x1 = fr_.x1
+		x6 = fr_.x6
+		v15, ok = p.DeepTV, p.DeepOK
+		goto r3
+	case 4:
+		x1 = fr_.x1
+		x6 = fr_.x6
+		v17, ok = p.DeepTV, p.DeepOK
+		goto r4
+	case 5:
+		x1 = fr_.x1
+		x6 = fr_.x6
+		v20, ok = p.DeepTV, p.DeepOK
+		goto r5
+	}
+	x1 = p.Isolate(p.Pos)
+	x6 = p.Mark()
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l6
+	}
+	p.Expect(p.Pos, 133)
+	p.SkipUnits(1)
+	goto l5
+l6:
+	fr_.x1 = x1
+	fr_.x6 = x6
+	fr_.pc = 1
+	p.DeepCall(trules[166], 0)
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l8
+l9:
+	v7 = v11
+	goto l4
+l8:
+	p.Reset(x6)
+l5:
+	fr_.x1 = x1
+	fr_.x6 = x6
+	fr_.pc = 2
+	p.DeepCall(trules[167], 0)
+	return false
+r2:
+	if !ok {
+		goto l15
+	}
+	goto l13
+l15:
+	goto l12
+l13:
+	v7 = v13
+	goto l4
+l12:
+	p.Reset(x6)
+	fr_.x1 = x1
+	fr_.x6 = x6
+	fr_.pc = 3
+	p.DeepCall(trules[164], 0)
+	return false
+r3:
+	if !ok {
+		goto l19
+	}
+	goto l17
+l19:
+	goto l16
+l17:
+	v7 = v15
+	goto l4
+l16:
+	p.Reset(x6)
+	fr_.x1 = x1
+	fr_.x6 = x6
+	fr_.pc = 4
+	p.DeepInvokePlain(trules[160], 0)
+	return false
+r4:
+	if !ok {
+		goto l23
+	}
+	goto l21
+l23:
+	goto l20
+l21:
+	v7 = v17
+	goto l4
+l20:
+	p.Reset(x6)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1)) {
+		goto l25
+	}
+	p.Expect(p.Pos, 18)
+	p.SkipUnits(1)
+	goto l24
+l25:
+	fr_.x1 = x1
+	fr_.x6 = x6
+	fr_.pc = 5
+	p.DeepCall(trules[163], 0)
+	return false
+r5:
+	if !ok {
+		goto l30
+	}
+	goto l28
+l30:
+	goto l27
+l28:
+	v7 = v20
+	goto l4
+l27:
+	p.Reset(x6)
+l24:
+	v22, ok = s171(p)
+	if !ok {
+		goto l34
+	}
+	goto l32
+l34:
+	goto l31
+l32:
+	v7 = v22
+	goto l4
+l31:
+	p.Reset(x6)
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth) {
+		goto l36
+	}
+	p.Expect(p.Pos, 29)
+	p.SkipUnits(1)
+	goto l35
+l36:
+	v25, ok = s206(p)
+	if !ok {
+		goto l41
+	}
+	goto l39
+l41:
+	goto l38
+l39:
+	v7 = v25
+	goto l4
+l38:
+	p.Reset(x6)
+l35:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(116, false)) && p.Depth <= p.MaxDepth) {
+		goto l43
+	}
+	p.Expect(p.Pos, 99)
+	p.SkipCall(rules[172], 99)
+	goto l42
+l43:
+	v28, ok = u172(p)
+	if !ok {
+		goto l48
+	}
+	goto l46
+l48:
+	goto l45
+l46:
+	v7 = v28
+	goto l4
+l45:
+	p.Reset(x6)
+l42:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(102, false)) && p.Depth <= p.MaxDepth) {
+		goto l50
+	}
+	p.Expect(p.Pos, 100)
+	p.SkipCall(rules[173], 100)
+	goto l49
+l50:
+	v31, ok = u173(p)
+	if !ok {
+		goto l55
+	}
+	goto l53
+l55:
+	goto l52
+l53:
+	v7 = v31
+	goto l4
+l52:
+	p.Reset(x6)
+l49:
+	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 110 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(110, false)) && p.Depth <= p.MaxDepth) {
+		goto l57
+	}
+	p.Expect(p.Pos, 101)
+	p.SkipCall(rules[174], 101)
+	goto l56
+l57:
+	v34, ok = u174(p)
+	if !ok {
+		goto l62
+	}
+	goto l60
+l62:
+	goto l59
+l60:
+	v7 = v34
+	goto l4
+l59:
+	p.Reset(x6)
+l56:
+	v36, ok = u175(p)
+	if !ok {
+		goto l66
+	}
+	goto l64
+l66:
+	goto l63
+l64:
+	v7 = v36
+	goto l4
+l63:
+	p.Reset(x6)
+	v38, ok = s178(p)
+	if !ok {
+		goto l70
+	}
+	goto l68
+l70:
+	goto l67
+l68:
+	v7 = v38
+	goto l4
+l67:
+	p.Reset(x6)
+	v40, ok = s176(p)
+	if !ok {
+		goto l74
+	}
+	goto l72
+l74:
+	goto l71
+l72:
+	v7 = v40
+	goto l4
+l71:
+	p.Reset(x6)
+	goto l3
+l4:
+	x2, x3 = p.Unisolate(x1)
+	p.MergeExpected(x2, x3)
+	goto l2
+l3:
+	x2, x3 = p.Unisolate(x1)
+	p.MergeExpected(x2, rt.RenamedExpected(p.Parser, x3, 168))
+	goto l1
+l2:
+	p.DeepTV, p.DeepOK = v7, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame57) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame57](p.Parser, 57)
+}
+
+func deepTake57(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame57](p.Parser, &deepOwner, 57)
 }
 
 func e483(p *rt.TParser) (any, bool) {
@@ -15221,6 +25371,48 @@ fail:
 	return nil, false
 }
 
+type deepFrame58 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame58) Step(p *rt.TParser) bool {
+	var x1 int
+	_ = x1
+	var ok bool
+	var v2 any
+	switch fr_.pc {
+	case 1:
+		v2, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	x1 = p.Pos
+	fr_.pc = 1
+	p.DeepCall(trules[154], 0)
+	return false
+r1:
+	if !ok {
+		goto l4
+	}
+	goto l2
+l4:
+	goto l1
+l2:
+	p.SetCapture(0, v2)
+	p.DeepTV, p.DeepOK = v2, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame58) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame58](p.Parser, 58)
+}
+
+func deepTake58(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame58](p.Parser, &deepOwner, 58)
+}
+
 func operatorsParseTypedOfTyped152(p *rt.TParser, r *rt.TRule, min int) (any, bool) {
 	outer := p.TCarry
 	p.TCarry = rt.TOperatorsRuleCarry{}
@@ -15232,10 +25424,10 @@ func operatorsParseTypedOfTyped152(p *rt.TParser, r *rt.TRule, min int) (any, bo
 }
 
 func operatorsLevelTypedOfTyped152(p *rt.TParser, r *rt.TRule, min int) (any, bool) {
-	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.DeepPast() {
+		return p.DeepOperatorsRuleLevel(r, min)
 	}
+	p.Enter()
 	v, ok := operatorsExprTypedOfTyped152(p, r, min)
 	p.Depth--
 	return v, ok
@@ -15718,6 +25910,9 @@ func skipTriviaOfTyped152(p *rt.TParser, r *rt.TRule) {
 
 // rule index_suffix
 func u154(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[154], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -15775,11 +25970,11 @@ func i154(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "index_suffix"
 	{
-		var tr120 any
+		var tr143 any
 		{
-			tr120 = k1
+			tr143 = k1
 		}
-		v = tr120
+		v = tr143
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -15846,11 +26041,11 @@ func i155(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "cast_type"
 	{
-		var tr122 any
+		var tr147 any
 		{
-			tr122 = k1
+			tr147 = k1
 		}
-		v = tr122
+		v = tr147
 	}
 	v = c.Finish(v)
 	p.Env = prevEnv
@@ -15862,6 +26057,9 @@ fail:
 
 // rule lambda
 func u156(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[156], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -15907,12 +26105,12 @@ func i156(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "lambda"
 	{
-		var tr123 any
+		var tr148 any
 		{
 			tv1 := tmk_Lambda(c, true, k1, k4)
-			tr123 = tv1
+			tr148 = tv1
 		}
-		v = tr123
+		v = tr148
 	}
 	p.Depth--
 	return v, true
@@ -15983,7 +26181,7 @@ L7:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "lambda_head"
 	{
-		var tr125 any
+		var tr151 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k1)
@@ -15992,9 +26190,9 @@ L7:
 			}
 			tk3 := c.P.Kids(tm1)
 			tn4 := c.P.ActionHullLogical(c, false, tk3)
-			tr125 = any(tn4)
+			tr151 = any(tn4)
 		}
-		v = tr125
+		v = tr151
 	}
 	v = c.Finish(v)
 	p.Env = prevEnv
@@ -16082,7 +26280,7 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "lambda_params"
 	{
-		var tr126 any
+		var tr152 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(1)
@@ -16097,9 +26295,9 @@ L18:
 			}
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr126 = any(tn5)
+			tr152 = any(tn5)
 		}
-		v = tr126
+		v = tr152
 	}
 	v = c.Finish(v)
 	return v, true
@@ -16238,11 +26436,11 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "lambda_param"
 	{
-		var tr127 any
+		var tr153 any
 		{
-			tr127 = k23
+			tr153 = k23
 		}
-		v = tr127
+		v = tr153
 	}
 	v = c.Finish(v)
 	v = p.TConvertResult(trules[159], v)
@@ -16252,6 +26450,9 @@ fail:
 }
 
 func s160(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.InvokePlain(trules[160], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16275,7 +26476,7 @@ func s160(p *rt.TParser) (any, bool) {
 L6:
 	p.Restore(x1, x2)
 L5:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
 		goto L8
@@ -16340,15 +26541,15 @@ func s161(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_unit"
 	{
-		var tr129 any
+		var tr155 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk2 := c.P.Kids(tm1)
 			tv3 := tmk_ActionTuple_e1(c, tk2)
-			tr129 = tv3
+			tr155 = tv3
 		}
-		v = tr129
+		v = tr155
 	}
 	p.Env = prevEnv
 	return v, true
@@ -16360,6 +26561,9 @@ fail:
 
 // rule action_elems
 func u162(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[162], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16477,7 +26681,7 @@ L24:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_elems"
 	{
-		var tr131 any
+		var tr157 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k1)
 			if tf1 != nil {
@@ -16533,9 +26737,9 @@ L24:
 				c.ActionRaise(c.ActionCastFailed(tc23, fieldType2, 0, 0))
 			}
 			tv24 := tmk_ActionTuple(c, true, tc23)
-			tr131 = tv24
+			tr157 = tv24
 		}
-		v = tr131
+		v = tr157
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16548,6 +26752,9 @@ fail:
 
 // rule action_group
 func u163(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[163], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16616,12 +26823,12 @@ L8:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_group"
 	{
-		var tr133 any
+		var tr161 any
 		{
 			tv1 := tmk_ActionGroup(c, true, k1)
-			tr133 = tv1
+			tr161 = tv1
 		}
-		v = tr133
+		v = tr161
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16634,6 +26841,9 @@ fail:
 
 // rule call
 func u164(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[164], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16717,7 +26927,7 @@ L17:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "call"
 	{
-		var tr135 any
+		var tr165 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k4)
@@ -16727,9 +26937,9 @@ L17:
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
 			tv4 := tmk_Call(c, true, k1, any(c.P.ActionHull(c, false, tk3)))
-			tr135 = tv4
+			tr165 = tv4
 		}
-		v = tr135
+		v = tr165
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16742,6 +26952,9 @@ fail:
 
 // rule action_args
 func u165(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[165], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16829,7 +27042,7 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_args"
 	{
-		var tr136 any
+		var tr168 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(1)
@@ -16844,9 +27057,9 @@ L18:
 			}
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr136 = any(tn5)
+			tr168 = any(tn5)
 		}
-		v = tr136
+		v = tr168
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -16858,6 +27071,9 @@ fail:
 
 // rule list_constructor
 func u166(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[166], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16966,7 +27182,7 @@ L25:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "list_constructor"
 	{
-		var tr138 any
+		var tr171 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k9)
@@ -16976,9 +27192,9 @@ L25:
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
 			tv4 := tmk_ListConstructor_e2(c, k1, tk3, k18)
-			tr138 = tv4
+			tr171 = tv4
 		}
-		v = tr138
+		v = tr171
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16991,6 +27207,9 @@ fail:
 
 // rule constructor
 func u167(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[167], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -17121,7 +27340,7 @@ L39:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "constructor"
 	{
-		var tr140 any
+		var tr175 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k12)
@@ -17138,9 +27357,9 @@ L39:
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk6 := c.P.Kids(tm4)
 			tv7 := tmk_Constructor_e2(c, k1, tk3, any(c.P.ActionHull(c, false, tk6)), k32, k7)
-			tr140 = tv7
+			tr175 = tv7
 		}
-		v = tr140
+		v = tr175
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -17153,6 +27372,9 @@ fail:
 
 // rule constructor_fields
 func u168(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[168], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -17236,7 +27458,7 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "constructor_fields"
 	{
-		var tr141 any
+		var tr178 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(1)
@@ -17251,9 +27473,9 @@ L18:
 			}
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr141 = any(tn5)
+			tr178 = any(tn5)
 		}
-		v = tr141
+		v = tr178
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -17265,6 +27487,9 @@ fail:
 
 // rule init_field
 func u169(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[169], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -17313,7 +27538,7 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "init_field"
 	{
-		var tr142 any
+		var tr180 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
 			if tf1 != nil {
@@ -17324,9 +27549,9 @@ L9:
 				c.ActionRaise(tf2)
 			}
 			tv3 := tmk_InitField(c, true, tv1, tv2, k1, k4, k10)
-			tr142 = tv3
+			tr180 = tv3
 		}
-		v = tr142
+		v = tr180
 	}
 	p.Depth--
 	return v, true
@@ -17337,6 +27562,9 @@ fail:
 
 // rule init_field_body
 func u170(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[170], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -17402,12 +27630,12 @@ L15:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "init_field_body"
 	{
-		var tr143 any
+		var tr182 any
 		{
 			tv1 := tmk_InitFieldBody(c, true, k1, k9)
-			tr143 = tv1
+			tr182 = tv1
 		}
-		v = tr143
+		v = tr182
 	}
 	p.Depth--
 	return v, true
@@ -17955,11 +28183,11 @@ L5:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ws"
 	{
-		var tr145 any
+		var tr185 any
 		{
-			tr145 = k3
+			tr185 = k3
 		}
-		v = tr145
+		v = tr185
 	}
 	v = c.Finish(v)
 	return v, true
@@ -18044,16 +28272,16 @@ func i180(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "comments"
 	{
-		var tr146 any
+		var tr186 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tr146 = tv2
+			tr186 = tv2
 		}
-		v = tr146
+		v = tr186
 	}
 	v = c.Finish(v)
 	return v, true
@@ -18150,16 +28378,16 @@ func i181(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "horizontal"
 	{
-		var tr147 any
+		var tr187 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tr147 = tv2
+			tr187 = tv2
 		}
-		v = tr147
+		v = tr187
 	}
 	v = c.Finish(v)
 	return v, true
@@ -18243,16 +28471,16 @@ func i186(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_comments"
 	{
-		var tr148 any
+		var tr188 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tr148 = tv2
+			tr188 = tv2
 		}
-		v = tr148
+		v = tr188
 	}
 	v = c.Finish(v)
 	return v, true
@@ -18404,7 +28632,7 @@ func i193(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "comment_group"
 	{
-		var tr149 any
+		var tr189 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(1)
@@ -18420,9 +28648,9 @@ func i193(p *rt.TParser) (any, bool) {
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
 			tv5 := tmk_CommentGroup_e1(c, tk4)
-			tr149 = tv5
+			tr189 = tv5
 		}
-		v = tr149
+		v = tr189
 	}
 	return v, true
 fail:
@@ -18456,7 +28684,7 @@ func i194(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "line_comment"
 	{
-		var tr150 any
+		var tr190 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPush(c, "list", k1)
@@ -18466,9 +28694,9 @@ func i194(p *rt.TParser) (any, bool) {
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
 			tv4 := tmk_CommentGroup_e1(c, tk3)
-			tr150 = tv4
+			tr190 = tv4
 		}
-		v = tr150
+		v = tr190
 	}
 	return v, true
 fail:
@@ -18541,6 +28769,9 @@ fail:
 
 // rule inline_comment
 func u196(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[196], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -18669,12 +28900,12 @@ func i196(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "inline_comment"
 	{
-		var tr151 any
+		var tr191 any
 		{
 			tv1 := tmk_InlineComment(c, true, k1, k4, k27)
-			tr151 = tv1
+			tr191 = tv1
 		}
-		v = tr151
+		v = tr191
 	}
 	p.Depth--
 	return v, true
@@ -18685,6 +28916,9 @@ fail:
 
 // rule block_no_line
 func u197(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[197], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -18819,12 +29053,12 @@ func i197(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "block_no_line"
 	{
-		var tr152 any
+		var tr193 any
 		{
 			tv1 := tmk_InlineComment(c, true, k1, k4, k28)
-			tr152 = tv1
+			tr193 = tv1
 		}
-		v = tr152
+		v = tr193
 	}
 	p.Depth--
 	return v, true
@@ -18835,6 +29069,9 @@ fail:
 
 // rule block_with_line
 func u198(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[198], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -19068,12 +29305,12 @@ L29:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "block_with_line"
 	{
-		var tr153 any
+		var tr195 any
 		{
 			tv1 := tmk_InlineComment(c, true, k1, k4, k52)
-			tr153 = tv1
+			tr195 = tv1
 		}
-		v = tr153
+		v = tr195
 	}
 	p.Depth--
 	return v, true
@@ -19590,7 +29827,7 @@ L33:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "char_class"
 	{
-		var tr154 any
+		var tr197 any
 		{
 			tv1, tf1 := c.P.ActionBinary(rt.OpNe, k1, any(nil))
 			if tf1 != nil {
@@ -19601,9 +29838,9 @@ L33:
 				c.ActionRaise(tf2)
 			}
 			tv3 := tmk_CharClass(c, true, tv1, tv2)
-			tr154 = tv3
+			tr197 = tv3
 		}
-		v = tr154
+		v = tr197
 	}
 	return v, true
 fail:
@@ -19667,12 +29904,12 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "char_class_rng"
 	{
-		var tr155 any
+		var tr198 any
 		{
 			tv1 := tmk_CharRng(c, true, k1, k7)
-			tr155 = tv1
+			tr198 = tv1
 		}
-		v = tr155
+		v = tr198
 	}
 	return v, true
 fail:
@@ -19782,7 +30019,7 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_head"
 	{
-		var tr156 any
+		var tr199 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Leading", "Leading")
 			if tf1 != nil {
@@ -19797,9 +30034,9 @@ L6:
 				c.ActionRaise(tf3)
 			}
 			tv4 := tmk_SourceLead(c, true, tv1, tv2, tv3)
-			tr156 = tv4
+			tr199 = tv4
 		}
-		v = tr156
+		v = tr199
 	}
 	return v, true
 fail:
@@ -19847,7 +30084,7 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_head_open"
 	{
-		var tr157 any
+		var tr200 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Leading", "Leading")
 			if tf1 != nil {
@@ -19862,9 +30099,9 @@ L6:
 				c.ActionRaise(tf3)
 			}
 			tv4 := tmk_SourceLead(c, true, tv1, tv2, tv3)
-			tr157 = tv4
+			tr200 = tv4
 		}
-		v = tr157
+		v = tr200
 	}
 	return v, true
 fail:
@@ -19880,7 +30117,7 @@ func s212(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_empty_boundary"
 	{
-		var tr158 any
+		var tr201 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -19889,9 +30126,9 @@ func s212(p *rt.TParser) (any, bool) {
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk4 := c.P.Kids(tm3)
 			tv5 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), any(""), any(c.P.ActionHull(c, false, tk4)), any(false))
-			tr158 = tv5
+			tr201 = tv5
 		}
-		v = tr158
+		v = tr201
 	}
 	return v, true
 }
@@ -19982,7 +30219,7 @@ func i214(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_tail_after_separator_trailing"
 	{
-		var tr159 any
+		var tr202 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
 			if tf1 != nil {
@@ -20021,9 +30258,9 @@ func i214(p *rt.TParser) (any, bool) {
 			}
 			tv12 := tmk_SourceLead(c, false, tv9, tv10, tv11)
 			tv13 := tmk_SourceItem(c, true, tc8, tv12)
-			tr159 = tv13
+			tr202 = tv13
 		}
-		v = tr159
+		v = tr202
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20062,7 +30299,7 @@ func i215(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_tail_after_separator"
 	{
-		var tr160 any
+		var tr203 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
 			if tf1 != nil {
@@ -20082,9 +30319,9 @@ func i215(p *rt.TParser) (any, bool) {
 			}
 			tv5 := tmk_SourceLead(c, false, tv2, tv3, tv4)
 			tv6 := tmk_SourceItem(c, true, tv1, tv5)
-			tr160 = tv6
+			tr203 = tv6
 		}
-		v = tr160
+		v = tr203
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20119,7 +30356,7 @@ func i216(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_tail_plain"
 	{
-		var tr161 any
+		var tr204 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
 			if tf1 != nil {
@@ -20139,9 +30376,9 @@ func i216(p *rt.TParser) (any, bool) {
 			}
 			tv5 := tmk_SourceLead(c, false, tv2, tv3, tv4)
 			tv6 := tmk_SourceItem(c, true, tv1, tv5)
-			tr161 = tv6
+			tr204 = tv6
 		}
-		v = tr161
+		v = tr204
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20158,7 +30395,7 @@ func s217(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_tail_empty"
 	{
-		var tr162 any
+		var tr205 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -20168,9 +30405,9 @@ func s217(p *rt.TParser) (any, bool) {
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tv6 := tmk_SourceLead(c, false, any(""), any(tn5), any(false))
 			tv7 := tmk_SourceItem(c, true, any(c.P.ActionHull(c, false, tk2)), tv6)
-			tr162 = tv7
+			tr205 = tv7
 		}
-		v = tr162
+		v = tr205
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20259,7 +30496,7 @@ func i221(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_comma_after_separator_trailing"
 	{
-		var tr163 any
+		var tr206 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
 			if tf1 != nil {
@@ -20279,9 +30516,9 @@ func i221(p *rt.TParser) (any, bool) {
 			}
 			tv5 := tmk_SourceLead(c, false, tv2, tv3, tv4)
 			tv6 := tmk_SourceItem(c, true, tv1, tv5)
-			tr163 = tv6
+			tr206 = tv6
 		}
-		v = tr163
+		v = tr206
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20326,7 +30563,7 @@ func i222(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_comma_after_separator"
 	{
-		var tr164 any
+		var tr207 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
 			if tf1 != nil {
@@ -20346,9 +30583,9 @@ func i222(p *rt.TParser) (any, bool) {
 			}
 			tv5 := tmk_SourceLead(c, false, tv2, tv3, tv4)
 			tv6 := tmk_SourceItem(c, true, tv1, tv5)
-			tr164 = tv6
+			tr207 = tv6
 		}
-		v = tr164
+		v = tr207
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20459,7 +30696,7 @@ func i224(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_inline_line_boundary"
 	{
-		var tr165 any
+		var tr208 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
 			if tf1 != nil {
@@ -20485,9 +30722,9 @@ func i224(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf7)
 			}
 			tv8 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
-			tr165 = tv8
+			tr208 = tv8
 		}
-		v = tr165
+		v = tr208
 	}
 	return v, true
 fail:
@@ -20590,7 +30827,7 @@ func i225(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_inline_run_boundary"
 	{
-		var tr166 any
+		var tr209 any
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k1)
@@ -20647,9 +30884,9 @@ func i225(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf21)
 			}
 			tv22 := tmk_SourceBoundary(c, true, tc18, tv19, tv20, tv21)
-			tr166 = tv22
+			tr209 = tv22
 		}
-		v = tr166
+		v = tr209
 	}
 	return v, true
 fail:
@@ -20716,7 +30953,7 @@ func i227(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_run_line"
 	{
-		var tr167 any
+		var tr210 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
 			if tf1 != nil {
@@ -20729,9 +30966,9 @@ func i227(p *rt.TParser) (any, bool) {
 			}
 			tk4 := c.P.Kids(tm2)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr167 = any(tn5)
+			tr210 = any(tn5)
 		}
-		v = tr167
+		v = tr210
 	}
 	v = c.Finish(v)
 	return v, true
@@ -20780,14 +31017,14 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_run_end"
 	{
-		var tr168 any
+		var tr211 any
 		{
 			tm1 := len(c.P.KidStack)
 			tk2 := c.P.Kids(tm1)
 			tn3 := c.P.ActionHullLogical(c, false, tk2)
-			tr168 = any(tn3)
+			tr211 = any(tn3)
 		}
-		v = tr168
+		v = tr211
 	}
 	v = c.Finish(v)
 	return v, true
@@ -20867,7 +31104,7 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_inline_block_boundary"
 	{
-		var tr169 any
+		var tr212 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
 			if tf1 != nil {
@@ -20893,9 +31130,9 @@ L6:
 				c.ActionRaise(tf7)
 			}
 			tv8 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
-			tr169 = tv8
+			tr212 = tv8
 		}
-		v = tr169
+		v = tr212
 	}
 	return v, true
 fail:
@@ -21017,7 +31254,7 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_opener_block_boundary"
 	{
-		var tr170 any
+		var tr213 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -21030,9 +31267,9 @@ L6:
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk5 := c.P.Kids(tm4)
 			tv6 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), tv3, any(c.P.ActionHull(c, false, tk5)), any(true))
-			tr170 = tv6
+			tr213 = tv6
 		}
-		v = tr170
+		v = tr213
 	}
 	return v, true
 fail:
@@ -21120,11 +31357,11 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_delimiter_scope_boundary"
 	{
-		var tr171 any
+		var tr214 any
 		{
-			tr171 = k4
+			tr214 = k4
 		}
-		v = tr171
+		v = tr214
 	}
 	v = c.Finish(v)
 	return v, true
@@ -21178,7 +31415,7 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_ambiguous_block_boundary"
 	{
-		var tr172 any
+		var tr215 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -21191,9 +31428,9 @@ L6:
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk5 := c.P.Kids(tm3)
 			tv6 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), any(""), any(c.P.ActionHull(c, false, tk5)), any(true))
-			tr172 = tv6
+			tr215 = tv6
 		}
-		v = tr172
+		v = tr215
 	}
 	return v, true
 fail:
@@ -21240,7 +31477,7 @@ func i236(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_newline_boundary"
 	{
-		var tr173 any
+		var tr216 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
 			if tf1 != nil {
@@ -21266,9 +31503,9 @@ func i236(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf7)
 			}
 			tv8 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
-			tr173 = tv8
+			tr216 = tv8
 		}
-		v = tr173
+		v = tr216
 	}
 	return v, true
 fail:
@@ -21367,7 +31604,7 @@ func i238(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_newline_trailing_boundary"
 	{
-		var tr174 any
+		var tr217 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
 			if tf1 != nil {
@@ -21393,9 +31630,9 @@ func i238(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf7)
 			}
 			tv8 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
-			tr174 = tv8
+			tr217 = tv8
 		}
-		v = tr174
+		v = tr217
 	}
 	return v, true
 fail:
@@ -21454,7 +31691,7 @@ L7:
 	p.Restore(x1, x2)
 	k3 = x4
 L6:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 13)
 		p.SkipCall(rules[254], 13)
 		goto L13
@@ -21489,11 +31726,11 @@ L5:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_first_trailing"
 	{
-		var tr175 any
+		var tr218 any
 		{
-			tr175 = k3
+			tr218 = k3
 		}
-		v = tr175
+		v = tr218
 	}
 	v = c.Finish(v)
 	return v, true
@@ -21668,7 +31905,7 @@ L26:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_scope_tail"
 	{
-		var tr176 any
+		var tr219 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -21679,9 +31916,9 @@ L26:
 			}
 			tv4 := (c.NewListLogical(ti3))
 			tv5 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), any(""), tv4, any(false))
-			tr176 = tv5
+			tr219 = tv5
 		}
-		v = tr176
+		v = tr219
 	}
 	return v, true
 fail:
@@ -21894,7 +32131,7 @@ L49:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_next_boundary"
 	{
-		var tr177 any
+		var tr220 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -21927,9 +32164,9 @@ L49:
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk13 := c.P.Kids(tm4)
 			tv14 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), tv3, any(c.P.ActionHull(c, false, tk13)), any(true))
-			tr177 = tv14
+			tr220 = tv14
 		}
-		v = tr177
+		v = tr220
 	}
 	return v, true
 fail:
@@ -21945,12 +32182,12 @@ func s243(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_empty_comment"
 	{
-		var tr178 any
+		var tr221 any
 		{
 			tv1 := tmk_SourceComment(c, true, any(""))
-			tr178 = tv1
+			tr221 = tv1
 		}
-		v = tr178
+		v = tr221
 	}
 	return v, true
 }
@@ -22004,7 +32241,7 @@ L7:
 	p.Restore(x1, x2)
 	k3 = x4
 L6:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 13)
 		p.SkipCall(rules[254], 13)
 		goto L13
@@ -22039,11 +32276,11 @@ L5:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_detached_group"
 	{
-		var tr179 any
+		var tr222 any
 		{
-			tr179 = k3
+			tr222 = k3
 		}
-		v = tr179
+		v = tr222
 	}
 	v = c.Finish(v)
 	return v, true
@@ -22125,11 +32362,11 @@ L12:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_leading_group"
 	{
-		var tr180 any
+		var tr223 any
 		{
-			tr180 = k1
+			tr223 = k1
 		}
-		v = tr180
+		v = tr223
 	}
 	v = c.Finish(v)
 	return v, true
@@ -22165,7 +32402,7 @@ func v251(p *rt.TParser) (any, bool) {
 L6:
 	p.Restore(x1, x2)
 L5:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 13)
 		p.SkipCall(rules[254], 13)
 		goto L8
@@ -22270,7 +32507,7 @@ func i252(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_line_group"
 	{
-		var tr181 any
+		var tr224 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
 			if tf1 != nil {
@@ -22302,9 +32539,9 @@ func i252(p *rt.TParser) (any, bool) {
 				ta3 = tv11
 			}
 			tv12 := tmk_SourceComment(c, true, ta3)
-			tr181 = tv12
+			tr224 = tv12
 		}
-		v = tr181
+		v = tr224
 	}
 	return v, true
 fail:
@@ -22386,7 +32623,7 @@ L19:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_line_comment"
 	{
-		var tr182 any
+		var tr225 any
 		{
 			ts1, tf1 := c.P.ActionText(k1)
 			if tf1 != nil {
@@ -22401,9 +32638,9 @@ L19:
 				c.ActionRaise(tf3)
 			}
 			tv4 := tmk_SourceComment(c, true, tv3)
-			tr182 = tv4
+			tr225 = tv4
 		}
-		v = tr182
+		v = tr225
 	}
 	return v, true
 fail:
@@ -22412,6 +32649,9 @@ fail:
 
 // rule source_block_comment
 func u254(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[254], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -22526,7 +32766,7 @@ func i254(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_block_comment"
 	{
-		var tr183 any
+		var tr226 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
 			if tf1 != nil {
@@ -22570,9 +32810,9 @@ func i254(p *rt.TParser) (any, bool) {
 				ta3 = tv14
 			}
 			tv15 := tmk_SourceComment(c, true, ta3)
-			tr183 = tv15
+			tr226 = tv15
 		}
-		v = tr183
+		v = tr226
 	}
 	p.Depth--
 	return v, true
@@ -22583,6 +32823,9 @@ fail:
 
 // rule source_block_line
 func u256(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[256], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -22653,7 +32896,7 @@ func i256(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_block_line"
 	{
-		var tr184 any
+		var tr228 any
 		{
 			ti1, tf1 := c.P.ActionItems("foldl", k1)
 			if tf1 != nil {
@@ -22681,15 +32924,18 @@ func i256(p *rt.TParser) (any, bool) {
 				ta2 = tv10
 			}
 			tv11 := tmk_SourceComment(c, true, ta2)
-			tr184 = tv11
+			tr228 = tv11
 		}
-		v = tr184
+		v = tr228
 	}
 	p.Depth--
 	return v, true
 }
 
 func s257(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.InvokePlain(trules[257], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -22700,7 +32946,7 @@ func s257(p *rt.TParser) (any, bool) {
 	start, rec = p.Pos, len(p.Recovered)
 	p.Enter()
 	x1, x2 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+2 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+2 <= p.MaxDepth && p.SkipNesting(2) {
 		p.Expect(p.Pos, 13)
 		p.SkipCalls(13, rules[258], rules[254])
 		goto L5
@@ -22736,6 +32982,9 @@ fail:
 
 // rule source_nested_piece
 func u258(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[258], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -22762,7 +33011,7 @@ func i258(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_nested_piece"
 	{
-		var tr185 any
+		var tr230 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
 			if tf1 != nil {
@@ -22777,9 +33026,9 @@ func i258(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf3)
 			}
 			tv4 := tmk_SourceComment(c, true, tv3)
-			tr185 = tv4
+			tr230 = tv4
 		}
-		v = tr185
+		v = tr230
 	}
 	p.Depth--
 	return v, true
@@ -22876,16 +33125,16 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_character_piece"
 	{
-		var tr186 any
+		var tr232 any
 		{
 			ts1, tf1 := c.P.ActionText(k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := tmk_SourceComment(c, true, any(ts1))
-			tr186 = tv2
+			tr232 = tv2
 		}
-		v = tr186
+		v = tr232
 	}
 	return v, true
 fail:
@@ -23098,7 +33347,7 @@ L7:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_gaps"
 	{
-		var tr187 any
+		var tr233 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPush(c, "list", k1)
@@ -23171,9 +33420,9 @@ L7:
 			if !c.P.ActionConforms(fieldType5, tc32) {
 				c.ActionRaise(c.ActionCastFailed(tc32, fieldType5, 0, 0))
 			}
-			tr187 = tc32
+			tr233 = tc32
 		}
-		v = tr187
+		v = tr233
 	}
 	v = c.Finish(v)
 	return v, true
@@ -23252,7 +33501,7 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_gap_head"
 	{
-		var tr188 any
+		var tr234 any
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -23270,9 +33519,9 @@ L6:
 				c.ActionRaise(tf5)
 			}
 			tv6 := tmk_CommentGap(c, true, any(c.P.ActionHull(c, false, tk2)), any(false), tv3, tv4, tv5)
-			tr188 = tv6
+			tr234 = tv6
 		}
-		v = tr188
+		v = tr234
 	}
 	return v, true
 fail:
@@ -23357,7 +33606,7 @@ L23:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_gap"
 	{
-		var tr189 any
+		var tr235 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k7, "Trailing", "Trailing")
 			if tf1 != nil {
@@ -23380,9 +33629,9 @@ L23:
 				c.ActionRaise(tf5)
 			}
 			tv6 := tmk_CommentGap(c, true, tv1, tv2, tv3, tv4, tv5)
-			tr189 = tv6
+			tr235 = tv6
 		}
-		v = tr189
+		v = tr235
 	}
 	return v, true
 fail:
@@ -23467,7 +33716,7 @@ L23:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_open_gap"
 	{
-		var tr190 any
+		var tr236 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k7, "Trailing", "Trailing")
 			if tf1 != nil {
@@ -23490,9 +33739,9 @@ L23:
 				c.ActionRaise(tf5)
 			}
 			tv6 := tmk_CommentGap(c, true, tv1, tv2, tv3, tv4, tv5)
-			tr190 = tv6
+			tr236 = tv6
 		}
-		v = tr190
+		v = tr236
 	}
 	return v, true
 fail:
@@ -23577,7 +33826,7 @@ L23:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_delimiter_gap"
 	{
-		var tr191 any
+		var tr237 any
 		{
 			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k7, "Trailing", "Trailing")
 			if tf1 != nil {
@@ -23600,9 +33849,9 @@ L23:
 				c.ActionRaise(tf5)
 			}
 			tv6 := tmk_CommentGap(c, true, tv1, tv2, tv3, tv4, tv5)
-			tr191 = tv6
+			tr237 = tv6
 		}
-		v = tr191
+		v = tr237
 	}
 	return v, true
 fail:
@@ -23643,12 +33892,12 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_gap_flag"
 	{
-		var tr192 any
+		var tr238 any
 		{
 			tv1 := tmk_GapFlag(c, true)
-			tr192 = tv1
+			tr238 = tv1
 		}
-		v = tr192
+		v = tr238
 	}
 	return v, true
 fail:
@@ -26653,7 +36902,7 @@ L4:
 L6:
 	p.Restore(x1, x2)
 L5:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 13)
 		p.SkipCall(rules[254], 13)
 		goto L7
@@ -27495,7 +37744,7 @@ L12:
 L27:
 	p.Restore(x23, x24)
 L26:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 13)
 		p.SkipCall(rules[254], 13)
 		goto L28
@@ -27698,7 +37947,7 @@ func v324(p *rt.TParser) (any, bool) {
 L11:
 	p.Restore(x7, x8)
 L10:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 13)
 		p.SkipCall(rules[254], 13)
 		goto L12
@@ -27747,7 +37996,7 @@ L9:
 	L25:
 		p.Restore(x20, x21)
 	L24:
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
+		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 			p.Expect(p.Pos, 13)
 			p.SkipCall(rules[254], 13)
 			goto L26
@@ -27911,7 +38160,7 @@ L13:
 	goto L3
 L14:
 	p.Restore(x1, x2)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipCall(rules[344], 18)
 		goto L15
@@ -28729,6 +38978,9 @@ fail:
 
 // rule sync_ml
 func u334(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[334], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -28782,7 +39034,7 @@ L8:
 	goto L3
 L9:
 	p.Restore(x1, x2)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
 		goto L10
@@ -28794,7 +39046,7 @@ L9:
 L11:
 	p.Restore(x1, x2)
 L10:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 19)
 		p.SkipUnits(1)
 		goto L12
@@ -29187,7 +39439,7 @@ func v340(p *rt.TParser) (any, bool) {
 L5:
 	p.Restore(x1, x2)
 L4:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 13)
 		p.SkipCall(rules[254], 13)
 		goto L6
@@ -29407,6 +39659,9 @@ fail:
 
 // rule attr_paren
 func u344(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[344], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -29438,7 +39693,7 @@ func v344(p *rt.TParser) (any, bool) {
 		}
 		x2, x3 = p.Pos, len(p.Recovered)
 		x5, x6 = p.Pos, len(p.Recovered)
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 			p.Expect(p.Pos, 18)
 			p.SkipCall(rules[344], 18)
 			goto L8
@@ -29791,6 +40046,9 @@ fail:
 
 // rule sync_closed
 func u347(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[347], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -29809,7 +40067,7 @@ func v347(p *rt.TParser) (any, bool) {
 	p.Enter()
 	x1, x2 = p.Pos, len(p.Recovered)
 	x5, x6 = p.Pos, len(p.Recovered)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
 		goto L8
@@ -29821,7 +40079,7 @@ func v347(p *rt.TParser) (any, bool) {
 L9:
 	p.Restore(x5, x6)
 L8:
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 17)
 		p.SkipCall(rules[357], 17)
 		goto L10
@@ -29841,7 +40099,7 @@ L7:
 	goto L3
 L4:
 	p.Restore(x1, x2)
-	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth+1 <= p.MaxDepth {
+	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth+1 <= p.MaxDepth && p.SkipNesting(1) {
 		p.Expect(p.Pos, 19)
 		p.SkipUnits(1)
 		goto L12
@@ -29866,6 +40124,9 @@ fail:
 
 // rule sync_word
 func u348(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[348], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -30730,6 +40991,9 @@ fail:
 }
 
 func s353(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.InvokePlain(trules[353], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -30851,6 +41115,9 @@ fail:
 }
 
 func s354(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.InvokePlain(trules[354], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -31005,6 +41272,9 @@ fail:
 }
 
 func s356(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.InvokePlain(trules[356], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -31131,6 +41401,9 @@ fail:
 
 // rule sync_closed_bracket
 func u357(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[357], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -31264,6 +41537,9 @@ fail:
 
 // rule sync_index
 func u358(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[358], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -31326,6 +41602,9 @@ fail:
 }
 
 func s359(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.InvokePlain(trules[359], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -31510,6 +41789,9 @@ fail:
 
 // rule sync_inner
 func u361(p *rt.TParser) (any, bool) {
+	if p.DeepPast() {
+		return p.Call(trules[361], 0)
+	}
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -31574,6 +41856,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_44ed8b7685739a4c
+const _ = types.SXIRSchema_8b61a2b3e2d0874f
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

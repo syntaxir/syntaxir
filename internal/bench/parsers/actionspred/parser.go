@@ -318,6 +318,7 @@ func init() {
 	recRules[1].Body = e14
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
+	sxirGrammar.SetLevel(rt.LevelBytes(0))
 	sxirRecGrammar.Share(sxirGrammar)
 	trules = rt.NewTRules(rules)
 	defer tinit()
@@ -1072,6 +1073,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_75e57c36df5c90c4
+const _ = types.SXIRSchema_940e1d74c202d527
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

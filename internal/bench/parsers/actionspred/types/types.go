@@ -27,7 +27,7 @@ var SXIRHooks = &rt.TPubHooks{
 	Error: func(e *rt.TErrorValue) any { return (*Error)(e) },
 	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
 	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
-	Back: func(v any) any {
+	Back: func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *TNode[string]:
 			return (*rt.TNode[string])(x)
@@ -110,7 +110,7 @@ func (v *Line) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	return nil, false
 }
 
-// SXIRSchema_75e57c36df5c90c4 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_940e1d74c202d527 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_75e57c36df5c90c4 = 0
+const SXIRSchema_940e1d74c202d527 = 0

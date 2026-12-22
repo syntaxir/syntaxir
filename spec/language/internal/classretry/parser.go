@@ -91,6 +91,7 @@ func init() {
 	rules[0].Body = e2
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
+	sxirGrammar.SetLevel(rt.LevelBytes(0))
 }
 
 func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -284,4 +285,4 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

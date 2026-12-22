@@ -283,6 +283,7 @@ func init() {
 	rules[3].Body = e11
 	sxirGrammar.Starts = []string{"doc"}
 	sxirGrammar.DefaultStart = "doc"
+	sxirGrammar.SetLevel(rt.LevelBytes(0))
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = s0
@@ -858,6 +859,6 @@ func s4(p *rt.TParser) (any, bool) {
 	return v, true
 }
 
-const _ = types.SXIRSchema_7c4c06bf7fb97a35
+const _ = types.SXIRSchema_183a91e8f164f2f3
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

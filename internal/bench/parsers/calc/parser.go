@@ -324,7 +324,7 @@ func init() {
 		Skip: e6,
 		Operands: []*rt.OperatorsRuleLine{
 			&rt.OperatorsRuleLine{Scope: []string{}, M: e7, Action: nil, Value: sh5},
-			&rt.OperatorsRuleLine{Scope: []string{"e"}, M: e10, Action: func(c *rt.ActCtx) (any, any) {
+			&rt.OperatorsRuleLine{Scope: []string{"e"}, MDeep: deepTake0, M: e10, Action: func(c *rt.ActCtx) (any, any) {
 				return c.Cap(0), nil
 			}, Value: sh11},
 		},
@@ -387,6 +387,7 @@ func init() {
 			}, Value: sh5}}},
 	}
 	rules[1].Body = func(p *rt.Parser, min int) (*rt.StoredNode, bool) { return operatorsParseOfRules1(p, rules[1], min) }
+	rules[1].Deep = func(p *rt.Parser, min int) rt.Frame[*rt.Parser] { return p.DeepOperatorsRuleParse(rules[1], min) }
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
@@ -401,7 +402,7 @@ func init() {
 		Skip: e25,
 		Operands: []*rt.OperatorsRuleLine{
 			&rt.OperatorsRuleLine{Scope: []string{}, M: e26, Action: nil, Value: sh5},
-			&rt.OperatorsRuleLine{Scope: []string{}, M: e27, Action: nil, Value: sh11},
+			&rt.OperatorsRuleLine{Scope: []string{}, MDeep: deepTake1, M: e27, Action: nil, Value: sh11},
 		},
 		Prefix: []*rt.OperatorsRuleOp{{Id: 2, Kind: "prefix", Assoc: "", Level: 3, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e20, Action: nil, Value: sh5}}},
 		Led: []*rt.OperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "left", Level: 1, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e14, Action: nil, Value: sh5}},
@@ -411,8 +412,10 @@ func init() {
 	recRules[1].Body = func(p *rt.Parser, min int) (*rt.StoredNode, bool) {
 		return operatorsParseOfRecRules1(p, recRules[1], min)
 	}
+	recRules[1].Deep = func(p *rt.Parser, min int) rt.Frame[*rt.Parser] { return p.DeepOperatorsRuleParse(recRules[1], min) }
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
+	sxirGrammar.SetLevel(rt.LevelBytes(2, rt.DeepFrameBytes[deepFrame0](), rt.DeepFrameBytes[deepFrame1]()))
 	sxirRecGrammar.Share(sxirGrammar)
 	trules = rt.NewTRules(rules)
 	defer tinit()
@@ -421,7 +424,7 @@ func init() {
 		Skip: e28,
 		Operands: []*rt.TOperatorsRuleLine{
 			&rt.TOperatorsRuleLine{Scope: []string{}, M: e29, Action: nil, Value: sh5},
-			&rt.TOperatorsRuleLine{Scope: []string{"e"}, M: e30, Action: func(c *rt.TActCtx) (any, any) {
+			&rt.TOperatorsRuleLine{Scope: []string{"e"}, MDeep: deepTake2, M: e30, Action: func(c *rt.TActCtx) (any, any) {
 				return c.Cap(0), nil
 			}, Value: sh11},
 		},
@@ -443,6 +446,7 @@ func init() {
 			}, Value: sh5}}},
 	}
 	trules[1].Body = func(p *rt.TParser, min int) (any, bool) { return operatorsParseTypedOfTyped1(p, trules[1], min) }
+	trules[1].Deep = func(p *rt.TParser, min int) rt.Frame[*rt.TParser] { return p.DeepOperatorsRuleParse(trules[1], min) }
 }
 
 func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -600,6 +604,100 @@ func e10(p *rt.Parser) (*rt.StoredNode, bool) {
 fail:
 	return nil, false
 }
+
+var deepOwner rt.DeepOwner
+
+type deepFrame0 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame0) Step(p *rt.Parser) bool {
+	var ok bool
+	var x1 int
+	_ = x1
+	var v2 *rt.StoredNode
+	switch fr_.pc {
+	case 1:
+		v2, ok = p.DeepV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 8)
+	goto l1
+l4:
+	_, ok = p.MatchLiteralLogical(lit8, "(", 8, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x1 = p.Pos
+	fr_.pc = 1
+	p.DeepCall(rules[1], 0)
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	p.SetCapture(0, v2)
+	_, ok = r4(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l15
+	}
+	p.Pos++
+	p.Units += 1
+	goto l16
+l15:
+	if !p.UntrackedInPlace {
+		goto l17
+	}
+	p.Expect(p.Pos, 9)
+	goto l1
+l17:
+	_, ok = p.MatchLiteralLogical(lit9, ")", 9, false)
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l1
+l19:
+l16:
+	p.DeepV, p.DeepOK = nil, true
+	return true
+l1:
+	p.DeepV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame0) Release(p *rt.Parser) {
+	rt.DeepGive[deepFrame0](p, 0)
+}
+
+func deepTake0(p *rt.Parser) rt.Frame[*rt.Parser] { return rt.DeepTake[deepFrame0](p, &deepOwner, 0) }
 
 func e14(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
@@ -780,10 +878,10 @@ func operatorsParseOfRules1(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNode, 
 }
 
 func operatorsLevelOfRules1(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNode, bool) {
-	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.DeepPast() {
+		return p.DeepOperatorsRuleLevel(r, min)
 	}
+	p.Enter()
 	v, ok := operatorsExprOfRules1(p, r, min)
 	p.Depth--
 	return v, ok
@@ -1227,6 +1325,93 @@ fail:
 	return nil, false
 }
 
+type deepFrame1 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame1) Step(p *rt.Parser) bool {
+	var ok bool
+	switch fr_.pc {
+	case 1:
+		_, ok = p.DeepV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 8)
+	goto l1
+l4:
+	_, ok = p.MatchLiteralLogical(lit8, "(", 8, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	fr_.pc = 1
+	p.DeepCall(recRules[1], 0)
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	_, ok = q3(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l15
+	}
+	p.Pos++
+	p.Units += 1
+	goto l16
+l15:
+	if !p.UntrackedInPlace {
+		goto l17
+	}
+	p.Expect(p.Pos, 9)
+	goto l1
+l17:
+	_, ok = p.MatchLiteralLogical(lit9, ")", 9, false)
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l1
+l19:
+l16:
+	p.DeepV, p.DeepOK = nil, true
+	return true
+l1:
+	p.DeepV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame1) Release(p *rt.Parser) {
+	rt.DeepGive[deepFrame1](p, 1)
+}
+
+func deepTake1(p *rt.Parser) rt.Frame[*rt.Parser] { return rt.DeepTake[deepFrame1](p, &deepOwner, 1) }
+
 func operatorsParseOfRecRules1(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNode, bool) {
 	outer := p.Carry
 	p.Carry = rt.OperatorsRuleCarry{}
@@ -1238,10 +1423,10 @@ func operatorsParseOfRecRules1(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNod
 }
 
 func operatorsLevelOfRecRules1(p *rt.Parser, r *rt.Rule, min int) (*rt.StoredNode, bool) {
-	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.DeepPast() {
+		return p.DeepOperatorsRuleLevel(r, min)
 	}
+	p.Enter()
 	v, ok := operatorsExprOfRecRules1(p, r, min)
 	p.Depth--
 	return v, ok
@@ -1780,6 +1965,100 @@ fail:
 	return nil, false
 }
 
+type deepFrame2 struct {
+	pc int32
+}
+
+func (fr_ *deepFrame2) Step(p *rt.TParser) bool {
+	var ok bool
+	var x1 int
+	_ = x1
+	var v2 any
+	switch fr_.pc {
+	case 1:
+		v2, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40) {
+		goto l2
+	}
+	p.Pos++
+	p.Units += 1
+	goto l3
+l2:
+	if !p.UntrackedInPlace {
+		goto l4
+	}
+	p.Expect(p.Pos, 8)
+	goto l1
+l4:
+	_, ok = p.Parser.MatchLiteralLogical(lit8, "(", 8, false)
+	if !ok {
+		goto l8
+	}
+	goto l6
+l8:
+	goto l1
+l6:
+l3:
+	x1 = p.Pos
+	fr_.pc = 1
+	p.DeepCall(trules[1], 0)
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	goto l1
+l9:
+	p.SetCapture(0, v2)
+	_, ok = s4(p)
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	goto l1
+l12:
+	if !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41) {
+		goto l15
+	}
+	p.Pos++
+	p.Units += 1
+	goto l16
+l15:
+	if !p.UntrackedInPlace {
+		goto l17
+	}
+	p.Expect(p.Pos, 9)
+	goto l1
+l17:
+	_, ok = p.Parser.MatchLiteralLogical(lit9, ")", 9, false)
+	if !ok {
+		goto l21
+	}
+	goto l19
+l21:
+	goto l1
+l19:
+l16:
+	p.DeepTV, p.DeepOK = nil, true
+	return true
+l1:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+}
+
+func (fr_ *deepFrame2) Release(p *rt.TParser) {
+	rt.DeepGive[deepFrame2](p.Parser, 2)
+}
+
+func deepTake2(p *rt.TParser) rt.Frame[*rt.TParser] {
+	return rt.DeepTake[deepFrame2](p.Parser, &deepOwner, 2)
+}
+
 func e31(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
@@ -1959,10 +2238,10 @@ func operatorsParseTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool
 }
 
 func operatorsLevelTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool) {
-	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.DeepPast() {
+		return p.DeepOperatorsRuleLevel(r, min)
 	}
+	p.Enter()
 	v, ok := operatorsExprTypedOfTyped1(p, r, min)
 	p.Depth--
 	return v, ok
@@ -2410,6 +2689,6 @@ func s4(p *rt.TParser) (any, bool) {
 	return v, true
 }
 
-const _ = types.SXIRSchema_a22eb28b5ee4c961
+const _ = types.SXIRSchema_09a951a3601a1210
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

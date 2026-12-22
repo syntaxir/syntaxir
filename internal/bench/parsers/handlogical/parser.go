@@ -161,6 +161,7 @@ func init() {
 	}
 	sxirGrammar.Starts = []string{"tag", "nums"}
 	sxirGrammar.DefaultStart = "tag"
+	sxirGrammar.SetLevel(rt.LevelBytes(0))
 }
 
 func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -429,4 +430,4 @@ func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

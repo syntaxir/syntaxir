@@ -1,4 +1,4 @@
-protocol 78
+protocol 90
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -54,12 +54,16 @@ func Alloc[T any](*Chunk[T]) *T
 func AsTval(any) TVal
 func BaseNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 func D(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *Data
+func DeepFrameBytes[T any]() uintptr
+func DeepGive[T any](*Parser, int)
+func DeepTake[T any](*Parser, *DeepOwner, int) *T
 func DocumentParseConverted[T any](*documentState, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl, error) T) (T, error)
 func ElemNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
 func IterateStream[T any](*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(T) error) error) (*StreamPull[T], error)
 func KindOf(string, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func KindOfNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
+func LevelBytes(int, ...uintptr) uint64
 func MakeDocument(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*Document, error)
 func NewGrammar(int) *grammar
 func NewNode(syntaxir.dev/sxir/pkg/runtime/value.NodeKind, int, int, string, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, any) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
@@ -94,6 +98,7 @@ func SetTInsertion([]*TRule, []*TRule)
 func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
+func TBackDone(*TPubHooks, *TBackLater, any) any
 func TDeref[T any](*T) any
 func TFreshNode(any) any
 func TKid([]any, int) any
@@ -115,6 +120,7 @@ func TPubIn(*TPubHooks, any, any) any
 func TPubMatch(any, any) *TNode[string]
 func TPubMatchV(*TPubHooks, any, any) *TValue[string]
 func TPubMissing(any) *TMissingValue
+func TPubNamedKids(any, *TSeq)
 func TPubNode(*TPubHooks, any) *TNode[any]
 func TPubNodeIn(*TPubHooks, any, any) *TNode[any]
 func TPubNodeV(*TPubHooks, any) *TValue[any]
@@ -139,6 +145,12 @@ method (*ActCtx) Var(int) any
 method (*BudgetControl) Check()
 method (*Chunk) MemoryBytes() uint64
 method (*Class) Has(rune) bool
+method (*DeepWalk) Deep() bool
+method (*DeepWalk) Drain()
+method (*DeepWalk) Enter()
+method (*DeepWalk) Later(func())
+method (*DeepWalk) Leave()
+method (*DeepWalk) Pending() bool
 method (*Document) BeginParse() error
 method (*Document) CacheStats() syntaxir.dev/sxir/pkg/runtime.CacheStats
 method (*Document) Edit(int, int, string) error
@@ -182,6 +194,12 @@ method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, 
 method (*Parser) BacktrackCarry(int)
 method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
 method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) DeepCall(*Rule, int)
+method (*Parser) DeepInvokePlain(*Rule, int)
+method (*Parser) DeepOperatorsRuleLevel(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) DeepOperatorsRuleParse(*Rule, int) Frame[*Parser]
+method (*Parser) DeepPast() bool
+method (*Parser) DeepPush(Frame[*Parser])
 method (*Parser) DiagnosticAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) DropKids(int)
 method (*Parser) EmitStream(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
@@ -294,6 +312,7 @@ method (*Parser) SkipCalls(ExpID, ...*Rule)
 method (*Parser) SkipEnd()
 method (*Parser) SkipHit() bool
 method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) SkipNesting(int) bool
 method (*Parser) SkipRunUnits(uint64, int)
 method (*Parser) SkipUnits(uint64)
 method (*Parser) SkipValue(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
@@ -330,6 +349,9 @@ method (*TActCtx) NewListLogical([]any) any
 method (*TActCtx) Range() (int, int)
 method (*TActCtx) Result(func(*TActCtx) (any, any), string) any
 method (*TActCtx) Var(int) any
+method (*TBackLater) Later(any) any
+method (*TBackLater) List([]any) any
+method (*TBackLater) NodeType(any, uint16) any
 method (*TError) TField(string) (any, bool)
 method (*TError) TFresh() bool
 method (*TError) TKids() []any
@@ -401,6 +423,11 @@ method (*TParser) ClassSkip(*Class, ExpID) bool
 method (*TParser) ClassSkipLogical(*Class, ExpID) bool
 method (*TParser) ClassesSkip([]ClassStep) bool
 method (*TParser) ClassesSkipLogical([]ClassStep) bool
+method (*TParser) DeepCall(*TRule, int)
+method (*TParser) DeepInvokePlain(*TRule, int)
+method (*TParser) DeepOperatorsRuleLevel(*TRule, int) (any, bool)
+method (*TParser) DeepOperatorsRuleParse(*TRule, int) Frame[*TParser]
+method (*TParser) DeepPush(Frame[*TParser])
 method (*TParser) DiagnosticAttr(tmatcher, ExpID) (any, bool)
 method (*TParser) DocumentCall(*TRule, int, func(*TParser) (any, bool)) (any, bool)
 method (*TParser) DropCreated(int)
@@ -480,6 +507,7 @@ method (*TypedDocumentCloneBase) Begin(*BudgetControl)
 method (*TypedDocumentCloneBase) ReleaseBase()
 method (*TypedDocumentCloneBase) Remember(any, any)
 method (*grammar) DeclareStruct(string, ...string)
+method (*grammar) SetLevel(uint64)
 method (*grammar) SetRules([]*Rule, int)
 method (*grammar) SetRunKey(int, []int, []int)
 method (*grammar) SetVars([]string, []any)
@@ -580,6 +608,8 @@ type Chunk[T any] struct{}
 type Class struct{ASCII [2]uint64; Wide []rune; Neg bool}
 type ClassStep struct{C *Class; ID ExpID}
 type Data = syntaxir.dev/sxir/pkg/runtime/value/impl.Data[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
+type DeepOwner struct{}
+type DeepWalk struct{}
 type Document struct{State *documentState}
 type DocumentSliceKey struct{First any; Length int; Capacity int}
 type Env struct{}
@@ -587,16 +617,17 @@ type ExpID int32
 type ExpMark struct{}
 type FieldType struct{Kind byte; Name string; Elem *FieldType; Alts []*FieldType; Text string}
 type FrameMark struct{}
+type Frame[P any] interface{Release(P); Step(P) bool}
 type Mark struct{Pos int; Trail int; Recovered int; Missing int}
 type NodeRef = syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
-type OperatorsRule struct{Skip matcher; Operands []*OperatorsRuleLine; Prefix []*OperatorsRuleOp; Led []*OperatorsRuleOp}
+type OperatorsRule struct{Skip matcher; SkipDeep func(*Parser) Frame[*Parser]; Operands []*OperatorsRuleLine; Prefix []*OperatorsRuleOp; Led []*OperatorsRuleOp}
 type OperatorsRuleAttempt struct{Op *OperatorsRuleOp; Frame *CaptureFrame; V *syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Start int; End int; Env *Env; Cut bool; Errs recEntry; Ins missingSeed}
 type OperatorsRuleCarry struct{FailOp *OperatorsRuleOp; FailMin int}
-type OperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M matcher; Action func(*ActCtx) (any, any); Value Shaper}
+type OperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M matcher; MDeep func(*Parser) Frame[*Parser]; Action func(*ActCtx) (any, any); Value Shaper}
 type OperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *OperatorsRuleLine}
-type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; UntrackedInPlace bool; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; CutFailed bool; AfterEmpty bool; NudBound int; Carry OperatorsRuleCarry; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Saved []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Stream *streamInput}
+type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; UntrackedInPlace bool; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; DeepV *syntaxir.dev/sxir/pkg/runtime/value/impl.Node; DeepOK bool; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; CutFailed bool; AfterEmpty bool; NudBound int; Carry OperatorsRuleCarry; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Saved []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Stream *streamInput}
 type ReaderSource struct{}
-type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
+type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Deep func(*Parser, int) Frame[*Parser]; Action func(*ActCtx) (any, any); Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
 type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}
 type RunState = RunStateOf[*syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
@@ -609,6 +640,7 @@ type Stack[T any] struct{}
 type StoredNode = syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 type StreamPull[T any] struct{}
 type TActCtx struct{P *TParser; F *TCaptureFrame; Start int; End int; Cbase int; Lhs any; Rhs any; Op any; Value any}
+type TBackLater struct{}
 type TCaptureFrame struct{Vals []any}
 type TError struct{TErrorValue}
 type TErrorValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Message string}
@@ -618,24 +650,25 @@ type TMissing struct{TMissingValue}
 type TMissingValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Expected string; Message string}
 type TMove struct{Shift int}
 type TMover interface{TMoveForget(); TMoveStruct(*TMove, TVal) TVal}
+type TNamedStore interface{TPublished(any) bool}
 type TNode[T any] struct{Value T; syntaxir.dev/sxir/pkg/runtime/input.Span}
 type TOperand struct{V any; Str string; IsStr bool}
-type TOperatorsRule struct{Skip tmatcher; Operands []*TOperatorsRuleLine; Prefix []*TOperatorsRuleOp; Led []*TOperatorsRuleOp}
+type TOperatorsRule struct{Skip tmatcher; SkipDeep func(*TParser) Frame[*TParser]; Operands []*TOperatorsRuleLine; Prefix []*TOperatorsRuleOp; Led []*TOperatorsRuleOp}
 type TOperatorsRuleAttempt struct{Op *TOperatorsRuleOp; Frame *TCaptureFrame; V any; Start int; End int; Env *Env; Cut bool; Errs recEntry; Ins missingSeed}
 type TOperatorsRuleCarry struct{FailOp *TOperatorsRuleOp; FailMin int}
-type TOperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M tmatcher; Action func(*TActCtx) (any, any); Value Shaper}
+type TOperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M tmatcher; MDeep func(*TParser) Frame[*TParser]; Action func(*TActCtx) (any, any); Value Shaper}
 type TOperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *TOperatorsRuleLine}
-type TParser struct{*Parser; Ext any; Where string; Frame *TCaptureFrame; Trail []tundo; Created []TVal; KidStack []any; Saved []any; TypedDocument *typedDocumentState; CutFailed bool; AfterEmpty bool; NudBound int; TCarry TOperatorsRuleCarry}
-type TPubHooks struct{Match func(*TNode[string]) any; MatchV func(*TValue[string]) any; NodeV func(*TValue[any]) any; Ranged bool; Error func(*TErrorValue) any; Missing func(*TMissingValue) any; Node func(*TNode[any]) any; Back func(any) any}
+type TParser struct{*Parser; DeepTV any; Ext any; Where string; Frame *TCaptureFrame; Trail []tundo; Created []TVal; KidStack []any; Saved []any; TypedDocument *typedDocumentState; CutFailed bool; AfterEmpty bool; NudBound int; TCarry TOperatorsRuleCarry}
+type TPubHooks struct{Match func(*TNode[string]) any; MatchV func(*TValue[string]) any; NodeV func(*TValue[any]) any; Ranged bool; Error func(*TErrorValue) any; Missing func(*TMissingValue) any; Node func(*TNode[any]) any; Back func(any, *TBackLater) any}
 type TPubStore interface{TAllocMatch() *TNode[string]; TAllocMatchValue() *TValue[string]}
-type TRule struct{*Rule; Body func(*TParser, int) (any, bool); Action func(*TActCtx) (any, any); OperatorsRule *TOperatorsRule; Entry func(*TParser) (any, bool); Nt uint16; OpNt uint16}
+type TRule struct{*Rule; Body func(*TParser, int) (any, bool); Deep func(*TParser, int) Frame[*TParser]; Flat bool; Action func(*TActCtx) (any, any); OperatorsRule *TOperatorsRule; Entry func(*TParser) (any, bool); Nt uint16; OpNt uint16}
 type TRunState = RunStateOf[any]
 type TSeq struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Typ string; Kids []any}
 type TVal interface{TField(string) (any, bool); TFresh() bool; TKids() []any; TName() string; TSetFresh(bool); TSetSpan(int, int); TSpan() (int, int); TStruct() bool; TText() (string, bool)}
 type TValue[T any] struct{Value T}
 type TerminalProgram struct{Code []uint16; Classes []*Class; Literals []TerminalText}
 type TerminalText struct{Runes []rune; Text string; Replacement bool}
-type TypedDocumentCloneBase struct{Control *BudgetControl; Values map[any]any; Slices map[DocumentSliceKey]any; Tasks []TypedDocumentCloneTask}
+type TypedDocumentCloneBase struct{Control *BudgetControl; Values map[any]any; Slices map[DocumentSliceKey]any; Tasks []TypedDocumentCloneTask; Walk DeepWalk}
 type TypedDocumentCloneTask struct{Source any; Target any}
 type budgetControlSetter interface{SetBudgetControl(*BudgetControl)}
 type documentState struct{}
