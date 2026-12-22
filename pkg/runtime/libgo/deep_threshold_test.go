@@ -81,7 +81,7 @@ func TestDeepThreshold(t *testing.T) {
 			}
 			r := oprRule(rng, tr)
 			tr.in = "-a+b*!a"[:1+rng.Intn(7)]
-			run := func(at int) (string, uint64) {
+			run := func(at int) (string, int) {
 				tr.log = nil
 				p := &Parser{MaxDepth: 1 << 20}
 				p.deep.begin()
@@ -96,7 +96,7 @@ func TestDeepThreshold(t *testing.T) {
 					}()
 					return p.OperatorsRuleParse(r, 0)
 				}()
-				return oprShow(UnboxNode(v)) + " " + map[bool]string{true: "ok", false: "fail"}[ok], p.deep.bytes()
+				return oprShow(UnboxNode(v)) + " " + map[bool]string{true: "ok", false: "fail"}[ok], operatorsFrameChunks(&p.deep.stacks)
 			}
 			below, belowBytes := run(1 << 20)
 			past, pastBytes := run(2)
@@ -104,7 +104,7 @@ func TestDeepThreshold(t *testing.T) {
 				t.Fatalf("round %d input %q: %s below the threshold, %s past it", round, tr.in, below, past)
 			}
 			if belowBytes != 0 {
-				t.Fatalf("round %d input %q: a parse below the threshold reached %d bytes of frame stacks", round, tr.in, belowBytes)
+				t.Fatalf("round %d input %q: a parse below the threshold reached %d chunks of frame stacks", round, tr.in, belowBytes)
 			}
 			if pastBytes > 0 {
 				reached++
@@ -116,20 +116,42 @@ func TestDeepThreshold(t *testing.T) {
 	})
 }
 
-// TestDeepFramesCounted checks that the memory of a parse counts the frame stacks that it reached: the
-// chunks of the stacks of the generated package's frames as well as those of the library's.
+// operatorsFrameChunks is the number of chunks of the frame stacks of the resumable forms of an
+// Operators Rule in s, which a parser that started with none has taken a frame from.
+func operatorsFrameChunks(s *deepStacks) int {
+	return len(s.OperatorsRuleParse.chunks) + len(s.operatorsRuleLevel.chunks) + len(s.operatorsRuleExpr.chunks) +
+		len(s.operatorsRuleNud.chunks) + len(s.longest.chunks) + len(s.skipTrivia.chunks)
+}
+
+// TestDeepFramesCounted checks that the memory of a parse counts its call stack by the deepest nesting,
+// the level bytes of its grammar for each level, and not by the frames that its levels take from the
+// frame stacks, so that the count does not depend on the threshold: a frame taken adds nothing, a
+// nesting deeper than any before adds a level, and a nesting that goes back and comes again no deeper
+// adds nothing.
 func TestDeepFramesCounted(t *testing.T) {
 	type frame struct{ a [4]int }
 	var owner DeepOwner
-	p := &Parser{}
+	g := NewGrammar(100)
+	g.SetLevel(1000)
+	p := &Parser{MaxDepth: 100}
+	p.setGrammar(g)
 	p.deep.begin()
 	before := p.heldBytes()
 	DeepTake[frame](p, &owner, 0)
-	got := p.heldBytes() - before
-	if want := p.deep.bytes(); want == 0 || got != want {
-		t.Errorf("a frame taken adds %d bytes to the parse's memory; its stacks count %d", got, want)
+	if got := p.heldBytes() - before; got != 0 {
+		t.Errorf("a frame taken adds %d bytes to the parse's memory, want none", got)
 	}
 	DeepGive[frame](p, 0)
+	p.Enter()
+	p.Enter()
+	if got := p.heldBytes() - before; got != 2000 {
+		t.Errorf("a new level adds %d bytes over two levels, want 2000", got)
+	}
+	p.Depth--
+	p.Enter()
+	if got := p.heldBytes() - before; got != 2000 {
+		t.Errorf("a level no deeper than the deepest makes the count %d, want 2000", got)
+	}
 }
 
 // TestDepthStopIsNoEvaluation checks that a call that the nesting limit stops is not an evaluation of

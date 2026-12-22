@@ -338,7 +338,7 @@ func goTarget(s goSpec) *print.Target {
 		}
 		switch c.Callee {
 		case "depth.enter":
-			return "p.Depth++\nif p.Depth > p.MaxDepth {\np.TooDeep()\n}"
+			return "p.Depth++\nif p.Depth > p.depthPeak {\np.deeper()\n}"
 		case "depth.exit":
 			return "p.Depth--"
 		case "frame.mark":

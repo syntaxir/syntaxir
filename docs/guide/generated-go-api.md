@@ -161,10 +161,11 @@ With `-typed-only` (`TypedOnly` of `compiler.GoConfig`, which needs `-types`) th
 No options preserves CodePoints and the generated depth default, normally 100,000. A positive `Limits.Depth`
 overrides that default for one invocation, including typed direct parsing and node conversion. Zero selects the
 generated default. Options apply in order; `Depth: Unlimited` returns a configuration error before matching, actions
-or named-rule lookup, because generated code nests rule calls on the Go stack. A deeper parse fails with a
-`*LimitError` of kind `LimitDepth`. A nil option panics when applied, as engine options do.
+or named-rule lookup. A deeper parse fails with a `*LimitError` of kind `LimitDepth`. A nil option panics when
+applied, as engine options do.
 Parser pooling and concurrent calls keep their limits independent. Limits count nested recursive rule calls rather than
-brackets or AST nodes, and raising the limit does not guarantee host-stack capacity.
+brackets or AST nodes. Calls nested past a small depth run on stacks that the parser keeps on the heap, so the Go stack
+of a parse stays bounded at any limit, and the memory limit counts the call stack by its levels.
 
 ## Cancellation and Compute Limits
 
