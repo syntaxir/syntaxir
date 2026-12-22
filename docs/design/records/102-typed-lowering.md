@@ -1073,8 +1073,10 @@ value (shared job, no window) and in the window that follows its train.
      a string node. Only an operand line that passes on a value made elsewhere (`"(" e:expr ")" => $e`) reads the start
      from the value, once: a field read of a struct type, a selection over the members of a join, and the position
      of the offsets that a register of a held join holds. An operand line whose action may give a value that it did
-     not make reads it in the same way. No application reads the range of an operand. Under `spanless-values` the
-     read gives no position, and the constructors take none.
+     not make reads it in the same way, and so does the application of an operator whose action may give one of its
+     operands (`prefix "+" => $rhs`): the application returns the start with its value, which is the start it was
+     given where the action makes the value. No application that makes its value reads the range of an operand.
+     Under `spanless-values` the read gives no position, and the constructors take none.
    - **Calls.** A call of a typed Operators Rule is a call of a rule of a static type that takes the binding level:
      it counts the unit of the call and runs the rule's parse function as the plain invocation of the library does,
      behind the split memo door of stage 3 if the rule is memoized. The door keys calls without a binding level only,
@@ -1087,11 +1089,12 @@ value (shared job, no window) and in the window that follows its train.
    - **Tests.** The parity of this record on the corpus and on sampled inputs, with a witness grammar that has prefix,
      postfix, left, right and non-associative operators, a parenthesized operand that passes its value on, an operand
      that is a member of the join by a string node type and one by a struct type, a cut inside an operand line, and an
-     input on which a carried match decides an outer level, and a second one whose type is a join of struct types
-     in the form of its values. Mutants: the start of an application after a passed-on operand taken from the line's
-     start; an application that starts at its operator; one that ends at its start; the operator of another line
-     applied. A test of the printed code counts the applications that make the node of their operator. The stage is accepted with equal values, errors, expectations and units, and no witness slower in
-     instructions.
+     input on which a carried match decides an outer level, a second one whose type is a join of struct types in the
+     form of its values, and a third whose operators pass their operands on. Mutants: the start of an application after
+     a passed-on operand taken from the line's start; an application that starts at its operator; one that ends at its
+     start; an operand that an operator passes on taken to start where the application does; the operator of another
+     line applied. A test of the printed code counts the applications that make the node of their operator. The stage is
+     accepted with equal values, errors, expectations and units, and no witness slower in instructions.
 
    An Operators Rule with a typed operand line that the flat lowering does not take, or with captures in an operator
    line, waits for 6b.

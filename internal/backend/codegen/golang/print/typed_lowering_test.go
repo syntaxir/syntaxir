@@ -34,6 +34,7 @@ var typedLoweringCases = []codegentest.Case{
 	freshCaptures,
 	operatorsRegisters,
 	operatorsStructs,
+	operatorsPasses,
 	{Name: "static structs", Src: `type W = node[string]
 type P = { Name W; Value W }
 type L = { Items []P }

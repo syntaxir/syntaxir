@@ -218,7 +218,7 @@ func resultType(f *code.Func) code.Type {
 
 // makes reports whether the value of the typed operand line f of the table t is always a struct that the
 // line's action makes, which has the range of the line: the line ends by evaluating the typed function of an
-// action (tval.eval) that gives nothing but structs that it makes. The value of any other line may be one made
+// action (tval.eval) that gives nothing but structs that it makes (tval.MakesResult). The value of any other line may be one made
 // elsewhere, with a range of its own.
 func makes(t *plandata.Table[code.Exec], f *code.Func) bool {
 	a := prim.AttrsOf(f)
@@ -241,24 +241,7 @@ func makes(t *plandata.Table[code.Exec], f *code.Func) bool {
 	if fn == nil {
 		return false
 	}
-	result, made := action.SiteOf(fn).Result, true
-	code.Walk(fn.Body, func(s code.Stmt) {
-		set, ok := s.(*code.Set)
-		if !ok {
-			return
-		}
-		for i, d := range set.Dst {
-			if d.Reg || d.Name != result {
-				continue
-			}
-			c, _ := set.Values[min(i, len(set.Values)-1)].(*code.Call)
-			if c != nil && c.Callee == tval.OpUp {
-				c, _ = c.Args[0].(*code.Call)
-			}
-			made = made && c != nil && c.Callee == tval.OpNew
-		}
-	}, nil)
-	return made
+	return tval.MakesResult(fn)
 }
 
 // staticPrinter returns the printer of the functions of the Operators Rules that the specialized
