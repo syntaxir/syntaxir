@@ -47,9 +47,11 @@ func (g *Generator) typedRuleFunc(r *common.Rule) *flatRule {
 	l := g.planned(spec.Key)
 	g.Cur = r
 	// The body may return for the rule's call only if the call does nothing between the value and its return
-	// (flatMethod), which includes giving back the frames that the body took.
+	// (flatMethod), which includes giving back the frames that the body took and the end of the threshold policy
+	// (thresholdFolded).
 	_, rewind := g.frameMarks(r)
-	return g.execFlatRule(newPrimPrinter(g, false, l), l, flatExit(r, prim.AttrsOf(l.Func).Binds) == "" && rewind == "")
+	returns := flatExit(r, prim.AttrsOf(l.Func).Binds) == "" && rewind == "" && !g.Core().Rules[r.ID].Policy.Threshold
+	return g.execFlatRule(newPrimPrinter(g, false, l), l, returns)
 }
 
 // frameBody prints the body of the typed rule r from Exec IR as the matcher of its frame body, the

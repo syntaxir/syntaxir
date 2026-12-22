@@ -119,19 +119,29 @@ func flatExit(r *common.Rule, binds bool) string {
 // (restoring the position and the recovered errors when it fails), otherwise as invoke does. With
 // call the method also counts the unit of the call (callUnit): a call site calls it directly, without
 // the call protocol, and an observed parse reports the call and the evaluation there; a method without
-// call is one that the method of the call runs, which reports them.
-func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
-	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument)
-	if g.Observability && !observeBody && call {
+// call is one that the method of the call runs, which reports them. With fold the method is that of
+// the call of a direct threshold rule and keeps the threshold policy around the body (thresholdFolded),
+// which reports the evaluation after a lookup found nothing.
+func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool, fold *thresholdFold) {
+	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument) && fold == nil
+	if g.Observability && fold != nil {
+		name = g.traceCallWrapper(r, name, g.resultType(d), false)
+	} else if g.Observability && !observeBody && call {
 		name = g.tracePlainWrapper(r, name, g.resultType(d))
 	}
 	m := &g.Methods
 	fmt.Fprintf(m, "// %s, %s (body inlined)\nfunc %s(p *%s) (%s, bool) {\n", r.Name, comment, name, g.recv(), g.resultType(d))
+	if fold != nil {
+		m.WriteString(fold.head)
+	}
 	if call {
 		m.WriteString(g.callUnit("\tp", r))
 	}
 	if observeBody {
 		m.WriteString("p.Observation.Evaluated()\n")
+	}
+	if fold != nil {
+		m.WriteString(fold.pre)
 	}
 	restore := plain && d.fail
 	start, rec := d.start || restore, restore && g.recovers()
@@ -168,7 +178,11 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	m.WriteString(enterRec(r))
 	m.WriteString(d.body)
 	if d.succeed {
-		m.WriteString(flatExit(r, d.binds) + rewind + "\treturn v, true\n")
+		m.WriteString(flatExit(r, d.binds) + rewind)
+		if fold != nil {
+			m.WriteString(fold.post("true"))
+		}
+		m.WriteString("\treturn v, true\n")
 	}
 	if d.fail {
 		m.WriteString("fail" + ":\n" + leaveRec(r))
@@ -184,7 +198,11 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		if d.static == stackRange || d.str != "" {
 			zero = d.static + "{}"
 		}
-		m.WriteString(rewind + "\treturn " + zero + ", false\n")
+		m.WriteString(rewind)
+		if fold != nil {
+			m.WriteString(fold.post("false"))
+		}
+		m.WriteString("\treturn " + zero + ", false\n")
 	}
 	m.WriteString("}\n\n")
 }

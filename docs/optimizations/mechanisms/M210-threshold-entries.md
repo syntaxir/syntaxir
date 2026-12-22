@@ -53,9 +53,35 @@ Record [229](../logs/229-the-threshold-store-all-control.md) introduces the cont
 The elaboration of the Core IR decides the threshold rules; the Flow IR tests the end of each
 repetition, skip and operator part of their bodies (`flow.reach`); the call of a threshold rule is
 the `threshold` composition of the Exec IR, which the engine's parser state, the Go library and the
-TypeScript library run. A generated Go parser prints the call of a threshold rule without captures
-around a direct evaluation of the rule, as it prints the call of a plain rule
-([M050](M050-plain-rule-calls.md)): the lookup at a marked start and the store of a long evaluation
-are the parts of the same composition, so the entries and the units are those of the library's call.
+TypeScript library run. A generated Go parser prints the method of the call of a threshold rule
+without captures as it prints that of a plain rule ([M050](M050-plain-rule-calls.md)), with the
+parts of the same composition folded around the body: the lookup at a marked start before it and the
+store of a long evaluation after it, so the entries and the units are those of the library's call. A
+parser that parses no stream tests only the kind of the parse (no Document, no insertion of missing
+tokens) before those parts; one that parses streams also tests for the start rule of the stream.
+
+### The Expectations of an Evaluation
+
+An entry keeps the expectations that its evaluation recorded, so the evaluation records them apart
+from those of the callers. The call does not set the record aside when the farthest position of the
+record is before the start of the call (`exp.isolateFrom`); it shares the record, and the end of the
+call reads from it what the evaluation recorded (`exp.unisolateFrom`): the record itself if its
+farthest position is the start or later, and nothing at the start otherwise. This holds for every
+threshold rule, and it rests on three facts:
+
+- The body of a threshold rule calls no rule, so it records expectations only at its start or later.
+  The first one it records there replaces a record whose farthest position is before the start, and
+  a record apart would hold exactly the same entries afterwards.
+- Nothing in the body reads the record around the call. A `#recover` reads expectations only through
+  an isolation of its own, which sets the record aside at its position, the start or later, and
+  restores it as it found it; the merge of what the isolation recorded is a recording at that
+  position.
+- A parse that records no expectations, and a call in a lookahead, change no record in either form,
+  and the end of the call reads an empty set at the start in both.
+
+A record whose farthest position is the start or later is set aside as before: the evaluation could
+add to its entries, and the entry would keep the expectations of the callers. Merging the shared
+record into itself at the end of the call adds nothing, so a generated Go parser skips the end of a
+shared isolation when the evaluation was not long.
 
 [Optimization Catalog](../README.md)
