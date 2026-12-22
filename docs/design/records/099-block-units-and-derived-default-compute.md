@@ -230,8 +230,15 @@ They apply only to tables with logical compute units. A table without limit cont
   delta waits for the block's exit.
 - **Checks.** The pass places a check exactly at the required points 1 to 6. Point 1 lives in the call protocol,
   points 4 and 5 in the library's delivery and demand code, and point 3 with each sized event.
-  - **Scans.** A scan becomes a loop over a chunk whose end is at most B position units ahead, with no test inside the
-    loop, followed by a check. Under `CodePoints` the bound of a chunk is B bytes, which is at most B units.
+  - **Scans.** A scan becomes a loop over a chunk of at most B units, with no test of the counter inside the loop,
+    followed by a check. (Amended 2026-12-22, at implementation: the first version bounded a chunk by B bytes, which
+    is at most B units only in code points.) The chunk reads characters while the position is below its start
+    plus B − 3. A character advances the position by one to four (the bytes of UTF-8, or the one or two UTF-16 units
+    of a TypeScript string), and counts at most as many units as it advances over: one in code points, its size in
+    bytes. The last character of a chunk begins below the end, so the chunk advances over at most B − 3 + 3 = B
+    positions and counts at most B units on every backend and in both position units. The form is a Flow pass,
+    `scan-chunks`, which the generated Go and TypeScript parsers print; the VM checks at each character, which the
+    specification allows.
   - **Skipped alternatives.** The call units of a skipped alternative join the delta of the block that selects the
     other path. A skip whose units exceed K becomes a sized event followed by a check. Record 095 notes that
     `Fail.Calls` can grow exponentially with the nesting of rules, and the sized-event clause of the overshoot bounds
