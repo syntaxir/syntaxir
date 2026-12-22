@@ -103,8 +103,13 @@ func TestTypedLoweringOperators(t *testing.T) {
 				t.Errorf("%s: the parser has no %s", c.Name, want)
 			}
 		}
+		// The functions of the rule in the typed table: the Node table has its own, with the library's application.
+		typed := strings.Join(regexp.MustCompile(`(?ms)^func (operators|longest)\w*Typed\w*\(.*?^}\n`).FindAllString(on, -1), "")
+		if typed == "" {
+			t.Errorf("%s: the parser has no functions of the rule in the typed table", c.Name)
+		}
 		for _, not := range []string{"OperatorsRuleBuild(", "LineResult(", "OperatorsRuleParse("} {
-			if strings.Contains(on, not) {
+			if strings.Contains(typed, not) {
 				t.Errorf("%s: the typed Operators Rule calls %s", c.Name, not)
 			}
 		}
