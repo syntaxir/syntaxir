@@ -403,7 +403,7 @@ func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x4 = p.Mark()
+		x4 = p.PosMark()
 		if _, ok = r8(p); !ok {
 			goto L5
 		}
@@ -412,7 +412,7 @@ func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L5:
-		p.Reset(x4)
+		p.Pos = x4.Pos
 		break
 	}
 	if !p.AtEndOrdinary() {
@@ -456,7 +456,7 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			x11 = p.Mark()
+			x11 = p.PosMark()
 			if _, ok = r8(p); !ok {
 				goto L12
 			}
@@ -465,7 +465,7 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			}
 			continue
 		L12:
-			p.Reset(x11)
+			p.Pos = x11.Pos
 			break
 		}
 		if x8 {
@@ -531,14 +531,14 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = r9(p); !ok {
 		goto fail
 	}
-	x6 = p.Mark()
+	x6 = p.PosMark()
 	if v10, ok = p.Call(rules[3], 0); !ok {
 		goto L8
 	}
 	v7 = v10
 	goto L9
 L8:
-	p.Reset(x6)
+	p.Pos = x6.Pos
 	v7 = nil
 L9:
 	p.SetCapture(2, v7)
@@ -569,7 +569,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x7 = p.Mark()
+		x7 = p.PosMark()
 		if _, ok = r8(p); !ok {
 			goto L8
 		}
@@ -578,7 +578,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L8:
-		p.Reset(x7)
+		p.Pos = x7.Pos
 		break
 	}
 	if x4 {
@@ -653,7 +653,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5 = p.Mark()
+		x5 = p.PosMark()
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 32 {
 			p.Pos++
 			p.Units += 1
@@ -668,7 +668,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L6:
-		p.Reset(x5)
+		p.Pos = x5.Pos
 		break
 	}
 	if x2 {
@@ -861,7 +861,7 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x2 = p.Mark()
+		x2 = p.PosMark()
 		if _, ok = q7(p); !ok {
 			goto L3
 		}
@@ -870,7 +870,7 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L3:
-		p.Reset(x2)
+		p.Pos = x2.Pos
 		break
 	}
 	if !p.AtEndOrdinary() {
@@ -905,7 +905,7 @@ func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x6 = p.Mark()
+		x6 = p.PosMark()
 		x2 = p.Frame
 		x1 = p.NewFrame(len(scope17))
 		p.Frame = x1
@@ -924,7 +924,7 @@ func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			x11 = p.Mark()
+			x11 = p.PosMark()
 			if _, ok = q7(p); !ok {
 				goto L12
 			}
@@ -933,7 +933,7 @@ func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			}
 			continue
 		L12:
-			p.Reset(x11)
+			p.Pos = x11.Pos
 			break
 		}
 		if x8 {
@@ -954,7 +954,7 @@ func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		continue
 	L7:
 		p.Frame = x2
-		p.Reset(x6)
+		p.Pos = x6.Pos
 		break
 	}
 	if x5 < 1 {
@@ -1003,13 +1003,13 @@ func e19(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = q6(p); !ok {
 		goto fail
 	}
-	x3 = p.Mark()
+	x3 = p.PosMark()
 	if _, ok = p.Call(recRules[3], 0); !ok {
 		goto L4
 	}
 	goto L5
 L4:
-	p.Reset(x3)
+	p.Pos = x3.Pos
 L5:
 	return nil, true
 fail:
@@ -1038,7 +1038,7 @@ func e20(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x7 = p.Mark()
+		x7 = p.PosMark()
 		if _, ok = q7(p); !ok {
 			goto L8
 		}
@@ -1047,7 +1047,7 @@ func e20(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L8:
-		p.Reset(x7)
+		p.Pos = x7.Pos
 		break
 	}
 	if x4 {
@@ -1813,4 +1813,4 @@ fail:
 
 const _ = types.SXIRSchema_2f7beff7ab72d604
 
-const _ = rt.Protocol78
+const _ = rt.Protocol96

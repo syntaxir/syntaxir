@@ -477,7 +477,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x6 = p.Mark()
+		x6 = p.PosMark()
 		if v8, ok = p.Call(rules[1], 0); !ok {
 			goto L7
 		}
@@ -488,7 +488,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L7:
-		p.Reset(x6)
+		p.Pos = x6.Pos
 		break
 	}
 	v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
@@ -564,22 +564,22 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x13 = p.Mark()
-		x15 = p.Mark()
+		x13 = p.PosMark()
+		x15 = p.PosMark()
 		if v19, ok = r3(p); !ok {
 			goto L18
 		}
 		v16 = v19
 		goto L17
 	L18:
-		p.Reset(x15)
+		p.Pos = x15.Pos
 		if v21, ok = r2(p); !ok {
 			goto L20
 		}
 		v16 = v21
 		goto L17
 	L20:
-		p.Reset(x15)
+		p.Pos = x15.Pos
 		goto L14
 	L17:
 		v22 = p.ScopeValue(sh1, v16, x13.Pos)
@@ -593,7 +593,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L14:
-		p.Reset(x13)
+		p.Pos = x13.Pos
 		break
 	}
 	if x11 {
@@ -629,7 +629,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x5, x8, x14 int
 	var x6 []*rt.StoredNode
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	x5 = p.Pos
 	x6 = p.Nodes(2)[:0]
 	if v7, ok = p.Call(rules[4], 0); !ok {
@@ -653,7 +653,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	v2 = v11
 	goto L3
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 99 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(99, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 9)
 		goto L12
@@ -672,7 +672,7 @@ L4:
 	v2 = v15
 	goto L3
 L13:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L12:
 	goto fail
 L3:
@@ -687,7 +687,7 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x5, x8, x14 int
 	var x6 []*rt.StoredNode
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	x5 = p.Pos
 	x6 = p.Nodes(2)[:0]
 	if v7, ok = p.Call(rules[4], 0); !ok {
@@ -711,7 +711,7 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	v2 = v11
 	goto L3
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 98 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(98, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 11)
 		goto L12
@@ -730,7 +730,7 @@ L4:
 	v2 = v15
 	goto L3
 L13:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L12:
 	goto fail
 L3:
@@ -789,7 +789,7 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x4 = p.Mark()
+		x4 = p.PosMark()
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -811,7 +811,7 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L5:
-		p.Reset(x4)
+		p.Pos = x4.Pos
 		break
 	}
 	if x2 < 1 {
@@ -835,7 +835,7 @@ func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x4 = p.Mark()
+		x4 = p.PosMark()
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -857,7 +857,7 @@ func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L5:
-		p.Reset(x4)
+		p.Pos = x4.Pos
 		break
 	}
 	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(5, x1, x3, x2))
@@ -1405,4 +1405,4 @@ func s6(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_174cc691e5b9b3a8
 
-const _ = rt.Protocol78
+const _ = rt.Protocol96

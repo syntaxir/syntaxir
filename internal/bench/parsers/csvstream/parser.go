@@ -186,7 +186,7 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v12, v13, v14, v15 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Nodes(1)[:0]
-	x3 = p.Mark()
+	x3 = p.PosMark()
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
 		p.Units += uint64(1 + 2&p.WideMask)
@@ -198,14 +198,14 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	goto L5
 L4:
-	p.Reset(x3)
+	p.Pos = x3.Pos
 L5:
 	x7, x8 = p.Pos, len(p.KidStack)
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x10 = p.Mark()
+		x10 = p.PosMark()
 		if v12, ok = p.Call(rules[1], 0); !ok {
 			goto L11
 		}
@@ -216,7 +216,7 @@ L5:
 		}
 		continue
 	L11:
-		p.Reset(x10)
+		p.Pos = x10.Pos
 		break
 	}
 	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
@@ -238,7 +238,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var v4, v13, v14 *rt.StoredNode
 	var x7, x8 *rt.CaptureFrame
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	p.Silent++
 	p.LookBegin(1)
 	if !p.AtEndOrdinary() {
@@ -247,12 +247,12 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	p.LookEnd(true)
 	p.Silent--
-	p.Reset(x1)
+	p.Pos = x1.Pos
 	goto fail
 L2:
 	p.LookEnd(false)
 	p.Silent--
-	p.Reset(x1)
+	p.Pos = x1.Pos
 	if v4, ok = r2(p); !ok {
 		goto fail
 	}
@@ -308,7 +308,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ch rune
 	var v28 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Mark()
+	x2 = p.PosMark()
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
 		goto L4
@@ -362,7 +362,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x11 = p.Mark()
+		x11 = p.PosMark()
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "\"\"" {
 			p.Pos += 2
 			p.Units += 2
@@ -402,7 +402,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L12:
-		p.Reset(x11)
+		p.Pos = x11.Pos
 		break
 	}
 	if x8 {
@@ -423,7 +423,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	goto L3
 L5:
-	p.Reset(x2)
+	p.Pos = x2.Pos
 L4:
 	x16 = p.Pos
 	x17 = 0
@@ -465,7 +465,7 @@ L4:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x21 = p.Mark()
+		x21 = p.PosMark()
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 13 {
 			p.Pos++
 			p.Units += 1
@@ -529,7 +529,7 @@ L4:
 		}
 		continue
 	L22:
-		p.Reset(x21)
+		p.Pos = x21.Pos
 		break
 	}
 	if x18 {
@@ -642,7 +642,7 @@ func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v12, v13, v14, v15 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Nodes(1)[:0]
-	x3 = p.Mark()
+	x3 = p.PosMark()
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
 		p.Units += uint64(1 + 2&p.WideMask)
@@ -654,7 +654,7 @@ func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	goto L5
 L4:
-	p.Reset(x3)
+	p.Pos = x3.Pos
 L5:
 	x7, x8 = p.Pos, len(p.KidStack)
 	if p.StreamsIn(0, false) {
@@ -664,7 +664,7 @@ L5:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x10 = p.Mark()
+		x10 = p.PosMark()
 		if v12, ok = p.Call(rules[1], 0); !ok {
 			goto L11
 		}
@@ -682,7 +682,7 @@ L5:
 		}
 		continue
 	L11:
-		p.Reset(x10)
+		p.Pos = x10.Pos
 		break
 	}
 	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
@@ -700,4 +700,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol78
+const _ = rt.Protocol96

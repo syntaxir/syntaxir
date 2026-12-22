@@ -2984,7 +2984,7 @@ L6:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x36 = p.Mark()
+		x36 = p.PosMark()
 		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -3002,14 +3002,14 @@ L6:
 		}
 		continue
 	L37:
-		p.Reset(x36)
+		p.Pos = x36.Pos
 		break
 	}
 	p.SkipEnd()
 	if x35 < 1 {
 		goto L34
 	}
-	x38 = p.Mark()
+	x38 = p.PosMark()
 	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
@@ -3021,7 +3021,7 @@ L6:
 	}
 	goto L40
 L39:
-	p.Reset(x38)
+	p.Pos = x38.Pos
 L40:
 	if p.Pos == x2.Pos {
 		goto L34
@@ -3107,7 +3107,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit9, "=", 14, false); !ok {
 		goto fail
 	}
-	x3 = p.Mark()
+	x3 = p.PosMark()
 	p.Silent++
 	p.LookBegin(1)
 	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 61) {
@@ -3121,12 +3121,12 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	p.LookEnd(true)
 	p.Silent--
-	p.Reset(x3)
+	p.Pos = x3.Pos
 	goto fail
 L4:
 	p.LookEnd(false)
 	p.Silent--
-	p.Reset(x3)
+	p.Pos = x3.Pos
 	if v6, ok = p.Call(rules[13], 0); !ok {
 		goto fail
 	}
@@ -3259,14 +3259,14 @@ func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = p.Call(rules[36], 0); !ok {
 		goto fail
 	}
-	x2 = p.Mark()
+	x2 = p.PosMark()
 	if v6, ok = p.Call(rules[13], 0); !ok {
 		goto L4
 	}
 	v3 = v6
 	goto L5
 L4:
-	p.Reset(x2)
+	p.Pos = x2.Pos
 	v3 = nil
 L5:
 	p.SetCapture(0, v3)
@@ -3313,14 +3313,14 @@ func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit16, "(", 15, false); !ok {
 		goto fail
 	}
-	x4 = p.Mark()
+	x4 = p.PosMark()
 	if v8, ok = p.Call(rules[11], 0); !ok {
 		goto L6
 	}
 	v5 = v8
 	goto L7
 L6:
-	p.Reset(x4)
+	p.Pos = x4.Pos
 	v5 = nil
 L7:
 	p.SetCapture(1, v5)
@@ -3569,7 +3569,7 @@ func e26(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x5 *rt.RunState
 	var v13 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Mark()
+	x2 = p.PosMark()
 	p.Silent++
 	p.LookBegin(2)
 	if _, ok = p.Call(rules[38], 0); !ok {
@@ -3577,12 +3577,12 @@ func e26(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	p.LookEnd(true)
 	p.Silent--
-	p.Reset(x2)
+	p.Pos = x2.Pos
 	goto fail
 L3:
 	p.LookEnd(false)
 	p.Silent--
-	p.Reset(x2)
+	p.Pos = x2.Pos
 	if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
@@ -3622,7 +3622,7 @@ L3:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x11 = p.Mark()
+		x11 = p.PosMark()
 		if x4 {
 			p.ResumeBegin(x5)
 		}
@@ -3640,7 +3640,7 @@ L3:
 		if x4 {
 			p.ResumeEnd(x5, false, nil)
 		}
-		p.Reset(x11)
+		p.Pos = x11.Pos
 		break
 	}
 	if x4 {
@@ -3718,7 +3718,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if x3 < 1 {
 		goto fail
 	}
-	x4 = p.Mark()
+	x4 = p.PosMark()
 	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
@@ -3758,7 +3758,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	goto L6
 L5:
-	p.Reset(x4)
+	p.Pos = x4.Pos
 L6:
 	v9 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v9, true
@@ -3832,11 +3832,11 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x9 = p.Mark()
+		x9 = p.PosMark()
 		if x2 {
 			p.ResumeBegin(x3)
 		}
-		x11 = p.Mark()
+		x11 = p.PosMark()
 		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			x13, _, x14 = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -3859,7 +3859,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Units += uint64(1 + (size-1)&p.WideMask)
 		goto L12
 	L16:
-		p.Reset(x11)
+		p.Pos = x11.Pos
 	L15:
 		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 92 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(92, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 29)
@@ -3887,7 +3887,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Units += uint64(1 + (size-1)&p.WideMask)
 		goto L12
 	L18:
-		p.Reset(x11)
+		p.Pos = x11.Pos
 	L17:
 		goto L10
 	L12:
@@ -3902,7 +3902,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if x2 {
 			p.ResumeEnd(x3, false, nil)
 		}
-		p.Reset(x9)
+		p.Pos = x9.Pos
 		break
 	}
 	if x2 {
@@ -3925,7 +3925,7 @@ func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var v10 *rt.StoredNode
 	x1 = p.Pos
-	x2 = p.Mark()
+	x2 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(116, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 22)
 		goto L4
@@ -3941,7 +3941,7 @@ func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	goto L3
 L5:
-	p.Reset(x2)
+	p.Pos = x2.Pos
 L4:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 23)
@@ -3952,11 +3952,11 @@ L4:
 	}
 	goto L3
 L7:
-	p.Reset(x2)
+	p.Pos = x2.Pos
 L6:
 	goto fail
 L3:
-	x8 = p.Mark()
+	x8 = p.PosMark()
 	p.Silent++
 	p.LookBegin(4)
 	if _, ok = p.Call(rules[39], 0); !ok {
@@ -3964,12 +3964,12 @@ L3:
 	}
 	p.LookEnd(true)
 	p.Silent--
-	p.Reset(x8)
+	p.Pos = x8.Pos
 	goto fail
 L9:
 	p.LookEnd(false)
 	p.Silent--
-	p.Reset(x8)
+	p.Pos = x8.Pos
 	v10 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v10, true
 fail:
@@ -4013,11 +4013,11 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x9 = p.Mark()
+		x9 = p.PosMark()
 		if x3 {
 			p.ResumeBegin(x4)
 		}
-		x11 = p.Mark()
+		x11 = p.PosMark()
 		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			x14, _, x15 = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -4043,7 +4043,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v12 = v19
 		goto L13
 	L17:
-		p.Reset(x11)
+		p.Pos = x11.Pos
 	L16:
 		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 31)
@@ -4083,7 +4083,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			x33 = p.Mark()
+			x33 = p.PosMark()
 			if x29 {
 				p.ResumeBegin(x30)
 			}
@@ -4114,7 +4114,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if x29 {
 				p.ResumeEnd(x30, false, nil)
 			}
-			p.Reset(x33)
+			p.Pos = x33.Pos
 			break
 		}
 		if x29 {
@@ -4131,7 +4131,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v12 = v40
 		goto L13
 	L21:
-		p.Reset(x11)
+		p.Pos = x11.Pos
 	L20:
 		goto L10
 	L13:
@@ -4152,7 +4152,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if x3 {
 			p.ResumeEnd(x4, false, nil)
 		}
-		p.Reset(x9)
+		p.Pos = x9.Pos
 		break
 	}
 	if x3 {
@@ -4205,11 +4205,11 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x8 = p.Mark()
+		x8 = p.PosMark()
 		if x1 {
 			p.ResumeBegin(x2)
 		}
-		x10 = p.Mark()
+		x10 = p.PosMark()
 		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			x12, _, x13 = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -4232,7 +4232,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Units += uint64(1 + (size-1)&p.WideMask)
 		goto L11
 	L15:
-		p.Reset(x10)
+		p.Pos = x10.Pos
 	L14:
 		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 31)
@@ -4274,7 +4274,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		goto L11
 	L17:
-		p.Reset(x10)
+		p.Pos = x10.Pos
 	L16:
 		goto L9
 	L11:
@@ -4289,7 +4289,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if x1 {
 			p.ResumeEnd(x2, false, nil)
 		}
-		p.Reset(x8)
+		p.Pos = x8.Pos
 		break
 	}
 	if x1 {
@@ -4758,14 +4758,14 @@ func e81(p *rt.Parser) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit79, "[", 33, false); !ok {
 		goto fail
 	}
-	x2 = p.Mark()
+	x2 = p.PosMark()
 	if v6, ok = p.Call(rules[15], 0); !ok {
 		goto L4
 	}
 	v3 = v6
 	goto L5
 L4:
-	p.Reset(x2)
+	p.Pos = x2.Pos
 	v3 = nil
 L5:
 	p.SetCapture(0, v3)
@@ -4867,7 +4867,7 @@ fail:
 func e98(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 61 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(61, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 39)
 		goto L3
@@ -4883,7 +4883,7 @@ func e98(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L3:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 40)
@@ -4900,7 +4900,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 41)
@@ -4917,7 +4917,7 @@ L5:
 	}
 	goto L2
 L8:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L7:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 42)
@@ -4934,7 +4934,7 @@ L7:
 	}
 	goto L2
 L10:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L9:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 43)
@@ -4951,7 +4951,7 @@ L9:
 	}
 	goto L2
 L12:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L11:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 44)
@@ -4968,7 +4968,7 @@ L11:
 	}
 	goto L2
 L14:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L13:
 	goto fail
 L2:
@@ -4980,7 +4980,7 @@ fail:
 func e101(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 43 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(43, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 45)
 		goto L3
@@ -4996,7 +4996,7 @@ func e101(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L3:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
@@ -5013,7 +5013,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	goto fail
 L2:
@@ -5025,7 +5025,7 @@ fail:
 func e105(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(42, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 47)
 		goto L3
@@ -5041,7 +5041,7 @@ func e105(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L3:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 48)
@@ -5058,7 +5058,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 37 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(37, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 49)
@@ -5075,7 +5075,7 @@ L5:
 	}
 	goto L2
 L8:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L7:
 	goto fail
 L2:
@@ -5087,7 +5087,7 @@ fail:
 func e107(p *rt.Parser) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
 		goto L3
@@ -5103,7 +5103,7 @@ func e107(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L3:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 50)
@@ -5120,7 +5120,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	goto fail
 L2:
@@ -5149,14 +5149,14 @@ func e109(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "(")
 	x2 = append(x2, v4)
-	x6 = p.Mark()
+	x6 = p.PosMark()
 	if v10, ok = p.Call(rules[15], 0); !ok {
 		goto L8
 	}
 	v7 = v10
 	goto L9
 L8:
-	p.Reset(x6)
+	p.Pos = x6.Pos
 	v7 = nil
 L9:
 	p.SetCapture(0, v7)
@@ -5998,7 +5998,7 @@ L6:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x36 = p.Mark()
+		x36 = p.PosMark()
 		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -6016,14 +6016,14 @@ L6:
 		}
 		continue
 	L37:
-		p.Reset(x36)
+		p.Pos = x36.Pos
 		break
 	}
 	p.SkipEnd()
 	if x35 < 1 {
 		goto L34
 	}
-	x38 = p.Mark()
+	x38 = p.PosMark()
 	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59) {
 		p.Pos++
 		p.Units += 1
@@ -6035,7 +6035,7 @@ L6:
 	}
 	goto L40
 L39:
-	p.Reset(x38)
+	p.Pos = x38.Pos
 L40:
 	if p.Pos == x2.Pos {
 		goto L34
@@ -7162,14 +7162,14 @@ func e122(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit79, "[", 33, false); !ok {
 		goto fail
 	}
-	x2 = p.Mark()
+	x2 = p.PosMark()
 	if v6, ok = u15(p); !ok {
 		goto L4
 	}
 	v3 = v6
 	goto L5
 L4:
-	p.Reset(x2)
+	p.Pos = x2.Pos
 	v3 = nil
 L5:
 	p.SetCapture(0, v3)
@@ -7271,7 +7271,7 @@ fail:
 func e126(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 61 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(61, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 39)
 		goto L3
@@ -7287,7 +7287,7 @@ func e126(p *rt.TParser) (any, bool) {
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L3:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 40)
@@ -7304,7 +7304,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 41)
@@ -7321,7 +7321,7 @@ L5:
 	}
 	goto L2
 L8:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L7:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 42)
@@ -7338,7 +7338,7 @@ L7:
 	}
 	goto L2
 L10:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L9:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 60 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(60, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 43)
@@ -7355,7 +7355,7 @@ L9:
 	}
 	goto L2
 L12:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L11:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 62 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(62, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 44)
@@ -7372,7 +7372,7 @@ L11:
 	}
 	goto L2
 L14:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L13:
 	goto fail
 L2:
@@ -7384,7 +7384,7 @@ fail:
 func e127(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 43 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(43, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 45)
 		goto L3
@@ -7400,7 +7400,7 @@ func e127(p *rt.TParser) (any, bool) {
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L3:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
@@ -7417,7 +7417,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	goto fail
 L2:
@@ -7429,7 +7429,7 @@ fail:
 func e128(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 42 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(42, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 47)
 		goto L3
@@ -7445,7 +7445,7 @@ func e128(p *rt.TParser) (any, bool) {
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L3:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 48)
@@ -7462,7 +7462,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 37 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(37, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 49)
@@ -7479,7 +7479,7 @@ L5:
 	}
 	goto L2
 L8:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L7:
 	goto fail
 L2:
@@ -7491,7 +7491,7 @@ fail:
 func e129(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(45, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
 		goto L3
@@ -7507,7 +7507,7 @@ func e129(p *rt.TParser) (any, bool) {
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L3:
 	if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 33 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(33, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 50)
@@ -7524,7 +7524,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	goto fail
 L2:
@@ -7553,14 +7553,14 @@ func e130(p *rt.TParser) (any, bool) {
 	}
 	v4 = p.NewMatch(x3, p.Pos, "(", true)
 	x2 = append(x2, v4)
-	x6 = p.Mark()
+	x6 = p.PosMark()
 	if v10, ok = u15(p); !ok {
 		goto L8
 	}
 	v7 = v10
 	goto L9
 L8:
-	p.Reset(x6)
+	p.Pos = x6.Pos
 	v7 = nil
 L9:
 	p.SetCapture(0, v7)
@@ -9706,4 +9706,4 @@ fail:
 
 const _ = types.SXIRSchema_3d80f28183f628e3
 
-const _ = rt.Protocol78
+const _ = rt.Protocol96
