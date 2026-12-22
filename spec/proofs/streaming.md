@@ -71,8 +71,8 @@ theorems cover parses with and without insertion of
 does; with insertion, the state of a step includes the insertion state of (I).
 A stream that the limit of missing tokens stops is outside this scope. Part 4
 of the theorem on batch parses is about it too, and so are the statements
-that take that part: part 1 of the theorem on diagnostics and part 2 of the
-corollary on typed streams. Every other statement of the proof is about a
+that take that part: part 1 of the theorem on diagnostics and parts 1 and 2
+of the corollary on typed streams. Every other statement of the proof is about a
 stream that this limit does not stop. Lemmas 1 to 6 and the two theorems after them take no
 [diagnostic limit](../runtime/streaming.md#recovered-errors), so the stream
 keeps all of its recovered errors to the end of the parse and returns them;
@@ -160,7 +160,8 @@ it uses them.
   ([`#missing`](../language/pragmas.md#missing)). A commit keeps the count and
   the insertions on the path at or after the commit point
   ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The proof
-  requires one thing more, which Lemma 6 and the theorem on memory take: a
+  requires one thing more, which Lemma 6, the theorem on memory and the
+  corollary on memory under a diagnostic limit take: a
   commit drops the insertions on the path before the commit point. Lemma 2
   shows that no later step reads them. The implementations do not drop them
   yet ([What the Proof Does Not Show](#what-the-proof-does-not-show));
@@ -914,13 +915,16 @@ $T$ that the rules (R1) to (R4) of that proof define.
 
 Let a grammar compile with typed output for Go or TypeScript and with the
 stream entry points, and let $\mathcal{S}$ run to its end through a typed
-entry point, within the scope of the setting or, for part 2, stopped by the
-limit of missing tokens within the rest of that scope.
+entry point, within the scope of the setting or stopped by the limit of
+missing tokens within the rest of that scope.
 
 1. **Elements.** The entry point delivers, in order, the typed values
    $\mathrm{conv}_{T_e}(v_1), \mathrm{conv}_{T_e}(v_2), \dots$, where
    $v_1, v_2, \dots$ are the values of the iterations of $\rho$ that match in
-   $\mathcal{B}$. Each conversion ends without an error and gives a value of
+   $\mathcal{B}$, or, in a stream that the limit of missing tokens stops,
+   that match in $\mathcal{B}$ before the insertion where the limit stops it
+   (part 4 of the theorem on batch parses). Each conversion ends without an
+   error and gives a value of
    the Go type and of the TypeScript type of $T_e$, which the generated code
    declares, and the typed value represents $v_i$ as Lemma 4 of
    [Typed APIs](typed-apis.md#lemma-4-conversion-keeps-a-value-of-its-type)
@@ -934,7 +938,8 @@ every parse of a grammar that compiles, so in $\mathcal{S}$, and by its
 Lemma 5 each iteration of $\rho$ that matches has a well-formed value of type
 $T_e$, the unit `()` when the element expression has no value; a stream that leaves
 elements out of the list does not change their type. By the theorem on batch
-parses, part 1, these values are, in order, $v_1, v_2, \dots$, equal as
+parses, part 1, or part 4 for a stream that the limit of missing tokens
+stops, these values are, in order, $v_1, v_2, \dots$, equal as
 values. Lemmas 1 to 4 of [Typed APIs](typed-apis.md) are stated for every
 type of the set of a typed parse and argue by the form of the type, not by the
 type from which the set is built, so they hold of the types of the typed
@@ -974,12 +979,13 @@ during it is outside the scope, as one during the parse is.
 
 ## What the Proof Does Not Show
 
-- **Insertions that a commit should drop.** Lemma 6 and the theorem on memory
-  require that a commit drop the insertions on the path before the commit
+- **Insertions that a commit should drop.** Lemma 6, the theorem on memory
+  and the corollary on memory under a diagnostic limit require that a commit
+  drop the insertions on the path before the commit
   point (I). The implementations do not drop them yet: they keep every
   insertion of a stream on its path to the end, so what they hold grows with
   the number of insertions, up to the limit of missing tokens, against
-  [Memory](../runtime/streaming.md#memory). Until they do, the two statements
+  [Memory](../runtime/streaming.md#memory). Until they do, the three statements
   hold of their streams with insertion only apart from the insertions on the
   path.
 - **Lines and columns.** That the line and column of a syntax error, which a
