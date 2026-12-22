@@ -71,13 +71,16 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   pass from the earlier run, and the summary names that run. `train.sh land` checks each of them itself and records them in
   the LANDED line. Never edit the records in `gates/passes`. The rule is in
   [docs/development.md](../../../../docs/development.md) under "Carried passes".
-- A stack that needs `engine` gates at `code` on the machine and runs the rest on GitHub Actions:
-  `train.sh gate <name>` and `train.sh actions <name>` (the `engine` suite of the CI workflow
-  on the branch `train/<name>`; it waits for the run and records its URL in the ACTIONS line).
+- A stack that needs `engine` gates at `code` on the machine and runs the rest on GitHub Actions,
+  both from `train.sh gate <name>`: it starts the `engine` suite of the CI workflow on the branch
+  `train/<name>` first, runs the local gate beside it, then waits for the run and records its URL
+  in the ACTIONS line. The run splits the long tier and the reference tags into jobs of their own
+  (`hack/test-shards.sh`). After a failed or interrupted gate, `train.sh actions <name>` (or the
+  gate again) takes the run still going on that tip instead of starting another.
   `train.sh land` takes the two together as `engine`, and deletes `train/<name>` once it lands.
   A stack that needs only `full` runs `train.sh actions <name> full`. When the stack changes the
   protocol, the parsers of alpha-parsers' main do not build against it: push the regenerated parsers
-  to a branch of alpha-parsers and run `train.sh actions <name> --alpha-ref <branch>`, which tests
+  to a branch of alpha-parsers and run `train.sh gate <name> --alpha-ref <branch>`, which tests
   and records that commit. Its main moves there only after the landing. The long tier of a train
   never runs on the machine; lanes check their changes at `code` plus the long-tier tests of the
   packages they changed.
