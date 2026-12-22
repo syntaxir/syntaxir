@@ -7520,14 +7520,26 @@ export class StreamParser extends Parser {
   }
 
   // room returns buf, or a larger copy of its first have units, with room for k more. The memory
-  // count holds the buffer in use: a larger copy replaces the bytes of buf.
+  // count holds the window of the input (windowEnd), not the buffer: the chunks fed beyond what the
+  // parse demanded and the capacity of the buffer depend on how the caller splits the input.
   room(buf: Uint8Array | Int32Array, have: number, k: number): Uint8Array | Int32Array {
     if (have + k <= buf.length) return buf;
     const size = Math.max(have + k, 2 * buf.length, 64);
     const grown = buf instanceof Uint8Array ? new Uint8Array(size) : new Int32Array(size);
     grown.set(buf.subarray(0, have));
-    this.alloc(typedBytes(grown.byteLength) - (buf.byteLength === 0 ? 0 : typedBytes(buf.byteLength)));
     return grown;
+  }
+
+  // d is the end of the furthest input that the parse has demanded (demanded): the position after
+  // each unit that a read examines, whether or not the input holds it yet.
+  d = 0;
+
+  // windowEnd returns the end of the window of the input, min(d, n): the input of [base, windowEnd())
+  // is what the memory count holds and what the discard of a commit weighs, so that neither depends on
+  // how the caller splits the input into chunks (spec/runtime/parsing.md, Memory Limit). It differs
+  // from d only at the end of the input, where a read may demand past it.
+  windowEnd(): number {
+    return Math.max(this.base, Math.min(this.d, this.n));
   }
 
   // demanded is the demand of a read for the input up to the position d, as the stream reads of the Go
@@ -7537,6 +7549,7 @@ export class StreamParser extends Parser {
   // limit, with the unit at d - 1 fed, the parse fails. The demand suspended the parse until the input
   // held the unit or ended (demandUnits, demandChar), so the input holds d units unless it ended.
   demanded(d: number): void {
+    if (d > this.d) this.d = d;
     const c = this.control;
     if (this.adaptive && c !== null) {
       if (this.units > this.unitsCheck) this.pollUnits();
@@ -7897,10 +7910,12 @@ export class StreamParser extends Parser {
     this.memoHeld += n;
   }
 
-  // heldBytes adds the slots of the diagnostic tail: the errors in them are counted from when they are
+  // heldBytes adds the window of the input (windowEnd), each unit at the size of the element of the
+  // buffer, and the slots of the diagnostic tail: the errors in them are counted from when they are
   // built (makeError), once, with the holders that a prune recounts (recountMemoHeld).
   override heldBytes(): number {
-    return super.heldBytes() + (this.tail === null ? 0 : 8 * this.tail.retained().length);
+    const input = (this.windowEnd() - this.base) * (this.unit === Bytes ? 1 : 4);
+    return super.heldBytes() + input + (this.tail === null ? 0 : 8 * this.tail.retained().length);
   }
 
   // makeError counts the error in errs as well, which a settling moves to memoHeld.
@@ -7980,11 +7995,11 @@ export class StreamParser extends Parser {
   }
 
   // streamDiscard is stream.discard: it discards the input before keep, once at least half of the
-  // buffer can go, keeping the line and column of the new base.
+  // window (windowEnd) can go, keeping the line and column of the new base.
   streamDiscard(keep: number): void {
     const k = keep - this.base;
     const have = this.n - this.base;
-    if (k <= 0 || 2 * k < have) return;
+    if (k <= 0 || 2 * k < this.windowEnd() - this.base) return;
     this.baseLine = this.errorLine(keep);
     this.baseCol = this.errorCol;
     let drop = 0;
