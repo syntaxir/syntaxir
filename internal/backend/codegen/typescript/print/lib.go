@@ -50,15 +50,11 @@ var libSwitches = []struct {
 	bit       libRef
 	flag      string
 	fast, ref string
-	// every makes the text one of every occurrence, of which a library may have none (a call in a method
-	// that the parser does not specialize); otherwise it occurs once.
-	every bool
 }{
-	{refBareLengths, "ts-guarded-lengths", "if (a.length > n) a.length = n;", "a.length = n;", false},
-	{refOwnFields, "ts-shared-empty-fields", "v.vals === noVals ? noVals : v.vals.slice()", "v.vals.slice()", false},
-	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
-	{refBigShrinks, "ts-pop-shrinks", "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n", "", false},
-	{refCopiedConversions, "ts-owned-conversion", "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n", "", false},
+	{refBareLengths, "ts-guarded-lengths", "if (a.length > n) a.length = n;", "a.length = n;"},
+	{refOwnFields, "ts-shared-empty-fields", "v.vals === noVals ? noVals : v.vals.slice()", "v.vals.slice()"},
+	{refBigShrinks, "ts-pop-shrinks", "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n", ""},
+	{refCopiedConversions, "ts-owned-conversion", "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n", ""},
 	{refCopiedConversions, "ts-owned-conversion", `// convertOwned gives v, a node that nothing else holds, the named node type typ in place, as
 // convertNode would give it to a copy: the node keeps its range and content and is no longer fresh.
 // It has no rule name, as a copy has none: a fresh node takes the name of its rule only when settle
@@ -75,18 +71,18 @@ function convertOwned(typ: string, v: Node): boolean {
   return true;
 }
 
-`, "", false},
+`, ""},
 	{refTupleFailures, "ts-packed-failures", `// Action evaluates an action expression: it returns the value, or the failure that ends the evaluation.
 export type Action = (c: Actx) => Value | ActFailure;`, `// Action evaluates an action expression: it returns the value and the failure that ends the evaluation, null if
 // there is none.
-export type Action = (c: Actx) => [Value, Value];`, false},
+export type Action = (c: Actx) => [Value, Value];`},
 	{refCountedLimit, "ts-settled-limit", `  // The default compute limit of a parse starts at the floor and rises to that of the length of the input once the parser
   // has prepared it (BudgetControl.settle), so the input is not read to count it.
   const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudgetFloor : 0;
   const settle = requested === 0 && g.controlled;
 `, `  const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudget(inputUnits(input, unit)) : 0;
   const settle = false;
-`, false},
+`},
 	{refAllocatedGrowths, "ts-growth-in-place", `    // A context state is made only for a call in a context: any other is noCtx, as nothing reads the
     // index of a call outside a context.
     this.entered = noCtx;
@@ -95,18 +91,18 @@ export type Action = (c: Actx) => [Value, Value];`, false},
     this.entered = c;
     const gp = this.gammaAt(this.pos, r.cycle);
     c.gp = gp;
-`, false},
+`},
 	{refAllocatedGrowths, "ts-growth-in-place", `    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };
 `, `    c.ctx = true;
     c.present = this.presentOf(gp);
-`, false},
+`},
 	{refAllocatedGrowths, "ts-growth-in-place", `    // The record and the state of the growth are those of the last growth at its index: a growth is
     // begun for every call of a leader that misses.
     const g = this.growAt(r, min, ms, start, gi, gp);
 `, `    const g: GrowState = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, exp: 0, run: [], pendID: 0, pendStep: null };
     const num = growthNumber(r, min);
     this.gamma.push({ rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: growthBit(num), num, seed: newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start), id: failSeed });
-`, false},
+`},
 	{refAllocatedGrowths, "ts-growth-in-place", `    // The seed of a growth outside a context is its own, as no table keeps it: the step overwrites it,
     // the seed it replaces being no longer a valid result.
     const seed = rec.seed;
@@ -118,17 +114,17 @@ export type Action = (c: Actx) => [Value, Value];`, false},
     seed.from = this.fromNow();
     seed.ins = this.missingSeedOf(g.missing);
 `, `    rec.seed = newCtxResult(v, true, this.pos, false, errs, 0, noExp, this.examinedNow(), this.fromNow(), this.missingSeedOf(g.missing));
-`, false},
+`},
 	{refEagerFields, "ts-lazy-fields", `function keepFieldRecords(_n: Node): void {}
 `, `function keepFieldRecords(n: Node): void {
   n.cache = fieldRecords(n);
 }
-`, false},
+`},
 	{refEagerFields, "ts-lazy-fields", `const fieldArrays = 1;
 const fieldRecordBytes = 0;
 `, `const fieldArrays = 2;
 const fieldRecordBytes = objectBytes(2);
-`, false},
+`},
 	{refTupleFailures, "ts-packed-failures", `      const v = action(this);
       if (v instanceof ActFailure) {
         return this.failed(where, v.message);
@@ -137,7 +133,7 @@ const fieldRecordBytes = objectBytes(2);
       if (f !== null) {
         return this.failed(where, f as string);
       }
-`, false},
+`},
 	{refObjectCarries, "ts-carry-fields", `  // The carry of the running activation of an Operators Rule (Expressions That Repeat Cost in the parsing
   // specification) is held in these fields, carryPos -1 for none: the settled outcome carryA, with its cut
   // failure carryCutFailed, of the last iteration of the loop that evaluated the skip and the operator
@@ -266,7 +262,7 @@ const fieldRecordBytes = objectBytes(2);
     }
   }
 
-`, false},
+`},
 	{refObjectCarries, "ts-carry-fields", "export interface OperatorsRuleAttempt {", `// OperatorsRuleCarry is the carry of an activation of an Operators Rule (Expressions That Repeat Cost in
 // the parsing specification): the settled outcome a, with its cut failure, of the last iteration of the
 // loop that evaluated the skip and the operator parts, kept at pos, at depth, after the insertion newest
@@ -283,13 +279,27 @@ export interface OperatorsRuleCarry {
   readonly failMin: number;
 }
 
-export interface OperatorsRuleAttempt {`, false},
+export interface OperatorsRuleAttempt {`},
+	// Without the reuse a closed frame is not kept and a frame is always a new one. The frames are counted
+	// alike either way (slotFrame), so the setting changes no limit.
 	{refOwnFrames, "ts-frame-reuse", `    const closed = this.closedFrames[n];
     if (closed !== undefined && closed.length > 0) {
-      this.allocValue(arrayBytes(n));
       return closed.pop()!;
     }
-`, "", false},
+`, ""},
+	{refOwnFrames, "ts-frame-reuse", `    if (n === 0 || n > maxClosedSlots) {
+      return;
+    }
+    let closed = this.closedFrames[n];
+    if (closed === undefined) {
+      closed = [];
+      this.closedFrames[n] = closed;
+    }
+    if (closed.length < maxClosedFrames) {
+      f.fill(null);
+      closed.push(f);
+    }
+`, ""},
 }
 
 // tsExportDecl matches an exported declaration of the library.
@@ -383,10 +393,10 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, refs lib
 		if refs&sw.bit == 0 {
 			continue
 		}
-		if n := strings.Count(src, sw.fast); n != 1 && !(sw.every && n > 1) && !(sw.every && n == 0) {
+		if strings.Count(src, sw.fast) != 1 {
 			return nil, fmt.Errorf("the TypeScript library's %s text %q does not occur once", sw.flag, sw.fast)
 		}
-		src = strings.Replace(src, sw.fast, sw.ref, -1)
+		src = strings.Replace(src, sw.fast, sw.ref, 1)
 	}
 	i := strings.Index(src, tsLibMarker)
 	if i < 0 {
