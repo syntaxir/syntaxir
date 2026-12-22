@@ -28,7 +28,7 @@ rule expr = #operators {
 `
 
 // guardLines gives every line of the Operators Rules of m but the skip line its body's First as its
-// guard, as the Core pass operator-dispatch does, and returns the rule of the last such Operators
+// guard, as the Core pass operator-line-guards does, and returns the rule of the last such Operators
 // Rule with its guarded lines in order.
 func guardLines(t *testing.T, m *core.Module) (int, []*core.OpLine) {
 	t.Helper()

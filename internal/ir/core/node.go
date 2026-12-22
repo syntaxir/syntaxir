@@ -295,7 +295,7 @@ type OpLine struct {
 	// OpUnused reports that the action of a span-valued line does not read $op: nothing reads the
 	// operator's node, and the application does not build it.
 	OpUnused bool
-	// Guard, if not nil, is the First of Body (the pass operator-dispatch): the match of the line's
+	// Guard, if not nil, is the First of Body (the pass operator-line-guards): the match of the line's
 	// body is skipped, making the events of Guard.Fail, when the next character is not in the set
 	// and the nesting limit allows Guard.Depth more levels. Everything the line does around the
 	// match (its frame, its entry and the carry of an earlier match) still runs, and a carried match

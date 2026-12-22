@@ -357,24 +357,12 @@ leave the memo as the evaluation would, and the way to a skipped line's terminal
 involved. The trivia skip, which passes calls, is the one that a Document parse evaluates instead, and C has no such
 form.
 
-(Amended 2026-12-13, provisional until the owner confirms: record 095 implements mechanism C as a consumer of the
-`First` attribute of Core IR, the first set and failure summary of each line, instead of first characters computed
-here. A line with calls on the way, or with choices, options or repetitions before its first terminal, is no longer
-always tried: its skip makes the events of its summary, as the guards of alternatives do. The skip replaces only
-the match of the line; the line's frame, its entry and the carry of mechanism B are still made, and a carried match
-is never guarded. The conditions are record 095's: every parse takes the line guards. A line whose first terminal
-is under `#missing` has no first set, so it stays always tried as the table above keeps it, and a parse that inserts
-missing tokens takes the guards of the other lines. A Document parse walks a summary that calls a rule a Document
-memoizes through the Document's store. The setting stays `operator-dispatch`, with its own mechanism G580 under
-record 080, beside `first-sets` (G530) for the alternatives of choices; the table from the next character to the
-lines of a list is a form of the line guards that a backend may print from the same sets.)
-
 ### Settings and Backends
 
 | Setting | Kind | Mechanism |
 |:--|:--|:--|
 | `operator-terminals` | build | A: the elaboration marks span-valued operator lines in Core IR. Every backend runs their value-free forms and builds the node at the application. |
-| `operator-dispatch` | pass | C (G580): a Core pass gives each operator line the first set and failure summary of the `First` attribute (record 095). Flow carries the line guards in the Operators Rule table; a line whose guard rejects makes the events of its summary instead of its match, and a backend may print the guards of a list as a table from the next character to its lines. |
+| `operator-dispatch` | pass | C: a Core pass computes the table of each operator list. Flow carries it in the Operators Rule table, and the lowering selects the dispatching form of the longest match. |
 
 The kinds follow record 080 and the settings that exist:
 

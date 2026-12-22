@@ -330,8 +330,8 @@ decides, per lowering, what the skip makes, by the summary:
   slots starts a new chunk, so the count depends on the order of the requests, which the summary keeps. The frame
   of a line of an Operators Rule, and of its parts, is made by the line around a skipped match (Lines of Operators
   Rules), and a summary enters no Operators Rule, so no skip takes such a frame.
-- **Documents.** A Document parse takes every first-set skip, as the owner's decision of 2026-12-13 and record
-  087's mechanism C ask of a skip that is unobservable. A summary with `DocMemo` is walked through the Document's
+- **Documents.** A Document parse takes every first-set skip, as the owner's decision of 2026-12-13 asks of a
+  skip that is unobservable. A summary with `DocMemo` is walked through the Document's
   store by `SkipFail`, whose calls run the Document's call protocol: each counts what a call counts in a Document
   parse (one unit, and its key where an ordinary parse memoizes the rule; a transient rule's key is Document work),
   under the protocol's key, which for a transient rule is a run-time value of the Document, and a call that a kept
@@ -397,13 +397,14 @@ Each backend takes the guard where it takes today's:
 
 ### Lines of Operators Rules
 
-The lines of an Operators Rule are not alternatives of a choice, so no guard of today covers them. Record 087 plans
-their selection by the next character as its mechanism C, behind the setting `operator-dispatch`. This record is
-the implementation of mechanism C, as a second consumer of `First`: `First` stays the one fact, and the two
-consumers are separable optimizations with a setting and a mechanism each (record 080): `first-sets` (G530) for the
-alternatives of choices and `operator-dispatch` (G580, with its own page in the catalog) for the lines.
+The lines of an Operators Rule are not alternatives of a choice, so no guard of today covers them. Their guards are
+a second consumer of `First`: `First` stays the one fact, and the two consumers are separable optimizations with a
+setting and a mechanism each (record 080): `first-sets` (G530) for the alternatives of choices and
+`operator-line-guards` (G580, with its own page in the catalog) for the lines. They are not record 087's mechanism C,
+the table from the next character to the lines of a list behind the setting `operator-dispatch`, which stays that
+record's.
 
-The pass `operator-dispatch` runs after `first-sets` and visits the lines of every Operators Rule: an operand line,
+The pass `operator-line-guards` runs after `first-sets` and visits the lines of every Operators Rule: an operand line,
 a prefix line and an operator line that follows an operand (infix and postfix) gets a guard, `OpLine.Guard`, its
 body's `First`, where the outcome of its body is a failure. The skip line is not guarded and has no decision: its
 body is the trivia of the rule, which it may match empty.
@@ -423,13 +424,7 @@ reports the skipped calls (`flow.observeSkip`); the guard reads the next charact
 terminal does, with the maybe bytes of the lead-byte helper and the bytes that decode to U+FFFD as members where
 the set holds them; the nesting limit is checked by the protocol of the walk; and the summary starts no site walk (The Interface
 of the Consumers). The interpreter of the Operators Rules in the libraries and the static form of an Operators Rule
-that a generated parser prints take the guard at the same place, so both make the same events. A table from the
-next character to the lines of a list, as mechanism C describes it, is a form of these guards that a backend may
-print from the same sets; it selects the lines that the guards would not reject, in declaration order.
-
-Record 087 is amended accordingly: mechanism C reads `First` instead of computing first characters of its own, its
-lines with calls on the way take the summaries' skip instead of being always tried, and its rules for Documents and
-`#missing` are those above.
+that a generated parser prints take the guard at the same place, so both make the same events.
 
 ### Leaf Reuse
 
@@ -575,10 +570,10 @@ Each backend:
 
 The flags follow record 080:
 
-| | `first-sets` | `operator-dispatch` | `leaf-reuse` |
+| | `first-sets` | `operator-line-guards` | `leaf-reuse` |
 |:--|:--|:--|:--|
-| Kind | setting (pass): a Core pass | setting (pass): a Core pass (record 087) | setting (backend): a choice of the step that makes each backend's parser (the closure builder, the Flow lowering that the VMs and the printers read) |
-| Mechanism | G530 | G580 (record 087's mechanism C) | G540 |
+| Kind | setting (pass): a Core pass | setting (pass): a Core pass | setting (backend): a choice of the step that makes each backend's parser (the closure builder, the Flow lowering that the VMs and the printers read) |
+| Mechanism | G530 | G580 | G540 |
 | Default and profiles | on; `speed`, `memory` and `size` on | on; `speed`, `memory` and `size` on | on; `speed`, `memory` and `size` on |
 | Objective | `speed`: parse time, through fewer evaluations | `speed`: parse time, through fewer line matches | `speed`: parse time, through fewer evaluations |
 | Backends | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript |
@@ -595,7 +590,7 @@ saves the storage of an evaluation. The `size` profile keeps them as well, at th
 and summaries and the slot tests; logs 217 and 218 measure every axis of record 080 (time, allocations, bytes
 allocated, retained memory, generated code size, compile time) with each flag on and off, and the decision of a
 profile is revised there if one of them grows out of proportion. The logs carry the **Decides** lines:
-``- **Decides**: `first-sets` adopted, `operator-dispatch` adopted`` and ``- **Decides**: `leaf-reuse` adopted``.
+``- **Decides**: `first-sets` adopted, `operator-line-guards` adopted`` and ``- **Decides**: `leaf-reuse` adopted``.
 
 Bisection numbers the decisions per site (`Ctx.Allow`):
 
@@ -603,7 +598,7 @@ Bisection numbers the decisions per site (`Ctx.Allow`):
   rule, of the alternatives as the pass visits them, the alternatives inside the bodies of the lines of an Operators
   Rule included, in the order of its lines. A skipped decision leaves the alternative without a guard, as with the
   flag off.
-- `operator-dispatch`: one decision for each line that the pass would guard, in the order of the rules and, in an
+- `operator-line-guards`: one decision for each line that the pass would guard, in the order of the rules and, in an
   Operators Rule, of its lines (the operand lines, then the operator lines by declaration). The skip line has no
   decision. A skipped decision leaves the line without a guard.
 - `leaf-reuse`: one decision for each leaf rule, in the order of the rule table (twins after the rules), asked once
@@ -653,7 +648,7 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
    the same summary); the pass `guards` keeps the chains.
 2. `SkipFail` composed in Exec IR (the call protocol with the body replaced by the summary walk, its frame takes
    and its examined input) and printed for the engine, the Go library and the TypeScript library; then the passes
-   `first-sets` and `operator-dispatch` and their guards in the closure, Flow IR and the generated libraries
+   `first-sets` and `operator-line-guards` and their guards in the closure, Flow IR and the generated libraries
    (protocol 66), for alternatives and then for the lines of Operators Rules (`OpLine.Guard`, lowered at the head
    of the line); the VMs take every summary, raising the level peak by `Depth` and replaying the recursive VM's
    register requests.
@@ -744,8 +739,10 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
 The owner approved the proposal as written:
 
 1. **First-set guards and line guards.** The guards of alternatives (`first-sets`) and the guards of the lines of
-   Operators Rules, record 087's mechanism C (`operator-dispatch`), are built with the two settings, on by default
-   once every backend agrees with the plain evaluation.
+   Operators Rules (`operator-line-guards`) are built with the two settings, on by default once every backend
+   agrees with the plain evaluation. (Amended 2026-12-22: the line guards were proposed as record 087's mechanism C
+   under its setting `operator-dispatch`; they are a mechanism of their own, and that setting stays the table of
+   record 087.)
 2. **Leaf reuse on evidence.** Leaf reuse is kept only if the corpus measurement of the evaluations that a slot
    would answer, leaving out the leaves with scan sites, run sites or skip-run sites, shows a real benefit.
    Otherwise leaf reuse alone is dropped, as the owner approved for that outcome, and the rest of the record
