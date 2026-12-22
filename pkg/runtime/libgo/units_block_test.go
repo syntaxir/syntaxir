@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"bufio"
 	"errors"
 	"math/rand/v2"
 	"testing"
@@ -198,6 +199,108 @@ func TestBlockUnitsFailedLiteral(t *testing.T) {
 		})
 		if b, e := pair.block.unitsNow(), pair.event.unitsNow(); b != e || e != 0 {
 			t.Fatalf("%v: block counter %d, per-event %d, want 0", unit, b, e)
+		}
+	}
+}
+
+// stopOf runs f and returns the error of the fatal stop it raises, nil if it returns.
+func stopOf(f func()) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			s, ok := r.(fatal)
+			if !ok {
+				panic(r)
+			}
+			err = s.err
+		}
+	}()
+	f()
+	return nil
+}
+
+// TestBlockUnitsStreamTerminalLiteral checks that a literal of a terminal program on a stream, which
+// demands each byte while it compares, counts the input it compared only when it has matched: the
+// literal "abc" on the input abx, with the counter one below the default limit before it, fails with
+// a syntax error and not with the compute limit, in both settings, and the counters agree after the
+// move back to its start.
+func TestBlockUnitsStreamTerminalLiteral(t *testing.T) {
+	tp := (&TerminalProgram{
+		Code:     []uint16{TerminalLiteral, 4, 0, 7},
+		Literals: []TerminalText{{Runes: []rune("abc"), Text: "abc"}},
+	}).Prepare()
+	var counts []uint64
+	for _, block := range []bool{true, false} {
+		r := bufio.NewReaderSize(&chunkReader{s: "abx", n: 1}, 16)
+		p := &TParser{Parser: &Parser{g: &grammar{BlockUnits: block}, unit: sxirinput.Bytes, Stream: &streamInput{reader: r}}}
+		p.startUnits(parseOptions{controls: true, unitsLimit: defaultBudgetFloor, unitsAdaptive: true})
+		p.Units += defaultBudgetFloor - 1 // the events before the literal
+		var ok bool
+		if err := stopOf(func() { ok = p.SkipTerminalLogical(tp) }); err != nil {
+			t.Fatalf("block units %v: the literal stops the parse: %v", block, err)
+		}
+		if ok {
+			t.Fatalf("block units %v: the literal matched", block)
+		}
+		p.Jump(0)
+		counts = append(counts, p.unitsNow())
+	}
+	if counts[0] != counts[1] || counts[0] != defaultBudgetFloor-1 {
+		t.Fatalf("counters %v after the literal, want %d in both settings", counts, defaultBudgetFloor-1)
+	}
+}
+
+// TestBlockUnitsStopInsideLiteral checks that a stop inside a literal of a stream reports the counter
+// at the literal's start, as per-event counting does: the literal is one event, which has not happened
+// yet.
+func TestBlockUnitsStopInsideLiteral(t *testing.T) {
+	const limit = 100
+	for _, block := range []bool{true, false} {
+		p := &Parser{g: &grammar{BlockUnits: block}, Stream: &streamInput{}}
+		p.setSource("", sxirinput.Bytes)
+		p.startUnits(parseOptions{controls: true, unitsLimit: limit})
+		p.Units += limit + 1 // the events before the literal pass the limit
+		lit := p.litBegin()
+		p.Pos += 5 // the literal has compared 5 bytes
+		var le *sxirruntime.LimitError
+		if err := stopOf(p.PollUnits); !errors.As(err, &le) || le.Used != limit+1 {
+			t.Fatalf("block units %v: a stop inside a literal: %v, want a LimitError with Used %d", block, err, limit+1)
+		}
+		p.litEnd(lit)
+	}
+}
+
+// TestBlockUnitsStartPosition checks that the counter starts at 0 at any position where a parse starts,
+// and then counts the input that terminals advance over from there.
+func TestBlockUnitsStartPosition(t *testing.T) {
+	for _, start := range []int{0, 2, 3} {
+		p := &Parser{g: &grammar{BlockUnits: true}}
+		p.setSource("éabc", sxirinput.CodePoints)
+		p.Pos = start
+		p.startUnits(parseOptions{controls: true})
+		if n := p.unitsNow(); n != 0 {
+			t.Fatalf("start %d: the counter starts at %d", start, n)
+		}
+		p.Pos = len("éabc")
+		p.termUnits(start)
+		if n, want := p.unitsNow(), uint64(p.unitsIn(start, p.Pos)); n != want {
+			t.Fatalf("start %d: counter %d after the input, want %d", start, n, want)
+		}
+	}
+}
+
+// TestBlockUnitsReplacementLiteral checks a literal that contains U+FFFD on an invalid byte, which it
+// matches as one position of one byte: it counts the positions it advanced over, as per-event counting
+// does, in both position units.
+func TestBlockUnitsReplacementLiteral(t *testing.T) {
+	for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
+		pair := newBlockPair("x\xff", unit)
+		pair.each(func(p *Parser) {
+			if _, ok := p.MatchLiteralLogical([]rune("x�"), "x�", 0, false); !ok {
+				t.Fatalf("%v: the literal did not match", unit)
+			}
+		})
+		if b, e := pair.block.unitsNow(), pair.event.unitsNow(); b != e || b != 2 {
+			t.Fatalf("%v: block counter %d, per-event %d, want 2", unit, b, e)
 		}
 	}
 }
