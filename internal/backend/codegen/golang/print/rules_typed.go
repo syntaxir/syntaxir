@@ -495,10 +495,15 @@ func (g *Generator) operatorsApply(r *common.Rule, co *core.OperatorsRule, v *St
 		if v.held {
 			res = v.Type + "{v: " + res + "}"
 		}
-		b.WriteString(stmts + "\t\treturn " + res + "\n")
+		if _, f := g.TypedSiteFunc(site, false); tval.MakesResult(f) {
+			b.WriteString(stmts + "\t\treturn " + res + ", lstart\n")
+		} else {
+			// The action may give one of its operands, which starts where it was made.
+			fmt.Fprintf(&b, "%s\t\tres := %s\n\t\treturn res, %s(p, res)\n", stmts, res, v.Start)
+		}
 	}
 	g.caps, g.staticStart, g.staticAt = caps, start, at
-	fmt.Fprintf(&g.Methods, "// %s: the application of the operator of the match a to lhs and rhs, the left of which starts at the position lstart.\nfunc %s(p *TParser, a *TOperatorsRuleAttempt, lhs %s, lstart int, rhs %[3]s) %[3]s {\n\tswitch a.Op.Id {\n%s\t}\n\tpanic(\"internal error: an operator of another Operators Rule\")\n}\n\n",
+	fmt.Fprintf(&g.Methods, "// %s: the application of the operator of the match a to lhs and rhs, and where its range starts: at the position lstart if the action makes it.\nfunc %s(p *TParser, a *TOperatorsRuleAttempt, lhs %s, lstart int, rhs %[3]s) (%[3]s, int) {\n\tswitch a.Op.Id {\n%s\t}\n\tpanic(\"internal error: an operator of another Operators Rule\")\n}\n\n",
 		g.Cur.Name, v.Apply, v.Type, b.String())
 }
 
