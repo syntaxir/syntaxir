@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -84,6 +85,20 @@ func generationsIn(t *testing.T, dir string) []generation {
 				g.config.LogicalVariant = "event"
 			case "-charge-units=keep-guards":
 				g.config.LogicalVariant = "keep-guards"
+			case "-opt":
+				i++
+				g.config.Opt = map[string]int{}
+				for _, item := range strings.Split(fs[i], ",") {
+					name, count, ok := strings.Cut(item, "=")
+					n := 1
+					if ok {
+						var err error
+						if n, err = strconv.Atoi(count); err != nil {
+							t.Fatalf("generate.go: -opt %s: %v", fs[i], err)
+						}
+					}
+					g.config.Opt[name] = n
+				}
 			default:
 				t.Fatalf("generate.go: unknown argument %s", fs[i])
 			}

@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `block-units` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [224](../logs/224-block-units.md) |
+| `block-units` | setting (printer) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer, typed Go | [224](../logs/224-block-units.md) |
 <!-- /generated:facts -->
 
 A parser with limit controls counts the logical compute units of its parse. Each terminal adds the
@@ -23,9 +23,8 @@ The counter keeps the units of the advanced input in the position. It is `Units 
   call, a key, an entry of a recovered error, a sized event.
 - `Pos` is the byte offset, which a terminal advances.
 - `Adj` is the bytes that the position advanced over and that count no unit. In code points a
-  terminal over a character of k bytes adds k - 1. A literal that fails after matching part of its
-  input, and leaves the position there, adds that part. In the `Bytes` unit only
-  failed literals add to it.
+  terminal over a character of k bytes adds k - 1. A literal that fails ends at its start and adds
+  nothing. In the `Bytes` unit nothing adds to it.
 
 A terminal adds nothing to `Units`. Every other move of the position (a backtrack, the end of a
 memoized answer, a reused record of a walk, the return to the start of a growth, a guard's return to

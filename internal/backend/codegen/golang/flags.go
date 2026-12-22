@@ -65,7 +65,7 @@ func init() {
 			Tradeoff:  "No pass over the input before the parse, against one count of it when a parse spends more than 256 units per byte; the decision and the limit error are those of the exact count",
 			Mechanism: "G230", Record: 175, Backends: pass.GeneratedGo,
 			Witnesses: []string{"guards"}},
-		pass.Flag{Name: print.BlockUnits, Kind: pass.KindPrinter, Default: 1, Doc: "keep the logical compute units of the input that terminals advance over in the position, folding each other move of the position into the counter (Go)",
+		pass.Flag{Name: print.BlockUnits, Kind: pass.KindPrinter, Experiment: true, Doc: "keep the logical compute units of the input that terminals advance over in the position, folding each other move of the position into the counter (Go)",
 			Tradeoff:  "No add at each terminal, against an add at each backtrack, memo answer and reuse, and a subtraction at each check; a parse stopped by the compute limit may report another Used and Hotspot within the overshoot",
 			Mechanism: "G590", Record: 224, Backends: pass.GeneratedGo,
 			Witnesses: []string{"guards"}},
