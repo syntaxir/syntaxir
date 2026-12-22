@@ -308,7 +308,7 @@ func (p *TParser) OperatorsRuleParse(r *TRule, min int) (any, bool) {
 	{
 		act := p.MissingActivation()
 		p.SetMissingActivation(p.Pos)
-		v, ok := p.operatorsRuleLevel(r, min)
+		v, ok := p.operatorsRuleLevelAt(r, min)
 		p.SetMissingActivation(act)
 		p.TCarry = outer
 		return v, ok
@@ -414,7 +414,7 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 			break
 		}
 		saved := p.TCarry
-		rhs, rok := p.operatorsRuleLevel(r, rmin)
+		rhs, rok := p.operatorsRuleLevelAt(r, rmin)
 		if !rok {
 			p.TCarry = saved
 			p.TCarry.FailOp, p.TCarry.FailMin = op, rmin
@@ -463,7 +463,7 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		} else if !a.Errs.None() {
 			p.RecAdd(a.Errs)
 		}
-		rhs, rok := p.operatorsRuleLevel(r, a.Op.Level)
+		rhs, rok := p.operatorsRuleLevelAt(r, a.Op.Level)
 		if rok {
 			p.NudBound = a.Op.Level
 			x, xstart := p.OperatorsRuleBuild(r, &a, nil, 0, rhs)
