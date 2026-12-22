@@ -42,8 +42,7 @@ unmeasured.
 
 Evidence records: [099](../logs/099-share-document-snapshot-child-runs.md).
 
-Source owners: [`SnapshotNode, snapshotHandle and
-Child`](../../../internal/runtime/document/document_snapshot.go).
+Source owners: the Document package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

@@ -13,7 +13,7 @@ unaffected-entry checks until lookup.
 
 ## Mechanism and Invariants
 
-`memoTable.splice` updates the edited positions and gap. Entries record the edit
+The memo table splice updates the edited positions and gap. Entries record the edit
 generation they account for; the Exec IR composition `memoAdvance` replays later edits in order when
 looked up, invalidating examined-overlap results or shifting eligible positions.
 Positional results, recovered errors and unfinished seed dependencies retain
@@ -41,9 +41,7 @@ attributed to that ratio.
 Evidence records: [020](../logs/020-splicing-the-memo-table-on-document-edits.md),
 [056](../logs/056-applying-a-document-edit-to-memo-entries-when-they-are-looked-up.md).
 
-Source owners: [`memoTable.splice`](../../../internal/runtime/state/memo.go),
-[`memoAdvance`](../../../spec/exec-ir/compositions.md#documents), [`callBegin edit
-advancement`](../../../internal/runtime/state/runtime.go).
+Source owners: the engine state package, which advances memo entries over edits as the [Document composition](../../../spec/exec-ir/compositions.md#documents) of the Exec IR specification defines.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

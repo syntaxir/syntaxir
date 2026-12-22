@@ -77,12 +77,7 @@ Evidence records:
 [112](../logs/112-guarded-first-classes.md),
 [136](../logs/136-measured-effect-of-the-generation-flags.md).
 
-Source owners: [`Guards pass`](../../../internal/middleend/corepass/passes.go), the
-`guarded-classes` Flow pass,
-[`closure.Builder.Choice and Guard`](../../../internal/backend/closure/builder.go), the GUARD
-emission of the bytecode compiler, [`generated choice
-guards`](../../../internal/backend/codegen/golang/print/generator.go), [`TypeScript choice
-guards`](../../../internal/backend/codegen/typescript/print/generator.go).
+Source owners: the Core pass package, the closure backend package, the Go code printer, and the TypeScript code printer.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

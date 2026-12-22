@@ -53,12 +53,7 @@ and 32-bit effects remain unmeasured.
 
 Evidence records: [087](../logs/087-sparse-deferred-memo-seen-pages.md).
 
-Source owners: [`sparse memo
-selection`](../../../internal/runtime/state/sparse_memo.go),
-[`memoTable.markSparseSeen`](../../../internal/runtime/state/memo.go),
-[`UseSparseMemo`](../../../internal/backend/codegen/common/generator.go), [`generated
-sparse pages`](../../../pkg/runtime/libgo/lib.go), [`TypeScript sparse
-seen pages`](../../../internal/backend/codegen/typescript/lib/lib.ts).
+Source owners: the engine state package, the common code-generation package, the generated-parser library (`pkg/runtime/libgo`), and the TypeScript library of the code generator.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

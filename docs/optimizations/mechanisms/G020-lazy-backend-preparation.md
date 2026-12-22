@@ -37,10 +37,7 @@ There is no numbered optimization record or isolated timing/allocation
 measurement. Warm parse results do not quantify avoided setup, and first-use
 timing must separate preparation from steady-state matching.
 
-Source owners: the driver's compiler side of a checked program, which builds the bytecode module once,
-[`Program.recOnce, vms, prepareVM and Module`](../../../internal/runtime/engine/program.go),
-the engine program's bytecode module, [`Program.Recognizer
-and rule`](../../../internal/runtime/engine/program_parse.go).
+Source owners: the engine package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

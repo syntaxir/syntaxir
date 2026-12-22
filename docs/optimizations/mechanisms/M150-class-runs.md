@@ -45,8 +45,7 @@ of that record.
 Evidence records: [105](../logs/105-character-class-tables.md),
 [136](../logs/136-measured-effect-of-the-generation-flags.md).
 
-Source owners: [`the class-runs Flow pass`](../../../internal/middleend/flowpass/passes.go),
-[`ClassesSkip`](../../../pkg/runtime/libgo/class.go).
+Source owners: the Flow pass package and the generated-parser library (`pkg/runtime/libgo`).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

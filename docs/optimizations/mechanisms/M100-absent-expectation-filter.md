@@ -46,10 +46,7 @@ zero-overhead expectation handling.
 
 Evidence records: [075](../logs/075-exclude-absent-expectations-before-scanning.md).
 
-Source owners: [`parser.expect and record
-marks`](../../../internal/runtime/state/runtime.go), [`generated expectation
-filter`](../../../pkg/runtime/libgo/lib.go), [`VM label/recovery
-state`](../../../internal/runtime/vm/vm.go).
+Source owners: the engine state package, the generated-parser library (`pkg/runtime/libgo`), and the VM package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
