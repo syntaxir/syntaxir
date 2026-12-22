@@ -144,7 +144,9 @@ func (p *Parser) MarkCommitPoint() {
 // records when it enters an expression at the choice's start, the position of an anchor that the
 // watermark has passed; it takes that anchor's line and column, and its reads find the units that
 // the anchors before it keep, as the input there is gone. Any other ends the parse with the error of
-// invalid bytecode.
+// invalid bytecode. So does a first anchor at a position that the memo has pruned (the unit before
+// the commit point, which the floor keeps): the memo entries and the first evaluations there went with
+// the prune, so only an anchor that held the position then answers for it (pruneBelow).
 func (p *Parser) Anchor(pos, keep int) int {
 	n := len(p.Anchors)
 	a := Anchor{Pos: pos, Keep: keep}
@@ -154,6 +156,8 @@ func (p *Parser) Anchor(pos, keep int) int {
 			p.floorFail("an anchor at %d", pos)
 		}
 		a.Keep, a.passed, a.Line, a.Col = 0, true, b.Line, b.Col
+	} else if pos < p.Memo.Base && p.anchored != nil && p.anchorAt(pos) == nil {
+		p.floorFail("an anchor at %d", pos)
 	}
 	p.Anchors = append(p.Anchors, a)
 	p.maxAnchors = max(p.maxAnchors, len(p.Anchors))
