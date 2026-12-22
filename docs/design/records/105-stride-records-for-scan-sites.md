@@ -1,6 +1,6 @@
 # 105. Stride Records for Scan Sites
 
-- **Status**: Accepted (2026-12-20: the owner decided the five questions as recommended; see [Decisions](#decisions))
+- **Status**: Accepted (2026-12-20: the owner decided the five questions as recommended; amended 2026-12-22: no control, and a first crossing at the hot span; see [Decisions](#decisions))
 - **Author**: @ornew
 - **Date**: 2026-12-20
 
@@ -145,15 +145,20 @@ takes a record decides how many characters it tests before it does. Two choices 
    `S` at different characters of the same input, so the two backends would take records at different
    characters and count different units. That breaks identical units.
 
-The record takes the first. A **crossing** of a walk is a character boundary `c` that the walk reaches
-with `prev < m·S ≤ c` for some integer `m`, where `prev` is the boundary before `c` in the walk.
+The record takes the first. The **crossings** of a walk are the position it has reached when it has
+matched `T` characters, its **first crossing**, and every character boundary `c` that it reaches after
+that with `prev < m·S ≤ c` for some integer `m`, where `prev` is the boundary before `c` in the walk.
+(Amended 2026-12-22: the accepted text had no crossing at the `T`-th character, so that a walk again
+from one start tested up to `S` units past its `T` characters before it met a record, where a start
+record answered at `T`; see [Decisions](#decisions).)
 
 **Premise: starts are character boundaries.** Every position where a walk of a scan site starts is
 one where the parser reads a character. Decoding is a function of the input from a boundary on, so
 decoding from a start and decoding from an earlier boundary that passes through it find the same
 boundaries after it. That includes invalid UTF-8. Each invalid byte is one character of one unit
 ([Input and Positions](../../../spec/runtime/parsing.md#input-and-positions)), and decoding resumes
-at the next byte. So two walks inside one run cross the same stride positions after the later start.
+at the next byte. So two walks inside one run cross the same stride positions after the first crossing of the later
+one, and two walks from one start have the same first crossing.
 A position inside a multi-byte character is never a start: the parser moves only to boundaries, to
 the end of a terminal, or back to a mark taken at a boundary.
 
@@ -161,8 +166,8 @@ the end of a terminal, or back to a mark taken at a boundary.
 
 A site keeps a table of **stride records**, one table for walks that build a value and one for walks
 that do not. Each table is shared by walks inside and outside lookaheads, as today. Start records go.
-A walk again from one start takes the stride record of its first crossing after `T` characters
-instead (Lemma 6 in [Proofs](#proofs)). A stride record at `c` holds:
+A walk again from one start takes the record of its first crossing, at its `T`-th character, as it
+took the start record (Lemma 6 in [Proofs](#proofs)). A stride record at `c` holds:
 
 - the **run**, an object that every record made by walks of one run of the class shares. It holds
   `end(c)`, which is the same for every position of the run, and, for walks with values, the run's
@@ -184,7 +189,8 @@ converts the count of a walk to units, and the end of the run is an offset.
 ### Walks
 
 A walk of a scan site from `r` runs as today for its first `T` characters. If the site is hot when it
-reaches `T`, the walk converts its offset to a position, computes its next crossing, and goes on:
+reaches `T`, the walk converts its offset to a position, which is its first crossing, computes its
+next one, and goes on:
 
 1. At each crossing `c` it reaches, it looks up the record of `c`. If there is one, it moves to the
    recorded end, adds the recorded characters to its own, examines the recorded range, and
@@ -197,7 +203,8 @@ reaches `T`, the walk converts its offset to a position, computes its next cross
    the record of `c` stores the others with the run of `c`, each with its own count to `c` plus the
    record's count. A walk that took none makes a new run.
 
-So every crossing that a walk passes after its first `T` characters is recorded when the walk ends.
+So every crossing that a walk passes, from its first at `T` characters on, is recorded when the walk
+ends.
 
 Looking up, storing, the run objects and the characters a record skips count no compute units, as
 looking up and storing count none today. A walk counts the characters it tests, as today. What
@@ -221,26 +228,32 @@ argument.
 **Claim.** In one table of a site, a walk that reaches `T` characters at a hot site tests at most `T`
 characters plus `2S` units, plus `S` units for each record it stores. So `W` such walks over an input
 of `n` units test at most `(T + 2S)·W + n` characters, in every order of their starts. Add a cold term
-of at most `n` characters for each lookahead state: the walks of `T` characters or more that a site
-makes while it is cold.
+of at most `2n` characters, and fewer than `T` for each walk, for each lookahead state: the walks of
+`T` characters or more that a site makes while it is cold.
 
-*Sketch.* Past its first `T` characters, a walk reaches its first crossing within `S` units, and
-consecutive crossings are at most `S` units apart: a character is at least one unit, and the first
+*Sketch.* A walk is at its first crossing when it has matched `T` characters, it reaches the next
+within `S` units, and consecutive crossings are at most `S` units apart: a character is at least one unit, and the first
 boundary at or after `m·S` is the one that crosses it. The walk stops at the first crossing with a
 record. Every crossing before that one had none, and the walk records it when it ends. A crossing is
-recorded at most once per table. So a walk tests `T` characters, at most `S` up to its first
-crossing, `S` for each crossing it records, and at most `S` after its last crossing if it ends
-without a record. The records of a table number at most `n / S`, which gives the total.
+recorded at most once per table. So a walk tests `T` characters, `S` for each crossing it records,
+and at most `S` after its last crossing if it ends without a record; the claim's `2S` covers the first
+crossing, which each walk may be the first to record, and that last stretch. The records of a table
+at stride positions number at most `n / S`, and those at first crossings at most `W`, which gives the
+total. A walk from a start that an earlier hot walk left takes the record of its first crossing and
+tests `T` characters.
 
 In E-desc, the walk from `i` passes at most one crossing that the walk from `i + 1` did not pass: the
-one in `(i + T, i + 1 + T]`, if there is one. It records that crossing and takes the next record.
+one in `(i + T, i + 1 + T]`, if there is one, besides its first crossing at `i + T`. It records those
+and takes the next record.
 
 **Cold phase.** While a site is cold in a lookahead state, a walk of at least `T` characters that
-starts at or past the furthest end of the earlier such walks covers input that none of them covered,
-so those walks are disjoint and cost at most `n` together. A walk of `T` characters that starts below
-the furthest end walks `T` characters below it and turns the site hot (the rule of today, unchanged),
-so at most one such walk per lookahead state costs more than `T` characters while cold. Walks shorter
-than `T` characters cost fewer than `T` each in every phase.
+walks `T` positions below the furthest end of the earlier such walks turns the site hot (the rule of
+today, unchanged). That walk is itself cold, since a walk decides once, at its `T`-th character: it
+costs at most `n`, once per lookahead state. Every other cold walk of at least `T` characters walks
+fewer than `T` positions below that furthest end, and the rest of it is input that none of the earlier
+ones covered, so these walks cost at most `n` together and fewer than `T` characters more for each.
+Walks shorter than `T` characters cost fewer than `T` each in every phase and do not move the furthest
+end.
 
 The full proof replaces the disclaimer after Lemma 5 and Lemma 5's per-walk bound
 ([Proofs](#proofs)).
@@ -455,8 +468,13 @@ Rejected because units would differ between JavaScript string input and UTF-8 in
 
 - **Complexity controls.** E1, E9 and E-desc (`r = "a" r "b" / w "c"`, `w = [a]*` on a^n, with
   descending starts), with `[a]*` and, once it is scanned as its class, `"a"*`. All are expected linear on every
-  backend. E-desc also runs with walks that build a value, which exercises the backward growth. The
-  existing controls are unchanged.
+  backend. E-desc also runs with walks that build a value, which exercises the backward growth.
+  Fourteen existing negative controls of other families measured quadratic only through a scan of a class
+  from many starts, which stride records make linear. They are there for the conditions of the classifier
+  that refuse them, so their scanning rule now calls an empty rule, which makes it no scan site and keeps
+  the growth. The linear controls whose walks start again at one position keep their sizes: such a walk
+  takes the record of its first crossing after `T` characters, wherever its start lies between two stride
+  positions.
 - **Equal units** across all backends on the corpus. Cases: walks that start inside recorded runs;
   runs of multi-byte characters on code-point and byte inputs; invalid UTF-8 inside a run; string and
   byte inputs in TypeScript; walks inside and outside lookaheads; streams, and reader parses whose base
@@ -482,6 +500,13 @@ The owner decided the questions of the proposal on 2026-12-20, each as recommend
    equal units. Under [record 080](080-optimization-management.md) this is criterion 2, an implementation design
    like the skip-run records (R180). The start-record form stays as a test mutant, the negative control that shows
    E1, E9 and E-desc quadratic.
+
+6. **First crossing** (amended 2026-12-22). The position of a walk at its `T`-th character is a crossing too: one
+   lookup and one store there, at no units like the other crossings. Without it a walk again from one start, the
+   common case of trivia that alternatives retry, tested between `T + 1` and `T + S` characters according to where
+   its start lay between two stride positions, where the start record answered at `T`; measured on the controls
+   that scan at the end of a nest, 23 to 32 units for each restart in place of 16, varying with the size of the
+   input. The crossing costs one record for each start of a walk at a hot site, which the start records held before.
 
 The specification and the proofs change with the implementation ([Specification Changes](#specification-changes),
 [Proofs](#proofs)).

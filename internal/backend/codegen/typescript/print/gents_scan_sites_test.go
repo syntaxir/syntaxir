@@ -153,7 +153,7 @@ func TestStrideRecordsTSLinear(t *testing.T) {
 // TestStrideRecordsTSLinearMemory checks that the lists of the walks of a scan site that take a
 // stride record share the elements of their run in generated TypeScript parsers: the control whose
 // walks from falling starts each build a list, which no value keeps, takes memory linear in the
-// input, and with lists that each copy their elements when the walk ends it takes quadratic memory.
+// input, and lists that each copy their elements when the walk ends add quadratic memory to it.
 func TestStrideRecordsTSLinearMemory(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -180,12 +180,20 @@ func TestStrideRecordsTSLinearMemory(t *testing.T) {
 	if _, hi := slope(spends[0]); hi > 1.2 {
 		t.Errorf("memory %v grows faster than linearly", spends[0])
 	}
-	spends, _ = tsLimitSpends(t, node, sources, inputs, []string{}, [][2]string{{
+	copied, _ := tsLimitSpends(t, node, sources, inputs, []string{}, [][2]string{{
 		"      viewChildren(this, node, a, i);\n",
 		"      node.children = a.slice(i);\n      this.allocValue(arrayBytes(a.length - i));\n",
 	}}, "parseWithOptions", "memory")
-	t.Logf("least memory limits of lists that copy their elements: %v", spends)
-	if lo, _ := slope(spends[0]); lo < 1.7 {
-		t.Errorf("memory %v of lists that copy their elements is not quadratic", spends[0])
+	t.Logf("least memory limits of lists that copy their elements: %v", copied)
+	// The copies come on top of the memory of the parse with views, which is linear.
+	var extra []uint64
+	for i, c := range copied[0] {
+		if c <= spends[0][i] {
+			t.Fatalf("lists that copy their elements take %d bytes at %d, no more than views (%d)", c, sizes[i], spends[0][i])
+		}
+		extra = append(extra, c-spends[0][i])
+	}
+	if lo, _ := slope(extra); lo < 1.7 {
+		t.Errorf("the memory %v that the copies add is not quadratic", extra)
 	}
 }

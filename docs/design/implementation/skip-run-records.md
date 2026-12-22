@@ -26,12 +26,13 @@ whose records also hold the elements of the rest of the walk and may be keyed by
 [scan sites](../../../spec/runtime/parsing.md#scan-sites), repetitions of one character class or any character in a
 rule that calls no rule.
 
-A scan site keeps **stride records** in place of slots. A walk of a hot site looks up a record only where it crosses a
-multiple of 16 position units after its first 16 characters, and stores, when it ends, a record for each crossing that
-it passed without one: the count of characters from the crossing to the end of the run and the end of the input
-examined from the crossing on. Walks through one run cross at the same boundaries whatever their starts, so a walk that
-starts inside a run that another walked tests at most the first 16 characters and two strides before it takes a record,
-with one record for each 16 units of a run and not one for each position. The records of one run share a run object,
+A scan site keeps **stride records** in place of slots. A walk of a hot site looks up a record only at its crossings: its
+position after its first 16 characters and, after that, where it crosses a multiple of 16 position units. When it ends,
+it stores a record for each crossing that it passed without one: the count of characters from the crossing to the end of the run and the end of the input
+examined from the crossing on. A walk from the start of an earlier walk takes the record of its first crossing, after 16
+characters. Walks through one run from other starts cross at the same boundaries after that, so a walk that starts
+inside a run that another walked tests its first 16 characters and less than a stride more before it takes a record. A
+run holds one record for each 16 units and one for each start of a walk, not one for each position. The records of one run share a run object,
 which holds the end of the run and, for walks that build values, one sequence of the elements of the positions that
 the walks covered, aligned to the end: the list of a walk is the end of that sequence, shared without a copy, and a
 walk that started before the covered positions puts its elements in front, in room that grows geometrically

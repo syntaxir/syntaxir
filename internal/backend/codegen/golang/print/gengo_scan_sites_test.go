@@ -78,6 +78,7 @@ func scanSiteSpends(t *testing.T, goBin string, sources []string, inputs [][]str
 	}
 	write("go.mod", []byte(codegentest.GoMod("scanlin")))
 	var imports, entries strings.Builder
+	mutated := mutation == ""
 	for i, src := range sources {
 		g, err := parseTest(src)
 		if err != nil {
@@ -91,10 +92,10 @@ func scanSiteSpends(t *testing.T, goBin string, sources []string, inputs [][]str
 		for _, f := range files {
 			content := string(f.Content)
 			if strings.HasSuffix(f.Path, "libgo/scan_strides.go") && mutation != "" {
+				// The library of a parser holds only what the parser uses, so a mutation of the lists of
+				// walks applies only to the parsers whose walks build values.
 				for _, r := range scanSiteMutations[mutation] {
-					if !strings.Contains(content, r[0]) {
-						t.Fatalf("mutation %s: %q not in the library", mutation, r[0])
-					}
+					mutated = mutated || strings.Contains(content, r[0])
 					content = strings.ReplaceAll(content, r[0], r[1])
 				}
 			}
@@ -107,6 +108,9 @@ func scanSiteSpends(t *testing.T, goBin string, sources []string, inputs [][]str
 		return errors.Is(err, %[2]s.ErrLimit), string(j) + " " + fmt.Sprint(err)
 	}},
 `, inputs[i], pkg)
+	}
+	if !mutated {
+		t.Fatalf("mutation %s: its text is in the library of no parser", mutation)
 	}
 	write("main.go", []byte(`package main
 
