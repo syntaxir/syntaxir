@@ -1,6 +1,7 @@
 package archtest
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,7 +25,7 @@ func cpuHistory(key, runs string) map[string]string {
 }
 
 // TestMemguardPlanSizesTheThreadsFromTheRuns checks cpumax: the 90th percentile (nearest rank) of the threads
-// that the command's runs kept busy, in hundredths, with no margin, rounded up, at least 2 and at
+// that the command's runs kept busy, in hundredths, as the least share it keeps below 9/10 busy (int(x/90)+1), at least 2 and at
 // most the class maximum; a run that kept 9/10 of its share busy or more counts as the class maximum; malformed
 // runs are skipped; a command without runs, and an alone job whatever its runs, plans its class maximum.
 func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
@@ -35,16 +36,18 @@ func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
 	}{
 		{"no runs: the heavy maximum", "heavy", "", "12"},
 		{"no runs: the light maximum", "light", "", "4"},
-		{"one run of 1.5 threads, rounded up", "heavy", "150/12", "2"},
-		{"one run of 6.35 threads: 7, with no margin", "heavy", "635/12", "7"},
-		{"one run of exactly 6 threads: 6", "heavy", "600/12", "6"},
+		{"one run of 1.5 threads: 2", "heavy", "150/12", "2"},
+		{"one run of 6.35 threads: 8", "heavy", "635/12", "8"},
+		{"one run of exactly 6 threads: 7, which it keeps below 9/10 busy", "heavy", "600/12", "7"},
+		{"one run of 8.4 threads: 10", "heavy", "840/12", "10"},
 		{"one run of 0.2 threads: at least 2", "heavy", "20/12", "2"},
-		{"three runs: the 90th percentile is the largest", "heavy", "150/12 90/12 300/12", "3"},
+		{"three runs: the 90th percentile is the largest", "heavy", "150/12 90/12 300/12", "4"},
 		{"ten runs: the 9th is the 90th percentile", "heavy", ten, "2"},
 		{"a run that its share held: the class maximum", "heavy", "190/2", "12"},
 		{"a run below 9/10 of its share", "heavy", "170/2", "2"},
+		{"a run of 1.86 threads: 3", "heavy", "186/12", "3"},
 		{"light runs above the light maximum: the maximum", "light", "600/12", "4"},
-		{"malformed runs are skipped", "heavy", "x/12 150/0 300/12", "3"},
+		{"malformed runs are skipped", "heavy", "x/12 150/0 300/12", "4"},
 		{"only malformed runs: the maximum", "heavy", "x/y", "12"},
 		{"alone ignores the runs", "alone", "100/12", "14"},
 	}
@@ -52,6 +55,20 @@ func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
 		got := reservePlanWith(t, key, c.class, cpuHistory(key, c.runs))
 		if got["cpumax"] != c.want {
 			t.Errorf("%s: cpumax=%s, want %s", c.name, got["cpumax"], c.want)
+		}
+	}
+}
+
+// TestMemguardPlanIsAFixedPoint checks that the plan of a command is stable: runs that keep as many threads busy
+// as the last ones, each with the share planned from them, plan the same share again, rather than counting as
+// held by their share and planning the class maximum.
+func TestMemguardPlanIsAFixedPoint(t *testing.T) {
+	const key = "go test ./internal/cpu"
+	for _, busy := range []int{20, 150, 179, 180, 186, 540, 600, 635, 840, 980} {
+		plan := reservePlanWith(t, key, "heavy", cpuHistory(key, fmt.Sprintf("%d/12", busy)))["cpumax"]
+		again := reservePlanWith(t, key, "heavy", cpuHistory(key, strings.TrimSpace(strings.Repeat(fmt.Sprintf("%d/%s ", busy, plan), 10))))["cpumax"]
+		if again != plan {
+			t.Errorf("runs of %d hundredths of a thread: planned %s, and runs with that share plan %s", busy, plan, again)
 		}
 	}
 }
