@@ -537,7 +537,8 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (events bud
 			}
 		}
 		// The cover of a source leaves out the iterations of the walks of a site that keeps
-		// records and what lies inside them; Lemma 17 counts those without a stated constant.
+		// records, which Lemma 17 counts without a stated constant, and what lies inside those
+		// iterations, for which the count of Lemma 4 is not shown.
 		if x, ok := n.(*core.Repeat); ok && (sites.Run[x] != 0 || sites.Scan[x] != 0 || sites.Skip[x] != 0) {
 			unproved = true
 		}
