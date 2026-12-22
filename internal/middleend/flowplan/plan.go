@@ -42,8 +42,10 @@ func Plan(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) bool)
 // accepts, whose Core body is a framed body and whose frame has the slots frameSlots returns for it, the
 // layout of the frame that the typed runtime shares with the Node table, is a framed body. The lines of
 // an Operators Rule are planned as in the Node table. A rule left out of the plan is one that Flow IR
-// does not print, which the backend reports.
-func PlanTyped(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) bool, frameSlots func(rule int) []string) *plandata.Plan {
+// does not print, which the backend reports. With operandValues, the operand lines of each Operators
+// Rule whose every operand line is a flowlower.LocalLine are planned as flat functions
+// in place of their framed functions (plandata.Unit.OperandValues).
+func PlanTyped(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) bool, frameSlots func(rule int) []string, operandValues bool) *plandata.Plan {
 	m := t.M
 	p := &plandata.Plan{Typed: true}
 	names := funcNames(rules)
@@ -63,7 +65,7 @@ func PlanTyped(t *plandata.TableIR, rules []*plandata.Rule, live func(rule int) 
 			p.Add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.RuleBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: names[i], Body: cr.Body, Slots: cr.Scope, Build: cr.Want}})
 		}
 	}
-	operatorsRules(p, m, rules, live, names)
+	operatorsRules(p, m, rules, live, names, operandValues)
 	return p
 }
 
@@ -145,7 +147,7 @@ func route(m *core.Module, rules []*plandata.Rule, live func(rule int) bool) *pl
 			add(frame)
 		}
 	}
-	operatorsRules(t, m, rules, live, names)
+	operatorsRules(t, m, rules, live, names, false)
 	return t
 }
 
@@ -166,30 +168,48 @@ func funcNames(rules []*plandata.Rule) []string {
 }
 
 // operatorsRules adds to the plan t the skips and the lines of the live Operators Rules of the rules, in
-// the order of the rules, whose Core module is m and whose functions are named by names.
-func operatorsRules(t *plandata.Plan, m *core.Module, rules []*plandata.Rule, live func(rule int) bool, names []string) {
+// the order of the rules, whose Core module is m and whose functions are named by names. With values,
+// the operand lines of a rule whose every operand line is a flowlower.LocalLine are flat functions that
+// return the line's value.
+func operatorsRules(t *plandata.Plan, m *core.Module, rules []*plandata.Rule, live func(rule int) bool, names []string, values bool) {
 	for i, r := range rules {
 		e, ok := r.Body.(*ast.OperatorsRule)
 		if !ok || live != nil && !live(r.ID) {
 			continue
 		}
-		operators(m.Rules[r.ID], r, names[i], e, t.Add)
+		operators(m.Rules[r.ID], r, names[i], e, t.Add, values)
 	}
 }
 
 // operators plans the skip and the lines of the Operators Rule e of the rule r, whose Core rule is
 // cr and whose functions are named after rule. A line that Flow IR cannot lower inside the rule's
-// frame is left out.
-func operators(cr *core.Rule, r *plandata.Rule, rule string, e *ast.OperatorsRule, add func(*plandata.FuncSpec)) {
+// frame is left out. With values, the operand lines are flat functions that return the line's value
+// if every one of them can be (flowlower.LocalLine) and no line of the rule is left out.
+func operators(cr *core.Rule, r *plandata.Rule, rule string, e *ast.OperatorsRule, add func(*plandata.FuncSpec), values bool) {
 	co, _ := cr.Body.(*core.OperatorsRule)
 	if co == nil {
 		return
+	}
+	planned := func(l *core.OpLine, x ast.Expr) bool {
+		return l != nil && flowlower.LineOK(x) && flowlower.FramedBody(l.Body)
+	}
+	// Only the functions of a rule of its own call a flat line, and a rule has them only if the plan
+	// holds every one of its lines.
+	values = values && (e.Skip == nil || planned(co.Skip, e.Skip))
+	for i, o := range e.Operands {
+		values = values && flowlower.LineOK(o.Expr) && flowlower.LocalLine(co.Operands[i])
+	}
+	for id, n := 0, 0; n < len(e.Levels); n++ {
+		for _, op := range e.Levels[n].Operators {
+			values = values && planned(co.Ops[id].Line, op.Expr)
+			id++
+		}
 	}
 	// A line is named by its rule and its use. It builds its value where its Core IR wants it
 	// (core.OpLine.Want): not the skip line, the lines of a rule without a value, or an operand line
 	// that the build made value-free.
 	line := func(k plandata.Key, l *core.OpLine, x ast.Expr) {
-		if l != nil && flowlower.LineOK(x) && flowlower.FramedBody(l.Body) {
+		if planned(l, x) {
 			name := fmt.Sprintf("%s/line%d", rule, k.Line)
 			if k.Use == plandata.OperatorsSkip {
 				name = rule + "/skip"
@@ -202,7 +222,12 @@ func operators(cr *core.Rule, r *plandata.Rule, rule string, e *ast.OperatorsRul
 	}
 	i := 0
 	for _, o := range e.Operands {
-		line(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}, co.Operands[i], o.Expr)
+		k := plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}
+		if values {
+			add(&plandata.FuncSpec{Key: k, Func: lowerdata.Func{Form: lowerdata.Flat, Rule: cr, Line: co.Operands[i], Name: fmt.Sprintf("%s/line%d", rule, i)}})
+		} else {
+			line(k, co.Operands[i], o.Expr)
+		}
 		i++
 	}
 	id := 0
