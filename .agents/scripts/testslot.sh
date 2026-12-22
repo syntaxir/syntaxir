@@ -14,6 +14,13 @@
 # holder in a slot past the count (one left by a caller of an earlier version with more slots) still
 # takes its share.
 #
+# Time limit: the job's run time, its queue waits left out and its reruns included, is limited to SXIR_TIME_LIMIT
+# (seconds, or with the unit s, m or h), set when the job is queued; else to twice the longest recent run of its
+# command, at least 30 minutes (2 hours for a gate step, 4 for a long-tier command, one with sxir_long, or a job that
+# runs alone) and at most 8 hours (hack/memguard.sh plan tlim). Past it the job's test binaries get QUIT (their
+# stacks), then TERM and KILL, and the job exits 77 and is not rerun. A command whose runs are all cached has the
+# floor only, so set SXIR_TIME_LIMIT for an uncached run that may take longer.
+#
 # Claiming is serialized between these scripts by an flock on slots/.lock, which the kernel
 # drops when its holder dies, so reclaiming a dead holder's slot or a dead mutex is one step
 # that no second waiter can interleave with. The earlier zsh holders serialize on the directory
