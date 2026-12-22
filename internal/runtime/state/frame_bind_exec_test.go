@@ -112,6 +112,19 @@ func (p *Parser) confFrameRestore(f *Frame) {
 	copy(f.Vals, p.Saved)
 }
 
+// confFrameTop runs frame.top for the conformance suite.
+// Printed from Exec IR function confFrameTop of internal/ir/code/exec/compose.
+func (p *Parser) confFrameTop() struct{} {
+	var r struct{}
+	r = struct{}{}
+	return r
+}
+
+// confFrameRewind runs frame.rewind for the conformance suite.
+// Printed from Exec IR function confFrameRewind of internal/ir/code/exec/compose.
+func (p *Parser) confFrameRewind(m struct{}) {
+}
+
 // confFrameBindings returns the bindings of p by the name of the operation.
 func confFrameBindings(p *Parser) map[string]any {
 	return map[string]any{
@@ -130,5 +143,7 @@ func confFrameBindings(p *Parser) map[string]any {
 		"frame.slots":       p.confFrameSlots,
 		"frame.save":        p.confFrameSave,
 		"frame.restore":     p.confFrameRestore,
+		"frame.top":         p.confFrameTop,
+		"frame.rewind":      p.confFrameRewind,
 	}
 }
