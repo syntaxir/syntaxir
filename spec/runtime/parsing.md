@@ -149,7 +149,11 @@ reads the input again, which the compiler finds in the grammar and marks in the
 [bytecode](../bytecode/README.md#flow-bodies) under the [optimization
 setting](optimization-settings.md) `reader-commits`. The parse then holds a
 window of its input from the unit before its latest commit point, with what the
-anchors of the evaluations that may still reset below it keep. Commit points
+anchors of the evaluations that may still reset below it keep: the line and
+column of the anchor's position, the units after it that the later alternatives
+of a choice read, and the memo entries and the first evaluations at the
+position, so that a call there is memoized as in the parse that keeps all its
+input. Commit points
 change only the memory that the parse holds: its outcome, values, ranges, texts,
 errors, compute units and the decisions of the other limits are those of the
 reader parse that keeps all the input it has read, and the [memory

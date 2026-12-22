@@ -21,8 +21,6 @@ type firstCalls struct {
 	// pageBytes counts the bytes of the page directories and pages the parse has taken into use;
 	// the bit set, the call counters and the directory table count by their length (chargedBytes).
 	pageBytes uint64
-	// below is the page of a call below the dropped regions (sparsePage).
-	below [16]uint64
 }
 
 // seenRulePages caches the last visited page beside its directory. Most calls
@@ -53,14 +51,7 @@ func (f *firstCalls) first(pos, r int) bool {
 	if c.eager {
 		return false
 	}
-	// Discount old observations before the compact counters can wrap. Eager
-	// mode is sticky; this estimator only chooses when to enter it.
-	calls := uint32(c.calls) + 1
-	if calls&(1<<31) != 0 {
-		calls >>= 1
-		c.repeats >>= 1
-	}
-	c.calls = int32(calls)
+	c.call()
 	var first bool
 	if sparseMemo && f.sparse {
 		page := f.cachedSeenPage(pos, r)
@@ -74,13 +65,29 @@ func (f *firstCalls) first(pos, r int) bool {
 	if first {
 		return true
 	}
-	// Deferring costs an extra evaluation for each position where the rule is called again, and
-	// saves a memo entry for each position where it is not. Evaluations cost several entries.
+	c.repeat()
+	return false
+}
+
+// call counts a call of the rule. It discounts old observations before the compact counters can
+// wrap: eager mode is sticky, and the estimator only chooses when to enter it.
+func (c *seenCalls) call() {
+	calls := uint32(c.calls) + 1
+	if calls&(1<<31) != 0 {
+		calls >>= 1
+		c.repeats >>= 1
+	}
+	c.calls = int32(calls)
+}
+
+// repeat counts a call that repeated one of the rule at its position, and makes the rule eager once
+// repeats are frequent: deferring costs an extra evaluation for each position where the rule is called
+// again, and saves a memo entry for each position where it is not. Evaluations cost several entries.
+func (c *seenCalls) repeat() {
 	c.repeats++
 	if c.repeats > c.calls>>4 {
 		c.eager = true
 	}
-	return false
 }
 
 // startCalls gives every rule a call counter, reusing the storage of an earlier parse.
@@ -97,7 +104,7 @@ func (f *firstCalls) startCalls() {
 func (f *firstCalls) markSeen(pos, r int) bool {
 	i := pos*f.stride + r
 	// No call is below the dropped words: a reader parse drops them below the unit before its
-	// commit point, below which it calls nothing (prune).
+	// commit point, below which the anchors record its calls (Parser.firstCall in the engine).
 	w, b := i>>6-f.wordBase, uint64(1)<<(i&63)
 	if w >= len(f.seen) {
 		f.seen = append(f.seen, make([]uint64, max(w+1-len(f.seen), len(f.seen), 64))...)
@@ -147,13 +154,8 @@ func (f *firstCalls) sparsePage(pos, r int) *[16]uint64 {
 	at := pos >> 10
 	page := dir.last
 	if page == nil || dir.at != at {
+		// No call is below the dropped regions, as for the dense set (markSeen).
 		k := at - dir.base
-		if k < 0 {
-			// A call below the dropped regions, which the memo does not store either: a page of its
-			// own records it as a first call.
-			f.below = [16]uint64{}
-			return &f.below
-		}
 		pages := dir.pages
 		if k >= len(pages) {
 			f.pageBytes += uint64(k+1-len(pages)) * uint64(unsafe.Sizeof((*[16]uint64)(nil)))
