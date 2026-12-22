@@ -241,9 +241,26 @@ commit released. Within the scope, (P) forgets no recovered error.
 
 With insertion, an attempt to insert at a position $q$ reads the count and
 the insertions on the path at $q$ (I). It is made by an evaluation at $q$,
-and $q \ge c$ after the commit (Lemma 1), so no step reads an insertion at a
-position before $c$, and a commit keeps the others and the count (I).
-$\square$
+and $q \ge c$ after the commit (Lemma 1), so no attempt reads an insertion at
+a position before $c$, and a commit keeps the others and the count (I).
+
+One more step reads the path: a round of an Operators Rule expression that
+keeps or takes a carry reads which insertion is the newest on the path, and
+takes the carry only where that is the one that was newest when the carry was
+kept ([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)).
+It reads no other part of the path, and it only compares the two. No
+Operators Rule expression is open at a commit (Lemma 1), so the carry of an
+expression is kept and taken between two commits, and the insertions that a
+commit dropped are the same absent ones at both times. Let a round keep a
+carry and a later round of the expression ask for it. If the newest
+insertion at either time was made after the expression began, it is on the
+path of the parse that drops and of the parse that does not, and the two
+compare it alike. Otherwise, at that time, the path holds no insertion made
+since the expression began: the newest one is then the same insertion from
+before the expression in the parse that does not drop, and the same one, or
+none, in the parse that drops. In each case the comparison has the same
+result in both parses, so a round takes the carry in one exactly when it
+does in the other. $\square$
 
 **With a diagnostic limit.** The entries that a stream with a limit forgets
 are read only as the start of the errors that the parse returns. The
@@ -358,7 +375,10 @@ farthest failure with its expected items, and the values that it can see.
   whole stream (I). An attempt reads the insertions on the path at its
   position, and a commit drops none that a later attempt reads (Lemma 2), so
   each attempt inserts in $\mathcal{S}$ exactly when it does in
-  $\mathcal{B}_s$.
+  $\mathcal{B}_s$. A round of an Operators Rule expression takes its carry in
+  $\mathcal{S}$ exactly when it does in $\mathcal{B}_s$: the carry is state of
+  the expression, which no commit falls inside, and the comparison of the
+  newest insertion has the same result in both (Lemma 2).
 - **Values.** The two states differ only in the list of $\rho$ (H). No step
   reads it (Lemma 4).
 - **The top call.** Neither parse evaluates the action of $S$ or converts its
