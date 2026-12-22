@@ -30,8 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol83 is declared because the library implements protocol version 83. Version 83 adds
-// TNodeAs, through which the typed table of a generated parser hands out a string node that it makes
+// Protocol84 is declared because the library implements protocol version 84. Version 84 adds
+// the threshold policy of the rules that call no rule: the flags RuleThreshold and RuleStoreAll of a
+// RuleSpec, Parser.ThresholdRule and TParser.CallThreshold, by which the typed table calls a
+// threshold rule, and Parser.ThrReach, which the bodies of threshold rules call where a repetition
+// without an upper bound and the skip of a #recover end. Generated code of version 84 uses them, so
+// it does not build against the library of an earlier version, and a parser of an earlier version
+// would keep no threshold entries.
+// Version 83 adds TNodeAs, through which the typed table of a generated parser hands out a string node that it makes
 // from the offsets of a match, in the storage of the published string nodes, as a node of its named
 // type, and the split memo door of the typed library: CallMemoBegin and CallMemoEnd, which are
 // CallMemo with the state of the call held between them in a TCallState that the caller keeps, so that
@@ -151,7 +157,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol83 = 83
+const Protocol84 = 84
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
