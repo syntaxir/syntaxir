@@ -15,9 +15,10 @@ import (
 )
 
 // lineGuardGrammar has an Operators Rule with an operand line that calls a rule before its class, an
-// operand line and an operator line that begin with a literal, and a skip line.
+// operand line and an operator line that begin with a literal, and a skip line. The body of num
+// begins with a class: a scan site, as [0-9]+ would be, has no first set.
 const lineGuardGrammar = `rule main = expr !.
-rule num = [0-9]+
+rule num = [0-9] [0-9]*
 rule expr = #operators {
   skip [ ]*
   operand num

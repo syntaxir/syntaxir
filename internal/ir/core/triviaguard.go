@@ -183,7 +183,10 @@ func (g *TriviaGuard) Equal(h *TriviaGuard) bool {
 	if g == nil || h == nil {
 		return g == h
 	}
-	return slices.Equal(g.Calls, h.Calls) && g.Scan == h.Scan && g.Site == h.Site && slices.Equal(g.Terms, h.Terms)
+	// The terms carry the failure summaries of their First, which an analysis builds anew: they are
+	// compared by their events, not by identity.
+	return slices.Equal(g.Calls, h.Calls) && g.Scan == h.Scan && g.Site == h.Site &&
+		slices.EqualFunc(g.Terms, h.Terms, func(x, y First) bool { return sameFirst(&x, &y) })
 }
 
 // TriviaGuardString returns the guard g as the Core IR dump writes it.

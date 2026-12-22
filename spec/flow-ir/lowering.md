@@ -34,6 +34,7 @@ function of the table counts, records and builds:
 | Traced | Lower the traced copy of a rule that an observed parse runs: every read records how far the parse examined |
 | Outlined | The nodes that run as functions of their own ([Outlined Nodes](#outlined-nodes)) |
 | Guarded | The alternatives that keep their guard, and what the skip of each makes ([Guards](#guards)) |
+| LineGuarded | The lines of Operators Rules that keep their guard, and what the skip of each makes ([Guards](#guards)) |
 | TextRanges | Hold the text slots (`Slot.Text`) as the ranges of their matches in the typed functions of an ordinary parse (not Node, Document, Traced or Observe): a text capture that sets such a slot sets the range instead of building the value of the rule it captures. Without it, or in the other functions, the capture builds that value from the match. The calls, the results and the compute units are the same either way |
 | Commits | The commit sites, committed calls and anchors of the module, whose operations the functions emit ([Commit Points](#commit-points)) |
 

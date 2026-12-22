@@ -62,9 +62,14 @@ func (m *Model) callFail(o *code.Op, args []any) ([]any, bool) {
 	case "fail.examined":
 		return []any{m.regs["pos"].(int64) + m.cfg.Summaries[args[0].(SummaryRef).Index].Examined}, true
 	}
+	switch o.Name {
+	case "fail.kind", "fail.exp", "fail.rule", "fail.body", "fail.slots", "fail.fresh":
+	default:
+		return nil, false
+	}
 	s, in := m.step(args)
 	if !in {
-		return nil, false
+		panic("ref: " + o.Name + " of a step outside the summary")
 	}
 	switch o.Name {
 	case "fail.kind":
