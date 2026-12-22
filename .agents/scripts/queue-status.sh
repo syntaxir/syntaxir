@@ -78,10 +78,24 @@ held=0
 for e in "$D"/slots/[0-9]*; do [ -d "$e" ] && [ "$((10#${e##*/}))" -le "$sxir_light_slot_base" ] && held=$((held + 1)); done
 count=$(cat "$D/slots/count" 2>/dev/null || true)
 echo "test slots: $held held of ${count:-an unset count}"
+# waiter_state RECORD PID START: gone (the pid ended or is another process); stopped, a live waiter that a signal
+# stopped (ps state T); not polling, a live waiter that has not touched its record for TESTSLOT_STALE seconds
+# (testslot.sh passes both over without removing them); else waiting.
+waiter_state() {
+  local st
+  if [ -z "$2" ] || ! kill -0 "$2" 2>/dev/null || [ "$(sxir_lstart "$2")" != "$3" ]; then echo gone; return; fi
+  st=$(ps -o stat= -p "$2" 2>/dev/null | tr -d ' ') || st=
+  case $st in T*) echo "stopped (skipped: it does not poll)"; return ;; esac
+  if perl -e 'my @s = stat $ARGV[0] or exit 1; exit(time - $s[9] >= $ARGV[1] ? 0 : 1)' "$1" "${TESTSLOT_STALE:-10}"; then
+    echo "not polling (skipped)"
+  else
+    echo waiting
+  fi
+}
 for f in "$D"/slots/queue/[0-9]*; do
   [ -f "$f" ] || continue
   read -r wpid wstart < "$f" || true
-  if [ -n "${wpid:-}" ] && kill -0 "$wpid" 2>/dev/null && [ "$(sxir_lstart "$wpid")" = "${wstart:-}" ]; then w=waiting; else w=gone; fi
+  w=$(waiter_state "$f" "${wpid:-}" "${wstart:-}")
   echo "  slot waiter ${f##*/} pid ${wpid:-}: $w"
 done
 # The light lanes (testslot.sh and benchlock.sh): their holders out of SXIR_LIGHT_SLOTS each, and their waiters.
@@ -91,7 +105,7 @@ echo "light lanes: test slots $(sxir_slots_held light) held of $(sxir_light_slot
 for f in "$D"/slots/light/queue/[0-9]*; do
   [ -f "$f" ] || continue
   read -r wpid wstart < "$f" || true
-  if [ -n "${wpid:-}" ] && kill -0 "$wpid" 2>/dev/null && [ "$(sxir_lstart "$wpid")" = "${wstart:-}" ]; then w=waiting; else w=gone; fi
+  w=$(waiter_state "$f" "${wpid:-}" "${wstart:-}")
   echo "  light slot waiter ${f##*/} pid ${wpid:-}: $w"
 done
 M=${SXIR_MEM_DIR:-$D/mem}
