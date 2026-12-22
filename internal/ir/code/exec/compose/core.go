@@ -400,13 +400,13 @@ func Build() *Module {
 		b.Do("thr.enter", r, L("start"))
 	}
 	// thresholdFinish ends the evaluated call of the threshold rule r with the value v and success ok of
-	// its body: it keeps the expectations of the call, stores the result if the evaluation was long
-	// (thr.long), under the key whose units it counts there, with the entries of recovered errors that
-	// the result takes, and marks its start in the start table; then it returns the result.
+	// its body: it stores the result if the evaluation was long (thr.long), under the key whose units it
+	// counts there, with the entries of recovered errors that the result takes and the expectations of
+	// the call, which it keeps for the entry, and marks its start in the start table; then it returns
+	// the result.
 	thresholdFinish := func(b *Builder, level Expr, doc docMode) {
 		b.If(Not(L("ok")), func(b *Builder) { b.Do("rec.truncate", L("rec")) })
 		b.LetN([]string{"far", "inner"}, C("exp.unisolate", L("m")))
-		b.Let("kept", C("keep", L("inner")))
 		b.If(C("thr.long"), func(b *Builder) {
 			keyUnits(b)
 			take(b, L("rec"))
@@ -419,7 +419,9 @@ func Build() *Module {
 				L("v"), C("rec.since", L("rec")), BoolC(false)))
 			b.Do("thr.mark", L("start"))
 			b.If(Bin("||", Not(silent), C("memo.silent", entry)), func(b *Builder) {
-				b.Do("memo.setExpected", entry, L("far"), L("kept"))
+				// Only a stored result keeps its expectations: an evaluation that is not long holds no
+				// copy of them.
+				b.Do("memo.setExpected", entry, L("far"), C("keep", L("inner")))
 				thresholdTracking(b, doc, func(b *Builder) {
 					b.Do("memo.examine", entry, BoolC(false), C("doc.examined"))
 				})
