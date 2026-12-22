@@ -62,8 +62,12 @@ func TestStreamMemoryHeldMutants(t *testing.T) {
 		{"skip record holders", "if (r !== null && pos > this.memoHigh) this.memoHigh = pos;", "", "retire:"},
 		{"settle", "    this.memoHeld += this.errs;\n    this.errs = 0;\n", "    this.control!.mem -= this.errs;\n    this.errs = 0;\n", "held:"},
 		{"recount memo", "        add(e.errs);\n", "", "held:"},
-		{"tail", "if (c !== null) c.mem += syntaxErrorBytes(e) - (dropped === null ? 0 : syntaxErrorBytes(dropped));",
-			"if (c !== null && dropped !== null) c.mem -= syntaxErrorBytes(dropped);", "tail:"},
+		{"tail counts its errors", "    this.tail?.add(e);\n", "    if (this.tail !== null && this.tail.add(e) === null) this.control!.mem += syntaxErrorBytes(e);\n", "tail:"},
+		{"recount without the tail", "      for (const e of this.tail.retained()) add(e);\n", "", "tail:"},
+		{"recount besides the errors built", "      taken = this.errs;\n", "", "tail:"},
+		{"recount without the path", "        for (const t of m.path) add(t.err);\n", "", "missing:"},
+		{"recount without the seeds", "          if (g.seed.ins !== null) for (const t of g.seed.ins) add(t.err);\n", "", "missing:"},
+		{"memo index", "        if (c !== null) c.mem -= memoIndexBytes(ix);\n", "", "index:"},
 		{"record over a record", "return made + (old === undefined ? skipRecordBytes() : 0);", "return made + skipRecordBytes();", "skip:"},
 		{"record beside one with values", "values records it, and never after.\n      return made;", "values records it, and never after.\n      return made + skipRecordBytes();", "skip:"},
 		{"map of a hash", "        if (recs.size === 0) {\n          s.recs.delete(h);\n          freed += mapBytes;\n        }\n", "", "skip:"},
@@ -222,24 +226,101 @@ for (const limit of [0, 4]) {
   if (c.mem !== before - freed - (heldBefore - want)) fail("held", "limit " + limit + ": the count moves by " + (c.mem - before) + ", not with the recount");
 }
 
-// tail: an error that the tail no longer retains stays counted while a memo entry holds it.
+// tail: under a diagnostic limit each error is counted once from when it is built, whether the tail
+// retains it, a memo entry holds it, or both, and a prune returns the errors that neither reaches.
 {
   const p = stream(1);
   const c = p.control!;
   p.streamStart();
+  let before = c.mem;
   const e1 = p.makeError(1, [], true);
   const e2 = p.makeError(2, [], true);
+  const b1 = syntaxErrorBytes(e1), b2 = syntaxErrorBytes(e2);
+  if (c.mem !== before + b1 + b2) fail("tail", "building two errors moves the count by " + (c.mem - before) + ", want " + (b1 + b2));
   put(p, 1500, e1, 0);
-  const before = c.mem;
+  before = c.mem;
   p.recovered.push(e1, e2);
   p.streamReport();
-  if (c.mem !== before + syntaxErrorBytes(e2)) fail("tail", "reporting two errors to a tail of one moves the count by " + (c.mem - before) + ", want the " + syntaxErrorBytes(e2) + " of the error it retains");
+  // The tail retains e2 and drops e1, which the entry at 1500 still holds.
+  if (c.mem !== before) fail("tail", "reporting two errors to a tail of one moves the count by " + (c.mem - before) + ", want 0");
   commit(p, 500, false);
-  const freed = slotsFreed(p, 1100);
-  const mid = c.mem;
+  let freed = slotsFreed(p, 1100);
+  let mid = c.mem;
   commit(p, 1100, true);
-  // The prune keeps e1, which the entry at 1500 holds, and returns e2, which only the tail holds now.
-  if (c.mem !== mid - freed - syntaxErrorBytes(e2)) fail("tail", "the prune moves the count by " + (c.mem - mid + freed) + ", want -" + syntaxErrorBytes(e2));
+  // The prune keeps e1, which the entry holds, and e2, which the tail retains.
+  if (c.mem !== mid - freed) fail("tail", "a prune that keeps both errors moves the count by " + (c.mem - mid + freed) + ", want 0");
+  if (p.memoHeld !== b1 + b2 || p.errs !== 0) fail("tail", "the prune counts " + p.memoHeld + " bytes held and " + p.errs + " built, want " + (b1 + b2) + " and 0");
+  // e3, built since the commit at 500, takes the place of e2 in the tail before the prune at 1200.
+  const e3 = p.makeError(3, [], true);
+  const b3 = syntaxErrorBytes(e3);
+  p.recovered.length = 0;
+  p.recovered.push(e3);
+  p.streamReport();
+  freed = slotsFreed(p, 1200);
+  mid = c.mem;
+  commit(p, 1200, true);
+  // The prune returns e2, which nothing reaches now, and counts e3 once, with the holders.
+  if (c.mem !== mid - freed - b2) fail("tail", "the prune after the tail dropped an error moves the count by " + (c.mem - mid + freed) + ", want -" + b2);
+  if (p.memoHeld !== b1 + b3 || p.errs !== 0) fail("tail", "the prune after the tail dropped an error counts " + p.memoHeld + " bytes held and " + p.errs + " built, want " + (b1 + b3) + " and 0");
+  // Past the entry at 1500 only the error that the tail retains stays counted.
+  freed = slotsFreed(p, 2200) + entryBytes;
+  mid = c.mem;
+  commit(p, 2200, true);
+  if (c.mem !== mid - freed - b1) fail("tail", "the prune past the entry moves the count by " + (c.mem - mid + freed) + ", want -" + b1);
+  const tail = p.tail;
+  const withTail = p.heldBytes();
+  p.tail = null;
+  if (withTail - p.heldBytes() !== 8) fail("tail", "the slots of a tail of one are counted as " + (withTail - p.heldBytes()) + " bytes, want 8");
+  p.tail = tail;
+}
+
+// missing: under a diagnostic limit a prune counts, once, the errors that the insertions on the path and
+// the seeds of the growths in progress hold, whatever the tail retains, and returns them once nothing
+// holds them.
+{
+  const p = stream(1);
+  const c = p.control!;
+  p.streamStart();
+  const onPath = p.makeError(1, [], true), inSeed = p.makeError(2, [], true), inTail = p.makeError(3, [], true);
+  const b1 = syntaxErrorBytes(onPath), b2 = syntaxErrorBytes(inSeed), b3 = syntaxErrorBytes(inTail);
+  p.missing = { limit: 10, attempts: 0, reached: 0, path: [{ site: 0, act: 0, pos: 1, err: onPath }], installed: new Set(), ids: [1], events: 1, label: 0, seedBytes: 0, activation: 0 };
+  p.gamma.push({ seed: newCtxResult(null, true, 0, false, null, 0, [], 0, 0, [{ site: 1, act: 0, pos: 2, err: inSeed }]) } as any);
+  p.recovered.push(inTail);
+  p.streamReport();
+  commit(p, 500, false);
+  let freed = slotsFreed(p, 1100);
+  let mid = c.mem;
+  commit(p, 1100, true);
+  if (c.mem !== mid - freed) fail("missing", "a prune that keeps the errors of the insertions moves the count by " + (c.mem - mid + freed) + ", want 0");
+  if (p.memoHeld !== b1 + b2 + b3) fail("missing", "the prune counts " + p.memoHeld + " bytes held, want " + (b1 + b2 + b3));
+  // The path rolls back and the growth ends: only the error that the tail retains stays counted.
+  p.missing.path.length = 0;
+  p.gamma.length = 0;
+  freed = slotsFreed(p, 2200);
+  mid = c.mem;
+  commit(p, 2200, true);
+  if (c.mem !== mid - freed - b1 - b2) fail("missing", "the prune past the insertions moves the count by " + (c.mem - mid + freed) + ", want -" + (b1 + b2));
+  if (p.memoHeld !== b3) fail("missing", "the prune past the insertions counts " + p.memoHeld + " bytes held, want " + b3);
+  p.missing = null;
+}
+
+// index: a prune returns the hash index of each chain it discards as the stores counted it.
+{
+  const p = stream(0);
+  const c = p.control!;
+  p.streamStart();
+  p.n = 1099; // the slots reach 1099, so the prune at 1100 empties them
+  const before = c.mem;
+  for (let i = 0; i < 100; i++) {
+    const env: Value[] = [i];
+    p.chargeHeld(arrayBytes(1));
+    p.memoPut(0, 10, 0, env, entry(null, env));
+  }
+  p.memoGet(0, 10, 0, [-1]);
+  if (p.memoIndex === null || p.memoIndex.get(10) === undefined) fail("index", "a chain of 100 entries has no index");
+  commit(p, 1100, true);
+  // What stays is the map of the indexes, empty now.
+  if (c.mem !== before + mapBytes) fail("index", "after the prune past the chain, " + (c.mem - before) + " bytes stay counted, want the " + mapBytes + " of the map of indexes");
 }
 
 // skip: a record stored over the record of its key, or beside one with values, adds no storage, and

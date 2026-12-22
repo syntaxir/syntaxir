@@ -490,6 +490,12 @@ function keepFieldRecords(_n: Node): void {}
 const fieldArrays = 1;
 const fieldRecordBytes = 0;
 
+// nodeFieldBytes is the size of the fields of the node n: none while it shares noVals, an empty array of
+// values when ts-shared-empty-fields is off, and fieldBytes otherwise.
+function nodeFieldBytes(n: Node): number {
+  return n.vals === noVals ? 0 : n.vals.length === 0 ? arrayBytes(0) : fieldBytes(n.vals.length);
+}
+
 // fieldBytes is the size of the fields of a node with n fields, at least one: a node without fields shares
 // noVals.
 export function fieldBytes(n: number): number {
@@ -3640,10 +3646,8 @@ export class Parser {
   // allocRetyped counts n when it is a copy that retypeNode made of the node v.
   allocRetyped(v: Value, n: Value): void {
     if (this.memControl !== null && n instanceof Node && n !== v && v instanceof Node) {
-      // The copy has its own values and records, if it has fields; without fields it shares noVals, or has
-      // an empty array of values when ts-shared-empty-fields is off.
-      const fields = n.vals === noVals ? 0 : n.vals.length === 0 ? arrayBytes(0) : fieldBytes(n.vals.length);
-      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + fields);
+      // The copy has its own values and records, if it has fields.
+      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + nodeFieldBytes(n));
     }
   }
 
@@ -3891,7 +3895,8 @@ export class Parser {
     }
   }
 
-  // memoIndexAt returns the hash index of the chain at pos, building it on first use.
+  // memoIndexAt returns the hash index of the chain at pos, building it on first use. The count holds
+  // the index by memoIndexBytes as it grows: its entry in memoIndex, its map and an entry for each slot.
   memoIndexAt(pos: number): Map<number, MemoEntry> {
     if (this.memoIndex === null) {
       this.memoIndex = new Map();
@@ -3900,7 +3905,7 @@ export class Parser {
     let ix = this.memoIndex.get(pos);
     if (ix === undefined) {
       ix = new Map();
-      this.alloc(2 * mapEntryBytes + mapBytes);
+      this.alloc(memoIndexBytes(ix));
       for (let e = this.slots[pos < this.gap ? pos : pos + this.gapLen] || null; e; e = e.next) {
         this.memoProbe(ix, memoKeyHash(e.rule, e.min, e.env), () => false);
         ix.set(this.memoSlot, e);
@@ -6642,12 +6647,16 @@ export class Parser {
       n = new Node("tuple", "", start, end, "", [v], noFields, true, false);
     }
     n.labeled = this.sourceInfo;
+    // The count holds what the captures add to the fields of the node (spec/runtime/parsing.md, Memory
+    // Limit), as for the fields of a node that a rule builds.
+    const before = this.memControl !== null ? nodeFieldBytes(n) : 0;
     for (let i = 0; i < names.length; i++) {
       const c = f[i]!;
       if (c !== null) {
         setField(n, names[i]!, c);
       }
     }
+    if (this.memControl !== null) this.allocValue(nodeFieldBytes(n) - before);
     return n;
   }
 
@@ -7771,8 +7780,11 @@ export class StreamParser extends Parser {
     slots.copyWithin(0, drop);
     slots.length -= drop;
     if (this.memoIndex !== null) {
-      for (const at of this.memoIndex.keys()) {
-        if (at < pos) this.memoIndex.delete(at);
+      for (const [at, ix] of this.memoIndex) {
+        if (at >= pos) continue;
+        // The count returns the index of the chain as memoIndexAt and memoPut counted it.
+        if (c !== null) c.mem -= memoIndexBytes(ix);
+        this.memoIndex.delete(at);
       }
     }
     this.memoFloor = pos;
@@ -7808,7 +7820,9 @@ export class StreamParser extends Parser {
   // recountMemoHeld replaces memoHeld, at a memo prune, with the bytes that the holders that remain
   // reach: the keys of the memo entries, and the lists of recovered errors of the entries, the skip
   // records and the record, with, under a diagnostic limit, the errors themselves, which errs counts
-  // otherwise. Each shared key, list and error counts once. It runs only under a memory limit and only
+  // otherwise. Under a diagnostic limit the errors that the tail retains and those of the insertions
+  // of the missing-token mode are reached too, and the recount takes over errs: every error that remains is counted here once, and the others are
+  // returned. Each shared key, list and error counts once. It runs only under a memory limit and only
   // if something was charged.
   recountMemoHeld(): void {
     const c = this.control!;
@@ -7856,7 +7870,22 @@ export class StreamParser extends Parser {
       }
     }
     for (const x of this.recovered) add(x);
-    c.mem += bytes - this.memoHeld;
+    let taken = 0;
+    if (this.tail !== null) {
+      for (const e of this.tail.retained()) add(e);
+      // The insertions of the missing-token mode hold their errors: those on the path and those of
+      // the seeds of the growths in progress, the only results that keep insertions (CtxResult.ins).
+      const m = this.missing;
+      if (m !== null) {
+        for (const t of m.path) add(t.err);
+        for (const g of this.gamma) {
+          if (g.seed.ins !== null) for (const t of g.seed.ins) add(t.err);
+        }
+      }
+      taken = this.errs;
+      this.errs = 0;
+    }
+    c.mem += bytes - this.memoHeld - taken;
     this.memoHeld = bytes;
   }
 
@@ -7866,6 +7895,12 @@ export class StreamParser extends Parser {
     if (c === null) return;
     c.mem += n;
     this.memoHeld += n;
+  }
+
+  // heldBytes adds the slots of the diagnostic tail: the errors in them are counted from when they are
+  // built (makeError), once, with the holders that a prune recounts (recountMemoHeld).
+  override heldBytes(): number {
+    return super.heldBytes() + (this.tail === null ? 0 : 8 * this.tail.retained().length);
   }
 
   // makeError counts the error in errs as well, which a settling moves to memoHeld.
@@ -7929,14 +7964,9 @@ export class StreamParser extends Parser {
       const r = callback(bareSyntaxError(e.pos, e.line, e.col, e.expected.slice(), e.messages.slice()));
       if (r != null) return r instanceof Error ? r : new Error("the diagnostic callback returned a value that is not an Error");
     }
-    const tail = this.tail;
-    if (tail !== null) {
-      const dropped = tail.add(e);
-      // The tail counts the errors it retains: memo entries may still hold the error, which their
-      // count keeps (memoHeld), and the tail returns only its own count of one it no longer retains.
-      const c = this.memControl;
-      if (c !== null) c.mem += syntaxErrorBytes(e) - (dropped === null ? 0 : syntaxErrorBytes(dropped));
-    }
+    // The error stays counted with the errors built or the holders, which the tail is one of: a prune
+    // counts it once while the tail, a memo entry or a record reaches it (recountMemoHeld).
+    this.tail?.add(e);
     this.control?.check();
     return null;
   }
@@ -8043,8 +8073,8 @@ export class StreamParser extends Parser {
   streamSettleErrors(): void {
     truncate(this.recovered, 0);
     this.diagnosed = 0;
-    // The tail counts the errors it retains, and only memo entries and skip records may still hold
-    // the originals, until the next prune recounts them (recountMemoHeld).
+    // The errors built stay counted with the holders until a prune finds that neither the tail nor a
+    // memo entry or record reaches them (recountMemoHeld).
     this.memoHeld += this.errs;
     this.errs = 0;
   }
@@ -8080,6 +8110,11 @@ class DiagnosticTail {
     this.limit = limit;
   }
 
+  // retained returns the errors that the tail retains, in no particular order.
+  retained(): readonly SyntaxError[] {
+    return this.errors;
+  }
+
   // add retains e, and returns the error it no longer retains for it, or null.
   add(e: SyntaxError): SyntaxError | null {
     if (this.total === Number.MAX_SAFE_INTEGER) this.countsSaturated = true;
@@ -8106,6 +8141,12 @@ class DiagnosticTail {
     const ordered = [...this.errors.slice(this.head), ...this.errors.slice(0, this.head)];
     return new TruncatedSyntaxErrors(ordered, this.total, this.dropped, this.countsSaturated);
   }
+}
+
+// memoIndexBytes returns what the count holds for ix, the hash index of a memo chain: its entry in the
+// map of indexes, its map and an entry for each slot it holds.
+function memoIndexBytes(ix: Map<number, MemoEntry>): number {
+  return 2 * mapEntryBytes + mapBytes + ix.size * mapEntryBytes;
 }
 
 // syntaxErrorBytes is the storage of the syntax error e for the memory limit: the error object with its
