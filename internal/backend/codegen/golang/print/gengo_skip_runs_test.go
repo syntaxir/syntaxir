@@ -226,18 +226,18 @@ var skipRunMutations = map[string][][2]string{
 // results of the parses of the nested inputs with the nested recovery grammar of the skip-run tests.
 func skipRunSpends(t *testing.T, goBin string, controls []complexitytest.Control, sizes []int, nested []string, mutation string) (spends [][]uint64, results []string) {
 	t.Helper()
-	return libSpends(t, goBin, controls, sizes, nested, spendBuild{file: "libgo/skip_walks.go", mutation: skipRunMutations[mutation]})
+	return libSpends(t, goBin, controls, sizes, nested, spendBuild{mutations: map[string][][2]string{"libgo/skip_walks.go": skipRunMutations[mutation]}})
 }
 
-// spendBuild is how libSpends builds the controls: the optimizations turned off, and the generated
-// file whose path ends in file (an embedded library file such as libgo/skip_walks.go, or the parser's
-// parser.go) changed by the replacements of mutation, each of which must find its text. With all set,
-// each replacement replaces every occurrence of its text; otherwise the first.
+// spendBuild is how libSpends builds the controls: the optimizations turned off, and each generated
+// file whose path ends in a key of mutations (an embedded library file such as libgo/skip_walks.go, or
+// the parser's parser.go) changed by its replacements, each of which must find its text and which
+// together must leave no copy of it. With all set, each replacement replaces every occurrence of its
+// text; otherwise the first.
 type spendBuild struct {
-	noOpt    []string
-	file     string
-	mutation [][2]string
-	all      bool
+	noOpt     []string
+	mutations map[string][][2]string
+	all       bool
 }
 
 // libSpends is skipRunSpends with the controls built as b says. Without nested inputs it builds the
@@ -270,12 +270,15 @@ func libSpends(t *testing.T, goBin string, controls []complexitytest.Control, si
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		mutated := false
+		mutated := map[string]bool{}
 		for _, f := range files {
 			content := string(f.Content)
-			if strings.HasSuffix(f.Path, b.file) {
-				mutated = true
-				for _, r := range b.mutation {
+			for file, mutation := range b.mutations {
+				if len(mutation) == 0 || !strings.HasSuffix(f.Path, file) {
+					continue
+				}
+				mutated[file] = true
+				for _, r := range mutation {
 					if !strings.Contains(content, r[0]) {
 						t.Fatalf("mutation: %q not in %s", r[0], f.Path)
 					}
@@ -285,11 +288,19 @@ func libSpends(t *testing.T, goBin string, controls []complexitytest.Control, si
 					}
 					content = strings.Replace(content, r[0], r[1], n)
 				}
+				// A copy of the code that the mutation leaves as it was would hide the mutant.
+				for _, r := range mutation {
+					if strings.Contains(content, r[0]) {
+						t.Fatalf("mutation: %s has more copies of %q than the mutation replaces", f.Path, r[0])
+					}
+				}
 			}
 			write(pkg+"/"+f.Path, []byte(content))
 		}
-		if !mutated && len(b.mutation) > 0 {
-			t.Fatalf("%s: no %s to mutate", c.Name, b.file)
+		for file, mutation := range b.mutations {
+			if len(mutation) > 0 && !mutated[file] {
+				t.Fatalf("%s: no %s to mutate", c.Name, file)
+			}
 		}
 		var inputs []string // none for the nested recovery grammar, which only gives results
 		if i < len(controls) {

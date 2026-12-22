@@ -38,7 +38,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // wrappers hand a call past the threshold to InvokePlain (DeepPast), and the printed functions of an
 // Operators Rule hand a level past it to DeepOperatorsRuleLevel. The frames of each frame type
 // come from a stack of the parser's own by the index the parser gives the type (DeepTake, DeepGive),
-// and a suspended call leaves its results in DeepV and DeepOK.
+// and a suspended call leaves its results in DeepV and DeepOK. The Back hook of TPubHooks takes the
+// conversion in progress, a TBackLater, to which the generated back helpers leave each value whose
+// conversion may nest (TBackLater.Later) and which TBack and TBackDone then convert on a stack of their
+// own.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser

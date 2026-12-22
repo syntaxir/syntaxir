@@ -28,6 +28,25 @@ var operatorsBoundTableMutation = [][2]string{
 	{"if p.TCarry.FailOp == op && p.TCarry.FailMin == rmin {", "if false {"},
 }
 
+// operatorsBoundDeepMutation is operatorsBoundMutation for the resumable forms of the library's levels
+// (deep_exec.go), which run the levels past the nesting that the goroutine stack holds, the printed
+// functions of a rule handing a level over to them there: each text once, for a build that replaces
+// every occurrence.
+var operatorsBoundDeepMutation = [][2]string{
+	{"level <= min || level > bound ||", "level <= min || level > bound && false ||"},
+	{"fr_.a, took = p.TakeCarry(newest)", "fr_.a, took = p.TakeCarry(-1)"},
+	{"if !(p.Carry.FailOp == op && p.Carry.FailMin == rmin) {", "if !(false) {"},
+	{"if !(p.TCarry.FailOp == op && p.TCarry.FailMin == rmin) {", "if !(false) {"},
+}
+
+// operatorsBoundDeepTableMutation is operatorsBoundDeepMutation for a build that replaces the first
+// occurrence of each text: the untyped form, then the typed one.
+var operatorsBoundDeepTableMutation = [][2]string{
+	operatorsBoundDeepMutation[0], operatorsBoundDeepMutation[0],
+	operatorsBoundDeepMutation[1], operatorsBoundDeepMutation[1],
+	operatorsBoundDeepMutation[2], operatorsBoundDeepMutation[3],
+}
+
 // TestOperatorsRefusedPartGeneratedLinear checks the cost contract of an Operators Rule that nests
 // in generated parsers, in the form printed per rule and in the table form: on the probe of
 // complexitytest, the levels that end at one position do not parse the right operand of a part that
@@ -56,8 +75,8 @@ func testOperatorsRefusedPartGeneratedLinear(t *testing.T) {
 		clean  spendBuild
 		mutant spendBuild
 	}{
-		{"printed per rule", spendBuild{}, spendBuild{file: "parser.go", mutation: operatorsBoundMutation, all: true}},
-		{"table", spendBuild{noOpt: tableOperators.NoOpt}, spendBuild{noOpt: tableOperators.NoOpt, file: "libgo/operators_exec.go", mutation: operatorsBoundTableMutation}},
+		{"printed per rule", spendBuild{}, spendBuild{mutations: map[string][][2]string{"parser.go": operatorsBoundMutation, "libgo/deep_exec.go": operatorsBoundDeepMutation}, all: true}},
+		{"table", spendBuild{noOpt: tableOperators.NoOpt}, spendBuild{noOpt: tableOperators.NoOpt, mutations: map[string][][2]string{"libgo/operators_exec.go": operatorsBoundTableMutation, "libgo/deep_exec.go": operatorsBoundDeepTableMutation}}},
 	} {
 		spends, _ := libSpends(t, goBin, controls, sizes, nil, form.clean)
 		t.Logf("%s: spends at %v: %v", form.name, sizes, spends)

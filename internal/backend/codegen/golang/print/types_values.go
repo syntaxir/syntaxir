@@ -283,19 +283,21 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 			t.rangedHelper(b, h)
 			continue
 		}
-		fmt.Fprintf(b, "func %s(v %s) any {\n", h.name, t.goType(h.x))
+		// A helper runs in a conversion in progress, whose TBackLater d converts what may nest.
+		fmt.Fprintf(b, "func %s(v %s, d *rt.TBackLater) any {\n", h.name, t.goType(h.x))
+		back := func(x types.Ty, v string) string { return t.backIn(x, v, "d", false) }
 		elems := func(x types.TupleTy, v string) string {
 			kids := make([]string, len(x.Elems))
 			for i, e := range x.Elems {
-				kids[i] = t.back(e, fmt.Sprintf("%s.E%d", v, i))
+				kids[i] = back(e, fmt.Sprintf("%s.E%d", v, i))
 			}
 			return "[]any{" + strings.Join(kids, ", ") + "}"
 		}
 		switch x := h.x.(type) {
 		case common.Vrule:
-			fmt.Fprintf(b, "\treturn %s\n", t.back(t.Vres[x.Name], "v"))
+			fmt.Fprintf(b, "\treturn %s\n", back(t.Vres[x.Name], "v"))
 		case types.OptTy:
-			fmt.Fprintf(b, "\tif v == nil {\n\t\treturn nil\n\t}\n\treturn %s\n", t.back(x.Elem, "(*v)"))
+			fmt.Fprintf(b, "\tif v == nil {\n\t\treturn nil\n\t}\n\treturn %s\n", back(x.Elem, "(*v)"))
 		case types.TupleTy:
 			if len(x.Elems) == 0 {
 				b.WriteString("\treturn &rt.TSeq{Typ: rt.TypeTupleValue}\n")
@@ -305,12 +307,14 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 		case types.NodeTy:
 			b.WriteString("\tif v == nil {\n\t\treturn nil\n\t}\n")
 			if x.Name != "" {
-				fmt.Fprintf(b, "\treturn rt.TSetNodeType(%s, %s)\n}\n\n", t.back(x.Underlying(), "&v.TNode"), t.G.nodeTypeID(x.Name))
+				// The node of the type itself converts in place; only its value may be left to d, which
+				// then gives it the type's index (TBackLater.NodeType).
+				fmt.Fprintf(b, "\treturn d.NodeType(%s, %s)\n}\n\n", t.backIn(x.Underlying(), "&v.TNode", "d", false), t.G.nodeTypeID(x.Name))
 				continue
 			}
 			switch value := x.Value.(type) {
 			case types.ListTy:
-				fmt.Fprintf(b, "\tkids := make([]any, len(v.Value))\n\tfor i, x := range v.Value {\n\t\tkids[i] = %s\n\t}\n\treturn &rt.TSeq{Span: v.Span, Typ: \"list\", Kids: kids}\n", t.back(value.Elem, "x"))
+				fmt.Fprintf(b, "\tkids := make([]any, len(v.Value))\n\tfor i, x := range v.Value {\n\t\tkids[i] = %s\n\t}\n\treturn &rt.TSeq{Span: v.Span, Typ: \"list\", Kids: kids}\n", back(value.Elem, "x"))
 			case types.TupleTy:
 				if len(value.Elems) == 0 {
 					fmt.Fprintf(b, "\treturn &rt.TSeq{Span: v.Span, Typ: \"tuple\"}\n")

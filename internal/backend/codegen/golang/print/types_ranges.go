@@ -130,27 +130,29 @@ func (t *TypedGen) readField(name string, x types.Ty, v string) string {
 	default:
 		return t.back(x, expr)
 	}
-	return fmt.Sprintf("func() any { zc := &sxirRangeCursor{%s}; return %s }()", cursor, t.backRanged(x, expr, "zc"))
+	return t.backTop(x, func(d string) string {
+		return fmt.Sprintf("func() any { zc := &sxirRangeCursor{%s}; return %s }()", cursor, t.backRanged(x, expr, "zc", d, true))
+	})
 }
 
 // backRanged is back for a list or a tuple whose range, and the range of each list and
 // tuple in it, the cursor cur (a Go expression of type *sxirRangeCursor) hands out, a list or tuple before its
 // elements.
-func (t *TypedGen) backRanged(x types.Ty, v, cur string) string {
+func (t *TypedGen) backRanged(x types.Ty, v, cur, d string, top bool) string {
 	switch x := x.(type) {
 	case types.ListTy:
-		elem := t.backRanged(x.Elem, "x", cur)
+		elem := t.backRanged(x.Elem, "x", cur, d, top)
 		return fmt.Sprintf("func() any { if %[1]s == nil { return nil }; sp := %[2]s.Next(); kids := make([]any, len(%[1]s)); for i, x := range %[1]s { kids[i] = %[3]s }; return sxirListAt(kids, sp) }()", v, cur, elem)
 	case types.TupleTy:
-		return t.backRangedHelper(x) + "(" + v + ", " + cur + ")"
+		return t.backRangedHelper(x) + "(" + v + ", " + cur + ", " + d + ")"
 	}
-	return t.back(x, v)
+	return t.backIn(x, v, d, top)
 }
 
 // rangedHelper writes the helper h of backRanged: the tuple value of a Go tuple.
 func (t *TypedGen) rangedHelper(b *strings.Builder, h vhelper) {
 	x := h.x.(types.TupleTy)
-	fmt.Fprintf(b, "func %s(v %s, zc *sxirRangeCursor) any {\n", h.name, t.goType(x))
+	fmt.Fprintf(b, "func %s(v %s, zc *sxirRangeCursor, d *rt.TBackLater) any {\n", h.name, t.goType(x))
 	if len(x.Elems) == 0 {
 		fmt.Fprintf(b, "\treturn &%s.TSeq{Span: zc.Next(), Typ: %[1]s.TypeTupleValue}\n}\n\n", libAlias)
 		return
@@ -161,7 +163,7 @@ func (t *TypedGen) rangedHelper(b *strings.Builder, h vhelper) {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		b.WriteString(t.backRanged(e, fmt.Sprintf("v.E%d", i), "zc"))
+		b.WriteString(t.backRanged(e, fmt.Sprintf("v.E%d", i), "zc", "d", false))
 	}
 	b.WriteString("}}\n}\n\n")
 }
