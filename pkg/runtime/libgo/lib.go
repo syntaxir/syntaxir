@@ -684,13 +684,14 @@ func resolveEntryOptions(g *grammar, opts []sxirruntime.ParseOption, streaming b
 }
 
 // resolveDepth returns the nesting limit that a Depth limit selects: the generated default def for
-// zero. A generated parser nests rule calls on the goroutine stack, so Unlimited is an error.
+// zero. Unlimited is an option error: of the backends, only the iterative bytecode VM accepts it
+// (spec/runtime/parsing.md, the nesting limit).
 func resolveDepth(depth uint64, def int) (int, error) {
 	switch {
 	case depth == 0:
 		return def, nil
 	case depth == sxirruntime.Unlimited:
-		return 0, fmt.Errorf("a generated parser does not accept an unlimited depth: it nests rule calls on the goroutine stack")
+		return 0, fmt.Errorf("a generated parser does not accept an unlimited depth")
 	case depth > math.MaxInt:
 		return math.MaxInt, nil
 	}

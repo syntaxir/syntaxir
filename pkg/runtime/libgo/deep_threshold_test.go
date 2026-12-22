@@ -116,6 +116,28 @@ func TestDeepThreshold(t *testing.T) {
 	})
 }
 
+// TestDeepThresholdOfALevel checks that a level of an Operators Rule called at the threshold runs in the plain
+// form and one called past it in the resumable form: the first level of a parse of a rule that matches
+// nothing takes a frame of the resumable form of a level only past the threshold.
+func TestDeepThresholdOfALevel(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		at   int
+		want bool
+	}{{"at the threshold", 3, false}, {"past the threshold", 2, true}} {
+		r := &Rule{Name: "e", OperatorsRule: &OperatorsRule{}}
+		p := &Parser{MaxDepth: 1 << 20}
+		p.deep.begin()
+		p.deep.at, p.Depth = c.at, 3
+		if _, ok := p.OperatorsRuleParse(r, 0); ok {
+			t.Fatalf("%s: a rule of no operands matched", c.name)
+		}
+		if got := len(p.deep.stacks.operatorsRuleLevel.chunks) > 0; got != c.want {
+			t.Errorf("%s: the first level took a frame of the resumable form: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 // operatorsFrameChunks is the number of chunks of the frame stacks of the resumable forms of an
 // Operators Rule in s, which a parser that started with none has taken a frame from.
 func operatorsFrameChunks(s *deepStacks) int {
@@ -157,7 +179,7 @@ func TestDeepFramesCounted(t *testing.T) {
 // TestDepthStopIsNoEvaluation checks that a call that the nesting limit stops is not an evaluation of
 // the rule's body, in the plain and the resumable form of invoke and of the plain invocation, in the
 // Node and the typed library: the limit stops the call before rule.body, which counts the evaluation, as
-// the compositions of invoke order it.
+// the compositions of invoke order it. A call that reaches the limit and no more runs its body.
 func TestDepthStopIsNoEvaluation(t *testing.T) {
 	stopped := func(t *testing.T, name string, o *observation, ran *int, call func()) {
 		t.Helper()
@@ -174,6 +196,17 @@ func TestDepthStopIsNoEvaluation(t *testing.T) {
 		}
 		if *ran != 0 || o.stack[0].event.Evals != 0 {
 			t.Errorf("%s: the body ran %d times and the call counts %d evaluations, want none", name, *ran, o.stack[0].event.Evals)
+		}
+	}
+	reached := func(t *testing.T, name string, ran *int, call func()) {
+		t.Helper()
+		x := func() (x any) {
+			defer func() { x = recover() }()
+			call()
+			return nil
+		}()
+		if x != nil || *ran != 1 {
+			t.Errorf("%s: a call that reaches the nesting limit stopped with %v and ran its body %d times, want once", name, x, *ran)
 		}
 	}
 	for _, c := range []struct {
@@ -193,6 +226,13 @@ func TestDepthStopIsNoEvaluation(t *testing.T) {
 		o := &observation{stack: make([]observationCall, 1)}
 		p.Observation, p.deep.at, p.Depth = o, c.at, 5
 		stopped(t, "node "+c.name, o, &ran, func() { c.call(p, r) })
+		// A call that reaches the limit, and no more, runs its body.
+		ran = 0
+		r = &Rule{Rec: true, Body: func(*Parser, int) (*valueimpl.Node, bool) { ran++; return nil, false }}
+		p = &Parser{MaxDepth: 5}
+		p.deep.begin()
+		p.deep.at, p.Depth = c.at, 4
+		reached(t, "node "+c.name, &ran, func() { c.call(p, r) })
 	}
 	for _, c := range []struct {
 		name string
@@ -211,5 +251,11 @@ func TestDepthStopIsNoEvaluation(t *testing.T) {
 		o := &observation{stack: make([]observationCall, 1)}
 		p.Observation, p.deep.at, p.Depth = o, c.at, 5
 		stopped(t, "typed "+c.name, o, &ran, func() { c.call(p, r) })
+		ran = 0
+		r = &TRule{Rule: &Rule{Rec: true}, Body: func(*TParser, int) (any, bool) { ran++; return nil, false }}
+		p = &TParser{Parser: &Parser{MaxDepth: 5}}
+		p.deep.begin()
+		p.deep.at, p.Depth = c.at, 4
+		reached(t, "typed "+c.name, &ran, func() { c.call(p, r) })
 	}
 }
