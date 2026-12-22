@@ -162,6 +162,9 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 	if p.Tr != nil {
 		return &traceFrame{r: r, min: min}
 	}
+	if r.Threshold && p.ThresholdRule(r) {
+		return mc.thresholdFrame(r, min)
+	}
 	// What callChild does, written out on this hot path
 	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
 		if len(r.Scope.Names) == 0 {
@@ -176,6 +179,9 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 // callChild returns the frame that runs a call of r (the same steps as call).
 func (mc *ivmMachine) callChild(r *state.Rule, min int) iframe {
 	p := mc.p
+	if r.Threshold && p.ThresholdRule(r) {
+		return mc.thresholdFrame(r, min)
+	}
 	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
 		if len(r.Scope.Names) == 0 {
 			p.CallCharge(r)
@@ -391,6 +397,14 @@ func (mc *ivmMachine) callFrame(r *state.Rule, min int, memoized bool) *callFram
 	return f
 }
 
+// thresholdFrame returns the frame that runs a call of the threshold rule r in a parse that keeps
+// threshold entries of it (state.Parser.ThresholdRule), between ThresholdBegin and ThresholdEnd.
+func (mc *ivmMachine) thresholdFrame(r *state.Rule, min int) *callFrame {
+	f := mc.callFrame(r, min, false)
+	f.threshold = true
+	return f
+}
+
 // releaseFrame makes a finished frame available for reuse.
 func (mc *ivmMachine) releaseFrame(f iframe) {
 	switch f := f.(type) {
@@ -425,7 +439,10 @@ type callFrame struct {
 	state int
 	// memoized is set for a memoized call (CallBegin and CallEnd); otherwise the call is not
 	// memoized (unmemoized calls of rules without captures use plainCallFrame instead).
-	memoized            bool
+	memoized bool
+	// threshold is set for a call of a threshold rule in a parse that keeps threshold entries of it
+	// (ThresholdBegin and ThresholdEnd).
+	threshold           bool
 	st                  state.CallState
 	g                   state.GrowState
 	inv                 state.InvokeState
@@ -443,6 +460,13 @@ func (f *callFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 	switch f.state {
 	case cBegin:
 		p.CallCharge(r) // the charge of Parser.Call
+		if f.threshold {
+			v, ok, hit := p.ThresholdBegin(r, f.min, &f.st)
+			if hit {
+				return nil, iresult{v: v, ok: ok}, true
+			}
+			return f.invoke(mc), iresult{}, false
+		}
 		if !f.memoized {
 			f.start, f.rec, f.missing = p.Pos, len(p.Recovered), p.MissingLen
 			return f.invoke(mc), iresult{}, false
@@ -472,6 +496,10 @@ func (f *callFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 		return f.invoke(mc), iresult{}, false
 	default: // cInvoked
 		v, ok := p.InvokeEnd(r, &f.inv, res.v, res.ok)
+		if f.threshold {
+			v, ok = p.ThresholdEnd(r, &f.st, v, ok)
+			return nil, iresult{v: v, ok: ok}, true
+		}
 		if !f.memoized {
 			if !ok {
 				p.Pos = f.start

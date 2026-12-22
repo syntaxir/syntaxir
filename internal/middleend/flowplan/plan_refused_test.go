@@ -24,7 +24,7 @@ import (
 // that was lowered is unchanged. (No grammar of the repository
 // has a flat function that Refused rejects, so the test refuses by the hook.)
 func TestPlanTakesTheFallbackOfARefusedFunction(t *testing.T) {
-	prog := compiletest.Program(t, "rule main = a b !.\nrule a = \"a\"+\nrule b = [b]*\n", check.Options{Recognition: check.Recognize})
+	prog := compiletest.Program(t, "rule main = a b !.\nrule a = [a]+\nrule b = [b]*\n", check.Options{Recognition: check.Recognize})
 	m, err := elaborate.CoreProjecting(prog, false, false)
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestPlanTakesTheFallbackOfARefusedFunction(t *testing.T) {
 // to the decision, is replaced by its framed fallback, in the plan and in the module of the lowered
 // table, and the others stay flat.
 func TestPlanRefusesByItsPredicate(t *testing.T) {
-	prog := compiletest.Program(t, "rule main = a b !.\nrule a = \"a\"+\nrule b = [b]*\n", check.Options{Recognition: check.Recognize})
+	prog := compiletest.Program(t, "rule main = a b !.\nrule a = [a]+\nrule b = [b]*\n", check.Options{Recognition: check.Recognize})
 	m, err := elaborate.CoreProjecting(prog, false, false)
 	if err != nil {
 		t.Fatal(err)
