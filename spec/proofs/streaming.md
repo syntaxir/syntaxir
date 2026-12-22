@@ -676,7 +676,7 @@ columns are the same.
 
 That a stream can give them is by induction on its commits. Let $d$ be the
 first position of the input that the stream holds: $0$ before the first
-commit, and at most $c - 1$ after a commit at $c$ (P). Suppose the stream
+commit, and at most $\max(c - 1, 0)$ after a commit at $c$ (P). Suppose the stream
 keeps $s(d)$ and $\ell(d)$, and the line and column of the farthest failure
 and of each recovered error that it has not yet given to the caller. For a
 position $p \ge d$ the input from $d$ to $p$ is held, and
@@ -1031,6 +1031,14 @@ during it is outside the scope, as one during the parse is.
   [Memory](../runtime/streaming.md#memory). Until they do, the three statements
   hold of their streams with insertion only apart from the insertions on the
   path.
+- **Lines and columns of positions that a discard passes.** The corollary on
+  lines and columns shows that a stream can give the line and column of
+  every position that it reports, if it computes those of the farthest
+  failure and of the recovered errors that it holds before a discard passes
+  their positions. The implementations do not do that yet for the farthest
+  failure: a stream that fails at a position before the input it still holds
+  can report another line and column than the batch parse, with the same
+  position.
 - **Typed delivery as implemented.** [Typed Streams](#typed-streams) shows
   what the typed entry points deliver when they convert each element as the
   specification says. That the generated Go and TypeScript code converts the
