@@ -55,7 +55,7 @@ Every queued job and gate counts in one machine-wide memory budget (`SXIR_MEM_BU
 default 44, of which heavy jobs together hold all but 4 GiB, kept for light steps) and a CPU share
 (`SXIR_CPU_BUDGET`, default the CPUs less 4, of which heavy jobs hold all but 2) before it runs,
 and jobs run together while the reservations fit; light steps wait in a slot and a line of their own. A command that
-passes its reservation reruns beside the others with the reservation of its peak, and alone only
+passes its reservation reruns beside the others with twice the reservation it passed, and alone only
 when that reaches the most its class may reserve; a timed run runs alone. A job that memory stopped exits 76.
 Each job keeps `-p` times `GOMAXPROCS` within its CPU share, timed runs included, and runs at nice 10.
 Run the queue scripts from their shared copy, `Q=$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts`, with

@@ -127,7 +127,7 @@ func TestMemguardHistoryPeaksPastTwoGiB(t *testing.T) {
 
 // TestMemguardPlanRerunOverTheWindow checks the plan of a rerun after a reservation stop with a windowed history: the
 // stopped run's peak is noted as a stopped run, and the rerun plans the larger of the window's largest peak and the
-// reservation it passed (SXIR_MEM_RERUN), with the margin.
+// reservation it passed (SXIR_MEM_RERUN), with the margin, and at least twice the reservation it passed.
 func TestMemguardPlanRerunOverTheWindow(t *testing.T) {
 	const gib = 1 << 30
 	const key = "go test ./x"
@@ -139,8 +139,8 @@ func TestMemguardPlanRerunOverTheWindow(t *testing.T) {
 	if got, want := planRes(t, base, key, "heavy", rerun(4*gib)), fmt.Sprint(planMargin(6*gib)); got != want {
 		t.Errorf("a rerun below the window: res=%s, want the window's largest peak with the margin, %s", got, want)
 	}
-	if got, want := planRes(t, base, key, "heavy", rerun(7*gib)), fmt.Sprint(planMargin(7*gib)); got != want {
-		t.Errorf("a rerun above the window: res=%s, want the bytes it passed with the margin, %s", got, want)
+	if got, want := planRes(t, base, key, "heavy", rerun(7*gib)), fmt.Sprint(2*7*gib); got != want {
+		t.Errorf("a rerun above the window: res=%s, want twice the bytes it passed, %s", got, want)
 	}
 	// A stopped run above it raises the window, and the rerun plans from the raised peak.
 	note(fmt.Sprintf(`mg_history_note %q %d heavy stopped`, key, 8*gib))
