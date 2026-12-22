@@ -1121,7 +1121,6 @@ export interface MissingToken {
 
 // missingTokenBytes is the size of an insertion on the path, for the memory limit.
 const missingTokenBytes = 8 + objectBytes(4);
-
 // missingSiteKey is the key of a site for an activation and at a position, which inserts at most once
 // on the path.
 function missingSiteKey(site: number, act: number, pos: number): string {
@@ -1391,6 +1390,13 @@ export interface Grammar {
   // hasMissing reports that the grammar has #missing sites, which insert missing tokens in a parse
   // with a positive limit of them (ParseOptions.missingTokens).
   hasMissing: boolean;
+  // levelBytes is what the memory limit counts for a level of the nesting (Parser.deeper): the most that
+  // the calls of a level hold on the call stack, the call that enters the level, a call of a recursive
+  // rule or a level of an Operators Rule, and the calls from it through rules that are off every cycle
+  // of calls, until the call that enters the next level. The printer computes it for the grammar from
+  // the frames of the call protocol and of the rules' bodies, whether they run on the JavaScript stack
+  // or on the stack of generators (Parser.drive), whose objects the count bounds.
+  levelBytes: number;
 }
 
 export interface StructFields {
@@ -1403,7 +1409,7 @@ export function structFieldsOf(pairs: [string, string][]): StructFields {
 }
 
 export function mkGrammar(maxDepth: number, sparse: boolean, observable: boolean, controlled = true): Grammar {
-  return { maxDepth, sparse, observable, controlled, sourceInfo: false, initialVars: [], initEnv: undefined, envDepth: 0, descs: [], expectations: false, structFields: new Map(), hasMissing: false };
+  return { maxDepth, sparse, observable, controlled, sourceInfo: false, initialVars: [], initEnv: undefined, envDepth: 0, descs: [], expectations: false, structFields: new Map(), hasMissing: false, levelBytes: 0 };
 }
 
 function ruleIn(table: Rule[], name: string): Rule | null {
@@ -3442,6 +3448,8 @@ export class Parser {
 
   readonly maxDepth: number; // invocation-local maximum nesting
   depth = 0; // nesting of recursive rule calls
+  // depthPeak is the deepest nesting of the parse so far, which the memory limit counts (deeper).
+  depthPeak = 0;
   // streamStartRule is the ID of the start rule of a stream parse, whose #stream repetition streams
   // (stream.start), and -1 in a batch parse (StreamParser sets it).
   streamStartRule = -1;
@@ -3450,6 +3458,10 @@ export class Parser {
   envDepth = 0; // the depth of env (Grammar.envDepth)
   frame: Frame = emptyFrame;
   // closedFrames[n] are the frames of n slots that freeFrame closed, all empty, for slotFrame to give out.
+  // openFrames[n] counts the frames of n slots that slotFrame gave out and freeFrame has not closed, and
+  // peakFrames[n] the most of them at once in the parse, the capacity that the memory limit counts.
+  openFrames: number[] = [];
+  peakFrames: number[] = [];
   closedFrames: Frame[][] = [];
   trail: { f: Frame; slot: number; old: Node | null }[] = [];
   cut = false;
@@ -4159,14 +4171,21 @@ export class Parser {
   }
 
   // slotFrame allocates a frame of n slots, a closed one of that size if there is one (freeFrame).
+  // The frames of each size form a working stack, counted by its capacity: the most frames of the size
+  // open at once (openFrames, peakFrames), so that a frame that freeFrame closed and slotFrame gives out
+  // again is counted once.
   slotFrame(n: number): Frame {
+    const open = (this.openFrames[n] ?? 0) + 1;
+    this.openFrames[n] = open;
+    if (open > (this.peakFrames[n] ?? 0)) {
+      this.peakFrames[n] = open;
+      this.alloc(arrayBytes(n));
+    }
     const closed = this.closedFrames[n];
     if (closed !== undefined && closed.length > 0) {
-      this.allocValue(arrayBytes(n));
       return closed.pop()!;
     }
     const f: Frame = new Array(n);
-    this.allocValue(arrayBytes(n));
     // Opening a frame counts no units: captures are no event of the parse.
     f.fill(null);
     return f;
@@ -4177,9 +4196,13 @@ export class Parser {
   // opening of f and the end of its body, so after the trail had the length that the invocation took at its
   // start; the invocation truncated the trail to that length and made the caller's frame current before
   // it closes f, and the value of the rule holds the captures, not the frame. The frame, emptied, serves a
-  // later frame of its size, at the same cost in counted memory as a new one (slotFrame).
+  // later frame of its size, which the capacity counted for its size already holds (slotFrame).
   freeFrame(f: Frame): void {
+    if (f === emptyFrame) {
+      return;
+    }
     const n = f.length;
+    this.openFrames[n]!--;
     if (n === 0 || n > maxClosedSlots) {
       return;
     }
@@ -5022,7 +5045,8 @@ export class Parser {
   // deepAt is the nesting from which rule bodies run on the stack of generators; a test sets it to compare the forms.
 
   // reqGen and reqMin are the body and the binding level that the generator at the top of the stack of drive asks to
-  // be called, and ret the result that drive hands back to it.
+  // be called, and ret the result that drive hands back to it. A drive nested in another (through a plain call in a
+  // body) can share them: each is read right after the step that set it, before any other generator runs.
   deepAt = deepFrom;
   reqGen: BodyGen<Parser> | null = null;
   reqMin = 0;
@@ -6527,6 +6551,30 @@ export class Parser {
   // Its text is printed from Exec IR (internal/ir/code/exec/compose).
   invokePlainBody(r: Rule, min: number): R {
     throw new Error("the printed method replaces this one");
+  }
+
+  // deeper is the entry of a level of nesting (depth.enter) past the deepest of the parse so far: the
+  // level fails the parse past the nesting limit, and otherwise takes the storage of a level of the call
+  // stack into use, counted once for the parse (Grammar.levelBytes).
+  deeper(): void {
+    if (this.depth > this.maxDepth) this.tooDeep();
+    this.nestTo(this.depth);
+  }
+
+  // skipNesting records the nesting depth levels below the current one, which a guard that skips the
+  // calls of a failing terminal reaches without running them, as running them would: the memory limit
+  // counts the call stack by the deepest nesting, whatever the guards skip. The guard skips only within
+  // the nesting limit, so the nesting checks nothing. It returns true, so that a guard can end with it.
+  skipNesting(depth: number): true {
+    if (this.depth + depth > this.depthPeak) this.nestTo(this.depth + depth);
+    return true;
+  }
+
+  // nestTo makes n, deeper than depthPeak, the deepest nesting of the parse, and takes the storage of the
+  // levels of the call stack down to it into use.
+  nestTo(n: number): void {
+    this.alloc((n - this.depthPeak) * this.g.levelBytes);
+    this.depthPeak = n;
   }
 
   // tooDeep fails the parse for exceeding the nesting limit.

@@ -386,8 +386,21 @@ class FrameM extends Exec {
     return { pos: this.P.pos };
   }
 
+  // marks holds a box for each mark of the frames opened (frame.top) that the library returned. A mark is
+  // a number of the library, and the harness gives handles their identity by value, so that a mark would
+  // share its identity with an equal number of another kind (a value of test.datum); its box gives it
+  // one of its own, the same for equal marks, as the model's marks of the same frames are equal.
+  private marks = new Map<number, { mark: number }>();
+
   call(op: string, a: any[]): any[] {
     if (op === "test.slot") return [(a[0] as p.Frame)[a[1]] ?? null];
+    if (op === "frame.top") {
+      const n = super.call(op, a)[0] as number;
+      let box = this.marks.get(n);
+      if (box === undefined) this.marks.set(n, (box = { mark: n }));
+      return [box];
+    }
+    if (op === "frame.rewind") return super.call(op, [(a[0] as { mark: number }).mark]);
     return super.call(op, a);
   }
 }

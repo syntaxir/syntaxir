@@ -325,10 +325,10 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		guard := c.Imm.(prim.Guard)
 		a := args()
 		ch, more := a[0], a[1]
-		return fmt.Sprintf("!(%s && (%s)) && %s", more, tsClassIn(p.class(guard.Class), ch), tsDepthLimit(guard.Depth))
+		return fmt.Sprintf("!(%s && (%s)) && %s", more, tsClassIn(p.class(guard.Class), ch), tsGuardSkips(guard.Depth))
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
-		return fmt.Sprintf("p.matchChar(%d, %t) < 0 && %s", guard.Rune, guard.Fold, tsDepthLimit(guard.Depth))
+		return fmt.Sprintf("p.matchChar(%d, %t) < 0 && %s", guard.Rune, guard.Fold, tsGuardSkips(guard.Depth))
 	case prim.OpInClass:
 		return tsClassIn(p.class(c.Imm.(prim.ClassID)), args()[0])
 	case prim.OpAtAnchor, prim.OpAtEnd:
@@ -710,12 +710,15 @@ func (p *tsPrimPrinter) outline(c *code.Call) string {
 	return call
 }
 
-// tsDepthLimit returns the condition that the nesting limit allows depth more calls.
-func tsDepthLimit(depth int) string {
+// tsGuardSkips returns the end of a guard that skips the calls of depth rules nested in each other
+// before a failing terminal: the guard skips only within the nesting limit, where the calls would not
+// fail it, and then records the nesting that the calls would reach (Parser.skipNesting), which the
+// memory limit counts as if they ran.
+func tsGuardSkips(depth int) string {
 	if depth == 0 {
 		return "p.depth <= p.maxDepth"
 	}
-	return fmt.Sprintf("p.depth + %d <= p.maxDepth", depth)
+	return fmt.Sprintf("p.depth + %d <= p.maxDepth && p.skipNesting(%d)", depth, depth)
 }
 
 // litConst returns the constant of the literal lit that the library matches (a Lit), declaring it on
