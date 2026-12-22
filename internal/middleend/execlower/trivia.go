@@ -210,7 +210,7 @@ func (r *triviaRealizer) demand() []code.Stmt {
 // over the run and counting its characters if the run may be a walk of a scan site; where a term can
 // begin there, it moves the position back and leaves the block. Otherwise a run of at least
 // flow.ScanHotSpan characters of a scan site is walked again from the start as the scan walks it
-// (flow.scanReach, flow.scanEnd), after the units of the calls on the way; a shorter run touches no
+// (flow.scanFirst, flow.scanReach, flow.scanEnd), after the units of the calls on the way; a shorter run touches no
 // state of the site, so the units of the calls and the position units of the run are its events.
 // Either way it records the expectations where the run stops, moves the position back and runs leave.
 func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
@@ -234,9 +234,9 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 	}
 	start := r.local("x", prim.TypeInt)
 	emit(code.Assign(start, code.R(prim.Pos)))
-	var count string
+	var count, due string
 	if g.Site != 0 {
-		count = r.local("x", prim.TypeInt)
+		count, due = r.local("x", prim.TypeInt), r.local("x", prim.TypeInt)
 		emit(code.Assign(count, code.Int(0)))
 	}
 	ch, size, ok := r.local("x", prim.TypeRune), r.local("x", prim.TypeInt), r.local("x", prim.TypeBool)
@@ -300,13 +300,13 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 		if r.logical {
 			walk = append(walk, primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)), code.L(start)))
 		}
-		walk = append(walk, code.Assign(count, code.Int(0)))
+		walk = append(walk, code.Assign(count, code.Int(0)), code.Assign(due, primCall(flow.OpScanFirst, nil)))
 		walk = append(walk, run(nil, func() []code.Stmt {
-			reach := append(r.demand(), code.Assign(count, primCall(flow.OpScanReach, prim.Site(g.Site), code.L(start), code.L(count))))
+			reach := append(r.demand(), &code.Set{Dst: []code.Place{{Name: count}, {Name: due}}, Values: []code.Expr{primCall(flow.OpScanReach, prim.Site(g.Site), code.L(start), code.L(count))}})
 			return []code.Stmt{
 				primDo(flow.OpAdvance, nil, code.L(size)),
 				code.Assign(count, code.Add(code.L(count), code.Int(1))),
-				&code.If{Cond: code.Bin("==", code.L(count), code.Int(flow.ScanHotSpan)), Then: &code.Block{Stmts: reach}},
+				&code.If{Cond: code.Bin(">=", code.R(prim.Pos), code.L(due)), Then: &code.Block{Stmts: reach}},
 			}
 		}))
 		walk = append(walk, primDo(flow.OpScanEnd, prim.Site(g.Site), code.L(start), code.L(count)))

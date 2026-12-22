@@ -499,17 +499,18 @@ fail:
 }
 
 func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x2, x3, size, x6 int
-	var x4 rt.Mark
+	var x1, x2, x3, x4, size, x7 int
+	var x5 rt.Mark
 	var ch rune
 	var ok bool
-	var v7, v8, v9 *rt.StoredNode
-	x1, x3, x2 = p.Pos, len(p.KidStack), 0
+	var v8, v9, v10 *rt.StoredNode
+	x1, x4, x2 = p.Pos, len(p.KidStack), 0
+	x3 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x4 = p.Mark()
+		x5 = p.Mark()
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -517,25 +518,25 @@ func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		if !ok || !(ch >= 97 && ch <= 122) {
 			p.Expect(p.Pos, 10)
-			goto L5
+			goto L6
 		}
-		x6 = p.Pos
+		x7 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), p.Text(x6, p.Pos))
-		v8 = p.ScopeValue(sh1, v7, x4.Pos)
-		p.KidStack = append(p.KidStack, v8)
+		v8 = p.NewTerminalOrdinary(p.At(x7), p.At(p.Pos), p.Text(x7, p.Pos))
+		v9 = p.ScopeValue(sh1, v8, x5.Pos)
+		p.KidStack = append(p.KidStack, v9)
 		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(2, x1, x2)
+		if p.Pos >= x3 {
+			x2, x3 = p.ScanReach(2, x1, x2)
 		}
 		continue
-	L5:
-		p.Reset(x4)
+	L6:
+		p.Reset(x5)
 		break
 	}
-	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(2, x1, x3, x2))
-	return v9, true
+	v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(2, x1, x4, x2))
+	return v10, true
 }
 
 func r1(p *rt.Parser) (*rt.StoredNode, bool) {
@@ -839,17 +840,18 @@ fail:
 
 func s4(p *rt.TParser) (any, bool) {
 	p.Units++
-	var start, x1, x2, x3, x4, size, x6 int
-	var v, v7, v8, v9 any
+	var start, x1, x2, x3, x4, x5, size, x7 int
+	var v, v8, v9, v10 any
 	var ch rune
 	var ok bool
 	start = p.Pos
-	x1, x3, x2 = p.Pos, len(p.KidStack), 0
+	x1, x4, x2 = p.Pos, len(p.KidStack), 0
+	x3 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x4 = p.Pos
+		x5 = p.Pos
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -857,25 +859,25 @@ func s4(p *rt.TParser) (any, bool) {
 		}
 		if !ok || !(ch >= 97 && ch <= 122) {
 			p.Expect(p.Pos, 10)
-			goto L5
+			goto L6
 		}
-		x6 = p.Pos
+		x7 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v7 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), true)
-		v8 = p.ScopeValue(sh1, v7, x4)
-		p.PushKid(v8)
+		v8 = p.NewMatchOrdinary(x7, p.Pos, p.Text(x7, p.Pos), true)
+		v9 = p.ScopeValue(sh1, v8, x5)
+		p.PushKid(v9)
 		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(2, x1, x2)
+		if p.Pos >= x3 {
+			x2, x3 = p.ScanReach(2, x1, x2)
 		}
 		continue
-	L5:
-		p.Pos = x4
+	L6:
+		p.Pos = x5
 		break
 	}
-	v9 = p.NewNodeOrdinary("list", x1, p.Pos, p.ScanKids(2, x1, x3, x2))
-	v = p.ScopeValue(sh1, v9, start)
+	v10 = p.NewNodeOrdinary("list", x1, p.Pos, p.ScanKids(2, x1, x4, x2))
+	v = p.ScopeValue(sh1, v10, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -884,4 +886,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol78
+const _ = rt.Protocol94

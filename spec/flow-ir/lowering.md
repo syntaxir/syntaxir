@@ -184,8 +184,11 @@ node of the gathered values.
   `flow.skipValue`, `flow.skipEnd`, `flow.runWalked`), and the list of a walk that took a record is the list of the
   record (`flow.skipKids`) ([Run Sites](../runtime/parsing.md#run-sites)).
 - A **scan site**, a repetition of one character without a maximum or a scope of its own, takes the rest of a walk from
-  a record or records itself (`flow.scanReach`, `flow.scanEnd`, `flow.scanKids`)
-  ([Scan Sites](../runtime/parsing.md#scan-sites)).
+  a stride record or records its crossings ([Scan Sites](../runtime/parsing.md#scan-sites)). The walk keeps its **due**,
+  a position that it reaches no later than its next crossing: `flow.scanFirst` before the loop, the statement before it,
+  and, after each character, `if $pos >= due { count, due = flow.scanReach(start, count) }`, one comparison for each
+  character. The walk ends with `flow.scanEnd` or, where it builds a value, `flow.scanKids`, which also ends a walk
+  that reached ScanHotSpan characters and fails a minimum above it.
 - A repetition that a Document parse **resumes**, lowered with Resume, decides once whether the walk resumes its run
   (`flow.resumeOn`); a resuming walk reuses the elements of the run that its record holds (`flow.resumeNext`), evaluates
   each other element between `flow.resumeBegin` and `flow.resumeEnd`, and records the run when it matched
@@ -244,16 +247,17 @@ tables of one program differ. Without it the functions have none of the operatio
 whether the frame it runs in is committed and does nothing in a frame that is not, so every parse runs the same
 functions and only a reader parse commits; a parse of a string pays a test for each.
 
-- A **commit site** commits at the end of each iteration that advanced, after the test of a scan site at its hot span
+- A **commit site** commits at the end of each iteration that advanced, after the test of a scan site at its due
   (`flow.scanReach`): `flow.commit`, guarded by `flow.minReached` over the counts of the repetitions with a minimum of 2
   or more on its path, its own included, each with its minimum. A scan compares its own count with its minimum. A walk
   of a scan site takes its threshold when it begins (`flow.scanHot`), under the site's number as `flow.scanReach` takes
-  it, and its guard compares the count with the threshold too, so that the walk commits only after its lookup.
+  it, and its guard compares the count with the threshold too, so that the walk commits only once it has matched the
+  characters before its first lookup.
 - A **scan** that is a commit site commits at the end of each chunk of ScanCommitSpan characters and at its end, not
   after each character: a variable holds the count at which its chunk ends, ScanCommitSpan before the scan, its guard
   compares the count with it too, and where the guard holds the chunk ends ScanCommitSpan characters further. After the
   loop the scan commits under the guard without that comparison. A walk that takes the rest from a record commits at the
-  record's end, where its count is the recorded one.
+  record's end, where its count is its own plus the recorded one.
 - A **committed call** (`flow.callRule` with Commit) passes the guard of the repetitions on its path; its callee's
   frame is committed when the caller's is and the guard holds.
 - An **anchor** begins each expression on the path from the body to a commit site or a committed call, the site

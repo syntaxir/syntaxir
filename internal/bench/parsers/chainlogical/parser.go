@@ -804,10 +804,11 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	var v *rt.StoredNode
 	var ch rune
-	var size, x1, x2 int
+	var size, x1, x2, x3 int
 	var ok bool
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -823,13 +824,13 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(1, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(1, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(1, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(1, x1, x3)
 	}
 	v = nil
 	return v, true
@@ -1318,10 +1319,11 @@ func s13(p *rt.TParser) (any, bool) {
 	p.Units++
 	var v any
 	var ch rune
-	var size, x1, x2 int
+	var size, x1, x2, x3 int
 	var ok bool
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1337,13 +1339,13 @@ func s13(p *rt.TParser) (any, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(1, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(1, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(1, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(1, x1, x3)
 	}
 	v = nil
 	return v, true
@@ -1351,4 +1353,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol78
+const _ = rt.Protocol94

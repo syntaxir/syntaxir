@@ -1,230 +1,175 @@
 package libgo
 
 import (
-	"unsafe"
-
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// Scan sites: the records of the walks of the repetitions of one character without a maximum in
-// the rules that call no rule, a mirror of the engine's (internal/runtime/state/scan_sites.go; see
-// "Scan Sites" in spec/runtime/parsing.md and the proof in spec/proofs/run-sites.md).
-//
-// An iteration of such a repetition reads one character and nothing else, so the walk from a
-// start ends at a position, matches a number of characters and builds elements that depend on the
-// start and the input alone. A site keeps at most one record for each start, made by a walk that
-// matched scanHotSpan characters or more: the end, the count and, for a walk that builds a value
-// (the site after the value-free one), the elements. A walk that has matched scanHotSpan characters
-// at a hot site looks for the record of its start (ScanReach): it moves to the recorded end and
-// takes the count, and its next iteration fails there as it did when the walk was recorded, with
-// the same expectation; otherwise it goes on and records itself when it ends (ScanEnd, ScanKids). In
-// a Document parse a record also holds the end of the input that the rest of its walk examined, which
-// a walk that takes the record examines too: decoding the last characters it skips may examine input
-// past the character where it fails. A site turns hot, separately inside and outside lookaheads, once a walk
-// of scanHotSpan characters or more starts below the furthest end of its walks and walks
-// scanHotSpan characters below it (scanWalked), as a run site of the engine does: until then the
-// walks of a site that never go back record nothing. The records of a parse last for that parse; a
-// stream drops those before what it committed.
-//
-// Walks of scan sites do not nest (an iteration matches one character and calls nothing), so the
-// state of the walk between ScanReach and its end is the parser's (scanWalk).
+// The parts of the scan sites that only the library has: the entry points of generated parsers, its
+// element types (a Node parse gathers nodes, a typed one any values), its positions, which differ
+// from the offsets of an input in code points, and the examined range, which only a Document parse
+// tracks. The shared mechanism (scan_strides.go) calls the hooks below, which the engine's file of
+// the same name implements for its own state.
 
-// scanHotSpan is the number of characters that a walk of a scan site matches before it looks for
-// the record of its start, and the length of the walks that turn a site hot (flow.scanHotSpan).
-const scanHotSpan = 16
+// ScanHotSpan is the number of characters that a walk of a scan site matches before it looks up
+// stride records, and the length of the walks that turn a site hot (flow.ScanHotSpan).
+const ScanHotSpan = 16
 
-// scanRecord is the record of a walk of a scan site: where it ended, how many characters it
-// matched, in a Document parse the end of the input that the walk examined after ScanReach and, for a
-// walk that builds a value, its elements (kids for a Node parse, tkids for a typed one).
-type scanRecord struct {
-	end, count, examined int
-	kids                 []*valueimpl.Node
-	tkids                []any
+// scanElems are the elements of a run: nodes in a Node parse, tvals in a typed one.
+type scanElems struct {
+	nodes scanSeq[*valueimpl.Node]
+	tvals scanSeq[any]
 }
 
-// scanCold is the state of a site that decides whether it is hot: the furthest end of the walks of
-// scanHotSpan characters or more.
-type scanCold struct {
-	end int
-	hot bool
+// bytes returns the bytes of the buffers of the elements.
+func (e *scanElems) bytes() uint64 { return e.nodes.bytes() + e.tvals.bytes() }
+
+// scanExam is the examined end of the enclosing call before the walk reached ScanHotSpan
+// characters, in a Document parse.
+type scanExam struct {
+	saved int
 }
 
-// scanWalk is the state of the walk that ScanReach reached: whether its site was hot, whether it
-// took a record, and the record; in a Document parse, for a walk that records itself, the examined
-// end of the enclosing call before ScanReach (savedExamined).
-type scanWalk struct {
-	hot, hit      bool
-	rec           scanRecord
-	savedExamined int
+// scanSpan is the hot span of the scan sites of the parse: ScanHotSpan.
+func (p *Parser) scanSpan() int { return ScanHotSpan }
+
+// scanPosition returns the position of the offset of the walk w, which has matched count
+// characters: the offset in the Bytes unit, and in code points the position at the last call plus
+// the characters matched since, one unit each.
+func (p *Parser) scanPosition(w *scanWalk, count int) int {
+	if p.WideMask != 0 {
+		return p.Pos
+	}
+	return w.q + count - w.n
 }
 
-// scanHot reports whether the site keeps records for the walk at the position.
-func (p *Parser) scanHot(site int) bool {
-	if p.Inserting() {
-		// The missing-token mode keeps no records of walks, as the reference parser does (skipOn).
-		return false
+// scanExamBegin starts measuring, in a Document parse, the input that the rest of the walk examines.
+func (p *Parser) scanExamBegin(w *scanWalk) {
+	if p.track {
+		w.exam.saved, p.docExamined = p.docExamined, p.Pos
 	}
-	i := 2 * site
-	if p.Silent > 0 {
-		i++
-	}
-	return i < len(p.scanCold) && p.scanCold[i].hot
 }
 
-// ScanReach is called by a walk of the scan site that began at start when it has matched
-// scanHotSpan characters, count of them. At a hot site with a record of start it moves to the
-// recorded end and returns the recorded count, charging one step for the lookup and one for the
-// record; otherwise it returns count, charging one step for the lookup at a hot site.
-func (p *Parser) ScanReach(site, start, count int) int {
-	p.use(featureScanSites)
-	w := &p.scanWalk
-	w.hot, w.hit = p.scanHot(site), false
-	if !w.hot {
-		return count
-	}
-	var rec scanRecord
-	ok := false
-	if site < len(p.scanTables) {
-		rec, ok = p.scanTables[site][start]
-	}
-	if !ok {
-		if p.track {
-			// The walk records itself: measure what the rest of it examines.
-			w.savedExamined, p.docExamined = p.docExamined, p.Pos
-		}
-		return count
-	}
-	w.hit, w.rec = true, rec
-	p.Pos = rec.end
-	p.documentTouch(rec.examined)
-	return rec.count
-}
-
-// scanExamined returns the end of the input that the rest of a walk that records itself examined
-// (ScanReach), restoring that of the enclosing call, or 0 in a parse that does not track it.
-func (p *Parser) scanExamined() int {
+// scanExamCut returns the end of the input that the walk examined since scanExamBegin or the cut
+// before, and starts measuring again; 0 in a parse that does not track it.
+func (p *Parser) scanExamCut(*scanWalk) int {
 	if !p.track {
 		return 0
 	}
 	x := p.docExamined
-	p.docExamined = max(p.scanWalk.savedExamined, x)
+	p.docExamined = p.Pos
 	return x
 }
 
+// scanExamEnd ends the measure of the walk, which examined input up to examined after
+// scanExamBegin: the enclosing call examined that too.
+func (p *Parser) scanExamEnd(w *scanWalk, examined int) {
+	if p.track {
+		p.docExamined = max(w.exam.saved, examined)
+	}
+}
+
+// scanTouch records that the walk examined the input up to examined, the examined end of a record.
+func (p *Parser) scanTouch(examined int) { p.documentTouch(examined) }
+
+// scanKeeps reports whether the walk that ended may record: the library reads its input before it
+// examines it, so what a walk examined is what it holds.
+func (p *Parser) scanKeeps(int) bool { return true }
+
+// mutateStride breaks the record r taken at off as the parse's mutant names: none for the library.
+func (p *Parser) mutateStride(*strideRecord, int) {}
+
+// noteScanHit counts a walk answered from a record. The library counts nothing.
+func (p *Parser) noteScanHit() {}
+
+// ScanReach is called by a walk of the scan site that began at start when it has matched count
+// characters and its offset has reached its due, the result of the call before or, for the first,
+// the start plus ScanHotSpan. It returns the count of the walk, which a stride record that the
+// walk takes raises, and the next due (scanReach).
+func (p *Parser) ScanReach(site, start, count int) (int, int) {
+	p.use(featureScanSites)
+	return p.scanReach(site, start, count)
+}
+
 // ScanEnd ends a value-free walk of the scan site that began at start, matched count characters
-// (at least scanHotSpan) and ended at the position: unless it took the rest from a record, it records
-// itself if the site is hot and notes that it walked if not.
+// (at least ScanHotSpan) and ended at the position: at a hot site it records the crossings that it
+// passed without a record, and at a site that is not hot it notes that it walked.
 func (p *Parser) ScanEnd(site, start, count int) {
-	w := &p.scanWalk
-	switch {
-	case w.hit:
-	case w.hot:
-		p.scanStore(site, start, scanRecord{end: p.Pos, count: count, examined: p.scanExamined()})
-	default:
-		p.scanWalked(site, start)
+	if !p.scan.hot {
+		p.walked(site, start, ScanHotSpan)
+		return
+	}
+	p.scanStore(site, count)
+}
+
+// finalNodes makes the elements final: the lists of the walks of a run share them.
+func finalNodes(kids []*valueimpl.Node) {
+	for _, k := range kids {
+		if k != nil {
+			D(k).SetFresh(false)
+		}
+	}
+}
+
+// finalVals is finalNodes for the elements of a typed parse.
+func finalVals(kids []any) {
+	for _, k := range kids {
+		if t := AsTval(k); t != nil {
+			t.TSetFresh(false)
+		}
 	}
 }
 
 // ScanKids returns the elements of a walk of the scan site that builds a value, which began at
-// start, gathered its elements on the stack from base and matched count characters: for a walk of
-// scanHotSpan characters or more that took the rest from a record, the elements of the record, which
-// it shares (the gathered ones are dropped); otherwise the gathered elements, which a walk of that
-// length records at a hot site.
+// start, gathered its elements on the stack from base and matched count characters. A walk of
+// ScanHotSpan characters or more at a hot site ends as ScanEnd ends it; if it took a stride record,
+// its list is the elements it gathered up to the crossing and then those of the run, which the
+// list shares with the lists of the other walks of the run (scanTake), and otherwise the elements
+// it gathered, which the run that it records shares.
 func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
-	if count < scanHotSpan {
+	if count < ScanHotSpan {
 		return p.Kids(base)
 	}
-	w := &p.scanWalk
-	if w.hit {
+	w := &p.scan
+	if !w.hot {
+		p.walked(site, start, ScanHotSpan)
+		return p.Kids(base)
+	}
+	hit, own, n := w.hit, w.own, w.rec.count
+	run := p.scanStore(site, count)
+	if hit {
+		kids := scanTake(p, &run.elems.nodes, p.KidStack[base:base+own], n, finalNodes)
 		p.DropKids(base)
-		return w.rec.kids
+		return kids
 	}
 	kids := p.Kids(base)
-	if w.hot {
-		for _, k := range kids {
-			if k != nil {
-				D(k).SetFresh(false)
-			}
-		}
-		p.scanStore(site, start, scanRecord{end: p.Pos, count: count, examined: p.scanExamined(), kids: kids})
-	} else {
-		p.scanWalked(site, start)
+	if run != nil {
+		finalNodes(kids)
+		run.elems.nodes = scanSeq[*valueimpl.Node]{a: kids}
 	}
 	return kids
 }
 
 // ScanKids is Parser.ScanKids for a typed parse.
 func (p *TParser) ScanKids(site, start, base, count int) []any {
-	if count < scanHotSpan {
+	if count < ScanHotSpan {
 		return p.Kids(base)
 	}
-	w := &p.scanWalk
-	if w.hit {
+	w := &p.scan
+	if !w.hot {
+		p.walked(site, start, ScanHotSpan)
+		return p.Kids(base)
+	}
+	hit, own, n := w.hit, w.own, w.rec.count
+	run := p.scanStore(site, count)
+	if hit {
+		kids := scanTake(p.Parser, &run.elems.tvals, p.KidStack[base:base+own], n, finalVals)
 		p.DropKids(base)
-		return w.rec.tkids
+		return kids
 	}
 	kids := p.Kids(base)
-	if w.hot {
-		for _, k := range kids {
-			if t := AsTval(k); t != nil {
-				t.TSetFresh(false)
-			}
-		}
-		p.scanStore(site, start, scanRecord{end: p.Pos, count: count, examined: p.scanExamined(), tkids: kids})
-	} else {
-		p.scanWalked(site, start)
+	if run != nil {
+		finalVals(kids)
+		run.elems.tvals = scanSeq[any]{a: kids}
 	}
 	return kids
-}
-
-// scanStore records the walk of the site that began at start, charging one step.
-func (p *Parser) scanStore(site, start int, rec scanRecord) {
-	if site >= len(p.scanTables) {
-		p.scanTables = append(p.scanTables, make([]map[int]scanRecord, site+1-len(p.scanTables))...)
-	}
-	t := p.scanTables[site]
-	if t == nil {
-		t = map[int]scanRecord{}
-		p.scanTables[site] = t
-	}
-	t[start] = rec
-}
-
-// scanWalked notes a walk of scanHotSpan characters or more of a site that is not hot, which began at
-// start and ended at the position: the site turns hot when the walk began below the furthest end of
-// the walks before it and walked scanHotSpan characters below that end.
-func (p *Parser) scanWalked(site, start int) {
-	i := 2 * site
-	if p.Silent > 0 {
-		i++
-	}
-	if i >= len(p.scanCold) {
-		p.scanCold = append(p.scanCold, make([]scanCold, max(16, 2*(i+1))-len(p.scanCold))...)
-	}
-	c := &p.scanCold[i]
-	if start < c.end && p.position(min(p.Pos, c.end))-p.position(start) >= scanHotSpan {
-		c.hot = true
-	}
-	c.end = max(c.end, p.Pos)
-}
-
-// pruneScanRecords drops the records of the starts before pos, where a stream that committed at
-// pos never parses again.
-func (p *Parser) pruneScanRecords(pos int) {
-	for _, t := range p.scanTables {
-		for start := range t {
-			if start < pos {
-				delete(t, start)
-			}
-		}
-	}
-}
-
-// scanBytes returns the bytes that the records of scan sites take, for the memory limit.
-func (p *Parser) scanBytes() uint64 {
-	n := uint64(cap(p.scanTables))*ptrBytes + uint64(cap(p.scanCold))*uint64(unsafe.Sizeof(scanCold{}))
-	for _, t := range p.scanTables {
-		n += uint64(len(t)) * (intBytes + uint64(unsafe.Sizeof(scanRecord{})))
-	}
-	return n
 }

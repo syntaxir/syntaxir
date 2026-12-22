@@ -135,6 +135,9 @@ func init() {
 		{Op: flowpkg.OpScanHot, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowScanHot, c, dst, int(c.Imm.(prim.Site)))
 		}},
+		{Op: flowpkg.OpScanFirst, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowScanFirst, c, dst, nil)
+		}},
 		{Op: flowpkg.OpAnchor, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			k := c.Imm.(prim.Keep)
 			return s.op(bytecode.FlowAnchor, c, dst, bytecode.FlowKeepOf{UTF8: k.UTF8, UTF16: k.UTF16})

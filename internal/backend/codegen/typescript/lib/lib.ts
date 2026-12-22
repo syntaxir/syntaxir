@@ -2763,28 +2763,61 @@ interface RunCold {
   hot: boolean;
 }
 
-// SCAN_HOT_SPAN is the number of characters that a walk of a scan site matches before it looks for the
-// record of its start, and the length of the walks that turn a site hot (the Go runtime's
-// ScanHotSpan).
-const SCAN_HOT_SPAN = 16;
+// SCAN_HOT_SPAN is the number of characters that a walk of a scan site matches before it looks for
+// stride records, and the length of the walks that turn a site hot (the Go runtime's ScanHotSpan).
+export const SCAN_HOT_SPAN = 16;
 
-// ScanRecord is the record of a walk of a scan site: where it ended, how many characters it matched
-// and, for a walk that builds a value, its elements.
-interface ScanRecord {
+// SCAN_STRIDE is the distance of the stride positions, in position units (the Go runtime's
+// scanStride). It decides where a walk takes a record and so the compute units of a parse; every
+// backend uses the same value.
+const SCAN_STRIDE = 16;
+
+// SCAN_NEVER is the due of a walk of a scan site that scanReach is not called for again.
+const SCAN_NEVER = Number.MAX_SAFE_INTEGER;
+
+// ScanRun is what the records of the walks of one run of the class of a scan site share: the
+// position where the run ends and, for walks that build a value, the elements a[lo:] of the
+// positions of the run that the walks covered, which end at the end of the run. The element of a
+// crossing with count characters to the end is the count-th from the end. The lists of the walks
+// share a[lo:], which is never written; a walk that starts before the positions covered puts its
+// elements in the room before lo.
+interface ScanRun {
   end: number;
-  count: number;
-  // examined is, in a Document or observed parse, the end of the input that the walk examined after
-  // scanReach; decoding the last characters it matched may examine input past the character where
-  // it fails.
-  examined: number;
-  kids: (Node | null)[] | null;
+  a: (Node | null)[] | null;
+  lo: number;
 }
 
-// ScanCold is the state of a scan site that decides whether it is hot: the furthest end of the walks
-// of SCAN_HOT_SPAN characters or more.
-interface ScanCold {
-  end: number;
-  hot: boolean;
+// StrideRecord is the record of a crossing of a walk of a scan site: the run, the number of
+// characters from the crossing to the end of the run and, in a Document or observed parse, the end of
+// the input that the rest of a walk from the crossing examines. The examined end is the record's and
+// not the run's: the test of a character before the crossing may have examined input past the end of
+// the run, and a walk that takes the record never made that test.
+interface StrideRecord {
+  run: ScanRun;
+  count: number;
+  examined: number;
+}
+
+// viewChildren makes the child list of the list node n the elements of a from index i on, which the
+// lists of the walks of a run of a scan site share: the node reads them from the shared array when
+// its children are first read, and holds its own array from then on. So a walk that takes a stride
+// record makes its list in constant time, and a list is copied once, if it is read at all. A read
+// during the parse counts the array for the memory limit (Parser.scanPublished).
+function viewChildren(p: Parser, n: Node, a: (Node | null)[], i: number): void {
+  const own = (kids: readonly (Node | null)[]): void => {
+    Object.defineProperty(n, "children", { value: kids, writable: true, enumerable: true, configurable: true });
+  };
+  Object.defineProperty(n, "children", {
+    enumerable: true,
+    configurable: true,
+    get(): readonly (Node | null)[] {
+      const kids = a.slice(i);
+      p.scanPublished(kids.length);
+      own(kids);
+      return kids;
+    },
+    set: own,
+  });
 }
 
 // RunKey holds the slots of the variables that key the records of a run site that is not free of
@@ -2814,6 +2847,12 @@ const noKey: WalkKey = { vals: null, h: 0 };
 // skipRecordBytes returns the storage of a record with its map entry, for the memory limit. (A
 // function: the bundle may define mapEntryBytes after this module's constants.)
 function skipRecordBytes(): number { return objectBytes(10) + mapEntryBytes; }
+
+// strideRecordBytes is the size of a stride record of a scan site with its entry in the table of its
+// site, and viewBytes that of what a list node holds while it shares the elements of a run
+// (viewChildren): its two accessors and the scope they close over.
+function strideRecordBytes(): number { return objectBytes(3) + mapEntryBytes; }
+function viewBytes(): number { return 3 * objectBytes(4); }
 
 // SkipSlots holds the slots of a site: a bit for each position from base on in the 32-bit words
 // marks, set when the slot is not fresh, and the records of the recorded slots by the hash of the
@@ -3541,14 +3580,27 @@ export class Parser {
   // a repetition in which one happens is not recorded (DocumentParser.runClean).
   seedReads = 0;
 
-  // scanTables are the records of the walks of scan sites by site, scanCold whether each site is hot,
-  // by 2*site, plus 1 in a lookahead, and scanHotNow, scanHit and scanRec the state of the walk that
-  // scanReach reached (see scanReach).
-  scanTables: (Map<number, ScanRecord> | undefined)[] = [];
-  scanCold: ScanCold[] = [];
+  // strides are the stride records of the scan sites by site and position of the crossing, and
+  // scanHeld the bytes of their runs and of the elements of the runs. The rest is the state of the walk
+  // that reached SCAN_HOT_SPAN characters (scanReach): whether its site was hot (scanHotNow), the due
+  // that its last scanReach returned beside the count (scanDue), the stride position it crosses next
+  // (scanNext), the crossings it passed without a record, three numbers each: the position, the count
+  // of the walk there and the end of the input it examined since the crossing before (scanCross), and,
+  // once it took a record (scanHit), the record, its own count at the crossing of the record and the
+  // end of the input it examined since its last crossing without a record.
+  strides: (Map<number, StrideRecord> | undefined)[] = [];
+  scanHeld = 0;
   scanHotNow = false;
   scanHit = false;
-  scanRec: ScanRecord | null = null;
+  scanDue = 0;
+  scanNext = 0;
+  scanRec: StrideRecord | null = null;
+  scanOwn = 0;
+  scanHitExamined = 0;
+  scanCross: number[] = [];
+  // scanOpen tells that the parse is in progress: a list of a scan site that is first read after it
+  // counts no memory.
+  scanOpen = true;
 
   readonly control: BudgetControl | null;
   // memControl is the control when it sets a finite memory limit, and null otherwise: the memory counters
@@ -3594,6 +3646,7 @@ export class Parser {
 
   // endUnits makes the check at the end of a parse, which counts the syntax error it builds if failed.
   endUnits(failed: boolean): void {
+    this.scanOpen = false;
     const c = this.control;
     if (c === null) return;
     if (failed) this.units++;
@@ -3624,7 +3677,7 @@ export class Parser {
   heldBytes(): number {
     const slots = this.kidStack.length + this.saved.length + this.trail.length + this.exp.length + this.isoStack.length +
       this.recovered.length + this.gamma.length + this.depFrames.length + this.deps.length + this.popped.length +
-      this.ctxs.length + this.looks.length + this.lookExamined.length + this.lookFrom.length + this.obsGuard.length + this.scanCold.length + this.runCold.length;
+      this.ctxs.length + this.looks.length + this.lookExamined.length + this.lookFrom.length + this.obsGuard.length + this.scanCross.length + this.runCold.length;
     let n = 8 * slots + this.skipHeld() + this.gamma.length * growHeldBytes + this.depFrames.length * objectBytes(4);
     for (const t of this.ctxs) n += t.bytes;
     const m = this.missing;
@@ -4394,100 +4447,219 @@ export class Parser {
   // run site walks as an ordinary repetition until its walks overlap (runHot, runWalked). The slots
   // of a parse last for that parse.
 
-  // Scan sites: the records of the walks of the repetitions of one character without a maximum in the
-  // rules that call no rule, a mirror of the Go runtime's (pkg/runtime/libgo/scan_sites.go). A walk from a start
-  // ends at a position, matches a number of characters and builds elements that depend on the start
-  // and the input alone. A walk that has matched SCAN_HOT_SPAN characters at a hot site looks for the
-  // record of its start (scanReach): it moves to the recorded end and takes the count, and its next
-  // iteration fails there as it did when the walk was recorded; otherwise it goes on and records
-  // itself when it ends (scanEnd, scanKids). A site turns hot, separately inside and outside
-  // lookaheads, once a walk of SCAN_HOT_SPAN characters or more starts below the furthest end of its
-  // walks and walks SCAN_HOT_SPAN characters below it (scanWalked). Walks do not nest.
+  // Scan sites: the stride records of the walks of the repetitions of one character without a maximum
+  // in the rules that call no rule, a mirror of the Go runtime's (pkg/runtime/libgo/scan_strides.go;
+  // see "Scan Sites" in spec/runtime/parsing.md). The walk from a position ends at a position,
+  // matches a number of characters and builds elements that depend on the position and the input
+  // alone, and every walk that starts inside one run of the class ends where the run ends. A stride
+  // position is a multiple of SCAN_STRIDE, and a crossing of a walk is the first character boundary
+  // that it reaches at or past a stride position, after its first SCAN_HOT_SPAN characters. A walk of
+  // a hot site looks up the record of each crossing it reaches (scanReach): a record holds the rest
+  // of a walk from the crossing, so the walk moves to the recorded end and adds the recorded count
+  // to its own, and its next iteration fails there as it did when the record was made. When the walk
+  // ends it records each crossing that it passed without a record (scanStore). A site turns hot,
+  // separately inside and outside lookaheads, as a run site does (walked). Walks do not nest.
 
-  // scanReach is called by a walk of the scan site that began at start when it has matched
-  // SCAN_HOT_SPAN characters, count of them. At a hot site with a record of start it moves to the
-  // recorded end and returns the recorded count; otherwise it returns count. It counts no units: the
-  // records of a site are no event of the parse.
+  // scanReach is called by a walk of the scan site that began at start, has matched count characters
+  // and reached the position due that the call before it left in scanDue (start plus SCAN_HOT_SPAN
+  // for the first). It returns the count of the walk and leaves the next due in scanDue, a position
+  // that the walk reaches no later than its next crossing. Before SCAN_HOT_SPAN characters, which a
+  // walk over characters of several position units reaches after its first due, and between
+  // crossings it changes nothing; at SCAN_HOT_SPAN characters it notes whether the site is hot, and
+  // the walk of a site that is not hot is not called again; at a crossing of the walk of a hot site
+  // it looks up the record (scanCrossing). It counts no units: the lookups, the records and the
+  // characters that a record skips are no event of the parse.
   scanReach(site: number, start: number, count: number): number {
-    const i = 2 * site + (this.silent > 0 ? 1 : 0);
-    // The missing-token mode keeps no records of walks, as the reference parser does (SkipWalk.on).
-    this.scanHotNow = this.scanCold[i]?.hot === true && !this.inserting();
-    this.scanHit = false;
-    if (!this.scanHotNow) return count;
-    const rec = this.scanTables[site]?.get(start);
-    if (rec === undefined) {
-      this.scanExaminedBegin();
+    if (count < SCAN_HOT_SPAN) {
+      this.scanDue = this.pos + SCAN_HOT_SPAN - count;
       return count;
     }
-    this.scanHit = true;
-    this.scanRec = rec;
-    this.pos = rec.end;
-    this.documentTouch(rec.examined);
-    return rec.count;
+    if (count === SCAN_HOT_SPAN) {
+      // The missing-token mode keeps no records of walks, as the reference parser does (SkipWalk.on).
+      this.scanHotNow = !this.inserting() && this.runHot(site);
+      this.scanHit = false;
+      truncate(this.scanCross, 0);
+      if (!this.scanHotNow) {
+        this.scanDue = SCAN_NEVER;
+        return count;
+      }
+      this.scanExamBegin();
+      this.scanNext = this.pos - (this.pos % SCAN_STRIDE) + SCAN_STRIDE;
+      this.scanDue = this.scanNext;
+      return count;
+    }
+    const q = this.pos;
+    if (q < this.scanNext) {
+      this.scanDue = this.scanNext;
+      return count;
+    }
+    this.scanNext = q - (q % SCAN_STRIDE) + SCAN_STRIDE;
+    return this.scanCrossing(site, q, count, count);
   }
 
-  // scanExaminedBegin starts measuring, in a Document or observed parse, the input that the rest of
-  // a walk that records itself examines; scanExaminedEnd returns its end and restores that of the
-  // enclosing call (0 in any other parse).
-  scanExaminedBegin(): void {}
+  // scanCrossing looks up the record of the crossing at the position at of the walk in progress,
+  // which had matched own characters there and has matched count now. With a record the walk moves to
+  // the recorded end, its count grows by the recorded count, and it is not called again. Without one
+  // the walk notes the crossing, which it records when it ends.
+  scanCrossing(site: number, at: number, own: number, count: number): number {
+    const rec = this.strides[site]?.get(at);
+    if (rec !== undefined) {
+      this.scanHit = true;
+      this.scanRec = rec;
+      this.scanOwn = own;
+      this.scanHitExamined = this.scanExamCut();
+      this.pos = rec.run.end;
+      this.documentTouch(rec.examined);
+      this.scanDue = SCAN_NEVER;
+      return own + rec.count;
+    }
+    this.scanCross.push(at, own, this.scanExamCut());
+    this.scanDue = this.scanNext;
+    return count;
+  }
 
-  scanExaminedEnd(): number {
+  // scanExamBegin starts measuring, in a Document or observed parse, the input that the rest of the
+  // walk examines; scanExamCut returns the end of the input that the walk examined since
+  // scanExamBegin or the cut before and starts measuring again (0 in any other parse); and
+  // scanExamEnd ends the measure of the walk, which examined input up to examined after
+  // scanExamBegin: the enclosing call examined that too.
+  scanExamBegin(): void {}
+
+  scanExamCut(): number {
     return 0;
   }
 
-  // scanEnd ends a value-free walk of the scan site that began at start, matched count characters (at
-  // least SCAN_HOT_SPAN) and ended at the position: unless it took the rest from a record, it records
-  // itself if the site is hot and notes that it walked if not.
-  scanEnd(site: number, start: number, count: number): void {
-    if (this.scanHit) return;
-    if (this.scanHotNow) this.scanStore(site, start, { end: this.pos, count, examined: this.scanExaminedEnd(), kids: null });
-    else this.scanWalked(site, start);
+  scanExamEnd(examined: number): void {}
+
+  // scanStore ends the walk in progress of the hot site, which matched count characters and ended at
+  // the position: it records the crossings that the walk passed without a record, each with its own
+  // count to the end and the end of the input that the walk examined from it on, and returns their
+  // run: that of the record the walk took, or a new one, or null for a walk that neither took a
+  // record nor makes one.
+  scanStore(site: number, count: number): ScanRun | null {
+    let examined = this.scanExamCut();
+    let run: ScanRun | null = null;
+    if (this.scanHit) {
+      run = this.scanRec!.run;
+      examined = Math.max(examined, this.scanHitExamined);
+    }
+    this.scanRec = null;
+    const cross = this.scanCross;
+    for (let i = cross.length - 3; i >= 0; i -= 3) {
+      if (run === null) {
+        run = { end: this.pos, a: null, lo: 0 };
+        this.scanAlloc(objectBytes(3));
+      }
+      let t = this.strides[site];
+      if (t === undefined) {
+        t = new Map();
+        this.alloc(mapBytes);
+        this.strides[site] = t;
+      }
+      this.alloc(strideRecordBytes());
+      t.set(cross[i]!, { run, count: count - cross[i + 1]!, examined });
+      examined = Math.max(examined, cross[i + 2]!);
+    }
+    this.scanExamEnd(examined);
+    return run;
   }
 
-  // scanKids returns the elements of a walk of the scan site that builds a value, which began at
-  // start, gathered its elements on the stack from base and matched count characters: for a walk of
-  // SCAN_HOT_SPAN characters or more that took the rest from a record, the elements of the record,
-  // which it shares (the gathered ones are dropped); otherwise the gathered elements, which a walk of
-  // that length records at a hot site.
-  scanKids(site: number, start: number, base: number, count: number): (Node | null)[] {
-    if (count < SCAN_HOT_SPAN) return this.kids(base);
-    if (this.scanHit) {
+  // scanAlloc counts n bytes of a run of a scan site or of its elements, which a stream recounts
+  // when it drops records (streamDropRecords).
+  scanAlloc(n: number): void {
+    if (this.memControl !== null) {
+      this.scanHeld += n;
+      this.memControl.mem += n;
+    }
+  }
+
+  // scanPublished counts the array of n elements that a list of a scan site made of the shared
+  // elements of its run when it was first read (viewChildren), if the parse is in progress.
+  scanPublished(n: number): void {
+    if (this.scanOpen) this.allocValue(arrayBytes(n));
+  }
+
+  // scanEnd ends a value-free walk of the scan site that began at start, matched count characters (at
+  // least SCAN_HOT_SPAN) and ended at the position: at a hot site it records the crossings that it
+  // passed without a record, and at a site that is not hot it notes that it walked.
+  scanEnd(site: number, start: number, count: number): void {
+    if (this.scanHotNow) this.scanStore(site, count);
+    else this.walked(site, start, SCAN_HOT_SPAN);
+  }
+
+  // scanList returns the list node, from start to the position, of a walk of the scan site that
+  // builds a value, which began at start, gathered its elements on the stack from base and matched
+  // count characters. A walk of SCAN_HOT_SPAN characters or more at a hot site ends as scanEnd ends
+  // it. If it took a stride record, its list is the elements it gathered up to the crossing and then
+  // those of the run, which it shares with the lists of the other walks of the run without a copy
+  // (scanTake, viewChildren); otherwise it is the elements it gathered, which the run that it records
+  // shares. The moves of the elements count no units.
+  scanList(site: number, start: number, base: number, count: number): Node {
+    if (count < SCAN_HOT_SPAN) return this.scanNode(start, this.kids(base));
+    if (!this.scanHotNow) {
+      this.walked(site, start, SCAN_HOT_SPAN);
+      return this.scanNode(start, this.kids(base));
+    }
+    const hit = this.scanHit;
+    const own = this.scanOwn;
+    const n = hit ? this.scanRec!.count : 0;
+    const run = this.scanStore(site, count);
+    if (hit) {
+      const need = own + n;
+      const i = this.scanTake(run!, base, own, need);
       this.dropKids(base);
-      return this.scanRec!.kids!;
+      const a = run!.a!;
+      if (i === 0) return this.scanNode(start, a);
+      const node = this.scanNode(start, noNodes as (Node | null)[]);
+      viewChildren(this, node, a, i);
+      this.allocValue(viewBytes());
+      return node;
     }
     const kids = this.kids(base);
-    if (this.scanHotNow) {
+    if (run !== null) {
       for (const k of kids) {
         if (k !== null) k.fresh = false;
       }
-      this.scanStore(site, start, { end: this.pos, count, examined: this.scanExaminedEnd(), kids });
-    } else {
-      this.scanWalked(site, start);
+      run.a = kids;
+      run.lo = 0;
     }
-    return kids;
+    return this.scanNode(start, kids);
   }
 
-  // scanStore records the walk of the site that began at start.
-  scanStore(site: number, start: number, rec: ScanRecord): void {
-    let t = this.scanTables[site];
-    if (t === undefined) {
-      t = new Map();
-      this.alloc(mapBytes);
-      this.scanTables[site] = t;
-    }
-    this.alloc(objectBytes(3) + mapEntryBytes);
-    t.set(start, rec);
+  // scanNode returns the list node of a walk of a scan site from start to the position.
+  scanNode(start: number, kids: (Node | null)[]): Node {
+    this.allocValue(nodeBytes);
+    return new Node("list", "", start, this.pos, "", kids, noFields, true, false);
   }
 
-  // scanWalked notes a walk of SCAN_HOT_SPAN characters or more of a site that is not hot, which began
-  // at start and ended at the position: the site turns hot when the walk began below the furthest end
-  // of the walks before it and walked SCAN_HOT_SPAN characters below that end.
-  scanWalked(site: number, start: number): void {
-    const i = 2 * site + (this.silent > 0 ? 1 : 0);
-    while (this.scanCold.length <= i) this.scanCold.push({ end: 0, hot: false });
-    const c = this.scanCold[i]!;
-    if (start < c.end && Math.min(this.pos, c.end) - start >= SCAN_HOT_SPAN) c.hot = true;
-    c.end = Math.max(c.end, this.pos);
+  // scanTake makes the elements of the run cover a walk that took a record and has need elements, the
+  // first own of them on the stack from base: a walk that began before the positions that the
+  // elements cover puts the elements it gathered for them in front, final. When the room in front
+  // runs out, the elements move once into an array twice as long, so the moves of a run copy at most
+  // twice its elements; the lists made before keep the old array, whose elements are the same. It
+  // returns the index of the first element of the walk.
+  scanTake(run: ScanRun, base: number, own: number, need: number): number {
+    let a = run.a!;
+    const have = a.length - run.lo;
+    if (have < need) {
+      const m = need - have;
+      if (run.lo < m) {
+        const grown = new Array<Node | null>(2 * need).fill(null);
+        const lo = grown.length - have;
+        for (let k = 0; k < have; k++) grown[lo + k] = a[run.lo + k]!;
+        this.scanAlloc(arrayBytes(grown.length));
+        run.a = a = grown;
+        run.lo = lo;
+      }
+      const lo = run.lo - m;
+      for (let k = 0; k < m; k++) {
+        const e = this.kidStack[base + k]!;
+        if (e !== null) e.fresh = false;
+        a[lo + k] = e;
+      }
+      run.lo = lo;
+    }
+    return a.length - need;
   }
 
   // walk returns the walk in use, the innermost one in progress.
@@ -4520,11 +4692,18 @@ export class Parser {
   runWalked(site: number, start: number): void {
     // The walks of the missing-token mode depend on the insertions before them: no site turns hot
     // there (SkipWalk.on).
-    if (this.pos - start < RUN_HOT_SPAN || this.inserting()) return;
+    if (this.pos - start < RUN_HOT_SPAN) return;
+    this.walked(site, start, RUN_HOT_SPAN);
+  }
+
+  // walked is runWalked for a site whose walks turn it hot at span position units below the furthest
+  // position: a run site, or a scan site, whose walk of SCAN_HOT_SPAN characters or more it ends.
+  walked(site: number, start: number, span: number): void {
+    if (this.inserting()) return;
     const i = 2 * site + (this.silent > 0 ? 1 : 0);
     while (this.runCold.length <= i) this.runCold.push({ end: 0, hot: false });
     const c = this.runCold[i]!;
-    if (start < c.end && Math.min(this.pos, c.end) - start >= RUN_HOT_SPAN) c.hot = true;
+    if (start < c.end && Math.min(this.pos, c.end) - start >= span) c.hot = true;
     c.end = Math.max(c.end, this.pos);
   }
 
@@ -7987,14 +8166,24 @@ export class StreamParser extends Parser {
   // profiles of an observed stream forget the positions before pos as well.
   streamDropRecords(pos: number): void {
     let freed = 0;
-    for (const t of this.scanTables) {
+    let held = 0;
+    const runs = new Set<ScanRun>();
+    for (const t of this.strides) {
       if (t === undefined) continue;
-      for (const at of t.keys()) {
+      for (const [at, rec] of t) {
         if (at < pos) {
           t.delete(at);
-          freed += objectBytes(3) + mapEntryBytes;
+          freed += strideRecordBytes();
+        } else if (!runs.has(rec.run)) {
+          runs.add(rec.run);
+          held += objectBytes(3) + (rec.run.a === null ? 0 : arrayBytes(rec.run.a.length));
         }
       }
+    }
+    if (this.memControl !== null) {
+      // The runs that no record names any more, and their elements, go with the records.
+      freed += this.scanHeld - held;
+      this.scanHeld = held;
     }
     for (const s of this.skipTables) {
       if (s === undefined) continue;
@@ -8371,19 +8560,23 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
       return examined;
     }
 
-    // scanExamined is the examined end of the enclosing call while the rest of a scan walk that records
-    // itself runs (scanExaminedBegin).
+    // scanExamined is the examined end of the enclosing call while the walk of a hot scan site that
+    // reached SCAN_HOT_SPAN characters runs (scanExamBegin).
     scanExamined = 0;
 
-    override scanExaminedBegin(): void {
+    override scanExamBegin(): void {
       this.scanExamined = this.docExamined;
       this.docExamined = this.pos;
     }
 
-    override scanExaminedEnd(): number {
+    override scanExamCut(): number {
       const x = this.docExamined;
-      this.docExamined = Math.max(this.scanExamined, x);
+      this.docExamined = this.pos;
       return x;
+    }
+
+    override scanExamEnd(examined: number): void {
+      this.docExamined = Math.max(this.scanExamined, examined);
     }
 
     // The terminals record exactly the input they examine: the units that decoding a character

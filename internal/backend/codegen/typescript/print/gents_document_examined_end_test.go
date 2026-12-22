@@ -25,6 +25,7 @@ let dsHit = false;
 const dsWalk = (p: Parser): R => {
   const start = p.pos;
   let count = 0;
+  let due = p.pos + SCAN_HOT_SPAN;
   for (;;) {
     const c = p.peek();
     if (c !== 97) break;
@@ -35,7 +36,10 @@ const dsWalk = (p: Parser): R => {
     p.peek();
     p.pos = at + 1;
     count++;
-    if (count === SCAN_HOT_SPAN) count = p.scanReach(1, start, count);
+    if (p.pos >= due) {
+      count = p.scanReach(1, start, count);
+      due = p.scanDue;
+    }
   }
   if (count >= SCAN_HOT_SPAN) p.scanEnd(1, start, count);
   return null;
@@ -72,7 +76,7 @@ function dsExamined(d: any, rule: number): number | null {
   return dsEntry(d, rule)?.examined ?? null;
 }
 
-const runLen = 20;
+const runLen = 40; // one crossing after the hot span
 for (const unit of [CodePoints, Bytes]) {
   const g = mkGrammar(1000, false, false, false);
   const bytes = encodeUTF8("a".repeat(runLen) + "bcd");

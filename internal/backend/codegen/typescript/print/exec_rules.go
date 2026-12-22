@@ -180,6 +180,8 @@ func (p *tsPrimPrinter) bodyTarget() *BodyTarget {
 			switch c.Callee {
 			case prim.OpPeek:
 				return at(dead, func() { p.peek(s) }), true
+			case prim.OpScanReach:
+				return at(dead, func() { p.scanReach(s, c, expr) }), true
 			case prim.OpAppend:
 				return at(dead, func() {
 					p.stmtOp(c, func() []string { return []string{expr(c.Args[0]), expr(c.Args[1])} })

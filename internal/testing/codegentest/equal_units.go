@@ -26,6 +26,9 @@ import (
 //   - an intermediary rule called from elsewhere, and growths of one cycle nested at a position
 //     (Mechanism C refuses or falls back);
 //   - a growth inside a context of growths;
+//   - walks of a scan site from the positions inside one run, in rising and in falling order and
+//     inside a lookahead, which take stride records, over characters of one to three units and
+//     over invalid bytes;
 //   - nestings deep enough to meet the nesting limit of the reference parses.
 func EqualUnitsCases() []Case {
 	cases := []Case{
@@ -148,6 +151,19 @@ rule term = "(" e:expr ")" / [0-9]
 rule A = C "+" / "n"
 rule C = "(" C ")" "y" / "(" C ")" "z" / A
 `, Inputs: []string{"n", "n+", "(n)y", "(n+)z+", "((n)y)z", "(n", "", "n++"}},
+		{Name: "stride records from inside a run", Src: `rule main = (r "!" / r "?" / [ab日é])* $$
+rule r = [ab日é]*
+`, Inputs: strideRuns("a", "日", "é", "ab日", "aé")},
+		{Name: "stride records in a lookahead", Src: `rule main = ([ab日] !(r "!"))* r "?"? $$
+rule r = [ab日]*
+`, Inputs: strideRuns("a", "日", "ab日")},
+		{Name: "stride records from descending starts", Src: `rule main = x:r / [ab日!?]* $$
+rule r = [ab日] y:r "?" / x:w "!"
+rule w = xs:[ab日]*
+`, Inputs: strideRuns("a", "日", "ab日")},
+		{Name: "stride records over invalid bytes", Src: `rule main = (r "?" / [^?])* $$
+rule r = [^!]*
+`, Inputs: append(strideRuns("\xff", "z\xe2\x82", "é\xff"), strings.Repeat("z", 50)+"\xe2\x82", strings.Repeat("\xe2\x82", 45)+"!zzz", strings.Repeat("z\xe2\x82", 30)+"\xf0\x9f\x98")},
 	}
 	// Nestings toward the nesting limit of the reference parses.
 	depths := []int{20}
@@ -198,6 +214,22 @@ func hotRuns(items ...string) []string {
 			all.WriteString(run)
 		}
 		ins = append(ins, all.String(), " "+it+strings.Repeat(" ", 20)+it)
+	}
+	return ins
+}
+
+// strideRuns are inputs with runs of each of the items long enough for walks of a scan site to pass
+// several stride positions (16 position units apart) after their hot span: a run of 33 and one of
+// 90 repetitions alone, then ended by "!" and by "?", and two runs with a "?" between them, so that
+// walks from the positions inside a run take the records of the crossings that the walks before
+// them passed, in runs whose characters take one to three units of either position unit.
+func strideRuns(items ...string) []string {
+	var ins []string
+	for _, it := range items {
+		for _, n := range []int{33, 90} {
+			run := strings.Repeat(it, n)
+			ins = append(ins, run, run+"!", run+"?", run+"?"+run+"!")
+		}
 	}
 	return ins
 }

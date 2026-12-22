@@ -75,7 +75,7 @@ var flowConformMutants = []flowConformMutant{
 		from: "c.end = max(c.end, p.Pos)\n}", to: "c.end = max(c.end, p.Pos)\n\tp.Pos++\n}",
 		cases: []string{"runsites", "runvalues"}},
 	{name: "a scan of the untyped library that leaves the values of a recorded walk gathered", op: flow.OpScanKids, file: "scan_sites.go",
-		from: "p.DropKids(base)\n\t\treturn w.rec.kids", to: "return w.rec.kids",
+		from: "p.KidStack[base:base+own], n, finalNodes)\n\t\tp.DropKids(base)", to: "p.KidStack[base:base+own], n, finalNodes)",
 		cases: []string{"scanvalsu"}},
 	{name: "a context that keeps the structs it made", op: flow.OpDropCreated, file: "typed.go",
 		from: "clear(p.Created[base:])\n\tp.Created = p.Created[:base]", to: "clear(p.Created[base:])",

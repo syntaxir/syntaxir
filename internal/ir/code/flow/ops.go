@@ -156,6 +156,7 @@ const (
 	OpCommit            = "flow.commit"
 	OpMinReached        = "flow.minReached"
 	OpScanHot           = "flow.scanHot"
+	OpScanFirst         = "flow.scanFirst"
 	OpAnchor            = "flow.anchor"
 	OpUnanchor          = "flow.unanchor"
 	OpResumeOn          = "flow.resumeOn"
@@ -373,9 +374,9 @@ hot is free (spec/runtime/parsing.md#run-sites).`,
 	withImm(op(&code.Op{Name: OpScanEnd, Params: []code.Param{P("start", i), P("count", i)}, Reads: pos, Writes: []string{State},
 		NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Ends a walk of the value-free scan site that began at start and matched count characters, at least
-ScanHotSpan: unless the walk took the rest from a record, it records itself at a hot site, which charges a
-unit for the record, or notes that it walked at a site that is not hot, which is free
-(spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
+ScanHotSpan: at a hot site it records each crossing that the walk passed without a record, with the count
+of characters from the crossing to the position, and at a site that is not hot it notes that the walk
+walked. Neither counts a compute unit (spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
 	op(&code.Op{Name: OpEmitStream, Params: []code.Param{P("x", value)}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: per(QStream),
 		Contract: "Delivers the committed element x (nil for a value-free repetition) to the callback of a stream parse, which has consumed the input up to the position."})
 	withImm(op(&code.Op{Name: OpAppend, Params: []code.Param{P("vals", vals), P("x", value)}, Results: []code.Type{vals},
@@ -434,21 +435,31 @@ may share its elements with the lists and records of other walks. Taking the val
 (spec/runtime/parsing.md#cost); it charges the expectations, the key, a unit for each record stored and a
 unit for each element of the record that it copies (spec/runtime/parsing.md#run-sites).`,
 		Requires: "the walk in progress was begun with Build."})
-	withImm(op(&code.Op{Name: OpScanReach, Params: []code.Param{P("start", i), P("count", i)}, Results: []code.Type{i}, Reads: pos, Writes: []string{State, prim.Pos},
+	withImm(op(&code.Op{Name: OpScanReach, Params: []code.Param{P("start", i), P("count", i)}, Results: []code.Type{i, i}, Reads: pos, Writes: []string{State, prim.Pos},
 		NoReturn: true, Cost: code.Cost{Const: 2},
-		Contract: `For a walk of the scan site that began at start and has matched ScanHotSpan characters, count of
-them: at a hot site with a record of start it moves the position to the recorded end and returns the
-recorded count; otherwise it returns count. At a hot site it charges a unit for the lookup and one more for
-the record that it finds; at a site that is not hot it charges nothing (spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
+		Contract: `For a walk of the scan site that began at start, has matched count characters and whose position
+has reached its due (the second result of the call before, or flow.scanFirst for the first call): it returns
+the count of the walk and the next due, a position that the walk reaches no later than its next crossing. A
+crossing is the first character boundary that the walk reaches at or past a multiple of ScanStride position
+units, after its first ScanHotSpan characters. Before ScanHotSpan characters, and between crossings, it
+changes nothing. At ScanHotSpan characters it notes whether the site is hot; the walk of a site that is not
+hot gets a due that it never reaches. At a crossing of a walk of a hot site it looks up the stride record of
+the position: with a record it moves the position to the recorded end, returns count plus the recorded count
+and a due that the walk never reaches; without one it notes the crossing, which the end of the walk records.
+It counts no compute unit (spec/runtime/parsing.md#scan-sites).`,
+		Requires: "the position is at or past the due of the walk, and count is the number of characters that the walk matched."}), "the site (Site)", immOf[prim.Site]())
 	withImm(op(&code.Op{Name: OpScanKids, Params: []code.Param{P("start", i), P("base", i), P("count", i)}, Results: []code.Type{vals}, Reads: pos, Writes: []string{State},
 		NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Returns the elements of a walk of the scan site that began at start, gathered on the stack from
-base, which matched count characters: for a walk that reached ScanHotSpan characters it ends the walk as
-flow.scanEnd does, and the result is the elements of the record that the walk took, if it took one (the
-stack is dropped to base), or the gathered elements, which the record that it makes shares. It charges a
-unit for the record that it makes, as flow.scanEnd does (spec/runtime/parsing.md#scan-sites), and nothing
-for the elements: the values that the parse gathers are not an item of the cost
-(spec/runtime/parsing.md#cost).`}), "the site (Site)", immOf[prim.Site]())
+base, which matched count characters, and drops the stack to base: for a walk that reached ScanHotSpan
+characters it ends the walk as flow.scanEnd does, and the result is, for a walk that took a stride record, the
+elements that it gathered up to the crossing of the record and then those of the rest of the run, and
+otherwise the gathered elements. The lists of the walks of one run of the class may share their elements. It
+counts no compute unit: the values that the parse gathers are not an item of the cost
+(spec/runtime/parsing.md#cost), nor are the records (spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
+	op(&code.Op{Name: OpScanFirst, Results: []code.Type{i}, Reads: pos, Laws: []string{pure},
+		Contract: `Returns the first due of a walk of a scan site that begins at the position: the position plus
+ScanHotSpan, which no walk reaches before it has matched ScanHotSpan characters (flow.scanReach).`})
 	// Commit points of a parse from a reader of chunks. Each tests whether the frame is committed
 	// first and does nothing in a frame that is not, so a parse of a string, which commits no frame,
 	// pays a branch for each.
@@ -464,8 +475,8 @@ site or a committed call, and at a hot scan site the count of the walk with the 
 		Requires: "an even number of arguments."})
 	withImm(op(&code.Op{Name: OpScanHot, Results: []code.Type{i}, Reads: []string{State}, Laws: []string{pure},
 		Contract: `Returns the threshold of a walk of the scan site that begins at the position: in a committed frame,
-ScanHotSpan if the site is hot, so that the walk commits only after it has looked up the record of its start,
-and 0 if it is not; 0 in a frame that is not committed. A site that builds a value is named by the number of
+ScanHotSpan if the site is hot, so that the walk commits only after it has matched the characters before its
+first lookup of a stride record, and 0 if it is not; 0 in a frame that is not committed. A site that builds a value is named by the number of
 the site after it, whose records its walks keep, as flow.scanReach names it. Testing the site is free.`}), "the site (Site)", immOf[prim.Site]())
 	withImm(op(&code.Op{Name: OpAnchor, Params: []code.Param{P("start", i)}, Results: []code.Type{i}, Reads: []string{State}, Writes: []string{State},
 		Contract: `Records start, the start of an expression on a committed path, as an anchor in a committed frame, with

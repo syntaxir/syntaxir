@@ -653,32 +653,13 @@ func (b *Builder) scanRepeat(n *ir.Scan) state.Matcher {
 	}
 }
 
-// scanSite is ScanRepeat for the scan site scan (state/scan_sites.go): a walk that reaches its
-// ScanHotSpan-th character looks for the record of its start, if the site is hot, and otherwise
-// reports itself to the cold state of the site.
+// scanSite is ScanRepeat for the scan site scan (state/scan_sites.go): a walk that reaches its due
+// calls ScanReach, which looks up the stride records of a hot site from the hot span on, and a walk
+// of the hot span or more ends with ScanEnd.
 func (b *Builder) scanSite(accept func(*state.Parser, rune) bool, desc state.ExpID, min int, site int) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
-		start, span := p.Pos, p.Tuning().ScanHotSpan()
+		start, due := p.Pos, p.ScanFirst()
 		count := 0
-		for count < span {
-			ch, size, ok := p.Peek()
-			if !ok || !accept(p, ch) {
-				p.Expect(p.Pos, desc)
-				return nil, count >= min
-			}
-			p.Advance(size)
-			count++
-		}
-		hot, hit := p.ScanHot(site), false
-		hw0 := p.Hw
-		p.Hw = 0
-		if hot {
-			var rec state.ScanRecord
-			if rec, hit = p.ScanLookup(site, start); hit {
-				p.ScanJump(rec)
-				count = rec.Count()
-			}
-		}
 		for {
 			ch, size, ok := p.Peek()
 			if !ok || !accept(p, ch) {
@@ -687,8 +668,13 @@ func (b *Builder) scanSite(accept func(*state.Parser, rune) bool, desc state.Exp
 			}
 			p.Advance(size)
 			count++
+			if p.Pos >= due {
+				count, due = p.ScanReach(site, start, count)
+			}
 		}
-		p.FinishScan(site, start, count, hot, hit, hw0)
+		if count >= p.Tuning().ScanHotSpan() {
+			p.ScanEnd(site, start, count)
+		}
 		return nil, count >= min
 	}
 }
@@ -700,26 +686,10 @@ func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *v
 		if rs != nil && p.Runs != nil && p.Silent == 0 {
 			return p.ResumeRepeat(rs)
 		}
-		start, span := p.Pos, p.Tuning().ScanHotSpan()
+		start, due := p.Pos, p.ScanFirst()
 		base := len(p.KidStack)
-		var (
-			hot, hit bool
-			rec      state.ScanRecord
-			hw0      int
-		)
 		count := 0
-		for n := 0; ; n++ {
-			if n == span {
-				hot = p.ScanHot(site)
-				hw0 = p.Hw
-				p.Hw = 0
-				if hot {
-					if rec, hit = p.ScanLookup(site, start); hit {
-						p.ScanJump(rec)
-						count = rec.Count()
-					}
-				}
-			}
+		for {
 			m0 := p.Mark()
 			v, ok := m(p)
 			if !ok {
@@ -733,26 +703,22 @@ func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *v
 			if p.Pos == m0.Pos {
 				break
 			}
-		}
-		if count < min {
-			if count >= span {
-				p.Hw = max(hw0, p.Hw)
+			if p.Pos >= due {
+				count, due = p.ScanReach(site, start, count)
 			}
-			p.TruncateKids(base)
-			return nil, false
 		}
 		if !build {
-			if count >= span {
-				p.FinishScan(site, start, count, hot, hit, hw0)
+			if count >= p.Tuning().ScanHotSpan() {
+				p.ScanEnd(site, start, count)
 			}
-			return nil, true
+			return nil, count >= min
 		}
-		if count >= span {
-			return p.FinishScanList(site, start, base, count, hot, hit, rec, hw0), true
+		// A walk that falls short of its minimum ends as any other, so that the site keeps its state.
+		list := p.ScanList(site, start, base, count)
+		if count < min {
+			return nil, false
 		}
-		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
-		nd.InitElems(p.Kids(base))
-		return p.NewNode(nd), true
+		return list, true
 	}
 }
 

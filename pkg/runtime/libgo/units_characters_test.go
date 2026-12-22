@@ -1,6 +1,8 @@
 package libgo
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,9 +43,7 @@ func TestWalksTurnHotInCharacters(t *testing.T) {
 		hot  func(p *Parser) bool
 	}{
 		{"run site", RunHotSpan, func(p *Parser, start int) { p.RunWalked(0, start) }, func(p *Parser) bool { return p.RunHot(0) }},
-		{"scan site", scanHotSpan, func(p *Parser, start int) { p.scanWalked(0, start) }, func(p *Parser) bool {
-			return len(p.scanCold) > 0 && p.scanCold[0].hot
-		}},
+		{"scan site", ScanHotSpan, func(p *Parser, start int) { p.ScanEnd(1, start, ScanHotSpan) }, func(p *Parser) bool { return p.RunHot(1) }},
 	} {
 		for _, chars := range []int{c.span - 1, c.span} {
 			p := &Parser{Expectations: true}
@@ -57,5 +57,39 @@ func TestWalksTurnHotInCharacters(t *testing.T) {
 				t.Errorf("%s: two walks of %d characters (%d bytes) of a hot span of %d: hot = %v, want %v", c.name, chars, end, c.span, got, want)
 			}
 		}
+	}
+}
+
+// The crossings of a walk of a hot scan site are at the stride positions, which are counted in the
+// position unit of the parse: in code points a walk over wider characters crosses every scanStride
+// characters, at the offsets of those characters, whatever the offset of its start.
+func TestStrideCrossingsInCharacters(t *testing.T) {
+	const chars, width = 100, len("日")
+	p := &Parser{Expectations: true}
+	p.setSource(strings.Repeat("日", chars), sxirinput.CodePoints)
+	for range 2 {
+		p.Pos = chars * width
+		p.ScanEnd(1, 0, ScanHotSpan)
+	}
+	if !p.RunHot(1) {
+		t.Fatal("the site is not hot after two walks")
+	}
+	start := width
+	p.Pos = start
+	count, due := 0, p.Pos+ScanHotSpan
+	for p.Pos < chars*width {
+		p.Pos += width
+		count++
+		if p.Pos >= due {
+			count, due = p.ScanReach(1, start, count)
+		}
+	}
+	p.ScanEnd(1, start, count)
+	var want []int
+	for q := 2 * scanStride; q < chars; q += scanStride {
+		want = append(want, q*width)
+	}
+	if got := slices.Sorted(maps.Keys(p.strideTable(1))); !slices.Equal(got, want) {
+		t.Errorf("the walk from the second character recorded its crossings at the offsets %v, want %v", got, want)
 	}
 }
