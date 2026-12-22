@@ -121,11 +121,9 @@ proof confirms its constants. This record examines whether that replacement serv
 that the Go library implements.)
 
 A parser keeps the counter's **base** `Units` and an accumulator `Adj` of the bytes of the input that the position
-has advanced over and that count no unit. Two things add to `Adj`:
-- Under `CodePoints`, a terminal adds the bytes less the position units that it advanced over. For valid UTF-8,
-  that is the continuation bytes advanced over. An invalid byte, which [Parsing](../../../spec/runtime/parsing.md)
-  reads as one position holding U+FFFD, adds 0.
-- A literal that fails adds the bytes that it compared before it failed (below).
+has advanced over and that count no unit. Only terminals add to `Adj`: under `CodePoints`, a terminal adds the
+bytes less the position units that it advanced over. For valid UTF-8, that is the continuation bytes advanced over.
+An invalid byte, which [Parsing](../../../spec/runtime/parsing.md) reads as one position holding U+FFFD, adds 0.
 
 The **counter** of the parse, the sum that every check compares, is
 
@@ -161,10 +159,9 @@ outside a literal that is still comparing.
     `0xFF` advances over 2 bytes and 2 positions, adds 0 to `Adj`, and counts 2 units.
 
   On ASCII input a terminal that matches never touches `Adj`.
-- **A failed literal counts nothing.** A literal that fails can leave `Pos` where its comparison stopped, inside the
-  literal, as the library's matchers do with either setting, and the restore that follows moves back from there. The
-  literal adds the bytes that it compared, `Pos − start`, to `Adj`, so the counter is that of its start, and the fold
-  of the restore keeps it there.
+- **A failed literal counts nothing.** A literal that fails ends at its start, as every matcher of the library does
+  with either setting: its comparison moves `Pos` forward and its failure sets it back, and neither is an event, so
+  the counter is that of its start and `Adj` does not change.
 - **A fold** is a move of the position to a target `t` that advances over no input. It adds the distance to the base,
   `Units += Pos − t; Pos = t`, so the counter does not change. Every operation that moves `Pos` without advancing over
   input is a fold. This covers:
@@ -320,10 +317,10 @@ move. The fast tier never serves a finite `Memory` ([record 092](092-two-tier-ge
   - A class or `.` demands before it advances, so its start is the position.
   - The matcher's own movement of `Pos` while it compares is internal to the terminal. It is neither a jump nor a
     fold, and `Adj` does not change while it compares. When the literal has matched, it adds its bytes less positions
-    to `Adj`. When it fails, it adds the bytes that it compared, as every failed literal does
-    ([The counter](#the-counter)). (Amended 2026-12-14: the first version had the matcher reset `Pos` to the start of
-    a failed literal. The matchers keep their position contract with either setting, and the failed literal's
-    addition to `Adj` gives the same counter.)
+    to `Adj`. When it fails, it ends at its start and adds nothing ([The counter](#the-counter)). (Amended
+    2026-12-15: an earlier amendment had a failed literal add the bytes that it compared to `Adj`, because the
+    case-insensitive matchers left `Pos` inside a failed literal. That broke the matchers' position contract, which
+    the flow conformance checks, and the matchers now end every failed literal at its start.)
   - Inside a terminal the grouped comparison of check 5 is therefore not needed either. Every demand compares the
     events before the terminal, which are the events before the demand.
 - The emission of an element observes the context before and after its callback, as today.
@@ -385,6 +382,8 @@ decide that on a measurement. The totals stay those of the unit table either way
 Block units are mechanism G590 of [record 080](080-optimization-management.md), with one setting, `block-units`,
 of the kind printer. With the setting off, the printers emit the per-event units of today. The parity tests compare
 with the setting on and off, as [Testing](#testing) states. The timed window is recorded in optimization log 224.
+Until that window, `block-units` is an experiment, off by default, because record 080 adopts no setting
+whose time is not measured.
 
 (Amended 2026-12-14, at implementation: the kind was left to the review.) The setting is a printer setting of the
 whole parser, not a pass of the Exec stage, because the counter is a contract between all the generated code of a
@@ -626,6 +625,10 @@ The owner decided the questions of the proposal as recommended on 2026-12-14:
   would break the overshoot bound and the latency of cancellation.
 
 ## Testing
+
+(Amended 2026-12-14: optimization log 224 names the test of each item below that the setting has
+today. The items on scans, large skips, pending deltas and the overshoot between checks belong to the
+Exec passes of [The pass](#the-pass) and come with them.)
 
 - **Parity by setting.** Every corpus grammar is generated with `block-units` on and off, in both position units,
   for Go and TypeScript. The tests compare:
