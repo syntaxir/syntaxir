@@ -84,9 +84,7 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowSkipKids, Dst: []int{4}},
 		{Op: bytecode.FlowSkipEnd},
 		{Op: bytecode.FlowRunWalked, Args: []int{1}, Imm: 1},
-		{Op: bytecode.FlowScanFirst, Dst: []int{1}},
-		{Op: bytecode.FlowScanReach, Dst: []int{1, 1}, Args: []int{1, 1}, Imm: 5},
-		{Op: bytecode.FlowScanReachAt, Dst: []int{1, 1}, Args: []int{1, 1, 1}, Imm: 5},
+		{Op: bytecode.FlowScanReach, Dst: []int{1, 6}, Args: []int{1, 1}, Imm: 5},
 		{Op: bytecode.FlowScanEnd, Args: []int{1, 1}, Imm: 4},
 		{Op: bytecode.FlowScanKids, Dst: []int{4}, Args: []int{1, 1, 1}, Imm: 5},
 		{Op: bytecode.FlowPred, Dst: []int{2}, Imm: 0},
@@ -136,6 +134,8 @@ func flowModule() *bytecode.Module {
 			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Min: 2, Span: 1024}},
 		{Op: bytecode.FlowScanClassCommitIf, Dst: []int{5, -1, 6, 1}, Args: []int{1, 1, 1, 1, 2},
 			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Site: 5, Span: 3}},
+		{Op: bytecode.FlowScanFirst, Dst: []int{6}},
+		{Op: bytecode.FlowScanReachAt, Dst: []int{1, 6}, Args: []int{1, 1, 6}, Imm: 5},
 		{Op: bytecode.FlowReturn, Args: []int{0, 3}},
 	}}
 	return &bytecode.Module{

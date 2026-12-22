@@ -113,10 +113,17 @@ const regionGrammar = "rule main = (p \";\" ws)* $$\n" +
 // the records of skip runs, with classes that claim no linear cost, and so are E1, E7, E9 and the
 // controls of word exclusion and nested scans whose quadratic cost is a repetition that a failed
 // alternative walks again, through the records of run sites, and the class forms of E1 and E9 and the
-// E-desc controls through the stride records of scan sites; E6 and E10 stay quadratic. The rebinding variants of E6 are positive
-// controls: a binding after the left call adds no growth, and the restart in E6 is the negative
-// control. Each source is a grammar from the measured families of the
+// E-desc controls through the stride records of scan sites; E6 and E10 stay quadratic. The rebinding
+// variants of E6 are positive controls: a binding after the left call adds no growth, and the
+// restart in E6 is the negative control. Each source is a grammar from the measured families of the
 // grammar complexity design record; "main" is the start rule.
+//
+// The negative controls of the other families whose growth is a scan of a class from many starts
+// call the empty rule none after the scan. A repetition of one character in a rule that calls no
+// rule is a scan site, whose stride records would make those walks linear too, and the controls are
+// there for the conditions of the classifier that refuse them, which do not depend on the form of
+// the scan: with the call the rule is no scan site, the language is the same, and the growth stays.
+
 func Controls() []Control {
 	cs := []Control{
 		{
@@ -319,7 +326,7 @@ func Controls() []Control {
 		},
 		{
 			Name: "Operators Rule skip that must consume input, optional", Family: "shared skip",
-			Source: "rule main = (e \"(\")* $$\nrule e = #operators {\n    skip \" \"+\n    operand \"y\"\n    level { postfix \"(\" [^;]* \";\" }\n}\n",
+			Source: "rule main = (e \"(\")* $$\nrule e = #operators {\n    skip \" \"+\n    operand \"y\"\n    level { postfix \"(\" [^;]* none \";\" }\n}\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("y(", n) },
 			Sizes:  double(200), ShortSizes: double(100), Order: Poly(2), Class: ClassPoly,
 		},
@@ -409,7 +416,7 @@ func Controls() []Control {
 		// parts again inside that text: R scans the rest of the input once for each "[".
 		{
 			Name: "Scan restarted by the next operator application", Family: "shared literals",
-			Source: "rule main = e $$\nrule e = #operators {\n    operand \".\"\n    level { postfix \"[\" R \"x\"\n        postfix \"[\" }\n}\nrule R = [\\[]*\n",
+			Source: "rule main = e $$\nrule e = #operators {\n    operand \".\"\n    level { postfix \"[\" R \"x\"\n        postfix \"[\" }\n}\nrule R = [\\[]* none\nrule none = \"\"\n",
 			Input:  func(n int) string { return "." + rep("[", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
@@ -582,7 +589,7 @@ func Controls() []Control {
 		},
 		{
 			Name: "Literal longer than the text", Family: "word exclusion",
-			Source: "rule main = (s / \" \")* $$\nrule s = \"let\" [a-z ]* \"q\" / \"lett\" [a-z]*\n",
+			Source: "rule main = (s / \" \")* $$\nrule s = \"let\" [a-z ]* none \"q\" / \"lett\" [a-z]*\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("lett ", n) },
 			Sizes:  double(200), ShortSizes: double(100), Order: Poly(2), Class: ClassPoly,
 		},
@@ -1018,13 +1025,13 @@ func Controls() []Control {
 		// even of a rule that calls no rule, runs once at each level of the recursion.
 		{
 			Name: "Scanning lookahead of a later alternative", Family: "rescanned calls",
-			Source: "rule main = (e / \"a\")*\nrule e = \"a\" e \"x\" / !s \"b\" / \"c\"\nrule s = \"a\" [a-z]* \"!\"\n",
+			Source: "rule main = (e / \"a\")*\nrule e = \"a\" e \"x\" / !s \"b\" / \"c\"\nrule s = \"a\" [a-z]* none \"!\"\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("a", n) + "c" },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
 		{
 			Name: "Scanning first alternative of a later lookahead", Family: "rescanned calls",
-			Source: "rule main = (e / \"a\")*\nrule e = \"a\" e \"x\" / !(s / \"a\") \"b\" / \"c\"\nrule s = \"a\" [a-z]* \"!\"\n",
+			Source: "rule main = (e / \"a\")*\nrule e = \"a\" e \"x\" / !(s / \"a\") \"b\" / \"c\"\nrule s = \"a\" [a-z]* none \"!\"\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("a", n) + "c" },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
@@ -1061,7 +1068,7 @@ func Controls() []Control {
 		// each of its positions.
 		{
 			Name: "Scan whose alphabet holds its opener", Family: "bounded scans",
-			Source: "rule main = t* $$\nrule t = \"<\" [^>]* \">\" / \"<\"\n",
+			Source: "rule main = t* $$\nrule t = \"<\" [^>]* none \">\" / \"<\"\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("<", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassPoly,
 		},
@@ -1069,7 +1076,7 @@ func Controls() []Control {
 		// the alternative "." starts the scan at every digit, and each start scans to the end.
 		{
 			Name: "Memoized scan that each position starts", Family: "bounded scans",
-			Source: "rule main = (t \"y\" / t \"z\" / .)* $$\nrule t = d \"x\"\nrule d = [0-9]+\n",
+			Source: "rule main = (t \"y\" / t \"z\" / .)* $$\nrule t = d \"x\"\nrule d = [0-9]+ none\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("1", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassPoly,
 		},
@@ -1078,19 +1085,19 @@ func Controls() []Control {
 		// and s starts at every position of it.
 		{
 			Name: "Scan after a repetition that a cut stops", Family: "bounded scans",
-			Source: "rule main = (t (s \"z\")? \"a\")* \"aa\"? $$\nrule t = (\"aa\" #cut $$ / \"a\")*\nrule s = [a]+\n",
+			Source: "rule main = (t (s \"z\")? \"a\")* \"aa\"? $$\nrule t = (\"aa\" #cut $$ / \"a\")*\nrule s = [a]+ none\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("a", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
 		{
 			Name: "Scan after a lookahead that a cut passes", Family: "bounded scans",
-			Source: "rule main = (!(\"aa\" #cut $$ / \"a\") (s \"z\")? \"a\")* \"aa\"? $$\nrule s = [a]+\n",
+			Source: "rule main = (!(\"aa\" #cut $$ / \"a\") (s \"z\")? \"a\")* \"aa\"? $$\nrule s = [a]+ none\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("a", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
 		{
 			Name: "Scan after a repetition of a rule with a cut", Family: "bounded scans",
-			Source: "rule main = (t (s \"z\")? \"a\")* \"aa\"? $$\nrule t = c*\nrule c = \"aa\" #cut $$ / \"a\"\nrule s = [a]+\n",
+			Source: "rule main = (t (s \"z\")? \"a\")* \"aa\"? $$\nrule t = c*\nrule c = \"aa\" #cut $$ / \"a\"\nrule s = [a]+ none\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("a", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
@@ -1107,7 +1114,7 @@ func Controls() []Control {
 		// at the end of the seed, and the next growth, four characters on, scans the rest again.
 		{
 			Name: "Dropped growth step that scans", Family: "growth steps",
-			Source: "rule main = (S / [ac-z])* $$\nrule S = (S \"a\" / \"b\") T\nrule T = \"c\" / \"d\" [a-z]* \"!\"\n",
+			Source: "rule main = (S / [ac-z])* $$\nrule S = (S \"a\" / \"b\") T\nrule T = \"c\" / \"d\" [a-z]* none \"!\"\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("bcad", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
@@ -1140,7 +1147,7 @@ func Controls() []Control {
 		// The run before sp is empty, but [ab]+ reaches it from every position of a run of letters.
 		{
 			Name: "Scan behind a prefix with many starts", Family: "bounded scans",
-			Source: "rule main = (w sp \"!\" / [ab])* sp $$\nrule w = [ab]+\nrule sp = [ ]*\n",
+			Source: "rule main = (w sp \"!\" / [ab])* sp $$\nrule w = [ab]+ none\nrule sp = [ ]*\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("a", n) + rep(" ", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassPoly,
 		},
@@ -1170,7 +1177,7 @@ func Controls() []Control {
 		// of another at each opener.
 		{
 			Name: "Comments whose opener is a token", Family: "region bounds",
-			Source: "rule main = e $$\nrule e = \"<\" (ws \"!\" / \"\") e / \">\" ws\nrule ws = [ ]* (c [ ]*)*\nrule c = \"<\" [^>]* \">\"\n",
+			Source: "rule main = e $$\nrule e = \"<\" (ws \"!\" / \"\") e / \">\" ws\nrule ws = [ ]* (c [ ]*)*\nrule c = \"<\" [^>]* none \">\"\nrule none = \"\"\n",
 			Input:  func(n int) string { return rep("<", n) + ">" },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassPoly,
 		},

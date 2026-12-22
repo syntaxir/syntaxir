@@ -100,8 +100,9 @@ nodes keeps its lookahead, bounded to what it must see, a literal or one charact
 ## A Recovery Skip Followed by Failure
 
 A [`#recover` skip](../../spec/runtime/parsing.md#skip-runs) that is a repetition written in the skip expression is
-already linear: the walks of the skip share the rest of the input they have walked. Only a repetition that a skip
-reaches through a rule is not shared.
+already linear: the walks of the skip share the rest of the input they have walked. A repetition that a skip reaches
+through a rule is shared only when it is a [scan site](../../spec/runtime/parsing.md#scan-sites), a repetition of
+one character class in a rule that calls no rule. The rule `s` below calls a rule, so its repetition is not shared.
 
 ```sxir
 // skip.sxir
@@ -112,7 +113,9 @@ rule x = (y #recover(skip=s)) "c"
 
 rule y = "b"
 
-rule s = [a]+
+rule s = [a]+ none
+
+rule none = ""
 ```
 
 Each `x` fails at `y`, skips the rest of the run of `a`, then fails at `"c"`, and the recovery is abandoned; the next
@@ -130,11 +133,13 @@ rule y = "b"
 
 | `n` | 100 | 200 | 400 |
 |:--|--:|--:|--:|
-| `skip.sxir` | 13,648 | 47,392 | 174,976 |
-| `skip-fast.sxir` | 4,504 | 9,112 | 18,304 |
+| `skip.sxir` | 5,656 | 21,328 | 82,624 |
+| `skip-fast.sxir` | 700 | 1,402 | 2,800 |
 
 **What changes.** Nothing: the skip matches the same text, so the tree, the errors and the extent of the recovery
-are the same. The linter reports polynomial (n^2) for `skip.sxir` and linear for `skip-fast.sxir`. The repetition must have
+are the same. The linter reports polynomial (n^2) for `skip.sxir` and linear for `skip-fast.sxir`. It reports
+polynomial too for a skip rule that is one scan site, such as `rule s = [a]+`, whose cost is linear: the linter does
+not count the records of scan sites. The repetition must have
 no upper bound and no `#cut` that applies to the repetition, and neither it nor the rules it calls may read a variable or contain a `#recover`. The
 linter counts the skip as linear only when it calls no rule and has no predicate, and each iteration of its
 repetition examines at most a constant amount of the input, as a character class does.

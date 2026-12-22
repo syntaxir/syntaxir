@@ -1286,6 +1286,12 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		case int(reach) == count && e.PosAfter != e.Pos:
 			fail("returned the count and moved the position from %d to %d", e.Pos, e.PosAfter)
 		}
+		// The next due is past the position: a due at it would call the walk again without a character.
+		if due, ok := e.Results[len(e.Results)-1].(float64); len(e.Results) != 2 || !ok {
+			fail("returned %v, not a count and a due", e.Results)
+		} else if due <= float64(e.PosAfter) {
+			fail("returned the due %v, not past the position %d", due, e.PosAfter)
+		}
 	},
 	flow.OpScanKids: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		base, ok := argInt(e, 1)

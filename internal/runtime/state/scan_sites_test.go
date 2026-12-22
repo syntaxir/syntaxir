@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 	"testing/iotest"
+	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/engine"
@@ -159,16 +160,16 @@ func scanDocumentMismatch(t *testing.T, src, alphabet string, b engine.Backend, 
 		}
 		d.Parse()
 		for j := 0; j < 6; j++ {
-			cur := d.Text()
-			a := rng.Intn(len(cur) + 1)
+			size := utf8.RuneCountInString(d.Text()) // the edits are in characters, the unit of the Document
+			a := rng.Intn(size + 1)
 			b, ins := a, ""
 			switch rng.Intn(3) {
 			case 0:
-				b = min(len(cur), a+1+rng.Intn(3))
+				b = min(size, a+1+rng.Intn(3))
 			case 1:
 				ins = string(alphabet[rng.Intn(len(alphabet))])
 			default:
-				b = min(len(cur), a+rng.Intn(3))
+				b = min(size, a+rng.Intn(3))
 				ins = string(alphabet[rng.Intn(len(alphabet))])
 			}
 			if err := d.Edit(a, b, ins); err != nil {
@@ -221,7 +222,9 @@ var strideValueGrammars = []struct{ name, src string }{
 // and a list that starts one element late each change a tree on every backend.
 func TestStrideRecordsNegativeControls(t *testing.T) {
 	t.Parallel()
-	inputs := []string{strings.Repeat("ab", 50) + "!", strings.Repeat("a", 100) + "!"}
+	// In the run of 40 a walk takes a record fewer characters than the scan hot span before the
+	// end, where the count of the record alone does not reach the span.
+	inputs := []string{strings.Repeat("ab", 50) + "!", strings.Repeat("a", 100) + "!", strings.Repeat("ab", 20) + "!"}
 	for _, g := range strideValueGrammars {
 		prog := enginetest.MustCompile(t, g.src)
 		for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
@@ -493,7 +496,8 @@ func TestScanSitesInConcurrentParses(t *testing.T) {
 }
 
 // TestScanSitesChargeIsPinned pins the units that parses of scanSpanProbe count with and without
-// scan sites, for a run of spaces as long as the hot span and one four characters longer. The
+// scan sites, for a run of spaces as long as the hot span, one four characters longer and one of
+// 40, whose last two walks each take the record of their first crossing, at the hot span. The
 // lookups and records of a scan site count nothing, nor does the input a record skips (see "Compute
 // Units" in spec/runtime/parsing.md), so the parse with a record counts less than the one without;
 // counting any of them changes these numbers, which are the same on every backend.
@@ -507,7 +511,7 @@ func TestScanSitesChargeIsPinned(t *testing.T) {
 	}
 	prog, plain := enginetest.MustCompile(t, scanSpanProbe), compileWithoutScanSites(t, scanSpanProbe)
 	type steps struct{ scan, plain uint64 }
-	want := map[int]steps{16: {92, 92}, 20: {104, 112}}
+	want := map[int]steps{16: {92, 92}, 20: {104, 112}, 40: {164, 212}}
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		for n, w := range want {
 			in := strings.Repeat(" ", n) + "e"

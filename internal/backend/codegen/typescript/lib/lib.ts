@@ -4452,8 +4452,9 @@ export class Parser {
   // see "Scan Sites" in spec/runtime/parsing.md). The walk from a position ends at a position,
   // matches a number of characters and builds elements that depend on the position and the input
   // alone, and every walk that starts inside one run of the class ends where the run ends. A stride
-  // position is a multiple of SCAN_STRIDE, and a crossing of a walk is the first character boundary
-  // that it reaches at or past a stride position, after its first SCAN_HOT_SPAN characters. A walk of
+  // position is a multiple of SCAN_STRIDE, and the crossings of a walk are its position after its
+  // first SCAN_HOT_SPAN characters and, after that, the first character boundary that it reaches at
+  // or past each stride position. A walk of
   // a hot site looks up the record of each crossing it reaches (scanReach): a record holds the rest
   // of a walk from the crossing, so the walk moves to the recorded end and adds the recorded count
   // to its own, and its next iteration fails there as it did when the record was made. When the walk
@@ -4466,10 +4467,10 @@ export class Parser {
   // that the walk reaches no later than its next crossing. Before SCAN_HOT_SPAN characters, which a
   // walk over characters of several position units reaches after its first due, and between
   // crossings it changes nothing; at SCAN_HOT_SPAN characters it notes whether the site is hot, and
-  // the walk of a site that is not hot is not called again; at a crossing of the walk of a hot site
-  // it looks up the record (scanCrossing). It counts no units: the lookups, the records and the
+  // the walk of a site that is not hot is not called again, while that of a hot site is at its first
+  // crossing; at a crossing of the walk of a hot site it looks up the record (scanCrossing). It counts no units: the lookups, the records and the
   // characters that a record skips are no event of the parse.
-  scanReach(site: number, start: number, count: number): number {
+  scanReach(site: number, _start: number, count: number): number {
     if (count < SCAN_HOT_SPAN) {
       this.scanDue = this.pos + SCAN_HOT_SPAN - count;
       return count;
@@ -4485,8 +4486,7 @@ export class Parser {
       }
       this.scanExamBegin();
       this.scanNext = this.pos - (this.pos % SCAN_STRIDE) + SCAN_STRIDE;
-      this.scanDue = this.scanNext;
-      return count;
+      return this.scanCrossing(site, this.pos, count, count);
     }
     const q = this.pos;
     if (q < this.scanNext) {
@@ -4529,7 +4529,7 @@ export class Parser {
     return 0;
   }
 
-  scanExamEnd(examined: number): void {}
+  scanExamEnd(_examined: number): void {}
 
   // scanStore ends the walk in progress of the hot site, which matched count characters and ended at
   // the position: it records the crossings that the walk passed without a record, each with its own
@@ -4606,7 +4606,7 @@ export class Parser {
     const run = this.scanStore(site, count);
     if (hit) {
       const need = own + n;
-      const i = this.scanTake(run!, base, own, need);
+      const i = this.scanTake(run!, base, need);
       this.dropKids(base);
       const a = run!.a!;
       if (i === 0) return this.scanNode(start, a);
@@ -4633,12 +4633,12 @@ export class Parser {
   }
 
   // scanTake makes the elements of the run cover a walk that took a record and has need elements, the
-  // first own of them on the stack from base: a walk that began before the positions that the
+  // first of them on the stack from base: a walk that began before the positions that the
   // elements cover puts the elements it gathered for them in front, final. When the room in front
   // runs out, the elements move once into an array twice as long, so the moves of a run copy at most
   // twice its elements; the lists made before keep the old array, whose elements are the same. It
   // returns the index of the first element of the walk.
-  scanTake(run: ScanRun, base: number, own: number, need: number): number {
+  scanTake(run: ScanRun, base: number, need: number): number {
     let a = run.a!;
     const have = a.length - run.lo;
     if (have < need) {
