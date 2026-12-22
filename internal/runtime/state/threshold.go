@@ -10,7 +10,7 @@ package state
 // calls no rule, so the start rule of a stream that is one is called once, at the top call of the
 // stream, which stores nothing.
 func (p *Parser) thresholdRule(r *Rule) bool {
-	return r.Threshold && !p.MemoAll && p.Missing == nil && !(p.Input.Stream && r.ID == p.StreamID)
+	return r.Threshold && !p.tune.ThresholdOff && !p.MemoAll && p.Missing == nil && !(p.Input.Stream && r.ID == p.StreamID)
 }
 
 // ThresholdRule reports whether the parse keeps threshold entries of r, for the backends that call

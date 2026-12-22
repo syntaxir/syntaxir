@@ -461,7 +461,12 @@ The owner decided the cases that the proof of linear cost raised afterwards:
    outside the top call of a stream the repetition is an ordinary one.
 6. **Documents and string variables.** In a Document, a transient threshold rule that reads string variables is
    keyed by the interned value of each string, not by the assignment that bound it, so that its evaluations from
-   one start are bounded by the combinations of values.
+   one start are bounded by the combinations of values. The Document numbers the distinct strings that its
+   parses bind to the variables that threshold rules read; the key holds the numbers, so its comparison stays a
+   constant for each variable. The table of the strings is part of the Memory count and is dropped with the memo.
+   It is not pruned: it holds one entry for each distinct string bound since the memo was last dropped, and the
+   parses counted the construction of each. Rejected: a comparison of the strings in the key, whose cost grows
+   with the strings.
 7. **The unit of the start table and the exact test.** The table has one bit for each unit by which the backend
    addresses its input, and a backend that addresses by offsets tests for a long evaluation exactly, as
    [The Start Table](#the-start-table) states. Rejected: a table in position units on every backend, which would

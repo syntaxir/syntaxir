@@ -394,7 +394,20 @@ the variables with their values. A lookup of a transient rule finds an entry
 only where each such variable holds the value of the same assignment, or the
 initial value of the variable on both sides, at a constant cost for each
 variable; an equal string that another assignment bound, in the same parse or
-an earlier one, is a miss, and the rule is evaluated again. A result that read the
+an earlier one, is a miss, and the rule is evaluated again. The key of a
+[threshold rule](parsing.md#threshold-entries) holds the value of each string
+variable instead, as an **interned string**: a Document numbers the distinct
+strings that its parses bind to the variables that a threshold rule reads, and
+the initial values of those variables, and a lookup of a threshold rule finds
+an entry where each such variable holds an equal string, whatever assignment
+bound it, at a constant cost for each variable. So the evaluations of a
+threshold rule from one start are bounded by the combinations of the values of
+its variables, as in an ordinary parse, and not by the assignments. The table
+of interned strings holds one entry for each distinct string bound to such a
+variable since the memo was last dropped, so it is bounded by the strings that
+the parses since then built, whose construction they counted; it is part of
+the [`Memory`](parsing.md#memory-limit) count, and it is dropped with the
+memo. A result that read the
 growing result of a left recursion is dropped within the parse and never
 reaches a later one. A parse that does not complete, because it is
 [interrupted](#interruption) or aborted by a run-time error of an action, the

@@ -13,7 +13,7 @@ import (
 // controls. The carry of an Operators Rule and the memo keys of a Document depend on that identity.
 func TestDocumentEqualStringBindKeepsEnvironment(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
-		p := &Parser{Memo: NewMemoTable(), MemoAll: true}
+		p := &Parser{Memo: NewMemoTable(), MemoAll: true, Prog: &SharedProgram{}}
 		if controlled {
 			p.Control = NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
 		}

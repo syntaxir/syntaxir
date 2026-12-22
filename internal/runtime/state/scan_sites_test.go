@@ -289,7 +289,11 @@ func TestScanSitesChargeBounds(t *testing.T) {
 				plain := compileWithoutScanSites(t, g.Src)
 				for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 					for _, in := range scanSiteInputs(g.Alphabet, rng) {
-						got, again, base := scanSteps(t, prog, in, b, tune), scanSteps(t, prog, in, b, tune), scanSteps(t, plain, in, b, tune)
+						// Without its scan sites a rule can be a threshold rule, whose entries answer walks
+						// too: the walks without the site are those of the parse that keeps none.
+						bare := tune
+						bare.ThresholdOff = true
+						got, again, base := scanSteps(t, prog, in, b, tune), scanSteps(t, prog, in, b, tune), scanSteps(t, plain, in, b, bare)
 						if got == 0 || got != again {
 							t.Fatalf("%s, %s, span %d: input %q charged %d and %d steps", g.Name, b, span, in, got, again)
 						}
@@ -456,7 +460,9 @@ func TestScanSitesInConcurrentParses(t *testing.T) {
 // scan sites, for a run of spaces as long as the hot span and one four characters longer. The
 // lookups and records of a scan site count nothing, nor does the input a record skips (see "Compute
 // Units" in spec/runtime/parsing.md), so the parse with a record counts less than the one without;
-// counting any of them changes these numbers, which are the same on every backend.
+// counting any of them changes these numbers, which are the same on every backend. The parse without
+// scan sites keeps no threshold entry either (Tuning.ThresholdOff): without its site the rule of the
+// probe is a threshold rule, whose entry would answer the second walk.
 func TestScanSitesChargeIsPinned(t *testing.T) {
 	t.Parallel()
 	if !state.BudgetControlsEnabled {
@@ -471,7 +477,7 @@ func TestScanSitesChargeIsPinned(t *testing.T) {
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		for n, w := range want {
 			in := strings.Repeat(" ", n) + "e"
-			if got := (steps{scanSteps(t, prog, in, b, state.Tuning{}), scanSteps(t, plain, in, b, state.Tuning{})}); got != w {
+			if got := (steps{scanSteps(t, prog, in, b, state.Tuning{}), scanSteps(t, plain, in, b, state.Tuning{ThresholdOff: true})}); got != w {
 				t.Errorf("%s, run of %d: charged %d steps with scan sites and %d without, want %d and %d", b, n, got.scan, got.plain, w.scan, w.plain)
 			}
 		}
