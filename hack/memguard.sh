@@ -48,6 +48,8 @@
 #   SXIR_MEM_PROCS        overrides that count (the -p and the GOMEMLIMIT share)
 #   SXIR_CPU_BUDGET       the threads a job keeps busy at most, -p times GOMAXPROCS (default the
 #                         number of CPUs less 4, so that the machine stays usable)
+#   SXIR_CPU_COUNT        the number of CPUs of the machine, in place of the system's count (the tests of
+#                         the queue pin it, so that they size the same machine on any host)
 #   SXIR_CPU_PER_TEST     the GOMAXPROCS one test binary is planned with (default 4): go runs at most
 #                         SXIR_CPU_BUDGET / this binaries at once
 # share N splits the CPU budget of an environment that env wired (it refuses any other) among N parts
@@ -62,6 +64,15 @@
 # with the reason: a caller must not run its tests unguarded.
 set -euo pipefail
 die() { echo "memguard.sh: $*" >&2; exit 1; }
+# mg_cpu_count prints the number of CPUs of the machine: SXIR_CPU_COUNT when set, else the system's count.
+mg_cpu_count() {
+	local n=${SXIR_CPU_COUNT:-}
+	if [ -z "$n" ]; then
+		n=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
+	fi
+	case $n in '' | *[!0-9]* | 0) die "SXIR_CPU_COUNT must be a positive integer, not '$n'" ;; esac
+	echo "$n"
+}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 mode=${1:-}
 case $mode in env | build | share | plan | reset-history) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
@@ -217,7 +228,7 @@ if [ "$mode" = plan ]; then
 	# so that it names the same history.
 	key=${2-}; key=${key//$'\n'/ }; class=${3:-heavy}
 	case $class in heavy | light | alone) ;; *) die "plan takes the class heavy, light or alone, not '$class'" ;; esac
-	ncpu=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
+	ncpu=$(mg_cpu_count) || exit 1
 	total=${SXIR_CPU_BUDGET:-$((ncpu - 4))}
 	case $total in '' | *[!0-9-]*) die "SXIR_CPU_BUDGET must be a positive integer, not '$total'" ;; esac
 	[ "$total" -ge 1 ] || total=1
@@ -396,7 +407,7 @@ case " $flags " in
 	;;
 esac
 # The CPU budget: the threads a job may keep busy, -p times each binary's GOMAXPROCS.
-ncpu=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
+ncpu=$(mg_cpu_count) || exit 1
 cpu=${SXIR_CPU_BUDGET:-$((ncpu - 4))}
 case $cpu in '' | *[!0-9-]*) die "SXIR_CPU_BUDGET must be a positive integer, not '$cpu'" ;; esac
 [ "$cpu" -ge 1 ] || cpu=1
