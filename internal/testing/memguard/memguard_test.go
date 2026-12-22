@@ -724,6 +724,20 @@ func TestExecStopsABinaryOverItsReservation(t *testing.T) {
 	}
 }
 
+// A share of the reservation that leaves no room for the binary itself is a reservation stop, not a plain failure:
+// the wrapper reruns the job with more, so that a reservation planned too small grows instead of failing each run.
+func TestExecStopsABinaryWhoseShareHasNoRoom(t *testing.T) {
+	dir := t.TempDir()
+	r := execHog(t, dir, "1", 8, "SXIR_MEM_CAP_GB=0.25", "SXIR_MEM_PROCS=64")
+	if r.status != 1 || !strings.Contains(r.out, "memory reservation exceeded") || !strings.Contains(r.out, "does not leave room") {
+		t.Fatalf("status %d, want 1 with the reservation reason and the missing room:\n%s", r.status, r.out)
+	}
+	ev, _ := os.ReadFile(filepath.Join(dir, "events.log"))
+	if !strings.Contains(string(ev), "memory reservation exceeded") {
+		t.Errorf("events.log does not hold the reservation stop, so the wrapper would not rerun: %q", ev)
+	}
+}
+
 // Within its reservation a binary runs to its end, and GOMEMLIMIT is the reservation's share.
 func TestExecRunsWithinItsReservation(t *testing.T) {
 	r := execHog(t, t.TempDir(), "1", 64, "SXIR_MEM_CAP_GB=0.25", "SXIR_MEM_PROCS=2")

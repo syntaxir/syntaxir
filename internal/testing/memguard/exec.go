@@ -117,6 +117,12 @@ func runExec(bin string, args []string) int {
 	if c.soft && os.Getenv("GOMEMLIMIT") == "" {
 		limit, err := binaryLimit(c, bin)
 		if err != nil {
+			// A share without room for the binary is a reservation too small for the job: below the budget it is
+			// a reservation stop, which the wrapper answers by running the job again with more.
+			var room roomError
+			if errors.As(err, &room) && c.cap < c.budget {
+				err = fmt.Errorf("memory reservation exceeded: %s GB reserved for the job: %w", gb(c.cap), err)
+			}
 			fmt.Fprintf(os.Stderr, "memguard: %s: %v; the binary does not run\n", me.label, err)
 			logEvent(c.dir, fmt.Sprintf("job=%s %s: %v", c.job, me.label, err))
 			return 1
@@ -358,12 +364,20 @@ func plannedPeak(res uint64) uint64 {
 	return max(p, res/2)
 }
 
+// roomError is the failure of softLimit: the share leaves no room for the binary's heap.
+type roomError struct{ share, image, goCmd uint64 }
+
+func (e roomError) Error() string {
+	return fmt.Sprintf("the share of %s GB does not leave room for the binary (%s GB) and its go command (%s GB)",
+		gb(e.share), gb(e.image), gb(e.goCmd))
+}
+
 // softLimit is the share less the uncounted parts: the binary's image and the go command's footprint. It
-// fails when they do not fit in the share at all, since the binary could then not keep to its share.
+// fails with a roomError when they do not fit in the share at all, since the binary could then not keep to its
+// share.
 func softLimit(share, image, goCmd uint64) (uint64, error) {
 	if image >= share || goCmd >= share-image {
-		return 0, fmt.Errorf("the share of %s GB does not leave room for the binary (%s GB) and its go command (%s GB)",
-			gb(share), gb(image), gb(goCmd))
+		return 0, roomError{share, image, goCmd}
 	}
 	return share - image - goCmd, nil
 }

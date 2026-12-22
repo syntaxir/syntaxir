@@ -24,10 +24,11 @@
 # limit, so a limit at the reservation would let a binary fill it, put that into the history and reserve the margin
 # on top the next time. From that share it takes what the job counts that GOMEMLIMIT does not bound: the binary's
 # image (its file's size, the most its text and data can keep resident) and the go command that runs it (the
-# footprint of exec's parent, measured as the binary starts). So the binary and its go command stay within the
-# share, and a binary that keeps its limit does not cross the reservation through them; a share too small for the
-# two fails the binary closed. While the children of a binary's tests run (go builds, node), the binary lowers its
-# own limit by their planned memory (internal/testing/childexec), so the children stay within the share too. The
+# footprint of exec's parent, measured as the binary starts). So the limit and those two add up to the share; a share
+# too small for the two stops the job at its reservation, which reruns it with more. The children of a binary's tests
+# (go builds, node) take slots that together hold at most half the binary's limit: a child gets its slot as its
+# GOMEMLIMIT, and while it runs the binary lowers its own limit by the slot (internal/testing/childexec). The limits
+# are soft, so they bound what a heap that fits them takes, not a live heap past them. The
 # margin above the planned peak is for the runtime's soft limit, which the heap may overrun while the collector
 # catches up, and for a live heap past the planned peak, whose peak then becomes the history. An environment that is wired
 # already (a nested call) is printed unchanged, except that a nested timed job drops the GOMEMLIMIT

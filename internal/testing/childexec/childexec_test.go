@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -53,16 +55,22 @@ func TestHeapLimit(t *testing.T) {
 	for _, c := range []struct {
 		limit uint64
 		n     int
-		want  uint64
+		size  uint64
 	}{
-		{13 * gib, 0, 13 * gib},
-		{13 * gib, 1, 10 * gib},
-		{13 * gib, 2, 7 * gib},
-		{13 * gib, 3, 13 * gib / 2}, // past half: the floor
-		{4 * gib, 1, 2 * gib},       // one child in a limit below two: the floor
+		{13 * gib, 2, 3 * gib},          // 2 slots of half of 13 GiB: ChildBytes
+		{13 * gib, 3, 13 * gib / 2 / 3}, // 3 slots (SXIR_TEST_CHILD_BUILDS) share the half
+		{4 * gib, 1, 2 * gib},           // one slot in a limit below two children: half the limit
+		{0, 2, 0},                       // no guard: no size
 	} {
-		if got := heapLimit(c.limit, c.n); got != c.want {
-			t.Errorf("heapLimit(%d GiB, %d) = %d, want %d", c.limit/gib, c.n, got, c.want)
+		if got := slotBytes(c.limit, c.n); got != c.size {
+			t.Errorf("slotBytes(%d GiB, %d) = %d, want %d", c.limit/gib, c.n, got, c.size)
+		}
+		// The heap and the children together stay within the limit, the heap at least half of it.
+		for n := 0; n <= c.n && c.limit != 0; n++ {
+			h := heapLimit(c.limit, c.size, n)
+			if h+uint64(n)*c.size != c.limit || h < c.limit/2 {
+				t.Errorf("heapLimit(%d GiB, %d, %d) = %d, which with the children is not the limit or is below half of it", c.limit/gib, c.size, n, h)
+			}
 		}
 	}
 	env := func(kv map[string]string) func(string) string { return func(k string) string { return kv[k] } }
@@ -71,6 +79,32 @@ func TestHeapLimit(t *testing.T) {
 	}
 	if got := guardLimit(env(map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "1073741824"})); got != gib {
 		t.Errorf("the guard's GOMEMLIMIT of 1 GiB gave the limit %d", got)
+	}
+}
+
+// TestHeldSetsTheMemoryLimit checks that a slot taken lowers the binary's memory limit by its size and that a slot
+// given back raises it again, and that a child of a guarded binary gets the slot's size as its GOMEMLIMIT.
+func TestHeldSetsTheMemoryLimit(t *testing.T) {
+	const gib = 1 << 30
+	Slots()
+	saved, savedSet := slotSize, setLimit
+	t.Cleanup(func() { slotSize, setLimit = saved, savedSet })
+	t.Setenv(guardSoftEnv, "1")
+	t.Setenv("GOMEMLIMIT", strconv.Itoa(8*gib))
+	slotSize = 1 * gib
+	var got []int64
+	setLimit = func(n int64) { got = append(got, n) }
+	held(1)
+	held(1)
+	held(-1)
+	held(-1)
+	if want := []int64{7 * gib, 6 * gib, 7 * gib, 8 * gib}; !slices.Equal(got, want) {
+		t.Errorf("the memory limits set as two children came and went: %v, want %v", got, want)
+	}
+	c := Command("node", "x.js")
+	c.prepare()
+	if !slices.Contains(c.Env, "GOMEMLIMIT="+strconv.Itoa(gib)) {
+		t.Errorf("a child of a guarded binary does not get its slot's size as its GOMEMLIMIT: %v", c.Env)
 	}
 }
 
