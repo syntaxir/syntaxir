@@ -32,9 +32,12 @@ This is the third stage of [design record 102](../../design/records/102-typed-lo
 | Closure engine, VMs, Go Node, Go recognizer, TypeScript | Not applicable | Their actions build values without typed constructors |
 
 A capture that a predicate reads keeps the dynamic form, since the library's evaluator reads it as a value, for
-example the name that XML's `element` compares with its end tag. So do an optional field of a string node type, a join
-of string node types whose values reach an action of the library, and the string nodes of the rules that record 228
-leaves in the dynamic form.
+example the name that XML's `element` compares with its end tag. So does a capture of a literal with U+FFFD, which the
+runtime gives as the literal's text (`runtime.literalText`) and which this stage does not build at the store; no cost of
+the offsets form was found to differ, see the checks below. So does a capture that a value of the runtime takes, whose
+match cell is the fresh cell of the capture rather than the cell of a rule's value that offsets give. So do an optional
+field of a string node type, a join of string node types whose values reach an action of the library, and the string
+nodes of the rules that record 228 leaves in the dynamic form.
 
 ## Reproduction
 
@@ -56,7 +59,15 @@ long tier, a string node whose range starts at its end, one made of no text, a m
 and a held join that makes the node of other offsets must be caught. `TestHeldJoins` checks which joins each grammar
 holds, and that every function that names no held join is the same, byte for byte, as with no join held: JSON and CSV
 hold none and print the parser of the stage before held joins, and XML holds two joins of its document type
-declarations. The verifier rejects offsets in a join that is not held.
+declarations. The verifier rejects offsets in a join that is not held. `TestTypedLoweringCaptureCosts` checks two costs of
+captures, each with a mutant that must be caught: a capture in an alternative that fails after it leaves no match cell,
+since items that take the second of two alternatives that capture alike need the least Memory of items that take the
+first; and a rule of a named string node type that gives on a capture allocates no more than the parser off, where a
+cell made of offsets would not be fresh and the rule would copy it. A third candidate, a capture of a literal with U+FFFD
+whose mutant reads the text through `Input.Text`, was dropped: on an input with an invalid byte its least Memory equals
+that of the parser off (12141 bytes both), and the mutant's text equals the literal's in code points. The reason for
+the Memory result is not traced. The value check of such captures on invalid UTF-8, among the grammars of
+`TestTypedLoweringValues`, stays.
 
 ## Results
 
@@ -64,6 +75,11 @@ declarations. The verifier rejects offsets in a join that is not held.
 (`ParseValue` − `Recognize`) / values. Each row is the median of three runs; the counts of a row differ by at most
 0.5%, except CSV with the setting on in bytes, which differed by 0.56% and 0.51% in two of its runs, and off in
 code points, by 0.66% in one.
+
+Every figure of this section is of the parsers of the parent of the commit "Keep the offsets of the matches of captures
+in typed-lowering", where a capture of a terminal, a class or an `#atomic` expression still kept the dynamic form. JSON,
+CSV and XML generate the same parsers with and without that commit, so their figures hold. The rows of the calculators
+and Minilang, and the figures of the larger grammars below, have not been counted again since.
 
 | Workload | Unit | Per byte, off | On | Change | Per value, off | On | Ratio |
 |:--|:--|--:|--:|--:|--:|--:|--:|
@@ -123,8 +139,10 @@ Of the larger grammars of the corpus, cue holds three joins, TypeScript seven, a
 each. A held join costs instructions where it holds offsets: on the witnesses of design record 090 with 256 KiB inputs,
 the collector off and the median of three counts, cue's string literals take 0.84% more than with every join in the
 form of its values and cue's expressions 0.31% more, and the other witnesses of Python, TypeScript, DuckDB and YAML
-differ by at most 0.5% either way. A timed comparison of the held joins against every join in the form of its values,
-twelve rounds on the same machine, found every ratio within the spread of the same parser timed against itself.
+differ by at most 0.5% either way. The commit named above changes the parsers of cue, DuckDB, Go, Python and TypeScript,
+so these figures are not of the current parsers. A timed comparison of the held joins against every join in the form of
+its values, twelve rounds on the same machine, found every ratio within the spread of the same parser timed against
+itself.
 
 ## Correctness and Tradeoffs
 
@@ -135,7 +153,8 @@ A reader parse drops its input below each commit point, so where a commit site l
 offsets, the parser makes the node at the match, as (T) of [Reader Inputs](../../../spec/proofs/reader-input.md)
 requires; a Go parser has no commit sites, and holds offsets in every function. Each event of the
 compute units keeps its own call, so the totals and the points where a limit stops a parse stay. With the setting off,
-the generated parser is the same as before, byte for byte. The library gains the constructor of a named string node in
+the generated parser is the same as before, byte for byte, except the line that names the library's protocol. The
+library gains the constructor of a named string node in
 the storage of the published nodes and the two halves of the memo door, and its protocol goes to 83.
 
 A join held in the form of its values makes the node where its register takes the value, as before; held, it makes the
