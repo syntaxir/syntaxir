@@ -212,7 +212,8 @@ func leadingClassNode(n core.Node) *core.ClassNode {
 }
 
 // introduceScans replaces every value-free repetition of a class or of any character by a Scan,
-// except a skip-run site, which records its walks as any repetition does. A Stream that delivers no
+// except a skip-run site, which records its walks as any repetition does. The Scan keeps the
+// resume number of the repetition, so a Document parse resumes it as it does the repetition. A Stream that delivers no
 // elements (no EffCommit: its rule is not a start rule) is only its repetition, so it is replaced
 // as that repetition is; a Stream that may deliver elements keeps its repetition. A Scan of a scan
 // site keeps its number. Precondition: the attributes are current. A Scan takes the attributes of
@@ -250,9 +251,9 @@ func scanOf(rep *core.Repeat) *core.Scan {
 	}
 	switch body := rep.Body.(type) {
 	case *core.ClassNode:
-		return scanWith(rep, &core.Scan{Class: body.Class, Min: rep.Min, Max: rep.Max, Site: rep.ScanSite})
+		return scanWith(rep, &core.Scan{Class: body.Class, Min: rep.Min, Max: rep.Max, Site: rep.ScanSite, Resume: rep.Resume, Shiftable: rep.Shiftable})
 	case *core.Any:
-		return scanWith(rep, &core.Scan{Min: rep.Min, Max: rep.Max, Site: rep.ScanSite})
+		return scanWith(rep, &core.Scan{Min: rep.Min, Max: rep.Max, Site: rep.ScanSite, Resume: rep.Resume, Shiftable: rep.Shiftable})
 	}
 	return nil
 }
