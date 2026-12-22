@@ -2881,11 +2881,15 @@ memoized, a left-recursion cycle with more than one pair of a leader and a
 binding level, or a count that passes what a counter holds. The constants of the
 derivation come from the [linear-cost proof](../proofs/linear-cost.md), which
 does not yet prove all of them, so the budget stays a report. In particular the
-proof states no constant for the activations of two kinds of scanning source: a
-repetition or an Operators Rule in a rule that calls no rule and is not memoized
-at its calls, and a bounded scan. The derivation counts them as it counts the
-others, and a budget that counts one of them is marked as conditional on these
-unproved counts. No other class has a
+proof states no constant for five counts: the activations of a repetition
+without an upper bound or an Operators Rule in a rule that calls no rule and is
+not memoized at its calls; the activations of a bounded scan; the iterations of
+a repetition whose walks keep records (a skip-run, run or scan site); the
+successful growth activations of the call that starts the growth of a
+left-recursive rule; and the units of an action, predicate or binding whose
+values or operations on values grow with the input. The derivation counts them
+as it counts the others, and a budget that counts one of them is marked as
+conditional on these unproved counts. No other class has a
 budget, because no constant of the grammar bounds its cost.
 
 | Class | Promise |

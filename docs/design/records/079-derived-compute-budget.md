@@ -71,7 +71,7 @@ the units it counts.
 
 | Part of the body | Events |
 | --- | --- |
-| A call of a rule, or a call that the compiler inlined | 1, and 1 more for each variable of the callee's memo key if the callee is memoized |
+| A call of a rule, or a call that the compiler inlined | 1, and 1 more for each variable of the callee's memo key if the callee is memoized. A rule of a left-recursion cycle other than its leader is memoized at the calls outside the growths of its cycle; its key is counted at every call of it, which covers those calls |
 | A literal | its length in bytes, and 1 for the syntax error that a failed match can build; the empty literal, which always matches, 0 |
 | A character, a class or `.` | 4, and 1 for the error; a run of classes counts this for each class |
 | A capture | 0: the values that the parse builds are free |
@@ -193,7 +193,7 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Constant | Value | Lemma | Status |
 | --- | --- | --- | --- |
 | Evaluations of a memoized rule | 3 per variant, binding level and combination | Lemma 3 | proved |
-| Cover of a scanning source | `6 + m` activations at one position for `m` evaluations of the source, over the whole parse, plus the growth terms of Lemma 5; this counts the iterations of a repetition, the activations of the operators that succeed and the input that an operation reads | Lemma 4, *Cover of a source* | conditional on step 1 of Open Steps for a source, other than a bounded scan, in a rule that calls a rule or is memoized at its calls; unproved for a source in a rule that calls no rule and is not memoized at its calls, for which the proof states no constant, and for a bounded scan, which the claim leaves out; the derivation takes the same count for both and reports the bound as unproved |
+| Cover of a scanning source | `6 + m` activations at one position for `m` evaluations of the source, over the whole parse, plus the growth terms of Lemma 5; this counts the iterations of a repetition, the activations of the operators that succeed and the input that an operation reads | Lemma 4, *Cover of a source* | conditional on step 1 of Open Steps for a source, other than a bounded scan, in a rule that calls a rule or is memoized at its calls; unproved for a source in a rule that calls no rule and is not memoized at its calls, which parts (S) and (S′) of step 1 count over the positions without a stated constant, and only in a parse that keeps the records and the threshold entries of the Setting; for a bounded scan, which the claim leaves out; and for the iterations of the walks of a site that keeps records and what lies inside them, which the claim leaves out in a parse that keeps records and Lemma 17 counts without a stated constant; the derivation takes the same count for all three and reports the bound as unproved |
 | Evaluations of the parts of an Operators Rule | for `s` activations that succeed: `12 + 39 * s` tries and operator actions, `13 + 39 * s` levels, prefix parts, operand items and operand actions, `25 + 78 * s` rounds and infix and postfix parts, `38 + 117 * s` evaluations of the `skip`; the activations that do not succeed are among the tries | Lemma 4, Evaluations of the parts of an Operators Rule | proved; the activations that succeed counted by the cover |
 | Steps of the outer growths of a leader | 2 for each position, lookahead state, binding level and combination, and their successful growth activations | Lemma 5, Steps of the growths of a cycle, part 1 | conditional on steps 1 and 4 of Open Steps |
 | Successful growth activations | `c_W`, the longest committing word in bytes, for each growth, and 6 at each position for each place that can start a growth of the cycle | Lemma 5, Steps of the growths of a cycle, part 1 | `c_W` for each growth conditional on steps 1 and 4 of Open Steps; the 6 for each place derived, not proved: the proof gives no explicit constant, and counts second outer growths, dropped steps, repeats inside a family and its part 3 without constants, so a bound with a leader is reported as unproved |
@@ -203,7 +203,7 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Evaluations of a rule that is not memoized | the evaluations of the places that call it, the activations of the scanning sources of the caller that enclose a place included | Lemma 10 | proved |
 | The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 | proved |
 | A value that an action builds | `rho` of `m` evaluations, `m + (d + 1) * (6 + m)` at depth `d` (Values of Actions) | Lemma 6 | derived, not proved: Lemma 6 bounds the sizes by a constant times `K(L + 1) * n` given step 1 of Open Steps, without an explicit constant |
-| Iterations of a run site | the cover of the repetition, as without records, each copied at most once | Lemma 9 and the records condition | proved but for the cover |
+| Iterations of a run site | the cover of the repetition, as without records, each copied at most once | Lemma 17 and (R2) of the Setting; [Lemma 7](../../../spec/proofs/run-sites.md#lemma-7-run-site-walks-again-from-one-start) of the Run Sites proof for the suffix copies | derived, not proved: Lemma 17 bounds the iterations of the recorded walks by a constant that it does not state, so a bound with a site that keeps records is reported as unproved |
 | The width of a class | 4 | the UTF-8 encoding | specified |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 | proved |
 
@@ -219,9 +219,12 @@ that passes what a counter holds makes the bound absent, not wrong.
 `sxir lint -classify` prints a line `budget: at most c * n + k compute units for an input of n position units`, and its
 JSON output has a member `budget` with `perUnit` and `fixed`. `lint.Classification.Budget` carries the same two numbers.
 All three are absent for a class other than Linear and for a Linear grammar whose bound the derivation cannot give. They state that the bound is derived and is not the default.
-When the bound counts an activation for which the proof states no constant, a scanning source in a rule that calls no rule
-and is not memoized at its calls, a bounded scan or the call that starts the growth of a leader, whose 6 at each
-position for each place is derived, not proved, it is also marked as conditional on those counts: the line says
+When the bound holds a count for which the proof states no constant, it is also marked as conditional on those
+counts. There are five: a scanning source in a rule that calls no rule and is not memoized at its calls; a bounded scan;
+a repetition whose walks keep records; the call that starts the growth of a leader, whose 6 at each position for each
+place is derived, not proved; and an action, predicate or binding whose units grow with the input, in whatever rule it
+stands, because Lemma 6 bounds the values that it builds and reads without a stated constant. An action whose values
+have a constant size, such as `list(1, 2, 3)`, adds no such count. The line says
 `derived; conditional on unproved counts`, and the JSON member and `lint.Budget` carry `unproved`.
 Every Linear grammar of the corpus that has a bound has such a source, the three of the table below among them.
 
@@ -265,9 +268,16 @@ The measured soundness of the bound (below) stays as a test after the switch.
 
 ## Validation
 
-- The derivation has unit tests for each part of the table, with the memo key term checked against a grammar with and
-  without a variable.
-- Each term of the derivation has a switch that leaves it out, and a test that fails without it. For the variants of a
+- The derivation has unit tests for each part of the table. `TestBudgetDerivation` pins the exact bound of small
+  grammars, and so the terms that have no switch: the bytes and the error of a literal, the width and the error of a
+  class, the error, the list and the take of a recovery (the cases `recovery` and `recovery with a call`), and the
+  entry, which every case checks as the difference of the two constants. `TestBudgetMemoKey` pins the memo key term
+  against a grammar with and without a variable, and `TestBudgetMemberKey` the key of a rule of a cycle other than its
+  leader. `TestBudgetUnproved` pins which counts mark the bound as conditional.
+- Eight terms of the derivation have a switch that leaves the term out, and a test that fails without it: the
+  activations of the operators, the variants of a memoized rule, the caller cover, the values of actions, the keys and
+  suffix copies of run sites, the texts of a stream, the steps of growths and the committing word. The key of a rule of
+  a cycle other than its leader has a switch that `TestBudgetMemberKey` reads. For the variants of a
   memoized rule, the caller cover of a rule that is not memoized, the steps of growths, the values of actions and the
   texts of a stream, a
   grammar's parses count more units on every backend of the engine than the derivation without the term allows, and

@@ -119,8 +119,9 @@ type lintClassification struct {
 type lintBudget struct {
 	PerUnit uint64 `json:"perUnit"`
 	Fixed   uint64 `json:"fixed"`
-	// Unproved reports that the bound counts activations that the proof does not bound by a stated
-	// constant (scanning sources, or the growth of a leader), so that it is conditional on that count.
+	// Unproved reports that the bound holds a count that the proof does not bound by a stated
+	// constant (scanning sources, repetitions whose walks keep records, the growth of a leader, or
+	// values that grow with the input), so that it is conditional on that count.
 	Unproved bool `json:"unproved,omitempty"`
 }
 

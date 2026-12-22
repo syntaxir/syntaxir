@@ -22,11 +22,14 @@ type Budget struct {
 	PerUnit, Fixed uint64
 	// Combinations is K of the classification, which the bound includes.
 	Combinations int
-	// Unproved reports that the bound counts activations that the linear-cost proof does not bound
-	// by a stated constant: those of a scanning source in a rule that calls no rule and is not
-	// memoized at its calls, of a bounded scan, or of the call that starts the growth of a leader,
-	// whose successful growth activations the proof counts without an explicit constant. The
-	// derivation gives each a count all the same, so the bound is conditional on that count.
+	// Unproved reports that the bound holds a count that the linear-cost proof does not bound by a
+	// stated constant: the activations of a scanning source in a rule that calls no rule and is
+	// not memoized at its calls, of a bounded scan, of a repetition whose walks keep records (a
+	// skip-run, run or scan site), whose iterations Lemma 17 counts without an explicit constant,
+	// or of the call that starts the growth of a leader, whose successful growth activations the
+	// proof counts without an explicit constant; or the units of an action, predicate or binding
+	// whose values or operations on values grow with the input, which Lemma 6 bounds without one.
+	// The derivation gives each a count all the same, so the bound is conditional on that count.
 	Unproved bool
 }
 
@@ -201,7 +204,9 @@ func lineEvals(o *core.OperatorsRule, l *core.OpLine) (body, action budgetCount)
 // counts a text in a grammar with #stream by the length of its result, and off nothing;
 // budgetGrowthStepsOn counts the steps of growths as Lemma 5 amortizes them, and off two growths
 // for each binding level with a step for each rule of the cycle and one more;
-// budgetCommittingWordOn counts the longest committing word once for each growth, and off nothing.
+// budgetCommittingWordOn counts the longest committing word once for each growth, and off nothing;
+// budgetMemberKeysOn counts the key of a rule of a cycle other than its leader at its calls, and
+// off only the keys of the rules that are memoized at every call.
 var (
 	budgetOperatorActivationsOn = true
 	budgetVariantsOn            = true
@@ -211,6 +216,7 @@ var (
 	budgetStreamTextOn          = true
 	budgetGrowthStepsOn         = true
 	budgetCommittingWordOn      = true
+	budgetMemberKeysOn          = true
 )
 
 // sat is arithmetic on counts that saturates at the largest count and records that it did: a count
@@ -505,9 +511,11 @@ func (k *classifier) hasRecover() bool {
 // values that the actions, predicates and bindings build and of the operations on values that they
 // make (budget_values.go). With recovers, the entries of recovered errors that the calls and the
 // stores take count too (budgetRecoverList, budgetRecoverTake). It returns false when an action has
-// no bound, and, as unproved, whether the body holds a scanning source whose activations the proof
-// does not bound (Budget.Unproved): a bounded scan, or any scanning source when r calls no rule and
-// is not memoized at its calls (Lemma 4, Cover of a source).
+// no bound, and, as unproved, whether the body holds a count that the proof does not bound by a
+// stated constant (Budget.Unproved): a bounded scan, a repetition whose walks keep records, any
+// scanning source when r calls no rule and is not memoized at its calls (Lemma 4, Cover of a
+// source, which leaves out the iterations of the walks of a site that keeps records), or an
+// action, predicate or binding whose units grow with the input (Lemma 6).
 func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (events budgetCount, bounded, unproved bool) {
 	var total budgetCount
 	bounded = true
@@ -528,11 +536,19 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (events bud
 				unproved = true
 			}
 		}
+		// The cover of a source leaves out the iterations of the walks of a site that keeps
+		// records and what lies inside them; Lemma 17 counts those without a stated constant.
+		if x, ok := n.(*core.Repeat); ok && (sites.Run[x] != 0 || sites.Scan[x] != 0 || sites.Skip[x] != 0) {
+			unproved = true
+		}
 		switch x := n.(type) {
 		case *core.Call:
 			name := rules[x.Rule].Name
 			units := uint64(1)
-			if k.memoWithoutInsertion[name] {
+			// A rule of a cycle other than its leader is memoized at the calls outside the growths
+			// of its cycle, where the parse counts its key. The key is counted at every call of
+			// such a rule, the left calls inside a growth included, which count none.
+			if k.memoWithoutInsertion[name] || budgetMemberKeysOn && k.membersWithoutInsertion[name] {
 				units += uint64(len(k.vars[name]))
 			}
 			if recovers {
@@ -594,10 +610,12 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (events bud
 		if !budgetValuesOn {
 			units = once
 		}
-		// A part for each position comes only from an operation that is a scanning source. In a
-		// rule that calls no rule, its read input grows only through a repetition or the operators
-		// of the body, which visit flags already; the check keeps the flag from resting on that.
-		if leaf && units.fixed > 0 {
+		// A part for each position comes only from an operation that is a scanning source, a copy
+		// or a walk over a value that grows with the input. The proof bounds the units of such
+		// values by a constant that it does not state (Lemma 6), in whatever rule the action
+		// stands, so the bound is conditional on the count taken here. A value of a constant size
+		// has no such part.
+		if units.fixed > 0 {
 			unproved = true
 		}
 		total = s.plus(total, s.times(units, f))

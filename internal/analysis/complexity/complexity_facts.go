@@ -20,6 +20,9 @@ type ruleFacts struct {
 	// memoWithoutInsertion are the rules whose results a parse without token insertion memoizes:
 	// memo, and the rules that memo leaves out only because they may meet an insertion.
 	memoWithoutInsertion map[string]bool
+	// membersWithoutInsertion are members, and the rules that members leaves out only because
+	// they may meet an insertion.
+	membersWithoutInsertion map[string]bool
 	// vars are the variables each rule reads, directly or through its callees, sorted; a rule
 	// that reads none has no entry.
 	vars map[string][]string
@@ -38,7 +41,7 @@ type ruleFacts struct {
 func sourceFacts(src *Source, rules []*ast.RuleDef, control *cancel.Control) *ruleFacts {
 	f := src.Facts
 	an := newRuleAnalysis(control)
-	rf := &ruleFacts{source: src, an: an, memo: map[string]bool{}, members: map[string]bool{}, memoWithoutInsertion: map[string]bool{}, vars: map[string][]string{},
+	rf := &ruleFacts{source: src, an: an, memo: map[string]bool{}, members: map[string]bool{}, memoWithoutInsertion: map[string]bool{}, membersWithoutInsertion: map[string]bool{}, vars: map[string][]string{},
 		nullable: map[string]bool{}, declared: map[string]bool{}}
 	set := func(m map[string]bool, name string, v bool) {
 		if v {
@@ -69,6 +72,7 @@ func sourceFacts(src *Source, rules []*ast.RuleDef, control *cancel.Control) *ru
 		rf.memo[name] = r.Leader || !r.Cyclic() && !r.Transient && !r.Missing
 		rf.memoWithoutInsertion[name] = r.Leader || !r.Cyclic() && !r.Transient
 		rf.members[name] = r.Member && !r.Transient && !r.Missing
+		rf.membersWithoutInsertion[name] = r.Member && !r.Transient
 	}
 	return rf
 }

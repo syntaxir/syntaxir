@@ -1,14 +1,19 @@
 package complexity
 
-import "testing"
+import (
+	"testing"
+
+	"syntaxir.dev/sxir/internal/middleend/corepass"
+)
 
 func TestBudgetDerivation(t *testing.T) {
 	for _, c := range []struct {
 		name, src string
 		per       uint64
 		// unproved marks a bound that depends on a count that has no proved constant: of a scanning
-		// source in a rule that calls no rule and is not memoized at its calls, of a bounded scan, or
-		// of the growth activations of a leader.
+		// source in a rule that calls no rule and is not memoized at its calls, of a bounded scan, of
+		// a repetition whose walks keep records, of the growth activations of a leader, or of
+		// values that grow with the input.
 		unproved bool
 	}{
 		// "ab" counts its two bytes and an error, "c" one byte and an error; the start rule is
@@ -152,21 +157,62 @@ func TestBudgetMemoKey(t *testing.T) {
 	}
 }
 
-// TestBudgetUnproved checks which scanning sources leave the bound conditional. A repetition in a
-// rule that calls a rule, with a cover of its own, is proved; one that the classification bounds
-// as a scan has no proved constant, even in a rule that calls one, and neither have the successful
-// activations of the call that starts the growth of a leader.
+// TestBudgetMemberKey checks the term of the memo key of a rule of a left-recursion cycle other
+// than its leader: the parse memoizes such a rule at the calls outside the growths of its cycle
+// and counts its key there, so the bound counts the key at each call of the rule. The grammar has
+// the cycle of e and m, with e its leader, n reading the variable v, which m reads through its
+// callees, and two calls of m in main, which are outside the growths. Per unit of K the key adds
+// 1 at each call of m: the 2 in main, evaluated once, and the left call in e, at each evaluation
+// of the body of e.
+func TestBudgetMemberKey(t *testing.T) {
+	src := "var v int = 0\n@start\nrule main = {v := 1} m \";\" m $$\nrule e = m \"+\" n / n\nrule m = e \"!\"\nrule n = {v == 1} \"x\"\n"
+	with := classifySource(t, src)
+	budgetMemberKeysOn = false
+	without := classifySource(t, src)
+	budgetMemberKeysOn = true
+	if with.Budget == nil || without.Budget == nil {
+		t.Fatalf("budgets %v %v, classes %v %v", with.Budget, without.Budget, with.Class, without.Class)
+	}
+	if with.Memoized["m"] {
+		t.Fatalf("m is memoized at every call: %v", with.Memoized)
+	}
+	if with.Budget.PerUnit < without.Budget.PerUnit+2*uint64(with.Combinations) {
+		t.Errorf("per unit %d with the keys of m, %d without, K = %d: want at least 2 more for each unit of K",
+			with.Budget.PerUnit, without.Budget.PerUnit, with.Combinations)
+	}
+	t.Logf("with %+v, without %+v", with.Budget, without.Budget)
+}
+
+// TestBudgetUnproved checks which counts leave the bound conditional. An Operators Rule in a rule
+// that calls a rule, with a cover of its own, is proved, and so is a repetition without records in
+// such a rule. A repetition whose walks keep records is not: the cover leaves out the iterations
+// of its walks, which the proof counts without a stated constant. Nor is a repetition that the
+// classification bounds as a scan, a source in a rule that calls no rule, the successful
+// activations of the call that starts the growth of a leader, or an action whose units grow with
+// the input, in whatever rule it stands; an action whose values have a constant size is proved.
 func TestBudgetUnproved(t *testing.T) {
+	const operators = "rule e = #operators { operand n; level add { infix left \"+\" }; level mul { infix left \"*\" } }\nrule n = \"a\"\n"
+	const nested = "rule a any = \"(\" main \")\"\n"
 	for _, c := range []struct {
 		name, src string
-		unproved  bool
+		// noSites classifies with the run sites and the scan sites disabled, so that a repetition
+		// keeps no records and the case shows another cause alone.
+		noSites  bool
+		unproved bool
 	}{
-		{"source in a calling rule", "@start\nrule main = (a / \"a\")* $$\nrule a = \"(\" main \")\"\n", false},
-		{"bounded scan", "@start\nrule main = a* $$\nrule a = \"x\" b\nrule b = \"y\"\n", true},
-		{"source in a leaf rule", "@start\nrule main = a a $$\nrule a = [a-z]*\n", true},
-		{"growth of a leader", "@start\nrule main = e $$\nrule e = e \"+\" n / n\nrule n = \"x\"\n", true},
+		{"source in a calling rule", "@start\nrule main = e \",\" level(e, mul) $$\n" + operators, false, false},
+		{"run site in a calling rule", "@start\nrule main = (a / \"a\")* $$\n" + nested, false, true},
+		{"repetition without records in a calling rule", "@start\nrule main = (a / \"a\")* $$\n" + nested, true, false},
+		{"bounded scan", "@start\nrule main = a* $$\nrule a = \"x\" b\nrule b = \"y\"\n", false, true},
+		{"source in a leaf rule", "@start\nrule main = a a $$\nrule a = [a-z]*\n", false, true},
+		{"growth of a leader", "@start\nrule main = e $$\nrule e = e \"+\" n / n\nrule n = \"x\"\n", false, true},
+		// The action walks and copies a list with an element for each iteration, in a rule that
+		// calls a rule: without records, nothing but its values marks the bound.
+		{"values that grow with the input", "@start\nrule main []int = xs:(a / \"a\")* $$ => concat(map($xs, (x) => 1), map($xs, (x) => 1))\n" + nested, true, true},
+		{"values of a constant size", "@start\nrule main []int = e \",\" level(e, mul) $$ => list(1, 2, 3)\n" + operators, false, false},
 	} {
-		got := classifySource(t, c.src)
+		sw := corepass.SiteSwitches{NoRunSites: c.noSites}
+		got := classifySourceWith(t, c.src, sw)
 		if got.Class != ClassLinear || got.Budget == nil || got.Budget.Unproved != c.unproved {
 			t.Errorf("%s: class %v, budget %+v, want unproved %v", c.name, got.Class, got.Budget, c.unproved)
 		}

@@ -338,6 +338,10 @@ type classifier struct {
 	// memoWithoutInsertion are the rules that a parse without token insertion memoizes, which the
 	// derived budget counts by (ruleFacts).
 	memoWithoutInsertion map[string]bool
+	// membersWithoutInsertion are the rules of left-recursion cycles, other than leaders, that a
+	// parse without token insertion memoizes at a call outside the growths of their cycle; the
+	// derived budget counts their keys.
+	membersWithoutInsertion map[string]bool
 	// budgetValues is the analysis of the sizes of values for the derived budget, made when it is
 	// first needed.
 	budgetValues *valueAnalysis
@@ -462,6 +466,7 @@ func newClassifierOf(g *ast.Grammar, view *View, rf *ruleFacts, start string, co
 	k.vars = rf.vars
 	k.memo, k.members = maps.Clone(rf.memo), rf.members
 	k.memoWithoutInsertion = maps.Clone(rf.memoWithoutInsertion)
+	k.membersWithoutInsertion = rf.membersWithoutInsertion
 	k.outside = map[core.Node]bool{}
 	for _, r := range rules {
 		k.calls[r.Name] = k.callsOf(k.ruleBody(r.Name))

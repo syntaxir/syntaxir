@@ -58,10 +58,13 @@ linter, identified by a name.
   an input of n position units`, with the derived constants, unless the grammar
   has no budget, followed by `(derived; not applied as the default limit)`, or
   `(derived; conditional on unproved counts; not applied as the default
-  limit)` when the budget counts an activation whose count the proof does not
-  state with a constant (an unbounded repetition or an Operators Rule in a rule
-  that calls no rule and is not memoized at its calls, a bounded scan, or the
-  call that starts the growth of a left-recursive rule). With `-f json` the document has a
+  limit)` when the budget holds one of the
+  [counts that the proof does not state with a constant](parsing.md#classification)
+  (a repetition without an upper bound or an Operators Rule in a rule that
+  calls no rule and is not memoized at its calls, a bounded scan, a repetition
+  whose walks keep records, the call that starts the growth of a left-recursive
+  rule, or an action, predicate or binding whose units grow with the input).
+  With `-f json` the document has a
   member `classification` with `class`, `degree` (for a polynomial class),
   `witnessedDegree` (the witnessed degree of a class unknown, when it has
   polynomial causes),
@@ -115,7 +118,7 @@ empty and not a start rule of `g`, or if the context ends.
 | `Reasons` | The reasons for the class `Unknown`, sorted by position. A grammar of the class `Exponential` can have them too |
 | `Env` | The causes that bound the cost only given an environment bound, of the kind `CauseDivergingBinding`. The class is `LinearEnv` when `Env` is not empty and there are no causes and no reasons; a grammar of a worse class can have entries too |
 | `Combinations` | The product of the numbers of values of the variables with finitely many values, and 1 when there are none. For the class `Linear` it bounds the number of combinations of values that memoized rules read at one position |
-| `Budget` | The [budget](parsing.md#classification) of the class `Linear`, a `*lint.Budget` with `PerUnit` and `Fixed` (units at most `PerUnit * n + Fixed` for `n` position units) and `Unproved`, true when the bound counts a scanning source whose count the proof does not state, and nil for any other class. It is a report and not a limit |
+| `Budget` | The [budget](parsing.md#classification) of the class `Linear`, a `*lint.Budget` with `PerUnit` and `Fixed` (units at most `PerUnit * n + Fixed` for `n` position units) and `Unproved`, true when the bound holds a count that the proof does not state with a constant (a scanning source in a rule that calls no rule and is not memoized at its calls, a bounded scan, a repetition whose walks keep records, the growth of a left-recursive rule, or an action, predicate or binding whose units grow with the input), and nil for any other class. It is a report and not a limit |
 | `lint.Cause` | `Kind`, `Class` (`Polynomial` or `Exponential` for a cause, `Unknown` for a reason, `LinearEnv` for an entry of `Env`), `Degree` (k of a polynomial cause), `Rule`, `Pos`, and `Message`, which names the class and the witness, or for a reason the reason |
 | `lint.CauseKind` | The pattern of grammar that a cause comes from: `CauseRestartedRepetition`, `CauseLookaheadScan`, `CauseRecoverySkip`, `CauseRegrowth`, `CauseDivergingBinding` and `CauseSelfGrowingValue`, and `CauseOther` for a reason and for a cause that no pattern covers. `String` gives `restarted repetition`, `lookahead scan`, `recovery skip`, `regrowth`, `diverging binding`, `self-growing value` and `other` |
 
