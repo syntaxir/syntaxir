@@ -70,9 +70,7 @@ frames back at the end of each call has no measurement of its own yet.
 
 Evidence records: [092](../logs/092-reuse-generated-node-capture-scratch.md).
 
-Source owners: [`node frame/slot scratch and parser
-release`](../../../pkg/runtime/libgo/lib.go), [`capture scratch
-checks`](../../../internal/backend/codegen/golang/print/gengo_frame_scratch_test.go).
+Source owners: the generated-parser library (`pkg/runtime/libgo`) and the Go code printer, with their tests.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

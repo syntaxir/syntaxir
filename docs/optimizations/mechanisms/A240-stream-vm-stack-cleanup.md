@@ -39,10 +39,7 @@ or immediate release at every commit.
 Evidence records:
 [089](../logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md).
 
-Source owners: [`inactive VM value
-cleanup`](../../../internal/runtime/state/stream_stack.go),
-[`vm.Machine.ClearInactive`](../../../internal/runtime/vm/vm.go), [`prune-batched
-commit cleanup`](../../../internal/runtime/state/input.go).
+Source owners: the engine state package and the VM package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

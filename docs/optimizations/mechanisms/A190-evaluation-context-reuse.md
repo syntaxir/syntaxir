@@ -13,7 +13,7 @@ context at every evaluation.
 
 ## Mechanism and Invariants
 
-`useCtx` refreshes rule range, captured values and environment for the current
+Each evaluation refreshes the rule range, captured values and environment for the current
 evaluation. Nested lambda calls use their own preserved context when required.
 No context reference may outlive its allowed evaluation scope; values returned
 by constructors retain separate ownership.
@@ -37,10 +37,7 @@ speedup, and direct typed code may avoid the context entirely.
 Evidence records:
 [010](../logs/010-zero-copy-token-text-reusable-evaluation-context.md).
 
-Source owners: [`parser.useCtx`](../../../internal/runtime/state/alloc.go), [`generated
-useCtx`](../../../pkg/runtime/libgo/lib.go), [`typed
-context`](../../../pkg/runtime/libgo/typed.go),
-[`Parser.useCtx`](../../../internal/backend/codegen/typescript/lib/lib.ts).
+Source owners: the engine state package, the generated-parser library (`pkg/runtime/libgo`), and the TypeScript library of the code generator.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

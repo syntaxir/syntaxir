@@ -41,12 +41,7 @@ tracking rather than promising every action is faster.
 Evidence records:
 [068](../logs/068-release-construction-tracking-when-an-action-returns-nil.md).
 
-Source owners: [`constructor tracking
-cleanup`](../../../internal/runtime/state/eval.go), [`VM evaluator
-cleanup`](../../../internal/runtime/vm/vm.go), [`generated construction
-tracking`](../../../pkg/runtime/libgo/lib.go), [`typed
-tracking`](../../../pkg/runtime/libgo/typed.go), [`TypeScript
-cleanup`](../../../internal/backend/codegen/typescript/lib/lib.ts).
+Source owners: the engine state package, the VM package, the generated-parser library (`pkg/runtime/libgo`), and the TypeScript library of the code generator.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

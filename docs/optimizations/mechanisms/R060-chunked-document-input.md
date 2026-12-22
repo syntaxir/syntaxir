@@ -54,10 +54,7 @@ Evidence records: [023](../logs/023-splicing-the-text-of-a-document-in-place.md)
 [093](../logs/093-chunked-document-input.md),
 [147](../logs/147-decoded-text-of-generated-go-documents.md).
 
-Source owners: [`useDocumentPieces`](../../../internal/runtime/state/input_pieces.go),
-[`piece input`](../../../internal/runtime/state/input_pieces.go), [`storage
-contract`](../../design/records/051-chunked-document-input.md), and the libgo package for
-generated Go Documents.
+Source owners: the engine state package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
