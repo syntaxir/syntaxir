@@ -329,6 +329,9 @@ func (in *Input) keptUnits(i, n int) (bs []byte, rs []rune, ok bool) {
 
 // decodeBelow is Decode at a position below the floor of a reader parse: it reads the units that an
 // anchor keeps, and ends the parse with the error of invalid bytecode where none keeps the character.
+// A character that the kept units leave incomplete where they reach the end of what the parse has
+// read is decoded as Decode decodes it: with the units that the reader still supplies, or, at the end
+// of the input, as an invalid character.
 func (in *Input) decodeBelow(i int) (r rune, size, examined int, ok bool) {
 	bs, rs, ok := in.keptUnits(i, utf8.UTFMax)
 	if !ok {
@@ -337,8 +340,15 @@ func (in *Input) decodeBelow(i int) (r rune, size, examined int, ok bool) {
 	if in.Unit == input.CodePoints {
 		return rs[0], 1, i + 1, true
 	}
-	if !utf8.FullRune(bs) {
-		in.belowFail("a read at %d", i)
+	for !utf8.FullRune(bs) {
+		if i+len(bs) < in.Loaded() {
+			in.belowFail("a read at %d", i) // the anchor keeps less than the character
+		}
+		if in.Eof {
+			break
+		}
+		in.fill(in.Loaded() + 1)
+		bs, _, _ = in.keptUnits(i, utf8.UTFMax)
 	}
 	r, size = utf8.DecodeRune(bs)
 	if r == utf8.RuneError && size == 1 {
