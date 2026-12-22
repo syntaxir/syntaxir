@@ -82,6 +82,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [G550](mechanisms/G550-operators-rules-printed-per-rule.md) | Operators Rules Printed per Rule | Operators Rules of generated Go parsers | — | — | — | ✓ | ✓ | ✓ | — | `go-static-operators` |
 | [G560](mechanisms/G560-in-place-literal-misses.md) | In-Place Literal Misses | Literals compared in place by generated Go parsers, without U+FFFD | — | — | — | Partial | Partial | Partial | — | `literal-misses` |
+| [G590](mechanisms/G590-block-units.md) | Block Units | The logical compute units of the input that terminals advance over | — | — | — | Partial | Partial | Partial | — | `block-units` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
@@ -148,6 +149,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `typed-lowering` | A360 | backend | experiment | typed Go | [227](logs/227-typed-value-registers.md) |
+| `block-units` | G590 | printer | experiment | Go Node, Go recognizer, typed Go | [224](logs/224-block-units.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
 | `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [175](logs/175-the-lazy-input-count-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
