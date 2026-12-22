@@ -448,9 +448,9 @@ var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 		params.TypedOutputBootstrap, params.TypedChunkGrowth = storage(TypedOutputBootstrap), storage(TypedChunkGrowth)
 		// The count of the input is decided once for the parser.
 		params.LazyInputCount = c.Value(print.LazyInputCount) != 0 && c.Allow(print.LazyInputCount, nil)
-		params.StaticOperators = staticPrinter(t.Library)
 		// So is the form of the counter of logical units, which every function and the library share.
 		params.BlockUnits = c.Value(print.BlockUnits) != 0 && d.Parser.Opts.LogicalUnits() && c.Allow(print.BlockUnits, nil)
+		params.StaticOperators = staticPrinter(t.Library, params.BlockUnits)
 		files, err := print.Print(&d.Parser, params, t, h)
 		if err != nil {
 			return nil, pass.PreserveNone(), err

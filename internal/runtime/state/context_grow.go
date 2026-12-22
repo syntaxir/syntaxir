@@ -142,7 +142,7 @@ func (p *Parser) adoptGrownStep(g *growth, s *ctxRes, id uint64, st runStep) {
 	}
 	p.spendMemo()
 	p.setSeed(g, s, id)
-	p.Pos = g.start
+	p.Jump(g.start)
 }
 
 // recordJumps records, for each seed of the run, a jump to the current seed with what the steps

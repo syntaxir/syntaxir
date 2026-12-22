@@ -178,7 +178,7 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []c
 // library l holds (print.Params.StaticOperators), or nil if it holds none. The functions of a rule
 // were built with the slot counts of the plan, which must be those of the scopes that the printer
 // prints.
-func staticPrinter(l *library.Library) func(table string, rule int, lines map[int]string, skip string, slots map[int]int) (string, string, bool, error) {
+func staticPrinter(l *library.Library, blockUnits bool) func(table string, rule int, lines map[int]string, skip string, slots map[int]int) (string, string, bool, error) {
 	if l == nil || len(l.Requests) == 0 {
 		return nil
 	}
@@ -206,7 +206,7 @@ func staticPrinter(l *library.Library) func(table string, rule int, lines map[in
 			}
 			return m
 		}
-		src, err := libprint.StaticOperators(l, reqs, typed, run, skip)
+		src, err := libprint.StaticOperators(l, reqs, typed, blockUnits, run, skip)
 		if err != nil {
 			return "", "", false, err
 		}
