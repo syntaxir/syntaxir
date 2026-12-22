@@ -541,6 +541,29 @@ func GivesRange(f *code.Func) bool {
 	return slices.ContainsFunc(f.Locals, func(p code.Param) bool { return p.Name == s.Result && p.Type.Kind == code.KRange })
 }
 
+// MakesResult reports whether the typed function f gives nothing but structs that it makes (OpNew), whose range is
+// the one that its caller gives it. Another value that it gives was made elsewhere, with a range of its own.
+func MakesResult(f *code.Func) bool {
+	result, made := action.SiteOf(f).Result, true
+	code.Walk(f.Body, func(s code.Stmt) {
+		set, ok := s.(*code.Set)
+		if !ok {
+			return
+		}
+		for i, d := range set.Dst {
+			if d.Reg || d.Name != result {
+				continue
+			}
+			c, _ := set.Values[min(i, len(set.Values)-1)].(*code.Call)
+			if c != nil && c.Callee == OpUp {
+				c, _ = c.Args[0].(*code.Call)
+			}
+			made = made && c != nil && c.Callee == OpNew
+		}
+	}, nil)
+	return made
+}
+
 // Captures returns the static types of the captures that the typed function f reads typed (OpCapture), by
 // their names.
 func Captures(f *code.Func) map[string]string {
