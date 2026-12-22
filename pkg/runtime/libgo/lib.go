@@ -1092,8 +1092,7 @@ type Parser struct {
 	decInv []int32
 	Pos    int
 	// Adj is, under block units, the bytes of the input that the position advanced over and that count
-	// no unit: in code points the bytes past the units of a terminal's input, and the part of a failed
-	// literal matched before it failed (units.go, Block Units).
+	// no unit: in code points the bytes past the units of a terminal's input (units.go, Block Units).
 	Adj int
 
 	MaxDepth int           // invocation-local maximum nesting
