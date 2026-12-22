@@ -225,3 +225,33 @@ func TestTestSlotRecordsTheThreadsOfARun(t *testing.T) {
 		t.Errorf("the run is %q, want about %d/4 (one busy thread of a light share, which got %d hundredths)", runs[0], own, own)
 	}
 }
+
+// TestCPUCountIsADecimalCount checks that the scripts that size the machine (hack/memguard.sh, and lib.sh's
+// sxir_cpu_count, which queue-status.sh and the shared slots read) take SXIR_CPU_COUNT only as a decimal count of at
+// least 1 without a leading zero, which shell arithmetic would read as octal, and refuse any other value rather than
+// size the machine from a fallback.
+func TestCPUCountIsADecimalCount(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	memguard := filepath.Join(moduleRoot, "hack", "memguard.sh")
+	for _, c := range []struct {
+		value string
+		ok    bool
+	}{
+		{"18", true}, {"1", true}, {"010", false}, {"0", false}, {"x", false}, {"-4", false}, {"1.5", false},
+	} {
+		env := append(scriptEnv(t, state), "SXIR_CPU_COUNT="+c.value, "SXIR_MEM_DIR="+t.TempDir())
+		for _, cmd := range [][]string{
+			{memguard, "plan", "go test ./internal/cpu", "heavy"},
+			{scriptPath(t, "queue-status.sh")},
+			{"-c", `source "$1"; sxir_shared_slots`, "_", scriptPath(t, "lib.sh")},
+		} {
+			out, err := runIn(t, ".", env, "bash", cmd...)
+			if (err == nil) != c.ok {
+				t.Errorf("%s with SXIR_CPU_COUNT=%s: err=%v, want ok=%v\n%s", filepath.Base(cmd[0]), c.value, err, c.ok, out)
+			} else if !c.ok && !strings.Contains(out, "SXIR_CPU_COUNT must be a decimal integer of at least 1") {
+				t.Errorf("%s with SXIR_CPU_COUNT=%s does not name the setting: %s", filepath.Base(cmd[0]), c.value, out)
+			}
+		}
+	}
+}
