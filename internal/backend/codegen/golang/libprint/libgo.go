@@ -265,7 +265,7 @@ func goTarget(s goSpec) *print.Target {
 		exec.Rule: "*Rule", exec.Value: "*valueimpl.Node", exec.Entry: "*memoEntry", exec.Values: "[]any", exec.Errs: "recEntry",
 		exec.ExpID: "ExpID", exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.EditLog: "[]documentEdit",
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
-		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
+		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.FrameTop: "FrameMark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
 		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
@@ -297,6 +297,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
+		handles[exec.FrameTop] = "struct{}"
 		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
 			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
 		for _, s := range goOperatorSpecs {
@@ -360,6 +361,17 @@ func goTarget(s goSpec) *print.Target {
 			return "len(" + a[0] + ".Vals)"
 		case "frame.set":
 			return fmt.Sprintf("p.SetCapture(%s, %s)", a[0], a[1])
+		case "frame.top":
+			// The typed library reuses each frame that frame.close ends, so it keeps no mark.
+			if typed {
+				return "struct{}{}"
+			}
+			return "p.FrameTop()"
+		case "frame.rewind":
+			if typed {
+				return ""
+			}
+			return "p.RewindFrames(" + a[0] + ")"
 		case "frame.close":
 			if typed {
 				return "p.FreeFrame(" + a[0] + ")"

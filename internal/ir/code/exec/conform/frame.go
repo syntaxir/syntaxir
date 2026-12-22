@@ -19,7 +19,7 @@ import (
 var FrameOps = []string{
 	"frame.mark", "frame.markPos", "frame.markRec", "frame.markEnv", "frame.markMissing", "frame.markTrail",
 	"frame.undo", "frame.current", "frame.use", "frame.open", "frame.set", "frame.close", "frame.slots",
-	"frame.save", "frame.restore",
+	"frame.save", "frame.restore", "frame.top", "frame.rewind",
 }
 
 // FrameTestOps are the conformance operations of the family.
@@ -171,6 +171,38 @@ func FrameCases() []Case {
 		b.Do("frame.close", e2)
 		b.Let("e3", code.C("frame.open", i(0), code.BoolC(true)))
 	})
+	add("frame_rewind", func(b *code.Builder) {
+		// A call opens its frame after a mark, a nested call opens frames of its own after another, and each
+		// gives back what it opened when it returns; a frame opened before the mark stays.
+		outer := b.Let("outer", code.C("frame.open", i(1), no))
+		b.Do("frame.use", outer)
+		v := node(b, "v")
+		b.Do("frame.set", i(0), v)
+		t0 := b.Let("t0", code.C("frame.top"))
+		m0 := b.Let("m0", code.C("frame.mark"))
+		f := b.Let("f", code.C("frame.open", i(2), no))
+		b.Do("frame.use", f)
+		b.Do("frame.set", i(1), v)
+		t1 := b.Let("t1", code.C("frame.top"))
+		m1 := b.Let("m1", code.C("frame.mark"))
+		g := b.Let("g", code.C("frame.open", i(1), no))
+		b.Let("h", code.C("frame.open", i(0), code.BoolC(true)))
+		b.Do("frame.use", g)
+		b.Do("frame.set", i(0), v)
+		b.Do("frame.use", f)
+		// The nested call failed: its writes are undone, so no trail entry refers to its frames.
+		b.Do("frame.undo", code.C("frame.markTrail", m1))
+		b.Do("frame.rewind", t1)
+		slot(b, "a1", f, 1)
+		b.Do("frame.use", outer)
+		// The call ends: its writes leave the trail before its frame closes.
+		b.Do("frame.undo", code.C("frame.markTrail", m0))
+		b.Do("frame.close", f)
+		b.Do("frame.rewind", t0)
+		slot(b, "b0", outer, 0)
+		b.Let("k", code.C("frame.open", i(2), no))
+		b.Do("frame.rewind", t0)
+	})
 	add("frame_save_restore", func(b *code.Builder) {
 		f := b.Let("f", code.C("frame.open", i(3), no))
 		b.Do("frame.use", f)
@@ -214,7 +246,7 @@ func RandomFrame(name string, rng *rand.Rand, opNames []string, n int) Case {
 	mirror := ref.New(cfg)
 	regs := map[string]any{exec.Pos: int64(0)}
 	mirror.UseRegisters(regs)
-	var frames, marks, vals []frameEntry
+	var frames, marks, tops, vals []frameEntry
 	f := m.AddFunc(name, nil, nil, []string{"budget", "stream", "document", "missing"}, func(b *code.Builder) {
 		count := 0
 		fresh := func() string { count++; return fmt.Sprintf("x%d", count) }
@@ -237,6 +269,8 @@ func RandomFrame(name string, rng *rand.Rand, opNames []string, n int) Case {
 				}
 			case exec.Backtrack:
 				marks = append(marks, frameEntry{x, res[0]})
+			case exec.FrameTop:
+				tops = append(tops, frameEntry{x, res[0]})
 			}
 			return res
 		}
@@ -304,6 +338,15 @@ func RandomFrame(name string, rng *rand.Rand, opNames []string, n int) Case {
 				slot, v := rng.Int64N(3), pick(vals)
 				if allows(op, slot, v.h) {
 					call(op, []any{slot, v.h}, code.Int(slot), v.expr)
+				}
+			case "frame.top":
+				call(op, nil)
+			case "frame.rewind":
+				// A rewind ends the frames after the mark only where none of them is current or on the trail.
+				if len(tops) > 0 {
+					if t := pick(tops); allows(op, t.h) {
+						call(op, []any{t.h}, t.expr)
+					}
 				}
 			case "frame.close", "frame.slots", "frame.save":
 				if len(frames) > 0 {
