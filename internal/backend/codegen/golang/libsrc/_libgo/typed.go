@@ -367,7 +367,9 @@ type TPubHooks struct {
 	Error   func(*TErrorValue) any
 	Missing func(*TMissingValue) any
 	Node    func(*TNode[any]) any
-	Back    func(any) any
+	// Back makes the value of the typed library from a value of the generated types, leaving to d
+	// the values in it whose conversion may nest (TBackLater.Later).
+	Back func(v any, d *TBackLater) any
 }
 
 // tpubSeq returns the public form of a tuple or list node, or a tuple or list value, x whose elements
@@ -971,39 +973,199 @@ func TPtr[T any](p *T) any {
 //
 // TBack is for generated parsers; not a stable API.
 func TBack(h *TPubHooks, v any) any {
-	out, kids, more := tbackOne(h, v)
-	if !more {
+	var d TBackLater
+	var out any
+	d.convert(h, &out, v)
+	if d.n == 0 && len(d.pending) == 0 {
 		return out
 	}
-	// The elements of tuple and list nodes and values convert on a stack of their own, so that the
-	// host stack does not grow with their nesting.
-	type pending struct {
-		seq  *TSeq
-		kids []any
-		i    int
+	return d.drain(h, out)
+}
+
+// TBackDone returns out, a value of the typed library that a back helper made with d, with each value
+// that the helper left to d (TBackLater.Later) converted in its place.
+//
+// TBackDone is for generated parsers; not a stable API.
+func TBackDone(h *TPubHooks, d *TBackLater, out any) any {
+	if d.n == 0 {
+		return out
 	}
-	var buf [8]pending
-	stack := append(buf[:0], pending{out.(*TSeq), kids, 0})
-	for len(stack) > 0 {
-		top := &stack[len(stack)-1]
-		if top.i == len(top.kids) {
-			stack = stack[:len(stack)-1]
-			continue
-		}
-		k, kk, more := tbackOne(h, top.kids[top.i])
-		top.seq.Kids[top.i] = k
-		top.i++
-		if more {
-			stack = append(stack, pending{k.(*TSeq), kk, 0})
+	return d.drain(h, out)
+}
+
+// TBackLater is a conversion back to the typed library in progress (TBack, TBackDone): the values
+// whose conversion a back helper leaves to it, the values of fields of open types and of named node
+// types, and the elements of tuple and list nodes and values. It converts them on a stack of its own,
+// so that the host stack does not grow with the nesting of the values.
+//
+// TBackLater is for generated parsers; not a stable API.
+type TBackLater struct {
+	// n counts the values that the helpers left (Later) since the last scan of their results.
+	n int
+	// pending are the values still to convert, each with the place that receives its conversion.
+	pending []tbackSlot
+	// lists are the list values whose range waits for conversions left to d (List).
+	lists map[*TSeq]bool
+}
+
+// tbackSlot is a value v whose conversion goes into *at.
+type tbackSlot struct {
+	at *any
+	v  any
+	nt uint16 // the index of the named node type that the conversion gets, or 0
+}
+
+// tbackLeft is a value that a back helper left to TBackLater: the helper's result holds it where the
+// conversion of v goes. nt is the registered index of the named node type that the conversion gets
+// (TSetNodeType), or 0.
+type tbackLeft struct {
+	v  any
+	nt uint16
+}
+
+// NodeType returns v, the conversion of the node of a value of the named node type of index nt, with
+// that type: if the conversion is left to d, d gives it the type once it has converted it.
+//
+// NodeType is for generated parsers; not a stable API.
+func (d *TBackLater) NodeType(v any, nt uint16) any {
+	if l, ok := v.(*tbackLeft); ok {
+		l.nt = nt
+		return l
+	}
+	return TSetNodeType(v, nt)
+}
+
+// List returns the list value of kids, as TListOf does. Its range spans those of its elements, so a list
+// that holds a conversion left to d gets its range once d has converted every element (finishLists).
+//
+// List is for generated parsers; not a stable API.
+func (d *TBackLater) List(kids []any) any {
+	for _, k := range kids {
+		if d.unfinished(k) {
+			n := &TSeq{Typ: TypeListValue, Kids: kids}
+			if d.lists == nil {
+				d.lists = map[*TSeq]bool{}
+			}
+			d.lists[n] = true
+			return n
 		}
 	}
-	return out
+	return TListOf(kids)
+}
+
+// unfinished reports whether k is a conversion left to d or a list whose range waits for one.
+func (d *TBackLater) unfinished(k any) bool {
+	switch k := k.(type) {
+	case *tbackLeft:
+		return true
+	case *TSeq:
+		return d.lists[k]
+	}
+	return false
+}
+
+// finishLists gives each list that waited for the conversions left to d its range, the lists in it
+// first. A list value holds a list value only where its type does, so the recursion nests only as deep
+// as the types of the values.
+func (d *TBackLater) finishLists() {
+	var finish func(n *TSeq)
+	finish = func(n *TSeq) {
+		delete(d.lists, n)
+		for _, k := range n.Kids {
+			if s, ok := k.(*TSeq); ok && d.lists[s] {
+				finish(s)
+			}
+		}
+		n.Span = TListOf(n.Kids).(*TSeq).Span
+	}
+	for n := range d.lists {
+		if d.lists[n] {
+			finish(n)
+		}
+	}
+}
+
+// Later returns the place of the conversion of v in the result of a back helper, which TBackLater
+// converts once the helper has returned.
+//
+// Later is for generated parsers; not a stable API.
+func (d *TBackLater) Later(v any) any {
+	if v == nil {
+		return nil
+	}
+	d.n++
+	return &tbackLeft{v: v}
+}
+
+// drain puts out, the result of a step, in place, and converts every value that is left: the values
+// that the back helpers left in the results of the steps, and the elements of tuples.
+func (d *TBackLater) drain(h *TPubHooks, out any) any {
+	root := out
+	d.found(&root)
+	for len(d.pending) > 0 {
+		s := d.pending[len(d.pending)-1]
+		d.pending = d.pending[:len(d.pending)-1]
+		d.convert(h, s.at, s.v)
+		if s.nt != 0 {
+			TSetNodeType(*s.at, s.nt)
+		}
+		d.found(s.at)
+	}
+	if len(d.lists) > 0 {
+		d.finishLists()
+	}
+	return root
+}
+
+// found queues the values that the back helpers left in *at, the result of the last step, if they left
+// any: *at itself, or the elements of the tuples and lists that the helpers made, at any depth.
+func (d *TBackLater) found(at *any) {
+	if d.n == 0 {
+		return
+	}
+	d.n = 0
+	if l, ok := (*at).(*tbackLeft); ok {
+		d.pending = append(d.pending, tbackSlot{at, l.v, l.nt})
+		return
+	}
+	s, ok := (*at).(*TSeq)
+	if !ok {
+		return
+	}
+	// The tuples and lists that one step makes nest only as deep as the types of its values.
+	seqs := []*TSeq{s}
+	for len(seqs) > 0 {
+		s := seqs[len(seqs)-1]
+		seqs = seqs[:len(seqs)-1]
+		for i, k := range s.Kids {
+			switch k := k.(type) {
+			case *tbackLeft:
+				d.pending = append(d.pending, tbackSlot{&s.Kids[i], k.v, k.nt})
+			case *TSeq:
+				seqs = append(seqs, k)
+			}
+		}
+	}
+}
+
+// convert is one step of TBack: it puts in *at the value of the typed library for v, and queues the
+// elements of a tuple or list node or value, whose places it allocates.
+func (d *TBackLater) convert(h *TPubHooks, at *any, v any) {
+	out, kids, more := tbackOne(h, v, d)
+	*at = out
+	if !more {
+		return
+	}
+	seq := out.(*TSeq)
+	for i, k := range kids {
+		d.pending = append(d.pending, tbackSlot{at: &seq.Kids[i], v: k})
+	}
 }
 
 // tbackOne is one step of TBack: the value of the typed library for v, and for a tuple or list node
 // or value the elements to convert into its Kids, which it allocates (more is then set).
-func tbackOne(h *TPubHooks, v any) (out any, kids []any, more bool) {
-	v = h.Back(v)
+func tbackOne(h *TPubHooks, v any, d *TBackLater) (out any, kids []any, more bool) {
+	v = h.Back(v, d)
 	switch x := v.(type) {
 	case *TNode[string]:
 		if x == nil {
@@ -1035,7 +1197,7 @@ func tbackOne(h *TPubHooks, v any) (out any, kids []any, more bool) {
 			return nil, nil, false
 		}
 		if h.Ranged {
-			return tbackOne(h, (*TNode[any])(unsafe.Pointer(x)))
+			return tbackOne(h, (*TNode[any])(unsafe.Pointer(x)), d)
 		}
 		switch y := x.Value.(type) {
 		case string:
