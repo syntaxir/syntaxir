@@ -11,8 +11,9 @@ import (
 )
 
 // TestFrameReuseTS pins the setting ts-frame-reuse: with it on, the library's invoke closes the frame of
-// a rule's invocation, and a new frame of its size is a closed one if there is one; with it off, the
-// library has neither, and the printed parser is the same text.
+// a rule's invocation, the library keeps it, and a new frame of its size is a closed one if there is
+// one; with it off, the invocation still closes its frame, which the memory count follows the same way,
+// but the library keeps none and gives out none, and the printed parser is the same text.
 func TestFrameReuseTS(t *testing.T) {
 	t.Parallel()
 	g, err := parseTest("rule main = a:item b:item?\nrule item = \"x\"")
@@ -29,19 +30,18 @@ func TestFrameReuseTS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(on), "this.freeFrame(f);"); n < 1 {
-		t.Errorf("on: the library closes no frame of an invocation (%d calls of freeFrame)", n)
+	for name, src := range map[string][]byte{"on": on, "off": off} {
+		if n := strings.Count(string(src), "this.freeFrame(f);"); n < 1 {
+			t.Errorf("%s: the library closes no frame of an invocation (%d calls of freeFrame)", name, n)
+		}
 	}
-	for _, text := range []string{"closed.pop()!", "freeFrame(f: Frame)", "closedFrames["} {
+	for _, text := range []string{"closed.pop()!", "closed.push(f)"} {
 		if !strings.Contains(string(on), text) {
 			t.Errorf("on: the library has no %q", text)
 		}
-		if text != "closedFrames[" && strings.Contains(string(off), text) {
+		if strings.Contains(string(off), text) {
 			t.Errorf("off: the library has %q", text)
 		}
-	}
-	if strings.Contains(string(off), "this.freeFrame(") {
-		t.Error("off: the library still closes a frame")
 	}
 }
 

@@ -3045,9 +3045,10 @@ limit is exceeded, the parse fails with a run-time error and no value. In the
 reference implementation the error is a `LimitError` of kind `LimitDepth`, whose
 message is `nesting too deep: more than N nested recursive rule calls`; the default
 limit is 100,000 on every backend, and the Go API changes it with `Limits.Depth`. `Unlimited` disables the limit on the iterative bytecode VM
-only, whose call stack is on the heap; on a backend that nests rule calls on the
-host stack, and on the generated TypeScript parser, whose heap stack grows with the nesting until
-the memory limit it has not, it is an option error. Every backend reaches the limit at the same
+only, whose call stack is on the heap; on every other backend it is an option
+error. The engine's backends and the generated TypeScript parser count their call
+stack by the memory limit, by the levels of the deepest nesting of the parse
+([Memory Limit](#memory-limit)). Every backend reaches the limit at the same
 nesting of the same input: whether a parse exceeds the limit, and at which call, is the same on
 every backend and at every optimization setting, with or without limit controls, because every
 parser evaluates the same calls and answers the same calls from the memo
@@ -3373,7 +3374,7 @@ field and capture-frame storage, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
 input that a reader parse holds, the working stacks by their capacity, the
-records of left recursion,
+call stack of nested rule calls (below), the records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
 strings that actions concatenate and the text they copy out of the input. Not
@@ -3385,7 +3386,19 @@ allocator adds beyond the logical size, such as size-class rounding and map
 overhead. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted by its capacity, so a reused
-frame is counted once. A stream returns the storage of the elements it has
+frame is counted once. On the engine's backends and the generated TypeScript
+parser, the call stack counts, for each level of the deepest nesting of the parse
+(the nesting that the [nesting limit](#limits) counts), what a level of the
+grammar holds at most on the backend: the call that enters the level and the
+calls it makes through rules outside every cycle until the next level. It bounds
+the live call stack, the levels open at the deepest point of the parse, and
+counts the same whether a level runs on the host stack or on a stack the parser
+keeps on the heap; the storage of those stacks is not counted besides, including
+the frames a parser keeps for reuse after the stack shrinks. Calls that an
+optimization skips without evaluating them count the nesting their evaluation
+would reach, so the deepest nesting is that of the evaluation. The generated Go
+parser nests rule calls on the Go stack, which its count leaves out. A stream
+returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
 unless a diagnostic limit keeps only the latest ones, so without one they grow

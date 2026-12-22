@@ -275,6 +275,12 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 		// A parse may enable missing-token insertion (ParseOptions.missingTokens).
 		out.WriteString("G.hasMissing = true;\n")
 	}
+	if n, err := levelBytes(p, tsg); err != nil {
+		return nil, err
+	} else {
+		// The bytes of a level of the call stack, which the memory limit counts (Grammar.levelBytes).
+		fmt.Fprintf(&out, "G.levelBytes = %d;\n", n)
+	}
 	out.WriteString("\n")
 	out.WriteString(tsg.Init.String())
 	tsg.insertionLinks(&out, p)

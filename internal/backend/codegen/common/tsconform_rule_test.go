@@ -60,7 +60,7 @@ func TestTypeScriptConformanceRuleDetectsMutants(t *testing.T) {
 		{name: "an invocation keeps the nesting level of a rule on a cycle", sig: "invoke(r: Rule, min: number", old: "this.depth--;", new: ""},
 		{name: "a plain failure keeps the errors it recovered", sig: "invokePlainBody(r: Rule", old: "truncate(this.recovered, rec);", new: ""},
 		{name: "a plain failure leaves the position where the body stopped", sig: "invokePlainBody(r: Rule", old: "this.pos = start;", new: ""},
-		{name: "a plain invocation does not check the nesting limit", sig: "invokePlainBody(r: Rule", old: "if (++this.depth > this.maxDepth) {", new: "if (++this.depth < 0) {"},
+		{name: "a plain invocation does not check the nesting limit", sig: "invokePlainBody(r: Rule", old: "if (++this.depth > this.depthPeak) {", new: "if (++this.depth < 0) {"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

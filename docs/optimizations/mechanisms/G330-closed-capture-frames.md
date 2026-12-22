@@ -23,8 +23,9 @@ library keeps the closed frames of each size up to 16 slots, at most 256 of a si
 closed, so a frame that is given out holds nothing of its former use. A frame that a repetition of the printed
 parser opens is never closed and keeps its text. A stream's release of the trail keeps the entries below the length that the trail had when the
 repetition began, so the call of the start rule, which encloses every release, does not end with entries of its
-frame above its mark. The counted memory of a frame is the same whether it is new
-or reused, so the parse's units and limits do not depend on the setting.
+frame above its mark. The frames of each size are counted by the memory limit as a working stack by its
+capacity, the most frames of the size open at once, whether a frame is new or reused, so the parse's units and
+limits do not depend on the setting.
 
 ## Scope
 
@@ -33,8 +34,9 @@ resumable form closes at its end too).
 
 ## Controls and Measurements
 
-With `ts-frame-reuse` off, the library is assembled without the call of `freeFrame` and without the lookup of a
-closed frame, the reference form. Time is not yet measured in a window.
+With `ts-frame-reuse` off, the library is assembled without the keeping of a closed frame in `freeFrame` and
+without the lookup of one in `slotFrame`, the reference form; invocations still close their frames, which the
+count follows. Time is not yet measured in a window.
 
 ## Evidence and Implementation
 

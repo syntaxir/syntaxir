@@ -7,3 +7,6 @@ func BreakCallsResumable() (restore func()) {
 	mutateCallsResumable = func(bool) bool { return false }
 	return func() { mutateCallsResumable = old }
 }
+
+// ProtocolBytes returns what the call protocol of the parser's library holds for a call (tsProtocolBytes).
+func (g *Generator) ProtocolBytes() (uint64, error) { return tsProtocolBytes(g.tables.Library) }
