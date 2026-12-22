@@ -35,9 +35,9 @@ A [parse from a reader](../runtime/parsing.md#reader-input) whose reader
 returns no error is covered when it keeps all the input that it has read: it
 examines the input $t$ that the reader yields, whatever the sizes of the
 reads, so it is a parse of $t$. A reader parse that drops input below commit
-points is not covered. That it makes the steps of the string parse is the
-theorem that the [Reader Input](reader-input.md) proof leaves open, and the
-theorem here holds of it once that one does.
+points makes the steps of the parse of $t$ as a string and returns its errors,
+by the theorem of the [Reader Input](reader-input.md) proof, so the theorem
+here holds of it within the scope of that proof.
 
 **Outcomes.** The evaluations of expressions and calls have the outcomes
 $\omega = (s, q, v, \varepsilon, o)$ of the [memoization
