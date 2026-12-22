@@ -29,6 +29,7 @@ var typedLoweringCases = []codegentest.Case{
 	memoHitNodes,
 	choiceNodes,
 	droppedJoins,
+	inlineCaptures,
 	{Name: "static structs", Src: `type W = node[string]
 type P = { Name W; Value W }
 type L = { Items []P }
@@ -224,6 +225,22 @@ rule main P = k:word "=" v:quoted $$ => P{K: $k, V: $v}
 rule quoted = "<" v:word ">" / "'" v:word "'" => $v
 rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"a=<b>", "a='b'", "é=<😁>", "a=<b'", "a='b>", "a=<>", "a=", ""}}
 
+// inlineCaptures is the case of captures of terminals, classes and #atomic expressions, nodes of the plain string
+// node type, stored into the fields of structs and pushed onto a list: each keeps the offsets of its match, of which
+// the store makes the node, and the captures of an alternative that fails after them leave nothing.
+var inlineCaptures = codegentest.Case{Name: "captures of plain string nodes", Src: `type P = { K node[string]; V node[string]; Ks []node[string] }
+type Out = { Ps []P; Last node[string] }
+@start
+rule main Out = ps:(p:item ";")* l:("x" / "yz" / [é😁]) $$ => Out{Ps: map($ps, (e) => e.$p), Last: $l}
+rule item P = eq / colon
+rule eq P = k:([a-zé😁]+ #atomic) "=" v:([0-9]+ #atomic) ks:(c:[a-z] ",")* => P{K: $k, V: $v, Ks: map($ks, (e) => e.$c)}
+rule colon P = k:([a-zé😁]+ #atomic) ":" v:"0" => P{K: $k, V: $v, Ks: list()}`, Inputs: []string{"x", "a=1;yz", "a=1b,c,;é:0;😁", "é😁:0;a=12;x",
+	"a:1;x", "a=;x", "a=1b;x", "a=1;", "a:0", "", "😁"}}
+
+// capturedMatch matches a capture that makes its match cell at the match: the form that inlineCaptures has with the
+// setting off.
+var capturedMatch = regexp.MustCompile(`NewMatchOrdinary\(x\d+, p\.Pos, `)
+
 // omittedLists is the case whose structs leave a list field out while the elements of another are gathered.
 const omittedLists = "static omitted lists"
 
@@ -395,7 +412,8 @@ var stringRule = regexp.MustCompile(`(?m)^func \w+\(p \*\w+\.TParser\) \(tstr, b
 
 // TestTypedLoweringShape checks the code of typed-lowering: on, each case has constructors of static types and a rule
 // that returns one, a rule whose action reads no context takes none, the rules of typedLoweringLists return
-// ranges, and the rule of string nodes returns offsets whose nodes are made at the pushes; off, nothing of it is printed, and a parser with typed Documents is the same byte for byte.
+// ranges, the rule of string nodes returns offsets whose nodes are made at the pushes, and captures keep the offsets
+// of their matches; off, nothing of it is printed, and a parser with typed Documents is the same byte for byte.
 func TestTypedLoweringShape(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -445,6 +463,14 @@ func TestTypedLoweringShape(t *testing.T) {
 				t.Errorf("%s: a node of offsets is boxed", c.Name)
 			}
 		}
+		if c.Name == inlineCaptures.Name {
+			if got := strings.Count(on, " = tstr{start: x"); got != 8 {
+				t.Errorf("%s: %d captures keep the offsets of their matches, want 8", c.Name, got)
+			}
+			if capturedMatch.MatchString(on) || !capturedMatch.MatchString(off) {
+				t.Errorf("%s: on, a capture makes its match cell at the match, or off, none does", c.Name)
+			}
+		}
 		if want, ok := map[string]int{nodeJoins.Name: 1, nodeJoinsBoxed.Name: 0, droppedJoins.Name: 1}[c.Name]; ok {
 			if got := strings.Count(on, "any(tstr_F(p, "); got != 0 {
 				t.Errorf("%s: %d nodes of offsets are made into a join, want 0", c.Name, got)
@@ -462,6 +488,99 @@ func TestTypedLoweringShape(t *testing.T) {
 		if a, b := gen(c.Src, common.GenOptions{Document: true, Opt: typedLoweringOn}), gen(c.Src, common.GenOptions{Document: true}); a != b {
 			t.Errorf("%s: typed-lowering changes a parser with typed Documents", c.Name)
 		}
+	}
+}
+
+// captureCells is a grammar whose two alternatives capture the same and differ only in the character after the
+// capture: a parse whose every item takes the second alternative captures twice as often as one whose every item
+// takes the first, and stores as much.
+const captureCells = `type P = { K node[string]; V node[string] }
+type Out = { Ps []P }
+@start
+rule main Out = ps:(p:item ";")* $$ => Out{Ps: map($ps, (e) => e.$p)}
+rule item P = eq / colon
+rule eq P = k:([a-z]+ #atomic) "=" v:([0-9]+ #atomic) => P{K: $k, V: $v}
+rule colon P = k:([a-z]+ #atomic) ":" v:([0-9]+ #atomic) => P{K: $k, V: $v}`
+
+// captureCellsConsumer checks that the least Memory of a parse whose items take the second alternative of
+// captureCells is that of one whose items take the first, so that the capture of the failed alternative leaves no
+// match cell, or, with SAME false, that it is not.
+const captureCellsConsumer = `package capcells
+
+import (
+	"strings"
+	"testing"
+)
+
+func least(t *testing.T, in string) uint64 {
+	if _, err := ParseValue(in); err != nil {
+		t.Fatal(err)
+	}
+	lo, hi := uint64(0), uint64(1<<40)
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if _, err := ParseValue(in, WithLimits(Limits{Compute: Unlimited, Memory: mid})); err == nil {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
+}
+
+func TestCaptureCells(t *testing.T) {
+	second, first := least(t, strings.Repeat("ab:12;", 4000)), least(t, strings.Repeat("ab=12;", 4000))
+	if (second == first) != SAME {
+		t.Errorf("least Memory %d with failed captures, %d without, want equal: %v", second, first, SAME)
+	}
+}
+`
+
+// TestTypedLoweringCaptureCells checks with Memory that a capture keeps the offsets of its match, so that one in an
+// alternative that fails after it makes no match cell (captureCells), and that a parser that makes the cell at the
+// match, as without the setting, is caught.
+func TestTypedLoweringCaptureCells(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds generated typed parsers")
+	}
+	g, err := parseTest(captureCells)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := codegentest.Generate(t, g, common.GenOptions{Package: "capcells", Module: "capcells", Start: "main", Lib: common.LibImport, Types: true, Opt: typedLoweringOn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := string(codegentest.MergeGenerated(files))
+	// The mutant makes the match cell of each capture at the match, beside the offsets that it keeps.
+	mutant := regexp.MustCompile(`(?m)^(\t+)(\w+ = tstr\{start: (x\d+), end: p\.Pos\})$`).ReplaceAllString(code, "${1}${2}\n${1}_ = p.NewMatch(${3}, p.Pos, p.Text(${3}, p.Pos), true)")
+	if mutant == code {
+		t.Fatal("no capture keeps the offsets of its match")
+	}
+	dir := t.TempDir()
+	files2 := map[string]string{"go.mod": codegentest.GoMod("capcells")}
+	for pkg, c := range map[string]struct {
+		code string
+		same bool
+	}{"held": {code, true}, "mutant": {mutant, false}} {
+		files2[pkg+"/parser.go"] = c.code
+		files2[pkg+"/cells_test.go"] = strings.ReplaceAll(captureCellsConsumer, "SAME", fmt.Sprint(c.same))
+	}
+	for name, text := range files2 {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, codegentest.Clip(string(out), 0))
 	}
 }
 
