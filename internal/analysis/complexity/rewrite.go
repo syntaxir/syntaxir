@@ -616,17 +616,22 @@ func (b *builder) idempotent(x core.Node) bool {
 }
 
 // bindsOutsideCalls reports whether n makes a binding that lasts after it: a binding outside the
-// rules that it calls. The bindings of an inlined call (a nest) are the call's own.
+// rules that it calls and the negative lookaheads in it, which undo their bindings. The bindings of
+// an inlined call (a nest) are the call's own.
 func bindsOutsideCalls(n core.Node) bool {
 	found := false
 	var walk func(core.Node)
 	walk = func(n core.Node) {
-		switch n.(type) {
+		switch n := n.(type) {
 		case *core.BindNode:
 			found = true
 			return
 		case *core.Nest:
 			return
+		case *core.Look:
+			if n.Neg {
+				return
+			}
 		}
 		for _, c := range core.Children(n) {
 			walk(c)
