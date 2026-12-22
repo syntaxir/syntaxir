@@ -167,7 +167,8 @@ func memoryGrowth(t *testing.T, src, item, extra string, opt map[string]int) int
 // The nodes with fields that the library copies or makes itself are counted as their form allocates them, with
 // the records of fields made as fields are set (an array of values, one of records and the records) and on their
 // first read (the array of values alone): the copy of a node with a capture that an action or the named node type
-// of a rule converts, and no copy where the rule converts its node in place (ts-owned-conversion). The nodes of
+// of a rule converts, and no copy where the rule converts its node in place (ts-owned-conversion); the fields that
+// the captures of a rule set on its node, and the tuple node that wraps a capture of the whole body. The nodes of
 // recovered errors and of inserted literals have no form without fields to compare with, so their counts in the two
 // forms are compared with each other.
 func TestGeneratedTSMemoryLimitFields(t *testing.T) {
@@ -194,6 +195,9 @@ func TestGeneratedTSMemoryLimitFields(t *testing.T) {
 		{"rule, lazy", decls + `rule item R = k:[a-z] " "`, decls + `rule item = k:[a-z] " "`, "a ", "", settings(1, 0), settings(1, 0), 136 + lazy1},
 		{"rule, eager", decls + `rule item R = k:[a-z] " "`, decls + `rule item = k:[a-z] " "`, "a ", "", settings(0, 0), settings(0, 0), 136 + eager1},
 		{"rule, owned", decls + `rule item R = k:[a-z] " "`, decls + `rule item = k:[a-z] " "`, "a ", "", settings(1, 1), settings(1, 1), 0},
+		{"capture, lazy", decls + `rule item = k:[a-z] " "`, decls + `rule item = [a-z] " "`, "a ", "", settings(1, 0), settings(1, 0), lazy1},
+		{"capture, eager", decls + `rule item = k:[a-z] " "`, decls + `rule item = [a-z] " "`, "a ", "", settings(0, 0), settings(0, 0), eager1},
+		{"capture of the body", decls + `rule item = k:([a-z] " ")`, decls + `rule item = ([a-z] " ")`, "a ", "", settings(1, 0), settings(1, 0), 136 + 56 + lazy1},
 		{"recovered error", recovery, recovery, "a;", "", settings(0, 0), settings(1, 0), eager1 - lazy1},
 		{"missing node", missing, missing, "a", ", missingTokens: 1000", settings(0, 0), settings(1, 0), eager2 - lazy2},
 	} {
