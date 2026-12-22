@@ -967,8 +967,8 @@ an Operators Rule it still moves the farthest position to the position when
 the position is past it, as the evaluation would.
 A skip leaves the memo as the evaluation that it skips would leave it, with
 or without limit controls. With limit controls it also counts the
-[compute units](#compute-units) of that evaluation. A parser that cannot do
-both evaluates the alternative.
+[compute units](#compute-units) of that evaluation. A parser that cannot meet
+what applies to it evaluates the alternative.
 The test of the next character is no event: it examines input without
 advancing, so a guard counts nothing of its own. The skip passes each call on
 the way, outermost first, and with limit controls counts its unit and the key
