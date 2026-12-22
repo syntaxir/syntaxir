@@ -164,6 +164,12 @@ func copyMemguardLib(t *testing.T, w string) {
 }
 
 func TestMain(m *testing.M) {
+	// The tests of the queue size the jobs of an 18-CPU machine (the CPU budget of 14 that they set is the
+	// default there); the scripts read the CPUs from SXIR_CPU_COUNT before the system, so the tests size the
+	// same machine on a host with fewer CPUs, such as a CI runner.
+	if err := os.Setenv("SXIR_CPU_COUNT", "18"); err != nil {
+		panic(err)
+	}
 	code := m.Run()
 	if memDirPath != "" {
 		os.RemoveAll(memDirPath)

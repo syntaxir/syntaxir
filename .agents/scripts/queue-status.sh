@@ -108,7 +108,8 @@ for f in "$M"/reserve/holders/[0-9]*; do
 done
 mem_budget=${SXIR_MEM_BUDGET_GB:-44}
 # The CPU budget as hack/memguard.sh plan computes it: SXIR_CPU_BUDGET, else the CPUs less 4, within 1 and the CPUs.
-ncpu=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+ncpu=${SXIR_CPU_COUNT:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+case $ncpu in '' | *[!0-9]* | 0) ncpu=1 ;; esac
 cpu_total=${SXIR_CPU_BUDGET:-$((ncpu - 4))}
 case $cpu_total in '' | *[!0-9-]*) cpu_total=$((ncpu - 4)) ;; esac
 [ "$cpu_total" -ge 1 ] || cpu_total=1
