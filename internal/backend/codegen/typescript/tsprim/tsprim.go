@@ -38,7 +38,7 @@ var printed = map[string]bool{
 	prim.OpDropKids: true, prim.OpAppend: true, prim.OpSetCapture: true, prim.OpClearVals: true,
 	prim.OpFreeFrame: true, prim.OpDeclareNames: true, prim.OpReset: true, prim.OpDropTrail: true,
 	prim.OpSkipBegin: true, prim.OpRunBegin: true, prim.OpSkipVisit: true, prim.OpSkipValue: true,
-	prim.OpSkipEnd: true, prim.OpRunWalked: true, prim.OpScanEnd: true, prim.OpResumeBegin: true,
+	prim.OpSkipEnd: true, prim.OpRunWalked: true, prim.OpScanEnd: true, prim.OpReach: true, prim.OpResumeBegin: true,
 	prim.OpResumeEnd: true, prim.OpResumeFinish: true, prim.OpObserveSkip: true, prim.OpSetEnv: true,
 	prim.OpSetFrame: true, prim.OpSkippedCalls: true, prim.OpSkipUnits: true,
 	// The demands of the table of a stream, which its resumable functions print as yields, and the

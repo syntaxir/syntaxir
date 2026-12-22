@@ -229,10 +229,13 @@ type lowerer struct {
 	opts lowerdata.Options
 	// fn is the function being lowered and at its attributes; body is the block that the body
 	// leaves on failure (Attrs.Fail).
-	fn   *code.Func
-	at   *flow.Attrs
-	body *code.Block
-	n    int
+	fn *code.Func
+	at *flow.Attrs
+	// threshold reports that the function is of a threshold rule (core.Policy.Threshold), whose
+	// repetitions without an upper bound and #recover skips are tested where they end (reached).
+	threshold bool
+	body      *code.Block
+	n         int
 	// loops holds the labels of the loops; an exit to one is a break.
 	loops map[string]bool
 	anon  int
@@ -359,7 +362,37 @@ func newLowerer(m *core.Module, sites *core.ActionSites, tb *tables, opts lowerd
 	l := &lowerer{m: m, sites: sites, tab: tb, opts: opts, at: at, fn: &code.Func{Name: name, Attrs: at}, body: &code.Block{Label: at.Fail},
 		used: map[string]bool{}, loops: map[string]bool{}, forms: at.Forms}
 	l.stack = []*[]code.Stmt{&l.body.Stmts}
+	l.threshold = m.Rules[at.Rule].Policy.Threshold
 	return l
+}
+
+// reached lowers a repetition of at most max iterations with the test of the threshold policy
+// (flow.reach): in the body of a threshold rule, a repetition without an upper bound is tested where it
+// stops, with the input it consumed, whether it then matches or fails. lower lowers the repetition
+// with the block that its failure leaves, where the position is the end of its last iteration.
+func (l *lowerer) reached(max int, fail string, lower func(fail string) code.Expr) code.Expr {
+	if max >= 0 || !l.threshold {
+		return lower(fail)
+	}
+	start := l.decl("x", prim.TypeInt)
+	l.set(start, pos())
+	reach := func() { l.emit(do(flow.OpReach, nil, code.Bin("-", pos(), use(start)))) }
+	f, done := l.label(), l.label()
+	bd := l.open(done)
+	bf := l.open(f)
+	v := lower(f)
+	reach()
+	if l.used[f] {
+		l.exit(done)
+		l.close(bf)
+		reach()
+		l.exit(fail)
+		l.close(bd)
+	} else {
+		l.close(bf)
+		l.close(bd)
+	}
+	return v
 }
 
 // module returns the module of the lowered function, at the Flow stage, if the Flow verifier accepts it:
@@ -791,11 +824,11 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 			}
 			l.streaming = n.Repeat
 		}
-		return l.repeat(n.Repeat, s, build, fail)
+		return l.reached(n.Repeat.Max, fail, func(fail string) code.Expr { return l.repeat(n.Repeat, s, build, fail) })
 	case *core.Repeat:
-		return l.repeat(n, s, build, fail)
+		return l.reached(n.Max, fail, func(fail string) code.Expr { return l.repeat(n, s, build, fail) })
 	case *core.Scan:
-		return l.scan(n, fail)
+		return l.reached(n.Max, fail, func(fail string) code.Expr { return l.scan(n, fail) })
 	case *core.Opt:
 		m := l.mark(s, n.Body, true)
 		var v string
@@ -898,7 +931,8 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		k := l.capVar(s, n.Slot)
 		var v code.Expr
 		if n.Project != "" {
-			v = l.projectRepeat(n.Body.(*core.Repeat), fail)
+			rep := n.Body.(*core.Repeat)
+			v = l.reached(rep.Max, fail, func(fail string) code.Expr { return l.projectRepeat(rep, fail) })
 		} else {
 			start := l.decl("x", prim.TypeInt)
 			l.set(start, pos())
@@ -2030,7 +2064,8 @@ func (l *lowerer) captured(n *core.Capture, s *scope, start code.Expr, fail stri
 func (l *lowerer) frameCapture(n *core.Capture, s *scope, build bool, fail string) code.Expr {
 	var v code.Expr
 	if n.Project != "" {
-		v = l.frameRepeat(n.Body.(*core.Repeat), s, true, fail)
+		rep := n.Body.(*core.Repeat)
+		v = l.reached(rep.Max, fail, func(fail string) code.Expr { return l.frameRepeat(rep, s, true, fail) })
 	} else {
 		start := l.decl("x", prim.TypeInt)
 		l.set(start, pos())
@@ -2229,6 +2264,10 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 		bs := l.open(skipFail)
 		l.node(n.Skip, s, false, skipFail)
 		l.failIf(nil, code.Bin("==", pos(), m.at()), skipFail)
+		if l.threshold {
+			// The skip of a #recover is tested where it ends.
+			l.emit(do(flow.OpReach, nil, num(1)))
+		}
 		err := l.decl("x", prim.TypeError)
 		l.set(err, call(flow.OpMakeError, nil, use(far), use(exps)))
 		l.emit(do(flow.OpAppendError, nil, use(err)))

@@ -749,14 +749,15 @@ op rule.threshold(r Rule) bool
     // the parse neither reads a Document nor is in the missing-token mode, and the rule is not the start rule
     // of a stream parse, whose only call is the top call of the stream.
 
-op thr.enter(start int)
+op thr.enter(r Rule, start int)
   component threshold
+  reads rules
   writes threshold
   cost <= 0
   contract:
-    // Begins the evaluation of a threshold rule from start: the evaluation is not long, except in a
-    // parse that stores every evaluation of a threshold rule (the experiment control), where it is long from
-    // the beginning.
+    // Begins the evaluation of the threshold rule r from start: the evaluation is not long, except
+    // for a rule whose every evaluation is stored (the experiment control of the policy), where it is long
+    // from the beginning.
 
 op thr.reach(n int)
   component threshold
@@ -764,10 +765,10 @@ op thr.reach(n int)
   writes threshold
   cost <= 0
   contract:
-    // Records that a repetition without an upper bound stopped at the position after n iterations,
-    // or with n = 1 that the skip of a #recover, an operand or the application of an operator part ended
-    // there: the evaluation of the threshold rule in progress is long if n > 0 and the position is 16
-    // position units or more past its start. Outside the evaluation of a threshold rule the call has no
+    // Records that a repetition without an upper bound that consumed n position units stopped at
+    // the position, or with n = 1 that the skip of a #recover, an operand or the application of an operator
+    // part ended there: the evaluation of the threshold rule in progress is long if n > 0 and the position is
+    // 16 position units or more past its start. Outside the evaluation of a threshold rule the call has no
     // effect that a parse observes: thr.enter resets what it writes.
 
 op thr.long() bool

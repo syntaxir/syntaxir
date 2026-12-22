@@ -25,6 +25,8 @@ type RuleSpec struct {
 	// token keeps threshold entries. Such a rule is memoized only by a Document parse (DocMemo without
 	// Memo), leads no cycle and is on none.
 	Threshold bool
+	// StoreAll: every evaluation of the threshold rule is long (the experiment control of the policy).
+	StoreAll bool
 	// StreamStart: it is the start rule of the parse, if that is a stream parse (Config.Stream).
 	StreamStart bool
 	// Captures is the number of the rule's capture names; a rule without any is plain.

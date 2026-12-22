@@ -159,15 +159,15 @@ rule, so one evaluation is in progress at a time.`)
 		Contract: `Reports whether the parse keeps threshold entries of the rule: the rule is a threshold rule,
 the parse neither reads a Document nor is in the missing-token mode, and the rule is not the start rule
 of a stream parse, whose only call is the top call of the stream.`})
-	m.AddOp(&code.Op{Name: "thr.enter", Component: Thr, Params: []code.Param{code.P("start", code.TInt)}, Writes: []string{Thr},
-		Contract: `Begins the evaluation of a threshold rule from start: the evaluation is not long, except in a
-parse that stores every evaluation of a threshold rule (the experiment control), where it is long from
-the beginning.`})
+	m.AddOp(&code.Op{Name: "thr.enter", Component: Thr, Params: []code.Param{code.P("r", code.THandle(Rule)), code.P("start", code.TInt)}, Reads: []string{Rules}, Writes: []string{Thr},
+		Contract: `Begins the evaluation of the threshold rule r from start: the evaluation is not long, except
+for a rule whose every evaluation is stored (the experiment control of the policy), where it is long
+from the beginning.`})
 	m.AddOp(&code.Op{Name: "thr.reach", Component: Thr, Params: []code.Param{code.P("n", code.TInt)}, Reads: []string{Thr, Pos}, Writes: []string{Thr},
-		Contract: `Records that a repetition without an upper bound stopped at the position after n iterations,
-or with n = 1 that the skip of a #recover, an operand or the application of an operator part ended
-there: the evaluation of the threshold rule in progress is long if n > 0 and the position is 16
-position units or more past its start. Outside the evaluation of a threshold rule the call has no
+		Contract: `Records that a repetition without an upper bound that consumed n position units stopped at
+the position, or with n = 1 that the skip of a #recover, an operand or the application of an operator
+part ended there: the evaluation of the threshold rule in progress is long if n > 0 and the position is
+16 position units or more past its start. Outside the evaluation of a threshold rule the call has no
 effect that a parse observes: thr.enter resets what it writes.`})
 	m.AddOp(&code.Op{Name: "thr.long", Component: Thr, Results: []code.Type{code.TBool}, Reads: []string{Thr},
 		Contract: `Reports whether the evaluation that the last thr.enter began is long.`})
