@@ -38,6 +38,11 @@ var RuleOps = []string{
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers",
 }
 
+// ThrOps are the operations of the threshold policy (spec/runtime/parsing.md, Threshold Entries): the
+// descriptor of a rule that tells whether the parse keeps threshold entries of it, the evaluation in
+// progress and the start table.
+var ThrOps = []string{"rule.threshold", "thr.enter", "thr.reach", "thr.long", "thr.marked", "thr.mark"}
+
 // RuleRunOp is the operation that runs the invocation of a rule's body that a generated call passes
 // (BodyOp), which only a target whose generated calls pass invocations provides.
 const RuleRunOp = "rule.run"
@@ -302,6 +307,130 @@ func RuleCases() []Case {
 		b.Assert(code.Eq(code.C("doc.examined"), i(9)), "a failed plain body extends the examined input")
 		b.Assert(code.Eq(code.C(DocStatOp, i(1)), i(3)), "every evaluation counts in the Document")
 		b.Do("doc.leave", code.L("h"), code.L("l"))
+	})
+
+	// The threshold policy. A parse keeps threshold entries of a threshold rule unless it reads a
+	// Document, is in the missing-token mode, or is a stream whose start rule the rule is.
+	thr := func(stream bool) ref.Config {
+		cfg := RuleConfig(ref.RuleSpec{DocMemo: true, Threshold: true, StreamStart: stream},
+			ref.RuleSpec{DocMemo: true, Threshold: true, StoreAll: true}, ref.RuleSpec{DocMemo: true}, ref.RuleSpec{Memo: true, DocMemo: true})
+		cfg.Stream = stream
+		return cfg
+	}
+	thresholds := func(b *code.Builder, want ...bool) {
+		for k, w := range want {
+			var e code.Expr = code.C("rule.threshold", rule(int64(k)))
+			if !w {
+				e = code.Not(e)
+			}
+			b.Assert(e, fmt.Sprintf("rule %d: the parse keeps threshold entries of it: %t", k, w))
+		}
+	}
+	add("thr_rules", thr(false), func(b *code.Builder) { thresholds(b, true, true, false, false) })
+	add("thr_rules_stream", thr(true), func(b *code.Builder) { thresholds(b, false, true, false, false) })
+	document := thr(false)
+	document.Document = true
+	add("thr_rules_document", document, func(b *code.Builder) { thresholds(b, false, false, false, false) })
+	missing := thr(false)
+	missing.Missing, missing.MissingRules = true, []bool{false, false, false, false}
+	add("thr_rules_missing", missing, func(b *code.Builder) {
+		b.Assert(code.C("missing.active"), "the parse is in the missing-token mode")
+		thresholds(b, false, false, false, false)
+	})
+
+	// An evaluation is long once a repetition that consumed input, or a skip, an operand or an
+	// operator part, ends 16 position units or more past its start; thr.enter begins the next one.
+	long := func(b *code.Builder, want bool, msg string) {
+		var e code.Expr = code.C("thr.long")
+		if !want {
+			e = code.Not(e)
+		}
+		b.Assert(e, msg)
+	}
+	add("thr_long", thr(false), func(b *code.Builder) {
+		b.SetReg(exec.Pos, i(3))
+		b.Do("thr.enter", rule(0), i(3))
+		long(b, false, "an evaluation is not long when it begins")
+		b.Do("thr.reach", i(1))
+		long(b, false, "nor at its start")
+		b.SetReg(exec.Pos, i(18))
+		b.Do("thr.reach", i(1))
+		long(b, false, "15 units past the start are below the threshold")
+		b.SetReg(exec.Pos, i(19))
+		b.Do("thr.reach", i(0))
+		long(b, false, "a repetition that consumed nothing does not make the evaluation long")
+		b.Do("thr.reach", i(1))
+		long(b, true, "16 units past the start are the threshold")
+		b.SetReg(exec.Pos, i(4))
+		b.Do("thr.reach", i(1))
+		long(b, true, "a long evaluation stays long")
+		b.Do("thr.enter", rule(0), i(19))
+		long(b, false, "the next evaluation is not long when it begins")
+		b.SetReg(exec.Pos, i(36))
+		b.Do("thr.reach", i(5))
+		long(b, true, "17 units past the start are past the threshold")
+		b.Do("thr.enter", rule(0), i(36))
+		b.SetReg(exec.Pos, i(120))
+		b.Do("thr.reach", i(0))
+		long(b, false, "far past the start, a repetition that consumed nothing still does not count")
+		b.Do("thr.reach", i(84))
+		long(b, true, "far past the start")
+	})
+	add("thr_store_all", thr(false), func(b *code.Builder) {
+		b.SetReg(exec.Pos, i(7))
+		b.Do("thr.enter", rule(1), i(7))
+		long(b, true, "every evaluation of a rule that stores them all is long from the beginning")
+		b.Do("thr.enter", rule(0), i(7))
+		long(b, false, "and that of another rule after it is not")
+	})
+
+	// A body makes its evaluation long where a repetition of it stops, and only there: the body of rule 0
+	// stops one 16 units past its start, then one 15 units past it, that of rule 2 moves 20 units with no
+	// repetition, and that of rule 3 fails after a repetition that reached 16 units.
+	bodies := thr(false)
+	bodies.RuleSpecs[0].Body = []ref.Eval{{OK: true, Len: 16, Reach: true}, {OK: true, Len: 15, Reach: true}}
+	bodies.RuleSpecs[2].Body = []ref.Eval{{OK: true, Len: 20}}
+	bodies.RuleSpecs[3].Body = []ref.Eval{{Len: 16, Reach: true}}
+	add("thr_bodies", bodies, func(b *code.Builder) {
+		eval := func(k, at int64, name string, want bool, msg string) {
+			b.SetReg(exec.Pos, i(at))
+			b.Do("thr.enter", rule(k), i(at))
+			b.LetN([]string{"v" + name, "ok" + name}, code.C("rule.invokePlain", rule(k), i(0)))
+			long(b, want, msg)
+		}
+		eval(0, 2, "1", true, "a repetition of the body that stops at the threshold makes the evaluation long")
+		eval(0, 18, "2", false, "one that stops a unit before it does not")
+		eval(2, 33, "3", false, "nor does a body that moves past the threshold with no repetition")
+		eval(3, 40, "4", true, "the evaluation of a body that fails is long as that of one that succeeds")
+		b.Assert(code.Eq(pos, i(40)), "and the failure leaves the position at the start")
+	})
+
+	// The start table marks the positions where an entry was stored, and no other.
+	add("thr_marks", thr(false), func(b *code.Builder) {
+		marked := func(pos int64, want bool) {
+			var e code.Expr = code.C("thr.marked", i(pos))
+			if !want {
+				e = code.Not(e)
+			}
+			b.Assert(e, fmt.Sprintf("position %d is marked: %t", pos, want))
+		}
+		marked(5, false)
+		marked(0, false)
+		b.Do("thr.mark", i(5))
+		for _, p := range []int64{4, 6, 0, 37, 69, 1000} {
+			marked(p, false)
+		}
+		marked(5, true)
+		b.Do("thr.mark", i(64))
+		b.Do("thr.mark", i(200))
+		b.Do("thr.mark", i(5))
+		b.Do("thr.mark", i(0))
+		for _, p := range []int64{0, 5, 64, 200} {
+			marked(p, true)
+		}
+		for _, p := range []int64{1, 31, 32, 63, 65, 127, 128, 199, 201, 232, 264, 4096} {
+			marked(p, false)
+		}
 	})
 	return cs
 }

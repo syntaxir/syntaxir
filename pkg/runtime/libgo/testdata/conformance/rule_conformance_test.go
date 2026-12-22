@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -49,6 +50,7 @@ func newRuleMachine(cfg ref.Config, controlled bool) conform.Impl {
 		// The cases of a stream parse read only seen.defers and the rules' descriptors.
 		base.p.Stream = &streamInput{}
 	}
+	thresholdInput(base.p, cfg)
 	base.p.track = cfg.Document || cfg.Observed
 	base.p.setDeferMemo()
 	if cfg.Missing {
@@ -60,6 +62,22 @@ func newRuleMachine(cfg ref.Config, controlled bool) conform.Impl {
 		return meteredRule{m}
 	}
 	return m
+}
+
+// thresholdInput gives the parser of a case with a threshold rule what the threshold policy reads of
+// the input. The library tells a long evaluation by the characters between two offsets, which the
+// scripts do not examine, so the parser reads an input of one-byte characters longer than every
+// position that a case reaches, in which an offset is a position as in the model. The start rule of a
+// stream parse is that of the configuration.
+func thresholdInput(p *Parser, cfg ref.Config) {
+	if !slices.ContainsFunc(cfg.RuleSpecs, func(s ref.RuleSpec) bool { return s.Threshold }) {
+		return
+	}
+	if p.Stream == nil {
+		p.setSource(strings.Repeat("x", 1<<10), sxirinput.CodePoints)
+		return
+	}
+	p.Stream.start = slices.IndexFunc(cfg.RuleSpecs, func(s ref.RuleSpec) bool { return s.StreamStart })
 }
 
 type meteredRule struct{ *ruleMachine }
@@ -75,6 +93,7 @@ func scriptRules(rules []*Rule, cfg ref.Config, eval func(index int64, p *Parser
 		}
 		r.Id, r.Name = i, ref.RuleName(int64(i))
 		r.Memo, r.DocMemo, r.Leader, r.Positional, r.Rec = s.Memo, s.DocMemo, s.Leader, s.Positional, s.Rec
+		r.Threshold, r.StoreAll = s.Threshold, s.StoreAll
 		r.Missing = i < len(cfg.MissingRules) && cfg.MissingRules[i]
 		r.Seen = int(ref.SeenIndex(cfg.RuleSpecs, int64(i)))
 		r.Scope = nil
@@ -115,6 +134,9 @@ func (m *ruleMachine) evaluate(index int64, p *Parser, level int) (*valueimpl.No
 		p.Frame.Vals[k] = nodeOfData(&Data{})
 	}
 	p.Pos = start + int(e.Len)
+	if e.Reach {
+		p.ThrReach(1)
+	}
 	if !e.OK {
 		return nil, false
 	}
@@ -203,6 +225,22 @@ func (m *ruleMachine) Call(o *code.Op, args []any) (res []any) {
 		return []any{p.confMissingActive()}
 	case "missing.mark":
 		return []any{int64(p.confMissingMark())}
+	case "rule.threshold":
+		return []any{p.confRuleThreshold(rule())}
+	case "thr.enter":
+		p.confThrEnter(rule(), int(args[1].(int64)))
+		return nil
+	case "thr.reach":
+		p.Pos = int(m.regs[exec.Pos].(int64))
+		p.confThrReach(int(args[0].(int64)))
+		return nil
+	case "thr.long":
+		return []any{p.confThrLong()}
+	case "thr.marked":
+		return []any{p.confThrMarked(int(args[0].(int64)))}
+	case "thr.mark":
+		p.confThrMark(int(args[0].(int64)))
+		return nil
 	}
 	return m.docMachine.Call(o, args)
 }
@@ -210,7 +248,8 @@ func (m *ruleMachine) Call(o *code.Op, args []any) (res []any) {
 // ruleLibOps are the operations of the rules that the library provides, with the doc operations.
 var ruleLibOps = append([]string{"rule.memo", "rule.leader", "rule.plain", "rule.docMemo", "rule.docOnlyMemo",
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers", "depth.enter", "depth.exit", "depth.current",
-	"rec.mark", "rec.truncate", "missing.active", "missing.mark"}, conform.DocOps...)
+	"rec.mark", "rec.truncate", "missing.active", "missing.mark",
+	"rule.threshold", "thr.enter", "thr.reach", "thr.long", "thr.marked", "thr.mark"}, conform.DocOps...)
 
 // ruleSuites are the suites of the library's operations of the rules. The controlled suite checks the
 // charges against the cost bounds, but not to the unit: the library's call charges the unit of a call
@@ -270,6 +309,39 @@ func TestExecConformanceRuleDetectsBrokenLib(t *testing.T) {
 	variants := map[string]func(m *ruleMachine, args []any) []any{
 		"rule.memo reports the Document's": func(m *ruleMachine, args []any) []any { return []any{args[0].(*Rule).DocMemo} },
 		"rule.plain is true":               func(m *ruleMachine, args []any) []any { return []any{true} },
+		"rule.threshold ignores the kind of parse": func(m *ruleMachine, args []any) []any {
+			return []any{args[0].(*Rule).Threshold}
+		},
+		"thr.enter ignores the rule that stores all": func(m *ruleMachine, args []any) []any {
+			r := *args[0].(*Rule)
+			r.StoreAll = false
+			m.p.confThrEnter(&r, int(args[1].(int64)))
+			return nil
+		},
+		"thr.reach counts empty repetitions": func(m *ruleMachine, args []any) []any {
+			m.p.Pos = int(m.regs[exec.Pos].(int64))
+			m.p.confThrReach(1)
+			return nil
+		},
+		"thr.reach is long one unit late": func(m *ruleMachine, args []any) []any {
+			m.p.Pos = int(m.regs[exec.Pos].(int64)) - 1
+			m.p.confThrReach(int(args[0].(int64)))
+			return nil
+		},
+		"thr.long is negated": func(m *ruleMachine, args []any) []any { return []any{!m.p.confThrLong()} },
+		"thr.marked reads by the word": func(m *ruleMachine, args []any) []any {
+			pos := int(args[0].(int64))
+			for at := pos &^ 63; at <= pos|63; at++ {
+				if m.p.confThrMarked(at) {
+					return []any{true}
+				}
+			}
+			return []any{false}
+		},
+		"thr.mark marks the next position": func(m *ruleMachine, args []any) []any {
+			m.p.confThrMark(int(args[0].(int64)) + 1)
+			return nil
+		},
 		"rule.docOnlyMemo counts leaders": func(m *ruleMachine, args []any) []any {
 			r := args[0].(*Rule)
 			return []any{r.DocMemo && !r.Memo}

@@ -49,7 +49,7 @@ var ruleModule = RuleModule()
 // ruleSuite is a suite of the rules over the model, broken by mu if it is not nil, and of a target
 // whose Document parse takes the call protocol if callMemo.
 func ruleSuite(name string, callMemo bool, mu *ruleMutant) Suite {
-	return Suite{Name: name, Ops: append(append(append(append([]string{RuleRunOp}, RuleOps...), RuleCaseOps...), DocOps...), append(RuleMissingOps, "budget.charge", "budget.used")...),
+	return Suite{Name: name, Ops: append(append(append(append(append([]string{RuleRunOp}, RuleOps...), ThrOps...), RuleCaseOps...), DocOps...), append(RuleMissingOps, "budget.charge", "budget.used")...),
 		DocCallMemo: callMemo, New: func(c ref.Config) Impl {
 			if mu == nil {
 				return modelImpl{ref.New(c)}
@@ -320,6 +320,93 @@ func TestRuleCallOrderMutantFails(t *testing.T) {
 		}}
 		if handwritten, _ := ruleFails(ruleSuite(op+" takes the nesting level first", false, mu)); !handwritten {
 			t.Errorf("%s: no handwritten case detected the mutant", op)
+		}
+	}
+}
+
+// thrMutants are broken models of the threshold policy, the negative control of its cases.
+func thrMutants() map[string]*ruleMutant {
+	pos := func(m *ruleMutant) int64 { return m.regs[exec.Pos].(int64) }
+	// reach runs thr.reach with n at the position at, and restores the position.
+	reach := func(m *ruleMutant, n, at int64) []any {
+		old := pos(m)
+		m.regs[exec.Pos] = at
+		m.call("thr.reach", n)
+		m.regs[exec.Pos] = old
+		return nil
+	}
+	return map[string]*ruleMutant{
+		"threshold ignores the kind of parse": {op: "rule.threshold", edit: func(m *ruleMutant, a []any) []any {
+			return []any{m.spec(a).Threshold}
+		}},
+		"threshold ignores the stream's start rule": {op: "rule.threshold", edit: func(m *ruleMutant, a []any) []any {
+			return []any{m.spec(a).Threshold && !m.cfg.Document && !m.cfg.Missing}
+		}},
+		"threshold counts every rule": {op: "rule.threshold", edit: func(m *ruleMutant, a []any) []any {
+			return []any{!m.cfg.Document && !m.cfg.Missing}
+		}},
+		"reach counts empty repetitions": {op: "thr.reach", edit: func(m *ruleMutant, a []any) []any {
+			return reach(m, 1, pos(m))
+		}},
+		"reach is long one unit early": {op: "thr.reach", edit: func(m *ruleMutant, a []any) []any {
+			return reach(m, a[0].(int64), pos(m)+1)
+		}},
+		"reach is long one unit late": {op: "thr.reach", edit: func(m *ruleMutant, a []any) []any {
+			return reach(m, a[0].(int64), pos(m)-1)
+		}},
+		"reach never makes long": {op: "thr.reach", edit: func(m *ruleMutant, a []any) []any { return nil }},
+		"enter keeps the last evaluation": {op: "thr.enter", edit: func(m *ruleMutant, a []any) []any {
+			if m.call("thr.long")[0].(bool) {
+				return nil
+			}
+			return m.call("thr.enter", a...)
+		}},
+		"enter ignores the rule that stores all": {op: "thr.enter", edit: func(m *ruleMutant, a []any) []any {
+			return m.call("thr.enter", ref.RuleRef{Index: 0}, a[1])
+		}},
+		"long is negated": {op: "thr.long", edit: func(m *ruleMutant, a []any) []any {
+			return []any{!m.call("thr.long")[0].(bool)}
+		}},
+		"mark marks the next position": {op: "thr.mark", edit: func(m *ruleMutant, a []any) []any {
+			return m.call("thr.mark", a[0].(int64)+1)
+		}},
+		"mark marks nothing": {op: "thr.mark", edit: func(m *ruleMutant, a []any) []any { return nil }},
+		"marked reads by the word": {op: "thr.marked", edit: func(m *ruleMutant, a []any) []any {
+			for p := a[0].(int64) &^ 31; p < a[0].(int64)&^31+32; p++ {
+				if m.call("thr.marked", p)[0].(bool) {
+					return []any{true}
+				}
+			}
+			return []any{false}
+		}},
+		"marked wraps at a word": {op: "thr.marked", edit: func(m *ruleMutant, a []any) []any {
+			return []any{m.call("thr.marked", a[0].(int64)&63)[0].(bool) || m.call("thr.marked", a[0])[0].(bool)}
+		}},
+	}
+}
+
+// TestThrMutantsFail is the negative control of the cases of the threshold policy: each broken model
+// fails a handwritten case. The randomized cases of the rules call none of its operations.
+func TestThrMutantsFail(t *testing.T) {
+	for name, mu := range thrMutants() {
+		t.Run(name, func(t *testing.T) {
+			if handwritten, _ := ruleFails(ruleSuite(name, false, mu)); !handwritten {
+				t.Error("no handwritten case detected the mutant")
+			}
+		})
+	}
+}
+
+// TestThrCasesCallTheOperations checks that the handwritten cases of the rules call every operation of
+// the threshold policy.
+func TestThrCasesCallTheOperations(t *testing.T) {
+	called := map[string]bool{}
+	for _, c := range RuleCases() {
+		walkCalls(c.Func.Body, func(call *code.Call) { called[call.Callee] = true })
+	}
+	for _, o := range ThrOps {
+		if !called[o] {
+			t.Errorf("no case calls %s", o)
 		}
 	}
 }

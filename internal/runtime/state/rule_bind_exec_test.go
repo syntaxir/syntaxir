@@ -89,3 +89,45 @@ func (p *Parser) confSeenFirst(rule int, pos int) bool {
 	r = p.Memo.first(pos, rule)
 	return r
 }
+
+// confRuleThreshold runs rule.threshold for the conformance suite.
+// Printed from Exec IR function confRuleThreshold of internal/ir/code/exec/compose.
+func (p *Parser) confRuleThreshold(r *Rule) bool {
+	var res bool
+	res = p.thresholdRule(r)
+	return res
+}
+
+// confThrEnter runs thr.enter for the conformance suite.
+// Printed from Exec IR function confThrEnter of internal/ir/code/exec/compose.
+func (p *Parser) confThrEnter(r *Rule, start int) {
+	p.thrEnter(r, start)
+}
+
+// confThrReach runs thr.reach for the conformance suite.
+// Printed from Exec IR function confThrReach of internal/ir/code/exec/compose.
+func (p *Parser) confThrReach(n int) {
+	p.ThrReach(n)
+}
+
+// confThrLong runs thr.long for the conformance suite.
+// Printed from Exec IR function confThrLong of internal/ir/code/exec/compose.
+func (p *Parser) confThrLong() bool {
+	var r bool
+	r = p.thrLong
+	return r
+}
+
+// confThrMarked runs thr.marked for the conformance suite.
+// Printed from Exec IR function confThrMarked of internal/ir/code/exec/compose.
+func (p *Parser) confThrMarked(pos int) bool {
+	var r bool
+	r = p.thrMarked(pos)
+	return r
+}
+
+// confThrMark runs thr.mark for the conformance suite.
+// Printed from Exec IR function confThrMark of internal/ir/code/exec/compose.
+func (p *Parser) confThrMark(pos int) {
+	p.thrMark(pos)
+}
