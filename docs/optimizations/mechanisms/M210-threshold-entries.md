@@ -53,6 +53,9 @@ Record [229](../logs/229-the-threshold-store-all-control.md) introduces the cont
 The elaboration of the Core IR decides the threshold rules; the Flow IR tests the end of each
 repetition, skip and operator part of their bodies (`flow.reach`); the call of a threshold rule is
 the `threshold` composition of the Exec IR, which the engine's parser state, the Go library and the
-TypeScript library run.
+TypeScript library run. A generated Go parser prints the call of a threshold rule without captures
+around a direct evaluation of the rule, as it prints the call of a plain rule
+([M050](M050-plain-rule-calls.md)): the lookup at a marked start and the store of a long evaluation
+are the parts of the same composition, so the entries and the units are those of the library's call.
 
 [Optimization Catalog](../README.md)

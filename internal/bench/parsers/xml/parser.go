@@ -1334,10 +1334,10 @@ var sxirNodeTypeNames = [][2]string{
 }
 
 var scope173 = []string{}
-var scope184 = []string{"n"}
+var scope182 = []string{"n"}
+var scope184 = []string{}
 var scope186 = []string{}
-var scope188 = []string{}
-var scope192 = []string{}
+var scope190 = []string{}
 
 var recRulesSpec = [...]ruleSpec{
 	{"main", &sh143, rt.RuleNovalue, 0, 0, 0},
@@ -1429,7 +1429,7 @@ var recRulesExtras = [...]ruleExtra{
 	{69, "", "Name", "", 0},
 }
 
-var scope199 = []string{"n"}
+var scope195 = []string{"n"}
 
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
@@ -1508,7 +1508,6 @@ func init() {
 	rules[11].Action = func(c *rt.ActCtx) (any, any) {
 		return c.Cap(0), nil
 	}
-	rules[12].Body = e27
 	rules[13].Body = e29
 	rules[13].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
@@ -1522,7 +1521,6 @@ func init() {
 		c.P.ActionMade(c, tn3, tfirst4)
 		return any(tn3), nil
 	}
-	rules[14].Body = e32
 	rules[15].Body = e36
 	rules[15].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
@@ -1898,12 +1896,10 @@ func init() {
 	rules[62].Action = func(c *rt.ActCtx) (any, any) {
 		return c.Cap(0), nil
 	}
-	rules[63].Body = e127
 	rules[64].Body = e130
 	rules[64].Action = func(c *rt.ActCtx) (any, any) {
 		return c.Cap(0), nil
 	}
-	rules[65].Body = e131
 	rules[66].Body = e132
 	rules[71].Body = e139
 	rules[76].Body = e141
@@ -1921,24 +1917,20 @@ func init() {
 	recRules[1].Body = e174
 	recRules[10].Body = e175
 	recRules[11].Body = e176
-	recRules[12].Body = e177
-	recRules[13].Body = e178
-	recRules[14].Body = e179
-	recRules[19].Body = e180
-	recRules[20].Body = e181
-	recRules[22].Body = e182
-	recRules[25].Body = e183
-	recRules[32].Body = e185
-	recRules[33].Body = e187
-	recRules[34].Body = e189
-	recRules[35].Body = e190
-	recRules[49].Body = e191
-	recRules[55].Body = e193
-	recRules[57].Body = e194
-	recRules[63].Body = e195
-	recRules[65].Body = e196
-	recRules[66].Body = e197
-	recRules[71].Body = e198
+	recRules[13].Body = e177
+	recRules[19].Body = e178
+	recRules[20].Body = e179
+	recRules[22].Body = e180
+	recRules[25].Body = e181
+	recRules[32].Body = e183
+	recRules[33].Body = e185
+	recRules[34].Body = e187
+	recRules[35].Body = e188
+	recRules[49].Body = e189
+	recRules[55].Body = e191
+	recRules[57].Body = e192
+	recRules[66].Body = e193
+	recRules[71].Body = e194
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -2545,7 +2537,7 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit23, "<!--", 6, false); !ok {
 		goto fail
 	}
-	if v2, ok = p.Call(rules[12], 0); !ok {
+	if v2, ok = r12(p); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
@@ -2862,7 +2854,7 @@ L7:
 	if _, ok = r75(p); !ok {
 		goto L9
 	}
-	if v12, ok = p.Call(rules[14], 0); !ok {
+	if v12, ok = r14(p); !ok {
 		goto L9
 	}
 	p.SetCapture(1, v12)
@@ -5616,7 +5608,7 @@ func e124(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v2, v5, v7 *rt.StoredNode
 	var ok bool
 	x1 = p.Mark()
-	if v5, ok = p.Call(rules[63], 0); !ok {
+	if v5, ok = r63(p); !ok {
 		goto L4
 	}
 	v2 = v5
@@ -5874,7 +5866,7 @@ func e130(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	if _, ok = p.MatchLiteralLogical(lit128, "<![CDATA[", 75, false); !ok {
 		goto fail
 	}
-	if v2, ok = p.Call(rules[65], 0); !ok {
+	if v2, ok = r65(p); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
@@ -6429,6 +6421,86 @@ func r9(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
+// rule comment_text, called as by the threshold call
+func r12(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(rules[12]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(rules[12]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[12], start)
+		v, ok := re12(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[12], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return re12(p)
+}
+
+func re12(p *rt.Parser) (*rt.StoredNode, bool) {
+	start, trail := p.Pos, len(p.Trail)
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	p.Cut = false
+	v, ok := e27(p, 0)
+	p.Cut = prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(rules[12], rt.EmptyFrame, v, start)
+	} else {
+		p.Pos = start
+	}
+	p.Env = prevEnv
+	p.RewindFrames(frames)
+	return v, ok
+}
+
+// rule pi_data, called as by the threshold call
+func r14(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(rules[14]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(rules[14]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[14], start)
+		v, ok := re14(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[14], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return re14(p)
+}
+
+func re14(p *rt.Parser) (*rt.StoredNode, bool) {
+	start, trail := p.Pos, len(p.Trail)
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	p.Cut = false
+	v, ok := e32(p, 0)
+	p.Cut = prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(rules[14], rt.EmptyFrame, v, start)
+	} else {
+		p.Pos = start
+	}
+	p.Env = prevEnv
+	p.RewindFrames(frames)
+	return v, ok
+}
+
 func r17(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
@@ -6827,6 +6899,86 @@ func r61(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Trail = p.Trail[:trail]
 	if ok {
 		v = p.Finish(rules[61], rt.EmptyFrame, v, start)
+	} else {
+		p.Pos = start
+	}
+	p.Env = prevEnv
+	p.RewindFrames(frames)
+	return v, ok
+}
+
+// rule char_data, called as by the threshold call
+func r63(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(rules[63]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(rules[63]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[63], start)
+		v, ok := re63(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[63], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return re63(p)
+}
+
+func re63(p *rt.Parser) (*rt.StoredNode, bool) {
+	start, trail := p.Pos, len(p.Trail)
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	p.Cut = false
+	v, ok := e127(p, 0)
+	p.Cut = prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(rules[63], rt.EmptyFrame, v, start)
+	} else {
+		p.Pos = start
+	}
+	p.Env = prevEnv
+	p.RewindFrames(frames)
+	return v, ok
+}
+
+// rule cdata, called as by the threshold call
+func r65(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(rules[65]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(rules[65]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[65], start)
+		v, ok := re65(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[65], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return re65(p)
+}
+
+func re65(p *rt.Parser) (*rt.StoredNode, bool) {
+	start, trail := p.Pos, len(p.Trail)
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	p.Cut = false
+	v, ok := e131(p, 0)
+	p.Cut = prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(rules[65], rt.EmptyFrame, v, start)
 	} else {
 		p.Pos = start
 	}
@@ -7325,7 +7477,7 @@ func e176(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit23, "<!--", 6, false); !ok {
 		goto fail
 	}
-	if _, ok = p.Call(recRules[12], 0); !ok {
+	if _, ok = q12(p); !ok {
 		goto fail
 	}
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "-->" {
@@ -7343,116 +7495,6 @@ fail:
 }
 
 func e177(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x5, x12, size, x15, x16 int
-	var x4, ok bool
-	var x7, x9 rt.Mark
-	var ch rune
-	x1 = p.Pos
-	x5 = p.Pos
-	x4 = p.RunHot(1)
-	if x4 {
-		p.RunBegin(1, false, false)
-	}
-	for {
-		if x4 {
-			if p.SkipHit() {
-				break
-			}
-			p.SkipVisit()
-		}
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
-		}
-		x7 = p.Mark()
-		x9 = p.Mark()
-		x12 = p.Pos
-		x15 = p.Pos
-		x16 = 0
-		for {
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				ch, size, ok = rune(p.Src[p.Pos]), 1, true
-			} else {
-				ch, size, ok = p.PeekOrdinary()
-			}
-			if !ok || !(ch >= 46 && ch <= 55295 || ch >= 32 && ch <= 44 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
-				p.Expect(p.Pos, 23)
-				break
-			}
-			p.Pos += size
-			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x16++
-			if x16 == 16 {
-				x16 = p.ScanReach(21, x15, x16)
-			}
-		}
-		if 15 < x16 {
-			p.ScanEnd(21, x15, x16)
-		}
-		if x16 < 1 {
-			goto L13
-		}
-		p.ThrReach(p.Pos - x12)
-		goto L14
-	L13:
-		p.ThrReach(p.Pos - x12)
-		goto L11
-	L14:
-		goto L10
-	L11:
-		p.Reset(x9)
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(45, false)) && p.Depth <= p.MaxDepth {
-			p.Expect(p.Pos, 24)
-			goto L17
-		}
-		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
-			p.Pos++
-			p.Units += 1
-		} else if p.UntrackedInPlace {
-			p.Expect(p.Pos, 24)
-			goto L18
-		} else if _, ok = p.MatchLiteralLogical(lit26, "-", 24, false); !ok {
-			goto L18
-		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			ch, size, ok = rune(p.Src[p.Pos]), 1, true
-		} else {
-			ch, size, ok = p.PeekOrdinary()
-		}
-		if !ok || !(ch >= 46 && ch <= 55295 || ch >= 32 && ch <= 44 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
-			p.Expect(p.Pos, 23)
-			goto L18
-		}
-		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
-		goto L10
-	L18:
-		p.Reset(x9)
-	L17:
-		goto L8
-	L10:
-		if p.Pos == x7.Pos {
-			break
-		}
-		continue
-	L8:
-		p.Reset(x7)
-		break
-	}
-	if x4 {
-		p.SkipEnd()
-	} else {
-		if p.Pos-x5 >= rt.RunHotSpan {
-			p.RunWalked(1, x5)
-		}
-	}
-	p.ThrReach(p.Pos - x1)
-	return nil, true
-}
-
-func e178(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var x4 int
 	var v2 *rt.StoredNode
@@ -7638,7 +7680,7 @@ L7:
 	if _, ok = q72(p); !ok {
 		goto L9
 	}
-	if _, ok = p.Call(recRules[14], 0); !ok {
+	if _, ok = q14(p); !ok {
 		goto L9
 	}
 	goto L10
@@ -7659,126 +7701,7 @@ fail:
 	return nil, false
 }
 
-func e179(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x5, x12, size, x15, x16 int
-	var x4, ok bool
-	var x7, x9, x19 rt.Mark
-	var ch rune
-	x1 = p.Pos
-	x5 = p.Pos
-	x4 = p.RunHot(2)
-	if x4 {
-		p.RunBegin(2, false, false)
-	}
-	for {
-		if x4 {
-			if p.SkipHit() {
-				break
-			}
-			p.SkipVisit()
-		}
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
-		}
-		x7 = p.Mark()
-		x9 = p.Mark()
-		x12 = p.Pos
-		x15 = p.Pos
-		x16 = 0
-		for {
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				ch, size, ok = rune(p.Src[p.Pos]), 1, true
-			} else {
-				ch, size, ok = p.PeekOrdinary()
-			}
-			if !ok || !(ch >= 64 && ch <= 55295 || ch >= 32 && ch <= 62 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
-				p.Expect(p.Pos, 26)
-				break
-			}
-			p.Pos += size
-			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x16++
-			if x16 == 16 {
-				x16 = p.ScanReach(23, x15, x16)
-			}
-		}
-		if 15 < x16 {
-			p.ScanEnd(23, x15, x16)
-		}
-		if x16 < 1 {
-			goto L13
-		}
-		p.ThrReach(p.Pos - x12)
-		goto L14
-	L13:
-		p.ThrReach(p.Pos - x12)
-		goto L11
-	L14:
-		goto L10
-	L11:
-		p.Reset(x9)
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 63 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(63, false)) && p.Depth <= p.MaxDepth {
-			p.Expect(p.Pos, 27)
-			goto L17
-		}
-		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63 {
-			p.Pos++
-			p.Units += 1
-		} else if p.UntrackedInPlace {
-			p.Expect(p.Pos, 27)
-			goto L18
-		} else if _, ok = p.MatchLiteralLogical(lit30, "?", 27, false); !ok {
-			goto L18
-		}
-		x19 = p.Mark()
-		p.Silent++
-		p.LookBegin(1)
-		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
-			p.Pos++
-			p.Units += 1
-		} else if p.UntrackedInPlace {
-			p.Expect(p.Pos, 28)
-			goto L20
-		} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
-			goto L20
-		}
-		p.LookEnd(true)
-		p.Silent--
-		p.Reset(x19)
-		goto L18
-	L20:
-		p.LookEnd(false)
-		p.Silent--
-		p.Reset(x19)
-		goto L10
-	L18:
-		p.Reset(x9)
-	L17:
-		goto L8
-	L10:
-		if p.Pos == x7.Pos {
-			break
-		}
-		continue
-	L8:
-		p.Reset(x7)
-		break
-	}
-	if x4 {
-		p.SkipEnd()
-	} else {
-		if p.Pos-x5 >= rt.RunHotSpan {
-			p.RunWalked(2, x5)
-		}
-	}
-	p.ThrReach(p.Pos - x1)
-	return nil, true
-}
-
-func e180(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e178(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7813,7 +7736,7 @@ fail:
 	return nil, false
 }
 
-func e181(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e179(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if _, ok = p.MatchLiteralLogical(lit44, "SYSTEM", 37, false); !ok {
 		goto fail
@@ -7829,7 +7752,7 @@ fail:
 	return nil, false
 }
 
-func e182(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e180(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7898,7 +7821,7 @@ fail:
 	return nil, false
 }
 
-func e183(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e181(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7967,7 +7890,7 @@ fail:
 	return nil, false
 }
 
-func e185(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e183(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok, x6 bool
 	var x2, x3, x10 int
 	var x4, x5 *rt.CaptureFrame
@@ -8006,7 +7929,7 @@ func e185(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x8 = p.Mark()
 		x5 = p.Frame
-		x4 = p.NewFrame(len(scope184))
+		x4 = p.NewFrame(len(scope182))
 		p.Frame = x4
 		x10 = p.Pos
 		x11 = p.Nodes(1)[:0]
@@ -8033,7 +7956,7 @@ func e185(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v14 = p.NewBranchOrdinary(rt.SeqKind, p.At(x10), p.At(p.Pos), x11)
 		v15 = p.ScopeValue(sh65, v14, x8.Pos)
 		p.Frame = x5
-		v16 = p.AttachCaptures(v15, scope184, x4, x8.Pos, p.Pos)
+		v16 = p.AttachCaptures(v15, scope182, x4, x8.Pos, p.Pos)
 		if x6 {
 			p.SkipValue(v16)
 		} else {
@@ -8115,7 +8038,7 @@ fail:
 	return nil, false
 }
 
-func e187(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e185(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok, x3 bool
 	var x1, x2 *rt.CaptureFrame
 	var x4, x5 int
@@ -8155,7 +8078,7 @@ func e187(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x6 = p.Mark()
 		x2 = p.Frame
-		x1 = p.NewFrame(len(scope186))
+		x1 = p.NewFrame(len(scope184))
 		p.Frame = x1
 		if _, ok = q74(p); !ok {
 			goto L7
@@ -8224,7 +8147,7 @@ fail:
 	return nil, false
 }
 
-func e189(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e187(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok, x3 bool
 	var x1, x2 *rt.CaptureFrame
 	var x4 int
@@ -8261,7 +8184,7 @@ func e189(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x6 = p.Mark()
 		x2 = p.Frame
-		x1 = p.NewFrame(len(scope188))
+		x1 = p.NewFrame(len(scope186))
 		p.Frame = x1
 		if _, ok = q74(p); !ok {
 			goto L7
@@ -8323,7 +8246,7 @@ fail:
 	return nil, false
 }
 
-func e190(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e188(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var x3 rune
 	var x4, ok bool
@@ -8376,7 +8299,7 @@ fail:
 	return nil, false
 }
 
-func e191(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e189(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -8445,7 +8368,7 @@ fail:
 	return nil, false
 }
 
-func e193(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e191(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok, x5 bool
 	var x6, x19 int
 	var v2, v17 *rt.StoredNode
@@ -8483,7 +8406,7 @@ func e193(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x8 = p.Mark()
 		x4 = p.Frame
-		x3 = p.NewFrame(len(scope192))
+		x3 = p.NewFrame(len(scope190))
 		p.Frame = x3
 		if _, ok = q72(p); !ok {
 			goto L9
@@ -8603,7 +8526,7 @@ fail:
 	return nil, false
 }
 
-func e194(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e192(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -8672,262 +8595,7 @@ fail:
 	return nil, false
 }
 
-func e195(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x5, x6, x12, size, x15, x16 int
-	var x4, ok bool
-	var x7, x9, x19 rt.Mark
-	var ch rune
-	x1 = p.Pos
-	x5 = p.Pos
-	x4 = p.RunHot(14)
-	if x4 {
-		p.RunBegin(14, false, false)
-	}
-	x6 = 0
-	for {
-		if x4 {
-			if x6 >= 1 {
-				if p.SkipHit() {
-					break
-				}
-			}
-			p.SkipVisit()
-		}
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
-		}
-		x7 = p.Mark()
-		x9 = p.Mark()
-		x12 = p.Pos
-		x15 = p.Pos
-		x16 = 0
-		for {
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				ch, size, ok = rune(p.Src[p.Pos]), 1, true
-			} else {
-				ch, size, ok = p.PeekOrdinary()
-			}
-			if !ok || !(ch >= 94 && ch <= 55295 || ch >= 61 && ch <= 92 || ch >= 39 && ch <= 59 || ch >= 32 && ch <= 37 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
-				p.Expect(p.Pos, 76)
-				break
-			}
-			p.Pos += size
-			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x16++
-			if x16 == 16 {
-				x16 = p.ScanReach(33, x15, x16)
-			}
-		}
-		if 15 < x16 {
-			p.ScanEnd(33, x15, x16)
-		}
-		if x16 < 1 {
-			goto L13
-		}
-		p.ThrReach(p.Pos - x12)
-		goto L14
-	L13:
-		p.ThrReach(p.Pos - x12)
-		goto L11
-	L14:
-		goto L10
-	L11:
-		p.Reset(x9)
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 93 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(93, false)) && p.Depth <= p.MaxDepth {
-			p.Expect(p.Pos, 31)
-			goto L17
-		}
-		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
-			p.Pos++
-			p.Units += 1
-		} else if p.UntrackedInPlace {
-			p.Expect(p.Pos, 31)
-			goto L18
-		} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
-			goto L18
-		}
-		x19 = p.Mark()
-		p.Silent++
-		p.LookBegin(3)
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
-			p.Pos += 2
-			p.Units += 2
-		} else if p.UntrackedInPlace {
-			p.Expect(p.Pos, 77)
-			goto L20
-		} else if _, ok = p.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
-			goto L20
-		}
-		p.LookEnd(true)
-		p.Silent--
-		p.Reset(x19)
-		goto L18
-	L20:
-		p.LookEnd(false)
-		p.Silent--
-		p.Reset(x19)
-		goto L10
-	L18:
-		p.Reset(x9)
-	L17:
-		goto L8
-	L10:
-		x6++
-		if p.Pos == x7.Pos {
-			break
-		}
-		continue
-	L8:
-		p.Reset(x7)
-		break
-	}
-	if x6 < 1 {
-		if x4 {
-			p.SkipEnd()
-		}
-		goto L2
-	}
-	if x4 {
-		p.SkipEnd()
-	} else {
-		if p.Pos-x5 >= rt.RunHotSpan {
-			p.RunWalked(14, x5)
-		}
-	}
-	p.ThrReach(p.Pos - x1)
-	goto L3
-L2:
-	p.ThrReach(p.Pos - x1)
-	goto fail
-L3:
-	return nil, true
-fail:
-	return nil, false
-}
-
-func e196(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x5, x12, size, x15, x16 int
-	var x4, ok bool
-	var x7, x9, x19 rt.Mark
-	var ch rune
-	x1 = p.Pos
-	x5 = p.Pos
-	x4 = p.RunHot(15)
-	if x4 {
-		p.RunBegin(15, false, false)
-	}
-	for {
-		if x4 {
-			if p.SkipHit() {
-				break
-			}
-			p.SkipVisit()
-		}
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
-		}
-		x7 = p.Mark()
-		x9 = p.Mark()
-		x12 = p.Pos
-		x15 = p.Pos
-		x16 = 0
-		for {
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				ch, size, ok = rune(p.Src[p.Pos]), 1, true
-			} else {
-				ch, size, ok = p.PeekOrdinary()
-			}
-			if !ok || !(ch >= 94 && ch <= 55295 || ch >= 32 && ch <= 92 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
-				p.Expect(p.Pos, 79)
-				break
-			}
-			p.Pos += size
-			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x16++
-			if x16 == 16 {
-				x16 = p.ScanReach(35, x15, x16)
-			}
-		}
-		if 15 < x16 {
-			p.ScanEnd(35, x15, x16)
-		}
-		if x16 < 1 {
-			goto L13
-		}
-		p.ThrReach(p.Pos - x12)
-		goto L14
-	L13:
-		p.ThrReach(p.Pos - x12)
-		goto L11
-	L14:
-		goto L10
-	L11:
-		p.Reset(x9)
-		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 93 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(93, false)) && p.Depth <= p.MaxDepth {
-			p.Expect(p.Pos, 31)
-			goto L17
-		}
-		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
-			p.Pos++
-			p.Units += 1
-		} else if p.UntrackedInPlace {
-			p.Expect(p.Pos, 31)
-			goto L18
-		} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
-			goto L18
-		}
-		x19 = p.Mark()
-		p.Silent++
-		p.LookBegin(4)
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
-			p.Pos += 2
-			p.Units += 2
-		} else if p.UntrackedInPlace {
-			p.Expect(p.Pos, 77)
-			goto L20
-		} else if _, ok = p.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
-			goto L20
-		}
-		p.LookEnd(true)
-		p.Silent--
-		p.Reset(x19)
-		goto L18
-	L20:
-		p.LookEnd(false)
-		p.Silent--
-		p.Reset(x19)
-		goto L10
-	L18:
-		p.Reset(x9)
-	L17:
-		goto L8
-	L10:
-		if p.Pos == x7.Pos {
-			break
-		}
-		continue
-	L8:
-		p.Reset(x7)
-		break
-	}
-	if x4 {
-		p.SkipEnd()
-	} else {
-		if p.Pos-x5 >= rt.RunHotSpan {
-			p.RunWalked(15, x5)
-		}
-	}
-	p.ThrReach(p.Pos - x1)
-	return nil, true
-}
-
-func e197(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e193(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -8956,7 +8624,7 @@ fail:
 	return nil, false
 }
 
-func e198(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e194(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, ok bool
 	var x2, x3 int
 	var x4 rt.Mark
@@ -9494,6 +9162,283 @@ L2:
 fail:
 	p.Pos = start
 	return nil, false
+}
+
+// rule comment_text, called as by the threshold call
+func q12(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(recRules[12]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(recRules[12]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(recRules[12], start)
+		v, ok := qe12(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[12], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return qe12(p)
+}
+
+func qe12(p *rt.Parser) (*rt.StoredNode, bool) {
+	var v *rt.StoredNode
+	var x1, x5, x7, x9, x12, size, x15, x16 int
+	var x4, ok bool
+	var ch rune
+	x1 = p.Pos
+	x5 = p.Pos
+	x4 = p.RunHot(1)
+	if x4 {
+		p.RunBegin(1, false, false)
+	}
+	for {
+		if x4 {
+			if p.SkipHit() {
+				break
+			}
+			p.SkipVisit()
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x7 = p.Pos
+		x9 = p.Pos
+		x12 = p.Pos
+		x15 = p.Pos
+		x16 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
+			if !ok || !(ch >= 46 && ch <= 55295 || ch >= 32 && ch <= 44 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
+				p.Expect(p.Pos, 23)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x16++
+			if x16 == 16 {
+				x16 = p.ScanReach(21, x15, x16)
+			}
+		}
+		if 15 < x16 {
+			p.ScanEnd(21, x15, x16)
+		}
+		if x16 < 1 {
+			goto L13
+		}
+		p.ThrReach(p.Pos - x12)
+		goto L14
+	L13:
+		p.ThrReach(p.Pos - x12)
+		goto L11
+	L14:
+		goto L10
+	L11:
+		p.Pos = x9
+		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(45, false)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 24)
+			goto L17
+		}
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
+			p.Pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 24)
+			goto L18
+		} else if _, ok = p.MatchLiteralLogical(lit26, "-", 24, false); !ok {
+			goto L18
+		}
+		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.PeekOrdinary()
+		}
+		if !ok || !(ch >= 46 && ch <= 55295 || ch >= 32 && ch <= 44 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
+			p.Expect(p.Pos, 23)
+			goto L18
+		}
+		p.Pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		goto L10
+	L18:
+		p.Pos = x9
+	L17:
+		goto L8
+	L10:
+		if p.Pos == x7 {
+			break
+		}
+		continue
+	L8:
+		p.Pos = x7
+		break
+	}
+	if x4 {
+		p.SkipEnd()
+	} else {
+		if p.Pos-x5 >= rt.RunHotSpan {
+			p.RunWalked(1, x5)
+		}
+	}
+	p.ThrReach(p.Pos - x1)
+	v = nil
+	return v, true
+}
+
+// rule pi_data, called as by the threshold call
+func q14(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(recRules[14]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(recRules[14]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(recRules[14], start)
+		v, ok := qe14(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[14], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return qe14(p)
+}
+
+func qe14(p *rt.Parser) (*rt.StoredNode, bool) {
+	var v *rt.StoredNode
+	var x1, x5, x7, x9, x12, size, x15, x16, x19 int
+	var x4, ok bool
+	var ch rune
+	x1 = p.Pos
+	x5 = p.Pos
+	x4 = p.RunHot(2)
+	if x4 {
+		p.RunBegin(2, false, false)
+	}
+	for {
+		if x4 {
+			if p.SkipHit() {
+				break
+			}
+			p.SkipVisit()
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x7 = p.Pos
+		x9 = p.Pos
+		x12 = p.Pos
+		x15 = p.Pos
+		x16 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
+			if !ok || !(ch >= 64 && ch <= 55295 || ch >= 32 && ch <= 62 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
+				p.Expect(p.Pos, 26)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x16++
+			if x16 == 16 {
+				x16 = p.ScanReach(23, x15, x16)
+			}
+		}
+		if 15 < x16 {
+			p.ScanEnd(23, x15, x16)
+		}
+		if x16 < 1 {
+			goto L13
+		}
+		p.ThrReach(p.Pos - x12)
+		goto L14
+	L13:
+		p.ThrReach(p.Pos - x12)
+		goto L11
+	L14:
+		goto L10
+	L11:
+		p.Pos = x9
+		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 63 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(63, false)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 27)
+			goto L17
+		}
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63 {
+			p.Pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 27)
+			goto L18
+		} else if _, ok = p.MatchLiteralLogical(lit30, "?", 27, false); !ok {
+			goto L18
+		}
+		x19 = p.Pos
+		p.Silent++
+		p.LookBegin(1)
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
+			p.Pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 28)
+			goto L20
+		} else if _, ok = p.MatchLiteralLogical(lit31, ">", 28, false); !ok {
+			goto L20
+		}
+		p.LookEnd(true)
+		p.Silent--
+		p.Pos = x19
+		goto L18
+	L20:
+		p.LookEnd(false)
+		p.Silent--
+		p.Pos = x19
+		goto L10
+	L18:
+		p.Pos = x9
+	L17:
+		goto L8
+	L10:
+		if p.Pos == x7 {
+			break
+		}
+		continue
+	L8:
+		p.Pos = x7
+		break
+	}
+	if x4 {
+		p.SkipEnd()
+	} else {
+		if p.Pos-x5 >= rt.RunHotSpan {
+			p.RunWalked(2, x5)
+		}
+	}
+	p.ThrReach(p.Pos - x1)
+	v = nil
+	return v, true
 }
 
 func q15(p *rt.Parser) (*rt.StoredNode, bool) {
@@ -11265,7 +11210,7 @@ func q61(p *rt.Parser) (*rt.StoredNode, bool) {
 	start = p.Pos
 	p.Enter()
 	x1 = p.Pos
-	if _, ok = p.Call(recRules[63], 0); !ok {
+	if _, ok = q63(p); !ok {
 		goto L3
 	}
 	goto L2
@@ -11384,6 +11329,168 @@ fail:
 	return nil, false
 }
 
+// rule char_data, called as by the threshold call
+func q63(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(recRules[63]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(recRules[63]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(recRules[63], start)
+		v, ok := qe63(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[63], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return qe63(p)
+}
+
+func qe63(p *rt.Parser) (*rt.StoredNode, bool) {
+	var start, x1, x5, x6, x7, x9, x12, size, x15, x16, x19 int
+	var v *rt.StoredNode
+	var x4, ok bool
+	var ch rune
+	start = p.Pos
+	x1 = p.Pos
+	x5 = p.Pos
+	x4 = p.RunHot(14)
+	if x4 {
+		p.RunBegin(14, false, false)
+	}
+	x6 = 0
+	for {
+		if x4 {
+			if x6 >= 1 {
+				if p.SkipHit() {
+					break
+				}
+			}
+			p.SkipVisit()
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x7 = p.Pos
+		x9 = p.Pos
+		x12 = p.Pos
+		x15 = p.Pos
+		x16 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
+			if !ok || !(ch >= 94 && ch <= 55295 || ch >= 61 && ch <= 92 || ch >= 39 && ch <= 59 || ch >= 32 && ch <= 37 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
+				p.Expect(p.Pos, 76)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x16++
+			if x16 == 16 {
+				x16 = p.ScanReach(33, x15, x16)
+			}
+		}
+		if 15 < x16 {
+			p.ScanEnd(33, x15, x16)
+		}
+		if x16 < 1 {
+			goto L13
+		}
+		p.ThrReach(p.Pos - x12)
+		goto L14
+	L13:
+		p.ThrReach(p.Pos - x12)
+		goto L11
+	L14:
+		goto L10
+	L11:
+		p.Pos = x9
+		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 93 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(93, false)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 31)
+			goto L17
+		}
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
+			p.Pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L18
+		} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
+			goto L18
+		}
+		x19 = p.Pos
+		p.Silent++
+		p.LookBegin(3)
+		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
+			p.Pos += 2
+			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 77)
+			goto L20
+		} else if _, ok = p.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
+			goto L20
+		}
+		p.LookEnd(true)
+		p.Silent--
+		p.Pos = x19
+		goto L18
+	L20:
+		p.LookEnd(false)
+		p.Silent--
+		p.Pos = x19
+		goto L10
+	L18:
+		p.Pos = x9
+	L17:
+		goto L8
+	L10:
+		x6++
+		if p.Pos == x7 {
+			break
+		}
+		continue
+	L8:
+		p.Pos = x7
+		break
+	}
+	if x6 < 1 {
+		if x4 {
+			p.SkipEnd()
+		}
+		goto L2
+	}
+	if x4 {
+		p.SkipEnd()
+	} else {
+		if p.Pos-x5 >= rt.RunHotSpan {
+			p.RunWalked(14, x5)
+		}
+	}
+	p.ThrReach(p.Pos - x1)
+	goto L3
+L2:
+	p.ThrReach(p.Pos - x1)
+	goto fail
+L3:
+	v = nil
+	return v, true
+fail:
+	p.Pos = start
+	return nil, false
+}
+
 func q64(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	var start int
@@ -11393,7 +11500,7 @@ func q64(p *rt.Parser) (*rt.StoredNode, bool) {
 	if _, ok = p.MatchLiteralLogical(lit128, "<![CDATA[", 75, false); !ok {
 		goto fail
 	}
-	if _, ok = p.Call(recRules[65], 0); !ok {
+	if _, ok = q65(p); !ok {
 		goto fail
 	}
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "]]>" {
@@ -11410,6 +11517,149 @@ func q64(p *rt.Parser) (*rt.StoredNode, bool) {
 fail:
 	p.Pos = start
 	return nil, false
+}
+
+// rule cdata, called as by the threshold call
+func q65(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(recRules[65]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(recRules[65]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(recRules[65], start)
+		v, ok := qe65(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[65], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return qe65(p)
+}
+
+func qe65(p *rt.Parser) (*rt.StoredNode, bool) {
+	var v *rt.StoredNode
+	var x1, x5, x7, x9, x12, size, x15, x16, x19 int
+	var x4, ok bool
+	var ch rune
+	x1 = p.Pos
+	x5 = p.Pos
+	x4 = p.RunHot(15)
+	if x4 {
+		p.RunBegin(15, false, false)
+	}
+	for {
+		if x4 {
+			if p.SkipHit() {
+				break
+			}
+			p.SkipVisit()
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x7 = p.Pos
+		x9 = p.Pos
+		x12 = p.Pos
+		x15 = p.Pos
+		x16 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.PeekOrdinary()
+			}
+			if !ok || !(ch >= 94 && ch <= 55295 || ch >= 32 && ch <= 92 || ch == 10 || ch == 9 || ch == 13 || ch >= 57344 && ch <= 65533 || ch >= 65536 && ch <= 1114111) {
+				p.Expect(p.Pos, 79)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x16++
+			if x16 == 16 {
+				x16 = p.ScanReach(35, x15, x16)
+			}
+		}
+		if 15 < x16 {
+			p.ScanEnd(35, x15, x16)
+		}
+		if x16 < 1 {
+			goto L13
+		}
+		p.ThrReach(p.Pos - x12)
+		goto L14
+	L13:
+		p.ThrReach(p.Pos - x12)
+		goto L11
+	L14:
+		goto L10
+	L11:
+		p.Pos = x9
+		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 93 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(93, false)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 31)
+			goto L17
+		}
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
+			p.Pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L18
+		} else if _, ok = p.MatchLiteralLogical(lit35, "]", 31, false); !ok {
+			goto L18
+		}
+		x19 = p.Pos
+		p.Silent++
+		p.LookBegin(4)
+		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "]>" {
+			p.Pos += 2
+			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 77)
+			goto L20
+		} else if _, ok = p.MatchLiteralLogical(lit126, "]>", 77, false); !ok {
+			goto L20
+		}
+		p.LookEnd(true)
+		p.Silent--
+		p.Pos = x19
+		goto L18
+	L20:
+		p.LookEnd(false)
+		p.Silent--
+		p.Pos = x19
+		goto L10
+	L18:
+		p.Pos = x9
+	L17:
+		goto L8
+	L10:
+		if p.Pos == x7 {
+			break
+		}
+		continue
+	L8:
+		p.Pos = x7
+		break
+	}
+	if x4 {
+		p.SkipEnd()
+	} else {
+		if p.Pos-x5 >= rt.RunHotSpan {
+			p.RunWalked(15, x5)
+		}
+	}
+	p.ThrReach(p.Pos - x1)
+	v = nil
+	return v, true
 }
 
 func q67(p *rt.Parser) (*rt.StoredNode, bool) {
@@ -12582,7 +12832,21 @@ fail:
 func u12(p *rt.TParser) (any, bool) {
 	p.Units++
 	if p.ThresholdRule(rules[12]) {
-		return p.CallThreshold(trules[12], v12)
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(trules[12]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[12], start)
+		v, ok := v12(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[12], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
 	}
 	return v12(p)
 }
@@ -12945,7 +13209,21 @@ fail:
 func u14(p *rt.TParser) (any, bool) {
 	p.Units++
 	if p.ThresholdRule(rules[14]) {
-		return p.CallThreshold(trules[14], v14)
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(trules[14]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[14], start)
+		v, ok := v14(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[14], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
 	}
 	return v14(p)
 }
@@ -14187,7 +14465,7 @@ func i32(p *rt.TParser) (any, bool) {
 		x11 = append(x11, v13)
 		v14 = p.NewNodeOrdinary("tuple", x10, p.Pos, x11)
 		v15 = p.ScopeValue(sh65, v14, x7)
-		v16 = p.AttachCaptures(v15, scope199, []any{k8}, x7, p.Pos)
+		v16 = p.AttachCaptures(v15, scope195, []any{k8}, x7, p.Pos)
 		if x5 {
 			p.SkipValue(v16)
 		} else {
@@ -16721,7 +16999,21 @@ fail:
 func u63(p *rt.TParser) (any, bool) {
 	p.Units++
 	if p.ThresholdRule(rules[63]) {
-		return p.CallThreshold(trules[63], v63)
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(trules[63]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[63], start)
+		v, ok := v63(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[63], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
 	}
 	return v63(p)
 }
@@ -16924,7 +17216,21 @@ fail:
 func u65(p *rt.TParser) (any, bool) {
 	p.Units++
 	if p.ThresholdRule(rules[65]) {
-		return p.CallThreshold(trules[65], v65)
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(trules[65]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[65], start)
+		v, ok := v65(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[65], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
 	}
 	return v65(p)
 }

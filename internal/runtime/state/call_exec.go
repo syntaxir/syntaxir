@@ -384,6 +384,7 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 	oldLow := st.low
 	if !ok {
 		p.Recovered = p.Recovered[:rec]
+		p.Pos = start
 	}
 	far, inner := p.Unisolate(m)
 	if p.thrLong {
@@ -416,9 +417,6 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 	p.MergeExpected(far, inner)
 	p.Hw = max(oldExamined, p.Hw)
 	p.lw = Min2(oldLow, p.lw)
-	if !ok {
-		p.Pos = start
-	}
 	return v, ok
 }
 

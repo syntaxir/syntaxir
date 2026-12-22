@@ -52,7 +52,11 @@ var goSpecs = []goSpec{
 	// The call of a threshold rule in a parse that keeps threshold entries, in both libraries.
 	{fn: "threshold", on: []string{exec.Document, exec.Observe, exec.Units}, name: "callThreshold"},
 	{fn: "threshold", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "callThreshold"},
-	{fn: "thresholdRun", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "CallThreshold"},
+	{fn: "thresholdHit", on: []string{exec.Document, exec.Observe, exec.Units}, name: "ThresholdHit"},
+	{fn: "thresholdStore", on: []string{exec.Document, exec.Observe, exec.Units}, name: "ThresholdStore"},
+	{fn: "thresholdLeave", on: []string{exec.Document, exec.Observe, exec.Units}, name: "ThresholdLeave"},
+	{fn: "thresholdHit", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "ThresholdHit"},
+	{fn: "thresholdStore", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "ThresholdStore"},
 	{fn: "grow", on: []string{exec.Missing, exec.Units}, name: "grow"},
 	// The expectation record, whose guard inlines into the generated code: no form of a parse counts a
 	// unit for it.
@@ -301,7 +305,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
-		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "threshold": "callThreshold", "thresholdRun": "CallThreshold", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
+		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "threshold": "callThreshold", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
 			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
 		for _, s := range goOperatorSpecs {
 			names[s.fn] = s.name
@@ -531,7 +535,7 @@ func goTarget(s goSpec) *print.Target {
 		case "rule.positional":
 			return a[0] + ".Positional"
 		case "rule.threshold":
-			return "p.thresholdRule(" + rule(a[0]) + ")"
+			return "p.ThresholdRule(" + rule(a[0]) + ")"
 		case "thr.enter":
 			return "p.thrEnter(" + rule(a[0]) + ", " + a[1] + ")"
 		case "thr.reach":
