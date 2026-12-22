@@ -109,7 +109,7 @@ func LowerFrame(m *core.Module, r *core.Rule, n core.Node, slots []core.Slot, bu
 	return verified(lowerFunc(m, core.ActionSitesOf(m), newTables(m), lowerdata.Func{Form: lowerdata.Frame, Rule: r, Name: name, Body: n, Slots: slots, Build: build}, opts))
 }
 
-// Outlinable reports whether a node can run as a function of its own (LowerOutline): it is a framed
+// Outlinable reports whether a node can run as a function of its own (a lowerdata.Outline function): it is a framed
 // body without a cut, whose flag the function would have to share with the enclosing backtracking points.
 func Outlinable(n core.Node) bool {
 	if !FramedBody(n) {
@@ -123,13 +123,6 @@ func Outlinable(n core.Node) bool {
 		}
 	})
 	return ok
-}
-
-// LowerOutline lowers the node n, which a CallOutline of a framed function runs, to the framed function
-// name. The function belongs to the rule of its caller, which charged the entry of the rule: it
-// charges only the repetitions below n. Analyze must have run on m.
-func LowerOutline(m *core.Module, r *core.Rule, n core.Node, slots []core.Slot, build bool, name string, opts lowerdata.Options) (*code.Module, error) {
-	return verified(lowerFunc(m, core.ActionSitesOf(m), newTables(m), lowerdata.Func{Form: lowerdata.Outline, Rule: r, Name: name, Body: n, Slots: slots, Build: build}, opts))
 }
 
 func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, n core.Node, slots []core.Slot, build, stream, outline bool, name string, opts lowerdata.Options) (*code.Module, error) {

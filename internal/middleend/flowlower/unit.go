@@ -18,7 +18,7 @@ import (
 // The lowering as a step of the pipeline of a compilation.
 //
 // A lowerdata.Unit is what one lowering takes: the functions of a table, each with the arguments of
-// Lower, LowerFrame or LowerOutline and the form that selects among them. Lowering is the lowering
+// Lower or LowerFrame, or those of an outlined function, and the form that selects among them. Lowering is the lowering
 // as the required pass "flowlower" from the Core stage to the Flow stage: it lowers a
 // planned table (plandata.Planned) to the table of one module of its functions, and the Flow
 // verifier (Verify), its postcondition, checks the module before any Flow pass sees it.

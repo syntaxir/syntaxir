@@ -17,7 +17,7 @@ const (
 	Flat Form = iota
 	// Frame is a framed function (flowlower.LowerFrame).
 	Frame
-	// Outline is a function that a CallOutline of a framed function runs (flowlower.LowerOutline).
+	// Outline is a function that a CallOutline of a framed function runs, lowered by the unit lowering.
 	Outline
 )
 
@@ -126,7 +126,7 @@ type Options struct {
 	Traced bool
 	// Outlined holds the nodes of the framed functions that run as functions of their own, which the
 	// pass outline chooses (flowplan.Outlining): a function calls them (CallOutline) under its frame and
-	// lowers them with flowlower.LowerOutline. A node it holds must be flowlower.Outlinable; the lowering
+	// lowers them as Outline functions. A node it holds must be flowlower.Outlinable; the lowering
 	// keeps every node in a function lowered with Observe. Empty, no node is outlined.
 	Outlined map[core.Node]bool
 	// Guarded holds the alternatives of the choices of the module that keep their guard (core.Alt.Guard),
