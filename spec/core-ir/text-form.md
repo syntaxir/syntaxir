@@ -29,7 +29,7 @@ value is converted to a node type. The rule's body follows, indented one level.
 | `Pred`, `BindNode` | `pred expr`, `bind name = expr` |
 | `Label` | `error "message"` or `diagnostic "message"`, then ` missing-scope` if the message labels inserted tokens |
 | `Missing` | `missing`, then ` site=n` if present; its body follows |
-| `Scan` | `scan class min max`, or `scan any min max`, then ` scan-site=n` if present |
+| `Scan` | `scan class min max`, or `scan any min max`, then ` scan-site=n` if present, and ` resume=n` and ` shiftable` as for `Repeat` |
 | `ClassRun` | `classrun` and its classes |
 
 A first terminal is a class, or a quoted code point, with `i` after it if case-insensitive, and `+n` for a depth n.
@@ -90,13 +90,13 @@ rule 1 item memo transient scope=[n] => Item{Name: $0:n}!
           lit ";"
 rule 2 name want memo transient plain scope-value(k=1,mode=1)
   text
-    repeat 1 -1 scan-site=1
+    repeat 1 -1 scan-site=1 resume=2 shiftable
       class [a-z]
 rule 3 ws want memo transient plain twin=4 scope-value(k=1,mode=1)
-  repeat 0 -1 scan-site=3 resume=2 shiftable
+  repeat 0 -1 scan-site=3 resume=3 shiftable
     class [\u0020\u0009]
 rule 4 ws memo transient plain novalue
-  repeat 0 -1 scan-site=3
+  repeat 0 -1 scan-site=3 resume=4 shiftable
     class [\u0020\u0009]
 ```
 
@@ -125,9 +125,9 @@ rule 1 item memo transient scope=[n] => Item{Name: $0:n}!
           lit ";" [first=';' consume,fail,expect]
 rule 2 name want memo transient plain scope-value(k=1,mode=1)
   text [want(k=1,mode=1) consume,fail,expect]
-    scan [a-z] 1 -1 scan-site=1 [consume,fail,expect]
+    scan [a-z] 1 -1 scan-site=1 resume=2 shiftable [consume,fail,expect]
 ```
 
 `name` shows a `Scan` in place of the value-free repetition under `#atomic`; `item` shows the guards of the two
-alternatives. The twin `ws` (rule 4) becomes `scan [\u0020\u0009] 0 -1`.
+alternatives. The twin `ws` (rule 4) becomes `scan [\u0020\u0009] 0 -1 scan-site=3 resume=4 shiftable`.
 

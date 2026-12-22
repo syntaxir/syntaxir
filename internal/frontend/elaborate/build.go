@@ -888,11 +888,11 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 		n.Run = b.prog.RunSite(e)
 		n.RunEnvFree = n.Run != 0 && b.prog.EnvFree(n.Run)
 	}
-	// A skip-run site is never resumed, nor is a value-free repetition of one character outside a
-	// stream, which matches as a scan. A projected repetition is resumed as the repetition it was
-	// written as: its run records the projected values of its elements, so whether a Document
-	// reparse reuses them does not depend on the projection.
-	if n.Site == 0 && (stream || build || !singleChar(e.Expr)) && b.prog.Resumable(e.Expr) {
+	// A skip-run site is never resumed. A value-free repetition of one character is resumed as any
+	// other, also once it matches as a scan (core.Scan.Resume). A projected repetition is resumed as
+	// the repetition it was written as: its run records the projected values of its elements, so
+	// whether a Document reparse reuses them does not depend on the projection.
+	if n.Site == 0 && b.prog.Resumable(e.Expr) {
 		b.resumes++
 		n.Resume, n.Shiftable = b.resumes, !b.prog.Positional(e.Expr)
 	}
@@ -919,15 +919,6 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 		}
 	}
 	return b.set(n, e, build), nil
-}
-
-// singleChar reports that e is a character class or ".".
-func singleChar(e ast.Expr) bool {
-	switch e.(type) {
-	case *ast.CharClass, *ast.Any:
-		return true
-	}
-	return false
 }
 
 // actionExpr builds the actionExpr t in the scope s, with its checked type; env maps the names of lambda

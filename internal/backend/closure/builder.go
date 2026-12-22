@@ -629,12 +629,29 @@ func single(build bool, desc state.ExpID, accept func(*state.Parser, rune) bool)
 
 // ScanRepeat advances over the repetition without saving and restoring state per element.
 // Expectations are recorded as for a general repetition (once, at the position that did not match
-// last).
+// last). A Document parse resumes the scan (n.Resume) as it resumes the repetition the scan
+// replaced, with the character as its element.
 func (b *Builder) scanRepeat(n *ir.Scan) state.Matcher {
 	accept, desc := func(*state.Parser, rune) bool { return true }, program.IDAny
 	if n.Class != nil {
 		accept, desc = b.accept(n.Class), b.desc(n.Class.Exp)
 	}
+	m := b.scanMatcher(n, accept, desc)
+	if n.Resume == 0 {
+		return m
+	}
+	rs := &state.RunSite{Id: n.Resume, M: single(false, desc, accept), Min: n.Min, Max: n.Max, Shiftable: n.Shiftable}
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
+		if p.Runs != nil && p.Silent == 0 {
+			return p.ResumeRepeat(rs)
+		}
+		return m(p)
+	}
+}
+
+// scanMatcher is the matcher of the scan n that is not resumed, whose characters accept accepts and
+// whose expectation is desc.
+func (b *Builder) scanMatcher(n *ir.Scan, accept func(*state.Parser, rune) bool, desc state.ExpID) state.Matcher {
 	min, max, scan := n.Min, n.Max, n.Site
 	if scan != 0 && max < 0 {
 		return b.scanSite(accept, desc, min, scan)

@@ -386,6 +386,10 @@ type Scan struct {
 	Min, Max int
 	// Site, if not 0, is the number of the scan site the repetition is (Repeat.ScanSite).
 	Site int
+	// Resume and Shiftable are those of the repetition (Repeat.Resume, Repeat.Shiftable): a Document
+	// parse resumes the run of a Scan as it does that of the repetition.
+	Resume    int
+	Shiftable bool
 }
 
 // ClassRun is a value-free sequence of single characters of classes.

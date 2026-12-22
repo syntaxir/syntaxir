@@ -1357,18 +1357,45 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 // whose methods then emit nothing.
 type resumeRun struct {
 	on, r string
+	// walking marks the lowering of a walk that resumes, where on holds: its statements need no
+	// test of on.
+	walking bool
+}
+
+// when returns the statements ss, which a walk that resumes runs.
+func (rr *resumeRun) when(ss ...code.Stmt) []code.Stmt {
+	if rr.walking {
+		return ss
+	}
+	return []code.Stmt{&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: ss}}}
+}
+
+// emitWhen emits the statements ss, which a walk that resumes runs.
+func (rr *resumeRun) emitWhen(l *lowerer, ss ...code.Stmt) {
+	for _, st := range rr.when(ss...) {
+		l.emit(st)
+	}
 }
 
 // resumeBegin begins the lowering of the repetition n at the position, before the walk of a run site
 // begins. It returns nil if the lowering does not resume n: a skip-run site keeps no run, as in the
 // engine. A projected repetition keeps the projected values of its elements in its run.
 func (l *lowerer) resumeBegin(n *core.Repeat) *resumeRun {
-	if !l.opts.Resume || !l.opts.Document || n.Resume == 0 || n.Site != 0 {
+	if n.Site != 0 {
+		return nil
+	}
+	return l.resumeWith(prim.Resume{Site: n.Resume, Min: n.Min, Max: n.Max, Shiftable: n.Shiftable})
+}
+
+// resumeWith begins the lowering of a repetition that a Document parse resumes as start describes,
+// a repetition or a scan with the resume number start.Site. It returns nil if the lowering resumes
+// no repetition or the number is 0.
+func (l *lowerer) resumeWith(start prim.Resume) *resumeRun {
+	if !l.opts.Resume || !l.opts.Document || start.Site == 0 {
 		return nil
 	}
 	rr := &resumeRun{on: l.decl("x", prim.TypeBool), r: l.decl("x", prim.TypeRun)}
 	l.set(rr.on, call(flow.OpResumeOn, nil))
-	start := prim.Resume{Site: n.Resume, Min: n.Min, Max: n.Max, Shiftable: n.Shiftable}
 	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(rr.r, call(flow.OpResumeStart, start))}}})
 	return rr
 }
@@ -1403,17 +1430,17 @@ func (rr *resumeRun) next(l *lowerer, count string, build bool, lp *code.Loop) {
 		keep = append(keep, do(flow.OpPushKid, nil, use(v)))
 	}
 	keep = append(keep, &code.Continue{Label: lp.Label})
-	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{
+	rr.emitWhen(l,
 		&code.If{Cond: code.Not(call(flow.OpResumeMore, nil, use(rr.r))), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}},
 		&code.Set{Dst: []code.Place{{Name: v}, {Name: ok}}, Values: []code.Expr{call(flow.OpResumeNext, nil, use(rr.r))}},
 		&code.If{Cond: use(ok), Then: &code.Block{Stmts: keep}},
-	}}})
+	)
 }
 
 // begin emits the start of the evaluation of an element, after the charge of its iteration.
 func (rr *resumeRun) begin(l *lowerer) {
 	if rr != nil {
-		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpResumeBegin, nil, use(rr.r))}}})
+		rr.emitWhen(l, do(flow.OpResumeBegin, nil, use(rr.r)))
 	}
 }
 
@@ -1421,14 +1448,14 @@ func (rr *resumeRun) begin(l *lowerer) {
 // before the state is reset.
 func (rr *resumeRun) end(l *lowerer, ok bool, v code.Expr) {
 	if rr != nil {
-		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpResumeEnd, nil, use(rr.r), code.BoolC(ok), v)}}})
+		rr.emitWhen(l, do(flow.OpResumeEnd, nil, use(rr.r), code.BoolC(ok), v))
 	}
 }
 
 // finish emits the record of the run of a resuming walk that matched.
 func (rr *resumeRun) finish(l *lowerer) {
 	if rr != nil {
-		l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpResumeFinish, nil, use(rr.r))}}})
+		rr.emitWhen(l, do(flow.OpResumeFinish, nil, use(rr.r)))
 	}
 }
 
@@ -1716,20 +1743,49 @@ func (l *lowerer) scopeVals(es *scope) []string {
 	return vals
 }
 
-// scan lowers a value-free repetition of one character.
+// scan lowers a value-free repetition of one character. A Document parse resumes it (core.Scan.Resume)
+// as it resumes the repetition: a resuming walk reuses the characters of its run, each charging no
+// step, evaluates each other character between flow.resumeBegin and flow.resumeEnd, records the run,
+// and is no walk of the scan site. The walk that does not resume is the scan's own loop, in a branch
+// of its own, so that it keeps the form that the later steps match.
 func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
+	rr := l.resumeWith(prim.Resume{Site: n.Resume, Min: n.Min, Max: n.Max, Shiftable: n.Shiftable})
+	if rr == nil {
+		return l.scanWalk(n, fail, nil)
+	}
+	walks := &code.If{Cond: use(rr.on), Then: &code.Block{}, Else: &code.Block{}}
+	l.emit(walks)
+	l.stack = append(l.stack, &walks.Then.Stmts)
+	rr.walking = true
+	l.scanWalk(n, fail, rr)
+	l.stack[len(l.stack)-1] = &walks.Else.Stmts
+	l.scanWalk(n, fail, nil)
+	l.stack = l.stack[:len(l.stack)-1]
+	l.dead = false
+	return null()
+}
+
+// scanWalk lowers a walk of the scan n: one that resumes the run rr, which is no walk of the scan
+// site, or, with rr nil, the ordinary walk.
+func (l *lowerer) scanWalk(n *core.Scan, fail string, rr *resumeRun) code.Expr {
+	site := n.Site
+	if rr != nil {
+		site = 0
+	}
 	var ch string
 	if n.Class != nil {
 		ch = l.shared("ch", prim.TypeRune)
 	}
 	size, ok := l.shared("size", prim.TypeInt), l.ok()
 	var start, count string
-	if n.Site != 0 {
+	if site != 0 {
 		start = l.decl("x", prim.TypeInt)
 		l.set(start, pos())
 	}
-	commits := l.commitSite(n)
-	if n.Max >= 0 || n.Min > 0 || n.Site != 0 || commits {
+	// A resuming walk runs only in a Document parse, which parses its text and no reader, so it runs
+	// in no committed frame and commits nothing (flow.commit commits only in a committed frame).
+	commits := rr == nil && l.commitSite(n)
+	if n.Max >= 0 || n.Min > 0 || site != 0 || commits || rr != nil {
 		count = l.decl("x", prim.TypeInt)
 		l.set(count, num(0))
 	}
@@ -1740,8 +1796,8 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 	if n.Min > 0 && commits {
 		least = append(least, use(count), num(n.Min))
 	}
-	if n.Site != 0 {
-		if t := l.scanThreshold(n, n.Site); t != "" {
+	if site != 0 {
+		if t := l.scanThreshold(n, site); t != "" {
 			least = append(least, use(count), use(t))
 		}
 	}
@@ -1755,7 +1811,9 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 		lp.Cond = code.Bin("<", use(count), num(n.Max))
 	}
 	l.loop(lp)
+	rr.next(l, count, false, lp)
 	l.step()
+	rr.begin(l)
 	l.demandChar()
 	l.emit(peek(ch, size, ok))
 	var stop code.Expr = code.Not(use(ok))
@@ -1764,25 +1822,33 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 		stop = code.Bin("||", stop, code.Not(call(flow.OpInClass, l.tab.class(n.Class), use(ch))))
 		exp = prim.ExpID(n.Class.Exp)
 	}
-	l.emit(&code.If{Cond: stop, Then: &code.Block{Stmts: []code.Stmt{do(flow.OpExpect, prim.Expectation{Exp: exp}, pos()), l.jump(lp.Label)}}})
+	stopped := []code.Stmt{do(flow.OpExpect, prim.Expectation{Exp: exp}, pos())}
+	if rr != nil {
+		stopped = append(stopped, rr.when(do(flow.OpResumeEnd, nil, use(rr.r), code.BoolC(false), null()))...)
+	}
+	l.emit(&code.If{Cond: stop, Then: &code.Block{Stmts: append(stopped, l.jump(lp.Label))}})
 	l.emit(do(flow.OpAdvance, nil, use(size)))
+	rr.end(l, true, null())
 	if count != "" {
 		l.emit(inc(count))
 	}
-	if n.Site != 0 {
-		l.scanReach(n.Site, start, count, nil)
+	if site != 0 {
+		l.scanReach(site, start, count, rr)
 	}
 	if commits {
 		l.chunkCommit(n, count, next, least)
 	}
 	l.endLoop()
-	if n.Site != 0 {
-		l.scanEnd(n.Site, start, count, nil)
+	if site != 0 {
+		l.scanEnd(site, start, count, rr)
 	}
-	l.commit(n, least...)
+	if commits {
+		l.commit(n, least...)
+	}
 	if n.Min > 0 {
 		l.failIf(nil, code.Bin("<", use(count), num(n.Min)), fail)
 	}
+	rr.finish(l)
 	return null()
 }
 

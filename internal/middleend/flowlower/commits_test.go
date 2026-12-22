@@ -26,6 +26,13 @@ import (
 // converted to the Exec stage, which checks that every operation it calls has a primitive.
 func lowerCommits(t *testing.T, src string, commits bool) map[string]string {
 	t.Helper()
+	return lowerCommitsWith(t, src, commits, lowerdata.Options{})
+}
+
+// lowerCommitsWith is lowerCommits with the options base, to which it adds the commit points and,
+// for the framed functions, Node.
+func lowerCommitsWith(t *testing.T, src string, commits bool, base lowerdata.Options) map[string]string {
+	t.Helper()
 	g, err := parser.Parse(src)
 	if err != nil {
 		t.Fatal(err)
@@ -66,11 +73,15 @@ func lowerCommits(t *testing.T, src string, commits bool) map[string]string {
 		}
 		// The local function of the typed runtime and the framed function of the Node runtime.
 		if flowlower.LocalRule(r) {
-			f, err := flowlower.Lower(m, r, r.Name, lowerdata.Options{Commits: c})
+			o := base
+			o.Commits = c
+			f, err := flowlower.Lower(m, r, r.Name, o)
 			add(r.Name+" local", f, err)
 		}
 		if flowlower.FramedBody(r.Body) {
-			f, err := flowlower.LowerFrame(m, r, r.Body, r.Scope, r.Want, r.Name, lowerdata.Options{Node: true, Commits: c})
+			o := base
+			o.Node, o.Commits = true, c
+			f, err := flowlower.LowerFrame(m, r, r.Body, r.Scope, r.Want, r.Name, o)
 			add(r.Name+" framed", f, err)
 		}
 	}
@@ -196,4 +207,24 @@ func commitOp(text string) string {
 		}
 	}
 	return ""
+}
+
+// TestLowerCommitsResumedScan checks that the walk of a scan that resumes its run in a Document
+// parse is no commit site: a Document parse runs in no committed frame. Lowered with Resume, the scan
+// of rest, a commit site, has a resuming walk beside its ordinary walk, and the function holds the
+// commit points of the ordinary walk only, as many as without Resume.
+func TestLowerCommitsResumedScan(t *testing.T) {
+	t.Parallel()
+	const src = "@start\nrule main = (h \"!\")? (h \"?\")? h rest\nrule h = cs:[a-z]*\nrule rest = .*"
+	plain := lowerCommitsWith(t, src, true, lowerdata.Options{Document: true})
+	resumed := lowerCommitsWith(t, src, true, lowerdata.Options{Document: true, Resume: true})
+	const key = "rest local"
+	if !strings.Contains(resumed[key], "flow.resumeStart(") || strings.Contains(plain[key], "flow.resumeStart(") {
+		t.Fatalf("%s: only the lowering with Resume resumes the scan\n with Resume:\n%s\n without:\n%s", key, resumed[key], plain[key])
+	}
+	for _, op := range []string{"flow.commit(", "flow.scanHot("} {
+		if n, want := strings.Count(resumed[key], op), strings.Count(plain[key], op); n != want || want == 0 {
+			t.Errorf("%s: %d calls of %s with Resume, %d without: the resuming walk commits\n%s", key, n, op, want, resumed[key])
+		}
+	}
 }
