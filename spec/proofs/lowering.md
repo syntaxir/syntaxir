@@ -1,6 +1,6 @@
 # Lowering
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-23
 
 The other proofs of this directory are about the evaluation that the
 [Parser and Runtime Specification](../runtime/README.md) defines. A parser
@@ -51,7 +51,7 @@ each backend.
 | `trivia-guards` | Core IR | Setting `trivia-guards` | 5 |
 | `dispatch` | Core IR to the guards a table keeps | Setting `dispatch` | 6 |
 | `outline` | Core IR to the nodes a table outlines | Setting `outline` (TypeScript) | 7, 12 |
-| `reader-commits` | Core IR to the commit points of a table | Setting `reader-commits` | 8 |
+| `reader-commits` | Core IR to the commit points of a table | Setting `reader-commits` (bytecode machines) | 8 |
 | `plan` | Core IR to the plan of a table | Required | 9 |
 | `actionlower` | Core IR to the Action module | Required; reads `concat-fusion` | 10 |
 | `text-dispatch` | Action module | Setting `text-dispatch` (generated parsers) | 11 |
@@ -70,7 +70,7 @@ each backend.
 | `canonicalize` | Exec stage | Required (generated parsers) | 17 |
 | `ts-merged-records`, `ts-tested-inits` | Exec stage | Settings of the same names (TypeScript) | 17 |
 | `go-operators` | Library of compositions | Required (Go); reads `go-static-operators` | 17 |
-| `specialize`, `ts-library`, `ts-printable` | Library of compositions | Required | 17 |
+| `specialize`, `ts-library`, `ts-printable` | Library of compositions | Required; `ts-library` reads `used-features` | 17 |
 | `specialize`, `go-cold-path` | The Go library, which `print-libgo` prints | Required | 17 |
 | `print-go`, `print-libgo`, `print-ts`, `print-ts-lib` | Exec stage to source text | Required; read the printer and storage settings | Contract |
 | `vmlower` | Flow stage to bytecode | Required (bytecode machines); reads `fused-fields` | Contract |
@@ -262,13 +262,30 @@ are four.
    memoized rules, the leaders and the cycles. Elaboration copies them. A
    twin has the policy of its rule but for NoValue, as (V) requires: it is
    memoized exactly when its rule is.
-4. *Sites and expectations.* Each site of a repetition (skip run, run site,
-   scan site, resumed run) is numbered where the specification of the site
-   says the repetition is one, and each node records the expectation that the
-   language gives its expression. A site only names where the runtime keeps
-   records; the proofs of [Skip Runs](skip-runs.md), [Run Sites](run-sites.md)
-   and [Documents](documents.md) show that a walk that takes a record gives
-   the outcome of the walk that evaluates.
+4. *Sites and expectations.* Each skip run, run site and scan site is
+   numbered where the specification of the site says the repetition is one,
+   and each node records the expectation that the language gives its
+   expression. A site only names where the runtime keeps records; the
+   proofs of [Skip Runs](skip-runs.md), [Run Sites](run-sites.md) and
+   [Documents](documents.md) show that a walk that takes a record gives the
+   outcome of the walk that evaluates.
+
+   The repetitions that a Document resumes are a hypothesis of this item,
+   not a fact that it proves. [Runs](../runtime/documents.md#reuse-model)
+   lets a Document resume any repetition that meets the conditions stated
+   there, and a resumed repetition does not count the elements it reuses
+   ([Cost](../runtime/parsing.md#cost)), so which repetitions resume
+   changes the units of a Document parse. Elaboration gives a resume number
+   to a repetition that is no skip-run site, whose element meets the
+   conditions, and that is a `#stream` repetition, builds its value, or
+   repeats more than one character
+   (`frontend/elaborate/build.go:891-897`). A value-free repetition of one
+   character outside a stream gets none, so a Document parse walks it again
+   where Runs would resume it. Whether the specification or the code is
+   right there is open. Until it is settled, the units that this proof
+   gives a Document parse are those of the specification only where Runs
+   would resume no such repetition in it; the outcome is unaffected, and so
+   is every parse that is not a Document's.
 
 Elaboration also records, in the module of a typed table, the static value
 types: the struct types of the grammar, their joins, and the static type of
@@ -391,10 +408,26 @@ reported. $\square$
 
 *Proof.* The pass replaces a `Repeat` by a `Scan` with the same bounds and
 attributes only where the repetition builds no value, has no scope, no
-projection and no skip-run site, and its element is a class or `.`. A
-repetition of a literal, even of one character, stays a `Repeat`. A `Stream`
-whose effects do not include the delivery of elements is treated as its
-repetition.
+projection and no skip-run site, and its element is a class or `.`
+(`scanOf`, `middleend/corepass/passes.go:247-258`). A repetition of a
+literal, even of one character, stays a `Repeat`. A `Stream` whose effects
+do not include the delivery of elements is treated as its repetition.
+
+The pass does not read the resume number of the repetition, and a `Scan`
+resumes no run of a Document. That loses no resumption. By item 4 of Lemma
+1, a value-free repetition of one character is numbered as resumed only
+when it is a `#stream` repetition. A `#stream` stands only at the top level
+of a rule body (the checker rejects it elsewhere), and a rule with a
+`#stream` builds the value of its body in every table that builds values
+and has no twin ((V); item 1 of Lemma 1), so there the repetition builds its
+value and stays a `Repeat`. It is value-free only in the table of a
+recognition, and no Document runs that table: a Document parse rejects
+recognition (`runtime/document/document.go:244`), and a generated parser
+with Documents runs its Node, typed and insertion tables. The module dumps of
+`sxir gen -document -print-after elaborate,scans` show it, on
+`rule ws = [ ]* #stream` called for its value and discarded: the repetition
+keeps its resume number as a `Repeat` in the Node, typed and insertion
+tables, and becomes a `Scan` only in the table of the recognition.
 
 The repetition matches its element while it matches and its maximum allows,
 and each match advances over one character. It fails when it matched fewer
@@ -429,9 +462,17 @@ alternative without a guard, the way from the alternative to a terminal
 through calls. The module denotes what it denoted.
 
 The pass records a way only when each step of it is one that (G) allows. It
-follows the first item of a sequence, a capture, a text capture, a discard
-and a call, and nothing else, so a lookahead, an option, a repetition, a
-choice, a predicate, a label and a recovery are not on the way. Each rule
+follows the first item of a sequence, a capture, a `Text` (the node of
+`#atomic`), a discard, a terminal region (`Terminal`) and a call, and nothing
+else (`TriviaGuardOf`, `internal/ir/core/triviaguard.go:45-92`), so a
+lookahead, an option, a repetition, a choice, a predicate, a label and a
+recovery are not on the way. A `Text`, a discard and a terminal region match
+what their body matches and record its expectations; they differ from it only
+in the value, which a failing step does not build. No step of the pipeline
+makes a terminal region, which the module of a test may hold; the way
+passes it as it passes the others. The terminal after the call of the scan
+rule may also stand inside a capture, a `Text`, a discard or a terminal
+region, which the pass removes in the same way (`unwrapped`, `triviaguard.go:125`). Each rule
 that it passes is called at level 0, is no leader and no Operators Rule,
 reads no variables and is not memoized outside a Document. The last call is
 of a rule whose body is one `Scan` of a class with no minimum and no maximum,
@@ -448,7 +489,8 @@ can keep within the limit. $\square$
 `guards`, `scans` and `trivia-guards`, the Core module that a backend
 consumes denotes the program: an evaluation of it by the meanings of its
 nodes gives the results, the errors and the compute units that the
-specification defines.*
+specification defines, the units of a Document parse given the hypothesis
+of item 4 of Lemma 1.*
 
 *Proof.* By Lemma 1 the module after `elaborate` with the four build
 settings off denotes the program, and by Lemma 2 it does with each of them
@@ -499,12 +541,14 @@ what its calls do to the memo and the units.
 - *Calls on the way, in a table of a printed parser.* The step keeps the
   guard only when it can list the calls on the way, which it cannot through
   a leader, a call at a level other than 0 or an Operators Rule. The skip
-  then makes, for each call outermost first, the memo events of the call:
-  the mark of the position as seen and the count among the calls of its
-  rule, and on the way back the store of the failure where the store policy
-  stores it; the first call that the memo answers ends the skip
-  (`flow.skippedCalls`). A table that counts units also counts the unit and
-  the key of each call. This is what (G) requires of a skip, and it is what
+  then makes, for each call of a memoized rule, outermost first, the memo
+  events of the call: the mark of the position as seen and the count among
+  the calls of its rule, and on the way back the store of the failure where
+  the store policy stores it; the first call that the memo answers ends the
+  skip (`flow.skippedCalls`). A call of a rule that is not memoized makes no
+  memo event in the evaluation, and the skip makes none for it. A table
+  that counts units also counts one unit for each call, and the units of
+  the key of each call of a memoized rule. This is what (G) requires of a skip, and it is what
   the evaluation does. A table that counts no units makes the same memo
   events: the memo is part of the outcome with or without limit controls,
   because of the nesting limit, which the next paragraph treats.
@@ -572,15 +616,28 @@ function, as a framed function or through the runtime
 ([The Plan](../flow-ir/lowering.md#the-plan)). The step `outline` adds the
 nodes that run as functions of their own
 ([Outlined Nodes](../flow-ir/lowering.md#outlined-nodes)). That the plan is
-complete is a requirement that the lowering checks while it runs: a rule
-that is reached and has no function, or a call without a route, stops the
-build with an error. So a table that is built has the property. $\square$
+complete is a hypothesis of this lemma, not a fact that it proves: the
+plan is complete when the walk of `plan` reaches every rule, line and
+outlined node that the functions of the table call. The build checks it
+only in part. The lowering stops with an error when a function's form does
+not fit its body (`flowlower/lower.go:136-138` for a framed body,
+`:184-186` for a flat function). The step `resumable`, in a table for a
+suspended stream or a deep nesting, stops with an error when a call of a
+rule or of an outlined node has no function of the plan
+(`flowplan/resumable.go:131-147`). For the other tables no step checks that
+every call has a function. There the hypothesis is open: the tests of the
+[Evidence](#evidence) run the tables, but none checks it as such. $\square$
 
 ## Lemma 8 (Reader Commits)
 
 *With `reader-commits` on or off, a parse of a string gives the same outcome
 and units, and a reader parse gives those of the string parse given the
 theorem of [Reader Input](reader-input.md).*
+
+The setting is an experiment that acts only on the bytecode machines
+(`Backends` of its flag, `flowplan/commits.go:31-35`): the tables of the
+generated parsers and of the closure backend have no commit points at
+either value, and for them the lemma is the identity.
 
 *Proof.* The step adds the commit points of the table: operations that
 test whether the frame they run in is committed and do nothing in a frame
@@ -1137,7 +1194,20 @@ patterns.
   The pair runs the statements of the function in order.
 - **`ts-library`** requests the compositions that the features of the parser
   need, and **`ts-printable`** checks that the printer can print every
-  function; neither changes a function. $\square$
+  function; neither changes a function. The step reads the printer setting
+  `used-features` as a parameter
+  (`backend/codegen/typescript/library.go:60-88`). Off, it requests the
+  compositions for every feature. On, it requests them for the features
+  that the analysis of the parser finds (`common.ParserFeatures`,
+  `backend/codegen/common/features.go:193-198`): those that a rule that a
+  start rule can enter, in some table, may need. `specialize` then makes the
+  copies with each feature left out as the constant false. A copy differs
+  from the composition only on the branches of a feature that is false, and
+  no function of the parser reaches such a branch when the analysis is
+  right. That the analysis finds every feature that the parser uses is a
+  fact of its code, not shown here; the tests that compare the parsers with
+  and without the setting (`TestUsedFeaturesTSParity`) are its evidence, and (P4) lists the
+  setting among those that keep (S). $\square$
 
 ## Typed Lowering
 
@@ -1177,7 +1247,8 @@ uses the scratch stacks.
 combination of the settings of the steps above in which `typed-lowering` is
 off. Then the functions of the
 table at the Flow stage, and at the Exec stage for a generated parser, run
-under the contracts of their operations, give for every start rule and
+under the contracts of their operations and given the hypotheses of Lemma 1
+(item 4) and Lemma 7, give for every start rule and
 input the outcome that the specification defines; and a table that counts
 units counts the total of [Compute Units](../runtime/parsing.md#compute-units).*
 
@@ -1317,6 +1388,13 @@ A test is named by its function.
   with evidence, here and in Backend Conformance.
 - **Reader parses.** Lemma 8 rests on the theorem of
   [Reader Input](reader-input.md), which is open.
+- **Which repetitions a Document resumes.** Lemma 1 takes the numbering of
+  the resumed repetitions as a hypothesis: the code resumes no value-free
+  repetition of one character outside a stream, which Runs of Documents
+  would resume. The units of a Document parse that reaches one are open.
+- **The completeness of the plan.** Lemma 7 takes it as a hypothesis, which
+  the build checks only for the tables of suspended streams and deep
+  nestings.
 - **Examined ranges outside Documents.** The outcome (O) does not include
   the range of input that an evaluation examines.
   [The Examined Range](#the-examined-range) shows it for a table lowered for
@@ -1332,12 +1410,12 @@ A test is named by its function.
 
 | Statement | Result | Status |
 |:--|:--|:--|
-| The elaborated module denotes the program | Lemma 1 | Proved |
+| The elaborated module denotes the program | Lemma 1 | Proved; the units of Document parses given which repetitions resume (item 4) |
 | The four build settings keep the outcome and the units | Lemma 2 | Proved |
 | `guards`, `scans`, `trivia-guards` preserve the module | Lemmas 3, 4, 5 | Proved |
 | The Core module denotes the program at every setting | Theorem 1 | Proved |
 | A kept guard skips only where the skip is the evaluation | Lemma 6 | Proved |
-| Outlining, commit points, the plan and resumable functions decide no outcome | Lemmas 7, 8, 9 | Proved; reader parses given Reader Input |
+| Outlining, commit points, the plan and resumable functions decide no outcome | Lemmas 7, 8, 9 | Proved; the plan's completeness a hypothesis; reader parses given Reader Input |
 | Action sites have the value, failure and units of their expressions | Lemmas 10, 11 | Proved given the values of the compositions |
 | The lowered functions give the outcome and the units | Lemma 12 | Proved given the contracts of the operations |
 | In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations |
