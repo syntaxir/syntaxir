@@ -72,7 +72,7 @@ lines, cannot run from Flow IR; a generated parser reports it as a rule that it 
 |:--|:--|:--|
 | `RuleBody` | Flat or framed | A flat function is the whole rule: it matches the body and makes the rule's value. A framed function matches the rule's body in the frame that the runtime gave the call and returns the body's value; the runtime owns the frame, the memo entry, the rule's value and the entry of the call |
 | `OperatorsSkip` | Framed | The skip line of an Operators Rule, without a value and without slots of its own, in the frame it is run in |
-| `OperatorsLine` | Framed | A line of an Operators Rule, its operands in order and then its operators in the order of their levels, in the frame of the line's scope, building the line's value unless the rule has none or the line's action does not read it |
+| `OperatorsLine` | Framed, Flat | A line of an Operators Rule, its operands in order and then its operators in the order of their levels, in the frame of the line's scope, building the line's value unless the rule has none or the line's action does not read it. An operand line of a unit that asks for the values of operand lines is a flat function instead: it keeps the line's captures in locals, evaluates the line's action and returns the value of the line |
 | `StreamBody` | Framed | The body of the start rule that a stream parse runs, in the rule's frame, whose `#stream` repetition delivers each committed element to the callback instead of gathering it when the invocation streams |
 | `Outlined` | Framed | A node of a function of the table, run under the caller's current frame ([Outlined Nodes](#outlined-nodes)) |
 
@@ -88,7 +88,10 @@ Code IR. In a typed table, every rule whose captures can be variables, which exc
 Rules and rules with a recovery or an inlined call, runs flat and returns its typed value; a left-recursion leader or a
 rule that recovers is a framed function, which builds its value when the rule's value is wanted, when its frame has
 the slots of the frame that the typed runtime shares with the Node table. The lines of an Operators Rule are planned as framed functions when they have no
-inlined call and no Operators Rule. The rules that no entry point reaches are left out, and those of the Node and
+inlined call and no Operators Rule. A unit of the typed table may ask for the values of operand lines: every operand
+line of a rule whose lines are all planned, none of them with a recovery or an inlined call, is then planned as a flat
+function that returns the value of the line, which leaves the position and the variable environment of a failed match
+to its caller and sets the cut register where the line cuts at its top level. The rules that no entry point reaches are left out, and those of the Node and
 recognizer tables are lowered as a part of their own, so that the expectation table keeps a row for every rule.
 
 ## Functions
