@@ -2,6 +2,7 @@ package archtest
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -220,6 +221,60 @@ func TestBenchlockRefusesTheTagsOfOtherJobs(t *testing.T) {
 		out, err := runIn(t, ".", env, "bash", scriptPath(t, "benchlock.sh"), tag, "true")
 		if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(out, "name the job otherwise") {
 			t.Errorf("benchlock.sh %s: %v, want exit 2 refusing the tag:\n%s", tag, err, out)
+		}
+	}
+}
+
+// TestQueueStatusNamesWaitersThatDoNotPoll checks how queue-status.sh shows a test slot waiter that testslot.sh passes
+// over: a live one that has not touched its record for TESTSLOT_STALE seconds is not polling, and a stopped one
+// (ps state T) is stopped; a waiter that polls is waiting, and a record whose process ended is gone.
+func TestQueueStatusNamesWaitersThatDoNotPoll(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	env := scriptEnv(t, state)
+	queue := filepath.Join(state, "slots", "queue")
+	if err := os.MkdirAll(queue, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sleeper := func() *exec.Cmd {
+		cmd := exec.Command("sleep", "300")
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = cmd.Process.Signal(syscall.SIGCONT); _ = cmd.Process.Kill(); _ = cmd.Wait() })
+		return cmd
+	}
+	lib := scriptPath(t, "lib.sh")
+	record := func(seq, pid int, age time.Duration) string {
+		start := strings.TrimSpace(mustRun(t, ".", env, "bash", "-c", `source "$1"; sxir_lstart "$2"`, "_", lib, strconv.Itoa(pid)))
+		name := fmt.Sprintf("%012d.%d", seq, pid)
+		f := filepath.Join(queue, name)
+		write(t, f, fmt.Sprintf("%d %s\n", pid, start), 0o644)
+		at := time.Now().Add(-age)
+		if err := os.Chtimes(f, at, at); err != nil {
+			t.Fatal(err)
+		}
+		return name
+	}
+	polling, idle, stopped := sleeper(), sleeper(), sleeper()
+	if err := stopped.Process.Signal(syscall.SIGSTOP); err != nil {
+		t.Fatal(err)
+	}
+	gone := exec.Command("true")
+	if err := gone.Run(); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		record(1001, polling.Process.Pid, 0):            "waiting",
+		record(1002, idle.Process.Pid, time.Minute):     "not polling (skipped)",
+		record(1003, stopped.Process.Pid, time.Minute):  "stopped (skipped: it does not poll)",
+		fmt.Sprintf("%012d.%d", 1004, gone.Process.Pid): "gone",
+	}
+	write(t, filepath.Join(queue, fmt.Sprintf("%012d.%d", 1004, gone.Process.Pid)), fmt.Sprintf("%d x\n", gone.Process.Pid), 0o644)
+	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	for name, w := range want {
+		if !strings.Contains(out, "slot waiter "+name+" pid ") || !strings.Contains(out, name+" pid "+strings.TrimPrefix(filepath.Ext(name), ".")+": "+w+"\n") {
+			t.Errorf("queue-status.sh does not show %s as %q:\n%s", name, w, out)
 		}
 	}
 }
