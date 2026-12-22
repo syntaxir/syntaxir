@@ -685,3 +685,6 @@ that needs it.
   $M \le c \cdot U_0$ is not implemented: a length-changing edit copies every
   later value that $P$ reuses, and the TypeScript runtime copies it at each
   reuse.
+  A build with the reference control `sxir_reference_document_copies` copies
+  on the engine and in the `Parse` of a generated Go parser too, so $M$ is not
+  $0$ in such a build either.

@@ -542,6 +542,11 @@ does it in one of two ways.
   the value is made of nodes and basic values, a pass that costs as much again,
   and copies a reused value at each reuse.
 
+A build of the engine or of a generated Go parser with the reference control
+`sxir_reference_document_copies` copies a reused value as a **Copy** does
+instead of placing it under a shift; it changes no value that an earlier parse
+returned either.
+
 **Runs.** The operations of a repetition that may resume a record
 ([Reuse Model](#reuse-model)) merge the expected items of an iteration into
 those of the farthest failure. The operations of runs reserve no unit on any
