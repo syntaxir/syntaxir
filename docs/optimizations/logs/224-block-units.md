@@ -50,7 +50,17 @@ record 099's testing has a test:
   `TestBlockUnitsReplacementLiteral` checks `"x\u{FFFD}"` on `x` `0xFF`; `TestBlockUnitsStartPosition`
   checks the counter at the start of a parse.
 
-The setting is an experiment, off by default: it removes work from the hot paths without changing a
-total or a decision, but its time has not been measured. The timed window of JSON, XML and the
-calculator, in both position units, with the setting on and off, is the next entry of this record,
-and decides whether it is adopted.
+The setting is an experiment, off by default. It changes no total and no decision. Its time has not
+been measured. Counted instructions do not show the work it was meant to remove: the parse of a typed
+Go parser with limit controls, generated with the setting on, retires more instructions than with it
+off. The parse runs single-threaded with the collector off, and the cost per parse is the
+difference between 20 parses and none, divided by 20, over three rounds:
+
+| Input | Off | On | Change |
+|:--|--:|--:|--:|
+| CSV, 5,000 rows (211,425 bytes) | 46.37 M | 47.52 M | +2.5% |
+| Calculator, 20,000 expressions (133,457 bytes) | 92.58 M | 95.14 M | +2.8% |
+
+The totals of units are the same with the setting on and off (319,124 and 229,089). The timed window
+of JSON, XML and the calculator, in both position units, with the setting on and off, is the next
+entry of this record, and decides whether it is adopted.
