@@ -77,3 +77,8 @@ printer writes them.
 Always on: a mark that saves the parts the code between it and its reset cannot change is the same state in less
 work, and the choice between the two forms is fixed by the lowering, so it has no control
 ([design record 080](../../design/records/080-optimization-management.md)).
+
+Deferred: a switch on the next byte over the guarded alternatives of a choice, which would replace their sequential
+guard tests and make the skips of the alternatives it passes over in order. A hand prototype on the JSON `value`
+rule saved 0.5% of the instructions of generated `Parse` and 0.9% of typed `ParseValue`. It is to be counted again
+on the whole corpus once guards skip alternatives by their whole first sets, which lets more choices take it.
