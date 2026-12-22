@@ -32,6 +32,8 @@ var hotInline = []string{
 	"(*Parser).LiteralText",
 	"(*Parser).Mark",
 	"(*Parser).HasChar",
+	// The list of a node's children, taken off the stack of gathered values at the end of a list.
+	"(*Parser).Kids",
 	"(*Parser).NewBranch",
 	"(*Parser).NewBranchOrdinary",
 	"(*Parser).NewNode",
@@ -86,7 +88,6 @@ var outOfLine = []string{
 	"(*Parser).InvokePlain",
 	"(*Parser).Keep",
 	"(*Parser).KeyUnits",
-	"(*Parser).Kids",
 	"(*Parser).LeftAnswer",
 	"(*Parser).MatchLiteralLogical",
 	"(*Parser).MatchLiteralOrdinary",
