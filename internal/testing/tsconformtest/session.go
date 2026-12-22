@@ -43,6 +43,11 @@ type Config struct {
 	RuleSpecs []RuleSpec `json:"ruleSpecs"`
 	// Oprs are the Operators Rules, the rules of the indexes of RuleRef.
 	Oprs []OprRule `json:"oprs"`
+	// OprInput is the start of the input of a case of the Operators Rule family and OprLast its last
+	// character, empty for x (ref.OprInputText); OprInputLen is the number of its characters.
+	OprInput    string `json:"oprInput,omitempty"`
+	OprLast     string `json:"oprLast,omitempty"`
+	OprInputLen int    `json:"oprInputLen,omitempty"`
 	// SourceInfo makes a parse that records source information.
 	SourceInfo bool `json:"sourceInfo"`
 	// FieldNames are the names of the fields that the cases read, by index (ref.OprFieldNames).
@@ -82,6 +87,8 @@ type OprOp struct {
 	Assoc string  `json:"assoc"`
 	Level int64   `json:"level"`
 	Line  OprLine `json:"line"`
+	// Firsts are the expectations that the line records when it fails at its first terminals.
+	Firsts []int64 `json:"firsts,omitempty"`
 }
 
 // OprLine is a line of an Operators Rule: the number of its capture slots, the script of its expression, the
@@ -110,13 +117,17 @@ type OprExpr struct {
 // OprRule is an Operators Rule: whether its value is unused, whether its operators have a named node type, its
 // operators, its operand lines, whether it skips trivia and the script of its trivia.
 type OprRule struct {
-	Novalue  bool      `json:"novalue"`
-	OpType   bool      `json:"opType"`
-	Prefix   []OprOp   `json:"prefix"`
-	Led      []OprOp   `json:"led"`
-	Operands []OprLine `json:"operands"`
-	Skip     bool      `json:"skip"`
-	Trivia   []OprExpr `json:"trivia"`
+	Novalue bool    `json:"novalue"`
+	OpType  bool    `json:"opType"`
+	Prefix  []OprOp `json:"prefix"`
+	Led     []OprOp `json:"led"`
+	// PrefixTable and LedTable are the rows of the dispatch tables of the lists, two 32-bit words for
+	// each, the low one first; a list without a table has none.
+	PrefixTable []uint32  `json:"prefixTable,omitempty"`
+	LedTable    []uint32  `json:"ledTable,omitempty"`
+	Operands    []OprLine `json:"operands"`
+	Skip        bool      `json:"skip"`
+	Trivia      []OprExpr `json:"trivia"`
 }
 
 // scriptEntry returns the evaluation e as the bindings read it. They run neither missing tokens nor Documents,
@@ -146,11 +157,22 @@ func oprRules(rs []ref.OprRule) []OprRule {
 		ops := func(os []ref.OprOp) []OprOp {
 			var l []OprOp
 			for _, o := range os {
-				l = append(l, OprOp{Kind: o.Kind, Assoc: o.Assoc, Level: o.Level, Line: oprLine(o.Line)})
+				l = append(l, OprOp{Kind: o.Kind, Assoc: o.Assoc, Level: o.Level, Line: oprLine(o.Line), Firsts: o.Firsts})
 			}
 			return l
 		}
-		rule := OprRule{Novalue: r.Novalue, OpType: r.OpType, Prefix: ops(r.Prefix), Led: ops(r.Led), Skip: r.Skip}
+		table := func(t *ref.OprTable) []uint32 {
+			if t == nil {
+				return nil
+			}
+			var words []uint32
+			for _, row := range t.Rows {
+				words = append(words, uint32(row), uint32(row>>32))
+			}
+			return words
+		}
+		rule := OprRule{Novalue: r.Novalue, OpType: r.OpType, Prefix: ops(r.Prefix), Led: ops(r.Led), Skip: r.Skip,
+			PrefixTable: table(r.PrefixTable), LedTable: table(r.LedTable)}
 		for _, s := range r.Operands {
 			rule.Operands = append(rule.Operands, oprLine(s))
 		}
@@ -167,7 +189,15 @@ func oprRules(rs []ref.OprRule) []OprRule {
 
 // ConfigOf returns the part of cfg that the bindings read.
 func ConfigOf(cfg ref.Config) Config {
-	return Config{Rules: cfg.Rules, Limit: cfg.Limit, MaxDepth: cfg.MaxDepth, Vars: cfg.Vars, RuleVars: cfg.RuleVars, NoExpectations: cfg.NoExpectations, CtxRules: ctxRules(cfg.CtxRules), RuleSpecs: ruleSpecs(cfg), Observed: cfg.Observed, Document: cfg.Document, Oprs: oprRules(cfg.Oprs),
+	last := ""
+	if cfg.OprLast != 0 {
+		last = string(cfg.OprLast)
+	}
+	inputLen := 0
+	if len(cfg.Oprs) > 0 {
+		inputLen = ref.OprInputLen
+	}
+	return Config{OprInput: cfg.OprInput, OprLast: last, OprInputLen: inputLen, Rules: cfg.Rules, Limit: cfg.Limit, MaxDepth: cfg.MaxDepth, Vars: cfg.Vars, RuleVars: cfg.RuleVars, NoExpectations: cfg.NoExpectations, CtxRules: ctxRules(cfg.CtxRules), RuleSpecs: ruleSpecs(cfg), Observed: cfg.Observed, Document: cfg.Document, Oprs: oprRules(cfg.Oprs),
 		SourceInfo: cfg.SourceInfo, FieldNames: ref.OprFieldNames}
 }
 

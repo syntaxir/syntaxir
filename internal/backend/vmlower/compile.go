@@ -332,13 +332,39 @@ func (c *compiler) operatorsRule(o *ir.OperatorsRule) int {
 		}
 		oi.Line = c.line(op.Line)
 		if oi.Kind == bytecode.OperatorPrefix {
+			oi.Dispatch = c.dispatch(o.PrefixTable, len(pi.Prefix))
 			pi.Prefix = append(pi.Prefix, oi)
 		} else {
+			oi.Dispatch = c.dispatch(o.LedTable, len(pi.InfixPostfix))
 			pi.InfixPostfix = append(pi.InfixPostfix, oi)
 		}
 	}
 	c.m.OperatorsRules = append(c.m.OperatorsRules, pi)
 	return len(c.m.OperatorsRules) - 1
+}
+
+// dispatch returns the dispatch entry of operator i of the list of the table t (ir.OpTable), nil for
+// an operator that the longest match always runs. The entry holds the ASCII rows; the table's row of
+// every other character holds every operator and its row of the end of the input none that has an
+// entry, as the entry means.
+func (c *compiler) dispatch(t *ir.OpTable, i int) *bytecode.OperatorDispatch {
+	if t == nil || t.Skip[i] == nil {
+		return nil
+	}
+	d := &bytecode.OperatorDispatch{}
+	for ch := range ir.OpRowOther {
+		if t.Runs(ch, i) {
+			d.ASCII[ch>>6] |= 1 << (uint(ch) & 63)
+		}
+	}
+	for _, id := range t.Skip[i] {
+		if id <= ir.ExpID(program.IDEndLine) {
+			d.Skip = append(d.Skip, int(id))
+		} else {
+			d.Skip = append(d.Skip, int(program.NumFixedDescs)+int(c.exp(prim.ExpID(id))))
+		}
+	}
+	return d
 }
 
 // line returns the table entry of a line of an Operators Rule: its scope and the action site of its action.

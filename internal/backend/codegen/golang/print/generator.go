@@ -1661,6 +1661,11 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	}
 	b.WriteString("\t\t},\n")
 	var prefix, led []string
+	// The dispatch tables of the two lists (core.OpTable), nil for none.
+	var prefixTable, ledTable *core.OpTable
+	if co != nil {
+		prefixTable, ledTable = co.PrefixTable, co.LedTable
+	}
 	id := 0
 	for i, l := range e.Levels {
 		for _, op := range l.Operators {
@@ -1668,18 +1673,28 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 			if co != nil {
 				l = co.Ops[id].Line
 			}
-			s := fmt.Sprintf("{Id: %d, Kind: %q, Assoc: %q, Level: %d, Line: %s}", id, op.Kind, op.Assoc, i+1, g.operatorsRuleLine(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, op.Expr, op.Action, true, l, lines, slots))
-			id++
+			list, table := &led, ledTable
 			if op.Kind == ast.Prefix {
-				prefix = append(prefix, s)
-			} else {
-				led = append(led, s)
+				list, table = &prefix, prefixTable
 			}
+			skip := ""
+			if table != nil && table.Skip[len(*list)] != nil {
+				skip = ", Skip: " + g.expIDs(table.Skip[len(*list)])
+			}
+			s := fmt.Sprintf("{Id: %d, Kind: %q, Assoc: %q, Level: %d, Line: %s%s}", id, op.Kind, op.Assoc, i+1, g.operatorsRuleLine(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, op.Expr, op.Action, true, l, lines, slots), skip)
+			id++
+			*list = append(*list, s)
 		}
 	}
 	op := g.pick("OperatorsRuleOp", "TOperatorsRuleOp")
 	fmt.Fprintf(&b, "\t\tPrefix: []*%s{%s},\n", op, strings.Join(prefix, ",\n"))
 	fmt.Fprintf(&b, "\t\tLed: []*%s{%s},\n", op, strings.Join(led, ",\n"))
+	if prefixTable != nil {
+		fmt.Fprintf(&b, "\t\tPrefixTable: %s,\n", operatorsRuleTable(prefixTable))
+	}
+	if ledTable != nil {
+		fmt.Fprintf(&b, "\t\tLedTable: %s,\n", operatorsRuleTable(ledTable))
+	}
 	b.WriteString("\t}\n")
 	parse := ""
 	if h := g.params.StaticOperators; h != nil && co != nil {
@@ -1699,6 +1714,30 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	}
 	g.printedBody(r)
 	g.Init.WriteString(b.String())
+}
+
+// expIDs returns the list of the expectations ids of the module, as IDs in the parser's table: what
+// the longest match records when it passes over an operator (OperatorsRuleOp.Skip).
+func (g *Generator) expIDs(ids []core.ExpID) string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = strconv.Itoa(int(g.Desc(g.Tables().Exp(prim.ExpID(id)))))
+	}
+	return "[]ExpID{" + strings.Join(out, ", ") + "}"
+}
+
+// operatorsRuleTable returns the dispatch table t of a list of operators as a value of the library.
+func operatorsRuleTable(t *core.OpTable) string {
+	var b strings.Builder
+	b.WriteString("NewOperatorsRuleTable(&[...]uint64{")
+	for i, w := range t.Rows {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(&b, "%#x", w)
+	}
+	b.WriteString("})")
+	return b.String()
 }
 
 // operatorsRuleLine returns the line of an Operators Rule with the expression e and the action; l is

@@ -344,10 +344,10 @@ func (mc *ivmMachine) skipFrame(pr *state.OperatorsRule) *skipFrame {
 	return f
 }
 
-func (mc *ivmMachine) longestFrame(ops []*state.OperatorsRuleOp) *longestFrame {
+func (mc *ivmMachine) longestFrame(ops []*state.OperatorsRuleOp, t *state.OperatorsRuleTable) *longestFrame {
 	f := reuse(&mc.p.MemKept, &mc.pool.longests)
 	*f = longestFrame{}
-	mc.p.LongestBegin(&f.st, ops)
+	mc.p.LongestBegin(&f.st, ops, t)
 	return f
 }
 
@@ -579,7 +579,7 @@ func (f *nudFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, iresu
 		case nSkipped:
 			p.NudBegin(&f.st)
 			f.state = nPrefix
-			return mc.longestFrame(pr.Prefix), iresult{}, false
+			return mc.longestFrame(pr.Prefix, pr.PrefixTable), iresult{}, false
 		case nPrefix:
 			f.st.A = mc.attempt
 			level, ok := p.NudPrefix(f.r, &f.st)
@@ -665,7 +665,7 @@ func (f *operatorsRuleFrame) next(mc *ivmMachine, vm *Program, res iresult) (ifr
 			}
 		case pSkipped:
 			f.state = pLed
-			return mc.longestFrame(pr.Led), iresult{}, false
+			return mc.longestFrame(pr.Led, pr.LedTable), iresult{}, false
 		case pLed:
 			if !f.took {
 				f.st.A = mc.attempt

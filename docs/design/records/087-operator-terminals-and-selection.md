@@ -332,23 +332,45 @@ them. From them it computes a table from the next character, or the end of input
 
 - every line whose first characters include the character;
 - every line that can match nothing, or whose first terminal is not reached through the first items of sequences,
-  captures, discards and `#atomic` alone, with no call and no `#cut` on the way;
+  captures, discards, `#atomic` and the alternatives of choices alone, with no call and no `#cut` on the way;
+  (Amended 2026-12-22: the way first passed no choice. A line such as `"<=" / "<"` or `[+\-] / "or"` is a choice
+  of terminals, and most operator lines of real grammars are; a choice all of whose alternatives have first
+  terminals fails at each of them in turn where the next character begins none, so it is left out as one terminal
+  is, and it records their expectations in the order of the alternatives. A choice with one alternative that has no
+  first terminal is always tried.)
 - every line whose first terminal is a literal under `#missing`, since a parse that inserts missing tokens can
   match it where the next character is not its own.
 
-The second group is always tried. A character outside the table's range, such as a non-ASCII code point, maps to the
-lines that can begin with any such character, together with the second group.
+The second group is always tried. The table decides on an ASCII character and on the end of the input only: at any
+other character, and at a byte that is no character, every line of the list is tried. (Amended 2026-12-22: a
+character outside the table's range first mapped to the lines that can begin with such a character. A terminal
+that fails at an ASCII character or at the end of the input examines exactly the one unit at the position on every
+backend and in both position units, which the read of the table examines too, so the examined input and the input
+that a reader or a stream has demanded are the same with the table and without it. At another character they
+depend on the terminal and on the unit: a literal compares its first byte, a class decodes the whole character,
+and a broken encoding ends where it breaks. A table that decided there would have to reproduce each of these, for
+the operators of text that is seldom an operator's.)
+
+A row of the table is one 64-bit word, a bit for each line of the list, so a list of more than 64 lines has no table
+and its longest match tries every line. (Amended 2026-12-22. One word keeps the read of the row and the test of a
+line a load and a mask in every backend; no grammar of the corpus has a list of half that length. Rows of more words
+would change no event, so the limit can be lifted without a change of the specification. A loaded module that gives
+a longer list a table is refused.)
 
 The longest match then runs the lines of the table's entry, in declaration order, and skips the rest. A skipped line
 would fail at its first terminal: it would consume nothing, count no unit, pass no cut and record only the
 expectations of that terminal at the position. The skip records those expectations, in declaration order among the
 lines that run, where recording them can change the reported ones. In a parse that does not record expectations, it
-moves the farthest position to the position as the failure would. The test of the next character is no event.
+moves the farthest position to the position as the failure would. The test of the next character is no event. The
+check of the compute limit that the match makes before each line stays before a skipped line, so a parse that the
+limit ends, ends at the same line.
 
 The common case of one candidate needs no backtracking between candidates. A list whose lines are all single
 literals, such as `"<" / "<=" / "<<"` spread over several levels, can match them in one pass over a table of their
 characters. The units of each literal that matches are counted and the expectations of each that fails are recorded,
-as the evaluation of the lines would count and record them.
+as the evaluation of the lines would count and record them. (Amended 2026-12-22: the implementation has no such
+pass. A line that the row holds is evaluated as it is without the table; a list of literals that share a first
+character still tries each of them there.)
 
 This is the skip by the next character that [Evaluations of
 Rules](../../../spec/runtime/parsing.md#evaluations-of-rules) admits for the alternatives of a choice, applied to the

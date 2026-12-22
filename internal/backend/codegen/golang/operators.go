@@ -135,7 +135,7 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []c
 		if !ok {
 			continue
 		}
-		s := compose.StaticOperators{Suffix: StaticSuffix(label, r.ID), Typed: typed}
+		s := compose.StaticOperators{Suffix: StaticSuffix(label, r.ID), Typed: typed, PrefixTable: o.PrefixTable != nil, LedTable: o.LedTable != nil}
 		line := func(n int, l *core.OpLine) (compose.StaticLine, bool) {
 			spec, ok := t.Plan.Func(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: n})
 			if !ok {
@@ -161,9 +161,12 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []c
 			sl, ok := line(len(o.Operands)+op.ID, op.Line)
 			complete = complete && ok
 			so := compose.StaticOperator{Infix: op.Kind == ast.Infix, Postfix: op.Kind == ast.Postfix, Line: sl}
+			// An operator that a row of its list's table leaves out is passed over there.
 			if op.Kind == ast.Prefix {
+				so.Passed = o.PrefixTable != nil && o.PrefixTable.Skip[len(s.Prefix)] != nil
 				s.Prefix = append(s.Prefix, so)
 			} else {
+				so.Passed = o.LedTable != nil && o.LedTable.Skip[len(s.Led)] != nil
 				s.Led = append(s.Led, so)
 			}
 		}

@@ -23,6 +23,64 @@ type OprOp struct {
 	Kind, Assoc string
 	Level       int64
 	Line        OprLineSpec
+	// Firsts are the expectations, as conformance identifiers, that the line records when it fails at
+	// its first terminals (opr.firsts): those of an operator that a row of its list's table leaves out.
+	Firsts []int64
+}
+
+// The rows of an OprTable after those of the ASCII characters: the row of every other character, and
+// the row of the end of the input.
+const (
+	OprRowOther = 128
+	OprRowEnd   = 129
+	OprRows     = 130
+)
+
+// OprTable is the dispatch table of a list of operators of a rule of Config.Oprs: for each ASCII
+// character, for every other character and for the end of the input, the set of the operators of the
+// list that a longest match runs there, operator i as bit i.
+type OprTable struct{ Rows [OprRows]uint64 }
+
+// OprInputLen is the number of the characters of the input of a case of the Operators Rule family: the
+// characters of Config.OprInput, then x, and Config.OprLast last if it is set. A position is a number
+// of characters, which is a number of units of every target while the characters before it are ASCII.
+const OprInputLen = 1 << 16
+
+// OprInputText returns the input of a case of the Operators Rule family.
+func OprInputText(cfg Config) string {
+	if len(cfg.OprInput) >= OprInputLen {
+		panic("ref: Config.OprInput is longer than the input")
+	}
+	for _, c := range cfg.OprInput {
+		if c >= 0x80 {
+			panic("ref: Config.OprInput is not ASCII")
+		}
+	}
+	last := "x"
+	if cfg.OprLast != 0 {
+		last = string(cfg.OprLast)
+	}
+	return cfg.OprInput + strings.Repeat("x", OprInputLen-1-len(cfg.OprInput)) + last
+}
+
+// oprRowAt returns the row of the table t for the position pos of the input, and false for a position
+// that has no row for every target: one past the end of the input, or the end after a last character
+// that is not ASCII, where the number of units is the target's.
+func (m *Model) oprRowAt(t *OprTable, pos int64) (uint64, bool) {
+	switch {
+	case pos < 0 || pos > OprInputLen:
+		return 0, false
+	case pos == OprInputLen:
+		return t.Rows[OprRowEnd], m.cfg.OprLast < 0x80
+	case pos == OprInputLen-1 && m.cfg.OprLast != 0:
+		if m.cfg.OprLast >= 0x80 {
+			return t.Rows[OprRowOther], true
+		}
+		return t.Rows[m.cfg.OprLast], true
+	case pos < int64(len(m.cfg.OprInput)):
+		return t.Rows[m.cfg.OprInput[pos]], true
+	}
+	return t.Rows['x'], true
 }
 
 // OprLineSpec is a line of a rule of Config.Oprs, an operand or the expression of an operator: the
@@ -159,6 +217,8 @@ type OprRule struct {
 	// type, and the value of an operator's action is converted to it.
 	OpType      bool
 	Prefix, Led []OprOp
+	// PrefixTable and LedTable are the dispatch tables of the lists, nil for a list without one.
+	PrefixTable, LedTable *OprTable
 	// Operands are the operand lines.
 	Operands []OprLineSpec
 	// Skip is whether the rule skips trivia between its operands and operators, and Trivia the script
@@ -222,6 +282,8 @@ type OprRecord struct {
 
 type oprRule struct {
 	prefix, led *OprList
+	// prefixTable and ledTable are the Dispatch handles of the lists, the null handle for none.
+	prefixTable, ledTable any
 	// trivia is the number of the evaluations of the rule's trivia expression so far.
 	trivia int64
 }
@@ -229,7 +291,7 @@ type oprRule struct {
 // OprRecords are the records of the split forms of the loop: the prefix of the operations of each, and
 // the names of its fields.
 var OprRecords = map[string][]string{
-	"oprLongest": {"l", "i", "m0", "best", "cutFailed", "prevFrame", "prevCut", "f"},
+	"oprLongest": {"l", "t", "row", "i", "m0", "best", "cutFailed", "prevFrame", "prevCut", "f"},
 	"oprNud":     {"m0", "a", "i", "prevFrame", "prevCut", "f"},
 	"oprExpr":    {"min", "lhs", "lastNone", "bound", "guard", "m0", "a", "saved"},
 }
@@ -264,6 +326,13 @@ func (m *Model) oprRule(i int64) *oprRule {
 			return l
 		}
 		m.oprs[i] = &oprRule{prefix: list(r.Prefix), led: list(r.Led)}
+		// A table is a handle of its own, and no table the null handle.
+		if r.PrefixTable != nil {
+			m.oprs[i].prefixTable = r.PrefixTable
+		}
+		if r.LedTable != nil {
+			m.oprs[i].ledTable = r.LedTable
+		}
 	}
 	return m.oprs[i]
 }
@@ -309,8 +378,18 @@ func recordField(name string) (rec, field string, set bool) {
 // allowsOpr reports whether a call of an operation of the Operators Rule family meets its precondition.
 func (m *Model) allowsOpr(o *code.Op, args []any) bool {
 	switch o.Name {
-	case "opr.led", "opr.prefix", "opr.operands", "opr.hasSkip":
+	case "opr.led", "opr.prefix", "opr.operands", "opr.hasSkip", "opr.ledTable", "opr.prefixTable":
 		return m.oprRuleOK(args[0])
+	case "opr.row":
+		if args[0] == nil {
+			return false
+		}
+		_, ok := m.oprRowAt(args[0].(*OprTable), m.regs["pos"].(int64))
+		return ok
+	case "opr.runs":
+		return args[1].(int64) >= 0 && args[1].(int64) < 64
+	case "opr.first":
+		return args[1].(int64) >= 0 && args[1].(int64) < int64(len(args[0].(*OprOperator).op.Firsts))
 	case "opr.skip":
 		return m.oprRuleOK(args[0]) && m.cfg.Oprs[args[0].(RuleRef).Index].Skip
 	case "opr.match":
@@ -379,6 +458,8 @@ func (m *Model) oprZero(field string) any {
 	switch field {
 	case "i", "min", "lastNone", "bound", "guard":
 		return int64(0)
+	case "row":
+		return uint64(0)
 	case "cutFailed", "prevCut":
 		return false
 	case "l":
@@ -430,6 +511,26 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 		return []any{m.oprRule(args[0].(RuleRef).Index).led}, true
 	case "opr.prefix":
 		return []any{m.oprRule(args[0].(RuleRef).Index).prefix}, true
+	case "opr.ledTable":
+		return []any{m.oprRule(args[0].(RuleRef).Index).ledTable}, true
+	case "opr.prefixTable":
+		return []any{m.oprRule(args[0].(RuleRef).Index).prefixTable}, true
+	case "opr.dispatches":
+		return []any{args[0] != nil}, true
+	case "opr.row":
+		// The row of the character at the position, which the active rule call has examined.
+		pos := m.regs["pos"].(int64)
+		row, _ := m.oprRowAt(args[0].(*OprTable), pos)
+		if m.tracking() {
+			m.doc.examined = max(m.doc.examined, pos+1)
+		}
+		return []any{row}, true
+	case "opr.runs":
+		return []any{args[0].(uint64)>>uint(args[1].(int64))&1 != 0}, true
+	case "opr.firsts":
+		return []any{int64(len(args[0].(*OprOperator).op.Firsts))}, true
+	case "opr.first":
+		return []any{ExpID{ID: args[0].(*OprOperator).op.Firsts[args[1].(int64)]}}, true
 	case "opr.count":
 		return []any{int64(len(args[0].(*OprList).ops))}, true
 	case "opr.at":

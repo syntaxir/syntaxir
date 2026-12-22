@@ -4050,6 +4050,81 @@ type OperatorsRule struct {
 	Operands []*OperatorsRuleLine
 	Prefix   []*OperatorsRuleOp
 	Led      []*OperatorsRuleOp
+	// PrefixTable and LedTable are the dispatch tables of Prefix and Led, nil for a list without one.
+	PrefixTable, LedTable *OperatorsRuleTable
+}
+
+// The rows of an OperatorsRuleTable: one for each ASCII character, operatorsRuleRowOther for every
+// other character, and operatorsRuleRowEnd for the end of the input.
+const (
+	operatorsRuleRowOther = 128
+	operatorsRuleRowEnd   = 129
+	// operatorsRuleEnd is the index of the row of the end of the input in OperatorsRuleTable.rows,
+	// after those of the 256 bytes.
+	operatorsRuleEnd = 256
+)
+
+// OperatorsRuleTable is the dispatch table of a list of operators of an Operators Rule, of 64 at
+// most: for each next character, the operators that the longest match runs there. An operator that a
+// row leaves out fails where the next character is the row's, at the first terminals of its line, and
+// records only their expectations (OperatorsRuleOp.Skip), which the longest match records when it
+// passes over the operator. The row of every character that is not ASCII holds every operator.
+//
+// OperatorsRuleTable is for generated parsers; not a stable API.
+type OperatorsRuleTable struct {
+	// rows holds the row of each first byte of a character, which for a byte that is not ASCII is
+	// the row of every other character, and at operatorsRuleEnd the row of the end of the input:
+	// bit i of a row is set for operator i of the list.
+	rows [operatorsRuleEnd + 1]uint64
+}
+
+// NewOperatorsRuleTable returns the dispatch table of the 130 rows rows: those of the ASCII
+// characters, that of every other character and that of the end of the input.
+//
+// NewOperatorsRuleTable is for generated parsers; not a stable API.
+func NewOperatorsRuleTable(rows *[operatorsRuleRowEnd + 1]uint64) *OperatorsRuleTable {
+	t := &OperatorsRuleTable{}
+	for b := range t.rows {
+		c := operatorsRuleRowEnd
+		if b < operatorsRuleEnd {
+			c = min(b, operatorsRuleRowOther)
+		}
+		t.rows[b] = rows[c]
+	}
+	return t
+}
+
+// OperatorsRuleRow returns the row of t for the input at the position: that of the character if it is
+// ASCII, the row of every other character, or the row of the end of the input. It reads what the
+// first terminal of a line reads there and examines the unit at the position, which every line that
+// the table lists examines when it is evaluated, so that a parse reads and examines the same input
+// with and without the table. The compiler inlines the read of a character in place by a parse that
+// does not track the examined input, which a first byte selects.
+//
+// OperatorsRuleRow is for generated parsers; not a stable API.
+func (p *Parser) OperatorsRuleRow(t *OperatorsRuleTable) uint64 {
+	if p.UntrackedInPlace && p.Pos < len(p.Src) {
+		return t.rows[p.Src[p.Pos]]
+	}
+	return p.operatorsRuleRowSlow(t)
+}
+
+// operatorsRuleRowSlow is OperatorsRuleRow for every input. A byte input reads one byte, as a literal
+// does, and a stream in code points decodes the character, as every read of it does.
+func (p *Parser) operatorsRuleRowSlow(t *OperatorsRuleTable) uint64 {
+	c := operatorsRuleEnd
+	if p.bytesInput() {
+		if b, ok := p.inputByte(p.Pos); ok {
+			c = int(b)
+		}
+	} else if ch, _, more := p.PeekOrdinary(); more {
+		c = operatorsRuleRowOther
+		if 0 <= ch && ch < operatorsRuleRowOther {
+			c = int(ch)
+		}
+	}
+	p.documentTouch(p.Pos + 1)
+	return t.rows[c]
 }
 
 // OperatorsRuleLine is for generated parsers; not a stable API.
@@ -4077,6 +4152,9 @@ type OperatorsRuleOp struct {
 	Assoc string
 	Level int
 	Line  *OperatorsRuleLine
+	// Skip holds the expectations that the line records when it fails at its first terminals, for
+	// an operator that a row of its list's dispatch table leaves out.
+	Skip []ExpID
 }
 
 // OperatorsRuleAttempt is the outcome of one operator part of an Operators Rule that the longest match

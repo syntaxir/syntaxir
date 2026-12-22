@@ -41,6 +41,8 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 			return name + "(" + strings.Join(append([]string{"p"}, args...), ", ") + ")", true
 		case name == "reset":
 			return "p.Reset(" + strings.Join(args, ", ") + ")", true
+		case name == "expect":
+			return "p.Expect(" + strings.Join(args, ", ") + ")", true
 		}
 		panic("libprint: a static Operators Rule function calls " + name + ", which it does not print")
 	}

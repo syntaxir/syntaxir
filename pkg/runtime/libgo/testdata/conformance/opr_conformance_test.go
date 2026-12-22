@@ -126,7 +126,21 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 	m.p.sourceInfo = cfg.SourceInfo
 	// The value of a span-valued operator is the text of its match. The scripts examine no input, so the
 	// machine reads it from an input longer than every position that a case reaches.
-	m.p.setSource(strings.Repeat("x", 1<<16), sxirinput.Bytes)
+	// Only the rows of the dispatch tables depend on its characters (opr.row).
+	m.p.setSource(ref.OprInputText(cfg), sxirinput.Bytes)
+	skip := func(o ref.OprOp) []ExpID {
+		var ids []ExpID
+		for _, e := range o.Firsts {
+			ids = append(ids, ExpID(e))
+		}
+		return ids
+	}
+	table := func(t *ref.OprTable) *OperatorsRuleTable {
+		if t == nil {
+			return nil
+		}
+		return NewOperatorsRuleTable(&t.Rows)
+	}
 	names := func(n int64) []string {
 		s := make([]string, n)
 		for k := range s {
@@ -155,11 +169,11 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 			ops := func(os []ref.OprOp) []*TOperatorsRuleOp {
 				var l []*TOperatorsRuleOp
 				for k, o := range os {
-					l = append(l, &TOperatorsRuleOp{Id: k + 1, Kind: o.Kind, Assoc: o.Assoc, Level: int(o.Level), Line: line(o.Line)})
+					l = append(l, &TOperatorsRuleOp{Id: k + 1, Kind: o.Kind, Assoc: o.Assoc, Level: int(o.Level), Line: line(o.Line), Skip: skip(o)})
 				}
 				return l
 			}
-			or := &TOperatorsRule{Prefix: ops(r.Prefix), Led: ops(r.Led)}
+			or := &TOperatorsRule{Prefix: ops(r.Prefix), Led: ops(r.Led), PrefixTable: table(r.PrefixTable), LedTable: table(r.LedTable)}
 			for _, s := range r.Operands {
 				or.Operands = append(or.Operands, line(s))
 			}
@@ -186,11 +200,11 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 		ops := func(os []ref.OprOp) []*OperatorsRuleOp {
 			var l []*OperatorsRuleOp
 			for k, o := range os {
-				l = append(l, &OperatorsRuleOp{Id: k + 1, Kind: o.Kind, Assoc: o.Assoc, Level: int(o.Level), Line: line(o.Line)})
+				l = append(l, &OperatorsRuleOp{Id: k + 1, Kind: o.Kind, Assoc: o.Assoc, Level: int(o.Level), Line: line(o.Line), Skip: skip(o)})
 			}
 			return l
 		}
-		or := &OperatorsRule{Prefix: ops(r.Prefix), Led: ops(r.Led)}
+		or := &OperatorsRule{Prefix: ops(r.Prefix), Led: ops(r.Led), PrefixTable: table(r.PrefixTable), LedTable: table(r.LedTable)}
 		for _, s := range r.Operands {
 			or.Operands = append(or.Operands, line(s))
 		}

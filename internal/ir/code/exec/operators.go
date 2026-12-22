@@ -32,6 +32,11 @@ const (
 	// Attempt is a match of an operator: the operator, its span, value, captures, environment,
 	// cut and recovered errors.
 	Attempt = "Attempt"
+	// Dispatch is the dispatch table of a list of operators of an Operators Rule: for each next
+	// character, the operators that a longest match runs there.
+	Dispatch = "Dispatch"
+	// Row is a row of a dispatch table: the operators that a longest match runs at a position.
+	Row = "Row"
 	// Carry is the carry of an activation of an Operators Rule: the settled outcome of an iteration of
 	// its loop, with the key under which a level takes it and the failure of a right operand after it.
 	Carry = "Carry"
@@ -58,9 +63,16 @@ failed after a cut, and the carry of the activation.`)
 	mark := m.AddHandle(Backtrack, Frames, `A backtracking point: the position, the variable environment, the
 recovered errors and the length of the trail when it was taken.`)
 	scope := code.THandle(Scope)
+	expID := code.THandle(ExpID)
 	opsList := m.AddHandle(Operators, Rules, "The prefix operators of an Operators Rule, or its other operators.")
 	op := m.AddHandle(Operator, Rules, "An operator of an Operators Rule: its kind, binding power, associativity and line.")
 	line := m.AddHandle(Line, Rules, "A line of an Operators Rule: an operand, or the expression of an operator.")
+	table := m.AddHandle(Dispatch, Rules, `The dispatch table of a list of operators of an Operators Rule: for each next
+character, and for the end of the input, the operators of the list that a longest match runs there. An
+operator that a row leaves out fails where the next character is the row's, at the first terminals of its
+line: it consumes nothing, counts no unit, calls no rule, passes no cut and records only the expectations
+of those terminals at the position (opr.firsts). The null table is that of a list without one.`)
+	row := m.AddHandle(Row, Rules, "A row of a dispatch table: the operators that a longest match runs at a position.")
 	attempt := m.AddHandle(Attempt, Opr, `A match of an operator: the operator, where it started and ended, its value,
 the frame of its captures, the environment after it, whether it cut, and the errors it recovered. The
 null attempt is no match.`)
@@ -160,6 +172,32 @@ frame.save does not.`,
 		Contract: `Reports whether the frame of a match of the line l is a frame of its own although l has no
 capture slots, rather than the shared empty one (the setting empty-scopes off at the line); never for a
 line with slots.`})
+	m.AddOp(&code.Op{Name: "opr.ledTable", Component: Rules, Params: r, Results: []code.Type{table},
+		Contract: `Returns the dispatch table of opr.led(r), or the null table if the list has none.`})
+	m.AddOp(&code.Op{Name: "opr.prefixTable", Component: Rules, Params: r, Results: []code.Type{table},
+		Contract: `Returns the dispatch table of opr.prefix(r), or the null table if the list has none.`})
+	m.AddOp(&code.Op{Name: "opr.dispatches", Component: Rules, Params: []code.Param{code.P("t", table)}, Results: []code.Type{code.TBool},
+		Contract: `Reports whether t is a dispatch table, not the null table.`})
+	m.AddOp(&code.Op{Name: "opr.row", Component: Call, Params: []code.Param{code.P("t", table)}, Results: []code.Type{row},
+		Reads: []string{Pos, Rules, Call}, Writes: []string{Call},
+		Requires: `opr.dispatches(t).`,
+		Contract: `Returns the row of t for the character at the position, or for the end of the input there. It
+reads the input as the first terminal of a line reads it there, and the active rule call has examined the
+unit at the position (doc.touch), as it has after any line that the table lists is evaluated. Reading
+it is no event.`})
+	m.AddOp(&code.Op{Name: "opr.runs", Component: Rules, Params: []code.Param{code.P("row", row), code.P("i", code.TInt)}, Results: []code.Type{code.TBool},
+		Requires: `row is a row of the table of a list l, and 0 <= i < opr.count(l).`,
+		Contract: `Reports whether the row holds operator i of its list: whether a longest match runs the operator
+where the row was read. An operator that the row leaves out is passed over there.`})
+	m.AddOp(&code.Op{Name: "opr.firsts", Component: Rules, Params: o, Results: []code.Type{code.TInt},
+		Contract: `Returns the number of the expectations that the line of the operator op records when it fails at
+its first terminals: what a longest match records, in order, when it passes over the operator (opr.first).
+The line then consumes nothing, counts no unit, calls no rule and passes no cut. It is 0 for an operator
+that every row of its list's table holds, and for an operator of a list without a table.`})
+	m.AddOp(&code.Op{Name: "opr.first", Component: Rules, Params: []code.Param{code.P("op", op), code.P("k", code.TInt)}, Results: []code.Type{expID},
+		Requires: `0 <= k < opr.firsts(op).`,
+		Contract: `Returns expectation k of those that the line of the operator op records when it fails at its first
+terminals, in the order of the line.`})
 	m.AddOp(&code.Op{Name: "opr.hasSkip", Component: Rules, Params: r, Results: []code.Type{code.TBool},
 		Contract: `Reports whether the Operators Rule r skips trivia between its operands and operators.`})
 
@@ -303,7 +341,7 @@ before it.`})
 		fields              []splitField
 	}{
 		{"oprLongest", LongestState, "The record of a suspended longest match.", append([]splitField{field("l", opsList), field("i", code.TInt),
-			field("m0", mark), field("best", attempt), field("cutFailed", code.TBool)}, lines...)},
+			field("m0", mark), field("best", attempt), field("cutFailed", code.TBool), field("t", table), field("row", row)}, lines...)},
 		{"oprNud", NudState, "The record of the suspended start of an expression.", append([]splitField{field("m0", mark), field("a", attempt),
 			field("i", code.TInt)}, lines...)},
 		{"oprExpr", ExprState, "The record of the suspended loop of an expression.", []splitField{field("min", code.TInt), field("lhs", value),
@@ -314,8 +352,8 @@ before it.`})
 			m.AddOp(&code.Op{Name: rec.prefix + "." + f.name, Component: Suspended, Params: []code.Param{st}, Results: []code.Type{f.t},
 				Reads: []string{Suspended},
 				Contract: `Returns the field ` + f.name + ` of the record st: what the last set of it stored, and before the
-first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-value, match or carry).`})
+first the zero value of its type (0, false, the list of no operators, the zero backtracking point, the null
+table, no row, frame, value, match or carry).`})
 			m.AddOp(&code.Op{Name: rec.prefix + ".set" + strings.ToUpper(f.name[:1]) + f.name[1:], Component: Suspended,
 				Params: []code.Param{st, code.P("x", f.t)}, Writes: []string{Suspended},
 				Contract: `Sets the field ` + f.name + ` of the record st to x.`})

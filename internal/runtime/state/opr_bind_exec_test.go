@@ -127,6 +127,62 @@ func (p *Parser) confOprHasSkip(r *Rule) bool {
 	return res
 }
 
+// confOprLedTable runs opr.ledTable for the conformance suite.
+// Printed from Exec IR function confOprLedTable of internal/ir/code/exec/compose.
+func (p *Parser) confOprLedTable(r *Rule) *OperatorsRuleTable {
+	var res *OperatorsRuleTable
+	res = r.OperatorsRule.LedTable
+	return res
+}
+
+// confOprPrefixTable runs opr.prefixTable for the conformance suite.
+// Printed from Exec IR function confOprPrefixTable of internal/ir/code/exec/compose.
+func (p *Parser) confOprPrefixTable(r *Rule) *OperatorsRuleTable {
+	var res *OperatorsRuleTable
+	res = r.OperatorsRule.PrefixTable
+	return res
+}
+
+// confOprDispatches runs opr.dispatches for the conformance suite.
+// Printed from Exec IR function confOprDispatches of internal/ir/code/exec/compose.
+func (p *Parser) confOprDispatches(t *OperatorsRuleTable) bool {
+	var r bool
+	r = t != nil
+	return r
+}
+
+// confOprRow runs opr.row for the conformance suite.
+// Printed from Exec IR function confOprRow of internal/ir/code/exec/compose.
+func (p *Parser) confOprRow(t *OperatorsRuleTable) uint64 {
+	var r uint64
+	r = p.OperatorsRuleRow(t)
+	return r
+}
+
+// confOprRuns runs opr.runs for the conformance suite.
+// Printed from Exec IR function confOprRuns of internal/ir/code/exec/compose.
+func (p *Parser) confOprRuns(row uint64, i int) bool {
+	var r bool
+	r = row>>uint(i)&1 != 0
+	return r
+}
+
+// confOprFirsts runs opr.firsts for the conformance suite.
+// Printed from Exec IR function confOprFirsts of internal/ir/code/exec/compose.
+func (p *Parser) confOprFirsts(op *OperatorsRuleOp) int {
+	var r int
+	r = len(op.Skip)
+	return r
+}
+
+// confOprFirst runs opr.first for the conformance suite.
+// Printed from Exec IR function confOprFirst of internal/ir/code/exec/compose.
+func (p *Parser) confOprFirst(op *OperatorsRuleOp, k int) ExpID {
+	var r ExpID
+	r = op.Skip[k]
+	return r
+}
+
 // confOprAttempt runs opr.attempt for the conformance suite.
 // Printed from Exec IR function confOprAttempt of internal/ir/code/exec/compose.
 func (p *Parser) confOprAttempt(op *OperatorsRuleOp, f *Frame, v *valueimpl.Node, start int, cut bool, errs RecEntry) OperatorsRuleAttempt {
@@ -403,6 +459,34 @@ func (p *Parser) confOprLongestSetCutFailed(st *LongestState, x bool) {
 	st.CutFailed = x
 }
 
+// confOprLongestT runs oprLongest.t for the conformance suite.
+// Printed from Exec IR function confOprLongestT of internal/ir/code/exec/compose.
+func (p *Parser) confOprLongestT(st *LongestState) *OperatorsRuleTable {
+	var r *OperatorsRuleTable
+	r = st.T
+	return r
+}
+
+// confOprLongestSetT runs oprLongest.setT for the conformance suite.
+// Printed from Exec IR function confOprLongestSetT of internal/ir/code/exec/compose.
+func (p *Parser) confOprLongestSetT(st *LongestState, x *OperatorsRuleTable) {
+	st.T = x
+}
+
+// confOprLongestRow runs oprLongest.row for the conformance suite.
+// Printed from Exec IR function confOprLongestRow of internal/ir/code/exec/compose.
+func (p *Parser) confOprLongestRow(st *LongestState) uint64 {
+	var r uint64
+	r = st.Row
+	return r
+}
+
+// confOprLongestSetRow runs oprLongest.setRow for the conformance suite.
+// Printed from Exec IR function confOprLongestSetRow of internal/ir/code/exec/compose.
+func (p *Parser) confOprLongestSetRow(st *LongestState, x uint64) {
+	st.Row = x
+}
+
 // confOprLongestPrevFrame runs oprLongest.prevFrame for the conformance suite.
 // Printed from Exec IR function confOprLongestPrevFrame of internal/ir/code/exec/compose.
 func (p *Parser) confOprLongestPrevFrame(st *LongestState) *Frame {
@@ -659,6 +743,13 @@ func confOprBindings(p *Parser) map[string]any {
 		"opr.scope":               p.confOprScope,
 		"opr.freshFrame":          p.confOprFreshFrame,
 		"opr.hasSkip":             p.confOprHasSkip,
+		"opr.ledTable":            p.confOprLedTable,
+		"opr.prefixTable":         p.confOprPrefixTable,
+		"opr.dispatches":          p.confOprDispatches,
+		"opr.row":                 p.confOprRow,
+		"opr.runs":                p.confOprRuns,
+		"opr.firsts":              p.confOprFirsts,
+		"opr.first":               p.confOprFirst,
 		"opr.attempt":             p.confOprAttempt,
 		"opr.found":               p.confOprFound,
 		"opr.op":                  p.confOprOp,
@@ -697,6 +788,10 @@ func confOprBindings(p *Parser) map[string]any {
 		"oprLongest.setBest":      p.confOprLongestSetBest,
 		"oprLongest.cutFailed":    p.confOprLongestCutFailed,
 		"oprLongest.setCutFailed": p.confOprLongestSetCutFailed,
+		"oprLongest.t":            p.confOprLongestT,
+		"oprLongest.setT":         p.confOprLongestSetT,
+		"oprLongest.row":          p.confOprLongestRow,
+		"oprLongest.setRow":       p.confOprLongestSetRow,
 		"oprLongest.prevFrame":    p.confOprLongestPrevFrame,
 		"oprLongest.setPrevFrame": p.confOprLongestSetPrevFrame,
 		"oprLongest.prevCut":      p.confOprLongestPrevCut,

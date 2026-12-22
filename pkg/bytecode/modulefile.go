@@ -115,6 +115,13 @@ func (w *Encoder) WriteModule(m *Module) {
 				w.Int(o.Assoc)
 				w.Int(o.Level)
 				w.line(&o.Line)
+				w.Bool(o.Dispatch != nil)
+				if d := o.Dispatch; d != nil {
+					for _, x := range d.ASCII {
+						w.Body.Write(binary.LittleEndian.AppendUint64(nil, x))
+					}
+					w.ints(d.Skip)
+				}
 			}
 		}
 	}
@@ -465,6 +472,15 @@ func (r *Decoder) int32() int32 {
 	return int32(n)
 }
 
+// word reads a 64-bit word, least significant byte first.
+func (r *Decoder) word() uint64 {
+	var x uint64
+	for i := 0; i < 64; i += 8 {
+		x |= uint64(r.Byte()) << i
+	}
+	return x
+}
+
 // distinctStrings reports whether the strings of the indices xs of strings are distinct.
 func distinctStrings(strings []string, xs []int) bool {
 	seen := make(map[string]bool, len(xs))
@@ -576,6 +592,14 @@ func (r *Decoder) ReadModule() *Module {
 			for j := 0; j < k && r.Err == nil; j++ {
 				o := OperatorInfo{ID: int(r.int32()), Kind: int(r.int32()), Assoc: int(r.int32()), Level: int(r.int32())}
 				o.Line = r.line()
+				if r.Bool() {
+					d := &OperatorDispatch{}
+					for i := range d.ASCII {
+						d.ASCII[i] = r.word()
+					}
+					d.Skip = r.ints()
+					o.Dispatch = d
+				}
 				*ops = append(*ops, o)
 			}
 		}
@@ -1086,6 +1110,17 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 				in("operator kind", o.Kind, 3)
 				in("associativity", o.Assoc, 3)
 				line(&o.Line)
+				if d := o.Dispatch; d != nil {
+					if err == nil && len(ops) > OperatorDispatchMax {
+						fail("Operators Rule operator of a list of %d operators has a dispatch entry", len(ops))
+					}
+					if err == nil && len(d.Skip) == 0 {
+						fail("Operators Rule operator that the longest match passes over records no expectation")
+					}
+					for _, x := range d.Skip {
+						in("expectation", x, FixedExps+len(m.Strings))
+					}
+				}
 			}
 		}
 	}

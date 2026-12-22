@@ -27,7 +27,11 @@ interface Config {
   ruleSpecs?: RuleSpec[];
   observed?: boolean;
   document?: boolean;
-  oprs?: { novalue: boolean; opType: boolean; prefix: OprOpSpec[]; led: OprOpSpec[]; operands: OprLineSpec[] | null; skip: boolean; trivia?: OprExprSpec[] }[];
+  oprs?: { novalue: boolean; opType: boolean; prefix: OprOpSpec[]; led: OprOpSpec[]; prefixTable?: number[]; ledTable?: number[];
+    operands: OprLineSpec[] | null; skip: boolean; trivia?: OprExprSpec[] }[];
+  oprInput?: string;
+  oprLast?: string;
+  oprInputLen?: number;
   sourceInfo?: boolean;
   fieldNames?: string[] | null;
 }
@@ -36,6 +40,7 @@ interface OprOpSpec {
   assoc: string;
   level: number;
   line: OprLineSpec;
+  firsts?: number[];
 }
 interface OprLineSpec {
   scope: number;
@@ -248,7 +253,10 @@ class Exec implements Machine {
     for (let i = 0; i < (cfg.ruleVars ?? []).length; i++) {
       this.rules.push(p.mkRule(i, "r" + i, [], 0, false, false, -1, false, cfg.ruleVars[i]!));
     }
-    const input = "x".repeat(Number(options?.input ?? 0));
+    // The input of a case of the Operators Rule family is its start, then x, and its last character
+    // (ref.OprInputText): the rows of the dispatch tables depend on its characters.
+    const start = cfg.oprInput ?? "", last = cfg.oprLast ?? "x";
+    const input = (cfg.oprInputLen ?? 0) > 0 ? start + "x".repeat(cfg.oprInputLen! - 1 - start.length) + last : "x".repeat(Number(options?.input ?? 0));
     // The parser is made without a control: making it charges for the input, which a case does not.
     this.P = this.newParser(g, input, cfg);
     if (options?.sparse) this.P.sparse = true;
@@ -628,9 +636,11 @@ class OprM extends Exec {
       const line = (l: OprLineSpec) => ({ scope: Array.from({ length: l.scope }, (_, k) => "c" + k), m: this.scripted(l.expr ?? []),
         action: l.nullAction ? nullProbe : l.action ? probe : null, value: oprShapers[l.shape], freshFrame: l.fresh === true,
         span: l.shape === "span", opUnused: l.opUnused === true });
-      const op = (o: OprOpSpec): p.OperatorsRuleOp => ({ id: 0, kind: o.kind, assoc: o.assoc, level: o.level, line: line(o.line) });
+      const op = (o: OprOpSpec): p.OperatorsRuleOp => ({ id: 0, kind: o.kind, assoc: o.assoc, level: o.level, line: line(o.line), skip: o.firsts ?? [] });
+      const table = (rows: number[] | undefined): p.OperatorsRuleTable | null => (rows === undefined ? null : p.operatorsRuleTable(rows));
       const list = (os: OprOpSpec[]): p.OperatorsRuleOp[] => ((os ?? []).length === 0 ? this.noOprs : os.map(op));
       r.operatorsRule = { skip: s.skip ? this.scripted(s.trivia ?? []) : null, prefix: list(s.prefix), led: list(s.led),
+        prefixTable: table(s.prefixTable), ledTable: table(s.ledTable),
         operands: (s.operands ?? []).map(line) };
       return r;
     });

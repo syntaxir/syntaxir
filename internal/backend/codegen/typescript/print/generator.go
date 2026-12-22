@@ -18,6 +18,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/frontend/types"
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
@@ -790,6 +791,11 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	}
 	b.WriteString("  ],\n")
 	var prefix, led []string
+	// The dispatch tables of the two lists (core.OpTable), nil for none.
+	var prefixTable, ledTable *core.OpTable
+	if co != nil {
+		prefixTable, ledTable = co.PrefixTable, co.LedTable
+	}
 	id := 0
 	for i, l := range e.Levels {
 		for _, op := range l.Operators {
@@ -797,7 +803,17 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 			if co != nil {
 				line = co.Ops[id].Line
 			}
-			s := fmt.Sprintf("    { id: %d, kind: %s, assoc: %s, level: %d, line: %s },\n", id, TsString(op.Kind), TsString(op.Assoc), i+1, g.operatorsRuleLine(op.Expr, op.Action, true, plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, line))
+			n, table := len(led), ledTable
+			if op.Kind == ast.Prefix {
+				n, table = len(prefix), prefixTable
+			}
+			var skip []int
+			if table != nil {
+				for _, x := range table.Skip[n] {
+					skip = append(skip, int(g.Desc(g.Tables().Exp(prim.ExpID(x)))))
+				}
+			}
+			s := fmt.Sprintf("    { id: %d, kind: %s, assoc: %s, level: %d, line: %s, skip: "+tsIntList(skip)+" },\n", id, TsString(op.Kind), TsString(op.Assoc), i+1, g.operatorsRuleLine(op.Expr, op.Action, true, plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, line))
 			id++
 			if op.Kind == ast.Prefix {
 				prefix = append(prefix, s)
@@ -808,6 +824,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	}
 	fmt.Fprintf(&b, "  prefix: [\n%s  ],\n", strings.Join(prefix, ""))
 	fmt.Fprintf(&b, "  led: [\n%s  ],\n", strings.Join(led, ""))
+	fmt.Fprintf(&b, "  prefixTable: %s,\n  ledTable: %s,\n", tsOperatorsTable(prefixTable), tsOperatorsTable(ledTable))
 	b.WriteString("};\n")
 	fmt.Fprintf(&b, "%s.body = (p: Parser, min: number): R => p.operatorsRuleParse(%s, min);\n", g.ruleVar(r), g.ruleVar(r))
 	g.Init.WriteString(b.String())
@@ -843,6 +860,19 @@ func (g *Generator) operatorsRuleLine(e ast.Expr, action ast.ActionExpr, operato
 	// see one shape.
 	return fmt.Sprintf("{ scope: %s, m: %s, action: %s, value: %d, freshFrame: %t, span: %t, opUnused: %t }", TsStrings(s.Names), m, act,
 		tsShaper(g.Prog, e), l.FreshFrame, l.Span, l.OpUnused)
+}
+
+// tsOperatorsTable returns the dispatch table t of a list of operators as a value of the library,
+// null for none: its rows in words of 32 bits, the low word of each 64-bit word first.
+func tsOperatorsTable(t *core.OpTable) string {
+	if t == nil {
+		return "null"
+	}
+	words := make([]int, 0, 2*len(t.Rows))
+	for _, w := range t.Rows {
+		words = append(words, int(uint32(w)), int(w>>32))
+	}
+	return fmt.Sprintf("operatorsRuleTable(%s)", tsIntList(words))
 }
 
 // tsInt returns the TypeScript value of the int v: a number when it is a safe integer, otherwise a

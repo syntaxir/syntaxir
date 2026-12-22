@@ -623,6 +623,9 @@ func tsGenTarget(base *Target, res map[string]bool) *Target {
 			// A line that cannot suspend has no resumable form.
 			l := "(" + a[0] + " as ResumableLine)"
 			return fmt.Sprintf("(%s.mGen === undefined ? %s.m(this) : (yield* %s.mGen!(this)))", l, a[0], l)
+		case "opr.row":
+			// The row reads the unit at the position, which the parse of a stream suspends for.
+			return "(yield* this.operatorsRuleRowGen(" + a[0] + "!))"
 		case "opr.skip":
 			o := "(" + a[0] + ".operatorsRule! as ResumableOperatorsRule)"
 			return fmt.Sprintf("(%s.skipGen === undefined ? %s.skip!(this) : (yield* %s.skipGen!(this))) !== undefined", o, o, o)
@@ -735,6 +738,7 @@ var tsTarget = &Target{
 			exec.Errs: "Errs", exec.Kept: "number[]", exec.ExpID: "number", exec.EditLog: "DocumentEdit[]",
 			exec.Ctx: "CtxCall", exec.Res: "CtxResult | null", exec.Grow: "GrowState", exec.Run: "RunState",
 			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
+			exec.Dispatch: "OperatorsRuleTable | null", exec.Row: "Uint32Array",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
 			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
 			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null",
@@ -907,6 +911,20 @@ var tsTarget = &Target{
 			return "this.dropAbove(this.kidStack, " + a[0] + ")"
 		case "opr.led", "opr.prefix":
 			return a[0] + ".operatorsRule!." + strings.TrimPrefix(c.Callee, "opr.")
+		case "opr.ledTable":
+			return a[0] + ".operatorsRule!.ledTable"
+		case "opr.prefixTable":
+			return a[0] + ".operatorsRule!.prefixTable"
+		case "opr.dispatches":
+			return a[0] + " !== null"
+		case "opr.row":
+			return "this.operatorsRuleRow(" + a[0] + "!)"
+		case "opr.runs":
+			return "((" + a[0] + "[" + a[1] + " >>> 5]! >>> (" + a[1] + " & 31)) & 1) !== 0"
+		case "opr.firsts":
+			return a[0] + ".skip.length"
+		case "opr.first":
+			return a[0] + ".skip[" + a[1] + "]!"
 		case "opr.count":
 			return a[0] + ".length"
 		case "opr.at":

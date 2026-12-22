@@ -111,11 +111,14 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 		}
 		op := &state.OperatorsRuleOp{Id: x.ID, Kind: x.Kind, Assoc: x.Assoc, Level: x.Level, Line: pl}
 		if x.Kind == ast.Prefix {
+			op.Skip = b.passedOver(o.PrefixTable, len(pr.Prefix))
 			pr.Prefix = append(pr.Prefix, op)
 		} else {
+			op.Skip = b.passedOver(o.LedTable, len(pr.Led))
 			pr.Led = append(pr.Led, op)
 		}
 	}
+	pr.PrefixTable, pr.LedTable = opTable(o.PrefixTable), opTable(o.LedTable)
 	r.Body = func(p *state.Parser, min int) (*valueimpl.Node, bool) { return p.OperatorsRuleParse(r, min) }
 	if cr.Finish.Kind == ir.FinishAction {
 		// The whole-rule action runs once per call, after the fold (state.Parser.Finish).
@@ -127,6 +130,27 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 		r.SetAction(t)
 	}
 	return nil
+}
+
+// passedOver returns the expectations that the longest match records when it passes over operator i
+// of the list of the dispatch table t (ir.OpTable.Skip), nil without a table.
+func (b *Builder) passedOver(t *ir.OpTable, i int) []state.ExpID {
+	if t == nil || t.Skip[i] == nil {
+		return nil
+	}
+	out := make([]state.ExpID, len(t.Skip[i]))
+	for k, id := range t.Skip[i] {
+		out[k] = b.desc(id)
+	}
+	return out
+}
+
+// opTable returns the dispatch table t of a list of operators for the engine, nil for none.
+func opTable(t *ir.OpTable) *state.OperatorsRuleTable {
+	if t == nil {
+		return nil
+	}
+	return &state.OperatorsRuleTable{Rows: t.Rows}
 }
 
 // line builds a line of an Operators Rule.

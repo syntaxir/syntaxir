@@ -98,6 +98,8 @@ handle type may be callable: its values are code that [an application](../code-i
 | `Operators` | `rules` | The prefix operators of an Operators Rule, or its other operators. |
 | `Operator` | `rules` | An operator of an Operators Rule: its kind, binding power, associativity and line. |
 | `Line` | `rules` | A line of an Operators Rule: an operand, or the expression of an operator. |
+| `Dispatch` | `rules` | The dispatch table of a list of operators: for each ASCII character, for every other character and for the end of the input, the row of the operators that a longest match runs there. The null table is that of a list without one, whose longest match runs every operator. |
+| `Row` | `rules` | A row of a dispatch table: a set of the operators of its list. |
 | `Attempt` | `operators` | A match of an operator: the operator, where it started and ended, its value, the frame of its captures, the environment after it, whether it cut, and the errors it recovered. The null attempt is no match. |
 | `Carry` | `operators` | The carry of an activation of an Operators Rule: the settled outcome that an iteration of the loop computed, where, at which depth, after which insertion event and in which variable environment, and the right operand that failed after it. |
 | `LongestState` | `suspended` | The record of a suspended longest match. |

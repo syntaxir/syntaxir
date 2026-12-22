@@ -4301,6 +4301,26 @@ export class Parser {
     return this.cps[this.pos]!;
   }
 
+  // operatorsRuleRow returns the row of t for the input at the position: that of the unit there if it
+  // is an ASCII character, the row of every other character, or the row of the end of the input. It
+  // examines the unit at the position, which every line that the table lists examines when it is
+  // evaluated, so that a parse examines the same input with and without the table.
+  operatorsRuleRow(t: OperatorsRuleTable): Uint32Array {
+    let c = operatorsRuleRowEnd;
+    if (this.pos < this.n) {
+      const u = this.unit === Bytes ? this.bs[this.pos]! : this.cps[this.pos]!;
+      c = u < operatorsRuleRowOther ? u : operatorsRuleRowOther;
+    }
+    this.documentTouch(this.pos + 1);
+    return t[c]!;
+  }
+
+  // operatorsRuleRowGen is operatorsRuleRow in a resumable form: the parse of a stream suspends for the
+  // unit at the position (StreamParser.operatorsRuleRowGen), and every other input holds it.
+  *operatorsRuleRowGen(t: OperatorsRuleTable): Generator<number, Uint32Array, void> {
+    return this.operatorsRuleRow(t);
+  }
+
   // unitLen is str.len: the length of s in the position unit. It counts the bytes of s in either unit
   // (spec/runtime/parsing.md#compute-units).
   unitLen(s: string): number {
@@ -7563,6 +7583,25 @@ export class StreamParser extends Parser {
 
   // The terminals read the buffer, whose first unit is the one at base.
 
+  // The row is that of the unit at the position, which the read demands as the read of a terminal's
+  // first unit does.
+  override operatorsRuleRow(t: OperatorsRuleTable): Uint32Array {
+    this.demanded(this.pos + 1);
+    let c = operatorsRuleRowEnd;
+    if (this.pos < this.n) {
+      const i = this.pos - this.base;
+      const u = this.unit === Bytes ? this.bs[i]! : this.cps[i]!;
+      c = u < operatorsRuleRowOther ? u : operatorsRuleRowOther;
+    }
+    this.documentTouch(this.pos + 1);
+    return t[c]!;
+  }
+
+  override *operatorsRuleRowGen(t: OperatorsRuleTable): Generator<number, Uint32Array, void> {
+    for (let lacks = this.demandUnits(1); lacks > 0; lacks = this.demandUnits(1)) yield lacks;
+    return this.operatorsRuleRow(t);
+  }
+
   override peek(): number {
     this.demanded(this.pos + 1);
     if (this.pos >= this.n) {
@@ -9459,6 +9498,30 @@ export interface OperatorsRule {
   operands: OperatorsRuleLine[];
   prefix: OperatorsRuleOp[];
   led: OperatorsRuleOp[];
+  // prefixTable and ledTable are the dispatch tables of prefix and led, null for a list without one.
+  prefixTable: OperatorsRuleTable | null;
+  ledTable: OperatorsRuleTable | null;
+}
+
+// OperatorsRuleTable is the dispatch table of a list of operators of an Operators Rule, of 64 at
+// most: for each next character, the operators that the longest match runs there. It holds 130 rows:
+// those of the ASCII characters, the row of every other character, which holds every operator, and
+// the row of the end of the input. A row is two words of 32 bits: bit i%32 of word i/32 is set for
+// operator i of the list. An operator that a row leaves out fails where the next character is the
+// row's, at the first terminals of its line, and records only their expectations
+// (OperatorsRuleOp.skip), which the longest match records when it passes over the operator.
+export type OperatorsRuleTable = readonly Uint32Array[];
+
+const operatorsRuleRowOther = 128;
+const operatorsRuleRowEnd = 129;
+
+/** @internal operatorsRuleTable returns the dispatch table whose 130 rows, of two words each, are rows in order. */
+export function operatorsRuleTable(rows: readonly number[]): OperatorsRuleTable {
+  const t: Uint32Array[] = [];
+  for (let c = 0; c <= operatorsRuleRowEnd; c++) {
+    t.push(Uint32Array.of(rows[2 * c]!, rows[2 * c + 1]!));
+  }
+  return t;
 }
 
 export interface OperatorsRuleLine {
@@ -9485,6 +9548,9 @@ export interface OperatorsRuleOp {
   assoc: string;
   level: number;
   line: OperatorsRuleLine;
+  // skip holds the expectations that the line records when it fails at its first terminals, for an
+  // operator that a row of its list's dispatch table leaves out; it is empty for any other.
+  skip: readonly number[];
 }
 
 export interface OperatorsRuleAttempt {

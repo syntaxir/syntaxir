@@ -221,7 +221,29 @@ type OperatorInfo struct {
 	Assoc int // AssocLeft, AssocRight or AssocNone
 	Level int
 	Line  LineInfo
+	// Dispatch, if not nil, lets the longest match pass over the operator by the next character.
+	Dispatch *OperatorDispatch
 }
+
+// OperatorDispatch says where the longest match of an Operators Rule runs an operator, and what it
+// records where it passes over it. The line of the operator must match one of a few terminals first,
+// so it fails at once where the next character can begin none of them, recording only their
+// expectations. The longest match runs the operator where the next character is an ASCII character
+// of the set, and at every character that is not ASCII; at any other ASCII character and at the end
+// of the input it passes over the operator and records Skip at the position.
+//
+// Only an operator of a list of OperatorDispatchMax operators at most has an entry.
+type OperatorDispatch struct {
+	// ASCII is the set of the ASCII characters at which the operator runs: bit c%64 of word c/64.
+	ASCII [2]uint64
+	// Skip holds the expectations that the line records when it fails at its first terminals, in the
+	// order it records them, as FlowExpectOf.Exp counts them. It is not empty.
+	Skip []int
+}
+
+// OperatorDispatchMax is the most operators of a list, the prefix operators or the infix and postfix
+// operators of an Operators Rule, whose operators have dispatch entries.
+const OperatorDispatchMax = 64
 
 // Operators Rule operator kinds and associativity
 const (
@@ -239,4 +261,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 51
+const ISAVersion = 52

@@ -39,6 +39,32 @@ func OprBrokenOps() []OprBroken {
 	other("opr.led", "opr.prefix")
 	other("opr.prefix", "opr.led")
 	other("opr.right", "opr.nonAssoc")
+	// The dispatch tables: a table of the other list, one that is always or never there, a row that
+	// leaves out an operator it holds, so that a longest match skips a line it must not, a row of
+	// another position, a test of another operator, and the expectations of a passed-over line that are
+	// dropped, repeated or in another order.
+	other("opr.ledTable", "opr.prefixTable")
+	other("opr.prefixTable", "opr.ledTable")
+	negate("opr.dispatches")
+	negate("opr.runs")
+	plus("opr.firsts")
+	add("opr.row leaves out the first operator it holds", "opr.row", func(call func(string, ...any) []any, a []any) []any {
+		row := call("opr.row", a...)[0].(uint64)
+		return []any{row & (row - 1)}
+	})
+	add("opr.row holds every operator", "opr.row", func(call func(string, ...any) []any, a []any) []any {
+		call("opr.row", a...)
+		return []any{^uint64(0)}
+	})
+	add("opr.runs is the next operator", "opr.runs", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.runs", a[0], min(a[1].(int64)+1, 63))
+	})
+	add("opr.firsts drops the last expectation", "opr.firsts", func(call func(string, ...any) []any, a []any) []any {
+		return []any{max(call("opr.firsts", a...)[0].(int64)-1, 0)}
+	})
+	add("opr.first is the first expectation", "opr.first", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.first", a[0], int64(0))
+	})
 	other("opr.postfix", "opr.infix")
 	for _, op := range []string{"opr.count", "opr.operands", "opr.level", "opr.scope", "opr.nudBound"} {
 		plus(op)

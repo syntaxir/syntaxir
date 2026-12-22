@@ -41,6 +41,11 @@ type StaticOperators struct {
 	// operators, in declaration order, as opr.operand, opr.prefix and opr.led give them.
 	Operands    []StaticLine
 	Prefix, Led []StaticOperator
+	// PrefixTable and LedTable report that the list of the prefix operators, and that of the infix
+	// and postfix operators, has a dispatch table (opr.prefixTable, opr.ledTable): its longest match
+	// reads the row of the next character, runs the operators that the row holds and passes over the
+	// others (StaticOperator.Passed).
+	PrefixTable, LedTable bool
 }
 
 // StaticLine is a line of a StaticOperators: Line numbers it as the line number of opr.runLine
@@ -55,6 +60,9 @@ type StaticLine struct {
 type StaticOperator struct {
 	Infix, Postfix bool
 	Line           StaticLine
+	// Passed reports that a row of the dispatch table of the operator's list leaves the operator
+	// out: the longest match tests the row before it runs the operator.
+	Passed bool
 }
 
 // Funcs returns the names of the functions that AddStaticOperators adds for s: its parse function,
@@ -75,12 +83,13 @@ func (s *StaticOperators) Funcs() []string {
 }
 
 // StaticOperatorsModule returns the module of the functions of the Operators Rules rules
-// (AddStaticOperators), verified: the operations of the runtime, the composition reset that the
-// functions call, and the functions of each rule.
+// (AddStaticOperators), verified: the operations of the runtime, the compositions reset and expect that
+// the functions call, and the functions of each rule.
 func StaticOperatorsModule(rules []StaticOperators) (*Module, error) {
 	m := exec.Parser()
 	action.Declare(m)
 	addReset(m)
+	addExpect(m)
 	for i := range rules {
 		addOperatorsOf(m, &rules[i])
 	}
@@ -117,6 +126,7 @@ errors and the captures (undoing the trail) become what they were when m was tak
 func addOperatorsOf(m *Module, s *StaticOperators) {
 	rule, value := THandle(exec.Rule), THandle(exec.Value)
 	attempt, list, line := THandle(exec.Attempt), THandle(exec.Operators), THandle(exec.Line)
+	table := THandle(exec.Dispatch)
 	carry := THandle(exec.Carry)
 	r := L("r")
 	st := L("st")
@@ -139,8 +149,10 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 	// operators otherwise: the static rule's own function for them.
 	longestOf := func(l Expr, led bool) Expr {
 		switch {
+		case s == nil && led:
+			return C("longest", l, C("opr.ledTable", r))
 		case s == nil:
-			return C("longest", l)
+			return C("longest", l, C("opr.prefixTable", r))
 		case led:
 			return C(name("longestLed"), r)
 		}
@@ -258,6 +270,14 @@ leaves the parse as it was, and one that matches discards the errors recovered i
 lookahead does.`
 	}
 
+	// passOver records what the line of the operator op, which the row of the position leaves out,
+	// records when it is evaluated there: the expectations of its first terminals, in order. It
+	// counts them in the local k of the function, an integer.
+	passOver := func(b *Builder, op Expr) {
+		b.For("firsts", Assign("k", Int(0)), Lt(L("k"), C("opr.firsts", op)), Assign("k", Add(L("k"), Int(1))), func(b *Builder) {
+			b.Do("expect", R(exec.Pos), C("opr.first", op, L("k")))
+		})
+	}
 	// candidate settles the operator op of a longest match after its line ran, with the value and
 	// success in the locals v and ok and the cut flag in cut.
 	longestFeats := []string{exec.Budget, exec.Missing, exec.Units}
@@ -289,45 +309,88 @@ lookahead does.`
 		})
 	}
 
-	longestBody := func(b *Builder, l Expr, ops []StaticOperator) {
+	// longestBody is the longest match of the operators l, whose dispatch table is t. The functions of
+	// a static rule read the table if dispatch, and test the row only for the operators that a row
+	// leaves out (ops). The form over a table of the rule reads t if it is not the null table, in a
+	// loop of its own, so that the loop of a list without a table tests nothing more.
+	longestBody := func(b *Builder, l, t Expr, ops []StaticOperator, dispatch bool) {
 		b.Let("m0", C("frame.mark"))
 		start := b.Let("start", C("frame.markPos", L("m0")))
 		b.Var("best", attempt)
 		b.Var("cutFailed", TBool)
-		try := func(b *Builder, op Expr, sop *StaticOperator) {
-			check(b)
-			op = b.Let("op", op)
+		if s == nil || dispatch {
+			b.Var("k", TInt)
+		}
+		run := func(b *Builder, op Expr, sop *StaticOperator) {
 			framed(b, lineOf(C("opr.line", op), sop), "ok")
 			candidate(b, op, sop, L("m0"), start, L("f"), L("best"), func(b *Builder, x Expr) { b.Set("best", x) },
 				func(b *Builder) { b.Set("cutFailed", BoolC(true)) })
 		}
+		// try runs the operator op, or passes over it if the row row, when not nil, leaves it out. The
+		// check of the units comes first either way, where the match of every operator has it: an
+		// operator passed over counts nothing, so the checks see the units that those of the plain
+		// match see.
+		try := func(b *Builder, op Expr, sop *StaticOperator, row, i Expr) {
+			check(b)
+			op = b.Let("op", op)
+			if row == nil {
+				run(b, op, sop)
+				return
+			}
+			b.IfElse(C("opr.runs", row, i), func(b *Builder) { run(b, op, sop) }, func(b *Builder) { passOver(b, op) })
+		}
 		if s == nil {
 			b.Var("i", TInt)
 			chargeLines(b, l)
+			b.If(C("opr.dispatches", t), func(b *Builder) {
+				row := b.Let("row", C("opr.row", t))
+				b.For("selected", Assign("i", Int(0)), Lt(L("i"), C("opr.count", l)), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
+					try(b, C("opr.at", l, L("i")), nil, row, L("i"))
+				})
+				b.Do("opr.setCutFailed", L("cutFailed"))
+				b.Return(L("best"))
+			})
 			b.For("each", Assign("i", Int(0)), Lt(L("i"), C("opr.count", l)), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
-				try(b, C("opr.at", l, L("i")), nil)
+				try(b, C("opr.at", l, L("i")), nil, nil, nil)
 			})
 		} else {
 			b.If(F(exec.Budget), func(b *Builder) { b.Do("budget.charge", U64(uint64(len(ops)))) })
+			var row Expr
+			if dispatch {
+				row = b.Let("row", C("opr.row", t))
+			}
 			// The operators in declaration order, unrolled: each in a block of its own.
 			for i := range ops {
-				b.Block("", func(b *Builder) { try(b, C("opr.at", l, Int(int64(i))), &ops[i]) })
+				b.Block("", func(b *Builder) {
+					if ops[i].Passed {
+						try(b, C("opr.at", l, Int(int64(i))), &ops[i], row, Int(int64(i)))
+						return
+					}
+					try(b, C("opr.at", l, Int(int64(i))), &ops[i], nil, nil)
+				})
 			}
 		}
 		b.Do("opr.setCutFailed", L("cutFailed"))
 		b.Return(L("best"))
 	}
-	const longestDoc = ` tries every operator of l from the position and returns the longest match, the first
+	const longestDoc = ` tries the operators of l from the position and returns the longest match, the first
 declared among equals, or the null attempt; it records in the parser whether a candidate failed after a
 cut (opr.cutFailed). The parse is left at the
-position, with the captures of each candidate in its frame.`
+position, with the captures of each candidate in its frame. With a dispatch table it runs the operators
+that the row of the next character holds and passes over the others, which fail there at their first
+terminals, recording the expectations that they record (opr.firsts): the match makes what the match of
+every operator makes.`
 	if s == nil {
-		longest := m.AddFunc("longest", []Param{P("l", list)}, []Type{attempt}, longestFeats, func(b *Builder) { longestBody(b, L("l"), nil) })
-		longest.Doc = "longest" + longestDoc
+		longest := m.AddFunc("longest", []Param{P("l", list), P("t", table)}, []Type{attempt}, longestFeats, func(b *Builder) { longestBody(b, L("l"), L("t"), nil, false) })
+		longest.Doc = "longest" + strings.Replace(longestDoc, "With a dispatch table", "With a dispatch table t, of l,", 1)
 	} else {
-		led := m.AddFunc(name("longestLed"), []Param{P("r", rule)}, []Type{attempt}, longestFeats, func(b *Builder) { longestBody(b, C("opr.led", r), s.Led) })
+		led := m.AddFunc(name("longestLed"), []Param{P("r", rule)}, []Type{attempt}, longestFeats, func(b *Builder) {
+			longestBody(b, C("opr.led", r), C("opr.ledTable", r), s.Led, s.LedTable)
+		})
 		led.Doc = name("longestLed") + strings.Replace(longestDoc, "of l", "of opr.led(r)", 1)
-		prefix := m.AddFunc(name("longestPrefix"), []Param{P("r", rule)}, []Type{attempt}, longestFeats, func(b *Builder) { longestBody(b, C("opr.prefix", r), s.Prefix) })
+		prefix := m.AddFunc(name("longestPrefix"), []Param{P("r", rule)}, []Type{attempt}, longestFeats, func(b *Builder) {
+			longestBody(b, C("opr.prefix", r), C("opr.prefixTable", r), s.Prefix, s.PrefixTable)
+		})
 		prefix.Doc = name("longestPrefix") + strings.Replace(longestDoc, "of l", "of opr.prefix(r)", 1)
 	}
 
@@ -630,15 +693,30 @@ caller runs the trivia expression and passes the mark to triviaEnd.`, func(b *Bu
 	split("triviaEnd", []Param{P("m", THandle(exec.Backtrack)), P("ok", TBool)}, nil, `triviaEnd ends the trivia that triviaBegin
 began, whose expression reported ok, as skipTrivia does.`, skipLeave)
 
-	split("longestBegin", []Param{longestSt, P("l", list)}, nil, `longestBegin begins the longest match of the
-operators l at the position, in the empty record st.`, func(b *Builder) {
+	split("longestBegin", []Param{longestSt, P("l", list), P("t", table)}, nil, `longestBegin begins the longest match of the
+operators l, whose dispatch table is t, at the position, in the empty record st.`, func(b *Builder) {
 		b.Do("oprLongest.setL", st, L("l"))
 		b.Do("oprLongest.setM0", st, C("frame.mark"))
+		b.If(C("opr.dispatches", L("t")), func(b *Builder) {
+			b.Do("oprLongest.setT", st, L("t"))
+			b.Do("oprLongest.setRow", st, C("opr.row", L("t")))
+		})
 		chargeLines(b, L("l"))
 	})
 	// nextLine ends a step of the match: it returns the line of the next operator, or false after the
 	// last one.
 	nextLine := func(b *Builder) {
+		// With a dispatch table, the operators that the row leaves out are passed over here, each
+		// after the check of the units that the match of every operator has before it.
+		b.Var("k", TInt)
+		b.If(C("opr.dispatches", lg("t")), func(b *Builder) {
+			b.Loop("pass", func(b *Builder) {
+				b.If(Bin("||", Eq(lg("i"), C("opr.count", lg("l"))), C("opr.runs", lg("row"), lg("i"))), func(b *Builder) { b.Break("pass") })
+				check(b)
+				passOver(b, C("opr.at", lg("l"), lg("i")))
+				b.Do("oprLongest.setI", st, Add(lg("i"), Int(1)))
+			})
+		})
 		b.If(Eq(lg("i"), C("opr.count", lg("l"))), func(b *Builder) {
 			b.Do("opr.setCutFailed", lg("cutFailed"))
 			b.Return(Null(line), BoolC(false))

@@ -435,7 +435,7 @@ func init() {
 			tfirst4 = c.P.ActionCover(tn3, tf2, tfirst4)
 			c.P.ActionMade(c, tn3, tfirst4)
 			return any(tn3), nil
-		}, Value: sh38}}},
+		}, Value: sh38}, Skip: []rt.ExpID{46, 50}}},
 		Led: []*rt.OperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "right", Level: 1, Line: &rt.OperatorsRuleLine{Scope: []string{"t"}, M: e85, Action: func(c *rt.ActCtx) (any, any) {
 			tf1 := rt.UnboxValue(c.Lhs)
 			tf2 := c.Cap(0)
@@ -450,7 +450,7 @@ func init() {
 			tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 			c.P.ActionMade(c, tn4, tfirst5)
 			return any(tn4), nil
-		}, Value: sh57}},
+		}, Value: sh57}, Skip: []rt.ExpID{35}},
 			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e88, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
@@ -465,7 +465,7 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh38}},
+			}, Value: sh38}, Skip: []rt.ExpID{37}},
 			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e91, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
@@ -480,7 +480,7 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh38}},
+			}, Value: sh38}, Skip: []rt.ExpID{38}},
 			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e98, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
@@ -495,7 +495,7 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh38}},
+			}, Value: sh38}, Skip: []rt.ExpID{39, 40, 41, 42, 43, 44}},
 			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e101, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
@@ -510,7 +510,7 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh38}},
+			}, Value: sh38}, Skip: []rt.ExpID{45, 46}},
 			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e105, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
@@ -525,7 +525,7 @@ func init() {
 				tfirst5 = c.P.ActionCover(tn4, tf3, tfirst5)
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
-			}, Value: sh38}},
+			}, Value: sh38}, Skip: []rt.ExpID{47, 48, 49}},
 			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"xs"}, M: e109, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tm2 := len(c.P.KidStack)
@@ -544,7 +544,7 @@ func init() {
 				tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
 				c.P.ActionMade(c, tn7, tfirst8)
 				return any(tn7), nil
-			}, Value: sh57}},
+			}, Value: sh57}, Skip: []rt.ExpID{15}},
 			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"i"}, M: e111, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := c.Cap(0)
@@ -556,7 +556,7 @@ func init() {
 				tfirst4 = c.P.ActionCover(tn3, tf2, tfirst4)
 				c.P.ActionMade(c, tn3, tfirst4)
 				return any(tn3), nil
-			}, Value: sh57}},
+			}, Value: sh57}, Skip: []rt.ExpID{33}},
 			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"n"}, M: e113, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := c.Cap(0)
@@ -568,7 +568,9 @@ func init() {
 				tfirst4 = c.P.ActionCover(tn3, tf2, tfirst4)
 				c.P.ActionMade(c, tn3, tfirst4)
 				return any(tn3), nil
-			}, Value: sh62}}},
+			}, Value: sh62}, Skip: []rt.ExpID{26}}},
+		PrefixTable: rt.NewOperatorsRuleTable(&[...]uint64{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0}),
+		LedTable:    rt.NewOperatorsRuleTable(&[...]uint64{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x8, 0x0, 0x0, 0x0, 0x20, 0x4, 0x0, 0x40, 0x0, 0x20, 0x10, 0x0, 0x10, 0x100, 0x20, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x8, 0x8, 0x8, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x80, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x2, 0x0, 0x0, 0x0, 0x1ff, 0x0}),
 	}
 	rules[14].Body = func(p *rt.Parser, min int) (*rt.StoredNode, bool) { return operatorsParseOfRules14(p, rules[14], min) }
 	rules[15].Body = e25
@@ -3428,276 +3430,332 @@ func operatorsNudOfRules14(p *rt.Parser, r *rt.Rule) (*rt.StoredNode, bool) {
 func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 	var best rt.OperatorsRuleAttempt
 	var cutFailed bool
+	var k int
 	m0 := p.Mark()
 	start := m0.Pos
+	row := p.OperatorsRuleRow(r.OperatorsRule.LedTable)
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[0]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(1)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e85(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x1 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(1)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e85(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.Reset(m0)
+			copy(f.Vals, p.Saved)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
-		p.Reset(m0)
-		copy(f.Vals, p.Saved)
 	}
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[1]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(0)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e88(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x2 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(0)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e88(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Reset(m0)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Reset(m0)
 	}
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[2]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(0)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e91(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x4 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(0)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e91(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Reset(m0)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Reset(m0)
 	}
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[3]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(0)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e98(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x8 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(0)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e98(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Reset(m0)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Reset(m0)
 	}
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[4]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(0)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e101(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x10 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(0)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e101(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Reset(m0)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Reset(m0)
 	}
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[5]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(0)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e105(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x20 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(0)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e105(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Reset(m0)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Reset(m0)
 	}
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[6]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(1)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e109(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok && !(p.Pos == start)
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x40 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(1)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e109(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok && !(p.Pos == start)
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.Reset(m0)
+			copy(f.Vals, p.Saved)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
-		p.Reset(m0)
-		copy(f.Vals, p.Saved)
 	}
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[7]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(1)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e111(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok && !(p.Pos == start)
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x80 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(1)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e111(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok && !(p.Pos == start)
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.Reset(m0)
+			copy(f.Vals, p.Saved)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
-		p.Reset(m0)
-		copy(f.Vals, p.Saved)
 	}
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Led[8]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(1)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e113(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok && !(p.Pos == start)
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x100 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(1)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e113(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok && !(p.Pos == start)
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.Reset(m0)
+			copy(f.Vals, p.Saved)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Saved = append(p.Saved[:0], f.Vals...)
-		p.Reset(m0)
-		copy(f.Vals, p.Saved)
 	}
 	p.CutFailed = cutFailed
 	return best
@@ -3706,36 +3764,44 @@ func longestLedOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 func longestPrefixOfRules14(p *rt.Parser, r *rt.Rule) rt.OperatorsRuleAttempt {
 	var best rt.OperatorsRuleAttempt
 	var cutFailed bool
+	var k int
 	m0 := p.Mark()
 	start := m0.Pos
+	row := p.OperatorsRuleRow(r.OperatorsRule.PrefixTable)
 	{
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		op := r.OperatorsRule.Prefix[0]
-		prevFrame := p.Frame
-		prevCut := p.Cut
-		f := p.NewFrame(0)
-		p.Frame = f
-		p.Cut = false
-		v, ok := e107(p)
-		cut := p.Cut
-		p.Frame = prevFrame
-		p.Cut = prevCut
-		matched := ok && !(p.Pos == start)
-		if matched && ((best.Op == nil) || p.Pos > best.End) {
-			if (len(p.Recovered) - m0.Recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.Recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+		if row&0x1 != 0 {
+			prevFrame := p.Frame
+			prevCut := p.Cut
+			f := p.NewFrame(0)
+			p.Frame = f
+			p.Cut = false
+			v, ok := e107(p)
+			cut := p.Cut
+			p.Frame = prevFrame
+			p.Cut = prevCut
+			matched := ok && !(p.Pos == start)
+			if matched && ((best.Op == nil) || p.Pos > best.End) {
+				if (len(p.Recovered) - m0.Recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.Recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
+				best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
 			}
-			best = rt.OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered)}
+			if !matched && cut {
+				cutFailed = true
+			}
+			p.Reset(m0)
+		} else {
+			for k = 0; k < len(op.Skip); k++ {
+				p.Expect(p.Pos, op.Skip[k])
+			}
 		}
-		if !matched && cut {
-			cutFailed = true
-		}
-		p.Reset(m0)
 	}
 	p.CutFailed = cutFailed
 	return best
@@ -3753,4 +3819,4 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	}
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol95

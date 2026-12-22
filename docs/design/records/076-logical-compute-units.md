@@ -404,6 +404,11 @@ input, in an order that keeps the sum before each check point and each demand of
   node of its match, which the application of the operator builds from the match's range; the line calls rules only
   inside `#atomic`, which evaluates them without values in either run ([design record
   087](087-operator-terminals-and-selection.md), Mechanism A).
+- **The skip of an operator line by the next character** keeps every event of the line. Every way into the line
+  begins with a terminal that cannot match the ASCII character at the position, or the position is the end of the
+  input, so the line would fail at each terminal in turn with no unit, no call and no cut; the skip records their
+  expectations in the line's order, examines the unit at the position, and stays behind the check of the compute
+  limit that precedes every line ([design record 087](087-operator-terminals-and-selection.md), Mechanism C).
 - **A pass that removes a call** (a value-free twin replaced by a recognizer, for example) charges the calls it
   removed and keeps their memo effects, or is not a pass that may run under limit controls.
 

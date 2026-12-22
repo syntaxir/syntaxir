@@ -2537,6 +2537,8 @@ type TOperatorsRule struct {
 	Operands []*TOperatorsRuleLine
 	Prefix   []*TOperatorsRuleOp
 	Led      []*TOperatorsRuleOp
+	// PrefixTable and LedTable are the dispatch tables of Prefix and Led, nil for a list without one.
+	PrefixTable, LedTable *OperatorsRuleTable
 }
 
 // TOperatorsRuleLine is for generated parsers; not a stable API.
@@ -2564,6 +2566,9 @@ type TOperatorsRuleOp struct {
 	Assoc string
 	Level int
 	Line  *TOperatorsRuleLine
+	// Skip holds the expectations that the line records when it fails at its first terminals, for
+	// an operator that a row of its list's dispatch table leaves out.
+	Skip []ExpID
 }
 
 // TOperatorsRuleAttempt is OperatorsRuleAttempt in the typed library.

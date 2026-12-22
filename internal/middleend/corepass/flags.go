@@ -17,5 +17,9 @@ func init() {
 			Tradeoff:  "A read of the run of the trivia's class and of the character after it, without advancing, against the calls of the alternative and of its trivia rule",
 			Mechanism: "M010", Record: 169, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"calculator, left recursion"}},
+		pass.Flag{Name: PassOperatorDispatch, Kind: pass.KindCorePass, Default: 1, Doc: "run only the operators of an Operators Rule that the next character can begin",
+			Tradeoff:  "One read of the next character per longest match against the attempts of the operators that cannot match, and a table of 130 rows per operator list",
+			Mechanism: "M220", Record: 230, Backends: pass.Engines | pass.Generated,
+			Witnesses: []string{"calculator, Operators Rule"}},
 	)
 }

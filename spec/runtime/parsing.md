@@ -995,6 +995,24 @@ would. So parsers do not differ in what the memo holds either, with or
 without limit controls: a skip stores the failures of the calls that it
 passes over exactly where the evaluation would store them.
 
+A parser may likewise skip a line of an [Operators
+Rule](../language/operators-rule.md) in the longest match of its operators, by the
+character at the position, only where every way into the line begins with a
+terminal, a non-empty literal other than one that may insert its text or a
+character class, reached through the first items of sequences, captures,
+discards, `#atomic` expressions and the alternatives of choices alone, with no
+call and no `#cut` on the way, and only where the position is at the end of the
+input or the character there is an ASCII character that none of these terminals
+can match. At any other character, and at a byte that is no character, it
+evaluates the line. The evaluation that it skips would fail at each of the
+terminals in turn: it would consume no input, count no unit, make no call, pass
+no cut and record only their expectations, in the order of the line. The skip
+records them so, under the conditions of the skip of an alternative, and it
+examines the one unit at the position, as the evaluation would. Every parse
+may skip so, a Document parse included: the skip changes no value, error,
+unit, memo entry or examined input, and a parse that a limit ends, ends
+where it ends without the skip.
+
 A parser may also skip an alternative through leading trivia. The way to the
 terminal is as above, except that its last call is of a scan rule, whose body
 is a repetition of one character class with no minimum and no maximum, and the

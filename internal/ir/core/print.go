@@ -209,6 +209,12 @@ func (p *printer) node(n Node, d int) {
 		for _, o := range n.Ops {
 			p.opLine(d+1, fmt.Sprintf("op %d %s %s level=%d", o.ID, o.Kind, o.Assoc, o.Level), o.Line)
 		}
+		if n.PrefixTable != nil {
+			p.line(d+1, "dispatch prefix %s\n", opTableString(n.PrefixTable, len(n.Prefix())))
+		}
+		if n.LedTable != nil {
+			p.line(d+1, "dispatch led %s\n", opTableString(n.LedTable, len(n.Led())))
+		}
 		return
 	case *Text:
 		p.line(d, "text")

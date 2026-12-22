@@ -42,6 +42,11 @@ type Config struct {
 	// Oprs are the Operators Rules of a case, the rules of the indexes of RuleRef for the operations
 	// of the Operators Rule family.
 	Oprs []OprRule
+	// OprInput is the start of the input of a case of the Operators Rule family, ASCII text, and
+	// OprLast its last character if it is not zero (OprInputText). Only opr.row reads the input. A
+	// case with a last character that is not ASCII reads no row past that character.
+	OprInput string
+	OprLast  rune
 	// SourceInfo makes a parse that records source information: a node that an Operators Rule makes
 	// carries the name of the rule, unless the parse is Typed.
 	SourceInfo bool

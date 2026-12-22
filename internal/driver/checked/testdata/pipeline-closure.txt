@@ -15,6 +15,7 @@ pipeline program -> output {
             guards
             scans
             trivia-guards
+            operator-dispatch
           }
         }
       }

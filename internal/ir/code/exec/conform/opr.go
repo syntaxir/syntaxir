@@ -52,6 +52,7 @@ var oprRecordHandle = map[string]string{"oprLongest": exec.LongestState, "oprNud
 var OprDescriptorOps = []string{
 	"opr.led", "opr.prefix", "opr.count", "opr.at", "opr.operands", "opr.operand", "opr.line", "opr.level",
 	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.freshFrame", "opr.hasSkip",
+	"opr.ledTable", "opr.prefixTable", "opr.dispatches", "opr.row", "opr.runs", "opr.firsts", "opr.first",
 	"opr.attempt", "opr.found", "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs",
 	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setAfterEmpty", "opr.afterEmpty",
 	"opr.canTake", "opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",
@@ -156,6 +157,10 @@ if it has none.`, `v is a node and k is an index of ref.OprFieldNames.`, code.TH
 // one whose action returns the null value, which does not convert to the type, and some without an
 // action, among them a span-valued one, and the lines of an element that is not a sequence but makes a
 // node of its range.
+//
+// The infix and postfix operators of the first rule and the prefix operators of the last have a dispatch
+// table: some of their lines have first terminals, which fail at some characters, and the input starts
+// with characters of different rows.
 func OprConfig() ref.Config {
 	op := func(kind, assoc string, level, scope int64, expr ...ref.OprExpr) ref.OprOp {
 		return ref.OprOp{Kind: kind, Assoc: assoc, Level: level, Line: ref.OprLineSpec{Scope: scope, Expr: expr}}
@@ -182,6 +187,25 @@ func OprConfig() ref.Config {
 		o.Line.Action, o.Line.NullAction = true, true
 		return o
 	}
+	// firsts gives an operator's line the expectations of its first terminals.
+	firsts := func(o ref.OprOp, ids ...int64) ref.OprOp {
+		o.Firsts = ids
+		return o
+	}
+	// table is a dispatch table whose row of each character of rows is its set of operators, whose row
+	// of every other ASCII character and of the end of the input is rest, the operators without first
+	// terminals, and whose row of the characters that are not ASCII is all, every operator.
+	table := func(rest, all uint64, rows map[byte]uint64) *ref.OprTable {
+		t := &ref.OprTable{}
+		for c := range ref.OprRowOther {
+			t.Rows[c] = rest
+		}
+		for c, row := range rows {
+			t.Rows[c] = row
+		}
+		t.Rows[ref.OprRowOther], t.Rows[ref.OprRowEnd] = all, rest
+		return t
+	}
 	// unused gives a span-valued operator's line an action that does not read the operator.
 	unused := func(o ref.OprOp) ref.OprOp {
 		o.Line.Shape, o.Line.Action, o.Line.OpUnused = ref.OprSpan, true, true
@@ -192,15 +216,19 @@ func OprConfig() ref.Config {
 		SourceInfo: true,
 		// A carry is kept at a depth and taken at one no deeper, so a case enters one level.
 		MaxDepth: 2,
+		OprInput: "+a",
 		Oprs: []ref.OprRule{
 			{Prefix: []ref.OprOp{shaped(op("prefix", "left", 9, 1, x(true, 2, false)), ref.OprTuple, false),
 				shaped(op("prefix", "left", 8, 0), ref.OprNone, true)},
-				Led: []ref.OprOp{op("infix", "left", 1, 0, x(true, 1, false), charged(x(false, 2, true), 1), x(true, 3, true, 6), x(false, 0, false)),
+				// The lines of the operators 0, 3 and 5 have first terminals: the first begins with "+",
+				// the others with "a".
+				LedTable: table(0xd6, 0xff, map[byte]uint64{'+': 0xd7, 'a': 0xfe}),
+				Led: []ref.OprOp{firsts(op("infix", "left", 1, 0, x(true, 1, false), charged(x(false, 2, true), 1), x(true, 3, true, 6), x(false, 0, false)), 11),
 					shaped(op("infix", "left", 2, 2, captures(true, 1, 0, 1), captures(false, 2, 1), captures(true, 1)), ref.OprTuple, false),
 					shaped(op("infix", "right", 3, 1, x(true, 0, true)), ref.OprShared, true),
-					shaped(op("postfix", "left", 4, 0, x(false, 1, false, 7), x(true, 4, false)), ref.OprNone, false),
+					firsts(shaped(op("postfix", "left", 4, 0, x(false, 1, false, 7), x(true, 4, false)), ref.OprNone, false), 12, 13),
 					op("infix", "none", 5, 3),
-					shaped(op("infix", "left", 6, 0, x(true, 2, false)), ref.OprSpan, false),
+					firsts(shaped(op("infix", "left", 6, 0, x(true, 2, false)), ref.OprSpan, false), 14),
 					shaped(op("postfix", "left", 7, 0, x(true, 1, false)), ref.OprSpan, true),
 					unused(op("infix", "left", 8, 0, x(true, 2, false)))},
 				Operands: []ref.OprLineSpec{{Scope: 0, Expr: []ref.OprExpr{charged(x(true, 3, false), 2), x(false, 1, true)}},
@@ -212,8 +240,9 @@ func OprConfig() ref.Config {
 			{Novalue: true, Led: []ref.OprOp{op("infix", "right", 1, 0), op("postfix", "none", 2, 1)},
 				Operands: []ref.OprLineSpec{{Scope: 1}}},
 			{},
-			{OpType: true, Prefix: []ref.OprOp{shaped(op("prefix", "left", 4, 0, x(true, 1, false)), ref.OprTuple, false),
-				shaped(op("prefix", "left", 5, 0, x(true, 2, false)), ref.OprUnit, false)},
+			{OpType: true, PrefixTable: table(2, 3, map[byte]uint64{'+': 3}),
+				Prefix: []ref.OprOp{firsts(shaped(op("prefix", "left", 4, 0, x(true, 1, false)), ref.OprTuple, false), 15),
+					shaped(op("prefix", "left", 5, 0, x(true, 2, false)), ref.OprUnit, false)},
 				Led: []ref.OprOp{shaped(op("infix", "left", 1, 1, captures(true, 1, 0)), ref.OprTuple, true),
 					op("infix", "left", 2, 0, x(true, 2, false)),
 					shaped(op("postfix", "left", 3, 0, x(true, 1, false)), ref.OprNone, false),
@@ -294,6 +323,71 @@ func OprCases() []Case {
 		b.Assert(eq(code.C("opr.scope", ol), i(2)), "the capture slots of an operand line")
 		b.Assert(code.C("opr.hasSkip", r), "the rule skips trivia")
 	})
+	all := func(xs ...code.Expr) code.Expr {
+		x := xs[0]
+		for _, y := range xs[1:] {
+			x = code.And(x, y)
+		}
+		return x
+	}
+	// runs asserts that the row holds the operators of the set want, of n operators.
+	runs := func(b *code.Builder, row code.Expr, n int, want uint64, what string) {
+		for k := range n {
+			b.Assert(eq(code.C("opr.runs", row, i(int64(k))), code.BoolC(want>>uint(k)&1 != 0)), fmt.Sprint(what, ": operator ", k))
+		}
+	}
+	add("opr_dispatch", func(b *code.Builder) {
+		r := b.Let("r", rule(0))
+		t := b.Let("t", code.C("opr.ledTable", r))
+		b.Assert(code.C("opr.dispatches", t), "the infix and postfix operators of the rule have a table")
+		b.Let("again", code.C("opr.ledTable", r))
+		b.Assert(code.Not(code.C("opr.dispatches", code.C("opr.prefixTable", r))), "and its prefix operators have none")
+		b.SetReg(exec.Pos, i(0))
+		runs(b, b.Let("row0", code.C("opr.row", t)), 8, 0xd7, "the row of a character that the line of an operator begins with")
+		b.SetReg(exec.Pos, i(1))
+		runs(b, b.Let("row1", code.C("opr.row", t)), 8, 0xfe, "the row of the next character")
+		b.SetReg(exec.Pos, i(2))
+		runs(b, b.Let("row2", code.C("opr.row", t)), 8, 0xd6, "a character that no first terminal begins with leaves the lines that have them out")
+		b.SetReg(exec.Pos, i(0))
+		runs(b, b.Let("row3", code.C("opr.row", t)), 8, 0xd7, "the row is that of the position")
+		b.SetReg(exec.Pos, i(ref.OprInputLen))
+		runs(b, b.Let("end", code.C("opr.row", t)), 8, 0xd6, "the end of the input leaves the lines with first terminals out")
+		led := b.Let("led", code.C("opr.led", r))
+		o0, o1, o3 := b.Let("o0", code.C("opr.at", led, i(0))), b.Let("o1", code.C("opr.at", led, i(1))), b.Let("o3", code.C("opr.at", led, i(3)))
+		b.Assert(eq(code.C("opr.firsts", o0), i(1)), "the expectations of the first terminals of a line")
+		// The expectations are handles, which the harness tells apart: those of a line are different,
+		// and in the order of the line.
+		e0 := b.Let("e0", code.C("opr.first", o0, i(0)))
+		b.Assert(eq(code.C("opr.firsts", o3), i(2)), "a line of two first terminals")
+		e1, e2 := b.Let("e1", code.C("opr.first", o3, i(0))), b.Let("e2", code.C("opr.first", o3, i(1)))
+		b.Assert(all(code.Not(eq(e0, e1)), code.Not(eq(e1, e2)), eq(e2, code.C("opr.first", o3, i(1)))), "records their expectations in the order of the line")
+		b.Assert(eq(code.C("opr.firsts", o1), i(0)), "an operator that every row holds has none")
+		r3 := b.Let("r3", rule(3))
+		pt := b.Let("pt", code.C("opr.prefixTable", r3))
+		b.Assert(code.C("opr.dispatches", pt), "the prefix operators of another rule have a table")
+		b.Assert(code.Not(code.C("opr.dispatches", code.C("opr.ledTable", r3))), "and its other operators have none")
+		b.SetReg(exec.Pos, i(0))
+		runs(b, b.Let("prow0", code.C("opr.row", pt)), 2, 3, "the row of a table of prefix operators")
+		b.SetReg(exec.Pos, i(1))
+		runs(b, b.Let("prow1", code.C("opr.row", pt)), 2, 2, "leaves out the line that does not begin with the character")
+		p0 := b.Let("p0", code.C("opr.at", code.C("opr.prefix", r3), i(0)))
+		b.Assert(eq(code.C("opr.firsts", p0), i(1)), "whose expectation it records")
+		b.Let("e3", code.C("opr.first", p0, i(0)))
+		b.Assert(code.Not(code.C("opr.dispatches", code.C("opr.ledTable", rule(2)))), "a rule with no operator has no table")
+	})
+	// A character that is not ASCII is in the row of every operator: a table decides only on an ASCII
+	// character and on the end of the input.
+	ascii := cfg
+	cfg.OprLast = 'é'
+	add("opr_dispatch_other", func(b *code.Builder) {
+		r := b.Let("r", rule(0))
+		t := b.Let("t", code.C("opr.ledTable", r))
+		b.SetReg(exec.Pos, i(ref.OprInputLen-1))
+		runs(b, b.Let("row", code.C("opr.row", t)), 8, 0xff, "a character that is not ASCII runs every operator")
+		b.SetReg(exec.Pos, i(1))
+		runs(b, b.Let("row1", code.C("opr.row", t)), 8, 0xfe, "and an ASCII character before it has its row")
+	})
+	cfg = ascii
 	add("opr_descriptors_other_rules", func(b *code.Builder) {
 		r1, r2 := b.Let("r1", rule(1)), b.Let("r2", rule(2))
 		b.Assert(eq(code.C("opr.count", code.C("opr.led", r1)), i(2)), "the second rule's operators")
@@ -436,13 +530,6 @@ func OprCases() []Case {
 		b.Assert(eq(code.C(ref.FrameSlotOp, f, i(1)), e2), "into the current frame only")
 	})
 	nullValue := code.Null(code.THandle(exec.Value))
-	all := func(xs ...code.Expr) code.Expr {
-		x := xs[0]
-		for _, y := range xs[1:] {
-			x = code.And(x, y)
-		}
-		return x
-	}
 	field := func(v code.Expr, name string) code.Expr {
 		return code.C(ref.OprValueFieldOp, v, i(int64(slices.Index(ref.OprFieldNames, name))))
 	}
@@ -740,6 +827,11 @@ func OprCases() []Case {
 		a := b.Let("a", code.C("opr.attempt", o, f1, code.C(OprNodeOp), i(1), code.BoolC(false), errs))
 		longest := b.Let("longest", code.C(OprRecordOp("oprLongest")))
 		b.Do("oprLongest.setL", longest, led)
+		t := b.Let("t", code.C("opr.ledTable", r))
+		b.Do("oprLongest.setT", longest, t)
+		b.SetReg(exec.Pos, i(0))
+		b.Do("oprLongest.setRow", longest, code.C("opr.row", t))
+		b.SetReg(exec.Pos, i(3))
 		b.Do("oprLongest.setI", longest, i(4))
 		b.Do("oprLongest.setM0", longest, m0)
 		b.Do("oprLongest.setBest", longest, a)
@@ -748,6 +840,9 @@ func OprCases() []Case {
 		b.Do("oprLongest.setPrevCut", longest, code.BoolC(true))
 		b.Do("oprLongest.setF", longest, f2)
 		b.Let("l", code.C("oprLongest.l", longest))
+		b.Let("lt", code.C("oprLongest.t", longest))
+		b.Assert(all(code.C("opr.runs", code.C("oprLongest.row", longest), i(0)), code.Not(code.C("opr.runs", code.C("oprLongest.row", longest), i(3)))),
+			"the row of the longest match")
 		b.Assert(eq(code.C("oprLongest.i", longest), i(4)), "the index of the longest match")
 		b.Let("lm0", code.C("oprLongest.m0", longest))
 		b.Let("lbest", code.C("oprLongest.best", longest))
@@ -1380,11 +1475,50 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			}
 			apart(value)
 		}
+		// dispatch reads a dispatch table as a longest match does: the row of a position, at the
+		// start of the input, which holds the characters that the tables know, or at its end, whether
+		// the row holds each operator of the list, through the record of the split form at times, and
+		// the expectations of the operators' first terminals.
+		dispatch := func() {
+			r := rng.Int64N(int64(len(cfg.Oprs)))
+			rule := oprEntry{code.C(RuleOp, code.Int(r)), ref.RuleRef{Index: r}}
+			led := rng.IntN(4) > 0
+			names := map[bool][2]string{true: {"opr.led", "opr.ledTable"}, false: {"opr.prefix", "opr.prefixTable"}}[led]
+			list, _ := call(names[0], []any{rule.h}, []code.Expr{rule.expr})
+			t, _ := call(names[1], []any{rule.h}, []code.Expr{rule.expr})
+			call("opr.dispatches", []any{t.h}, []code.Expr{t.expr})
+			k := ask("opr.count", list.h).(int64)
+			for i := range k {
+				op, _ := call("opr.at", []any{list.h, i}, []code.Expr{list.expr, code.Int(i)})
+				for j := range ask("opr.firsts", op.h).(int64) {
+					call("opr.first", []any{op.h, j}, []code.Expr{op.expr, code.Int(j)})
+				}
+				call("opr.firsts", []any{op.h}, []code.Expr{op.expr})
+			}
+			if !ask("opr.dispatches", t.h).(bool) {
+				return
+			}
+			setPos([]int64{0, 1, 2, ref.OprInputLen - 1, ref.OprInputLen}[rng.IntN(5)])
+			row, _ := call("opr.row", []any{t.h}, []code.Expr{t.expr})
+			if recs := pool[exec.LongestState]; len(recs) > 0 && slices.Contains(opNames, "oprLongest.setRow") && rng.IntN(2) == 0 {
+				st := pick(recs)
+				call("oprLongest.setRow", []any{st.h, row.h}, []code.Expr{st.expr, row.expr})
+				row, _ = call("oprLongest.row", []any{st.h}, []code.Expr{st.expr})
+			}
+			for i := range k {
+				call("opr.runs", []any{row.h, i}, []code.Expr{row.expr, code.Int(i)})
+			}
+		}
+		dispatches := slices.Contains(opNames, "opr.row")
 		flows := len(frames[0]) > 0 && len(pool[exec.Errs]) > 0 &&
 			slices.ContainsFunc(opNames, func(n string) bool { return slices.Contains(OprValueBuildOps, n) })
 		for i := 0; count < n && i < 80*n; i++ {
 			if flows && rng.IntN(6) == 0 {
 				flow()
+				continue
+			}
+			if dispatches && rng.IntN(12) == 0 {
+				dispatch()
 				continue
 			}
 			o := m.Op(opNames[rng.IntN(len(opNames))])

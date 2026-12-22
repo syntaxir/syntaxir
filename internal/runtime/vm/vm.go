@@ -1,6 +1,8 @@
 package vm
 
 import (
+	"slices"
+
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/runtime/state"
@@ -308,6 +310,11 @@ func (vm *Program) operatorsRule(pi *bytecode.OperatorsRuleInfo) *state.Operator
 		if o.Kind == bytecode.OperatorInfix {
 			po.Assoc = []string{"left", "right", "none"}[o.Assoc]
 		}
+		if o.Dispatch != nil {
+			for _, x := range o.Dispatch.Skip {
+				po.Skip = append(po.Skip, state.ExpID(x))
+			}
+		}
 		return po
 	}
 	for i := range pi.Prefix {
@@ -316,7 +323,30 @@ func (vm *Program) operatorsRule(pi *bytecode.OperatorsRuleInfo) *state.Operator
 	for i := range pi.InfixPostfix {
 		pr.Led = append(pr.Led, op(&pi.InfixPostfix[i]))
 	}
+	pr.PrefixTable, pr.LedTable = operatorsTable(pi.Prefix), operatorsTable(pi.InfixPostfix)
 	return pr
+}
+
+// operatorsTable returns the dispatch table of the list ops of operators, nil if the longest match
+// passes over none of them: the rows that the entries of the operators mean (bytecode.OperatorDispatch).
+func operatorsTable(ops []bytecode.OperatorInfo) *state.OperatorsRuleTable {
+	if !slices.ContainsFunc(ops, func(o bytecode.OperatorInfo) bool { return o.Dispatch != nil }) {
+		return nil
+	}
+	t := &state.OperatorsRuleTable{}
+	for i := range ops {
+		d := ops[i].Dispatch
+		for c := range t.Rows {
+			runs := d == nil || c == state.OperatorsRuleRowOther
+			if d != nil && c < state.OperatorsRuleRowOther {
+				runs = d.ASCII[c>>6]>>(uint(c)&63)&1 != 0
+			}
+			if runs {
+				t.Rows[c] |= 1 << uint(i)
+			}
+		}
+	}
+	return t
 }
 
 // Machine is the state of the bytecode VM for one parse, beside the parser it runs on: the register

@@ -368,7 +368,8 @@ the model. *Target*: where the range lives and how the Document counts.
 
 **Operators Rule descriptors and matches.** The operators, operand lines and trivia of an Operators Rule (`opr.led`,
 `opr.prefix`, `opr.count`, `opr.at`, `opr.operands`, `opr.operand`, `opr.line`, `opr.level`, `opr.infix`, `opr.postfix`,
-`opr.right`, `opr.nonAssoc`, `opr.scope`, `opr.hasSkip`), the match of an operator (`opr.attempt`, `opr.found`, `opr.op`,
+`opr.right`, `opr.nonAssoc`, `opr.scope`, `opr.hasSkip`), the dispatch tables of the operator lists (`opr.prefixTable`,
+`opr.ledTable`, `opr.dispatches`, `opr.row`, `opr.runs`, `opr.firsts`, `opr.first`), the match of an operator (`opr.attempt`, `opr.found`, `opr.op`,
 `opr.end`, `opr.cut`, `opr.env`, `opr.errs`), the state of the loop (`opr.setCutFailed`, `opr.setNudBound` and
 `opr.setAfterEmpty`, each with its getter) and the records of the split forms (`oprLongest`, `oprNud`, `oprExpr`, a getter and a
 setter for each field, a field holding the zero value of its type until it is set) have a reference model, with

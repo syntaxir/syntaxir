@@ -3,6 +3,7 @@ package state
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -14,6 +15,45 @@ type OperatorsRule struct {
 	Operands  []*OperatorsRuleLine
 	Prefix    []*OperatorsRuleOp
 	Led       []*OperatorsRuleOp // infix and postfix
+	// PrefixTable and LedTable are the dispatch tables of Prefix and Led (core.OpTable), nil for a
+	// list without one.
+	PrefixTable, LedTable *OperatorsRuleTable
+}
+
+// OperatorsRuleTable is the dispatch table of a list of operators (core.OpTable): for each next
+// character, the operators that the longest match runs there. The longest match passes over an
+// operator that a row leaves out, recording the expectations of its first terminals
+// (OperatorsRuleOp.Skip).
+type OperatorsRuleTable struct {
+	// Rows holds the rows: bit i of a row is set for operator i of the list.
+	Rows [OperatorsRuleRows]uint64
+}
+
+// The rows of an OperatorsRuleTable (core.OpRowOther, core.OpRowEnd, core.OpRows).
+const (
+	OperatorsRuleRowOther = 128
+	OperatorsRuleRowEnd   = 129
+	OperatorsRuleRows     = 130
+)
+
+// OperatorsRuleRow returns the row of t for the input at the position: that of the unit there if it
+// is an ASCII character, of any other unit, or of the end of the input. It examines the unit at the
+// position, which every line that the table lists examines when it is evaluated, and nothing after
+// it, so that a parse reads and examines the same input with and without the table.
+func (p *Parser) OperatorsRuleRow(t *OperatorsRuleTable) uint64 {
+	c := OperatorsRuleRowEnd
+	if p.Unit == input.Bytes {
+		if b, ok := p.byteAt(p.Pos); ok {
+			c = min(int(b), OperatorsRuleRowOther)
+		}
+	} else if r, _, _, ok := p.Decode(p.Pos); ok {
+		c = OperatorsRuleRowOther
+		if 0 <= r && r < OperatorsRuleRowOther {
+			c = int(r)
+		}
+	}
+	p.touch(p.Pos + 1)
+	return t.Rows[c]
 }
 
 // OperatorsRuleLine is an operand line or an operator line. Each has its own capture scope.
@@ -43,6 +83,9 @@ type OperatorsRuleOp struct {
 	Assoc string
 	Level int
 	Line  *OperatorsRuleLine
+	// Skip holds the expectations that the line records when it fails at its first terminals, for
+	// an operator that a row of its list's dispatch table leaves out (core.OpTable.Skip).
+	Skip []ExpID
 }
 
 // OperatorsRuleAttempt is the result of trying an operator part.
@@ -65,6 +108,9 @@ type LongestState struct {
 	M0        Mark
 	Best      OperatorsRuleAttempt
 	CutFailed bool
+	// T is the dispatch table of L, nil for none, and Row its row for the position of the match.
+	T         *OperatorsRuleTable
+	Row       uint64
 	PrevFrame *Frame
 	PrevCut   bool
 	F         *Frame

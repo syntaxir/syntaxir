@@ -260,6 +260,11 @@ type OperatorsRule struct {
 	Skip     *OpLine
 	Operands []*OpLine
 	Ops      []*Operator
+	// PrefixTable and LedTable, if not nil, are the dispatch tables of the prefix operators and of
+	// the infix and postfix operators (the pass operator-dispatch): the longest match of the list
+	// runs the operators of the row of the next character and passes over the others. A table is
+	// that of the lines as they are (NewOpTable): a pass that changes an operator line sets it again.
+	PrefixTable, LedTable *OpTable
 }
 
 // OpLine is a line of an Operators Rule: a body with a scope of its own and an optional action.

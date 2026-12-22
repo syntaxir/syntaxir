@@ -202,6 +202,35 @@ func setTriviaGuards(m *core.Module) int {
 	return n
 }
 
+// setOpTables sets the dispatch tables of the operator lists of every Operators Rule of m
+// (core.NewOpTable). It adds and replaces no node, so the attributes stay current. It returns the
+// number of operators that a table passes over for some next character.
+func setOpTables(m *core.Module) int {
+	n := 0
+	for _, r := range m.Rules {
+		m.Control.Poll()
+		if r == nil {
+			continue
+		}
+		o, ok := r.Body.(*core.OperatorsRule)
+		if !ok {
+			continue
+		}
+		o.PrefixTable, o.LedTable = core.NewOpTable(o.Prefix()), core.NewOpTable(o.Led())
+		for _, t := range []*core.OpTable{o.PrefixTable, o.LedTable} {
+			if t == nil {
+				continue
+			}
+			for _, skip := range t.Skip {
+				if skip != nil {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
 // leadingClassNode returns the class that n is, or that begins the sequence n.
 func leadingClassNode(n core.Node) *core.ClassNode {
 	if s, ok := n.(*core.Seq); ok && len(s.Items) > 0 {

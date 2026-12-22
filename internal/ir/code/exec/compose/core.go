@@ -794,45 +794,7 @@ elements, the rule is its start rule, and the rule runs at the top (a recursive 
 so its outermost entry is the first; any other rule is entered once). It is not a stable API.`
 
 	// The expectation compositions: recording one expectation.
-	expID := THandle(exec.ExpID)
-	expParams := []Param{P("pos", TInt), P("id", expID)}
-	pos, eid := L("pos"), L("id")
-	// record records id at pos, which is not before the farthest position: a position past it starts
-	// the record anew. A parse that does not record expectations keeps only the placeholder, once
-	// per record. Otherwise a scan of the record leaves out an id that is in it, charging each entry
-	// it compares in a parse with budget controls.
-	record := func(b *Builder) {
-		b.If(Bin(">", pos, C("exp.farthest")), func(b *Builder) { b.Do("exp.reset", pos) })
-		b.If(Not(C("exp.recording")), func(b *Builder) {
-			b.If(C("exp.fresh"), func(b *Builder) { b.Do("exp.placeholder") })
-			b.Return()
-		})
-		b.If(C("exp.maybe", eid), func(b *Builder) {
-			b.Var("i", TInt)
-			b.For("scan", Assign("i", Int(0)), Lt(L("i"), C("exp.count")), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
-				charge(b)
-				b.If(Eq(C("exp.at", L("i")), eid), func(b *Builder) { b.Return() })
-			})
-		})
-		b.Do("exp.add", eid)
-	}
-	expect := m.AddFunc("expect", expParams, nil, []string{exec.Budget}, func(b *Builder) {
-		b.If(Bin("||", silent, Lt(pos, C("exp.farthest"))), func(b *Builder) { b.Return() })
-		// A parse that does not record expectations holds the placeholder in the record of a failure: a
-		// failure at or past its position only moves the position, which record would reach by a reset
-		// and a new placeholder. A parse fails at a new farthest position at nearly every token, so this
-		// is the common case of the whole expectation record.
-		b.If(C("exp.advances"), func(b *Builder) {
-			b.Do("exp.advance", pos)
-			b.Return()
-		})
-		record(b)
-	})
-	expect.Doc = `expect records that id was expected at pos: an expectation before the farthest failure or in a
-lookahead is dropped, one past it starts the record anew, and one at it joins the entries. It records no
-examined input: the read that failed at pos recorded what it examined. It is for parser code and not a
-stable API.`
-
+	addExpect(m)
 	mergeKept := m.AddFunc("mergeKept", []Param{P("far", TInt), P("k", THandle(exec.Kept))}, nil,
 		[]string{exec.Budget}, func(b *Builder) {
 			b.Var("i", TInt)
@@ -1026,4 +988,51 @@ caller's frame with the cut flag cleared, and restores the flag, the trail and t
 environment; a failure restores the position and drops the errors the body recovered, and, specialized
 for missing, the tokens it inserted. A target may print it for one rule, with the body of that rule in
 place of rule.body.`
+}
+
+// addExpect adds the composition expect, which records one expectation.
+func addExpect(m *Module) {
+	silent := Bin(">", R(exec.Silent), Int(0))
+	// charge charges one unit of the work budget in a form for parses with budget controls.
+	charge := func(b *Builder) {
+		b.If(F(exec.Budget), func(b *Builder) { b.Do("budget.charge", U64(1)) })
+	}
+	expID := THandle(exec.ExpID)
+	expParams := []Param{P("pos", TInt), P("id", expID)}
+	pos, eid := L("pos"), L("id")
+	// record records id at pos, which is not before the farthest position: a position past it starts
+	// the record anew. A parse that does not record expectations keeps only the placeholder, once
+	// per record. Otherwise a scan of the record leaves out an id that is in it, charging each entry
+	// it compares in a parse with budget controls.
+	record := func(b *Builder) {
+		b.If(Bin(">", pos, C("exp.farthest")), func(b *Builder) { b.Do("exp.reset", pos) })
+		b.If(Not(C("exp.recording")), func(b *Builder) {
+			b.If(C("exp.fresh"), func(b *Builder) { b.Do("exp.placeholder") })
+			b.Return()
+		})
+		b.If(C("exp.maybe", eid), func(b *Builder) {
+			b.Var("i", TInt)
+			b.For("scan", Assign("i", Int(0)), Lt(L("i"), C("exp.count")), Assign("i", Add(L("i"), Int(1))), func(b *Builder) {
+				charge(b)
+				b.If(Eq(C("exp.at", L("i")), eid), func(b *Builder) { b.Return() })
+			})
+		})
+		b.Do("exp.add", eid)
+	}
+	expect := m.AddFunc("expect", expParams, nil, []string{exec.Budget}, func(b *Builder) {
+		b.If(Bin("||", silent, Lt(pos, C("exp.farthest"))), func(b *Builder) { b.Return() })
+		// A parse that does not record expectations holds the placeholder in the record of a failure: a
+		// failure at or past its position only moves the position, which record would reach by a reset
+		// and a new placeholder. A parse fails at a new farthest position at nearly every token, so this
+		// is the common case of the whole expectation record.
+		b.If(C("exp.advances"), func(b *Builder) {
+			b.Do("exp.advance", pos)
+			b.Return()
+		})
+		record(b)
+	})
+	expect.Doc = `expect records that id was expected at pos: an expectation before the farthest failure or in a
+lookahead is dropped, one past it starts the record anew, and one at it joins the entries. It records no
+examined input: the read that failed at pos recorded what it examined. It is for parser code and not a
+stable API.`
 }

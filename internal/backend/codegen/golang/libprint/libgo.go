@@ -3,6 +3,7 @@ package libprint
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
@@ -267,6 +268,7 @@ func goTarget(s goSpec) *print.Target {
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
 		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
+		exec.Dispatch: "*OperatorsRuleTable", exec.Row: "uint64",
 		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
@@ -298,7 +300,8 @@ func goTarget(s goSpec) *print.Target {
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
 		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
-			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
+			// The typed parser records an expectation with the method of the parser it embeds.
+			"expect": "Expect", "mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
 		for _, s := range goOperatorSpecs {
 			names[s.fn] = s.name
 		}
@@ -394,6 +397,20 @@ func goTarget(s goSpec) *print.Target {
 			return a[0] + ".OperatorsRule.Led"
 		case "opr.prefix":
 			return a[0] + ".OperatorsRule.Prefix"
+		case "opr.ledTable":
+			return a[0] + ".OperatorsRule.LedTable"
+		case "opr.prefixTable":
+			return a[0] + ".OperatorsRule.PrefixTable"
+		case "opr.dispatches":
+			return a[0] + " != nil"
+		case "opr.row":
+			return "p.OperatorsRuleRow(" + a[0] + ")"
+		case "opr.runs":
+			return rowBit(a[0], a[1])
+		case "opr.firsts":
+			return "len(" + a[0] + ".Skip)"
+		case "opr.first":
+			return a[0] + ".Skip[" + a[1] + "]"
 		case "opr.count":
 			return "len(" + a[0] + ")"
 		case "opr.at":
@@ -872,4 +889,13 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 		return "p.runRecord(" + a[0] + ")", true
 	}
 	panic("core: no Go implementation of " + callee)
+}
+
+// rowBit returns the Go test of bit i of the row row of a dispatch table, a uint64: a mask for a
+// constant i, and a shift otherwise.
+func rowBit(row, i string) string {
+	if n, err := strconv.Atoi(i); err == nil {
+		return fmt.Sprintf("%s&%#x != 0", row, uint64(1)<<uint(n))
+	}
+	return fmt.Sprintf("%s>>uint(%s)&1 != 0", row, i)
 }

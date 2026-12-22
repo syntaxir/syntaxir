@@ -20,6 +20,9 @@ func ExaminedShapes() []Case {
 			Inputs: []string{"1x2", "1x2x3", "1x23x4", "1x2x"}},
 		{Name: "operators", Src: "rule main = e $$\n" + ops,
 			Inputs: []string{"1", "1+2*3", "1 + 2 * 3 ** 4 ** 5", "-1+2", "2**-1", "1<2<3", "1<2", "1<2+3<4", "(1<2)<3", "(1+2)*3!", "1[2+3]!", "1+", "1 <", "(1", "1+-", ""}},
+		{Name: "operators at the edges of a dispatch table", Src: "rule main = e $$\nrule e = #operators {\n skip \" \"*\n operand [0-9]+ #atomic\n" +
+			" level { infix left \"+\" / \"é\" }\n level { infix left [a-c] / \"<=\" }\n level { prefix \"-\" }\n level { postfix \"!\" / s \"]\" }\n}\nrule s = \"[\"",
+			Inputs: []string{"1", "1 ", "1+2", "1é2", "1 é", "1λ2", "1\xff2", "1<=2", "1<2", "1b2", "1d", "-1!", "1[]", "1 [", "1#"}},
 		{Name: "level-restricted calls", Src: "rule main = level(e, mul) (\",\" level(e, cmp))* $$\n" + ops,
 			Inputs: []string{"1*2", "1+2", "1*2,3+4<5", "-1+2", "1,2<3<4", "1*2,"}},
 		{Name: "operators with juxtaposition and cuts",
