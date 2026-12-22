@@ -80,7 +80,7 @@ func countedChecks(src string) string {
 // countedLibChecks is countedChecks as the edit of the library's Operators Rule interpreter: each of its
 // checks of the compute units.
 var countedLibChecks = mutanttest.Edit{File: "pkg/runtime/libgo/operators_exec.go", Old: staticCheck,
-	New: "if p.Units++; p.Units > p.UnitsCheck {", Count: 8}
+	New: "if p.Units++; p.Units > p.UnitsCheck {", Count: 12}
 
 // TestStaticOperatorsMutants is the negative control of the comparisons of the Operators Rules printed
 // per rule (go-static-operators) with the engine and with the table interpreter: each mutant of the

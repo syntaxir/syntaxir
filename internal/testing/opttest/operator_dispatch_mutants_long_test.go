@@ -3,12 +3,13 @@
 package opttest
 
 import (
-	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
@@ -26,35 +27,31 @@ import (
 // keeps. A row that holds more operators than it must is none either: the operators run and fail as
 // they do without the table.
 func TestOperatorDispatchMutantsFail(t *testing.T) {
-	const (
-		table  = "internal/ir/core/optable.go"
-		engine = "internal/runtime/state/operators_rule.go"
-		all    = "^(TestOperatorDispatchEngines|TestOperatorDispatchUnits|TestOperatorDispatchTSUnits)$"
-	)
+	const all = "^(TestOperatorDispatchEngines|TestOperatorDispatchUnits|TestOperatorDispatchTSUnits)$"
 	everywhere := []string{"syntaxir.dev/sxir/internal/testing/opttest", "syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}
 	engines := []string{"syntaxir.dev/sxir/internal/testing/opttest"}
-	type edit struct{ old, new string }
 	mutants := []struct {
-		name, file string
-		pkgs       []string
-		edits      []edit
+		name  string
+		pkgs  []string
+		edits []mutanttest.Edit
 	}{
-		{"a line without first terminals is passed over", table, everywhere, []edit{{"if !ok || slices.ContainsFunc(firsts, func(f *First) bool { return f.begins(c) }) {", "if slices.ContainsFunc(firsts, func(f *First) bool { return f.begins(c) }) {"}}},
-		{"the table decides at a character that is not ASCII", table, everywhere, []edit{{"\tcase c == OpRowOther:\n\t\treturn true\n", "\tcase c == OpRowOther:\n\t\treturn false\n"}}},
-		{"a negated class begins with its ranges", table, everywhere, []edit{{"\treturn in != f.Class.Negated\n", "\treturn in\n"}}},
-		{"a case-insensitive literal begins in one case", table, everywhere, []edit{{"return f.Rune == rune(c) || f.Fold && f.Rune-'a'+'A' == rune(c)", "return f.Rune == rune(c)"}}},
-		{"a choice begins with its first alternative", table, everywhere, []edit{{"\t\t\tfirsts = append(firsts, fs...)\n", "\t\t\tif len(firsts) == 0 {\n\t\t\t\tfirsts = append(firsts, fs...)\n\t\t\t}\n"}}},
-		{"a sequence begins with its last item", table, everywhere, []edit{{"\t\treturn LineFirsts(n.Items[0])\n", "\t\treturn LineFirsts(n.Items[len(n.Items)-1])\n"}}},
-		{"the first expectation alone", table, everywhere, []edit{{"\t\t\t\tt.Skip[i] = append(t.Skip[i], f.Exp)\n", "\t\t\t\tif len(t.Skip[i]) == 0 {\n\t\t\t\t\tt.Skip[i] = append(t.Skip[i], f.Exp)\n\t\t\t\t}\n"}}},
-		{"a table for 65 operators", table, everywhere, []edit{{"const OpTableMax = 64", "const OpTableMax = 65"}}},
-		{"the row leaves out the first operator", engine, engines, []edit{{"\treturn t.Rows[c]\n", "\treturn t.Rows[c] &^ 1\n"}}},
-		{"the row of a byte past ASCII is that of its low bits", engine, engines, []edit{
-			{"c = min(int(b), OperatorsRuleRowOther)", "c = int(b) & 127"},
-			{"\t\tc = OperatorsRuleRowOther\n\t\tif 0 <= r && r < OperatorsRuleRowOther {\n\t\t\tc = int(r)\n\t\t}\n", "\t\tc = int(r) & 127\n"}}},
-		{"the end of the input reads the row of NUL", engine, engines, []edit{{"\tc := OperatorsRuleRowEnd\n", "\tc := 0\n"}}},
-		{"the read of the row examines nothing", engine, engines, []edit{{"\tp.touch(p.Pos + 1)\n\treturn t.Rows[c]\n", "\treturn t.Rows[c]\n"}}},
+		{"a line without first terminals is passed over", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "if !ok || slices.ContainsFunc(firsts, func(f *First) bool { return f.begins(c) }) {", New: "if slices.ContainsFunc(firsts, func(f *First) bool { return f.begins(c) }) {"}}},
+		{"the table decides at a character that is not ASCII", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "\tcase c == OpRowOther:\n\t\treturn true\n", New: "\tcase c == OpRowOther:\n\t\treturn false\n"}}},
+		{"a negated class begins with its ranges", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "\treturn in != f.Class.Negated\n", New: "\treturn in\n"}}},
+		{"a case-insensitive literal begins in one case", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "return f.Rune == rune(c) || f.Fold && f.Rune-'a'+'A' == rune(c)", New: "return f.Rune == rune(c)"}}},
+		{"a choice begins with its first alternative", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "\t\t\tfirsts = append(firsts, fs...)\n", New: "\t\t\tif len(firsts) == 0 {\n\t\t\t\tfirsts = append(firsts, fs...)\n\t\t\t}\n"}}},
+		{"a sequence begins with its last item", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "\t\treturn LineFirsts(n.Items[0])\n", New: "\t\treturn LineFirsts(n.Items[len(n.Items)-1])\n"}}},
+		{"the first expectation alone", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "\t\t\t\tt.Skip[i] = append(t.Skip[i], f.Exp)\n", New: "\t\t\t\tif len(t.Skip[i]) == 0 {\n\t\t\t\t\tt.Skip[i] = append(t.Skip[i], f.Exp)\n\t\t\t\t}\n"}}},
+		{"a table for 65 operators", everywhere, []mutanttest.Edit{{File: "internal/ir/core/optable.go", Old: "const OpTableMax = 64", New: "const OpTableMax = 65"}}},
+		{"the row leaves out the first operator", engines, []mutanttest.Edit{{File: "internal/runtime/state/operators_rule.go", Old: "\treturn t.Rows[c]\n", New: "\treturn t.Rows[c] &^ 1\n"}}},
+		{"the row of a byte past ASCII is that of its low bits", engines, []mutanttest.Edit{
+			{File: "internal/runtime/state/operators_rule.go", Old: "c = min(int(b), OperatorsRuleRowOther)", New: "c = int(b) & 127"},
+			{File: "internal/runtime/state/operators_rule.go", Old: "\t\tc = OperatorsRuleRowOther\n\t\tif 0 <= r && r < OperatorsRuleRowOther {\n\t\t\tc = int(r)\n\t\t}\n", New: "\t\tc = int(r) & 127\n"}}},
+		{"the end of the input reads the row of NUL", engines, []mutanttest.Edit{{File: "internal/runtime/state/operators_rule.go", Old: "\tc := OperatorsRuleRowEnd\n", New: "\tc := 0\n"}}},
+		{"the read of the row examines nothing", engines, []mutanttest.Edit{{File: "internal/runtime/state/operators_rule.go", Old: "\tp.touch(p.Pos + 1)\n\treturn t.Rows[c]\n", New: "\treturn t.Rows[c]\n"}}},
 	}
-	mutanttest.SkipUnlessChanged(t, table, engine, "internal/ir/code/exec/compose/operators.go", "internal/testing/codegentest/operator_dispatch.go")
+	mutanttest.SkipUnlessChanged(t, "internal/ir/core", "internal/runtime/state", "internal/ir/code/exec/compose", "internal/testing/codegentest")
+	root := codegentest.ModuleRoot()
 	type entry struct {
 		name, broken string
 		pkgs         []string
@@ -63,18 +60,27 @@ func TestOperatorDispatchMutantsFail(t *testing.T) {
 	var entries []entry
 	var batch []mutanttest.Mutant
 	for _, m := range mutants {
-		file, src := mutanttest.Source(t, m.file)
 		e := entry{name: m.name, pkgs: m.pkgs, index: len(batch)}
-		text := string(src)
+		replace := map[string]string{}
 		for _, ed := range m.edits {
-			if n := strings.Count(text, ed.old); n != 1 {
-				e.broken = fmt.Sprintf("%s has %d copies of %q, not one", m.file, n, ed.old)
+			abs := filepath.Join(root, filepath.FromSlash(ed.File))
+			text, ok := replace[abs]
+			if !ok {
+				src, err := os.ReadFile(abs)
+				if err != nil {
+					t.Fatal(err)
+				}
+				text = string(src)
+			}
+			text, err := ed.Apply(text)
+			if err != nil {
+				e.broken = err.Error()
 				break
 			}
-			text = strings.Replace(text, ed.old, ed.new, 1)
+			replace[abs] = text
 		}
 		if e.broken == "" {
-			batch = append(batch, mutanttest.Mutant{Replace: map[string]string{file: text}, Pkgs: m.pkgs, Run: all})
+			batch = append(batch, mutanttest.Mutant{Replace: replace, Pkgs: m.pkgs, Run: all})
 		}
 		entries = append(entries, e)
 	}
