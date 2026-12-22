@@ -115,14 +115,23 @@ sxir_gate_record() { printf '%s/gates/tips/%s.ok\n' "$sxir_state" "$1"; }
 # that reuses its pid. Empty when the process is gone.
 sxir_lstart() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//' || true; }
 
+# sxir_cpu_count prints the number of CPUs of the machine: SXIR_CPU_COUNT when set, else the system's count. The
+# value is a decimal count of at least 1 without a leading zero (hack/memguard.sh checks it the same way).
+sxir_cpu_count() {
+  local n=${SXIR_CPU_COUNT:-}
+  if [ -z "$n" ]; then
+    n=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
+  fi
+  case $n in '' | 0* | *[!0-9]*) die "SXIR_CPU_COUNT must be a decimal integer of at least 1, not '$n'" ;; esac
+  echo "$n"
+}
 # sxir_shared_slots prints K, the number of benchlock.sh holders of the shared class that may run at
 # once: BENCHLOCK_SHARED when set, else one per six cores, between 1 and 3. A shared job is a gate
 # run at GOMAXPROCS 4 and nice 15, so K of them leave room for the test slots.
 sxir_shared_slots() {
   local k=${BENCHLOCK_SHARED:-} c
   if [ -z "$k" ]; then
-    c=${SXIR_CPU_COUNT:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 6)}
-    case $c in '' | *[!0-9]* | 0) die "SXIR_CPU_COUNT must be a positive integer, not '$c'" ;; esac
+    c=$(sxir_cpu_count) || exit 1
     k=$((c / 6)); [ "$k" -ge 1 ] || k=1; [ "$k" -le 3 ] || k=3
   fi
   case $k in '' | *[!0-9]* | 0) die "BENCHLOCK_SHARED must be a positive integer, not '$k'" ;; esac
