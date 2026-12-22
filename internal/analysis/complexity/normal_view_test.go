@@ -356,6 +356,7 @@ var normalViewCases = []struct {
 	{name: "K2 keeps the negation of a negation under a positive lookahead", rule: N5, body: `&!"ab" "c"`, want: `!"ab" "c"`},
 	{name: "K1 turns a double negation into a positive lookahead", rule: N5, body: `!!"ab" "c"`, want: `&"ab" "c"`},
 	{name: "K1 keeps a double negation of a binding", body: `!!({v := 1}) "c"` + "\nvar v int", want: `!!{v := 1} "c"`},
+	{name: "K2 removes a double negation of a negated binding", rule: N5, body: `!!!({v := 1}) "c"` + "\nvar v int", want: `!{v := 1} "c"`},
 	{name: "T2 drops a cut that ends an alternative", rule: N6, body: `"ab" #cut / "cd"`, want: `"ab" / "cd"`},
 	{name: "T2 drops a cut in the last alternative", rule: N6, body: `"ab" / "cd" #cut "ef"`, want: `"ab" / "cd" "ef"`},
 	{name: "T2 drops the alternatives after a leading cut", rule: N6, body: `#cut "ab" / "cd"`, want: `"ab"`},

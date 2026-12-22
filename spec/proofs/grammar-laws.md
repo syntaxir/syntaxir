@@ -1,6 +1,6 @@
 # Grammar Laws
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-22
 
 **Status:** Proved, law by law, as the [Catalog](#catalog) lists: every law
 is proved as stated, each from the facts below, the rules of the specification
@@ -53,10 +53,14 @@ can escape from it: a cut outside every choice, option, repetition, lookahead
 and rule call within the expression.
 
 **Scope.** The laws hold for parses that no limit stops (no nesting limit,
-cancellation or compute limit) and that insert no `#missing` tokens, as for
-the [Memoization proof](memoization.md#setting): an insertion depends on a
-budget for the whole parse, which a second evaluation of the same expression
-consumes again. The nesting limit ends a parse with a run-time error, so a
+cancellation or compute limit) and that insert no `#missing` tokens. An
+insertion depends on state outside the expression and its environment: a
+`#missing` literal inserts only where the insertion path holds no event of its
+site, activation and position, and each insertion takes an attempt from a
+limit for the whole parse ([Memoization](memoization.md#setting) defines both).
+A law that drops, repeats or reorders evaluations, as (R3), (P2) and (K3) do,
+can change which literals insert and how many attempts remain, and so the
+match. The nesting limit ends a parse with a run-time error, so a
 law that removes or adds calls of recursive rules can change whether a parse
 near that limit ends that way.
 
@@ -229,9 +233,16 @@ that rely on the law in the implementation.
 
 **Law (D1).** Two calls of a rule $A$ at one position with the same binding
 level, the same values of the variables that $A$ reads, the same lookahead
-state and the same open growths of the cycle of $A$ have one outcome
-(Lemma 1 and the theorem of the [Memoization proof](memoization.md)), up to
-the recorded outcome, which inside a lookahead is not recorded.
+state and the same open growths of the cycle of $A$ have one outcome, up to
+the recorded outcome, which inside a lookahead is not recorded. A call that
+reads no growth open at its start has an outcome that is a function of its key
+and lookahead state (Lemma 1 of the [Memoization proof](memoization.md)). A
+call that reads one is, by Lemma 2 of that proof, a call of a rule of the cycle
+of the growth at the position where the growth started, so the growths that it
+can read are open growths of the cycle of $A$ at its position, which the two
+calls share; with them equal, the argument of Lemma 1 applies with their
+current results as part of the state. The theorem of that proof gives the
+same outcomes with the memo.
 
 **Consequences.** A call is a symbol: an analysis that compares what two
 evaluations do from one position may treat two such calls as one, as the
@@ -820,7 +831,8 @@ fails, and `("a" #cut "b" / "c")*` matches nothing. $\square$
 ## Lookahead
 
 **Law (K1) Double Negation.** `!!X` $\to_O$ `&X`, and conversely, when `X` makes no binding
-outside the rules that it calls. A positive lookahead keeps its bindings and
+that lasts after it: none outside the rules that it calls and the negative
+lookaheads in it, which undo their bindings. A positive lookahead keeps its bindings and
 a negative one undoes them; both discard the errors recovered inside them
 (V2). `!!({v := 1}) {v == 1}` fails where `&({v := 1}) {v == 1}` matches.
 (`!` admits no capture.)
@@ -834,7 +846,7 @@ expression fails and keeps nothing
 exactly when `X` matches, as `&X` does, and evaluates `X` once in the same
 state, as `&X` does: the inner `!X` makes no step of its own. The state after
 `!!X` is the state before it; after `&X` it has the bindings of `X`, of which
-there are none, and the captures of `X`, of which there are none. $\square$
+none lasts, and the captures of `X`, of which there are none. $\square$
 
 **Law (K2) Stacked Lookaheads.** `&&X` $\to_O$ `&X`, `!&X` $\to_O$
 `!X`, `&!X` $\to_O$ `!X` and `!!!X` $\to_O$ `!X`, and conversely, without
@@ -1053,9 +1065,18 @@ outcome depends only on the position. $\square$
 
 The strict mode of the exclusion of trivia calls does not rest on (P4): it
 accepts a trivia rule whose body calls rules, which (P4) does not cover, when
-no part of the body contains a scanning source, and bounds the final, failing
-attempts of the parts at the end of a match by
-[Lemma 1](linear-cost.md#lemma-1-local-cost) of the Linear Cost proof.
+no part of the body contains a scanning source. A dropped call repeats the
+final, failing attempts of the parts where the first call ended.
+[Lemma 1](linear-cost.md#lemma-1-local-cost) of the Linear Cost proof bounds
+the steps of those attempts in the body itself, but not in the rules that they
+call: one attempt of a part that calls `t = "(" t ")" / "x"` can nest calls of
+`t` as deep as the input. Those calls are made at positions where the first
+call already made them, so the memo answers the calls of memoized rules
+([Memoization](memoization.md)), and
+[Lemma 2](linear-cost.md#lemma-2-calls) and
+[Lemma 10](linear-cost.md#lemma-10-rules-that-are-not-memoized) bound the
+calls and the body evaluations of the rules that are not memoized by the body
+evaluations of the memoized ones.
 
 ## Cut
 
@@ -1225,6 +1246,15 @@ implementation applies only the first part of N7, which removes labels (L1),
 and only in views for analyses of matching; the
 [cost view](../runtime/parsing.md#cost-view) applies neither N7 nor N13.
 
+**Subsumption.** N3 drops an alternative `c` that an alternative `a` kept
+before it **subsumes**: `a` is evaluated again cheaply, in the sense of
+[Cost View](../runtime/parsing.md#cost-view), and `c` is `a` (C1), `c` has the
+items of `a` followed by more items (C5), or `a` and `c` are case-sensitive
+literals and the text of `a` is a proper prefix of the text of `c` (the general
+form of (C5): `c` matches in no state in which `a` fails, and a literal has no
+cut). The comparison is by shape: two items are the same when they print the
+same.
+
 N8 is level O when the merged class keeps the expected items of the
 alternatives it replaces, which Core IR can represent by giving the class the
 list of expectations that it records.
@@ -1389,7 +1419,8 @@ examples above show forms that a rule would reduce in another order. What it
 does not hold, outside a choice that the strategy leaves as written, the skips
 of recoveries and the lines of Operators Rules, is a shape
 to which a rule applies without conditions: a sequence in a sequence, a `_|_` alternative without attributes, or a stacked lookahead other
-than `!!X` with a binding.
+than `!!X` for an `X` that makes a binding that lasts after it (K1); `!!!X`
+is reduced whatever `X` binds, since `!X` makes no binding that lasts.
 
 **Decided laws.** On the normal form that the strategy gives, the following
 are decided by the shape. Each decision is sound; it can miss a body whose
