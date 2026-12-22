@@ -19,7 +19,8 @@ import (
 // PassRules is the name of the step typed-rules, and the other names are its counters: the rules that
 // return a value of their static type, the registers of static types, the calls of tval.box and
 // tval.unbox, the rules that gather the elements of lists on scratch stacks, those that return the range of the
-// elements of their list there, the rules of string node types that return offsets, and the held joins.
+// elements of their list there, the rules of string node types that return offsets, the held joins, and the
+// captures of terminals, classes and #atomic expressions that keep the offsets of their matches.
 const (
 	PassRules          = "typed-rules"
 	CounterRules       = "rules"
@@ -30,6 +31,7 @@ const (
 	CounterListRules   = "list-rules"
 	CounterStringRules = "string-rules"
 	CounterHeldJoins   = "held-joins"
+	CounterCaptures    = "string-captures"
 )
 
 // Rules returns the step typed-rules, which runs after the step named after on a table at the Exec stage.
@@ -42,7 +44,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 	return pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[code.Exec]]{
 		Decl: pipe.Decl{Name: PassRules, Required: true, After: []string{after},
 			Params: []string{TypedLowering, spanless}, Patterns: []string{TypedLowering},
-			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered, CounterListRules, CounterStringRules, CounterHeldJoins},
+			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered, CounterListRules, CounterStringRules, CounterHeldJoins, CounterCaptures},
 			Obligation: "Every rule returns the value that it returned, in the form of its static type where its signature has one, after the same events."},
 		In: plandata.ExecTable, Out: plandata.ExecTable,
 		Run: func(c *pipe.Ctx[*plandata.Table[code.Exec]], t *plandata.Table[code.Exec]) (*plandata.Table[code.Exec], pass.PreservedSet, error) {
@@ -61,6 +63,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 			c.Count(CounterListRules, n.lists)
 			c.Count(CounterStringRules, n.strings)
 			c.Count(CounterHeldJoins, n.held)
+			c.Count(CounterCaptures, n.captures)
 			return t, pass.PreserveNone(), nil
 		},
 	})
@@ -135,7 +138,7 @@ func eligible(t *plandata.Table[code.Exec]) bool {
 }
 
 // counts are the counters of a run.
-type counts struct{ rules, registers, boxes, unboxes, gathered, lists, strings, held int }
+type counts struct{ rules, registers, boxes, unboxes, gathered, lists, strings, held, captures int }
 
 // lowering is one run of typed-rules on a table.
 type lowering struct {
@@ -154,6 +157,8 @@ type lowering struct {
 	// unread holds the joins of string node types that no rule returns, since a box would read them, and held
 	// those whose registers hold offsets (lower).
 	unread, held map[string]bool
+	// captures counts the captures that keep the offsets of their matches (rewriter.list).
+	captures int
 }
 
 // typedRule is a rule that returns a value of its static type.
@@ -495,6 +500,10 @@ func (l *lowering) locals(f *code.Func, r *typedRule) map[string]string {
 		types[name] = t
 		return !seen || old != t
 	}
+	// A capture of a terminal, a class or an #atomic expression is a node of the plain string node type, which a
+	// local holds as the offsets of its match where the function may hold offsets (Representation Selection
+	// rules 2 and 3).
+	plain := l.m.Static(core.PlainString) != nil && l.holdsOffsets(f)
 	sources := func() {
 		for changed := true; changed; {
 			changed = false
@@ -514,6 +523,8 @@ func (l *lowering) locals(f *code.Func, r *typedRule) map[string]string {
 						if s := l.callType(c); s != "" {
 							t = s
 						}
+					case i == 0 && plain && capturedMatch(set) != nil:
+						t = core.PlainString
 					case len(set.Dst) == 1 && isNull(set.Values[0]):
 						continue
 					case len(set.Values) == len(set.Dst):
@@ -547,6 +558,20 @@ func (l *lowering) locals(f *code.Func, r *typedRule) map[string]string {
 				drop[name] = true
 			}
 		}
+		// The match cell of a capture is fresh, as the runtime makes it, but the cell that a box makes of offsets is
+		// that of a rule's value, which the rule's end has made not fresh. A local of the plain string node type
+		// that a local of the runtime copies keeps the value of the runtime, so that no box makes one.
+		code.Walk(f.Body, func(s code.Stmt) {
+			set, ok := s.(*code.Set)
+			if !ok || len(set.Values) != len(set.Dst) {
+				return
+			}
+			for i, d := range set.Dst {
+				if x, ok := set.Values[i].(*code.Local); ok && types[x.Name] == core.PlainString && (d.Reg || !typed[d.Name]) {
+					drop[x.Name] = true
+				}
+			}
+		}, nil)
 		if len(drop) == 0 {
 			break
 		}
@@ -761,6 +786,12 @@ func (w *rewriter) list(stmts []code.Stmt) []code.Stmt {
 			if len(s.Dst) == 1 && !s.Dst[0].Reg && w.types[s.Dst[0].Name] != "" && isNull(s.Values[0]) {
 				continue // every read is after an assignment of a value
 			}
+			if x := capturedMatch(s); x != nil && w.types[s.Dst[0].Name] == core.PlainString {
+				// The capture keeps the offsets of its match, of which a store makes the node.
+				s.Values[0] = code.CI(tval.OpOffsets, tval.Type(core.PlainString), x, code.R(prim.Pos))
+				w.l.captures++
+				break
+			}
 			if len(s.Values) != len(s.Dst) {
 				break
 			}
@@ -817,7 +848,7 @@ func (w *rewriter) node(t string) string {
 
 // count returns the counters of the lowered module.
 func (l *lowering) count() counts {
-	n := counts{rules: len(l.typed)}
+	n := counts{rules: len(l.typed), captures: l.captures}
 	for _, h := range l.held {
 		if h {
 			n.held++
