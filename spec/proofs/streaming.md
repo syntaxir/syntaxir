@@ -69,9 +69,11 @@ interrupted, and under a compute limit the same prefix on every backend. The
 theorems cover parses with and without insertion of
 [`#missing`](../language/pragmas.md#missing) tokens, as the memoization proof
 does; with insertion, the state of a step includes the insertion state of (I).
-A stream that the limit of missing tokens stops is outside this scope, and
-only part 4 of the theorem on batch parses is about it: every other
-statement of the proof is about a stream that this limit does not stop. Lemmas 1 to 6 and the two theorems after them take no
+A stream that the limit of missing tokens stops is outside this scope. Part 4
+of the theorem on batch parses is about it too, and so are the statements
+that take that part: part 1 of the theorem on diagnostics and part 2 of the
+corollary on typed streams. Every other statement of the proof is about a
+stream that this limit does not stop. Lemmas 1 to 6 and the two theorems after them take no
 [diagnostic limit](../runtime/streaming.md#recovered-errors), so the stream
 keeps all of its recovered errors to the end of the parse and returns them;
 the corollary on memory and [Diagnostics](#diagnostics) treat the limit and
@@ -160,13 +162,9 @@ it uses them.
   ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The proof
   requires one thing more, which Lemma 6 and the theorem on memory take: a
   commit drops the insertions on the path before the commit point. Lemma 2
-  shows that no later step reads them. The specification does not state the
-  drop yet, and the implementations do not meet it: they keep every insertion
-  of a stream on its path to the end, so what they hold grows with the number
-  of insertions, against [Memory](../runtime/streaming.md#memory). Until they
-  drop them, Lemma 6 and the theorem on memory hold of their streams with
-  insertion only apart from the insertions on the path; Lemmas 1 to 5 and the
-  other theorems do not use the drop. The label of an
+  shows that no later step reads them. The implementations do not drop them
+  yet ([What the Proof Does Not Show](#what-the-proof-does-not-show));
+  Lemmas 1 to 5 and the other theorems do not use the drop. The label of an
   `@error` and the activation are state of open evaluations, which a commit
   leaves as they are.
 - **(G) Diagnostics.** A recovery is **committed** when an element is
@@ -452,9 +450,16 @@ of $\mathcal{S}$, and so by part 4, which is proved below without parts 1 to
 3, it does not stop $\mathcal{B}$.
 
 $\mathcal{B}_s$ and $\mathcal{B}$ are instances of $\mathcal{M}$ with an
-empty table. By the
-[memoization theorem](memoization.md#theorem-memoization-never-changes-the-result),
-both return the recovered errors and syntax error of $\mathcal{R}$, or abort
+empty table that keep the carries of the Operators Rules, with and without
+insertion. The
+[Operator Carries theorem](operator-carries.md#theorem-carries-keep-the-outcome)
+adds the carries to the memoization theorem in both modes. Take $\mathcal{R}$
+with no limit of missing tokens, so that no limit stops it: a parse that
+keeps carries takes no more attempts than $\mathcal{R}$ and may pass a limit
+that would stop it (Operator Carries,
+[The budget](operator-carries.md#theorem-carries-keep-the-outcome)). By the
+[memoization theorem](memoization.md#theorem-memoization-never-changes-the-result)
+with the carries, both return the recovered errors and syntax error of $\mathcal{R}$, or abort
 with its run-time error. Its invariant (I1) holds for every evaluation,
 including the body of $S$ at the top call, whose outcome without its value is
 the outcome of that call, and each iteration of $\rho$, whose
@@ -468,9 +473,7 @@ parse memoizes as a parse with insertion does
 call of $S$ at depth 1 is the only call of $S$ at position $0$, since $S$ is
 on no left-recursion cycle of the analysis with insertion (T), so the
 outermost call, which builds no value, is one call and the same call in the
-three parses. Both parses keep the carries of the Operators Rules, which the
-[Operator Carries theorem](operator-carries.md#theorem-carries-keep-the-outcome)
-adds to the memoization theorem. The limit stops neither parse, so both make
+three parses. The limit stops neither parse, so both make
 the insertions of $\mathcal{R}$, with the same errors in the same order, and
 by Lemma 5 with (I) $\mathcal{S}$ makes those of $\mathcal{B}_s$.
 
@@ -502,7 +505,9 @@ The induction pairs evaluations of the two parses, in the order in which
 they begin in $\mathcal{B}_s$, up to the first attempt that passes the limit.
 It starts with the call of $S$ at depth 1, which both parses evaluate. A
 paired call, step or run is **answered** when at least one of the two parses
-answers it, and the evaluations inside an answered one are not paired. Call
+answers it, and the evaluations inside an answered one are not paired. A run
+of steps that one parse takes at once is paired with the steps that the other
+evaluates or answers one by one, as one answered run. Call
 the paired evaluations **outer**; the ancestors of an outer evaluation are
 outer. The claim is that each evaluation that a parse makes inside no
 answered call, step or run is outer, and that the two evaluations of a pair
@@ -809,8 +814,9 @@ therefore the same $D_i$. $\square$
 
 ### Theorem (Diagnostics of a Stream)
 
-Let $\mathcal{S}$ run to its end, within the scope of the setting, with or
-without a diagnostic callback and a diagnostic limit, and let
+Let $\mathcal{S}$ run to its end, within the scope of the setting or, for
+part 1, stopped by the limit of missing tokens within the rest of that scope,
+with or without a diagnostic callback and a diagnostic limit, and let
 $\varepsilon = e_1, \dots, e_N$ be the recovered errors of $\mathcal{B}$
 if it succeeds.
 
@@ -908,7 +914,8 @@ $T$ that the rules (R1) to (R4) of that proof define.
 
 Let a grammar compile with typed output for Go or TypeScript and with the
 stream entry points, and let $\mathcal{S}$ run to its end through a typed
-entry point, within the scope of the setting.
+entry point, within the scope of the setting or, for part 2, stopped by the
+limit of missing tokens within the rest of that scope.
 
 1. **Elements.** The entry point delivers, in order, the typed values
    $\mathrm{conv}_{T_e}(v_1), \mathrm{conv}_{T_e}(v_2), \dots$, where
@@ -967,6 +974,14 @@ during it is outside the scope, as one during the parse is.
 
 ## What the Proof Does Not Show
 
+- **Insertions that a commit should drop.** Lemma 6 and the theorem on memory
+  require that a commit drop the insertions on the path before the commit
+  point (I). The implementations do not drop them yet: they keep every
+  insertion of a stream on its path to the end, so what they hold grows with
+  the number of insertions, up to the limit of missing tokens, against
+  [Memory](../runtime/streaming.md#memory). Until they do, the two statements
+  hold of their streams with insertion only apart from the insertions on the
+  path.
 - **Lines and columns.** That the line and column of a syntax error, which a
   stream computes from a running count over the discarded input
   ([Positions and Text](../runtime/streaming.md#positions-and-text)), are those
