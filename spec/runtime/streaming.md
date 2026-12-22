@@ -150,7 +150,8 @@ the whole stream, not for each element. A delivered element fixes the insertions
 before its end, which no backtracking reaches. A commit keeps the count of
 attempted insertions and the insertions on the path at or after the commit
 point, so a rule that begins at the commit point inserts there as in the batch
-parse. A parse that exhausts the limit
+parse, and drops the insertions on the path before the commit point, so the
+memory held for them does not grow with the number of insertions of the stream. A parse that exhausts the limit
 returns a `*MissingTokenLimitError`, and the elements delivered before stay
 delivered.
 
