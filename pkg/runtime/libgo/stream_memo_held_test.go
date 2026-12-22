@@ -1,6 +1,8 @@
 package libgo
 
 import (
+	"bufio"
+	"strings"
 	"testing"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -128,5 +130,67 @@ func TestStreamKeepsChunksMemoReferences(t *testing.T) {
 	p.pruneStreamMemo(2200)
 	if c.pending != 0 {
 		t.Errorf("a prune that leaves no entry stored before the commit leaves pending %d, want 0", c.pending)
+	}
+}
+
+// TestStreamDiagnosticTailErrorsCountedOnce pins the count of the recovered errors under a
+// diagnostic limit: an error is counted once from when it is built, whether the tail keeps it, a memo
+// entry reaches it or both; delivering it to the tail changes nothing, and a prune counts the errors
+// that the tail, the memo entries and the records still reach and returns the others, also those that
+// the tail dropped.
+func TestStreamDiagnosticTailErrorsCountedOnce(t *testing.T) {
+	// heldBytes counts the read buffer of the stream at its size.
+	p := &Parser{Stream: &streamInput{baseLine: 1, baseCol: 1, reader: bufio.NewReaderSize(strings.NewReader(""), 16)}}
+	p.Stream.tail.limit = 1
+	p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+	build := func(pos int) *sxirvalue.SyntaxError {
+		e := &sxirvalue.SyntaxError{Pos: pos, Expected: []string{"x"}}
+		p.chargeError(e)
+		p.PushRecovered(e)
+		return e
+	}
+	report := func(e *sxirvalue.SyntaxError) {
+		if err := p.reportError(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit := func(pos int) {
+		p.streamRelease()
+		p.pruneStreamMemo(pos)
+		p.streamSettleErrors()
+	}
+	errorBytes := func() uint64 { return p.Control.memoHeld + p.Control.errs }
+	e1, e2 := build(1), build(2)
+	list := p.RecSince(0)
+	for len(p.memo.slots) <= 1500 {
+		p.memo.slots = append(p.memo.slots, nil)
+	}
+	x := &memoEntry{}
+	x.setRecs(nil, list)
+	p.memo.slots[1500] = x
+	listBytes := errListBytes + uint64(cap(list.list.entries))*recEntryBytes
+	before, held := errorBytes(), p.heldBytes()
+	report(e1)
+	report(e2)
+	if len(p.Stream.tail.errors) != 1 || p.Stream.tail.errors[0] != e2 {
+		t.Fatalf("the tail keeps %v, want the last error", p.Stream.tail.errors)
+	}
+	if got, want := errorBytes()+p.heldBytes()-before-held, uint64(cap(p.Stream.tail.errors))*ptrBytes; got != want {
+		t.Errorf("the delivery added %d bytes to the count, want the %d of the tail's slots", got, want)
+	}
+
+	// The prune counts the list and both errors, which the memo entry reaches, once.
+	commit(1100)
+	if want := listBytes + syntaxErrorSize(e1) + syntaxErrorSize(e2); p.Control.memoHeld != want || p.Control.errs != 0 {
+		t.Errorf("the prune leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
+	}
+
+	// A later error drops e2 from the tail; the prune past the memo entry returns the list, e1 and e2,
+	// which nothing reaches any more, and keeps the error the tail keeps.
+	later := build(1200)
+	report(later)
+	commit(2200)
+	if want := syntaxErrorSize(later); p.Control.memoHeld != want || p.Control.errs != 0 {
+		t.Errorf("the prune past the entry leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // Memory is counted in bytes of logical capacity: the element count of a buffer times the size of
@@ -139,7 +140,7 @@ func (p *Parser) heldBytes() uint64 {
 	}
 	if s := p.Stream; s != nil {
 		n += uint64(s.window()-s.base) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(cap(s.lines))*8
-		n += uint64(cap(s.nlStarts))*intBytes + uint64(cap(s.tail.errors))*ptrBytes + s.tail.bytes
+		n += uint64(cap(s.nlStarts))*intBytes + uint64(cap(s.tail.errors))*ptrBytes
 		// The copy of the input before the streaming repetition and its index, kept for the whole stream.
 		n += uint64(len(s.prefix.src)) + s.prefix.bytes()
 	}
@@ -227,6 +228,14 @@ func (c *BudgetControl) memoryLimit() uint64 { return c.limits.Memory }
 // diagnosticLimited reports that the parse keeps its recovered errors under a diagnostic limit
 // (the tail of a stream), so that the memo holds the errors themselves.
 func (p *Parser) diagnosticLimited() bool { return p.Stream != nil && p.Stream.tail.limit > 0 }
+
+// tailErrors returns the errors that the diagnostic tail of a stream keeps.
+func (p *Parser) tailErrors() []*sxirvalue.SyntaxError {
+	if p.Stream == nil {
+		return nil
+	}
+	return p.Stream.tail.errors
+}
 
 // eachMemoHolder calls f with the recovered errors and the key values of each memo entry, and no
 // insertions of a seed: the library's seeds are held by the growths in progress (heldBytes), never by a

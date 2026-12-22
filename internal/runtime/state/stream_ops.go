@@ -60,8 +60,8 @@ func (p *Parser) streamSettleErrors() {
 	}
 	p.diagnosed, p.diagnosedSkip, p.diagnosedList = 0, 0, nil
 	if BudgetControlsEnabled && p.Control != nil {
-		// With a diagnostic limit, the tail counts the errors it keeps, and only memo entries
-		// may still hold the originals, until the next prune recounts them (recountMemoHeld);
+		// With a diagnostic limit, the errors built stay counted with the holders until a prune
+		// finds that neither the tail nor a memo entry or record reaches them (recountMemoHeld);
 		// without one, Recovered keeps the errors and errs keeps counting them.
 		p.Control.memoHeld = limits.SaturatingAdd(p.Control.memoHeld, p.Control.errs)
 		p.Control.errs = 0

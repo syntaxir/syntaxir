@@ -346,8 +346,8 @@ func (p *Parser) streamSettleErrors() {
 	}
 	p.diagnosed, p.diagnosedSkip, p.diagnosedList = 0, 0, nil
 	if p.countsMemory() {
-		// With a diagnostic limit, the tail counts the errors it keeps, and only memo entries
-		// may still hold the originals, until the next prune recounts them (recountMemoHeld);
+		// With a diagnostic limit, the errors built stay counted with the holders until a prune
+		// finds that neither the tail nor a memo entry or record reaches them (recountMemoHeld);
 		// without one, Recovered keeps the errors and errs keeps counting them.
 		p.Control.memoHeld = saturatingAdd(p.Control.memoHeld, p.Control.errs)
 		p.Control.errs = 0
@@ -399,12 +399,9 @@ type streamDiagnosticTail struct {
 	dropped         uint64
 	truncated       bool
 	countsSaturated bool
-	// bytes counts the errors in errors (syntaxErrorSize), for the memory limit.
-	bytes uint64
 }
 
 func (t *streamDiagnosticTail) add(e *sxirvalue.SyntaxError) {
-	t.bytes += syntaxErrorSize(e)
 	if t.total == math.MaxUint64 {
 		t.countsSaturated = true
 	} else {
@@ -420,7 +417,6 @@ func (t *streamDiagnosticTail) add(e *sxirvalue.SyntaxError) {
 	} else {
 		t.dropped++
 	}
-	t.bytes -= syntaxErrorSize(t.errors[t.head])
 	t.errors[t.head] = e
 	t.head++
 	if t.head == t.limit {
