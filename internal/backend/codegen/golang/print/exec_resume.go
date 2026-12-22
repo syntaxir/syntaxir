@@ -71,6 +71,9 @@ func ResumableFunc(m *code.Module, f *code.Func, t *Target, r *Resumable) (strin
 	if len(r.Return) != len(f.Results) {
 		return "", fmt.Errorf("gogen: resumable %s: %d result places for %d results", f.Name, len(r.Return), len(f.Results))
 	}
+	if err := protectLast(f); err != nil {
+		return "", err
+	}
 	c := code.CloneFunc(f)
 	ts, err := code.FuncTypes(m, c)
 	if err != nil {
@@ -87,6 +90,27 @@ func ResumableFunc(m *code.Module, f *code.Func, t *Target, r *Resumable) (strin
 		return "", fmt.Errorf("gogen: resumable %s: %v\n%s", f.Name, err, src)
 	}
 	return string(out), nil
+}
+
+// protectLast checks the one place where the resumable form takes a Protect: the last statement of the
+// function's body, at most once. The plain form defers the cleanup there (Go's defer runs it when the
+// function ends), and the resumable form marks the frame there and runs the cleanup when the frame's
+// body ends, so a Protect anywhere else would give the forms different cleanups.
+func protectLast(f *code.Func) error {
+	n := 0
+	code.Walk(f.Body, func(st code.Stmt) {
+		if _, ok := st.(*code.Protect); ok {
+			n++
+		}
+	}, nil)
+	if n == 0 {
+		return nil
+	}
+	stmts := f.Body.Stmts
+	if _, last := stmts[len(stmts)-1].(*code.Protect); !last || n > 1 {
+		return fmt.Errorf("gogen: resumable %s: a Protect must be the last statement of the function body, and its only one", f.Name)
+	}
+	return nil
 }
 
 // rvar is a local of the resumable form: a parameter, a local of the function or a temporary of the

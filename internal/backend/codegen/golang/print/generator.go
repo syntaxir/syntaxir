@@ -603,9 +603,10 @@ type Generator struct {
 	wrappers    []wrapperSpan
 	// deepTakes holds the take of the resumable form of each plain function that has one, by the
 	// name of the plain function (deepForm), and deepFrames the number of frame types printed, whose
-	// stacks the parser holds by index.
+	// stacks the parser holds by index for the package whose DeepOwner is the variable deepOwner.
 	deepTakes  map[string]string
 	deepFrames int
+	deepOwner  string
 	// program is the plan of the program (flowplan.Planning), which routes every call of a rule, and live
 	// the rules that it reaches, which the generator prints, or nil if it prints every rule
 	// (GenOptions.KeepUnreachable).
@@ -792,11 +793,14 @@ func (g *Generator) rules() {
 			// Typed flat rules need no separate body; the printer prints every typed rule from Exec IR.
 			if d := g.typedRuleFunc(r); d != nil {
 				flats[r] = d
+				// Its resumable form, which the library runs past the threshold (TRule.Flat).
+				deeps[r] = g.deepForm(d.printer, d.lowered, "", true)
 				continue
 			}
 			if !operatorsRule {
 				if body := g.frameBody(r, s); body != "" {
 					bodies[r] = body
+					deeps[r] = g.deepTakes[body]
 					continue
 				}
 				g.Unprintable("the body of rule " + r.Name)
@@ -817,7 +821,7 @@ func (g *Generator) rules() {
 					bodies[r] = g.leanRuleBody(r, d)
 				}
 				// The resumable form, which the table entry holds whether or not its body is reached:
-				// past the threshold a call through the wrapper runs it (deepPlainEntry).
+				// past the threshold a call through the wrapper runs it (deepHandover).
 				deeps[r] = g.deepForm(d.printer, d.lowered, "", true)
 			}
 			continue
@@ -989,6 +993,11 @@ func (g *Generator) rules() {
 		}
 		if d := flats[r]; d != nil && g.typed() {
 			g.typedCall(r, "", scopes[r], d)
+			if deeps[r] != "" {
+				// The library runs the flat function only in its resumable form (TRule.Flat).
+				fmt.Fprintf(init, "\t%s[%d].Flat = true\n", g.tableVar(), r.ID)
+				init.WriteString(g.deepEntry(r, deeps[r]))
+			}
 			continue
 		}
 		if g.slotReached(r) {
@@ -1215,11 +1224,13 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			g.flatMethod(r, d, name, "called as by invokePlain", true, call)
 			return
 		}
+		handover := g.deepHandover(r, g.valType())
 		if g.Observability && g.Plain(r) && !g.directTypedDocument {
-			name = g.tracePlainWrapper(r, name, g.valType())
+			name, handover = g.tracePlainWrapper(r, name, g.valType()), ""
 		}
 		fmt.Fprintf(m, "// %s, called as by invokePlain\nfunc %s(p *TParser) (any, bool) {\n", r.Name, name)
 		if call {
+			m.WriteString(handover)
 			m.WriteString(g.callUnit("\tp", r))
 		}
 		m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
@@ -1232,12 +1243,12 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	}
 	if g.Plain(r) {
 		if g.directTypedDocument {
-			name := g.ruleFunc("s", r.ID)
+			name, handover := g.ruleFunc("s", r.ID), g.deepHandover(r, g.valType())
 			if g.Observability {
-				name = g.traceCallWrapper(r, name, g.valType(), false)
+				name, handover = g.traceCallWrapper(r, name, g.valType(), false), ""
 			}
 			ds := g.ruleFunc("ds", r.ID)
-			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n return %[4]s(p)\n}\n", name, g.Table, r.ID, ds)
+			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n%s if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n return %[5]s(p)\n}\n", name, handover, g.Table, r.ID, ds)
 			plain(ds, false)
 			return
 		}
@@ -1245,11 +1256,11 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		return
 	}
 	// u<id>: the call. An unmemoized call of a rule without captures is plain.
-	name := g.ruleFunc("u", r.ID)
+	name, handover := g.ruleFunc("u", r.ID), g.deepHandover(r, g.resultType(d))
 	if g.Observability {
-		name = g.traceCallWrapper(r, name, g.resultType(d), false)
+		name, handover = g.traceCallWrapper(r, name, g.resultType(d), false), ""
 	}
-	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser) (%s, bool) {\n", r.Name, name, g.resultType(d))
+	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser) (%s, bool) {\n%s", r.Name, name, g.resultType(d), handover)
 	// The invocation of a flat rule without captures is its plain method: the two bodies differ
 	// only in the rollback to the start on failure, which the callers of the invocation repeat
 	// harmlessly, so one body serves both. A Document records the exact end of the input the body
@@ -1572,15 +1583,11 @@ func shaperLit(prog *common.Program, e ast.Expr) string {
 // plainCall writes the method r<id>, which does what invokePlain does for the rule r (a rule never
 // memoized and without captures) with a direct call of its body.
 func (g *Generator) plainCall(r *common.Rule, body string) {
-	name := g.ruleFunc(g.plainPrefix(), r.ID)
+	name, handover := g.ruleFunc(g.plainPrefix(), r.ID), g.deepHandover(r, g.valType())
 	if g.Observability {
-		name = g.tracePlainWrapper(r, name, g.valType())
+		name, handover = g.tracePlainWrapper(r, name, g.valType()), ""
 	}
-	deep := ""
-	if !g.typed() {
-		deep = g.deepPlainEntry(r)
-	}
-	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s%s", r.Name, name, g.recv(), g.valType(), deep, g.callUnit("p", r))
+	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s%s", r.Name, name, g.recv(), g.valType(), handover, g.callUnit("p", r))
 	g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")
 	// A node body takes its frames from the parse's capture-frame stack and gives them back when the
 	// call ends, as invokePlain does; the typed parser's frames are its own (FreeFrame).
@@ -1716,9 +1723,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	} else {
 		fmt.Fprintf(&b, "\t%s[%d].Body = func(p *%s, min int) (%s, bool) { return p.OperatorsRuleParse(%s[%d], min) }\n", g.tableVar(), r.ID, g.recv(), g.valType(), g.tableVar(), r.ID)
 	}
-	if !g.typed() {
-		b.WriteString(g.deepEntry(r, ""))
-	}
+	b.WriteString(g.deepEntry(r, ""))
 	g.printedBody(r)
 	g.Init.WriteString(b.String())
 }

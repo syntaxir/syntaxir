@@ -7,14 +7,22 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 )
 
-// tracePlainWrapper is traceCallWrapper for a method that counts the evaluation of the rule.
+// tracePlainWrapper is traceCallWrapper for a plain call, whose wrapper reports the evaluation.
 func (g *Generator) tracePlainWrapper(r *common.Rule, name, value string) string {
-	return g.traceCallWrapper(r, name, value, true)
+	return g.traceWrapper(r, name, value, true, g.deepHandover(r, value))
 }
 
 // traceCallWrapper writes the method name, which observes a direct call of the rule r whose value has the Go
-// type value, and returns the name of the method that it calls for the call itself.
+// type value, and returns the name of the body it calls. Past the deep threshold the wrapper hands the call
+// over to the library's call protocol (deepHandover) before it observes anything: the library observes the
+// call itself, so the body that the wrapper calls carries no handover of its own.
 func (g *Generator) traceCallWrapper(r *common.Rule, name, value string, evaluated bool) string {
+	return g.traceWrapper(r, name, value, evaluated, g.deepHandover(r, value))
+}
+
+// traceWrapper is traceCallWrapper with the handover that begins the wrapper: empty for a method that
+// the library invokes after its own call protocol, which hands over nothing.
+func (g *Generator) traceWrapper(r *common.Rule, name, value string, evaluated bool, handover string) string {
 	body := name + "ObservedBody"
 	eval := ""
 	if evaluated {
@@ -22,7 +30,7 @@ func (g *Generator) traceCallWrapper(r *common.Rule, name, value string, evaluat
 	}
 	fmt.Fprintf(&g.Methods, `// %[1]s observes one actual direct rule call.
 func %[1]s(p *%[2]s) (%[3]s, bool) {
- if p.Observation == nil { return %[4]s(p) }
+%[7]s if p.Observation == nil { return %[4]s(p) }
  p.Observation.Enter(%[5]q, p.Pos, 0)
  h := p.ExaminedBegin()
  %[6]sv, ok := %[4]s(p)
@@ -31,7 +39,7 @@ func %[1]s(p *%[2]s) (%[3]s, bool) {
  return v, ok
 }
 
-`, name, g.recv(), value, body, r.Name, eval)
+`, name, g.recv(), value, body, r.Name, eval, handover)
 	return body
 }
 

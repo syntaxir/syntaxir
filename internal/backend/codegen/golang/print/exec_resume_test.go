@@ -212,3 +212,36 @@ func TestResumableFunctionsRun(t *testing.T) {
 		t.Errorf("resumable functions print\n%s\nthe interpreter\n%s", out, want)
 	}
 }
+
+// TestResumableProtectPlacement checks that the resumable form refuses a function whose Protect is not
+// the last statement of its body, or that has more than one, and takes one whose Protect ends it.
+func TestResumableProtectPlacement(t *testing.T) {
+	m := exectest.Build()
+	protect := func(b *ir.Builder) {
+		b.Protect(func(b *ir.Builder) { b.Do("log.note", ir.Int(1)) }, func(b *ir.Builder) { b.Do("log.note", ir.Int(2)) })
+	}
+	m.AddFunc("last", nil, nil, nil, protect)
+	m.AddFunc("before", nil, nil, nil, func(b *ir.Builder) {
+		protect(b)
+		b.Do("log.note", ir.Int(3))
+	})
+	m.AddFunc("nested", nil, nil, nil, func(b *ir.Builder) {
+		b.If(ir.BoolC(true), protect)
+	})
+	m.AddFunc("twice", nil, nil, nil, func(b *ir.Builder) {
+		b.Protect(protect, func(b *ir.Builder) { b.Do("log.note", ir.Int(4)) })
+	})
+	r := &Resumable{Frame: "frame", Suspends: func(*ir.Call) bool { return false }}
+	for _, c := range []struct {
+		name string
+		ok   bool
+	}{{"last", true}, {"before", false}, {"nested", false}, {"twice", false}} {
+		_, err := ResumableFunc(m, m.Func(c.name), testTarget, r)
+		if c.ok && err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if !c.ok && (err == nil || !strings.Contains(err.Error(), "a Protect must be the last statement")) {
+			t.Errorf("%s: error %v, want the refusal of the Protect", c.name, err)
+		}
+	}
+}

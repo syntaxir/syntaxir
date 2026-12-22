@@ -25,14 +25,23 @@ import (
 // deepState is the state of the resumable forms of a parse.
 type deepState struct {
 	driver deepDriver[*Parser]
+	// tdriver is the driver of the typed library's frames, which a typed parse runs on its TParser.
+	tdriver deepDriver[*TParser]
 	// at is the nesting past which calls run in their resumable form: deepFrom, or what a test sets.
 	at     int
 	stacks deepStacks
 	ret    deepResults
-	// gen holds the frame stacks of the generated parser's resumable functions, by the index that the
-	// generated code gives each frame type (DeepTake).
-	gen []genStack
+	// gen holds the frame stacks of the resumable functions of the generated package that owner names,
+	// by the index that the package gives each frame type (DeepTake). A pooled parser serves every
+	// generated package that imports the library, whose indexes name other frame types.
+	gen   []genStack
+	owner *DeepOwner
 }
+
+// DeepOwner is for generated parsers; not a stable API. A generated package with resumable functions
+// declares a variable of this type, whose address names the frame stacks of the package (DeepTake). It
+// has a size, so that two such variables never share an address.
+type DeepOwner struct{ _ byte }
 
 // genStack is a frame stack of a generated parser's frame type.
 type genStack interface {
@@ -57,9 +66,10 @@ func (s *deepState) begin() {
 // a parse that ended in a panic, whose drivers unwound their frames.
 func (s *deepState) keep(b *keepBudget) deepState {
 	k := deepState{driver: deepDriver[*Parser]{frames: keepStack(b, s.driver.frames, uint64(unsafe.Sizeof(Frame[*Parser](nil))))}, stacks: s.stacks}
+	k.tdriver.frames = keepStack(b, s.tdriver.frames, uint64(unsafe.Sizeof(Frame[*TParser](nil))))
 	k.stacks.keep(b)
 	if b.keep(uint64(cap(s.gen)) * uint64(unsafe.Sizeof(genStack(nil)))) {
-		k.gen = s.gen
+		k.gen, k.owner = s.gen, s.owner
 		for _, g := range k.gen {
 			if g != nil {
 				g.keep(b)
@@ -70,9 +80,9 @@ func (s *deepState) keep(b *keepBudget) deepState {
 }
 
 // bytes is the memory of the resumable forms that the current parse counts: the chunks of the frame
-// stacks that it reached and the capacity of the driver's stack.
+// stacks that it reached and the capacity of the drivers' stacks.
 func (s *deepState) bytes() uint64 {
-	n := s.stacks.bytes() + s.driver.bytes()
+	n := s.stacks.bytes() + s.driver.bytes() + s.tdriver.bytes()
 	for _, g := range s.gen {
 		if g != nil {
 			n += g.bytes()
@@ -82,8 +92,13 @@ func (s *deepState) bytes() uint64 {
 }
 
 // DeepTake is for generated parsers; not a stable API. It takes a cleared frame of type T from the
-// frame stack of index i of the parser p.
-func DeepTake[T any](p *Parser, i int) *T {
+// frame stack of index i of the generated package that o names, in the parser p. The stacks of
+// another package, which an earlier parse of the pooled parser left, are dropped first.
+func DeepTake[T any](p *Parser, o *DeepOwner, i int) *T {
+	if p.deep.owner != o {
+		clear(p.deep.gen)
+		p.deep.gen, p.deep.owner = p.deep.gen[:0], o
+	}
 	for len(p.deep.gen) <= i {
 		p.deep.gen = append(p.deep.gen, nil)
 	}
@@ -181,7 +196,98 @@ func (p *Parser) DeepOperatorsRuleLevel(r *Rule, min int) (*valueimpl.Node, bool
 	return p.DeepV, p.DeepOK
 }
 
-// Frame is a frame of the resumable form of a function, for the parser type P.
+// DeepPush is Parser.DeepPush for the typed library.
+func (p *TParser) DeepPush(f Frame[*TParser]) { p.deep.tdriver.push(f) }
+
+// DeepCall is Parser.DeepCall for the typed library (Call), whose results the frame reads from DeepTV and
+// DeepOK.
+func (p *TParser) DeepCall(r *TRule, min int) {
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		p.deep.tdriver.push(p.deepTakeCallObserved(r, min))
+		return
+	}
+	p.deep.tdriver.push(p.deepTakeCallBody(r, min))
+}
+
+// DeepInvokePlain is Parser.DeepInvokePlain for the typed library (InvokePlain).
+func (p *TParser) DeepInvokePlain(r *TRule, min int) {
+	p.callUnit(r.Rec)
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		p.deep.tdriver.push(p.deepTakeInvokePlainObserved(r, min))
+		return
+	}
+	p.deep.tdriver.push(p.deepTakeInvokePlainBody(r, min))
+}
+
+// DeepOperatorsRuleParse is Parser.DeepOperatorsRuleParse for the typed library.
+func (p *TParser) DeepOperatorsRuleParse(r *TRule, min int) Frame[*TParser] {
+	return p.deepTakeOperatorsRuleParse(r, min)
+}
+
+// body is the operation rule.body of the typed library: it counts the evaluation, and runs the body of
+// r, past the threshold in its resumable form on the frame stack.
+func (p *TParser) body(r *TRule, min int) (any, bool) {
+	p.tevaluating()
+	if p.Depth > p.deep.at && r.Deep != nil {
+		p.deep.tdriver.drive(p, r.Deep(p, min))
+		return p.DeepTV, p.DeepOK
+	}
+	return r.Body(p, min)
+}
+
+// tevaluating counts an evaluation of a rule body for the typed Document's statistics and the
+// observation.
+func (p *TParser) tevaluating() {
+	if p.TypedDocument != nil {
+		p.Document.stats.Evaluated++
+	}
+	p.Observation.Evaluated()
+}
+
+// deepBody is Parser.deepBody for the typed library.
+func (p *TParser) deepBody(r *TRule, min int) {
+	p.tevaluating()
+	if r.Deep != nil {
+		p.deep.tdriver.push(r.Deep(p, min))
+		return
+	}
+	p.DeepTV, p.DeepOK = r.Body(p, min)
+}
+
+// deepMatch is Parser.deepMatch for the typed library.
+func (p *TParser) deepMatch(l *TOperatorsRuleLine) {
+	if l.MDeep != nil {
+		p.deep.tdriver.push(l.MDeep(p))
+		return
+	}
+	p.DeepTV, p.DeepOK = l.M(p)
+}
+
+// deepSkip is Parser.deepSkip for the typed library.
+func (p *TParser) deepSkip(r *TRule) {
+	if o := r.OperatorsRule; o.SkipDeep != nil {
+		p.deep.tdriver.push(o.SkipDeep(p))
+		return
+	}
+	_, p.DeepOK = r.OperatorsRule.Skip(p)
+}
+
+// operatorsRuleLevelAt is Parser.operatorsRuleLevelAt for the typed library.
+func (p *TParser) operatorsRuleLevelAt(r *TRule, min int) (any, bool) {
+	if p.Depth > p.deep.at {
+		return p.DeepOperatorsRuleLevel(r, min)
+	}
+	return p.operatorsRuleLevel(r, min)
+}
+
+// DeepOperatorsRuleLevel is Parser.DeepOperatorsRuleLevel for the typed library.
+func (p *TParser) DeepOperatorsRuleLevel(r *TRule, min int) (any, bool) {
+	p.deep.tdriver.drive(p, p.deepTakeOperatorsRuleLevel(r, min))
+	return p.DeepTV, p.DeepOK
+}
+
+// Frame is for generated parsers; not a stable API. It is a frame of the resumable form of a
+// function, for the parser type P.
 type Frame[P any] interface {
 	// Step runs the function from its entry or from the point where it suspended, and reports
 	// whether it returned rather than suspended.

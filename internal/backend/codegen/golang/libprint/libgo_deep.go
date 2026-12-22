@@ -11,8 +11,8 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 )
 
-// goDeepFile is the file of the resumable forms of the node library's call and Operators Rule
-// protocols (design record 094), relative to the root of the module.
+// goDeepFile is the file of the resumable forms of the call and Operators Rule protocols of the node
+// and the typed library (design record 094), relative to the root of the module.
 const goDeepFile = "pkg/runtime/libgo/deep_exec.go"
 
 // goDeepOps are the operations that run the body of a rule, or the skip or a line of an Operators Rule:
@@ -21,15 +21,19 @@ const goDeepFile = "pkg/runtime/libgo/deep_exec.go"
 var goDeepOps = map[string]bool{"rule.invoke": true, "rule.invokePlain": true, "rule.body": true, "opr.match": true, "opr.skip": true}
 
 // goDeepResults are the parser's fields that the resumable forms of functions that return a value and
-// a success, which every body, line and skip does, store their results in: the frame below reads them
-// when it resumes. Results of other types go to the fields of deepResults.
-var goDeepResults = map[string]string{"*valueimpl.Node": "DeepV", "bool": "DeepOK"}
+// a success, which every body, line and skip does, store their results in, for the node and the typed
+// library: the frame below reads them when it resumes. Results of other types go to the fields of
+// deepResults.
+var goDeepResults = map[bool]map[string]string{
+	false: {"*valueimpl.Node": "DeepV", "bool": "DeepOK"},
+	true:  {"any": "DeepTV", "bool": "DeepOK"},
+}
 
-// goDeepAddressed are the handles that the node library's operations take by address, which a frame
+// goDeepAddressed are the handles that the libraries' operations take by address, which a frame
 // keeps in place.
 var goDeepAddressed = []string{exec.Grow, exec.Ctx, exec.Attempt}
 
-// deepFn is a function of the node library with a resumable form.
+// deepFn is a function of the node or the typed library with a resumable form.
 type deepFn struct {
 	s goSpec
 	f *code.Func
@@ -40,38 +44,53 @@ type deepFn struct {
 	frame, take, stack string
 }
 
-// goDeepFuncs returns the functions of the node library's call and Operators Rule protocols that reach
-// an operation of goDeepOps, directly or through another such function, in the order of their specs.
+// deepKey is the key of the composition fn in the node library, or the typed one if typed: the two
+// libraries print the same compositions, and a function calls those of its own library.
+func deepKey(typed bool, fn string) string {
+	if typed {
+		return "typed " + fn
+	}
+	return fn
+}
+
+// goDeepFuncs returns the functions of the call and Operators Rule protocols of the node and the typed
+// library that reach an operation of goDeepOps, directly or through another such function of the same
+// library, in the order of their specs.
 func goDeepFuncs(u file) ([]*deepFn, error) {
 	var all []*deepFn
 	byFn := map[string]*deepFn{}
 	calls := map[string][]string{}
-	// The outputs of the node library's protocols, as outputs lists them.
+	// The outputs of the libraries' protocols, as outputs lists them.
 	for _, o := range []*output{{path: libGoFile, recv: "Parser", trecv: "TParser", specs: goSpecs}, {path: goOperatorsFile, recv: "Parser", trecv: "TParser", specs: goOperatorSpecs}} {
 		ou := file{l: u.l, o: o, index: u.index}
 		for _, s := range o.specs {
-			if s.typed || s.plain {
+			if s.plain {
 				continue
 			}
-			if _, ok := byFn[s.fn]; ok {
-				return nil, fmt.Errorf("the composition %s has two node specializations", s.fn)
+			key := deepKey(s.typed, s.fn)
+			if _, ok := byFn[key]; ok {
+				return nil, fmt.Errorf("the composition %s has two specializations in one library", s.fn)
 			}
 			fs, err := goFuncs(ou, s)
 			if err != nil {
 				return nil, err
 			}
 			d := &deepFn{s: s, f: fs[0], made: len(fs) > 1}
-			byFn[s.fn] = d
+			byFn[key] = d
 			all = append(all, d)
 			var cs []string
 			for _, f := range fs {
 				code.Walk(f.Body, nil, func(e code.Expr) {
 					if c, ok := e.(*code.Call); ok && c.Fn == nil {
-						cs = append(cs, c.Callee)
+						if goDeepOps[c.Callee] {
+							cs = append(cs, c.Callee)
+						} else {
+							cs = append(cs, deepKey(s.typed, c.Callee))
+						}
 					}
 				})
 			}
-			calls[s.fn] = cs
+			calls[key] = cs
 		}
 	}
 	res := map[string]bool{}
@@ -91,7 +110,7 @@ func goDeepFuncs(u file) ([]*deepFn, error) {
 	}
 	var out []*deepFn
 	for _, d := range all {
-		if !res[d.s.fn] {
+		if !res[deepKey(d.s.typed, d.s.fn)] {
 			continue
 		}
 		if d.made {
@@ -100,15 +119,19 @@ func goDeepFuncs(u file) ([]*deepFn, error) {
 		}
 		name := strings.ToUpper(d.s.name[:1]) + d.s.name[1:]
 		d.frame, d.take, d.stack = "deep"+name+"Frame", "deepTake"+name, d.s.name
+		if d.s.typed {
+			// The typed library's methods have the node library's names on their own receiver.
+			d.frame, d.stack = "deepT"+name+"Frame", "t"+name
+		}
 		out = append(out, d)
 	}
 	return out, nil
 }
 
-// printGoDeep returns the Go file of the resumable forms of the node library's protocols: for each
-// function of goDeepFuncs, its frame type with its Step, Release and Cleanup methods and the method
-// that takes and fills a frame of it; the stacks of those frames (deepStacks); and the fields of the
-// results of other types than the value and the success (deepResults).
+// printGoDeep returns the Go file of the resumable forms of the protocols of the node and the typed
+// library: for each function of goDeepFuncs, its frame type with its Step, Release and Cleanup
+// methods and the method that takes and fills a frame of it; the stacks of those frames (deepStacks);
+// and the fields of the results of other types than the value and the success (deepResults).
 func printGoDeep(u file) (string, error) {
 	fns, err := goDeepFuncs(u)
 	if err != nil {
@@ -117,7 +140,7 @@ func printGoDeep(u file) (string, error) {
 	m := u.module()
 	byFn := map[string]*deepFn{}
 	for _, d := range fns {
-		byFn[d.s.fn] = d
+		byFn[deepKey(d.s.typed, d.s.fn)] = d
 	}
 	// The field of deepResults of each other result type, by type and occurrence.
 	type slot struct {
@@ -129,14 +152,14 @@ func printGoDeep(u file) (string, error) {
 		r := strings.NewReplacer("*", "", ".", "", "[", "", "]", "")
 		return fmt.Sprintf("%s%d", r.Replace(s.typ), s.k)
 	}
-	places := func(t *print.Target, types []code.Type) []string {
+	places := func(typed bool, t *print.Target, types []code.Type) []string {
 		seen := map[string]int{}
 		out := make([]string, len(types))
 		for i, rt := range types {
 			typ := (&goTypePrinter{t}).typ(rt)
 			k := seen[typ]
 			seen[typ]++
-			if f, ok := goDeepResults[typ]; ok && k == 0 {
+			if f, ok := goDeepResults[typed][typ]; ok && k == 0 {
 				out[i] = "p." + f
 				continue
 			}
@@ -151,6 +174,11 @@ func printGoDeep(u file) (string, error) {
 	var b strings.Builder
 	for _, d := range fns {
 		t := goDeepTarget(goTarget(d.s))
+		recv, driver := "Parser", "p.deep.driver"
+		if d.s.typed {
+			recv, driver = "TParser", "p.deep.tdriver"
+		}
+		callee := func(c *code.Call) *deepFn { return byFn[deepKey(d.s.typed, c.Callee)] }
 		calleeResults := func(c *code.Call) []code.Type {
 			if callee := m.Func(c.Callee); callee != nil {
 				return callee.Results
@@ -160,14 +188,14 @@ func printGoDeep(u file) (string, error) {
 		r := &print.Resumable{
 			Frame: d.frame,
 			Suspends: func(c *code.Call) bool {
-				return c.Fn == nil && (goDeepOps[c.Callee] || byFn[c.Callee] != nil)
+				return c.Fn == nil && (goDeepOps[c.Callee] || callee(c) != nil)
 			},
 			Push: func(c *code.Call, args []string) string {
 				switch c.Callee {
 				case "rule.invoke":
-					return fmt.Sprintf("p.deep.driver.push(p.deepTakeInvoke(%s))", strings.Join(args, ", "))
+					return fmt.Sprintf("%s.push(p.deepTakeInvoke(%s))", driver, strings.Join(args, ", "))
 				case "rule.invokePlain":
-					return fmt.Sprintf("p.deep.driver.push(p.deepTakeInvokePlainBody(%s))", strings.Join(args, ", "))
+					return fmt.Sprintf("%s.push(p.deepTakeInvokePlainBody(%s))", driver, strings.Join(args, ", "))
 				case "rule.body":
 					return fmt.Sprintf("p.deepBody(%s)", strings.Join(args, ", "))
 				case "opr.match":
@@ -175,11 +203,10 @@ func printGoDeep(u file) (string, error) {
 				case "opr.skip":
 					return fmt.Sprintf("p.deepSkip(%s)", strings.Join(args, ", "))
 				}
-				callee := byFn[c.Callee]
-				return fmt.Sprintf("p.deep.driver.push(p.%s(%s))", callee.take, strings.Join(args, ", "))
+				return fmt.Sprintf("%s.push(p.%s(%s))", driver, callee(c).take, strings.Join(args, ", "))
 			},
-			Results: func(c *code.Call) []string { return places(t, calleeResults(c)) },
-			Return:  places(t, d.f.Results),
+			Results: func(c *code.Call) []string { return places(d.s.typed, t, calleeResults(c)) },
+			Return:  places(d.s.typed, t, d.f.Results),
 			Release: fmt.Sprintf("p.deep.stacks.%s.give()", d.stack),
 			Addressed: func(x code.Type) bool {
 				return x.Kind == code.KHandle && slices.Contains(goDeepAddressed, x.Handle)
@@ -198,10 +225,10 @@ func printGoDeep(u file) (string, error) {
 			sets = append(sets, fmt.Sprintf("f.%s = %s", prm.Name, prm.Name))
 		}
 		fmt.Fprintf(&b, "\n// %s takes a frame of the resumable form of %s from its stack, for the arguments.\n", d.take, d.s.name)
-		fmt.Fprintf(&b, "func (p *Parser) %s(%s) *%s {\nf := p.deep.stacks.%s.take()\n%s\nreturn f\n}\n",
-			d.take, strings.Join(params, ", "), d.frame, d.stack, strings.Join(sets, "\n"))
+		fmt.Fprintf(&b, "func (p *%s) %s(%s) *%s {\nf := p.deep.stacks.%s.take()\n%s\nreturn f\n}\n",
+			recv, d.take, strings.Join(params, ", "), d.frame, d.stack, strings.Join(sets, "\n"))
 	}
-	b.WriteString("\n// deepStacks holds the frames of the resumable forms of the node library's protocols, a stack for each\n// frame type.\ntype deepStacks struct {\n")
+	b.WriteString("\n// deepStacks holds the frames of the resumable forms of the libraries' protocols, a stack for each\n// frame type.\ntype deepStacks struct {\n")
 	for _, d := range fns {
 		fmt.Fprintf(&b, "%s frameStack[%s]\n", d.stack, d.frame)
 	}
