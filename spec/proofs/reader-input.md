@@ -447,7 +447,7 @@ The theorem uses these rules of the specification, cited by letter.
   expression matches or an anchor recorded before it is released; a committed
   call releases its own anchor and those of its callee after it has returned
   and stored its result. A held anchor keeps its position with the line and
-  column there, the memo entries at its position, and,
+  column there, the memo entries and first evaluations at its position, and,
   for a choice with later alternatives, the input in $[s, s + k)$, up to the
   end of the input if it ends inside
   ([Anchors](../runtime/parsing.md#anchors)).
@@ -460,11 +460,11 @@ The theorem uses these rules of the specification, cited by letter.
   ([Anchors](../runtime/parsing.md#anchors)).
 - **(W) Window.** After a commit point $c$ has become the commit point of the
   parse, the parse may drop the input before offset $c - 1$, the memo entries
-  at positions before $c$, the records and slots of run
+  and first evaluations at positions before $c$, the records and slots of run
   sites, scan sites and skip runs at positions before $c$, which a walk that
   ends after $c$ does not store either, and what converts the positions before
   $c - 1$ to lines and columns; in each case except what (A) and (F) keep. It
-  drops nothing else: not the first evaluations, the values, the state of the
+  drops nothing else: not the values, the state of the
   open evaluations, the expected items, the recovered errors or the state of
   missing-token insertion
   ([Window](../runtime/parsing.md#window)).
@@ -664,7 +664,8 @@ step $n$, which does not decrease with $n$. Call an item of state **exposed**
 after step $n$ when it is one of the following, and **covered** otherwise:
 
 - a unit of input before offset $c_n - 1$ that no held anchor keeps;
-- a memo entry at a position before $c_n$ where no anchor is held;
+- a memo entry or a first evaluation at a position before $c_n$ where no
+  anchor is held;
 - a record or a slot of a run site, a scan site or a skip run at a position
   before $c_n$;
 - what converts a position before $c_n - 1$ to its line and column, unless a
@@ -686,11 +687,10 @@ items, in $\mathcal{K}$, by the lemmas applied to $c_n$:
 - **Input.** A step examines offsets of at least $c_n - 1$, or offsets in
   $[s, s + k)$ of a choice whose anchor is standing and keeps them
   (Lemma 7, condition 1; A). The answer is that of $t$ in both parses (D).
-- **Memo entries and growths.** A lookup or a store is at a position of at
-  least $c_n$, or at the position of a standing anchor
-  (Lemma 7, condition 2), whose entries are covered. No growth is open below
-  $c_n$ (Lemma 6).
-- **First evaluations.** They are not dropped (W), so they are covered.
+- **Memo entries, first evaluations and growths.** A lookup or a store is at
+  a position of at least $c_n$, or at the position of a standing anchor, which
+  keeps the entries and the first evaluations there (Lemma 7, condition 2; A),
+  so they are covered. No growth is open below $c_n$ (Lemma 6).
 - **Records and slots.** No walk looks up a record or a slot below $c_n$, and
   the marks and records that $\mathcal{R}$ does not store there are never
   looked up, in $\mathcal{K}$ either (Corollary). Whether a site is hot depends
@@ -732,7 +732,8 @@ of its own (X). A failure that (F) comes to keep at a position
 below the window was the farthest, or set aside, when the commit point passed
 it, when its line and column were still covered, or it is at a held anchor,
 which keeps them. An item that the step itself stores at a position below
-$c_{n+1}$, a memo entry at a standing anchor, is stored in both parses. Last,
+$c_{n+1}$, a memo entry or a first evaluation at a standing anchor, is stored
+in both parses. Last,
 a drop of $\mathcal{R}$ after the step removes only items that are exposed
 after it (W). This is $H(n + 1)$.
 
@@ -817,9 +818,10 @@ commit point and are instances of $\mathcal{K}$.
   a capture as a range and takes its text on demand does not satisfy (N) for
   that capture; (T) must then refuse the readers of every capture made before
   the commit point, string node or not.
-- The engine keeps the first evaluations of the whole parse, as (W) requires,
-  and does not check a lookup of one against the commit point: the access
-  that follows it, of the memo or of the input, is checked.
+- A runtime keeps the first evaluations at the position of a held anchor with
+  the anchor when it drops those below the commit point, and checks a lookup
+  or a store of one below the commit point as it checks that of a memo entry
+  (X).
 - Lemma 6 lets the held anchors grow with the nesting of the input: a
   committed call can recurse, and each of its frames holds its anchors until
   it returns.
