@@ -148,3 +148,7 @@ not scan sites; where such a repetition is a run site free of the environment wi
 the rule scan-only ([Lemma 7](../../../spec/proofs/run-sites.md#lemma-7-run-site-walks-again-from-one-start)), and the
 classifier accepts the calculator of the README with `rule ws = " "*` as linear; the skip and leaf scans of an Operators Rule, which measure linear but which the classifier does not
 exempt; five of the 25 grammars, which measure linear but which the classifier leaves unknown.
+
+[Design record 105](../../design/records/105-stride-records-for-scan-sites.md) replaces the one record at the start of
+a walk by records at the stride positions that the walk crosses, so that walks from different starts inside one run
+share its records.

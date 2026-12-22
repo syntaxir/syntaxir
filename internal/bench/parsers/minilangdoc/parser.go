@@ -1947,11 +1947,11 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v25 = p.NewTerminal(p.At(x24), p.At(p.Pos), "//")
 		x23 = append(x23, v25)
 		x26, x29, x27 = p.Pos, len(p.KidStack), 0
-		x28 = p.Pos + rt.ScanHotSpan
 		x30 = p.ResumeOn()
 		if x30 {
 			x31 = p.ResumeStart(7, 0, -1, true)
 		}
+		x28 = p.Pos + rt.ScanHotSpan
 		for {
 			if x30 {
 				if !p.ResumeMore(x31) {

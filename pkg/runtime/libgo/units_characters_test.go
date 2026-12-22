@@ -60,9 +60,10 @@ func TestWalksTurnHotInCharacters(t *testing.T) {
 	}
 }
 
-// The crossings of a walk of a hot scan site are at the stride positions, which are counted in the
-// position unit of the parse: in code points a walk over wider characters crosses every scanStride
-// characters, at the offsets of those characters, whatever the offset of its start.
+// The crossings of a walk of a hot scan site after its first, at the end of its hot span, are at the
+// stride positions, which are counted in the position unit of the parse: in code points a walk over
+// wider characters crosses every scanStride characters, at the offsets of those characters, whatever
+// the offset of its start.
 func TestStrideCrossingsInCharacters(t *testing.T) {
 	const chars, width = 100, len("日")
 	p := &Parser{Expectations: true}
@@ -85,7 +86,8 @@ func TestStrideCrossingsInCharacters(t *testing.T) {
 		}
 	}
 	p.ScanEnd(1, start, count)
-	var want []int
+	// The first crossing is the position after the characters of the hot span, the character 17.
+	want := []int{(1 + ScanHotSpan) * width}
 	for q := 2 * scanStride; q < chars; q += scanStride {
 		want = append(want, q*width)
 	}

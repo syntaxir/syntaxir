@@ -64,6 +64,7 @@ func tsLimitSpends(t *testing.T, node string, sources []string, inputs [][]strin
 	t.Helper()
 	dir := t.TempDir()
 	var imports, entries strings.Builder
+	applied := make([]bool, len(mutation))
 	for i, src := range sources {
 		g, err := parseTest(src)
 		if err != nil {
@@ -76,10 +77,10 @@ func tsLimitSpends(t *testing.T, node string, sources []string, inputs [][]strin
 		for k, f := range files {
 			if f.Path == "lib.ts" && len(mutation) > 0 {
 				content := string(f.Content)
-				for _, r := range mutation {
-					if !strings.Contains(content, r[0]) {
-						t.Fatalf("mutation: %q not in the library", r[0])
-					}
+				// The library of a parser holds only what the parser uses, so a replacement applies
+				// only to the parsers that have its text.
+				for j, r := range mutation {
+					applied[j] = applied[j] || strings.Contains(content, r[0])
 					content = strings.Replace(content, r[0], r[1], 1)
 				}
 				files[k].Content = []byte(content)
@@ -89,6 +90,11 @@ func tsLimitSpends(t *testing.T, node string, sources []string, inputs [][]strin
 		in, _ := json.Marshal(inputs[i])
 		fmt.Fprintf(&imports, "import * as g%d from \"./g%d/parser.ts\";\n", i, i)
 		fmt.Fprintf(&entries, "  { inputs: %s, recognize: (s: string, budget: number) => { const r = g%[2]d.%[3]s(s, { limits: { %[4]s: budget } }); const e = r instanceof Error || r === null ? r : r.error; return e instanceof g%[2]d.ParseInterruptionError && e.kind === \"%[4]s-limit\"; }, parse: (s: string) => { const r = g%[2]d.parseWithOptions(s, {}); return JSON.stringify(r.node) + \" \" + String(r.error); } },\n", in, i, entry, limit)
+	}
+	for j, ok := range applied {
+		if !ok {
+			t.Fatalf("mutation: %q in the library of no parser", mutation[j][0])
+		}
 	}
 	res, _ := json.Marshal(results)
 	consumer := imports.String() + `

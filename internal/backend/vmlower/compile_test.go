@@ -50,7 +50,7 @@ main.action:
     19  CONST      r11 = nil
     20  RETURNOK   r11
     21  RETURNFAIL 
-flow key regs=13:
+flow key regs=14:
 `
 	// The action code is the engine's translation of the action's Core IR, which the action tests pin.
 	if !strings.HasPrefix(got, rules) || !strings.Contains(got, main) {

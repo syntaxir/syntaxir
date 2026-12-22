@@ -55,17 +55,18 @@ func hotStrideParser(t *testing.T, mut, end, width int) *Parser {
 func strideOffsets(p *Parser) []int { return slices.Sorted(maps.Keys(p.strideTable(1))) }
 
 // TestStrideRecordsOfAWalk checks the records that a walk of a hot scan site stores and the walks
-// that take them: one record for each stride position that the walk crosses after its scan hot
-// span of characters, each with the count of characters and the examined end of the rest of the
-// walk, which a walk from any position of the run takes at its first crossing after its own hot
-// span, with its own count before it.
+// that take them: one record at its position after the characters of its scan hot span and one
+// for each stride position that it crosses after that, each with the count of characters and the
+// examined end of the rest of the walk. A walk from the same start takes the first of them after
+// the characters of the hot span, and a walk from another position of the run, which records its
+// own first crossing, takes one at the next stride position, with its own count before it.
 func TestStrideRecordsOfAWalk(t *testing.T) {
 	const end = 100
 	p := hotStrideParser(t, 0, end, 1)
 	if count, tests := strideWalk(p, 0, end, 1, nil); count != end || tests != end {
 		t.Fatalf("the first walk of the hot site matched %d characters with %d tests", count, tests)
 	}
-	if got, want := strideOffsets(p), []int{32, 48, 64, 80, 96}; !slices.Equal(got, want) {
+	if got, want := strideOffsets(p), []int{16, 32, 48, 64, 80, 96}; !slices.Equal(got, want) {
 		t.Fatalf("records at %v, want %v", got, want)
 	}
 	for off, r := range p.strideTable(1) {
@@ -74,8 +75,10 @@ func TestStrideRecordsOfAWalk(t *testing.T) {
 		}
 	}
 	for _, w := range []struct{ start, tests int }{
-		{0, 32}, {5, 27}, {16, 32}, {17, 31}, {70, 26}, {79, 17},
-		{80, 20}, // the run ends before a crossing after the hot span
+		{0, 16},          // the start of the first walk: its first crossing
+		{5, 27}, {5, 16}, // the second walk from 5 takes the first crossing of the first
+		{16, 16}, // a stride position after the hot span
+		{17, 31}, {70, 26}, {79, 17}, {80, 16},
 		{90, 10}, // shorter than the hot span
 	} {
 		p.Hw = 0
@@ -85,7 +88,8 @@ func TestStrideRecordsOfAWalk(t *testing.T) {
 				w.start, count, tests, p.Pos, p.Hw, end-w.start, w.tests, end, end+1)
 		}
 	}
-	if got, want := strideOffsets(p), []int{32, 48, 64, 80, 96}; !slices.Equal(got, want) {
+	// Each walk that took a record at a stride position recorded its own first crossing.
+	if got, want := strideOffsets(p), []int{16, 21, 32, 33, 48, 64, 80, 86, 95, 96}; !slices.Equal(got, want) {
 		t.Errorf("records at %v after the walks that took records, want %v", got, want)
 	}
 	// A walk that starts before the run of the records and takes one stores its own crossings with
@@ -95,7 +99,7 @@ func TestStrideRecordsOfAWalk(t *testing.T) {
 	if count, tests := strideWalk(p2, 40, 200, 1, nil); count != 160 || tests != 88 {
 		t.Errorf("the walk from before the recorded part matched %d characters with %d tests, want 160 and 88", count, tests)
 	}
-	if got, want := strideOffsets(p2), []int{64, 80, 96, 112, 128, 144, 160, 176, 192}; !slices.Equal(got, want) {
+	if got, want := strideOffsets(p2), []int{56, 64, 80, 96, 112, 116, 128, 144, 160, 176, 192}; !slices.Equal(got, want) {
 		t.Errorf("records at %v, want %v", got, want)
 	}
 	for off, r := range p2.strideTable(1) {
@@ -106,15 +110,15 @@ func TestStrideRecordsOfAWalk(t *testing.T) {
 }
 
 // TestStrideCrossingsOfWideCharacters checks that the crossings of a walk over characters of
-// several units are the first character boundaries at or past the stride positions, whatever the
-// start of the walk, and that the mutant whose strides run from the walk's own crossings
+// several units are its position after the characters of its hot span and the first character
+// boundaries at or past the stride positions after it, whatever the start of the walk, and that the mutant whose strides run from the walk's own crossings
 // (ScanFreeStride) records elsewhere.
 func TestStrideCrossingsOfWideCharacters(t *testing.T) {
 	const end, width = 300, 3
 	var want []int
 	for s := 2 * ScanStride; s < end; s += ScanStride {
-		// The first walk reaches its hot span at 48, so its first crossing is past 48.
-		if c := (s + width - 1) / width * width; c > 48 && c < end {
+		// The first walk reaches its hot span at 48, its first crossing.
+		if c := (s + width - 1) / width * width; c >= 48 && c < end {
 			want = append(want, c)
 		}
 	}
@@ -128,7 +132,7 @@ func TestStrideCrossingsOfWideCharacters(t *testing.T) {
 		if mut != 0 {
 			continue
 		}
-		// A walk from inside the run takes the record of its first crossing after its hot span.
+		// A walk from inside the run takes the record of the first stride position after its hot span.
 		if count, tests := strideWalk(p, 60, end, width, nil); count != 80 || tests != 18 {
 			t.Errorf("the walk from 60 matched %d characters with %d tests, want 80 and 18", count, tests)
 		}
@@ -160,7 +164,7 @@ func TestStrideRecordsAboveTheCommitPoint(t *testing.T) {
 		strideWalk(p, 0, end, 1, func() { p.CommitPoint = 50 })
 		want := []int{64, 80, 96}
 		if mut != 0 {
-			want = []int{32, 48, 64, 80, 96}
+			want = []int{16, 32, 48, 64, 80, 96}
 		}
 		if got := strideOffsets(p); !slices.Equal(got, want) {
 			t.Errorf("mutant %d: records at %v, want %v", mut, got, want)
@@ -183,5 +187,20 @@ func TestStartRecordsControl(t *testing.T) {
 	}
 	if count, tests := strideWalk(p, 5, end, 1, nil); count != end-5 || tests != end-5 {
 		t.Errorf("the walk from 5 matched %d characters with %d tests, want %d and as many tests", count, tests, end-5)
+	}
+}
+
+// TestFirstCrossingAtTheHotSpan checks that the position of a walk after the characters of its scan
+// hot span is a crossing: a second walk from the same start takes its record there and tests no
+// character more, and without that crossing (ScanSkipFirst) it walks on to the next stride
+// position.
+func TestFirstCrossingAtTheHotSpan(t *testing.T) {
+	const end = 100
+	for mut, want := range map[int]int{0: 16, ScanSkipFirst: 27} {
+		p := hotStrideParser(t, mut, end, 1)
+		strideWalk(p, 5, end, 1, nil)
+		if count, tests := strideWalk(p, 5, end, 1, nil); count != end-5 || tests != want {
+			t.Errorf("mutant %d: the second walk from 5 matched %d characters with %d tests, want %d and %d", mut, count, tests, end-5, want)
+		}
 	}
 }

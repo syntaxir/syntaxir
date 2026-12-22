@@ -1549,10 +1549,11 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	} else {
 		l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: count}}, Values: []code.Expr{pos(), num(0)}})
 	}
-	l.set(due, call(flow.OpScanFirst, nil))
 	l.countOf(n, count)
 	threshold := l.scanThreshold(n, site)
 	rr := l.resumeBegin(n)
+	// The first due of the walk is the statement before its loop, as that of a scan is.
+	l.set(due, call(flow.OpScanFirst, nil))
 	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, build, lp) })
 	m := l.mark(s, n.Body, true)
 	rr.begin(l)

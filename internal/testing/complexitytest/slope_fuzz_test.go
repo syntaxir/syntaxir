@@ -17,17 +17,18 @@ func TestSlopeGateGrowth(t *testing.T) {
 		grows        float64
 	}{
 		// The alternative r begins with a left call only when [ab]? matches nothing. After a letter
-		// it starts at a new position, and the scan in w fails after it at each of them.
+		// it starts at a new position, and the scan in w fails after it at each of them. The rule w
+		// calls q, so that its repetition is no scan site, whose records would answer the restarts.
 		{"left call after an option that consumed input",
-			"rule main = r $$\nrule r = [ab]? (r / [a-c]) (w [ ] [b])\nrule w = [^a]* $$\n",
+			"rule main = r $$\nrule r = [ab]? (r / [a-c]) (w [ ] [b])\nrule w = [^a]* q $$\nrule q = \"\"\n",
 			func(n int) string { return rep("ab", n) + rep("b", n) + " " }, 1 + slopeMargin},
 		// The same alternative behind a call, and behind two calls after an option in a rule of its
 		// own: the context of a call after input reaches the rules that it calls.
 		{"left call after an option, behind a call",
-			"rule main = r $$\nrule r = [ab]? f (w [ ] [b])\nrule f = r / [a-c]\nrule w = [^a]* $$\n",
+			"rule main = r $$\nrule r = [ab]? f (w [ ] [b])\nrule f = r / [a-c]\nrule w = [^a]* q $$\nrule q = \"\"\n",
 			func(n int) string { return rep("ab", n) + rep("b", n) + " " }, 1 + slopeMargin},
 		{"left call after an option rule, behind two calls",
-			"rule main = r $$\nrule r = p f (w [ ] [b])\nrule p = [ab]?\nrule f = g / [a-c]\nrule g = r\nrule w = [^a]* $$\n",
+			"rule main = r $$\nrule r = p f (w [ ] [b])\nrule p = [ab]?\nrule f = g / [a-c]\nrule g = r\nrule w = [^a]* q $$\nrule q = \"\"\n",
 			func(n int) string { return rep("ab", n) + rep("b", n) + " " }, 1 + slopeMargin},
 		// Each step of the growth of r runs the repetition, which restarts the scan in s. The rules
 		// that scan call q, so that their repetitions are no scan sites, whose records would answer

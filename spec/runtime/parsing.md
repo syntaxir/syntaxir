@@ -1382,16 +1382,18 @@ a site turns hot after walks of `T` characters that overlap, as a run site does
 after its own hot span). If the site is hot when the walk has matched `T`
 characters, the walk looks up and makes **stride records** from there on. A
 **stride position** is a multiple of 16 [position units](#positions), the
-constant `S`. A **crossing** of a walk is a character boundary `c` that the
-walk reaches after its `T`-th character such that a stride position lies after
-the boundary before `c` and at or before `c`: the first boundary at or past
-each stride position. In a unit where every character is one position, the
-crossings are the stride positions; a character of several units that spans a
-stride position puts the crossing at its end. Crossings are positions, so they
-are the same on every implementation, whatever the encoding it holds the input
-in. Every walk that starts inside one run of the class reads the same
-characters from its start on, so two walks through one run cross at the same
-boundaries once each has matched `T` characters.
+constant `S`. The **crossings** of a walk are the position it has reached
+when it has matched `T` characters, its first crossing, and every character
+boundary `c` that it reaches after that one such that a stride position lies
+after the boundary before `c` and at or before `c`: the first boundary at or
+past each stride position. In a unit where every character is one position,
+the crossings after the first are the stride positions; a character of several
+units that spans a stride position puts the crossing at its end. Crossings are
+positions, so they are the same on every implementation, whatever the encoding
+it holds the input in. Every walk that starts inside one run of the class
+reads the same characters from its start on, so two walks from one start have
+the same crossings, and two walks through one run from different starts cross
+at the same boundaries past the first crossing of the later one.
 
 A scan site keeps one record for each crossing that a walk of the site passed,
 and none for the other positions. A walk that builds a value and one that does
@@ -1421,12 +1423,15 @@ examines up to the recorded end of examined input; the test of the next
 character fails there as it did when the record was made, and gives the same
 expectation. A walk that finds none goes on. When a walk ends, having found a
 record or not, it makes the record of each crossing that it passed without
-one. So a walk tests its first `T` characters, the characters up to its first
-crossing, and, for each crossing that it is the first to record, the
-characters up to the crossing after it: each of these stretches is shorter
-than `S` position units and one character. The walks of a site together test
-the input that they cover once, and a bounded number of characters more for
-each walk, in every order of their starts.
+one. So a walk tests its first `T` characters and, for each crossing that it
+is the first to record, the characters up to the crossing after it: each of
+these stretches is shorter than `S` position units and one character. A walk
+from a start that an earlier hot walk of the site left takes the record of its
+first crossing and tests `T` characters; a walk from another position of a run
+that is recorded records its first crossing and takes the record of the first
+stride position after it. The walks of a site together test the input that
+they cover once, and a bounded number of characters more for each walk, in
+every order of their starts.
 
 A record holds no expectation and no failure: the only ones a walk produces
 are those of that last test, which every walk makes. The lookups, the records

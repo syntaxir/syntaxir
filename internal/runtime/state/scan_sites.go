@@ -22,6 +22,7 @@ const (
 	// ScanStartRecords is the negative control of stride records: the walks of a scan site keep one
 	// record, at their start, so that walks from the positions inside a run walk it again.
 	ScanStartRecords = scanStartRecords
+	ScanSkipFirst    = scanSkipFirst
 )
 
 // ScanStride is the distance of the stride positions, in position units.

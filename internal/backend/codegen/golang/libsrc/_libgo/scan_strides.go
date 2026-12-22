@@ -13,22 +13,24 @@ import (
 // An iteration of such a repetition reads one character and nothing else, so the walk from a
 // position ends at a position, matches a number of characters, builds elements and examines input
 // that depend on the position and the input alone, and every walk that starts inside one run of the
-// class ends where the run ends. A stride position is a multiple of scanStride position units, and a
-// crossing of a walk is the first character boundary that it reaches at or past a stride position.
-// Two walks through one run cross at the same boundaries after the later start, whatever their
-// starts.
+// class ends where the run ends. A stride position is a multiple of scanStride position units. The
+// crossings of a walk are its position after the characters of its scan hot span and, after that,
+// the first character boundary that it reaches at or past each stride position. Two walks through
+// one run cross at the same boundaries past the first crossing of the later one, whatever their
+// starts, and two walks from one start have all their crossings in common.
 //
-// A walk is an ordinary repetition for its first the scan hot span of characters. At a hot site it then looks
-// up the record of each crossing it reaches (scanReach): a record holds the rest of a walk from the
+// A walk is an ordinary repetition for the characters of its scan hot span. At a hot site it then
+// looks up the record of each crossing it reaches (scanReach): a record holds the rest of a walk from the
 // crossing, so the walk moves to the recorded end, adds the recorded count to its own and examines
 // what the rest examined, and its next iteration fails there as it did when the record was made.
 // When the walk ends, with or without a record, it records each crossing that it passed without one
-// (scanStore). So a walk tests at most the scan hot span of characters and two strides beyond the crossings
-// that it is the first to record, and the walks of a site cost the input they cover plus a constant
-// for each walk, in every order of their starts.
+// (scanStore). So a walk from a start that an earlier walk of the hot site left tests the characters
+// of the scan hot span and no more, a walk from another position of a recorded run less than a
+// stride more, and the walks of a site cost the input they cover plus a constant for each walk, in
+// every order of their starts.
 //
-// A site turns hot, separately inside and outside lookaheads, once a walk of the scan hot span of characters
-// or more starts below the furthest end of its walks and walks the scan hot span of characters below it
+// A site turns hot, separately inside and outside lookaheads, once a walk that reaches the scan hot
+// span starts below the furthest end of its walks and walks a hot span of characters below it
 // (walked), as a run site does. The records of a parse last for that parse; a stream drops those
 // below what it committed, and a parse that inserts missing tokens keeps none.
 //
@@ -66,7 +68,7 @@ type scanCross struct {
 	off, count, examined int
 }
 
-// scanWalk is the state of the walk that reached the scan hot span of characters: whether its site was hot,
+// scanWalk is the state of the walk that reached the scan hot span: whether its site was hot,
 // its position and count at its last call of scanReach and the stride position it crosses next, the
 // crossings it passed without a record and, once it took a record (hit), the record, its own count
 // at the crossing of the record and the end of the input it examined between its last crossing
@@ -138,10 +140,10 @@ func (p *Parser) strideTable(site int) map[int]strideRecord {
 // first). It returns the count of the walk and the next due, an offset that the walk reaches no
 // later than its next crossing.
 //
-//   - Before the scan hot span of characters, which a walk over characters of several offset units reaches
-//     after its first due, it does nothing.
-//   - At the scan hot span of characters it notes whether the site is hot. The walk of a site that is not hot
-//     is not called again.
+//   - Before the scan hot span, which a walk over characters of several offset units reaches after
+//     its first due, it does nothing.
+//   - At the scan hot span it notes whether the site is hot. The walk of a site that is not hot
+//     is not called again; that of a hot site is at its first crossing.
 //   - At a crossing of the walk of a hot site it looks up the record of the offset. With a record
 //     the walk moves to the recorded end and its count grows by the recorded count; it is not called
 //     again. Without one the walk notes the crossing, which it records when it ends.
@@ -166,7 +168,10 @@ func (p *Parser) scanReach(site, start, count int) (int, int) {
 		}
 		w.q, w.n = p.position(p.Pos), count
 		w.next = w.q - w.q%scanStride + scanStride
-		return count, p.Pos + w.next - w.q
+		if p.skipMut(scanSkipFirst) {
+			return count, p.Pos + w.next - w.q
+		}
+		return p.scanCrossing(site, p.Pos, count, count)
 	}
 	q := p.scanPosition(w, count)
 	w.q, w.n = q, count

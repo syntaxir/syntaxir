@@ -112,9 +112,9 @@ func TestLowerCommits(t *testing.T) {
 			map[string][]string{
 				"main local": {anchor, `flow\.callRule\(\[rule 1 level 0\]\)`, `flow\.callRule\(\[rule 1 level 0\]\)`,
 					`flow\.callRule\(\[rule 1 level 0 commit\]\)`, `flow\.callRule\(\[rule 2 level 0 commit\]\)`, `flow\.unanchor\(x1\)`},
-				"h local": {anchor, anchor, `x8 = flow\.scanHot\(\[site 2\]\)`, `loop loop\.1`, `flow\.scanReach`,
-					`x\d+ = flow\.minReached\(x6, x8\)\n\s*flow\.commit\(x\d+\)\n\s*continue loop\.1`},
-				"rest local": {anchor, `x5 = flow\.scanHot\(\[site 4\]\)`, `flow\.minReached\(x3, x5\)`},
+				"h local": {anchor, anchor, `x9 = flow\.scanHot\(\[site 2\]\)`, `x7 = flow\.scanFirst\(\)\n\s*loop loop\.1`, `x6, x7 = flow\.scanReach`,
+					`x\d+ = flow\.minReached\(x6, x9\)\n\s*flow\.commit\(x\d+\)\n\s*continue loop\.1`},
+				"rest local": {anchor, `x6 = flow\.scanHot\(\[site 4\]\)`, `flow\.minReached\(x3, x6\)`},
 			}, nil},
 		{"committed call", "@start\nrule main = \"a\" r\nrule r = xs:item* $$\nrule item = [a-z]",
 			map[string][]string{

@@ -28,6 +28,7 @@ const (
 	scanStoreBelow              // a reader parse stores the stride records below its commit point too
 	scanElemIndex               // the list of a walk that takes a stride record starts one element late
 	scanStartRecords            // a walk of a scan site keeps one record, at its start, which only a walk from the same start takes
+	scanSkipFirst               // a walk has no crossing at its scan hot span: its first is at the next stride position
 )
 
 // runKeySlots are the slots of the variables that key the records of a run site that is not free of the

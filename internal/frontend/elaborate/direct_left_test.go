@@ -37,6 +37,11 @@ func TestDecideSteps(t *testing.T) {
 		// A and C are on one cycle; A's body is a choice whose first alternative calls C, a leader's
 		// cycle rule that is called from several places.
 		"growth in a context": nil,
+		// The walks of scan sites from inside a run: no rule is left-recursive.
+		"stride records from inside a run":      nil,
+		"stride records in a lookahead":         nil,
+		"stride records from descending starts": nil,
+		"stride records over invalid bytes":     nil,
 	}
 	for _, c := range codegentest.EqualUnitsCases() {
 		w, ok := want[c.Name]
