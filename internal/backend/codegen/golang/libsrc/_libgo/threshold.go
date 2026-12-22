@@ -14,6 +14,10 @@ import "unicode/utf8"
 // thresholdRule is rule.threshold: whether the parse keeps threshold entries of r. A threshold rule
 // calls no rule, so the start rule of a stream that is one is called once, at the top call of the
 // stream, which stores nothing.
+//
+// ThresholdRule is for generated parsers; not a stable API.
+func (p *Parser) ThresholdRule(r *Rule) bool { return p.thresholdRule(r) }
+
 func (p *Parser) thresholdRule(r *Rule) bool {
 	return r.Threshold && p.Document == nil && !p.Inserting() && !(p.Stream != nil && !p.Stream.whole && r.Id == p.Stream.start)
 }

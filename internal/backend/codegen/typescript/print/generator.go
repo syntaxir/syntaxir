@@ -615,6 +615,12 @@ func (g *Generator) rules() {
 		if g.Document && r.Positional {
 			fmt.Fprintf(init, "%s.positional = true;\n", g.ruleVar(r))
 		}
+		if pol := g.Core().Rules[r.ID].Policy; pol.Threshold {
+			fmt.Fprintf(init, "%s.threshold = true;\n", g.ruleVar(r))
+			if pol.StoreAll {
+				fmt.Fprintf(init, "%s.storeAll = true;\n", g.ruleVar(r))
+			}
+		}
 		if r.Rec {
 			fmt.Fprintf(init, "%s.rec = true;\n", g.ruleVar(r))
 		}
