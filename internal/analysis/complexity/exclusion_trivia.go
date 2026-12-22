@@ -156,9 +156,12 @@ func (x excl) triviaCall(s sym) bool {
 
 // triviaSettles reports whether a call of the trivia rule of s, where a call of it ended, costs a
 // constant: it makes only the final attempts of the parts of the body, which fail, and those
-// contain no scanning source, so Lemma 1 of spec/proofs/linear-cost.md bounds them. Law P4 of
-// spec/proofs/grammar-laws.md does not cover the parts that call rules. A part that scans, such as
-// a comment, can scan an unterminated comment again before it fails.
+// contain no scanning source. Lemma 1 of spec/proofs/linear-cost.md bounds their steps in the body;
+// the rules that they call, which a recursive rule such as t = "(" t ")" / "x" can nest as deep as
+// the input, are called where the first call called them, so the memo answers the memoized ones
+// and Lemmas 2 and 10 bound the rest (spec/proofs/grammar-laws.md, after law P4, which does not
+// cover parts that call rules). A part that scans, such as a comment, can scan an unterminated
+// comment again before it fails.
 func (x excl) triviaSettles(s sym) bool {
 	for _, part := range x.k.triviaParts(x.k.ruleBody(x.k.rules[s.n.(*core.Call).Rule].Name)) {
 		if x.k.containsSource(part) {

@@ -1,6 +1,6 @@
 # Conditional Laws
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-22
 
 **Status:** Proved where stated, condition by condition: every transformation
 preserves the relation that it states, by the proved
@@ -8,8 +8,8 @@ preserves the relation that it states, by the proved
 call site, whose claim that a clone keeps the parse within a constant factor of
 its cost is not proved. The declarations are proposals: what each makes
 provable rests on a proved law or lemma, except the cost claims of bounded
-nesting and of prefix-free matches, which are not proved. Each section ends
-with its status.
+nesting and of prefix-free matches, which are not proved. The closing map from
+reasons to conditions is not a theorem. Each section ends with its status.
 
 Some [Grammar Laws](grammar-laws.md) hold only under a condition that the
 syntax of a rule does not show: that two alternatives never both match, that a
@@ -281,3 +281,11 @@ A unit that commits is linear without a depth bound. A depth bound removes the
 nesting from every reason at once, but the class it gives grows with the bound.
 The conditions from transformations remove fewer reasons each, and cost
 nothing.
+
+**Status:** a map, not a theorem. That a condition removes the reasons of its
+row is proved only where its section above says so. When every unit commits
+and the grammar meets the other
+[Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
+the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) gives a linear
+bound without a depth bound; which reasons a depth bound removes, and the class
+that it gives, are not proved.
