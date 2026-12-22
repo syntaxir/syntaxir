@@ -28,6 +28,9 @@ below treats a parse that the nesting limit stops, and *The Limit of Missing Tok
 the limit of missing tokens stops. In a parse with insertion the recovered errors of an outcome
 include the errors of the insertions on its path, in the order in which they were recorded, and
 the reference parse $\mathcal{R}$ inserts with no limit of attempts. A
+parse of a [Document](../runtime/documents.md) with insertion is not
+covered: the [Documents](documents.md) theorem, on which Lemma 2 rests for
+Documents, is stated for parses without insertion. A
 [stream parse](../runtime/streaming.md) is not treated: the proof covers the
 parses that return one result for the whole input, and the
 [streaming proof](streaming.md) relates the errors of a stream to them.
@@ -78,8 +81,17 @@ the [memoization proof](memoization.md#setting).
 The outcome of every evaluation that $\mathcal{R}$ makes is a function of
 the expression, the position, the state in which it is evaluated (the
 variables, the captures, the lookahead state and the open growths with their
-current results), the grammar, the input, the recording mode and whether the
-parse inserts missing tokens. So the errors that $\mathcal{R}$ reports are a
+current results, and in a parse with insertion the insertion state of the
+[memoization proof](memoization.md#setting): the insertion path, the
+activation and the label of the `@error` in force), the grammar, the input,
+the recording mode and whether the parse inserts missing tokens. In a parse
+with insertion the outcome includes the events that the evaluation appends
+to the insertion path. In `rule main = x x $$` with `rule x = "]" #missing`,
+on the empty input, the first call of `x` inserts and the second, at the same
+position with the same variables, does not, since the path then holds the
+insertion of its site for an activation of `x` that began there: the two
+calls differ in the insertion path. The top call of the start rule begins
+with an empty path, no activation and no label. So the errors that $\mathcal{R}$ reports are a
 function of the grammar, the start rule, the position unit, the input, the
 recording mode and whether the parse inserts.
 
@@ -224,12 +236,12 @@ expressions on the way, the first item of a sequence, a capture, a discard, an
 `#atomic` and a call, is a `#recover`, so it would recover nothing and leave
 $\varepsilon$ empty, and a failure has no value and no effect on variables or
 captures ([Evaluation](../language/parser-expressions.md#evaluation)). With
-insertion it would insert nothing either: no node after a `#missing` literal
-is a first terminal
-([First Terminals](../core-ir/attributes.md#first-terminals)), and where the
-terminal is itself a literal that may insert its text, the alternative is
-skipped only where the literal cannot match by an insertion
-([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so the
+insertion it would insert nothing either. The way to the terminal passes no
+`#missing` literal where the evaluation could insert: each expression on the
+way begins by evaluating the terminal, so no literal is evaluated before it,
+and where the terminal is itself a literal that may insert its text, the
+alternative is skipped only where the literal cannot match by an insertion
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). So the
 evaluation would append no event and take no attempt. So its
 outcome would be a failure at $p$ with $o = (p, [x])$, and the choice would go
 on to the next alternative in the same state.
@@ -319,7 +331,8 @@ alternative began.
 
 Every parse of the grammar from the start rule on the input, in a recording
 mode, with or without the insertion of `#missing` tokens, that no limit
-stops, that is not a stream parse and that is not a reader parse that drops input below
+stops, that is not a parse of a Document with insertion, that is not a
+stream parse and that is not a reader parse that drops input below
 commit points,
 reports the errors that $\mathcal{R}$ reports, whichever calls it answers
 from its memo, whichever records it reuses, whichever Document it parses
