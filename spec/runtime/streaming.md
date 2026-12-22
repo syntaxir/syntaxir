@@ -258,11 +258,11 @@ bounds the largest window, not the length of the stream, with one exception: rec
 they are retained for the result, so the count grows with every recovered error
 of the stream, whether or not a diagnostic callback receives them. With a
 diagnostic limit of `n`, each recovered error is counted once from when it is
-built, whether the retained tail keeps it, a memo entry or record reaches it, or
-both, and a prune returns the errors that none of them reaches any more, such as
-those the tail dropped for later ones: past a prune the count holds the `n`
-errors of the retained tail and the errors of the memo entries and records it
-keeps.
+built, whether the retained tail keeps it, a memo entry, record or insertion of
+a missing token reaches it, or several of them, and a prune returns the errors
+that none of them reaches any more, such as those the tail dropped for later
+ones: past a prune the count holds the `n` errors of the retained tail and the
+errors of the memo entries, records and insertions that the parse keeps.
 
 ## Compatibility and Support
 

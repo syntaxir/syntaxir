@@ -92,9 +92,12 @@ type errReach struct {
 // addErrors counts the errors errs, each once with those the entries reach.
 func (r *errReach) addErrors(errs []*sxirvalue.SyntaxError) {
 	for _, e := range errs {
-		r.add(recEntry{err: e})
+		r.addError(e)
 	}
 }
+
+// addError counts the error e once with those the entries reach.
+func (r *errReach) addError(e *sxirvalue.SyntaxError) { r.add(recEntry{err: e}) }
 
 // add counts what the entries reach.
 func (r *errReach) add(entries ...recEntry) {
