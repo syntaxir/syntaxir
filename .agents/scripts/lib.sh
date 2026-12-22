@@ -121,7 +121,8 @@ sxir_lstart() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//' || tr
 sxir_shared_slots() {
   local k=${BENCHLOCK_SHARED:-} c
   if [ -z "$k" ]; then
-    c=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 6)
+    c=${SXIR_CPU_COUNT:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 6)}
+    case $c in '' | *[!0-9]* | 0) die "SXIR_CPU_COUNT must be a positive integer, not '$c'" ;; esac
     k=$((c / 6)); [ "$k" -ge 1 ] || k=1; [ "$k" -le 3 ] || k=3
   fi
   case $k in '' | *[!0-9]* | 0) die "BENCHLOCK_SHARED must be a positive integer, not '$k'" ;; esac

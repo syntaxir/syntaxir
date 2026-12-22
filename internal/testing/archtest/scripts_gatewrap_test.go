@@ -101,6 +101,8 @@ func TestTestNeedsNode(t *testing.T) {
 	needTools(t)
 	lib := scriptPath(t, "lib.sh")
 	script := `source "$1"; shift; if sxir_test_needs_node "$@"; then echo yes; else echo no; fi`
+	// lib.sh needs the state directory of the machine, which a CI runner does not export.
+	state := t.TempDir()
 	cases := []struct {
 		command string
 		want    string
@@ -115,7 +117,8 @@ func TestTestNeedsNode(t *testing.T) {
 		{"go vet ./...", "no"},
 	}
 	for _, c := range cases {
-		out, err := runIn(t, moduleRoot, repoEnv(), "bash", append([]string{"-c", script, "_", lib}, strings.Fields(c.command)...)...)
+		env := append(repoEnv(), "SXIR_AGENT_STATE="+state)
+		out, err := runIn(t, moduleRoot, env, "bash", append([]string{"-c", script, "_", lib}, strings.Fields(c.command)...)...)
 		if err != nil {
 			t.Fatalf("%s: %v\n%s", c.command, err, out)
 		}

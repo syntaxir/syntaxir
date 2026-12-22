@@ -182,7 +182,8 @@ a reservation planned from a past peak. A go child builds one package at a time,
 of the peak it reached, and alone only when that reservation would reach the most a shared job of its class may reserve (the budget less the
 memory reserve of the light jobs for a heavy job).
 
-The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
+The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4, the CPUs being
+`SXIR_CPU_COUNT` when set, which the tests of the queue pin to size one machine on any host), so that it never takes
 the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's
 `GOMAXPROCS` (and so its `-parallel`) is the budget over that number (a step of one package runs one binary with
 the whole share), the steps that run at the same time in a gate outside the queue scripts (the long tier beside
