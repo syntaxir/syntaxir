@@ -89,7 +89,7 @@ var SXIRHooks = &rt.TPubHooks{
 	if missing {
 		b.WriteString("\tMissing: func(m *rt.TMissingValue) any { return (*Missing)(m) },\n")
 	}
-	fmt.Fprintf(&b, `	Back: func(v any) any {
+	fmt.Fprintf(&b, `	Back: func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *TNode[string]:
 			return (*rt.%[1]s[string])(x)

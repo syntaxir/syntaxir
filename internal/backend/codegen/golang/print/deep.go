@@ -136,11 +136,14 @@ func entryFunc(f *code.Func) *code.Func {
 }
 
 // deepCall reports whether a call of the rule id in a resumable function of the rule being printed
-// suspends: a call of a rule of its own cycle of calls. A call of another rule adds a nesting bounded
-// by the longest chain of the components of the call graph, so it stays on the goroutine stack.
+// suspends: a call of a rule of its own cycle of calls whose table entry has a resumable form. A call
+// of another rule adds a nesting bounded by the longest chain of the components of the call graph, and
+// a rule of the cycle without a resumable form runs no call back into the cycle (flowplan.Resumable:
+// its code follows no cycle, as after an alternative that cannot fail), so both stay on the goroutine
+// stack.
 func (g *Generator) deepCall(id int) bool {
 	m := g.Core()
-	return m.Rules[id].Policy.Rec && m.SCC[id] == m.SCC[g.Cur.ID]
+	return m.Rules[id].Policy.Rec && m.SCC[id] == m.SCC[g.Cur.ID] && g.deepRuleForm(g.RuleOf(id))
 }
 
 // deepCallText returns the statement that pushes the resumable form of the call of the rule r at

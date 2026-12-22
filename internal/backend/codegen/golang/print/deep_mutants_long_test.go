@@ -40,7 +40,9 @@ func stepOf(t *testing.T, file, frame string) string {
 // call over to them (DeepPast), that ignores the threshold in rule.body or in a level of an Operators
 // Rule either way, that keeps the nesting of a call that a resumable form ended, that leaves their frame
 // stacks out of the parse's memory, that takes frames from the stacks of another generated package, or
-// whose observed wrapper observes a call that it hands over and that the library observes again.
+// whose observed wrapper observes a call that it hands over and that the library observes again, or
+// whose back helpers convert a value that may nest in place instead of leaving it to the conversion in
+// progress.
 func TestDeepFormMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
@@ -82,9 +84,12 @@ func TestDeepFormMutants(t *testing.T) {
 			old: "\tif p.deep.owner != o {", new: "\tif false && p.deep.owner != o {",
 			runs: []engineObservationRun{expecting(deepOwnerRun, "interface conversion")}},
 		{name: "observed handover observed twice", file: "internal/backend/codegen/golang/print/observe.go",
-			old: "%[7]s if p.Observation == nil { return %[4]s(p) }\n p.Observation.Enter(%[5]q, p.Pos, 0)\n",
-			new: " if p.Observation == nil { return %[4]s(p) }\n p.Observation.Enter(%[5]q, p.Pos, 0)\n%[7]s",
+			old:  "%[7]s if p.Observation == nil { return %[4]s(p) }\n p.Observation.Enter(%[5]q, p.Pos, 0)\n",
+			new:  " if p.Observation == nil { return %[4]s(p) }\n p.Observation.Enter(%[5]q, p.Pos, 0)\n%[7]s",
 			runs: []engineObservationRun{expecting(deepObservationRun, "the first producer has")}},
+		{name: "back helpers convert what nests", file: "internal/backend/codegen/golang/print/types.go",
+			old: "\t\treturn d + \".Later(\" + v + \")\"\n", new: "\t\treturn libAlias + \".TBack(\" + hooksName + \", \" + v + \")\"\n",
+			runs: []engineObservationRun{expecting(deepNestingRun, "goroutine stack exceeds")}},
 		// The control changes nothing that the tests observe.
 		{name: "control", file: "pkg/runtime/libgo/deep.go",
 			old: "\ts.at = deepFrom\n", new: "\ts.at = deepFrom\n\t_ = s\n",
