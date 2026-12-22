@@ -82,11 +82,11 @@ func admitOut(mem string, p admitParams) string {
 source "$1"
 if [ -n "${P_OWN:-}" ]; then
   mkdir -p "$SXIR_MEM_DIR/reserve/waiters"
-  printf '%s 1001 %s %s\n' $$ "$P_CLASS" "$(mg_lstart $$)" > "$SXIR_MEM_DIR/reserve/waiters/$$"
+  printf '%s %s %s %s\n' $$ "${P_ARRIVAL:-1001}" "$P_CLASS" "$(mg_lstart $$)" > "$SXIR_MEM_DIR/reserve/waiters/$$"
   printf '%s %s 3\n' $$ "$P_CLASS" > "$SXIR_MEM_DIR/reserve/barrier.state"
 fi
 [ -z "${P_OLD:-}" ] || mg_train_last=0
-mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-} mg_res_lrsv=${P_LRSV:-}
+mg_time_limit=${P_TLIM:-600} mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-} mg_res_lrsv=${P_LRSV:-}
 if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why"; fi`
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_MEM_BARRIER_BYPASS=") || strings.HasPrefix(kv, "SXIR_TRAIN=")
@@ -216,29 +216,49 @@ func TestReserveAdmitsAtPlanOnlyWithThePlannedThreads(t *testing.T) {
 }
 
 // TestReserveStartsTheBarrierJobWithTheFreeThreads checks the one exception to SXIR_CPU_AT_PLAN: the job first in
-// line, once no job may pass it, starts with the threads that are free and says the share it was admitted with,
-// since no job takes the threads that free up while it waits and a long holder (another step of its gate, with 8
-// threads) would leave them idle for its whole run. While jobs may still pass it, it waits for its plan as before;
-// a job that runs alone (a rerun, or a timed run) is never admitted below its plan.
+// line starts with the threads that are free, and says the share it was admitted with and the time limit that share
+// gives it (the plan's over the share), once no job takes the threads that free up while it waits: no job may pass
+// it (its passes are used up, or it is a train's), or no heavy waiter fits in the free threads. A long holder (another
+// step of its gate, with 8 threads) would otherwise leave them idle for its whole run. While a waiter that fits may
+// still pass it, it waits for its plan as before; a job that runs alone (a rerun, or a timed run) is never admitted
+// below its plan.
 func TestReserveStartsTheBarrierJobWithTheFreeThreads(t *testing.T) {
 	pid, start := liveJob(t)
 	base := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "6", total: "14", ownBarrier: true}
+	waived := "memguard: probe is first in line and no job takes the threads that free up, so it starts with 4 of the 6 threads of its plan (SXIR_CPU_AT_PLAN=1), with a time limit of 900s for that share"
+	waits := "refused: the reservations hold 8 of the 14 CPU threads, leaving 4 to heavy jobs besides the 2 kept for light jobs (SXIR_CPU_LIGHT_RESERVE), and this job needs at least 6, the threads of its plan (SXIR_CPU_AT_PLAN=1)"
 	cases := []struct {
 		name, class, max string
-		env              []string
-		want, say        string
+		// next is the threads that a heavy waiter behind the job needs, or "" for none.
+		next      string
+		env       []string
+		want, say string
 	}{
-		{"passes used up: the 4 free threads", "heavy", "6", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4",
-			"memguard: probe is first in line and no job may pass it, so it starts with 4 of the 6 threads of its plan (SXIR_CPU_AT_PLAN=1)"},
-		{"passes left: waits for the plan", "heavy", "6", []string{"P_AT_PLAN=1"}, "refused: the reservations hold 8 of the 14 CPU threads, leaving 4 to heavy jobs besides the 2 kept for light jobs (SXIR_CPU_LIGHT_RESERVE), and this job needs at least 6, the threads of its plan (SXIR_CPU_AT_PLAN=1)", ""},
-		{"passes used up, a plan the free threads cover: no word", "heavy", "4", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", ""},
-		{"a job without SXIR_CPU_AT_PLAN: the free threads, no word", "heavy", "6", []string{"SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", ""},
-		{"a rerun that runs alone waits for its plan", "alone", "14", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused:", ""},
-		{"a timed run waits for its plan", "exclusive", "14", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused:", ""},
+		{"passes used up: the 4 free threads", "heavy", "6", "2", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", waived},
+		{"passes left, a waiter that fits: waits for the plan", "heavy", "6", "2", []string{"P_AT_PLAN=1"}, waits, ""},
+		{"passes left, no waiter: none will pass", "heavy", "6", "", []string{"P_AT_PLAN=1"}, "admitted cpu=4", waived},
+		{"passes left, a waiter that needs more than is free: none will pass", "heavy", "6", "8", []string{"P_AT_PLAN=1"}, "admitted cpu=4", waived},
+		{"a train's job, a waiter that fits: no job may pass it", "heavy", "6", "2", []string{"P_AT_PLAN=1", "P_ARRIVAL=5"}, "admitted cpu=4", waived},
+		{"passes used up, a plan the free threads cover: no word", "heavy", "4", "2", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", ""},
+		{"a job without SXIR_CPU_AT_PLAN: the free threads, no word", "heavy", "6", "2", []string{"SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", ""},
+		{"a rerun that runs alone waits for its plan", "alone", "14", "", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused:", ""},
+		{"a timed run waits for its plan", "exclusive", "14", "", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused:", ""},
 	}
 	for _, c := range cases {
 		mem := t.TempDir()
 		hold(t, mem, pid, start, strconv.Itoa(1*gbytes), "8", "heavy")
+		if c.next != "" {
+			wpid, wstart := liveJob(t)
+			d := filepath.Join(mem, "reserve")
+			for _, sub := range []string{"waiters", "waitcpu", "waitbytes"} {
+				if err := os.MkdirAll(filepath.Join(d, sub), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(t, filepath.Join(d, "waiters", wpid), wpid+" 2000 heavy "+wstart+"\n", 0o644)
+			write(t, filepath.Join(d, "waitcpu", wpid), c.next+"\n", 0o644)
+			write(t, filepath.Join(d, "waitbytes", wpid), strconv.Itoa(1*gbytes)+"\n", 0o644)
+		}
 		p := base
 		p.class, p.max, p.env = c.class, c.max, c.env
 		got := admit(t, mem, p)
