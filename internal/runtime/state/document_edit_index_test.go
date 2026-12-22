@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -286,8 +287,7 @@ func TestSpliceJoinsEntriesOfOneKey(t *testing.T) {
 // one stored or found the longest ago, the one nearest the end of the chain among equals.
 func TestMemoPutCapsVariants(t *testing.T) {
 	t.Parallel()
-	p := docParser()
-	p.MemoAll = true
+	p := &Parser{Input: Input{Control: NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})}, Memo: NewMemoTable(), MemoAll: true}
 	const pos = 5
 	store := func(v int, examined int) {
 		e := p.Memo.Alloc()
