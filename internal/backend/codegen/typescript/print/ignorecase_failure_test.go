@@ -41,9 +41,10 @@ for (const s of INPUTS as string[]) {
 `
 
 // TestIgnoreCaseFailureGeneratedTS checks that the generated TypeScript parser agrees with the engine (the
-// closure backend, and the stream parser for a stream) where a case-insensitive literal fails after matching a part of its text, as TestIgnoreCaseFailureGeneratedGo
-// checks of the generated Go parser: the accepted spans, the farthest position and the expected sets of the
-// errors, in a parse and in a stream that the input reaches one byte at a time.
+// closure backend, and the stream parser for a stream) where a case-insensitive literal fails after matching
+// a part of its text, as TestIgnoreCaseFailureGeneratedGo checks of the generated Go parser: the accepted
+// spans, the farthest position and the expected sets of the errors, in a parse and in a stream that the input
+// reaches one byte at a time.
 func TestIgnoreCaseFailureGeneratedTS(t *testing.T) {
 	t.Parallel()
 	quoted, err := json.Marshal(codegentest.FoldFailureInputs)

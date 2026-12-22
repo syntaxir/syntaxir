@@ -22,9 +22,10 @@ func foldFailureInputList() string {
 }
 
 // TestIgnoreCaseFailureGeneratedGo checks that the generated Go parser agrees with the engine (the closure
-// backend, and the stream parser for a stream) where a case-insensitive literal fails after matching a part of its text, with and without block units: the
-// accepted spans, the farthest position and the expected sets of the errors. The input reaches the stream
-// one byte at a time, so the stream examines the input of the failed literal as it demands it.
+// backend, and the stream parser for a stream) where a case-insensitive literal fails after matching a part
+// of its text, with and without block units: the accepted spans, the farthest position and the expected sets
+// of the errors. The input reaches the stream one byte at a time, so the stream examines the input of the
+// failed literal as it demands it.
 // TestIgnoreCaseFailureGeneratedTS checks the same output of the generated TypeScript parser.
 func TestIgnoreCaseFailureGeneratedGo(t *testing.T) {
 	t.Parallel()
