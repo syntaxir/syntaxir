@@ -106,7 +106,7 @@ actions_args() {
   elif [ "$suite" = engine ]; then
     akey=$(git ls-remote "$(alpha_remote)" HEAD) || die "cannot read the default branch of $(alpha_remote)"
     akey=${akey%%[[:space:]]*}
-    case $akey in '' | *[!0-9a-f]*) die "cannot read the head of the default branch of $(alpha_remote)" ;; esac
+    [[ $akey =~ ^[0-9a-f]{40}$ ]] || die "cannot read the head of the default branch of $(alpha_remote): '$akey'"
   fi
   ws=$suite; [ "$suite" = engine ] || ws=long
 }

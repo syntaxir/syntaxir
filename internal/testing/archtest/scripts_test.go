@@ -463,12 +463,13 @@ esac
 	tip := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-c2"), "rev-parse", "HEAD"))
 	step(true, nil, "gate", "c2", "code")
 	// Two dispatched runs of the tip: the engine suite's (7), and a newer one of the long suite (8), which the
-	// engine suite must not take for its own.
+	// engine suite must not take for its own. They are dated an hour ahead, so every dispatch of the steps below
+	// finds them however long the steps take (a run counts only when created after its dispatch, less a minute).
 	now := time.Now().UTC()
 	write(t, runs, fmt.Sprintf(`[
 {"databaseId": 8, "headSha": %q, "createdAt": %q, "displayTitle": "CI long on train/c2", "url": "https://example.invalid/runs/8"},
 {"databaseId": 7, "headSha": %q, "createdAt": %q, "displayTitle": "CI engine on train/c2", "url": "https://example.invalid/runs/7"}
-]`, tip, now.Format(time.RFC3339), tip, now.Add(-time.Second).Format(time.RFC3339)), 0o644)
+]`, tip, now.Add(time.Hour).Format(time.RFC3339), tip, now.Add(time.Hour-time.Second).Format(time.RFC3339)), 0o644)
 	// alpha-parsers' origin: an engine run tests the head of its default branch, main.
 	alphaRemote := filepath.Join(tmp, "alpha.git")
 	mustRun(t, tmp, env, "git", "init", "-q", "--bare", "-b", "main", alphaRemote)
