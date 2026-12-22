@@ -2131,10 +2131,9 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, child
 
 // Nodes returns a child list of length and capacity n from the pointer slab.
 func (p *Parser) Nodes(n int) []*valueimpl.Node {
-	if n == 0 {
-		return []*valueimpl.Node{}
-	}
-	if n > ptrChunk/4 {
+	// One test sends an empty list and a list too long for a chunk to their own allocation, which
+	// for the empty list is no memory.
+	if uint(n-1) >= ptrChunk/4 {
 		p.memUsed += uint64(n) * ptrBytes
 		return make([]*valueimpl.Node, n)
 	}
@@ -2205,9 +2204,10 @@ func (p *Parser) NewSide() *valueimpl.Side {
 // parse gathers are not an item of the cost, and taking each off is constant work for the evaluation
 // that gathered it (spec/runtime/parsing.md#cost).
 func (p *Parser) Kids(base int) []*valueimpl.Node {
-	ks := p.Nodes(len(p.KidStack) - base)
-	copy(ks, p.KidStack[base:])
-	clear(p.KidStack[base:])
+	kids := p.KidStack[base:]
+	ks := p.Nodes(len(kids))
+	copy(ks, kids)
+	clear(kids)
 	p.KidStack = p.KidStack[:base]
 	return ks
 }
