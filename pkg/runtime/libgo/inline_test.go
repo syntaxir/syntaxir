@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/childexec"
@@ -22,6 +23,8 @@ var hotInline = []string{
 	"(*Parser).DropKids",
 	"(*Parser).Enter",
 	"(*Parser).Expect",
+	// The test of a memoized rule's call for a deferred memoization, before the record of first calls.
+	"(*Parser).FirstCall",
 	"(*Parser).LiteralText",
 	"(*Parser).Mark",
 	"(*Parser).HasChar",
@@ -64,10 +67,86 @@ var hotInline = []string{
 	"(*TParser).ClassFast",
 }
 
-func TestHotPathHooksInline(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs the compiler")
-	}
+// outOfLine lists the methods that the bodies of generated parsers call and that the compiler does
+// not inline, most of them because their work is a call by design. The list is the record of the
+// calls that a generated parser pays for, and TestGeneratedCallsInline holds it exact: a method that
+// stops being inlined fails the test until it is fixed or entered here, and so does an entry that
+// is inlined again or that no parser calls. Each entry is as the compiler names it.
+var outOfLine = []string{
+	"(*Parser).AttachCaptures",
+	"(*Parser).Bind",
+	"(*Parser).Call",
+	"(*Parser).EmitStream",
+	"(*Parser).Finish",
+	"(*Parser).HasCharOrdinary",
+	"(*Parser).InvokePlain",
+	"(*Parser).Keep",
+	"(*Parser).KeyUnits",
+	"(*Parser).Kids",
+	"(*Parser).LeftAnswer",
+	"(*Parser).MatchLiteralLogical",
+	"(*Parser).MatchLiteralOrdinary",
+	"(*Parser).MergeExpected",
+	"(*Parser).NewErrorNode",
+	"(*Parser).OperatorsRuleBuild",
+	"(*Parser).Peek",
+	"(*Parser).PeekOrdinary",
+	"(*Parser).PollUnits",
+	"(*Parser).Predicate",
+	"(*Parser).Reset",
+	"(*Parser).ResumeEnd",
+	"(*Parser).ResumeNext",
+	"(*Parser).ResumeStart",
+	"(*Parser).ScanEnd",
+	"(*Parser).ScanKids",
+	"(*Parser).ScanReach",
+	"(*Parser).ScopeValue",
+	"(*Parser).ShapeCapture",
+	"(*Parser).ShapeSingle",
+	"(*Parser).SkipEnd",
+	"(*Parser).SkipHit",
+	"(*Parser).SkipKids",
+	"(*Parser).SkipRunUnits",
+	"(*Parser).SkipVisit",
+	"(*Parser).StepCall",
+	"(*Parser).StreamStart",
+	"(*Parser).Text",
+	"(*TParser).AttachCaptures",
+	"(*TParser).Bind",
+	"(*TParser).Call",
+	"(*TParser).CallMemo",
+	"(*TParser).DocumentCall",
+	"(*TParser).Finish",
+	"(*TParser).InvokePlain",
+	"(*TParser).Kids",
+	"(*TParser).LeftAnswer",
+	"(*TParser).MatchLiteralOrdinary",
+	"(*TParser).NewMatch",
+	"(*TParser).NewMatchOrdinary",
+	"(*TParser).NewNode",
+	"(*TParser).NewNodeOrdinary",
+	"(*TParser).NewTError",
+	"(*TParser).OperatorsRuleBuild",
+	"(*TParser).Predicate",
+	"(*TParser).Reset",
+	"(*TParser).ResumeBegin",
+	"(*TParser).ResumeEnd",
+	"(*TParser).ResumeNext",
+	"(*TParser).ResumeStart",
+	"(*TParser).ScanKids",
+	"(*TParser).ScopeValue",
+	"(*TParser).ShapeCapture",
+	"(*TParser).ShapeSingle",
+	"(*TParser).SkipKids",
+	"(*TParser).SkipValue",
+	"(*TParser).TConvertResult",
+	"(*TParser).TConvertResultOwned",
+}
+
+// inlineReport runs the compiler on the library and the stored node of valueimpl, and returns the
+// functions that it reports it can inline and those that it reports it cannot.
+func inlineReport(t *testing.T) (can, cannot map[string]bool) {
+	t.Helper()
 	cmd := childexec.Command("go", "build", "-gcflags=-m=2", ".", "../value/impl")
 	cmd.Dir = filepath.Join(codegentest.ModuleRoot(), "pkg", "runtime", "libgo")
 	cmd.Env = append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS"))
@@ -75,13 +154,88 @@ func TestHotPathHooksInline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
-	can := map[string]bool{}
+	can, cannot = map[string]bool{}, map[string]bool{}
 	for _, m := range regexp.MustCompile(`can inline (\S+) with cost`).FindAllSubmatch(out, -1) {
 		can[string(m[1])] = true
 	}
+	for _, m := range regexp.MustCompile(`cannot inline (\S+): `).FindAllSubmatch(out, -1) {
+		cannot[string(m[1])] = true
+	}
+	return can, cannot
+}
+
+func TestHotPathHooksInline(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the compiler")
+	}
+	can, _ := inlineReport(t)
 	for _, name := range hotInline {
 		if !can[name] {
 			t.Errorf("%s can no longer be inlined", name)
+		}
+	}
+}
+
+// generatedParsers are the checked-in generated parsers whose calls TestGeneratedCallsInline reads,
+// from the module root.
+var generatedParsers = []string{
+	"internal/bench/parsers/*/parser.go",
+	"internal/frontend/parser/sxirparser/parser.go",
+	"spec/language/internal/classretry/parser.go",
+}
+
+// parserCall matches a call of an exported method on the parser of a generated body.
+var parserCall = regexp.MustCompile(`\bp\.([A-Z]\w*)\(`)
+
+// parserReceivers are the receivers that a method called on the parser of a generated body has: the
+// two parsers and the state that both embed.
+var parserReceivers = []string{"(*Parser).", "(*TParser).", "(*core)."}
+
+// TestGeneratedCallsInline checks every method that the checked-in generated parsers call on their
+// parser: the compiler inlines it, on each parser that has it, or outOfLine names it.
+func TestGeneratedCallsInline(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the compiler")
+	}
+	can, cannot := inlineReport(t)
+	called := map[string]bool{}
+	for _, pattern := range generatedParsers {
+		files, err := filepath.Glob(filepath.Join(codegentest.ModuleRoot(), filepath.FromSlash(pattern)))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("no generated parser matches %s (%v)", pattern, err)
+		}
+		for _, file := range files {
+			src, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range parserCall.FindAllSubmatch(src, -1) {
+				called[string(m[1])] = true
+			}
+		}
+	}
+	paid := map[string]bool{}
+	for name := range called {
+		known := false
+		for _, recv := range parserReceivers {
+			switch q := recv + name; {
+			case can[q]:
+				known = true
+			case cannot[q]:
+				known = true
+				paid[q] = true
+				if !slices.Contains(outOfLine, q) {
+					t.Errorf("generated parsers call %s, which the compiler does not inline and outOfLine does not name", q)
+				}
+			}
+		}
+		if !known {
+			t.Errorf("generated parsers call %s, which the compiler reports for no parser", name)
+		}
+	}
+	for _, q := range outOfLine {
+		if !paid[q] {
+			t.Errorf("outOfLine names %s, which the compiler inlines or no generated parser calls", q)
 		}
 	}
 }
