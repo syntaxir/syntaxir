@@ -402,6 +402,8 @@ func (p *Parser) memoPutBelow(k MemoKey, e *MemoEntry) (kept *MemoEntry, table b
 	if k.Pos >= p.Memo.Base {
 		return nil, true
 	}
+	// The anchor holds the entry, as the memo does (MemoPut).
+	p.noteStored(k.Pos)
 	for link := &a.memo; *link != nil; link = &(*link).Next {
 		x := *link
 		if x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.EnvKey(), k.Env) {

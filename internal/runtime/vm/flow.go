@@ -690,10 +690,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			*at(w, r[0]) = b2i(p.StreamsIn(rule.ID, rule.Rec))
 		case bytecode.FlowStreamStart:
 			// Begins the capture frames and the chunks of a #stream repetition.
-			p.MarkStreamFrames()
-			if state.StreamPrefixIsolation {
-				p.StartStreamChunks()
-			}
+			p.StartStream()
 		case bytecode.FlowEmitStream:
 			p.EmitStream(*at(n, r[0]), p.Pos)
 		case bytecode.FlowResumeOn:

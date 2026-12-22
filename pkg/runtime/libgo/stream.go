@@ -81,6 +81,10 @@ type streamInput struct {
 	scratch FrameMark
 	// splitChunks is the parser's node chunk count (Parser.nodeChunks) at the last split.
 	splitChunks int
+	// env is the variable environment when the #stream repetition started, and carried the
+	// environment at the last commit that let values go: the memory count holds what the start
+	// rule's environment binds beyond env (Parser.carryBindings).
+	env, carried *Env
 	// diagnostic receives the committed recovered errors; p.diagnosed counts
 	// the entries of p.Recovered already delivered to it or to tail.
 	diagnostic func(*sxirvalue.SyntaxError) error
@@ -240,9 +244,25 @@ func (p *Parser) StreamStart() {
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 	p.Stream.splitChunks = p.nodeChunks
 	// The chunks of the prefix stay in use for the whole stream; commits return only those taken
-	// since.
+	// since. So do its values, but for the text snapshot in use, which a commit replaces, and its
+	// variable environment.
 	p.memKept += p.memUsed
 	p.memUsed = 0
+	p.Stream.env, p.Stream.carried = p.Env, p.Env
+	if p.countsMemory() {
+		p.Control.keepPrefix(uint64(len(p.Stream.text.source)))
+	}
+}
+
+// carryBindings recounts, at a commit (streamRelease) that lets the values built since the last one go, what
+// the start rule's variable environment holds beyond the one at the start of the repetition
+// (memoryCounts.carried), and returns the part of it bound since then, which is not let go.
+func (p *Parser) carryBindings() uint64 {
+	s := p.Stream
+	fresh := envBeyond(p.Env, s.env, s.carried, p.envDepth, true)
+	p.Control.carried = envBeyond(p.Env, s.env, nil, p.envDepth, false)
+	s.carried = p.Env
+	return fresh
 }
 
 // streamReport delivers the recovered errors committed since the last report; an error of the
@@ -313,8 +333,9 @@ func (p *Parser) streamRelease() {
 				p.Control.values = uint64(len(s.text.source))
 			}
 			// A memo entry or skip record keeps the nodes, text and strings of the elements it was
-			// built in until it is pruned, so the bytes stay counted until then (retire).
-			p.Control.retire(letGo - min(letGo, p.memUsed+p.Control.values))
+			// built in until it is pruned, so the bytes stay counted until then (retire). The bindings
+			// of the start rule's scope keep theirs as long as they last (carryBindings).
+			p.Control.retire(letGo - min(letGo, p.memUsed+p.Control.values+p.carryBindings()))
 		}
 	}
 }

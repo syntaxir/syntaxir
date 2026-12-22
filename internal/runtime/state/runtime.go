@@ -159,6 +159,10 @@ type Parser struct {
 	// repetition began, to which each commit rewinds it.
 	frameStack   frameStack
 	streamFrames FrameMark
+	// streamEnv is the variable environment when the #stream repetition of the start rule began, and
+	// carriedEnv the environment at the last commit that let values go: the memory count holds what
+	// the start rule's environment binds beyond streamEnv (carryBindings).
+	streamEnv, carriedEnv *Env
 	// Document edits: Gen is the number of edits made before this parse, and Edits records them
 	// (AdvanceEntry).
 	Gen   uint32

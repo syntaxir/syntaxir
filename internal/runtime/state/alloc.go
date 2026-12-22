@@ -47,7 +47,8 @@ func (p *Parser) splitChunks() {
 		if p.Control != nil && p.Control.Limits.Memory != 0 {
 			// A memo entry or skip record keeps the nodes, text and strings of the elements it was
 			// built in until it is pruned, so the bytes stay counted until then (retire).
-			p.Control.retire(letGo - min(letGo, p.MemUsed+p.Control.values))
+			// The bindings of the start rule's scope keep theirs as long as they last (carryBindings).
+			p.Control.retire(letGo - min(letGo, p.MemUsed+p.Control.values+p.carryBindings()))
 		}
 	}
 }

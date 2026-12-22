@@ -55,9 +55,12 @@ func TestStreamMemoryHeld(t *testing.T) {
 func TestStreamMemoryHeldMutants(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	mutants := []struct{ name, old, new, want string }{
-		{"prefix", "  streamStart(): void {\n    this.values = 0;\n    this.trailFloor = this.trail.length;\n  }", "  streamStart(): void {}", "prefix:"},
-		{"release at commit", "if (this.values > 0) this.retired.push({ bytes: this.values, high: this.memoHigh });",
+		{"prefix", "  streamStart(): void {\n    this.values = 0;\n    this.trailFloor = this.trail.length;\n", "  streamStart(): void {\n", "prefix:"},
+		{"release at commit", "if (this.values > kept) this.retired.push({ bytes: this.values - kept, high: this.memoHigh });",
 			"if (this.control !== null) this.control.mem -= this.values;", "retire:"},
+		{"scan record holders", "if (rec.kids !== null && start > this.memoHigh) this.memoHigh = start;", "", "retire:"},
+		{"carried bindings", "c.mem += held - this.carried - fresh;", "", "carried:"},
+		{"carried at their commit", "const kept = this.carryBindings();", "const kept = 0; this.carryBindings();", "carried:"},
 		{"release past holders", "this.retired[n]!.high < pos", "true", "retire:"},
 		{"skip record holders", "if (r !== null && pos > this.memoHigh) this.memoHigh = pos;", "", "retire:"},
 		{"settle", "    this.memoHeld += this.errs;\n    this.errs = 0;\n", "    this.control!.mem -= this.errs;\n    this.errs = 0;\n", "held:"},
@@ -137,16 +140,20 @@ function commit(p: StreamParser, pos: number, prune: boolean): void {
 }
 
 // retire: an entry stored at 1500, by a lookahead of the element that ends at 500, before its commit,
-// may reference the element's values until a prune discards it.
-for (const holder of ["memo", "skip"]) {
+// may reference the element's values until a prune discards it; so may a skip record, and a scan
+// record that holds elements.
+for (const holder of ["memo", "skip", "scan"]) {
   const p = stream(0);
   const c = p.control!;
   p.streamStart();
   if (holder === "memo") put(p, 1500, null, 0);
-  else {
+  else if (holder === "skip") {
     p.skips[p.skipN++] = { table: 0, slots: undefined } as any;
     p.skipSlot(1500, noKey, { end: 1600, far: 0, exp: [], from: 0, examined: 0, list: false, key: null, bind: null, kids: null, ki: 0, errs: null });
     p.skipN--;
+  }
+  if (holder === "scan") p.scanStore(0, 1500, { end: 1600, count: 1, examined: 0, kids: [] });
+  if (holder !== "memo") {
     // A memo entry stored before the element, which the first prune discards.
     put(p, 10, null, 0);
   }
@@ -167,7 +174,7 @@ for (const holder of ["memo", "skip"]) {
   commit(p, 2200, true);
   const returned = before - c.mem - freed;
   if (holder === "memo" && returned !== 640) fail("retire", holder + ": a prune past every holder returns " + returned + " bytes of values, want 640");
-  if (holder === "skip" && returned < 640) fail("retire", holder + ": a prune past every holder returns " + returned + " bytes of values, want at least 640");
+  if (holder !== "memo" && returned < 640) fail("retire", holder + ": a prune past every holder returns " + returned + " bytes of values, want at least 640");
   void recBefore;
 }
 
@@ -293,6 +300,54 @@ for (const limit of [0, 4]) {
     put(p, pos - 1000, null, 0);
     commit(p, pos, true);
     if (c.mem !== before) fail("slots", "after the prune at " + pos + " that empties the slots, " + (c.mem - before) + " bytes stay counted");
+  }
+}
+
+// carried: the bindings that elements make in the start rule's scope outlive the commits, so the count
+// holds what the start rule's environment holds beyond the one at the start of the repetition, each
+// string by its value (spec/runtime/streaming.md, Memory): a string copied from the input, a literal,
+// which takes no storage of its own, and one string that two slots share, counted for each slot.
+{
+  const node = arrayBytes(envWidth);
+  const long = "a".repeat(500);
+  for (const [name, binds, want] of [
+    ["copied", [[0, long]], node + sliceBytes(500)],
+    ["literal", [[0, "lit"]], node + sliceBytes(3)],
+    ["shared", [[0, long], [1, long]], node + 2 * sliceBytes(500)],
+  ] as [string, [number, string][], number][]) {
+    const p = stream(0);
+    const c = p.control!;
+    p.env = ["", "", 0];
+    p.streamStart();
+    const start = c.mem;
+    // The element charges the copies of the text it binds, as text() and a rebind do.
+    for (const [slot, v] of binds) {
+      if (v === long && slot === 0) p.allocValue(sliceBytes(v.length));
+      p.bindValue(slot, v);
+    }
+    p.allocValue(640);
+    const values = c.mem - start;
+    commit(p, 500, false);
+    if (p.carried !== want) fail("carried", name + ": the commit counts " + p.carried + " bytes of bindings, want " + want);
+    if (c.mem !== start + values) fail("carried", name + ": the commit changes the count by " + (c.mem - start - values));
+    // A later element binds nothing: its commit counts the same bindings and lets its values go.
+    p.allocValue(320);
+    commit(p, 1000, false);
+    if (p.carried !== want) fail("carried", name + ": a commit that binds nothing counts " + p.carried + " bytes of bindings, want " + want);
+    // Past every holder, the prune returns the values but for the bindings.
+    const before = c.mem;
+    const freed = slotsFreed(p, 2200);
+    commit(p, 2200, true);
+    const kept = c.mem - (before - freed - values - 320);
+    if (kept !== want) fail("carried", name + ": after the prune the count keeps " + kept + " bytes of the values, want the " + want + " of the bindings");
+    // An element that binds the slots back lets the environment before and its strings go at its
+    // commit, and the copy of the environment that it made takes their place.
+    const back = c.mem;
+    for (const [slot] of binds) p.bindValue(slot, "");
+    const rebinds = c.mem - back;
+    commit(p, 2300, false);
+    if (p.carried !== node) fail("carried", name + ": after the slots are bound back the count holds " + p.carried + " bytes of bindings, want the " + node + " of the environment");
+    if (c.mem !== back + rebinds - want) fail("carried", name + ": the commit that binds the slots back changes the count by " + (c.mem - back - rebinds) + ", want " + -want);
   }
 }
 

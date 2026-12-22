@@ -51,6 +51,36 @@ func (p *Parser) FrameTop() FrameMark { return p.frameStack.top }
 // elements it delivered, and keeps those of the start rule's call and of what encloses the repetition.
 func (p *Parser) MarkStreamFrames() { p.streamFrames = p.FrameTop() }
 
+// StartStream begins the #stream repetition of the start rule: it marks the capture frames
+// (MarkStreamFrames) and, with StreamPrefixIsolation, the chunks (StartStreamChunks), and keeps the
+// values built before the repetition counted for the whole stream, as the start rule's call holds
+// them, but for the text snapshot in use, which a commit replaces. Its variable environment is the
+// one that the bindings of the elements are counted beyond (carryBindings).
+func (p *Parser) StartStream() {
+	p.MarkStreamFrames()
+	if StreamPrefixIsolation {
+		p.StartStreamChunks()
+	}
+	p.streamEnv, p.carriedEnv = p.Env, p.Env
+	if p.countsMemory() {
+		held := uint64(0)
+		if StreamTextSnapshots && p.StreamText.Source != "" {
+			held = uint64(len(p.StreamText.Source)) + uint64(cap(p.StreamText.Offsets))*4
+		}
+		p.Control.keepPrefix(held)
+	}
+}
+
+// carryBindings recounts, at a split of the chunks (splitChunks) that lets the values built since the last one go, what
+// the start rule's variable environment holds beyond the one at the start of the repetition
+// (memoryCounts.carried), and returns the part of it bound since then, which is not let go.
+func (p *Parser) carryBindings() uint64 {
+	fresh := envBeyond(p.Env, p.streamEnv, p.carriedEnv, p.envLevels, true)
+	p.Control.carried = envBeyond(p.Env, p.streamEnv, nil, p.envLevels, false)
+	p.carriedEnv = p.Env
+	return fresh
+}
+
 // FramesTaken returns the number of capture frames taken and not given back.
 func (p *Parser) FramesTaken() int { return p.frameStack.top.frames }
 

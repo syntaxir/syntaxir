@@ -2667,6 +2667,27 @@ export function envBinding(e: Env, i: number, depth: number): Binding {
   return e[i & envMask] as Binding;
 }
 
+// envBeyond returns the bytes that the variable environment e, of depth levels above its leaves, holds
+// beyond the environments a and b, either of which may be null: each array of e that neither shares,
+// at the size a rebind counts for it (Parser.bindValue), and the size of each string in a slot of
+// such a leaf, as a stream counts a text it copies. A string is counted by its value: one whose
+// storage the slot shares with another slot, with a, with a literal or with the input counts too, so
+// that the count exceeds the storage by at most one string for each variable
+// (spec/runtime/streaming.md, Memory). With fresh, a string whose value is that of the slot in a or
+// in b is not counted: what was bound since, whose bytes were charged.
+export function envBeyond(e: Env | null, a: Env | null, b: Env | null, depth: number, fresh: boolean): number {
+  if (e === null || e === a || e === b) return 0;
+  let n = arrayBytes(envWidth);
+  for (let i = 0; i < e.length; i++) {
+    const v = e[i];
+    const va = a === null ? undefined : a[i];
+    const vb = b === null ? undefined : b[i];
+    if (depth > 0) n += envBeyond(v as Env, (va as Env | undefined) ?? null, (vb as Env | undefined) ?? null, depth - 1, fresh);
+    else if (typeof v === "string" && (!fresh || (v !== va && v !== vb))) n += sliceBytes(v.length);
+  }
+  return n;
+}
+
 // envSet returns the environment that differs from e in the value of slot i. The copied arrays
 // are those on the path to the slot: depth+1 of them.
 export function envSet(e: Env, i: number, depth: number, v: Binding): Env {
@@ -7455,9 +7476,9 @@ export class StreamParser extends Parser {
   // entries, and the errors once a settling moved them from errs; a memo prune replaces it with what
   // the holders that remain reach (recountMemoHeld); a commit does not return it, so between prunes it
   // can exceed what the parse holds, never fall below it. retired lists, oldest first, the values that a
-  // commit let go of with the highest position of any memo entry or skip record stored by then
-  // (memoHigh): an entry or record that starts there may reference them, so memoPrune returns them
-  // only once it has discarded every holder stored by then.
+  // commit let go of with the highest position of any memo entry, skip record or scan record that holds
+  // elements stored by then (memoHigh): a holder that starts there may reference them, so memoPrune
+  // returns them only once it has discarded every holder stored by then.
   errs = 0;
   memoHeld = 0;
   memoHigh = 0;
@@ -7785,6 +7806,14 @@ export class StreamParser extends Parser {
     }
   }
 
+  // scanStore records the walk of a scan site as Parser.scanStore does. A record that holds elements is
+  // a holder, as a memo entry is: the commit of the element it was built in lets go of them, so a
+  // prune keeps them counted while the record remains (memoHigh).
+  override scanStore(site: number, start: number, rec: ScanRecord): void {
+    if (rec.kids !== null && start > this.memoHigh) this.memoHigh = start;
+    super.scanStore(site, start, rec);
+  }
+
   // skipSlot records the position of a skip record for the values it may reference (memoHigh).
   override skipSlot(pos: number, k: WalkKey, r: SkipRecord | null): void {
     if (r !== null && pos > this.memoHigh) this.memoHigh = pos;
@@ -7885,6 +7914,30 @@ export class StreamParser extends Parser {
   streamStart(): void {
     this.values = 0;
     this.trailFloor = this.trail.length;
+    this.streamEnv = this.carriedEnv = this.env;
+  }
+
+  // streamEnv is the variable environment when the repetition began (streamStart), and carriedEnv the
+  // environment at the last release; carried is what the count holds for the start rule's environment
+  // beyond streamEnv as of that release (carryBindings).
+  streamEnv: Env | null = null;
+  carriedEnv: Env | null = null;
+  carried = 0;
+
+  // carryBindings recounts, at a release, what the start rule's variable environment holds beyond the
+  // one at the start of the repetition: the bindings that elements made in the start rule's scope
+  // outlive the commits. It returns the part bound since the last release, which the release does not
+  // let go of, and adds to the count what the environment holds now in place of what it held before,
+  // less that part, which the count holds already as a value of the elements.
+  carryBindings(): number {
+    const c = this.memControl;
+    if (c === null) return 0;
+    const fresh = Math.min(this.values, envBeyond(this.env, this.streamEnv, this.carriedEnv, this.envDepth, true));
+    const held = envBeyond(this.env, this.streamEnv, null, this.envDepth, false);
+    c.mem += held - this.carried - fresh;
+    this.carried = held;
+    this.carriedEnv = this.env;
+    return fresh;
   }
 
   // trailFloor is the length of the trail when the repetition began (streamStart); a release truncates to it.
@@ -7979,7 +8032,9 @@ export class StreamParser extends Parser {
     // The values built since the last release belong to the elements delivered since: a stream hands
     // them over, but a memo entry or skip record that a prune keeps may still reference them, so the
     // count keeps them until a prune discards every holder stored by now (releaseRetired).
-    if (this.values > 0) this.retired.push({ bytes: this.values, high: this.memoHigh });
+    // The bindings of the start rule's scope keep theirs as long as they last (carryBindings).
+    const kept = this.carryBindings();
+    if (this.values > kept) this.retired.push({ bytes: this.values - kept, high: this.memoHigh });
     this.values = 0;
   }
 

@@ -878,10 +878,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		start := p.Pos
 		base := len(p.KidStack) // collect the element values
 		if stream && p.StreamsIn(inID, inRec) {
-			p.MarkStreamFrames()
-			if state.StreamPrefixIsolation {
-				p.StartStreamChunks()
-			}
+			p.StartStream()
 		}
 		count := 0
 		for n := 0; max < 0 || n < max; n++ {

@@ -242,7 +242,15 @@ it discards, and recounts the memo keys, the missing-token insertions of
 left-recursion seeds and the lists of recovered errors that the remaining
 entries hold.
 What the start rule built before its `#stream` repetition stays counted for the
-whole stream. The count keeps the input window `[base, min(d, loaded))`, from
+whole stream. A binding that an element makes in the start rule's scope outlives the element:
+each time the stream lets go of delivered elements, the count holds what the
+start rule's variable environment holds beyond its environment at the start of
+the repetition, the nodes of the environment that the bindings copied and each
+string in them by its value. A string whose storage its slot shares with another
+slot, with that environment, with a literal or with the input is counted as
+well, so this term exceeds the storage the bindings keep by at most one string
+for each variable, and never falls below it.
+The count keeps the input window `[base, min(d, loaded))`, from
 the first position `base` the buffer still holds to the end `d` of the furthest
 input the stream demanded, or to the end `loaded` of the input read so far where
 that is less; its read buffer at its fixed size, the memo

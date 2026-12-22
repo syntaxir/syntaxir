@@ -63,12 +63,61 @@ type memoryCounts struct {
 	// memoHigh is the highest position at which a memo entry, a skip record or a scan record that
 	// holds elements has been stored.
 	memoHigh int
+	// prefix counts the values that the start rule of a stream built before its #stream repetition,
+	// which its call holds for the whole stream, so no commit returns them (keepPrefix).
+	prefix uint64
+	// carried counts what the variable environment of the start rule of a stream holds beyond the
+	// environment at the start of its #stream repetition, as of the last commit that let values go:
+	// the bindings that elements made in the start rule's scope, which outlive the commits (envBeyond).
+	carried uint64
 }
 
 // counted returns the sum of the counters.
 func (m *memoryCounts) counted() uint64 {
 	n := saturatingAdd(saturatingAdd(m.retained, m.values), saturatingAdd(m.errs, m.memoHeld))
-	return saturatingAdd(n, m.pending)
+	return saturatingAdd(saturatingAdd(n, m.pending), saturatingAdd(m.prefix, m.carried))
+}
+
+// keepPrefix keeps the values counted so far, but for the held bytes that stay in values, counted for
+// the whole stream: the #stream repetition of the start rule begins, and what the rule built before it
+// stays referenced by its call.
+func (m *memoryCounts) keepPrefix(held uint64) {
+	kept := m.values - min(m.values, held)
+	m.prefix = saturatingAdd(m.prefix, kept)
+	m.values -= kept
+}
+
+// envBeyond returns the bytes that the variable environment e, of levels levels above its leaves,
+// holds beyond the environments a and b, either of which may be nil: each node of e that neither
+// shares, at envNodeBytes as a rebind charges it, and the bytes of each string in a slot of such a
+// leaf. A string is counted by its value: one whose storage the slot shares with another slot, with
+// a, with a literal or with the input counts too, so that the count exceeds the storage by at most
+// one string for each variable (spec/runtime/streaming.md, Memory). With fresh, a string whose value
+// is that of the slot in a or in b is not counted: what was bound since, whose bytes were charged.
+func envBeyond(e, a, b *Env, levels int, fresh bool) uint64 {
+	if e == nil || e == a || e == b {
+		return 0
+	}
+	n := envNodeBytes
+	for i, v := range e.vals {
+		va, vb := envSlot(a, i), envSlot(b, i)
+		if levels > 0 {
+			ka, _ := va.(*Env)
+			kb, _ := vb.(*Env)
+			n = saturatingAdd(n, envBeyond(v.(*Env), ka, kb, levels-1, fresh))
+		} else if s, ok := v.(string); ok && (!fresh || v != va && v != vb) {
+			n = saturatingAdd(n, uint64(len(s)))
+		}
+	}
+	return n
+}
+
+// envSlot returns element i of the node e, nil if e is nil.
+func envSlot(e *Env, i int) any {
+	if e == nil || i >= len(e.vals) {
+		return nil
+	}
+	return e.vals[i]
 }
 
 // retiredBytes is what one commit let go of: its bytes, and the highest position of any memo entry
