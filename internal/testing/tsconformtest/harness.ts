@@ -94,6 +94,7 @@ interface EvalSpec {
   ok: boolean;
   len: number;
   charge: number;
+  reach?: boolean;
   errs?: number[];
   captures?: number[];
 }
@@ -103,6 +104,8 @@ interface RuleSpec {
   leader: boolean;
   positional: boolean;
   rec: boolean;
+  threshold: boolean;
+  storeAll: boolean;
   captures: number;
   seen: number;
   body?: EvalSpec[];
@@ -523,6 +526,8 @@ class RuleM extends Exec {
       r.docMemo = s.docMemo;
       r.positional = s.positional;
       r.rec = s.rec;
+      r.threshold = s.threshold;
+      r.storeAll = s.storeAll;
       r.body = (P: p.Parser, min: number) => this.evaluate(i, s, P, min);
       return r;
     });
@@ -546,6 +551,7 @@ class RuleM extends Exec {
     for (const id of e.errs ?? []) P.recovered.push(err(id));
     for (const c of e.captures ?? []) P.frame[c] = new p.Node(p.typeTupleValue, "", 0, 0, "", [], p.noFields, false, false);
     P.pos = start + e.len;
+    if (e.reach) P.thrReach(1);
     if (!e.ok) return undefined;
     return new p.Node(p.typeTupleValue, "", start, P.pos, "", [], p.noFields, true, false);
   }
