@@ -260,8 +260,9 @@ not depend on its memory. A job's class sets its maximum: a heavy job and a gate
 binaries of `GOMAXPROCS` 4), a light job 4 threads, and a timed (exclusive) job or a rerun alone the
 whole CPU budget. Below the class maximum, the command's last runs plan it: each run's CPU time over
 its wall time, the threads it kept busy on average, goes into the history's `cpu` line with the share it
-had (the last 10 runs), and the plan takes the 90th percentile of them with a margin of a quarter,
-rounded up, at least 2. The percentile, not the mean, keeps the share of a command whose runs differ. A
+had (the last 10 runs), and the plan takes the 90th percentile of them, rounded up, at least 2, with no
+margin on top: the percentile already keeps the runs that needed more, and a margin would reserve threads that no
+run kept busy. The percentile, not the mean, keeps the share of a command whose runs differ. A
 run that kept 9/10 of its share busy or more was held by its share, so it counts as the class maximum,
 and a command that its share held gets its maximum back. A command without such runs (a run shorter
 than a second records none, nor one without a measured peak, nor one that memguard stopped, which

@@ -24,7 +24,7 @@ func cpuHistory(key, runs string) map[string]string {
 }
 
 // TestMemguardPlanSizesTheThreadsFromTheRuns checks cpumax: the 90th percentile (nearest rank) of the threads
-// that the command's runs kept busy, in hundredths, with a margin of a quarter, rounded up, at least 2 and at
+// that the command's runs kept busy, in hundredths, with no margin, rounded up, at least 2 and at
 // most the class maximum; a run that kept 9/10 of its share busy or more counts as the class maximum; malformed
 // runs are skipped; a command without runs, and an alone job whatever its runs, plans its class maximum.
 func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
@@ -35,14 +35,16 @@ func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
 	}{
 		{"no runs: the heavy maximum", "heavy", "", "12"},
 		{"no runs: the light maximum", "light", "", "4"},
-		{"one run of 1.5 threads: 1.875, rounded up", "heavy", "150/12", "2"},
+		{"one run of 1.5 threads, rounded up", "heavy", "150/12", "2"},
+		{"one run of 6.35 threads: 7, with no margin", "heavy", "635/12", "7"},
+		{"one run of exactly 6 threads: 6", "heavy", "600/12", "6"},
 		{"one run of 0.2 threads: at least 2", "heavy", "20/12", "2"},
-		{"three runs: the 90th percentile is the largest", "heavy", "150/12 90/12 300/12", "4"},
+		{"three runs: the 90th percentile is the largest", "heavy", "150/12 90/12 300/12", "3"},
 		{"ten runs: the 9th is the 90th percentile", "heavy", ten, "2"},
 		{"a run that its share held: the class maximum", "heavy", "190/2", "12"},
-		{"a run below 9/10 of its share", "heavy", "170/2", "3"},
+		{"a run below 9/10 of its share", "heavy", "170/2", "2"},
 		{"light runs above the light maximum: the maximum", "light", "600/12", "4"},
-		{"malformed runs are skipped", "heavy", "x/12 150/0 300/12", "4"},
+		{"malformed runs are skipped", "heavy", "x/12 150/0 300/12", "3"},
 		{"only malformed runs: the maximum", "heavy", "x/y", "12"},
 		{"alone ignores the runs", "alone", "100/12", "14"},
 	}
