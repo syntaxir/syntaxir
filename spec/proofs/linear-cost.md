@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-19
+Arata Furukawa · Last revised 2026-12-22
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -98,7 +98,8 @@ direct in one body evaluation, and every other follows a call that a
 committing unit shares with its continuation, which, in the reference parse of
 the memoization proof, is evaluated again and repeats the first activation at
 the position in it, or, when the unit decides the continuation, a call that
-the two pass alike or a memoized call in a lookahead that only the
+the two pass alike, which the reference parse evaluates again in the same
+way, or a memoized call in a lookahead that only the
 continuation evaluates, for which it gives no such repetition; the memo bounds these for a
 memoized rule and the cycles of calls that nest at one end bound for a rule that
 calls no rule when the call is the first that the two share, and it shows,
@@ -2961,9 +2962,11 @@ of one round or head that condition 2 checks against neither. The claims on
 the heads below read it with its partner in the place of the index before it, or count
 it among the sibling repeats (*Links to heads*).
 *Reference links* below gives each activation of the
-reference parse at an index that is no sibling index such a pair, which the free ones lack in the parse, apart
-from those that a unit which decides its continuation leaves in the last
-case or in a joint call that it passes alike and does not share, which
+reference parse at an index that is no sibling index such a pair, which the free ones lack in the parse, and
+*Reference links of a decided continuation* gives one, of a joint call that
+is passed alike, to those of a unit that decides its continuation, apart
+from those that such a unit leaves in the last
+case, which
 step 1 of [Open Steps](#open-steps) leaves.
 
 **Memoized links.** If the rule of the $i$-th link is memoized at both calls
@@ -5958,19 +5961,200 @@ cycle at its position, and
 sharing keeps the two calls of a rule of a cycle in the same growths of the
 cycle.
 
+**Reference links of a decided continuation.** Let $\beta'$, $\beta$, $w$ and
+$\kappa$ be as in *Reference links*, with its hypotheses on the dropped steps
+and on the paths that enter a growth again, and let $w$ decide $\kappa$
+(case 6). Let $P$ and $Q$ be the paths of $w$ and of $\kappa$ that *Repeats*
+compares for the two activations, $c_1, c_2, \ldots$ the calls of $P$ that the
+comparison passes alike before the two part, in order, and
+$c'_1, c'_2, \ldots$ the calls of $Q$ by which it passes them. A call that
+passes a call of the alternative of a decisive negative lookahead holds no
+activation: that lookahead holds no scanning source when it is on the side of
+the unit, and no call that the unit passes alike in its place holds one when
+it is on the side of the continuation ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). Let *Repeats* place $\beta$ in the evaluation inside
+$w$ of one of the $c_m$, or $\beta'$ in the evaluation that $\kappa$ makes of
+one of the $c'_m$, and let $\beta'$ lie in no evaluation of a call inside a
+lookahead that only $\kappa$ evaluates. Then some $c_m$ has an evaluation
+inside $w$ that holds a successful activation of $\sigma$ at $q$; let $e^k$ be
+that evaluation of the first such, $c_k$. $\kappa$ evaluates $c'_k$ at the
+position of $e^k$ with the same level restriction and the same values of the
+variables that its rule reads, that evaluation $e^{k\prime}$ takes the steps
+of $e^k$ up to the variants of its calls, and $\beta'$ lies in it at the place
+of a successful activation $\beta_f$ of $\sigma$ at $q$ in $e^k$: the first
+such activation in $e^k$ when $\beta$ is the activation before $\beta'$. The
+pair $(e^k, e^{k\prime})$ is the **reference link** of $\beta'$, as in
+*Reference links*, and $\beta_f$ starts before $\beta'$. Further:
+
+1. no evaluation inside $e^k$ reads a growth open at the start of $e^k$, and
+   none inside $e^{k\prime}$ one open at the start of $e^{k\prime}$;
+2. $\beta_f$ lies in the evaluation $d$ of a call, $e^k$ itself or one made
+   inside it, that is of a rule that the parse memoizes at the call, or of
+   $R$ when $R$ calls no rule, and $\beta'$ lies in the evaluation $d'$ at the
+   place of $d$ in $e^{k\prime}$, which takes the steps of $d$ up to the
+   variants of its calls; a read inside $d$ of a growth open at the start of
+   $d$ is, at the same place in $d'$, a read of a growth open at the start of
+   $d'$.
+
+*Proof.* $\mathcal{R}$ evaluates every call. Three facts are used.
+
+(i) Let an evaluation of $w$ pass the symbols of $P$ before $c_m$ and an
+evaluation of $\kappa$ those of $Q$ before $c'_m$. Then the two start $c_m$
+and $c'_m$ at one position, with the same values of the variables that the
+rule of the call reads, and their evaluations take the same steps up to the
+variants of their calls. The first paragraph of the proof of *Decisive
+symbols* gives the position: it uses of the two evaluations only that both
+pass the symbols in question, each of which ends at one position in both or is
+passed over and consumes nothing. Its hypothesis on the variables holds of
+$w$ and $\kappa$ (the remark after that claim), and the comparison passes
+alike a call of a rule that reads variables only while neither side has passed
+a binding. Two calls that the comparison passes alike are of one rule on no
+left-recursion cycle, with the same level restriction or with none (*Alike
+calls and repetitions end alike*), so they have keys of one class, and neither
+reads a growth open at its start ([Lemma 2 of the memoization
+proof](memoization.md#lemma-2-reading-an-open-growth)); by *Counterparts in
+the reference parse* their evaluations in $\mathcal{R}$ take the same steps up
+to the variants of their calls.
+
+(ii) A successful activation of $\sigma$ at $q$ in the evaluation of $w$
+that lies in the evaluation of no $c_m$ comes after the evaluation of $w$
+has passed every symbol of $P$ that the comparison passes alike, and one in
+the evaluation of $\kappa$ that lies in the evaluation of no $c'_m$ and of no
+call inside a lookahead that only $\kappa$ evaluates comes after that
+evaluation has passed every such symbol of $Q$. This is what the proof of
+*Repeats* shows in case 6: a call that contains the activation and is not
+passed alike stands for the paths of the body of its rule, the path goes on
+through such calls to the expression that holds $\sigma$ in the body of $R$,
+which ends it, and a path that ends there before it parts decides nothing; so
+the activation lies after the parting, or inside a call or the expression of a
+positive lookahead that the parting reads, and every symbol passed alike comes
+before the parting. A lookahead that $P$ passes before it parts holds no
+scanning source.
+
+(iii) No evaluation inside the evaluation $e$ of a call that the comparison
+passes alike reads a growth $G$ open at the start of $e$. Such a read is a
+call, at the position $p$ of $G$, of a rule of the cycle of $G$, made while
+$G$ is in progress ([Lemma 2 of the memoization
+proof](memoization.md#lemma-2-reading-an-open-growth)), so $G$ is evaluating,
+at $p$, every rule on the way from its leader to that call, all of them rules
+of the cycle, as in the proof of *Steps with an empty seed*. $G$ contains
+$e$, which contains the read, so the call of $e$ is on that way and its rule
+on the cycle, while a call passed alike is of a rule on no left-recursion
+cycle. This gives the first of the two further statements.
+
+Let $\beta$ be the activation before $\beta'$, so that $\beta'$ is the first
+successful activation of $\sigma$ at $q$ after $\beta$. $\beta$ lies in $w$
+and $\kappa$ is evaluated after $w$ ends, so $\beta'$ is the first successful
+activation of $\sigma$ at $q$ in the evaluation of $\kappa$.
+
+Let $\beta$ lie in the evaluation inside $w$ of a $c_j$. Then $e^k$ exists
+with $k \le j$, and the evaluation of $w$ passes the symbols of $P$ before
+$c_k$. If $\beta'$ lay in the evaluation of no $c'_m$, then by (ii) the
+evaluation of $\kappa$ would pass $c'_k$ before $\beta'$, and by (i) that
+evaluation of $c'_k$ would hold, at the place of the first successful
+activation of $\sigma$ at $q$ in $e^k$, a successful activation of $\sigma$
+at $q$ before $\beta'$. So $\beta'$ lies in the evaluation of some $c'_m$,
+before which the evaluation of $\kappa$ passes the earlier symbols of $Q$. If
+$m < k$, the evaluation of $w$ passes $c_m$ on its way to $c_k$, and by (i)
+its evaluation of $c_m$ holds a successful activation of $\sigma$ at $q$ at
+the place of $\beta'$, which the choice of $k$ excludes. If $m > k$, the
+evaluation of $\kappa$ passes $c'_k$ before $\beta'$, which is excluded as
+above. So $m = k$: $\kappa$ evaluates $c'_k$, by (i) at the position of $e^k$
+with the same values and through the same steps, and $\beta'$ lies in that
+evaluation $e^{k\prime}$ at the place of a successful activation of $\sigma$
+at $q$ in $e^k$, the first, since the activation at the place of an earlier
+one would be a successful activation of $\sigma$ at $q$ in $\kappa$ before
+$\beta'$.
+
+Let $\beta$ lie in the evaluation inside $w$ of no $c_j$. Then *Repeats*
+places $\beta'$ in the evaluation that $\kappa$ makes of a $c'_m$, and by
+(ii) the evaluation of $w$ passes every symbol of $P$ that the comparison
+passes alike, $c_m$ among them, before $\beta$. By (i) its evaluation of
+$c_m$ holds a successful activation of $\sigma$ at $q$ at the place of
+$\beta'$, so $e^k$ exists with $k \le m$, and $m = k$ and the place of
+$\beta'$ is that of the first such activation in $e^k$ as in the case before.
+Here $\beta_f$ is not $\beta$.
+
+When $\beta$ is at the partner $j$ of the index $i$ of $\beta'$, every
+successful activation of $\sigma$ at $q$ between the two forms an unchecked
+pair with $\beta'$ and lies, as $\beta'$ does, in a part of one evaluation
+$\rho$ of a round or head, each in another part (*Reference links*). $Q$ is
+then the path of $\kappa$ on which its evaluation reaches $\beta'$, which
+runs, of the parts of $\rho$, only in the part $P'$ that holds $\beta'$, as
+in the proof of *Reference links*: the paths through two parts are the same
+up to the end of the `skip` that the parts share, after which each runs in
+its own part. The two cases above give $e^k$ and place $\beta'$ in the
+evaluation of some $c'_m$ with $m \ge k$, or after the evaluation of $\kappa$
+has passed $c'_k$ on $Q$, without using that $\beta'$ is the first; so
+$\beta'$ lies in the evaluation $e^{k\prime}$ of $c'_k$ on $Q$, at the place
+of a successful activation of $\sigma$ at $q$ in $e^k$, or that evaluation
+holds a successful activation $\delta$ of $\sigma$ at $q$ that starts after
+$w$ ends and before $\beta'$ and does not contain $\beta'$. In the second
+case $\delta$ has an index between $j$ and $i$, so it lies in a part of
+$\rho$ other than $P'$. The evaluation $e^{k\prime}$ contains $\delta$ and
+not $\beta'$, so it does not contain $\rho$, and so it lies inside the part
+that holds $\delta$: a symbol of $Q$ would be evaluated in a part of $\rho$
+other than $P'$, which the path does not enter. So the first case holds.
+
+In every case $\beta_f$ lies in $e^k$, which ends inside $w$, so before
+$\kappa$ and $e^{k\prime}$ start.
+
+For the second statement, a call that the comparison passes alike is cheap,
+and nothing is cheap but an expression without a scanning source, a call
+that the memo answers, which is a call of a rule that the parse memoizes at
+the call, a call of a rule that calls no rule, and a call of a rule on no
+left-recursion cycle whose body is cheap in all its parts, where a call of
+the same rule met again while that body is checked is not cheap
+([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). $e^k$ holds an
+activation of $\sigma$, so its call is one of the last three. If it is of a
+rule that the parse memoizes at the call, $d = e^k$. If it is of a rule that
+calls no rule, $\beta_f$ is direct in $e^k$, so the rule is $R$, and
+$d = e^k$. Otherwise the body of its rule is cheap in all its parts. An
+expression with a scanning source of its own is no part of such a body,
+since nothing that holds a scanning source is cheap but a call, so $\beta_f$ is not direct in $e^k$ and
+lies in the evaluation of a call of that body, which is cheap and holds an
+activation of $\sigma$; the argument is repeated for that call. The descent
+ends, since it meets no rule twice, at a call $d$ of one of the first two
+kinds. $e^{k\prime}$ takes the steps of $e^k$ up to the variants of its
+calls, so it makes at the place of $d$ a call $d'$ whose evaluation takes
+the steps of $d$ up to the variants of its calls and holds $\beta'$. A growth
+open at the start of $d$ that an evaluation inside $d$ reads is not open at
+the start of $e^k$, by the first statement, so it started inside $e^k$ and
+contains $d$; the growth that started at the same place inside $e^{k\prime}$
+contains $d'$, and the read at the same place in $d'$ reads it. $\square$
+
+So the hypotheses of *Earlier calls in the reference parse* hold of $d$ and
+$d'$ when the parse memoizes the rule of $d$ at the call: $d$ ends before
+$d'$ starts, the two take the same steps up to the variants of their calls,
+and the reads of the growths open at their starts correspond. An evaluation
+of a key in the parse that holds the activation whose counterpart is $\beta'$
+is then not the head of its class, outside cases (a) and (b) of the covered
+keys on the path of *Heads in the reference parse* to the call $z^\circ$ of
+that claim. The claim asks nothing of what precedes the call on the two
+paths beyond what the comparison passes alike or passes over, lets the rule
+of the call read variables, with the same values on both sides, and follows
+a call whose rule is not memoized at the call down to the memoized calls of
+its body. It does not place an activation in a call memoized at the call
+inside a lookahead that only the continuation evaluates, the last case of
+*Repeats*: no evaluation of the unit need hold an activation at its place.
+
 **Starts at a position.** Let $\sigma$ be a scanning source of the body of a
 rule $R$, other than a bounded scan, and $q$ a position. The **start** of a successful activation of
 $\sigma$ at $q$ is the position of the body evaluation of $R$ or of its twin in
 which it is direct, with the level restriction of its call and the values of
 the variables that $R$ reads there.
 Call a successful activation of $\sigma$ at $q$ in $\mathcal{R}$ **unlinked**
-when *Reference links* gives it no reference link: the first one, a sibling
-repeat, and one outside the hypotheses of that claim, to which a dropped step
+when neither *Reference links* nor *Reference links of a decided
+continuation* gives it a reference link: the first one, a sibling
+repeat, and one outside the hypotheses of those claims, to which a dropped step
 at the position of its growth or a path that enters the growth again of
 $\mathcal{R}$ leads, which lies with the activation before it in no
 evaluation but a growth, so that the restarts give no unit, or for which
 *Repeats* places neither it nor the activation before it in an
-evaluation of a call that the unit and its continuation share. Then the start
+evaluation of a joint call of the unit and its continuation, or which lies in
+a call inside a lookahead that only a continuation that its unit decides
+evaluates. Then the start
 of every successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is the
 start of an unlinked one, and so is the start of every successful activation
 of $\sigma$ at $q$ in the parse, in every parse of the
@@ -5986,7 +6170,9 @@ variants of its calls: the same expressions at the same positions with the
 same success and end, and calls whose keys are of one class, so with the same
 positions, the same level restrictions and the same values of the variables
 that their rules read (*Counterparts in the reference parse*, and *Reference links* for the calls
-that read a growth open at their start). $\beta'$ lies at the place of
+that read a growth open at their start; a reference link of a decided
+continuation is of two calls with keys of one class that read no such
+growth). $\beta'$ lies at the place of
 $\beta_f$, so the body evaluation in which $\beta'$ is direct, $e^{k\prime}$
 itself or the evaluation of a call inside it, is at the place of the one in
 which $\beta_f$ is direct, and has its position, level restriction and
@@ -6009,16 +6195,16 @@ of $\sigma$ that they make start at the same positions. When no body
 evaluation of $R$ reads a growth, as when $R$ is on no left-recursion cycle,
 the walks of $\sigma$ from distinct positions that hold a successful
 iteration at $q$ therefore come from at most $U_q$ starts, at most $J$ from
-each outside case 5 (*Direct activations*). In a grammar with no left recursion and no unit that decides
-its continuation, $X_q$ is $0$: no growth lies anywhere, and *Repeats* places
+each outside case 5 (*Direct activations*). In a grammar with no left recursion in which no continuation that a unit decides
+evaluates a lookahead that the unit does not, $X_q$ is $0$: no growth lies anywhere, and *Repeats* places
 the activation before $\beta'$ or $\beta'$ itself in an evaluation of a
-shared call. The $X_q$ others are the activations of $\mathcal{R}$ that step
+joint call, shared or passed alike. The $X_q$ others are the activations of $\mathcal{R}$ that step
 1 of [Open Steps](#open-steps) leaves for every source: those to which a
 dropped step at the position of its growth or a path that enters the growth
 again leads, those that lie with the activation before them in no evaluation
 but a growth, and those of a unit that
 decides its continuation in the last
-case of *Repeats* or in a joint call that it passes alike and does not share.
+case of *Repeats*.
 
 When $R$ calls no rule, the start is the position of the call, with its
 level restriction and the values of the variables, as a run site keys its
@@ -6389,6 +6575,12 @@ growth or a path that enters a growth again of
 $\mathcal{R}$ leads to it. When it has one, of a memoized
 rule as every link here is, by *Reference links lead to repeated evaluations*
 $\alpha_i$ is held by a head only with case (a) or (b) on its path. When it
+has a reference link of a decided continuation, the call $d$ of that claim is
+of a rule that the parse memoizes at the call, since $R$ calls a rule or is
+memoized at its calls, and by the remark after that claim $\alpha_i$ is held
+by a head only with case (a) or (b) on the path to the call $z^\circ$ of
+*Earlier calls in the reference parse*, which is the path of such a link in
+what follows. When it
 is one of an entered alternative, by the remark after *Earlier calls in the
 reference parse* $\alpha_i$ is held by a head only with case (a) or (b) on
 the path to the call $z^\circ$ of that claim.
@@ -16273,16 +16465,17 @@ records of scan sites is outside the theorem, which asks (R4) of the
    places one of the two activations in a joint call that the comparison
    passes alike and the two need not share, or the later one in a call
    memoized at the call inside a lookahead that only the continuation
-   evaluates. No link or reference link is given in either case. For the
-   second, the claims on heads would have to place that evaluation of the
-   call among the evaluations of its key. A joint call that is not shared
-   can read variables, with the same values
-   on both sides, be of a rule that is not memoized at the call and whose
-   body is cheap in all its parts, and come after other symbols, while the
-   claims on links and reference links read of the call that it reads no
-   variable, is memoized at both calls or calls no rule, and is evaluated
-   first; so the activations that such a call holds are not counted, and
-   *Direct growth activations* in Lemma 5 does not treat case 6 at all. The activations of the
+   evaluates. For the first, *Reference links of a decided continuation*
+   gives the reference link: the call can read variables, with the same
+   values on both sides, come after other symbols, and be of a rule that is
+   not memoized at the call and whose body is cheap in all its parts, which
+   the claim follows down to a call memoized at the call or to the rule of
+   the source, and *Links to heads* and *Starts at a position* read that
+   link as any other. For the second no reference link is given: the claims
+   on heads would have to place that evaluation of the call among the
+   evaluations of its key, and no evaluation of the unit need hold an
+   activation at its place. *Direct growth activations* in Lemma 5 does not
+   treat case 6 at all. The activations of the
    reference parse that a dropped step at the position of its growth or a
    path that enters a growth again of the reference parse leads to, which have no reference link, are more than
    those of the parse, and Lemma 5 must count those that are counterparts of
@@ -16682,8 +16875,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    are at most $5 J \sum_q U_q$ for each lookahead state; and the copies
    are activations. So the count over the positions holds with
    $\sum_q X_q$ in place of what step 1 leaves of it for every source, and
-   it is proved for a grammar with no left recursion and no unit that
-   decides its continuation, where every $X_q$ is $0$. The evaluations that
+   it is proved for a grammar with no left recursion in which no
+   continuation that a unit decides evaluates a lookahead that the unit does
+   not, where every $X_q$ is $0$. The evaluations that
    resume a repetition of a Document are those of the eighth part of step
    8. The same count bounds the activations, the copies and the suffix
    copies of the sources of scan-only rules that the claims of Lemma 5 read
