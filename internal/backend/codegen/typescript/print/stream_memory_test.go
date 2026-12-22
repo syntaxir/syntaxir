@@ -243,8 +243,11 @@ func TestStreamMemoryWindowMutants(t *testing.T) {
 		{"memo slots", "return this.n + 1 + this.gapLen;", "return this.n + 1;", nil},
 		// A store that replaces an entry holds one entry for its key.
 		{"memo replace", "if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;", "", nil},
-		// A prune counts the errors built since the last settling once, with the holders.
-		{"tail", "      taken = this.errs;\n", "", nil},
+		// The count follows the errors that the diagnostic tail retains: one that retains every error
+		// grows it. That a prune counts the errors built since the last settling once, with the holders,
+		// is pinned exactly by TestStreamMemoryHeldMutants, as a prune that counts them twice adds only
+		// the errors of the element before it, too few for the window to show.
+		{"tail", "if (this.errors.length < this.limit) {", "if (this.errors.length >= 0) {", nil},
 		// A commit returns the skip marks and records before it.
 		{"skip records", "if (c !== null) c.mem -= freed;", "", nil},
 	} {
