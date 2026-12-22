@@ -191,3 +191,44 @@ func TestStreamDiagnosticTailErrorsCountedOnce(t *testing.T) {
 		t.Errorf("the prune past the entry leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
 	}
 }
+
+// TestStreamMissingInsertionErrorsReached pins the count of the errors of insertions of missing
+// tokens under a diagnostic limit: a prune counts, once, the errors that the insertions on the path
+// and the seeds of the growths in progress still hold, beside those of the tail, whatever the tail
+// retains, and returns them once nothing holds them.
+func TestStreamMissingInsertionErrorsReached(t *testing.T) {
+	p := &Parser{Stream: &streamInput{baseLine: 1, baseCol: 1}}
+	p.Stream.tail.limit = 1
+	p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+	build := func(pos int) *sxirvalue.SyntaxError {
+		e := &sxirvalue.SyntaxError{Pos: pos, Expected: []string{"x"}}
+		p.chargeError(e)
+		return e
+	}
+	commit := func(pos int) {
+		p.streamRelease()
+		p.pruneStreamMemo(pos)
+		p.streamSettleErrors()
+	}
+	onPath, inSeed, inTail := build(1), build(2), build(3)
+	p.missing = &missingState{path: []missingToken{{err: onPath}}}
+	p.gamma = append(p.gamma, growRec{})
+	p.gamma[0].inl.ins = missingSeed{{err: inSeed}}
+	if err := p.reportError(inTail); err != nil {
+		t.Fatal(err)
+	}
+	// The first commit settles the errors built; the prune of the second recounts them.
+	commit(1100)
+	commit(1200)
+	if want := syntaxErrorSize(onPath) + syntaxErrorSize(inSeed) + syntaxErrorSize(inTail); p.Control.memoHeld != want || p.Control.errs != 0 {
+		t.Errorf("the prune leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
+	}
+
+	// The path rolls back and the growth ends: only the error that the tail keeps remains.
+	p.missing.path = nil
+	clear(p.gamma)
+	commit(2200)
+	if want := syntaxErrorSize(inTail); p.Control.memoHeld != want || p.Control.errs != 0 {
+		t.Errorf("the prune past the holders leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
+	}
+}
