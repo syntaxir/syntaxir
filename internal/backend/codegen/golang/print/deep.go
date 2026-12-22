@@ -51,6 +51,7 @@ func (g *Generator) deepForm(p *primPrinter, l *execdata.Lowered, name string, r
 		fmt.Fprintf(&g.Methods, "// %s names the frame stacks of this package's resumable functions (DeepTake).\nvar %s DeepOwner\n\n", g.deepOwner, g.deepOwner)
 	}
 	frame, take := fmt.Sprintf("deepFrame%d", idx), fmt.Sprintf("deepTake%d", idx)
+	g.deepFrameTypes = append(g.deepFrameTypes, frame)
 	t := *p.execTarget()
 	t.Params = "p *" + g.recv()
 	t.Handle = func(n string) string { return p.goType(prim.TypeOf(code.THandle(n))) }

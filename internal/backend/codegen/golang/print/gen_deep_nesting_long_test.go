@@ -19,10 +19,12 @@ import (
 // level past it. Each parse must succeed at the limit and fail one level past it with a LimitError
 // of kind LimitDepth, as a tree (Parse) and as a value (ParseValue), by itself and on a Document
 // before and after edits, for the direct and the conversion forms of the typed rules: a generated
-// parser nests past its threshold on explicit frames, and the library's walks over the result (the
+// parser nests past its threshold on explicit frames, and the walks over the result (the
 // publication of values, including nodes of a recursive named node type, and their conversion back
-// where an action reads a field of an open type) keep their own stacks, so neither the size of the rule
-// frames nor the depth reaches the goroutine stack.
+// where an action reads a field of an open type; the conversion of a Node result into typed values;
+// the moves of the results that a typed Document reuses after an edit, and the copies of CloneValue)
+// keep their own stacks, so neither the size of the rule frames nor the depth reaches the goroutine
+// stack.
 func TestGeneratedDeepNesting(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGeneratedDeepNesting)
@@ -90,7 +92,13 @@ func testGeneratedDeepNesting(t *testing.T) {
 			}{{"Parse", &parses}, {"ParseValue", &values}} {
 				fmt.Fprintf(api.out, "\trun(%q, %q, %q, %q, %q,\n", name, api.name, c.open, c.base, c.close)
 				fmt.Fprintf(api.out, "\t\tfunc(s string, d uint64) error { _, err := %s.%s(s, %s.WithLimits(%s.Limits{Depth: d})); return err },\n", pkg, api.name, pkg, pkg)
-				fmt.Fprintf(api.out, "\t\tfunc(s string) (editor, func() error, error) { d, err := %s.NewDocument(s); if err != nil { return nil, nil, err }; return d, func() error { _, err := d.%s(); return err }, nil })\n", pkg, api.name)
+				// A typed Document that parses into typed values copies its results with CloneValue,
+				// which walks them as deep as they nest.
+				result := "_, err := d." + api.name + "()"
+				if api.name == "ParseValue" && strings.Contains(string(code), "\nfunc CloneValue(") {
+					result = "v, err := d.ParseValue(); if err == nil { _ = " + pkg + ".CloneValue(v) }"
+				}
+				fmt.Fprintf(api.out, "\t\tfunc(s string) (editor, func() error, error) { d, err := %s.NewDocument(s); if err != nil { return nil, nil, err }; return d, func() error { %s; return err }, nil })\n", pkg, result)
 			}
 		}
 	}
@@ -147,9 +155,10 @@ func input0(open, base, close string, n int) string {
 	return strings.Repeat(open, n) + base + strings.Repeat(close, n)
 }
 
-// deepNestingMain runs every tree parse before any value parse. For each, it finds, with a small depth limit, the offset between the nesting of an input and
-// the depth that it reaches, then parses with the default limit the deepest input that fits it and
-// the input one level deeper.
+// deepNestingMain runs every tree parse before any value parse. For each, it finds, with small depth
+// limits, the depth that an input reaches as a function of its nesting (the entries of a level and a
+// constant, which the hidden rule of an inline action or the rules around the nesting add), then
+// parses with the default limit the deepest input that fits it and the input one level deeper.
 const deepNestingMain = `package main
 
 import (
@@ -177,25 +186,36 @@ func isDepth(err error) bool {
 type editor interface{ Edit(start, end int, text string) error }
 
 func run(name, api, open, base, close string, parse func(string, uint64) error, document func(string) (editor, func() error, error)) {
-	// deepest is the deepest nesting that a limit of 10 admits.
-	deepest := -1
-	for n := 0; n <= 10; n++ {
-		err := parse(input(open, base, close, n), 10)
-		if err == nil {
-			deepest = n
-			continue
+	// least returns the least depth limit, up to 10, under which the nesting n fits.
+	least := func(n int) (uint64, bool) {
+		for d := uint64(1); d <= 10; d++ {
+			err := parse(input(open, base, close, n), d)
+			if err == nil {
+				return d, true
+			}
+			if !isDepth(err) {
+				fmt.Printf("FAIL %s %s: nesting %d under limit %d: %v\n", name, api, n, d, err)
+				return 0, false
+			}
 		}
-		if !isDepth(err) {
-			fmt.Printf("FAIL %s %s: nesting %d under limit 10: %v\n", name, api, n, err)
+		fmt.Printf("FAIL %s %s: nesting %d fits no limit up to 10\n", name, api, n)
+		return 0, false
+	}
+	// The depth of nesting n is c + k*n.
+	var at [3]uint64
+	for n := range at {
+		d, ok := least(n)
+		if !ok {
 			return
 		}
-		break
+		at[n] = d
 	}
-	if deepest < 0 || deepest == 10 {
-		fmt.Printf("FAIL %s %s: no depth limit between nestings 0 and 10 (deepest %d)\n", name, api, deepest)
+	c, k := at[0], at[1]-at[0]
+	if k == 0 || at[2]-at[1] != k {
+		fmt.Printf("FAIL %s %s: the depths %v of nestings 0 to 2 do not grow by a constant number of levels\n", name, api, at)
 		return
 	}
-	n := defaultDepth - (10 - deepest)
+	n := int((defaultDepth - c) / k)
 	if err := parse(input(open, base, close, n), 0); err != nil {
 		fmt.Printf("FAIL %s %s: nesting %d at the default limit: %v\n", name, api, n, err)
 	}
@@ -203,8 +223,11 @@ func run(name, api, open, base, close string, parse func(string, uint64) error, 
 		fmt.Printf("FAIL %s %s: nesting %d past the default limit: %v\n", name, api, n+1, err)
 	}
 	fmt.Printf("%s %s: nesting %d fits, %d does not\n", name, api, n, n+1)
-	// The Document parses the input that fits, again after an edit of its innermost part, and fails
-	// after an edit that nests it once more.
+	// The Document parses the input that fits, again after an edit of its innermost part, and after an
+	// edit that nests it once more, which may complete or fail by the limit: the Document answers the
+	// inner nesting from the results that it kept, which do not nest, and moves them whole. It fails
+	// after an edit of the innermost part again, when no result of the earlier parses answers a call
+	// around it.
 	in := input(open, base, close, n)
 	d, parseDoc, err := document(in)
 	if err != nil {
@@ -214,8 +237,8 @@ func run(name, api, open, base, close string, parse func(string, uint64) error, 
 	if err := parseDoc(); err != nil {
 		fmt.Printf("FAIL %s Document %s: nesting %d: %v\n", name, api, n, err)
 	}
-	at := len(open) * n
-	if err := d.Edit(at, at+len(base), base); err != nil {
+	inner := len(open) * n
+	if err := d.Edit(inner, inner+len(base), base); err != nil {
 		fmt.Printf("FAIL %s Document %s: edit: %v\n", name, api, err)
 		return
 	}
@@ -227,6 +250,14 @@ func run(name, api, open, base, close string, parse func(string, uint64) error, 
 		return
 	}
 	if err := d.Edit(0, 0, open); err != nil {
+		fmt.Printf("FAIL %s Document %s: edit: %v\n", name, api, err)
+		return
+	}
+	if err := parseDoc(); err != nil && !isDepth(err) {
+		fmt.Printf("FAIL %s Document %s: nesting %d after an edit that keeps the inner results: %v\n", name, api, n+1, err)
+	}
+	inner += len(open)
+	if err := d.Edit(inner, inner+len(base), base); err != nil {
 		fmt.Printf("FAIL %s Document %s: edit: %v\n", name, api, err)
 		return
 	}

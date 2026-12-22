@@ -231,7 +231,9 @@ func TestTerminalProgramEligibility(t *testing.T) {
 // TestDepthChecks pins what the guards of terminal programs rely on when they leave out the
 // depth limit of the straight-line guards (p.Depth <= p.MaxDepth): every increment of p.Depth,
 // in the library and in generated code, is followed by the check that panics past p.MaxDepth,
-// and nothing else raises p.Depth or changes p.MaxDepth during a parse.
+// either at once or through the record of a new deepest nesting (Parser.deeper, which checks the
+// limit before it records the peak, so that a nesting no deeper than the peak is within it), and
+// nothing else raises p.Depth or changes p.MaxDepth during a parse.
 func TestDepthChecks(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -271,8 +273,11 @@ func TestDepthChecks(t *testing.T) {
 		for i, line := range lines {
 			if strings.Contains(line, "Depth++") {
 				increments++
-				if strings.TrimSpace(line) != "p.Depth++" || i+2 >= len(lines) || strings.TrimSpace(lines[i+1]) != "if p.Depth > p.MaxDepth {" ||
-					!(strings.TrimSpace(lines[i+2]) == "p.TooDeep()" || strings.HasPrefix(strings.TrimSpace(lines[i+2]), "panic(fatal{")) {
+				next := func(k int) string { return strings.TrimSpace(lines[i+k]) }
+				checked := i+2 < len(lines) && (next(1) == "if p.Depth > p.MaxDepth {" &&
+					(next(2) == "p.TooDeep()" || strings.HasPrefix(next(2), "panic(fatal{")) ||
+					next(1) == "if p.Depth > p.depthPeak {" && next(2) == "p.deeper()")
+				if strings.TrimSpace(line) != "p.Depth++" || !checked {
 					t.Errorf("%s:%d: p.Depth++ without the depth check", name, i+1)
 				}
 				continue
@@ -284,5 +289,9 @@ func TestDepthChecks(t *testing.T) {
 	}
 	if increments == 0 {
 		t.Errorf("no depth increments found")
+	}
+	deeper := "func (p *Parser) deeper() {\n\tif p.Depth > p.MaxDepth {\n\t\tp.TooDeep()\n\t}\n\tp.depthPeak = p.Depth\n}\n"
+	if !strings.Contains(sources["../../../../../pkg/runtime/libgo/lib.go"], deeper) {
+		t.Errorf("the library's Parser.deeper is not\n%s", deeper)
 	}
 }

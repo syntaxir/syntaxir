@@ -46,8 +46,12 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 	}
 	op := t.Op
 	t.Op = func(c *code.Call, a []string) string {
-		if c.Callee == "opr.runLine" {
+		switch c.Callee {
+		case "opr.runLine":
 			return run(c.Imm.(int)) + "(p)"
+		case "depth.enter":
+			// The parser's package reaches the nesting peak through the library's exported entry.
+			return "p.Enter()"
 		}
 		return op(c, a)
 	}

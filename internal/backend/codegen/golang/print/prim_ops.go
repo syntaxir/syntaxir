@@ -205,13 +205,13 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpGuardFails:
 		guard := c.Imm.(prim.Guard)
 		cond := NegateCondition(classReject(grammarClass(p.class(guard.Class))))
-		return fmt.Sprintf("!(%s && (%s)) && %s", args[1], chIdent.ReplaceAllString(cond, args[0]), depthLimit(guard.Depth))
+		return fmt.Sprintf("!(%s && (%s)) && %s", args[1], chIdent.ReplaceAllString(cond, args[0]), guardSkips(guard.Depth))
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
 		if !g.Traced && !guard.Fold && guard.Rune >= 0 && guard.Rune < utf8.RuneSelf {
-			return fmt.Sprintf("(%s) && %s", p.guardLitFailsInPlace(guard.Rune), depthLimit(guard.Depth))
+			return fmt.Sprintf("(%s) && %s", p.guardLitFailsInPlace(guard.Rune), guardSkips(guard.Depth))
 		}
-		return fmt.Sprintf("!p.%s(%d, %t) && %s", g.helper("HasChar"), guard.Rune, guard.Fold, depthLimit(guard.Depth))
+		return fmt.Sprintf("!p.%s(%d, %t) && %s", g.helper("HasChar"), guard.Rune, guard.Fold, guardSkips(guard.Depth))
 	case prim.OpCallRule:
 		x := c.Imm.(prim.RuleCall)
 		return g.ruleCallAt(g.RuleOf(x.Rule), x.Level, x.Left)

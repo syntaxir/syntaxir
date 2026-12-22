@@ -271,8 +271,17 @@ func (c *%[1]s) toNode(v *TNode[any]) *TNode[any] {
 }
 func (c *%[1]s) toElems(v []any) []any {
  out := make([]any, len(v))
- for i, x := range v { out[i] = c.toOpen(x) }
+ if c.Walk.Deep() {
+  c.Walk.Later(func() { c.fillElems(v, out) })
+ } else {
+  c.Walk.Enter()
+  c.fillElems(v, out)
+  c.Walk.Leave()
+ }
  return out
+}
+func (c *%[1]s) fillElems(v, out []any) {
+ for i, x := range v { out[i] = c.toOpen(x) }
 }
 `, recv, spanLit("v"))
 	// The helpers of value-model types and the list cloners (more may be added while writing them).
@@ -326,8 +335,17 @@ func (c *%[1]s) toElems(v []any) []any {
  if key.First != nil { if old, ok := c.Slices[key]; ok { return old.([]%[2]s) } }
  out := astSlice(&c.%[1]sChunk, len(v))
  if key.First != nil { if c.Slices == nil { c.Slices = make(map[DocumentSliceKey]any) }; c.Slices[key] = out }
- for i, item := range v { out[i] = %[3]s }
+ if c.Walk.Deep() {
+  c.Walk.Later(func() { c.%[1]sFill(v, out) })
+ } else {
+  c.Walk.Enter()
+  c.%[1]sFill(v, out)
+  c.Walk.Leave()
+ }
  return out
+}
+func (c *%[4]s) %[1]sFill(v, out []%[2]s) {
+ for i, item := range v { out[i] = %[3]s }
 }
 `, list.name, elem, value, recv)
 	}
@@ -385,7 +403,17 @@ type typedDocumentClone struct {
 	} else {
 		b.WriteString("}\n")
 	}
+	// Finish fills the struct copies left in Tasks and the elements left to the walk (DeepWalk), which
+	// may leave more of either.
 	fmt.Fprintf(b, `func (c *%s) Finish() {
+ for {
+  c.finishTasks()
+  if !c.Walk.Pending() { break }
+  c.Walk.Drain()
+ }
+ c.Control.Check()
+}
+func (c *%[1]s) finishTasks() {
  for len(c.Tasks) > 0 {
   i := len(c.Tasks)-1
   task := c.Tasks[i]
@@ -398,7 +426,6 @@ type typedDocumentClone struct {
  default: _ = v
  }
  }
- c.Control.Check()
 }
 `)
 	if !move {
