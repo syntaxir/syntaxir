@@ -575,8 +575,10 @@ esac
 			t.Errorf("actions --alpha-ref %s did not record the run and the commit: %s", ref, out)
 		}
 	}
-	if rec, _ := os.ReadFile(ghlog); strings.Count(string(rec), "workflow run ci.yml --ref train/c3 -f suite=engine -f alpha_ref="+pushed+"\n") != 3 {
-		t.Errorf("gh was not asked three times to test alpha-parsers at %s:\n%s", pushed, rec)
+	// The three names resolve to one commit: the first call starts the run, and the two after it take that run,
+	// which succeeded on the same tip, suite and alpha-parsers commit, instead of starting another.
+	if rec, _ := os.ReadFile(ghlog); strings.Count(string(rec), "workflow run ci.yml --ref train/c3 -f suite=engine -f alpha_ref="+pushed+"\n") != 1 {
+		t.Errorf("gh was not asked once to test alpha-parsers at %s:\n%s", pushed, rec)
 	}
 	// Without the ref, the run of the default branch is its own, and the dispatch names no alpha-parsers.
 	if out := step(true, ghEnv, "actions", "c3"); !strings.Contains(out, "suite=engine success https://example.invalid/runs/8") {
