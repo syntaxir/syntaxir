@@ -53,6 +53,15 @@ joins statically, over the lowered module, and a parser that holds none prints e
 The generated parser holds the stacks, and the pooled parser keeps them as it keeps its kid stack: cleared, within the
 same bound, and not at all under a finite `Memory` limit. `Memory` counts their capacity.
 
+**Operators Rules.** The functions of an Operators Rule of its own ([G550](G550-operators-rules-printed-per-rule.md))
+hold the operands in registers of the rule's static type, where every operand line gives a value of that type and every
+operator line has an action over its operands and its operator alone. Each operand line is then a flat function that
+returns the value of the line, and each operator is applied by the typed function of its action, in place of the
+capture frames, the line values and the application of the library. The loop carries the position where the left
+operand starts beside it, so an application that makes a struct reads the range of no operand. The start is read from
+the value only where a line or an operator passes on a value made elsewhere: from the struct, from the match cell that
+a memo entry handed out, or from the offsets of a match without a cell.
+
 An action that reads nothing but captures and constants needs no evaluation context: the rule opens none, and the
 constructor takes the parser and the two offsets of the rule. The finish of a context only sets the range of a struct
 that the action made, which the constructor sets already.
@@ -78,9 +87,14 @@ Values, ranges, errors, compute units and the points where they are counted and 
 ## Scope
 
 Flat rules of the typed table of a Go parser whose value is a struct, a string node, or a join of structs and string
-nodes. These keep the dynamic form:
+nodes, and Operators Rules whose value is a struct or such a join. These keep the dynamic form:
 
-- framed bodies (left-recursion leaders and rules that recover) and the lines of Operators Rules;
+- framed bodies (left-recursion leaders and rules that recover);
+- an Operators Rule without functions of its own (`go-static-operators` off), with a node type of its own or an action
+  on the whole rule; with an operand line that recovers, inlines a call or gives a value of no static type; with an
+  operator line that has captures, no action, or an action that reads more than its operands and its operator or takes a
+  list from a scratch stack; with a call that goes on where the rule fails; or memoized and called at a binding level;
+- every Operators Rule of a parser with `spanless-values` or with observability;
 - tuples, scalars and optionals, and joins with a member that is neither a struct nor a string node;
 - a capture that a predicate reads, an optional field of a string node type, and a join of string node types whose
   values reach an action of the library;
@@ -97,7 +111,8 @@ nodes. These keep the dynamic form:
 The setting `typed-lowering` (backend, typed Go) is the control. Off, the parser is the same as without the steps, byte
 for byte. Its witness is the corpus case `typed list fields`. `sxir gen -stats` prints the functions added, the rules
 and registers of static types, the conversions between the two forms, the rules that gather lists, the rules that
-return ranges, the rules that return offsets, and the held joins.
+return ranges, the rules that return offsets, the held joins, and the Operators Rules held in registers
+(`operators-rules`).
 
 ## Evidence and Implementation
 
