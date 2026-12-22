@@ -51,6 +51,7 @@ func newTypedRuleMachine(cfg ref.Config, controlled bool) conform.Impl {
 		// The cases of a stream parse read only seen.defers and the rules' descriptors.
 		base.p.Stream = &streamInput{}
 	}
+	thresholdInput(base.p, cfg)
 	base.p.track = cfg.Document || cfg.Observed
 	base.p.setDeferMemo()
 	if cfg.Missing {
@@ -134,6 +135,9 @@ func (m *typedRuleMachine) evaluate(index int64, p *TParser, level int) (any, bo
 		p.Frame.Vals[k] = c
 	}
 	p.Pos = start + int(e.Len)
+	if e.Reach {
+		p.ThrReach(1)
+	}
 	if !e.OK {
 		return nil, false
 	}
@@ -203,6 +207,22 @@ func (m *typedRuleMachine) Call(o *code.Op, args []any) (res []any) {
 		return []any{p.confMissingActive()}
 	case "missing.mark":
 		return []any{int64(p.confMissingMark())}
+	case "rule.threshold":
+		return []any{p.confRuleThreshold(rule())}
+	case "thr.enter":
+		p.confThrEnter(rule(), int(args[1].(int64)))
+		return nil
+	case "thr.reach":
+		p.Pos = int(m.regs[exec.Pos].(int64))
+		p.confThrReach(int(args[0].(int64)))
+		return nil
+	case "thr.long":
+		return []any{p.confThrLong()}
+	case "thr.marked":
+		return []any{p.confThrMarked(int(args[0].(int64)))}
+	case "thr.mark":
+		p.confThrMark(int(args[0].(int64)))
+		return nil
 	}
 	return m.docMachine.Call(o, args)
 }
@@ -253,6 +273,39 @@ func TestExecConformanceTypedRuleDetectsBrokenLib(t *testing.T) {
 	variants := map[string]func(m *typedRuleMachine, args []any) []any{
 		"rule.memo reports the Document's": func(m *typedRuleMachine, args []any) []any { return []any{args[0].(*TRule).DocMemo} },
 		"rule.plain is true":               func(m *typedRuleMachine, args []any) []any { return []any{true} },
+		"rule.threshold ignores the kind of parse": func(m *typedRuleMachine, args []any) []any {
+			return []any{args[0].(*TRule).Threshold}
+		},
+		"thr.enter ignores the rule that stores all": func(m *typedRuleMachine, args []any) []any {
+			r := *args[0].(*TRule).Rule
+			r.StoreAll = false
+			m.tp.confThrEnter(&TRule{Rule: &r}, int(args[1].(int64)))
+			return nil
+		},
+		"thr.reach counts empty repetitions": func(m *typedRuleMachine, args []any) []any {
+			m.tp.Pos = int(m.regs[exec.Pos].(int64))
+			m.tp.confThrReach(1)
+			return nil
+		},
+		"thr.reach is long one unit late": func(m *typedRuleMachine, args []any) []any {
+			m.tp.Pos = int(m.regs[exec.Pos].(int64)) - 1
+			m.tp.confThrReach(int(args[0].(int64)))
+			return nil
+		},
+		"thr.long is negated": func(m *typedRuleMachine, args []any) []any { return []any{!m.tp.confThrLong()} },
+		"thr.marked reads by the word": func(m *typedRuleMachine, args []any) []any {
+			pos := int(args[0].(int64))
+			for at := pos &^ 63; at <= pos|63; at++ {
+				if m.tp.confThrMarked(at) {
+					return []any{true}
+				}
+			}
+			return []any{false}
+		},
+		"thr.mark marks the next position": func(m *typedRuleMachine, args []any) []any {
+			m.tp.confThrMark(int(args[0].(int64)) + 1)
+			return nil
+		},
 		"rule.docOnlyMemo counts leaders": func(m *typedRuleMachine, args []any) []any {
 			r := args[0].(*TRule)
 			return []any{r.DocMemo && !r.Memo}

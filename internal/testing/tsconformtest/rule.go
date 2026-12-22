@@ -5,13 +5,15 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 )
 
-// RuleOps are the operations of the rules that the library implements: those of conform.RuleOps and the
-// cases' depth and recovered-error operations, without the operations of a Document parse (the
-// statistics) and the invocation that generated calls pass (rule.run).
+// RuleOps are the operations of the rules that the library implements: those of conform.RuleOps, the
+// cases' depth and recovered-error operations and those of the threshold policy (conform.ThrOps),
+// without the operations of a Document parse (the statistics) and the invocation that generated calls
+// pass (rule.run).
 var RuleOps = []string{
 	"rule.memo", "rule.leader", "rule.plain", "rule.docMemo", "rule.docOnlyMemo",
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers",
 	"depth.enter", "depth.exit", "rec.mark", "rec.truncate",
+	"rule.threshold", "thr.enter", "thr.reach", "thr.long", "thr.marked", "thr.mark",
 }
 
 // Rule is the family of the rules: the descriptors of a rule and the invocation of its scripted body.
