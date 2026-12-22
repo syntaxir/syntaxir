@@ -27,7 +27,7 @@ var SXIRHooks = &rt.TPubHooks{
 	Error: func(e *rt.TErrorValue) any { return (*Error)(e) },
 	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
 	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
-	Back: func(v any) any {
+	Back: func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *TNode[string]:
 			return (*rt.TNode[string])(x)
@@ -1053,7 +1053,7 @@ func (v *ActionBind) TSetFresh(bool)          {}
 func (v *ActionBind) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Expr":
 		return rt.TBack(SXIRHooks, v.Expr), true
 	}
@@ -1233,7 +1233,7 @@ func (v *Attr) TSetFresh(bool)          {}
 func (v *Attr) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Args":
 		if v.Args == nil {
 			return nil, false
@@ -1387,7 +1387,7 @@ func (v *AttrNamed) TSetFresh(bool)          {}
 func (v *AttrNamed) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Value":
 		return rt.TBack(SXIRHooks, v.Value), true
 	}
@@ -1551,7 +1551,7 @@ func (v *Capture) TSetFresh(bool)          {}
 func (v *Capture) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Expr":
 		return rt.TBack(SXIRHooks, v.Expr), true
 	}
@@ -1577,7 +1577,7 @@ func (v *CaptureAccess) TField(name string) (any, bool) {
 	case "X":
 		return rt.TBack(SXIRHooks, v.X), true
 	case "Capture":
-		return tb1(v.Capture), true
+		return tb1(v.Capture, nil), true
 	}
 	return nil, false
 }
@@ -1661,9 +1661,9 @@ func (v *CharRng) TSetFresh(bool)          {}
 func (v *CharRng) TField(name string) (any, bool) {
 	switch name {
 	case "Start":
-		return tb2(v.Start_), true
+		return tb2(v.Start_, nil), true
 	case "End":
-		return tb2(v.End_), true
+		return tb2(v.End_, nil), true
 	}
 	return nil, false
 }
@@ -1958,7 +1958,7 @@ func (v *Field) TSetFresh(bool)          {}
 func (v *Field) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	case "Comments":
@@ -2031,7 +2031,7 @@ func (v *FieldAccess) TField(name string) (any, bool) {
 	case "X":
 		return rt.TBack(SXIRHooks, v.X), true
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	}
 	return nil, false
 }
@@ -2053,7 +2053,7 @@ func (v *FieldBody) TSetFresh(bool)          {}
 func (v *FieldBody) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	}
@@ -2334,7 +2334,7 @@ func (v *InitField) TSetFresh(bool)          {}
 func (v *InitField) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Val":
 		return rt.TBack(SXIRHooks, v.Val), true
 	case "Comments":
@@ -2405,7 +2405,7 @@ func (v *InitFieldBody) TSetFresh(bool)          {}
 func (v *InitFieldBody) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Val":
 		return rt.TBack(SXIRHooks, v.Val), true
 	}
@@ -2512,7 +2512,7 @@ func (v *Lambda) TField(name string) (any, bool) {
 			}
 			kids := make([]any, len(v.Params))
 			for i, x := range v.Params {
-				kids[i] = tb0(x)
+				kids[i] = tb0(x, nil)
 			}
 			return rt.TListOf(kids)
 		}(), true
@@ -2541,9 +2541,9 @@ func (v *LevelCall) TSetFresh(bool)          {}
 func (v *LevelCall) TField(name string) (any, bool) {
 	switch name {
 	case "Rule":
-		return tb0(v.Rule), true
+		return tb0(v.Rule, nil), true
 	case "Level":
-		return tb0(v.Level), true
+		return tb0(v.Level, nil), true
 	}
 	return nil, false
 }
@@ -2758,7 +2758,7 @@ func (v *OperatorsLevel) TSetFresh(bool)          {}
 func (v *OperatorsLevel) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Operators":
 		if v.Operators == nil {
 			return nil, false
@@ -2857,7 +2857,7 @@ func (v *OperatorsLevelBody) TSetFresh(bool)          {}
 func (v *OperatorsLevelBody) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Operators":
 		if v.Operators == nil {
 			return nil, false
@@ -3300,7 +3300,7 @@ func (v *Pkg) TField(name string) (any, bool) {
 			}()
 		}(), true
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Comments":
 		if v.Comments == nil {
 			return nil, false
@@ -3403,7 +3403,7 @@ func (v *PkgBody) TField(name string) (any, bool) {
 			}()
 		}(), true
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	}
 	return nil, false
 }
@@ -3689,9 +3689,9 @@ func (v *Repeat) TField(name string) (any, bool) {
 	case "X":
 		return rt.TBack(SXIRHooks, v.X), true
 	case "Min":
-		return tb3(v.Min), true
+		return tb3(v.Min, nil), true
 	case "Max":
-		return tb3(v.Max), true
+		return tb3(v.Max, nil), true
 	case "Range":
 		return any(v.Range_), true
 	}
@@ -3715,9 +3715,9 @@ func (v *RepeatBounds) TSetFresh(bool)          {}
 func (v *RepeatBounds) TField(name string) (any, bool) {
 	switch name {
 	case "Min":
-		return tb3(v.Min), true
+		return tb3(v.Min, nil), true
 	case "Max":
-		return tb3(v.Max), true
+		return tb3(v.Max, nil), true
 	case "Range":
 		return any(v.Range_), true
 	}
@@ -3759,7 +3759,7 @@ func (v *RuleDef) TField(name string) (any, bool) {
 			}()
 		}(), true
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	case "Expr":
@@ -3875,7 +3875,7 @@ func (v *RuleDefBody) TField(name string) (any, bool) {
 			}()
 		}(), true
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	case "Expr":
@@ -3945,7 +3945,7 @@ func (v *RuleRef) TSetFresh(bool)          {}
 func (v *RuleRef) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	}
 	return nil, false
 }
@@ -4463,7 +4463,7 @@ func (v *TypeAlias) TSetFresh(bool)          {}
 func (v *TypeAlias) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	case "Comments":
@@ -4534,7 +4534,7 @@ func (v *TypeAliasBody) TSetFresh(bool)          {}
 func (v *TypeAliasBody) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	}
@@ -4558,7 +4558,7 @@ func (v *TypeApp) TSetFresh(bool)          {}
 func (v *TypeApp) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Args":
 		if v.Args == nil {
 			return nil, false
@@ -4613,7 +4613,7 @@ func (v *TypeDef) TSetFresh(bool)          {}
 func (v *TypeDef) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	case "Comments":
@@ -4684,7 +4684,7 @@ func (v *TypeDefBody) TSetFresh(bool)          {}
 func (v *TypeDefBody) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	}
@@ -4730,7 +4730,7 @@ func (v *TypeRef) TSetFresh(bool)          {}
 func (v *TypeRef) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	}
 	return nil, false
 }
@@ -4784,7 +4784,7 @@ func (v *VarDef) TSetFresh(bool)          {}
 func (v *VarDef) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	case "Value":
@@ -4857,7 +4857,7 @@ func (v *VarDefBody) TSetFresh(bool)          {}
 func (v *VarDefBody) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Type":
 		return rt.TBack(SXIRHooks, v.Type), true
 	case "Value":
@@ -4896,180 +4896,180 @@ func (v *ZeroOrMore) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func init() {
 	back := SXIRHooks.Back
-	SXIRHooks.Back = func(v any) any {
+	SXIRHooks.Back = func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *Any:
-			return tb4(x)
+			return tb4(x, d)
 		case *BeginInput:
-			return tb5(x)
+			return tb5(x, d)
 		case *BeginLine:
-			return tb6(x)
+			return tb6(x, d)
 		case *Bottom:
-			return tb7(x)
+			return tb7(x, d)
 		case *CaptureRef:
-			return tb1(x)
+			return tb1(x, d)
 		case *Char:
-			return tb2(x)
+			return tb2(x, d)
 		case *Cut:
-			return tb8(x)
+			return tb8(x, d)
 		case *DefaultAction:
-			return tb9(x)
+			return tb9(x, d)
 		case *EndInput:
-			return tb10(x)
+			return tb10(x, d)
 		case *EndLine:
-			return tb11(x)
+			return tb11(x, d)
 		case *False:
-			return tb12(x)
+			return tb12(x, d)
 		case *Ident:
-			return tb0(x)
+			return tb0(x, d)
 		case *Int:
-			return tb3(x)
+			return tb3(x, d)
 		case *Nil:
-			return tb13(x)
+			return tb13(x, d)
 		case *String:
-			return tb14(x)
+			return tb14(x, d)
 		case *Top:
-			return tb15(x)
+			return tb15(x, d)
 		case *True:
-			return tb16(x)
+			return tb16(x, d)
 		case *VarRef:
-			return tb17(x)
+			return tb17(x, d)
 		}
-		return back(v)
+		return back(v, d)
 	}
 }
 
-func tb0(v *Ident) any {
+func tb0(v *Ident, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[12])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[12])
 }
 
-func tb1(v *CaptureRef) any {
+func tb1(v *CaptureRef, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[5])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[5])
 }
 
-func tb2(v *Char) any {
+func tb2(v *Char, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[6])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[6])
 }
 
-func tb3(v *Int) any {
+func tb3(v *Int, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[13])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[13])
 }
 
-func tb4(v *Any) any {
+func tb4(v *Any, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
 }
 
-func tb5(v *BeginInput) any {
+func tb5(v *BeginInput, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
 }
 
-func tb6(v *BeginLine) any {
+func tb6(v *BeginLine, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
 }
 
-func tb7(v *Bottom) any {
+func tb7(v *Bottom, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
 }
 
-func tb8(v *Cut) any {
+func tb8(v *Cut, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[7])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[7])
 }
 
-func tb9(v *DefaultAction) any {
+func tb9(v *DefaultAction, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[8])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[8])
 }
 
-func tb10(v *EndInput) any {
+func tb10(v *EndInput, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[9])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[9])
 }
 
-func tb11(v *EndLine) any {
+func tb11(v *EndLine, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[10])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[10])
 }
 
-func tb12(v *False) any {
+func tb12(v *False, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[11])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[11])
 }
 
-func tb13(v *Nil) any {
+func tb13(v *Nil, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[14])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[14])
 }
 
-func tb14(v *String) any {
+func tb14(v *String, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[15])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[15])
 }
 
-func tb15(v *Top) any {
+func tb15(v *Top, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[16])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[16])
 }
 
-func tb16(v *True) any {
+func tb16(v *True, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[17])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[17])
 }
 
-func tb17(v *VarRef) any {
+func tb17(v *VarRef, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[18])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[18])
 }
 
 // SXIRNodeTypes holds the registered indexes of the named node types by their generated index; index 0
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_44ed8b7685739a4c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_8b61a2b3e2d0874f ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_44ed8b7685739a4c = 0
+const SXIRSchema_8b61a2b3e2d0874f = 0

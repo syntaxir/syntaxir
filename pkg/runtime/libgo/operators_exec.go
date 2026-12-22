@@ -32,8 +32,8 @@ func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*valueimpl.Node, bool) {
 // Printed from Exec IR function operatorsLevel of internal/ir/code/exec/compose, specialized for missing, units.
 func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.Depth > p.depthPeak {
+		p.deeper()
 	}
 	v, ok := p.operatorsRuleExpr(r, min)
 	p.Depth--
@@ -323,8 +323,8 @@ func (p *TParser) OperatorsRuleParse(r *TRule, min int) (any, bool) {
 // Printed from Exec IR function operatorsLevelTyped of internal/ir/code/exec/compose, specialized for missing, typed, units.
 func (p *TParser) operatorsRuleLevel(r *TRule, min int) (any, bool) {
 	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.Depth > p.depthPeak {
+		p.deeper()
 	}
 	v, ok := p.operatorsRuleExpr(r, min)
 	p.Depth--

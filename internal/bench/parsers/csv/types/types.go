@@ -27,7 +27,7 @@ var SXIRHooks = &rt.TPubHooks{
 	Error: func(e *rt.TErrorValue) any { return (*Error)(e) },
 	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
 	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
-	Back: func(v any) any {
+	Back: func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *TNode[string]:
 			return (*rt.TNode[string])(x)
@@ -111,7 +111,7 @@ func (v *Record) TField(name string) (any, bool) {
 			}
 			kids := make([]any, len(v.Fields))
 			for i, x := range v.Fields {
-				kids[i] = tb0(x)
+				kids[i] = tb0(x, nil)
 			}
 			return rt.TListOf(kids)
 		}(), true
@@ -129,27 +129,27 @@ func (v *Record) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func init() {
 	back := SXIRHooks.Back
-	SXIRHooks.Back = func(v any) any {
+	SXIRHooks.Back = func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *Field:
-			return tb0(x)
+			return tb0(x, d)
 		}
-		return back(v)
+		return back(v, d)
 	}
 }
 
-func tb0(v *Field) any {
+func tb0(v *Field, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
 }
 
 // SXIRNodeTypes holds the registered indexes of the named node types by their generated index; index 0
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [2]uint16
 
-// SXIRSchema_e196bb263166aa3c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_2876f72ce4ddc0c5 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_e196bb263166aa3c = 0
+const SXIRSchema_2876f72ce4ddc0c5 = 0

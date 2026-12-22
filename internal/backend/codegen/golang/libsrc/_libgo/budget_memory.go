@@ -71,7 +71,6 @@ func (c *BudgetControl) attachMemory(p *Parser) {
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab, p.frameSlab = nil, nil, nil, nil, nil, nil
 	p.KidStack, p.Trail, p.Saved, p.exp, p.arena = nil, nil, nil, nil, nil
 	p.captureScratch = frameScratch{}
-	p.deep = deepState{}
 }
 
 // attachTypedMemory is attachMemory for a typed parse, whose values come from the arenas of p and
@@ -148,7 +147,10 @@ func (p *Parser) heldBytes() uint64 {
 	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(undo{}))
 	n += uint64(cap(p.exp)) * expIDBytes
 	n += uint64(cap(p.gamma)) * uint64(unsafe.Sizeof(growRec{}))
-	n += p.deep.bytes()
+	if p.g != nil {
+		// The call stack, by the deepest nesting of the parse (design record 094).
+		n = saturatingAdd(n, saturatingMul(uint64(p.depthPeak), p.g.levelBytes))
+	}
 	n += uint64(cap(p.frames)) * uint64(unsafe.Sizeof(depFrame{}))
 	n += uint64(cap(p.deps)+cap(p.popped)) * uint64(unsafe.Sizeof(dep{}))
 	n += uint64(cap(p.looks)) * uint64(unsafe.Sizeof(lookRec{}))
