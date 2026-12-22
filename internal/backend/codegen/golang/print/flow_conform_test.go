@@ -64,6 +64,8 @@ type flowConformCase struct {
 	// noLimits generates the parser without limit controls: the ordinary form, whose calls charge
 	// nothing.
 	noLimits bool
+	// opt gives settings other values than their defaults (common.GenOptions.Opt).
+	opt map[string]int
 }
 
 const (
@@ -107,6 +109,23 @@ const flowConformDocument = `err = func() error {
 
 const flowConformLong = "abcdefghijklmnopqrstuvwxyzabcdefghij"
 
+// flowConformBlockCases are cases that run again with block units (print.BlockUnits), as the case of
+// the same name with "block" appended: the restores of a recovery, the reuse of a Document, the carried
+// operand of an Operators Rule and the demands of a stream, each a move of the position that folds.
+var flowConformBlockCases = []string{"recover", "document", "operators", "stream"}
+
+func init() {
+	for _, n := range flowConformBlockCases {
+		for _, c := range flowConformCases {
+			if c.name == n {
+				c.name += "block"
+				c.opt = map[string]int{print.BlockUnits: 1}
+				flowConformCases = append(flowConformCases, c)
+			}
+		}
+	}
+}
+
 var flowConformCases = []flowConformCase{
 	// Guards through trivia, realized in place: runs shorter than the hot span of the scan site of ws
 	// and longer, before an alternative that the guard skips and one it does not.
@@ -125,6 +144,24 @@ rule item = [a-z]+ / "x" &"y" "y" / !"q" [0-9] / "if"i ws / "\u{fffd}x"
 rule ws = [ \n]* $
 `, inputs: []string{"abc,x", "ab,7,IF", flowConformLong + ",b", "a,q", "", "a,,", "\ufffdx", "\ufffdy"},
 		entries: []string{flowConformParse, flowConformOrdinary}},
+	// Block units (print.BlockUnits) on multi-byte input: terminals that advance over characters of
+	// constant and of varying size, printed and in the library, and literals that fail after
+	// comparing a multi-byte character, so that every addition to Parser.Adj changes the units of the
+	// call that makes it.
+	{name: "blockunits", src: `@start
+rule main = ^ item ("," item)* $$
+rule item = "é" "x" / "é" "y" / [à-ÿ] [à-ÿ] / [a-zé] [0-9] / [a-zé]+ "!" / "ñx" / "éz"i / . "z" / "\u{fffd}x"
+`, inputs: []string{"éx,éy", "àá,é1,a1", "aéé!,ñx", "éZ,€z,\ufffdx", "éq", "ñ", "é,"},
+		opt: map[string]int{print.BlockUnits: 1}},
+	// Block units in the terminal programs of the library (flow.skipTerminal): alternatives guarded
+	// by a class of multi-byte characters, and literals with them.
+	{name: "blockterms", src: `@start
+rule main = (stmt ";")* $$
+rule stmt = -([a-z] [0-9] [a-z]) "!" / (c:[a-zA-Z0-9_+*/%.] "#" => text($c)) / -kw "(" / -kw "[" / !kw id
+rule kw = ([aA] ([bB] ([oO] [rR] [tT] / [sS] [oO] [lL] [uU] [tT] [eE]) / [cC] [tT] [iI] [oO] [nN] / [lL] [lL]) / [cC] ([aA] [lL] [lL] ([eE] [dD])? / [hH] [eE] [cC] [kK]) / [dD] [oO] / [à-ÿ] [xX] ("é" / [ñ-ö]) / [eE] [nN] [dD] / [fF] [oO] [rR] / "q"? [zZ] [qQ]) ![a-z_]
+rule id = [a-zà-ÿ_]+ #atomic
+`, opts: common.GenOptions{Types: true, TypedOnly: true, Recognize: true}, inputs: []string{"àxé(;áXñ[;abort(;", "àxö(;b1c!;q#;", "àx(;", "àxéz;", "éé;do[;"},
+		entries: []string{"_, err = ParseValue(in, opts...)", "err = Recognize(in, opts...)"}, opt: map[string]int{print.BlockUnits: 1}},
 	{name: "typed", src: `type P = { Name string; N int }
 @start
 rule main = xs:(p:pair ";"?)* tl:tail $$ => map($xs, (e) => e.$p)
@@ -613,6 +650,9 @@ func flowConformRun(t *testing.T, cases []flowConformCase, mut flowMutation) (ms
 		pr := &flowProbe{empty: map[string]bool{}, mutate: mut.print}
 		probes[c.name] = pr
 		opts := c.opts
+		if c.opt != nil {
+			opts.Opt = c.opt
+		}
 		opts.Lib, opts.NoLimitControls, opts.KeepComments, opts.Expectations = common.LibImport, c.noLimits, true, true
 		opts.Package, opts.Module = c.name, "flowconf/"+c.name
 		files, err := generateGo(g, opts, driver.Options{}, &print.Hooks{PrimTarget: pr.target})
