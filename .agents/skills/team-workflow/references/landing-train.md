@@ -76,11 +76,16 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   on the branch `train/<name>`; it waits for the run and records its URL in the ACTIONS line).
   `train.sh land` takes the two together as `engine`, and deletes `train/<name>` once it lands.
   A stack that needs only `full` runs `train.sh actions <name> full`. When the stack changes the
-  protocol, the parsers of alpha-parsers' main do not build against it: push the regenerated parsers
-  to a branch of alpha-parsers and run `train.sh actions <name> --alpha-ref <branch>`, which tests
+  protocol, the parsers of alpha-parsers' main do not build against it: regenerate them with
+  `train.sh alpha <name> [-t tag]`, push them to a branch of alpha-parsers and run `train.sh actions <name> --alpha-ref <branch>`, which tests
   and records that commit. Its main moves there only after the landing. The long tier of a train
   never runs on the machine; lanes check their changes at `code` plus the long-tier tests of the
   packages they changed.
+- `train.sh alpha <name>` regenerates and tests the alpha-parsers checkout that
+  `SXIR_ALPHA_PARSERS` names from the train's tip (`alpha-check.sh` on the train worktree, tag
+  `train-<name>` unless `-t` names one). It runs as a job of the train, so it goes ahead of the
+  lanes' jobs in the queue like `train.sh gate`. It commits nothing: it lists the changed files of
+  the checkout, and the integrator reviews and commits them (generated files only).
 - On a pass: `train.sh land <name>` pushes main without force and appends the LANDED line; then regenerate and push alpha-parsers when the
   protocol or generated output changed (generated files only, never force; after a run with
   `--alpha-ref`, fast-forward its main to the commit that `land` prints), run the backlog

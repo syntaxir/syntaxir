@@ -588,6 +588,72 @@ esac
 	}
 }
 
+// train.sh alpha regenerates and tests the alpha-parsers checkout from a train's tip through the real
+// alpha-check.sh and benchlock.sh, as a job of the train: the job runs inside the train worktree with
+// SXIR_TRAIN naming the train, which is what hack/memguard-lib.sh counts as a train's job (mg_train). The
+// stubs of the sync and test scripts report what the job saw. The command commits nothing in the checkout and
+// lists its changes, and it refuses to run without a checkout.
+func TestTrainAlphaRunsTheCheckAsATrainJob(t *testing.T) {
+	needTools(t)
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	state := filepath.Join(tmp, "state")
+	env := scriptEnv(t, state)
+	remote := filepath.Join(tmp, "o.git")
+	mustRun(t, tmp, env, "git", "init", "-q", "--bare", "-b", "main", remote)
+	w := filepath.Join(tmp, "w")
+	mustRun(t, tmp, env, "git", "clone", "-q", remote, w)
+	for _, name := range []string{"lib.sh", "benchlock.sh", "train.sh", "alpha-check.sh"} {
+		b, err := os.ReadFile(filepath.Join(root, ".agents", "scripts", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(w, ".agents", "scripts", name), string(b), 0o755)
+	}
+	copyMemguardLib(t, w)
+	// The sync writes a generated file into the checkout; the test records the job's view of the queue.
+	write(t, filepath.Join(w, "hack", "sync-alpha-parsers.sh"), `#!/usr/bin/env bash
+echo generated > "$SXIR_ALPHA_PARSERS/gen.go"
+`, 0o755)
+	write(t, filepath.Join(w, "hack", "test-alpha-parsers.sh"), `#!/usr/bin/env bash
+. hack/memguard-lib.sh
+echo "job: train=${SXIR_TRAIN:-} mg_train=${mg_train:-0} dir=$(pwd -P) alpha=$SXIR_ALPHA_PARSERS"
+`, 0o755)
+	mustRun(t, w, env, "git", "checkout", "-q", "-b", "main")
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed", "-m", "Initial.")
+	mustRun(t, w, env, "git", "push", "-q", "origin", "main")
+	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/doc", "main")
+	write(t, filepath.Join(w, "docs", "a.md"), "a", 0o644)
+	mustRun(t, w, env, "git", "add", "docs/a.md")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add docs/a.md", "-m", "The test needs it.")
+	alpha := filepath.Join(tmp, "alpha")
+	mustRun(t, tmp, env, "git", "init", "-q", alpha)
+	train := filepath.Join(w, ".agents", "scripts", "train.sh")
+	mustRun(t, w, env, "bash", train, "stack", "a1", "feat/doc")
+
+	if out, err := runIn(t, w, env, "bash", train, "alpha", "a1"); err == nil || !strings.Contains(out, "SXIR_ALPHA_PARSERS") {
+		t.Errorf("train.sh alpha without a checkout: err=%v\n%s", err, out)
+	}
+	out := mustRun(t, w, append(env, "SXIR_ALPHA_PARSERS="+alpha), "bash", train, "alpha", "a1", "-t", "regen-a1")
+	twt, err := filepath.EvalSymlinks(filepath.Join(state, "wt", "train-a1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "job: train=a1 mg_train=1 dir=" + twt + " alpha=" + alpha; !strings.Contains(out, want) {
+		t.Errorf("the check did not run as a job of the train; want %q in:\n%s", want, out)
+	}
+	if !strings.Contains(out, "?? gen.go") {
+		t.Errorf("train.sh alpha does not list the regenerated files:\n%s", out)
+	}
+	if log := mustRun(t, alpha, env, "git", "status", "--porcelain"); !strings.Contains(log, "gen.go") {
+		t.Errorf("the regenerated file is not left in the checkout: %q", log)
+	}
+}
+
 // The scripts that use the state directory stop when SXIR_AGENT_STATE is unset or relative, before
 // they create anything: a default would let a lane that forgot it run a private queue beside the
 // shared one. push-branch.sh does not use the state and does not ask for it.
