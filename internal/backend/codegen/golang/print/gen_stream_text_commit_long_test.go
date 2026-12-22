@@ -9,13 +9,13 @@ import (
 )
 
 var (
-	engineTextCommitRun    = engineObservationRun{"./internal/runtime/state", "TestStreamTextCutAtCommit", ""}
-	generatedTextCommitRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedStreamTextCutAtCommit", ""}
-	engineTextUnitsRun     = engineObservationRun{"./internal/runtime/state", "TestStreamTextUnits", ""}
+	engineTextCommitRun    = engineObservationRun{"./internal/runtime/state", "TestStreamTextCutAtCommit", "", ""}
+	generatedTextCommitRun = engineObservationRun{"./internal/backend/codegen/golang/print", "TestGeneratedStreamTextCutAtCommit", "", ""}
+	engineTextUnitsRun     = engineObservationRun{"./internal/runtime/state", "TestStreamTextUnits", "", ""}
 	// The checks of a text of a node that begins before the last commit point, in a module made to
 	// take one and in the library of generated Go parsers.
-	engineTextBeforeCommitRun = engineObservationRun{"./internal/runtime/engine", "TestCompiledStreamTextBeforeCommitFails", "begins before the commit point"}
-	libTextBeforeCommitRun    = engineObservationRun{"./pkg/runtime/libgo", "TestStreamRangeTextBeforeCommitFails", "begins before the commit point"}
+	engineTextBeforeCommitRun = engineObservationRun{"./internal/runtime/engine", "TestCompiledStreamTextBeforeCommitFails", "begins before the commit point", ""}
+	libTextBeforeCommitRun    = engineObservationRun{"./pkg/runtime/libgo", "TestStreamRangeTextBeforeCommitFails", "begins before the commit point", ""}
 )
 
 // streamTextCommitMutants change how a stream treats its last commit point, in the engine and in the
@@ -48,7 +48,7 @@ var streamTextCommitMutants = []engineObservationMutant{
 	{name: "control", edit: mutanttest.Edit{File: "pkg/runtime/libgo/stream.go",
 		Old: "\ts := p.Stream\n\tstart, end = max(start, s.textFloor)", New: "\ts := p.Stream\n\t_ = s\n\tstart, end = max(start, s.textFloor)"},
 		runs: []engineObservationRun{engineTextCommitRun, engineTextUnitsRun, generatedTextCommitRun,
-			{libTextBeforeCommitRun.pkg, libTextBeforeCommitRun.test, ""}}},
+			{libTextBeforeCommitRun.pkg, libTextBeforeCommitRun.test, "", ""}}},
 }
 
 // TestStreamTextCommitMutants checks that the tests of the texts of a stream pass with an engine or a

@@ -709,6 +709,1014 @@ func (p *Parser) deepTakeInvokePlainBody(r *Rule, min int) *deepInvokePlainBodyF
 	return f
 }
 
+// deepTInvokeFrame is the frame of the resumable form of invoke.
+type deepTInvokeFrame struct {
+	pc        int32
+	r         *TRule
+	min       int
+	frames    struct{}
+	f         *TCaptureFrame
+	prevFrame *TCaptureFrame
+	prevEnv   *Env
+	prevCut   bool
+	trail     int
+	start     int
+}
+
+// Step runs the resumable form of invoke from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTInvokeFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, trail, start int
+	var frames struct{}
+	var f, prevFrame *TCaptureFrame
+	var prevEnv *Env
+	var prevCut, ok bool
+	var v any
+	switch fr_.pc {
+	case 1:
+		r = fr_.r
+		frames = fr_.frames
+		f = fr_.f
+		prevFrame = fr_.prevFrame
+		prevEnv = fr_.prevEnv
+		prevCut = fr_.prevCut
+		trail = fr_.trail
+		start = fr_.start
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	r = fr_.r
+	min = fr_.min
+	frames = struct{}{}
+	f = p.OpenFrame(len(r.Scope), r.FreshFrame)
+	prevFrame = p.Frame
+	prevEnv = p.Env
+	prevCut = p.Cut
+	trail = len(p.Trail)
+	p.Frame = f
+	p.Cut = false
+	if !r.Rec {
+		goto l1
+	}
+	p.Depth++
+	if p.Depth > p.MaxDepth {
+		p.TooDeep()
+	}
+	goto l2
+l1:
+l2:
+	start = p.Pos
+	fr_.r = r
+	fr_.frames = frames
+	fr_.f = f
+	fr_.prevFrame = prevFrame
+	fr_.prevEnv = prevEnv
+	fr_.prevCut = prevCut
+	fr_.trail = trail
+	fr_.start = start
+	fr_.pc = 1
+	p.deepBody(r, min)
+	return false
+r1:
+	if !r.Rec {
+		goto l3
+	}
+	p.Depth--
+	goto l4
+l3:
+l4:
+	p.Frame = prevFrame
+	p.Cut = prevCut
+	p.DropTrail(trail)
+	if !ok {
+		goto l5
+	}
+	v = p.Finish(r, f, v, start)
+	goto l6
+l5:
+l6:
+	p.Env = prevEnv
+	p.FreeFrame(f)
+	_ = frames
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTInvokeFrame) Release(p *TParser) {
+	p.deep.stacks.tInvoke.give()
+}
+
+// deepTakeInvoke takes a frame of the resumable form of invoke from its stack, for the arguments.
+func (p *TParser) deepTakeInvoke(r *TRule, min int) *deepTInvokeFrame {
+	f := p.deep.stacks.tInvoke.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
+// deepTInvokePlainBodyFrame is the frame of the resumable form of invokePlainBody.
+type deepTInvokePlainBodyFrame struct {
+	pc      int32
+	r       *TRule
+	min     int
+	start   int
+	rec     int
+	mm      int
+	trail   int
+	frames  struct{}
+	prevEnv *Env
+	prevCut bool
+}
+
+// Step runs the resumable form of invokePlainBody from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTInvokePlainBodyFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, start, rec, mm, trail int
+	var frames struct{}
+	var prevEnv *Env
+	var prevCut, ok bool
+	var v any
+	switch fr_.pc {
+	case 1:
+		r = fr_.r
+		start = fr_.start
+		rec = fr_.rec
+		mm = fr_.mm
+		trail = fr_.trail
+		frames = fr_.frames
+		prevEnv = fr_.prevEnv
+		prevCut = fr_.prevCut
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	r = fr_.r
+	min = fr_.min
+	start = p.Pos
+	rec = len(p.Recovered)
+	mm = p.MissingLen()
+	trail = len(p.Trail)
+	frames = struct{}{}
+	prevEnv = p.Env
+	prevCut = p.Cut
+	p.Cut = false
+	if !r.Rec {
+		goto l2
+	}
+	p.Depth++
+	if p.Depth > p.MaxDepth {
+		p.TooDeep()
+	}
+	goto l3
+l2:
+l3:
+	fr_.r = r
+	fr_.start = start
+	fr_.rec = rec
+	fr_.mm = mm
+	fr_.trail = trail
+	fr_.frames = frames
+	fr_.prevEnv = prevEnv
+	fr_.prevCut = prevCut
+	fr_.pc = 1
+	p.deepBody(r, min)
+	return false
+r1:
+	if !r.Rec {
+		goto l4
+	}
+	p.Depth--
+	goto l5
+l4:
+l5:
+	p.Cut = prevCut
+	p.DropTrail(trail)
+	if !ok {
+		goto l6
+	}
+	if !r.Rule.Novalue {
+		goto l8
+	}
+	v = nil
+	goto l9
+l8:
+	v = p.Finish(r, p.NewFrame(0), v, start)
+l9:
+	goto l7
+l6:
+	p.Pos = start
+	p.Recovered = p.Recovered[:rec]
+	p.ResetMissing(mm)
+l7:
+	p.Env = prevEnv
+	_ = frames
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTInvokePlainBodyFrame) Release(p *TParser) {
+	p.deep.stacks.tInvokePlainBody.give()
+}
+
+// deepTakeInvokePlainBody takes a frame of the resumable form of invokePlainBody from its stack, for the arguments.
+func (p *TParser) deepTakeInvokePlainBody(r *TRule, min int) *deepTInvokePlainBodyFrame {
+	f := p.deep.stacks.tInvokePlainBody.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
+// deepTCallBodyFrame is the frame of the resumable form of callBody.
+type deepTCallBodyFrame struct {
+	pc    int32
+	r     *TRule
+	min   int
+	start int
+	rec   int
+	mm    int
+	env   []any
+	c     ctxCallState
+	rec_2 int
+	m     ExpMark
+	mm_2  int
+}
+
+// Step runs the resumable form of callBody from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTCallBodyFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, start, rec, mm, rec_2, mm_2, far, store int
+	var v any
+	var ok, found bool
+	var env []any
+	var seed, held *ctxResult
+	var e, entry *tmemoEntry
+	var m ExpMark
+	var inner, kept []ExpID
+	switch fr_.pc {
+	case 1:
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		v, ok = p.DeepTV, p.DeepOK
+		goto r2
+	case 3:
+		start = fr_.start
+		rec = fr_.rec
+		mm = fr_.mm
+		v, ok = p.DeepTV, p.DeepOK
+		goto r3
+	case 4:
+		r = fr_.r
+		min = fr_.min
+		start = fr_.start
+		env = fr_.env
+		rec_2 = fr_.rec_2
+		m = fr_.m
+		v, ok = p.DeepTV, p.DeepOK
+		goto r4
+	case 5:
+		r = fr_.r
+		min = fr_.min
+		start = fr_.start
+		env = fr_.env
+		rec_2 = fr_.rec_2
+		m = fr_.m
+		mm_2 = fr_.mm_2
+		v, ok = p.DeepTV, p.DeepOK
+		goto r5
+	}
+	r = fr_.r
+	min = fr_.min
+	if !(p.Document != nil) {
+		goto l1
+	}
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeDocumentCall(r, min, nil))
+	return false
+r1:
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+l1:
+	p.Units++
+	if !r.Rec {
+		goto l3
+	}
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l4
+l3:
+l4:
+	if !(r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule))) {
+		goto l5
+	}
+	p.KeyUnits(r.Rule)
+	goto l6
+l5:
+l6:
+	start = p.Pos
+	if !(!(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r)) {
+		goto l7
+	}
+	if !(len(r.Scope) == 0) {
+		goto l9
+	}
+	fr_.pc = 2
+	p.deep.tdriver.push(p.deepTakeInvokePlainBody(r, min))
+	return false
+r2:
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+l9:
+	rec = len(p.Recovered)
+	mm = p.MissingLen()
+	fr_.start = start
+	fr_.rec = rec
+	fr_.mm = mm
+	fr_.pc = 3
+	p.deep.tdriver.push(p.deepTakeInvoke(r, min))
+	return false
+r3:
+	if !ok {
+		goto l14
+	}
+	goto l12
+l14:
+	p.Pos = start
+	p.Recovered = p.Recovered[:rec]
+	p.ResetMissing(mm)
+	goto l13
+l12:
+l13:
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+l7:
+	env = p.memoEnv(r.Rule)
+	if r.Cycle != 0 && len(p.gamma) != 0 {
+		seed = p.ctxEnter(&fr_.c, r.Rule, min)
+	}
+	if !(seed != nil) {
+		goto l15
+	}
+	p.Observation.memoHit()
+	if !p.track {
+		goto l17
+	}
+	p.documentTouch(seed.examined)
+	goto l18
+l17:
+l18:
+	if !seed.ok {
+		goto l21
+	}
+	goto l19
+l21:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l19:
+	p.Pos = seed.end
+	if !p.Inserting() {
+		goto l22
+	}
+	p.ReplayMissing(seed.ins, seed.errs, true)
+	goto l23
+l22:
+	p.RecAdd(seed.errs)
+l23:
+	p.DeepTV, p.DeepOK = seed.val, true
+	return true
+l15:
+	e = p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	found = e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
+	if !(found && fr_.c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule)) {
+		goto l24
+	}
+	p.Observation.memoHit()
+	if !p.track {
+		goto l26
+	}
+	p.documentTouch(int(e.examined))
+	goto l27
+l26:
+l27:
+	p.MergeExpected(int(e.far), e.exps())
+	if !e.ok {
+		goto l30
+	}
+	goto l28
+l30:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l28:
+	p.Pos = int(e.end)
+	p.RecAdd(e.recs())
+	p.DeepTV, p.DeepOK = e.val, true
+	return true
+l24:
+	if !fr_.c.ctx {
+		goto l31
+	}
+	held = p.ctxLookup(&fr_.c, r.Id, min, env)
+	if !(held != nil) {
+		goto l33
+	}
+	p.Observation.memoHit()
+	if !p.track {
+		goto l35
+	}
+	p.documentTouch(held.examined)
+	goto l36
+l35:
+l36:
+	p.MergeExpected(held.far, held.expected)
+	if !held.ok {
+		goto l39
+	}
+	goto l37
+l39:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l37:
+	p.Pos = held.end
+	if !p.Inserting() {
+		goto l40
+	}
+	p.ReplayMissing(held.ins, held.errs, true)
+	goto l41
+l40:
+	p.RecAdd(held.errs)
+l41:
+	p.DeepTV, p.DeepOK = held.val, true
+	return true
+l33:
+	goto l32
+l31:
+l32:
+	rec_2 = len(p.Recovered)
+	p.ctxPush(&fr_.c)
+	m = p.Isolate(start)
+	if !r.Leader {
+		goto l42
+	}
+	fr_.r = r
+	fr_.min = min
+	fr_.start = start
+	fr_.env = env
+	fr_.rec_2 = rec_2
+	fr_.m = m
+	fr_.pc = 4
+	p.deep.tdriver.push(p.deepTakeGrow(r, min))
+	return false
+r4:
+	goto l43
+l42:
+	mm_2 = p.MissingLen()
+	fr_.r = r
+	fr_.min = min
+	fr_.start = start
+	fr_.env = env
+	fr_.rec_2 = rec_2
+	fr_.m = m
+	fr_.mm_2 = mm_2
+	fr_.pc = 5
+	p.deep.tdriver.push(p.deepTakeInvoke(r, min))
+	return false
+r5:
+	if !ok {
+		goto l47
+	}
+	goto l45
+l47:
+	p.Recovered = p.Recovered[:rec_2]
+	p.ResetMissing(mm_2)
+	goto l46
+l45:
+l46:
+l43:
+	far, inner = p.Unisolate(m)
+	kept = p.Keep(inner)
+	store = p.ctxPop(&fr_.c)
+	if !(store == storeMemo) {
+		goto l48
+	}
+	if !((len(p.Recovered) - rec_2) > 0) {
+		goto l50
+	}
+	p.Units += uint64(len(p.Recovered) - rec_2)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l51
+l50:
+l51:
+	entry = p.memoSlab.one()
+	entry.val, entry.next = v, nil
+	entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+	entry.setVgen(&p.memoSides, p.gen)
+	entry.setRecs(&p.memoSides, p.RecSince(rec_2))
+	entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
+	entry.setPresentSet(&p.memoSides, entry.presentSet()|fr_.c.present)
+	if !(!(p.Silent > 0) || entry.silent) {
+		goto l52
+	}
+	entry.far = int32(far)
+	entry.setExps(&p.memoSides, kept)
+	if !p.track {
+		goto l54
+	}
+	entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+	goto l55
+l54:
+l55:
+	goto l53
+l52:
+l53:
+	goto l49
+l48:
+	if !(store == storeCtx) {
+		goto l56
+	}
+	if !((len(p.Recovered) - rec_2) > 0) {
+		goto l58
+	}
+	p.Units += uint64(len(p.Recovered) - rec_2)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l59
+l58:
+l59:
+	p.ctxKeep(&fr_.c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec_2), far: far, expected: kept})
+	goto l57
+l56:
+l57:
+l49:
+	p.ctxDone(&fr_.c)
+	p.MergeExpected(far, inner)
+	if !ok {
+		goto l62
+	}
+	goto l60
+l62:
+	p.Pos = start
+	goto l61
+l60:
+l61:
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTCallBodyFrame) Release(p *TParser) {
+	p.deep.stacks.tCallBody.give()
+}
+
+// deepTakeCallBody takes a frame of the resumable form of callBody from its stack, for the arguments.
+func (p *TParser) deepTakeCallBody(r *TRule, min int) *deepTCallBodyFrame {
+	f := p.deep.stacks.tCallBody.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
+// deepTCallMemoFrame is the frame of the resumable form of CallMemo.
+type deepTCallMemoFrame struct {
+	pc    int32
+	r     *TRule
+	inv   func(*TParser) (any, bool)
+	start int
+	env   []any
+	c     ctxCallState
+	rec   int
+	m     ExpMark
+}
+
+// Step runs the resumable form of CallMemo from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTCallMemoFrame) Step(p *TParser) bool {
+	var r *TRule
+	var inv func(*TParser) (any, bool)
+	var v any
+	var ok, found bool
+	var start, rec, mm, far, store int
+	var env []any
+	var seed, held *ctxResult
+	var e, entry *tmemoEntry
+	var m ExpMark
+	var inner, kept []ExpID
+	switch fr_.pc {
+	case 1:
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		r = fr_.r
+		start = fr_.start
+		env = fr_.env
+		rec = fr_.rec
+		m = fr_.m
+		v, ok = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	r = fr_.r
+	inv = fr_.inv
+	if !(p.Document != nil) {
+		goto l1
+	}
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeDocumentCall(r, 0, inv))
+	return false
+r1:
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+l1:
+	start = p.Pos
+	env = p.memoEnv(r.Rule)
+	if r.Cycle != 0 && len(p.gamma) != 0 {
+		seed = p.ctxEnter(&fr_.c, r.Rule, 0)
+	}
+	if !(seed != nil) {
+		goto l3
+	}
+	p.Observation.memoHit()
+	if !p.track {
+		goto l5
+	}
+	p.documentTouch(seed.examined)
+	goto l6
+l5:
+l6:
+	if !seed.ok {
+		goto l9
+	}
+	goto l7
+l9:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l7:
+	p.Pos = seed.end
+	if !p.Inserting() {
+		goto l10
+	}
+	p.ReplayMissing(seed.ins, seed.errs, true)
+	goto l11
+l10:
+	p.RecAdd(seed.errs)
+l11:
+	p.DeepTV, p.DeepOK = seed.val, true
+	return true
+l3:
+	e = p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	found = e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
+	if !(found && fr_.c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule)) {
+		goto l12
+	}
+	p.Observation.memoHit()
+	if !p.track {
+		goto l14
+	}
+	p.documentTouch(int(e.examined))
+	goto l15
+l14:
+l15:
+	p.MergeExpected(int(e.far), e.exps())
+	if !e.ok {
+		goto l18
+	}
+	goto l16
+l18:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l16:
+	p.Pos = int(e.end)
+	p.RecAdd(e.recs())
+	p.DeepTV, p.DeepOK = e.val, true
+	return true
+l12:
+	if !fr_.c.ctx {
+		goto l19
+	}
+	held = p.ctxLookup(&fr_.c, r.Id, 0, env)
+	if !(held != nil) {
+		goto l21
+	}
+	p.Observation.memoHit()
+	if !p.track {
+		goto l23
+	}
+	p.documentTouch(held.examined)
+	goto l24
+l23:
+l24:
+	p.MergeExpected(held.far, held.expected)
+	if !held.ok {
+		goto l27
+	}
+	goto l25
+l27:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l25:
+	p.Pos = held.end
+	if !p.Inserting() {
+		goto l28
+	}
+	p.ReplayMissing(held.ins, held.errs, true)
+	goto l29
+l28:
+	p.RecAdd(held.errs)
+l29:
+	p.DeepTV, p.DeepOK = held.val, true
+	return true
+l21:
+	goto l20
+l19:
+l20:
+	rec = len(p.Recovered)
+	p.ctxPush(&fr_.c)
+	m = p.Isolate(start)
+	if !r.Leader {
+		goto l30
+	}
+	fr_.r = r
+	fr_.start = start
+	fr_.env = env
+	fr_.rec = rec
+	fr_.m = m
+	fr_.pc = 2
+	p.deep.tdriver.push(p.deepTakeGrow(r, 0))
+	return false
+r2:
+	goto l31
+l30:
+	mm = p.MissingLen()
+	v, ok = inv(p)
+	if !ok {
+		goto l35
+	}
+	goto l33
+l35:
+	p.Recovered = p.Recovered[:rec]
+	p.ResetMissing(mm)
+	goto l34
+l33:
+l34:
+l31:
+	far, inner = p.Unisolate(m)
+	kept = p.Keep(inner)
+	store = p.ctxPop(&fr_.c)
+	if !(store == storeMemo) {
+		goto l36
+	}
+	if !((len(p.Recovered) - rec) > 0) {
+		goto l38
+	}
+	p.Units += uint64(len(p.Recovered) - rec)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l39
+l38:
+l39:
+	entry = p.memoSlab.one()
+	entry.val, entry.next = v, nil
+	entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+	entry.setVgen(&p.memoSides, p.gen)
+	entry.setRecs(&p.memoSides, p.RecSince(rec))
+	entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
+	entry.setPresentSet(&p.memoSides, entry.presentSet()|fr_.c.present)
+	if !(!(p.Silent > 0) || entry.silent) {
+		goto l40
+	}
+	entry.far = int32(far)
+	entry.setExps(&p.memoSides, kept)
+	if !p.track {
+		goto l42
+	}
+	entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+	goto l43
+l42:
+l43:
+	goto l41
+l40:
+l41:
+	goto l37
+l36:
+	if !(store == storeCtx) {
+		goto l44
+	}
+	if !((len(p.Recovered) - rec) > 0) {
+		goto l46
+	}
+	p.Units += uint64(len(p.Recovered) - rec)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l47
+l46:
+l47:
+	p.ctxKeep(&fr_.c, r.Id, start, 0, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
+	goto l45
+l44:
+l45:
+l37:
+	p.ctxDone(&fr_.c)
+	p.MergeExpected(far, inner)
+	if !ok {
+		goto l50
+	}
+	goto l48
+l50:
+	p.Pos = start
+	goto l49
+l48:
+l49:
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTCallMemoFrame) Release(p *TParser) {
+	p.deep.stacks.tCallMemo.give()
+}
+
+// deepTakeCallMemo takes a frame of the resumable form of CallMemo from its stack, for the arguments.
+func (p *TParser) deepTakeCallMemo(r *TRule, inv func(*TParser) (any, bool)) *deepTCallMemoFrame {
+	f := p.deep.stacks.tCallMemo.take()
+	f.r = r
+	f.inv = inv
+	return f
+}
+
+// deepTGrowFrame is the frame of the resumable form of grow.
+type deepTGrowFrame struct {
+	pc  int32
+	r   *TRule
+	min int
+	rec int
+	mm  int
+	g   growState
+}
+
+// Step runs the resumable form of grow from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTGrowFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, rec, mm int
+	var bv, v, v_2 any
+	var bok, ok, ok_2 bool
+	var s, best *ctxResult
+	switch fr_.pc {
+	case 1:
+		r = fr_.r
+		min = fr_.min
+		rec = fr_.rec
+		mm = fr_.mm
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		r = fr_.r
+		min = fr_.min
+		rec = fr_.rec
+		mm = fr_.mm
+		v_2, ok_2 = p.DeepTV, p.DeepOK
+		goto r2
+	}
+	r = fr_.r
+	min = fr_.min
+	rec = len(p.Recovered)
+	mm = p.MissingLen()
+	fr_.g = p.growBegin(r.Rule, min)
+	if !fr_.g.ctx {
+		goto l2
+	}
+l4:
+	if !(p.growMemoStep(&fr_.g) != nil) {
+		goto l7
+	}
+	goto l6
+l7:
+	p.growIsolate(&fr_.g)
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	fr_.r = r
+	fr_.min = min
+	fr_.rec = rec
+	fr_.mm = mm
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeInvoke(r, min))
+	return false
+r1:
+	if !ok {
+		goto l11
+	}
+	goto l9
+l11:
+	p.Recovered = p.Recovered[:rec]
+	goto l10
+l9:
+l10:
+	if !((len(p.Recovered) - rec) > 0) {
+		goto l12
+	}
+	p.Units += uint64(len(p.Recovered) - rec)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l13
+l12:
+l13:
+	s = p.growKeepStep(&fr_.g, nil, v, ok, p.RecSince(rec))
+	p.Recovered = p.Recovered[:rec]
+	if !p.growGrew(&fr_.g, s) {
+		goto l16
+	}
+	goto l14
+l16:
+	goto l6
+l14:
+	p.growAdoptStep(&fr_.g, s)
+	goto l4
+l6:
+	goto l3
+l2:
+l17:
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	fr_.r = r
+	fr_.min = min
+	fr_.rec = rec
+	fr_.mm = mm
+	fr_.pc = 2
+	p.deep.tdriver.push(p.deepTakeInvoke(r, min))
+	return false
+r2:
+	if !p.growLonger(&fr_.g, ok_2) {
+		goto l22
+	}
+	goto l20
+l22:
+	goto l19
+l20:
+	if !((len(p.Recovered) - rec) > 0) {
+		goto l23
+	}
+	p.Units += uint64(len(p.Recovered) - rec)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l24
+l23:
+l24:
+	p.growAdopt(&fr_.g, nil, v_2, p.RecSince(rec))
+	p.Recovered = p.Recovered[:rec]
+	p.ResetMissing(mm)
+	goto l17
+l19:
+l3:
+	best = p.growEndRef(&fr_.g)
+	p.Recovered = p.Recovered[:rec]
+	p.ResetMissing(mm)
+	if !p.Inserting() {
+		goto l25
+	}
+	p.ReplayMissing(best.ins, best.errs, true)
+	goto l26
+l25:
+	p.RecAdd(best.errs)
+l26:
+	bv = best.val
+	bok = best.ok
+	p.DeepTV, p.DeepOK = bv, bok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTGrowFrame) Release(p *TParser) {
+	p.deep.stacks.tGrow.give()
+}
+
+// deepTakeGrow takes a frame of the resumable form of grow from its stack, for the arguments.
+func (p *TParser) deepTakeGrow(r *TRule, min int) *deepTGrowFrame {
+	f := p.deep.stacks.tGrow.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
 // deepCallObservedFrame is the frame of the resumable form of callObserved.
 type deepCallObservedFrame struct {
 	pc  int32
@@ -802,6 +1810,104 @@ func (fr_ *deepInvokePlainObservedFrame) Release(p *Parser) {
 // deepTakeInvokePlainObserved takes a frame of the resumable form of invokePlainObserved from its stack, for the arguments.
 func (p *Parser) deepTakeInvokePlainObserved(r *Rule, min int) *deepInvokePlainObservedFrame {
 	f := p.deep.stacks.invokePlainObserved.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
+// deepTCallObservedFrame is the frame of the resumable form of callObserved.
+type deepTCallObservedFrame struct {
+	pc  int32
+	r   *TRule
+	min int
+	h   int
+}
+
+// Step runs the resumable form of callObserved from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTCallObservedFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, h, x int
+	var v any
+	var ok bool
+	switch fr_.pc {
+	case 1:
+		h = fr_.h
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	r = fr_.r
+	min = fr_.min
+	p.Observation.Enter(r.Name, p.Pos, min)
+	h = p.ExaminedBegin()
+	fr_.h = h
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeCallBody(r, min))
+	return false
+r1:
+	x = p.ExaminedEnd(h)
+	p.Observation.Exit(ok, p.Pos, x)
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTCallObservedFrame) Release(p *TParser) {
+	p.deep.stacks.tCallObserved.give()
+}
+
+// deepTakeCallObserved takes a frame of the resumable form of callObserved from its stack, for the arguments.
+func (p *TParser) deepTakeCallObserved(r *TRule, min int) *deepTCallObservedFrame {
+	f := p.deep.stacks.tCallObserved.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
+// deepTInvokePlainObservedFrame is the frame of the resumable form of invokePlainObserved.
+type deepTInvokePlainObservedFrame struct {
+	pc  int32
+	r   *TRule
+	min int
+	h   int
+}
+
+// Step runs the resumable form of invokePlainObserved from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTInvokePlainObservedFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, h, x int
+	var v any
+	var ok bool
+	switch fr_.pc {
+	case 1:
+		h = fr_.h
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	r = fr_.r
+	min = fr_.min
+	p.Observation.Enter(r.Name, p.Pos, min)
+	h = p.ExaminedBegin()
+	fr_.h = h
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeInvokePlainBody(r, min))
+	return false
+r1:
+	x = p.ExaminedEnd(h)
+	p.Observation.Exit(ok, p.Pos, x)
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTInvokePlainObservedFrame) Release(p *TParser) {
+	p.deep.stacks.tInvokePlainObserved.give()
+}
+
+// deepTakeInvokePlainObserved takes a frame of the resumable form of invokePlainObserved from its stack, for the arguments.
+func (p *TParser) deepTakeInvokePlainObserved(r *TRule, min int) *deepTInvokePlainObservedFrame {
+	f := p.deep.stacks.tInvokePlainObserved.take()
 	f.r = r
 	f.min = min
 	return f
@@ -1466,6 +2572,459 @@ func (p *Parser) deepTakeCallTracked(r *Rule, min int) *deepCallTrackedFrame {
 	f := p.deep.stacks.callTracked.take()
 	f.r = r
 	f.min = min
+	return f
+}
+
+// deepTDocumentCallFrame is the frame of the resumable form of DocumentCall.
+type deepTDocumentCallFrame struct {
+	pc          int32
+	protected   bool
+	r           *TRule
+	min         int
+	inv         func(*TParser) (any, bool)
+	start       int
+	oldExamined int
+	oldLow      int
+	rec         int
+	mm          int
+	env         []any
+	c           ctxCallState
+	rec_2       int
+	m           ExpMark
+	mm_2        int
+}
+
+// Step runs the resumable form of DocumentCall from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTDocumentCallFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, start, rec, mm, rec_2, mm_2, far, store int
+	var inv func(*TParser) (any, bool)
+	var v any
+	var ok, found bool
+	var fm uint64
+	_ = fm
+	var env []any
+	var seed, held *ctxResult
+	var e, entry *tmemoEntry
+	var m ExpMark
+	var inner, kept []ExpID
+	switch fr_.pc {
+	case 1:
+		start = fr_.start
+		rec = fr_.rec
+		mm = fr_.mm
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	case 2:
+		r = fr_.r
+		min = fr_.min
+		start = fr_.start
+		env = fr_.env
+		rec_2 = fr_.rec_2
+		m = fr_.m
+		v, ok = p.DeepTV, p.DeepOK
+		goto r2
+	case 3:
+		r = fr_.r
+		min = fr_.min
+		start = fr_.start
+		env = fr_.env
+		rec_2 = fr_.rec_2
+		m = fr_.m
+		mm_2 = fr_.mm_2
+		v, ok = p.DeepTV, p.DeepOK
+		goto r3
+	}
+	r = fr_.r
+	min = fr_.min
+	inv = fr_.inv
+	p.Units++
+	if !r.Rec {
+		goto l1
+	}
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l2
+l1:
+l2:
+	if !(r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule))) {
+		goto l3
+	}
+	p.KeyUnits(r.Rule)
+	goto l4
+l3:
+l4:
+	start = p.Pos
+	fr_.oldExamined, fr_.oldLow = p.docExamined, p.docLow
+	p.docExamined, p.docLow = start, start
+	fr_.protected = true
+	if !(r.DocMemo && (r.Leader || !p.insertsRule(r.Rule))) {
+		goto l7
+	}
+	goto l5
+l7:
+	rec = len(p.Recovered)
+	mm = p.MissingLen()
+	if !(inv != nil) {
+		goto l9
+	}
+	p.Document.stats.Evaluated++
+	v, ok = inv(p)
+	goto l10
+l9:
+	fr_.start = start
+	fr_.rec = rec
+	fr_.mm = mm
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeInvoke(r, min))
+	return false
+r1:
+l10:
+	if !ok {
+		goto l13
+	}
+	goto l11
+l13:
+	p.Pos = start
+	p.Recovered = p.Recovered[:rec]
+	p.ResetMissing(mm)
+	goto l12
+l11:
+l12:
+	p.DeepTV, p.DeepOK = v, ok
+	fr_.protected = false
+	{
+		p.docExamined = max(fr_.oldExamined, p.docExamined)
+		if fr_.oldLow < p.docLow {
+			p.docLow = fr_.oldLow
+		}
+	}
+	return true
+l5:
+	env = p.memoEnv(r.Rule)
+	if r.Cycle != 0 && len(p.gamma) != 0 {
+		seed = p.ctxEnter(&fr_.c, r.Rule, min)
+	}
+	if !(seed != nil) {
+		goto l14
+	}
+	p.Observation.memoHit()
+	p.documentTouch(seed.examined)
+	if !(seed.from < start) {
+		goto l16
+	}
+	p.documentTouchFrom(start + -1)
+	goto l17
+l16:
+l17:
+	p.Document.stats.Reused++
+	if !seed.ok {
+		goto l20
+	}
+	goto l18
+l20:
+	p.DeepTV, p.DeepOK = nil, false
+	fr_.protected = false
+	{
+		p.docExamined = max(fr_.oldExamined, p.docExamined)
+		if fr_.oldLow < p.docLow {
+			p.docLow = fr_.oldLow
+		}
+	}
+	return true
+l18:
+	p.Pos = seed.end
+	if !p.Inserting() {
+		goto l21
+	}
+	p.ReplayMissing(seed.ins, seed.errs, true)
+	goto l22
+l21:
+	p.RecAdd(seed.errs)
+l22:
+	p.DeepTV, p.DeepOK = seed.val, true
+	fr_.protected = false
+	{
+		p.docExamined = max(fr_.oldExamined, p.docExamined)
+		if fr_.oldLow < p.docLow {
+			p.docLow = fr_.oldLow
+		}
+	}
+	return true
+l14:
+	e = p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	found = e != nil
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+		found = false
+	}
+	if !(found && fr_.c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule)) {
+		goto l23
+	}
+	p.Observation.memoHit()
+	p.documentTouch(int(e.examined))
+	if !(int(e.from) < start) {
+		goto l25
+	}
+	p.documentTouchFrom(start + -1)
+	goto l26
+l25:
+l26:
+	p.Document.stats.Reused++
+	p.MergeExpected(int(e.far), e.exps())
+	if !e.ok {
+		goto l29
+	}
+	goto l27
+l29:
+	p.DeepTV, p.DeepOK = nil, false
+	fr_.protected = false
+	{
+		p.docExamined = max(fr_.oldExamined, p.docExamined)
+		if fr_.oldLow < p.docLow {
+			p.docLow = fr_.oldLow
+		}
+	}
+	return true
+l27:
+	p.Pos = int(e.end)
+	p.RecAdd(e.recs())
+	p.DeepTV, p.DeepOK = e.val, true
+	fr_.protected = false
+	{
+		p.docExamined = max(fr_.oldExamined, p.docExamined)
+		if fr_.oldLow < p.docLow {
+			p.docLow = fr_.oldLow
+		}
+	}
+	return true
+l23:
+	if !fr_.c.ctx {
+		goto l30
+	}
+	held = p.ctxLookup(&fr_.c, r.Id, min, env)
+	if !(held != nil) {
+		goto l32
+	}
+	p.Observation.memoHit()
+	p.documentTouch(held.examined)
+	if !(held.from < start) {
+		goto l34
+	}
+	p.documentTouchFrom(start + -1)
+	goto l35
+l34:
+l35:
+	p.Document.stats.Reused++
+	p.MergeExpected(held.far, held.expected)
+	if !held.ok {
+		goto l38
+	}
+	goto l36
+l38:
+	p.DeepTV, p.DeepOK = nil, false
+	fr_.protected = false
+	{
+		p.docExamined = max(fr_.oldExamined, p.docExamined)
+		if fr_.oldLow < p.docLow {
+			p.docLow = fr_.oldLow
+		}
+	}
+	return true
+l36:
+	p.Pos = held.end
+	if !p.Inserting() {
+		goto l39
+	}
+	p.ReplayMissing(held.ins, held.errs, true)
+	goto l40
+l39:
+	p.RecAdd(held.errs)
+l40:
+	p.DeepTV, p.DeepOK = held.val, true
+	fr_.protected = false
+	{
+		p.docExamined = max(fr_.oldExamined, p.docExamined)
+		if fr_.oldLow < p.docLow {
+			p.docLow = fr_.oldLow
+		}
+	}
+	return true
+l32:
+	goto l31
+l30:
+l31:
+	rec_2 = len(p.Recovered)
+	p.ctxPush(&fr_.c)
+	m = p.Isolate(start)
+	if !r.Leader {
+		goto l41
+	}
+	fr_.r = r
+	fr_.min = min
+	fr_.start = start
+	fr_.env = env
+	fr_.rec_2 = rec_2
+	fr_.m = m
+	fr_.pc = 2
+	p.deep.tdriver.push(p.deepTakeGrow(r, min))
+	return false
+r2:
+	goto l42
+l41:
+	mm_2 = p.MissingLen()
+	if !(inv != nil) {
+		goto l44
+	}
+	p.Document.stats.Evaluated++
+	v, ok = inv(p)
+	goto l45
+l44:
+	fr_.r = r
+	fr_.min = min
+	fr_.start = start
+	fr_.env = env
+	fr_.rec_2 = rec_2
+	fr_.m = m
+	fr_.mm_2 = mm_2
+	fr_.pc = 3
+	p.deep.tdriver.push(p.deepTakeInvoke(r, min))
+	return false
+r3:
+l45:
+	if !ok {
+		goto l48
+	}
+	goto l46
+l48:
+	p.Recovered = p.Recovered[:rec_2]
+	p.ResetMissing(mm_2)
+	goto l47
+l46:
+l47:
+l42:
+	far, inner = p.Unisolate(m)
+	kept = p.Keep(inner)
+	store = p.ctxPop(&fr_.c)
+	if !(store == storeMemo) {
+		goto l49
+	}
+	if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		goto l53
+	}
+	goto l51
+l53:
+	if !((len(p.Recovered) - rec_2) > 0) {
+		goto l54
+	}
+	p.Units += uint64(len(p.Recovered) - rec_2)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l55
+l54:
+l55:
+	goto l52
+l51:
+l52:
+	entry = p.memoSlab.one()
+	entry.val, entry.next = v, nil
+	entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+	entry.setVgen(&p.memoSides, p.gen)
+	entry.setRecs(&p.memoSides, p.RecSince(rec_2))
+	entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
+	entry.setPresentSet(&p.memoSides, entry.presentSet()|fr_.c.present)
+	if !(!(p.Silent > 0) || entry.silent) {
+		goto l56
+	}
+	entry.far = int32(far)
+	entry.setExps(&p.memoSides, kept)
+	entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+	if !r.Positional {
+		goto l58
+	}
+	entry.pinned = true
+	goto l59
+l58:
+l59:
+	goto l57
+l56:
+l57:
+	goto l50
+l49:
+	if !(store == storeCtx) {
+		goto l60
+	}
+	if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+		goto l64
+	}
+	goto l62
+l64:
+	if !((len(p.Recovered) - rec_2) > 0) {
+		goto l65
+	}
+	p.Units += uint64(len(p.Recovered) - rec_2)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l66
+l65:
+l66:
+	goto l63
+l62:
+l63:
+	p.ctxKeep(&fr_.c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec_2), far: far, expected: kept})
+	goto l61
+l60:
+l61:
+l50:
+	p.ctxDone(&fr_.c)
+	p.MergeExpected(far, inner)
+	if !ok {
+		goto l69
+	}
+	goto l67
+l69:
+	p.Pos = start
+	goto l68
+l67:
+l68:
+	p.DeepTV, p.DeepOK = v, ok
+	fr_.protected = false
+	{
+		p.docExamined = max(fr_.oldExamined, p.docExamined)
+		if fr_.oldLow < p.docLow {
+			p.docLow = fr_.oldLow
+		}
+	}
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTDocumentCallFrame) Release(p *TParser) {
+	p.deep.stacks.tDocumentCall.give()
+}
+
+// Cleanup runs the cleanup of the Protect of DocumentCall if the frame's body started and did not end.
+func (fr_ *deepTDocumentCallFrame) Cleanup(p *TParser) {
+	if fr_.protected {
+		fr_.protected = false
+		{
+			p.docExamined = max(fr_.oldExamined, p.docExamined)
+			if fr_.oldLow < p.docLow {
+				p.docLow = fr_.oldLow
+			}
+		}
+	}
+}
+
+// deepTakeDocumentCall takes a frame of the resumable form of DocumentCall from its stack, for the arguments.
+func (p *TParser) deepTakeDocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)) *deepTDocumentCallFrame {
+	f := p.deep.stacks.tDocumentCall.take()
+	f.r = r
+	f.min = min
+	f.inv = inv
 	return f
 }
 
@@ -2235,31 +3794,819 @@ func (p *Parser) deepTakeSkipTrivia(r *Rule) *deepSkipTriviaFrame {
 	return f
 }
 
-// deepStacks holds the frames of the resumable forms of the node library's protocols, a stack for each
+// deepTOperatorsRuleParseFrame is the frame of the resumable form of OperatorsRuleParse.
+type deepTOperatorsRuleParseFrame struct {
+	pc    int32
+	r     *TRule
+	min   int
+	outer TOperatorsRuleCarry
+	act   int
+}
+
+// Step runs the resumable form of OperatorsRuleParse from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTOperatorsRuleParseFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, act int
+	var outer TOperatorsRuleCarry
+	var v any
+	var ok bool
+	switch fr_.pc {
+	case 1:
+		outer = fr_.outer
+		act = fr_.act
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	r = fr_.r
+	min = fr_.min
+	outer = p.TCarry
+	p.TCarry = TOperatorsRuleCarry{}
+	act = p.MissingActivation()
+	p.SetMissingActivation(p.Pos)
+	fr_.outer = outer
+	fr_.act = act
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeOperatorsRuleLevel(r, min))
+	return false
+r1:
+	p.SetMissingActivation(act)
+	p.TCarry = outer
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTOperatorsRuleParseFrame) Release(p *TParser) {
+	p.deep.stacks.tOperatorsRuleParse.give()
+}
+
+// deepTakeOperatorsRuleParse takes a frame of the resumable form of OperatorsRuleParse from its stack, for the arguments.
+func (p *TParser) deepTakeOperatorsRuleParse(r *TRule, min int) *deepTOperatorsRuleParseFrame {
+	f := p.deep.stacks.tOperatorsRuleParse.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
+// deepTOperatorsRuleLevelFrame is the frame of the resumable form of operatorsRuleLevel.
+type deepTOperatorsRuleLevelFrame struct {
+	pc  int32
+	r   *TRule
+	min int
+}
+
+// Step runs the resumable form of operatorsRuleLevel from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTOperatorsRuleLevelFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min int
+	var v any
+	var ok bool
+	switch fr_.pc {
+	case 1:
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	r = fr_.r
+	min = fr_.min
+	p.Depth++
+	if p.Depth > p.MaxDepth {
+		p.TooDeep()
+	}
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeOperatorsRuleExpr(r, min))
+	return false
+r1:
+	p.Depth--
+	p.DeepTV, p.DeepOK = v, ok
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTOperatorsRuleLevelFrame) Release(p *TParser) {
+	p.deep.stacks.tOperatorsRuleLevel.give()
+}
+
+// deepTakeOperatorsRuleLevel takes a frame of the resumable form of operatorsRuleLevel from its stack, for the arguments.
+func (p *TParser) deepTakeOperatorsRuleLevel(r *TRule, min int) *deepTOperatorsRuleLevelFrame {
+	f := p.deep.stacks.tOperatorsRuleLevel.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
+// deepTOperatorsRuleExprFrame is the frame of the resumable form of operatorsRuleExpr.
+type deepTOperatorsRuleExprFrame struct {
+	pc       int32
+	r        *TRule
+	min      int
+	newest   int
+	guard    int
+	lhs      any
+	lstart   int
+	led      []*TOperatorsRuleOp
+	lastNone int
+	bound    int
+	m0       Mark
+	start    int
+	a        TOperatorsRuleAttempt
+	op       *TOperatorsRuleOp
+	level    int
+	rmin     int
+	saved    TOperatorsRuleCarry
+}
+
+// Step runs the resumable form of operatorsRuleExpr from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTOperatorsRuleExprFrame) Step(p *TParser) bool {
+	var r *TRule
+	var min, newest, guard, lstart, lastNone, bound, start, level, rmin, rbound int
+	var lhs, rhs any
+	var ok, took, failed, rok bool
+	var led []*TOperatorsRuleOp
+	var m0 Mark
+	var op *TOperatorsRuleOp
+	var saved TOperatorsRuleCarry
+	switch fr_.pc {
+	case 1:
+		r = fr_.r
+		min = fr_.min
+		guard = fr_.guard
+		lhs, lstart, ok = p.DeepTV, p.deep.ret.int0, p.DeepOK
+		goto r1
+	case 2:
+		r = fr_.r
+		min = fr_.min
+		newest = fr_.newest
+		guard = fr_.guard
+		lhs = fr_.lhs
+		lstart = fr_.lstart
+		led = fr_.led
+		lastNone = fr_.lastNone
+		bound = fr_.bound
+		m0 = fr_.m0
+		start = fr_.start
+		goto r2
+	case 3:
+		r = fr_.r
+		min = fr_.min
+		newest = fr_.newest
+		guard = fr_.guard
+		lhs = fr_.lhs
+		lstart = fr_.lstart
+		led = fr_.led
+		lastNone = fr_.lastNone
+		bound = fr_.bound
+		m0 = fr_.m0
+		start = fr_.start
+		fr_.a = p.deep.ret.TOperatorsRuleAttempt0
+		goto r3
+	case 4:
+		r = fr_.r
+		min = fr_.min
+		guard = fr_.guard
+		lhs = fr_.lhs
+		lstart = fr_.lstart
+		led = fr_.led
+		m0 = fr_.m0
+		start = fr_.start
+		op = fr_.op
+		level = fr_.level
+		rmin = fr_.rmin
+		saved = fr_.saved
+		rhs, rok = p.DeepTV, p.DeepOK
+		goto r4
+	}
+	r = fr_.r
+	min = fr_.min
+	guard = -1
+	if !p.AfterEmpty {
+		goto l1
+	}
+	guard = p.Pos
+	goto l2
+l1:
+l2:
+	p.AfterEmpty = false
+	fr_.r = r
+	fr_.min = min
+	fr_.guard = guard
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeOperatorsRuleNud(r))
+	return false
+r1:
+	if !ok {
+		goto l5
+	}
+	goto l3
+l5:
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l3:
+	led = r.OperatorsRule.Led
+	if !(len(led) == 0) {
+		goto l6
+	}
+	p.DeepTV, p.DeepOK = lhs, true
+	return true
+l6:
+	lastNone = -1
+	bound = p.NudBound
+l8:
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	m0 = p.Mark()
+	start = m0.Pos
+	newest = p.NewestMissing()
+	fr_.a, took = p.TakeCarry(newest)
+	if !took {
+		goto l13
+	}
+	goto l11
+l13:
+	fr_.r = r
+	fr_.min = min
+	fr_.newest = newest
+	fr_.guard = guard
+	fr_.lhs = lhs
+	fr_.lstart = lstart
+	fr_.led = led
+	fr_.lastNone = lastNone
+	fr_.bound = bound
+	fr_.m0 = m0
+	fr_.start = start
+	fr_.pc = 2
+	p.deep.tdriver.push(p.deepTakeSkipTrivia(r))
+	return false
+r2:
+	fr_.r = r
+	fr_.min = min
+	fr_.newest = newest
+	fr_.guard = guard
+	fr_.lhs = lhs
+	fr_.lstart = lstart
+	fr_.led = led
+	fr_.lastNone = lastNone
+	fr_.bound = bound
+	fr_.m0 = m0
+	fr_.start = start
+	fr_.pc = 3
+	p.deep.tdriver.push(p.deepTakeLongest(led))
+	return false
+r3:
+	p.KeepCarry(m0, fr_.a, newest)
+	goto l12
+l11:
+l12:
+	if fr_.a.Op == nil {
+		goto l16
+	}
+	goto l14
+l16:
+	failed = p.CutFailed
+	p.Reset(m0)
+	if !failed {
+		goto l17
+	}
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l17:
+	goto l10
+l14:
+	op = fr_.a.Op
+	level = op.Level
+	if !(level <= min || level > bound || (op.Assoc == "none") && level == lastNone) {
+		goto l19
+	}
+	p.Reset(m0)
+	goto l10
+l19:
+	if !(start == guard && fr_.a.End == start) {
+		goto l21
+	}
+	p.Reset(m0)
+	goto l10
+l21:
+	p.Pos = fr_.a.End
+	p.Env = fr_.a.Env
+	if p.Inserting() {
+		p.ReplayMissing(fr_.a.Ins, fr_.a.Errs, false)
+	} else if !fr_.a.Errs.None() {
+		p.RecAdd(fr_.a.Errs)
+	}
+	if !(op.Kind == "postfix") {
+		goto l23
+	}
+	lhs, lstart = p.OperatorsRuleBuild(r, &fr_.a, lhs, lstart, nil)
+	lastNone = -1
+	bound = 1073741824
+	if !(p.Pos == start) {
+		goto l25
+	}
+	goto l10
+l25:
+	goto l9
+l23:
+	rmin = level
+	if !(op.Assoc == "right") {
+		goto l27
+	}
+	rmin--
+	goto l28
+l27:
+l28:
+	p.AfterEmpty = p.Pos == start
+	if !(p.TCarry.FailOp == op && p.TCarry.FailMin == rmin) {
+		goto l29
+	}
+	// The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).
+	p.Reset(m0)
+	goto l10
+l29:
+	saved = p.TCarry
+	fr_.r = r
+	fr_.min = min
+	fr_.guard = guard
+	fr_.lhs = lhs
+	fr_.lstart = lstart
+	fr_.led = led
+	fr_.m0 = m0
+	fr_.start = start
+	fr_.op = op
+	fr_.level = level
+	fr_.rmin = rmin
+	fr_.saved = saved
+	fr_.pc = 4
+	p.deep.tdriver.push(p.deepTakeOperatorsRuleLevel(r, rmin))
+	return false
+r4:
+	if !rok {
+		goto l33
+	}
+	goto l31
+l33:
+	p.TCarry = saved
+	p.TCarry.FailOp, p.TCarry.FailMin = op, rmin
+	goto l32
+l31:
+l32:
+	if !rok {
+		goto l36
+	}
+	goto l34
+l36:
+	if !fr_.a.Cut {
+		goto l37
+	}
+	p.DeepTV, p.DeepOK = nil, false
+	return true
+l37:
+	p.Reset(m0)
+	goto l10
+l34:
+	lhs, lstart = p.OperatorsRuleBuild(r, &fr_.a, lhs, lstart, rhs)
+	lastNone = -1
+	if !(op.Assoc == "none") {
+		goto l39
+	}
+	lastNone = level
+	goto l40
+l39:
+l40:
+	rbound = level
+	if !(op.Assoc == "right") {
+		goto l41
+	}
+	rbound--
+	goto l42
+l41:
+l42:
+	bound = rbound
+	if !(p.Pos == start) {
+		goto l43
+	}
+	goto l10
+l43:
+l9:
+	goto l8
+l10:
+	p.DeepTV, p.DeepOK = lhs, true
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTOperatorsRuleExprFrame) Release(p *TParser) {
+	p.deep.stacks.tOperatorsRuleExpr.give()
+}
+
+// deepTakeOperatorsRuleExpr takes a frame of the resumable form of operatorsRuleExpr from its stack, for the arguments.
+func (p *TParser) deepTakeOperatorsRuleExpr(r *TRule, min int) *deepTOperatorsRuleExprFrame {
+	f := p.deep.stacks.tOperatorsRuleExpr.take()
+	f.r = r
+	f.min = min
+	return f
+}
+
+// deepTOperatorsRuleNudFrame is the frame of the resumable form of operatorsRuleNud.
+type deepTOperatorsRuleNudFrame struct {
+	pc        int32
+	r         *TRule
+	i         int
+	m0        Mark
+	start     int
+	a         TOperatorsRuleAttempt
+	o         *TOperatorsRuleLine
+	prevFrame *TCaptureFrame
+	prevCut   bool
+	f         *TCaptureFrame
+}
+
+// Step runs the resumable form of operatorsRuleNud from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTOperatorsRuleNudFrame) Step(p *TParser) bool {
+	var r *TRule
+	var i, start, xstart int
+	var m0 Mark
+	var rhs, x, v any
+	var rok, prevCut, ok, cut bool
+	var o *TOperatorsRuleLine
+	var prevFrame, f *TCaptureFrame
+	switch fr_.pc {
+	case 1:
+		r = fr_.r
+		goto r1
+	case 2:
+		r = fr_.r
+		m0 = fr_.m0
+		start = fr_.start
+		fr_.a = p.deep.ret.TOperatorsRuleAttempt0
+		goto r2
+	case 3:
+		r = fr_.r
+		m0 = fr_.m0
+		start = fr_.start
+		rhs, rok = p.DeepTV, p.DeepOK
+		goto r3
+	case 4:
+		r = fr_.r
+		i = fr_.i
+		m0 = fr_.m0
+		start = fr_.start
+		o = fr_.o
+		prevFrame = fr_.prevFrame
+		prevCut = fr_.prevCut
+		f = fr_.f
+		v, ok = p.DeepTV, p.DeepOK
+		goto r4
+	}
+	r = fr_.r
+	fr_.r = r
+	fr_.pc = 1
+	p.deep.tdriver.push(p.deepTakeSkipTrivia(r))
+	return false
+r1:
+	m0 = p.Mark()
+	start = m0.Pos
+	fr_.r = r
+	fr_.m0 = m0
+	fr_.start = start
+	fr_.pc = 2
+	p.deep.tdriver.push(p.deepTakeLongest(r.OperatorsRule.Prefix))
+	return false
+r2:
+	if fr_.a.Op == nil {
+		goto l1
+	}
+	p.Pos = fr_.a.End
+	p.Env = fr_.a.Env
+	if p.Inserting() {
+		p.ReplayMissing(fr_.a.Ins, fr_.a.Errs, false)
+	} else if !fr_.a.Errs.None() {
+		p.RecAdd(fr_.a.Errs)
+	}
+	fr_.r = r
+	fr_.m0 = m0
+	fr_.start = start
+	fr_.pc = 3
+	p.deep.tdriver.push(p.deepTakeOperatorsRuleLevel(r, fr_.a.Op.Level))
+	return false
+r3:
+	if !rok {
+		goto l3
+	}
+	p.NudBound = fr_.a.Op.Level
+	x, xstart = p.OperatorsRuleBuild(r, &fr_.a, nil, 0, rhs)
+	p.DeepTV, p.deep.ret.int0, p.DeepOK = x, xstart, true
+	return true
+l3:
+	if !fr_.a.Cut {
+		goto l5
+	}
+	p.DeepTV, p.deep.ret.int0, p.DeepOK = nil, 0, false
+	return true
+l5:
+	p.Reset(m0)
+	p.BacktrackCarry(m0.Pos)
+	goto l2
+l1:
+	if !p.CutFailed {
+		goto l7
+	}
+	p.DeepTV, p.deep.ret.int0, p.DeepOK = nil, 0, false
+	return true
+l7:
+l2:
+	i = 0
+l9:
+	if !(i < len(r.OperatorsRule.Operands)) {
+		goto l11
+	}
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	o = r.OperatorsRule.Operands[i]
+	prevFrame = p.Frame
+	prevCut = p.Cut
+	f = p.OpenFrame(len(o.Scope), o.FreshFrame)
+	p.Frame = f
+	p.Cut = false
+	fr_.r = r
+	fr_.i = i
+	fr_.m0 = m0
+	fr_.start = start
+	fr_.o = o
+	fr_.prevFrame = prevFrame
+	fr_.prevCut = prevCut
+	fr_.f = f
+	fr_.pc = 4
+	p.deepMatch(o)
+	return false
+r4:
+	cut = p.Cut
+	p.Frame = prevFrame
+	p.Cut = prevCut
+	if !ok {
+		goto l12
+	}
+	p.NudBound = 1073741824
+	p.DeepTV, p.deep.ret.int0, p.DeepOK = p.LineResult(r, o, f, v, start), start, true
+	return true
+l12:
+	p.Reset(m0)
+	if !cut {
+		goto l14
+	}
+	p.DeepTV, p.deep.ret.int0, p.DeepOK = nil, 0, false
+	return true
+l14:
+	i++
+	goto l9
+l11:
+	p.DeepTV, p.deep.ret.int0, p.DeepOK = nil, 0, false
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTOperatorsRuleNudFrame) Release(p *TParser) {
+	p.deep.stacks.tOperatorsRuleNud.give()
+}
+
+// deepTakeOperatorsRuleNud takes a frame of the resumable form of operatorsRuleNud from its stack, for the arguments.
+func (p *TParser) deepTakeOperatorsRuleNud(r *TRule) *deepTOperatorsRuleNudFrame {
+	f := p.deep.stacks.tOperatorsRuleNud.take()
+	f.r = r
+	return f
+}
+
+// deepTLongestFrame is the frame of the resumable form of longest.
+type deepTLongestFrame struct {
+	pc        int32
+	l         []*TOperatorsRuleOp
+	best      TOperatorsRuleAttempt
+	cutFailed bool
+	i         int
+	m0        Mark
+	start     int
+	op        *TOperatorsRuleOp
+	prevFrame *TCaptureFrame
+	prevCut   bool
+	f         *TCaptureFrame
+}
+
+// Step runs the resumable form of longest from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTLongestFrame) Step(p *TParser) bool {
+	var l []*TOperatorsRuleOp
+	var cutFailed, prevCut, ok, cut, matched bool
+	var i, start int
+	var m0 Mark
+	var op *TOperatorsRuleOp
+	var prevFrame, f *TCaptureFrame
+	var v any
+	switch fr_.pc {
+	case 1:
+		l = fr_.l
+		cutFailed = fr_.cutFailed
+		i = fr_.i
+		m0 = fr_.m0
+		start = fr_.start
+		op = fr_.op
+		prevFrame = fr_.prevFrame
+		prevCut = fr_.prevCut
+		f = fr_.f
+		v, ok = p.DeepTV, p.DeepOK
+		goto r1
+	}
+	l = fr_.l
+	m0 = p.Mark()
+	start = m0.Pos
+	i = 0
+l1:
+	if !(i < len(l)) {
+		goto l3
+	}
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	op = l[i]
+	prevFrame = p.Frame
+	prevCut = p.Cut
+	f = p.OpenFrame(len(op.Line.Scope), op.Line.FreshFrame)
+	p.Frame = f
+	p.Cut = false
+	fr_.l = l
+	fr_.cutFailed = cutFailed
+	fr_.i = i
+	fr_.m0 = m0
+	fr_.start = start
+	fr_.op = op
+	fr_.prevFrame = prevFrame
+	fr_.prevCut = prevCut
+	fr_.f = f
+	fr_.pc = 1
+	p.deepMatch(op.Line)
+	return false
+r1:
+	cut = p.Cut
+	p.Frame = prevFrame
+	p.Cut = prevCut
+	matched = ok && !(p.Pos == start && (op.Kind != "infix"))
+	if !(matched && ((fr_.best.Op == nil) || p.Pos > fr_.best.End)) {
+		goto l4
+	}
+	if !((len(p.Recovered) - m0.Recovered) > 0) {
+		goto l6
+	}
+	p.Units += uint64(len(p.Recovered) - m0.Recovered)
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	goto l7
+l6:
+l7:
+	fr_.best = TOperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered), Ins: p.MissingSince(m0.Missing)}
+	goto l5
+l4:
+l5:
+	if !(!matched && cut) {
+		goto l8
+	}
+	cutFailed = true
+	goto l9
+l8:
+l9:
+	if !(len(f.Vals) == 0) {
+		goto l10
+	}
+	p.Reset(m0)
+	goto l11
+l10:
+	p.Saved = append(p.Saved[:0], f.Vals...)
+	p.Reset(m0)
+	copy(f.Vals, p.Saved)
+l11:
+	i++
+	goto l1
+l3:
+	p.CutFailed = cutFailed
+	p.deep.ret.TOperatorsRuleAttempt0 = fr_.best
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTLongestFrame) Release(p *TParser) {
+	p.deep.stacks.tLongest.give()
+}
+
+// deepTakeLongest takes a frame of the resumable form of longest from its stack, for the arguments.
+func (p *TParser) deepTakeLongest(l []*TOperatorsRuleOp) *deepTLongestFrame {
+	f := p.deep.stacks.tLongest.take()
+	f.l = l
+	return f
+}
+
+// deepTSkipTriviaFrame is the frame of the resumable form of skipTrivia.
+type deepTSkipTriviaFrame struct {
+	pc int32
+	r  *TRule
+	m  Mark
+}
+
+// Step runs the resumable form of skipTrivia from its entry or from the point where it suspended, and
+// reports whether it returned rather than suspended.
+func (fr_ *deepTSkipTriviaFrame) Step(p *TParser) bool {
+	var r *TRule
+	var m Mark
+	var ok bool
+	switch fr_.pc {
+	case 1:
+		m = fr_.m
+		ok = p.DeepOK
+		goto r1
+	}
+	r = fr_.r
+	if r.OperatorsRule.Skip == nil {
+		goto l3
+	}
+	goto l1
+l3:
+	return true
+l1:
+	m = p.Mark()
+	p.Silent = p.Silent + 1
+	fr_.m = m
+	fr_.pc = 1
+	p.deepSkip(r)
+	return false
+r1:
+	p.Silent = p.Silent - 1
+	if !ok {
+		goto l6
+	}
+	goto l4
+l6:
+	p.Reset(m)
+	goto l5
+l4:
+	p.ResetMissing(m.Missing)
+	p.Recovered = p.Recovered[:m.Recovered]
+l5:
+	return true
+}
+
+// Release gives the frame back to its stack.
+func (fr_ *deepTSkipTriviaFrame) Release(p *TParser) {
+	p.deep.stacks.tSkipTrivia.give()
+}
+
+// deepTakeSkipTrivia takes a frame of the resumable form of skipTrivia from its stack, for the arguments.
+func (p *TParser) deepTakeSkipTrivia(r *TRule) *deepTSkipTriviaFrame {
+	f := p.deep.stacks.tSkipTrivia.take()
+	f.r = r
+	return f
+}
+
+// deepStacks holds the frames of the resumable forms of the libraries' protocols, a stack for each
 // frame type.
 type deepStacks struct {
-	Call                frameStack[deepCallFrame]
-	grow                frameStack[deepGrowFrame]
-	invoke              frameStack[deepInvokeFrame]
-	invokePlainBody     frameStack[deepInvokePlainBodyFrame]
-	callObserved        frameStack[deepCallObservedFrame]
-	invokePlainObserved frameStack[deepInvokePlainObservedFrame]
-	callDocument        frameStack[deepCallDocumentFrame]
-	callUnmemoized      frameStack[deepCallUnmemoizedFrame]
-	callMemo            frameStack[deepCallMemoFrame]
-	callBody            frameStack[deepCallBodyFrame]
-	callTracked         frameStack[deepCallTrackedFrame]
-	OperatorsRuleParse  frameStack[deepOperatorsRuleParseFrame]
-	operatorsRuleLevel  frameStack[deepOperatorsRuleLevelFrame]
-	operatorsRuleExpr   frameStack[deepOperatorsRuleExprFrame]
-	operatorsRuleNud    frameStack[deepOperatorsRuleNudFrame]
-	longest             frameStack[deepLongestFrame]
-	skipTrivia          frameStack[deepSkipTriviaFrame]
+	Call                 frameStack[deepCallFrame]
+	grow                 frameStack[deepGrowFrame]
+	invoke               frameStack[deepInvokeFrame]
+	invokePlainBody      frameStack[deepInvokePlainBodyFrame]
+	tInvoke              frameStack[deepTInvokeFrame]
+	tInvokePlainBody     frameStack[deepTInvokePlainBodyFrame]
+	tCallBody            frameStack[deepTCallBodyFrame]
+	tCallMemo            frameStack[deepTCallMemoFrame]
+	tGrow                frameStack[deepTGrowFrame]
+	callObserved         frameStack[deepCallObservedFrame]
+	invokePlainObserved  frameStack[deepInvokePlainObservedFrame]
+	tCallObserved        frameStack[deepTCallObservedFrame]
+	tInvokePlainObserved frameStack[deepTInvokePlainObservedFrame]
+	callDocument         frameStack[deepCallDocumentFrame]
+	callUnmemoized       frameStack[deepCallUnmemoizedFrame]
+	callMemo             frameStack[deepCallMemoFrame]
+	callBody             frameStack[deepCallBodyFrame]
+	callTracked          frameStack[deepCallTrackedFrame]
+	tDocumentCall        frameStack[deepTDocumentCallFrame]
+	OperatorsRuleParse   frameStack[deepOperatorsRuleParseFrame]
+	operatorsRuleLevel   frameStack[deepOperatorsRuleLevelFrame]
+	operatorsRuleExpr    frameStack[deepOperatorsRuleExprFrame]
+	operatorsRuleNud     frameStack[deepOperatorsRuleNudFrame]
+	longest              frameStack[deepLongestFrame]
+	skipTrivia           frameStack[deepSkipTriviaFrame]
+	tOperatorsRuleParse  frameStack[deepTOperatorsRuleParseFrame]
+	tOperatorsRuleLevel  frameStack[deepTOperatorsRuleLevelFrame]
+	tOperatorsRuleExpr   frameStack[deepTOperatorsRuleExprFrame]
+	tOperatorsRuleNud    frameStack[deepTOperatorsRuleNudFrame]
+	tLongest             frameStack[deepTLongestFrame]
+	tSkipTrivia          frameStack[deepTSkipTriviaFrame]
 }
 
 // bytes is the capacity, in bytes, of the chunks of the stacks that the current parse has reached.
 func (s *deepStacks) bytes() uint64 {
-	return s.Call.bytes() + s.grow.bytes() + s.invoke.bytes() + s.invokePlainBody.bytes() + s.callObserved.bytes() + s.invokePlainObserved.bytes() + s.callDocument.bytes() + s.callUnmemoized.bytes() + s.callMemo.bytes() + s.callBody.bytes() + s.callTracked.bytes() + s.OperatorsRuleParse.bytes() + s.operatorsRuleLevel.bytes() + s.operatorsRuleExpr.bytes() + s.operatorsRuleNud.bytes() + s.longest.bytes() + s.skipTrivia.bytes()
+	return s.Call.bytes() + s.grow.bytes() + s.invoke.bytes() + s.invokePlainBody.bytes() + s.tInvoke.bytes() + s.tInvokePlainBody.bytes() + s.tCallBody.bytes() + s.tCallMemo.bytes() + s.tGrow.bytes() + s.callObserved.bytes() + s.invokePlainObserved.bytes() + s.tCallObserved.bytes() + s.tInvokePlainObserved.bytes() + s.callDocument.bytes() + s.callUnmemoized.bytes() + s.callMemo.bytes() + s.callBody.bytes() + s.callTracked.bytes() + s.tDocumentCall.bytes() + s.OperatorsRuleParse.bytes() + s.operatorsRuleLevel.bytes() + s.operatorsRuleExpr.bytes() + s.operatorsRuleNud.bytes() + s.longest.bytes() + s.skipTrivia.bytes() + s.tOperatorsRuleParse.bytes() + s.tOperatorsRuleLevel.bytes() + s.tOperatorsRuleExpr.bytes() + s.tOperatorsRuleNud.bytes() + s.tLongest.bytes() + s.tSkipTrivia.bytes()
 }
 
 // begin starts a parse on the stacks.
@@ -2268,19 +4615,33 @@ func (s *deepStacks) begin() {
 	s.grow.begin()
 	s.invoke.begin()
 	s.invokePlainBody.begin()
+	s.tInvoke.begin()
+	s.tInvokePlainBody.begin()
+	s.tCallBody.begin()
+	s.tCallMemo.begin()
+	s.tGrow.begin()
 	s.callObserved.begin()
 	s.invokePlainObserved.begin()
+	s.tCallObserved.begin()
+	s.tInvokePlainObserved.begin()
 	s.callDocument.begin()
 	s.callUnmemoized.begin()
 	s.callMemo.begin()
 	s.callBody.begin()
 	s.callTracked.begin()
+	s.tDocumentCall.begin()
 	s.OperatorsRuleParse.begin()
 	s.operatorsRuleLevel.begin()
 	s.operatorsRuleExpr.begin()
 	s.operatorsRuleNud.begin()
 	s.longest.begin()
 	s.skipTrivia.begin()
+	s.tOperatorsRuleParse.begin()
+	s.tOperatorsRuleLevel.begin()
+	s.tOperatorsRuleExpr.begin()
+	s.tOperatorsRuleNud.begin()
+	s.tLongest.begin()
+	s.tSkipTrivia.begin()
 }
 
 // keep keeps the leading chunks of the stacks that fit the budget b for the next parse.
@@ -2289,23 +4650,39 @@ func (s *deepStacks) keep(b *keepBudget) {
 	s.grow.keep(b)
 	s.invoke.keep(b)
 	s.invokePlainBody.keep(b)
+	s.tInvoke.keep(b)
+	s.tInvokePlainBody.keep(b)
+	s.tCallBody.keep(b)
+	s.tCallMemo.keep(b)
+	s.tGrow.keep(b)
 	s.callObserved.keep(b)
 	s.invokePlainObserved.keep(b)
+	s.tCallObserved.keep(b)
+	s.tInvokePlainObserved.keep(b)
 	s.callDocument.keep(b)
 	s.callUnmemoized.keep(b)
 	s.callMemo.keep(b)
 	s.callBody.keep(b)
 	s.callTracked.keep(b)
+	s.tDocumentCall.keep(b)
 	s.OperatorsRuleParse.keep(b)
 	s.operatorsRuleLevel.keep(b)
 	s.operatorsRuleExpr.keep(b)
 	s.operatorsRuleNud.keep(b)
 	s.longest.keep(b)
 	s.skipTrivia.keep(b)
+	s.tOperatorsRuleParse.keep(b)
+	s.tOperatorsRuleLevel.keep(b)
+	s.tOperatorsRuleExpr.keep(b)
+	s.tOperatorsRuleNud.keep(b)
+	s.tLongest.keep(b)
+	s.tSkipTrivia.keep(b)
 }
 
 // deepResults holds the results of the resumable forms other than a value and a success, which a frame
 // reads when it resumes after the frame of its callee ended.
 type deepResults struct {
-	OperatorsRuleAttempt0 OperatorsRuleAttempt
+	OperatorsRuleAttempt0  OperatorsRuleAttempt
+	int0                   int
+	TOperatorsRuleAttempt0 TOperatorsRuleAttempt
 }

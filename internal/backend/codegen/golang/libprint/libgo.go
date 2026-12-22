@@ -53,6 +53,8 @@ var goSpecs = []goSpec{
 	// The invocations of a rule's body (rule.invoke and rule.invokePlain), whose units the caller counts.
 	{fn: "invoke", name: "invoke"},
 	{fn: "invokePlain", on: []string{exec.Missing}, name: "invokePlainBody"},
+	{fn: "invoke", typed: true, name: "invoke"},
+	{fn: "invokePlain", typed: true, on: []string{exec.Missing}, name: "invokePlainBody"},
 	// The expectation record, whose guard inlines into the generated code: no form of a parse counts a
 	// unit for it.
 	{fn: "expect", on: []string{exec.Units}, name: "Expect", cold: "expectSlow"},
@@ -308,6 +310,7 @@ func goTarget(s goSpec) *print.Target {
 		for _, s := range goOperatorSpecs {
 			names[s.fn] = s.name
 		}
+		names["operatorsLevelTyped"] = "operatorsRuleLevelAt"
 		libGoActionNames(names)
 		valueField, alloc, sides = "val", "p.memoSlab.one()", "&p.memoSides"
 		attemptType, created = "TOperatorsRuleAttempt", "Created"
@@ -383,7 +386,7 @@ func goTarget(s goSpec) *print.Target {
 			return "p.FrameTop()"
 		case "frame.rewind":
 			if typed {
-				return ""
+				return "_ = " + a[0] // the mark of frame.top, which the typed library does not keep
 			}
 			return "p.RewindFrames(" + a[0] + ")"
 		case "frame.close":

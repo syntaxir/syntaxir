@@ -224,6 +224,9 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 				// remembered so that the node converts to one value everywhere (as astConv does).
 				g := t.ref(x.Name)
 				fmt.Fprintf(b, "\tx := AsTval(v)\n\tif x == nil || x.TName() != %q {\n\t\treturn nil\n\t}\n\tif out, ok := a.named[x]; ok {\n\t\treturn out.(*%s)\n\t}\n", x.Name, g)
+				// The named nodes nested in it are published first, from the deepest up, so that its conversion
+				// finds them remembered instead of nesting on the host stack (TPubNamedKids).
+				b.WriteString("\tif s, ok := v.(*TSeq); ok {\n\t\tTPubNamedKids(a, s)\n\t}\n")
 				fmt.Fprintf(b, "\tu := %s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tout := astNew(&a.t%s)\n\tout.TNode = *u\n\tif a.named == nil {\n\t\ta.named = map[any]any{}\n\t}\n\ta.named[x] = out\n\treturn out\n", t.dconv(x.Underlying(), "v", "a"), x.Name)
 				break
 			}
