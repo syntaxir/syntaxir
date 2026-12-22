@@ -1,11 +1,13 @@
 package state
 
 import (
+	"strings"
 	"testing"
 	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -110,5 +112,23 @@ func TestSkipCollisionRecordsCounted(t *testing.T) {
 	s.drop(6)
 	if len(s.recs) != 0 || len(s.more) != 0 || s.expBytes != 0 {
 		t.Fatalf("after the drop the slots hold %d records, %d lists and count %d bytes", len(s.recs), len(s.more), s.expBytes)
+	}
+}
+
+// A reader parse with commit points holds its anchors, the units each anchor keeps of the input the
+// watermark dropped, and the farthest positions that open expectation records set aside: the count
+// holds the stacks by their capacity and the kept units by their number.
+func TestReaderCommitsCounted(t *testing.T) {
+	for _, unit := range []input.PositionUnit{input.Bytes, input.CodePoints} {
+		p := NewControlledStreamParser(&SharedProgram{}, strings.NewReader("abc"), unit, nil)
+		before := p.heldBytes()
+		p.Anchors = make([]Anchor, 2, 4)
+		p.Anchors[0].bs = []byte("ab")
+		p.Anchors[1].rs = []rune("xyz")
+		p.farMarks = make([]farRecord, 1, 3)
+		want := 4*uint64(unsafe.Sizeof(Anchor{})) + 3*uint64(unsafe.Sizeof(farRecord{})) + 2 + 3*4
+		if got := p.heldBytes() - before; got != want {
+			t.Fatalf("%v: the commit points added %d bytes, want %d", unit, got, want)
+		}
 	}
 }
