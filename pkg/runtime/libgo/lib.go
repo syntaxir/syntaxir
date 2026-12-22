@@ -2711,18 +2711,23 @@ func (p *Parser) positionSlow(off int) int {
 
 // asciiLen returns the number of ASCII bytes at the start of s, a word at a time.
 func asciiLen[S string | []byte](s S) int {
-	i := 0
-	for ; i+8 <= len(s); i += 8 {
-		w := uint64(s[i]) | uint64(s[i+1])<<8 | uint64(s[i+2])<<16 | uint64(s[i+3])<<24 |
-			uint64(s[i+4])<<32 | uint64(s[i+5])<<40 | uint64(s[i+6])<<48 | uint64(s[i+7])<<56
+	n := 0
+	// Each step reads the first word of what is left, so the length test of the loop is the bound
+	// of its eight reads.
+	for len(s) >= 8 {
+		w := uint64(s[0]) | uint64(s[1])<<8 | uint64(s[2])<<16 | uint64(s[3])<<24 |
+			uint64(s[4])<<32 | uint64(s[5])<<40 | uint64(s[6])<<48 | uint64(s[7])<<56
 		if h := w & 0x8080808080808080; h != 0 {
-			return i + bits.TrailingZeros64(h)/8
+			return n + bits.TrailingZeros64(h)/8
+		}
+		s, n = s[8:], n+8
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return n + i
 		}
 	}
-	for i < len(s) && s[i] < utf8.RuneSelf {
-		i++
-	}
-	return i
+	return n + len(s)
 }
 
 // offsetOf returns the offset of the position pos, the inverse of position: a position past the end
@@ -2800,7 +2805,8 @@ func (p *Parser) Peek() (rune, int, bool) {
 // PeekOrdinary reads. The compiler inlines it; a method that also holds the call of PeekOrdinary is
 // past the inlining budget, so a hot read calls the two in turn, as generated code prints them.
 func (p *Parser) asciiAt() (rune, bool) {
-	if p.Pos < len(p.Src) {
+	// The unsigned comparison is the bound of the read.
+	if uint(p.Pos) < uint(len(p.Src)) {
 		if c := p.Src[p.Pos]; c < utf8.RuneSelf {
 			return rune(c), true
 		}
