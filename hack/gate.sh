@@ -464,6 +464,9 @@ eval "$memenv"
 echo "gate: memory budget ${SXIR_MEM_BUDGET_GB} GB, at most ${SXIR_MEM_PROCS} test binaries per go command (GOFLAGS: $GOFLAGS)" >&2
 fi
 if [ -n "$(git status --porcelain)" ]; then echo "gate: warning: the tree has uncommitted changes; the changed packages are those of $base..HEAD" >&2; fi
+# The commits checked, so that the log of a gate says which revision it passed or failed.
+checked="$(git rev-parse HEAD) against base $base ($(git rev-parse "$base^{commit}"))"
+echo "gate: checking $checked"
 : >"$summary"
 # A group of steps (group_end) runs the first step in the foreground, with its output as it comes, the others at the same time with their
 # output kept in a file and printed under a heading when the group has ended. Each step of a group records its own
@@ -613,5 +616,6 @@ if [ -e "$gdir/unrecorded" ]; then
 fi
 echo "gate: summary ($summary):"
 cat "$summary"
-if [ "$failed" = 0 ]; then echo "gate: ok"; else echo "gate: FAILED"; fi
+[ "$(git rev-parse HEAD)" = "${checked%% *}" ] || echo "gate: warning: HEAD moved to $(git rev-parse HEAD) during the run" >&2
+if [ "$failed" = 0 ]; then echo "gate: ok at $checked"; else echo "gate: FAILED at $checked"; fi
 exit "$failed"
