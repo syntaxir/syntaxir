@@ -58,6 +58,9 @@ type machine struct {
 	saved []record
 	// lastKept is the set that exp.copy made last.
 	lastKept []string
+	// shareAll makes exp.isolateFrom share every record, also one at its position or later: a broken
+	// model, which the tests of the threshold call must detect.
+	shareAll bool
 	// exps holds the expectations of each entry (memo.setExpected).
 	exps                   map[*ref.Entry]record
 	spends, steps, memoHit int
@@ -347,6 +350,21 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		m.saved = append(m.saved, m.cur)
 		m.cur = record{far: args[0].(int64)}
 		return []any{len(m.saved)}
+	case "exp.isolateFrom":
+		if pos := args[0].(int64); m.cur.far < pos || m.shareAll {
+			// A mark that shares the record: its position, as a negative number.
+			return []any{int(-pos - 1)}
+		}
+		return m.Call(&code.Op{Name: "exp.isolate"}, args)
+	case "exp.unisolateFrom":
+		mk := args[0].(int)
+		if mk >= 0 {
+			return m.Call(&code.Op{Name: "exp.unisolate"}, args)
+		}
+		if pos := int64(-mk - 1); m.cur.far < pos {
+			return []any{pos, []string(nil)}
+		}
+		return []any{m.cur.far, m.cur.exps}
 	case "exp.unisolate":
 		if args[0].(int) != len(m.saved) {
 			panic("exp.unisolate of a record that is not the last set aside")

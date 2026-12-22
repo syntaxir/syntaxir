@@ -6421,30 +6421,19 @@ func r9(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-// rule comment_text, called as by the threshold call
 func r12(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	if p.ThresholdRule(rules[12]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(rules[12]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[12], start)
-		v, ok := re12(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(rules[12], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[12], thrStart)
 	}
-	return re12(p)
-}
-
-func re12(p *rt.Parser) (*rt.StoredNode, bool) {
 	start, trail := p.Pos, len(p.Trail)
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
@@ -6458,33 +6447,29 @@ func re12(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.Env = prevEnv
 	p.RewindFrames(frames)
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[12], thrStart, thrRec, thrMark, v, ok)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, ok)
+		}
+	}
 	return v, ok
 }
 
-// rule pi_data, called as by the threshold call
 func r14(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	if p.ThresholdRule(rules[14]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(rules[14]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[14], start)
-		v, ok := re14(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(rules[14], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[14], thrStart)
 	}
-	return re14(p)
-}
-
-func re14(p *rt.Parser) (*rt.StoredNode, bool) {
 	start, trail := p.Pos, len(p.Trail)
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
@@ -6498,6 +6483,13 @@ func re14(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.Env = prevEnv
 	p.RewindFrames(frames)
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[14], thrStart, thrRec, thrMark, v, ok)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, ok)
+		}
+	}
 	return v, ok
 }
 
@@ -6907,30 +6899,19 @@ func r61(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-// rule char_data, called as by the threshold call
 func r63(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	if p.ThresholdRule(rules[63]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(rules[63]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[63], start)
-		v, ok := re63(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(rules[63], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[63], thrStart)
 	}
-	return re63(p)
-}
-
-func re63(p *rt.Parser) (*rt.StoredNode, bool) {
 	start, trail := p.Pos, len(p.Trail)
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
@@ -6944,33 +6925,29 @@ func re63(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.Env = prevEnv
 	p.RewindFrames(frames)
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[63], thrStart, thrRec, thrMark, v, ok)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, ok)
+		}
+	}
 	return v, ok
 }
 
-// rule cdata, called as by the threshold call
 func r65(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	if p.ThresholdRule(rules[65]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(rules[65]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[65], start)
-		v, ok := re65(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(rules[65], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[65], thrStart)
 	}
-	return re65(p)
-}
-
-func re65(p *rt.Parser) (*rt.StoredNode, bool) {
 	start, trail := p.Pos, len(p.Trail)
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
@@ -6984,6 +6961,13 @@ func re65(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.Env = prevEnv
 	p.RewindFrames(frames)
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[65], thrStart, thrRec, thrMark, v, ok)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, ok)
+		}
+	}
 	return v, ok
 }
 
@@ -9164,30 +9148,19 @@ fail:
 	return nil, false
 }
 
-// rule comment_text, called as by the threshold call
 func q12(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	if p.ThresholdRule(recRules[12]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(recRules[12]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(recRules[12], start)
-		v, ok := qe12(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(recRules[12], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(recRules[12], thrStart)
 	}
-	return qe12(p)
-}
-
-func qe12(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x1, x5, x7, x9, x12, size, x15, x16 int
 	var x4, ok bool
@@ -9295,33 +9268,29 @@ func qe12(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.ThrReach(p.Pos - x1)
 	v = nil
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[12], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
 	return v, true
 }
 
-// rule pi_data, called as by the threshold call
 func q14(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	if p.ThresholdRule(recRules[14]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(recRules[14]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(recRules[14], start)
-		v, ok := qe14(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(recRules[14], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(recRules[14], thrStart)
 	}
-	return qe14(p)
-}
-
-func qe14(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x1, x5, x7, x9, x12, size, x15, x16, x19 int
 	var x4, ok bool
@@ -9438,6 +9407,13 @@ func qe14(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.ThrReach(p.Pos - x1)
 	v = nil
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[14], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
 	return v, true
 }
 
@@ -11329,30 +11305,19 @@ fail:
 	return nil, false
 }
 
-// rule char_data, called as by the threshold call
 func q63(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	if p.ThresholdRule(recRules[63]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(recRules[63]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(recRules[63], start)
-		v, ok := qe63(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(recRules[63], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(recRules[63], thrStart)
 	}
-	return qe63(p)
-}
-
-func qe63(p *rt.Parser) (*rt.StoredNode, bool) {
 	var start, x1, x5, x6, x7, x9, x12, size, x15, x16, x19 int
 	var v *rt.StoredNode
 	var x4, ok bool
@@ -11485,9 +11450,23 @@ L2:
 	goto fail
 L3:
 	v = nil
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[63], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
 	return v, true
 fail:
 	p.Pos = start
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[63], thrStart, thrRec, thrMark, nil, false)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, false)
+		}
+	}
 	return nil, false
 }
 
@@ -11519,30 +11498,19 @@ fail:
 	return nil, false
 }
 
-// rule cdata, called as by the threshold call
 func q65(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	if p.ThresholdRule(recRules[65]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(recRules[65]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(recRules[65], start)
-		v, ok := qe65(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(recRules[65], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(recRules[65], thrStart)
 	}
-	return qe65(p)
-}
-
-func qe65(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x1, x5, x7, x9, x12, size, x15, x16, x19 int
 	var x4, ok bool
@@ -11659,6 +11627,13 @@ func qe65(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.ThrReach(p.Pos - x1)
 	v = nil
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(recRules[65], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
 	return v, true
 }
 
@@ -12828,30 +12803,19 @@ fail:
 	return nil, false
 }
 
-// rule comment_text
 func u12(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.ThresholdRule(rules[12]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(trules[12]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[12], start)
-		v, ok := v12(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(trules[12], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[12], thrStart)
 	}
-	return v12(p)
-}
-
-func v12(p *rt.TParser) (any, bool) {
 	var start, x1, x2, x6, x8, x10, x13, size, x16, x17 int
 	var v, v20, bv any
 	var x5, ok bool
@@ -12967,6 +12931,13 @@ func v12(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[12], v, bv)
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[12], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
 	return v, true
 }
 
@@ -13205,30 +13176,19 @@ fail:
 	return nil, false
 }
 
-// rule pi_data
 func u14(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.ThresholdRule(rules[14]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(trules[14]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[14], start)
-		v, ok := v14(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(trules[14], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[14], thrStart)
 	}
-	return v14(p)
-}
-
-func v14(p *rt.TParser) (any, bool) {
 	var start, x1, x2, x6, x8, x10, x13, size, x16, x17, x20 int
 	var v, v22, bv any
 	var x5, ok bool
@@ -13353,6 +13313,13 @@ func v14(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[14], v, bv)
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[14], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
 	return v, true
 }
 
@@ -16995,30 +16962,19 @@ fail:
 	return nil, false
 }
 
-// rule char_data
 func u63(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.ThresholdRule(rules[63]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(trules[63]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[63], start)
-		v, ok := v63(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(trules[63], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[63], thrStart)
 	}
-	return v63(p)
-}
-
-func v63(p *rt.TParser) (any, bool) {
 	var start, x1, x2, x6, x7, x8, x10, x13, size, x16, x17, x20 int
 	var v, v22, bv any
 	var x5, ok bool
@@ -17158,9 +17114,23 @@ L4:
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[63], v, bv)
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[63], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
 	return v, true
 fail:
 	p.Pos = start
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[63], thrStart, thrRec, thrMark, nil, false)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, false)
+		}
+	}
 	return nil, false
 }
 
@@ -17212,30 +17182,19 @@ fail:
 	return nil, false
 }
 
-// rule cdata
 func u65(p *rt.TParser) (any, bool) {
 	p.Units++
-	if p.ThresholdRule(rules[65]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(trules[65]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[65], start)
-		v, ok := v65(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(trules[65], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[65], thrStart)
 	}
-	return v65(p)
-}
-
-func v65(p *rt.TParser) (any, bool) {
 	var start, x1, x2, x6, x8, x10, x13, size, x16, x17, x20 int
 	var v, v22, bv any
 	var x5, ok bool
@@ -17360,6 +17319,13 @@ func v65(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	v = p.TConvertResultOwned(trules[65], v, bv)
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[65], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
 	return v, true
 }
 

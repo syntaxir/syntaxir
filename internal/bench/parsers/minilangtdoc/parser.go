@@ -8939,30 +8939,229 @@ fail:
 	return nil, false
 }
 
-// rule ws
 func u30(p *rt.TParser) (any, bool) {
 	if p.TypedDocument != nil {
 		return p.DocumentCall(trules[30], 0, v30)
 	}
 	p.Units++
-	if p.ThresholdRule(rules[30]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(trules[30]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[30], start)
-		v, ok := v30(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(trules[30], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[30], thrStart)
 	}
-	return v30(p)
+	var start, x1, x4, x5, x12, x13, x15, x16, size, x23, x27, x29, x31, x34, x35, x36, x41, x42, x44 int
+	var v, v10, v17, v24, v30, v39, v45, v46, v47, v48, v49, v50, v51 any
+	var x6, x8, x11, x20, ok, x37, x40 bool
+	var x7, x38 *rt.TRunState
+	var x19, ch rune
+	var x28 []any
+	start = p.Pos
+	x1 = p.Pos
+	x4, x5 = p.Pos, len(p.KidStack)
+	x6 = p.ResumeOn()
+	if x6 {
+		x7 = p.ResumeStart(6, 0, -1, true)
+	}
+	x8 = !x6 && p.RunHot(4)
+	if x8 {
+		p.RunBegin(4, true, false)
+	}
+	for {
+		if x6 {
+			if !p.ResumeMore(x7) {
+				break
+			}
+			v10, x11 = p.ResumeNext(x7)
+			if x11 {
+				p.PushKid(v10)
+				continue
+			}
+		}
+		if x8 {
+			if p.SkipHit() {
+				break
+			}
+			p.SkipVisit()
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x12, x13 = p.Pos, len(p.Recovered)
+		if x6 {
+			p.ResumeBegin(x7)
+		}
+		x15, x16 = p.Pos, len(p.Recovered)
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x19, _, x20 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x19, _, x20 = p.Peek()
+		}
+		if !(x20 && (x19 == 32 || x19 == 9 || x19 == 13 || x19 == 10)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 30)
+			goto L21
+		}
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.Peek()
+		}
+		if !ok || !(ch == 32 || ch == 9 || ch == 13 || ch == 10) {
+			p.Expect(p.Pos, 30)
+			goto L22
+		}
+		x23 = p.Pos
+		p.Pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		v24 = p.NewMatch(x23, p.Pos, p.Text(x23, p.Pos), true)
+		v17 = v24
+		goto L18
+	L22:
+		p.Restore(x15, x16)
+	L21:
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 31)
+			goto L25
+		}
+		x27 = p.Pos
+		x28 = p.NewVals(2)[:0]
+		x29 = p.Pos
+		if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//") {
+			p.Pos += 2
+			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L26
+		} else if _, ok = p.Parser.MatchLiteralLogical(lit37, "//", 31, false); !ok {
+			goto L26
+		}
+		v30 = p.NewMatch(x29, p.Pos, "//", true)
+		x28 = append(x28, v30)
+		x31 = p.Pos
+		x34, x36, x35 = p.Pos, len(p.KidStack), 0
+		x37 = p.ResumeOn()
+		if x37 {
+			x38 = p.ResumeStart(7, 0, -1, true)
+		}
+		for {
+			if x37 {
+				if !p.ResumeMore(x38) {
+					break
+				}
+				v39, x40 = p.ResumeNext(x38)
+				if x40 {
+					x35++
+					p.PushKid(v39)
+					continue
+				}
+			}
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			x41, x42 = p.Pos, len(p.Recovered)
+			if x37 {
+				p.ResumeBegin(x38)
+			}
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || (ch == 10) {
+				p.Expect(p.Pos, 32)
+				goto L43
+			}
+			x44 = p.Pos
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			v45 = p.NewMatch(x44, p.Pos, p.Text(x44, p.Pos), true)
+			v46 = p.ScopeValue(sh38, v45, x41)
+			if x37 {
+				p.ResumeEnd(x38, true, v46)
+			}
+			p.PushKid(v46)
+			x35++
+			if !x37 && x35 == 16 {
+				x35 = p.ScanReach(10, x34, x35)
+			}
+			continue
+		L43:
+			if x37 {
+				p.ResumeEnd(x38, false, nil)
+			}
+			p.Restore(x41, x42)
+			break
+		}
+		if x37 {
+			p.ResumeFinish(x38)
+		}
+		if x37 {
+			v47 = p.NewNode("list", x34, p.Pos, p.Kids(x36))
+		} else {
+			v47 = p.NewNode("list", x34, p.Pos, p.ScanKids(10, x34, x36, x35))
+		}
+		p.ThrReach(p.Pos - x31)
+		x28 = append(x28, v47)
+		v48 = p.NewNode("tuple", x27, p.Pos, x28)
+		v49, _ = p.ShapeSingle(sh39, v48, x15)
+		v17 = v49
+		goto L18
+	L26:
+		p.Restore(x15, x16)
+	L25:
+		goto L14
+	L18:
+		v50 = p.ScopeValue(sh38, v17, x12)
+		if x6 {
+			p.ResumeEnd(x7, true, v50)
+		}
+		if x8 {
+			p.SkipValue(v50)
+		} else {
+			p.PushKid(v50)
+		}
+		if p.Pos == x12 {
+			break
+		}
+		continue
+	L14:
+		if x6 {
+			p.ResumeEnd(x7, false, nil)
+		}
+		p.Restore(x12, x13)
+		break
+	}
+	if x6 {
+		p.ResumeFinish(x7)
+	}
+	if x8 {
+		v51 = p.NewNode("list", x4, p.Pos, p.SkipKids())
+	} else {
+		if !x6 {
+			if p.Pos-x4 >= rt.RunHotSpan {
+				p.RunWalked(4, x4)
+			}
+		}
+		v51 = p.NewNode("list", x4, p.Pos, p.Kids(x5))
+	}
+	p.ThrReach(p.Pos - x1)
+	v = p.ScopeValue(sh38, v51, start)
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[30], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
+	return v, true
 }
 
 func v30(p *rt.TParser) (any, bool) {
@@ -9168,30 +9367,165 @@ func v30(p *rt.TParser) (any, bool) {
 	return v, true
 }
 
-// rule ws
 func u31(p *rt.TParser) (any, bool) {
 	if p.TypedDocument != nil {
 		return p.DocumentCall(trules[31], 0, v31)
 	}
 	p.Units++
-	if p.ThresholdRule(rules[31]) {
-		start := p.Pos
-		if p.ThresholdMarked(start) {
+	var thrMark rt.ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := p.ThresholdKeeps()
+	if thr {
+		if p.ThresholdMarked(thrStart) {
 			if v, ok, hit := p.ThresholdHit(trules[31]); hit {
 				return v, ok
 			}
 		}
-		rec := len(p.Recovered)
-		m := p.ThresholdEnter(rules[31], start)
-		v, ok := v31(p)
-		if p.ThresholdLong() {
-			p.ThresholdStore(trules[31], start, rec, m, v, ok)
-		} else {
-			p.ThresholdLeave(start, rec, m, ok)
-		}
-		return v, ok
+		thrMark = p.ThresholdEnter(rules[31], thrStart)
 	}
-	return v31(p)
+	var v any
+	var x1, x7, x11, x12, x14, x15, size, x23, x26, x27 int
+	var x4, x6, x10, x18, ok bool
+	var x5 *rt.TRunState
+	var x17, ch rune
+	x1 = p.Pos
+	x4 = p.ResumeOn()
+	if x4 {
+		x5 = p.ResumeStart(8, 0, -1, true)
+	}
+	x7 = p.Pos
+	x6 = !x4 && p.RunHot(4)
+	if x6 {
+		p.RunBegin(4, false, false)
+	}
+	for {
+		if x4 {
+			if !p.ResumeMore(x5) {
+				break
+			}
+			_, x10 = p.ResumeNext(x5)
+			if x10 {
+				continue
+			}
+		}
+		if x6 {
+			if p.SkipHit() {
+				break
+			}
+			p.SkipVisit()
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x11, x12 = p.Pos, len(p.Recovered)
+		if x4 {
+			p.ResumeBegin(x5)
+		}
+		x14, x15 = p.Pos, len(p.Recovered)
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			x17, _, x18 = rune(p.Src[p.Pos]), 1, true
+		} else {
+			x17, _, x18 = p.Peek()
+		}
+		if !(x18 && (x17 == 32 || x17 == 9 || x17 == 13 || x17 == 10)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 30)
+			goto L19
+		}
+		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			ch, size, ok = rune(p.Src[p.Pos]), 1, true
+		} else {
+			ch, size, ok = p.Peek()
+		}
+		if !ok || !(ch == 32 || ch == 9 || ch == 13 || ch == 10) {
+			p.Expect(p.Pos, 30)
+			goto L20
+		}
+		p.Pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		goto L16
+	L20:
+		p.Restore(x14, x15)
+	L19:
+		if (p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasChar(47, false)) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 31)
+			goto L21
+		}
+		if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//") {
+			p.Pos += 2
+			p.Units += 2
+		} else if p.UntrackedInPlace {
+			p.Expect(p.Pos, 31)
+			goto L22
+		} else if _, ok = p.Parser.MatchLiteralLogical(lit37, "//", 31, false); !ok {
+			goto L22
+		}
+		x23 = p.Pos
+		x26 = p.Pos
+		x27 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || (ch == 10) {
+				p.Expect(p.Pos, 32)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x27++
+			if x27 == 16 {
+				x27 = p.ScanReach(9, x26, x27)
+			}
+		}
+		if 15 < x27 {
+			p.ScanEnd(9, x26, x27)
+		}
+		p.ThrReach(p.Pos - x23)
+		goto L16
+	L22:
+		p.Restore(x14, x15)
+	L21:
+		goto L13
+	L16:
+		if x4 {
+			p.ResumeEnd(x5, true, nil)
+		}
+		if p.Pos == x11 {
+			break
+		}
+		continue
+	L13:
+		if x4 {
+			p.ResumeEnd(x5, false, nil)
+		}
+		p.Restore(x11, x12)
+		break
+	}
+	if x4 {
+		p.ResumeFinish(x5)
+	}
+	if x6 {
+		p.SkipEnd()
+	} else if !x4 {
+		if p.Pos-x7 >= rt.RunHotSpan {
+			p.RunWalked(4, x7)
+		}
+	}
+	p.ThrReach(p.Pos - x1)
+	v = nil
+	if thr {
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[31], thrStart, thrRec, thrMark, v, true)
+		} else if !thrMark.Shared() {
+			p.ThresholdLeave(thrStart, thrRec, thrMark, true)
+		}
+	}
+	return v, true
 }
 
 func v31(p *rt.TParser) (any, bool) {
