@@ -19,8 +19,10 @@ func (c *Class) Has(r rune) bool {
 }
 
 func (c *Class) hasWide(r rune) bool {
-	for i := 0; i+1 < len(c.Wide); i += 2 {
-		if r >= c.Wide[i] && r <= c.Wide[i+1] {
+	// Each step reads the first range of what is left, so the length test of the loop is the bound
+	// of its two reads.
+	for w := c.Wide; len(w) >= 2; w = w[2:] {
+		if r >= w[0] && r <= w[1] {
 			return !c.Neg
 		}
 	}
@@ -33,7 +35,8 @@ func (c *Class) hasWide(r rune) bool {
 func (p *TParser) ClassFast(c *Class) bool {
 	i := p.Pos
 	r := uint32(128)
-	if i < len(p.Src) {
+	// The unsigned comparison is the bound of the read.
+	if uint(i) < uint(len(p.Src)) {
 		r = uint32(p.Src[i])
 	}
 	if r < 128 && c.ASCII[r>>6]>>(r&63)&1 != 0 {
