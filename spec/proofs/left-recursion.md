@@ -35,7 +35,8 @@ other rule about growth.
   of the body that ends the growth leaves only what it recorded and examined:
   its value, its captures, its bindings and the errors recovered in it are
   dropped, its farthest failure and expected items stay recorded, and the
-  input that it examined counts as examined by the call.
+  input that it examined counts as examined by the call. The calls of $L$ at
+  $p$ here are those of one growth, as (A4) tells growths apart.
 - **(G2) Cycles.** The same section: in an indirect left recursion one rule of
   the cycle is grown and the others are evaluated again in each iteration. A
   left-recursion cycle is a set of rules that call one another before
@@ -50,7 +51,8 @@ other rule about growth.
   becomes a leader. Given the graph of left calls, the leaders depend on
   declaration order only.
 - **(G4) Termination.** [Termination](../runtime/parsing.md#termination): a
-  call of a leader where it grows reads its current result; a repetition stops
+  call of a leader where it grows reads its current result, of the growth
+  that (A4) gives it; a repetition stops
   at the first iteration that consumes no input; an infix operator applied
   without consuming input ends its Operators Rule expression; a recovery
   applies only when its skip expression consumes input; actions have no
@@ -79,7 +81,9 @@ other rule about growth.
   records those of its result when the growth ends. The insertions of the
   step that stopped the growth are dropped, as its recovered errors are. No
   attempt is given back. Inside a lookahead and inside the `skip` of an
-  Operators Rule no literal inserts.
+  Operators Rule no literal inserts, and a call there of a leader that can
+  insert reads no growth that began outside (A4), so a lookahead reads no
+  current result that holds an insertion.
 
 ## Setting
 
@@ -198,7 +202,10 @@ numbered as the proofs below use them.
   before the start of the body that contains it. Memoization Lemma 2 takes the
   same.
 - **(A4) Growths are keyed per level.** A call reads the current result of a
-  growth only if it has the same leader and the same binding level.
+  growth only if it has the same leader and the same binding level and, in a
+  parse with insertion for a leader that can insert, was made in the same
+  lookahead state as the call that opened the growth: both inside a
+  lookahead or the `skip` of an Operators Rule, or both outside.
 - **(A5) Runs taken at once consist of steps that adopted their result.**
   A run of steps that (G5) allows to be taken at once contains only steps
   whose result became the current result. The step that stops a growth is
