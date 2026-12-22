@@ -3388,8 +3388,9 @@ op fail.examined(f Summary) int
   contract:
     // Returns the end of the input that the terminals of f examine at the position: one past the character
     // there where one of them decodes it, and otherwise one past the furthest unit that their literals compare
-    // as a literal compares its first character, up to the first unit that differs; the position itself at
-    // the end of the input. A guard read that input already, so the operation reads no more.
+    // as a literal compares its first character, up to the first unit that differs; at the end of the
+    // input, one past the position, as the end counts as the unit there. A guard read that input already, so
+    // the operation reads no more.
 
 op rule.rec(r Rule) bool
   component rules
