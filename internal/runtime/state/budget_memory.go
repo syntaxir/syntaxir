@@ -108,7 +108,8 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 // heldBytes returns the bytes of the storage measured from its state: the decoded input of a string
 // by its length, with what its first text decoded where offsets cannot slice the source
 // (Input.decodedBytes), or, in a reader or stream parse, the window of its input (Input.Window), the table
-// of line starts, a stream's read buffer at its size, the working stacks by their capacity (the
+// of line starts, a stream's read buffer at its size, the anchors of its commit points with the
+// units they keep (readerCommits.bytes), the working stacks by their capacity (the
 // capture-frame stack among them), the context tables and skip-run records by the counts they keep, the state of missing-token insertion, and, in a Document parse, the run
 // records it made and, in the reference control of relative positions, the map of the copies of
 // reused values. The shifts that place reused values are nodes, which the node chunks count.
@@ -122,6 +123,7 @@ func (p *Parser) heldBytes() uint64 {
 			w *= 4
 		}
 		n += w + uint64(p.Reader.Size())
+		n += p.readerCommits.bytes()
 	} else {
 		n += uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + p.decodedBytes()
 	}
