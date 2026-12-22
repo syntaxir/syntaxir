@@ -3529,12 +3529,14 @@ func (p *Parser) MatchLiteralReplacement(rs []rune, text string, desc ExpID, bui
 // the input folded the same way, so only ASCII letters ignore case. The node text is the consumed
 // input. MatchChar records the examined input and the work of each character, so the loop needs no
 // bookkeeping of its own.
+// On a mismatch it ends where it started, as MatchLiteral does.
 func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	for _, want := range rs {
 		size, ok := p.MatchChar(want, true)
 		if !ok {
 			p.Expect(start, desc)
+			p.Pos = start
 			return nil, false
 		}
 		p.Pos += size
@@ -3552,6 +3554,7 @@ func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*v
 		size, ok := p.matchCharOrdinary(want, true)
 		if !ok {
 			p.Expect(start, desc)
+			p.Pos = start
 			return nil, false
 		}
 		p.Pos += size

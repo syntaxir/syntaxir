@@ -924,6 +924,7 @@ func (p *Parser) MatchLiteralFoldTraced(rs []rune, desc ExpID, build bool) (*val
 		size, ok := p.MatchCharTraced(want, true)
 		if !ok {
 			p.Expect(start, desc)
+			p.Pos = start
 			return nil, false
 		}
 		p.Pos += size
