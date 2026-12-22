@@ -45,6 +45,7 @@ func InsertionCorpus() []Case {
 		Case{Name: "twins of an inserting rule", Src: "rule main = token #atomic token $$" + token, Inputs: []string{"", ";", ";;"}},
 		Case{Name: "an insertion seeding left recursion", Src: "rule main = e $$\nrule e = e \"x\" / \";\" #missing", Inputs: []string{"", "x", "xx", ";x"}},
 		Case{Name: "an insertion seeding left recursion under a lookahead", Src: "rule main = e $$\nrule e = e !e \"x\" / \";\" #missing", Inputs: []string{"", "x", "xx"}},
+		Case{Name: "a growth with an insertion read under a lookahead", Src: "rule main = e $$\nrule e = e \"(\" \")\" #missing / &(e \"!\") e \"!\" / \"a\"", Inputs: []string{"a(!", "a!", "a()!", "a("}},
 		Case{Name: "an insertion seeding indirect left recursion", Src: "rule main = e $$\nrule e = other \"x\" / \";\" #missing\nrule other = e", Inputs: []string{"", "x", "xx"}},
 		Case{Name: "an insertion in a growth", Src: "rule main = e $$\nrule e = e \";\" #missing / \"x\"", Inputs: []string{"x", "x;", ""}},
 		Case{Name: "an inserted infix operator", Src: ops(`"a"`, `infix left "+" #missing`), Inputs: []string{"aa", "a+a", "a", "aaa"}},
