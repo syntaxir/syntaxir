@@ -83,3 +83,32 @@ func TestSeedInsertionsHeldByEntry(t *testing.T) {
 		t.Fatalf("the recount counts %d bytes, want the %d of the seed the table holds", p.Control.memoHeld, 2*size)
 	}
 }
+
+// A record whose key shares the hash of another's but not its values goes in the list of the hash
+// (skipSlots.more), which the count holds as it holds the records themselves: the list and each
+// record in it, with what each holds; a record stored over one in the list replaces what it holds,
+// and a drop past the position forgets it all.
+func TestSkipCollisionRecordsCounted(t *testing.T) {
+	p := &Parser{}
+	s := &skipSlots{}
+	first := walkKey{vals: []any{"a"}, h: 7}
+	second := walkKey{vals: []any{"b"}, h: 7}
+	p.putSkip(s, 5, first, skipRecord{state: skipRecorded, exp: []ExpID{1}})
+	held := s.expBytes
+	r := skipRecord{state: skipRecorded, exp: []ExpID{2, 3}}
+	p.putSkip(s, 5, second, r)
+	r.key = second.vals
+	list := uint64(unsafe.Sizeof(skipKey{}) + unsafe.Sizeof([]skipRecord(nil)))
+	want := list + r.countedBytes() + uint64(unsafe.Sizeof(skipRecord{}))
+	if len(s.more[skipKey{5, 7}]) != 1 || s.expBytes-held != want {
+		t.Fatalf("the colliding record added %d bytes (%d in the list), want %d", s.expBytes-held, len(s.more[skipKey{5, 7}]), want)
+	}
+	p.putSkip(s, 5, second, skipRecord{state: skipRecorded, exp: []ExpID{4}})
+	if got := s.expBytes - held; got != want-expIDBytes {
+		t.Fatalf("the record stored over the colliding one leaves %d bytes, want %d", got, want-expIDBytes)
+	}
+	s.drop(6)
+	if len(s.recs) != 0 || len(s.more) != 0 || s.expBytes != 0 {
+		t.Fatalf("after the drop the slots hold %d records, %d lists and count %d bytes", len(s.recs), len(s.more), s.expBytes)
+	}
+}
