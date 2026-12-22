@@ -19,6 +19,16 @@ a `//go:generate` directive of that package; there is no shared tools directory.
 `go run ./cmd/sxir` or `go generate`, never with a built `sxir`: a built binary stamps its version in the header, while
 committed files carry `(devel)`, which a test checks. Edit a template rather than the page rendered from it.
 
+The library of generated Go parsers is `pkg/runtime/libgo`. Most of its files are written by hand. Those whose header
+says that `libprint` generated them (`action_exec.go`, `call_exec.go`, `operators_exec.go` and `stream_exec.go`) are
+printed from the compositions in `internal/ir/code/exec/compose`: change the compositions and run `go generate` in
+`internal/backend/codegen/golang/libprint`.
+
+The directory `internal/backend/codegen/golang/libsrc/_libgo` is a generated copy of the library's non-test files,
+which the code generator embeds and copies into a generated module. Never edit the copy by hand: after a change of the
+library, by hand or by `libprint`, run `go generate` in `internal/backend/codegen/golang/libsrc`. Its test fails while
+the copy differs from the library.
+
 The interface between generated Go parsers and their library is versioned by the
 [library protocol](releasing.md#the-library-protocol). Its tests fail when the declarations change under the same
 version, and their message says how to record the new one. A change of what the declarations mean, or of how generated
