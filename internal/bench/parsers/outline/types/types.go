@@ -85,7 +85,157 @@ func (v *Item) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	return nil, false
 }
 
-// SXIRSchema_2f7beff7ab72d604 ties the parser package to this package: the parser refers to it once, so a
+func (v *Item) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Item)
+	return ok && te0(v, w, budget)
+}
+
+// tequalAny compares two values of a field of an interface type, at most *budget pairs of composites
+// (TEqual).
+func tequalAny(a, b any, budget *int) bool {
+	switch x := a.(type) {
+	case nil:
+		return b == nil
+	case int:
+		y, ok := b.(int)
+		return ok && x == y
+	case string:
+		y, ok := b.(string)
+		return ok && x == y
+	case bool:
+		y, ok := b.(bool)
+		return ok && x == y
+	case []any:
+		y, ok := b.([]any)
+		return ok && tequalAnys(x, y, true, budget)
+	case *Error:
+		y, ok := b.(*Error)
+		if x == y {
+			return true
+		}
+		if !ok || x == nil || y == nil {
+			return false
+		}
+		if *budget--; *budget < 0 {
+			return false
+		}
+		return x.Start == y.Start && x.End == y.End && x.Message == y.Message
+	case *TNode[string]:
+		y, ok := b.(*TNode[string])
+		return ok && te1(x, y, budget)
+	case *TNode[any]:
+		y, ok := b.(*TNode[any])
+		return ok && te2(x, y, budget)
+	case *Item:
+		y, ok := b.(*Item)
+		return ok && te0(x, y, budget)
+	}
+	return false
+}
+
+// tequalAnys compares the elements of two lists or tuples of values of interface types; the pair
+// counts toward *budget if count is set (TEqual).
+func tequalAnys(a, b []any, count bool, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if count {
+		if *budget--; *budget < 0 {
+			return false
+		}
+	}
+	for i := range a {
+		if !tequalAny(a[i], b[i], budget) {
+			return false
+		}
+	}
+	return true
+}
+
+func te0(a, b *Item, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te1(a.Text, b.Text, budget)) {
+		return false
+	}
+	if !(te3(a.Children, b.Children, budget)) {
+		return false
+	}
+	return true
+}
+
+func te1(a, b *TNode[string], budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	return a.Value == b.Value
+}
+
+func te2(a, b *TNode[any], budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	return func() bool {
+		if x, ok := a.Value.([]any); ok {
+			y, ok := b.Value.([]any)
+			return ok && tequalAnys(x, y, false, budget)
+		}
+		return tequalAny(a.Value, b.Value, budget)
+	}()
+}
+
+func te3(a, b []*Item, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(te0(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+// SXIRSchema_91df73bb9b59c922 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_2f7beff7ab72d604 = 0
+const SXIRSchema_91df73bb9b59c922 = 0

@@ -897,6 +897,1064 @@ func (v *XMLDecl) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	return nil, false
 }
 
+func (v *AttDef) TEqual(o any, budget *int) bool {
+	w, ok := o.(*AttDef)
+	return ok && te0(v, w, budget)
+}
+
+func (v *AttlistDecl) TEqual(o any, budget *int) bool {
+	w, ok := o.(*AttlistDecl)
+	return ok && te1(v, w, budget)
+}
+
+func (v *Attribute) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Attribute)
+	return ok && te2(v, w, budget)
+}
+
+func (v *Choice) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Choice)
+	return ok && te3(v, w, budget)
+}
+
+func (v *Doctype) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Doctype)
+	return ok && te4(v, w, budget)
+}
+
+func (v *Document) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Document)
+	return ok && te5(v, w, budget)
+}
+
+func (v *Element) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Element)
+	return ok && te6(v, w, budget)
+}
+
+func (v *ElementDecl) TEqual(o any, budget *int) bool {
+	w, ok := o.(*ElementDecl)
+	return ok && te7(v, w, budget)
+}
+
+func (v *EntityDecl) TEqual(o any, budget *int) bool {
+	w, ok := o.(*EntityDecl)
+	return ok && te8(v, w, budget)
+}
+
+func (v *Enumeration) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Enumeration)
+	return ok && te9(v, w, budget)
+}
+
+func (v *ExternalID) TEqual(o any, budget *int) bool {
+	w, ok := o.(*ExternalID)
+	return ok && te10(v, w, budget)
+}
+
+func (v *Mixed) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Mixed)
+	return ok && te11(v, w, budget)
+}
+
+func (v *NameParticle) TEqual(o any, budget *int) bool {
+	w, ok := o.(*NameParticle)
+	return ok && te12(v, w, budget)
+}
+
+func (v *NotationDecl) TEqual(o any, budget *int) bool {
+	w, ok := o.(*NotationDecl)
+	return ok && te13(v, w, budget)
+}
+
+func (v *NotationType) TEqual(o any, budget *int) bool {
+	w, ok := o.(*NotationType)
+	return ok && te14(v, w, budget)
+}
+
+func (v *PI) TEqual(o any, budget *int) bool {
+	w, ok := o.(*PI)
+	return ok && te15(v, w, budget)
+}
+
+func (v *Sequence) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Sequence)
+	return ok && te16(v, w, budget)
+}
+
+func (v *XMLDecl) TEqual(o any, budget *int) bool {
+	w, ok := o.(*XMLDecl)
+	return ok && te17(v, w, budget)
+}
+
+// tequalAny compares two values of a field of an interface type, at most *budget pairs of composites
+// (TEqual).
+func tequalAny(a, b any, budget *int) bool {
+	switch x := a.(type) {
+	case nil:
+		return b == nil
+	case int:
+		y, ok := b.(int)
+		return ok && x == y
+	case string:
+		y, ok := b.(string)
+		return ok && x == y
+	case bool:
+		y, ok := b.(bool)
+		return ok && x == y
+	case []any:
+		y, ok := b.([]any)
+		return ok && tequalAnys(x, y, true, budget)
+	case *Error:
+		y, ok := b.(*Error)
+		if x == y {
+			return true
+		}
+		if !ok || x == nil || y == nil {
+			return false
+		}
+		if *budget--; *budget < 0 {
+			return false
+		}
+		return x.Start == y.Start && x.End == y.End && x.Message == y.Message
+	case *TNode[string]:
+		y, ok := b.(*TNode[string])
+		return ok && te18(x, y, budget)
+	case *TNode[any]:
+		y, ok := b.(*TNode[any])
+		return ok && te19(x, y, budget)
+	case *AttDef:
+		y, ok := b.(*AttDef)
+		return ok && te0(x, y, budget)
+	case *AttlistDecl:
+		y, ok := b.(*AttlistDecl)
+		return ok && te1(x, y, budget)
+	case *Attribute:
+		y, ok := b.(*Attribute)
+		return ok && te2(x, y, budget)
+	case *Choice:
+		y, ok := b.(*Choice)
+		return ok && te3(x, y, budget)
+	case *Doctype:
+		y, ok := b.(*Doctype)
+		return ok && te4(x, y, budget)
+	case *Document:
+		y, ok := b.(*Document)
+		return ok && te5(x, y, budget)
+	case *Element:
+		y, ok := b.(*Element)
+		return ok && te6(x, y, budget)
+	case *ElementDecl:
+		y, ok := b.(*ElementDecl)
+		return ok && te7(x, y, budget)
+	case *EntityDecl:
+		y, ok := b.(*EntityDecl)
+		return ok && te8(x, y, budget)
+	case *Enumeration:
+		y, ok := b.(*Enumeration)
+		return ok && te9(x, y, budget)
+	case *ExternalID:
+		y, ok := b.(*ExternalID)
+		return ok && te10(x, y, budget)
+	case *Mixed:
+		y, ok := b.(*Mixed)
+		return ok && te11(x, y, budget)
+	case *NameParticle:
+		y, ok := b.(*NameParticle)
+		return ok && te12(x, y, budget)
+	case *NotationDecl:
+		y, ok := b.(*NotationDecl)
+		return ok && te13(x, y, budget)
+	case *NotationType:
+		y, ok := b.(*NotationType)
+		return ok && te14(x, y, budget)
+	case *PI:
+		y, ok := b.(*PI)
+		return ok && te15(x, y, budget)
+	case *Sequence:
+		y, ok := b.(*Sequence)
+		return ok && te16(x, y, budget)
+	case *XMLDecl:
+		y, ok := b.(*XMLDecl)
+		return ok && te17(x, y, budget)
+	case *AttValue:
+		y, ok := b.(*AttValue)
+		return ok && te20(x, y, budget)
+	case *CDSect:
+		y, ok := b.(*CDSect)
+		return ok && te21(x, y, budget)
+	case *CharData:
+		y, ok := b.(*CharData)
+		return ok && te22(x, y, budget)
+	case *CharRef:
+		y, ok := b.(*CharRef)
+		return ok && te23(x, y, budget)
+	case *Comment:
+		y, ok := b.(*Comment)
+		return ok && te24(x, y, budget)
+	case *EncName:
+		y, ok := b.(*EncName)
+		return ok && te25(x, y, budget)
+	case *EntityRef:
+		y, ok := b.(*EntityRef)
+		return ok && te26(x, y, budget)
+	case *EntityValue:
+		y, ok := b.(*EntityValue)
+		return ok && te27(x, y, budget)
+	case *Keyword:
+		y, ok := b.(*Keyword)
+		return ok && te28(x, y, budget)
+	case *Name:
+		y, ok := b.(*Name)
+		return ok && te29(x, y, budget)
+	case *Nmtoken:
+		y, ok := b.(*Nmtoken)
+		return ok && te30(x, y, budget)
+	case *Occurrence:
+		y, ok := b.(*Occurrence)
+		return ok && te31(x, y, budget)
+	case *PERef:
+		y, ok := b.(*PERef)
+		return ok && te32(x, y, budget)
+	case *PIData:
+		y, ok := b.(*PIData)
+		return ok && te33(x, y, budget)
+	case *PubidLiteral:
+		y, ok := b.(*PubidLiteral)
+		return ok && te34(x, y, budget)
+	case *SystemLiteral:
+		y, ok := b.(*SystemLiteral)
+		return ok && te35(x, y, budget)
+	case *Version:
+		y, ok := b.(*Version)
+		return ok && te36(x, y, budget)
+	case *YesNo:
+		y, ok := b.(*YesNo)
+		return ok && te37(x, y, budget)
+	}
+	return false
+}
+
+// tequalAnys compares the elements of two lists or tuples of values of interface types; the pair
+// counts toward *budget if count is set (TEqual).
+func tequalAnys(a, b []any, count bool, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if count {
+		if *budget--; *budget < 0 {
+			return false
+		}
+	}
+	for i := range a {
+		if !tequalAny(a[i], b[i], budget) {
+			return false
+		}
+	}
+	return true
+}
+
+func te0(a, b *AttDef, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(tequalAny(a.Type, b.Type, budget)) {
+		return false
+	}
+	if !(te28(a.Default, b.Default, budget)) {
+		return false
+	}
+	if !(te20(a.Value, b.Value, budget)) {
+		return false
+	}
+	return true
+}
+
+func te1(a, b *AttlistDecl, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(te38(a.Defs, b.Defs, budget)) {
+		return false
+	}
+	return true
+}
+
+func te2(a, b *Attribute, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(te20(a.Value, b.Value, budget)) {
+		return false
+	}
+	return true
+}
+
+func te3(a, b *Choice, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te39(a.Items, b.Items, budget)) {
+		return false
+	}
+	if !(te31(a.Occur, b.Occur, budget)) {
+		return false
+	}
+	return true
+}
+
+func te4(a, b *Doctype, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(te10(a.ExternalID, b.ExternalID, budget)) {
+		return false
+	}
+	if !(te40(a.Subset, b.Subset, budget)) {
+		return false
+	}
+	return true
+}
+
+func te5(a, b *Document, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te17(a.Decl, b.Decl, budget)) {
+		return false
+	}
+	if !(te41(a.Prolog, b.Prolog, budget)) {
+		return false
+	}
+	if !(te4(a.Doctype, b.Doctype, budget)) {
+		return false
+	}
+	if !(te6(a.Root, b.Root, budget)) {
+		return false
+	}
+	if !(te41(a.Epilog, b.Epilog, budget)) {
+		return false
+	}
+	return true
+}
+
+func te6(a, b *Element, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(te42(a.Attrs, b.Attrs, budget)) {
+		return false
+	}
+	if !(te43(a.Content, b.Content, budget)) {
+		return false
+	}
+	return true
+}
+
+func te7(a, b *ElementDecl, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(tequalAny(a.Content, b.Content, budget)) {
+		return false
+	}
+	return true
+}
+
+func te8(a, b *EntityDecl, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(a.Parameter == b.Parameter) {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(te27(a.Value, b.Value, budget)) {
+		return false
+	}
+	if !(te10(a.ExternalID, b.ExternalID, budget)) {
+		return false
+	}
+	if !(te29(a.NData, b.NData, budget)) {
+		return false
+	}
+	return true
+}
+
+func te9(a, b *Enumeration, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te44(a.Values, b.Values, budget)) {
+		return false
+	}
+	return true
+}
+
+func te10(a, b *ExternalID, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te34(a.Public, b.Public, budget)) {
+		return false
+	}
+	if !(te35(a.System, b.System, budget)) {
+		return false
+	}
+	return true
+}
+
+func te11(a, b *Mixed, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te45(a.Names, b.Names, budget)) {
+		return false
+	}
+	return true
+}
+
+func te12(a, b *NameParticle, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(te31(a.Occur, b.Occur, budget)) {
+		return false
+	}
+	return true
+}
+
+func te13(a, b *NotationDecl, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Name, b.Name, budget)) {
+		return false
+	}
+	if !(te10(a.ExternalID, b.ExternalID, budget)) {
+		return false
+	}
+	return true
+}
+
+func te14(a, b *NotationType, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te45(a.Names, b.Names, budget)) {
+		return false
+	}
+	return true
+}
+
+func te15(a, b *PI, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te29(a.Target, b.Target, budget)) {
+		return false
+	}
+	if !(te33(a.Data, b.Data, budget)) {
+		return false
+	}
+	return true
+}
+
+func te16(a, b *Sequence, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te39(a.Items, b.Items, budget)) {
+		return false
+	}
+	if !(te31(a.Occur, b.Occur, budget)) {
+		return false
+	}
+	return true
+}
+
+func te17(a, b *XMLDecl, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te36(a.Version, b.Version, budget)) {
+		return false
+	}
+	if !(te25(a.Encoding, b.Encoding, budget)) {
+		return false
+	}
+	if !(te37(a.Standalone, b.Standalone, budget)) {
+		return false
+	}
+	return true
+}
+
+func te18(a, b *TNode[string], budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	return a.Value == b.Value
+}
+
+func te19(a, b *TNode[any], budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	return func() bool {
+		if x, ok := a.Value.([]any); ok {
+			y, ok := b.Value.([]any)
+			return ok && tequalAnys(x, y, false, budget)
+		}
+		return tequalAny(a.Value, b.Value, budget)
+	}()
+}
+
+func te20(a, b *AttValue, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te21(a, b *CDSect, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te22(a, b *CharData, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te23(a, b *CharRef, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te24(a, b *Comment, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te25(a, b *EncName, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te26(a, b *EntityRef, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te27(a, b *EntityValue, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te28(a, b *Keyword, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te29(a, b *Name, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te30(a, b *Nmtoken, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te31(a, b *Occurrence, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te32(a, b *PERef, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te33(a, b *PIData, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te34(a, b *PubidLiteral, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te35(a, b *SystemLiteral, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te36(a, b *Version, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te37(a, b *YesNo, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te18(&a.TNode, &b.TNode, budget)
+}
+
+func te38(a, b []*AttDef, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(te0(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+func te39(a, b []Particle, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(tequalAny(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+func te40(a, b []Decl, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(tequalAny(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+func te41(a, b []Misc, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(tequalAny(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+func te42(a, b []*Attribute, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(te2(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+func te43(a, b []Content, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(tequalAny(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+func te44(a, b []*Nmtoken, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(te30(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+func te45(a, b []*Name, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(te29(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
 func init() {
 	back := SXIRHooks.Back
 	SXIRHooks.Back = func(v any) any {
@@ -1072,7 +2130,7 @@ func tb17(v *PERef) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_6aff1d23aca0dba5 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_5186c86d00c925de ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_6aff1d23aca0dba5 = 0
+const SXIRSchema_5186c86d00c925de = 0

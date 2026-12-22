@@ -167,6 +167,7 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 	t.decls(&tb)
 	t.rangeHelpers(&tb)
 	t.valueMethods(&tb)
+	t.equalMethods(&tb)
 	t.backNodeTypes(&tb)
 	for helpers := 0; t.backHelpers(&tb, &helpers); {
 	}
@@ -512,6 +513,8 @@ type TypedGen struct {
 	// from values of the typed library, and cloning them for Documents; bhelpers convert them back
 	// into values of the typed library (back).
 	nhelpers, dhelpers, chelpers, mhelpers, bhelpers vhelpers
+	// ehelpers compare the values of the Go types of fields (equalMethods).
+	ehelpers vhelpers
 	// direct is set when the typed library builds the values (ParseValue does not convert nodes); reads holds the
 	// names of the fields that an action or a predicate reads. A struct of a direct parser keeps the ranges of
 	// the lists and tuples that it holds in a field that is read (rangeKind), and rfuncs names the functions
@@ -532,7 +535,7 @@ type listConv struct {
 // it, and the name of the embedded Span; a field of the same name gets a "_" suffix in Go.
 var LibMethodNames = map[string]bool{
 	"TName": true, "TText": true, "TKids": true, "TStruct": true, "TFresh": true, "TSetFresh": true,
-	"TField": true, "TStrField": true, "TZeroField": true, "TSpan": true, "TSetSpan": true, "Range": true,
+	"TField": true, "TStrField": true, "TZeroField": true, "TSpan": true, "TSetSpan": true, "TEqual": true, "Range": true,
 	"Span": true, "Start": true, "End": true,
 }
 

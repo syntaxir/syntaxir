@@ -1277,6 +1277,6 @@ func s13(p *rt.TParser) (any, bool) {
 	return v, true
 }
 
-const _ = types.SXIRSchema_5ab17af1a12656fc
+const _ = types.SXIRSchema_517e5961bbf97ea3
 
-const _ = rt.Protocol78
+const _ = rt.Protocol97

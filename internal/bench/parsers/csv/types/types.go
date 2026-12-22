@@ -127,6 +127,213 @@ func (v *Record) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	return nil, false
 }
 
+func (v *File) TEqual(o any, budget *int) bool {
+	w, ok := o.(*File)
+	return ok && te0(v, w, budget)
+}
+
+func (v *Record) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Record)
+	return ok && te1(v, w, budget)
+}
+
+// tequalAny compares two values of a field of an interface type, at most *budget pairs of composites
+// (TEqual).
+func tequalAny(a, b any, budget *int) bool {
+	switch x := a.(type) {
+	case nil:
+		return b == nil
+	case int:
+		y, ok := b.(int)
+		return ok && x == y
+	case string:
+		y, ok := b.(string)
+		return ok && x == y
+	case bool:
+		y, ok := b.(bool)
+		return ok && x == y
+	case []any:
+		y, ok := b.([]any)
+		return ok && tequalAnys(x, y, true, budget)
+	case *Error:
+		y, ok := b.(*Error)
+		if x == y {
+			return true
+		}
+		if !ok || x == nil || y == nil {
+			return false
+		}
+		if *budget--; *budget < 0 {
+			return false
+		}
+		return x.Start == y.Start && x.End == y.End && x.Message == y.Message
+	case *TNode[string]:
+		y, ok := b.(*TNode[string])
+		return ok && te2(x, y, budget)
+	case *TNode[any]:
+		y, ok := b.(*TNode[any])
+		return ok && te3(x, y, budget)
+	case *File:
+		y, ok := b.(*File)
+		return ok && te0(x, y, budget)
+	case *Record:
+		y, ok := b.(*Record)
+		return ok && te1(x, y, budget)
+	case *Field:
+		y, ok := b.(*Field)
+		return ok && te4(x, y, budget)
+	}
+	return false
+}
+
+// tequalAnys compares the elements of two lists or tuples of values of interface types; the pair
+// counts toward *budget if count is set (TEqual).
+func tequalAnys(a, b []any, count bool, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if count {
+		if *budget--; *budget < 0 {
+			return false
+		}
+	}
+	for i := range a {
+		if !tequalAny(a[i], b[i], budget) {
+			return false
+		}
+	}
+	return true
+}
+
+func te0(a, b *File, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te5(a.Records, b.Records, budget)) {
+		return false
+	}
+	return true
+}
+
+func te1(a, b *Record, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te6(a.Fields, b.Fields, budget)) {
+		return false
+	}
+	return true
+}
+
+func te2(a, b *TNode[string], budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	return a.Value == b.Value
+}
+
+func te3(a, b *TNode[any], budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	return func() bool {
+		if x, ok := a.Value.([]any); ok {
+			y, ok := b.Value.([]any)
+			return ok && tequalAnys(x, y, false, budget)
+		}
+		return tequalAny(a.Value, b.Value, budget)
+	}()
+}
+
+func te4(a, b *Field, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te2(&a.TNode, &b.TNode, budget)
+}
+
+func te5(a, b []*Record, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(te1(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
+func te6(a, b []*Field, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) == 0 && a == nil || len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	return func() bool {
+		for i := range a {
+			if !(te4(a[i], b[i], budget)) {
+				return false
+			}
+		}
+		return true
+	}()
+}
+
 func init() {
 	back := SXIRHooks.Back
 	SXIRHooks.Back = func(v any) any {
@@ -149,7 +356,7 @@ func tb0(v *Field) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [2]uint16
 
-// SXIRSchema_e196bb263166aa3c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_1a6cac10e843c36b ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_e196bb263166aa3c = 0
+const SXIRSchema_1a6cac10e843c36b = 0

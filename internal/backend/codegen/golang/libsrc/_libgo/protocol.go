@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol78 is declared because the library implements protocol version 78. Version 78 adds
+// Protocol97 is declared because the library implements protocol version 97. Version 97 compares the
+// struct values of a typed parse by the method TEqual that the generator prints for each struct type,
+// instead of by reflection: a growth of left recursion compares a step's result with the recorded one
+// by the pairs of composites that the node comparison counts, which a struct type without TEqual
+// never equals, so a parser of an earlier version would count other compute units with this library.
+// Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
 // lends the stacks of an earlier parse to the storage of the typed values and keeps them after it.
@@ -134,7 +139,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol78 = 78
+const Protocol97 = 97
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

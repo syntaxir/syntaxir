@@ -116,6 +116,182 @@ func (v *Unary) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	return nil, false
 }
 
+func (v *Binary) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Binary)
+	return ok && te0(v, w, budget)
+}
+
+func (v *Unary) TEqual(o any, budget *int) bool {
+	w, ok := o.(*Unary)
+	return ok && te1(v, w, budget)
+}
+
+// tequalAny compares two values of a field of an interface type, at most *budget pairs of composites
+// (TEqual).
+func tequalAny(a, b any, budget *int) bool {
+	switch x := a.(type) {
+	case nil:
+		return b == nil
+	case int:
+		y, ok := b.(int)
+		return ok && x == y
+	case string:
+		y, ok := b.(string)
+		return ok && x == y
+	case bool:
+		y, ok := b.(bool)
+		return ok && x == y
+	case []any:
+		y, ok := b.([]any)
+		return ok && tequalAnys(x, y, true, budget)
+	case *Error:
+		y, ok := b.(*Error)
+		if x == y {
+			return true
+		}
+		if !ok || x == nil || y == nil {
+			return false
+		}
+		if *budget--; *budget < 0 {
+			return false
+		}
+		return x.Start == y.Start && x.End == y.End && x.Message == y.Message
+	case *TNode[string]:
+		y, ok := b.(*TNode[string])
+		return ok && te2(x, y, budget)
+	case *TNode[any]:
+		y, ok := b.(*TNode[any])
+		return ok && te3(x, y, budget)
+	case *Binary:
+		y, ok := b.(*Binary)
+		return ok && te0(x, y, budget)
+	case *Unary:
+		y, ok := b.(*Unary)
+		return ok && te1(x, y, budget)
+	case *Number:
+		y, ok := b.(*Number)
+		return ok && te4(x, y, budget)
+	}
+	return false
+}
+
+// tequalAnys compares the elements of two lists or tuples of values of interface types; the pair
+// counts toward *budget if count is set (TEqual).
+func tequalAnys(a, b []any, count bool, budget *int) bool {
+	if len(a) != len(b) || (a == nil) != (b == nil) {
+		return false
+	}
+	if len(a) > 0 && &a[0] == &b[0] {
+		return true
+	}
+	if count {
+		if *budget--; *budget < 0 {
+			return false
+		}
+	}
+	for i := range a {
+		if !tequalAny(a[i], b[i], budget) {
+			return false
+		}
+	}
+	return true
+}
+
+func te0(a, b *Binary, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(tequalAny(a.Left, b.Left, budget)) {
+		return false
+	}
+	if !(te2(a.Op, b.Op, budget)) {
+		return false
+	}
+	if !(tequalAny(a.Right, b.Right, budget)) {
+		return false
+	}
+	return true
+}
+
+func te1(a, b *Unary, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	if !(te2(a.Op, b.Op, budget)) {
+		return false
+	}
+	if !(tequalAny(a.X, b.X, budget)) {
+		return false
+	}
+	return true
+}
+
+func te2(a, b *TNode[string], budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	return a.Value == b.Value
+}
+
+func te3(a, b *TNode[any], budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if *budget--; *budget < 0 {
+		return false
+	}
+	if a.Start != b.Start || a.End != b.End {
+		return false
+	}
+	return func() bool {
+		if x, ok := a.Value.([]any); ok {
+			y, ok := b.Value.([]any)
+			return ok && tequalAnys(x, y, false, budget)
+		}
+		return tequalAny(a.Value, b.Value, budget)
+	}()
+}
+
+func te4(a, b *Number, budget *int) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return te2(&a.TNode, &b.TNode, budget)
+}
+
 func init() {
 	back := SXIRHooks.Back
 	SXIRHooks.Back = func(v any) any {
@@ -138,7 +314,7 @@ func tb0(v *Number) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [2]uint16
 
-// SXIRSchema_a22eb28b5ee4c961 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_fbd6759c17a8b2a2 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_a22eb28b5ee4c961 = 0
+const SXIRSchema_fbd6759c17a8b2a2 = 0

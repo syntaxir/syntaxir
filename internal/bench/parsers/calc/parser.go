@@ -2410,6 +2410,6 @@ func s4(p *rt.TParser) (any, bool) {
 	return v, true
 }
 
-const _ = types.SXIRSchema_a22eb28b5ee4c961
+const _ = types.SXIRSchema_fbd6759c17a8b2a2
 
-const _ = rt.Protocol78
+const _ = rt.Protocol97
