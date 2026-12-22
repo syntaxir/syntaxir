@@ -30,6 +30,15 @@ by the pipeline of the compilation, and printed from Exec IR. There are two form
   that recover use full rollback marks, isolate and keep expectations, and keep failed skips, zero progress and the
   rollback of captures and environment exact.
 
+**Typed Operators Rules.** With the setting `typed-lowering`, the operand lines of an Operators Rule of the typed table
+are flat functions that return the value of the line, and the functions of the rule's own call them without a frame.
+Where every operand line gives a value of the rule's static type and every operator line has a typed action without
+captures, those functions hold the operands in registers of that type, in the offsets form for a join that holds a
+string node type, and a function of the rule applies the operator of a match by evaluating the typed function of its
+action in place. The start of an application is carried beside the left operand as a position; only an operand that
+passes on a value made elsewhere reads it from the value. Every call of such a rule names a function of the rule that
+takes the binding level and returns the register, with the split memo door for a memoized rule.
+
 **Static types.** With the setting `typed-lowering`, a flat rule whose value is a struct, or a join of structs, returns
 the pointer or the interface of its Go type instead of `any`, and the locals that receive it have that type. Its action
 makes the struct with a constructor that returns the static type, and opens no evaluation context when it reads only
