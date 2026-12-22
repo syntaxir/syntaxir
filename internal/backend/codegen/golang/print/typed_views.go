@@ -184,11 +184,11 @@ func (t *TypedGen) views(b *strings.Builder, root types.Ty) (string, string) {
 	spans := !t.spanless()
 	span := func(w *strings.Builder, typ string) {
 		if spans {
-			fmt.Fprintf(w, "// Start returns the start of the range of the value, in the position unit of the parse.\nfunc (v %[1]s) Start() int { return v.n.Start() }\n\n// End returns the end of the range of the value (exclusive).\nfunc (v %[1]s) End() int { return v.n.End() }\n\n// Span returns the range of the value.\nfunc (v %[1]s) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }\n\n", typ)
+			fmt.Fprintf(w, "// Start returns the start of the range of the value, in the position unit of the parse.\nfunc (v %[1]s) Start() int { return v.n.Start() }\n\n// End returns the end of the range of the value (exclusive).\nfunc (v %[1]s) End() int { return v.n.End() }\n\n// Span returns the range of the value.\nfunc (v %[1]s) Span() sxirinput.Span { return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())} }\n\n", typ)
 		}
 	}
 	errSpan := func(w *strings.Builder, typ string) {
-		fmt.Fprintf(w, "// Start returns the start of the range of the value, in the position unit of the parse.\nfunc (v %[1]s) Start() int { return v.n.Start() }\n\n// End returns the end of the range of the value (exclusive).\nfunc (v %[1]s) End() int { return v.n.End() }\n\n// Span returns the range of the value.\nfunc (v %[1]s) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start(), End: v.n.End()} }\n\n", typ)
+		fmt.Fprintf(w, "// Start returns the start of the range of the value, in the position unit of the parse.\nfunc (v %[1]s) Start() int { return v.n.Start() }\n\n// End returns the end of the range of the value (exclusive).\nfunc (v %[1]s) End() int { return v.n.End() }\n\n// Span returns the range of the value.\nfunc (v %[1]s) Span() sxirinput.Span { return sxirinput.Span{Start: int32(v.n.Start()), End: int32(v.n.End())} }\n\n", typ)
 	}
 	common := func(w *strings.Builder, typ string) {
 		fmt.Fprintf(w, "// IsValid reports whether the view refers to a value. The zero view does not; it stands where the\n// plain typed value is nil.\nfunc (v %[1]s) IsValid() bool { return v.n.IsValid() }\n\n// Node returns the Node that the view reads.\nfunc (v %[1]s) Node() sxirvalue.Node { return v.n }\n\n", typ)
