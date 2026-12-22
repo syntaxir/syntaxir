@@ -286,8 +286,8 @@ func TestBenchstopStopsAMemoryWaiter(t *testing.T) {
 }
 
 // benchstop.sh stops a testslot.sh job by the name testslot.<pid>, waiting or running: the wrapper ends with
-// 143, the waiter's record, the slot and the reservation are given back, and the command's group is stopped.
-// A name whose pid is no testslot job is left alone.
+// 143, the waiter's record, the slot and the reservation are given back, and the command's group is stopped. A
+// name whose pid is no testslot job is left alone, and so is a job of another worktree unless --any is given.
 func TestBenchstopStopsATestslotJob(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
@@ -302,7 +302,7 @@ func TestBenchstopStopsATestslotJob(t *testing.T) {
 	if err := b.Start(); err != nil {
 		t.Fatal(err)
 	}
-	waitPath(t, "the waiter's record", filepath.Join(state, "slots", "queue", fmt.Sprintf("%012d.%d", 2, b.Process.Pid)), a, b)
+	waitGlob(t, "the waiter's record", filepath.Join(state, "slots", "queue", "*."+strconv.Itoa(b.Process.Pid)), a, b)
 	// A stop that does not end a wrapper fails the test rather than hang it.
 	guard := time.AfterFunc(90*time.Second, func() {
 		t.Error("a testslot job was still running 90 s after the test started; killing it")
@@ -315,7 +315,15 @@ func TestBenchstopStopsATestslotJob(t *testing.T) {
 	if !strings.Contains(out, "no live testslot job") {
 		t.Errorf("benchstop.sh of a pid that is no testslot job:\n%s", out)
 	}
-	out = mustRun(t, ".", env, "bash", scriptPath(t, "benchstop.sh"), fmt.Sprintf("testslot.%d", b.Process.Pid))
+	// From outside the job's worktree, the stop is refused and the job keeps waiting.
+	elsewhere := t.TempDir()
+	if out, err := runIn(t, elsewhere, env, "bash", scriptPath(t, "benchstop.sh"), fmt.Sprintf("testslot.%d", b.Process.Pid)); exitCode(err) != 3 || !strings.Contains(out, "--any") {
+		t.Errorf("benchstop.sh of another worktree's job: %v, want exit 3 naming --any:\n%s", err, out)
+	}
+	if syscall.Kill(b.Process.Pid, 0) != nil {
+		t.Fatal("benchstop.sh from another worktree stopped the waiter")
+	}
+	out = mustRun(t, elsewhere, env, "bash", scriptPath(t, "benchstop.sh"), "--any", fmt.Sprintf("testslot.%d", b.Process.Pid))
 	if code := waitExit(t, b); code != 143 || !strings.Contains(out, "stopped testslot.") {
 		t.Errorf("the stopped waiter exited %d, want 143:\n%s", code, out)
 	}
@@ -344,6 +352,58 @@ func TestBenchstopStopsATestslotJob(t *testing.T) {
 	if strings.Contains(ev, "end a") || strings.Contains(ev, "start b") {
 		t.Errorf("events %q: the stopped job ended on its own, or the stopped waiter ran", ev)
 	}
+}
+
+// benchstop.sh stops a light testslot.sh job that waits in the light lane by its record in that lane's queue.
+func TestBenchstopStopsALightLaneWaiter(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(lightLaneEnv(t, state), "TESTSLOT_N=1", "BENCHSTOP_WAIT=20", "SXIR_MEM_CLASS=light")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	a := startQueued(t, append(slices.Clone(env), "WORK_HOLD="+hold), run, scriptPath(t, "testslot.sh"), work, run, "a", "0")
+	waitWorkEvent(t, run, "start a", a)
+	c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "c", "0")
+	c.Env = env
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitGlob(t, "the light waiter's record", filepath.Join(state, "slots", "light", "queue", "*."+strconv.Itoa(c.Process.Pid)), a, c)
+	guard := time.AfterFunc(90*time.Second, func() {
+		t.Error("a testslot job was still running 90 s after the test started; killing it")
+		_ = a.Process.Kill()
+		_ = c.Process.Kill()
+	})
+	defer guard.Stop()
+	out := mustRun(t, ".", env, "bash", scriptPath(t, "benchstop.sh"), fmt.Sprintf("testslot.%d", c.Process.Pid))
+	if code := waitExit(t, c); code != 143 || !strings.Contains(out, "stopped testslot.") {
+		t.Errorf("the stopped light waiter exited %d, want 143:\n%s", code, out)
+	}
+	if m, _ := filepath.Glob(filepath.Join(state, "slots", "light", "queue", "*."+strconv.Itoa(c.Process.Pid))); len(m) != 0 {
+		t.Errorf("the stopped light waiter's record stays: %v", m)
+	}
+	mustRun(t, ".", env, "bash", scriptPath(t, "benchstop.sh"), fmt.Sprintf("testslot.%d", a.Process.Pid))
+	if code := waitExit(t, a); code != 143 {
+		t.Errorf("the stopped light job exited %d, want 143", code)
+	}
+	if strings.Contains(strings.Join(events(t, run), " "), "start c") {
+		t.Error("the stopped light waiter ran")
+	}
+}
+
+// waitGlob waits up to 20 s for a file that matches pattern, killing the commands and failing the test past that.
+func waitGlob(t *testing.T, what, pattern string, kill ...*exec.Cmd) {
+	t.Helper()
+	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
+		if m, _ := filepath.Glob(pattern); len(m) > 0 {
+			return
+		}
+	}
+	for _, c := range kill {
+		_ = c.Process.Kill()
+	}
+	t.Fatalf("%s did not appear: %s", what, pattern)
 }
 
 // rerunSeedPeak is the peak that the history of the rerun tests says before their command runs. The command
