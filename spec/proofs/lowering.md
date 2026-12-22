@@ -278,8 +278,7 @@ are four.
    changes the units of a Document parse. Elaboration gives a resume number
    to a repetition that is no skip-run site, whose element meets the
    conditions, and that is a `#stream` repetition, builds its value, or
-   repeats more than one character
-   (`frontend/elaborate/build.go:891-897`). A value-free repetition of one
+   repeats more than one character. A value-free repetition of one
    character outside a stream gets none, so a Document parse walks it again
    where Runs would resume it. Whether the specification or the code is
    right there is open. Until it is settled, the units that this proof
@@ -408,8 +407,7 @@ reported. $\square$
 
 *Proof.* The pass replaces a `Repeat` by a `Scan` with the same bounds and
 attributes only where the repetition builds no value, has no scope, no
-projection and no skip-run site, and its element is a class or `.`
-(`scanOf`, `middleend/corepass/passes.go:247-258`). A repetition of a
+projection and no skip-run site, and its element is a class or `.`. A repetition of a
 literal, even of one character, stays a `Repeat`. A `Stream` whose effects
 do not include the delivery of elements is treated as its repetition.
 
@@ -422,7 +420,7 @@ of a rule body (the checker rejects it elsewhere), and a rule with a
 and has no twin ((V); item 1 of Lemma 1), so there the repetition builds its
 value and stays a `Repeat`. It is value-free only in the table of a
 recognition, and no Document runs that table: a Document parse rejects
-recognition (`runtime/document/document.go:244`), and a generated parser
+recognition ([Validation and Errors](../runtime/documents.md#validation-and-errors)), and a generated parser
 with Documents runs its Node, typed and insertion tables. The module dumps of
 `sxir gen -document -print-after elaborate,scans` show it, on
 `rule ws = [ ]* #stream` called for its value and discarded: the repetition
@@ -464,7 +462,7 @@ through calls. The module denotes what it denoted.
 The pass records a way only when each step of it is one that (G) allows. It
 follows the first item of a sequence, a capture, a `Text` (the node of
 `#atomic`), a discard, a terminal region (`Terminal`) and a call, and nothing
-else (`TriviaGuardOf`, `internal/ir/core/triviaguard.go:45-92`), so a
+else, so a
 lookahead, an option, a repetition, a choice, a predicate, a label and a
 recovery are not on the way. A `Text`, a discard and a terminal region match
 what their body matches and record its expectations; they differ from it only
@@ -472,7 +470,7 @@ in the value, which a failing step does not build. No step of the pipeline
 makes a terminal region, which the module of a test may hold; the way
 passes it as it passes the others. The terminal after the call of the scan
 rule may also stand inside a capture, a `Text`, a discard or a terminal
-region, which the pass removes in the same way (`unwrapped`, `triviaguard.go:125`). Each rule
+region, which the pass removes in the same way. Each rule
 that it passes is called at level 0, is no leader and no Operators Rule,
 reads no variables and is not memoized outside a Document. The last call is
 of a rule whose body is one `Scan` of a class with no minimum and no maximum,
@@ -619,12 +617,10 @@ nodes that run as functions of their own
 complete is a hypothesis of this lemma, not a fact that it proves: the
 plan is complete when the walk of `plan` reaches every rule, line and
 outlined node that the functions of the table call. The build checks it
-only in part. The lowering stops with an error when a function's form does
-not fit its body (`flowlower/lower.go:136-138` for a framed body,
-`:184-186` for a flat function). The step `resumable`, in a table for a
-suspended stream or a deep nesting, stops with an error when a call of a
-rule or of an outlined node has no function of the plan
-(`flowplan/resumable.go:131-147`). For the other tables no step checks that
+only in part. The lowering stops with an error when the form of a function
+does not fit its body, framed or flat. The step `resumable`, in a table for
+a suspended stream or a deep nesting, stops with an error when a call of a
+rule or of an outlined node has no function of the plan. For the other tables no step checks that
 every call has a function. There the hypothesis is open: the tests of the
 [Evidence](#evidence) run the tables, but none checks it as such. $\square$
 
@@ -635,7 +631,8 @@ and units, and a reader parse gives those of the string parse given the
 theorem of [Reader Input](reader-input.md).*
 
 The setting is an experiment that acts only on the bytecode machines
-(`Backends` of its flag, `flowplan/commits.go:31-35`): the tables of the
+([Reader Input](../runtime/parsing.md#reader-input) places its commit points
+in the bytecode): the tables of the
 generated parsers and of the closure backend have no commit points at
 either value, and for them the lemma is the identity.
 
@@ -1195,11 +1192,9 @@ patterns.
 - **`ts-library`** requests the compositions that the features of the parser
   need, and **`ts-printable`** checks that the printer can print every
   function; neither changes a function. The step reads the printer setting
-  `used-features` as a parameter
-  (`backend/codegen/typescript/library.go:60-88`). Off, it requests the
+  `used-features` as a parameter. Off, it requests the
   compositions for every feature. On, it requests them for the features
-  that the analysis of the parser finds (`common.ParserFeatures`,
-  `backend/codegen/common/features.go:193-198`): those that a rule that a
+  that the analysis of the parser finds: those that a rule that a
   start rule can enter, in some table, may need. `specialize` then makes the
   copies with each feature left out as the constant false. A copy differs
   from the composition only on the branches of a feature that is false, and
