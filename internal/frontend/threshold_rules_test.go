@@ -1,0 +1,61 @@
+package frontend
+
+import (
+	"slices"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/frontend/desugar"
+	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/middleend/checkfacts"
+)
+
+// TestThresholdRules checks which rules are threshold rules (corepass.ThresholdRules): the rules
+// that call no rule, have a repetition without an upper bound, a #recover or are an Operators Rule,
+// and are not record-covered; that a twin is one exactly when its rule is; and that a threshold rule
+// is never plain.
+func TestThresholdRules(t *testing.T) {
+	const head = "@start\nrule main = (a b c \"x\" / b a \".\" / c)* $$\n"
+	for _, tc := range []struct {
+		name, src string
+		want      []string
+	}{
+		{"scan sites only", head + "rule a = [ ]*\nrule b = [a-z] [a-z0-9]*\nrule c = \"k\"\n", nil},
+		{"a choice under a repetition", head + "rule a = ([ ]+ / \"#\" [a-z]*)*\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a repetition of two characters under an attribute", head + "rule a = (\"  \" @error(\"pair\"))*\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"an action", head + "rule a string = x:[a-z]+ => text($x)\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a bounded repetition", head + "rule a = \"ab\" #repeat(0,3) \"q\"?\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a recovery", head + "rule a = \"ab\" #recover(skip=[^;]*)\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a run site free of the environment", head + "rule a = (!\"*/\" .)*\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a run site with a minimum", head + "rule a = (!\"*/\" .)+\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a predicate", "var n int = 0\n" + head + "rule a = [ ]* ?{n == 0}\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a rule that calls a rule", head + "rule a = (b \",\")*\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+	} {
+		g, err := parser.Parse(tc.src)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		prog, err := Check(g, check.Options{}, nil, desugar.InlineNames{}, checkfacts.Source{}, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		var got []string
+		for _, r := range prog.RuleList {
+			if r.Threshold {
+				got = append(got, r.Name)
+				if r.PlainOK {
+					t.Errorf("%s: the threshold rule %s may be plain", tc.name, r.Name)
+				}
+			}
+			if r.Twin != nil && (r.Twin.Threshold != r.Threshold || r.Threshold && r.Twin.PlainOK) {
+				t.Errorf("%s: the twin of %s: threshold %v, plain %v; the rule: threshold %v", tc.name, r.Name, r.Twin.Threshold, r.Twin.PlainOK, r.Threshold)
+			}
+			if rt := prog.Runtime().RuleList[r.ID]; rt.Threshold != r.Threshold {
+				t.Errorf("%s: the run-time rule %s: threshold %v, want %v", tc.name, r.Name, rt.Threshold, r.Threshold)
+			}
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: threshold rules %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

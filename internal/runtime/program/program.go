@@ -105,6 +105,9 @@ type Rule struct {
 	Vars []string
 	// Transient reports that the rule is memoized only by the incremental Document.
 	Transient bool
+	// Threshold reports a threshold rule: a transient rule that calls no rule, whose evaluations that
+	// go far a parse outside a Document stores (spec/runtime/parsing.md, Evaluations of Rules).
+	Threshold bool
 	// Seen is the rule's index among the rules whose memoization is deferred to the second call at
 	// a position, or -1 (NumberSeen).
 	Seen int

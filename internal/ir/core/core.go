@@ -161,6 +161,10 @@ type Policy struct {
 	Memo, Transient bool
 	// Plain reports that the rule is never memoized outside Documents and has no captures.
 	Plain bool
+	// Threshold reports a threshold rule (corepass.ThresholdRules), which is never plain: its body
+	// tests where its repetitions end whether the evaluation is long (flow.reach), and its calls keep
+	// the evaluations that are as threshold entries.
+	Threshold bool
 	// Step reports a step rule of a direct left recursion (elaborate.DecideSteps): a rule called only
 	// from the body of a leader, whose body begins with the left call of the leader. Outside
 	// Documents, observed parses and token insertion, its call from the leader's body leaves out the
