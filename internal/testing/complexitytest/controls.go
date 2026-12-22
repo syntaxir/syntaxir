@@ -112,7 +112,8 @@ const regionGrammar = "rule main = (p \";\" ws)* $$\n" +
 // negative E8 controls (repeated, nested and alternating walks) are linear in measurement through
 // the records of skip runs, with classes that claim no linear cost, and so are E1, E7, E9 and the
 // controls of word exclusion and nested scans whose quadratic cost is a repetition that a failed
-// alternative walks again, through the records of run sites; E6 and E10 stay quadratic. The rebinding variants of E6 are positive
+// alternative walks again, through the records of run sites, and the class forms of E1 and E9 and the
+// E-desc controls through the stride records of scan sites; E6 and E10 stay quadratic. The rebinding variants of E6 are positive
 // controls: a binding after the left call adds no growth, and the restart in E6 is the negative
 // control. Each source is a grammar from the measured families of the
 // grammar complexity design record; "main" is the start rule.
@@ -141,6 +142,35 @@ func Controls() []Control {
 		{
 			Name: "E9 lookahead over scans", Family: "E9",
 			Source: "rule main = (\"a\" !rest)* \"a\"* $$\nrule rest = \"a\"* \"c\"\n",
+			Input:  func(n int) string { return rep("a", n) },
+			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassUnknown,
+		},
+		// The class forms of E1 and E9, and walks whose starts descend: the repetition is a scan
+		// site, whose walks take the stride records of the crossings that earlier walks of the run
+		// passed, whatever the order of their starts. r descends through its first alternative to
+		// the end of the input, and each level then fails and walks w from its own position. With
+		// values, each walk builds the list of its characters, which shares the elements of its run.
+		{
+			Name: "E1 repetition of a class after backtracking", Family: "E1",
+			Source: "rule main = (a / \"a\")* $$\nrule a = [a]* \"c\"\n",
+			Input:  func(n int) string { return rep("a", n) },
+			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassPoly,
+		},
+		{
+			Name: "E9 lookahead over scans of a class", Family: "E9",
+			Source: "rule main = (\"a\" !rest)* \"a\"* $$\nrule rest = [a]* \"c\"\n",
+			Input:  func(n int) string { return rep("a", n) },
+			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassUnknown,
+		},
+		{
+			Name: "E-desc scans of a class from descending starts", Family: "E-desc",
+			Source: "rule main = r / [a]* $$\nrule r = \"a\" r \"b\" / w \"c\"\nrule w = [a]*\n",
+			Input:  func(n int) string { return rep("a", n) },
+			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassUnknown,
+		},
+		{
+			Name: "E-desc scans of a class from descending starts, with values", Family: "E-desc",
+			Source: "rule main = x:r / [a]* $$\nrule r = \"a\" y:r \"b\" / x:w \"c\"\nrule w = xs:[a]*\n",
 			Input:  func(n int) string { return rep("a", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassUnknown,
 		},

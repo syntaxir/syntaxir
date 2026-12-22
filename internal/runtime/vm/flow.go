@@ -2,6 +2,7 @@ package vm
 
 import (
 	"fmt"
+	"math"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
@@ -451,6 +452,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			*at(w, r[0]) = b2i(*at(w, r[1]) >= *at(w, r[2]))
 		case bytecode.FlowMinReachedAnd:
 			*at(w, r[0]) = b2i(*at(w, r[1]) != 0 && *at(w, r[2]) >= *at(w, r[3]))
+		case bytecode.FlowScanFirst:
+			*at(w, r[0]) = p.ScanFirst()
 		case bytecode.FlowScanHot:
 			t := 0
 			if fr.committed && p.ScanHot(in.k) {
@@ -632,15 +635,17 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowSkipKids:
 			*at(vs, r[0]) = p.SkipKids()
 		case bytecode.FlowScanReach:
-			*at(w, r[0]) = p.ScanReach(in.k, *at(w, r[1]), *at(w, r[2]))
+			// Both arguments are read before either destination is written.
+			n, due := p.ScanReach(in.k, *at(w, r[2]), *at(w, r[3]))
+			*at(w, r[0]), *at(w, r[1]) = n, due
 		case bytecode.FlowScanEnd:
 			p.ScanEnd(in.k, *at(w, r[0]), *at(w, r[1]))
 		case bytecode.FlowScanReachAt:
-			c := *at(w, r[2])
-			if c == p.Tuning().ScanHotSpan() {
-				c = p.ScanReach(in.k, *at(w, r[1]), c)
+			c, due := *at(w, r[3]), *at(w, r[4])
+			if p.Pos >= due {
+				c, due = p.ScanReach(in.k, *at(w, r[2]), c)
 			}
-			*at(w, r[0]) = c
+			*at(w, r[0]), *at(w, r[1]) = c, due
 		case bytecode.FlowScanEndAt:
 			if c := *at(w, r[1]); c >= p.Tuning().ScanHotSpan() {
 				p.ScanEnd(in.k, *at(w, r[0]), c)
@@ -761,10 +766,14 @@ func expect(p *state.Parser, x bytecode.FlowExpectOf) { p.Expect(p.Pos, expID(x)
 // SCANCLASSAT, or of a SCANCLASSCOMMIT or SCANCLASSCOMMITIF that does not commit, in (the class
 // in.x[0], the expectation in.x[1]): each character is tested as FlowMatchClass tests it, and one in
 // the class is passed as FlowAdvance passes it and counted from n; a walk of the scan site site,
-// begun at start, reaches as FlowScanReachAt does when the count is the scan hot span. The peek of
+// begun at start, has the first due of FlowScanFirst and reaches as FlowScanReachAt does. The peek of
 // the test that ends it goes to the first three destinations, the count to the fourth if there is
 // one.
 func (vm *Program) scanClass(p *state.Parser, w []int, in *xins, n, start, site int) {
+	due := math.MaxInt
+	if site > 0 {
+		due = p.ScanFirst()
+	}
 	for {
 		ch, size, ok := p.Peek()
 		if !ok || !vm.has(p, in.x[0], ch) {
@@ -777,8 +786,8 @@ func (vm *Program) scanClass(p *state.Parser, w []int, in *xins, n, start, site 
 		}
 		p.Advance(size)
 		n++
-		if site > 0 && n == p.Tuning().ScanHotSpan() {
-			n = p.ScanReach(site, start, n)
+		if p.Pos >= due {
+			n, due = p.ScanReach(site, start, n)
 		}
 	}
 }
@@ -789,7 +798,10 @@ func (vm *Program) scanClass(p *state.Parser, w []int, in *xins, n, start, site 
 // the scan has reached its minimum, the threshold of its walk and the end of its chunk, the position
 // becomes the commit point of the parse and the next chunk ends span characters further.
 func (vm *Program) scanClassCommit(p *state.Parser, w []int, in *xins, n, start, due, span int) {
-	site := int(in.x[2])
+	site, reach := int(in.x[2]), math.MaxInt
+	if site > 0 {
+		reach = p.ScanFirst()
+	}
 	for {
 		ch, size, ok := p.Peek()
 		if !ok || !vm.has(p, in.x[0], ch) {
@@ -799,8 +811,8 @@ func (vm *Program) scanClassCommit(p *state.Parser, w []int, in *xins, n, start,
 		}
 		p.Advance(size)
 		n++
-		if site > 0 && n == p.Tuning().ScanHotSpan() {
-			n = p.ScanReach(site, start, n)
+		if p.Pos >= reach {
+			n, reach = p.ScanReach(site, start, n)
 		}
 		if n >= due {
 			p.MarkCommitPoint()
@@ -862,7 +874,7 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	if span := p.Tuning().ScanHotSpan(); x.Site != 0 && count >= span {
 		p.Pos = start
 		p.SpendN(uint64(x.Calls))
-		n := 0
+		n, due := 0, p.ScanFirst()
 		for {
 			ch, size, ok := p.Peek()
 			if !ok || !vm.has(p, int32(x.Scan.Class), ch) {
@@ -870,8 +882,8 @@ func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 				break
 			}
 			p.Advance(size)
-			if n++; n == span {
-				n = p.ScanReach(x.Site, start, n)
+			if n++; p.Pos >= due {
+				n, due = p.ScanReach(x.Site, start, n)
 			}
 		}
 		p.ScanEnd(x.Site, start, n)

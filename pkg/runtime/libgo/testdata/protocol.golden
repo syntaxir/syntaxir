@@ -1,4 +1,4 @@
-protocol 78
+protocol 94
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -38,6 +38,7 @@ const RulePositional uint16 = 64
 const RuleRec uint16 = 32
 const RuleSplice uint16 = 16
 const RunHotSpan untyped int = 64
+const ScanHotSpan untyped int = 16
 const TerminalChoice uint16 = 3
 const TerminalClass uint16 = 0
 const TerminalGuard uint16 = 6
@@ -281,7 +282,7 @@ method (*Parser) RunHot(int) bool
 method (*Parser) RunWalked(int, int)
 method (*Parser) ScanEnd(int, int, int)
 method (*Parser) ScanKids(int, int, int, int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) ScanReach(int, int, int) int
+method (*Parser) ScanReach(int, int, int) (int, int)
 method (*Parser) ScopeValue(Shaper, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) SetCapture(int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
 method (*Parser) SetMissingActivation(int)

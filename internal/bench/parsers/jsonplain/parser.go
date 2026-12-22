@@ -1133,10 +1133,11 @@ func r16(p *rt.Parser) (*rt.StoredNode, bool) {
 func r18(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ch rune
-	var size, x1, x2 int
+	var size, x1, x2, x3 int
 	var ok bool
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -1148,13 +1149,13 @@ func r18(p *rt.Parser) (*rt.StoredNode, bool) {
 			break
 		}
 		p.Pos += size
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(10, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(10, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(10, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(10, x1, x3)
 	}
 	v = nil
 	return v, true
@@ -1225,7 +1226,7 @@ fail:
 }
 
 func r20(p *rt.Parser) (*rt.StoredNode, bool) {
-	var start, x1, x11, size, x9, x10 int
+	var start, x1, x12, size, x9, x10, x11 int
 	var v *rt.StoredNode
 	var ok, x6 bool
 	var x5, ch rune
@@ -1248,17 +1249,18 @@ L4:
 	p.Pos = x1
 L3:
 	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-		x5, x11, x6 = rune(p.Src[p.Pos]), 1, true
+		x5, x12, x6 = rune(p.Src[p.Pos]), 1, true
 	} else {
-		x5, x11, x6 = p.PeekOrdinary()
+		x5, x12, x6 = p.PeekOrdinary()
 	}
 	if !(x6 && (x5 >= 49 && x5 <= 57)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 20)
 		goto L7
 	}
-	p.Pos += x11
+	p.Pos += x12
 	x9 = p.Pos
-	x10 = 0
+	x11 = 0
+	x10 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -1270,13 +1272,13 @@ L3:
 			break
 		}
 		p.Pos += size
-		x10++
-		if x10 == 16 {
-			x10 = p.ScanReach(4, x9, x10)
+		x11++
+		if p.Pos >= x10 {
+			x11, x10 = p.ScanReach(4, x9, x11)
 		}
 	}
-	if 15 < x10 {
-		p.ScanEnd(4, x9, x10)
+	if 15 < x11 {
+		p.ScanEnd(4, x9, x11)
 	}
 	goto L2
 L7:
@@ -1290,7 +1292,7 @@ fail:
 }
 
 func r21(p *rt.Parser) (*rt.StoredNode, bool) {
-	var start, size, x1, x2 int
+	var start, size, x1, x2, x3 int
 	var v *rt.StoredNode
 	var ok bool
 	var ch rune
@@ -1304,7 +1306,8 @@ func r21(p *rt.Parser) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -1316,15 +1319,15 @@ func r21(p *rt.Parser) (*rt.StoredNode, bool) {
 			break
 		}
 		p.Pos += size
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(6, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(6, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(6, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(6, x1, x3)
 	}
-	if x2 < 1 {
+	if x3 < 1 {
 		goto fail
 	}
 	v = nil
@@ -1335,7 +1338,7 @@ fail:
 }
 
 func r22(p *rt.Parser) (*rt.StoredNode, bool) {
-	var start, size, x1, x4, x5 int
+	var start, size, x1, x4, x5, x6 int
 	var v *rt.StoredNode
 	var ch rune
 	var ok bool
@@ -1366,7 +1369,8 @@ L2:
 	p.Pos = x1
 L3:
 	x4 = p.Pos
-	x5 = 0
+	x6 = 0
+	x5 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -1378,15 +1382,15 @@ L3:
 			break
 		}
 		p.Pos += size
-		x5++
-		if x5 == 16 {
-			x5 = p.ScanReach(8, x4, x5)
+		x6++
+		if p.Pos >= x5 {
+			x6, x5 = p.ScanReach(8, x4, x6)
 		}
 	}
-	if 15 < x5 {
-		p.ScanEnd(8, x4, x5)
+	if 15 < x6 {
+		p.ScanEnd(8, x4, x6)
 	}
-	if x5 < 1 {
+	if x6 < 1 {
 		goto fail
 	}
 	v = nil
@@ -2197,10 +2201,11 @@ fail:
 func s18(p *rt.TParser) (any, bool) {
 	var v any
 	var ch rune
-	var size, x1, x2 int
+	var size, x1, x2, x3 int
 	var ok bool
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -2212,13 +2217,13 @@ func s18(p *rt.TParser) (any, bool) {
 			break
 		}
 		p.Pos += size
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(10, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(10, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(10, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(10, x1, x3)
 	}
 	v = nil
 	return v, true
@@ -2289,7 +2294,7 @@ fail:
 }
 
 func s20(p *rt.TParser) (any, bool) {
-	var start, x1, x11, size, x9, x10 int
+	var start, x1, x12, size, x9, x10, x11 int
 	var v any
 	var ok, x6 bool
 	var x5, ch rune
@@ -2312,17 +2317,18 @@ L4:
 	p.Pos = x1
 L3:
 	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-		x5, x11, x6 = rune(p.Src[p.Pos]), 1, true
+		x5, x12, x6 = rune(p.Src[p.Pos]), 1, true
 	} else {
-		x5, x11, x6 = p.PeekOrdinary()
+		x5, x12, x6 = p.PeekOrdinary()
 	}
 	if !(x6 && (x5 >= 49 && x5 <= 57)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 20)
 		goto L7
 	}
-	p.Pos += x11
+	p.Pos += x12
 	x9 = p.Pos
-	x10 = 0
+	x11 = 0
+	x10 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -2334,13 +2340,13 @@ L3:
 			break
 		}
 		p.Pos += size
-		x10++
-		if x10 == 16 {
-			x10 = p.ScanReach(4, x9, x10)
+		x11++
+		if p.Pos >= x10 {
+			x11, x10 = p.ScanReach(4, x9, x11)
 		}
 	}
-	if 15 < x10 {
-		p.ScanEnd(4, x9, x10)
+	if 15 < x11 {
+		p.ScanEnd(4, x9, x11)
 	}
 	goto L2
 L7:
@@ -2354,7 +2360,7 @@ fail:
 }
 
 func s21(p *rt.TParser) (any, bool) {
-	var start, size, x1, x2 int
+	var start, size, x1, x2, x3 int
 	var v any
 	var ok bool
 	var ch rune
@@ -2368,7 +2374,8 @@ func s21(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -2380,15 +2387,15 @@ func s21(p *rt.TParser) (any, bool) {
 			break
 		}
 		p.Pos += size
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(6, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(6, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(6, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(6, x1, x3)
 	}
-	if x2 < 1 {
+	if x3 < 1 {
 		goto fail
 	}
 	v = nil
@@ -2399,7 +2406,7 @@ fail:
 }
 
 func s22(p *rt.TParser) (any, bool) {
-	var start, size, x1, x4, x5 int
+	var start, size, x1, x4, x5, x6 int
 	var v any
 	var ch rune
 	var ok bool
@@ -2430,7 +2437,8 @@ L2:
 	p.Pos = x1
 L3:
 	x4 = p.Pos
-	x5 = 0
+	x6 = 0
+	x5 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -2442,15 +2450,15 @@ L3:
 			break
 		}
 		p.Pos += size
-		x5++
-		if x5 == 16 {
-			x5 = p.ScanReach(8, x4, x5)
+		x6++
+		if p.Pos >= x5 {
+			x6, x5 = p.ScanReach(8, x4, x6)
 		}
 	}
-	if 15 < x5 {
-		p.ScanEnd(8, x4, x5)
+	if 15 < x6 {
+		p.ScanEnd(8, x4, x6)
 	}
-	if x5 < 1 {
+	if x6 < 1 {
 		goto fail
 	}
 	v = nil
@@ -2485,4 +2493,4 @@ fail:
 
 const _ = types.SXIRSchema_c70711e4fe421783
 
-const _ = rt.Protocol78
+const _ = rt.Protocol94

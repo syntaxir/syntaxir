@@ -241,19 +241,21 @@ func matchClass(s *flowSel, list []code.Stmt) (int, func() error) {
 }
 
 // scanClass matches a repetition of one character of a class that keeps no value, with or without
-// a count of the characters, and with or without the test of a walk of a scan site at the scan hot
-// span:
+// a count of the characters, and with or without the first due and the test of a walk of a scan
+// site at its due:
 //
+//	[due = flow.scanFirst()]
 //	loop L {
 //		flow.step()
 //		ch, size, ok = flow.peek()
 //		if !ok || !flow.inClass(C, ch) { flow.expect(E, $pos); break L }
 //		flow.advance(size)
 //		[count = count + 1
-//		[if count == ScanHotSpan { count = flow.scanReach(S, start, count) }]]
+//		[if $pos >= due { count, due = flow.scanReach(S, start, count) }]]
 //	}
 //
-// and selects SCANCLASS, SCANCLASSCOUNT or SCANCLASSAT, which runs the whole loop.
+// and selects SCANCLASS, SCANCLASSCOUNT or SCANCLASSAT, which runs the whole loop. The due of a walk
+// is read nowhere but in its test, and SCANCLASSAT keeps it to itself.
 func scanClass(s *flowSel, list []code.Stmt) (int, func() error) {
 	l, ok := scanLoopOf(s, list)
 	if !ok || len(l.rest) != 0 {
@@ -271,7 +273,7 @@ func scanClass(s *flowSel, list []code.Stmt) (int, func() error) {
 			return nil
 		}
 	}
-	return 1, func() error {
+	return 2, func() error {
 		imm := bytecode.FlowScanClassOf{Test: l.t.imm(s), Site: int(l.reach.Imm.(prim.Site))}
 		s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanClassAt, Dst: l.dst, Args: []int{l.from, l.n}, Imm: imm})
 		return nil
@@ -287,7 +289,8 @@ type scanLoop struct {
 	n     int
 	dst   []int
 	// reach is the call of flow.scanReach of a walk of a scan site, nil for none, and from the
-	// register of the start of the walk.
+	// register of the start of the walk. A loop with a reach is the second statement of the list,
+	// after the first due of the walk.
 	reach *code.Call
 	from  int
 	// rest holds the statements of the body after the test of the walk.
@@ -295,9 +298,15 @@ type scanLoop struct {
 }
 
 // scanLoopOf matches the loop that list begins with as the repetition of scanClass, with any
-// statements after the test of the walk, or after the count if the loop tests no walk (rest).
+// statements after the test of the walk, or after the count if the loop tests no walk (rest). The
+// loop of a walk of a scan site comes after the first due of the walk, which list then begins with.
 func scanLoopOf(s *flowSel, list []code.Stmt) (scanLoop, bool) {
 	var l scanLoop
+	var due string
+	if first, isSet := list[0].(*code.Set); isSet && len(list) > 1 && len(first.Dst) == 1 && len(first.Values) == 1 &&
+		first.Dst[0].Name != "" && !first.Dst[0].Reg && callOf(first.Values[0], flowpkg.OpScanFirst) != nil {
+		due, list = first.Dst[0].Name, list[1:]
+	}
 	loop, ok := list[0].(*code.Loop)
 	if !ok || loop.Init != nil || loop.Cond != nil || loop.Post != nil || loop.Body == nil || loop.Body.Label != "" {
 		return l, false
@@ -316,7 +325,7 @@ func scanLoopOf(s *flowSel, list []code.Stmt) (scanLoop, bool) {
 		return l, false
 	}
 	if len(body) == 4 {
-		return l, true
+		return l, due == ""
 	}
 	inc, isSet := body[4].(*code.Set)
 	if !isSet || len(inc.Dst) != 1 || len(inc.Values) != 1 || inc.Dst[0].Name == "" {
@@ -333,19 +342,20 @@ func scanLoopOf(s *flowSel, list []code.Stmt) (scanLoop, bool) {
 	}
 	l.count, l.n, l.dst = count, n, append(slices.Clone(l.t.dst), n)
 	l.rest = body[5:]
-	if len(l.rest) == 0 {
+	if due == "" {
+		// A test of a walk whose first due is not the statement before the loop stays in rest.
 		return l, true
+	}
+	if len(l.rest) == 0 {
+		return l, false
 	}
 	cond, reach, ok := onlyStmt(l.rest[0])
 	if !ok {
-		return l, true
+		return l, false
 	}
 	c, counted, ok := scanCall(reach, flowpkg.OpScanReach)
-	eq, isEq := cond.(*code.Binary)
-	set, isSet := reach.(*code.Set)
-	if !ok || counted != count || !isEq || eq.Op != "==" || !isLocal(eq.X, count) || !isInt(eq.Y, flowpkg.ScanHotSpan) ||
-		!isSet || set.Dst[0].Name != count || !isLocal(c.Args[1], count) {
-		return l, true
+	if !ok || counted != count || !reachesDue(cond, due) || !setsReach(reach, count, due) || s.reads[due] != 1 {
+		return l, false
 	}
 	start, isStart := c.Args[0].(*code.Local)
 	if !isStart {
@@ -362,6 +372,7 @@ func scanLoopOf(s *flowSel, list []code.Stmt) (scanLoop, bool) {
 // scanClassCommit matches the loop of scanClass with a count, of a scan that is a commit site, which
 // commits at the end of each chunk:
 //
+//	[due = flow.scanFirst()]
 //	loop L {
 //		... the loop of scanClass with count ...
 //		x = flow.minReached(P..., [count, Min,] [count, threshold,] count, next)
@@ -456,7 +467,11 @@ func scanClassCommit(s *flowSel, list []code.Stmt) (int, func() error) {
 	if !ok && threshold != "" {
 		return 0, nil
 	}
-	return 1, func() error {
+	matched := 1
+	if l.reach != nil {
+		matched = 2 // the first due of the walk and its loop
+	}
+	return matched, func() error {
 		imm := bytecode.FlowScanCommitOf{Test: l.t.imm(s), Min: least, Span: int(span)}
 		var from, t int
 		if l.reach != nil {
@@ -785,12 +800,29 @@ func onlyStmt(st code.Stmt) (cond code.Expr, body code.Stmt, ok bool) {
 	return test.Cond, test.Then.Stmts[0], true
 }
 
+// reachesDue reports whether cond is the test of a walk of a scan site at its due: $pos >= due.
+func reachesDue(cond code.Expr, due string) bool {
+	ge, ok := cond.(*code.Binary)
+	if !ok || ge.Op != ">=" || !isLocal(ge.Y, due) {
+		return false
+	}
+	r, ok := ge.X.(*code.Reg)
+	return ok && r.Name == prim.Pos
+}
+
+// setsReach reports whether st sets the locals count and due, in this order, to the results of one call.
+func setsReach(st code.Stmt, count, due string) bool {
+	set, ok := st.(*code.Set)
+	return ok && len(set.Dst) == 2 && len(set.Values) == 1 && !set.Dst[0].Reg && !set.Dst[1].Reg &&
+		set.Dst[0].Name == count && set.Dst[1].Name == due && count != due
+}
+
 // scanCall returns the call of the scan-site operation op of the statement body, whose arguments are
 // the start and the count, the local of the count, and whether body is one.
 func scanCall(body code.Stmt, op string) (c *code.Call, count string, ok bool) {
 	switch x := body.(type) {
 	case *code.Set:
-		if len(x.Dst) != 1 || len(x.Values) != 1 {
+		if len(x.Values) != 1 {
 			return nil, "", false
 		}
 		c = callOf(x.Values[0], op)
@@ -837,12 +869,12 @@ func (s *flowSel) emitGuarded(guard code.Expr, emit func() error) error {
 	return nil
 }
 
-// scanReachAt matches the test of a walk of a scan site at the scan hot span, with or without the
-// guard of a walk that may resume its run (guarded):
+// scanReachAt matches the test of a walk of a scan site at its due, with or without the guard of a
+// walk that may resume its run (guarded):
 //
-//	if [guard &&] count == ScanHotSpan { count = flow.scanReach(S, start, count) }
+//	if [guard &&] $pos >= due { count, due = flow.scanReach(S, start, count) }
 //
-// and selects SCANREACHAT, which compares the count with the span of the parse, behind the guard.
+// and selects SCANREACHAT, which compares the position with the due, behind the guard.
 func scanReachAt(s *flowSel, list []code.Stmt) (int, func() error) {
 	cond, body, ok := onlyStmt(list[0])
 	if !ok {
@@ -850,16 +882,18 @@ func scanReachAt(s *flowSel, list []code.Stmt) (int, func() error) {
 	}
 	guard, cond := guarded(cond)
 	c, count, ok := scanCall(body, flowpkg.OpScanReach)
-	eq, isBin := cond.(*code.Binary)
-	if !ok || !isBin || eq.Op != "==" || !isLocal(eq.X, count) || !isInt(eq.Y, flowpkg.ScanHotSpan) {
+	ge, isBin := cond.(*code.Binary)
+	if !ok || !isBin {
 		return 0, nil
 	}
-	set, isSet := body.(*code.Set)
-	if !isSet || set.Dst[0].Name != count {
+	dl, isDue := ge.Y.(*code.Local)
+	if !isDue || !reachesDue(cond, dl.Name) || !setsReach(body, count, dl.Name) {
 		return 0, nil
 	}
+	set := body.(*code.Set)
 	dst, ok := s.place(set.Dst[0])
-	if !ok {
+	due, ok2 := s.place(set.Dst[1])
+	if !ok || !ok2 || dst < 0 || due < 0 {
 		return 0, nil
 	}
 	return 1, func() error {
@@ -868,7 +902,7 @@ func scanReachAt(s *flowSel, list []code.Stmt) (int, func() error) {
 			if err != nil {
 				return err
 			}
-			s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanReachAt, Dst: []int{dst}, Args: args, Imm: int(c.Imm.(prim.Site))})
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanReachAt, Dst: []int{dst, due}, Args: append(args, due), Imm: int(c.Imm.(prim.Site))})
 			return nil
 		})
 	}

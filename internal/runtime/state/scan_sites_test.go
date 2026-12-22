@@ -207,6 +207,46 @@ func TestScanSitesNegativeControls(t *testing.T) {
 	}
 }
 
+// strideValueGrammars are grammars whose tree holds the list of a walk that took a stride record
+// from a position inside a run: a walk that follows three failed walks of the run from its start,
+// and walks from descending starts that each succeed.
+var strideValueGrammars = []struct{ name, src string }{
+	{"a walk from inside a run", "rule main = (r \"?\" / r \".\" / r \":\")? [ab] [ab] [ab] x:r \"!\" $$\nrule r = [ab]*"},
+	{"descending starts", "rule main = x:r / [ab!?]* $$\nrule r = [ab] y:r \"?\" / x:w \"!\"\nrule w = xs:[ab]*"},
+}
+
+// TestStrideRecordsNegativeControls checks that the comparison with parses without records sees
+// the stride records that walks from the positions inside a run take: a walk that takes the
+// recorded count without its own, records that hold the count of the last crossing of their walk,
+// and a list that starts one element late each change a tree on every backend.
+func TestStrideRecordsNegativeControls(t *testing.T) {
+	t.Parallel()
+	inputs := []string{strings.Repeat("ab", 50) + "!", strings.Repeat("a", 100) + "!"}
+	for _, g := range strideValueGrammars {
+		prog := enginetest.MustCompile(t, g.src)
+		for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+			stats := new(state.HotStats)
+			if diffs := skipRunMismatches(t, prog, inputs, b, state.Tuning{Stats: stats}); len(diffs) > 0 {
+				t.Errorf("%s, %s: %d parses differ without records, first:\n%s", g.name, b, len(diffs), diffs[0])
+			}
+			if stats.ScanHits.Load() == 0 {
+				t.Errorf("%s, %s: no walk took a record", g.name, b)
+			}
+			for _, m := range []struct {
+				name string
+				mut  int
+			}{{"count of its own", state.ScanDropCount}, {"count of each crossing", state.ScanLastCount}, {"first element", state.ScanElemIndex}} {
+				if m.mut == state.ScanLastCount && g.name == "descending starts" {
+					continue // each of its walks records one crossing, the last
+				}
+				if diffs := skipRunMismatches(t, prog, inputs, b, state.Tuning{SkipMut: m.mut}); len(diffs) == 0 {
+					t.Errorf("%s, %s: a stride record without the %s goes unseen", g.name, b, m.name)
+				}
+			}
+		}
+	}
+}
+
 // TestScanSitesInStreams checks that a stream that delivers a run of a scan site in pieces, so
 // that a call ends where the available input does, emits what a parse of the whole text builds.
 func TestScanSitesInStreams(t *testing.T) {
@@ -504,6 +544,12 @@ rule ws = [ ]*`
 const scanInvalidBytes = `rule main = (r "?" / r "." / r ":" / r ";" / r "!")* $$
 rule r = [^!]*`
 
+// scanInvalidBytesInside walks over invalid UTF-8 from each position of a run, so that a walk
+// takes the stride record of a crossing after a character whose test examined past the end of the
+// run, which the walk of the record never tested.
+const scanInvalidBytesInside = `rule main = (r "?" / [^?])* $$
+rule r = [^!]*`
+
 const scanEarlierExamined = `rule main = (r "!" / r "?" / r "." / r ":" / r ";")* $$
 rule r = ("xxxxxxxxxxxxxxxxxxxxyzzzzzB" / "x") [x]*`
 
@@ -517,11 +563,13 @@ func TestScanSitesKeepTheExaminedRange(t *testing.T) {
 		{"a lookahead that examines further", scanLookahead, " abdz"},
 		{"a rule that examined further before the walk", scanEarlierExamined, "xyz!?.:;"},
 		{"invalid bytes examined up to the byte that invalidates them", scanInvalidBytes, "\xffz!?é"},
+		{"invalid bytes walked from every position", scanInvalidBytesInside, "\xffz!?é"},
 	}, scanSiteGrammars...)
 	for _, span := range []int{16, 2} {
 		for _, g := range grammars {
 			prog, plain := enginetest.MustCompile(t, g.Src), compileWithoutScanSites(t, g.Src)
-			inputs := append([]string{strings.Repeat(" ", 30) + "z", strings.Repeat(" ", 20) + "z ", strings.Repeat("x", 20) + "yzzzzzA!", strings.Repeat("x", 20) + "yzzzzzA?", strings.Repeat("\xff", 20) + "!zzz", strings.Repeat("\xff", 20) + "!z", strings.Repeat("é", 20) + "!zzz", strings.Repeat("é", 20) + "?", strings.Repeat("\xe2\x82", 10) + "!zzz", strings.Repeat("\xe2\x82!", 10) + "\xe2\x82"}, scanSiteInputs(g.Alphabet, rng)...)
+			inputs := append([]string{strings.Repeat(" ", 30) + "z", strings.Repeat(" ", 20) + "z ", strings.Repeat("x", 20) + "yzzzzzA!", strings.Repeat("x", 20) + "yzzzzzA?", strings.Repeat("\xff", 20) + "!zzz", strings.Repeat("\xff", 20) + "!z", strings.Repeat("é", 20) + "!zzz", strings.Repeat("é", 20) + "?", strings.Repeat("\xe2\x82", 10) + "!zzz", strings.Repeat("\xe2\x82!", 10) + "\xe2\x82",
+				strings.Repeat("\xff", 70) + "!zzz", strings.Repeat("é", 60) + "\xe2\x82", strings.Repeat("\xe2\x82", 45) + "!zzz", strings.Repeat("z", 50) + "\xe2\x82", strings.Repeat("z\xe2\x82", 30) + "\xf0\x9f\x98"}, scanSiteInputs(g.Alphabet, rng)...)
 			for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 				for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 					o := engine.ParseOptions{Backend: b, Unit: unit, Tune: state.Tuning{ScanHot: span}}

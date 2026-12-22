@@ -52,8 +52,56 @@ func TestSkipRunsNeverRecordControl(t *testing.T) {
 	}
 }
 
+// strideControls returns the controls whose walks of a scan site start at each position of one run:
+// the class forms of E1 and E9, and E-desc.
+func strideControls(t *testing.T) []Control {
+	t.Helper()
+	var cs []Control
+	for _, c := range Controls() {
+		switch c.Name {
+		case "E1 repetition of a class after backtracking", "E9 lookahead over scans of a class",
+			"E-desc scans of a class from descending starts", "E-desc scans of a class from descending starts, with values":
+			cs = append(cs, c)
+		}
+	}
+	if len(cs) != 4 {
+		t.Fatalf("%d controls of stride records, want 4", len(cs))
+	}
+	return cs
+}
+
+// TestScanSitesStartRecordsControl checks that the controls of stride records measure linear only
+// through the records of the crossings: with walks that keep one record, at their start, which no
+// walk from another position of the run takes, every one is quadratic on every backend.
+func TestScanSitesStartRecordsControl(t *testing.T) {
+	controls := strideControls(t)
+	progs := make([]*engine.Parser, len(controls))
+	for i, c := range controls {
+		p, err := Compile(c.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		progs[i] = p.WithTuning(state.Tuning{SkipMut: state.ScanStartRecords})
+	}
+	skipWithoutBudget(t)
+	for i, c := range controls {
+		p := progs[i]
+		for _, b := range Backends {
+			s, err := Measure(p, c.Input, c.ShortSizes, b, Cap)
+			if err != nil {
+				t.Fatalf("%s, %s: %v", c.Name, BackendName(b), err)
+			}
+			if got := Classify(s); got != Poly(2) {
+				t.Errorf("%s, %s: %v (slopes %.2f) classified %v, want %v", c.Name, BackendName(b), s.Costs, s.Slopes(), got, Poly(2))
+			}
+		}
+	}
+}
+
 // TestSkipRunsLinearMemory checks that the memory of a parse of the E8 controls grows linearly:
-// in the nested family every walk starts before the slots of the site, which grow at the front. The
+// in the nested family every walk starts before the slots of the site, which grow at the front. So
+// does that of the controls of stride records, whose walks from the positions of one run share its
+// elements: in E-desc every walk starts before the elements that the run holds. The
 // memory is the objects and bytes that a parse allocates with the collector off, for inputs
 // linearity.Factor times apart, so the verdict does not depend on the load of the machine. It does
 // not run in parallel: the counters are those of the process.
@@ -62,7 +110,7 @@ func TestSkipRunsLinearMemory(t *testing.T) {
 		t.Skip("measures large inputs")
 	}
 	const small = 2000
-	for _, c := range skipRunControls(t) {
+	for _, c := range append(skipRunControls(t), strideControls(t)...) {
 		p, err := Compile(c.Source)
 		if err != nil {
 			t.Fatal(err)

@@ -17,14 +17,14 @@ func TestUnitsCharactersMutantsFail(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	for _, m := range []struct{ name, file, fn, old, new string }{
 		{"MatchAnyLogical", "units.go", "MatchAnyLogical", "p.Units += p.unitsIn(start, p.Pos)", "p.Units += uint64(p.Pos - start)"},
-		{"scanWalked", "scan_sites.go", "scanWalked", "p.position(min(p.Pos, c.end))-p.position(start)", "min(p.Pos, c.end)-start"},
+		{"scanReach", "scan_strides.go", "scanReach", "w.q, w.n = p.position(p.Pos), count", "w.q, w.n = p.Pos, count"},
 		{"walked", "skip_walks.go", "walked", "p.position(min(p.Pos, c.end))-p.position(start)", "min(p.Pos, c.end)-start"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			overlay := mutatedLib(t, m.file, "func (p *Parser) ", m.fn, m.old, m.new)
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestMatchAnyLogicalCountsCharacters|TestWalksTurnHotInCharacters)$").CombinedOutput()
+			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestMatchAnyLogicalCountsCharacters|TestWalksTurnHotInCharacters|TestStrideCrossingsInCharacters)$").CombinedOutput()
 			if err == nil {
 				t.Fatalf("the tests pass with the mutant of %s:\n%s", m.name, out)
 			}

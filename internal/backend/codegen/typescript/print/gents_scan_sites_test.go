@@ -25,7 +25,7 @@ func TestScanSitesTSMatchEngine(t *testing.T) {
 // TestScanSitesTSLinear checks that grammars which restart a walk of a scan site at one position
 // once for each level of a nest spend a budget linear in the input in generated TypeScript
 // recognizers, that walks that never take a record make them quadratic and give the same results,
-// and that records stored at the wrong start change the results.
+// and that lists of walks that took a record change the results when they start one element late.
 func TestScanSitesTSLinear(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -68,8 +68,8 @@ func TestScanSitesTSLinear(t *testing.T) {
 		}
 	}
 	spends, plain := tsSkipRunSpends(t, node, sources, inputs, results, [][2]string{{
-		"    const rec = this.scanTables[site]?.get(start);\n",
-		"    const rec = undefined as ScanRecord | undefined;\n",
+		"    const rec = this.strides[site]?.get(at);\n",
+		"    const rec = undefined as StrideRecord | undefined;\n",
 	}})
 	t.Logf("spends of walks that never reuse: %v", spends)
 	for i, row := range spends {
@@ -82,12 +82,110 @@ func TestScanSitesTSLinear(t *testing.T) {
 			t.Errorf("input %q: records change the result\n got  %s\n want %s", results[i], got[i], plain[i])
 		}
 	}
-	_, shifted := tsSkipRunSpends(t, node, sources, inputs, results, [][2]string{{"    t.set(start, rec);\n", "    t.set(start + 1, rec);\n"}})
+	_, shifted := tsSkipRunSpends(t, node, sources, inputs, results, [][2]string{{"      const need = own + n;\n", "      const need = own + n - 1;\n"}})
 	differ := false
 	for i := range got {
 		differ = differ || got[i] != shifted[i]
 	}
 	if !differ {
-		t.Errorf("records stored at the wrong start change no result of %q", results)
+		t.Errorf("lists that start one element late change no result of %q", results)
+	}
+}
+
+// TestStrideRecordsTSLinear checks that the controls whose walks of a scan site start at each
+// position of one run, in rising order, inside a lookahead and in falling order with and without
+// values, spend a budget linear in the input in generated TypeScript parsers, and that walks that
+// never take a record make them quadratic and give the same results.
+func TestStrideRecordsTSLinear(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated TypeScript")
+	}
+	node := tooltest.RequireNode(t)
+	sources := []string{
+		"rule main = (a / \"a\")* $$\nrule a = [a]* \"c\"\n",
+		"rule main = (\"a\" !rest)* \"a\"* $$\nrule rest = [a]* \"c\"\n",
+		"rule main = r / [a]* $$\nrule r = \"a\" r \"b\" / w \"c\"\nrule w = [a]*\n",
+		"rule main = x:r / [a]* $$\nrule r = \"a\" y:r \"b\" / x:w \"c\"\nrule w = xs:[a]*\n",
+	}
+	sizes := []int{200, 400, 800}
+	var inputs [][]string
+	for range sources {
+		var row []string
+		for _, n := range sizes {
+			row = append(row, strings.Repeat("a", n))
+		}
+		inputs = append(inputs, row)
+	}
+	results := []string{strings.Repeat("a", 70), strings.Repeat("a", 33)}
+	slopes := func(row []uint64) (lo, hi float64) {
+		lo, hi = math.Inf(1), math.Inf(-1)
+		for i := 1; i < len(row); i++ {
+			s := math.Log2(float64(row[i]) / float64(row[i-1]))
+			lo, hi = min(lo, s), max(hi, s)
+		}
+		return lo, hi
+	}
+	spends, got := tsSpends(t, node, sources, inputs, results, nil, "parseWithOptions")
+	t.Logf("spends at %v: %v", sizes, spends)
+	for i, row := range spends {
+		if _, hi := slopes(row); hi > 1.2 {
+			t.Errorf("%q: spends %v grow faster than linearly", sources[i], row)
+		}
+	}
+	spends, plain := tsSpends(t, node, sources, inputs, results, [][2]string{{
+		"    const rec = this.strides[site]?.get(at);\n",
+		"    const rec = undefined as StrideRecord | undefined;\n",
+	}}, "parseWithOptions")
+	t.Logf("spends of walks that never take a record: %v", spends)
+	for i, row := range spends {
+		if lo, _ := slopes(row); lo < 1.7 {
+			t.Errorf("%q, walks that never take a record: spends %v are not quadratic", sources[i], row)
+		}
+	}
+	for i := range got {
+		if got[i] != plain[i] {
+			t.Errorf("input %q: stride records change the result\n got  %s\n want %s", results[i], got[i], plain[i])
+		}
+	}
+}
+
+// TestStrideRecordsTSLinearMemory checks that the lists of the walks of a scan site that take a
+// stride record share the elements of their run in generated TypeScript parsers: the control whose
+// walks from falling starts each build a list, which no value keeps, takes memory linear in the
+// input, and with lists that each copy their elements when the walk ends it takes quadratic memory.
+func TestStrideRecordsTSLinearMemory(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated TypeScript")
+	}
+	node := tooltest.RequireNode(t)
+	sources := []string{"rule main = x:r / [a]* $$\nrule r = \"a\" y:r \"b\" / x:w \"c\"\nrule w = xs:[a]*\n"}
+	sizes := []int{400, 800, 1600}
+	var row []string
+	for _, n := range sizes {
+		row = append(row, strings.Repeat("a", n))
+	}
+	inputs := [][]string{row}
+	slope := func(row []uint64) (lo, hi float64) {
+		lo, hi = math.Inf(1), math.Inf(-1)
+		for i := 1; i < len(row); i++ {
+			s := math.Log2(float64(row[i]) / float64(row[i-1]))
+			lo, hi = min(lo, s), max(hi, s)
+		}
+		return lo, hi
+	}
+	spends, _ := tsLimitSpends(t, node, sources, inputs, []string{}, nil, "parseWithOptions", "memory")
+	t.Logf("least memory limits at %v: %v", sizes, spends)
+	if _, hi := slope(spends[0]); hi > 1.2 {
+		t.Errorf("memory %v grows faster than linearly", spends[0])
+	}
+	spends, _ = tsLimitSpends(t, node, sources, inputs, []string{}, [][2]string{{
+		"      viewChildren(this, node, a, i);\n",
+		"      node.children = a.slice(i);\n      this.allocValue(arrayBytes(a.length - i));\n",
+	}}, "parseWithOptions", "memory")
+	t.Logf("least memory limits of lists that copy their elements: %v", spends)
+	if lo, _ := slope(spends[0]); lo < 1.7 {
+		t.Errorf("memory %v of lists that copy their elements is not quadratic", spends[0])
 	}
 }

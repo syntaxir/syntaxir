@@ -20,9 +20,13 @@
 // and a printer leaves out what is unreachable. VerifyModule checks the invariants of a function.
 package flow
 
-// ScanHotSpan is the number of characters that a walk of a scan site matches before it looks for the
-// record of its start (scanReach); the runtimes and the engine use the same number.
+// ScanHotSpan is the number of characters that a walk of a scan site matches before it looks up
+// stride records (scanReach); the runtimes and the engine use the same number.
 const ScanHotSpan = 16
+
+// ScanStride is the distance, in position units, of the stride positions at whose crossings a walk
+// of a hot scan site looks up and makes records; the runtimes and the engine use the same number.
+const ScanStride = 16
 
 // ScanCommitSpan is the most characters that a scan that is a commit site matches between two of its
 // commit points, once it has reached its minimum and, at a hot scan site, ScanHotSpan characters: the

@@ -660,22 +660,22 @@ fail:
 func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var v2, v6, v8 *rt.StoredNode
-	var ok, x14 bool
-	var x10, x11, x13 int
-	var x12 rune
+	var ok, x15 bool
+	var x10, x11, x12, x14 int
+	var x13 rune
 	x1 = p.Mark()
 	x10 = p.Pos
 	x11 = 0
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			x12, x13, x14 = rune(p.Src[p.Pos]), 1, true
+			x13, x14, x15 = rune(p.Src[p.Pos]), 1, true
 		} else {
-			x12, x13, x14 = p.PeekOrdinary()
+			x13, x14, x15 = p.PeekOrdinary()
 		}
-		if !x14 || !(x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10) {
+		if !x15 || !(x13 == 32 || x13 == 9 || x13 == 13 || x13 == 10) {
 			break
 		}
-		p.Pos = p.Pos + x13
+		p.Pos = p.Pos + x14
 		x11++
 	}
 	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(45, false)) && p.Depth+1 <= p.MaxDepth) {
@@ -690,24 +690,25 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Pos = x10
 		p.SkipRunUnits(2, x10)
 		x11 = 0
+		x12 = p.Pos + rt.ScanHotSpan
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
 			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				x12, x13, x14 = rune(p.Src[p.Pos]), 1, true
+				x13, x14, x15 = rune(p.Src[p.Pos]), 1, true
 			} else {
-				x12, x13, x14 = p.PeekOrdinary()
+				x13, x14, x15 = p.PeekOrdinary()
 			}
-			if !x14 || !(x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10) {
+			if !x15 || !(x13 == 32 || x13 == 9 || x13 == 13 || x13 == 10) {
 				p.Expect(p.Pos, 10)
 				break
 			}
-			p.Pos += x13
-			p.Units += uint64(1 + (x13-1)&p.WideMask)
+			p.Pos += x14
+			p.Units += uint64(1 + (x14-1)&p.WideMask)
 			x11++
-			if x11 == 16 {
-				x11 = p.ScanReach(5, x10, x11)
+			if p.Pos >= x12 {
+				x11, x12 = p.ScanReach(5, x10, x11)
 			}
 		}
 		p.ScanEnd(5, x10, x11)
@@ -930,14 +931,15 @@ fail:
 }
 
 func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, size, x2, x3, x7, x8 int
+	var x1, size, x2, x3, x4, x8, x9, x10 int
 	var ch rune
 	var ok bool
-	var x4 rt.Mark
-	var v9 *rt.StoredNode
+	var x5 rt.Mark
+	var v11 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Pos
-	x3 = 0
+	x4 = 0
+	x3 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -953,29 +955,30 @@ func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x3++
-		if x3 == 16 {
-			x3 = p.ScanReach(1, x2, x3)
+		x4++
+		if p.Pos >= x3 {
+			x4, x3 = p.ScanReach(1, x2, x4)
 		}
 	}
-	if 15 < x3 {
-		p.ScanEnd(1, x2, x3)
+	if 15 < x4 {
+		p.ScanEnd(1, x2, x4)
 	}
-	if x3 < 1 {
+	if x4 < 1 {
 		goto fail
 	}
-	x4 = p.Mark()
+	x5 = p.Mark()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 15)
-		goto L5
+		goto L6
 	} else if _, ok = p.MatchLiteralLogical(lit20, ".", 15, false); !ok {
-		goto L5
+		goto L6
 	}
-	x7 = p.Pos
-	x8 = 0
+	x8 = p.Pos
+	x10 = 0
+	x9 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -991,23 +994,23 @@ func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x8++
-		if x8 == 16 {
-			x8 = p.ScanReach(3, x7, x8)
+		x10++
+		if p.Pos >= x9 {
+			x10, x9 = p.ScanReach(3, x8, x10)
 		}
 	}
-	if 15 < x8 {
-		p.ScanEnd(3, x7, x8)
+	if 15 < x10 {
+		p.ScanEnd(3, x8, x10)
 	}
-	if x8 < 1 {
-		goto L5
+	if x10 < 1 {
+		goto L6
 	}
-	goto L6
-L5:
-	p.Reset(x4)
+	goto L7
 L6:
-	v9 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v9, true
+	p.Reset(x5)
+L7:
+	v11 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v11, true
 fail:
 	return nil, false
 }
@@ -1057,10 +1060,11 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	var v *rt.StoredNode
 	var ch rune
-	var size, x1, x2 int
+	var size, x1, x2, x3 int
 	var ok bool
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1076,13 +1080,13 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(5, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(5, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(5, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(5, x1, x3)
 	}
 	v = nil
 	return v, true
@@ -1155,22 +1159,22 @@ fail:
 
 func e31(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
-	var ok, x11 bool
-	var x7, x8, x10 int
-	var x9 rune
+	var ok, x12 bool
+	var x7, x8, x9, x11 int
+	var x10 rune
 	x1 = p.Mark()
 	x7 = p.Pos
 	x8 = 0
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			x9, x10, x11 = rune(p.Src[p.Pos]), 1, true
+			x10, x11, x12 = rune(p.Src[p.Pos]), 1, true
 		} else {
-			x9, x10, x11 = p.PeekOrdinary()
+			x10, x11, x12 = p.PeekOrdinary()
 		}
-		if !x11 || !(x9 == 32 || x9 == 9 || x9 == 13 || x9 == 10) {
+		if !x12 || !(x10 == 32 || x10 == 9 || x10 == 13 || x10 == 10) {
 			break
 		}
-		p.Pos = p.Pos + x10
+		p.Pos = p.Pos + x11
 		x8++
 	}
 	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(45, false)) && p.Depth+1 <= p.MaxDepth) {
@@ -1185,24 +1189,25 @@ func e31(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Pos = x7
 		p.SkipRunUnits(2, x7)
 		x8 = 0
+		x9 = p.Pos + rt.ScanHotSpan
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
 			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				x9, x10, x11 = rune(p.Src[p.Pos]), 1, true
+				x10, x11, x12 = rune(p.Src[p.Pos]), 1, true
 			} else {
-				x9, x10, x11 = p.PeekOrdinary()
+				x10, x11, x12 = p.PeekOrdinary()
 			}
-			if !x11 || !(x9 == 32 || x9 == 9 || x9 == 13 || x9 == 10) {
+			if !x12 || !(x10 == 32 || x10 == 9 || x10 == 13 || x10 == 10) {
 				p.Expect(p.Pos, 10)
 				break
 			}
-			p.Pos += x10
-			p.Units += uint64(1 + (x10-1)&p.WideMask)
+			p.Pos += x11
+			p.Units += uint64(1 + (x11-1)&p.WideMask)
 			x8++
-			if x8 == 16 {
-				x8 = p.ScanReach(5, x7, x8)
+			if p.Pos >= x9 {
+				x8, x9 = p.ScanReach(5, x7, x8)
 			}
 		}
 		p.ScanEnd(5, x7, x8)
@@ -1595,13 +1600,14 @@ fail:
 
 func q11(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	var start, size, x1, x2, x3, x6, x7 int
+	var start, size, x1, x2, x3, x4, x7, x8, x9 int
 	var v *rt.StoredNode
 	var ch rune
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1617,29 +1623,30 @@ func q11(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(1, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(1, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(1, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(1, x1, x3)
 	}
-	if x2 < 1 {
+	if x3 < 1 {
 		goto fail
 	}
-	x3 = p.Pos
+	x4 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 15)
-		goto L4
+		goto L5
 	} else if _, ok = p.MatchLiteralLogical(lit20, ".", 15, false); !ok {
-		goto L4
+		goto L5
 	}
-	x6 = p.Pos
-	x7 = 0
+	x7 = p.Pos
+	x9 = 0
+	x8 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1655,21 +1662,21 @@ func q11(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x7++
-		if x7 == 16 {
-			x7 = p.ScanReach(3, x6, x7)
+		x9++
+		if p.Pos >= x8 {
+			x9, x8 = p.ScanReach(3, x7, x9)
 		}
 	}
-	if 15 < x7 {
-		p.ScanEnd(3, x6, x7)
+	if 15 < x9 {
+		p.ScanEnd(3, x7, x9)
 	}
-	if x7 < 1 {
-		goto L4
+	if x9 < 1 {
+		goto L5
 	}
-	goto L5
-L4:
-	p.Pos = x3
+	goto L6
 L5:
+	p.Pos = x4
+L6:
 	v = nil
 	return v, true
 fail:
@@ -1681,10 +1688,11 @@ func q12(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	var v *rt.StoredNode
 	var ch rune
-	var size, x1, x2 int
+	var size, x1, x2, x3 int
 	var ok bool
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1700,13 +1708,13 @@ func q12(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(5, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(5, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(5, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(5, x1, x3)
 	}
 	v = nil
 	return v, true
@@ -2017,10 +2025,10 @@ func u5(p *rt.TParser) (any, bool) {
 }
 
 func v5(p *rt.TParser) (any, bool) {
-	var start, x1, x10, x11, x13 int
+	var start, x1, x10, x11, x12, x14 int
 	var v, v2, v6, v8 any
-	var ok, x14 bool
-	var x12 rune
+	var ok, x15 bool
+	var x13 rune
 	start = p.Pos
 	p.Enter()
 	x1 = p.Pos
@@ -2028,14 +2036,14 @@ func v5(p *rt.TParser) (any, bool) {
 	x11 = 0
 	for {
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			x12, x13, x14 = rune(p.Src[p.Pos]), 1, true
+			x13, x14, x15 = rune(p.Src[p.Pos]), 1, true
 		} else {
-			x12, x13, x14 = p.PeekOrdinary()
+			x13, x14, x15 = p.PeekOrdinary()
 		}
-		if !x14 || !(x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10) {
+		if !x15 || !(x13 == 32 || x13 == 9 || x13 == 13 || x13 == 10) {
 			break
 		}
-		p.Pos = p.Pos + x13
+		p.Pos = p.Pos + x14
 		x11++
 	}
 	if !((uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 45 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(45, false)) && p.Depth+1 <= p.MaxDepth) {
@@ -2050,24 +2058,25 @@ func v5(p *rt.TParser) (any, bool) {
 		p.Pos = x10
 		p.SkipRunUnits(2, x10)
 		x11 = 0
+		x12 = p.Pos + rt.ScanHotSpan
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
 			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				x12, x13, x14 = rune(p.Src[p.Pos]), 1, true
+				x13, x14, x15 = rune(p.Src[p.Pos]), 1, true
 			} else {
-				x12, x13, x14 = p.PeekOrdinary()
+				x13, x14, x15 = p.PeekOrdinary()
 			}
-			if !x14 || !(x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10) {
+			if !x15 || !(x13 == 32 || x13 == 9 || x13 == 13 || x13 == 10) {
 				p.Expect(p.Pos, 10)
 				break
 			}
-			p.Pos += x13
-			p.Units += uint64(1 + (x13-1)&p.WideMask)
+			p.Pos += x14
+			p.Units += uint64(1 + (x14-1)&p.WideMask)
 			x11++
-			if x11 == 16 {
-				x11 = p.ScanReach(5, x10, x11)
+			if p.Pos >= x12 {
+				x11, x12 = p.ScanReach(5, x10, x11)
 			}
 		}
 		p.ScanEnd(5, x10, x11)
@@ -2430,14 +2439,15 @@ fail:
 
 func s11(p *rt.TParser) (any, bool) {
 	p.Units++
-	var start, x1, size, x2, x3, x4, x7, x8 int
-	var v, v9, bv any
+	var start, x1, size, x2, x3, x4, x5, x8, x9, x10 int
+	var v, v11, bv any
 	var ch rune
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
 	x2 = p.Pos
-	x3 = 0
+	x4 = 0
+	x3 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -2453,29 +2463,30 @@ func s11(p *rt.TParser) (any, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x3++
-		if x3 == 16 {
-			x3 = p.ScanReach(1, x2, x3)
+		x4++
+		if p.Pos >= x3 {
+			x4, x3 = p.ScanReach(1, x2, x4)
 		}
 	}
-	if 15 < x3 {
-		p.ScanEnd(1, x2, x3)
+	if 15 < x4 {
+		p.ScanEnd(1, x2, x4)
 	}
-	if x3 < 1 {
+	if x4 < 1 {
 		goto fail
 	}
-	x4 = p.Pos
+	x5 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 15)
-		goto L5
+		goto L6
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit20, ".", 15, false); !ok {
-		goto L5
+		goto L6
 	}
-	x7 = p.Pos
-	x8 = 0
+	x8 = p.Pos
+	x10 = 0
+	x9 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -2491,24 +2502,24 @@ func s11(p *rt.TParser) (any, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x8++
-		if x8 == 16 {
-			x8 = p.ScanReach(3, x7, x8)
+		x10++
+		if p.Pos >= x9 {
+			x10, x9 = p.ScanReach(3, x8, x10)
 		}
 	}
-	if 15 < x8 {
-		p.ScanEnd(3, x7, x8)
+	if 15 < x10 {
+		p.ScanEnd(3, x8, x10)
 	}
-	if x8 < 1 {
-		goto L5
+	if x10 < 1 {
+		goto L6
 	}
-	goto L6
-L5:
-	p.Pos = x4
+	goto L7
 L6:
-	v9 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v9)
-	v = p.ScopeValue(sh23, v9, start)
+	p.Pos = x5
+L7:
+	v11 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v11)
+	v = p.ScopeValue(sh23, v11, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -2523,10 +2534,11 @@ func s13(p *rt.TParser) (any, bool) {
 	p.Units++
 	var v any
 	var ch rune
-	var size, x1, x2 int
+	var size, x1, x2, x3 int
 	var ok bool
 	x1 = p.Pos
-	x2 = 0
+	x3 = 0
+	x2 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -2542,13 +2554,13 @@ func s13(p *rt.TParser) (any, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x2++
-		if x2 == 16 {
-			x2 = p.ScanReach(5, x1, x2)
+		x3++
+		if p.Pos >= x2 {
+			x3, x2 = p.ScanReach(5, x1, x3)
 		}
 	}
-	if 15 < x2 {
-		p.ScanEnd(5, x1, x2)
+	if 15 < x3 {
+		p.ScanEnd(5, x1, x3)
 	}
 	v = nil
 	return v, true
@@ -2556,4 +2568,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_a22eb28b5ee4c961
 
-const _ = rt.Protocol78
+const _ = rt.Protocol94

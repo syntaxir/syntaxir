@@ -22,6 +22,12 @@ const (
 	skipAnyList                 // a walk that builds values takes the records of value-free walks
 	skipKeyEnvObject            // the key holds the environment as an object besides the values of its variables
 	skipScanKeys                // a lookup steps through every record of the site before it takes the one of its key
+	scanFreeStride              // a scan site's walk crosses every scanStride units from its own first crossing, at no fixed positions
+	scanDropCount               // a walk that takes a stride record takes the recorded count without its own
+	scanLastCount               // every crossing of a walk is recorded with the count of the last
+	scanStoreBelow              // a reader parse stores the stride records below its commit point too
+	scanElemIndex               // the list of a walk that takes a stride record starts one element late
+	scanStartRecords            // a walk of a scan site keeps one record, at its start, which only a walk from the same start takes
 )
 
 // runKeySlots are the slots of the variables that key the records of a run site that is not free of the

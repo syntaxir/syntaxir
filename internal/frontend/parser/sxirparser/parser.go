@@ -18477,8 +18477,8 @@ fail:
 
 func s195(p *rt.TParser) (any, bool) {
 	p.Units++
-	var start, rec, x1, x3, size, x7, x8 int
-	var v, v9 any
+	var start, rec, x1, x3, size, x7, x8, x9 int
+	var v, v10 any
 	var x2 rt.ExpMark
 	var x4 []rt.ExpID
 	var ok bool
@@ -18504,7 +18504,8 @@ L5:
 	goto fail
 L6:
 	x7 = p.Pos
-	x8 = 0
+	x9 = 0
+	x8 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -18520,16 +18521,16 @@ L6:
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x8++
-		if x8 == 16 {
-			x8 = p.ScanReach(39, x7, x8)
+		x9++
+		if p.Pos >= x8 {
+			x9, x8 = p.ScanReach(39, x7, x9)
 		}
 	}
-	if 15 < x8 {
-		p.ScanEnd(39, x7, x8)
+	if 15 < x9 {
+		p.ScanEnd(39, x7, x9)
 	}
-	v9 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	v = p.ScopeValue(sh11, v9, start)
+	v10 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
+	v = p.ScopeValue(sh11, v10, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -29348,7 +29349,7 @@ fail:
 
 func s343(p *rt.TParser) (any, bool) {
 	p.Units++
-	var start, rec, x2, size, x6, x7 int
+	var start, rec, x2, size, x6, x7, x8 int
 	var v any
 	var x1 rt.ExpMark
 	var x3 []rt.ExpID
@@ -29374,7 +29375,8 @@ L4:
 	goto fail
 L5:
 	x6 = p.Pos
-	x7 = 0
+	x8 = 0
+	x7 = p.Pos + rt.ScanHotSpan
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -29390,13 +29392,13 @@ L5:
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x7++
-		if x7 == 16 {
-			x7 = p.ScanReach(39, x6, x7)
+		x8++
+		if p.Pos >= x7 {
+			x8, x7 = p.ScanReach(39, x6, x8)
 		}
 	}
-	if 15 < x7 {
-		p.ScanEnd(39, x6, x7)
+	if 15 < x8 {
+		p.ScanEnd(39, x6, x8)
 	}
 	v = nil
 	return v, true
@@ -31576,4 +31578,4 @@ fail:
 
 const _ = types.SXIRSchema_44ed8b7685739a4c
 
-const _ = rt.Protocol78
+const _ = rt.Protocol94

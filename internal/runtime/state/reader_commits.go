@@ -268,6 +268,7 @@ func (p *Parser) pruneBelow(w int) {
 	}
 	t.Prune(w)
 	p.pruneSkipRecords(w)
+	p.pruneStrideRecords(w)
 }
 
 // poison overwrites the units of the window below f with PoisonUnit.

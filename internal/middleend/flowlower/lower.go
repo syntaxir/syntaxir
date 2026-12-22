@@ -1530,16 +1530,17 @@ func (r *runSite) end(l *lowerer, list func(hot bool)) {
 }
 
 // scanSiteRepeat lowers the scan site n, a repetition of one character without a maximum or a scope of
-// its own, in a local or a framed function. A walk that matches ScanHotSpan characters takes the
-// rest from the record of its start or goes on (ScanReach), and records itself when it ends
-// (ScanEnd; ScanKids for a walk that builds a value, whose records are those of the next site). A
-// walk that resumes its run (resumeRun) is no walk of the site.
+// its own, in a local or a framed function. A walk whose position reaches its due looks up the
+// stride records of the site from ScanHotSpan characters on (ScanReach), and records the crossings
+// it passed when it ends (ScanEnd; ScanKids for a walk that builds a value, whose records are those
+// of the next site). A walk that falls short of its minimum ends in the same way, so that the site
+// keeps its state. A walk that resumes its run (resumeRun) is no walk of the site.
 func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail string) code.Expr {
 	if n.Max >= 0 || n.Scope != nil || n.Project != "" {
 		panic("flow: a scan site has no maximum, no scope of its own and no projection")
 	}
 	site := n.ScanSite
-	start, count := l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
+	start, count, due := l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
 	var base string
 	if build {
 		site++
@@ -1548,6 +1549,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	} else {
 		l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: count}}, Values: []code.Expr{pos(), num(0)}})
 	}
+	l.set(due, call(flow.OpScanFirst, nil))
 	l.countOf(n, count)
 	threshold := l.scanThreshold(n, site)
 	rr := l.resumeBegin(n)
@@ -1566,7 +1568,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 		rr.end(l, true, null())
 	}
 	l.emit(inc(count))
-	l.scanReach(site, start, count, rr)
+	l.scanReach(site, start, count, due, rr)
 	if threshold != "" {
 		l.commit(n, use(count), use(threshold))
 	}
@@ -1590,10 +1592,19 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	}
 	if n.Min > 0 {
 		cond := code.Bin("<", use(count), num(n.Min))
-		if build {
-			l.failIf(nil, cond, fail, do(flow.OpDropKids, nil, use(base)))
-		} else {
+		switch {
+		case !build:
 			l.failIf(nil, cond, fail)
+		case n.Min == 1:
+			// A walk that matched nothing reached no lookup.
+			l.failIf(nil, cond, fail, do(flow.OpDropKids, nil, use(base)))
+		default:
+			ended := do(flow.OpScanKids, prim.Site(site), use(start), use(base), use(count))
+			if rr != nil {
+				ended = &code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpDropKids, nil, use(base))}},
+					Else: &code.Block{Stmts: []code.Stmt{ended}}}
+			}
+			l.failIf(nil, cond, fail, ended)
 		}
 	}
 	rr.finish(l)
@@ -1613,14 +1624,15 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 }
 
 // scanReach emits the test of a walk of the scan site that began at start after its count was
-// raised: at ScanHotSpan characters, the walk takes the count from ScanReach.
-func (l *lowerer) scanReach(site int, start, count string, rr *resumeRun) {
-	reach := append(l.charDemand(), &code.Set{Dst: []code.Place{{Name: count}}, Values: []code.Expr{call(flow.OpScanReach, prim.Site(site), use(start), use(count))}})
-	l.emit(&code.If{Cond: rr.off(code.Bin("==", use(count), num(flow.ScanHotSpan))), Then: &code.Block{Stmts: reach}})
+// raised: where the position has reached the due of the walk, the walk takes its count and its next
+// due from ScanReach.
+func (l *lowerer) scanReach(site int, start, count, due string, rr *resumeRun) {
+	reach := append(l.charDemand(), &code.Set{Dst: []code.Place{{Name: count}, {Name: due}}, Values: []code.Expr{call(flow.OpScanReach, prim.Site(site), use(start), use(count))}})
+	l.emit(&code.If{Cond: rr.off(code.Bin(">=", pos(), use(due))), Then: &code.Block{Stmts: reach}})
 }
 
 // scanEnd emits the end of a value-free walk of the scan site that began at start: a walk that
-// reached ScanHotSpan characters records itself or notes that it walked (ScanEnd).
+// reached ScanHotSpan characters records its crossings or notes that it walked (ScanEnd).
 func (l *lowerer) scanEnd(site int, start, count string, rr *resumeRun) {
 	l.emit(&code.If{Cond: rr.off(code.Bin("<", num(flow.ScanHotSpan-1), use(count))), Then: &code.Block{Stmts: []code.Stmt{
 		do(flow.OpScanEnd, prim.Site(site), use(start), use(count)),
@@ -1723,9 +1735,9 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 		ch = l.shared("ch", prim.TypeRune)
 	}
 	size, ok := l.shared("size", prim.TypeInt), l.ok()
-	var start, count string
+	var start, count, due string
 	if n.Site != 0 {
-		start = l.decl("x", prim.TypeInt)
+		start, due = l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
 		l.set(start, pos())
 	}
 	commits := l.commitSite(n)
@@ -1750,6 +1762,10 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 		next = l.decl("x", prim.TypeInt)
 		l.set(next, num(flow.ScanCommitSpan))
 	}
+	if n.Site != 0 {
+		// The first due of the walk is the statement before its loop, which a backend may fuse with it.
+		l.set(due, call(flow.OpScanFirst, nil))
+	}
 	lp := &code.Loop{Label: l.loopLabel()}
 	if n.Max >= 0 {
 		lp.Cond = code.Bin("<", use(count), num(n.Max))
@@ -1770,7 +1786,7 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 		l.emit(inc(count))
 	}
 	if n.Site != 0 {
-		l.scanReach(n.Site, start, count, nil)
+		l.scanReach(n.Site, start, count, due, nil)
 	}
 	if commits {
 		l.chunkCommit(n, count, next, least)

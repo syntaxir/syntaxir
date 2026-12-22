@@ -47,6 +47,18 @@ rule e = "(" e? (ws ")")? / ws "!"
 rule ws = xs:[ ]* => text($xs)`, "( )!"},
 	{"lookaheads around an action", `rule main = (&(r "!") r "!" / !(r "?") r "w" / r "?" / [ab ])* $$
 rule r = c:[ab]* => text($c)`, "ab !?w"},
+	// Walks that start at each position of one run, in rising and in falling order, and take the
+	// stride records of the crossings that the walks before them passed; the lists of the walks
+	// share the elements of the run.
+	{"walks from inside a run", `rule main = (r "!" / [ab])* $$
+rule r = [ab]*`, "ab!"},
+	{"walks from inside a run in a lookahead", `rule main = ([ab] !(r "!"))* r "!"? $$
+rule r = [ab]*`, "ab!"},
+	{"descending starts", `rule main = x:r / [ab!?]* $$
+rule r = [ab] y:r "?" / x:w "!"
+rule w = xs:[ab]*`, "ab!?"},
+	{"wide characters in a run", `rule main = (r "!" / r "?" / [日aé])* $$
+rule r = [日aé]*`, "日aé!?"},
 }
 
 // ScanSiteInputs returns the inputs a grammar of ScanSiteGrammars is parsed with: n random strings

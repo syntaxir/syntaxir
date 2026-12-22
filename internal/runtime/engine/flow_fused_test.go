@@ -37,7 +37,8 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 		}
 	case bytecode.FlowScanClass, bytecode.FlowScanClassCount, bytecode.FlowScanClassAt:
 		// The loop: CONST -1 into the step's register before it; then STEP; MATCHCLASS, leaving it;
-		// ADVANCE; for a count, CONST 1 and ADD, then for a walk SCANREACHAT; and JUMP back to the STEP.
+		// ADVANCE; for a count, CONST 1 and ADD, then for a walk SCANREACHAT of its due, which SCANFIRST
+		// sets before the loop; and JUMP back to the STEP.
 		test, site := bytecode.FlowClassTestOf{}, 0
 		if x, ok := in.Imm.(bytecode.FlowScanClassOf); ok {
 			test, site = x.Test, x.Site
@@ -53,7 +54,11 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 				seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{n}, Args: []int{from}})
 			}
 		}
-		last := fresh()
+		last, due := fresh(), -1
+		if site > 0 {
+			due = fresh()
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowScanFirst, Dst: []int{due}})
+		}
 		seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{last}, Imm: -1})
 		loop := at + len(seq)
 		seq = append(seq,
@@ -68,7 +73,7 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 				bytecode.FlowInstr{Op: bytecode.FlowAdd, Dst: []int{n}, Args: []int{n, one}})
 		}
 		if site > 0 {
-			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowScanReachAt, Dst: []int{n}, Args: []int{in.Args[0], n}, Imm: site})
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowScanReachAt, Dst: []int{n, due}, Args: []int{in.Args[0], n, due}, Imm: site})
 		}
 		seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowJump, Target: loop})
 		seq[exit].Target = at + len(seq)
@@ -87,6 +92,11 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 		if from := in.Args[0]; from != n {
 			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{n}, Args: []int{from}})
 		}
+		due := -1
+		if x.Site > 0 {
+			due = fresh()
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowScanFirst, Dst: []int{due}})
+		}
 		seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{last}, Imm: -1})
 		loop := at + len(seq)
 		seq = append(seq,
@@ -97,7 +107,7 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 			bytecode.FlowInstr{Op: bytecode.FlowAdd, Dst: []int{n}, Args: []int{n, one}})
 		exit := len(seq) - 4
 		if x.Site > 0 {
-			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowScanReachAt, Dst: []int{n}, Args: []int{in.Args[2], n}, Imm: x.Site})
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowScanReachAt, Dst: []int{n, due}, Args: []int{in.Args[2], n, due}, Imm: x.Site})
 		}
 		seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{least}, Imm: x.Min})
 		if in.Op == bytecode.FlowScanClassCommitIf {

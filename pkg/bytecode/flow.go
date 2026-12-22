@@ -181,9 +181,10 @@ const (
 	// FlowSkipKids ends a walk that builds a value as FlowSkipEnd does and sets Dst[0] to the list of
 	// the values of its iterations (flow.skipKids).
 	FlowSkipKids
-	// FlowScanReach sets Dst[0] to the count of a walk of the scan site of the immediate that began at
-	// the int Args[0] and has matched the int Args[1] characters, taking the rest from a record of its
-	// start where the site is hot and has one (flow.scanReach).
+	// FlowScanReach sets Dst[0] to the count and Dst[1] to the next due of a walk of the scan site of
+	// the immediate that began at the int Args[0], has matched the int Args[1] characters and reached
+	// its due, taking the rest from a stride record of the position where the site is hot and has one
+	// (flow.scanReach).
 	FlowScanReach
 	// FlowScanEnd ends a value-free walk of the scan site of the immediate that began at the int
 	// Args[0] and matched the int Args[1] characters (flow.scanEnd).
@@ -297,11 +298,10 @@ const (
 	// enclosing scope, each that is no message renamed to the expectation of the immediate
 	// FlowExpectOf (flow.mergeRenamed, for @diagnostic).
 	FlowMergeRenamed
-	// FlowScanReachAt sets Dst[0] to the count of a walk of the scan site of the immediate that began
-	// at the int Args[0] and has matched the int Args[1] characters: when that count is the scan hot
-	// span of the parse, as FlowScanReach does, and otherwise to Args[1]. It is the lowering's test
-	// `if count == flow.ScanHotSpan { count = flow.scanReach(...) }`, with the span of the parse, which
-	// is flow.ScanHotSpan but in tests that lower it.
+	// FlowScanReachAt sets Dst[0] to the count and Dst[1] to the due of a walk of the scan site of the
+	// immediate that began at the int Args[0], has matched the int Args[1] characters and has the due
+	// Args[2]: when the position has reached that due, as FlowScanReach does, and otherwise to Args[1]
+	// and Args[2]. It is the lowering's test `if $pos >= due { count, due = flow.scanReach(...) }`.
 	FlowScanReachAt
 	// FlowScanEndAt ends a value-free walk of the scan site of the immediate that began at the int
 	// Args[0] and matched the int Args[1] characters as FlowScanEnd does when that count is at least the
@@ -325,9 +325,11 @@ const (
 	// plus one for each character it moved past.
 	FlowScanClassCount
 	// FlowScanClassAt is FlowScanClassCount for a walk of a scan site that began at the int Args[0],
-	// with the count in Args[1] and Dst[3]: after each character, when the count is the scan hot span
-	// of the parse, the count becomes that of flow.scanReach of the scan site of the immediate
-	// FlowScanClassOf, as FlowScanReachAt sets it.
+	// with the count in Args[1] and Dst[3]: after each character, when the position has reached the due
+	// of the walk, the count and the due become those of flow.scanReach of the scan site of the
+	// immediate FlowScanClassOf, as FlowScanReachAt sets them. The first due is that of FlowScanFirst
+	// at the position where the instruction begins: the instruction is the lowering's
+	// `due = flow.scanFirst()` and the loop after it, and keeps the due to itself.
 	FlowScanClassAt
 	// FlowMatchClassNode matches one character of a class into a terminal node: it tests the
 	// character at the position as FlowMatchClass does with the immediate FlowClassTestOf, into
@@ -434,6 +436,10 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowScanFirst sets Dst[0] to the first due of a walk of a scan site that begins at the position:
+	// the position plus the scan hot span of the parse, which is flow.ScanHotSpan but in tests that
+	// lower it (flow.scanFirst).
+	FlowScanFirst
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -591,7 +597,7 @@ var FlowShapes = [...]FlowShape{
 	FlowSkipValue:         {Name: "SKIPVALUE", Args: 1, ArgTypes: []FlowType{tn}},
 	FlowSkipEnd:           {Name: "SKIPEND"},
 	FlowSkipKids:          {Name: "SKIPKIDS", Dst: 1, DstTypes: []FlowType{tv}},
-	FlowScanReach:         {Name: "SCANREACH", Dst: 1, Args: 2, Imm: FlowImmScanSite, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{ti, ti}},
+	FlowScanReach:         {Name: "SCANREACH", Dst: 2, Args: 2, Imm: FlowImmScanSite, DstTypes: []FlowType{ti, ti}, ArgTypes: []FlowType{ti, ti}},
 	FlowScanEnd:           {Name: "SCANEND", Args: 2, Imm: FlowImmScanSite, ArgTypes: []FlowType{ti, ti}},
 	FlowScanKids:          {Name: "SCANKIDS", Dst: 1, Args: 3, Imm: FlowImmScanSite, DstTypes: []FlowType{tv}, ArgTypes: []FlowType{ti, ti, ti}},
 	FlowPred:              {Name: "PRED", Dst: 1, Imm: FlowImmAction, DstTypes: []FlowType{tb}},
@@ -623,7 +629,7 @@ var FlowShapes = [...]FlowShape{
 	FlowResumeEnd:         {Name: "RESUMEEND", Args: 3, ArgTypes: []FlowType{tu, tb, tn}},
 	FlowResumeFinish:      {Name: "RESUMEFINISH", Args: 1, ArgTypes: []FlowType{tu}},
 	FlowMergeRenamed:      {Name: "MERGERENAMED", Args: 2, Imm: FlowImmExpect, ArgTypes: []FlowType{ti, te}},
-	FlowScanReachAt:       {Name: "SCANREACHAT", Dst: 1, Args: 2, Imm: FlowImmScanSite, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{ti, ti}},
+	FlowScanReachAt:       {Name: "SCANREACHAT", Dst: 2, Args: 3, Imm: FlowImmScanSite, DstTypes: []FlowType{ti, ti}, ArgTypes: []FlowType{ti, ti, ti}},
 	FlowScanEndAt:         {Name: "SCANENDAT", Args: 2, Imm: FlowImmScanSite, ArgTypes: []FlowType{ti, ti}},
 	FlowReturnOk:          {Name: "RETURNOK", Args: 1, ArgTypes: []FlowType{tn}},
 	FlowReturnFail:        {Name: "RETURNFAIL"},
@@ -654,6 +660,7 @@ var FlowShapes = [...]FlowShape{
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
+	FlowScanFirst:         {Name: "SCANFIRST", Dst: 1, DstTypes: []FlowType{ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.

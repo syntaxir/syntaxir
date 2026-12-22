@@ -537,7 +537,8 @@ so it counts nothing:
   parser skips an alternative, the entries of lookaheads, cuts and `#atomic`
   frames;
 - the lookups and records of skip runs, run sites and scan sites, other than
-  the key of a walk;
+  the key of a walk, and placing the elements of the walks of a scan site in
+  the sequence that the records of their run share;
 - finding and keeping the results of left-recursion contexts and the steps of
   growths, with their dependencies, taking the steps that a context keeps,
   one at a time or as a run, instead of evaluating the body, and comparing
@@ -1180,9 +1181,9 @@ before the input it drops: a walk drops its marks and records there instead of
 storing them. Dropping them changes neither the result nor the units, since no
 walk looks one up there: a walk looks up the slot of the position it has
 reached, and a walk of a hot [scan site](#scan-sites), whether or not it is
-scanned as one operation, the record of its start once it has matched `T`
-characters; a parse from a reader keeps that start until then. A parse with
-missing-token insertion keeps no slots.
+scanned as one operation, the record of each crossing it reaches, which is the
+position it has reached too. A parse with missing-token insertion keeps no
+slots.
 
 A walk counts the [compute units](#compute-units) of the events of its
 iterations and nothing for the site: looking up a slot, marking it, recording
@@ -1378,47 +1379,81 @@ records need no environment.
 A walk of a scan site charges and examines as an ordinary repetition for its
 first 16 characters, the constant `T` (which is not the hot span of run sites:
 a site turns hot after walks of `T` characters that overlap, as a run site does
-after its own hot span). If the site is hot, the walk that has matched `T`
-characters looks for the record of its start. A scan site keeps at most one
-record for a walk, at the start of the walk, and none for the positions inside
-it. A walk that builds a value and one that does not are recorded apart.
+after its own hot span). If the site is hot when the walk has matched `T`
+characters, the walk looks up and makes **stride records** from there on. A
+**stride position** is a multiple of 16 [position units](#positions), the
+constant `S`. A **crossing** of a walk is a character boundary `c` that the
+walk reaches after its `T`-th character such that a stride position lies after
+the boundary before `c` and at or before `c`: the first boundary at or past
+each stride position. In a unit where every character is one position, the
+crossings are the stride positions; a character of several units that spans a
+stride position puts the crossing at its end. Crossings are positions, so they
+are the same on every implementation, whatever the encoding it holds the input
+in. Every walk that starts inside one run of the class reads the same
+characters from its start on, so two walks through one run cross at the same
+boundaries once each has matched `T` characters.
 
-A record holds what a later walk from its start cannot obtain without walking
+A scan site keeps one record for each crossing that a walk of the site passed,
+and none for the other positions. A walk that builds a value and one that does
+not are recorded apart. The record of a crossing holds what the rest of a walk
+from the crossing gives, which a later walk cannot obtain without walking it
 again:
 
-- the position where the walk ended;
-- the number of characters it matched;
-- for a walk that builds a value, the elements;
-- the range of input the walk examined, which runs from the start to the
-  character whose test ended the walk, or further when a test of an earlier
-  character examined units after it, as the test of an invalid byte of a
-  bytes-unit input can. A parser whose test of a character examines no unit
-  after that character need not store it, since the walk that takes the record
-  makes the last test again and that test reaches furthest.
+- the position where the walk ends, the end of the run of the class, which
+  all the records of the run share;
+- the number of characters from the crossing to that end;
+- for a walk that builds a value, the elements from the crossing on, as a part
+  of one sequence of elements that the records of the run share;
+- the end of the input that the walk examines from the crossing on, which is
+  the character whose test ends the walk, or further when the test of a
+  character after the crossing examines units after the end of the run, as the
+  test of an invalid byte of a bytes-unit input can. It is kept for each
+  crossing and not once for the run: a test before a crossing may examine
+  further than every test after it, and a walk that takes the record of the
+  crossing does not make that test. A parser whose test of a character
+  examines no unit after that character need not store it, since the walk that
+  takes the record makes the last test again and that test reaches furthest.
 
-A walk that finds a record moves to the recorded end, takes the number of
-characters and the elements from the record, and examines the recorded range;
-the test of the next character fails there as it did when the walk was
-recorded, and gives the same expectation. Otherwise the walk goes on, and when
-it ends it makes the record. A record holds no expectation and no failure: the
-only ones a walk produces are those of that last test, which every walk makes.
-The lookup, the record that it finds and the record that a walk makes count no
+A hot walk looks up the record of each crossing it reaches. A walk that finds
+a record moves to the recorded end, adds the recorded number of characters to
+its own, takes the elements of the record after those it gathered, and
+examines up to the recorded end of examined input; the test of the next
+character fails there as it did when the record was made, and gives the same
+expectation. A walk that finds none goes on. When a walk ends, having found a
+record or not, it makes the record of each crossing that it passed without
+one. So a walk tests its first `T` characters, the characters up to its first
+crossing, and, for each crossing that it is the first to record, the
+characters up to the crossing after it: each of these stretches is shorter
+than `S` position units and one character. The walks of a site together test
+the input that they cover once, and a bounded number of characters more for
+each walk, in every order of their starts.
+
+A record holds no expectation and no failure: the only ones a walk produces
+are those of that last test, which every walk makes. The lookups, the records
+that they find and the records that a walk makes count no
 [compute units](#compute-units), nor do the characters that a walk skips by
-taking a record, which it does not advance over. A site has one
-table of records for the walks inside lookaheads and the walks outside them:
-a lookahead silences only the expectations, which the walk does not put in the
-record, so both make the same record. (Whether a site is hot is kept apart for
-the two.) A walk records only if the input it examined is available: the parse
-has all of its input, or the examined range lies in the part of a stream that
-has been read. The input is filled up to the character that a walk examines, so
-the range always lies in the part that has been read unless the input has ended,
-and the test is a safeguard only. A stream drops the records of the starts
-before the input it commits, and a parse from a reader those before the input
-it drops, as for skip-run sites.
+taking a record, which it does not advance over, nor placing the elements of a
+walk in the sequence of its run. A site has one table of records for the walks
+inside lookaheads and the walks outside them: a lookahead silences only the
+expectations, which the walk does not put in the record, so both make the same
+records. (Whether a site is hot is kept apart for the two.) A walk records
+only if the input it examined is available: the parse has all of its input, or
+the examined range lies in the part of a stream that has been read. The input
+is filled up to the character that a walk examines, so the range always lies
+in the part that has been read unless the input has ended, and the test is a
+safeguard only. A stream drops the records of the crossings before the input
+it commits, and a parse from a reader those before the input it drops, as for
+skip-run sites; a walk that ends makes no record of a crossing below that
+input, where no later walk looks one up.
 
-The elements of a record are shared with the lists of the walks that take them.
-They are final, as those of run sites are. A walk whose number of characters
-falls short of the repetition's minimum fails as it would without records.
+The lists of the walks of a run share the sequence of its elements: no list
+copies the elements of a record that its walk took. A walk that started before
+the positions that the sequence covers places the elements it gathered for
+them in front of it. An implementation that moves the sequence to make room
+moves at most twice the elements that the walks of the run gathered, and the
+moves count no compute units. The elements are final, as those of run sites
+are. A walk whose number of characters falls short of the repetition's minimum
+fails as it would without records.
 
 A scan site that a [document](documents.md) resumes is resumed as before: a
 repetition that is resumed neither looks up nor makes records. That affects only
@@ -1429,13 +1464,11 @@ of scan sites.
 A parse with scan sites gives the result of a parse without them, with the same
 expectations and examined ranges. It counts at most the compute units of a
 parse without scan sites, since the records count none and a walk that takes
-one counts none for the characters it skips. A walk that starts at another
-position than a recorded start inside the same run does not reuse the record,
-and costs its own length.
+one counts none for the characters it skips.
 
 Parsers generated as Go or TypeScript source keep the records of scan sites as
-this section describes, with the same `T` and the same compute units, as they
-keep those of run sites ([Run Sites](#run-sites)).
+this section describes, with the same `T`, the same `S` and the same compute
+units, as they keep those of run sites ([Run Sites](#run-sites)).
 
 ### Classes of Growth
 

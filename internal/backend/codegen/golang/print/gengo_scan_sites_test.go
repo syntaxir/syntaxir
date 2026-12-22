@@ -46,15 +46,20 @@ rule s = xs:[ ]+ => text($xs)`, Inputs: []string{strings.Repeat(unit, 50), strin
 }
 
 // scanSiteMutations are the changes of the embedded library for the negative controls: walks that
-// never take a record, and records stored at the position after the start of their walk.
+// never take a record, lists of walks that took a record that start one element late, and walks that keep one record, at
+// their start, in place of the records of their crossings.
 var scanSiteMutations = map[string][][2]string{
 	"never reuse": {{
-		"		rec, ok = p.scanTables[site][start]\n",
-		"		rec, ok = p.scanTables[site][start]\n\t\tok = false\n",
+		"	if rec, ok := p.strideTable(site)[off]; ok {\n",
+		"	if rec, ok := p.strideTable(site)[off]; ok && off < 0 {\n",
 	}},
-	"shifted start": {{
-		"	t[start] = rec\n",
-		"	t[start+1] = rec\n",
+	"late list": {{
+		"p.skipMut(scanElemIndex)",
+		"!p.skipMut(scanElemIndex)",
+	}},
+	"start records": {{
+		"p.skipMut(scanStartRecords)",
+		"!p.skipMut(scanStartRecords)",
 	}},
 }
 
@@ -85,12 +90,12 @@ func scanSiteSpends(t *testing.T, goBin string, sources []string, inputs [][]str
 		}
 		for _, f := range files {
 			content := string(f.Content)
-			if strings.HasSuffix(f.Path, "libgo/scan_sites.go") && mutation != "" {
+			if strings.HasSuffix(f.Path, "libgo/scan_strides.go") && mutation != "" {
 				for _, r := range scanSiteMutations[mutation] {
 					if !strings.Contains(content, r[0]) {
 						t.Fatalf("mutation %s: %q not in the library", mutation, r[0])
 					}
-					content = strings.Replace(content, r[0], r[1], 1)
+					content = strings.ReplaceAll(content, r[0], r[1])
 				}
 			}
 			write(pkg+"/"+f.Path, []byte(content))
@@ -173,8 +178,8 @@ func main() {
 // TestScanSitesGeneratedLinear checks that grammars which restart a walk of a scan site at one
 // position once for each level of a nest, by a rule called at the same position and by the calling
 // rule itself, spend a budget linear in the input in generated parsers, that walks that never take
-// a record make them quadratic and give the same results, and that records stored at the wrong
-// start change the results.
+// a record make them quadratic and give the same results, and that lists of walks that took
+// a record change the results when they start one element late.
 func TestScanSitesGeneratedLinear(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testScanSitesGeneratedLinear)
@@ -228,12 +233,68 @@ func testScanSitesGeneratedLinear(t *testing.T) {
 			t.Errorf("input %d: records change the result\n got  %s\n want %s", i, results[i], plain[i])
 		}
 	}
-	_, shifted := scanSiteSpends(t, goBin, sources, inputs, "shifted start")
+	_, shifted := scanSiteSpends(t, goBin, sources, inputs, "late list")
 	differ := false
 	for i := range results {
 		differ = differ || results[i] != shifted[i]
 	}
 	if !differ {
-		t.Errorf("records stored at the wrong start change no result")
+		t.Errorf("lists that start one element late change no result")
+	}
+}
+
+// TestStrideRecordsGeneratedLinear checks that the controls whose walks of a scan site start at
+// each position of one run, in rising order, inside a lookahead and in falling order with and
+// without values, spend a budget linear in the input in generated parsers, and that walks that
+// keep one record, at their start, make them quadratic and give the same results.
+func TestStrideRecordsGeneratedLinear(t *testing.T) {
+	t.Parallel()
+	codegentest.EachMode(t, testStrideRecordsGeneratedLinear)
+}
+
+func testStrideRecordsGeneratedLinear(t *testing.T) {
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	sources := []string{
+		"rule main = (a / \"a\")* $$\nrule a = [a]* \"c\"\n",
+		"rule main = (\"a\" !rest)* \"a\"* $$\nrule rest = [a]* \"c\"\n",
+		"rule main = r / [a]* $$\nrule r = \"a\" r \"b\" / w \"c\"\nrule w = [a]*\n",
+		"rule main = x:r / [a]* $$\nrule r = \"a\" y:r \"b\" / x:w \"c\"\nrule w = xs:[a]*\n",
+	}
+	sizes := []int{200, 400, 800}
+	var inputs [][]string
+	for range sources {
+		var row []string
+		for _, n := range sizes {
+			row = append(row, strings.Repeat("a", n))
+		}
+		inputs = append(inputs, row)
+	}
+	slopes := func(row []uint64) (lo, hi float64) {
+		lo, hi = math.Inf(1), math.Inf(-1)
+		for i := 1; i < len(row); i++ {
+			s := math.Log2(float64(row[i]) / float64(row[i-1]))
+			lo, hi = min(lo, s), max(hi, s)
+		}
+		return lo, hi
+	}
+	spends, results := scanSiteSpends(t, goBin, sources, inputs, "")
+	t.Logf("spends at %v: %v", sizes, spends)
+	for i, row := range spends {
+		if _, hi := slopes(row); hi > 1.2 {
+			t.Errorf("%q: spends %v grow faster than linearly", sources[i], row)
+		}
+	}
+	spends, plain := scanSiteSpends(t, goBin, sources, inputs, "start records")
+	t.Logf("spends of walks that keep a record at their start: %v", spends)
+	for i, row := range spends {
+		if lo, _ := slopes(row); lo < 1.7 {
+			t.Errorf("%q, walks that keep a record at their start: spends %v are not quadratic", sources[i], row)
+		}
+	}
+	for i := range results {
+		if results[i] != plain[i] {
+			t.Errorf("input %d: stride records change the result\n got  %s\n want %s", i, results[i], plain[i])
+		}
 	}
 }
