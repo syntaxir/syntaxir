@@ -1193,6 +1193,12 @@ export const emptyFrame: Frame = [];
 // A closed frame is kept (Parser.closedFrames) only if it has at most maxClosedSlots slots, and at most
 // maxClosedFrames are kept of a size: the frames of a deep recursion do not stay after it.
 const maxClosedSlots = 16;
+
+// thresholdUnits is the number of position units past its start at which the end of a repetition
+// without an upper bound that consumed input, of the skip of a #recover or of an operand or an operator
+// application makes the evaluation of a threshold rule long, so that it stores a threshold entry. It
+// decides the counted units, so every backend uses the same value and no option changes it.
+const thresholdUnits = 16;
 const maxClosedFrames = 256;
 
 export interface Rule {
@@ -1244,6 +1250,12 @@ export interface Rule {
   // docMemo means Document parses memoize the rule, transient or not, as they do for a leader and
   // for a rule marked for memoization.
   docMemo: boolean;
+  // threshold means the rule is a threshold rule: it calls no rule, and a parse that reads no Document
+  // and inserts no missing token stores the result of an evaluation of it exactly when the evaluation
+  // is long (Parser.thresholdRule). storeAll makes every evaluation of it long, as the experiment
+  // control of the policy does.
+  threshold: boolean;
+  storeAll: boolean;
   // positional means the rule's results may depend on positions (.start, .end), not only on the
   // input they examine: an edit of a Document before them removes them instead of moving them.
   positional: boolean;
@@ -1318,6 +1330,8 @@ export function mkRule(
     nodeType: "",
     opNodeType: "",
     docMemo: false,
+    threshold: false,
+    storeAll: false,
     positional: false,
     gen: null,
   };
@@ -3625,7 +3639,7 @@ export class Parser {
     const slots = this.kidStack.length + this.saved.length + this.trail.length + this.exp.length + this.isoStack.length +
       this.recovered.length + this.gamma.length + this.depFrames.length + this.deps.length + this.popped.length +
       this.ctxs.length + this.looks.length + this.lookExamined.length + this.lookFrom.length + this.obsGuard.length + this.scanCold.length + this.runCold.length;
-    let n = 8 * slots + this.skipHeld() + this.gamma.length * growHeldBytes + this.depFrames.length * objectBytes(4);
+    let n = 8 * slots + this.skipHeld() + this.gamma.length * growHeldBytes + this.depFrames.length * objectBytes(4) + this.startsBytes();
     for (const t of this.ctxs) n += t.bytes;
     const m = this.missing;
     if (m !== null) {
@@ -5096,6 +5110,10 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
+  *callThresholdGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
   *growGen(_r: Rule, _min: number): Generator<number, R, void> {
     throw new Error("the printed method replaces this one");
   }
@@ -5129,6 +5147,97 @@ export class Parser {
   }
 
   *skipTriviaGen(r: Rule): Generator<number, void, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // --- Threshold entries ---
+
+  // The threshold policy of the rules that call no rule (spec/runtime/parsing.md, Evaluations of
+  // Rules): a parse that reads no Document and inserts no missing token stores the result of an
+  // evaluation of a threshold rule exactly when the evaluation is long, and looks an entry up only at
+  // a start that the start table marks. The calls are the printed method callThreshold.
+
+  // thrStart is the start of the evaluation of a threshold rule in progress and thrLong whether it is
+  // long. A threshold rule calls no rule, so no evaluation of one encloses another.
+  thrStart = 0;
+  thrLong = false;
+  // starts is the start table: one bit for each position of the input that the parse holds, from
+  // startsBase, a multiple of 32, set where a threshold entry was stored; null until the first store.
+  starts: Uint32Array | null = null;
+  startsBase = 0;
+
+  // thresholdRule is rule.threshold: whether the parse keeps threshold entries of r. A threshold rule
+  // calls no rule, so the start rule of a stream that is one is called once, at the top call of the
+  // stream, which stores nothing.
+  thresholdRule(r: Rule): boolean {
+    return r.threshold && this.missing === null && !this.inDocument && r.id !== this.streamStartRule;
+  }
+
+  // thrEnter is thr.enter: the evaluation of the threshold rule r begins at start.
+  thrEnter(r: Rule, start: number): void {
+    this.thrStart = start;
+    this.thrLong = r.storeAll;
+  }
+
+  // thrReach is thr.reach: a repetition without an upper bound stopped at the position after n
+  // iterations, or with n = 1 the skip of a #recover, an operand or the application of an operator
+  // part ended there. The evaluation of the threshold rule in progress is long if n > 0 and the
+  // position is the threshold or more past its start.
+  thrReach(n: number): void {
+    if (n > 0 && this.pos - this.thrStart >= thresholdUnits) this.thrLong = true;
+  }
+
+  // thrMarked is thr.marked: whether the start table marks pos.
+  thrMarked(pos: number): boolean {
+    const t = this.starts;
+    if (t === null) return false;
+    const i = pos - this.startsBase;
+    return i >= 0 && (i >>> 5) < t.length && (t[i >>> 5]! & (1 << (i & 31))) !== 0;
+  }
+
+  // thrMark is thr.mark: it marks pos in the start table, which the first mark takes into use. A
+  // position before the first unit that the input holds is one that the parse dropped, where it makes
+  // no later call, so its mark is not kept.
+  thrMark(pos: number): void {
+    let t = this.starts;
+    if (t === null) {
+      this.startsBase = this.base & ~31;
+      t = this.starts = new Uint32Array(8);
+    }
+    if (pos < this.base) return;
+    const i = pos - this.startsBase;
+    if ((i >>> 5) >= t.length) {
+      const grown = new Uint32Array(Math.max(2 * t.length, (i >>> 5) + 1));
+      grown.set(t);
+      t = this.starts = grown;
+    }
+    t[i >>> 5] = t[i >>> 5]! | (1 << (i & 31));
+  }
+
+  // startsDrop drops the bits of the start table for the positions before floor, the first unit that
+  // the input still holds.
+  startsDrop(floor: number): void {
+    const t = this.starts;
+    if (t === null) return;
+    const k = (floor - this.startsBase) >> 5;
+    if (k <= 0) return;
+    t.copyWithin(0, Math.min(k, t.length));
+    t.fill(0, Math.max(0, t.length - k));
+    this.startsBase += k << 5;
+  }
+
+  // startsBytes returns the bytes that Memory counts for the start table: one for each eight units of
+  // the input that the parse holds, rounded up, from the first store of a threshold entry on,
+  // whatever the words in use.
+  startsBytes(): number {
+    return this.starts === null ? 0 : (this.n - this.base + 7) >>> 3;
+  }
+
+  // callThreshold calls the threshold rule r at binding level min in a parse that keeps threshold
+  // entries of it (thresholdRule): it reuses the entry stored for the call if the start table marks
+  // the position, and otherwise evaluates the body with the expectations of the call isolated and
+  // stores the result only if the evaluation was long.
+  callThreshold(_r: Rule, _min: number): R {
     throw new Error("the printed method replaces this one");
   }
 
@@ -7963,6 +8072,7 @@ export class StreamParser extends Parser {
     if (this.unit === Bytes) this.bs.copyWithin(0, k, have);
     else this.cps.copyWithin(0, k, have);
     this.base = keep;
+    this.startsDrop(keep);
   }
 
   // streamRelease is stream.release: the calls of the committed elements have returned, and no later
@@ -8482,7 +8592,8 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       o.enter(r.name, this.pos, min);
       const enclosing = this.docExaminedBegin();
       this.enterCall(r);
-      const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? this.callUnmemoized(r, min) : this.callTracked(r, min);
+      const v = this.thresholdRule(r) ? this.callThresholdTracked(r, min) :
+        !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? this.callUnmemoized(r, min) : this.callTracked(r, min);
       const examined = this.docExaminedEnd(enclosing);
       o.exit(v !== undefined, this.pos, examined);
       return v;
@@ -8529,7 +8640,8 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       o.enter(r.name, this.pos, min);
       const enclosing = this.docExaminedBegin();
       this.enterCall(r);
-      const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
+      const v = this.thresholdRule(r) ? yield* this.callThresholdTrackedGen(r, min) :
+        !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
       const examined = this.docExaminedEnd(enclosing);
       o.exit(v !== undefined, this.pos, examined);
       return v;
@@ -8569,6 +8681,18 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
     // memoization is no longer deferred, with the observation of a reuse and, in a Document parse, the
     // bookkeeping of how far each call examined the input.
     callTracked(r: Rule, min: number): R {
+      throw new Error("the printed method replaces this one");
+    }
+
+    // The resumable form of callThresholdTracked, printed from Exec IR (internal/ir/code/exec/compose).
+
+    *callThresholdTrackedGen(_r: Rule, _min: number): Generator<number, R, void> {
+      throw new Error("the printed method replaces this one");
+    }
+
+    // callThresholdTracked is callThreshold in an observed parse: with the observation of a reuse and
+    // the examined end of each call, which an entry keeps and a reuse reports.
+    callThresholdTracked(r: Rule, min: number): R {
       throw new Error("the printed method replaces this one");
     }
   }

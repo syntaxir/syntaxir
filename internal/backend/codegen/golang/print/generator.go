@@ -909,6 +909,12 @@ func (g *Generator) rules() {
 			if g.FreshFrame(r) {
 				flags = append(flags, "RuleFreshFrame")
 			}
+			if pol := g.Core().Rules[r.ID].Policy; pol.Threshold {
+				flags = append(flags, "RuleThreshold")
+				if pol.StoreAll {
+					flags = append(flags, "RuleStoreAll")
+				}
+			}
 			flagsLit := "0"
 			if len(flags) > 0 {
 				flagsLit = strings.Join(flags, " | ")
@@ -1262,6 +1268,16 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	m.WriteString(g.callUnit("\tp", r))
 	if memo && g.Logical && len(r.Vars) > 0 {
 		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
+	}
+	if g.Core().Rules[r.ID].Policy.Threshold {
+		// A parse that keeps threshold entries of the rule takes the threshold route, whose entries
+		// hold the value as the runtime holds it, as the memo does below.
+		if d != nil && d.static != "" {
+			fmt.Fprintf(m, "\tif p.ThresholdRule(%s[%d]) {\n\t\tv, ok := p.CallThreshold(%s[%d], %s)\n\t\tif !ok {\n\t\t\treturn nil, false\n\t\t}\n\t\treturn v.(%s), true\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, g.boxedName(iname), d.static)
+			defer g.boxedCall(r, iname)
+		} else {
+			fmt.Fprintf(m, "\tif p.ThresholdRule(%s[%d]) {\n\t\treturn p.CallThreshold(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
+		}
 	}
 	if memo && d != nil && d.static != "" {
 		// The memo keeps the value as the runtime holds it. The value of a match has the static type: an entry

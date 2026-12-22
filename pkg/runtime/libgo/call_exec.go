@@ -38,7 +38,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.KeyUnits(r)
 	}
 	if p.thresholdRule(r) {
-		v, ok = p.callThreshold(r, min, nil)
+		v, ok = p.callThreshold(r, min)
 		return v, ok
 	}
 	start := p.Pos
@@ -196,14 +196,13 @@ func (p *TParser) firstCall(r *TRule) bool {
 	return p.memo.first(p.Pos, s)
 }
 
-// callThreshold calls the threshold rule r at binding level min, invoked by inv when a generated call
-// passes it, in a parse that keeps threshold entries (rule.threshold): it reuses the entry stored for the
-// call if the start table marks the position, and otherwise evaluates the body with the expectations of
-// the call isolated and stores the result only if the evaluation was long. The caller has counted the
-// unit of the call.
+// callThreshold calls the threshold rule r at binding level min in a parse that keeps threshold
+// entries (rule.threshold): it reuses the entry stored for the call if the start table marks the position,
+// and otherwise evaluates the body with the expectations of the call isolated and stores the result only
+// if the evaluation was long. The caller has counted the unit of the call.
 //
 // Printed from Exec IR function threshold of internal/ir/code/exec/compose, specialized for document, observe, units.
-func (p *Parser) callThreshold(r *Rule, min int, inv func(*Parser) (*valueimpl.Node, bool)) (*valueimpl.Node, bool) {
+func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 	var v *valueimpl.Node
 	var ok bool
 	start := p.Pos
@@ -232,11 +231,7 @@ func (p *Parser) callThreshold(r *Rule, min int, inv func(*Parser) (*valueimpl.N
 	rec := len(p.Recovered)
 	m := p.Isolate(start)
 	p.thrEnter(r, start)
-	if inv != nil {
-		v, ok = inv(p)
-	} else {
-		v, ok = p.invoke(r, min)
-	}
+	v, ok = p.invoke(r, min)
 	if !ok {
 		p.Recovered = p.Recovered[:rec]
 	}
@@ -273,14 +268,13 @@ func (p *Parser) callThreshold(r *Rule, min int, inv func(*Parser) (*valueimpl.N
 	return v, ok
 }
 
-// callThreshold calls the threshold rule r at binding level min, invoked by inv when a generated call
-// passes it, in a parse that keeps threshold entries (rule.threshold): it reuses the entry stored for the
-// call if the start table marks the position, and otherwise evaluates the body with the expectations of
-// the call isolated and stores the result only if the evaluation was long. The caller has counted the
-// unit of the call.
+// callThreshold calls the threshold rule r at binding level min in a parse that keeps threshold
+// entries (rule.threshold): it reuses the entry stored for the call if the start table marks the position,
+// and otherwise evaluates the body with the expectations of the call isolated and stores the result only
+// if the evaluation was long. The caller has counted the unit of the call.
 //
 // Printed from Exec IR function threshold of internal/ir/code/exec/compose, specialized for document, observe, typed, units.
-func (p *TParser) callThreshold(r *TRule, min int, inv func(*TParser) (any, bool)) (any, bool) {
+func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 	var v any
 	var ok bool
 	start := p.Pos
@@ -309,11 +303,7 @@ func (p *TParser) callThreshold(r *TRule, min int, inv func(*TParser) (any, bool
 	rec := len(p.Recovered)
 	m := p.Isolate(start)
 	p.thrEnter(r.Rule, start)
-	if inv != nil {
-		v, ok = inv(p)
-	} else {
-		v, ok = p.invoke(r, min)
-	}
+	v, ok = p.invoke(r, min)
 	if !ok {
 		p.Recovered = p.Recovered[:rec]
 	}
@@ -334,6 +324,76 @@ func (p *TParser) callThreshold(r *TRule, min int, inv func(*TParser) (any, bool
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, false, entry)
+		p.thrMark(start)
+		if !(p.Silent > 0) || entry.silent {
+			entry.far = int32(far)
+			entry.setExps(&p.memoSides, kept)
+			if p.track {
+				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			}
+		}
+	}
+	p.MergeExpected(far, inner)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
+// CallThreshold is threshold at binding level 0 for a generated call of the rule r, which passes
+// its invocation inv, as callMemo is the memoized call.
+//
+// Printed from Exec IR function thresholdRun of internal/ir/code/exec/compose, specialized for document, observe, typed, units.
+func (p *TParser) CallThreshold(r *TRule, inv func(*TParser) (any, bool)) (any, bool) {
+	var v any
+	var ok bool
+	start := p.Pos
+	if p.thrMarked(start) {
+		p.KeyUnits(r.Rule)
+		env := p.memoEnv(r.Rule)
+		e := p.memoGet(r.Id, start, 0, env, false)
+		found := e != nil
+		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
+			found = false
+		}
+		if found && (!e.silent || p.Silent > 0) {
+			p.Observation.memoHit()
+			if p.track {
+				p.documentTouch(int(e.examined))
+			}
+			p.MergeExpected(int(e.far), e.exps())
+			if !e.ok {
+				return nil, false
+			}
+			p.Pos = int(e.end)
+			p.RecAdd(e.recs())
+			return e.val, true
+		}
+	}
+	rec := len(p.Recovered)
+	m := p.Isolate(start)
+	p.thrEnter(r.Rule, start)
+	v, ok = inv(p)
+	if !ok {
+		p.Recovered = p.Recovered[:rec]
+	}
+	far, inner := p.Unisolate(m)
+	kept := p.Keep(inner)
+	if p.thrLong {
+		p.KeyUnits(r.Rule)
+		if (len(p.Recovered) - rec) > 0 {
+			p.Units += uint64(len(p.Recovered) - rec)
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		env := p.memoEnv(r.Rule)
+		entry := p.memoSlab.one()
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setVgen(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.RecSince(rec))
+		entry = p.memoPut(r.Id, start, 0, env, false, entry)
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
@@ -561,7 +621,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		p.KeyUnits(r.Rule)
 	}
 	if p.thresholdRule(r.Rule) {
-		v, ok = p.callThreshold(r, min, nil)
+		v, ok = p.callThreshold(r, min)
 		return v, ok
 	}
 	start := p.Pos
@@ -1190,7 +1250,7 @@ func (p *Parser) callBody(r *Rule, min int) (*valueimpl.Node, bool) {
 		return v, ok
 	}
 	if p.thresholdRule(r) {
-		v, ok := p.callThreshold(r, min, nil)
+		v, ok := p.callThreshold(r, min)
 		return v, ok
 	}
 	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {

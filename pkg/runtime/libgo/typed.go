@@ -701,6 +701,8 @@ const (
 	RulePositional
 	RuleMissing
 	RuleFreshFrame
+	RuleThreshold
+	RuleStoreAll
 )
 
 // RuleExtra holds the fields of the Rule with the Id that are rarely set.
@@ -747,6 +749,7 @@ func NewRules[S ~struct {
 		r.Memo, r.Leader, r.Novalue = s.Flags&RuleMemo != 0, s.Flags&RuleLeader != 0, s.Flags&RuleNovalue != 0
 		r.DocMemo, r.Splice, r.Rec = s.Flags&RuleDocMemo != 0, s.Flags&RuleSplice != 0, s.Flags&RuleRec != 0
 		r.Positional, r.Missing, r.FreshFrame = s.Flags&RulePositional != 0, s.Flags&RuleMissing != 0, s.Flags&RuleFreshFrame != 0
+		r.Threshold, r.StoreAll = s.Flags&RuleThreshold != 0, s.Flags&RuleStoreAll != 0
 		r.Scope, r.Vars = strs[s.Scope], strs[s.Vars]
 	}
 	for _, extra := range extras {
