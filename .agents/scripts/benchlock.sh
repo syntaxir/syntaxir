@@ -112,6 +112,7 @@ set -euo pipefail
 self_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
 . "$self_dir/lib.sh"
+sxir_require_shared_copy
 args0=("$@")
 [ $# -ge 2 ] || { echo "usage: [BENCHLOCK_CLASS=shared] benchlock.sh <owner-tag> <command...>" >&2; exit 2; }
 # SXIR_MEM_ALONE=1 is set by a rerun of this job alone (below): its reservation is the whole budget. It is

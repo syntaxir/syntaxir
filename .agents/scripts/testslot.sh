@@ -98,6 +98,7 @@ set -euo pipefail
 self_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
 . "$self_dir/lib.sh"
+sxir_require_shared_copy
 D=$sxir_state/slots
 [ $# -gt 0 ] || { echo "usage: testslot.sh <cmd...>" >&2; exit 2; }
 # A go test run whose packages need node (sxir_test_needs_node: the packages' test binaries depend on tooltest, or

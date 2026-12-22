@@ -18,6 +18,8 @@
 # and the last lines of events.log, the stops for the memory budget and for a reservation.
 # Then the power of the machine (sxir_power in lib.sh) and the last lines of benchlock-power.log, the
 # refusals and invalid runs of the power guard of the exclusive jobs.
+# A memory waiter that runs another version of the queue scripts than the shared copy wt/slot-tools says so, and
+# a barrier of another version gives an OLD COPY line: it is admitted by that version's rules only.
 # Exit status 1 when stuck, when anything is stale, when the stall log is not empty, or when an
 # exclusive job is queued or running on power that does not allow timing (see benchlock.sh), so
 # that a poll can act on it.
@@ -124,6 +126,41 @@ case $cpu_rsv in '' | *[!0-9]*) cpu_rsv=2 ;; esac
 if [ "$cpu_rsv" -gt 0 ]; then
   echo "  CPU reserve: heavy jobs hold ${mem_heavy} of the $((cpu_total - cpu_rsv)) threads they may hold; the last ${cpu_rsv} are kept for light jobs"
 fi
+# The copy of the queue scripts that each memory waiter runs. Every job on one queue must run the same version
+# (machine-load.md, rollout): a job of another copy keeps the admission rules of that copy, which the current copy
+# cannot change, so a barrier of an older copy can hold every other job back on rules the current copy no longer has
+# (an older gate step that waits for every thread of its plan). The reference is the shared copy
+# $SXIR_AGENT_STATE/wt/slot-tools, else this script's own. A waiter's copy is the worktree of the script that its
+# bash reads (descriptor 255), and it is the same version when its queue scripts are identical to the reference's.
+ref_root=$(sxir_shared_root) || ref_root=$sxir_root_at_start
+copies=$(mktemp "${TMPDIR:-/tmp}/queue-status.XXXXXX")
+trap 'rm -f "$copies"' EXIT
+wpids=$(for f in "$M"/reserve/waiters/[0-9]*; do [ ! -f "$f" ] || echo "${f##*/}"; done | paste -sd, -)
+if [ -n "$wpids" ]; then
+  # lsof exits 1 when a pid has ended since the list was read; the others are still listed.
+  { lsof -a -p "$wpids" -d 255 -Fpn 2>/dev/null || true; } | awk '/^p/ { p = substr($0, 2) } /^n/ { print p, substr($0, 2) }' |
+    while read -r cp script; do echo "$cp ${script%/.agents/scripts/*}"; done | sort -k2 |
+    while read -r cp dir; do
+      # Each copy is compared once.
+      if [ "$dir" != "${last:-}" ]; then
+        last=$dir
+        root=$(cd "$dir" 2>/dev/null && pwd -P) || root=
+        same=1
+        if [ -n "$root" ]; then for qf in $sxir_queue_files; do cmp -s "$root/$qf" "$ref_root/$qf" || { same=0; break; }; done; fi
+      fi
+      [ -z "$root" ] || echo "$cp $same $root"
+    done > "$copies"
+fi
+# copy_note PID: empty for a waiter of the reference version (or one whose copy cannot be read), else the copy.
+copy_note() {
+  local cp same root
+  while read -r cp same root; do
+    [ "$cp" = "$1" ] || continue
+    [ "$same" = 1 ] || echo "another version of the queue scripts, in $root"
+    return 0
+  done < "$copies"
+  return 0
+}
 if [ -s "$M/reserve/barrier" ]; then
   read -r bp bst < "$M/reserve/barrier" || true
   sp= sc= sn=
@@ -134,6 +171,10 @@ if [ -s "$M/reserve/barrier" ]; then
     *) [ "${sp:-}" = "${bp:-}" ] && pass="$sc: no job passes it" || pass="no state: no job passes it" ;;
   esac
   echo "  barrier: pid ${bp:-}, the first job in line for room ($(res_state "${bp:-}" "${bst:-}")), $pass"
+  bnote=$(copy_note "${bp:-}")
+  if [ -n "$bnote" ]; then
+    old_copy="the barrier, pid $bp, runs $bnote, not the version of $ref_root: only that copy's rules admit it, and every job it holds back waits for them; its owner stops it (benchstop.sh) and queues it again with the current scripts"
+  fi
 fi
 # The memory waiters of every queue, in the order of their arrival (the oldest live one holds the barrier).
 for f in "$M"/reserve/waiters/[0-9]*; do
@@ -143,7 +184,8 @@ for f in "$M"/reserve/waiters/[0-9]*; do
 done | sort -n | while read -r wa wp wc wst; do
   # An arrival up to mg_train_last (hack/memguard-lib.sh) is a landing train's job.
   train=; [ "$wa" -gt 999 ] || train=" (a landing train)"
-  echo "  memory waiter: arrival $wa$train, pid $wp ($(ps -o command= -p "$wp" 2>/dev/null | cut -c1-60 || true)), $wc ($wst)"
+  note=$(copy_note "$wp")
+  echo "  memory waiter: arrival $wa$train, pid $wp ($(ps -o command= -p "$wp" 2>/dev/null | cut -c1-60 || true)), $wc ($wst)${note:+, $note}"
 done
 for f in "$M"/bins/[0-9]*; do
   case $f in *.tmp) continue ;; esac
@@ -163,6 +205,7 @@ echo "power: $power${why:+ ($why: timed jobs do not start)}"
 if [ -s "$D/benchlock-power.log" ]; then echo "power guard log (last 5):"; tail -n 5 "$D/benchlock-power.log"; fi
 if [ -n "$why" ] && [ "$x" -gt 0 ]; then echo "POWER: $x exclusive job(s) queued or running while the machine is $why"; rc=1; fi
 for m in ${stale[@]+"${stale[@]}"}; do echo "STALE: $m"; rc=1; done
+if [ -n "${old_copy:-}" ]; then echo "OLD COPY: $old_copy"; rc=1; fi
 if [ "${#stale[@]}" -gt 0 ]; then echo "(any current benchlock.sh run takes back what is stale)"; fi
 echo "queued: $q running: $r reserved: $live_res"
 # Running work is benchlock runs and live memory holders, which include the test slot jobs. STUCK means queued
