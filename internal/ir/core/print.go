@@ -253,6 +253,12 @@ func (p *printer) node(n Node, d int) {
 		if n.Site != 0 {
 			fmt.Fprintf(&p.b, " scan-site=%d", n.Site)
 		}
+		if n.Resume != 0 && !p.gen {
+			fmt.Fprintf(&p.b, " resume=%d", n.Resume)
+			if n.Shiftable {
+				p.b.WriteString(" shiftable")
+			}
+		}
 	case *ClassRun:
 		cs := make([]string, len(n.Classes))
 		for i, c := range n.Classes {

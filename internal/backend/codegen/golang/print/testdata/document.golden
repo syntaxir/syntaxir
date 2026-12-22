@@ -6,7 +6,7 @@
 corpus/0/../../examples/calculator/calc.sxir	4508de4168ae83d6d4a49ad3
 corpus/0/../../examples/calculator/calc_lr.sxir	2bf687ad7933a6760debbff8
 corpus/0/../../examples/minilang/minilang.sxir	3f643bd99681a26ef47f3cdc
-corpus/0/../../examples/outline/outline.sxir	ac2b4410d93427e9ee495bfa
+corpus/0/../../examples/outline/outline.sxir	6e6db8a3068162c89131150c
 corpus/0/LR cut inside optional	43f49a844240c6c683f943f0
 corpus/0/Operators Rule explicit default action	db095dc3b41fa8a7d57c8e5c
 corpus/0/Operators Rule operand with a cut in the recovered body	85144bc177c1982c04d0a47b
@@ -130,7 +130,7 @@ corpus/0/leader with memoized callers	5ce1064fd1c5b76db7009cd4
 corpus/0/leader wrapped in a recovery	f8064fca1ab07d3d188807bc
 corpus/0/left recursion	77a1bd9ed7a3656d65a5457a
 corpus/0/left recursion in recovery skip	17df87413e7a1a5bc82b3f61
-corpus/0/len of nodes and strings	78163ff0f0be6831dbdbcdab
+corpus/0/len of nodes and strings	785b1670db461a3f5e4465c1
 corpus/0/line choice of rules	e8ca9fab5cd580f48462af41
 corpus/0/line choice with captures and skip	1d6762606a7b4750a6dab009
 corpus/0/line start	05dbbad66d6c8c8a8a456da2
@@ -143,7 +143,7 @@ corpus/0/literal text missing capture	843f1780d868607d4ff12b1e
 corpus/0/literal text mixed control	223146cef972168adb995c4e
 corpus/0/literal text negation control	5e7764b90dedbb643d90c6f4
 corpus/0/literal text predicate controls	b5796b257b6216da6b1fe2b5
-corpus/0/literal text predicate dispatch	373a56a28c32c7ac31c38925
+corpus/0/literal text predicate dispatch	ff8fc72ad6bf6d072846f7d8
 corpus/0/literal text variable alias control	1e4867d08bcd25053fa706e5
 corpus/0/long expected lists	25cff228d6a33878c2e53f93
 corpus/0/long inferred chain	0529987f530fbcfd7f051814
@@ -205,7 +205,7 @@ corpus/0/restricted OperatorsRule prefix memo	44b9e0518c2b3533f873d130
 corpus/0/restricted OperatorsRule prefixes	abd975287b3fbbdd487597d9
 corpus/0/rule action variables	4c3e553db212e813a9e5bbbe
 corpus/0/runtime error	340ba39fbdd39bdee2bcdfb6
-corpus/0/scans	6be1af9591770a54e7708296
+corpus/0/scans	109fb926d5b36f6e2bb8f732
 corpus/0/sequence lookahead	7a6b7e696d5e88d99b9e8a62
 corpus/0/sibling alternatives starting with a leader	5f2b17ba42df139554266560
 corpus/0/stream capture recognition	dfaa5e0fcdd5e60329fe23a0
@@ -350,9 +350,9 @@ corpus/0/whole Operators Rule action passing a scalar fold	7e5144688a2726a48d6ce
 corpus/0/whole Operators Rule action passing the folded value	ca530a0ef4eb2cae1854d27d
 corpus/0/whole Operators Rule action with a named node type	a45d072aa459f7da331066ab
 corpus/0/whole Operators Rule action with a recovered operand	47e60dd3d600e47702a6f5af
-corpus/0/wide any scan 2147483648	d350560b5fc3034b1bea6b08
-corpus/0/wide any scan 4294967296	d350560b5fc3034b1bea6b08
-corpus/0/wide any scan 9223372036854775807	d350560b5fc3034b1bea6b08
+corpus/0/wide any scan 2147483648	33ba35ac10b3f340510e6ec9
+corpus/0/wide any scan 4294967296	33ba35ac10b3f340510e6ec9
+corpus/0/wide any scan 9223372036854775807	33ba35ac10b3f340510e6ec9
 corpus/0/wide class scan 2147483648	f378b8c12c17215a4363224e
 corpus/0/wide class scan 4294967296	f378b8c12c17215a4363224e
 corpus/0/wide class scan 9223372036854775807	f378b8c12c17215a4363224e
@@ -375,7 +375,7 @@ corpus/0/wide unbounded minimum 9223372036854775807	dc22f98e217c2a4badad7964
 corpus/1/../../examples/calculator/calc.sxir	4508de4168ae83d6d4a49ad3
 corpus/1/../../examples/calculator/calc_lr.sxir	2bf687ad7933a6760debbff8
 corpus/1/../../examples/minilang/minilang.sxir	3f643bd99681a26ef47f3cdc
-corpus/1/../../examples/outline/outline.sxir	ac2b4410d93427e9ee495bfa
+corpus/1/../../examples/outline/outline.sxir	6e6db8a3068162c89131150c
 corpus/1/LR cut inside optional	43f49a844240c6c683f943f0
 corpus/1/Operators Rule explicit default action	db095dc3b41fa8a7d57c8e5c
 corpus/1/Operators Rule operand with a cut in the recovered body	85144bc177c1982c04d0a47b
@@ -499,7 +499,7 @@ corpus/1/leader with memoized callers	5ce1064fd1c5b76db7009cd4
 corpus/1/leader wrapped in a recovery	f8064fca1ab07d3d188807bc
 corpus/1/left recursion	77a1bd9ed7a3656d65a5457a
 corpus/1/left recursion in recovery skip	17df87413e7a1a5bc82b3f61
-corpus/1/len of nodes and strings	78163ff0f0be6831dbdbcdab
+corpus/1/len of nodes and strings	785b1670db461a3f5e4465c1
 corpus/1/line choice of rules	e8ca9fab5cd580f48462af41
 corpus/1/line choice with captures and skip	1d6762606a7b4750a6dab009
 corpus/1/line start	05dbbad66d6c8c8a8a456da2
@@ -512,7 +512,7 @@ corpus/1/literal text missing capture	843f1780d868607d4ff12b1e
 corpus/1/literal text mixed control	223146cef972168adb995c4e
 corpus/1/literal text negation control	5e7764b90dedbb643d90c6f4
 corpus/1/literal text predicate controls	b5796b257b6216da6b1fe2b5
-corpus/1/literal text predicate dispatch	373a56a28c32c7ac31c38925
+corpus/1/literal text predicate dispatch	ff8fc72ad6bf6d072846f7d8
 corpus/1/literal text variable alias control	1e4867d08bcd25053fa706e5
 corpus/1/long expected lists	25cff228d6a33878c2e53f93
 corpus/1/long inferred chain	0529987f530fbcfd7f051814
@@ -574,7 +574,7 @@ corpus/1/restricted OperatorsRule prefix memo	44b9e0518c2b3533f873d130
 corpus/1/restricted OperatorsRule prefixes	abd975287b3fbbdd487597d9
 corpus/1/rule action variables	4c3e553db212e813a9e5bbbe
 corpus/1/runtime error	340ba39fbdd39bdee2bcdfb6
-corpus/1/scans	6be1af9591770a54e7708296
+corpus/1/scans	109fb926d5b36f6e2bb8f732
 corpus/1/sequence lookahead	7a6b7e696d5e88d99b9e8a62
 corpus/1/sibling alternatives starting with a leader	5f2b17ba42df139554266560
 corpus/1/stream capture recognition	dfaa5e0fcdd5e60329fe23a0
@@ -719,9 +719,9 @@ corpus/1/whole Operators Rule action passing a scalar fold	7e5144688a2726a48d6ce
 corpus/1/whole Operators Rule action passing the folded value	ca530a0ef4eb2cae1854d27d
 corpus/1/whole Operators Rule action with a named node type	a45d072aa459f7da331066ab
 corpus/1/whole Operators Rule action with a recovered operand	47e60dd3d600e47702a6f5af
-corpus/1/wide any scan 2147483648	d350560b5fc3034b1bea6b08
-corpus/1/wide any scan 4294967296	d350560b5fc3034b1bea6b08
-corpus/1/wide any scan 9223372036854775807	d350560b5fc3034b1bea6b08
+corpus/1/wide any scan 2147483648	33ba35ac10b3f340510e6ec9
+corpus/1/wide any scan 4294967296	33ba35ac10b3f340510e6ec9
+corpus/1/wide any scan 9223372036854775807	33ba35ac10b3f340510e6ec9
 corpus/1/wide class scan 2147483648	f378b8c12c17215a4363224e
 corpus/1/wide class scan 4294967296	f378b8c12c17215a4363224e
 corpus/1/wide class scan 9223372036854775807	f378b8c12c17215a4363224e
@@ -741,23 +741,23 @@ corpus/1/wide scan minimum 9223372036854775807	3cdcb63140a6418b6190f5c4
 corpus/1/wide unbounded minimum 2147483648	dc22f98e217c2a4badad7964
 corpus/1/wide unbounded minimum 4294967296	dc22f98e217c2a4badad7964
 corpus/1/wide unbounded minimum 9223372036854775807	dc22f98e217c2a4badad7964
-grammars/0/cel	3ea6d80201f04b9de002b715
-grammars/0/csv	783759e61a8e6ee45d0d1516
-grammars/0/cue	e31869672c61f8a8fd8ed9b6
+grammars/0/cel	d1ebcc4be788d68f7c09e151
+grammars/0/csv	15dbb85f1946dd34c3410227
+grammars/0/cue	f80d273b8fed18ac38735c20
 grammars/0/duckdb	079285115e0fe345565844c8
-grammars/0/golang	01ab235e1ffea3437e91d2d5
+grammars/0/golang	027cb00953548697c2cb944c
 grammars/0/json	6e207994414aebee12b252ee
-grammars/0/python	2131271be4a84c73c4b73656
+grammars/0/python	741b057dec2441b043dcb041
 grammars/0/typescript	f54b2daf2fb0173770150cff
 grammars/0/xml	be9017e64d65823bee09cee0
-grammars/0/yaml	d72e058f4df7839edb662ab8
-grammars/1/cel	3ea6d80201f04b9de002b715
-grammars/1/csv	783759e61a8e6ee45d0d1516
-grammars/1/cue	e31869672c61f8a8fd8ed9b6
+grammars/0/yaml	37579c8fbeca71e429ca1352
+grammars/1/cel	d1ebcc4be788d68f7c09e151
+grammars/1/csv	15dbb85f1946dd34c3410227
+grammars/1/cue	f80d273b8fed18ac38735c20
 grammars/1/duckdb	079285115e0fe345565844c8
-grammars/1/golang	01ab235e1ffea3437e91d2d5
+grammars/1/golang	027cb00953548697c2cb944c
 grammars/1/json	6e207994414aebee12b252ee
-grammars/1/python	2131271be4a84c73c4b73656
+grammars/1/python	741b057dec2441b043dcb041
 grammars/1/typescript	f54b2daf2fb0173770150cff
 grammars/1/xml	be9017e64d65823bee09cee0
-grammars/1/yaml	d72e058f4df7839edb662ab8
+grammars/1/yaml	37579c8fbeca71e429ca1352
