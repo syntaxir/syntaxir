@@ -20,7 +20,8 @@ allows; that is a subset of what $\mathcal{M}$ may do, so the proof covers it.
 
 ## Definitions From the Specification
 
-The proof cites the following, and no other rule about growth.
+The proof cites the following and the rules of [Growth Rules](#growth-rules), and no
+other rule about growth.
 
 - **(G1) Growing a seed.**
   [Left Recursion](../language/parser-expressions.md#left-recursion), steps 1
@@ -70,6 +71,15 @@ The proof cites the following, and no other rule about growth.
   result or a result kept in a context of the same growths; a step of such a growth may reuse an
   earlier step under the same condition, and a run of steps that read no other
   growing result may be taken at once.
+- **(G6) Growth with insertion.** [`#missing`](../language/pragmas.md#missing):
+  in a parse that inserts missing tokens, a current result keeps the
+  insertions of its step. Every step of a growth starts on the insertion path
+  that the call of the leader started with. A call that takes the current
+  result records its insertions on the path again, and the call that grew
+  records those of its result when the growth ends. The insertions of the
+  step that stopped the growth are dropped, as its recovered errors are. No
+  attempt is given back. Inside a lookahead and inside the `skip` of an
+  Operators Rule no literal inserts.
 
 ## Setting
 
@@ -77,13 +87,23 @@ Fix a grammar, a start rule, an input of length $n$ and a position unit. The
 reference parse $\mathcal{R}$ and the memoized parse $\mathcal{M}$ are those of
 the Memoization proof, with its outcomes $\omega = (s, q, v, \varepsilon, o)$,
 its growths and their identities, current results, contexts $\Gamma$ and
-present sets, which are sets of growth identities. No limit stops the parse.
+present sets, which are sets of growth identities. No compute limit, memory
+limit, nesting limit or cancellation stops the parse; the limit of missing
+tokens is treated in the next paragraph.
 
 **Insertion.** In a parse with insertion, the insertion state, the events and
 the inserting rules are those of the
 [Memoization proof](memoization.md#setting): the state of a call includes the
 insertion path, the activation and the label, and an outcome includes the
-events that the evaluation appends to the path. The left calls, the cycles and
+events that the evaluation appends to the path. Write $\lambda$ for the
+lookahead state of that proof: $\lambda = 1$ inside a lookahead and inside
+the `skip` of an Operators Rule, where no literal inserts (G6), and
+$\lambda = 0$ elsewhere. Whether a literal inserts depends on $\lambda$
+(Memoization, (A4)), so the outcome of a call of an inserting rule depends on
+it, and $\lambda$ is part of the state of such a call. The outcome of a call
+of a rule that is not inserting depends on $\lambda$ only as Memoization
+[Lemma 1](memoization.md#lemma-1-context) says: its outcomes in the two
+states agree. The left calls, the cycles and
 the leaders are those of the analysis with insertion, in which a `#missing`
 literal may consume no input
 ([Left Recursion](../language/parser-expressions.md#left-recursion)).
@@ -114,9 +134,21 @@ the key of a memo entry. The grammar has finitely many levels, so the set $K$
 of keys has at most $N = |\Lambda| \cdot (1 + \text{levels})$ elements. A call
 reads the current result of the open growth of its own key at its position.
 
+In a parse with insertion, the key of an inserting leader may also hold the
+state $\lambda$ of the call, $\kappa = (L, \ell, \lambda)$: a call at
+$\lambda = 1$ of an inserting leader whose growth was opened at $\lambda = 0$
+then does not read that growth and opens one of its own. The proof holds
+whether or not the keys of inserting leaders hold $\lambda$, and "key" below
+is the key of whichever kind the parse uses. Along nested evaluations
+$\lambda$ never returns from $1$ to $0$. In either case the set of keys has at
+most $N' = 2N$ elements in a parse with insertion; in a parse without
+insertion let $N' = N$.
+
 **Growth.** Let a call of $L$ with key $\kappa$ start at $p$ in a state $\sigma$
 (the position, variables, captures and cut state that Memoization
-[Lemma 1](memoization.md#lemma-1-context) names) and a context $\Gamma$. For a
+[Lemma 1](memoization.md#lemma-1-context) names and, for an inserting leader,
+the insertion path, the activation, the label and $\lambda$) and a context
+$\Gamma$. For a
 result $r$, let $B(r)$ be the outcome of evaluating the body of $L$ at $p$ in
 $\sigma$ and $\Gamma$ with the calls of $\kappa$ at $p$ answered with $r$, and
 let $\bot$ be the failure. The **growth** is the sequence
@@ -140,8 +172,7 @@ Every step is evaluated on the insertion path that the call started with, so
 $B(r)$ has that path in its state. A call of $\kappa$ at $p$ that is answered
 with $r$ records the events of $r$ on the path again, and the call that grew
 records those of $r_k$ when the growth ends; the events of the step that
-stopped the growth are dropped with its recovered errors
-([`#missing`](../language/pragmas.md#missing)). By (A4) of the Memoization
+stopped the growth are dropped with its recovered errors. This is (G6). By (A4) of the Memoization
 proof, what recording the events of a result again appends to the path, and
 which of the recovered errors of the result it leaves out, depend on those
 events and on the path alone.
@@ -180,8 +211,10 @@ numbered as the proofs below use them.
 
 Let a **chain** be calls $c_1, \dots, c_m$ in $\mathcal{R}$ where each $c_{j+1}$
 is made within the evaluation of $c_j$, at the position where the body of $c_j$
-started. Then $m \le B$, a number that depends only on the grammar:
-$B = (N + 1) \cdot R + N + 1$.
+started. Then $m \le B$, a number that depends only on the grammar and on
+whether the parse inserts: $B = (N' + 1) \cdot R + N' + 1$, which is
+$(N + 1) \cdot R + N + 1$ in a parse without insertion and
+$(2N + 1) \cdot R + 2N + 1$ in a parse with it.
 
 *Proof.* Let $p$ be the position of the chain. A call on the way from $c_j$
 to $c_{j+1}$, made within $c_j$ and containing $c_{j+1}$, starts at $p$: not
@@ -196,26 +229,20 @@ stack at one position in the same way. A call of a leader $L$ with key $\kappa$ 
 growth is open at that position is answered with the current result (G1) and
 makes no further call, so it can only be the last call of the chain. Every
 other call of a leader opens a growth of its key, which stays open until the
-call ends, so no key occurs twice among those calls: at most $N$ calls of the
+call ends, so no key occurs twice among those calls: at most $N'$ calls of the
 chain are calls of leaders that evaluate a body. Remove them from the walk. The
 pieces that remain are walks in $G$ without its leaders, which has no cycle by
 (A2), so no rule repeats in a piece and a piece has at most $R$ calls. There
-are at most $N + 1$ pieces. Counting the removed calls and a last call that
-reads a seed, $m \le (N + 1) R + N + 1$.
+are at most $N' + 1$ pieces. Counting the removed calls and a last call that
+reads a seed, $m \le (N' + 1) R + N' + 1$.
 
 With insertion the walk is one of the graph of the analysis with insertion
-(A1), and the argument stands as long as a call of a leader whose growth is
-open at the position is answered with its current result, as (G1) says. If a
-growth is also told apart by whether its call is inside a lookahead or the
-`skip` of an Operators Rule, where no literal inserts, then a call there of an
-inserting leader whose growth was opened outside opens a growth of its own.
-The argument then holds with the key $(L, \ell, b)$, where $b$ says whether
-the call is inside such a part: the calls of a chain are nested, so $b$ never
-returns from inside to outside along a chain, and a key still occurs at most
-once among the calls that open a growth. There are at most $2N$ such keys, and
-$m \le (2N + 1) R + 2N + 1$, and "key" below reads as $(L, \ell, b)$. Either
-number depends only on the grammar, which is all that the proofs below use.
-$\square$
+(A1). Where the keys of inserting leaders hold $\lambda$, a call at
+$\lambda = 1$ of a leader whose growth is open with $\lambda = 0$ is not
+answered and opens the growth of another key; the calls of a chain are
+nested, so that key does not occur before it in the chain, and the count of
+at most one call for each of the $N'$ keys stands. Where they do not, at most
+$N$ keys occur, and $N \le N'$. $\square$
 
 ## Lemma 2 (Steps of a Growth)
 
@@ -228,8 +255,9 @@ $r_1 = \omega_1$ matches, so its end $e_1 \ge p$, and for $i \ge 2$ the end
 $e_i$ of $r_i$ is greater than $e_{i-1}$, so $e_i \ge p + i - 1$. The result
 is $r_k$ with $e = e_k \ge p + k - 1$, so $k + 1 \le e - p + 2$. Every end is
 at most $n$. The argument reads only the ends of the adopted results, so it
-holds with insertion: a step that inserts is adopted only if it ends farther
-than the current result, as any step is. $\square$
+holds with insertion: a seed that inserts is adopted if it matches, as any
+seed is, and a later step that inserts is adopted only if it ends farther
+than the current result, as any later step is (G1). $\square$
 
 This is the bound of (G5): at most two more than the length consumed. Both
 bounds count the steps that the growth makes, whether $\mathcal{R}$ evaluates
@@ -329,10 +357,17 @@ $\square$
 Let a call of a leader with key $\kappa$ start at $p$ in a state $\sigma$ and a
 context $\Gamma$. There is exactly one growth $r_0, \dots, r_k$ for it, which
 is a function of $\kappa$, $\sigma$, $\Gamma$ and the current results in
-$\Gamma$ alone, where in a parse with insertion $\sigma$ includes the
-insertion state and a current result its events. $\mathcal{M}$ passes through the same current results, in the
-same order, with the same $k$, however it chooses what to store and reuse; in
-lookahead state $1$ its current results agree with them (Memoization Lemma 1).
+$\Gamma$ alone, where for an inserting leader $\sigma$ includes the
+insertion state and $\lambda$, and a current result its events.
+$\mathcal{M}$ passes through the same current results, in the same order,
+with the same $k$, however it chooses what to store and reuse; in lookahead
+state $1$ its current results agree with them, as (I1) of the
+[Memoization theorem](memoization.md#theorem-memoization-never-changes-the-result)
+allows there, and hold the same events. The growths of a leader that is not
+inserting in the two lookahead states have results that agree (Memoization
+Lemma 1). No such relation holds for an inserting leader, whose growth at
+$\lambda = 1$ inserts nothing: its result is a function of a state that
+includes $\lambda$, and the two parses are compared in the same $\lambda$.
 
 *Proof.* **The growth is a function.** Let a call $c$ at $p$ be at chain
 length $m$ (Lemma 1). Its context is the sequence of the open growths at $p$ of
@@ -342,8 +377,9 @@ cycle gets only the growths of its own cycle. Define the outcome of $c$ by
 recursion on $(n - p, B - m)$, the measure of Lemma 3. The outcome $B(r)$ of
 a body evaluation is determined by $\sigma$, by the calls it makes at later
 positions, which have a smaller first component and depend on their own keys
-and states only (Memoization Lemma 1), and by its calls at $p$, which have
-chain length $m + 1$ and so a smaller second component. This holds of the body
+and states only (Memoization Lemma 1 for a rule that is not inserting; for
+an inserting rule, see below), and by its calls at $p$, which have chain
+length $m + 1$ and so a smaller second component. This holds of the body
 of an Operators Rule as well: its levels are part of the one body evaluation
 and make finitely many evaluations of its lines (Lemma 3), each determined in
 the same way. A call at $p$ is one
@@ -366,19 +402,25 @@ growth makes at most $n - p + 2$ steps, each a body evaluation of a smaller
 measure, so each growth is defined. So $B(r)$ is a function of $\sigma$, the
 context, $\kappa$ and $r$, and so are the sequence and $k$: (G1) computes each
 $r_{i+1}$ from $r_i$ alone. Keys are distinct on a chain (Lemma 1), so a
-context has at most $N$ growths.
+context has at most $N'$ growths.
 
 In a parse with insertion the same recursion defines the outcome with its
-events. The insertion path, the activation and the label are part of
-$\sigma$, and each step of a body that reads or changes them does so as a
-function of them (Memoization, (A4)): a `#missing` literal inserts or not and
-appends its event, a call of case 1 records the events of the current result
-that answers it, and a growth of case 2 starts each step on the path of its
-call and records the events of its result at its end. A call at a later
-position is a function of its key and state, where the state of a call of an
-inserting rule includes the insertion state and a call of a rule that is not
-inserting reads none of it
-([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). So
+events. For an inserting rule the insertion path, the activation, the label
+and $\lambda$ are part of $\sigma$, and each step of a body that reads or
+changes them does so as a function of them (Memoization, (A4)): a `#missing`
+literal inserts or not and appends its event, a lookahead and a `skip`
+evaluate their parts at $\lambda = 1$, a call of case 1 records the events
+of the current result that answers it, and a growth of case 2 starts each
+step on the path of its call and records the events of its result at its end
+(G6). Which of the cases 1 and 2 a call of a leader is depends on its key,
+and so on $\lambda$ where the keys of inserting leaders hold it; $\lambda$
+is part of the state of the caller, so the case is a function of that state.
+A call at a later position is a function of its key and state. For a rule
+that is not inserting this is Memoization Lemma 1, which that proof states
+for such rules only, and the call reads no insertion state
+([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). For an
+inserting rule it is this recursion, with the insertion state and $\lambda$
+in the state: the call has a smaller first component. So
 $B(r)$, with the events that it appends, is a function of $\sigma$, the
 context, $\kappa$ and $r$.
 
@@ -435,7 +477,8 @@ the three cases above, and none of them reads the insertion state or appends
 an event ([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)).
 A step of an inserting leader is evaluated, by (N), and its body evaluation
 has the outcome of $B(r_{i-1})$ with the same events, by the Memoization
-theorem, item 5, whose (I1) includes the insertion state. So the current
+theorem, item 5, whose (I1) includes the insertion state and compares the two
+parses in the same lookahead state. So the current
 results of the two parses hold the same events, and by (A4) of that proof the
 path is the same in both after each answer with a current result and at the
 end of the growth. $\square$
@@ -459,7 +502,7 @@ answered from no stored result (N), so it is evaluated in every step.
 
 **Several leaders.** A leader that is called at $p$ in a context $\Gamma$ in
 which another leader of the cycle grows is a new growth for each context. The
-number of nested growths at one position is at most $N$ (Lemma 1), and each
+number of nested growths at one position is at most $N'$ (Lemma 1), and each
 ends, so a growth in a context ends too. Which rule of a cycle is the leader is
 decided by the grammar (G3) and enters the proof as given; this proof does
 not show that two choices of leaders give the same results.

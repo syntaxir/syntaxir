@@ -282,7 +282,12 @@ With insertion enabled, a literal that can be inserted consumes no input, so a
 rule may be left-recursive only through an insertion; such a rule is grown only
 in parses with insertion enabled ([Left Recursion](parser-expressions.md#left-recursion)).
 Each growth round attempts its insertions again, so its attempts count toward
-the limit like any other.
+the limit like any other. Every round starts on the insertions that were on
+the path when the call of the growing rule began. The current result keeps
+the insertions of its round: a call that takes it records them on the path
+again, and the call that grew records those of its result when the growth
+ends. The insertions of the round that stopped the growth are dropped, as its
+recovered errors are.
 
 A lookahead and the `skip` line of an [Operators Rule](operators-rule.md#skip)
 always disable insertion, including in the rules they call. Insertion consumes no
