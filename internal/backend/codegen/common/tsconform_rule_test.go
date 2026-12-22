@@ -61,6 +61,13 @@ func TestTypeScriptConformanceRuleDetectsMutants(t *testing.T) {
 		{name: "a plain failure keeps the errors it recovered", sig: "invokePlainBody(r: Rule", old: "truncate(this.recovered, rec);", new: ""},
 		{name: "a plain failure leaves the position where the body stopped", sig: "invokePlainBody(r: Rule", old: "this.pos = start;", new: ""},
 		{name: "a plain invocation does not check the nesting limit", sig: "invokePlainBody(r: Rule", old: "if (++this.depth > this.maxDepth) {", new: "if (++this.depth < 0) {"},
+		{name: "every rule is a threshold rule", sig: "thresholdRule(r: Rule", old: "r.threshold && ", new: ""},
+		{name: "no evaluation is long from its beginning", sig: "thrEnter(r: Rule", old: "this.thrLong = r.storeAll;", new: "this.thrLong = false;"},
+		{name: "an evaluation stays long after the next begins", sig: "thrEnter(r: Rule", old: "this.thrLong = r.storeAll;", new: "this.thrLong = this.thrLong || r.storeAll;"},
+		{name: "a repetition that consumed nothing makes an evaluation long", sig: "thrReach(n: number", old: "n > 0 && ", new: ""},
+		{name: "an evaluation is long one unit late", sig: "thrReach(n: number", old: ">= thresholdUnits", new: "> thresholdUnits"},
+		{name: "the start table is read by the word", sig: "thrMarked(pos: number", old: "(t[i >>> 5]! & (1 << (i & 31))) !== 0", new: "t[i >>> 5]! !== 0"},
+		{name: "a mark clears the others of its word", sig: "thrMark(pos: number", old: "t[i >>> 5] = t[i >>> 5]! | (1 << (i & 31));", new: "t[i >>> 5] = 1 << (i & 31);"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

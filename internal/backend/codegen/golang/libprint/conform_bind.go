@@ -320,12 +320,14 @@ const engineRuleBindingsFile = "internal/runtime/state/rule_bind_exec_test.go"
 // ruleBindingEngineOps are the operations of the rules that the engine provides, with those of the
 // deferral of memoization (seen.defers, seen.first), which firstCall composes with rule.seen.
 var ruleBindingEngineOps = []string{"rule.memo", "rule.leader", "rule.plain", "rule.docOnlyMemo",
-	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers", "seen.first"}
+	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers", "seen.first",
+	"rule.threshold", "thr.enter", "thr.reach", "thr.long", "thr.marked", "thr.mark"}
 
 // ruleBindingOps are the operations of the rules that the node library provides, with those of the
 // deferral of memoization.
 var ruleBindingOps = []string{"rule.memo", "rule.leader", "rule.plain", "rule.docMemo", "rule.docOnlyMemo",
-	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers", "seen.first"}
+	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers", "seen.first",
+	"rule.threshold", "thr.enter", "thr.reach", "thr.long", "thr.marked", "thr.mark"}
 
 // printEngineRuleBindings returns the Go test file of the conformance bindings of the operations of the rules
 // for package state of the engine.
