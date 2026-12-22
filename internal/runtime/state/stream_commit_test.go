@@ -216,3 +216,64 @@ func TestStreamCommitKeepsChunksMemoReferences(t *testing.T) {
 		t.Errorf("a prune that leaves no entry stored before the commit leaves pending %d, want 0", c.pending)
 	}
 }
+
+// TestStreamDiagnosticTailErrorsCountedOnce pins the count of the recovered errors under a
+// diagnostic limit: an error that the tail keeps is counted by the tail, and the recount at a prune
+// does not count it again for the memo entry that reaches it; an error that the tail dropped stays
+// counted while a memo entry may reach it, and the prune counts it for the entry that does.
+func TestStreamDiagnosticTailErrorsCountedOnce(t *testing.T) {
+	if !BudgetControlsEnabled {
+		t.Skip("counts memory with the budget controls, which the reference build leaves out")
+	}
+	p := NewControlledStreamParser(&SharedProgram{}, strings.NewReader(strings.Repeat("a", 4096)), input.CodePoints,
+		NewBudgetControl(nil, runtime.Limits{Compute: 1 << 40, Memory: 1 << 40}))
+	p.DiagnosticTail.Limit = 1
+	p.Fill(4096)
+	var errs []*value.SyntaxError
+	for _, n := range []int{1, 2} {
+		e := &value.SyntaxError{Pos: n, Expected: []string{"x"}}
+		p.chargeError(e)
+		p.PushRecovered(e)
+		errs = append(errs, e)
+	}
+	list := p.RecSince(0)
+	x := p.Memo.Alloc()
+	x.SetRecs(nil, list)
+	p.MemoPut(MemoKey{Rule: 1, Pos: 1500}, x)
+	for _, e := range errs {
+		if err := p.reportError(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(p.DiagnosticTail.Errors) != 1 || p.DiagnosticTail.Errors[0] != errs[1] {
+		t.Fatalf("the tail keeps %v, want the last error", p.DiagnosticTail.Errors)
+	}
+	held := p.Control.memoHeld
+	p.streamSettleErrors()
+	dropped := syntaxErrorSize(errs[0])
+	if got := p.Control.memoHeld - held; got < dropped {
+		t.Fatalf("the settlement moved %d bytes to the holders, less than the %d of the dropped error", got, dropped)
+	}
+	p.Commit(1100)
+	want := errListBytes + uint64(cap(list.list.entries))*recEntryBytes + dropped
+	if p.Control.memoHeld != want {
+		t.Errorf("the prune leaves %d bytes counted for the memo, want %d (the list and the dropped error, not the one the tail counts)", p.Control.memoHeld, want)
+	}
+	if p.DiagnosticTail.bytes != syntaxErrorSize(errs[1]) {
+		t.Errorf("the tail counts %d bytes, want %d", p.DiagnosticTail.bytes, syntaxErrorSize(errs[1]))
+	}
+
+	// The error that the tail kept at the prune, which the memo entry still reaches, is counted for
+	// the entry again once the tail drops it for a later error.
+	later := &value.SyntaxError{Pos: 1200, Expected: []string{"y"}}
+	p.chargeError(later)
+	p.PushRecovered(later)
+	if err := p.reportError(later); err != nil {
+		t.Fatal(err)
+	}
+	held, built := p.Control.memoHeld, p.Control.errs
+	p.streamSettleErrors()
+	if got, want := p.Control.memoHeld-held, built+syntaxErrorSize(errs[1]); got != want {
+		t.Errorf("the settlement moved %d bytes to the holders, want %d: the errors built and the one the tail dropped", got, want)
+	}
+}
