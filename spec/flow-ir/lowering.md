@@ -22,7 +22,7 @@ function of the table counts, records and builds:
 | Option | The functions of the table |
 |:--|:--|
 | Logical | Count [compute units](../runtime/parsing.md#compute-units): each loop iteration has a `flow.step`, which checks the counter, and the operations count their events |
-| Guards | Under Logical, keep a guard only where its skip can make what evaluating the alternative makes (exact, the default); or keep only the guards whose skip makes no call; or keep no guard, for a module that parses inserting missing tokens. A fourth setting, which keeps every guard and makes none of the effects of the calls it skips, is not exact and serves only measurements of what those effects cost |
+| Guards | Keep a guard only where its skip can make what evaluating the alternative makes (exact, the default), with or without Logical; or keep no guard, for a module that parses inserting missing tokens. Two more settings apply only under Logical: keep only the guards whose skip makes no call; or keep every guard and make none of the effects of the calls it skips, which is not exact and serves only measurements of what those effects cost. Without Logical both lower as the exact setting |
 | Recovers | Save and restore the number of recovered errors at each backtracking point: the module has a `Recover` or a `Missing` node |
 | Inserts | Lower each `Missing` node with its insertion, and save the length of the path of insertions where the code after a backtracking point may insert. Without it a `Missing` node lowers as its literal |
 | Suspend | Demand the input before each read of it (`flow.inputDemand`), for a stream whose input arrives in chunks. It changes nothing else: the results and the compute units are those of the lowering without it |
@@ -203,13 +203,14 @@ The Core pass `guards` gives an alternative a guard when the next character can 
 guard is the option Guarded, and an alternative that keeps it is skipped, before it is tried, when its guard fails at
 the position: the guard of a literal compares the literal's first character (`flow.guardLitFails`), and the guard of a
 class reads the character once for all the class guards of the choice (`flow.guardFails`). A skip records the
-expectation of the guard, under Logical makes the effects of the calls that evaluating the alternative would make
-before it fails (`flow.skippedCalls`), and under Observe reports the skip.
+expectation of the guard, makes the effects of the calls that evaluating the alternative would make before it fails
+(`flow.skippedCalls`): the memo entries that they store, and under Logical their units; and under Observe it reports
+the skip.
 
 - A table MUST keep a guard only where skipping the alternative records the same expectations as evaluating it and
   leaves the state that evaluating it leaves where that state is observable: always the position, the captures, the
-  bindings, the recovered errors and the insertions, and the memo entries and records that the calls of the
-  alternative would store only when the table counts units (Logical) or the parse is a Document
+  bindings, the recovered errors, the insertions and the memo entries and records that the calls of the alternative
+  would store, a stored failure answering a later call without nesting
   ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The setting of Guards that serves only
   measurements is the exception.
 - A table MAY keep fewer guards than the current choice below, down to none: a kept guard only spares the evaluation
@@ -230,10 +231,9 @@ like any guard, only within the nesting limit of the calls on its way. The bytec
 a printed parser realizes the operation in place after the conversion to the Exec stage, testing for a Document's
 parse and an inserting one where its table runs them, while its traced copies keep no guard through trivia.
 
-**Current choice.** Without Logical and without Document every guard is kept. Otherwise a guard is kept when the calls
-that evaluating the alternative makes before its first terminal fails are known, which the skip then makes; a table of
-the bytecode machine keeps only the guards whose skip makes no call and the guards through trivia, and a table that parses inserting missing tokens
-keeps none.
+**Current choice.** A guard is kept when the calls that evaluating the alternative makes before its first terminal fails
+are known, which the skip then makes; a table of the bytecode machine keeps only the guards whose skip makes no call
+and the guards through trivia, and a table that parses inserting missing tokens keeps none.
 
 ### Commit Points
 
