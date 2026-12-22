@@ -40,6 +40,9 @@ type StaticOperators struct {
 	Typed bool
 	// Skip reports whether the rule skips trivia between its operands and operators.
 	Skip bool
+	// Threshold reports whether the rule is a threshold rule, whose lines test where they end
+	// (thr.reach).
+	Threshold bool
 	// Operands are the operand lines, and Prefix and Led the prefix and the infix and postfix
 	// operators, in declaration order, as opr.operand, opr.prefix and opr.led give them.
 	Operands    []StaticLine
@@ -574,10 +577,20 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 		b.Do(rec+".setPrevCut", st, L("prevCut"))
 		b.Do(rec+".setF", st, L("f"))
 	}
+	// reach is the test of the threshold policy where an operand or the application of an operator
+	// part ends (thr.reach), in a parse that keeps threshold entries of r. The functions of a static
+	// rule that is no threshold rule leave it out.
+	reach := func(b *Builder) {
+		if s == nil || s.Threshold {
+			b.If(C("rule.threshold", r), func(b *Builder) { b.Do("thr.reach", Int(1)) })
+		}
+	}
 	// apply moves the parse to the end of the match a, with its environment and its recovered
-	// errors, those of which the lines of a's list and the trivia before them lack left out.
+	// errors, those of which the lines of a's list and the trivia before them lack left out: the
+	// application of an operator part.
 	apply := func(b *Builder, a Expr, lacks LineState) {
 		b.SetReg(exec.Pos, C("opr.end", a))
+		reach(b)
 		if !lacks.lacks(StateBind) {
 			b.Do("env.restore", C("opr.env", a))
 		}
@@ -1007,7 +1020,10 @@ character: the match makes what the match of every operator makes, in the same o
 	}
 	// operandEnd ends the operand line that ran: matched returns its value, failed fails the start.
 	operandEnd := func(b *Builder, p point, lacks LineState, matched, failed func(*Builder)) {
-		b.If(L("ok"), matched)
+		b.If(L("ok"), func(b *Builder) {
+			reach(b)
+			matched(b)
+		})
 		restore(b, p, lacks)
 		if !lacks.lacks(StateCut) {
 			b.If(L("cut"), failed)
@@ -1187,6 +1203,7 @@ recursive rule.`
 								b.Let("av", C(OpValue, C(OpSettled)))
 							}
 							b.SetReg(exec.Pos, L("aend"))
+							reach(b)
 							return nil
 						},
 						consumes: true}
@@ -1270,6 +1287,7 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 				b.IfElse(found, func(b *Builder) {
 					if prefixHeld.fields {
 						b.SetReg(exec.Pos, L("aend"))
+						reach(b)
 					} else {
 						apply(b, a, prefixLacks)
 					}

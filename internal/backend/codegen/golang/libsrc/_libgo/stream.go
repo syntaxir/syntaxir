@@ -553,6 +553,7 @@ func (p *Parser) streamDiscard(keep int) {
 	}
 	s.bs = s.bs[:copy(s.bs, s.bs[n:])]
 	s.base = keep
+	p.starts.drop(keep)
 }
 
 // pruneStreamMemo discards the memo entries before pos and makes pos the floor of the memo, below
