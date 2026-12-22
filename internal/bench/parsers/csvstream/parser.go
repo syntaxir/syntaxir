@@ -166,7 +166,7 @@ func init() {
 	streamRule = new(rt.Rule)
 	*streamRule = *rules[0]
 	streamRule.Scope = []string{"rs"}
-	streamRule.Body = e17
+	streamRule.Body, streamRule.Deep = e17, nil
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
@@ -176,6 +176,7 @@ func init() {
 	}
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
+	sxirGrammar.SetLevel(rt.LevelBytes(0))
 }
 
 func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -700,4 +701,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

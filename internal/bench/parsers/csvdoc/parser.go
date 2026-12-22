@@ -168,6 +168,7 @@ func init() {
 	}
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
+	sxirGrammar.SetLevel(rt.LevelBytes(0))
 }
 
 func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -710,4 +711,4 @@ fail:
 	return nil, false
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

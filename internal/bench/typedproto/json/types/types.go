@@ -27,7 +27,7 @@ var SXIRHooks = &rt.TPubHooks{
 	Error: func(e *rt.TErrorValue) any { return (*Error)(e) },
 	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
 	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
-	Back: func(v any) any {
+	Back: func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *TNode[string]:
 			return (*rt.TNode[string])(x)
@@ -129,7 +129,7 @@ func (v *Member) TSetFresh(bool)          {}
 func (v *Member) TField(name string) (any, bool) {
 	switch name {
 	case "Key":
-		return tb0(v.Key), true
+		return tb0(v.Key, nil), true
 	case "Value":
 		return rt.TBack(SXIRHooks, v.Value), true
 	}
@@ -180,54 +180,54 @@ func (v *Object) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func init() {
 	back := SXIRHooks.Back
-	SXIRHooks.Back = func(v any) any {
+	SXIRHooks.Back = func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *Bool:
-			return tb1(x)
+			return tb1(x, d)
 		case *Null:
-			return tb2(x)
+			return tb2(x, d)
 		case *Number:
-			return tb3(x)
+			return tb3(x, d)
 		case *String:
-			return tb0(x)
+			return tb0(x, d)
 		}
-		return back(v)
+		return back(v, d)
 	}
 }
 
-func tb0(v *String) any {
+func tb0(v *String, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
 }
 
-func tb1(v *Bool) any {
+func tb1(v *Bool, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
 }
 
-func tb2(v *Null) any {
+func tb2(v *Null, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
 }
 
-func tb3(v *Number) any {
+func tb3(v *Number, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
 }
 
 // SXIRNodeTypes holds the registered indexes of the named node types by their generated index; index 0
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [5]uint16
 
-// SXIRSchema_c70711e4fe421783 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_673e93660f9028bf ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_c70711e4fe421783 = 0
+const SXIRSchema_673e93660f9028bf = 0
