@@ -426,7 +426,8 @@ tokens stops, within the rest of that scope.
 2. **Outcome.** $\mathcal{S}$ ends as $\mathcal{B}$ ends. It succeeds if and
    only if $\mathcal{B}$ succeeds, with the recovered errors of $\mathcal{B}$
    in the same order. Otherwise it fails with the syntax error of
-   $\mathcal{B}$ (its position, expected items and messages) or the run-time
+   $\mathcal{B}$ (its position, with the line and column that the corollary
+   on lines and columns gives, expected items and messages) or the run-time
    error of $\mathcal{B}$. Neither returns a value. The limit of missing
    tokens does not stop $\mathcal{B}$, since it does not stop $\mathcal{S}$
    (part 4).
@@ -610,6 +611,9 @@ what they reach:
 - the values of variables;
 - the farthest failure and its expected items and messages;
 - the recovered errors of the parse;
+- the line of the first position of the input that it holds and the position
+  where that line starts, and the line and column of the farthest failure
+  and of each recovered error that it holds, which are numbers;
 - in a parse with insertion, the count of attempts and the insertions on the
   path, each at a position at or after $c$.
 
@@ -649,6 +653,45 @@ began where the call or the walk that took them began. Each of these begins at
 a position that its parent has reached, which is at or after $p$. None sees a
 capture of the rules that called it (V), so what the entry reaches, apart from
 the values of variables, these evaluations built. $\square$
+
+## Corollary (Lines and Columns)
+
+For a position $p$ of $t$, let $s(p)$ be the position after the last line
+feed of $t$ before $p$, or $0$ if there is none, $\ell(p)$ one more than the
+number of line feeds of $t$ before $p$, and $\kappa(p) = p - s(p) + 1$, with
+positions in the position unit. The syntax error of $\mathcal{S}$ and each of
+its recovered errors, at a position $f$, has the line $\ell(f)$ and the column
+$\kappa(f)$, which are those of the same error of $\mathcal{B}$. A stream can
+give them from what it holds and three numbers that it keeps for the input it
+has discarded.
+
+*Proof.* The line and column of an error are $\ell(f)$ and $\kappa(f)$ in
+every parse ([Lines and Columns](../runtime/parsing.md#lines-and-columns)),
+and in a stream they count from the start of the whole input, whatever it has
+discarded ([Positions and Text](../runtime/streaming.md#positions-and-text)).
+They are functions of $t$ and $f$. By part 2 of the theorem the syntax error
+of $\mathcal{S}$ has the position of that of $\mathcal{B}$, and its recovered
+errors are those of $\mathcal{B}$, with their positions. So the lines and
+columns are the same.
+
+That a stream can give them is by induction on its commits. Let $d$ be the
+first position of the input that the stream holds: $0$ before the first
+commit, and at most $c - 1$ after a commit at $c$ (P). Suppose the stream
+keeps $s(d)$ and $\ell(d)$, and the line and column of the farthest failure
+and of each recovered error that it has not yet given to the caller. For a
+position $p \ge d$ the input from $d$ to $p$ is held, and
+$\ell(p) = \ell(d) + k$, where $k$ is the number of line feeds from $d$ to $p$,
+and $s(p)$ is the position after the last of them, or $s(d)$ if $k = 0$: the
+stream can compute $\ell(p)$ and $\kappa(p)$, and for $p$ the next value of
+$d$ this gives the two numbers that it keeps from then on. Every position
+that a step records after a commit at $c$, as a farthest failure or as the
+position of a recovered error, is at least $c$: the evaluations that begin
+after the commit begin at or after $c$ (Lemma 1), a failure and a recovery
+are at a position that their evaluation has reached, and an entry or a record
+that answers a call or a walk at a position holds only what evaluations that
+began there or later built (Lemma 6). So each such position is at least $d$
+when it is recorded, and the stream can compute its line and column then or
+at any time before the discard that passes it. $\square$
 
 ## Theorem (Memory of a Stream)
 
@@ -988,10 +1031,6 @@ during it is outside the scope, as one during the parse is.
   [Memory](../runtime/streaming.md#memory). Until they do, the three statements
   hold of their streams with insertion only apart from the insertions on the
   path.
-- **Lines and columns.** That the line and column of a syntax error, which a
-  stream computes from a running count over the discarded input
-  ([Positions and Text](../runtime/streaming.md#positions-and-text)), are those
-  of the batch parse is not shown; the theorem covers the position.
 - **Typed delivery as implemented.** [Typed Streams](#typed-streams) shows
   what the typed entry points deliver when they convert each element as the
   specification says. That the generated Go and TypeScript code converts the
