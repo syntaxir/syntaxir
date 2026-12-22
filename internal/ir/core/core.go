@@ -165,6 +165,11 @@ type Policy struct {
 	// tests where its repetitions end whether the evaluation is long (flow.reach), and its calls keep
 	// the evaluations that are as threshold entries.
 	Threshold bool
+	// Direct reports a threshold rule without captures whose printed calls may evaluate the body
+	// directly inside the threshold call, as the call of a plain rule does, instead of through the
+	// call protocol: the same lookups, stores and units, without a capture frame. Only a backend
+	// that prints the calls of a rule reads it.
+	Direct bool
 	// StoreAll makes every evaluation of the threshold rule long, so that each stores: the
 	// experiment control of the threshold policy (elaborate.ThresholdStoreAll).
 	StoreAll bool

@@ -62,6 +62,10 @@ type Rule struct {
 	// sets it once the sites are numbered, on a rule and its twin alike, and such a rule is never
 	// PlainOK: its calls keep the call protocol whatever the setting plain-calls says.
 	Threshold bool
+	// DirectOK reports a threshold rule that has no captures, so that a backend that prints the calls
+	// of a rule may evaluate its body directly inside the threshold call, without a capture frame
+	// (core.Policy.Direct). The front end sets it with Threshold, from what PlainOK was.
+	DirectOK bool
 	// Rec reports that the rule is on a cycle of the call graph, or calls itself: only such rules
 	// can nest without bound, so only their entries count against the nesting limit.
 	Rec bool

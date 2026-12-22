@@ -12,12 +12,12 @@ import (
 // as framed bodies. The plan asks these, so every backend lowers the same rules.
 
 // RecEligible reports whether the rule r of the Node table or of the recognizer table, whose Core rule
-// is cr, is lowered as a flat rule: a value-free rule that the Core IR makes plain and runs without
+// is cr, is lowered as a flat rule: a value-free rule that the Core IR makes plain or direct and runs without
 // its value, that is not a left-recursion leader and whose body has no cut, recovery, Operators Rule
 // or semantic predicate. Captures unused by recognition are omitted; a predicate keeps the general
 // form because it can require values, capture frames and variable bindings.
 func RecEligible(r *plandata.Rule, cr *core.Rule) bool {
-	if !cr.Policy.Plain || cr.Want || !r.Novalue || r.Leader || !flowlower.BodyOK(r.Body, false, false) {
+	if !(cr.Policy.Plain || cr.Policy.Direct) || cr.Want || !r.Novalue || r.Leader || !flowlower.BodyOK(r.Body, false, false) {
 		return false
 	}
 	ok := true
