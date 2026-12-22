@@ -165,11 +165,21 @@ A walk again from one start takes the stride record of its first crossing after 
 instead (Lemma 6 in [Proofs](#proofs)). A stride record at `c` holds:
 
 - the **run**, an object that every record made by walks of one run of the class shares. It holds
-  `end(c)` and the end of the examined range, which are the same for every position of the run, and,
-  for walks with values, the run's elements ([Elements](#elements));
-- the number of characters and the number of units from `c` to the end.
+  `end(c)`, which is the same for every position of the run, and, for walks with values, the run's
+  elements ([Elements](#elements));
+- the number of characters from `c` to the end;
+- the end of the input that the rest of a walk from `c` examines.
 
 A run object costs a constant per run, and a record a pointer and two integers.
+
+The examined end belongs to the record and not to the run (an amendment of the accepted text, which
+kept one examined end for the run). The test of a character can examine input past the end of the
+run: the bytes of an invalid UTF-8 sequence inside the run can reach further than the test that ends
+the run. A walk that takes the record of a crossing after that character never made its test, so it
+must not examine what that test examined, or Documents and reader parses would see an examined range
+that the parse without records does not have. Each record therefore holds the furthest end that the
+tests from its own crossing on examined. A record holds no number of units either: no backend
+converts the count of a walk to units, and the end of the run is an offset.
 
 ### Walks
 
@@ -177,10 +187,10 @@ A walk of a scan site from `r` runs as today for its first `T` characters. If th
 reaches `T`, the walk converts its offset to a position, computes its next crossing, and goes on:
 
 1. At each crossing `c` it reaches, it looks up the record of `c`. If there is one, it moves to the
-   recorded end, adds the recorded characters and units to its own, examines the recorded range, and
+   recorded end, adds the recorded characters to its own, examines the recorded range, and
    ends with the test that fails there, which makes the expectation, as with today's records.
-2. It pushes the offset, the character count and the unit count of each crossing it passes without a
-   record onto a stack. There is one stack per parser, because a scan site has one walk in progress
+2. It pushes the offset and the character count of each crossing it passes without a
+   record onto a stack, with the end of the input it examined since the crossing before. There is one stack per parser, because a scan site has one walk in progress
    at a time.
 3. When it ends, with or without a record, it stores a record for each crossing on its stack that
    lies at or above the parse's base ([Streams and Readers](#streams-and-readers)). A walk that took
@@ -258,6 +268,11 @@ units, as the suffix copies of run sites do (one per copied element), or none, a
 does, is Decision 4. Either way the Run Sites proof needs an explicit lemma, bounding the moves, and
 also the units if they count.
 
+Generated TypeScript shares the sequence in the same way. A list of a walk that took a record is a
+view of the run's array from an index, and the array of its own that a list value owns is made on
+the first read of its children, once for each published value and never for a walk that fails or
+restarts. So time and memory stay linear there too.
+
 ### Hot State and Lookahead
 
 The rule that turns a site hot is unchanged: walks of `T` characters that overlap, tracked apart
@@ -293,17 +308,24 @@ crossing stack, the drop below the base and the element index.
 
 ### The Control
 
-Under [record 080](080-optimization-management.md), a runtime mechanism is a setting if it costs
-nothing when off, and a reference control otherwise. Stride records replace start records rather
-than adding to them. Today the records of scan sites are toggled only by the test options
-`NoScanSites` and `NoRunSites`. This record adds a reference control that keeps start records in
-place of stride records, so the change can be bisected (Decision 5).
+Stride records have no control. Under [record 080](080-optimization-management.md), a mechanism is an
+implementation design (criterion 2), not an optimization, when the specification defines what a parser
+without it would count: the specification defines the scan sites, their stride records and where a
+walk stops testing, so a build that kept start records would count other compute units than the
+specification states, and the comparison of a reference build with the default build requires equal
+units. Stride records are part of skip-run records (R180), which are classified so for the same
+reason (Decision 5).
+
+The start-record form remains as a test mutant of the engine (`ScanStartRecords`, with the other
+record mutants), which keeps one record for a walk, at its start. It is the negative control of the
+complexity tests: with it, E1, E9 and E-desc are quadratic.
 
 ### Where It Lives
 
 - **Flow lowering** (the Flow lowering package): after `T` characters, the per-iteration test of a scan site's loop
-  compares against the next crossing. `flow.scanReach` returns the next crossing as a second result, or a new
-  operation `flow.scanStride` does; either changes the contract in the Flow IR specification.
+  compares the position against the next due, an offset no later than the next crossing. `flow.scanFirst` gives the
+  first due, the earliest offset at which the walk can have matched `T` characters, and `flow.scanReach` returns the count and the
+  next due; both change the contract in the Flow IR specification.
 - **Engine** (the parser state package, shared by the closure and both bytecode machines): run objects, the crossing
   stack, stride lookups and stores. The bytecode machine, its lowering and the bytecode format gain the changed or new
   operation, which needs an ISA version.
@@ -454,8 +476,12 @@ The owner decided the questions of the proposal on 2026-12-20, each as recommend
    different characters for a JavaScript string and UTF-8 input and so give unequal units.
 4. **Moves of the element sequence.** They count no compute units: no list copies elements, and the moves are at most
    twice the elements that the walks counted.
-5. **Control.** A reference control under [record 080](080-optimization-management.md) that keeps start records in
-   place of stride records, as every separable mechanism is toggleable.
+5. **Control.** None (amended 2026-12-22; the accepted text had a reference control that keeps start records).
+   Compute units are defined by the specification, which states the stride records, so a build with start records
+   counts other units than the specification and cannot pass the comparison of a reference build, which requires
+   equal units. Under [record 080](080-optimization-management.md) this is criterion 2, an implementation design
+   like the skip-run records (R180). The start-record form stays as a test mutant, the negative control that shows
+   E1, E9 and E-desc quadratic.
 
 The specification and the proofs change with the implementation ([Specification Changes](#specification-changes),
 [Proofs](#proofs)).

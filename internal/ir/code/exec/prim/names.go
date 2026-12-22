@@ -64,6 +64,7 @@ const (
 	OpCommit            = "runtime.commit"
 	OpMinReached        = "runtime.minReached"
 	OpScanHot           = "runtime.scanHot"
+	OpScanFirst         = "runtime.scanFirst"
 	OpAnchor            = "runtime.anchor"
 	OpUnanchor          = "runtime.unanchor"
 	OpResumeOn          = "runtime.resumeOn"
@@ -184,6 +185,7 @@ var imms = map[string]reflect.Type{
 	OpCommit:            nil,
 	OpMinReached:        nil,
 	OpScanHot:           reflect.TypeFor[Site](),
+	OpScanFirst:         nil,
 	OpAnchor:            reflect.TypeFor[Keep](),
 	OpUnanchor:          nil,
 	OpResumeOn:          nil,

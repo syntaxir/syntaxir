@@ -30,6 +30,7 @@ var Files = []string{
 	"recovered.go",
 	"scratch_keep.go",
 	"action_value.go",
+	"scan_strides.go",
 	"skip_records.go",
 	"skip_vals.go",
 	"skip_walks.go",

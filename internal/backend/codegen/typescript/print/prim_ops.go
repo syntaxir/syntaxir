@@ -249,6 +249,10 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 	case prim.OpScanEnd:
 		a := args()
 		p.write(fmt.Sprintf("p.scanEnd(%d, %s, %s);\n", c.Imm.(prim.Site), a[0], a[1]))
+	case prim.OpScanKids:
+		// A walk that builds a value and fails its minimum ends as its list ends it, without the list.
+		a := args()
+		p.write(fmt.Sprintf("p.scanList(%d, %s, %s, %s);\n", c.Imm.(prim.Site), a[0], a[1], a[2]))
 	case prim.OpResumeBegin:
 		p.write(fmt.Sprintf("p.resumeBegin(%s);\n", args()[0]))
 	case prim.OpResumeEnd:
@@ -290,12 +294,12 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("p.runHot(%d)", c.Imm.(prim.Site))
 	case prim.OpSkipKids:
 		return "p.skipKids()"
-	case prim.OpScanReach:
-		a := args()
-		return fmt.Sprintf("p.scanReach(%d, %s, %s)", c.Imm.(prim.Site), a[0], a[1])
-	case prim.OpScanKids:
-		a := args()
-		return fmt.Sprintf("p.scanKids(%d, %s, %s, %s)", c.Imm.(prim.Site), a[0], a[1], a[2])
+	case prim.OpScanFirst:
+		return "p.pos + SCAN_HOT_SPAN"
+	case prim.OpScanReach, prim.OpScanKids:
+		// scanReach has two results, which scanReach prints, and the elements of a walk are printed
+		// with the list node that takes them (OpNewBranchNode) or as a statement (stmtOp).
+		panic("tsgen: " + c.Callee + " is printed with the statement that takes its results")
 	case prim.OpResumeOn:
 		return "p.resumeOn()"
 	case prim.OpResumeStart:
@@ -386,6 +390,23 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		kind := "tuple"
 		if c.Imm.(prim.List) {
 			kind = "list"
+		}
+		if k, ok := c.Args[1].(*code.Call); ok && k.Callee == prim.OpScanKids {
+			// The list of a walk of a scan site, which shares the elements of the run of a stride
+			// record that the walk took without a copy: the library makes the node (scanList).
+			var walk [3]string
+			for i, a := range k.Args {
+				l, isLocal := a.(*code.Local)
+				if !isLocal {
+					panic("tsgen: a walk of a scan site whose start, base or count is no local")
+				}
+				walk[i] = l.Name
+			}
+			if start, isStart := c.Args[0].(*code.Local); kind != "list" || !isStart || start.Name != walk[0] {
+				panic("tsgen: the elements of a walk of a scan site are not those of the list of the walk")
+			}
+			p.read(k.Args...)
+			return fmt.Sprintf("p.scanList(%d, %s, %s, %s)", k.Imm.(prim.Site), walk[0], walk[1], walk[2])
 		}
 		a := args()
 		return p.counted(fmt.Sprintf("new Node(\"%s\", \"\", %s, p.pos, \"\", %s, noFields, true, false)", kind, a[0], a[1]), "nodeBytes")
@@ -625,6 +646,19 @@ func (p *tsPrimPrinter) testedCond(call *code.Call, v string, expr func(code.Exp
 }
 
 // peek writes the read of the next character into the places of s.
+// scanReach prints the assignment s of the two results of runtime.scanReach, the count and the due
+// of a walk of a scan site: the library returns the count and leaves the due in scanDue.
+func (p *tsPrimPrinter) scanReach(s *code.Set, c *code.Call, expr func(code.Expr) string) {
+	if p.dead {
+		return
+	}
+	if len(s.Dst) != 2 || s.Dst[0].Reg || s.Dst[1].Reg || s.Dst[0].Name == "" || s.Dst[1].Name == "" {
+		panic("tsgen: a walk of a scan site whose count or due is no local")
+	}
+	p.read(c.Args...)
+	p.write(fmt.Sprintf("%s = p.scanReach(%d, %s, %s);\n%s = p.scanDue;\n", s.Dst[0].Name, c.Imm.(prim.Site), expr(c.Args[0]), expr(c.Args[1]), s.Dst[1].Name))
+}
+
 func (p *tsPrimPrinter) peek(s *code.Set) {
 	if p.dead {
 		return

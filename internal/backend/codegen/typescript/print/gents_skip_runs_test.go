@@ -55,6 +55,13 @@ func tsSkipRunSpends(t *testing.T, node string, sources []string, inputs [][]str
 // or parseWithOptions, of parsers generated without the optimizations noOpt.
 func tsSpends(t *testing.T, node string, sources []string, inputs [][]string, results []string, mutation [][2]string, entry string, noOpt ...string) (spends [][]uint64, out []string) {
 	t.Helper()
+	return tsLimitSpends(t, node, sources, inputs, results, mutation, entry, "compute", noOpt...)
+}
+
+// tsLimitSpends is tsSpends with the least value of the limit named limit, compute or memory, with
+// which the entry point does not end with the interruption of that limit.
+func tsLimitSpends(t *testing.T, node string, sources []string, inputs [][]string, results []string, mutation [][2]string, entry, limit string, noOpt ...string) (spends [][]uint64, out []string) {
+	t.Helper()
 	dir := t.TempDir()
 	var imports, entries strings.Builder
 	for i, src := range sources {
@@ -81,7 +88,7 @@ func tsSpends(t *testing.T, node string, sources []string, inputs [][]string, re
 		writeTSFiles(t, filepath.Join(dir, fmt.Sprintf("g%d", i)), files)
 		in, _ := json.Marshal(inputs[i])
 		fmt.Fprintf(&imports, "import * as g%d from \"./g%d/parser.ts\";\n", i, i)
-		fmt.Fprintf(&entries, "  { inputs: %s, recognize: (s: string, budget: number) => { const r = g%[2]d.%[3]s(s, { limits: { compute: budget } }); const e = r instanceof Error || r === null ? r : r.error; return e instanceof g%[2]d.ParseInterruptionError && e.kind === \"compute-limit\"; }, parse: (s: string) => { const r = g%[2]d.parseWithOptions(s, {}); return JSON.stringify(r.node) + \" \" + String(r.error); } },\n", in, i, entry)
+		fmt.Fprintf(&entries, "  { inputs: %s, recognize: (s: string, budget: number) => { const r = g%[2]d.%[3]s(s, { limits: { %[4]s: budget } }); const e = r instanceof Error || r === null ? r : r.error; return e instanceof g%[2]d.ParseInterruptionError && e.kind === \"%[4]s-limit\"; }, parse: (s: string) => { const r = g%[2]d.parseWithOptions(s, {}); return JSON.stringify(r.node) + \" \" + String(r.error); } },\n", in, i, entry, limit)
 	}
 	res, _ := json.Marshal(results)
 	consumer := imports.String() + `

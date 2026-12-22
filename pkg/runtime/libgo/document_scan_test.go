@@ -11,12 +11,13 @@ import (
 // scanDocumentRules returns a main rule that walks the same scan site from the same start four
 // times, and the rule of the fourth walk. A walk matches the a characters, each iteration also
 // reading the two characters after the one it matches, so that the walk examines two positions past
-// the character where it ends. The site turns hot at the second walk, the third records itself, and
-// the fourth takes the record (ScanReach) while its rule's memo entry is recorded; hit tells it did.
+// the character where it ends. The site turns hot at the second walk, the third records its
+// crossings, and the fourth takes the record of its first crossing (ScanReach) while its rule's memo
+// entry is recorded; hit tells it did.
 func scanDocumentRules(hit *bool) (main, last *Rule) {
 	const site = 1
 	walk := func(p *Parser) (*valueimpl.Node, bool) {
-		start, count := p.Pos, 0
+		start, count, due := p.Pos, 0, p.Pos+ScanHotSpan
 		for {
 			ch, size, ok := p.Peek()
 			if !ok || ch != 'a' {
@@ -30,11 +31,11 @@ func scanDocumentRules(hit *bool) (main, last *Rule) {
 			p.Peek()
 			p.Pos = at + size
 			count++
-			if count == scanHotSpan {
-				count = p.ScanReach(site, start, count)
+			if p.Pos >= due {
+				count, due = p.ScanReach(site, start, count)
 			}
 		}
-		if count >= scanHotSpan {
+		if count >= ScanHotSpan {
 			p.ScanEnd(site, start, count)
 		}
 		return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0)), true
@@ -44,7 +45,7 @@ func scanDocumentRules(hit *bool) (main, last *Rule) {
 	last = &Rule{Id: 2, Name: "last", Memo: true, DocMemo: true, Seen: -1}
 	last.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		v, ok := walk(p)
-		*hit = p.scanWalk.hit
+		*hit = p.scan.hit
 		return v, ok
 	}
 	main = &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
@@ -73,13 +74,13 @@ func scanDocumentRules(hit *bool) (main, last *Rule) {
 }
 
 // TestPrivateDocumentScanRecordHitExaminedEnd checks that a walk of a scan site that takes the
-// record of an earlier walk of its start within a Document parse examines what the record's walk
+// stride record of an earlier walk within a Document parse examines what the rest of that walk
 // examined: its rule's entry records the end that a fresh walk records, and an edit of the last
 // position before that end drops the entry, so that the parse after it equals a parse of a new
 // Document.
 func TestPrivateDocumentScanRecordHitExaminedEnd(t *testing.T) {
 	for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
-		const run = 20
+		const run = 2*scanStride + ScanHotSpan/2 // one crossing after the hot span
 		text := strings.Repeat("a", run) + "bcd"
 		var hit bool
 		main, last := scanDocumentRules(&hit)

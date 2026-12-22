@@ -23,4 +23,10 @@ type core struct {
 	diagnosed     int
 	diagnosedSkip int
 	diagnosedList *errList
+	// strides are the stride records of the walks of scan sites by site, each by the offset of its
+	// crossing, scan the walk of a scan site that reached the scan hot span of characters, and scanHeld the
+	// bytes of the runs and element buffers that the records share (scan_strides.go).
+	strides  []map[int]strideRecord
+	scan     scanWalk
+	scanHeld uint64
 }

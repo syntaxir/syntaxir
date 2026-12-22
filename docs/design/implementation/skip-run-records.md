@@ -26,6 +26,17 @@ whose records also hold the elements of the rest of the walk and may be keyed by
 [scan sites](../../../spec/runtime/parsing.md#scan-sites), repetitions of one character class or any character in a
 rule that calls no rule.
 
+A scan site keeps **stride records** in place of slots. A walk of a hot site looks up a record only where it crosses a
+multiple of 16 position units after its first 16 characters, and stores, when it ends, a record for each crossing that
+it passed without one: the count of characters from the crossing to the end of the run and the end of the input
+examined from the crossing on. Walks through one run cross at the same boundaries whatever their starts, so a walk that
+starts inside a run that another walked tests at most the first 16 characters and two strides before it takes a record,
+with one record for each 16 units of a run and not one for each position. The records of one run share a run object,
+which holds the end of the run and, for walks that build values, one sequence of the elements of the positions that
+the walks covered, aligned to the end: the list of a walk is the end of that sequence, shared without a copy, and a
+walk that started before the covered positions puts its elements in front, in room that grows geometrically
+([design record 105](../records/105-stride-records-for-scan-sites.md)).
+
 ## Scope
 
 All backends, Documents and streams. Slots last for one parse; streams drop those before a commit. A parse with
@@ -38,8 +49,8 @@ The [parsing specification](../../../spec/runtime/parsing.md#skip-runs) defines 
 and a walk that takes the rest of the walk from a record neither performs nor counts the iterations and the input that
 it skips ([Compute Units](../../../spec/runtime/parsing.md#compute-units)). A parser without records would count
 differently, so it is not a maintained form of the same contract. The tests compare against parses with records
-disabled, a setting of each parse that only the tests use, and mutate the runtimes to never record or to store records
-early.
+disabled, a setting of each parse that only the tests use, and mutate the runtimes to never record, to store records
+early, or to keep one record for a walk of a scan site, at its start.
 
 ## Evidence
 
