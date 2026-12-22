@@ -1851,6 +1851,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	b.WriteString("}\n\n")
 	t.stacksDecl(b)
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
+	if len(remembered) > 0 {
+		b.WriteString("// TPublished reports whether a holds the public form of the named node x (TNamedStore).\nfunc (a *tslabs) TPublished(x any) bool {\n\t_, ok := a.named[x]\n\treturn ok\n}\n\n")
+	}
 	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself.\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
 	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
 	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local

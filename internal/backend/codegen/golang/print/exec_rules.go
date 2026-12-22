@@ -211,7 +211,7 @@ func (g *Generator) execFlatRule(p *primPrinter, l *execdata.Lowered) *flatRule 
 	st := res.Stores
 	a := prim.AttrsOf(fn)
 	read := func(v string) bool { return v != "" && st.Read[v] }
-	out := &flatRule{fail: res.Exited, succeed: res.End, binds: a.Binds, start: read(a.Start), ctx: read(a.Ctx)}
+	out := &flatRule{fail: res.Exited, succeed: res.End, binds: a.Binds, start: read(a.Start), ctx: read(a.Ctx), printer: p, lowered: l}
 	for _, v := range fn.Locals {
 		if v.Name == a.Result && (v.Type.Kind == code.KStatic || v.Type.Kind == code.KRange) {
 			out.static = p.varType(l.Module, v.Type)

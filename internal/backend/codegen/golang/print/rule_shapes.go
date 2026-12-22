@@ -112,15 +112,18 @@ func (g *Generator) resultType(d *flatRule) string {
 // the call protocol.
 func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
 	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument)
+	handover := ""
+	if call {
+		handover = g.deepHandover(r, g.resultType(d))
+	}
 	if g.Observability && !observeBody {
-		name = g.tracePlainWrapper(r, name, g.resultType(d))
+		name = g.traceWrapper(r, name, g.resultType(d), true, handover)
+		handover = ""
 	}
 	m := &g.Methods
 	fmt.Fprintf(m, "// %s, %s (body inlined)\nfunc %s(p *%s) (%s, bool) {\n", r.Name, comment, name, g.recv(), g.resultType(d))
 	if call {
-		if plain && !g.typed() {
-			m.WriteString(g.deepPlainEntry(r))
-		}
+		m.WriteString(handover)
 		m.WriteString(g.callUnit("\tp", r))
 	}
 	if observeBody {
