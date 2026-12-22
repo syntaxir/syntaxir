@@ -61,13 +61,33 @@ rule chain E = #operators {
 }
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"a.b", "a;b", "a>b>c;d", "(a>b)>c.d", "~a>~(b);c", "((a));b", "a>", "(a;b", "a", ""}}
 
+// operatorsPasses is the case of an Operators Rule over a held join whose operators' actions give one of their
+// operands, which starts where it was made and not where the application does.
+var operatorsPasses = codegentest.Case{Name: "static Operators Rule whose operators pass operands on", Src: `type W = node[string]
+type Bin = { L E; R E }
+type E ~ W | Bin
+type Out = { A E }
+@start
+rule main Out = a:chain $$ => Out{A: $a}
+rule chain E = #operators {
+    operand word
+    operand "(" c:chain ")" => $c
+    level { infix left ">" => Bin{L: $lhs, R: $rhs} }
+    level { infix left "+" => $rhs }
+    level { prefix "~" => $rhs }
+    level { postfix "!" => $lhs }
+}
+rule word W = ([a-zé]+) #atomic`, Inputs: []string{"a", "a+b>c", "~a>c", "a!>c", "~a!+b>c!", "~a", "a!", "a>b+c>d", "é+(a>b)>c",
+	"~(a>b)!>c", "a+", "~", "(a+b", ""}}
+
 // TestTypedLoweringOperators checks the code of the typed Operators Rules of typed-lowering and, in the long tier,
 // that the comparison of the typed values with the engine catches a parser whose application starts at the line
-// of a passed-on operand, starts at its operator, ends at its start, or applies the operator of another line.
+// of a passed-on operand, starts at its operator, ends at its start, takes an operand that its operator passes on
+// to start where the application does, or applies the operator of another line.
 func TestTypedLoweringOperators(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	cases := []codegentest.Case{operatorsRegisters, operatorsStructs}
+	cases := []codegentest.Case{operatorsRegisters, operatorsStructs, operatorsPasses}
 	for _, c := range cases {
 		g, err := parseTest(c.Src)
 		if err != nil {
@@ -107,6 +127,7 @@ func TestTypedLoweringOperators(t *testing.T) {
 		{"an application that starts at the line of a passed-on operand", `return v, operatorsStartTyped\d+\(p, v\), true`, "return v, int(p.At(start)), true"},
 		{"an application that starts at its operator", `\(p, int32\(lstart\), p\.At\(`, "(p, p.At(a.Start), p.At("},
 		{"an application that ends at its start", `\(p, int32\(lstart\), p\.At\([\w.]+\), `, "(p, int32(lstart), int32(lstart), "},
+		{"an operand that an operator passes on and that starts where the application does", `return res, operatorsStartTyped\d+\(p, res\)`, "return res, lstart"},
 		{"an application of the operator of another line", `switch a\.Op\.Id \{`, "switch a.Op.Id * 0 {"},
 	} {
 		changed, re := 0, regexp.MustCompile(c.old)

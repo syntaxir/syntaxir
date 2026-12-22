@@ -108,7 +108,7 @@ func declareStatic(m *Module) {
 					return nil, fmt.Errorf("%s applies an operator to operands of the types %v and %v", c.Callee, args[1], args[3])
 				}
 			}
-			return [][]Type{{TInt}, {t}, {t, TBool}}[n], nil
+			return [][]Type{{TInt}, {t, TInt}, {t, TBool}}[n], nil
 		}
 	}
 	m.AddOp(&Op{Name: OpRunValue, Component: run.Component, Params: []Param{P("r", rule)}, Results: []Type{TChecked, TBool},
@@ -121,13 +121,14 @@ immediate operand or, without one, as a value of the runtime. On failure the pos
 cut at the top level of the expression sets the cut register.`,
 		Requires: `r has the line, and its table has the function.`})
 	m.AddOp(&Op{Name: OpApplyValue, Component: exec.Host, Params: []Param{P("a", attempt), P("lhs", TChecked), P("lstart", TInt), P("rhs", TChecked)},
-		Results: []Type{TChecked}, Typing: results(1), Reads: []string{exec.Opr}, Writes: []string{exec.Host}, NoReturn: true, Cost: run.Cost,
+		Results: []Type{TChecked, TInt}, Typing: results(1), Reads: []string{exec.Opr}, Writes: []string{exec.Host}, NoReturn: true, Cost: run.Cost,
 		Imm: "what the target evaluates for each operator of the rule", ImmType: reflect.TypeFor[any](),
 		Contract: `Returns the application of the operator of the match a to lhs and rhs, registers of the type of
 the rule's values: the value that opr.buildTyped returns for the same operands, with the same events,
-by the action of the operator that the immediate operand names for it. The range of the application
-starts at the position lstart. A prefix operator has no lhs and a postfix operator no rhs: the register
-is not read.`,
+by the action of the operator that the immediate operand names for it, and the position at which the
+range of that value starts. The range of a value that the action makes starts at the position lstart; an
+action may give one of its operands instead. A prefix operator has no lhs and a postfix operator no rhs:
+the register is not read.`,
 		Requires: `The operator of a is one of the rule of the immediate operand.`})
 	m.AddOp(&Op{Name: OpValueStart, Component: exec.Host, Params: []Param{P("v", TChecked)}, Results: []Type{TInt},
 		Typing: results(0), Reads: []string{exec.Host},
@@ -592,8 +593,8 @@ position, with the captures of each candidate in its frame.`
 				rhs = none
 			}
 			if vals != nil {
-				// The application starts where its left operand does, as lhs then does.
-				b.Set("lhs", CI(OpApplyValue, vals.Apply, L("a"), lhs, L("lstart"), rhs))
+				// An application that makes its value starts where its left operand does.
+				b.SetN([]Place{{Name: "lhs"}, {Name: "lstart"}}, CI(OpApplyValue, vals.Apply, L("a"), lhs, L("lstart"), rhs))
 				return
 			}
 			if typed {
@@ -700,8 +701,8 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 					b.Do("opr.setNudBound", C("opr.level", C("opr.op", a)))
 					if vals != nil {
 						// The application of a prefix operator starts where the operator does.
-						b.Let("xstart", C(OpPosition, start))
-						b.Return(CI(OpApplyValue, vals.Apply, a, none, L("xstart"), L("rhs")), L("xstart"), BoolC(true))
+						b.LetN([]string{"x", "xstart"}, CI(OpApplyValue, vals.Apply, a, none, C(OpPosition, start), L("rhs")))
+						b.Return(L("x"), L("xstart"), BoolC(true))
 						return
 					}
 					if typed {
