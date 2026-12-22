@@ -58,6 +58,10 @@ const (
 	// has no captures (check.Rule.PlainOK): its calls leave out the call protocol. Off, every call of
 	// the rule goes through the call protocol.
 	PlainCalls = "plain-calls"
+	// ThresholdStoreAll is the experiment control of the threshold policy: it makes every evaluation
+	// of a threshold rule long, so that each stores its result, as with a threshold of 0 units
+	// (core.Policy.StoreAll). It is off unless a build decides it.
+	ThresholdStoreAll = "threshold-store-all"
 	// EmptyScopes lets the frames of a scope without slots share one empty frame, which is never
 	// written: a rule that its calls evaluate through the call protocol, an Operators Rule line and
 	// the element of a repetition. Off, each of them opens a frame of its own (core.Rule.FreshFrame,
@@ -400,7 +404,8 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		}
 	}
 	plain := r.PlainOK && b.allows(PlainCalls, RuleSite{r.ID, r.Name})
-	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Threshold: r.Threshold, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
+	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Threshold: r.Threshold,
+		StoreAll: r.Threshold && b.decide != nil && b.decide(ThresholdStoreAll, RuleSite{r.ID, r.Name}), Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
 		NoValue: r.Novalue, Seen: r.Seen, Vars: r.Vars}
 	if o, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 		b.proj = nil
