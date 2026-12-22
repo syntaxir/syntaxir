@@ -60,13 +60,15 @@ type Module struct {
 	Origin Origin
 }
 
-// Static is a static value type: a struct type, a string node type (a named node type whose value is a
-// string and which has no captures), a join of such types, or the type of a list that is a field of a
-// struct type. Every value of a rule or of a field with the static type is a struct or a node of the type
-// or of a member of the join, or such a list. No rule has the static type of a list.
+// Static is a static value type: a struct type, a string node type (a node type whose value is a string and
+// which has no captures: a named one, or the plain node[string] of the captures of terminals, classes and
+// #atomic expressions, named PlainString), a join of struct types and named string node types, or the type of
+// a list that is a field of a struct type. Every value of a rule or of a field with the static type is a
+// struct or a node of the type or of a member of the join, or such a list. No rule has the static type of a
+// list.
 type Static struct {
-	// Name is the name of the struct type or the string node type, or the members of the join as the type
-	// prints them.
+	// Name is the name of the struct type or the named string node type, PlainString, or the members of the
+	// join as the type prints them.
 	Name string
 	// String says that the type is a string node type.
 	String bool
@@ -81,6 +83,10 @@ type Static struct {
 	// Type is the checked type.
 	Type Type
 }
+
+// PlainString is the name of the static value type of the string node type without a name, node[string]: the
+// value of a capture of a terminal, a class or an #atomic expression.
+const PlainString = "node[string]"
 
 // StaticField is a field of a struct type: Static is the name of its static value type, or empty if
 // it has none.

@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/types"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/tval"
+	"syntaxir.dev/sxir/internal/ir/core"
 )
 
 // Values in registers of their static types (design record 102): the operations of the dialect tval as Go code.
@@ -264,13 +265,39 @@ func (t *TypedGen) strNode(name string) string {
 		panic("internal error: a typed table printed after the typed values makes nodes of " + name + ", whose storage they do not declare")
 	}
 	t.strs[name] = true
-	return "tstr_" + name
+	return strHelper("tstr", name)
 }
 
 // strBox returns the value of the runtime of the offsets o of a value of the string node type name (tbox_name).
 func (t *TypedGen) strBox(name, o string) string {
 	t.strNode(name)
-	return fmt.Sprintf("tbox_%s(p, %s)", name, o)
+	return fmt.Sprintf("%s(p, %s)", strHelper("tbox", name), o)
+}
+
+// strHelper returns the name of the helper kind of the string node type name: kind_name for a named type, and
+// kind0, which no name gives, for the plain node[string] (core.PlainString).
+func strHelper(kind, name string) string {
+	if name == core.PlainString {
+		return kind + "0"
+	}
+	return kind + "_" + name
+}
+
+// strRef returns the Go type of a node of the string node type name, without the pointer.
+func (t *TypedGen) strRef(name string) string {
+	if name == core.PlainString {
+		return t.ref("TNode[string]")
+	}
+	return t.ref(name)
+}
+
+// cellType returns the statement that gives the match cell m the node type of the string node type name, or ""
+// for the plain node[string], whose cell has none, as the cell of a capture.
+func (t *TypedGen) cellType(m, name string) string {
+	if name == core.PlainString {
+		return ""
+	}
+	return m + ".Nt = " + t.G.nodeTypeID(name)
 }
 
 // heldJoin is a held join (code.StaticType.Held) whose values the tables printed hold in the offsets form.
@@ -335,11 +362,14 @@ func (t *TypedGen) strDecls(b *strings.Builder) {
 	}
 	fmt.Fprintf(b, "// %[1]s holds a value of a string node type as the offsets of its match, or as the match cell that the\n// memo entry of a rule handed out, which stands for the offsets.\ntype %[1]s struct {\n\tstart, end int\n\tc          *%[2]s.TMatch\n}\n\n", strType, libAlias)
 	for _, name := range t.strNames() {
-		id := t.G.nodeTypeID(name)
 		// The node comes from the storage of the published string nodes, as publication's copy of a match
 		// cell does (TMatchAs).
-		fmt.Fprintf(b, "// tstr_%[1]s returns the %[1]s node of the input between the offsets of o: the published node of their\n// memo entry's cell, or a new node if they have none.\nfunc tstr_%[1]s(p *TParser, o %[2]s) *%[3]s {\n\tif o.c != nil {\n\t\treturn TMatchAs[%[3]s](p.Ext, o.c)\n\t}\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.ref(name))
-		fmt.Fprintf(b, "// tbox_%[1]s returns the match cell of the runtime of the %[1]s value of the offsets o: the cell of their memo\n// entry, or a new cell if they have none.\nfunc tbox_%[1]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[4]s(o.start, o.end, p.Text(o.start, o.end), false)\n\tm.Nt = %[3]s\n\treturn m\n}\n\n", name, strType, id, t.G.offsetsCellMethod())
+		fmt.Fprintf(b, "// %[4]s returns the %[1]s node of the input between the offsets of o: the published node of their\n// memo entry's cell, or a new node if they have none.\nfunc %[4]s(p *TParser, o %[2]s) *%[3]s {\n\tif o.c != nil {\n\t\treturn TMatchAs[%[3]s](p.Ext, o.c)\n\t}\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.strRef(name), strHelper("tstr", name))
+		typ := ""
+		if c := t.cellType("m", name); c != "" {
+			typ = "\t" + c + "\n"
+		}
+		fmt.Fprintf(b, "// %[4]s returns the match cell of the runtime of the %[1]s value of the offsets o: the cell of their memo\n// entry, or a new cell if they have none.\nfunc %[4]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[5]s(o.start, o.end, p.Text(o.start, o.end), false)\n%[3]s\treturn m\n}\n\n", name, strType, typ, strHelper("tbox", name), t.G.offsetsCellMethod())
 	}
 	for _, reg := range slices.Sorted(maps.Keys(t.joins)) {
 		t.joinDecls(b, reg, t.joins[reg])
