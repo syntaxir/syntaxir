@@ -25,6 +25,29 @@ func (p *Parser) thresholdRule(r *Rule) bool {
 // thrEnter is thr.enter: the evaluation of the threshold rule r begins at the offset start.
 func (p *Parser) thrEnter(r *Rule, start int) { p.thrStart, p.thrLong = start, r.StoreAll }
 
+// ThresholdEnter begins the evaluation of the threshold rule r at the offset start for a generated call
+// that evaluates the body itself, as the printed composition threshold does between its lookup and the
+// body: it isolates the expectations of the call and returns the isolation, which the call ends with
+// ThresholdStore if ThresholdLong reports that the evaluation was long, and with ThresholdLeave if not.
+//
+// ThresholdEnter is for generated parsers; not a stable API.
+func (p *Parser) ThresholdEnter(r *Rule, start int) ExpMark {
+	m := p.Isolate(start)
+	p.thrEnter(r, start)
+	return m
+}
+
+// ThresholdLong is thr.long: whether the evaluation of a threshold rule that just ended was long.
+//
+// ThresholdLong is for generated parsers; not a stable API.
+func (p *Parser) ThresholdLong() bool { return p.thrLong }
+
+// ThresholdMarked is thr.marked: whether the start table marks the offset pos, so that a call of a
+// threshold rule there looks an entry up (ThresholdHit).
+//
+// ThresholdMarked is for generated parsers; not a stable API.
+func (p *Parser) ThresholdMarked(pos int) bool { return p.starts.marked(pos) }
+
 // ThrReach is thr.reach: a repetition without an upper bound stopped at the position after n
 // iterations, or with n = 1 the skip of a #recover, an operand or the application of an operator part
 // ended there. The evaluation of the threshold rule in progress is long if n > 0 and the position is
