@@ -78,6 +78,8 @@ type HotStats struct {
 	RunHotTurns atomic.Int64
 	// ScanHits counts the walks answered from a record.
 	ScanHits atomic.Int64
+	// ThresholdStores counts the threshold entries stored.
+	ThresholdStores atomic.Int64
 }
 
 // MissingLimitPerElement gives each element of a stream the whole missing-token limit, rather

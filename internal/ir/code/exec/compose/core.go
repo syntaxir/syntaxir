@@ -355,6 +355,83 @@ func Build() *Module {
 		ret(b)
 	}
 
+	// keyUnits counts the key of the rule r as a call that looks it up or stores under it does: the units
+	// of the values of the variables that the rule reads.
+	keyUnits := func(b *Builder) {
+		b.If(F(exec.Budget), func(b *Builder) { b.Do("budget.chargeKey", r) })
+		b.If(F(exec.Units), func(b *Builder) { b.Do("units.key", r) })
+	}
+	// thresholdTracking adds body, the record of an examined end, where a call of a threshold rule tracks
+	// it: always with the engine's bookkeeping, and otherwise when the parse tracks it (doc.tracking), in a
+	// runtime that tracks.
+	thresholdTracking := func(b *Builder, doc docMode, body func(b *Builder)) {
+		if doc == engineDoc {
+			body(b)
+			return
+		}
+		b.If(And(F(exec.Document), C("doc.tracking")), body)
+	}
+	// thresholdReuse returns through exit the threshold entry that the call of the threshold rule r at
+	// start may reuse: the parse looks one up only where the start table marks the position, and counts
+	// the key of the rule only there. Otherwise it isolates the expectations of the call, as every call
+	// of a threshold rule does, and begins its evaluation (thr.enter). A threshold rule calls no rule, so
+	// it is on no cycle and its call has no context.
+	thresholdReuse := func(b *Builder, level Expr, doc docMode, exit func(b *Builder, v, ok Expr)) {
+		b.If(C("thr.marked", L("start")), func(b *Builder) {
+			keyUnits(b)
+			b.Let("env", C("env.key", r))
+			b.LetN([]string{"e", "found"}, C("memo.lookup", id, L("start"), level, L("env"), BoolC(false)))
+			e := L("e")
+			b.If(And(L("found"), Bin("||", Not(C("memo.silent", e)), silent)), func(b *Builder) {
+				b.If(F(exec.Observe), func(b *Builder) { b.Do("obs.memoHit") })
+				thresholdTracking(b, doc, func(b *Builder) { b.Do("doc.touch", C("memo.examined", e)) })
+				b.Do("mergeKept", C("memo.far", e), C("memo.expected", e))
+				b.If(Not(C("memo.ok", e)), func(b *Builder) { exit(b, Null(value), BoolC(false)) })
+				b.SetReg(exec.Pos, C("memo.end", e))
+				b.Do("rec.add", C("memo.errs", e))
+				exit(b, C("memo.value", e), BoolC(true))
+			})
+		})
+		b.Let("rec", C("rec.mark"))
+		if doc == engineDoc {
+			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", L("start")))
+		}
+		b.Let("m", C("exp.isolate", L("start")))
+		b.Do("thr.enter", L("start"))
+	}
+	// thresholdFinish ends the evaluated call of the threshold rule r with the value v and success ok of
+	// its body: it keeps the expectations of the call, stores the result if the evaluation was long
+	// (thr.long), under the key whose units it counts there, with the entries of recovered errors that
+	// the result takes, and marks its start in the start table; then it returns the result.
+	thresholdFinish := func(b *Builder, level Expr, doc docMode) {
+		b.If(Not(L("ok")), func(b *Builder) { b.Do("rec.truncate", L("rec")) })
+		b.LetN([]string{"far", "inner"}, C("exp.unisolate", L("m")))
+		b.Let("kept", C("keep", L("inner")))
+		b.If(C("thr.long"), func(b *Builder) {
+			keyUnits(b)
+			take(b, L("rec"))
+			b.Let("env", C("env.key", r))
+			if doc == engineDoc {
+				// The engine's store reads the context state of the call, which a threshold rule has none of.
+				b.Var("c", THandle(exec.Ctx))
+			}
+			entry := b.Let("entry", C("memo.store", id, L("start"), level, L("env"), L("ok"), R(exec.Pos), silent,
+				L("v"), C("rec.since", L("rec")), BoolC(false)))
+			b.Do("thr.mark", L("start"))
+			b.If(Bin("||", Not(silent), C("memo.silent", entry)), func(b *Builder) {
+				b.Do("memo.setExpected", entry, L("far"), L("kept"))
+				thresholdTracking(b, doc, func(b *Builder) {
+					b.Do("memo.examine", entry, BoolC(false), C("doc.examined"))
+				})
+			})
+		})
+		b.Do("mergeExpected", L("far"), L("inner"))
+		if doc == engineDoc {
+			b.Do("doc.leave", L("oldExamined"), L("oldLow"))
+		}
+		b.If(Not(L("ok")), func(b *Builder) { b.SetReg(exec.Pos, L("start")) })
+		ret(b)
+	}
 	// undoing runs body, which evaluates the call, and fail if the call failed; in the missing-token mode
 	// a failure also drops the tokens that body inserted.
 	undoing := func(b *Builder, body, fail func(b *Builder)) {
@@ -416,11 +493,28 @@ often a rule body runs, not the time of a parse: loops inside a body, left-recur
 variable environments do work that the memo does not share. A parse that memoizes on the first call, a
 rule without a seen index and an eager rule are memoized at once.`
 
+	threshold := m.AddFunc("threshold", []Param{P("r", rule), P("min", TInt), P("inv", THandle(exec.Body))}, result,
+		[]string{exec.Document, exec.Observe, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
+			locals(b)
+			b.Let("start", R(exec.Pos))
+			thresholdReuse(b, L("min"), typedTrack, exit)
+			b.IfElse(Bin("!=", L("inv"), Null(THandle(exec.Body))), func(b *Builder) {
+				b.SetN(pair, C("rule.run", L("inv")))
+			}, invoke)
+			thresholdFinish(b, L("min"), typedTrack)
+		})
+	threshold.Doc = `threshold calls the threshold rule r at binding level min, invoked by inv when a generated call
+passes it, in a parse that keeps threshold entries (rule.threshold): it reuses the entry stored for the
+call if the start table marks the position, and otherwise evaluates the body with the expectations of
+the call isolated and stores the result only if the evaluation was long. The caller has counted the
+unit of the call.`
+
 	call := m.AddFunc("call", []Param{P("r", rule), P("min", TInt)}, result,
 		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
 			locals(b)
 			tracked(b, L("min"), Null(THandle(exec.Body)))
 			enter(b)
+			b.If(C("rule.threshold", r), leave(C("threshold", r, L("min"), Null(THandle(exec.Body)))))
 			b.Let("start", R(exec.Pos))
 			b.If(direct(), func(b *Builder) { unmemoized(b) })
 			reuse(b, L("min"), typedTrack, exit)
@@ -661,6 +755,31 @@ and otherwise saves in st what the end of the call needs.`
 	callEnd.Doc = `callEnd ends the memoized call of rule r whose state its begin saved in st with the value v
 and success ok of its body, or of the growth of a leader: it records the result where its
 dependencies send it, and restores the state from before the call.`
+	thresholdBegin := m.AddFunc("thresholdBegin", []Param{P("r", rule), P("min", TInt), P("st", THandle(exec.CallState))},
+		[]Type{value, TBool, TBool}, engine, func(b *Builder) {
+			b.Let("start", R(exec.Pos))
+			thresholdReuse(b, L("min"), engineDoc, hit)
+			b.Do("call.saveThreshold", st, L("start"), L("min"), L("rec"), L("m"))
+			b.Do("call.saveExamined", st, L("oldExamined"), L("oldLow"))
+			b.Return(Null(value), BoolC(false), BoolC(false))
+		})
+	thresholdBegin.Doc = `thresholdBegin begins a call of the threshold rule r at binding level min in a parse that keeps
+threshold entries (rule.threshold), as callBegin begins a memoized call: it returns hit set with the
+entry that the call reuses, which it looks up only where the start table marks the position, and
+otherwise saves in st what the end of the call needs.`
+	thresholdEnd := m.AddFunc("thresholdEnd", []Param{P("r", rule), P("st", THandle(exec.CallState)), P("v", value), P("ok", TBool)},
+		result, engine, func(b *Builder) {
+			b.Let("start", C("call.start", st))
+			b.Let("min", C("call.min", st))
+			b.Let("rec", C("call.rec", st))
+			b.Let("m", C("call.mark", st))
+			b.Let("oldExamined", C("call.examined", st))
+			b.Let("oldLow", C("call.low", st))
+			thresholdFinish(b, L("min"), engineDoc)
+		})
+	thresholdEnd.Doc = `thresholdEnd ends the call of the threshold rule r whose state its begin saved in st with the
+value v and success ok of its body: it stores the result only if the evaluation was long, marks its
+start in the start table, and restores the state from before the call.`
 	// docWork runs body as work that only a Document parse does: no Compute limit counts what body
 	// charges, if on holds and the parse reads a Document
 	// (a test of one field, so that a parse from scratch pays almost nothing for the region). Other
@@ -697,6 +816,17 @@ dependencies send it, and restores the state from before the call.`
 			engineTracked(b)
 			enter(b)
 			b.Let("start", R(exec.Pos))
+			if !doc {
+				// A parse that reads a Document keeps no threshold entries (rule.threshold).
+				b.If(C("rule.threshold", r), func(b *Builder) {
+					ts := b.Let("ts", C("call.state"))
+					b.SetN([]Place{{Name: "v"}, {Name: "ok"}, {Name: "hit"}}, C("thresholdBegin", r, L("min"), ts))
+					b.If(L("hit"), ret)
+					invoke(b)
+					b.SetN(pair, C("thresholdEnd", r, ts, L("v"), L("ok")))
+					ret(b)
+				})
+			}
 			// The memo protocol (the deferral, the begin and the end of the call) of a rule that only a
 			// Document parse memoizes is Document work: a parse from scratch does not memoize the rule, so it has
 			// no counterpart that the Document parse could be held to. The protocol of every other rule counts,
@@ -734,6 +864,7 @@ not memoize.`
 	body := m.AddFunc("body", []Param{P("r", rule), P("min", TInt)}, result, []string{exec.Document, exec.Missing, exec.Budget, exec.Units}, func(b *Builder) {
 		enter(b)
 		b.If(And(F(exec.Document), C("doc.active")), func(b *Builder) { ret2(b, C("document", r, L("min"))) })
+		b.If(C("rule.threshold", r), func(b *Builder) { ret2(b, C("threshold", r, L("min"), Null(THandle(exec.Body)))) })
 		b.If(direct(), func(b *Builder) {
 			ret2(b, C("unmemoized", r, L("min")))
 		})

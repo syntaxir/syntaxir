@@ -49,6 +49,9 @@ var goSpecs = []goSpec{
 	// the typed library's rules; the typed library's compositions call their own, of a typed rule.
 	{fn: "firstCall", name: "FirstCall"},
 	{fn: "firstCall", typed: true, name: "firstCall"},
+	// The call of a threshold rule in a parse that keeps threshold entries, in both libraries.
+	{fn: "threshold", on: []string{exec.Document, exec.Observe, exec.Units}, name: "callThreshold"},
+	{fn: "threshold", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "callThreshold"},
 	{fn: "grow", on: []string{exec.Missing, exec.Units}, name: "grow"},
 	// The expectation record, whose guard inlines into the generated code: no form of a parse counts a
 	// unit for it.
@@ -270,8 +273,10 @@ func goTarget(s goSpec) *print.Target {
 		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
+		// The invocation of a rule's body that a generated call passes; the node library's calls pass none.
+		exec.Body: "func(*Parser) (*valueimpl.Node, bool)",
 	}
-	names := map[string]string{"streamEmit": "EmitStream", "streamCommit": "streamCommit", "streamsIn": "StreamsIn", "call": "Call", "firstCall": "FirstCall", "grow": "grow", "unmemoized": "callUnmemoized", "memoized": "callMemo",
+	names := map[string]string{"streamEmit": "EmitStream", "streamCommit": "streamCommit", "streamsIn": "StreamsIn", "call": "Call", "firstCall": "FirstCall", "grow": "grow", "unmemoized": "callUnmemoized", "memoized": "callMemo", "threshold": "callThreshold",
 		"document": "callDocument", "body": "callBody", "observed": "callObserved", "tracked": "callTracked", "expect": "Expect", "mergeExpected": "MergeExpected", "keep": "Keep",
 		// A kept set is a slice like the set of an isolation, so MergeExpected merges both.
 		"mergeKept": "MergeExpected"}
@@ -297,7 +302,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
-		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
+		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "threshold": "callThreshold", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
 			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
 		for _, s := range goOperatorSpecs {
 			names[s.fn] = s.name
@@ -526,6 +531,18 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("(%s.DocMemo && !%[1]s.Memo && !%[1]s.Leader && !p.insertsRule(%s))", a[0], rule(a[0]))
 		case "rule.positional":
 			return a[0] + ".Positional"
+		case "rule.threshold":
+			return "p.thresholdRule(" + rule(a[0]) + ")"
+		case "thr.enter":
+			return "p.thrEnter(" + a[0] + ")"
+		case "thr.reach":
+			return "p.ThrReach(" + a[0] + ")"
+		case "thr.long":
+			return "p.thrLong"
+		case "thr.marked":
+			return "p.thrMarked(" + a[0] + ")"
+		case "thr.mark":
+			return "p.thrMark(" + a[0] + ")"
 		case "rule.id":
 			return a[0] + ".Id"
 		case "rule.seen":

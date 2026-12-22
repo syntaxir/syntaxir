@@ -66,6 +66,11 @@ type Parser struct {
 	tune Tuning
 	Input
 	Pos int
+	// thrLimit is the first position at which the evaluation of the threshold rule in progress is long,
+	// and thrLong whether it is (threshold.go). thrAll makes every evaluation of a threshold rule long:
+	// the experiment control of the policy, which the program of the parse carries.
+	thrLimit        int
+	thrLong, thrAll bool
 	// Hw and lw are the input range [lw, hw) examined by the current rule call. They are used by
 	// incremental parsing.
 	Hw int

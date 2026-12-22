@@ -251,6 +251,9 @@ type Rule struct {
 	// missing-token insertion enabled runs instead (SetInsertion, forMissing); nil for a grammar
 	// without #missing and in the table of the insertion program itself.
 	ins *Rule
+	// Threshold means the rule is a threshold rule: a parse that reads no Document and inserts no
+	// missing token keeps threshold entries of it (threshold.go).
+	Threshold bool
 	// Rec means the rule is on a cycle of calls: its entries count against the nesting limit.
 	Rec bool
 	// Cycle numbers the left-recursion cycle of a leader or a member of one from 1, and is 0 for
@@ -1025,6 +1028,12 @@ type Parser struct {
 	// position (seen.defers): a parse of a whole input from scratch, neither a stream nor a Document
 	// parse (setDeferMemo).
 	deferMemo bool
+	// thrStart is the offset at which the evaluation of the threshold rule in progress began, and
+	// thrLong whether the evaluation is long (threshold.go). thrAll makes every evaluation of a
+	// threshold rule long: the experiment control of the policy. starts is the start table.
+	thrStart        int
+	thrLong, thrAll bool
+	starts          startTable
 	// Document is set only by the private incremental runner.
 	Document *documentState
 	// edits are the edits of the Document since its memo was last dropped, and gen is their number:
