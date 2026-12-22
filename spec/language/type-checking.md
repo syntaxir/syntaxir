@@ -29,8 +29,8 @@ The type of a capture `name:a` is the type of `a`. If the capture is made only
 in some alternatives of a choice, inside an optional expression, or inside an
 expression that [`#recover`](pragmas.md#recover) recovers, it may not match,
 and its type is `*T` instead. A name captured more than once in a match
-has the join of the types of its captures, since the last capture that matches
-gives its value; when at least one of those captures is always made, the join is
+has the join of the types of its captures, since the last of its captures that
+survives gives its value ([Capture](parser-expressions.md#capture)); when at least one of those captures is always made, the join is
 taken without nil, and otherwise each capture that may not be made contributes nil,
 so the type is optional, `*T`. When `T` is the [type that is not
 known](#types-that-are-not-known), `*T` is that type itself. A Predicate Action
@@ -55,7 +55,7 @@ have the following types.
 | Integer literal, `len(x)`, `x.Start`, `x.End` | `int` |
 | `x.Value` | `T` for a node of type `node[T]` or of a named node type over it: `string` for a string node, `(A, B)` for a tuple node and `[]A` for a list node |
 | String literal, `text(x)` | `string` |
-| `true`, `false`, a comparison, `&&`, `\|\|`, `!` | `bool` |
+| `true`, `false`, a comparison, `&&`, `\|\|`, `!` | `bool`; the operands of `==` and `!=` must be comparable by their static types (below) |
 | `nil` | `nil`, assignable to any optional type |
 | `$label` | The type of the capture (see above) |
 | `T{Field: value, ...}` | Struct Type `T` |
@@ -72,6 +72,17 @@ have the following types.
 The list functions treat `nil` as an empty list, which contributes no element
 Type: `concat(nil, l)` has the Type of `concat(l)`, and `filter(nil, f)` is
 assignable to every list Type.
+
+The operands of `==` and `!=` are comparable when every member other than `nil`
+of the type of one operand is the one type `int`, `string` or `bool` of every
+such member of the other, or when one operand has no member other than `nil`.
+Any other pair of operand types is a compile-time error, since a value that it
+admits makes a comparison that is an error when it runs
+([Operators and Functions](actions.md#operators-and-functions)): `$x == 1` is
+accepted for `$x` of type `*int` and rejected for `$x` of type `int | string`,
+`int | node[string]` or `node[string] | error`. Only an operand of type `_`, of
+the [type that is not known](#types-that-are-not-known) or of a type nested
+deeper than the checker follows is checked when the comparison runs.
 
 For `[]T{...}`, the checker validates every element against the explicit element
 Type `T`. It reports non-assignable elements and elements whose Type is unknown,
@@ -249,7 +260,8 @@ The type checker reports the following errors:
 - a cast to a named node type that the static types rule out (see [Casts](actions.md#casts)).
 - a field access on a value that may be `nil`;
 - an operand of an operator or an argument of a built-in function with an
-  invalid type;
+  invalid type, including operands of `==` and `!=` that are not comparable by
+  their static types (see [Action Expression Types](#action-expression-types));
 - a variable that is read or bound without a declaration, a binding whose value
   is not assignable to the declared type of the variable, and a variable
   declaration with an unsupported type or an initial value of another type
