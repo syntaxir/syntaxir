@@ -37,6 +37,27 @@ fi
 sxir_root_at_start=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 sxir_repo_root() { printf '%s\n' "$sxir_root_at_start"; }
 
+# The queue scripts: every job on one queue runs one version of them (machine-load.md, rollout), the version of the
+# shared copy $sxir_state/wt/slot-tools. sxir_same_queue_scripts ROOT: the queue scripts under the checkout ROOT
+# are identical to those of the shared copy.
+sxir_queue_files=".agents/scripts/testslot.sh .agents/scripts/benchlock.sh .agents/scripts/lib.sh hack/memguard.sh hack/memguard-lib.sh"
+sxir_shared_root() { (cd "$sxir_state/wt/slot-tools" 2>/dev/null && pwd -P); }
+sxir_same_queue_scripts() {
+  local ref qf
+  ref=$(sxir_shared_root) || return 0
+  for qf in $sxir_queue_files; do cmp -s "$1/$qf" "$ref/$qf" || return 1; done
+}
+# sxir_require_shared_copy refuses, with status 2, a job that would queue with another version of the queue scripts
+# than the shared copy: a job of another version is admitted by that version's rules, which the other jobs cannot
+# change, so an older rule holds every job behind it. A state without the shared copy (the scratch state of a test)
+# has no version to keep, and any copy queues there.
+sxir_require_shared_copy() {
+  [ -e "$sxir_state/wt/slot-tools" ] || return 0
+  sxir_same_queue_scripts "$sxir_root_at_start" && return 0
+  echo "${0##*/}: this copy of the queue scripts ($sxir_root_at_start) differs from the shared copy that every job on the queue runs ($(sxir_shared_root || echo "$sxir_state/wt/slot-tools")); run Q=$sxir_state/wt/slot-tools/.agents/scripts, \$Q/${0##*/}, with your worktree as the current directory" >&2
+  exit 2
+}
+
 # Node.js for the TypeScript tests: the nodenv shims go first on PATH when the directory exists. A shell that
 # the tools start (a subagent's, an editor's) does not always load the user's profile, and then node is not
 # found. Every queue script sources this file, so every job it starts gets the shims.

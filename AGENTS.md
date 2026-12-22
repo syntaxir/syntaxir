@@ -63,7 +63,8 @@ its command's longest recent run, at least 30 minutes (2 hours for a gate step, 
 job exits 77 and is not rerun.
 Run the queue scripts from their shared copy, `Q=$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts`, with
 your lane worktree as the current directory, never the lane's own `.agents/scripts/` copy of them, so that
-every job on the queue runs one version of them.
+every job on the queue runs one version of them: a copy whose queue scripts differ from the shared copy's
+refuses to queue (exit 2).
 
 - Start a lane: `.agents/scripts/lane-new.sh <name> <branch>`
 - Gate in the right run class: `$Q/run-gate.sh [-t tag] LEVEL...`

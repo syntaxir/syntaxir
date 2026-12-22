@@ -214,8 +214,15 @@ jobs, and a different light slot count changes which light slots a job may take.
   command in the current directory, so a switch of the link reaches every lane at its next job without a rebase.
   The link moves the queue scripts and the `hack/memguard.sh` and `hack/memguard-lib.sh` beside them, not the
   lane's `hack/gate.sh`: a gate runs the gate script of the worktree it checks, so its steps and their levels stay
-  the lane's own until it rebases. A lane that runs its own copy of the queue scripts instead
-  (`.agents/scripts/...` of its worktree) queues with the version of its last rebase.
+  the lane's own until it rebases. `run-gate.sh`, `testslot.sh` and `benchlock.sh` of any other copy (the
+  lane's own `.agents/scripts/...`) refuse to queue, with status 2 and the shared copy's path, when its queue
+  scripts (lib.sh `sxir_queue_files`) differ from those of `wt/slot-tools`, and queue when they are the same; a
+  state without `wt/slot-tools`, as a test's scratch state, takes any copy. A copy from before that refusal still
+  queues with its own version, and `queue-status.sh` names
+  each memory waiter whose queue scripts differ from those of `wt/slot-tools`, and prints an `OLD COPY` line (exit
+  status 1) when the barrier is one: only its own copy's rules admit it, so an older rule (a gate step that waits
+  for every thread of its plan, from before the first job in line could start with half of it) holds every job
+  behind it until its owner stops it and queues it again from the shared copy.
 - Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
   run measures the product's own GC; a timed job nested inside a guarded binary drops the outer
   `GOMEMLIMIT`), and poll less: each binary every 250 ms with its descendants listed every 5 s,
