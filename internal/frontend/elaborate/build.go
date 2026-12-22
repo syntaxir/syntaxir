@@ -56,7 +56,9 @@ func CoreFrom(prog Program, origin bool) (*core.Module, error) {
 const (
 	// PlainCalls makes plain (core.Policy.Plain) a rule that is never memoized outside Documents and
 	// has no captures (check.Rule.PlainOK): its calls leave out the call protocol. Off, every call of
-	// the rule goes through the call protocol.
+	// the rule goes through the call protocol. It also makes direct (core.Policy.Direct) a threshold
+	// rule without captures (check.Rule.DirectOK), whose calls keep the threshold policy around a
+	// direct evaluation of the body; off, they go through the call protocol too.
 	PlainCalls = "plain-calls"
 	// ThresholdStoreAll is the experiment control of the threshold policy: it makes every evaluation
 	// of a threshold rule long, so that each stores its result, as with a threshold of 0 units
@@ -404,7 +406,8 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		}
 	}
 	plain := r.PlainOK && b.allows(PlainCalls, RuleSite{r.ID, r.Name})
-	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Threshold: r.Threshold,
+	direct := r.DirectOK && b.allows(PlainCalls, RuleSite{r.ID, r.Name})
+	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Threshold: r.Threshold, Direct: direct,
 		StoreAll: r.Threshold && b.decide != nil && b.decide(ThresholdStoreAll, RuleSite{r.ID, r.Name}), Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
 		NoValue: r.Novalue, Seen: r.Seen, Vars: r.Vars}
 	if o, ok := r.Def.Expr.(*ast.OperatorsRule); ok {

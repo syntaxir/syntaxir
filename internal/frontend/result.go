@@ -20,9 +20,9 @@ func NewResult(m *check.Model, input *ast.Grammar, sites check.Sites) *Result {
 	r := &Result{Model: m, Input: input, sites: sites}
 	for _, rule := range m.RuleList {
 		if rule.ID < len(sites.Threshold) && sites.Threshold[rule.ID] {
-			rule.Threshold, rule.PlainOK = true, false
+			rule.Threshold, rule.DirectOK, rule.PlainOK = true, rule.PlainOK, false
 			if rule.Twin != nil {
-				rule.Twin.Threshold, rule.Twin.PlainOK = true, false
+				rule.Twin.Threshold, rule.Twin.DirectOK, rule.Twin.PlainOK = true, rule.Twin.PlainOK, false
 			}
 		}
 	}
@@ -40,7 +40,7 @@ func (r *Result) CoreInput() *elaborate.Input {
 	byRule := make(map[*check.Rule]*elaborate.Rule, len(all))
 	for i, r := range all {
 		br := &elaborate.Rule{ID: r.ID, Name: r.Name, Where: r.Where, Def: r.Def, Body: r.BodyExpr(), Action: r.Action, NodeType: r.NodeType,
-			Memo: r.Memo, Transient: r.Transient, PlainOK: r.PlainOK, Threshold: r.Threshold, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice, Novalue: r.Novalue,
+			Memo: r.Memo, Transient: r.Transient, PlainOK: r.PlainOK, DirectOK: r.DirectOK, Threshold: r.Threshold, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice, Novalue: r.Novalue,
 			ValueUnused: r.ValueUnused, Seen: r.Seen, Vars: r.Vars, Missing: r.Missing, TextCaptures: r.TextCaptures}
 		if r.PredCaps != nil {
 			br.PredCaps = r.PredCaps

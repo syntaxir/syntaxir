@@ -37,6 +37,14 @@ func TestDecideSteps(t *testing.T) {
 		// A and C are on one cycle; A's body is a choice whose first alternative calls C, a leader's
 		// cycle rule that is called from several places.
 		"growth in a context": nil,
+		// A threshold rule calls no rule, so it is on no cycle.
+		"threshold rule, repetition":            nil,
+		"threshold rule, empty iteration":       nil,
+		"threshold rule, lookahead and failure": nil,
+		"threshold rule, recovery":              nil,
+		"threshold rule, Operators Rule":        nil,
+		"threshold rule, variable":              nil,
+		"threshold rule, stream start":          nil,
 	}
 	for _, c := range codegentest.EqualUnitsCases() {
 		w, ok := want[c.Name]

@@ -163,7 +163,6 @@ func init() {
 		c.P.ActionMade(c, tn7, tfirst8)
 		return any(tn7), nil
 	}
-	rules[2].Body = e10
 	streamRule = new(rt.Rule)
 	*streamRule = *rules[0]
 	streamRule.Scope = []string{"rs"}
@@ -254,7 +253,7 @@ L2:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x1)
-	if v4, ok = p.Call(rules[2], 0); !ok {
+	if v4, ok = r2(p); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v4)
@@ -277,7 +276,7 @@ L2:
 		} else if _, ok = p.MatchLiteralLogical(lit5, ",", 6, false); !ok {
 			goto L11
 		}
-		if v13, ok = p.Call(rules[2], 0); !ok {
+		if v13, ok = r2(p); !ok {
 			goto L11
 		}
 		p.SetCapture(0, v13)
@@ -556,6 +555,46 @@ L4:
 L3:
 	v46 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v46, true
+}
+
+// rule field, called as by the threshold call
+func r2(p *rt.Parser) (*rt.StoredNode, bool) {
+	p.Units++
+	if p.ThresholdRule(rules[2]) {
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(rules[2]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[2], start)
+		v, ok := re2(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(rules[2], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
+	}
+	return re2(p)
+}
+
+func re2(p *rt.Parser) (*rt.StoredNode, bool) {
+	start, trail := p.Pos, len(p.Trail)
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	p.Cut = false
+	v, ok := e10(p, 0)
+	p.Cut = prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(rules[2], rt.EmptyFrame, v, start)
+	} else {
+		p.Pos = start
+	}
+	p.Env = prevEnv
+	p.RewindFrames(frames)
+	return v, ok
 }
 
 func r4(p *rt.Parser) (*rt.StoredNode, bool) {

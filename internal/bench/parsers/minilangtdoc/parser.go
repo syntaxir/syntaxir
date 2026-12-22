@@ -8946,7 +8946,21 @@ func u30(p *rt.TParser) (any, bool) {
 	}
 	p.Units++
 	if p.ThresholdRule(rules[30]) {
-		return p.CallThreshold(trules[30], v30)
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(trules[30]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[30], start)
+		v, ok := v30(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[30], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
 	}
 	return v30(p)
 }
@@ -9161,7 +9175,21 @@ func u31(p *rt.TParser) (any, bool) {
 	}
 	p.Units++
 	if p.ThresholdRule(rules[31]) {
-		return p.CallThreshold(trules[31], v31)
+		start := p.Pos
+		if p.ThresholdMarked(start) {
+			if v, ok, hit := p.ThresholdHit(trules[31]); hit {
+				return v, ok
+			}
+		}
+		rec := len(p.Recovered)
+		m := p.ThresholdEnter(rules[31], start)
+		v, ok := v31(p)
+		if p.ThresholdLong() {
+			p.ThresholdStore(trules[31], start, rec, m, v, ok)
+		} else {
+			p.ThresholdLeave(start, rec, m, ok)
+		}
+		return v, ok
 	}
 	return v31(p)
 }
