@@ -43,24 +43,17 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		}
 		return "p.Silent--"
 	case prim.OpAdvance:
-		// The character is 1 unit wide in code points and its size in bytes (Parser.WideMask).
-		if n, ok := c.Args[0].(*code.Const); ok {
-			k := int(n.Value.(int64))
-			if !g.Logical {
-				return advance(k)
+		// The character is 1 unit wide in code points and its size in bytes (Parser.WideMask). Of the
+		// constant sizes only one byte has a form of its own, and every other size prints the general
+		// form: the lowerings advance by the size that a read returns, and a literal by OpAdvanceLit.
+		if n, ok := c.Args[0].(*code.Const); ok && n.Value.(int64) == 1 {
+			switch {
+			case !g.Logical, g.blockUnits():
+				// Under block units the position holds the unit (Parser.Adj).
+				return advance(1)
+			default:
+				return advance(1) + "\np.Units++"
 			}
-			if g.blockUnits() {
-				// The position holds the units, but for the bytes past the one unit of a multi-byte
-				// character in code points (Parser.Adj).
-				if k == 1 {
-					return advance(k)
-				}
-				return advance(k) + fmt.Sprintf("\np.Adj += %d &^ p.WideMask", k-1)
-			}
-			if k == 1 {
-				return advance(k) + "\np.Units++"
-			}
-			return advance(k) + fmt.Sprintf("\np.Units += uint64(1 + %d&p.WideMask)", k-1)
 		}
 		if g.blockUnits() {
 			return "p.Pos += " + args[0] + "\np.Adj += (" + args[0] + " - 1) &^ p.WideMask"
