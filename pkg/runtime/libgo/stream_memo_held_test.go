@@ -1,6 +1,8 @@
 package libgo
 
 import (
+	"bufio"
+	"strings"
 	"testing"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -137,7 +139,8 @@ func TestStreamKeepsChunksMemoReferences(t *testing.T) {
 // that the tail, the memo entries and the records still reach and returns the others, also those that
 // the tail dropped.
 func TestStreamDiagnosticTailErrorsCountedOnce(t *testing.T) {
-	p := &Parser{Stream: &streamInput{baseLine: 1, baseCol: 1}}
+	// heldBytes counts the read buffer of the stream at its size.
+	p := &Parser{Stream: &streamInput{baseLine: 1, baseCol: 1, reader: bufio.NewReaderSize(strings.NewReader(""), 16)}}
 	p.Stream.tail.limit = 1
 	p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
 	build := func(pos int) *sxirvalue.SyntaxError {
