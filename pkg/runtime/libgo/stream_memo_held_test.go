@@ -130,3 +130,52 @@ func TestStreamKeepsChunksMemoReferences(t *testing.T) {
 		t.Errorf("a prune that leaves no entry stored before the commit leaves pending %d, want 0", c.pending)
 	}
 }
+
+// TestStreamDiagnosticTailErrorsCountedOnce pins the count of the recovered errors under a
+// diagnostic limit: an error that the tail keeps is counted by the tail, and the recount at a prune
+// does not count it again for the memo entry that reaches it; an error that the tail drops stays
+// counted while a memo entry may reach it, also one that the tail kept at the last prune.
+func TestStreamDiagnosticTailErrorsCountedOnce(t *testing.T) {
+	p := &Parser{Stream: &streamInput{baseLine: 1, baseCol: 1}}
+	p.Stream.tail.limit = 1
+	p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+	var errs []*sxirvalue.SyntaxError
+	for _, n := range []int{1, 2} {
+		e := &sxirvalue.SyntaxError{Pos: n, Expected: []string{"x"}}
+		p.chargeError(e)
+		p.PushRecovered(e)
+		errs = append(errs, e)
+	}
+	list := p.RecSince(0)
+	for len(p.memo.slots) <= 1500 {
+		p.memo.slots = append(p.memo.slots, nil)
+	}
+	x := &memoEntry{}
+	x.setRecs(nil, list)
+	p.memo.slots[1500] = x
+	for _, e := range errs {
+		if err := p.reportError(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.streamRelease()
+	p.streamSettleErrors()
+	p.pruneStreamMemo(1100)
+	dropped := syntaxErrorSize(errs[0])
+	want := errListBytes + uint64(cap(list.list.entries))*recEntryBytes + dropped
+	if p.Control.memoHeld != want {
+		t.Errorf("the prune leaves %d bytes counted for the memo, want %d (the list and the dropped error, not the one the tail counts)", p.Control.memoHeld, want)
+	}
+
+	later := &sxirvalue.SyntaxError{Pos: 1200, Expected: []string{"y"}}
+	p.chargeError(later)
+	p.PushRecovered(later)
+	if err := p.reportError(later); err != nil {
+		t.Fatal(err)
+	}
+	held, built := p.Control.memoHeld, p.Control.errs
+	p.streamSettleErrors()
+	if got, want := p.Control.memoHeld-held, built+syntaxErrorSize(errs[1]); got != want {
+		t.Errorf("the settlement moved %d bytes to the holders, want %d: the errors built and the one the tail dropped", got, want)
+	}
+}

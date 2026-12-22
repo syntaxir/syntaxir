@@ -6,6 +6,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -181,6 +182,9 @@ func (c *BudgetControl) memoryLimit() uint64 { return c.Limits.Memory }
 // diagnosticLimited reports that the parse keeps its recovered errors under a diagnostic limit
 // (DiagnosticTail), so that the memo holds the errors themselves.
 func (p *Parser) diagnosticLimited() bool { return p.DiagnosticTail.Limit > 0 }
+
+// tailErrors returns the errors that the diagnostic tail keeps, which its count holds.
+func (p *Parser) tailErrors() []*sxirvalue.SyntaxError { return p.DiagnosticTail.Errors }
 
 // eachMemoHolder calls f with the recovered errors, the key values and the bytes of the insertions
 // of a seed (RecordMissingSeed) of each memo entry.
