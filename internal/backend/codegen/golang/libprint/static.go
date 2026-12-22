@@ -6,6 +6,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/exec/compose"
 	"syntaxir.dev/sxir/internal/ir/code/exec/library"
 )
 
@@ -14,10 +15,12 @@ import (
 // of the library l, printed as functions of the parser's package over the operations as the node
 // library, or the typed library if typed, implements them (goTarget). The functions take the parser
 // as their first parameter. The line numbered n of the rule runs as the call run(n)(p) of the
-// function of its expression (opr.runLine), and the trivia as skip(p). A name that the source takes
+// function of its expression (opr.runLine), or of the function that returns its value
+// (compose.OpRunValue), and the trivia as skip(p). The functions of a rule that holds its values in
+// registers of its static type (compose.StaticValues) are printed with values. A name that the source takes
 // from the library is unqualified, as the rest of the parser's source is before the generator
 // qualifies it.
-func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line int) string, skip string) (string, error) {
+func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line int) string, skip string, values *print.StaticValues) (string, error) {
 	if l == nil || l.Funcs == nil {
 		return "", fmt.Errorf("internal error: the library of the static Operators Rule functions is not specialized")
 	}
@@ -33,7 +36,15 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 	t.Recv, t.Params = "", recv
 	// The parser's package names a stored node by its alias in the library.
 	handle := t.Handle
-	t.Handle = func(name string) string { return strings.ReplaceAll(handle(name), "valueimpl.Node", "StoredNode") }
+	t.Handle = func(name string) string {
+		if _, ok := compose.StaticRegisterOf(name); ok {
+			if values == nil {
+				panic("libprint: a static Operators Rule holds values in registers of a static type that the parser does not print")
+			}
+			return values.Type
+		}
+		return strings.ReplaceAll(handle(name), "valueimpl.Node", "StoredNode")
+	}
 	t.FuncName = func(name string) string { return name }
 	t.Call = func(name string, args []string) (string, bool) {
 		switch {
@@ -46,8 +57,18 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 	}
 	op := t.Op
 	t.Op = func(c *code.Call, a []string) string {
-		if c.Callee == "opr.runLine" {
+		switch c.Callee {
+		case "opr.runLine":
 			return run(c.Imm.(int)) + "(p)"
+		case compose.OpRunValue:
+			return run(c.Imm.(compose.StaticRun).Line) + "(p)"
+		case compose.OpApplyValue:
+			// The function reads the attempt in place, as the library's application does.
+			return values.Apply + "(" + strings.Join(append([]string{"p", "&" + a[0]}, a[1:]...), ", ") + ")"
+		case compose.OpValueStart:
+			return values.Start + "(p, " + a[0] + ")"
+		case compose.OpPosition:
+			return "int(p.At(" + a[0] + "))"
 		}
 		return op(c, a)
 	}

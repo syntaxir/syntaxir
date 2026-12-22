@@ -131,8 +131,12 @@ func lowerTable(m *ir.Module, visits bool, ranges func(ir.Slot) bool, fuse func(
 			return code.At[code.Action]{}, 0, fmt.Errorf("rule %s: %w", m.Rules[s.Rule].Name, err)
 		}
 		at := &action.Site{Site: i, Kind: siteKind(s.Kind), Rule: s.Rule, Membership: l.membership, Structs: l.structs}
-		if at.Kind == action.SiteRule {
+		switch at.Kind {
+		case action.SiteRule:
 			at.Static, at.List = m.Rules[s.Rule].Static, m.Rules[s.Rule].List
+		case action.SiteLine:
+			// The value of a line of an Operators Rule is a value of the rule.
+			at.Static = m.Rules[s.Rule].Static
 		}
 		f.Attrs = at
 	}

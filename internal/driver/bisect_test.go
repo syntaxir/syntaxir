@@ -371,3 +371,72 @@ rule a A = "a" => A{X: "a"}
 		t.Error("at no limit do the two tables call the constructors of both forms of a struct with a list field")
 	}
 }
+
+// TestBisectionTypedOperators checks that a typed parser with an Operators Rule that typed-lowering holds in registers
+// is generated at the limits around the decision of go-static-operators and at every limit of typed-lowering: the
+// planning lowers the operand lines of the rule as functions that return their values only where the rule has the
+// functions of its own that call them.
+func TestBisectionTypedOperators(t *testing.T) {
+	t.Parallel()
+	s, err := GenSettings(common.GenOptions{Opt: map[string]int{"typed-lowering": 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := checkSource(t, `type W = node[string]
+type Bin = { L E; R E }
+type E ~ W | Bin
+type Out = { A E }
+@start
+rule main Out = a:chain $$ => Out{A: $a}
+rule chain E = #operators {
+    operand word
+    operand "(" c:chain ")" => $c
+    level { infix left ">" => Bin{L: $lhs, R: $rhs} }
+}
+rule word W = ([a-z]+) #atomic
+`, common.CompileOptions{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tg := Target{Backend: result.Go, Gen: common.GenOptions{Module: "example.com/p", Lib: common.LibEmbed, LibGo: libsrc.FS, Types: true}}
+	beyond := 1 << 30
+	_, log := bisectCompile(t, p, s, &beyond, tg)
+	var own, first, last int
+	for _, line := range strings.Split(log, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 4 || f[0] != "opt-bisect:" {
+			continue
+		}
+		n, err := strconv.Atoi(f[1])
+		if err != nil {
+			t.Fatalf("%q: %v", line, err)
+		}
+		switch f[3] {
+		case "go-tables/go-static-operators":
+			own = n
+		case "typed-rules/typed-lowering":
+			if first == 0 {
+				first = n
+			}
+			last = n
+		}
+	}
+	if own == 0 || first <= own {
+		t.Fatalf("go-static-operators is decision %d and typed-lowering decides from %d, want the first before the second:\n%s", own, first, log)
+	}
+	limits := []int{own - 1, own}
+	for n := first - 1; n <= last; n++ {
+		limits = append(limits, n)
+	}
+	// The functions of the rule's own in the typed table, and the application of its operators over registers.
+	functions, typed := regexp.MustCompile(`(?m)^func (?:\([^)]*\) )?\w+OfTyped\d+\(`), regexp.MustCompile(`(?m)^func operatorsApplyTyped\d+\(`)
+	for _, limit := range limits {
+		files, _ := bisectCompile(t, p, s, &limit, tg)
+		if got, want := functions.MatchString(files), limit >= own; got != want {
+			t.Errorf("limit %d: the Operators Rule has functions of its own: %t, want %t", limit, got, want)
+		}
+		if got := typed.MatchString(files); got && limit < first || !got && limit == last {
+			t.Errorf("limit %d: the Operators Rule holds its values in registers: %t", limit, got)
+		}
+	}
+}
