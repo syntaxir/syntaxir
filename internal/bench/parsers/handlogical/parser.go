@@ -161,6 +161,7 @@ func init() {
 	}
 	sxirGrammar.Starts = []string{"tag", "nums"}
 	sxirGrammar.DefaultStart = "tag"
+	sxirGrammar.BlockUnits = true
 }
 
 func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -168,7 +169,6 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v2, v4, v6 *rt.StoredNode
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 60 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 5)
 		goto fail
@@ -181,7 +181,6 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	p.SetCapture(0, v2)
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 6)
 		goto fail
@@ -194,7 +193,6 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	p.SetCapture(1, v4)
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "</" {
 		p.Pos += 2
-		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
@@ -207,7 +205,6 @@ func e4(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	p.SetCapture(2, v6)
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 62 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 6)
 		goto fail
@@ -240,7 +237,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v7, v8, v9 *rt.StoredNode
 	x1, x3, x2 = p.Pos, len(p.KidStack), 0
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x4 = p.Mark()
@@ -255,7 +252,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x6 = p.Pos
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), p.Text(x6, p.Pos))
 		v8 = p.ScopeValue(sh5, v7, x4.Pos)
 		p.KidStack = append(p.KidStack, v8)
@@ -286,7 +283,6 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x8 rt.Mark
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 91 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto fail
@@ -300,7 +296,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x3, x4 = p.Pos, len(p.KidStack)
 	x5 = p.NewFrame(len(scope8))
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		clear(x5.Vals)
@@ -309,7 +305,6 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Frame = x5
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
-			p.Units += 1
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 10)
 			goto L9
@@ -335,7 +330,6 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	p.SetCapture(1, v12)
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 93 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 11)
 		goto fail
@@ -355,7 +349,7 @@ func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v7, v8, v9 *rt.StoredNode
 	x1, x3, x2 = p.Pos, len(p.KidStack), 0
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x4 = p.Mark()
@@ -370,7 +364,7 @@ func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x6 = p.Pos
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), p.Text(x6, p.Pos))
 		v8 = p.ScopeValue(sh5, v7, x4.Pos)
 		p.KidStack = append(p.KidStack, v8)
@@ -404,7 +398,7 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	if ok {
 		v = p.Finish(rules[1], rt.EmptyFrame, v, start)
 	} else {
-		p.Pos = start
+		p.Jump(start)
 	}
 	p.Env = prevEnv
 	p.RewindFrames(frames)
@@ -422,11 +416,11 @@ func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	if ok {
 		v = p.Finish(rules[3], rt.EmptyFrame, v, start)
 	} else {
-		p.Pos = start
+		p.Jump(start)
 	}
 	p.Env = prevEnv
 	p.RewindFrames(frames)
 	return v, ok
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol86

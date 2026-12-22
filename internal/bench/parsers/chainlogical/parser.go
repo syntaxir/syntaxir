@@ -393,6 +393,7 @@ func init() {
 	rules[12].Body = e20
 	sxirGrammar.Starts = []string{"doc"}
 	sxirGrammar.DefaultStart = "doc"
+	sxirGrammar.BlockUnits = true
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = s0
@@ -408,7 +409,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x2 = p.Nodes(2)[:0]
 	x3, x4 = p.Pos, len(p.KidStack)
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x6 = p.Mark()
@@ -470,7 +471,6 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x28 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 6)
 		goto L24
@@ -481,7 +481,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x27 = append(x27, v29)
 	x30, x31 = p.Pos, len(p.KidStack)
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x33 = p.Mark()
@@ -558,7 +558,6 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x3 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 121 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 5)
 		goto fail
@@ -575,12 +574,12 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	p.LookEnd(true)
 	p.Silent--
-	p.Pos = x5
+	p.Jump(x5)
 	goto L7
 L6:
 	p.LookEnd(false)
 	p.Silent--
-	p.Pos = x5
+	p.Jump(x5)
 	goto fail
 L7:
 	v8 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
@@ -603,7 +602,6 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 33 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 10)
 		goto L4
@@ -624,7 +622,6 @@ L3:
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 11)
 		goto L6
@@ -641,7 +638,6 @@ L5:
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 99 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 12)
 		goto L8
@@ -673,7 +669,6 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 13)
 		goto L4
@@ -690,7 +685,6 @@ L3:
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 98 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 14)
 		goto L6
@@ -712,7 +706,6 @@ func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 97 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
@@ -734,7 +727,6 @@ func e20(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 15)
 		goto fail
@@ -763,7 +755,6 @@ func r8(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 8)
 		goto L4
@@ -772,7 +763,7 @@ func r8(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	goto L2
 L4:
-	p.Pos = x1
+	p.Jump(x1)
 L3:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 101 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(101, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 9)
@@ -780,7 +771,6 @@ L3:
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 101 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto L6
@@ -789,14 +779,14 @@ L3:
 	}
 	goto L2
 L6:
-	p.Pos = x1
+	p.Jump(x1)
 L5:
 	goto fail
 L2:
 	v = nil
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -809,7 +799,7 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = 0
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
@@ -822,7 +812,7 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		x2++
 		if x2 == 16 {
 			x2 = p.ScanReach(1, x1, x2)
@@ -848,7 +838,7 @@ func s0(p *rt.TParser) (any, bool) {
 	x2 = p.NewVals(2)[:0]
 	x3, x4 = p.Pos, len(p.KidStack)
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x6 = p.Pos
@@ -860,7 +850,7 @@ func s0(p *rt.TParser) (any, bool) {
 		v9 = v12
 		goto L10
 	L11:
-		p.Pos = x8
+		p.Jump(x8)
 		if _, ok = u9(p); !ok {
 			goto L13
 		}
@@ -868,7 +858,7 @@ func s0(p *rt.TParser) (any, bool) {
 		v9 = v14
 		goto L10
 	L13:
-		p.Pos = x8
+		p.Jump(x8)
 		if _, ok = u10(p); !ok {
 			goto L15
 		}
@@ -876,7 +866,7 @@ func s0(p *rt.TParser) (any, bool) {
 		v9 = v16
 		goto L10
 	L15:
-		p.Pos = x8
+		p.Jump(x8)
 		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 121 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(121, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
 			p.SkipCall(rules[4], 5)
@@ -888,7 +878,7 @@ func s0(p *rt.TParser) (any, bool) {
 		v9 = v19
 		goto L10
 	L18:
-		p.Pos = x8
+		p.Jump(x8)
 	L17:
 		goto L7
 	L10:
@@ -899,7 +889,7 @@ func s0(p *rt.TParser) (any, bool) {
 		}
 		continue
 	L7:
-		p.Pos = x6
+		p.Jump(x6)
 		break
 	}
 	v21 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4))
@@ -910,7 +900,6 @@ func s0(p *rt.TParser) (any, bool) {
 	x28 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 124 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 6)
 		goto L24
@@ -921,7 +910,7 @@ func s0(p *rt.TParser) (any, bool) {
 	x27 = append(x27, v29)
 	x30, x31 = p.Pos, len(p.KidStack)
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x33 = p.Pos
@@ -933,7 +922,7 @@ func s0(p *rt.TParser) (any, bool) {
 		v36 = v39
 		goto L37
 	L38:
-		p.Pos = x35
+		p.Jump(x35)
 		if _, ok = u10(p); !ok {
 			goto L40
 		}
@@ -941,7 +930,7 @@ func s0(p *rt.TParser) (any, bool) {
 		v36 = v41
 		goto L37
 	L40:
-		p.Pos = x35
+		p.Jump(x35)
 		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 121 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(121, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
 			p.SkipCall(rules[4], 5)
@@ -953,7 +942,7 @@ func s0(p *rt.TParser) (any, bool) {
 		v36 = v44
 		goto L37
 	L43:
-		p.Pos = x35
+		p.Jump(x35)
 	L42:
 		goto L34
 	L37:
@@ -964,7 +953,7 @@ func s0(p *rt.TParser) (any, bool) {
 		}
 		continue
 	L34:
-		p.Pos = x33
+		p.Jump(x33)
 		break
 	}
 	v46 = p.NewNodeOrdinary("list", x30, p.Pos, p.Kids(x31))
@@ -974,7 +963,7 @@ func s0(p *rt.TParser) (any, bool) {
 	v23 = v48
 	goto L25
 L24:
-	p.Pos = x22
+	p.Jump(x22)
 	v23 = nil
 L25:
 	x2 = append(x2, v23)
@@ -989,7 +978,7 @@ L25:
 	}
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -1013,7 +1002,6 @@ func v4(p *rt.TParser) (any, bool) {
 	x3 = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 121 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 5)
 		goto fail
@@ -1030,12 +1018,12 @@ func v4(p *rt.TParser) (any, bool) {
 	}
 	p.LookEnd(true)
 	p.Silent--
-	p.Pos = x5
+	p.Jump(x5)
 	goto L7
 L6:
 	p.LookEnd(false)
 	p.Silent--
-	p.Pos = x5
+	p.Jump(x5)
 	goto fail
 L7:
 	v8 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2)
@@ -1045,7 +1033,7 @@ L7:
 	}
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -1066,7 +1054,6 @@ func s8(p *rt.TParser) (any, bool) {
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 59 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 8)
 		goto L4
@@ -1075,7 +1062,7 @@ func s8(p *rt.TParser) (any, bool) {
 	}
 	goto L2
 L4:
-	p.Pos = x1
+	p.Jump(x1)
 L3:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 101 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(101, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 9)
@@ -1083,7 +1070,6 @@ L3:
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 101 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 9)
 		goto L6
@@ -1092,14 +1078,14 @@ L3:
 	}
 	goto L2
 L6:
-	p.Pos = x1
+	p.Jump(x1)
 L5:
 	goto fail
 L2:
 	v = nil
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -1128,7 +1114,6 @@ func v9(p *rt.TParser) (any, bool) {
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 33 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 10)
 		goto L4
@@ -1137,7 +1122,7 @@ func v9(p *rt.TParser) (any, bool) {
 	}
 	goto L2
 L4:
-	p.Pos = x1
+	p.Jump(x1)
 L3:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 97 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(97, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 7)
@@ -1149,7 +1134,6 @@ L3:
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 63 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 11)
 		goto L6
@@ -1158,7 +1142,7 @@ L3:
 	}
 	goto L2
 L6:
-	p.Pos = x1
+	p.Jump(x1)
 L5:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 99 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(99, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 12)
@@ -1166,7 +1150,6 @@ L5:
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 99 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 12)
 		goto L8
@@ -1175,14 +1158,14 @@ L5:
 	}
 	goto L2
 L8:
-	p.Pos = x1
+	p.Jump(x1)
 L7:
 	goto fail
 L2:
 	v = nil
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -1211,7 +1194,6 @@ func v10(p *rt.TParser) (any, bool) {
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 13)
 		goto L4
@@ -1220,7 +1202,7 @@ func v10(p *rt.TParser) (any, bool) {
 	}
 	goto L2
 L4:
-	p.Pos = x1
+	p.Jump(x1)
 L3:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 98 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(98, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 14)
@@ -1228,7 +1210,6 @@ L3:
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 98 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 14)
 		goto L6
@@ -1237,14 +1218,14 @@ L3:
 	}
 	goto L2
 L6:
-	p.Pos = x1
+	p.Jump(x1)
 L5:
 	goto fail
 L2:
 	v = nil
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -1264,7 +1245,6 @@ func v11(p *rt.TParser) (any, bool) {
 	start = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 97 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 7)
 		goto fail
@@ -1277,7 +1257,7 @@ func v11(p *rt.TParser) (any, bool) {
 	v = nil
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -1300,7 +1280,6 @@ func v12(p *rt.TParser) (any, bool) {
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 45 {
 		p.Pos++
-		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 15)
 		goto fail
@@ -1310,7 +1289,7 @@ func v12(p *rt.TParser) (any, bool) {
 	v = nil
 	return v, true
 fail:
-	p.Pos = start
+	p.Jump(start)
 	return nil, false
 }
 
@@ -1323,7 +1302,7 @@ func s13(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = 0
 	for {
-		if p.Units > p.UnitsCheck {
+		if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {
 			p.PollUnits()
 		}
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
@@ -1336,7 +1315,7 @@ func s13(p *rt.TParser) (any, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
+		p.Adj += (size - 1) &^ p.WideMask
 		x2++
 		if x2 == 16 {
 			x2 = p.ScanReach(1, x1, x2)
@@ -1351,4 +1330,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol78
+const _ = rt.Protocol86
