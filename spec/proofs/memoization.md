@@ -53,6 +53,10 @@ by $c \cdot o$ and its range by the hull with $\rho$.
 growth of $L$ at $p$ is **open** from the start of that call to its end, and
 while it is open it has a **current result**. A call of $L$ at $p$ while the
 growth is open is answered with the current result, whatever its $\eta$. A
+growth is kept for each binding level, and in a parse with insertion the
+growth of an inserting leader also apart for each lookahead state
+([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)):
+"the growth of $L$ at $p$" below is the growth that the call would read. A
 call **reads** an open growth when it, or a call evaluated within it, is
 answered with that growth's current result. The **context** of a call of $A$
 at $p$ is $\Gamma$, the sequence of the growths of the leaders of the cycle of
@@ -103,9 +107,8 @@ inserting rule, anywhere in it, a lookahead included: the fact Missing of
 inserting calls only rules that are not inserting, so a left-recursion cycle
 holds only inserting rules or none. The growths, contexts and present sets
 above enter the conditions below only for rules that are not inserting. Which
-growth answers a call of an inserting leader, and whether a growth of it that
-began inside a lookahead is told apart from one that began outside, is the
-same in both parses and changes nothing below.
+growth answers a call of an inserting leader, one for each lookahead state,
+is the same in both parses and changes nothing below.
 
 **The two parses.** The **reference parse** $\mathcal{R}$ evaluates every call
 as the language chapters define it: the body of the rule is evaluated, except
