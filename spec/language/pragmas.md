@@ -236,9 +236,11 @@ and `$x.(missing).message`.
   not record expectations, it is `1:5: syntax error`, with or without an `@error`.
 
 The value encodes with an `expected` member. Partial literal matches are restored completely before insertion;
-no source text is invented. An enclosing `@error` labels the insertion diagnostic, as for
-`message` above; nested labels use the outermost applicable explicit label. Ordinary successful
-consuming recovery keeps its existing label behavior.
+no source text is invented. An `@error` labels the insertion diagnostic, as for
+`message` above, when the insertion happens during the evaluation of its expression, in
+that expression or in a rule that the expression calls, directly or through other rules;
+of several such labels the outermost applies, the one whose evaluation began first.
+Ordinary successful consuming recovery keeps its existing label behavior.
 
 Insertion succeeds at most once per literal site, activation and position on
 the current candidate path. The activation is the evaluation of the rule whose
@@ -255,10 +257,12 @@ activations of a rule that begin at the same position are one activation for it.
 With `rule main = x x $$` and `rule x = "]" #missing`, the empty input fails: the
 first `x` inserts `]` at 0, and the second `x`, which begins at 0 as well, cannot
 insert there again. The input `]` parses with one insertion. This keeps the
-identity a function of positions alone, so a memo answer or a replayed seed
-inserts what the evaluation it stands for inserted, and the identities at a
-position stay finite, so a nullable repetition or growth that calls the rule
-again cannot insert forever.
+identity a function of positions alone, so the current result of a growth
+that a call takes records the insertions of the evaluation that it stands for,
+and the identities at a position stay finite, so a nullable repetition or
+growth that calls the rule again cannot insert forever. The memo answers no
+call of a rule that can insert
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 Backtracking removes inserted values and diagnostics, but does
 not refund attempted insertions. Installing events from a growing LR seed also
 costs attempts unless already installed on the path. Returning a selected seed
@@ -280,7 +284,8 @@ in parses with insertion enabled ([Left Recursion](parser-expressions.md#left-re
 Each growth round attempts its insertions again, so its attempts count toward
 the limit like any other.
 
-Lookahead always disables insertion, including rule calls. Insertion consumes no
+Lookahead and the `skip` of an Operators Rule always disable insertion, in the
+rules that they call too. Insertion consumes no
 input and does not change repetition or LR progress: one zero-progress repetition
 iteration counts once, then stops; later LR growth must advance input. Ordered
 choice still selects its first successful alternative, including one that inserts.
