@@ -1,10 +1,13 @@
 package libgo
 
 import (
+	"bufio"
+	"strings"
 	"testing"
 	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -192,5 +195,28 @@ func TestInstalledSitesCountedByPathCapacity(t *testing.T) {
 	}
 	if want := uint64(cap(p.missing.path)) * (missingTokenBytes + uint64(unsafe.Sizeof(missingSite{})+1)); peak-base != want {
 		t.Fatalf("10 insertions count %d bytes, want %d", peak-base, want)
+	}
+}
+
+// A stream in code points whose input before the streaming repetition is not all ASCII keeps a copy
+// of that input and an index of its positions for the whole stream (StreamStart): the count holds
+// the copy and the blocks of the index it builds.
+func TestStreamPrefixCopyCounted(t *testing.T) {
+	head := "é:"
+	p := &Parser{unit: sxirinput.CodePoints, Stream: &streamInput{
+		reader: bufio.NewReaderSize(strings.NewReader(""), 16), bs: []byte(head + "ab"), demanded: len(head) + 2,
+		baseLine: 1, baseCol: 1,
+	}}
+	p.Pos = len(head)
+	before := p.heldBytes()
+	p.StreamStart()
+	if got := p.heldBytes() - before; got != uint64(len(head)) {
+		t.Fatalf("the prefix copy added %d bytes to the count, want %d", got, len(head))
+	}
+	if pos := p.Stream.prefix.position(len(head)); pos != 2 {
+		t.Fatalf("the prefix gives position %d for its end, want 2", pos)
+	}
+	if b := p.Stream.prefix.bytes(); b == 0 || p.heldBytes()-before != uint64(len(head))+b {
+		t.Fatalf("with the index built (%d bytes) the prefix adds %d bytes", b, p.heldBytes()-before)
 	}
 }
