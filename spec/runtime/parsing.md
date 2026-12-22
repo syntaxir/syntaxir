@@ -164,10 +164,13 @@ before them again, except what the [anchors](#anchors) keep. It marks as
   iterations and every repetition with a minimum of 2 or more that encloses
   the site in the body of its rule has completed its own. A commit site that a
   parser matches as one scan of a character class or of `.` has its commit
-  points at the end of every 1,024 characters that it scans and at its end,
-  under the same conditions. A walk of a hot [scan site](#scan-sites) has no
-  commit point before it has looked up the record of its start, which it does
-  after its first 16 characters.
+  points, under the same conditions, at its end and at the end of each
+  character with which it has scanned at least 1,024 characters since its
+  last commit point, or since its start when it has had none. The count runs
+  while the conditions do not hold, so a scan with a minimum of 2,000 has its
+  commit points after 2,000 characters, after 3,024, and so on. A walk of a
+  hot [scan site](#scan-sites) has no commit point before it has looked up the
+  record of its start, which it does after its first 16 characters.
 - The **commit point of the parse** is the furthest commit point that it has
   reached, and position 0 before it reaches one.
 
@@ -230,7 +233,10 @@ An anchor keeps what the parse would otherwise drop at its position:
   that those alternatives examine from its start before they fail. Each of
   them fails at the first terminal that it reaches (condition 1), so this is at
   most the longest of those terminals, counted as at least one whole character
-  of the longest encoding.
+  of the longest encoding. Where the input ends inside it, the alternatives
+  examine that it ends there, which no parse drops: a character that the end
+  of the input cuts short at the start of the choice is decoded as in the
+  parse of a string, as an invalid character.
 
 Besides its anchors, a parse keeps its farthest failure, with the line and
 column there, from the time the commit point of the parse passes it. It keeps
