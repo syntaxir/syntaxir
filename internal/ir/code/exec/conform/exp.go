@@ -62,8 +62,10 @@ var mayNotResults = map[string]bool{"exp.advances": true}
 // another result that an implementation may return or copy, and no operation changes a result, so
 // only what the result holds can be observed (ctx.ok, ctx.value, ctx.end, ctx.errs, and the memo
 // that stores it). The model numbers it as a new handle. The carry of an Operators Rule activation and
-// the match taken from it are values that an implementation may copy (opr.carry, opr.take).
-var freshResults = map[string]bool{"grow.end": true, "opr.carry": true, "opr.take": true}
+// the match taken from it are values that an implementation may copy (opr.carry, opr.take). A mark of
+// the frames opened so far is a value too, equal for marks of the same frames, and one value for every
+// mark where the frames are not kept (frame.top).
+var freshResults = map[string]bool{"grow.end": true, "opr.carry": true, "opr.take": true, "frame.top": true}
 
 // ExpCases returns the handwritten conformance cases of the expectation record, in one module. As
 // with Cases, the model checks each case first.
