@@ -175,10 +175,13 @@ rule item = "x" {k := k + 1} "!" / "x" {k := k + 1} / "y" {k < 3} / ("z" "z") @d
 rule end = ";"?
 `, inputs: []string{"xxy;", "wx!xxxy", "zz", "z", "w"},
 		opts: common.GenOptions{Types: true}, entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
+	// A stream whose start rule takes storage before the repetition, which the stream keeps in use:
+	// the optional prefix succeeds, so the sequence takes the storage of its elements before the
+	// repetition starts, with or without "#".
 	{name: "stream", src: `@start
-rule main = (item ";")* #stream $$
+rule main = "#"? (item ";")* #stream $$
 rule item = [a-z]+
-`, opts: common.GenOptions{Stream: true}, inputs: []string{"ab;c;", "a;b", ""},
+`, opts: common.GenOptions{Stream: true}, inputs: []string{"ab;c;", "a;b", "", "#ab;c;"},
 		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)"}},
 	// Insertions of missing tokens, which the parses with a limit run on the tables of the insertion
 	// program: under an @error label, backtracked past by an alternative, in a repetition, a lookahead and
