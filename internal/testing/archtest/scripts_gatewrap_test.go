@@ -340,3 +340,123 @@ func TestQueueStatusNamesWaitersThatDoNotPoll(t *testing.T) {
 		}
 	}
 }
+
+// TestQueueStatusNamesWaitersOfAnotherCopy checks that queue-status.sh names a memory waiter whose queue scripts
+// differ from those of the shared copy wt/slot-tools, and gives an OLD COPY line, with exit status 1, when that
+// waiter is the barrier; a waiter of a copy with the same scripts is not named.
+func TestQueueStatusNamesWaitersOfAnotherCopy(t *testing.T) {
+	needTools(t)
+	if _, err := exec.LookPath("lsof"); err != nil {
+		t.Skip("lsof is not installed")
+	}
+	state := t.TempDir()
+	env := scriptEnv(t, state)
+	ref := queueCopy(t, filepath.Join(state, "wt", "slot-tools-new"), false)
+	if err := os.Symlink(ref, filepath.Join(state, "wt", "slot-tools")); err != nil {
+		t.Fatal(err)
+	}
+	old, err := filepath.EvalSymlinks(queueCopy(t, filepath.Join(state, "wt", "lane-old"), true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	same := queueCopy(t, filepath.Join(state, "wt", "lane-same"), false)
+	lib := scriptPath(t, "lib.sh")
+	waiter := func(root string) (int, string) {
+		// The waiter runs its copy's path as its script: a bash that reads a script holds it open.
+		w := filepath.Join(root, ".agents", "scripts", "wait-testslot.sh")
+		// A second command keeps bash from replacing itself with the last one.
+		write(t, w, "sleep 300\nexit 0\n", 0o755)
+		cmd := exec.Command("bash", w)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+		start := strings.TrimSpace(mustRun(t, ".", env, "bash", "-c", `source "$1"; sxir_lstart "$2"`, "_", lib, strconv.Itoa(cmd.Process.Pid)))
+		return cmd.Process.Pid, start
+	}
+	reserve := filepath.Join(state, "mem", "reserve")
+	if err := os.MkdirAll(filepath.Join(reserve, "waiters"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	op, ost := waiter(old)
+	sp, sst := waiter(same)
+	write(t, filepath.Join(reserve, "waiters", strconv.Itoa(op)), fmt.Sprintf("%d 1001 heavy %s\n", op, ost), 0o644)
+	write(t, filepath.Join(reserve, "waiters", strconv.Itoa(sp)), fmt.Sprintf("%d 1002 heavy %s\n", sp, sst), 0o644)
+	write(t, filepath.Join(reserve, "barrier"), fmt.Sprintf("%d %s\n", op, ost), 0o644)
+	write(t, filepath.Join(reserve, "barrier.state"), fmt.Sprintf("%d heavy 0\n", op), 0o644)
+	// lsof finds the script once bash has opened it.
+	time.Sleep(500 * time.Millisecond)
+	out, err := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 1 {
+		t.Errorf("queue-status.sh with a barrier of another copy: %v, want exit 1:\n%s", err, out)
+	}
+	note := "another version of the queue scripts, in " + old
+	for _, want := range []string{fmt.Sprintf("pid %d (", op), note, fmt.Sprintf("OLD COPY: the barrier, pid %d, runs %s,", op, note)} {
+		if !strings.Contains(out, want) {
+			t.Errorf("queue-status.sh output lacks %q:\n%s", want, out)
+		}
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if strings.Contains(l, fmt.Sprintf("memory waiter: arrival 1002, pid %d ", sp)) && strings.Contains(l, "another version") {
+			t.Errorf("queue-status.sh names a waiter of a copy with the same scripts: %s", l)
+		}
+	}
+}
+
+// queueCopy writes a copy of the queue scripts (lib.sh sxir_queue_files) under root, with one of them changed when
+// changed is set, and returns root.
+func queueCopy(t *testing.T, root string, changed bool) string {
+	t.Helper()
+	for _, f := range []string{".agents/scripts/testslot.sh", ".agents/scripts/benchlock.sh", ".agents/scripts/lib.sh", "hack/memguard.sh", "hack/memguard-lib.sh"} {
+		b, err := os.ReadFile(filepath.Join(moduleRoot, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if changed && f == "hack/memguard-lib.sh" {
+			b = append(b, "# an older version\n"...)
+		}
+		write(t, filepath.Join(root, f), string(b), 0o755)
+	}
+	return root
+}
+
+// TestQueueScriptsRefuseAnotherCopy checks that run-gate.sh, testslot.sh and benchlock.sh refuse, with status 2
+// and before they queue, to run from a copy of the queue scripts that differs from the shared copy wt/slot-tools of
+// the state, naming the shared copy's scripts to run instead; a copy with the same scripts runs. A state without
+// the shared copy (a test's scratch state) takes any copy, which the other tests of the scripts rely on.
+func TestQueueScriptsRefuseAnotherCopy(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "BENCHLOCK_CLASS=shared")
+	shared := queueCopy(t, filepath.Join(state, "wt", "slot-tools-new"), false)
+	if err := os.Symlink(shared, filepath.Join(state, "wt", "slot-tools")); err != nil {
+		t.Fatal(err)
+	}
+	q := filepath.Join(state, "wt", "slot-tools", ".agents", "scripts")
+	for _, name := range []string{"run-gate.sh", "testslot.sh", "benchlock.sh"} {
+		args := []string{scriptPath(t, name), "true"}
+		if name == "benchlock.sh" {
+			args = []string{scriptPath(t, name), "t-copy", "true"}
+		}
+		if name == "run-gate.sh" {
+			args = []string{scriptPath(t, name), "docs"}
+		}
+		// The module's own scripts differ from a shared copy that holds a changed memguard-lib.sh.
+		queueCopy(t, shared, true)
+		out, err := runIn(t, moduleRoot, env, "bash", args...)
+		if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 2 ||
+			!strings.Contains(out, "differs from the shared copy") || !strings.Contains(out, "Q="+q+", $Q/"+name) {
+			t.Errorf("%s from another copy: %v, want exit 2 naming $Q=%s:\n%s", name, err, q, out)
+		}
+		if runs, _ := filepath.Glob(filepath.Join(state, "runs", "*")); len(runs) != 0 {
+			t.Errorf("%s from another copy queued: %v", name, runs)
+		}
+		if name == "run-gate.sh" {
+			continue // a gate run of the module is not a check of the copy
+		}
+		queueCopy(t, shared, false)
+		if out, err := runIn(t, moduleRoot, env, "bash", args...); err != nil {
+			t.Errorf("%s from a copy with the shared scripts: %v\n%s", name, err, out)
+		}
+	}
+}
