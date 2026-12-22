@@ -27,4 +27,7 @@
 // backends on a grammar's results, and the admission of a run. A test of another package's
 // mechanism lives in that package, in an external test package that compiles and runs grammars
 // through internal/testing/enginetest, which package engine's own tests cannot import.
+//
+// The package stays one package: its parts share the unexported Program and Parser state, and a
+// split would add exported surface between them.
 package engine

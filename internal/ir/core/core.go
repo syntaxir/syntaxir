@@ -12,6 +12,9 @@
 //
 // The package depends on nothing of the engine: checked types are handles the engine makes
 // (Type), and the handles of a cast (Cast.Check, Cast.Key) carry what only a backend needs.
+//
+// The package stays one package: its nodes, analyses and rewrites share the unexported form of a
+// Module, and a split would add exported surface between them.
 package core
 
 import "syntaxir.dev/sxir/internal/cancel"

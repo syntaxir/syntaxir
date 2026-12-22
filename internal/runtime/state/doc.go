@@ -25,4 +25,7 @@
 // the parser's BudgetControl. A backend does not change the memo table, the input or the
 // expectation record by other means, so that every backend produces the same results, errors and
 // trace events for the same grammar and input.
+//
+// The package stays one package: its parts share the unexported state of the parser, and no seam
+// between them would be narrower than the exported surface that a split adds.
 package state

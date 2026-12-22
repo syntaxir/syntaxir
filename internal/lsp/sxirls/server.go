@@ -6,6 +6,9 @@
 // references, document highlights, document symbols, hover, rename, completion and semantic token
 // requests. Each document is analyzed on its own: a .sxir file is a whole grammar. The design is
 // in docs/design/records/017-language-server.md.
+//
+// The package stays one package: its requests share the analysis of a document, and a split would
+// add exported surface between them.
 package sxirls
 
 import (
