@@ -1,6 +1,6 @@
 # Left-Recursion Growth
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-22
 
 This proof shows that the growth of a left-recursive rule at a position ends,
 after a number of steps that the input it consumes bounds, and that its result
@@ -13,7 +13,8 @@ position, the members of a cycle that are not leaders, and the dependency memo
 that [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)
 describes, with its jumps over runs of steps. The definitions are those of the
 [Memoization proof](memoization.md#setting), which this proof extends, and its
-scope carries over. A parser that does not memoize a call in a context
+scope carries over: the proof covers parses with and without insertion of
+[`#missing`](../language/pragmas.md#missing) tokens. A parser that does not memoize a call in a context
 evaluates it, as [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)
 allows; that is a subset of what $\mathcal{M}$ may do, so the proof covers it.
 
@@ -76,9 +77,23 @@ Fix a grammar, a start rule, an input of length $n$ and a position unit. The
 reference parse $\mathcal{R}$ and the memoized parse $\mathcal{M}$ are those of
 the Memoization proof, with its outcomes $\omega = (s, q, v, \varepsilon, o)$,
 its growths and their identities, current results, contexts $\Gamma$ and
-present sets, which are sets of growth identities. The parse records no
-insertion of [`#missing`](../language/pragmas.md#missing) tokens, and no limit
-stops it.
+present sets, which are sets of growth identities. No limit stops the parse.
+
+**Insertion.** In a parse with insertion, the insertion state, the events and
+the inserting rules are those of the
+[Memoization proof](memoization.md#setting): the state of a call includes the
+insertion path, the activation and the label, and an outcome includes the
+events that the evaluation appends to the path. The left calls, the cycles and
+the leaders are those of the analysis with insertion, in which a `#missing`
+literal may consume no input
+([Left Recursion](../language/parser-expressions.md#left-recursion)).
+$\mathcal{M}$ answers no call and no step of an inserting rule from what it
+stored, which is condition (N) of that proof. A parse that the limit of
+missing tokens stops makes the evaluations of this proof up to the insertion
+that passes the limit, the same one in $\mathcal{R}$ and in $\mathcal{M}$
+([Memoization](memoization.md#theorem-memoization-never-changes-the-result)),
+so the bounds below hold for it and the theorem on the result is about the
+parses that the limit does not stop.
 
 **The graph of calls before input.** Let $G$ be the graph whose nodes are the
 rules and which has an edge $A \to B$ for each call of $B$ in the body of $A$
@@ -120,6 +135,17 @@ recovered errors of the step that stopped the growth are dropped, and its
 farthest failure and examined range are kept, as (G1) states for the
 evaluation that ends a growth.
 
+In a parse with insertion each $r_i$ holds the events that its step appended.
+Every step is evaluated on the insertion path that the call started with, so
+$B(r)$ has that path in its state. A call of $\kappa$ at $p$ that is answered
+with $r$ records the events of $r$ on the path again, and the call that grew
+records those of $r_k$ when the growth ends; the events of the step that
+stopped the growth are dropped with its recovered errors
+([`#missing`](../language/pragmas.md#missing)). By (A4) of the Memoization
+proof, what recording the events of a result again appends to the path, and
+which of the recovered errors of the result it leaves out, depend on those
+events and on the path alone.
+
 ## Growth Rules
 
 The proof cites the following rules of
@@ -130,7 +156,10 @@ numbered as the proofs below use them.
   position where the body of its rule started is found by the analysis of
   [Left Recursion](../language/parser-expressions.md#left-recursion) as a call
   that may run before consuming input, so each such call is an edge of $G$,
-  whether or not it is a call of a rule of the caller's cycle.
+  whether or not it is a call of a rule of the caller's cycle. In a parse
+  with insertion the analysis is the one with insertion, which counts a
+  `#missing` literal as an expression that may consume no input, so a call
+  that follows an insertion at the start of a body is found too.
 - **(A2) Leaders cut every cycle.** Every cycle of left calls passes through a
   leader. Every cycle of $G$ is a cycle of left calls, by the definition of
   $G$, so it passes through a leader.
@@ -172,7 +201,21 @@ chain are calls of leaders that evaluate a body. Remove them from the walk. The
 pieces that remain are walks in $G$ without its leaders, which has no cycle by
 (A2), so no rule repeats in a piece and a piece has at most $R$ calls. There
 are at most $N + 1$ pieces. Counting the removed calls and a last call that
-reads a seed, $m \le (N + 1) R + N + 1$. $\square$
+reads a seed, $m \le (N + 1) R + N + 1$.
+
+With insertion the walk is one of the graph of the analysis with insertion
+(A1), and the argument stands as long as a call of a leader whose growth is
+open at the position is answered with its current result, as (G1) says. If a
+growth is also told apart by whether its call is inside a lookahead or the
+`skip` of an Operators Rule, where no literal inserts, then a call there of an
+inserting leader whose growth was opened outside opens a growth of its own.
+The argument then holds with the key $(L, \ell, b)$, where $b$ says whether
+the call is inside such a part: the calls of a chain are nested, so $b$ never
+returns from inside to outside along a chain, and a key still occurs at most
+once among the calls that open a growth. There are at most $2N$ such keys, and
+$m \le (2N + 1) R + 2N + 1$, and "key" below reads as $(L, \ell, b)$. Either
+number depends only on the grammar, which is all that the proofs below use.
+$\square$
 
 ## Lemma 2 (Steps of a Growth)
 
@@ -184,7 +227,9 @@ step evaluations do.
 $r_1 = \omega_1$ matches, so its end $e_1 \ge p$, and for $i \ge 2$ the end
 $e_i$ of $r_i$ is greater than $e_{i-1}$, so $e_i \ge p + i - 1$. The result
 is $r_k$ with $e = e_k \ge p + k - 1$, so $k + 1 \le e - p + 2$. Every end is
-at most $n$. $\square$
+at most $n$. The argument reads only the ends of the adopted results, so it
+holds with insertion: a step that inserts is adopted only if it ends farther
+than the current result, as any step is. $\square$
 
 This is the bound of (G5): at most two more than the length consumed. Both
 bounds count the steps that the growth makes, whether $\mathcal{R}$ evaluates
@@ -247,7 +292,16 @@ one, so a level has finitely many levels directly inside it; with the bound
 on the nesting, the evaluation has finitely many levels, each with finitely
 many rounds, and it ends. [Lemmas 7 and 8 of the Termination
 proof](termination.md#lemma-7-depth) count the same levels and rounds.
-$\square$
+
+With insertion, a `#missing` literal that inserts is one step that makes no
+call, and recording the events of a result again is a finite pass over them.
+A repetition still stops at the first iteration that consumes no input,
+whether or not the iteration inserted
+([`#missing`](../language/pragmas.md#missing)), so it has at most $n - p + 1$
+iterations, and the analysis with insertion gives (A1) and Lemma 1 for the
+calls made after an insertion. The induction is otherwise unchanged. It does
+not use the rule that a site inserts once for an activation and a position:
+that rule bounds the attempts, not the evaluations. $\square$
 
 ## Theorem 1 (Growth Terminates)
 
@@ -265,14 +319,18 @@ one from a memoized step, or takes a run. A step that does not end farther than
 the current result stops the growth. Any other step, and by (A5) a run of
 $m \ge 1$ steps, moves the current result strictly farther, and an end is at
 most $n$. So the loop has at most $n - p + 2$ passes, and at most $e - p + 2$
-where $e$ is the end of its result, by the argument of Lemma 2. $\square$
+where $e$ is the end of its result, by the argument of Lemma 2. In a parse
+with insertion $\mathcal{M}$ evaluates every step of an inserting leader (N),
+so each pass of such a growth evaluates one step, and the same count holds.
+$\square$
 
 ## Theorem 2 (Unique Result)
 
 Let a call of a leader with key $\kappa$ start at $p$ in a state $\sigma$ and a
 context $\Gamma$. There is exactly one growth $r_0, \dots, r_k$ for it, which
 is a function of $\kappa$, $\sigma$, $\Gamma$ and the current results in
-$\Gamma$ alone. $\mathcal{M}$ passes through the same current results, in the
+$\Gamma$ alone, where in a parse with insertion $\sigma$ includes the
+insertion state and a current result its events. $\mathcal{M}$ passes through the same current results, in the
 same order, with the same $k$, however it chooses what to store and reuse; in
 lookahead state $1$ its current results agree with them (Memoization Lemma 1).
 
@@ -309,6 +367,20 @@ measure, so each growth is defined. So $B(r)$ is a function of $\sigma$, the
 context, $\kappa$ and $r$, and so are the sequence and $k$: (G1) computes each
 $r_{i+1}$ from $r_i$ alone. Keys are distinct on a chain (Lemma 1), so a
 context has at most $N$ growths.
+
+In a parse with insertion the same recursion defines the outcome with its
+events. The insertion path, the activation and the label are part of
+$\sigma$, and each step of a body that reads or changes them does so as a
+function of them (Memoization, (A4)): a `#missing` literal inserts or not and
+appends its event, a call of case 1 records the events of the current result
+that answers it, and a growth of case 2 starts each step on the path of its
+call and records the events of its result at its end. A call at a later
+position is a function of its key and state, where the state of a call of an
+inserting rule includes the insertion state and a call of a rule that is not
+inserting reads none of it
+([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). So
+$B(r)$, with the events that it appends, is a function of $\sigma$, the
+context, $\kappa$ and $r$.
 
 Several leaders of one cycle at $p$ give nested growths. The growth of $L'$ in
 step $i$ of the growth of $L$ reads $r_{i-1}$ and so can be a different
@@ -356,7 +428,17 @@ the decision whether to adopt it (a match that ends farther than $r_{i-1}$) is
 the same, and so is the stop. The
 two parses stop after $k + 1$ steps with the result $r_k$, and both drop the
 recovered errors of the step that stopped the growth and keep its farthest
-failure and its examined range (G1). $\square$
+failure and its examined range (G1).
+
+In a parse with insertion, the steps of a leader that is not inserting are
+the three cases above, and none of them reads the insertion state or appends
+an event ([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)).
+A step of an inserting leader is evaluated, by (N), and its body evaluation
+has the outcome of $B(r_{i-1})$ with the same events, by the Memoization
+theorem, item 5, whose (I1) includes the insertion state. So the current
+results of the two parses hold the same events, and by (A4) of that proof the
+path is the same in both after each answer with a current result and at the
+end of the growth. $\square$
 
 ## Consequences
 
@@ -372,7 +454,8 @@ it is answered from a stored result only if that result read no growth that
 was open when it started, so such an answer is the result of evaluating the
 member, and by (D) a result that read a growth is reused only under an equal
 current result. A member therefore never gives a growth another seed than
-evaluating it would.
+evaluating it would. In a parse with insertion a member that is inserting is
+answered from no stored result (N), so it is evaluated in every step.
 
 **Several leaders.** A leader that is called at $p$ in a context $\Gamma$ in
 which another leader of the cycle grows is a new growth for each context. The
