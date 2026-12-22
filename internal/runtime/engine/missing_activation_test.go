@@ -154,6 +154,38 @@ func TestNestedUnclosedInsertion(t *testing.T) {
 	}
 }
 
+// TestLookaheadSeesNoInsertionOfGrowth checks on every backend that a lookahead never sees an
+// insertion of a growth: a call of a growing leader that can insert, made inside a lookahead, does not
+// read the current result of the growth that began outside and grows the leader again without insertion
+// (spec/runtime/parsing.md#growths-of-left-recursion). On "a(!" the growth of e holds "a(" with an
+// inserted ")" when the lookahead calls e, which finds "a" alone there, so e ends before "!" and the
+// parse fails. The control has the same alternative without its lookahead and parses the input with
+// one insertion.
+func TestLookaheadSeesNoInsertionOfGrowth(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, src string
+		inserts   int // -1: the parse fails
+	}{
+		{"under a lookahead", "rule main = e $$\nrule e = e \"(\" \")\" #missing / &(e \"!\") e \"!\" / \"a\"", -1},
+		{"without the lookahead", "rule main = e $$\nrule e = e \"(\" \")\" #missing / e \"!\" / \"a\"", 1},
+	} {
+		prog := mustCompile(t, c.src)
+		for _, b := range append([]Backend{Closure}, vmBackends...) {
+			n, err := prog.ParseWith("main", "a(!", ParseOptions{Backend: b, Expectations: true, MissingTokens: 8})
+			var recovered value.SyntaxErrors
+			switch {
+			case c.inserts < 0:
+				if n.IsValid() {
+					t.Errorf("%s %v: the input parsed (%v)", c.name, b, err)
+				}
+			case !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != c.inserts:
+				t.Errorf("%s %v: %v; want %d insertions", c.name, b, err, c.inserts)
+			}
+		}
+	}
+}
+
 // TestInsertionOncePerActivation is the negative control of TestNestedUnclosedInsertion: within one
 // activation a site still inserts at most once at a position, and two activations of a rule that begin
 // at the same position are one activation for the identity, on every backend. So a growth over an inserted
