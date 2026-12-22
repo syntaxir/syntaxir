@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 	"unicode/utf8"
+	"unsafe"
 
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
@@ -83,6 +84,17 @@ type readerCommits struct {
 	farMarks []farRecord
 	// maxAnchors is the most anchors that the parse has held at once.
 	maxAnchors int
+}
+
+// bytes returns the storage of the commit points of a reader parse, counted toward its memory: the
+// anchor stack and the stack of farthest positions by their capacity, and the units that each anchor
+// keeps of the input below the window.
+func (c *readerCommits) bytes() uint64 {
+	n := uint64(cap(c.Anchors))*uint64(unsafe.Sizeof(Anchor{})) + uint64(cap(c.farMarks))*uint64(unsafe.Sizeof(farRecord{}))
+	for i := range c.Anchors {
+		n += uint64(len(c.Anchors[i].bs)) + uint64(len(c.Anchors[i].rs))*4
+	}
+	return n
 }
 
 // MaxAnchors returns the most anchors that the parse has held at once.
