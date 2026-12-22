@@ -37,6 +37,7 @@ const (
 	OpRunWalked         = "runtime.runWalked"
 	OpSkipValue         = "runtime.skipValue"
 	OpScanEnd           = "runtime.scanEnd"
+	OpReach             = "runtime.reach"
 	OpEmitStream        = "runtime.emitStream"
 	OpAppend            = "runtime.append"
 	OpSetWhere          = "runtime.setWhere"
@@ -161,6 +162,7 @@ var imms = map[string]reflect.Type{
 	OpRunWalked:         reflect.TypeFor[Site](),
 	OpSkipValue:         nil,
 	OpScanEnd:           reflect.TypeFor[Site](),
+	OpReach:             nil,
 	OpEmitStream:        nil,
 	OpAppend:            reflect.TypeFor[Spread](),
 	OpSetWhere:          reflect.TypeFor[Chars](),

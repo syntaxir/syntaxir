@@ -624,6 +624,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			if start := *at(w, r[0]); p.Pos-start >= p.Tuning().RunHotSpan() {
 				p.RunWalked(in.k, start)
 			}
+		case bytecode.FlowReach:
+			p.ThrReach(*at(w, r[0]))
 		case bytecode.FlowSkipVisit:
 			p.SkipVisit()
 		case bytecode.FlowSkipHit:
