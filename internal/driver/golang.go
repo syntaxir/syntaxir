@@ -7,6 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	gopass "syntaxir.dev/sxir/internal/backend/codegen/golang/pass"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/codepass"
 	"syntaxir.dev/sxir/internal/middleend/corepass"
@@ -46,7 +47,7 @@ import (
 // decision (gobackend.Decision.StaticOperators).
 var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.CoresIR, &pipe.Split[*Program, common.TableSource, *core.Module, *plandata.Cores]{
 	Name: "go-tables", Labels: gobackend.TableLabels, Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-	Params: []string{gobackend.TypedDirectRules, gobackend.StaticOperators}, Patterns: []string{gobackend.TypedDirectRules, gobackend.StaticOperators},
+	Params: []string{gobackend.TypedDirectRules, gobackend.StaticOperators, typedlower.TypedLowering}, Patterns: []string{gobackend.TypedDirectRules, gobackend.StaticOperators},
 	Parts: func(x pipe.SplitCtx, _ *Program) ([]common.TableSource, []string, error) {
 		t, err := goTarget(x)
 		if err != nil {
@@ -69,7 +70,8 @@ var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.Core
 		if err != nil {
 			return nil, err
 		}
-		return d.Cores(mods), nil
+		// Only the functions of an Operators Rule of its own call a line that returns its value.
+		return d.Cores(mods, x.Value(typedlower.TypedLowering) != 0 && d.StaticOperators), nil
 	},
 })
 

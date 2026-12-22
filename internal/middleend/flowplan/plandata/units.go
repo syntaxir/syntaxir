@@ -37,6 +37,12 @@ type Unit struct {
 	// the unit labeled Frames, which comes before it.
 	Typed  bool
 	Frames string
+	// OperandValues plans the operand lines of each Operators Rule of a typed table whose every operand
+	// line can be a local function (flowlower.LocalLine) as flat functions that return the line's value,
+	// its action evaluated, in place of the framed functions: for a backend whose functions of the rule
+	// call the lines directly and hold their values in registers. A rule of which the plan leaves a line
+	// out keeps its framed lines, which the table interpreter of the library runs.
+	OperandValues bool
 	// Streams are the rules whose stream bodies the table has, in order: the copy of each that emits
 	// the elements of its #stream repetition (flowplan.Stream). A Go parser has the one of its start
 	// rule; the VM, whose one module serves every start rule, one for each rule with a #stream
