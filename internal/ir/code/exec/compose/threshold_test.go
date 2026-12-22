@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -219,4 +220,90 @@ func TestThresholdUnits(t *testing.T) {
 			})
 		})
 	}
+}
+
+// thresholdExpectationFailures runs calls of threshold rules around records of every kind and returns
+// how their expectations differ from those of a call that records in a record of its own and merges
+// it: the record after the call and, for a long evaluation, what its entry keeps. The body records
+// at its end, at its start or nothing, outside a lookahead or in one; the record around the call is
+// empty, before the start, at the start, between the start and the end, at the end or past it.
+func thresholdExpectationFailures(t *testing.T, mod *code.Module, f *code.Func, shareAll bool) []string {
+	const start = int64(5)
+	var fails []string
+	for _, n := range []int64{3, ref.ThresholdUnits + 2} {
+		for _, outer := range []record{{}, {far: 2, exps: []string{"o"}}, {far: start, exps: []string{"o"}}, {far: start + 1, exps: []string{"o"}},
+			{far: start + n, exps: []string{"o"}}, {far: start + n, exps: []string{"x"}}, {far: start + n + 4, exps: []string{"o"}}} {
+			for _, body := range []string{"end", "start", "none"} {
+				for _, silent := range []int64{0, 1} {
+					m := newMachine()
+					m.shareAll = shareAll
+					m.cur = record{far: outer.far, exps: slices.Clone(outer.exps)}
+					m.regs = map[string]any{exec.Silent: silent}
+					r := &trule{id: 1, threshold: true, body: func(m *machine) (any, bool) {
+						if body == "start" {
+							m.expect("x")
+						}
+						m.advance(n)
+						m.reach()
+						if body == "end" {
+							m.expect("x")
+						}
+						return "v", true
+					}}
+					callAt(t, mod, m, f, r, start)
+					// What the call recorded in a record of its own, and that record merged.
+					inner := record{far: start}
+					if silent == 0 && body == "end" {
+						inner = record{far: start + n, exps: []string{"x"}}
+					} else if silent == 0 && body == "start" {
+						inner.exps = []string{"x"}
+					}
+					want := record{far: outer.far, exps: slices.Clone(outer.exps)}
+					if len(inner.exps) > 0 && inner.far >= want.far {
+						if inner.far > want.far {
+							want = record{far: inner.far}
+						}
+						if !slices.Contains(want.exps, "x") {
+							want.exps = append(want.exps, "x")
+						}
+					}
+					name := fmt.Sprintf("n=%d outer=%+v body=%s silent=%d", n, outer, body, silent)
+					if m.farthest() != want.far || !slices.Equal(m.expected(), want.exps) {
+						fails = append(fails, fmt.Sprintf("%s: the record holds %d %v, want %+v", name, m.farthest(), m.expected(), want))
+					}
+					e, stored := entryAt(m, start)
+					if stored != (n >= ref.ThresholdUnits) {
+						fails = append(fails, fmt.Sprintf("%s: stored %v", name, stored))
+					} else if stored {
+						if got := m.exps[e]; got.far != inner.far || !slices.Equal(got.exps, inner.exps) {
+							fails = append(fails, fmt.Sprintf("%s: the entry keeps %+v, want %+v", name, got, inner))
+						}
+					}
+				}
+			}
+		}
+	}
+	return fails
+}
+
+// TestThresholdExpectations checks that a call of a threshold rule leaves the expectations that a call
+// with a record of its own leaves, and keeps for its entry what the evaluation recorded, whether the
+// call shares the record around it (exp.isolateFrom, where that record is before the start) or sets
+// it aside.
+func TestThresholdExpectations(t *testing.T) {
+	forEachCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
+		for _, fail := range thresholdExpectationFailures(t, mod, f, false) {
+			t.Error(fail)
+		}
+	})
+}
+
+// TestThresholdSharedRecordMutant is the negative control of TestThresholdExpectations: a model whose
+// exp.isolateFrom shares a record that is at the start of the call or later is detected.
+func TestThresholdSharedRecordMutant(t *testing.T) {
+	forEachCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
+		if len(thresholdExpectationFailures(t, mod, f, true)) == 0 {
+			t.Error("no call detected the record shared at the start or later")
+		}
+	})
 }

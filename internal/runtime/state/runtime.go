@@ -434,6 +434,31 @@ func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 	return far, inner
 }
 
+// IsolateFrom is exp.isolateFrom: it begins the expectations of an evaluation from pos that records
+// only at pos or later. A record at pos or later is set aside, as by Isolate. A record before pos
+// stays in place, and the mark shares it (Base -1, with pos as its position): the first expectation
+// of the evaluation replaces what the record holds. Nothing is set aside, so a reader parse records
+// no farthest position for the mark.
+func (p *Parser) IsolateFrom(pos int) ExpMark {
+	if p.Farthest < pos {
+		return ExpMark{Far: pos, Base: -1}
+	}
+	return p.Isolate(pos)
+}
+
+// UnisolateFrom is exp.unisolateFrom: it ends what IsolateFrom began and returns what the evaluation
+// recorded. For a mark that shares the record, that is the record itself if its farthest position is
+// the position of the mark or later, and otherwise nothing at that position; the record stays.
+func (p *Parser) UnisolateFrom(m ExpMark) (far int, inner []ExpID) {
+	if m.Base >= 0 {
+		return p.Unisolate(m)
+	}
+	if p.Farthest < m.Far {
+		return m.Far, nil
+	}
+	return p.Farthest, p.Exp[p.ExpBase:]
+}
+
 // Rule is a rule as the parser runs it: the facts of the compiled rule and the executable parts that
 // the backend built for it.
 type Rule struct {

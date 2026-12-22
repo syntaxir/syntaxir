@@ -375,7 +375,12 @@ func Build() *Module {
 	// start may reuse: the parse looks one up only where the start table marks the position, and counts
 	// the key of the rule only there. thresholdReuse then isolates the expectations of the call, as every
 	// call of a threshold rule that evaluates does, and begins its evaluation (thr.enter). A threshold
-	// rule calls no rule, so it is on no cycle and its call has no context.
+	// rule calls no rule, so it is on no cycle and its call has no context, and its body records
+	// expectations only at the start of the call or later and reads the record only through an isolation
+	// of its own (a #recover). So the isolation is that of exp.isolateFrom: where the record around the
+	// call is before the start, the call shares it, since its first expectation replaces what the record
+	// holds, as merging a record of its own would. A call that records nothing leaves the record as it
+	// was, as merging no expectation would.
 	thresholdLookup := func(b *Builder, level Expr, doc docMode, exit func(b *Builder, v, ok Expr)) {
 		b.If(C("thr.marked", L("start")), func(b *Builder) {
 			keyUnits(b)
@@ -399,7 +404,7 @@ func Build() *Module {
 		if doc == engineDoc {
 			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", L("start")))
 		}
-		b.Let("m", C("exp.isolate", L("start")))
+		b.Let("m", C("exp.isolateFrom", L("start")))
 		b.Do("thr.enter", r, L("start"))
 	}
 	// thresholdClose ends the evaluated call of the threshold rule r with the value v and success ok of
@@ -413,7 +418,7 @@ func Build() *Module {
 			b.Do("rec.truncate", L("rec"))
 			b.SetReg(exec.Pos, L("start"))
 		})
-		b.LetN([]string{"far", "inner"}, C("exp.unisolate", L("m")))
+		b.LetN([]string{"far", "inner"}, C("exp.unisolateFrom", L("m")))
 		if store {
 			b.If(C("thr.long"), func(b *Builder) {
 				keyUnits(b)

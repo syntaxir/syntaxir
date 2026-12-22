@@ -556,6 +556,10 @@ func engineTarget() *print.Target {
 			return fmt.Sprintf("p.ReplayMissing(p.MissingSeedEvents(%s), %[1]s.Recs())", a[0])
 		case "exp.isolate":
 			return "p.Isolate(" + a[0] + ")"
+		case "exp.isolateFrom":
+			return "p.IsolateFrom(" + a[0] + ")"
+		case "exp.unisolateFrom":
+			return "p.UnisolateFrom(" + a[0] + ")"
 		case "exp.unisolate":
 			return "p.Unisolate(" + a[0] + ")"
 		case "exp.farthest":

@@ -17,6 +17,21 @@ func (p *Parser) confExpUnisolate(m ExpMark) (int, []ExpID) {
 	return r0, r1
 }
 
+// confExpIsolateFrom runs exp.isolateFrom for the conformance suite.
+// Printed from Exec IR function confExpIsolateFrom of internal/ir/code/exec/compose.
+func (p *Parser) confExpIsolateFrom(pos int) ExpMark {
+	var r ExpMark
+	r = p.IsolateFrom(pos)
+	return r
+}
+
+// confExpUnisolateFrom runs exp.unisolateFrom for the conformance suite.
+// Printed from Exec IR function confExpUnisolateFrom of internal/ir/code/exec/compose.
+func (p *Parser) confExpUnisolateFrom(m ExpMark) (int, []ExpID) {
+	r0, r1 := p.UnisolateFrom(m)
+	return r0, r1
+}
+
 // confExpFarthest runs exp.farthest for the conformance suite.
 // Printed from Exec IR function confExpFarthest of internal/ir/code/exec/compose.
 func (p *Parser) confExpFarthest() int {

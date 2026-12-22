@@ -361,7 +361,7 @@ func (p *Parser) ThresholdBegin(r *Rule, min int, st *CallState) (*valueimpl.Nod
 	rec := len(p.Recovered)
 	oldExamined, oldLow := p.Hw, p.lw
 	p.Hw, p.lw = start, start
-	m := p.Isolate(start)
+	m := p.IsolateFrom(start)
 	p.thrEnter(r, start)
 	st.start, st.min, st.rec, st.exp = start, min, rec, m
 	st.examined, st.low = oldExamined, oldLow
@@ -386,7 +386,7 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 		p.Recovered = p.Recovered[:rec]
 		p.Pos = start
 	}
-	far, inner := p.Unisolate(m)
+	far, inner := p.UnisolateFrom(m)
 	if p.thrLong {
 		p.ChargeKey(r)
 		if (len(p.Recovered) - rec) > 0 {

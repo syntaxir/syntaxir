@@ -1269,6 +1269,18 @@ var tsTarget = &Target{
 			m := dst[0]
 			return fmt.Sprintf("const %s%s = this.farthest;\nconst %s%s = this.expBase;\nthis.expBase = this.expTop;\nthis.farthest = %s;",
 				m, tsIsolationParts[0].Suffix, m, tsIsolationParts[1].Suffix, a[0]), true
+		case "exp.isolateFrom":
+			// A mark that shares the record has the base -1 and the position of the call as its
+			// farthest position.
+			m, far, base := dst[0], tsIsolationParts[0].Suffix, tsIsolationParts[1].Suffix
+			return fmt.Sprintf("const %[1]s%[3]s = this.farthest < %[4]s ? -1 : this.expBase;\nconst %[1]s%[2]s = %[1]s%[3]s < 0 ? %[4]s : this.farthest;\n"+
+				"if (%[1]s%[3]s >= 0) {\n  this.expBase = this.expTop;\n  this.farthest = %[4]s;\n}", m, far, base, a[0]), true
+		case "exp.unisolateFrom":
+			far, set, m := dst[0], dst[1], a[0]
+			mFar, mBase := m+tsIsolationParts[0].Suffix, m+tsIsolationParts[1].Suffix
+			return fmt.Sprintf("const %[1]s = %[4]s < 0 && this.farthest < %[3]s ? %[3]s : this.farthest;\n"+
+				"const %[2]sFrom = %[4]s < 0 && this.farthest < %[3]s ? this.expTop : this.expBase;\nconst %[2]sTo = this.expTop;\n"+
+				"if (%[4]s >= 0) {\n  this.expTop = this.expBase;\n  this.expBase = %[4]s;\n  this.farthest = %[3]s;\n}", far, set, mFar, mBase), true
 		case "exp.unisolate":
 			far, set, m := dst[0], dst[1], a[0]
 			return fmt.Sprintf("const %s = this.farthest;\nconst %sFrom = this.expBase;\nconst %sTo = this.expTop;\n"+
