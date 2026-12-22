@@ -183,6 +183,24 @@ func (c *BudgetControl) memoryLimit() uint64 { return c.Limits.Memory }
 // (DiagnosticTail), so that the memo holds the errors themselves.
 func (p *Parser) diagnosticLimited() bool { return p.DiagnosticTail.Limit > 0 }
 
+// eachMissingError calls f with the error of each insertion that the missing-token mode keeps: those on
+// the path and those of the seeds that memo entries hold (RecordMissingSeed).
+func (p *Parser) eachMissingError(f func(*sxirvalue.SyntaxError)) {
+	if p.Missing == nil {
+		return
+	}
+	for _, t := range p.Missing.Path {
+		f(t.Err)
+	}
+	for _, head := range p.Memo.Slots {
+		for e := head; e != nil; e = e.Next {
+			for _, t := range e.SeedEvents() {
+				f(t.Err)
+			}
+		}
+	}
+}
+
 // tailErrors returns the errors that the diagnostic tail keeps.
 func (p *Parser) tailErrors() []*sxirvalue.SyntaxError { return p.DiagnosticTail.Errors }
 

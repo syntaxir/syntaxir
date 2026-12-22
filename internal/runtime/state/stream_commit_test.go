@@ -273,3 +273,46 @@ func TestStreamDiagnosticTailErrorsCountedOnce(t *testing.T) {
 		t.Errorf("the prune past the entry leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
 	}
 }
+
+// TestStreamMissingInsertionErrorsReached pins the count of the errors of insertions of missing
+// tokens under a diagnostic limit: a prune counts, once, the errors that the insertions on the path
+// and the seeds of the memo entries still hold, beside those of the tail, whatever the tail retains,
+// and returns them once nothing holds them.
+func TestStreamMissingInsertionErrorsReached(t *testing.T) {
+	if !BudgetControlsEnabled {
+		t.Skip("counts memory with the budget controls, which the reference build leaves out")
+	}
+	p := NewControlledStreamParser(&SharedProgram{}, strings.NewReader(strings.Repeat("a", 4096)), input.CodePoints,
+		NewBudgetControl(nil, runtime.Limits{Compute: 1 << 40, Memory: 1 << 40}))
+	p.DiagnosticTail.Limit = 1
+	p.Fill(4096)
+	build := func(pos int) *value.SyntaxError {
+		e := &value.SyntaxError{Pos: pos, Expected: []string{"x"}}
+		p.chargeError(e)
+		return e
+	}
+	onPath, inSeed, inTail := build(1), build(2), build(3)
+	p.Missing = &MissingTokenState{Path: []MissingTokenEvent{{Err: onPath}}}
+	p.pathChanged()
+	x := p.Memo.Alloc()
+	x.setSeed(p.Memo, []MissingTokenEvent{{Err: inSeed}})
+	p.MemoPut(MemoKey{Rule: 1, Pos: 1500}, x)
+	seedBytes := x.seedBytes()
+	p.chargeMemoHeld(seedBytes)
+	if err := p.reportError(inTail); err != nil {
+		t.Fatal(err)
+	}
+
+	p.Commit(1100)
+	if want := seedBytes + syntaxErrorSize(onPath) + syntaxErrorSize(inSeed) + syntaxErrorSize(inTail); p.Control.memoHeld != want || p.Control.errs != 0 {
+		t.Errorf("the prune leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
+	}
+
+	// The path rolls back and the prune passes the entry: only the error that the tail keeps remains.
+	p.Missing.Path = nil
+	p.pathChanged()
+	p.Commit(2200)
+	if want := syntaxErrorSize(inTail); p.Control.memoHeld != want || p.Control.errs != 0 {
+		t.Errorf("the prune past the holders leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
+	}
+}

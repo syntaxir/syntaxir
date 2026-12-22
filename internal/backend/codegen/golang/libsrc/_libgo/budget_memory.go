@@ -229,6 +229,23 @@ func (c *BudgetControl) memoryLimit() uint64 { return c.limits.Memory }
 // (the tail of a stream), so that the memo holds the errors themselves.
 func (p *Parser) diagnosticLimited() bool { return p.Stream != nil && p.Stream.tail.limit > 0 }
 
+// eachMissingError calls f with the error of each insertion that the missing-token mode keeps: those on
+// the path and those of the seeds of the growths in progress (seedHeldBytes). Memo entries hold no
+// seeds here (eachMemoHolder).
+func (p *Parser) eachMissingError(f func(*sxirvalue.SyntaxError)) {
+	if p.missing == nil {
+		return
+	}
+	for _, t := range p.missing.path {
+		f(t.err)
+	}
+	for i := range p.gamma {
+		for _, t := range p.gamma[i].inl.ins {
+			f(t.err)
+		}
+	}
+}
+
 // tailErrors returns the errors that the diagnostic tail of a stream keeps.
 func (p *Parser) tailErrors() []*sxirvalue.SyntaxError {
 	if p.Stream == nil {
