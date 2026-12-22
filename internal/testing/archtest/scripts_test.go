@@ -330,6 +330,10 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	affected := filepath.Join(tmp, "affected.sh")
 	write(t, affected, affectedByPath, 0o755)
 	env = append(env, "GATE_AFFECTED_CMD="+affected)
+	// A gh that fails: a step that reaches GitHub without a stub of its own fails instead of dispatching a real run.
+	nogh := filepath.Join(tmp, "nogh")
+	write(t, nogh, "#!/bin/sh\necho \"nogh: $*\" >&2\nexit 3\n", 0o755)
+	env = append(env, "SXIR_GH="+nogh)
 	copyMemguardLib(t, w)
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")
@@ -357,7 +361,7 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 
 	step(true, nil, "stack", "c1", "feat/code")
 	// A gate that was killed after a passing step leaves a partial all-pass summary: no landing.
-	step(false, []string{"GATE_MODE=kill"}, "gate", "c1")
+	step(false, []string{"GATE_MODE=kill"}, "gate", "c1", "--no-actions")
 	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "no completed gate") {
 		t.Errorf("land after a killed gate: %s", out)
 	}
@@ -367,7 +371,8 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 		t.Errorf("land after a docs gate on code: %s", out)
 	}
 	// An engine path needs engine, which a code gate does not cover; the default levels, which
-	// hack/gate.sh auto chooses, run code in place of engine and say that the Actions run covers the rest.
+	// hack/gate.sh auto chooses, run code in place of engine and say that the Actions run covers the rest (with
+	// --no-actions, the run is left to train.sh actions).
 	seen := filepath.Join(tmp, "seen-train")
 	step(true, []string{"SEEN_TRAIN=" + seen}, "gate", "c1", "code")
 	if b, err := os.ReadFile(seen); err != nil || strings.TrimSpace(string(b)) != "c1" {
@@ -376,7 +381,7 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level engine") {
 		t.Errorf("land after a code gate on engine paths: %s", out)
 	}
-	if out := step(true, nil, "gate", "c1"); !strings.Contains(out, "with code\n") || !strings.Contains(out, "train.sh actions c1") {
+	if out := step(true, nil, "gate", "c1", "--no-actions"); !strings.Contains(out, "with code\n") || !strings.Contains(out, "train.sh actions c1") {
 		t.Errorf("default levels of an engine stack: %s", out)
 	}
 	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level engine") {
@@ -401,7 +406,7 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	mustRun(t, w, env, "git", "mv", "internal/runtime/engine/x.go", "docs/moved.md")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Move x out of the engine", "-m", "The test needs it.")
 	step(true, nil, "stack", "m1", "feat/mv")
-	if out := step(true, nil, "gate", "m1"); !strings.Contains(out, "with docs code\n") || !strings.Contains(out, "train.sh actions m1") {
+	if out := step(true, nil, "gate", "m1", "--no-actions"); !strings.Contains(out, "with docs code\n") || !strings.Contains(out, "train.sh actions m1") {
 		t.Errorf("default levels of a stack that moves a file out of the engine: %s", out)
 	}
 
@@ -477,6 +482,33 @@ esac
 	if out, err := runIn(t, w, env, "git", "--git-dir", remote, "rev-parse", "--verify", "-q", "refs/heads/train/c2"); err == nil {
 		t.Errorf("origin's train/c2 stays after the landing: %s", out)
 	}
+
+	// The default gate of an engine stack starts the Actions run of its tip before the local code gate and waits for
+	// it after the gate passed, so the stack lands with one command; a second gate of the same tip takes the run it
+	// started instead of starting another.
+	mustRun(t, w, env, "git", "fetch", "-q", "origin")
+	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/code5", "origin/main")
+	write(t, filepath.Join(w, "internal/runtime/engine/w.go"), "w", 0o644)
+	mustRun(t, w, env, "git", "add", "internal/runtime/engine/w.go")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add w", "-m", "The test needs it.")
+	step(true, nil, "stack", "c5", "feat/code5")
+	tip5 := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-c5"), "rev-parse", "HEAD"))
+	write(t, runs, fmt.Sprintf(`[
+{"databaseId": 7, "headSha": %q, "createdAt": %q, "displayTitle": "CI engine on train/c5", "url": "https://example.invalid/runs/7"}
+]`, tip5, now.Add(time.Minute).Format(time.RFC3339)), 0o644)
+	write(t, ghlog, "", 0o644)
+	// A failed local gate leaves the run going and writes no marker.
+	if out := step(false, append(ghEnv, "GH_CONCLUSION=success", "GATE_MODE=kill"), "gate", "c5"); !strings.Contains(out, "the CI run https://example.invalid/runs/7 goes on") {
+		t.Errorf("a failed gate of an engine stack does not name its CI run: %s", out)
+	}
+	out = step(true, append(ghEnv, "GH_CONCLUSION=success"), "gate", "c5")
+	if !strings.Contains(out, "started before") || !strings.Contains(out, "with code\n") || !strings.Contains(out, "ACTIONS train-c5 "+tip5+" suite=engine success https://example.invalid/runs/7") {
+		t.Errorf("the default gate of an engine stack did not take its run and wait for it: %s", out)
+	}
+	if rec, _ := os.ReadFile(ghlog); strings.Count(string(rec), "workflow run ci.yml --ref train/c5 -f suite=engine\n") != 1 {
+		t.Errorf("gh was not asked once to run the engine suite on train/c5:\n%s", rec)
+	}
+	step(true, nil, "land", "c5")
 
 	// An Actions run on another tip does not count: a code change restacked after the run needs a run of its own.
 	mustRun(t, w, env, "git", "fetch", "-q", "origin")
