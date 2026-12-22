@@ -190,10 +190,10 @@ fi
 # binaries of GOMAXPROCS 4), light 4 and alone the total; a job admitted as heavy takes at most the total less the CPU
 # reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, default 2, kept when that leaves at least 2), which is all that
 # the heavy jobs together may hold. A heavy or light command whose history holds runs
-# plans the 90th percentile (nearest rank) of the threads its runs kept busy, x, as the least share that x keeps
-# below 9/10 busy, int(x / 0.9) + 1: the percentile already keeps the runs that needed more, so the plan adds only
-# what keeps a run of the same x from counting as held by its share (below), which would plan the class maximum
-# next. The plan is thus a fixed point: a run like the last ones plans the same share again. It is at least 2 and
+# plans the 90th percentile (nearest rank) of the threads its runs kept busy, x, as the least share that keeps x
+# with a tenth of a thread more below 9/10 busy, int((x + 0.1) / 0.9) + 1: the percentile already keeps the runs that
+# needed more, so the plan adds only what keeps a run of about the same x from counting as held by its share (below),
+# which would plan the class maximum next. The plan is thus a fixed point: a run like the last ones plans the same share again. It is at least 2 and
 # at most the class maximum; a run that kept 9/10 of its share busy or more was held by its share, so it counts as
 # the class maximum. The percentile, not the mean, keeps the runs that needed
 # more. The memory reservation does not decide the CPUs: mg_res_try gives a job min(cpumax, the free threads),
@@ -289,7 +289,7 @@ if [ "$mode" = plan ]; then
 			if (n > 0) {
 				for (i = 1; i < n; i++) { x = d[i]; for (j = i - 1; j >= 0 && d[j] > x; j--) d[j + 1] = d[j]; d[j + 1] = x }
 				q = int((90 * n + 99) / 100); if (q < 1) q = 1
-				c = int(d[q - 1] / 90) + 1
+				c = int((d[q - 1] + 10) / 90) + 1
 				lo = T < 2 ? 1 : 2; if (c < lo) c = lo
 				if (c < m) m = c
 			}

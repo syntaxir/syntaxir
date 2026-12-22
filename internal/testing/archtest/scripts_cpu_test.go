@@ -25,7 +25,7 @@ func cpuHistory(key, runs string) map[string]string {
 }
 
 // TestMemguardPlanSizesTheThreadsFromTheRuns checks cpumax: the 90th percentile (nearest rank) of the threads
-// that the command's runs kept busy, in hundredths, as the least share it keeps below 9/10 busy (int(x/90)+1), at least 2 and at
+// that the command's runs kept busy, in hundredths, as the least share that keeps it and a tenth of a thread more below 9/10 busy (int((x+10)/90)+1), at least 2 and at
 // most the class maximum; a run that kept 9/10 of its share busy or more counts as the class maximum; malformed
 // runs are skipped; a command without runs, and an alone job whatever its runs, plans its class maximum.
 func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
@@ -44,7 +44,8 @@ func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
 		{"three runs: the 90th percentile is the largest", "heavy", "150/12 90/12 300/12", "4"},
 		{"ten runs: the 9th is the 90th percentile", "heavy", ten, "2"},
 		{"a run that its share held: the class maximum", "heavy", "190/2", "12"},
-		{"a run below 9/10 of its share", "heavy", "170/2", "2"},
+		{"a run below 9/10 of its share", "heavy", "170/2", "3"},
+		{"a run of 1.69 threads: 2", "heavy", "169/12", "2"},
 		{"a run of 1.86 threads: 3", "heavy", "186/12", "3"},
 		{"light runs above the light maximum: the maximum", "light", "600/12", "4"},
 		{"malformed runs are skipped", "heavy", "x/12 150/0 300/12", "4"},
@@ -64,11 +65,18 @@ func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
 // held by their share and planning the class maximum.
 func TestMemguardPlanIsAFixedPoint(t *testing.T) {
 	const key = "go test ./internal/cpu"
-	for _, busy := range []int{20, 150, 179, 180, 186, 540, 600, 635, 840, 980} {
+	for _, busy := range []int{20, 150, 169, 170, 171, 179, 180, 181, 186, 540, 600, 635, 840, 980} {
 		plan := reservePlanWith(t, key, "heavy", cpuHistory(key, fmt.Sprintf("%d/12", busy)))["cpumax"]
 		again := reservePlanWith(t, key, "heavy", cpuHistory(key, strings.TrimSpace(strings.Repeat(fmt.Sprintf("%d/%s ", busy, plan), 10))))["cpumax"]
 		if again != plan {
 			t.Errorf("runs of %d hundredths of a thread: planned %s, and runs with that share plan %s", busy, plan, again)
+		}
+		// A run a tenth of a thread busier, with that share, is not held by it: it plans at most one thread more,
+		// not the class maximum.
+		c, _ := strconv.Atoi(plan)
+		next, _ := strconv.Atoi(reservePlanWith(t, key, "heavy", cpuHistory(key, fmt.Sprintf("%d/%d", busy+10, c)))["cpumax"])
+		if next > c+1 {
+			t.Errorf("a run of %d hundredths with the share %d planned from %d: plans %d, past one thread more", busy+10, c, busy, next)
 		}
 	}
 }
