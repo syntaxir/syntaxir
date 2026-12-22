@@ -164,8 +164,10 @@ is visible only to observation: a trace source
 below the window as empty, and its lines and columns stay exact, since an
 observed reader parse keeps the line starts of the input it drops. A module that
 reads, resets to, memoizes at or takes the text of a position below the window,
-other than what the anchors keep, which a module that the compiler wrote never
-does, ends the parse with the error of invalid bytecode. A parse that drops
+other than what the anchors keep, or that anchors a position below its latest
+commit point after the parse has dropped the memo entries there, other than at
+an anchor that held the position before, which a module that the compiler wrote
+never does, ends the parse with the error of invalid bytecode. A parse that drops
 nothing keeps all the input that it has read until it ends.
 
 ## Results
