@@ -29,5 +29,9 @@ func init() {
 			Tradeoff:  "A field test and the expectation against the library's literal match on every miss: a few more lines per literal compared in place",
 			Mechanism: "G560", Record: 220, Backends: pass.GeneratedGo, ActsWith: []string{PassInlineLiterals},
 			Witnesses: []string{"literals"}},
+		pass.Flag{Name: PassScanChunks, Kind: pass.KindFlowPass, Experiment: true, Doc: "check the compute units of a scan once for each chunk of its characters instead of at each character (generated Go and TypeScript with limit controls)",
+			Tradeoff:  "A loop within a loop and one comparison per character with the chunk's end, against a test of the counter per character; a parse stopped by the compute limit may report another Used and Hotspot within the overshoot",
+			Mechanism: "M221", Record: 231, Backends: pass.Generated,
+			Witnesses: []string{"scans"}},
 	)
 }

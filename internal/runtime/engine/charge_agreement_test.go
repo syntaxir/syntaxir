@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/document"
@@ -170,6 +171,9 @@ type chargeCase struct {
 var chargeCases = []chargeCase{
 	{"literal", "rule main = \"abcd\"+", []string{"abcdabcd", "abcdab", "x", ""}},
 	{"class repetition", "rule main = [a-z]*", []string{"abc", "", "abc1"}},
+	// Scans longer than the chunk of a scan that checks once per chunk (flowpass.ScanCheckSpan, 4093 bytes),
+	// whose chunks end at an ASCII character, past one, and inside or at the end of a two-byte one.
+	{"long scans", "rule main = [a-zé]* (\",\" [^,]*)* $$", []string{strings.Repeat("a", 9000), strings.Repeat("a", 4092) + "éé,", strings.Repeat("é", 2100) + "," + strings.Repeat("x", 4094), strings.Repeat("a", 4093) + "!"}},
 	{"class sequence", "rule main = [a-z]#repeat(5,) / [a-z] [a-z] [a-z]", []string{"abc", "abcdefg", "ab"}},
 	{"bounded scans", "rule main = w \"-\" w $$\nrule w = [a-z]#repeat(2,4) .#repeat(0,2) #atomic", []string{"abc-de", "abcdefg-ab", "a-b", "ab-"}},
 	{"guard skips", "rule main = (\"p\" [0-9] / \"q\" / \"r\" \"!\" / [s-u]+ / [0-9])* $$", []string{"p1qr!st9", "qqx", "r", ""}},
