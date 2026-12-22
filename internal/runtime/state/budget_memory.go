@@ -143,7 +143,7 @@ func (p *Parser) heldBytes() uint64 {
 	if sl := p.streamLines; sl != nil {
 		n += uint64(unsafe.Sizeof(streamLines{})) + uint64(cap(sl.starts))*intBytes
 	}
-	n += uint64(cap(p.DiagnosticTail.Errors))*ptrBytes + p.DiagnosticTail.bytes
+	n += uint64(cap(p.DiagnosticTail.Errors)) * ptrBytes
 	for _, t := range p.ctxs {
 		n += t.bytes
 	}
@@ -183,7 +183,7 @@ func (c *BudgetControl) memoryLimit() uint64 { return c.Limits.Memory }
 // (DiagnosticTail), so that the memo holds the errors themselves.
 func (p *Parser) diagnosticLimited() bool { return p.DiagnosticTail.Limit > 0 }
 
-// tailErrors returns the errors that the diagnostic tail keeps, which its count holds.
+// tailErrors returns the errors that the diagnostic tail keeps.
 func (p *Parser) tailErrors() []*sxirvalue.SyntaxError { return p.DiagnosticTail.Errors }
 
 // eachMemoHolder calls f with the recovered errors, the key values and the bytes of the insertions

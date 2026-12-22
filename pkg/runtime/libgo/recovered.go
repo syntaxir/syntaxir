@@ -89,17 +89,10 @@ type errReach struct {
 	bytes      uint64
 }
 
-// counted marks the errors errs as met, counted elsewhere: what the entries reach does not count
-// them again.
-func (r *errReach) counted(errs []*sxirvalue.SyntaxError) {
-	if len(errs) == 0 {
-		return
-	}
-	if r.errors == nil {
-		r.errors = make(map[*sxirvalue.SyntaxError]struct{}, len(errs))
-	}
+// addErrors counts the errors errs, each once with those the entries reach.
+func (r *errReach) addErrors(errs []*sxirvalue.SyntaxError) {
 	for _, e := range errs {
-		r.errors[e] = struct{}{}
+		r.add(recEntry{err: e})
 	}
 }
 
