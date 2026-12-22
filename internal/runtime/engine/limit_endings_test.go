@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -82,4 +83,27 @@ func limitEndingOutcome(err error) string {
 		return "action"
 	}
 	return fmt.Sprintf("error: %v", err)
+}
+
+// TestLimitEndingsObserveMemory checks that the end check of a parse that ends early, by the run-time
+// error of an action or by the nesting limit, observes the memory count, as the end of any parse does
+// (spec/runtime/parsing.md, Checks and Interruptions): these parses spend too few units to observe it
+// before, so under a memory limit of one byte each ends with LimitMemory instead of its own error.
+func TestLimitEndingsObserveMemory(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("the memory count is unavailable in the reference build")
+	}
+	t.Parallel()
+	for _, c := range codegentest.LimitEndings {
+		prog := mustCompile(t, c.Src)
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			o := ParseOptions{Backend: b}
+			o.Limits.Memory, o.Limits.Depth = 1, uint64(c.Depth)
+			_, err := prog.ParseWith("main", c.Input, o)
+			var le *runtime.LimitError
+			if !errors.As(err, &le) || le.Kind != runtime.LimitMemory {
+				t.Errorf("%s, %s: %v, want LimitMemory", c.Name, b, err)
+			}
+		}
+	}
 }
