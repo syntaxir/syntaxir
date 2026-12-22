@@ -48,10 +48,7 @@ Evidence records: [048](../logs/048-a-typed-runtime-for-parsevalue.md),
 [098](../logs/098-bootstrap-generated-typed-output-allocations.md); the growth past 256 cells is
 [A280](A280-typed-chunk-growth.md)'s.
 
-Source owners: [`astNew generation`](../../../internal/backend/codegen/golang/print/types.go),
-[`disableTypedObjectSlabs`](../../../internal/backend/codegen/golang/print/generator.go),
-[`objects/individual
-controls`](../../../internal/backend/codegen/golang/print/gengo_typed_output_retention_test.go).
+Source owners: the Go code printer, with their tests.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

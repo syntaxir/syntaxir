@@ -16,7 +16,7 @@ of allocating a new array on each parse that evaluates rules.
 ## Mechanism and Invariants
 
 A Document keeps the backend state of its last parse in one slot. For the VMs
-that state is the VM machine: `vm.Machine.Keep` retains only its cleared value
+that state is the VM machine: keeping it retains only its cleared value
 stack and its reset driver state, and lets go of the parser; `attach` binds it
 to the parser of the next parse. Finished evaluations clear stack slots; an
 unchanged whole-root memo hit skips redundant clearing. Interrupted parses
@@ -47,11 +47,7 @@ that keeps the stack is present in both variants.
 
 Evidence records: [086](../logs/086-reuse-document-vm-values.md).
 
-Source owners: [`Document.finishParse and the kept backend
-state`](../../../internal/runtime/document/document.go), [`vm.Machine.Keep and the capacity
-bound`](../../../internal/runtime/vm/vm.go), [`VM value cache
-switch`](../../../internal/runtime/document/document_vm_values.go), [`ownership and
-trimming checks`](../../../internal/runtime/document/document_vm_values_test.go).
+Source owners: the Document package and the VM package, with their tests.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

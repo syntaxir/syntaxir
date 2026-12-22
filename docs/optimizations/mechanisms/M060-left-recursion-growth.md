@@ -13,7 +13,7 @@ avoids allocating a new state object and heap entry for each growth step.
 
 ## Mechanism and Invariants
 
-The runtime keeps `growState` as a value in the caller or iterative call frame.
+The runtime keeps the growth state as a value in the caller or iterative call frame.
 Memo entries for the seed and each better match come from the memo allocator.
 The leader remains memoized: the seed is part of the recursion algorithm, not
 optional caching. Retirement cannot clear a seed still owned by an active growth
@@ -44,12 +44,7 @@ Evidence records:
 [016](../logs/016-start-positions-and-lambdas-from-chunks-in-the-vms.md),
 [035](../logs/035-left-recursion-growth-without-allocation.md).
 
-Source owners: [`growState and seed
-growth`](../../../internal/runtime/state/runtime.go), [`iterative growth
-frame`](../../../internal/runtime/vm/ivm.go),
-[`memoTable.alloc`](../../../internal/runtime/state/memo.go), [`generated
-growth`](../../../pkg/runtime/libgo/lib.go), [`typed
-growth`](../../../pkg/runtime/libgo/typed.go).
+Source owners: the engine state package, the VM package, and the generated-parser library (`pkg/runtime/libgo`).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

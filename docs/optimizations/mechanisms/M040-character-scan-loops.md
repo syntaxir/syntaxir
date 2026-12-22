@@ -47,11 +47,7 @@ Evidence records:
 [008](../logs/008-fast-path-for-unmemoized-calls-scan-nesting-limit-d2db87d.md),
 [136](../logs/136-measured-effect-of-the-generation-flags.md).
 
-Source owners: [`closure.Builder.ScanRepeat`](../../../internal/backend/closure/builder.go),
-the SCAN emission of the bytecode compiler,
-[`Scans pass`](../../../internal/middleend/corepass/passes.go),
-[`Flow scan lowering`](../../../internal/middleend/flowlower/lower.go), which lowers the
-scans of generated Go and TypeScript.
+Source owners: the closure backend package, the Core pass package, and the Flow lowering package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

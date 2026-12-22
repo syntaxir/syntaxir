@@ -47,9 +47,7 @@ Evidence records:
 [062](../logs/062-comparing-short-literals-in-place-in-direct-rules.md),
 [136](../logs/136-measured-effect-of-the-generation-flags.md).
 
-Source owners: [`the inline-literals Flow
-pass`](../../../internal/middleend/flowpass/passes.go),
-[`parser.matchLiteral`](../../../pkg/runtime/libgo/lib.go).
+Source owners: the Flow pass package and the generated-parser library (`pkg/runtime/libgo`).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

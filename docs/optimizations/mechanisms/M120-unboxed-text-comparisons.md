@@ -47,11 +47,7 @@ Evidence records: [036](../logs/036-comparing-texts-without-boxing-them.md),
 [044](../logs/044-changes-36-and-37-in-the-vms-instruction-set-2.md),
 [102](../logs/102-read-text-struct-fields-without-a-struct-lookup.md).
 
-Source owners: [`text equality evaluator`](../../../internal/runtime/state/eval.go),
-the action lowering of the Exec IR, [`native text
-comparison instructions`](../../../internal/runtime/vm/vm.go), and, for generated
-parsers, the action lowering of the Exec IR, which the Go and TypeScript generators
-print.
+Source owners: the engine state package and the VM package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

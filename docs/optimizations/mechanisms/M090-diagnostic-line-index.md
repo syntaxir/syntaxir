@@ -37,10 +37,7 @@ valid-parse gain.
 
 Evidence records: [039](../logs/039-a-line-table-for-error-positions.md).
 
-Source owners: [`input.buildLines and
-lineCol`](../../../internal/runtime/state/input.go), [`generated line
-lookup`](../../../pkg/runtime/libgo/lib.go), [`TypeScript line
-index`](../../../internal/backend/codegen/typescript/lib/lib.ts).
+Source owners: the engine state package, the generated-parser library (`pkg/runtime/libgo`), and the TypeScript library of the code generator.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
