@@ -19,11 +19,11 @@ func RecEligible(r *plandata.Rule, cr *core.Rule) bool {
 }
 
 // flatBody reports whether the body of the rule r, whose Core rule is cr, may run flat when it runs
-// without its value: the Core IR makes the rule plain, it is not a left-recursion leader, and its body
-// has no cut, recovery, Operators Rule or semantic predicate, which keeps the general form because it can
-// require values, capture frames and variable bindings.
+// without its value: the Core IR makes the rule plain or direct, it is not a left-recursion leader, and its
+// body has no cut, recovery, Operators Rule or semantic predicate, which keeps the general form because it
+// can require values, capture frames and variable bindings.
 func flatBody(r *plandata.Rule, cr *core.Rule) bool {
-	if !cr.Policy.Plain || r.Leader || !flowlower.BodyOK(r.Body, false, false) {
+	if !(cr.Policy.Plain || cr.Policy.Direct) || r.Leader || !flowlower.BodyOK(r.Body, false, false) {
 		return false
 	}
 	ok := true
