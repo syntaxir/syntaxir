@@ -2145,8 +2145,19 @@ func (p *TParser) ShapeCapture(s Shaper, v any, start int) any {
 	return v
 }
 
-// ScopeValue returns the value of a scope whose body matched [start, p.Pos) with the result v.
+// ScopeValue returns the value of a scope whose body matched [start, p.Pos) with the result v. The
+// value of a scope that takes its one element as the result holds it is the result itself, and the
+// rule body that asks for it pays no call; the other shapes read or build a node (scopeNode).
 func (p *TParser) ScopeValue(s Shaper, v any, start int) any {
+	if s.Tuple || s.Elems {
+		return p.scopeNode(s, v, start)
+	}
+	return v
+}
+
+// scopeNode is ScopeValue for a scope whose value is the node of its tuple or an element of the
+// tuple node that the result is.
+func (p *TParser) scopeNode(s Shaper, v any, start int) any {
 	if s.Tuple {
 		return p.shapeTuple(s, v, start)
 	}
