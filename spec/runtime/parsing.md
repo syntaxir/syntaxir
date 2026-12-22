@@ -404,8 +404,7 @@ Memoization has the following observable consequences, and no others.
 - **Traces and evaluation counts can differ between backends.** Which calls a
   parse evaluates and which it answers from the memo is part of the cost. The
   rules above leave implementations a choice of the alternatives that they
-  skip without evaluating them and of the calls of leaf rules that they answer
-  from an earlier evaluation ([Evaluations of Rules](#evaluations-of-rules)),
+  skip without evaluating them ([Evaluations of Rules](#evaluations-of-rules)),
   so the calls in a trace and the evaluations that a profile counts can differ
   between the engine and generated parsers. The value, the positions, the
   recovered errors, the syntax error and the [compute units](#compute-units)
@@ -570,10 +569,9 @@ counts only the call and its key. The total is therefore that of the plain
 evaluation of the grammar together with the store policy of the memo, which
 [Evaluations of Rules](#evaluations-of-rules) states exactly and which every
 backend follows. A parser that skips an alternative or a call without
-evaluating it, or answers a call of a leaf rule from an earlier evaluation
-([Evaluations of Rules](#evaluations-of-rules)), counts the events that the
-evaluation would have counted, and leaves the memo as the evaluation would
-have left it, with or without limit controls (see the end of
+evaluating it counts the events that the evaluation would have counted, and
+leaves the memo as the evaluation would have left it, with or without limit
+controls (see the end of
 [Evaluations of Rules](#evaluations-of-rules)).
 
 In a parse that recovers errors, a memo entry, a result of a growth or an
@@ -795,9 +793,7 @@ exceptions are these.
 
 - A rule that calls no rule, itself included, or that is called from at most
   one place in the grammar, its own body included, is not memoized in an
-  ordinary parse. It is evaluated as often as its calls are evaluated, except
-  that a parser may answer a call of a leaf rule (below) from an earlier
-  evaluation. A
+  ordinary parse. It is evaluated as often as its calls are evaluated. A
   [start rule](#start-rule) that its own body calls, directly or through
   rules called from one place, is memoized all the same: a parse can enter
   it without a call, so the place in the grammar is not its only one. A
@@ -1074,29 +1070,6 @@ units of the walk of the run as [Scan Sites](#scan-sites) counts it, keeps the
 records and the state of the scan site of the repetition as that walk keeps
 them, and leaves the position unchanged. A Document parse and a parse that inserts missing tokens
 evaluate the alternative.
-
-A **leaf rule** is a rule that an ordinary parse does not memoize (the first
-exception above), that is no leader, is on no cycle of the call graph, reads no
-variable, is no Operators Rule, has no `#recover`, `#missing` or `#stream` in
-its body, has no repetition in its body that is a [scan site](#scan-sites), a
-[run site](#run-sites) or a [skip-run site](#skip-runs), whose walks keep
-state, and calls only leaf rules; a value-free twin is a leaf rule by the same
-conditions. In a parse that is neither a stream nor a parse of a Document, that is not
-observed and that inserts no missing tokens, a parser may answer a call of a
-leaf rule from an earlier evaluation of the rule at the same position in the
-same parse, instead of evaluating it again, where the answer leaves the parse
-as the evaluation would leave it: the same success, end and value, the compute
-units of the evaluation, counted again, the storage that the evaluation took
-into use, counted again toward the [memory limit](#memory-limit), the same
-farthest position and the same expectations and messages recorded at it, and
-no check of a limit inside the evaluation that would stop the parse or observe
-the context or the memory. The slots that keep the earlier evaluations are
-storage of the parse, counted when the parse takes them into use.
-The answer is no memo entry: it marks no position as seen, counts no call of
-the store policy and stores no result, so the calls that the memo answers, and
-with them the compute units, do not depend on it. A leaf rule nests no call of
-a recursive rule, recovers no error and inserts no token, so neither the
-nesting limit nor the recovered errors depend on it either.
 
 ### Growths of Left Recursion
 
@@ -3449,8 +3422,7 @@ differently has a defect, not a permitted variation.
 `Memory` bounds the storage a parse takes into use, in bytes. The count is
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
-field and capture-frame storage, memo entries, slots, the slots of leaf rules
-([Evaluations of Rules](#evaluations-of-rules)), first-call sets and hash
+field and capture-frame storage, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
 input that a reader parse holds, the working stacks by their capacity, the
@@ -3459,9 +3431,7 @@ context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
 strings that actions concatenate and the text they copy out of the input. An
 optimization that keeps storage of its own counts it, so the counts of the
-same parse can differ between settings by that storage: the slots of leaf
-rules are counted, and a call answered from one counts again the storage
-that its evaluation took into use and keeps. Not
+same parse can differ between settings by that storage. Not
 counted are the caller's input string, which `Input` bounds; the compiled
 grammar and other state shared by every parse of it; values handed to the
 caller, such as the elements a stream delivers, after they are handed over;

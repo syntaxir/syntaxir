@@ -6,8 +6,7 @@ import (
 )
 
 // Analyze computes Nullable, NullableIns, First and Eff of every node of the module from the
-// rules' bodies, and Policy.Leaf of every rule (LeafRules). Want and Shape are left as built. The
-// rule references of the module must be valid.
+// rules' bodies. Want and Shape are left as built. The rule references of the module must be valid.
 //
 // Nullable, NullableIns and the effects of calls are the least fixed point over the rules. First is
 // the first set and failure summary of a node whose outcome outside the set is a failure
@@ -20,7 +19,7 @@ func Analyze(m *Module) {
 }
 
 // CheckAttributes reports whether the attributes that Analyze computes, Nullable, NullableIns,
-// First and Eff, are those of every node of m, and Policy.Leaf that of every rule. It computes them into a structure of its own and
+// First and Eff, are those of every node of m. It computes them into a structure of its own and
 // compares, so it never writes m: a verifier of a Core module checks the attributes that the
 // builder and the passes left, as the rest of the module.
 func CheckAttributes(m *Module) error {
@@ -34,11 +33,6 @@ func CheckAttributes(m *Module) error {
 		}
 		if e.first && !sameFirst(at.First, e.f) {
 			return fmt.Errorf("rule %s: node %d: first %s, computed %s", ruleName(m, e.rule), at.ID, firstOrNone(m, at.First), firstOrNone(m, e.f))
-		}
-	}
-	for id, leaf := range LeafRules(m) {
-		if r := m.Rules[id]; r != nil && r.Policy.Leaf != leaf {
-			return fmt.Errorf("rule %s: leaf=%v, computed leaf=%v", r.Name, r.Policy.Leaf, leaf)
 		}
 	}
 	return nil
@@ -165,13 +159,6 @@ func (a *analyzer) run() {
 		if r != nil {
 			a.cur = r.ID
 			a.firsts(r.Body)
-		}
-	}
-	if a.side == nil {
-		for id, leaf := range LeafRules(m) {
-			if r := m.Rules[id]; r != nil {
-				r.Policy.Leaf = leaf
-			}
 		}
 	}
 }

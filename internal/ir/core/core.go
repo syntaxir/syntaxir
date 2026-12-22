@@ -183,8 +183,6 @@ type Policy struct {
 	Seen int
 	// Vars are the variables the rule or its callees read.
 	Vars []string
-	// Leaf reports a leaf rule (LeafRules), which Analyze computes on the numbered module.
-	Leaf bool
 }
 
 // FinishKind selects how a rule makes its value.
