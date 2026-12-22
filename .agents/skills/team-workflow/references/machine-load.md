@@ -304,9 +304,10 @@ of the slots do). The
 reserve applies only when the heavy jobs keep at least 2 threads beside it. A job queued with
 `SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned
 maximum: it keeps its share for its whole run, so a long step that started on the few threads free at the
-moment would run far longer than planned. The one exception is the job first in line once no job may pass it (its
-passes are used up, or it is a train's): it starts with the free threads and says so, since no other job takes the
-threads that free up and waiting for its whole plan would leave them idle while a long holder runs. A job that runs
+moment would run far longer than planned. The one exception is the job first in line once no other job takes the threads
+that free up (no job may pass it, as its passes are used up or it is a train's, or no heavy waiter fits in the free
+threads): it starts with the free threads and says so, with its time limit grown by its plan over its share, since
+waiting for its whole plan would leave the threads idle while a long holder runs. A job that runs
 alone always waits for its plan. The share is the job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
 share: `-p` is at most the share over `SXIR_CPU_PER_TEST` (default 4; 3 binaries at once on the M5 Max)
 besides its memory bound, and `GOMAXPROCS` is the share over `-p`, or lower when the caller set it lower.

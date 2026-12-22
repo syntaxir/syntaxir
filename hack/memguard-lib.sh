@@ -328,6 +328,27 @@ mg_res_limits() {
   case $mrsv in *[!0-9]*) mrsv=0 ;; esac
 }
 
+# mg_res_none_fits FREE ROOM returns 0 when no heavy memory waiter but this job could be admitted with FREE threads
+# and ROOM bytes: its recorded need of threads (reserve/waitcpu/<pid>) or its memory (reserve/waitbytes/<pid>) does
+# not fit. A waiter without records (an older copy's) counts as one that may fit. Light waiters do not count: they
+# pass the barrier within the reserves of the light jobs, which a heavy job cannot use.
+mg_res_none_fits() {
+  local d=$SXIR_MEM_DIR/reserve f wp wa wc c b
+  for f in "$d"/waiters/*; do
+    [ -f "$f" ] || continue
+    case ${f##*/} in .* | "$$") continue ;; esac
+    wp= wa= wc=
+    read -r wp wa wc _ < "$f" 2>/dev/null || true
+    [ "$wc" = heavy ] || continue
+    c= b=
+    { read -r c < "$d/waitcpu/$wp"; } 2>/dev/null || true
+    { read -r b < "$d/waitbytes/$wp"; } 2>/dev/null || true
+    case $c$b in '' | *[!0-9]*) return 1 ;; esac
+    [ "$c" -gt "$1" ] || [ "$b" -gt "$2" ] || return 1
+  done
+  return 0
+}
+
 # mg_res_snap, under the reservation lock, reads the processes of the holders, the waiters and the barrier (mg_ps).
 # The records change only under the lock, so the reading serves until it is released.
 mg_res_snap() {
@@ -398,14 +419,17 @@ mg_res_judge() {
   # A job planned with SXIR_CPU_AT_PLAN=1 is admitted only with every thread of its plan (mg_cpu_max, at most the
   # budget): it keeps its share for its whole run, so it waits for the threads rather than starting with fewer.
   # A light job is short and is admitted with the minimum, so that the reserve admits it.
-  # The job that holds the barrier is not held to its plan once no other job may pass the barrier (its passes are
-  # used up, or it is a train's): from then on no job takes the threads that free up, so waiting for all of its
-  # plan would leave them idle until enough holders end, and a long holder (another step of its own gate) can hold
-  # them for hours. It starts with the free threads instead, and its share bounds it as any job's does. A job that
-  # must run alone (a rerun after its reservation stopped it, or a timed run) always waits for its plan.
+  # The job that holds the barrier is not held to its plan once no other job takes the threads that free up: when
+  # no job may pass the barrier (its passes are used up, or it is a train's), or when no heavy waiter fits in the
+  # heavy jobs' free threads and memory (mg_res_none_fits), so that no pass will come. Waiting for all of its plan
+  # would leave the threads idle until enough holders end, and a long holder (another step of its own gate) can hold
+  # them for hours. It starts with the free threads instead, and its share bounds it as any job's does; its time
+  # limit grows by its plan over its share (mg_res_try). A job that must run alone (a rerun after its reservation
+  # stopped it, or a timed run) always waits for its plan.
   if [ "${mg_cpu_at_plan:-}" = 1 ] && [ "$rcl" != light ] && [ "$mg_cpu_max" -gt "$need" ]; then
     if [ "$rcl" = heavy ] && [ "$mg_plan_class" = heavy ] && [ "$other" = 0 ] && [ "$mg_res_oldest" = "$$" ] \
-      && { [ -n "$mg_res_oldest_train" ] || [ "$ownpasses" -ge "$limit" ]; }; then
+      && { [ -n "$mg_res_oldest_train" ] || [ "$ownpasses" -ge "$limit" ] \
+        || mg_res_none_fits "$free" $((mg_res_budget - mrsv - (used - lused))); }; then
       atplan_waived=1
     else
       need=$mg_cpu_max
@@ -533,8 +557,11 @@ mg_res_try() {
     mg_cpu=$want
     # The share of a job admitted below its plan (mg_res_judge) is said, since it runs with fewer threads than the
     # plan of its step.
-    [ "$atplan_waived" = 0 ] || [ "$mg_cpu" -ge "$mg_cpu_max" ] \
-      || echo "memguard: ${mg_tag:-job} is first in line and no job may pass it, so it starts with $mg_cpu of the $mg_cpu_max threads of its plan (SXIR_CPU_AT_PLAN=1)" >&2
+    # It runs longer on fewer threads, so its time limit grows by its plan over its share.
+    if [ "$atplan_waived" = 1 ] && [ "$mg_cpu" -lt "$mg_cpu_max" ]; then
+      mg_time_limit=$(( (mg_time_limit * mg_cpu_max + mg_cpu - 1) / mg_cpu ))
+      echo "memguard: ${mg_tag:-job} is first in line and no job takes the threads that free up, so it starts with $mg_cpu of the $mg_cpu_max threads of its plan (SXIR_CPU_AT_PLAN=1), with a time limit of ${mg_time_limit}s for that share" >&2
+    fi
     printf '%s %s %s %s %s %s\n' "$n" "$mg_res_bytes" "$mg_cpu" "${mg_tag// /_}" "$rcl" "$me" > "$d/holders/.$n.tmp" \
       && mv -f "$d/holders/.$n.tmp" "$d/holders/$n" || mg_die "cannot write the reservation"
     rm -f "$d/waiters/$n" "$d/waitbytes/$n" "$d/waitcpu/$n"
