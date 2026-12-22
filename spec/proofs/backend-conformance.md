@@ -1,6 +1,6 @@
 # Backend Conformance
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-23
 
 The proofs of this directory are about the evaluation that the
 [Parser and Runtime Specification](../runtime/README.md) defines, and
@@ -31,6 +31,22 @@ The three share the parser state of the engine: the memo, the records of the
 sites, the growths of left recursion, the frames, the expectations and the
 budget. The contract is about each backend as a whole, the shared state
 included.
+
+For the bytecode machines, the citation of Theorem 2 in the table above
+rests on two parts of this contract, which a machine MUST meet:
+
+- **(V1) Lowering to bytecode.** The instructions that the step `vmlower`
+  makes of the Flow body of a function, at both values of the setting
+  `fused-fields` that it reads, do what the function does: the same results,
+  effects and units of its operations, and the same way of ending.
+- **(V2) Operations.** Each instruction, and each operation of the Flow
+  dialect that a machine runs, meets the contract of the operation
+  ([Operations](../flow-ir/operations.md)).
+
+Given (V1) and (V2), Theorem 2 gives (B1) to (B3) for the machines, for a
+string parse and for a reader parse given [Reader Input](reader-input.md), from the
+functions of the Flow stage. The closure backend leaves the pipeline at Core
+IR; Theorem 2 is not used for it, and it is held to (B1) to (B7) directly.
 
 A bytecode machine runs a module that the compiler made in the same process
 or one that was loaded from a file. The contract holds of both: a loaded
@@ -182,6 +198,12 @@ and `TestMemoStorePolicyMutantsFail`.
 ## Stated Gaps
 
 The evidence above does not cover the following.
+
+- **The parts (V1) and (V2) apart.** The tests of the Flow bodies compare
+  what the machines give with the closure backend, so they check (V1) and
+  (V2) together. No test checks the instructions of a body against the
+  Flow function, or an instruction against the contract of its operation,
+  by itself.
 
 - **Every grammar.** The comparisons run on the corpus, on the cases of each
   test and on generated grammars. A difference that none of their inputs
