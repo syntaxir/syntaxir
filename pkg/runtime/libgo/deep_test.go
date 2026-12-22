@@ -94,12 +94,12 @@ func TestDeepDriverRuns(t *testing.T) {
 			}
 		}
 	}
-	if want := uint64(4) * deepChunk * uint64(sizeofToy()); p.frames.bytes() != want {
-		t.Errorf("frame stack counts %d bytes, want %d (4 chunks reached)", p.frames.bytes(), want)
+	if len(p.frames.chunks) != 4 {
+		t.Errorf("the frame stack has %d chunks, want 4 for 101 frames", len(p.frames.chunks))
 	}
 	p.frames.begin()
-	if p.frames.bytes() != 0 {
-		t.Errorf("a new parse counts %d bytes before it takes a frame", p.frames.bytes())
+	if p.frames.n != 0 {
+		t.Errorf("a new parse starts with %d frames taken", p.frames.n)
 	}
 }
 
@@ -129,12 +129,6 @@ func TestDeepDriverUnwinds(t *testing.T) {
 			t.Errorf("nested %d: %d frames taken and %d on the driver after the panic", nested, p.frames.n, len(p.d.frames))
 		}
 	}
-}
-
-func sizeofToy() uintptr {
-	var s frameStack[toyFrame]
-	s.take()
-	return uintptr(s.bytes() / deepChunk)
 }
 
 // TestDeepStacksFollowTheirPackage runs the frame stacks of two generated packages in turn on one

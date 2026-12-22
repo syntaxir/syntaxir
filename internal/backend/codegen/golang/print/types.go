@@ -195,7 +195,7 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 `, f.name, f.params, t.goType(st), start.ID, f.source, t.goType(st), result)
 		}
 	} else {
-		result := t.conv(st, "n")
+		result := t.convResult(st, "n")
 		newConv := ""
 		if strings.Contains(result, "a.") {
 			newConv = "\t\ta := &astConv{control: c}\n"
@@ -226,7 +226,7 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 	if g.Document && !g.directTypedDocument {
 		// A Document reuses Node results. Convert only the finalized result, with
 		// the same invocation controller and cleanup boundary as its Node parse.
-		result := t.conv(st, "n")
+		result := t.convResult(st, "n")
 		newConv := ""
 		if strings.Contains(result, "a.") {
 			newConv = "\t\ta := &astConv{control: c}\n"
@@ -252,7 +252,7 @@ func (d *Document) ParseValue(opts ...ParseOption) (%s, error) {
 			return typedOutput{}, fmt.Errorf("internal error: no element type for the #stream repetition of %s", r.Name)
 		}
 		et := t.ResolveValue(v)
-		result := t.conv(et, "n")
+		result := t.convResult(et, "n")
 		newConv := ""
 		if strings.Contains(result, "a.") {
 			newConv = "\t\t\ta := &astConv{control: c}\n"
@@ -331,7 +331,7 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 			result := t.dconv(x, "v", "a")
 			fmt.Fprintf(&named, "\t\ta := &tslabs{}\n\t\treturn TParseResolved(trules[%d], input, o, a, func(v any) %s { a.result = true; return %s })\n", r.ID, t.goType(x), result)
 		} else {
-			result := t.conv(x, "n")
+			result := t.convResult(x, "n")
 			fmt.Fprintf(&named, "\t\treturn RunParseConverted(rules[%d], input, o, func(n *StoredNode, c *BudgetControl, err error) %s {\n", r.ID, t.goType(x))
 			fmt.Fprintf(&named, "\t\t\tif n == nil { var zero %s; return zero }\n", t.goType(x))
 			if strings.Contains(result, "a.") {
@@ -844,6 +844,16 @@ func (t *TypedGen) conv(x types.Ty, v string) string {
 	return "a.anyValue(" + v + ")"
 }
 
+// convResult returns the expression of the result of a conversion of the value v of type x (conv) that
+// an entry point returns: the conversion, ended by astDone where it uses the converter a.
+func (t *TypedGen) convResult(x types.Ty, v string) string {
+	result := t.conv(x, v)
+	if !strings.Contains(result, "a.") {
+		return result
+	}
+	return "astDone(a, " + result + ")"
+}
+
 // decls writes the type declarations.
 func (t *TypedGen) decls(b *strings.Builder) {
 	for _, name := range t.structs {
@@ -1018,14 +1028,25 @@ func (a *astConv) toNode(n *StoredNode) *TNode[any] {
 	return v
 }
 
-// elems converts the elements of a tuple or list.
+// elems converts the elements of a tuple or list, in place or, past the nesting that the walk fills
+// on the host stack, when the conversion ends (DeepWalk).
 func (a *astConv) elems(n *StoredNode) []any {
 	out := make([]any, n.Len())
+	if a.walk.Deep() {
+		a.walk.Later(func() { a.fillElems(n, out) })
+	} else {
+		a.walk.Enter()
+		a.fillElems(n, out)
+		a.walk.Leave()
+	}
+	return out
+}
+
+func (a *astConv) fillElems(n *StoredNode, out []any) {
 	for i, c := range NodeElems(n) {
 		a.step()
 		out[i] = a.anyValue(c)
 	}
-	return out
 }
 
 func (a *astConv) toError(n *StoredNode) *Error {
@@ -1090,13 +1111,20 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 			structSpan = ""
 		}
 		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tv := astNew(&a.t%[5]s)\n\ta.remember(n, v)\n%[6]s", t.ref(name), name, span, convName(name), name, structSpan)
-		if len(t.Info.Fields[name]) > 0 {
-			// Fields are set in the order the action set them; look each one up.
-			for _, f := range t.Info.Fields[name] {
-				fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), t.conv(f.T, fmt.Sprintf("a.field(n, %q)", f.Name)))
-			}
+		if len(t.Info.Fields[name]) == 0 {
+			b.WriteString("\treturn v\n}\n\n")
+			continue
 		}
-		b.WriteString("\treturn v\n}\n\n")
+		// The fields, which may hold values that nest, are filled in place or when the conversion
+		// ends (DeepWalk, as elems).
+		fill := "fill" + convName(name)
+		fmt.Fprintf(b, "\tif a.walk.Deep() {\n\t\ta.walk.Later(func() { a.%[1]s(n, v) })\n\t} else {\n\t\ta.walk.Enter()\n\t\ta.%[1]s(n, v)\n\t\ta.walk.Leave()\n\t}\n\treturn v\n}\n\n", fill)
+		fmt.Fprintf(b, "func (a *astConv) %s(n *StoredNode, v *%s) {\n", fill, t.ref(name))
+		// Fields are set in the order the action set them; look each one up.
+		for _, f := range t.Info.Fields[name] {
+			fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), t.conv(f.T, fmt.Sprintf("a.field(n, %q)", f.Name)))
+		}
+		b.WriteString("}\n\n")
 	}
 	for _, name := range t.aliases {
 		// A value converts to the member its node type names, or to the unnamed node member of its
@@ -1134,7 +1162,9 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 			l := t.listOrder[i]
 			elem := t.goType(l.elem)
 			conv := t.conv(l.elem, "UnboxNode(c)")
-			fmt.Fprintf(b, "func (a *astConv) %[1]s(n *StoredNode) []%[2]s {\n\ta.step()\n\tif n == nil {\n\t\treturn nil\n\t}\n\tout := astSlice(&a.%[1]sChunk, n.Len())\n\tfor i, c := range NodeElems(n) {\n\t\ta.step()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, conv)
+			// The elements are filled in place or when the conversion ends (DeepWalk, as elems).
+			fmt.Fprintf(b, "func (a *astConv) %[1]s(n *StoredNode) []%[2]s {\n\ta.step()\n\tif n == nil {\n\t\treturn nil\n\t}\n\tout := astSlice(&a.%[1]sChunk, n.Len())\n\tif a.walk.Deep() {\n\t\ta.walk.Later(func() { a.%[1]sFill(n, out) })\n\t} else {\n\t\ta.walk.Enter()\n\t\ta.%[1]sFill(n, out)\n\t\ta.walk.Leave()\n\t}\n\treturn out\n}\n\n", l.name, elem)
+			fmt.Fprintf(b, "func (a *astConv) %[1]sFill(n *StoredNode, out []%[2]s) {\n\tfor i, c := range NodeElems(n) {\n\t\ta.step()\n\t\tout[i] = %[3]s\n\t}\n}\n\n", l.name, elem, conv)
 		}
 		if !t.nodeHelpers(b, &helpers) && i == len(t.listOrder) {
 			break
@@ -1142,7 +1172,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	}
 	// The converter, written last because the list converters are known only now: a chunk of
 	// values per type and of elements per list type.
-	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
+	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\twalk DeepWalk // the fills of values that nest past the host stack's share (astDone)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
 	if t.missing() {
 		b.WriteString("\tmissing astChunk[Missing]\n")
 	}
@@ -1168,6 +1198,12 @@ func (a *astConv) step() {
 }
 func (a *astConv) field(n *StoredNode, name string) any {
  return RawField(n, name)
+}
+// astDone returns v, the result of the conversion a, once a has filled the values that it left to its
+// walk (DeepWalk).
+func astDone[T any](a *astConv, v T) T {
+ a.walk.Drain()
+ return v
 }
 
 `)

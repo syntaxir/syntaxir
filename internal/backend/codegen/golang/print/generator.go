@@ -329,6 +329,10 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	}
 	writeRunKeys(&genGo.Vars, &genGo.Init, "sxirGrammar", prog)
 
+	genGo.Init.WriteString("\tsxirGrammar.SetLevel(" + genGo.levelBytes() + ")\n")
+	if rec != nil && opts.TypedOnly {
+		genGo.Init.WriteString("\tsxirRecGrammar.SetLevel(" + genGo.levelBytes() + ")\n")
+	}
 	if rec != nil && !opts.TypedOnly {
 		genGo.Init.WriteString("\tsxirRecGrammar.Share(sxirGrammar)\n")
 		writeRunKeys(&genGo.Vars, &genGo.Init, "sxirRecGrammar", rec)
@@ -607,6 +611,11 @@ type Generator struct {
 	deepTakes  map[string]string
 	deepFrames int
 	deepOwner  string
+	// deepFrameTypes are the frame types printed, and levelCalls the most calls that a level of the
+	// nesting holds in a parse of a table printed (common.LevelCalls): the grammars count a level of
+	// their call stack by both (LevelBytes).
+	deepFrameTypes []string
+	levelCalls     int
 	// program is the plan of the program (flowplan.Planning), which routes every call of a rule, and live
 	// the rules that it reaches, which the generator prints, or nil if it prints every rule
 	// (GenOptions.KeepUnreachable).
@@ -763,6 +772,13 @@ func (g *Generator) useTable() error {
 
 func (g *Generator) rules() {
 	init := &g.Init
+	if g.Exec != nil {
+		if n, err := common.LevelCalls(g.Core()); err != nil {
+			g.tableErr = cmp.Or(g.tableErr, err)
+		} else {
+			g.levelCalls = max(g.levelCalls, n)
+		}
+	}
 	methodsBefore, methodMark := g.Methods.String(), g.MethodMark()
 	bodies := map[*common.Rule]string{}
 	scopes := map[*common.Rule]*check.Scope{}
@@ -1482,6 +1498,17 @@ func (g *Generator) ctxType() string { return g.pick("ActCtx", "TActCtx") }
 func (g *Generator) frameVar() string { return g.pick("EmptyFrame", "EmptyTFrame") }
 func (g *Generator) rt() string       { return g.pick("rt", "trt") }
 
+// levelBytes returns the expression of the bytes of a level of the nesting of the parser's grammars
+// (LevelBytes): the most calls that a level of a table holds, each with the largest frame of the
+// package's resumable functions.
+func (g *Generator) levelBytes() string {
+	args := []string{strconv.Itoa(g.levelCalls)}
+	for _, f := range g.deepFrameTypes {
+		args = append(args, "DeepFrameBytes["+f+"]()")
+	}
+	return "LevelBytes(" + strings.Join(args, ", ") + ")"
+}
+
 // grammarVar returns the generated grammar of the rule table being generated.
 func (g *Generator) grammarVar() string {
 	switch g.Table {
@@ -1620,12 +1647,15 @@ func leaveRec(r *common.Rule) string {
 	return ""
 }
 
-// depthLimit returns the nesting guard needed before calling depth rules.
-func depthLimit(depth int) string {
+// guardSkips returns the end of a guard that skips the calls of depth rules nested in each other
+// before a failing terminal: the guard skips only within the nesting limit, where the calls would not
+// fail it, and then records the nesting that the calls would reach (Parser.SkipNesting), which the
+// memory limit counts as if they ran.
+func guardSkips(depth int) string {
 	if depth == 0 {
 		return "p.Depth <= p.MaxDepth"
 	}
-	return fmt.Sprintf("p.Depth+%d <= p.MaxDepth", depth)
+	return fmt.Sprintf("p.Depth+%d <= p.MaxDepth && p.SkipNesting(%d)", depth, depth)
 }
 
 // NegateCondition inverts a generated condition without retaining a leading

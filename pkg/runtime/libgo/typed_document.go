@@ -20,6 +20,9 @@ type TypedDocumentCloneBase struct {
 	Values  map[any]any
 	Slices  map[DocumentSliceKey]any
 	Tasks   []TypedDocumentCloneTask
+	// Walk keeps the copies of the elements of tuples and lists that nest past the host stack's share
+	// until the copy finishes (DeepWalk).
+	Walk DeepWalk
 }
 
 // TypedDocumentCloneTask is a value whose copy (target) has yet to be filled from source.
@@ -37,7 +40,7 @@ func (c *TypedDocumentCloneBase) Remember(from, to any) {
 }
 
 func (c *TypedDocumentCloneBase) ReleaseBase() {
-	c.Control, c.Values, c.Slices, c.Tasks = nil, nil, nil, nil
+	c.Control, c.Values, c.Slices, c.Tasks, c.Walk = nil, nil, nil, nil, DeepWalk{}
 }
 
 // TypedDocumentParse parses the Document d with the typed rule root and returns the value that publish
