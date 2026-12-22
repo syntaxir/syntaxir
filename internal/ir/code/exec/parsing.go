@@ -227,6 +227,21 @@ the caller counts with doc.evaluated.`})
 		Reads: []string{Exp}, Writes: []string{Exp}, Requires: `m is the innermost isolation that has not ended.`,
 		Contract: `Ends the record that the isolation m started and restores the one set aside; returns the
 farthest position of the ended record and its expectations.`})
+	m.AddOp(&code.Op{Name: "exp.isolateFrom", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Results: []code.Type{mark},
+		Reads: []string{Exp}, Writes: []string{Exp},
+		Contract: `Begins the expectations of an evaluation from pos that records only at pos or later. If the
+farthest position of the record is pos or later, it is exp.isolate. If it is before pos, the record
+stays in place and the mark shares it: the first expectation at pos or later replaces what the record
+holds, so the record then holds what a record of its own would, and merging that into the record
+that an isolation would have set aside gives the same record.`})
+	m.AddOp(&code.Op{Name: "exp.unisolateFrom", Component: Exp, Params: []code.Param{code.P("m", mark)}, Results: []code.Type{code.TInt, set},
+		Reads: []string{Exp}, Writes: []string{Exp}, Requires: `m is a mark of exp.isolateFrom that has not ended; if it set a record aside, it is the
+innermost isolation that has not ended.`,
+		Contract: `Ends what exp.isolateFrom began. For a record set aside, it is exp.unisolate. For a mark
+that shares the record, the record stays as it is, and it returns what the evaluation recorded: the
+farthest position and the expectations of the record if that position is the pos of the mark or later,
+and otherwise pos and no expectation. The set is the entries of the record itself, so exp.setAt reads
+it with n = 0, and merging it into the record at the position returned changes nothing.`})
 
 	// The operations of recording one expectation.
 	expArg := []code.Param{code.P("id", expID)}

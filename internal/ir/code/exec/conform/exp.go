@@ -3,6 +3,7 @@ package conform
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec"
@@ -28,7 +29,7 @@ const PlaceholderOp = "test.placeholder"
 // ExpOps are the operations of the expectation record, with those of the memo that keep the
 // expectations of an entry and the memo operations their cases need.
 var ExpOps = []string{
-	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.advances", "exp.fresh",
+	"exp.isolate", "exp.unisolate", "exp.isolateFrom", "exp.unisolateFrom", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.advances", "exp.fresh",
 	"exp.placeholder", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
 	"exp.keptCount", "exp.keptAt", "exp.empty", "exp.last", "exp.copy",
 	"memo.far", "memo.expected", "memo.setExpected",
@@ -36,7 +37,7 @@ var ExpOps = []string{
 }
 
 // RecordOps are the operations of the expectation record alone, which randomized cases draw from.
-var RecordOps = ExpOps[:20]
+var RecordOps = ExpOps[:22]
 
 // ExpModule returns the declarations of Module with ExpOp and PlaceholderOp.
 func ExpModule() *code.Module {
@@ -148,6 +149,75 @@ func ExpCases() []Case {
 		b.Assert(code.And(keptCount("k", 2), code.And(code.Eq(keptAt("k", 0), id(3)), code.Eq(keptAt("k", 1), id(1)))), "a kept set outlives its record")
 	})
 
+	add("exp_isolate_from_shared", ref.Config{}, func(b *code.Builder) {
+		// The record is before the position: the mark shares it, and what is recorded from the position
+		// on replaces it.
+		b.Do("exp.reset", code.Int(3))
+		b.Do("exp.add", id(1))
+		b.Let("m", code.C("exp.isolateFrom", code.Int(5)))
+		b.Assert(code.And(far(3), code.And(count(1), code.Eq(at(0), id(1)))), "a record before the position stays in place")
+		b.Do("exp.reset", code.Int(6))
+		b.Do("exp.add", id(2))
+		b.Do("exp.add", id(4))
+		r := b.LetN([]string{"f", "s"}, code.C("exp.unisolateFrom", code.L("m")))
+		b.Assert(code.And(code.Eq(r[0], code.Int(6)), setCount("s", 2)), "the shared record is what the evaluation recorded")
+		b.Assert(code.And(code.Eq(setAt("s", 0), id(2)), code.Eq(setAt("s", 1), id(4))), "in order")
+		b.Assert(code.And(far(6), code.And(count(2), code.Eq(at(1), id(4)))), "and the record stays as it is")
+		b.Let("k", code.C("exp.copy", code.L("s")))
+		b.Assert(code.And(keptCount("k", 2), code.Eq(keptAt("k", 0), id(2))), "its set is kept as any set")
+	})
+
+	add("exp_isolate_from_shared_silent", ref.Config{}, func(b *code.Builder) {
+		// Nothing was recorded from the position on: the evaluation has no expectation, at its position.
+		b.Do("exp.reset", code.Int(3))
+		b.Do("exp.add", id(1))
+		b.Let("m", code.C("exp.isolateFrom", code.Int(5)))
+		r := b.LetN([]string{"f", "s"}, code.C("exp.unisolateFrom", code.L("m")))
+		b.Assert(code.And(code.Eq(r[0], code.Int(5)), setCount("s", 0)), "a shared record before the position returns the position and no expectation")
+		b.Assert(code.And(far(3), code.And(count(1), code.Eq(at(0), id(1)))), "and the record stays as it is")
+	})
+
+	add("exp_isolate_from_shared_nested", ref.Config{}, func(b *code.Builder) {
+		// An isolation inside a shared record sets it aside and gives it back, as inside any record.
+		b.Do("exp.reset", code.Int(2))
+		b.Do("exp.add", id(1))
+		b.Let("m", code.C("exp.isolateFrom", code.Int(4)))
+		b.Let("n", code.C("exp.isolate", code.Int(4)))
+		b.Do("exp.add", id(3))
+		rn := b.LetN([]string{"nf", "ns"}, code.C("exp.unisolate", code.L("n")))
+		b.Assert(code.And(code.Eq(rn[0], code.Int(4)), setCount("ns", 1)), "the nested isolation ends with its own entries")
+		b.Assert(code.And(far(2), count(1)), "and the shared record is as it was")
+		b.Do("exp.reset", code.Int(4))
+		b.Do("exp.add", code.C("exp.setAt", code.L("ns"), code.Int(0)))
+		r := b.LetN([]string{"f", "s"}, code.C("exp.unisolateFrom", code.L("m")))
+		b.Assert(code.And(code.Eq(r[0], code.Int(4)), code.And(setCount("s", 1), code.Eq(setAt("s", 0), id(3)))), "what it merged is what the evaluation recorded")
+	})
+
+	add("exp_isolate_from_aside", ref.Config{}, func(b *code.Builder) {
+		// The record is at the position or later: the evaluation gets a record of its own.
+		for _, at0 := range []int64{5, 8} {
+			b.Do("exp.reset", code.Int(at0))
+			b.Do("exp.add", id(1))
+			v := fmt.Sprintf("%d", at0)
+			b.Let("m"+v, code.C("exp.isolateFrom", code.Int(5)))
+			b.Assert(code.And(far(5), code.C("exp.fresh")), "a record at the position or later is set aside")
+			b.Do("exp.add", id(2))
+			r := b.LetN([]string{"f" + v, "s" + v}, code.C("exp.unisolateFrom", code.L("m"+v)))
+			b.Assert(code.And(code.Eq(r[0], code.Int(5)), code.And(setCount("s"+v, 1), code.Eq(setAt("s"+v, 0), id(2)))), "the evaluation ends with its own entries")
+			b.Assert(code.And(far(at0), code.And(count(1), code.Eq(at(0), id(1)))), "and the record set aside is restored")
+		}
+	})
+
+	add("exp_isolate_from_placeholder", ref.Config{NoExpectations: true}, func(b *code.Builder) {
+		b.Do("exp.reset", code.Int(3))
+		b.Do("exp.placeholder")
+		b.Let("m", code.C("exp.isolateFrom", code.Int(5)))
+		b.Do("exp.advance", code.Int(7))
+		r := b.LetN([]string{"f", "s"}, code.C("exp.unisolateFrom", code.L("m")))
+		b.Assert(code.And(code.Eq(r[0], code.Int(7)), setCount("s", 1)), "a shared record of a parse without expectations returns its placeholder")
+		b.Assert(code.Eq(setAt("s", 0), code.C(PlaceholderOp)), "as its entry")
+	})
+
 	add("exp_isolate_empty", ref.Config{}, func(b *code.Builder) {
 		b.Do("exp.add", id(1))
 		b.Let("m", code.C("exp.isolate", code.Int(9)))
@@ -253,6 +323,8 @@ func RandomExp(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			o := m.Op(opNames[rng.IntN(len(opNames))])
 			var args []any
 			var exprs []code.Expr
+			// markAt is the index in marks of the mark that the call ends.
+			markAt := 0
 			intArg := func(v int64) { args = append(args, v); exprs = append(exprs, code.Int(v)) }
 			idArg := func() {
 				if len(ids) > 0 && rng.IntN(4) == 0 {
@@ -264,17 +336,19 @@ func RandomExp(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				args, exprs = append(args, ref.ExpID{ID: v}), append(exprs, code.C(ExpOp, code.Int(v)))
 			}
 			switch o.Name {
-			case "exp.isolate", "exp.reset", "exp.advance":
+			case "exp.isolate", "exp.isolateFrom", "exp.reset", "exp.advance":
 				intArg(rng.Int64N(6))
-			case "exp.unisolate":
+			case "exp.unisolate", "exp.unisolateFrom":
 				if len(marks) == 0 {
 					continue
 				}
-				// Mostly the innermost isolation, which the precondition requires.
-				x := marks[len(marks)-1]
-				if rng.IntN(8) == 0 {
-					x = marks[rng.IntN(len(marks))]
+				// Mostly the mark made last, which is the innermost isolation unless it shares the
+				// record; the precondition decides.
+				markAt = len(marks) - 1
+				if rng.IntN(4) == 0 {
+					markAt = rng.IntN(len(marks))
 				}
+				x := marks[markAt]
 				args, exprs = append(args, x.ref), append(exprs, code.L(x.name))
 			case "exp.maybe", "exp.add":
 				idArg()
@@ -309,23 +383,24 @@ func RandomExp(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			calls++
 			v := fmt.Sprintf("x%d", calls)
 			switch o.Name {
-			case "exp.isolate":
+			case "exp.isolate", "exp.isolateFrom":
 				b.Let(v, code.C(o.Name, exprs...))
 				marks = append(marks, named[*ref.ExpMark]{v, res[0].(*ref.ExpMark)})
-			case "exp.unisolate":
+			case "exp.unisolate", "exp.unisolateFrom":
 				b.LetN([]string{v + "f", v}, code.C(o.Name, exprs...))
-				marks = marks[:len(marks)-1]
+				shared := marks[markAt].ref.Shared()
+				marks = slices.Delete(marks, markAt, markAt+1)
 				x := res[1].(*ref.ExpSet)
 				sets = append(sets, named[*ref.ExpSet]{v, x})
 				// Half of the sets are kept at once, as a memo entry keeps them, and half are merged into
 				// the restored record, entry by entry, as mergeExpected merges them; the others stay for
-				// later calls.
+				// later calls. The set of a shared record is the record itself, which already holds it.
 				if len(x.IDs()) > 0 && rng.IntN(2) == 0 {
 					k := mirror.Call(m.Op("exp.copy"), []any{x})[0].(*ref.ExpKept)
 					b.Let(v+"k", code.C("exp.copy", code.L(v)))
 					kept = append(kept, named[*ref.ExpKept]{v + "k", k})
 				}
-				if rng.IntN(2) == 0 {
+				if !shared && rng.IntN(2) == 0 {
 					setAt, add := m.Op("exp.setAt"), m.Op("exp.add")
 					for j := range mirror.Call(m.Op("exp.setCount"), []any{x})[0].(int64) {
 						id := mirror.Call(setAt, []any{x, j})[0]

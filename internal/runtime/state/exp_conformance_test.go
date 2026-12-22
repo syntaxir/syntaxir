@@ -84,6 +84,11 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	case "exp.unisolate":
 		far, s := p.confExpUnisolate(args[0].(*markHandle).m)
 		return []any{int64(far), &setHandle{s}}
+	case "exp.isolateFrom":
+		return []any{&markHandle{p.confExpIsolateFrom(int(args[0].(int64)))}}
+	case "exp.unisolateFrom":
+		far, s := p.confExpUnisolateFrom(args[0].(*markHandle).m)
+		return []any{int64(far), &setHandle{s}}
 	case "exp.farthest":
 		return []any{int64(p.confExpFarthest())}
 	case "exp.recording":
@@ -227,6 +232,21 @@ func TestEngineExpConformanceDetectsBrokenEngine(t *testing.T) {
 		},
 		"exp.isolate keeps the farthest position": func(m *expMachine, args []any) []any {
 			return []any{&markHandle{m.p.Isolate(m.p.Farthest)}}
+		},
+		// The shortcut of the threshold call taken where the record is at the position or later.
+		"exp.isolateFrom shares every record": func(m *expMachine, args []any) []any {
+			return []any{&markHandle{ExpMark{Far: int(args[0].(int64)), Base: -1}}}
+		},
+		"exp.isolateFrom sets every record aside": func(m *expMachine, args []any) []any {
+			return []any{&markHandle{m.p.Isolate(int(args[0].(int64)))}}
+		},
+		"exp.unisolateFrom returns a shared record from before the position": func(m *expMachine, args []any) []any {
+			mk := args[0].(*markHandle).m
+			if mk.Base >= 0 {
+				far, s := m.p.Unisolate(mk)
+				return []any{int64(far), &setHandle{s}}
+			}
+			return []any{int64(max(m.p.Farthest, mk.Far)), &setHandle{m.p.Exp[m.p.ExpBase:]}}
 		},
 		"memo.far reads the end of the entry": func(m *expMachine, args []any) []any {
 			return []any{int64(args[0].(*MemoEntry).End)}

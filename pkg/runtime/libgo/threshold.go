@@ -19,20 +19,29 @@ import "unicode/utf8"
 func (p *Parser) ThresholdRule(r *Rule) bool { return p.thresholdRule(r) }
 
 func (p *Parser) thresholdRule(r *Rule) bool {
-	return r.Threshold && p.Document == nil && !p.Inserting() && !(p.Stream != nil && !p.Stream.whole && r.Id == p.Stream.start)
+	return r.Threshold && p.ThresholdKeeps() && !(p.Stream != nil && !p.Stream.whole && r.Id == p.Stream.start)
 }
+
+// ThresholdKeeps reports whether the parse keeps threshold entries: it reads no Document and inserts
+// no missing token. It is ThresholdRule for a threshold rule of a parser that parses no stream, whose
+// generated calls test only the kind of the parse.
+//
+// ThresholdKeeps is for generated parsers; not a stable API.
+func (p *Parser) ThresholdKeeps() bool { return p.Document == nil && !p.Inserting() }
 
 // thrEnter is thr.enter: the evaluation of the threshold rule r begins at the offset start.
 func (p *Parser) thrEnter(r *Rule, start int) { p.thrStart, p.thrLong = start, r.StoreAll }
 
 // ThresholdEnter begins the evaluation of the threshold rule r at the offset start for a generated call
 // that evaluates the body itself, as the printed composition threshold does between its lookup and the
-// body: it isolates the expectations of the call and returns the isolation, which the call ends with
-// ThresholdStore if ThresholdLong reports that the evaluation was long, and with ThresholdLeave if not.
+// body: it isolates the expectations of the call from the start (IsolateFrom) and returns the mark, which
+// the call ends with ThresholdStore if ThresholdLong reports that the evaluation was long, and with
+// ThresholdLeave if not. For a mark that shares the record (ExpMark.Shared), ThresholdLeave changes only
+// what a failed evaluation left, which the call may restore itself.
 //
 // ThresholdEnter is for generated parsers; not a stable API.
 func (p *Parser) ThresholdEnter(r *Rule, start int) ExpMark {
-	m := p.Isolate(start)
+	m := p.IsolateFrom(start)
 	p.thrEnter(r, start)
 	return m
 }

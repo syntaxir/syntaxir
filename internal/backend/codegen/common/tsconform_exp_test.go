@@ -58,6 +58,10 @@ func TestTypeScriptConformanceExpPrintedDetectsMutants(t *testing.T) {
 	mutants := []tsPrintedMutant{
 		{name: "an isolation does not move the base", method: "op_exp_isolate", old: "this.expBase = this.expTop;", new: ""},
 		{name: "an isolation keeps the farthest position", method: "op_exp_isolate", old: "this.farthest = p0;", new: ""},
+		{name: "an isolation from a position shares every record", method: "op_exp_isolateFrom", old: "this.farthest < p0 ? -1 : this.expBase", new: "-1"},
+		{name: "an isolation from a position sets every record aside", method: "op_exp_isolateFrom", old: "this.farthest < p0 ? -1 : this.expBase", new: "this.expBase"},
+		{name: "an end of a shared record returns the record from before the position", method: "op_exp_unisolateFrom", old: "p0Base < 0 && this.farthest < p0Far ? this.expTop : this.expBase", new: "this.expBase"},
+		{name: "an end of a shared record returns the farthest position before the position", method: "op_exp_unisolateFrom", old: "p0Base < 0 && this.farthest < p0Far ? p0Far : this.farthest", new: "this.farthest"},
 		{name: "an end of isolation does not restore the base", method: "op_exp_unisolate", old: "this.expBase = p0Base;", new: ""},
 		{name: "an end of isolation keeps the entries", method: "op_exp_unisolate", old: "this.expTop = this.expBase;", new: ""},
 		{name: "an end of isolation does not restore the farthest position", method: "op_exp_unisolate", old: "this.farthest = p0Far;", new: ""},

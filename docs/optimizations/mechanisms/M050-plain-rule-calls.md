@@ -23,7 +23,8 @@ iterative VM combines the plain call with its body frame; generated Go and
 TypeScript emit rule-specific wrappers. Document parsing still memoizes
 transient rules and must take the appropriate Document route. A
 [threshold rule](M210-threshold-entries.md) is never plain: its calls isolate
-their expectations and may store their result, which the call protocol does.
+their expectations and may store their result. Generated Go folds those parts
+into the method of the call where a plain rule would have its method.
 
 ## Scope
 

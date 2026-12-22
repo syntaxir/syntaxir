@@ -204,6 +204,7 @@ method (*Parser) InsertMissingLogical(int, int, []ExpID) (*syntaxir.dev/sxir/pkg
 method (*Parser) Inserting() bool
 method (*Parser) InvokePlain(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Isolate(int) ExpMark
+method (*Parser) IsolateFrom(int) ExpMark
 method (*Parser) Keep([]ExpID) []ExpID
 method (*Parser) KeepCarry(Mark, OperatorsRuleAttempt, int)
 method (*Parser) KeyUnits(*Rule)
@@ -310,6 +311,7 @@ method (*Parser) TextEqualLogical(string, string) bool
 method (*Parser) ThrReach(int)
 method (*Parser) ThresholdEnter(*Rule, int) ExpMark
 method (*Parser) ThresholdHit(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool, bool)
+method (*Parser) ThresholdKeeps() bool
 method (*Parser) ThresholdLeave(int, int, ExpMark, bool)
 method (*Parser) ThresholdLong() bool
 method (*Parser) ThresholdMarked(int) bool
@@ -317,6 +319,7 @@ method (*Parser) ThresholdRule(*Rule) bool
 method (*Parser) ThresholdStore(*Rule, int, int, ExpMark, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) TooDeep()
 method (*Parser) Unisolate(ExpMark) (int, []ExpID)
+method (*Parser) UnisolateFrom(ExpMark) (int, []ExpID)
 method (*Parser) UnitsOfItems(any, int)
 method (*Parser) UnitsSized(int)
 method (*Stack) Cut(int)
@@ -576,6 +579,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Start() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Type() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Value() any
+method (ExpMark) Shared() bool
 method (StackRange) Len() int
 method (recEntry) None() bool
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithBox(any) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]

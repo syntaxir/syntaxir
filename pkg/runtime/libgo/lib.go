@@ -3117,6 +3117,34 @@ func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 	return far, inner
 }
 
+// IsolateFrom is exp.isolateFrom: it begins the expectations of an evaluation from pos that records
+// only at pos or later. A record at pos or later is set aside, as by Isolate. A record before pos
+// stays in place, and the mark shares it (base -1, with pos as its position): the first expectation
+// of the evaluation replaces what the record holds.
+func (p *Parser) IsolateFrom(pos int) ExpMark {
+	if p.farthest < pos {
+		return ExpMark{far: pos, base: -1}
+	}
+	return p.Isolate(pos)
+}
+
+// UnisolateFrom is exp.unisolateFrom: it ends what IsolateFrom began and returns what the evaluation
+// recorded. For a mark that shares the record, that is the record itself if its farthest position is
+// the position of the mark or later, and otherwise nothing at that position; the record stays.
+func (p *Parser) UnisolateFrom(m ExpMark) (far int, inner []ExpID) {
+	if m.base >= 0 {
+		return p.Unisolate(m)
+	}
+	if p.farthest < m.far {
+		return m.far, nil
+	}
+	return p.farthest, p.exp[p.expBase:]
+}
+
+// Shared reports whether m is a mark of IsolateFrom that shares the record, so that ending it
+// changes nothing. It is for generated parsers; not a stable API.
+func (m ExpMark) Shared() bool { return m.base < 0 }
+
 func slicesEqual(a, b []ExpID) bool {
 	if len(a) != len(b) {
 		return false
