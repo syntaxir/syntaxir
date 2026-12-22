@@ -218,9 +218,10 @@ func TestStreamCommitKeepsChunksMemoReferences(t *testing.T) {
 }
 
 // TestStreamDiagnosticTailErrorsCountedOnce pins the count of the recovered errors under a
-// diagnostic limit: an error that the tail keeps is counted by the tail, and the recount at a prune
-// does not count it again for the memo entry that reaches it; an error that the tail dropped stays
-// counted while a memo entry may reach it, and the prune counts it for the entry that does.
+// diagnostic limit: an error is counted once from when it is built, whether the tail keeps it, a memo
+// entry reaches it or both; delivering it to the tail changes nothing, and a prune counts the errors
+// that the tail, the memo entries and the records still reach and returns the others, also those that
+// the tail dropped.
 func TestStreamDiagnosticTailErrorsCountedOnce(t *testing.T) {
 	if !BudgetControlsEnabled {
 		t.Skip("counts memory with the budget controls, which the reference build leaves out")
@@ -229,51 +230,46 @@ func TestStreamDiagnosticTailErrorsCountedOnce(t *testing.T) {
 		NewBudgetControl(nil, runtime.Limits{Compute: 1 << 40, Memory: 1 << 40}))
 	p.DiagnosticTail.Limit = 1
 	p.Fill(4096)
-	var errs []*value.SyntaxError
-	for _, n := range []int{1, 2} {
-		e := &value.SyntaxError{Pos: n, Expected: []string{"x"}}
+	build := func(pos int) *value.SyntaxError {
+		e := &value.SyntaxError{Pos: pos, Expected: []string{"x"}}
 		p.chargeError(e)
 		p.PushRecovered(e)
-		errs = append(errs, e)
+		return e
 	}
-	list := p.RecSince(0)
-	x := p.Memo.Alloc()
-	x.SetRecs(nil, list)
-	p.MemoPut(MemoKey{Rule: 1, Pos: 1500}, x)
-	for _, e := range errs {
+	report := func(e *value.SyntaxError) {
 		if err := p.reportError(e); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(p.DiagnosticTail.Errors) != 1 || p.DiagnosticTail.Errors[0] != errs[1] {
+	errorBytes := func() uint64 { return p.Control.memoHeld + p.Control.errs }
+	e1, e2 := build(1), build(2)
+	list := p.RecSince(0)
+	x := p.Memo.Alloc()
+	x.SetRecs(nil, list)
+	p.MemoPut(MemoKey{Rule: 1, Pos: 1500}, x)
+	listBytes := errListBytes + uint64(cap(list.list.entries))*recEntryBytes
+	before, held := errorBytes(), p.heldBytes()
+	report(e1)
+	report(e2)
+	if len(p.DiagnosticTail.Errors) != 1 || p.DiagnosticTail.Errors[0] != e2 {
 		t.Fatalf("the tail keeps %v, want the last error", p.DiagnosticTail.Errors)
 	}
-	held := p.Control.memoHeld
-	p.streamSettleErrors()
-	dropped := syntaxErrorSize(errs[0])
-	if got := p.Control.memoHeld - held; got < dropped {
-		t.Fatalf("the settlement moved %d bytes to the holders, less than the %d of the dropped error", got, dropped)
-	}
-	p.Commit(1100)
-	want := errListBytes + uint64(cap(list.list.entries))*recEntryBytes + dropped
-	if p.Control.memoHeld != want {
-		t.Errorf("the prune leaves %d bytes counted for the memo, want %d (the list and the dropped error, not the one the tail counts)", p.Control.memoHeld, want)
-	}
-	if p.DiagnosticTail.bytes != syntaxErrorSize(errs[1]) {
-		t.Errorf("the tail counts %d bytes, want %d", p.DiagnosticTail.bytes, syntaxErrorSize(errs[1]))
+	if got, want := errorBytes()+p.heldBytes()-before-held, uint64(cap(p.DiagnosticTail.Errors))*ptrBytes; got != want {
+		t.Errorf("the delivery added %d bytes to the count, want the %d of the tail's slots", got, want)
 	}
 
-	// The error that the tail kept at the prune, which the memo entry still reaches, is counted for
-	// the entry again once the tail drops it for a later error.
-	later := &value.SyntaxError{Pos: 1200, Expected: []string{"y"}}
-	p.chargeError(later)
-	p.PushRecovered(later)
-	if err := p.reportError(later); err != nil {
-		t.Fatal(err)
+	// The prune counts the list and both errors, which the memo entry reaches, once.
+	p.Commit(1100)
+	if want := listBytes + syntaxErrorSize(e1) + syntaxErrorSize(e2); p.Control.memoHeld != want || p.Control.errs != 0 {
+		t.Errorf("the prune leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
 	}
-	held, built := p.Control.memoHeld, p.Control.errs
-	p.streamSettleErrors()
-	if got, want := p.Control.memoHeld-held, built+syntaxErrorSize(errs[1]); got != want {
-		t.Errorf("the settlement moved %d bytes to the holders, want %d: the errors built and the one the tail dropped", got, want)
+
+	// A later error drops e2 from the tail; the prune past the memo entry returns the list, e1 and e2,
+	// which nothing reaches any more, and keeps the error the tail keeps.
+	later := build(1200)
+	report(later)
+	p.Commit(2200)
+	if want := syntaxErrorSize(later); p.Control.memoHeld != want || p.Control.errs != 0 {
+		t.Errorf("the prune past the entry leaves %d bytes with the holders and %d built, want %d and 0", p.Control.memoHeld, p.Control.errs, want)
 	}
 }

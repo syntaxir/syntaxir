@@ -33,16 +33,9 @@ type StreamDiagnosticTail struct {
 	Dropped         uint64
 	truncated       bool
 	countsSaturated bool
-	// bytes counts the errors in Errors (syntaxErrorSize), for the memory limit.
-	bytes uint64
-	// evicted counts the errors that the ring dropped since the errors were last settled: a memo
-	// entry may still reach them, so the settlement moves them to the bytes of the holders
-	// (streamSettleErrors), which the next prune recounts.
-	evicted uint64
 }
 
 func (t *StreamDiagnosticTail) Add(e *value.SyntaxError) {
-	t.bytes += syntaxErrorSize(e)
 	if t.Total == math.MaxUint64 {
 		t.countsSaturated = true
 	} else {
@@ -58,8 +51,6 @@ func (t *StreamDiagnosticTail) Add(e *value.SyntaxError) {
 	} else {
 		t.Dropped++
 	}
-	t.bytes -= syntaxErrorSize(t.Errors[t.head])
-	t.evicted += syntaxErrorSize(t.Errors[t.head])
 	t.Errors[t.head] = e
 	t.head++
 	if t.head == t.Limit {

@@ -41,9 +41,10 @@ type memoryCounts struct {
 	// out of the input, concatenated strings and rebound environments. It belongs to the nodes and
 	// memo entries built since, so a stream returns it with their chunks.
 	values uint64
-	// errs counts the syntax errors the parse builds. A stream moves it to memoHeld at a commit that
-	// releases the recovered errors to the diagnostic tail, which counts those it keeps; otherwise
-	// Recovered keeps the errors to the end of the parse. It is not reduced when a backtrack drops
+	// errs counts the syntax errors the parse builds. A stream with a diagnostic limit moves it to
+	// memoHeld at a commit that releases the recovered errors to the diagnostic tail, and a prune's
+	// recount takes it over, counting the errors that the tail, the memo entries, the skip records and
+	// the record still reach; otherwise Recovered keeps the errors to the end of the parse. It is not reduced when a backtrack drops
 	// recovered errors, so it can exceed what the parse still holds: the memory limit sees an
 	// overcount, not an undercount.
 	errs uint64
