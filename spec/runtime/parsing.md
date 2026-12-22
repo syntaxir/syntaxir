@@ -369,7 +369,9 @@ variables that the rule reads, since a first evaluation at a position may leave
 no result in the memo. [Evaluations of Rules](#evaluations-of-rules) lists the
 exceptions. A rule that calls no rule, or that is called from at most one place
 in the grammar, is not memoized in an ordinary parse, apart from the exceptions
-listed there.
+listed there. A rule that calls no rule and whose body can run long keeps
+[threshold entries](#threshold-entries) instead: the results of its long
+evaluations only.
 Memoization has the following observable consequences, and no others.
 
 - **It never changes the result of a parse.** The value, the recovered errors
@@ -485,7 +487,7 @@ without limit controls counts no units.
 | Event | Units |
 |:--|:--|
 | A call of a rule: every call, one that the memo or a growing seed answers included, a call of a value-free twin, the entry of the parse into its start rule and each step of a growing left-recursive rule that evaluates the rule's body | 1 |
-| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up, and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
+| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up; the key of a [threshold rule](#threshold-entries), at each call at a marked start and at each evaluation that stores; and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list and each byte of a string that it builds |
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
@@ -792,7 +794,9 @@ exceptions are these.
 
 - A rule that calls no rule, itself included, or that is called from at most
   one place in the grammar, its own body included, is not memoized in an
-  ordinary parse. It is evaluated as often as its calls are evaluated. A
+  ordinary parse. It is evaluated as often as its calls are evaluated, except
+  that a [threshold rule](#threshold-entries) stores the results of its long
+  evaluations, which answer the later calls of their keys. A
   [start rule](#start-rule) that its own body calls, directly or through
   rules called from one place, is memoized all the same: a parse can enter
   it without a call, so the place in the grammar is not its only one. A
@@ -1436,6 +1440,128 @@ and costs its own length.
 Parsers generated as Go or TypeScript source keep the records of scan sites as
 this section describes, with the same `T` and the same compute units, as they
 keep those of run sites ([Run Sites](#run-sites)).
+
+### Threshold Entries
+
+A rule that calls no rule is not memoized in an ordinary parse
+([Evaluations of Rules](#evaluations-of-rules)), and most such rules cost at
+most a constant of the grammar for each evaluation. One whose body repeats
+does not: an evaluation of it can walk any length of input, and several
+callers can evaluate it from one start. The records of
+[scan sites](#scan-sites) and [run sites](#run-sites) cover the rules that
+only scan. Every other such rule is a threshold rule, and a parse stores the
+results of its long evaluations.
+
+A **threshold rule** is a rule that calls no rule, whose body has a
+repetition without an upper bound or a `#recover`, or is an Operators Rule,
+and that is not covered by records. A rule is **covered by records** when all
+of these hold:
+
+- it reads no variable;
+- its body has no `#recover` and no `#stream`, and is no Operators Rule;
+- it has no action, and its body has no predicate and no binding;
+- every repetition without an upper bound in its body is a
+  [scan site](#scan-sites), or a [run site](#run-sites) with a minimum of 0
+  whose element reads and binds no variable and has no repetition without an
+  upper bound.
+
+The definition reads the grammar as written, so every backend finds the same
+rules, whatever the optimization settings. A
+[value-free twin](#evaluations-of-rules) of a threshold rule is a threshold
+rule of its own. A `#stream` repetition streams only at the top call of a
+stream ([Streaming](streaming.md)); anywhere else it is an ordinary
+repetition, so a rule that calls no rule and whose body has one is a
+threshold rule.
+
+An evaluation of a threshold rule from a start `s` is **long** when one of
+these ends at `s + T` or later, with `T` = 16 position units:
+
+- a repetition without an upper bound in its body that consumed input, at any
+  depth, inside a lookahead and inside an alternative that later fails
+  included, whether or not the repetition then succeeds. The repetition
+  consumed input when it ends after the position where it began; one whose
+  iterations were all empty, or that matched none, does not make the
+  evaluation long, wherever it stands;
+- the skip of a `#recover`;
+- an operand or the application of an operator part, in an Operators Rule.
+
+Whether an evaluation is long follows from positions of the parse alone: it
+does not depend on the records of the sites inside the rule, on a backend or
+on a setting. `T` is counted in position units, bytes or code points as the
+parse counts positions; the `T` of scan sites is counted in characters, and the
+two are separate constants. An evaluation that is not long costs at most a
+constant of the grammar and of `T`.
+
+A parse that reads no [Document](documents.md) and inserts no missing token
+keeps **threshold entries**, as follows.
+
+- **Store.** An evaluation of a threshold rule stores its result when it ends,
+  a success or a failure, exactly when it is long. The count of repeated calls
+  that defers the first store of a memoized rule does not apply.
+- **Start table.** The parse keeps one bit for each unit of the input that it
+  holds, shared by its threshold rules. A store of a threshold entry at a start
+  marks the bit of that start.
+- **Lookup.** A call of a threshold rule at a marked start looks up the entry
+  of its key and takes it if there is one; a call that takes an entry evaluates
+  nothing. A call at a start that is not marked looks nothing up.
+- **Key and entry.** The key is that of the memo: the rule or its twin, the
+  start, the binding level, the values of the variables that the rule reads,
+  and whether the call is inside a lookahead or the `skip` of an Operators
+  Rule, as [Evaluations of Rules](#evaluations-of-rules) states for the memo.
+  An entry holds what a memo entry holds, and a call that takes one leaves
+  what the evaluation would leave. So the value, the positions, the recovered
+  errors, the syntax error and the expectations of a parse are those of a
+  parse without threshold entries; only the [nesting limit](#limits) can tell
+  them apart, as for the memo, in a threshold rule that is an Operators Rule.
+- **Isolation.** Every call of a threshold rule records its expectations
+  apart from those of its caller, since it does not know whether its
+  evaluation will be long. A threshold rule is never called without the call
+  protocol, whatever the settings.
+
+The start rule of a stream, where it is a threshold rule, keeps no entry of
+its top call: that call is made once, and its `#stream` repetition delivers
+its elements. A stream drops the threshold entries and the bits of the
+starts before the input that it commits, with the rest of its memo.
+A parse of a Document memoizes every threshold rule at every call, as it
+memoizes the other transient rules, and keeps no threshold entry and no start
+table. A parse that inserts missing tokens keeps none either, as it keeps no
+records of scan sites.
+
+The [compute units](#compute-units) of threshold entries are exact and the
+same on every backend and setting:
+
+- a call of a threshold rule counts 1, as every call does, and a call that
+  takes an entry counts nothing of the body;
+- the key of a threshold rule that reads variables counts at each call at a
+  marked start, whether or not an entry answers it, and at each evaluation
+  that stores; it counts nothing at the other calls;
+- a store takes the recovered errors of the evaluation as one entry and counts
+  one unit for each entry taken, as a memo store does.
+
+A parser that skips an alternative on its guard
+([Evaluations of Rules](#evaluations-of-rules)) counts these units as the
+evaluation would. The calls that such an evaluation makes of a threshold rule
+that reads no variable count 1 each: the evaluation fails at its first
+terminal, so it is not long and stores nothing, and no entry of its key is at
+the position. A parser that counts compute units evaluates an alternative
+whose evaluation calls a threshold rule that reads variables, since the units
+of its key depend on the start table.
+
+The marked starts, the lookups, the entries and the units are the same on
+every backend. The storage of the start table is part of the
+[`Memory`](#memory-limit) count, and like every count it depends on the
+backend: the table has one bit for each unit by which the backend addresses
+its input, which is the position unit in the engine and in the parsers
+generated as TypeScript, and the byte of the UTF-8 input in the parsers
+generated as Go, whatever the position unit. A parse takes the table into use
+at its first store of a threshold entry, at one byte for each eight of those
+units of the input that it holds, rounded up; a parse that stores no entry has
+no table. For a stream and a parse from a reader, the input that the parse
+holds is the input from the first unit that it holds to the last that it has
+read: the table grows by exactly the bytes that the units read add, and the
+bytes of the input that the parse drops are returned with it. The count has no
+capacity beyond these bytes, and within one backend it does not depend on the
+optimization settings.
 
 ### Classes of Growth
 
@@ -3009,6 +3135,11 @@ reason:
   iterative bytecode VM, where `Unlimited` disables the limit, the call stack
   is on the heap and grows with the nesting of the input, which the memory
   limit bounds.
+- **Threshold entries.** A parse holds at most one
+  [threshold entry](#threshold-entries) per threshold rule, start, binding
+  level and combination of variable values, and only at the starts of long
+  evaluations, with one bit of the start table for each unit of the input
+  that it holds.
 - **Streams and Documents.** A [stream](streaming.md) parse discards memo entries
   and input before the elements that it has delivered. A
   [Document](documents.md) keeps memo entries and repetition records for its
@@ -3370,7 +3501,7 @@ differently has a defect, not a permitted variation.
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
 field and capture-frame storage, memo entries, slots, first-call sets and hash
-indexes, typed values, the input a parser decodes or the index that converts
+indexes, the start table of [threshold entries](#threshold-entries), typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
 input that a reader parse holds, the working stacks by their capacity, the
 records of left recursion,

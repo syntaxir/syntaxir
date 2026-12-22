@@ -99,19 +99,21 @@ func TestSkipRunsLinearMemory(t *testing.T) {
 // must turn hot. The binding of m is a new environment at each position, but one with the values of
 // the environment before, and records are keyed by the values of the variables, so a walk finds the
 // walk of the position before and the cost is linear. Keyed by the environment as an object, the
-// records would leave it quadratic (state.SkipKeyEnvObject).
+// records would leave it quadratic (state.SkipKeyEnvObject). The first walk of a starts at each
+// position under two bindings, so its environment is a new object at each start: the walks from one
+// start, which the threshold entry of w answers whatever the key of the records, would not show it.
 var alternatingWalks = []struct {
 	Name, Source string
 	Input        func(n int) string
 }{
 	{
 		"two walks",
-		"var m int\nrule main = (a / \"x\")* [xyz]* $$\nrule a = { m := 0 } w \"!\" / r { m := 1 } w \"!\"\nrule r = \"x\" r / \"\"\nrule w = (\"x\" / \"y\" { m == 1 })*\n",
+		"var m int\nrule main = (a / \"x\")* [xyz]* $$\nrule a = { m := 1 } { m := 0 } w \"!\" / r { m := 1 } w \"!\"\nrule r = \"x\" r / \"\"\nrule w = (\"x\" / \"y\" { m == 1 })*\n",
 		func(n int) string { return rep("x", n) + rep("y", n) },
 	},
 	{
 		"three walks",
-		"var m int\nrule main = (a / \"x\")* [xyz]* $$\nrule a = { m := 0 } w \"!\" / r { m := 1 } w \"!\" / r s { m := 2 } w \"!\"\nrule r = \"x\" r / \"\"\nrule s = \"y\" s / \"\"\nrule w = (\"x\" / \"y\" { m >= 1 } / \"z\" { m == 2 })*\n",
+		"var m int\nrule main = (a / \"x\")* [xyz]* $$\nrule a = { m := 1 } { m := 0 } w \"!\" / r { m := 1 } w \"!\" / r s { m := 2 } w \"!\"\nrule r = \"x\" r / \"\"\nrule s = \"y\" s / \"\"\nrule w = (\"x\" / \"y\" { m >= 1 } / \"z\" { m == 2 })*\n",
 		func(n int) string { return rep("x", n) + rep("y", n) + rep("z", n) },
 	},
 }

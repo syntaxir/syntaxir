@@ -384,7 +384,9 @@ every entry and run ([Edits](#edits)).
 [Evaluations of Rules](parsing.md#evaluations-of-rules), except that it also
 memoizes the rules that the first exception there leaves unmemoized in an
 ordinary parse (the transient rules); since a leader is memoized in every
-case, no leader is memoized only by a Document. The key of a transient rule
+case, no leader is memoized only by a Document. A Document memoizes the
+[threshold rules](parsing.md#threshold-entries) at every call with them, and
+keeps no threshold entry and no start table. The key of a transient rule
 holds, for each string variable that the rule reads, the assignment that bound
 its value: each assignment of a string that changes the variable is one of its
 own over the life of the Document, and backtracking restores the assignments of

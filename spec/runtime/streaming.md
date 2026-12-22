@@ -237,11 +237,13 @@ environments built since the previous element are let go of when an element is
 delivered, but a memo entry or skip record stored by then, such as one of a
 lookahead past the element, can still reach them: the count returns them when
 the stream prunes its memo past every such entry and record. A prune also
-returns the memo entries, slots and skip records it discards, and recounts the
+returns the memo entries, [threshold entries](parsing.md#threshold-entries), slots and skip records it discards, and recounts the
 memo keys and the lists of recovered errors that the remaining entries hold.
 What the start rule built before its `#stream` repetition stays counted for the
 whole stream. The count keeps the input buffer, the memo entries and the working
-stacks the stream holds. A finite `Memory` therefore bounds the largest window, not the length of
+stacks the stream holds, and the start table of threshold entries for the
+input that it holds, whose bytes before the input that the stream discards
+are returned with that input. A finite `Memory` therefore bounds the largest window, not the length of
 the stream, with one exception: recovered errors. Without a diagnostic limit
 they are retained for the result, so the count grows with every recovered error
 of the stream, whether or not a diagnostic callback receives them. With a
