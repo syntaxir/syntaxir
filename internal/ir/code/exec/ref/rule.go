@@ -21,6 +21,12 @@ type RuleSpec struct {
 	// results may depend on positions. Rec: it is on a cycle of calls, so that its evaluation takes one
 	// nesting level.
 	Memo, DocMemo, Leader, Positional, Rec bool
+	// Threshold: it is a threshold rule, of which a parse that reads no Document and inserts no missing
+	// token keeps threshold entries. Such a rule is memoized only by a Document parse (DocMemo without
+	// Memo), leads no cycle and is on none.
+	Threshold bool
+	// StreamStart: it is the start rule of the parse, if that is a stream parse (Config.Stream).
+	StreamStart bool
 	// Captures is the number of the rule's capture names; a rule without any is plain.
 	Captures int64
 	// Body is the script of the body: its k-th evaluation in the parse does Body[k], or the last of
@@ -33,7 +39,8 @@ type RuleSpec struct {
 // a parse in the missing-token mode (as MissingInsertOp does, charging nothing), extends the examined
 // input of a Document parse to Touch units past its start if Touch is positive (as doc.touch does),
 // sets the captures of the rule with the indexes Captures, each to a value no other evaluation made,
-// moves the position Len units past its start and succeeds if OK. A body that succeeds makes a value
+// moves the position Len units past its start, records if Reach is set that a repetition stopped there
+// after an iteration (as thr.reach does with 1), and succeeds if OK. A body that succeeds makes a value
 // no other evaluation made, and its rule attaches the captures it set to that value as fields.
 type Eval struct {
 	OK       bool
@@ -43,6 +50,7 @@ type Eval struct {
 	Missing  []MissingInsert
 	Touch    int64
 	Captures []int64
+	Reach    bool
 }
 
 // MissingInsert is a missing token that an evaluation of a body inserts at a site and a position, for
@@ -140,6 +148,10 @@ func (m *Model) callRule(o *code.Op, args []any) ([]any, bool) {
 		})
 	case "rule.positional":
 		return flag(func(s RuleSpec) bool { return s.Positional })
+	case "rule.threshold":
+		return flag(func(s RuleSpec) bool {
+			return s.Threshold && !m.cfg.Document && !m.cfg.Missing && !(m.cfg.Stream && s.StreamStart)
+		})
 	case "rule.id":
 		return []any{args[0].(RuleRef).Index}, true
 	case "rule.seen":
@@ -231,6 +243,9 @@ func (m *Model) perform(e Eval, start, act int64, capture func()) {
 		capture()
 	}
 	m.regs["pos"] = start + e.Len
+	if e.Reach {
+		m.reach(1)
+	}
 }
 
 // bodyQuantity returns exec.QBody for a call of o with args: the units that the evaluation it runs

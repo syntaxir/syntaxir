@@ -182,11 +182,11 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 	case *ir.Opt:
 		return b.optional(n.Body, b.node(n.Body), want)
 	case *ir.Repeat:
-		return b.repeatNode(n, false)
+		return b.reach(n.Max, b.repeatNode(n, false))
 	case *ir.Stream:
-		return b.repeatNode(n.Repeat, true)
+		return b.reach(n.Repeat.Max, b.repeatNode(n.Repeat, true))
 	case *ir.Scan:
-		return b.scanRepeat(n)
+		return b.reach(n.Max, b.scanRepeat(n))
 	case *ir.Look:
 		m := b.node(n.Body)
 		if n.Neg {
@@ -216,7 +216,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		if !ok {
 			return b.failf("projected field %s is not captured", n.Project)
 		}
-		return b.capture(n, b.projectRepeat(rep, m, slot, len(rep.Scope)), want)
+		return b.capture(n, b.reach(rep.Max, b.projectRepeat(rep, m, slot, len(rep.Scope))), want)
 	case *ir.Cut:
 		return b.cut()
 	case *ir.Succeed:
@@ -251,7 +251,19 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		}
 		return m
 	case *ir.Recover:
-		return b.recover(n.Body, b.node(n.Body), b.node(n.Skip), want && n.Attrs().Shape.K > 0)
+		body, skip := b.node(n.Body), b.node(n.Skip)
+		if b.cur.Threshold {
+			// The skip of a #recover is tested where it ends (state.Parser.ThrReach).
+			plain := skip
+			skip = func(p *state.Parser) (*valueimpl.Node, bool) {
+				v, ok := plain(p)
+				if ok {
+					p.ThrReach(1)
+				}
+				return v, ok
+			}
+		}
+		return b.recover(n.Body, body, skip, want && n.Attrs().Shape.K > 0)
 	case *ir.Missing:
 		return state.MissingLiteral(b.node(n.Body), n.Site, n.Lit.Text, want)
 	}
@@ -268,6 +280,22 @@ func (b *Builder) actionSite(i int) *actionSite {
 		return &actionSite{}
 	}
 	return &actionSite{prog: prog}
+}
+
+// reach returns the matcher m of a repetition of at most max iterations with the test of the threshold
+// policy: in a threshold rule, a repetition without an upper bound that consumed input is tested where
+// it stops (state.Parser.ThrReach), whether or not it then matches. A repetition that fails leaves the
+// position where its last iteration ended.
+func (b *Builder) reach(max int, m state.Matcher) state.Matcher {
+	if max >= 0 || !b.cur.Threshold {
+		return m
+	}
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
+		start := p.Pos
+		v, ok := m(p)
+		p.ThrReach(p.Pos - start)
+		return v, ok
+	}
 }
 
 // repeatNode builds the repetition n; stream reports that it delivers stream elements.

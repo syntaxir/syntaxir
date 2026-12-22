@@ -135,7 +135,7 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []c
 		if !ok {
 			continue
 		}
-		s := compose.StaticOperators{Suffix: StaticSuffix(label, r.ID), Typed: typed}
+		s := compose.StaticOperators{Suffix: StaticSuffix(label, r.ID), Typed: typed, Threshold: r.Policy.Threshold}
 		line := func(n int, l *core.OpLine) (compose.StaticLine, bool) {
 			spec, ok := t.Plan.Func(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: n})
 			if !ok {

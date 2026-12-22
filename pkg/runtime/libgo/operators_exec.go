@@ -97,6 +97,9 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 			break
 		}
 		p.Pos = a.End
+		if p.thresholdRule(r) {
+			p.ThrReach(1)
+		}
 		p.Env = a.Env
 		if p.Inserting() {
 			p.ReplayMissing(a.Ins, a.Errs, false)
@@ -165,6 +168,9 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 	a := p.longest(r.OperatorsRule.Prefix)
 	if a.Op != nil {
 		p.Pos = a.End
+		if p.thresholdRule(r) {
+			p.ThrReach(1)
+		}
 		p.Env = a.Env
 		if p.Inserting() {
 			p.ReplayMissing(a.Ins, a.Errs, false)
@@ -199,6 +205,9 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 		p.Frame = prevFrame
 		p.Cut = prevCut
 		if ok {
+			if p.thresholdRule(r) {
+				p.ThrReach(1)
+			}
 			p.NudBound = 1073741824
 			return p.LineResult(r, o, f, v, start), true
 		}
@@ -388,6 +397,9 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 			break
 		}
 		p.Pos = a.End
+		if p.thresholdRule(r.Rule) {
+			p.ThrReach(1)
+		}
 		p.Env = a.Env
 		if p.Inserting() {
 			p.ReplayMissing(a.Ins, a.Errs, false)
@@ -457,6 +469,9 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 	a := p.longest(r.OperatorsRule.Prefix)
 	if a.Op != nil {
 		p.Pos = a.End
+		if p.thresholdRule(r.Rule) {
+			p.ThrReach(1)
+		}
 		p.Env = a.Env
 		if p.Inserting() {
 			p.ReplayMissing(a.Ins, a.Errs, false)
@@ -492,6 +507,9 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		p.Frame = prevFrame
 		p.Cut = prevCut
 		if ok {
+			if p.thresholdRule(r.Rule) {
+				p.ThrReach(1)
+			}
 			p.NudBound = 1073741824
 			return p.LineResult(r, o, f, v, start), start, true
 		}

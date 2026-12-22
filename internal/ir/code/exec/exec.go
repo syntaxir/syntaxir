@@ -38,6 +38,9 @@ const (
 	Rec = "recovered"
 	// Rules is the grammar's rules: their descriptors and bodies.
 	Rules = "rules"
+	// Thr is the state of the threshold policy: the evaluation of a threshold rule in progress and the
+	// start table.
+	Thr = "threshold"
 )
 
 // Cost quantities: abstract measures of the state before a call, computed by the reference model.

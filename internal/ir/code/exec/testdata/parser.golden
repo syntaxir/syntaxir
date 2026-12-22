@@ -47,6 +47,12 @@ component growth
   // what the calls in their contexts depend on, and the tables of the results kept in each context (the
   // dependency memo).
 
+component threshold
+  // The state of the threshold policy (spec/runtime/parsing.md, Evaluations of Rules): the start
+  // of the evaluation of a threshold rule in progress with whether it is long, and the start table, one bit
+  // for each position, set where a threshold entry was stored. An evaluation of a threshold rule calls no
+  // rule, so one evaluation is in progress at a time.
+
 component window
   // The window of a stream parse: the input read and kept, the callback that receives the
   // elements of the #stream repetition, the recovered errors delivered so far, and the memory that the
@@ -734,6 +740,60 @@ op rule.freshFrame(r Rule) bool
   cost <= 0
   contract:
     // Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots.
+
+op rule.threshold(r Rule) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether the parse keeps threshold entries of the rule: the rule is a threshold rule,
+    // the parse neither reads a Document nor is in the missing-token mode, and the rule is not the start rule
+    // of a stream parse, whose only call is the top call of the stream.
+
+op thr.enter(start int)
+  component threshold
+  writes threshold
+  cost <= 0
+  contract:
+    // Begins the evaluation of a threshold rule from start: the evaluation is not long, except in a
+    // parse that stores every evaluation of a threshold rule (the experiment control), where it is long from
+    // the beginning.
+
+op thr.reach(n int)
+  component threshold
+  reads threshold, pos
+  writes threshold
+  cost <= 0
+  contract:
+    // Records that a repetition without an upper bound stopped at the position after n iterations,
+    // or with n = 1 that the skip of a #recover, an operand or the application of an operator part ended
+    // there: the evaluation of the threshold rule in progress is long if n > 0 and the position is 16
+    // position units or more past its start. Outside the evaluation of a threshold rule the call has no
+    // effect that a parse observes: thr.enter resets what it writes.
+
+op thr.long() bool
+  component threshold
+  reads threshold
+  cost <= 0
+  contract:
+    // Reports whether the evaluation that the last thr.enter began is long.
+
+op thr.marked(pos int) bool
+  component threshold
+  reads threshold
+  cost <= 0
+  contract:
+    // Reports whether the start table marks pos: a threshold entry was stored at pos in the parse,
+    // and the parse has not dropped the input at pos since.
+
+op thr.mark(pos int)
+  component threshold
+  reads threshold
+  writes threshold
+  cost <= 0
+  contract:
+    // Marks pos in the start table. The first mark of a parse takes the table into use.
+  requires:
+    // pos >= 0, and the parse holds the input at pos.
 
 op rule.id(r Rule) int
   component rules
@@ -2259,6 +2319,15 @@ op call.save(st CallState, start int, min int, key Values, c Ctx, rec int, m Exp
     // Saves in st the state that the end of the call needs: its position, its binding level, the
     // values of its key, its context state, the mark of its recovered errors and the record that its
     // isolation set aside.
+
+op call.saveThreshold(st CallState, start int, min int, rec int, m ExpMark)
+  component suspended
+  writes suspended
+  cost <= 0
+  contract:
+    // Saves in st the state that the end of a call of a threshold rule needs: its position, its binding
+    // level, the mark of its recovered errors and the record that its isolation set aside. The call has no
+    // context state, and the values of its key are taken where it stores.
 
 op call.saveExamined(st CallState, examined int, low int)
   component suspended

@@ -65,6 +65,9 @@ type Config struct {
 	// that can insert a missing token themselves or through a rule they call.
 	Missing      bool
 	MissingRules []bool
+	// ThresholdAll makes a parse in which every evaluation of a threshold rule is long (the experiment
+	// control of the threshold policy), as with a threshold of 0 units.
+	ThresholdAll bool
 	// CallUnitBefore models a target whose call protocol charges the unit of a call before rule.invoke
 	// or rule.invokePlain runs (as the generated runtimes' do), so that these charge no unit of their
 	// own and a call that reaches them has paid it.
@@ -172,6 +175,9 @@ type Model struct {
 	frm frameState
 	// rules
 	rule ruleState
+
+	// the threshold policy
+	thr thrState
 
 	// observe
 	obs obsState
@@ -402,6 +408,9 @@ func (m *Model) Allows(o *code.Op, args []any) bool {
 	if allowed, ok := m.allowsRule(o, args); ok {
 		return allowed
 	}
+	if allowed, ok := m.allowsThr(o, args); ok {
+		return allowed
+	}
 	if allowed, ok := m.allowsCall(o, args); ok {
 		return allowed
 	}
@@ -630,6 +639,9 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 		return res
 	}
 	if res, ok := m.callRule(o, args); ok {
+		return res
+	}
+	if res, ok := m.callThr(o, args); ok {
 		return res
 	}
 	if res, ok := m.callFrame(o, args); ok {

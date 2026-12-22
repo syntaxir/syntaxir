@@ -31,6 +31,8 @@ type trule struct {
 	cyclic bool
 	body   func(m *machine) (any, bool)
 	runs   int // the evaluations of the body
+	// threshold tells whether the parse keeps threshold entries of the rule (rule.threshold).
+	threshold bool
 }
 
 // action expression is an action expression of the model: what it evaluates to and what it leaves on the machine.
@@ -84,6 +86,13 @@ type machine struct {
 	// examined ends of the records that memo.store dropped with the entries it replaced.
 	evaluated int
 	forgot    []int64
+	// The threshold policy: the first position at which the evaluation in progress is long and whether
+	// it is, the positions that the start table marks, and the counts of the keys counted (units.key)
+	// and of the lookups made (memo.lookup).
+	thrLimit      int64
+	thrLong       bool
+	marked        map[int64]bool
+	keys, lookups int
 }
 
 // ctxModel scripts the context of the calls: the seed that ctx.enter returns, whether the call is
@@ -148,12 +157,17 @@ func newMachine() *machine {
 
 func (m *machine) UseRegisters(regs map[string]any) { m.regs = regs }
 
-func (m *machine) pos() int64         { return m.regs[exec.Pos].(int64) }
-func (m *machine) setPos(p int64)     { m.regs[exec.Pos] = p }
-func (m *machine) silent() bool       { return m.regs[exec.Silent].(int64) > 0 }
-func (m *machine) recover(e string)   { m.rec = append(m.rec, e) }
-func (m *machine) expect(e string)    { m.merge(m.pos(), []string{e}) }
-func (m *machine) advance(n int64)    { m.setPos(m.pos() + n) }
+func (m *machine) pos() int64       { return m.regs[exec.Pos].(int64) }
+func (m *machine) setPos(p int64)   { m.regs[exec.Pos] = p }
+func (m *machine) silent() bool     { return m.regs[exec.Silent].(int64) > 0 }
+func (m *machine) recover(e string) { m.rec = append(m.rec, e) }
+func (m *machine) expect(e string)  { m.merge(m.pos(), []string{e}) }
+func (m *machine) advance(n int64)  { m.setPos(m.pos() + n) }
+
+// reach records that a repetition of the body of a threshold rule stopped at the position after an
+// iteration (thr.reach).
+func (m *machine) reach() { m.Call(&code.Op{Name: "thr.reach"}, []any{int64(1)}) }
+
 func (m *machine) record() []string   { return slices.Clone(m.rec) }
 func (m *machine) farthest() int64    { return m.cur.far }
 func (m *machine) expected() []string { return m.cur.exps }
@@ -245,6 +259,31 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return nil
 	case "units.key":
 		// The rules of the model read no variable: their keys count nothing.
+		m.keys++
+		return nil
+	case "rule.threshold":
+		return []any{args[0].(*trule).threshold}
+	case "thr.enter":
+		m.thrLimit, m.thrLong = args[0].(int64)+ref.ThresholdUnits, false
+		return nil
+	case "thr.reach":
+		if args[0].(int64) > 0 && m.pos() >= m.thrLimit {
+			m.thrLong = true
+		}
+		return nil
+	case "thr.long":
+		return []any{m.thrLong}
+	case "thr.marked":
+		return []any{m.marked[args[0].(int64)]}
+	case "thr.mark":
+		if m.marked == nil {
+			m.marked = map[int64]bool{}
+		}
+		m.marked[args[0].(int64)] = true
+		return nil
+	case "call.saveThreshold":
+		st := args[0].(*parseState)
+		st.start, st.min, st.rec, st.mark, st.saved = args[1], args[2], args[3], args[4], true
 		return nil
 	case "rule.cyclic":
 		return []any{args[0].(*trule).cyclic}
@@ -523,6 +562,9 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		m.setPos(g.best.end)
 		m.rec = append(m.rec[:g.rec], g.best.errs...)
 		return []any{g.best}
+	}
+	if o.Name == "memo.lookup" {
+		m.lookups++
 	}
 	res := m.Model.Call(o, args)
 	if o.Name == "memo.store" {

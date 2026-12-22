@@ -27,6 +27,12 @@ protocol, each with the state that its begin saved for its end in a record that 
 		Contract: `Saves in st the state that the end of the call needs: its position, its binding level, the
 values of its key, its context state, the mark of its recovered errors and the record that its
 isolation set aside.`})
+	m.AddOp(&code.Op{Name: "call.saveThreshold", Component: Suspended,
+		Params: []code.Param{stArg, code.P("start", code.TInt), code.P("min", code.TInt), code.P("rec", code.TInt), code.P("m", mark)},
+		Writes: []string{Suspended},
+		Contract: `Saves in st the state that the end of a call of a threshold rule needs: its position, its binding
+level, the mark of its recovered errors and the record that its isolation set aside. The call has no
+context state, and the values of its key are taken where it stores.`})
 	m.AddOp(&code.Op{Name: "call.saveExamined", Component: Suspended,
 		Params: []code.Param{stArg, code.P("examined", code.TInt), code.P("low", code.TInt)}, Writes: []string{Suspended},
 		Features: []string{Document},

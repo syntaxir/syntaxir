@@ -221,6 +221,7 @@ The operations of the component `rules`.
 | `op rule.docMemo(r Rule) bool` | none | `0` | Reports whether a Document parse memoizes the rule. A Document parse in the missing-token mode memoizes no rule that can insert a missing token other than a leader, whose growth keeps its seed in the memo. |
 | `op rule.docOnlyMemo(r Rule) bool` | none | `0` | Reports whether a Document parse memoizes the rule and a parse from scratch does not; never for a rule that can insert a missing token in a parse in the missing-token mode. |
 | `op rule.positional(r Rule) bool` | none | `0` | Reports whether the results of the rule may depend on positions, not only on the input they examine. |
+| `op rule.threshold(r Rule) bool` | none | `0` | Reports whether the parse keeps threshold entries of the rule: the rule is a threshold rule, the parse neither reads a Document nor is in the missing-token mode, and the rule is not the start rule of a stream parse, whose only call is the top call of the stream. |
 | `op rule.cyclic(r Rule) bool` | none | `0` | Reports whether the rule is on a cycle of the call graph, so that a parse that counts compute units checks them at the entry of each call of the rule. |
 | `op rule.novalue(r Rule) bool` | none | `0` | Reports whether the rule makes no value: its calls return the null value. |
 | `op rule.freshFrame(r Rule) bool` | none | `0` | Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots. |
@@ -318,6 +319,19 @@ The operations of the component `operators`.
 | `op opr.failed(op Operator, min int) bool` | reads operators | `0` | Reports whether the carry records that the right operand of op, parsed with the minimum binding level min, failed. |
 | `op opr.backtrack(pos int)` | reads operators; writes operators | `0` | Clears the carry when it holds an outcome kept at a position after pos: the activation went back before it. |
 
+## Threshold Policy
+
+The operations of the component `threshold`: the [threshold policy](../runtime/parsing.md#evaluations-of-rules) of
+the rules that call no rule.
+
+| Declaration | State | Cost | Contract |
+|:--|:--|:--|:--|
+| `op thr.enter(start int)` | writes threshold | `0` | Begins the evaluation of a threshold rule from start: the evaluation is not long, except in a parse that stores every evaluation of a threshold rule (the experiment control), where it is long from the beginning. |
+| `op thr.reach(n int)` | reads threshold, pos; writes threshold | `0` | Records that a repetition without an upper bound stopped at the position after n iterations, or with n = 1 that the skip of a #recover, an operand or the application of an operator part ended there: the evaluation of the threshold rule in progress is long if n > 0 and the position is 16 position units or more past its start. Outside the evaluation of a threshold rule the call has no effect that a parse observes: thr.enter resets what it writes. |
+| `op thr.long() bool` | reads threshold | `0` | Reports whether the evaluation that the last thr.enter began is long. |
+| `op thr.marked(pos int) bool` | reads threshold | `0` | Reports whether the start table marks pos: a threshold entry was stored at pos in the parse, and the parse has not dropped the input at pos since. |
+| `op thr.mark(pos int)` | reads threshold; writes threshold | `0` | Marks pos in the start table. The first mark of a parse takes the table into use. Requires: pos >= 0, and the parse holds the input at pos. |
+
 ## Suspended Calls
 
 The operations of the component `suspended`.
@@ -326,6 +340,7 @@ The operations of the component `suspended`.
 |:--|:--|:--|:--|
 | `op call.state() CallState` | writes suspended | `0` | Returns a record for the state of a call that the caller holds until the call ends. |
 | `op call.save(st CallState, start int, min int, key Values, c Ctx, rec int, m ExpMark)` | writes suspended | `0` | Saves in st the state that the end of the call needs: its position, its binding level, the values of its key, its context state, the mark of its recovered errors and the record that its isolation set aside. |
+| `op call.saveThreshold(st CallState, start int, min int, rec int, m ExpMark)` | writes suspended | `0` | Saves in st the state that the end of a call of a threshold rule needs: its position, its binding level, the mark of its recovered errors and the record that its isolation set aside. The call has no context state, and the values of its key are taken where it stores. |
 | `op call.saveExamined(st CallState, examined int, low int) [document]` | writes suspended | `0` | Saves in st the examined input of the enclosing call, which doc.enter returned. |
 | `op call.saveMissing(st CallState, mark int) [missing]` | writes suspended | `0` | Saves in st the mark of the missing-token record, which missing.mark returned. |
 | `op call.start(st CallState) int` | reads suspended | `0` | Returns the position of the call that st holds. Requires: st holds a call that call.save saved. |
