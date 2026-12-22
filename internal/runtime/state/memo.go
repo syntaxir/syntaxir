@@ -229,7 +229,7 @@ var memoChunkBytes = [...]uint64{80, 144, 288, 640, 1280, 2688, 4864, 9472, 1907
 // memoChunkEntriesAt(i) records, as memoChunkBytes is for the entries.
 var (
 	memoExtChunkBytes  = [len(memoChunkBytes)]uint64{24, 48, 96, 192, 384, 896, 1792, 3200, 6528, 13568, 27264}
-	memoRareChunkBytes = [len(memoChunkBytes)]uint64{48, 80, 160, 320, 640, 1408, 2688, 5376, 10880, 21760, 40960}
+	memoRareChunkBytes = [len(memoChunkBytes)]uint64{48, 80, 160, 320, 704, 1408, 2688, 5376, 10880, 21760, 40960}
 )
 
 // memoChunkPrefix[n] is the sum of memoChunkBytes over the first n chunks.

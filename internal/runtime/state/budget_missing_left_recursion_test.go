@@ -60,15 +60,17 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		ctxOff    bool
 	}
 	type usage struct{ compute, memory uint64 }
+	// Each parse takes the first two chunks of the rare parts of its memo entries: 48 and 80 bytes for
+	// one and two 40-byte parts (memoRareChunkBytes).
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 21508},
-		{engine.Closure, true, 10, false}:            {43, 5084},
-		{engine.Closure, false, 0, true}:             {43, 23052},
-		{engine.Bytecode, false, 0, true}:            {43, 51660},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 53884},
-		{engine.Bytecode, false, 10, false}:          {43, 50116},
-		{engine.BytecodeIterative, false, 10, false}: {43, 51716},
-		{engine.Bytecode, true, 10, false}:           {43, 29612},
+		{engine.Closure, false, 10, false}:           {43, 21564},
+		{engine.Closure, true, 10, false}:            {43, 5140},
+		{engine.Closure, false, 0, true}:             {43, 23108},
+		{engine.Bytecode, false, 0, true}:            {43, 51716},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 53940},
+		{engine.Bytecode, false, 10, false}:          {43, 50172},
+		{engine.BytecodeIterative, false, 10, false}: {43, 51772},
+		{engine.Bytecode, true, 10, false}:           {43, 29668},
 	}
 	const source = "abb+a-a+a"
 	for r, w := range want {
