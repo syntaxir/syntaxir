@@ -21,7 +21,9 @@ preserving depth accounting, cuts, environment rollback, recovered errors and
 result finalization. Call sites known to be plain bypass the memo decision. The
 iterative VM combines the plain call with its body frame; generated Go and
 TypeScript emit rule-specific wrappers. Document parsing still memoizes
-transient rules and must take the appropriate Document route.
+transient rules and must take the appropriate Document route. A
+[threshold rule](M210-threshold-entries.md) is never plain: its calls isolate
+their expectations and may store their result, which the call protocol does.
 
 ## Scope
 
