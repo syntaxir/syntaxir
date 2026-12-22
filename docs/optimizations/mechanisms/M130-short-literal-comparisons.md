@@ -24,6 +24,14 @@ the match of U+FFFD against an invalid byte. Unicode literals and
 one-to-five-point boundary tests prevent treating the byte length as the
 character count.
 
+A literal that the parser does not compare in place (longer than the setting, or every literal with
+the setting at 0) calls the library's match. Without a value, in a parse that reads its whole input
+in place and does not track it, that match makes the same comparison inside the library: the first
+byte, then the rest, a miss recorded directly as the expectation of the literal, and as many units as
+the literal has code points, or bytes in the Bytes unit. That is the count of the general path for any
+literal, U+FFFD included, since a literal's text is the encoding of its code points. The parser then
+pays the call alone, not the general path's tests of tracking and streams and its count of the input.
+
 ## Scope
 
 Eligible generated Go Node and typed direct bodies, in both position units.
@@ -35,7 +43,8 @@ backends retain their literal route.
 The setting is the longest literal, in code points, that is compared in place; 0 generates the same grammar
 with every literal going through the general matcher. With 0, parse time over the ten language grammars is
 1.016 times that of the default and `parser.go` is 0.930 times its size (record 136), which is why the `size`
-profile uses 0.
+profile uses 0. The in-place path of the library's match is part of its implementation, with no control
+of its own.
 
 ## Evidence and Implementation
 
