@@ -72,7 +72,28 @@ func StaticOperators(l *library.Library, reqs []int, typed bool, run func(line i
 		if err != nil {
 			return "", err
 		}
+		if !typed && strings.HasPrefix(l.Requests[i].Fn, "operatorsLevel") {
+			src, err = deepLevelEntry(src)
+			if err != nil {
+				return "", err
+			}
+		}
 		b.WriteString("\n" + src)
 	}
 	return b.String(), nil
+}
+
+// deepLevelEntry returns the source of the printed level function of a Node Operators Rule
+// (operatorsLevel) with the handover of design record 094 at its entry: past the threshold the level
+// runs in the library's resumable form (DeepOperatorsRuleLevel), as the library's own calls of a level
+// do (operatorsRuleLevelAt), so that the level and every level that it nests run on the frame stack.
+// The check comes before the level takes its nesting level, as there.
+func deepLevelEntry(src string) (string, error) {
+	const head = "(p *Parser, r *Rule, min int) (*StoredNode, bool) {\n"
+	i := strings.Index(src, head)
+	if i < 0 || strings.Count(src, head) != 1 {
+		return "", fmt.Errorf("internal error: the level function of a static Operators Rule has no signature %q", head)
+	}
+	i += len(head)
+	return src[:i] + "\tif p.DeepPast() {\n\t\treturn p.DeepOperatorsRuleLevel(r, min)\n\t}\n" + src[i:], nil
 }
