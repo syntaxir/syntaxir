@@ -149,7 +149,7 @@ type Params struct {
 	// false for a rule without them, which runs the library's table interpreter. lines are the line
 	// functions of the rule by line number (opr.runLine), skip its trivia function or "", and slots the
 	// number of capture slots of each line, which the functions must have been built with.
-	StaticOperators func(table string, rule int, lines map[int]string, skip string, slots map[int]int) (src, parse string, ok bool, err error)
+	StaticOperators func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *StaticValues) (src, parse string, ok bool, err error)
 }
 
 // NoNodeRules reports whether the Node table of a parser with the options o holds no rule bodies: a
@@ -588,6 +588,12 @@ type Generator struct {
 	// staticStart is the variable of the offset at which the rule was entered, for the typed action function being
 	// printed (typedActionStmts), or empty if the function reads the context.
 	staticStart string
+	// staticAt, if set, holds the positions at which the range of a struct that the typed action function being
+	// printed makes starts and ends, in place of the offsets from staticStart to the position (operatorsApply).
+	staticAt [2]string
+	// lineTypes holds the static types of the registers that the operand lines of the Operators Rule being printed
+	// return their values in (valueLine), by line number, for those that have one.
+	lineTypes map[int]code.Type
 	// scratch is the variable of the storage of the scratch stacks, for a typed action function that takes the
 	// elements of lists from them, or empty.
 	scratch string
@@ -1678,6 +1684,17 @@ func classReject(e *ast.CharClass) string {
 	return "!(" + cond + ")"
 }
 
+// StaticValues says how the parser prints the functions of an Operators Rule that hold the values of the rule
+// in registers of its static type (compose.StaticValues): Type is the Go type of the registers, Apply the name of
+// the function that applies the operator of a match to two of them (compose.OpApplyValue), and Start that of the
+// function that reads where the range of a value starts (compose.OpValueStart).
+type StaticValues struct {
+	Type, Apply, Start string
+	// static is the name of the static type, and held says that the registers hold a held join in the offsets form.
+	static string
+	held   bool
+}
+
 func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "\t%s[%d].OperatorsRule = &%s{\n", g.tableVar(), r.ID, g.pick("OperatorsRule", "TOperatorsRule"))
@@ -1686,6 +1703,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	// The functions of the lines by line number, with the number of capture slots of each, for the
 	// functions of the rule's own (Params.StaticOperators).
 	lines, slots, skip := map[int]string{}, map[int]int{}, ""
+	g.lineTypes = map[int]code.Type{}
 	if e.Skip != nil {
 		s := check.NewScope()
 		m := g.operatorsRuleBody(plandata.Key{Use: plandata.OperatorsSkip, Rule: r.ID}, s)
@@ -1726,8 +1744,10 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	fmt.Fprintf(&b, "\t\tLed: []*%s{%s},\n", op, strings.Join(led, ",\n"))
 	b.WriteString("\t}\n")
 	parse := ""
+	var values *StaticValues
 	if h := g.params.StaticOperators; h != nil && co != nil {
-		src, name, ok, err := h(g.IRTable(), r.ID, lines, skip, slots)
+		values = g.staticValues(r, co)
+		src, name, ok, err := h(g.IRTable(), r.ID, lines, skip, slots, values)
 		if err != nil {
 			g.Unprintable(fmt.Sprintf("the functions of the Operators Rule %s: %v", g.Cur.Name, err))
 		}
@@ -1735,8 +1755,26 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 			g.Methods.WriteString(src + "\n")
 			parse = name
 		}
+		if ok && values != nil {
+			g.operatorsDoor(r, parse, values)
+		}
 	}
-	if parse != "" {
+	if parse == "" && co != nil {
+		for i := range co.Operands {
+			if spec, ok := g.plan.Func(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}); ok && spec.Form == lowerdata.Flat {
+				g.Unprintable("the Operators Rule " + g.Cur.Name + ", whose operand lines return their values, without functions of its own")
+				break
+			}
+		}
+	}
+	if parse != "" && values != nil {
+		// The table holds the value as the library does: every call of the rule takes it there.
+		boxed := "any(v)"
+		if values.held {
+			boxed = joinHelper("Box", values.Type) + "(p, v)"
+		}
+		fmt.Fprintf(&b, "\t%s[%d].Body = func(p *%s, min int) (%s, bool) {\n\t\tv, ok := %s(p, %s[%d], min)\n\t\tif !ok {\n\t\t\treturn nil, false\n\t\t}\n\t\treturn %s, true\n\t}\n", g.tableVar(), r.ID, g.recv(), g.valType(), parse, g.tableVar(), r.ID, boxed)
+	} else if parse != "" {
 		fmt.Fprintf(&b, "\t%s[%d].Body = func(p *%s, min int) (%s, bool) { return %s(p, %s[%d], min) }\n", g.tableVar(), r.ID, g.recv(), g.valType(), parse, g.tableVar(), r.ID)
 	} else {
 		fmt.Fprintf(&b, "\t%s[%d].Body = func(p *%s, min int) (%s, bool) { return p.OperatorsRuleParse(%s[%d], min) }\n", g.tableVar(), r.ID, g.recv(), g.valType(), g.tableVar(), r.ID)
@@ -1754,6 +1792,12 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 	if l == nil {
 		g.Unprintable("a line of an Operators Rule of rule " + g.Cur.Name + " without its Core IR")
 		return "nil"
+	}
+	if spec, ok := g.plan.Func(k); ok && spec.Form == lowerdata.Flat {
+		// The line is a function that returns its value, which only the functions of the rule's own call:
+		// the table has its place, without a matcher or an action.
+		lines[k.Line], slots[k.Line] = g.valueLine(k), 0
+		return fmt.Sprintf("&%s{Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), g.shaper(e))
 	}
 	s := check.NewScope()
 	m := g.operatorsRuleBody(k, s)

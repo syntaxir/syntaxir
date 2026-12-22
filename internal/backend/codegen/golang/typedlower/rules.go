@@ -2,6 +2,7 @@ package typedlower
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -20,7 +21,8 @@ import (
 // return a value of their static type, the registers of static types, the calls of tval.box and
 // tval.unbox, the rules that gather the elements of lists on scratch stacks, those that return the range of the
 // elements of their list there, the rules of string node types that return offsets, the held joins, and the
-// captures of terminals, classes and #atomic expressions that keep the offsets of their matches.
+// captures of terminals, classes and #atomic expressions that keep the offsets of their matches. Operators Rules are
+// among the first: their functions of their own hold their values in registers of the static type.
 const (
 	PassRules          = "typed-rules"
 	CounterRules       = "rules"
@@ -32,6 +34,7 @@ const (
 	CounterStringRules = "string-rules"
 	CounterHeldJoins   = "held-joins"
 	CounterCaptures    = "string-captures"
+	CounterOperators   = "operators-rules"
 )
 
 // Rules returns the step typed-rules, which runs after the step named after on a table at the Exec stage.
@@ -44,7 +47,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 	return pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[code.Exec]]{
 		Decl: pipe.Decl{Name: PassRules, Required: true, After: []string{after},
 			Params: []string{TypedLowering, spanless}, Patterns: []string{TypedLowering},
-			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered, CounterListRules, CounterStringRules, CounterHeldJoins, CounterCaptures},
+			Counters:   []string{CounterRules, CounterRegisters, CounterBoxes, CounterUnboxes, CounterGathered, CounterListRules, CounterStringRules, CounterHeldJoins, CounterCaptures, CounterOperators},
 			Obligation: "Every rule returns the value that it returned, in the form of its static type where its signature has one, after the same events."},
 		In: plandata.ExecTable, Out: plandata.ExecTable,
 		Run: func(c *pipe.Ctx[*plandata.Table[code.Exec]], t *plandata.Table[code.Exec]) (*plandata.Table[code.Exec], pass.PreservedSet, error) {
@@ -56,6 +59,7 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 				return t, pass.PreserveAll(), err
 			}
 			c.Count(CounterRules, n.rules)
+			c.Count(CounterOperators, n.operators)
 			c.Count(CounterRegisters, n.registers)
 			c.Count(CounterBoxes, n.boxes)
 			c.Count(CounterUnboxes, n.unboxes)
@@ -79,7 +83,8 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 //     rule 1).
 //   - A join of whose values a function may drop one (dropped) is held: its registers hold the offsets of the
 //     matches of string nodes, of which nodes are made where a store or a box reads them (Representation
-//     Selection rule 3).
+//     Selection rule 3). So is the join of an Operators Rule that would hold its values in registers of it
+//     (operators), whose functions drop them.
 func lower(t *plandata.Table[code.Exec], spanless bool, allow func(rule string) bool) (counts, error) {
 	m := t.Module.Module()
 	unread, held := map[string]bool{}, map[string]bool{}
@@ -104,6 +109,7 @@ func lower(t *plandata.Table[code.Exec], spanless bool, allow func(rule string) 
 		boxed, drops := nodeBoxes(l.m), map[string]bool(nil)
 		if holdJoins {
 			drops = l.dropped()
+			maps.Copy(drops, l.hold)
 		}
 		if len(boxed) == 0 && len(drops) == 0 {
 			*m = *l.m
@@ -138,7 +144,7 @@ func eligible(t *plandata.Table[code.Exec]) bool {
 }
 
 // counts are the counters of a run.
-type counts struct{ rules, registers, boxes, unboxes, gathered, lists, strings, held, captures int }
+type counts struct{ rules, registers, boxes, unboxes, gathered, lists, strings, held, captures, operators int }
 
 // lowering is one run of typed-rules on a table.
 type lowering struct {
@@ -150,6 +156,11 @@ type lowering struct {
 	// variants holds the typed functions of the action sites that take values, and lists those that take elements
 	// from scratch stacks.
 	variants, lists map[int]*code.Func
+	// lines holds the operand lines of the Operators Rules whose functions hold the values of the rule in registers
+	// of its static type (operators), by their functions: each returns its value in that type.
+	lines map[*code.Func]*typedRule
+	// hold holds the joins that an Operators Rule would be typed with if their registers held offsets (operators).
+	hold map[string]bool
 	// listRules holds the rules that leave the elements of their list on a scratch stack (listRule), by ID.
 	listRules map[int]*typedRule
 	// committed holds the rules whose calls may reach a commit point (commits), by ID.
@@ -163,6 +174,8 @@ type lowering struct {
 
 // typedRule is a rule that returns a value of its static type.
 type typedRule struct {
+	// f is the function of the rule's body, or of an operand line of an Operators Rule (lowering.lines); nil for
+	// a typed Operators Rule, whose body the functions of the rule's own run (operators).
 	f *code.Func
 	// static is the static type, and end the form of the end of the body.
 	static *code.StaticType
@@ -214,6 +227,7 @@ func (l *lowering) run(allow func(rule string) bool) (counts, error) {
 		unsetSaves(f)
 	}
 	l.candidates(act, allow)
+	l.operators(allow)
 	for l.settle() {
 	}
 	if len(l.typed) == 0 {
@@ -231,7 +245,12 @@ func (l *lowering) run(allow func(rule string) bool) (counts, error) {
 	tval.Declare(l.m, prim.TValue, prim.TCtx)
 	byFunc := map[*code.Func]*typedRule{}
 	for _, r := range l.typed {
-		byFunc[r.f] = r
+		if r.f != nil {
+			byFunc[r.f] = r
+		}
+	}
+	for f, r := range l.lines {
+		byFunc[f] = r
 	}
 	plans := l.settleLists()
 	for _, r := range l.listRules {
@@ -848,7 +867,7 @@ func (w *rewriter) node(t string) string {
 
 // count returns the counters of the lowered module.
 func (l *lowering) count() counts {
-	n := counts{rules: len(l.typed), captures: l.captures}
+	n := counts{rules: len(l.typed), captures: l.captures, operators: l.operatorsRules()}
 	for _, h := range l.held {
 		if h {
 			n.held++

@@ -120,6 +120,51 @@ func (g *Generator) operatorsRuleBody(k plandata.Key, scope *check.Scope) string
 	return g.framedFunc(l, spec.Slots, scope, g.Cur.Name+comment, false)
 }
 
+// valueLine prints the operand line of the use k of an Operators Rule that the plan lowers as a flat
+// function (plandata.Unit.OperandValues) and returns its name: a function that matches the line with
+// its captures in locals, evaluates the line's action in place and returns the value of the line. It
+// leaves the position, the recovered errors and the variable environment of a failed match to its
+// caller, which returns to the backtracking point of the line, and keeps the bindings of a match, as
+// a framed line does.
+func (g *Generator) valueLine(k plandata.Key) string {
+	l := g.planned(k)
+	d := g.execFlatRule(newPrimPrinter(g, false, l), l)
+	var b strings.Builder
+	var vs []dvar
+	if d.start {
+		vs = append(vs, dvar{"start", "int"})
+	}
+	if d.succeed {
+		vs = append(vs, dvar{"v", g.resultType(d)})
+	}
+	if d.ctx {
+		vs = append(vs, dvar{"c", "*TActCtx"})
+	}
+	b.WriteString(varLinesExcept(append(vs, d.vars...), d.dead, d.quiet))
+	if d.start {
+		b.WriteString("\tstart = p.Pos\n")
+	}
+	b.WriteString(d.body)
+	if d.succeed {
+		b.WriteString("\treturn v, true\n")
+	}
+	if d.fail {
+		zero := "nil"
+		if d.static == stackRange || d.str != "" {
+			zero = d.static + "{}"
+		}
+		b.WriteString("fail:\n\treturn " + zero + ", false\n")
+	}
+	if t := resultOf(l.Func); t.Kind == code.KStatic || t.Kind == code.KStr {
+		g.lineTypes[k.Line] = t
+	}
+	name, shared := g.MethodName(g.recv()+"/"+g.resultType(d)+"/line", b.String())
+	if !shared {
+		fmt.Fprintf(&g.Methods, "// %s (operand line %d of the Operators Rule, body inlined)\nfunc %s(p *%s) (%s, bool) {\n%s}\n\n", g.Cur.Name, k.Line, name, g.recv(), g.resultType(d), b.String())
+	}
+	return name
+}
+
 // operatorsRuleOf returns the Core IR of the Operators Rule r, or nil if no table is being printed
 // (common.Generator.Exec): every table prints the lines of an Operators Rule from its functions
 // (operatorsRuleBody decides each line).
@@ -341,4 +386,143 @@ func (p *primPrinter) reject(c prim.Class, ch string) string {
 // shaper returns the package variable that holds the shaper of the shape.
 func (p *primPrinter) shaper(sh prim.Shape) string {
 	return p.g.shaperOf(fmt.Sprintf("Shaper{Elems: %v, K: %d, Mode: %d, Tuple: %v, Shared: %v}", sh.Elems, sh.K, sh.Mode, sh.Tuple, sh.Shared))
+}
+
+// staticValues returns how the functions of the Operators Rule r, whose Core IR is co, hold the values of the rule
+// in registers of its static type, or nil if they hold the values of the runtime: every operand line returns its
+// value in the type (valueLine), which for a held join is the offsets form. It prints the function that applies the
+// operators and the one that reads where the range of a value starts: a field of a struct, selected over the
+// members of a join, or the position of the offsets that a register holds.
+func (g *Generator) staticValues(r *common.Rule, co *core.OperatorsRule) *StaticValues {
+	static, ok := g.lineTypes[0]
+	if !ok {
+		return nil
+	}
+	for i := range co.Operands {
+		if g.lineTypes[i] != static {
+			g.Unprintable("the Operators Rule " + g.Cur.Name + ", whose operand lines return values of different forms")
+			return nil
+		}
+	}
+	m := g.table.Module.Module()
+	suffix := fmt.Sprintf("%s%d", exportName(g.IRTable()), r.ID)
+	typ := g.staticType(m, static.Handle)
+	if static.Kind == code.KStr {
+		typ = g.typedGen.joinReg(m, static.Handle, typ)
+	}
+	v := &StaticValues{Type: typ, Apply: "operatorsApply" + suffix, Start: "operatorsStart" + suffix,
+		static: static.Handle, held: static.Kind == code.KStr}
+	var b strings.Builder
+	fmt.Fprintf(&b, "// %s: the position at which the range of the value v starts.\nfunc %s(p *TParser, v %s) int {\n", g.Cur.Name, v.Start, v.Type)
+	x := "v"
+	if v.held {
+		x = "v.v"
+	}
+	if members := m.Static(static.Handle).Members; members != nil {
+		fmt.Fprintf(&b, "\tswitch x := %s.(type) {\n", x)
+		for _, n := range members {
+			fmt.Fprintf(&b, "\tcase %s:\n", g.staticType(m, n))
+			if v.held && m.Static(n).String {
+				// A nil pointer marks the offsets of a match of which no node is made (joinDecls).
+				b.WriteString("\t\tif x == nil {\n\t\t\treturn int(p.At(int(v.start)))\n\t\t}\n")
+			}
+			b.WriteString("\t\treturn int(x.Span.Start)\n")
+		}
+		// A value that is no member of the join is one that recovery left in its place.
+		fmt.Fprintf(&b, "\t}\n\tstart, _ := any(%s).(interface{ Range() (int, int) }).Range()\n\treturn start\n}\n\n", x)
+	} else {
+		b.WriteString("\treturn int(v.Span.Start)\n}\n\n")
+	}
+	g.Methods.WriteString(b.String())
+	g.operatorsApply(r, co, v)
+	return v
+}
+
+// resultOf returns the type of the local of the value that the function f of a rule or a line returns.
+func resultOf(f *code.Func) code.Type {
+	a := prim.AttrsOf(f)
+	for _, p := range f.Locals {
+		if a != nil && p.Name == a.Result {
+			return p.Type
+		}
+	}
+	return code.Type{}
+}
+
+// exportName returns name with its first letter in upper case.
+func exportName(name string) string { return strings.ToUpper(name[:1]) + name[1:] }
+
+// operatorsApply prints the function v.Apply of the Operators Rule r, whose Core IR is co: it applies the
+// operator of the match a to the operands lhs and rhs, registers of the rule's static type, by evaluating the
+// typed function of the action of the operator's line in place. The struct that the action makes has the range
+// of the application, in positions: from lstart, where the left operand starts, or the operator of a prefix
+// application, to the position, or to the end of a postfix operator. The operator's value is the node of its
+// match, made only for an action that reads it, as the library's application makes it (OperatorsRuleBuild). The
+// registers of a held join hold offsets, of which the action stores the nodes.
+func (g *Generator) operatorsApply(r *common.Rule, co *core.OperatorsRule, v *StaticValues) {
+	var b strings.Builder
+	caps, start, at := g.caps, g.staticStart, g.staticAt
+	for _, op := range co.Ops {
+		fmt.Fprintf(&b, "\tcase %d:\n", op.ID)
+		g.caps = map[string]string{"lhs": "lhs", "rhs": "rhs", "op": "op"}
+		site := g.LineSite(op.Line)
+		if v.held {
+			// The action stores its operands: the node of the offsets of each that it reads is made once, here.
+			_, f := g.TypedSiteFunc(site, false)
+			reads := tval.Captures(f)
+			for _, name := range []string{"lhs", "rhs"} {
+				if _, ok := reads[name]; ok {
+					fmt.Fprintf(&b, "\t\t%sv := %s(p, %[1]s)\n", name, joinHelper("Node", v.Type))
+					g.caps[name] = name + "v"
+				}
+			}
+		}
+		if !op.Line.OpUnused {
+			b.WriteString("\t\tm := p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), true)\n\t\tm.TSetFresh(false)\n\t\top := any(m)\n")
+		}
+		g.staticAt = [2]string{"int32(lstart)", "p.At(p.Pos)"}
+		if op.Kind == ast.Postfix {
+			g.staticAt[1] = "p.At(a.End)"
+		}
+		stmts, res := g.typedActionStmts(site, "lstart", "")
+		if v.held {
+			res = v.Type + "{v: " + res + "}"
+		}
+		b.WriteString(stmts + "\t\treturn " + res + "\n")
+	}
+	g.caps, g.staticStart, g.staticAt = caps, start, at
+	fmt.Fprintf(&g.Methods, "// %s: the application of the operator of the match a to lhs and rhs, the left of which starts at the position lstart.\nfunc %s(p *TParser, a *TOperatorsRuleAttempt, lhs %s, lstart int, rhs %[3]s) %[3]s {\n\tswitch a.Op.Id {\n%s\t}\n\tpanic(\"internal error: an operator of another Operators Rule\")\n}\n\n",
+		g.Cur.Name, v.Apply, v.Type, b.String())
+}
+
+// operatorsDoor prints the call of the Operators Rule r that holds its values in registers of its static type
+// (staticValues), whose function parse runs the rule: u<id>, which every call of the rule in the table names
+// with its binding level, and which returns the register. It does what the library's call does for the rule
+// (callBody): the unit of the call, the split memo door of a memoized rule (splitDoor), which only calls
+// without a binding level reach (typed-rules selects no other memoized rule), and the invocation v<id> as
+// invokePlainBody runs it. The value of the rule is that of its lines as it is.
+func (g *Generator) operatorsDoor(r *common.Rule, parse string, v *StaticValues) {
+	m := &g.Methods
+	d := &flatRule{static: v.Type}
+	if v.held {
+		d.str = v.static
+	}
+	name, inv := g.ruleFunc("u", r.ID), g.ruleFunc("v", r.ID)
+	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser, min int) (%s, bool) {\n", r.Name, name, v.Type)
+	memo := r.Memo && !r.Transient && !(g.inserts() && r.Missing)
+	m.WriteString(g.callUnit("\tp", r))
+	if memo && g.Logical && len(r.Vars) > 0 {
+		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
+	}
+	if memo {
+		g.splitDoor(r, d, inv+"Outer")
+	}
+	fmt.Fprintf(m, "\treturn %s(p, min)\n}\n\n", inv)
+	if memo {
+		fmt.Fprintf(m, "// %s, called without a binding level\nfunc %sOuter(p *TParser) (%s, bool) { return %[2]s(p, 0) }\n\n", r.Name, inv, v.Type)
+	}
+	fmt.Fprintf(m, "// %s, called as by invokePlain\nfunc %s(p *TParser, min int) (%s, bool) {\n", r.Name, inv, v.Type)
+	m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
+	fmt.Fprintf(m, "\tv, ok := %s(p, %s[%d], min)\n%s\tp.Cut = prevCut\n\tp.DropTrail(trail)\n\tif !ok {\n\t\t%s\n\t}\n\tp.Env = prevEnv\n\treturn v, ok\n}\n\n",
+		parse, g.tableVar(), r.ID, leaveRec(r), g.restoreRec("start", "rec"))
 }

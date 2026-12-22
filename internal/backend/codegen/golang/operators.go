@@ -7,12 +7,17 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/libprint"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/compose"
 	"syntaxir.dev/sxir/internal/ir/code/exec/library"
+	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
+	"syntaxir.dev/sxir/internal/ir/code/tval"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
+	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/pass/pipe"
@@ -124,7 +129,8 @@ func StaticSuffix(label string, rule int) string {
 
 // staticOperators returns the static tables of the Operators Rules of the table t labeled label,
 // typed if typed: each rule of its Core IR that is an Operators Rule whose every line the plan holds.
-// A line's slots are the distinct names of its planned scope, as the printer counts them.
+// A line's slots are the distinct names of its planned scope, as the printer counts them, and an
+// operand line that the plan lowers as a flat function returns its value (compose.StaticLine.Value).
 func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []compose.StaticOperators {
 	if t == nil || t.Plan == nil || t.IR == nil {
 		return nil
@@ -145,7 +151,20 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []c
 			for _, sl := range spec.Slots {
 				names[sl.Name] = true
 			}
-			return compose.StaticLine{Line: n, Slots: len(names), Fresh: l.FreshFrame}, true
+			return compose.StaticLine{Line: n, Slots: len(names), Fresh: l.FreshFrame, Value: spec.Form == lowerdata.Flat}, true
+		}
+		// The rule holds its values in registers of its static type if typed-rules typed its operand lines, all
+		// or none of them.
+		static := 0
+		for i := range o.Operands {
+			// A register of the offsets form is another type than one of the values of the same static type.
+			if f := lineFunc(t, r.ID, i); f != nil && (resultType(f).Kind == code.KStatic || resultType(f).Kind == code.KStr) {
+				static++
+				s.Values = &compose.StaticValues{Type: compose.StaticRegister(resultType(f).String()), Apply: s.Suffix}
+			}
+		}
+		if static != 0 && static != len(o.Operands) {
+			panic(fmt.Sprintf("internal error: %d of the %d operand lines of the Operators Rule %s return values of its static type", static, len(o.Operands), r.Name))
 		}
 		complete := true
 		if o.Skip != nil {
@@ -155,6 +174,7 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []c
 		for i, l := range o.Operands {
 			sl, ok := line(i, l)
 			complete = complete && ok
+			sl.Passes = s.Values != nil && !makes(t, lineFunc(t, r.ID, i))
 			s.Operands = append(s.Operands, sl)
 		}
 		for _, op := range o.Ops {
@@ -174,15 +194,82 @@ func staticOperators(label string, typed bool, t *plandata.Table[code.Exec]) []c
 	return out
 }
 
+// lineFunc returns the function of the operand line n of the Operators Rule rule in the table t, or nil if
+// the plan does not hold the line.
+func lineFunc(t *plandata.Table[code.Exec], rule, n int) *code.Func {
+	for i, s := range t.Plan.Funcs {
+		if s.Key == (plandata.Key{Use: plandata.OperatorsLine, Rule: rule, Line: n}) {
+			return t.Module.Module().Funcs[i]
+		}
+	}
+	return nil
+}
+
+// resultType returns the type of the local of the value that the function f of a rule or a line returns.
+func resultType(f *code.Func) code.Type {
+	a := prim.AttrsOf(f)
+	for _, p := range f.Locals {
+		if a != nil && p.Name == a.Result {
+			return p.Type
+		}
+	}
+	return code.Type{}
+}
+
+// makes reports whether the value of the typed operand line f of the table t is always a struct that the
+// line's action makes, which has the range of the line: the line ends by evaluating the typed function of an
+// action (tval.eval) that gives nothing but structs that it makes. The value of any other line may be one made
+// elsewhere, with a range of its own.
+func makes(t *plandata.Table[code.Exec], f *code.Func) bool {
+	a := prim.AttrsOf(f)
+	var eval *code.Call
+	code.Walk(f.Body, func(s code.Stmt) {
+		set, ok := s.(*code.Set)
+		if !ok || len(set.Dst) != 1 || set.Dst[0].Reg || set.Dst[0].Name != a.Result || len(set.Values) != 1 {
+			return
+		}
+		eval, _ = set.Values[0].(*code.Call)
+	}, nil)
+	if eval != nil && eval.Callee == tval.OpHold {
+		eval, _ = eval.Args[0].(*code.Call)
+	}
+	if eval == nil || eval.Callee != tval.OpEval {
+		return false
+	}
+	_, _, variants := action.SiteFuncs(t.IR.Actions.Module())
+	fn := variants[eval.Imm.(tval.Eval).Action.Action]
+	if fn == nil {
+		return false
+	}
+	result, made := action.SiteOf(fn).Result, true
+	code.Walk(fn.Body, func(s code.Stmt) {
+		set, ok := s.(*code.Set)
+		if !ok {
+			return
+		}
+		for i, d := range set.Dst {
+			if d.Reg || d.Name != result {
+				continue
+			}
+			c, _ := set.Values[min(i, len(set.Values)-1)].(*code.Call)
+			if c != nil && c.Callee == tval.OpUp {
+				c, _ = c.Args[0].(*code.Call)
+			}
+			made = made && c != nil && c.Callee == tval.OpNew
+		}
+	}, nil)
+	return made
+}
+
 // staticPrinter returns the printer of the functions of the Operators Rules that the specialized
 // library l holds (print.Params.StaticOperators), or nil if it holds none. The functions of a rule
 // were built with the slot counts of the plan, which must be those of the scopes that the printer
 // prints.
-func staticPrinter(l *library.Library) func(table string, rule int, lines map[int]string, skip string, slots map[int]int) (string, string, bool, error) {
+func staticPrinter(l *library.Library) func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *print.StaticValues) (string, string, bool, error) {
 	if l == nil || len(l.Requests) == 0 {
 		return nil
 	}
-	return func(table string, rule int, lines map[int]string, skip string, slots map[int]int) (string, string, bool, error) {
+	return func(table string, rule int, lines map[int]string, skip string, slots map[int]int, values *print.StaticValues) (string, string, bool, error) {
 		suffix := StaticSuffix(table, rule)
 		var reqs []int
 		for i, r := range l.Requests {
@@ -206,7 +293,7 @@ func staticPrinter(l *library.Library) func(table string, rule int, lines map[in
 			}
 			return m
 		}
-		src, err := libprint.StaticOperators(l, reqs, typed, run, skip)
+		src, err := libprint.StaticOperators(l, reqs, typed, run, skip, values)
 		if err != nil {
 			return "", "", false, err
 		}
