@@ -10721,12 +10721,13 @@ level, and the pairs are the leaders alone. So the cases at another binding
 level do not arise: the left call above that starts a growth of its own, and
 in *Later steps that abandon their reads of the seed* a left call of another
 leader at another binding level and a growth of the leader at one. In a parse
-with insertion, the engine also tells apart
-the growth of a leader that contains `#missing` called inside a lookahead,
-where insertion is disabled, which has a seed of its own; so a pair occurs
-there at most twice among the growths that enclose one another, and the
-nesting stays finite. The runtimes of generated Go and TypeScript tell growths
-apart by the leader and the level alone. $\square$
+with insertion, every backend also tells apart
+the growth of a leader that contains `#missing`, directly or through the
+rules it calls, when it is called inside a lookahead or the `skip` of an
+Operators Rule, where insertion is disabled: that growth has a seed of its
+own ([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)).
+So a pair occurs there at most twice among the growths that enclose one
+another, and the nesting stays finite. $\square$
 
 A **read** of the growing result of a leader $R$ at $p$ is a call of $R$ at
 $p$ while $R$ grows there, made in a step of $R$ or in a step of a growth that

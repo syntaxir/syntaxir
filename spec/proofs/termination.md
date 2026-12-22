@@ -1,6 +1,6 @@
 # Termination
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-22
 
 This proof shows that every parse of a grammar that passes the checks
 terminates on every finite input, as
@@ -83,10 +83,15 @@ analyses.
   [Invariants](../core-ir/invariants.md)). The value-free twin of a rule
   evaluates as the rule does and has its facts
   ([Rule Facts](../core-ir/attributes.md#rule-facts)).
-- **(E8) Growth.** A call of a leader $L$ at a position $p$ grows a seed. While
-  $L$ is evaluated at $p$, every call of $L$ at $p$, whatever the values of
-  variables, does not evaluate the body: it fails while the seed is computed,
-  and afterwards succeeds with the current result. The body is evaluated again
+- **(E8) Growth.** A call of a leader $L$ at a position $p$ grows a seed. A
+  growth has a **key**: its leader, its binding level and, in a parse with
+  insertion for a leader that can insert, whether its call is inside a
+  lookahead or the `skip` of an Operators Rule
+  ([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)).
+  While a growth is open at $p$, every call at $p$ with its key, whatever the
+  values of variables, does not evaluate the body: it fails while the seed is
+  computed, and afterwards succeeds with the current result. A call of $L$ at
+  $p$ with another key grows on its own. The body is evaluated again
   as long as it succeeds and ends farther than the current result; the first
   evaluation that does not ends the growth. A rule that is not a leader is
   evaluated once for a call
@@ -401,9 +406,12 @@ a cycle, and so becomes a leader. $\square$
 
 At any moment, let $C_1, \dots, C_m$ be the calls on the stack that start at
 $p$, from the bottom up. Then for $i < m$ the rule of $C_{i+1}$ is a left call
-of the rule of $C_i$, each leader is the rule of at most one of
-$C_1, \dots, C_{m-1}$, and $m \le (|\Lambda| + 1)(|G| + 1)$, where $G$ is the
-set of the rules and $\Lambda$ that of the leaders.
+of the rule of $C_i$, each key of a growth (E8) is that of at most one of
+$C_1, \dots, C_{m-1}$, and $m \le (K + 1)(|G| + 1)$, where $G$ is the
+set of the rules and $K$ the number of keys: with $\Lambda$ the set of the
+leaders and $\ell$ the number of binding levels of the grammar,
+$K = |\Lambda|(1 + \ell)$ in a parse without insertion and
+$K = 2\,|\Lambda|(1 + \ell)$ in a parse with it.
 
 *Proof.* By Lemma 1 the starts do not decrease up the stack, so no call between
 $C_i$ and $C_{i+1}$ starts elsewhere, and $C_{i+1}$ is a call that the
@@ -412,18 +420,21 @@ rule is a left call of the body, which (LC) takes as the left calls of the rule.
 A twin counts as its rule (E7).
 
 A call $C_i$ with $i < m$ has a call above it, so it is evaluating its body. If a
-call of a leader $L$ at $p$ is evaluating, every later call of $L$ at $p$ while
-it is active reads the growth and evaluates nothing (E8), so it has no call
-above it. A `Nest` of $L$ cannot be among the later ones: by Lemma 4 the calls
+call of a leader $L$ at $p$ is evaluating, every later call at $p$ with its
+key while it is active reads the growth and evaluates nothing (E8), so it has
+no call above it. A later call of $L$ at $p$ with another key, at another
+binding level or, with insertion, inside a lookahead when the first is
+outside, grows on its own and may have calls above it; its key is not that of
+an earlier call on the stack, whose growth it would have read. A `Nest` of $L$ cannot be among the later ones: by Lemma 4 the calls
 between them would give a way of left calls from $L$ to the rule $S$ that
 contains the `Nest`, and the `Nest` a left call from $S$ to $L$, so $S$ would be
-in the component of $L$, where (E7) puts no `Nest` of $L$. So $L$ is the rule of at most one of $C_1, \dots, C_{m-1}$.
+in the component of $L$, where (E7) puts no `Nest` of $L$. So each key is that of at most one of $C_1, \dots, C_{m-1}$.
 
-The calls of leaders among $C_1, \dots, C_{m-1}$, at most $|\Lambda|$, split the
-others into at most $|\Lambda| + 1$ runs. If two calls of one run had the same
+The calls of leaders among $C_1, \dots, C_{m-1}$, at most $K$, split the
+others into at most $K + 1$ runs. If two calls of one run had the same
 rule, the rules of the calls from the first to the second would form a cycle of
 left calls through no leader, against Lemma 5. So each run has at most $|G|$
-calls, and $m - 1 \le |\Lambda| + (|\Lambda| + 1)|G|$. $\square$
+calls, and $m - 1 \le K + (K + 1)|G|$. $\square$
 
 ## Lemma 7 (Depth)
 
@@ -431,7 +442,7 @@ The stack holds at most $D\,(n + 1)$ evaluations, for a constant $D$ of the
 grammar.
 
 *Proof.* Fix a position $p$ and count the evaluations on the stack that start at
-$p$. The calls among them are at most $N = (|\Lambda| + 1)(|G| + 1)$ by
+$p$. The calls among them are at most $N = (K + 1)(|G| + 1)$ by
 Lemma 6. Every other one is an evaluation of a node of the body of the nearest
 call below it, and the evaluations between two calls on the stack, or above
 the last, are nested parts of one body evaluation: a path of nodes of the body,

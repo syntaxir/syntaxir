@@ -628,6 +628,10 @@ caller supplies does not return ([Termination proof](../proofs/termination.md)).
 - A call of a left-recursive rule at a position where that rule is growing
   reads its current result instead of evaluating its body, whatever the values
   of variables (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
+  A growth is kept for each binding level and, for a rule that can insert a
+  missing token, apart inside and outside lookahead
+  ([Growths of Left Recursion](#growths-of-left-recursion)), which is a fixed number of
+  growths for a rule at a position.
   A rule therefore cannot call itself at the same position without end.
 - A repetition stops at the first iteration that consumes no input, an infix
   operator applied without consuming input ends its Operators Rule expression,
