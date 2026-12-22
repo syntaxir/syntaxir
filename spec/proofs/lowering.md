@@ -1,6 +1,6 @@
 # Lowering
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-22
 
 The other proofs of this directory are about the evaluation that the
 [Parser and Runtime Specification](../runtime/README.md) defines. A parser
@@ -57,20 +57,24 @@ each backend.
 | `text-dispatch` | Action module | Setting `text-dispatch` (generated parsers) | 11 |
 | `field-compare`, `go-list-fields` | Action module | Settings of the same names (typed Go) | 11 |
 | `go-struct-call`, `go-in-place` | Action module | Required (Go) | 11 |
+| `typed-actions` | Action module | Required (typed Go); reads `typed-lowering` | 11, [Typed Lowering](#typed-lowering) |
 | `action-finish` | Action module | Required | 11 |
 | `flowlower` | Plan to the Flow stage | Required | 12 |
 | `resumable` | Flow stage | Required (generated parsers) | 9 |
-| `terminals`, `guarded-classes`, `class-runs`, `class-tables`, `inline-literals` | Flow stage | Settings of the same names | 13 |
+| `terminals`, `guarded-classes`, `class-runs`, `class-tables`, `inline-literals`, `literal-misses` | Flow stage | Settings of the same names | 13 |
 | `canonicalize` | Flow stage | Required | 14 |
 | `flow-finish` | Flow stage | Required | 14 |
 | `execlower` | Flow stage to Exec stage | Required (generated parsers) | 15 |
 | `trivia-skips` | Exec stage | Required (generated parsers) | 16 |
+| `typed-rules` | Exec stage | Required (typed Go); reads `typed-lowering` | 17, [Typed Lowering](#typed-lowering) |
 | `canonicalize` | Exec stage | Required (generated parsers) | 17 |
 | `ts-merged-records`, `ts-tested-inits` | Exec stage | Settings of the same names (TypeScript) | 17 |
-| `specialize`, `go-cold-path`, `ts-library`, `ts-printable` | Library of compositions | Required | 17 |
+| `go-operators` | Library of compositions | Required (Go); reads `go-static-operators` | 17 |
+| `specialize`, `ts-library`, `ts-printable` | Library of compositions | Required | 17 |
+| `specialize`, `go-cold-path` | The Go library, which `print-libgo` prints | Required | 17 |
 | `print-go`, `print-libgo`, `print-ts`, `print-ts-lib` | Exec stage to source text | Required; read the printer and storage settings | Contract |
-| `vmlower` | Flow stage to bytecode | Required (bytecode machines) | Contract |
-| `closure-core` | Core IR and Action module to closures | Required (closure backend) | Contract |
+| `vmlower` | Flow stage to bytecode | Required (bytecode machines); reads `fused-fields` | Contract |
+| `closure-core` | Core IR and Action module to closures | Required (closure backend); reads `class-forms`, `fused-fields` | Contract |
 
 Three facts of this list shape the proof.
 
@@ -90,7 +94,13 @@ Three facts of this list shape the proof.
 - **A table is one variant of the program.** A backend builds one or more
   tables from one grammar (the Node, recognizer and typed tables of a
   generated parser, the families of the engine), each from its own Core
-  module. The lemmas hold of each table by itself.
+  module. The lemmas hold of each table by itself. The settings that choose
+  which tables a backend builds and which of them a parse runs
+  (`typed-direct-rules` for the typed table of Go, `ordinary-modules` for the
+  module of the ordinary parses of the bytecode machines) therefore choose
+  among tables of which each gives the outcome and the units of the program,
+  given the theorems of this proof; that the choice of `typed-direct-rules`
+  also keeps the typed values is [Typed Direct Route](typed-direct.md).
 
 ## Definitions From the Specification
 
@@ -260,6 +270,11 @@ are four.
    and [Documents](documents.md) show that a walk that takes a record gives
    the outcome of the walk that evaluates.
 
+Elaboration also records, in the module of a typed table, the static value
+types: the struct types of the grammar, their joins, and the static type of
+the value of each rule. These are declarations that no node reads; only the
+steps of [Typed Lowering](#typed-lowering) read them.
+
 The verifier checks the module after the step, so the invariants of (C) hold
 of it. That the checker computes the facts of items 2 and 3 as their
 definitions state is not shown here (see
@@ -275,8 +290,8 @@ runtime a shorter way to the same outcome. Off, the mark is absent and the
 module is that of Lemma 1. On, the claim is that the marked way gives the
 outcome (O) and the units of the unmarked one.
 
-**`plain-calls`.** The mark Plain is set on a rule that no ordinary parse
-memoizes (M) and that has no captures. A call of a marked rule leaves out
+**`plain-calls`.** The mark Plain is set on a rule that is no leader, that
+no ordinary parse memoizes (M) and that has no captures. A call of a marked rule leaves out
 the lookup and the store of the memo and the frame of captures. The lookup of
 a rule that is not memoized finds nothing and its store stores nothing, and a
 scope without slots holds no capture, so the steps left out change no state.
@@ -376,12 +391,9 @@ reported. $\square$
 
 *Proof.* The pass replaces a `Repeat` by a `Scan` with the same bounds and
 attributes only where the repetition builds no value, has no scope, no
-projection and no skip-run site, and its element is a class, `.`, or a
-literal of one character. The scan of such a literal repeats the class of
-the characters that the literal matches, a class of its own whose
-expectation is the literal's, so it matches and records what the literal
-would ([Scan Sites](../runtime/parsing.md#scan-sites)). A `Stream` whose
-effects do not include the delivery of elements is treated as its
+projection and no skip-run site, and its element is a class or `.`. A
+repetition of a literal, even of one character, stays a `Repeat`. A `Stream`
+whose effects do not include the delivery of elements is treated as its
 repetition.
 
 The repetition matches its element while it matches and its maximum allows,
@@ -403,8 +415,8 @@ the walks that take a record are the same walks
 
 A `Stream` delivers the elements of its repetition only where its effects
 say so; one that delivers none is, by its meaning, the repetition
-([Nodes](../core-ir/nodes.md)), and a value-free repetition of one character
-has no element value to deliver. $\square$
+([Nodes](../core-ir/nodes.md)), and a value-free repetition of a class has
+no element value to deliver. $\square$
 
 ## Lemma 5 (Trivia Guards)
 
@@ -458,7 +470,16 @@ preserves the module for each of the $2^7$ combinations. $\square$
 The step `dispatch` decides, for each alternative with a guard of Lemma 3 or
 Lemma 5, whether the functions of the table skip the alternative where the
 guard fails. Off, no guard is kept, the functions evaluate every alternative,
-and there is nothing to show.
+and there is nothing to show. On, what a table keeps is fixed by how the
+backend lowers it: the tables of the generated parsers keep the guards whose
+calls on the way are known; the tables of the bytecode machines keep only the
+guards with no call on the way, and the guards through trivia; and the tables
+that parse inserting missing tokens keep none. The generator of Go also takes
+an internal variant of the logical units for tests and measurements
+(`LogicalVariant`, not a setting): `event` keeps the guards of the bytecode
+machines, a subset of the first choice, and `keep-guards` keeps every guard
+without the effects of the calls it skips. The second is inexact by its
+definition, and a parser built with it is outside this proof.
 
 *Proof.* Let an alternative keep its guard, and let the guard fail at a
 position. By Lemma 3 the evaluation of the alternative fails there without
@@ -641,6 +662,11 @@ and the units of the function before it.*
 - **`go-in-place`.** The pass adds, beside the function of a rule's action,
   a function that assigns the value to a local of the rule and raises the
   failure, instead of returning them. It evaluates the same statements.
+- **`typed-actions`.** With `typed-lowering` off, and in every table that is
+  not the typed table of Go, the step returns the module unchanged. With it
+  on, it adds a second function beside some functions of the typed table and
+  changes none; which function a rule calls is decided by `typed-rules`. That
+  case is [Typed Lowering](#typed-lowering).
 - **`action-finish`.** Renames locals and loops and drops facts that no
   later step reads. $\square$
 
@@ -900,8 +926,11 @@ examines a slot is replaced by something that does not.
   element records its own apart and adds it to the enclosing call.
 - *Forms.* The forms of Lemma 13 that read without recording apply only to
   a function that records no examined input, so none is in a table lowered
-  for Documents; the others change how a character that was read is tested,
-  not what is read.
+  for Documents, with two exceptions that a Document parse does not take: the
+  test of a literal in place, above, and the arm of `literal-misses`, which
+  runs only where `flow.untrackedInPlace` holds, never in a Document parse.
+  The others change how a character that was read is tested, not what is
+  read.
 - *Calls.* By the contract, a call that is evaluated adds the range of its
   body, and a call that an entry answers adds the range that the entry
   records, which is the range of the evaluation that stored it.
@@ -919,9 +948,10 @@ independent reference.
 
 ## Lemma 13 (Form Passes)
 
-*Each of `terminals`, `guarded-classes`, `class-runs`, `class-tables` and
-`inline-literals` keeps the input consumed, the expectations, the values,
-the calls, the units and the way of ending of each function.*
+*Each of `terminals`, `guarded-classes`, `class-runs`, `class-tables`,
+`inline-literals` and `literal-misses` keeps the input consumed, the
+expectations, the values, the calls, the units and the way of ending of each
+function.*
 
 *Proof.* The lowering marks regions of a function as forms: a class, a run
 of consecutive classes, or a terminal region, a part of a local function
@@ -957,7 +987,30 @@ other statements for the same form ([Forms](../flow-ir/passes.md#forms)).
 - **`class-tables`** and **`inline-literals`** change how a membership or a
   literal is tested: by a table of the class, or by comparisons written in
   the function. The test has the same result on every character, and the
-  operations that advance and record are kept.
+  operations that advance and record are kept. A literal compared in place
+  is a branch: where `flow.hasLit` finds the literal, `flow.advanceLit` moves
+  past it and counts its position units; otherwise the match of the literal
+  as the lowering wrote it runs, and records what the literal records.
+- **`literal-misses`** changes the second arm of that branch, for a literal
+  without U+FFFD whose match, as the lowering wrote it, sets the result of
+  `flow.matchLit` and leaves the form by a single exit where it did not
+  match. The arm becomes a test of `flow.untrackedInPlace`: where it holds,
+  `flow.expect` records the literal's expectation at the position and the
+  same exit is taken; otherwise the match runs as before. Where the test
+  holds, the parse reads its whole input in place and tracks nothing it
+  examines, and there a literal without U+FFFD that `flow.hasLit` does not
+  find does not match, and its match only records its expectation
+  ([Operations](../flow-ir/operations.md)). An invalid byte decodes to
+  U+FFFD, which such a literal does not hold, so comparing bytes and
+  comparing characters agree on it. So the arm records the same expectation
+  at the same position as the failed match does (inside the silent depth
+  neither records one), leaves the position where it was, counts nothing, as a
+  terminal that fails counts nothing, and leaves by the same exit. The
+  result of the match that is no longer set is a local that the lowering
+  shares among terminals and sets right before each test that reads it, so
+  nothing after the exit reads it. Where the test does not hold, in a
+  Document's, an observed or a stream's parse, the function is the one
+  before the pass.
 
 A form pass does not run on a function of a suspended stream, whose reads
 demand input one by one. $\square$
@@ -1035,6 +1088,13 @@ function does.*
 *Proof.* `canonicalize` at the Exec stage is Lemma 14 with all five
 patterns.
 
+- **`typed-rules`.** With `typed-lowering` off, and in every table that it
+  does not lower (any table but the typed table of Go, and that table in a
+  parser generated with Documents, in the insertion program or for a
+  suspended stream), the step returns the table unchanged. With it on it
+  changes the functions of the typed table; that case is
+  [Typed Lowering](#typed-lowering).
+
 - **`ts-merged-records`** makes the end of an expectation record and the
   merge of its expectations one operation of the TypeScript target, whose
   contract is the two operations in order. Nothing runs between the two that
@@ -1043,23 +1103,79 @@ patterns.
   matched test the result of the call in its condition, without the boolean
   local that the call set, where nothing else reads the local. The call
   runs at the same point, once.
+- **`go-operators`** gives the library of the Go tables the functions of
+  their Operators Rules. With `go-static-operators` off the library has no
+  request, and every Operators Rule runs the library's composition of the
+  Operators Rule loop, which reads the rule's table through the operations
+  on it. On, for each Operators Rule of each table whose lines the plan
+  holds, the step requests functions that the builders of the same
+  compositions make over the rule's table as constants: the number of slots
+  of a line and whether it takes a frame of its own are constants, the loops
+  over the operators and over the operand lines are unrolled in their
+  declared order, a line runs by a direct call of its function where the
+  composition calls it through the table, and the call of the composition
+  that skips trivia is left out for a rule without a skip line, where that
+  composition returns at once and makes no event. A loop over a constant
+  list, unrolled in the list's order, runs the same steps in the same
+  order, and the direct call runs the function that the table names; so
+  each function does, for its rule, what the composition does with the
+  rule's table. That the constants are the values that the table holds is a
+  fact of the step's code, which the tests that compare both forms check.
+  The step's request names the features of the parser, as
+  for any composition, and `specialize` below makes the functions for them.
 - **`specialize`** copies a composition with each `Feature` expression
   replaced by the constant true or false of the build, and canonicalizes the
   copy. The copy does what the composition does in a build with those
   features ([Specialization](../exec-ir/passes.md#specialization)), and
-  Lemma 14 covers the folding.
-- **`go-cold-path`** splits a function into a guard, which returns where the
-  function returns before its first effect, and a cold function that runs
-  the rest with the same parameters. The pair runs the statements of the
-  function in order.
+  Lemma 14 covers the folding. It runs on the compositions that a
+  TypeScript parser uses, on the functions of `go-operators`, and on the Go
+  library, whose pipeline is `specialize`, `go-cold-path` and
+  `print-libgo`.
+- **`go-cold-path`**, in the pipeline of the Go library, splits a function
+  into a guard, which returns where the function returns before its first
+  effect, and a cold function that runs the rest with the same parameters.
+  The pair runs the statements of the function in order.
 - **`ts-library`** requests the compositions that the features of the parser
   need, and **`ts-printable`** checks that the printer can print every
   function; neither changes a function. $\square$
 
+## Typed Lowering
+
+*Open.* With `typed-lowering` on, which is an experiment that no profile
+turns on, `typed-actions` gives an action of the typed table a second
+function that returns the value in a register of its static Go type, and
+`typed-rules` makes the rules of that table return their values in such
+registers, gather the elements of lists on scratch stacks of their element
+type, pass a list between rules as a range of such a stack, and box or unbox
+a value where it meets the runtime. This proof does not show that the
+functions then give the outcome and the units of the program.
+
+The claim needs two parts, neither of which is shown here:
+
+- *Events.* The terminals, the calls, the memo, the expectations, the
+  recovered errors and the checks are made by operations that the two steps
+  must leave unchanged, and the typed function of an action must count each
+  sized event of the function it stands beside, with its own check, at the
+  same point.
+- *Values.* A register of a static type must hold the publication of the
+  working value that [Typed Direct Route](typed-direct.md) names, a range of
+  a scratch stack must hold the elements of its list until the last read of
+  the range, and every constructor, field read and write must keep the
+  properties of that proof. This is an amendment of Typed Direct Route, due
+  before the setting leaves the experiment state.
+
+Until then the evidence is the tests named in
+[The Printing Contract](#evidence): the typed values, errors and units of
+the parsers with the setting on against the engine and against the parsers
+with it off, and the verifier of the typed table, which checks every typed
+call against the function it calls and every way through a function that
+uses the scratch stacks.
+
 ## Theorem 2 (Code IR)
 
 *Let a grammar pass the checker, and let a table be built with any
-combination of the settings of the steps above. Then the functions of the
+combination of the settings of the steps above in which `typed-lowering` is
+off. Then the functions of the
 table at the Flow stage, and at the Exec stage for a generated parser, run
 under the contracts of their operations, give for every start rule and
 input the outcome that the specification defines; and a table that counts
@@ -1079,8 +1195,9 @@ themselves, which a form or a rewrite may replace by others of the same
 effect; the outcome and the units of a function are determined by these,
 given the contracts of the operations. Each setting
 turns one step, or one part of a step, on or off, and each lemma holds at
-both values; the steps are composed in a fixed order, so the theorem holds
-for every combination.
+both values, but for `typed-lowering`, whose steps are the identity when it
+is off ([Typed Lowering](#typed-lowering)); the steps are composed in a
+fixed order, so the theorem holds for every such combination.
 
 The total is the same on every backend because it is the total of the
 specification on each: Theorem 2 gives it for the bytecode machines and the
@@ -1118,7 +1235,9 @@ have to show.
   `typed-output-bootstrap`, `typed-chunk-growth`, `direct-reads`,
   `lazy-input-count`, `sparse-memo`, `ts-guarded-lengths`,
   `ts-shared-empty-fields`, `ts-frame-reuse`, `ts-pop-shrinks`,
-  `ts-deep-calls`) change how the code is arranged and how values and
+  `ts-deep-calls`, `ts-owned-conversion`, `ts-packed-failures`,
+  `ts-settled-limit`, `ts-growth-in-place`, `ts-lazy-fields`,
+  `ts-carry-fields`) change how the code is arranged and how values and
   entries are stored, and nothing that (S) lists. `typed-direct-rules`
   chooses which rules of a typed Go parser build their typed values while
   they parse; [Typed Direct Route](typed-direct.md) shows that the values
@@ -1154,6 +1273,9 @@ A test is named by its function.
 | (P5): the decision of the compute limit is the closure backend's at every limit | `TestLimitErrorAgreement` |
 | (P4), and (S) for every setting: with each setting off, the generated parsers give the engine's results | `TestOptimizationDisabledParity`, `TestOptimizationDisabledUnits`; `TestOptimizationDisabledTSParity` |
 | (S) for the settings of Lemma 2 and of the engine: with each off, the engines give the result and the units of the default build | `TestBuildSettingsKeepTheEngines`; `TestEqualUnitsSettingsKeepTheEngines` |
+| Lemma 13, `literal-misses`: the generated Go parsers with the pass on and off give the engine's values, errors, expectations and units, in Node and typed parsers, Documents and reader parses, on literals with and without U+FFFD | `TestLiteralMisses` |
+| Lemma 17, `go-operators`: the Go parsers with the Operators Rules printed per rule and through the composition give the engine's results, expectations, errors and units, also inserting and recognizing only, and agree with each other on reader parses, limits, traces and Documents; mutants of the printed functions fail | `TestStaticOperatorsUnits`, `TestStaticOperatorsInsertion`, `TestStaticOperatorsRecognizeOnly`, `TestStaticOperatorsAgree`; `TestStaticOperatorsMutants` |
+| [Typed Lowering](#typed-lowering), open: with the setting on, the typed parsers give the engine's errors, units and typed values, also on sampled and edited inputs, the same least compute limit as with it off, the same observed parses and the same results in every storage form; the verifier rejects a typed call that does not fit its callee | `TestTypedLowering`, `TestTypedLoweringValues`, `TestTypedLoweringSampled`, `TestTypedLoweringLimitBoundary`, `TestTypedLoweringObserved`, `TestTypedLoweringStorage`; `TestTypedRulesCallsAreVerified` |
 | Lemma 3: the guards of the corpus are sound | `TestCoreGuardsAreSound` |
 | Lemma 5 and 6: guards through trivia at the nesting limit, and mutants of them | `TestTriviaGuardsAtTheNestingLimit`; `TestTriviaGuardMutantsFail` |
 | Streams and Documents of generated parsers | `TestGeneratedStreamMatchesEngine`; `TestGeneratedDocumentsMatchBatchOnCorpus`; `TestTSDocumentMatchesFreshParse` |
@@ -1187,6 +1309,9 @@ A test is named by its function.
   Flow and Exec dialects. That the runtime of a backend implements them is
   (P2) for a generated parser and
   [Backend Conformance](backend-conformance.md) for the engine.
+- **Typed lowering.** With the experiment `typed-lowering` on, the steps
+  `typed-actions` and `typed-rules` are not proved
+  ([Typed Lowering](#typed-lowering)).
 - **Printing, bytecode and closures.** The steps `print-go`, `print-ts`,
   `print-libgo`, `print-ts-lib`, `vmlower` and `closure-core` are contracts
   with evidence, here and in Backend Conformance.
@@ -1217,5 +1342,6 @@ A test is named by its function.
 | The lowered functions give the outcome and the units | Lemma 12 | Proved given the contracts of the operations |
 | In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations |
 | The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations |
-| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts |
+| `typed-actions` and `typed-rules` with `typed-lowering` on keep the outcome and the units | Typed Lowering | Open, with evidence |
+| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts, with `typed-lowering` off |
 | The printed parser does what its functions do | The Printing Contract | Stated, with evidence and gaps |
