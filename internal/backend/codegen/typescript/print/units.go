@@ -18,8 +18,8 @@ const tsUnitsCheck = "if (p.units > p.unitsCheck) {\n  p.pollUnits();\n}\n"
 
 // skippedCalls returns the statement that makes the effects of the calls that the alternative a
 // guard skips would make (flow.skippedCalls). Calls of rules that the parse does not memoize only
-// count their units; the calls of memoized rules have the effects of the memo too, which the library
-// makes (Parser.skipCalls). A rule that the parse does not memoize is given by whether it is on a
+// count their units, which only a parser with logical units counts; the calls of memoized rules have
+// the effects of the memo too, which the library makes in every parser (Parser.skipCalls). A rule that the parse does not memoize is given by whether it is on a
 // cycle of the call graph, all that its call's unit needs, as its plain function does: such a rule
 // may be entered only through that function, which leaves its constant out (tableRow).
 func (p *tsPrimPrinter) skippedCalls(x prim.SkippedCalls) string {
@@ -36,6 +36,9 @@ func (p *tsPrimPrinter) skippedCalls(x prim.SkippedCalls) string {
 		rules[i] = g.ruleVar(r)
 	}
 	if !memo {
+		if !g.Logical {
+			return ""
+		}
 		return fmt.Sprintf("p.skipUnits(%d);\n", len(x.Rules))
 	}
 	return fmt.Sprintf("p.skipCalls([%s], %s);\n", strings.Join(rules, ", "), p.exp(x.Exp))
