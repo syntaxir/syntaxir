@@ -447,7 +447,9 @@ own `GOMAXPROCS` matters more than how many run at once.
   not the change.
 - Stop your own job with `.agents/scripts/benchstop.sh <tag>`. It signals only the recorded group. A
   `testslot.sh` job is `testslot.<pid>`, the pid that `queue-status.sh` shows for it: its wrapper is stopped,
-  running or waiting, and gives back its slot and reservation. Never kill
+  running or waiting, and gives back its slot and reservation. It stops only jobs whose working directory is in
+  the worktree you call it from, and refuses the rest (exit 3); `--any` stops another lane's job, for the
+  integrator or a stuck job its owner cannot reach. A `benchlock.sh` tag may not start with `testslot.`. Never kill
   a process you did not start. Before any manual kill, confirm in the same command that the
   PID is still yours (`ps -o command= -p <pid>`), because PIDs are reused.
 - Priority: landing gates and checks that unblock another lane go before measurement
