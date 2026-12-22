@@ -129,6 +129,8 @@ change the result of parsing, only its cost.
 
 A [left-recursive](parser-expressions.md#left-recursion) rule that is growing
 at a position is the exception: while it grows, every call of the rule at that
-position reads its growing result, whatever the variable values. A binding that
+position reads its growing result, whatever the variable values (with token
+insertion, a call inside a lookahead may grow the rule on its own instead:
+[Left Recursion](parser-expressions.md#left-recursion)). A binding that
 could give such a call other variable values than the growing call is a
 compile-time error.
