@@ -19,14 +19,17 @@
 # GOMAXPROCS that the caller set). With timed, for a timed run, it sets -p 1 and gives the one binary
 # the whole CPU budget, leaves GOMEMLIMIT alone, so that the run measures the product's own GC, and
 # polls less often (every 250 ms per binary, every 2 s per job). The GOMEMLIMIT of a binary that exec starts
-# is its share of the reservation (SXIR_MEM_CAP_GB over the procs), less what the job counts that GOMEMLIMIT does not
-# bound: the binary's image (its file's size, the most its text and data can keep resident) and the go command that runs
-# it (the footprint of exec's parent, measured as the binary starts). So the binary and its go command stay within the
-# share, and a binary that keeps its limit does not cross the reservation through them; a share too small for the two
-# fails the binary closed. The margin is not a constant: it follows the binary and the go command. Two things still
-# count past the limit and are caught by the guard, not by the limit: the children of a binary, which inherit the
-# GOMEMLIMIT each (their sum is what the reservation stops), and the runtime's soft limit, which the heap may overrun
-# while the collector catches up. An environment that is wired
+# is its share (over the procs) of the peak that the reservation SXIR_MEM_CAP_GB was planned for: the reservation less
+# the margin of plan below, at least half of it. A Go heap whose live part is more than half its limit grows to the
+# limit, so a limit at the reservation would let a binary fill it, put that into the history and reserve the margin
+# on top the next time. From that share it takes what the job counts that GOMEMLIMIT does not bound: the binary's
+# image (its file's size, the most its text and data can keep resident) and the go command that runs it (the
+# footprint of exec's parent, measured as the binary starts). So the binary and its go command stay within the
+# share, and a binary that keeps its limit does not cross the reservation through them; a share too small for the
+# two fails the binary closed. While the children of a binary's tests run (go builds, node), the binary lowers its
+# own limit by their planned memory (internal/testing/childexec), so the children stay within the share too. The
+# margin above the planned peak is for the runtime's soft limit, which the heap may overrun while the collector
+# catches up, and for a live heap past the planned peak, whose peak then becomes the history. An environment that is wired
 # already (a nested call) is printed unchanged, except that a nested timed job drops the GOMEMLIMIT
 # that the outer guard set. Settings:
 #   SXIR_MEM_BUDGET_GB    the budget in GiB (default 44)

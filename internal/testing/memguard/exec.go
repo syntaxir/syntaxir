@@ -301,14 +301,26 @@ func exitCode(err error) int {
 	return 1
 }
 
-// binaryLimit is the GOMEMLIMIT of a binary that exec starts: its share of the reservation, less what
-// the guard counts for the job and that GOMEMLIMIT does not bound. The runtime's limit covers the Go
-// heap, the stacks and the runtime's own structures. It does not cover the binary's image (text and
-// data, resident from its file), nor the go command that runs the binary, which the watch counts as
-// part of the job. Both are measured here, when the binary starts: the image as the file's size, an
-// upper bound of what it can keep resident, and the go command as the footprint of exec's parent.
-// With the share less both, the binary and its go command together stay within the share, and a
-// binary that keeps its limit cannot cross the reservation through them.
+// binaryLimit is the GOMEMLIMIT of a binary that exec starts: its share of the peak that the job's
+// reservation was planned for (plannedPeak), less what the guard counts for the job and that GOMEMLIMIT
+// does not bound.
+//
+// The limit is the planned peak, not the reservation, because a Go heap grows toward its limit: the
+// collector's goal is the smaller of GOGC's (twice the live heap at the default) and the limit's. A
+// binary whose live heap is more than half its limit keeps its footprint at the limit, however high it
+// is. With the reservation as the limit, such a binary filled every reservation it got, its peak in the
+// history was that reservation, and the next run reserved the margin on top: each run reserved more,
+// until the history held twice the live heap. With the planned peak as the limit, the binary's peak is
+// at most the planned one while its live heap fits, so the history does not grow; the margin above it
+// is room for the heap past its limit while the collector catches up, and a binary whose live heap
+// outgrows the planned peak shows the guard a peak past it, which is the history's next peak.
+//
+// The runtime's limit covers the Go heap, the stacks and the runtime's own structures. It does not cover
+// the binary's image (text and data, resident from its file), nor the go command that runs the binary,
+// which the watch counts as part of the job. Both are measured here, when the binary starts: the image
+// as the file's size, an upper bound of what it can keep resident, and the go command as the footprint
+// of exec's parent. The children that the binary's tests start (internal/testing/childexec) take their
+// planned memory out of the limit while they run.
 func binaryLimit(c config, bin string) (uint64, error) {
 	path, err := exec.LookPath(bin)
 	if err != nil {
@@ -322,7 +334,28 @@ func binaryLimit(c config, bin string) (uint64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("cannot read the footprint of the go command: %w", err)
 	}
-	return softLimit(c.cap/uint64(c.procs), uint64(fi.Size()), goCmd)
+	return softLimit(plannedPeak(c.cap)/uint64(c.procs), uint64(fi.Size()), goCmd)
+}
+
+// The margin that hack/memguard.sh plan puts on a planned peak: the reservation is the peak times
+// marginNum/marginDen plus marginAdd bytes.
+const (
+	marginNum = 21
+	marginDen = 16
+	marginAdd = 256 << 20
+)
+
+// plannedPeak is the peak that a reservation of res bytes was planned for: the reservation less the
+// margin of hack/memguard.sh plan, and at least half the reservation, for a reservation so small that
+// the margin's constant would take most of it. A reservation that was not planned from a peak (the
+// default of a command without history, a declared one, the whole budget of a job alone) keeps the same
+// room above its binaries' limits.
+func plannedPeak(res uint64) uint64 {
+	p := uint64(0)
+	if res > marginAdd {
+		p = (res - marginAdd) / marginNum * marginDen
+	}
+	return max(p, res/2)
 }
 
 // softLimit is the share less the uncounted parts: the binary's image and the go command's footprint. It

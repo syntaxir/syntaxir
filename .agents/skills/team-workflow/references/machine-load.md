@@ -62,10 +62,12 @@ jobs, and a different light slot count changes which light slots a job may take.
   the test that hangs, still fires first, and refuses to start a binary that waited longer than
   that timeout. The guard reads the footprint every 100 ms. `N`, the binaries and builds that go
   runs at once, is the budget over `SXIR_MEM_PER_TEST_GB` (default 4), and at most
-  `GOMAXPROCS`; each binary's `GOMEMLIMIT` is its share of the budget less the binary's image (its file's
-  size) and the go command that runs it (the footprint of exec's parent, measured as the binary starts), so
-  that the GC works before a stop is needed and the binary with its go command stays within the share. Its
-  children inherit the same `GOMEMLIMIT` each; the reservation stops their sum.
+  `GOMAXPROCS`; each binary's `GOMEMLIMIT` is its share of the planned peak (the reservation less its
+  margin) less the binary's image (its file's size) and the go command that runs it (the footprint of exec's
+  parent, measured as the binary starts), so that the GC works before a stop is needed, the binary with its go
+  command stays within the share, and a heap that would grow to any limit it gets does not fill the margin and
+  raise the next run's reservation. While the children of its tests run, the binary's limit gives up 3 GiB for
+  each (`internal/testing/childexec`, at most half the limit); the reservation stops what passes it.
 - Every job under a watch. A watch measures the job's process group and its leader's
   descendants every second and writes the job's entry.
 - The stop. When a binary alone passes the budget, its guard stops it; when a whole job does, its

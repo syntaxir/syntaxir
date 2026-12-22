@@ -298,7 +298,7 @@ fi
 # internal/backend/codegen/golang/print; NAME.PATH for every other package of $GATE_HEAVY, PATH being its path in the
 # module with dots for slashes; and NAME for every other affected package. A package of $GATE_HEAVY that is not
 # affected has its steps listed as skipped. A step of one package runs one test binary: its job runs it at -p 1
-# (SXIR_MEM_PROCS=1), so that the binary's GOMAXPROCS and GOMEMLIMIT are the job's whole CPU share and reservation.
+# (SXIR_MEM_PROCS=1), so that the binary's GOMAXPROCS and GOMEMLIMIT are the job's whole CPU share and planned peak.
 # The NAME step runs many small binaries at -p GATE_REST_PROCS (default 3, the heavy class's binaries), whatever its
 # reservation: planned by memory (the reservation over 4 GiB a binary), a step whose history was measured at -p 1 would
 # plan -p 1 again and run its packages one after another. A binary past the reservation stops the step, whose peak

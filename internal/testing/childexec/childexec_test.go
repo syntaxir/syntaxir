@@ -27,10 +27,10 @@ func TestPlan(t *testing.T) {
 		{map[string]string{SlotsEnv: "3"}, 1, 3},                                  // the variable is taken as set
 		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "4294967296"}, 8, 1},  // a 4 GiB share
 		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "1073741824"}, 8, 1},  // less than one child: still one
-		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "13958643712"}, 8, 4}, // 13 GiB
+		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "13958643712"}, 8, 2}, // 13 GiB: half of it holds two children
 		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "34359738368"}, 4, 4}, // 32 GiB, 4 threads: the threads bound it
 		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "34359738368"}, 0, 1}, // never below one
-		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "34359738368"}, 16, 10},
+		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "34359738368"}, 16, 5},
 		{map[string]string{"GOMEMLIMIT": "1073741824"}, 6, 6}, // a GOMEMLIMIT that the guard did not set does not count
 		{map[string]string{}, 6, 6},
 	} {
@@ -44,6 +44,34 @@ func TestPlan(t *testing.T) {
 		}
 	}()
 	plan(env(map[string]string{SlotsEnv: "0"}), 4)
+}
+
+// The binary's limit gives up ChildBytes for each child that holds a slot, down to half the guard's limit, and the
+// guard's limit is read only when the guard set it.
+func TestHeapLimit(t *testing.T) {
+	const gib = 1 << 30
+	for _, c := range []struct {
+		limit uint64
+		n     int
+		want  uint64
+	}{
+		{13 * gib, 0, 13 * gib},
+		{13 * gib, 1, 10 * gib},
+		{13 * gib, 2, 7 * gib},
+		{13 * gib, 3, 13 * gib / 2}, // past half: the floor
+		{4 * gib, 1, 2 * gib},       // one child in a limit below two: the floor
+	} {
+		if got := heapLimit(c.limit, c.n); got != c.want {
+			t.Errorf("heapLimit(%d GiB, %d) = %d, want %d", c.limit/gib, c.n, got, c.want)
+		}
+	}
+	env := func(kv map[string]string) func(string) string { return func(k string) string { return kv[k] } }
+	if got := guardLimit(env(map[string]string{"GOMEMLIMIT": "1073741824"})); got != 0 {
+		t.Errorf("a GOMEMLIMIT that the guard did not set gave the limit %d", got)
+	}
+	if got := guardLimit(env(map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "1073741824"})); got != gib {
+		t.Errorf("the guard's GOMEMLIMIT of 1 GiB gave the limit %d", got)
+	}
 }
 
 func TestOneBuild(t *testing.T) {
