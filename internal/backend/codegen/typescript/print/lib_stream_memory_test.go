@@ -60,6 +60,8 @@ func TestStreamMemoryHeldMutants(t *testing.T) {
 			"if (this.control !== null) this.control.mem -= this.values;", "retire:"},
 		{"scan record holders", "if (rec.kids !== null && start > this.memoHigh) this.memoHigh = start;", "", "retire:"},
 		{"carried bindings", "c.mem += held - this.carried - fresh;", "", "carried:"},
+		{"concat", "      this.unitsSized(n);\n      this.allocValue(n);\n", "      this.unitsSized(n);\n", "concat:"},
+		{"carried strings by their slices", "(v !== va && v !== vb))) n += utf8Len(v);", "(v !== va && v !== vb))) n += sliceBytes(v.length);", "carried:"},
 		{"carried at their commit", "const kept = this.carryBindings();", "const kept = 0; this.carryBindings();", "carried:"},
 		{"release past holders", "this.retired[n]!.high < pos", "true", "retire:"},
 		{"skip record holders", "if (r !== null && pos > this.memoHigh) this.memoHigh = pos;", "", "retire:"},
@@ -303,26 +305,27 @@ for (const limit of [0, 4]) {
   }
 }
 
-// carried: the bindings that elements make in the start rule's scope outlive the commits, so the count
-// holds what the start rule's environment holds beyond the one at the start of the repetition, each
-// string by its value (spec/runtime/streaming.md, Memory): a string copied from the input, a literal,
-// which takes no storage of its own, and one string that two slots share, counted for each slot.
+// carried: the bindings that elements make in the start rule's scope outlive the commits, so the
+// count holds what the start rule's environment holds beyond the one at the start of the
+// repetition, each string by its value and its bytes of UTF-8 (spec/runtime/streaming.md, Memory):
+// a string copied from the input, a literal, which takes no storage of its own, and one string that
+// two slots share, counted for each slot.
 {
   const node = arrayBytes(envWidth);
   const long = "a".repeat(500);
   for (const [name, binds, want] of [
-    ["copied", [[0, long]], node + sliceBytes(500)],
-    ["literal", [[0, "lit"]], node + sliceBytes(3)],
-    ["shared", [[0, long], [1, long]], node + 2 * sliceBytes(500)],
+    ["copied", [[0, long]], node + 500],
+    ["literal", [[0, "lit"]], node + 3],
+    ["shared", [[0, long], [1, long]], node + 1000],
   ] as [string, [number, string][], number][]) {
     const p = stream(0);
     const c = p.control!;
     p.env = ["", "", 0];
     p.streamStart();
     const start = c.mem;
-    // The element charges the copies of the text it binds, as text() and a rebind do.
+    // The element builds the string it binds by a concatenation, and charges each rebind.
     for (const [slot, v] of binds) {
-      if (v === long && slot === 0) p.allocValue(sliceBytes(v.length));
+      if (v === long && slot === 0) p.strAdd(v, "");
       p.bindValue(slot, v);
     }
     p.allocValue(640);
@@ -349,6 +352,19 @@ for (const limit of [0, 4]) {
     if (p.carried !== node) fail("carried", name + ": after the slots are bound back the count holds " + p.carried + " bytes of bindings, want the " + node + " of the environment");
     if (c.mem !== back + rebinds - want) fail("carried", name + ": the commit that binds the slots back changes the count by " + (c.mem - back - rebinds) + ", want " + -want);
   }
+}
+
+// concat: a concatenation counts the bytes of UTF-8 of the string it builds, as the Go library
+// charges them, and a stream holds them as values of the element.
+{
+  const p = stream(0);
+  const c = p.control!;
+  p.streamStart();
+  const before = c.mem;
+  const s = p.strAdd("ab", "\u00e9\u{1F600}x") as string;
+  if (s !== "ab\u00e9\u{1F600}x") fail("concat", "strAdd built " + JSON.stringify(s));
+  if (c.mem - before !== 2 + 2 + 4 + 1) fail("concat", "strAdd counts " + (c.mem - before) + " bytes, want the 9 of its UTF-8");
+  if (p.values !== 9) fail("concat", "strAdd counts " + p.values + " bytes of values, want 9");
 }
 
 if (failures.length > 0) {

@@ -2667,12 +2667,12 @@ export function envBinding(e: Env, i: number, depth: number): Binding {
   return e[i & envMask] as Binding;
 }
 
-// envBeyond returns the bytes that the variable environment e, of depth levels above its leaves, holds
-// beyond the environments a and b, either of which may be null: each array of e that neither shares,
-// at the size a rebind counts for it (Parser.bindValue), and the size of each string in a slot of
-// such a leaf, as a stream counts a text it copies. A string is counted by its value: one whose
-// storage the slot shares with another slot, with a, with a literal or with the input counts too, so
-// that the count exceeds the storage by at most one string for each variable
+// envBeyond returns the bytes that the variable environment e, of depth levels above its leaves,
+// holds beyond the environments a and b, either of which may be null: each array of e that neither
+// shares, at the size a rebind counts for it (Parser.bindValue), and the bytes of UTF-8 of each
+// string in a slot of such a leaf, as strAdd counts a string it builds. A string is counted by its
+// value: one whose storage the slot shares with another slot, with a, with a literal or with the
+// input counts too, so that the count exceeds the storage by at most one string for each variable
 // (spec/runtime/streaming.md, Memory). With fresh, a string whose value is that of the slot in a or
 // in b is not counted: what was bound since, whose bytes were charged.
 export function envBeyond(e: Env | null, a: Env | null, b: Env | null, depth: number, fresh: boolean): number {
@@ -2683,7 +2683,7 @@ export function envBeyond(e: Env | null, a: Env | null, b: Env | null, depth: nu
     const va = a === null ? undefined : a[i];
     const vb = b === null ? undefined : b[i];
     if (depth > 0) n += envBeyond(v as Env, (va as Env | undefined) ?? null, (vb as Env | undefined) ?? null, depth - 1, fresh);
-    else if (typeof v === "string" && (!fresh || (v !== va && v !== vb))) n += sliceBytes(v.length);
+    else if (typeof v === "string" && (!fresh || (v !== va && v !== vb))) n += utf8Len(v);
   }
   return n;
 }
@@ -7070,9 +7070,14 @@ export class Parser {
 
   // strAdd, strCmp and strEq are the operations str.add, str.cmp and str.eq. Under limit controls they
   // count their sized events: the bytes of UTF-8 of the string that strAdd builds, and those of the
-  // shorter string that a comparison covers.
+  // shorter string that a comparison covers. The memory count holds the string that strAdd builds by
+  // those bytes, as the Go library charges it.
   strAdd(l: Value, r: Value): Value {
-    if (this.control !== null) this.unitsSized(utf8Len(l as string) + utf8Len(r as string));
+    if (this.control !== null) {
+      const n = utf8Len(l as string) + utf8Len(r as string);
+      this.unitsSized(n);
+      this.allocValue(n);
+    }
     return (l as string) + (r as string);
   }
 
