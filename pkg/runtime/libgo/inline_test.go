@@ -67,6 +67,8 @@ var hotInline = []string{
 	"(*TMatch).TStruct",
 	"(*TMatch).TText",
 	"(*TParser).ClassFast",
+	// The value of a scope, which for a scope that takes its one element as it is is the result.
+	"(*TParser).ScopeValue",
 }
 
 // outOfLine lists the methods that the bodies of generated parsers call and that the compiler does
@@ -135,7 +137,6 @@ var outOfLine = []string{
 	"(*TParser).ResumeNext",
 	"(*TParser).ResumeStart",
 	"(*TParser).ScanKids",
-	"(*TParser).ScopeValue",
 	"(*TParser).ShapeCapture",
 	"(*TParser).ShapeSingle",
 	"(*TParser).SkipKids",
