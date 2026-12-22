@@ -167,11 +167,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 //
 // Printed from Exec IR function firstCall of internal/ir/code/exec/compose.
 func (p *Parser) FirstCall(r *Rule) bool {
-	s := r.Seen
-	if !(p.deferMemo && s >= 0) {
-		return false
-	}
-	return p.memo.first(p.Pos, s)
+	return p.deferMemo && r.Seen >= 0 && p.memo.first(p.Pos, r.Seen)
 }
 
 // firstCall records a call of the memoized rule r at the position and reports whether its
@@ -185,11 +181,7 @@ func (p *Parser) FirstCall(r *Rule) bool {
 //
 // Printed from Exec IR function firstCall of internal/ir/code/exec/compose.
 func (p *TParser) firstCall(r *TRule) bool {
-	s := r.Seen
-	if !(p.deferMemo && s >= 0) {
-		return false
-	}
-	return p.memo.first(p.Pos, s)
+	return p.deferMemo && r.Seen >= 0 && p.memo.first(p.Pos, r.Seen)
 }
 
 // grow grows the seed of a left-recursive leader from a failure: it evaluates the body again while

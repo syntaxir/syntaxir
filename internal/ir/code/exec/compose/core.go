@@ -403,9 +403,9 @@ func Build() *Module {
 	invoke := func(b *Builder) { b.SetN(pair, C("rule.invoke", r, L("min"))) }
 
 	firstCall := m.AddFunc("firstCall", []Param{P("r", rule)}, []Type{TBool}, nil, func(b *Builder) {
-		b.Let("s", C("rule.seen", r))
-		b.If(Not(And(C("seen.defers"), Bin(">=", L("s"), Int(0)))), func(b *Builder) { b.Return(BoolC(false)) })
-		b.Return(C("seen.first", L("s"), R(exec.Pos)))
+		// One expression that reads the seen index where it uses it: the Go compiler inlines this form
+		// into the rule bodies that call it, and the test before the record then costs them no call.
+		b.Return(And(And(C("seen.defers"), Bin(">=", C("rule.seen", r), Int(0))), C("seen.first", C("rule.seen", r), R(exec.Pos))))
 	})
 	firstCall.Doc = `firstCall records a call of the memoized rule r at the position and reports whether its
 memoization is deferred, in which case the call is not memoized. A result is reused only when the rule
