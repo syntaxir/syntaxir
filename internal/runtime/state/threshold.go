@@ -17,9 +17,9 @@ func (p *Parser) thresholdRule(r *Rule) bool {
 // ThresholdBegin and ThresholdEnd themselves.
 func (p *Parser) ThresholdRule(r *Rule) bool { return p.thresholdRule(r) }
 
-// thrEnter is thr.enter: the evaluation of a threshold rule begins at start.
-func (p *Parser) thrEnter(start int) {
-	p.thrLimit, p.thrLong = start+thresholdUnits, p.thrAll
+// thrEnter is thr.enter: the evaluation of the threshold rule r begins at start.
+func (p *Parser) thrEnter(r *Rule, start int) {
+	p.thrLimit, p.thrLong = start+thresholdUnits, r.StoreAll
 }
 
 // ThrReach is thr.reach: a repetition without an upper bound stopped at the position after n
