@@ -37,7 +37,7 @@ type storePolicyMutant struct {
 // evaluated more often than a memo that defers every first call evaluates it, and the test must fail
 // on the case that has the calls where the mutant differs.
 func TestMemoStorePolicyMutantsFail(t *testing.T) {
-	const firstCall = "\treturn p.Memo.first(p.Pos, s)\n"
+	const firstCall = "\treturn p.firstCall(p.Pos, s)\n"
 	const dense = "\t\tfirst = f.markSeen(pos, r)\n"
 	const sparse = "\t\tfirst = markSeenPage(page, pos)\n"
 	const document = "\tfm = p.FreeBegin(p.docOnlyMemo(r))\n\tdirect = !p.memoized(r) && !r.Leader || p.FirstCall(r)\n"
@@ -45,7 +45,7 @@ func TestMemoStorePolicyMutantsFail(t *testing.T) {
 	all := []string{"closure", "bytecode", "bytecode-iterative"}
 	mutants := []storePolicyMutant{
 		{"a call inside a lookahead defers its own first call",
-			[]storePolicyEdit{{"internal/runtime/state/call_exec.go", firstCall, "\tpos := p.Pos\n\tif p.Silent > 0 {\n\t\tpos += 1 << 12\n\t}\n\treturn p.Memo.first(pos, s)\n"}},
+			[]storePolicyEdit{{"internal/runtime/state/call_exec.go", firstCall, "\tpos := p.Pos\n\tif p.Silent > 0 {\n\t\tpos += 1 << 12\n\t}\n\treturn p.firstCall(pos, s)\n"}},
 			"TestMemoStorePolicy", "inside first", all},
 		{"a second call at a position defers as well (dense table)",
 			[]storePolicyEdit{{"internal/runtime/state/memo_first.go", dense, "\t\tfirst = f.markSeen(pos, r) || f.markSeen(pos+1<<12, r)\n"}},

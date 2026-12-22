@@ -17,6 +17,8 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
+// budgetStreamTextInput returns the input of a stream that has loaded text and whose parse has
+// demanded all of it, so that its window, which a snapshot of the text stays within, holds the text.
 func budgetStreamTextInput(u input.PositionUnit, text string) state.Input {
 	in := state.Input{Unit: u, BaseLine: 1, BaseCol: 1, Reader: bufio.NewReader(strings.NewReader(""))}
 	if u == input.Bytes {
@@ -24,6 +26,7 @@ func budgetStreamTextInput(u input.PositionUnit, text string) state.Input {
 	} else {
 		in.In = []rune(text)
 	}
+	in.Demanded = in.Loaded()
 	return in
 }
 
