@@ -341,9 +341,12 @@ sxir_exclusive_running() {
 }
 
 # sxir_queued_exclusives prints the names (tag.pid, the runs/ record) of the live queued exclusive jobs of
-# benchlock.sh, in rank order (start, seq).
+# benchlock.sh that a test slot claim passes, in rank order (start, seq): those ranked ahead of every queued shared
+# job that ranks, as benchlock.sh scan ranks them (not a memory waiter, nor a record of the light lane). Only they wait
+# for the claims to drain; one behind a queued shared job waits for that job first, so a claim does not hold it back
+# and takes no pass of it.
 sxir_queued_exclusives() {
-  local f ft pids=() recs=() run_st run_t run_s run_c
+  local f ft w pids=() recs=() run_st run_t run_s run_c
   for f in "$sxir_state"/runs/*; do
     [ -f "$f" ] || continue
     pids+=("${f##*.}") recs+=("$f")
@@ -351,12 +354,16 @@ sxir_queued_exclusives() {
   [ "${#recs[@]}" -gt 0 ] || return 0
   sxir_bench_ps "${pids[@]}"
   for f in "${recs[@]}"; do
-    ft=${f##*/}
+    ft=${f##*/} w=${f##*.}
     sxir_bench_seen "${ft##*.}" "${ft%.*}" || continue
     sxir_run_read "$f" || continue
-    [ "$run_st" = queued ] && [ "$run_c" = exclusive ] || continue
-    printf '%s %s %s\n' "$run_t" "$run_s" "$ft"
-  done | sort -k1,1 -k2,2n | awk '{ print $3 }'
+    [ "$run_st" = queued ] || continue
+    if [ "$run_c" = shared ]; then
+      [ ! -f "${SXIR_MEM_DIR:-$sxir_state/mem}/reserve/waiters/$w" ] || continue
+      [ ! -f "$sxir_state/benchlock-light/queue/$ft" ] || continue
+    fi
+    printf '%s %s %s %s\n' "$run_t" "$run_s" "$run_c" "$ft"
+  done | sort -k1,1 -k2,2n | awk '$3 != "exclusive" { exit } { print $4 }'
 }
 
 # The pass budget of the queued exclusive jobs (benchlock.sh and testslot.sh). A queued exclusive job waits for

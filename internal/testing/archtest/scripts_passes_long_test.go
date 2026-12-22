@@ -3,9 +3,13 @@
 package archtest
 
 import (
+	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,5 +110,68 @@ func TestTestSlotClaimsPassAQueuedExclusiveJobWithinTheBudget(t *testing.T) {
 	}
 	if ev := events(t, run); !before(ev, "end x", "start t2") {
 		t.Errorf("the test claim started before the exclusive job ended: %v", ev)
+	}
+}
+
+// A test slot claim passes only the queued exclusive jobs that wait for the claims to drain: those ahead of every
+// queued shared job. An exclusive job queued behind a shared one waits for that job first, so the claims take no pass
+// of it, however many of them run, and once nothing ranks ahead of it they take its passes again.
+func TestTestSlotClaimsPassOnlyTheExclusiveJobsFirstInLine(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "TESTSLOT_N=3", "SXIR_BENCHLOCK_PASSES=1", "SXIR_MEM_CLASS=light")
+	runs := filepath.Join(state, "runs")
+	if err := os.MkdirAll(runs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// queued writes the runs/ record of a queued benchlock.sh job whose wrapper is a live process named like one.
+	queued := func(tag, class, seq, start string) string {
+		w := exec.Command("sh", "-c", "sleep 600; :", "benchlock.sh", tag, "cmd")
+		if err := w.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = w.Process.Kill(); _ = w.Wait() })
+		pid := strconv.Itoa(w.Process.Pid)
+		f := filepath.Join(runs, tag+"."+pid)
+		write(t, f, fmt.Sprintf("state=queued seq=%s class=%s tag=%s wrapper=%s cwd=/ start=%s cmd=x\n", seq, class, tag, pid, start), 0o644)
+		return f
+	}
+	claim := func(name string) error {
+		c := exec.Command("bash", scriptPath(t, "testslot.sh"), "true")
+		c.Env = env
+		done := make(chan error, 1)
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		go func() { done <- c.Wait() }()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(20 * time.Second):
+			_ = c.Process.Kill()
+			<-done
+			return fmt.Errorf("%s still waits after 20s", name)
+		}
+	}
+	s := queued("s", "shared", "1", "2026-01-01T00:00:00")
+	queued("x", "exclusive", "2", "2026-01-01T00:00:01")
+	for i := 1; i <= 3; i++ {
+		if err := claim(fmt.Sprintf("claim %d behind the shared job", i)); err != nil {
+			t.Fatalf("a claim with the exclusive job behind a queued shared job: %v", err)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(state, "passes")); strings.Contains(string(b), "x.") {
+		t.Errorf("the claims took passes of an exclusive job behind a queued shared job: %q", b)
+	}
+	// Without the shared job, the exclusive job is first in line: one claim passes it, and the next one waits.
+	if err := os.Remove(s); err != nil {
+		t.Fatal(err)
+	}
+	if err := claim("the claim that passes the exclusive job"); err != nil {
+		t.Fatalf("the first claim past an exclusive job first in line: %v", err)
+	}
+	if err := claim("the claim past the budget"); err == nil {
+		t.Errorf("a claim past the pass budget of an exclusive job first in line did not wait")
 	}
 }
