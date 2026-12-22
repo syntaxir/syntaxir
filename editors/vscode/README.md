@@ -27,6 +27,7 @@ VS Code must find `sxir` on its `PATH`, or set `sxir.server.path` to the command
 | `sxir.server.enabled` | `true` | Start the language server. Without it, only highlighting and the editing settings apply |
 | `sxir.server.path` | `sxir` | The `sxir` command: a name looked up on the `PATH`, or an absolute path. In an untrusted workspace (Restricted Mode), the workspace's value is ignored, so that opening a folder cannot make VS Code run a program of its choosing |
 | `sxir.trace.server` | `off` | Log the protocol messages (`messages` or `verbose`) in the *SyntaxIR Language Server* output channel |
+| `sxir.server.experimentalLint` | `false` | Opt into lint diagnostics, guarded explanations, quick fixes and responsive analysis; restart the language server after changing it. See the editor support guide |
 
 The command **SyntaxIR: Restart Language Server** restarts the server, for example after installing a new `sxir`.
 Startup, restarts, server-setting changes and shutdown run in sequence. A replacement starts only after the

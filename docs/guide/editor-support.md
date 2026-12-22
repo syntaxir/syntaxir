@@ -115,6 +115,7 @@ To try it without installing, open `editors/vscode` in VS Code and press F5: a w
 | `sxir.server.enabled` | `true` | Start the language server. Without it, only highlighting and the editing settings apply |
 | `sxir.server.path` | `sxir` | The `sxir` command: a name looked up on the `PATH`, or an absolute path. In an untrusted workspace (Restricted Mode), the workspace's value is ignored, so that opening a folder cannot make VS Code run a program of its choosing |
 | `sxir.trace.server` | `off` | Log the protocol messages (`messages` or `verbose`) in the *SyntaxIR Language Server* output channel |
+| `sxir.server.experimentalLint` | `false` | Opt into lint diagnostics, guarded explanations, quick fixes and responsive analysis; see [Experimental Lint Diagnostics and Actions](#experimental-lint-diagnostics-and-actions) |
 
 **SyntaxIR: Restart Language Server** in the command palette restarts the server, for example after installing a new
 `sxir`. Highlighting does not need the server, so it works even when `sxir` is not installed; the extension then
