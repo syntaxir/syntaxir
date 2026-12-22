@@ -187,9 +187,14 @@ func TestBenchstopStopsAGatesQueuedSteps(t *testing.T) {
 		rec := "state=queued seq=1 class=shared tag=" + job + " wrapper=" + strconv.Itoa(pid) + " cwd=" + cwd + " start=2026-12-10T00:00:00 cmd=bash -c x\n"
 		write(t, filepath.Join(runs, job+"."+strconv.Itoa(pid)), rec, 0o644)
 	}
+	// benchlock.sh records its absolute working directory.
+	root, err := filepath.Abs(moduleRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
 	// A job of another worktree is refused, and nothing of the tag is stopped, unless --any is given.
 	record("t-gate.vet", target.Process.Pid, "/")
-	record("t-gate2.vet", bystander.Process.Pid, moduleRoot)
+	record("t-gate2.vet", bystander.Process.Pid, root)
 	out, err := runIn(t, moduleRoot, env, "bash", scriptPath(t, "benchstop.sh"), "t-gate")
 	if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 3 || !strings.Contains(out, "--any") {
 		t.Errorf("benchstop.sh t-gate of a job in another worktree: %v, want exit 3 naming --any:\n%s", err, out)
@@ -197,7 +202,7 @@ func TestBenchstopStopsAGatesQueuedSteps(t *testing.T) {
 	if err := target.Process.Signal(syscall.Signal(0)); err != nil {
 		t.Fatalf("benchstop.sh t-gate stopped a job of another worktree: %v", err)
 	}
-	record("t-gate.vet", target.Process.Pid, moduleRoot)
+	record("t-gate.vet", target.Process.Pid, root)
 
 	exited := make(chan error, 1)
 	go func() { exited <- target.Wait() }()
