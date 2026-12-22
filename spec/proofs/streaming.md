@@ -156,9 +156,17 @@ it uses them.
   its rule and the position where it began, and backtracking removes the
   insertions made after the point that it returns to and refunds no attempt
   ([`#missing`](../language/pragmas.md#missing)). A commit keeps the count and
-  the insertions on the path at or after the commit point, and drops the
-  insertions on the path before it
-  ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The label of an
+  the insertions on the path at or after the commit point
+  ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The proof
+  requires one thing more, which Lemma 6 and the theorem on memory take: a
+  commit drops the insertions on the path before the commit point. Lemma 2
+  shows that no later step reads them. The specification does not state the
+  drop yet, and the implementations do not meet it: they keep every insertion
+  of a stream on its path to the end, so what they hold grows with the number
+  of insertions, against [Memory](../runtime/streaming.md#memory). Until they
+  drop them, Lemma 6 and the theorem on memory hold of their streams with
+  insertion only apart from the insertions on the path; Lemmas 1 to 5 and the
+  other theorems do not use the drop. The label of an
   `@error` and the activation are state of open evaluations, which a commit
   leaves as they are.
 - **(G) Diagnostics.** A recovery is **committed** when an element is
