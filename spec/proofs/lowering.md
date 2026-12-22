@@ -1,0 +1,1221 @@
+# Lowering
+
+Arata Furukawa · Last revised 2026-12-15
+
+The other proofs of this directory are about the evaluation that the
+[Parser and Runtime Specification](../runtime/README.md) defines. A parser
+does not run that definition: the compiler turns the checked grammar into
+[Core IR](../core-ir/README.md), then into functions of
+[Code IR](../code-ir/README.md) at the [Flow stage](../flow-ir/README.md) and
+the [Exec stage](../exec-ir/README.md), and a backend runs or prints what it
+is given. This proof shows that the steps of that pipeline keep what the
+specification defines: for each step, a lemma that the program after the step
+gives the results, the errors and the compute units of the program before it,
+and then the composition of the lemmas.
+
+The proof has three parts.
+
+- **To Core IR** ([Lemmas 1 to 5](#lemma-1-elaboration), [Theorem 1](#theorem-1-core-ir)).
+  The Core module that a backend consumes denotes the evaluation of the
+  specification, at both values of every optimization setting of this leg.
+  This part is proved from the rules of the specifications that it cites.
+- **From Core IR to the Exec stage** ([Lemmas 6 to 17](#lemma-6-dispatch),
+  [Theorem 2](#theorem-2-code-ir)). The functions of a table, run under the
+  contracts of their operations, give the outcome and the units of the Core
+  module. This part is proved given those contracts: an operation is a rule
+  of the specification of its dialect, and that a runtime implements it is
+  the conformance of the runtime.
+- **Printing** ([The Printing Contract](#the-printing-contract)). The steps
+  that write Go and TypeScript source, and the bytecode and closures of the
+  engine, leave Code IR for a host language that the specifications do not
+  define. They are not proved. This proof states what they must keep, as a
+  contract, and names the tests that are its evidence; the contract of the
+  engine's backends is [Backend Conformance](backend-conformance.md).
+
+## The Pipeline
+
+The compiler has one pipeline of typed steps. A step is **required**, and
+then runs in every build, or is the pass of an **optimization setting**
+([Optimization Settings](../runtime/optimization-settings.md)), and then runs
+when its setting is on and the step applies to the build. A required step may
+also read settings that decide parts of what it does. The steps below are the
+steps that the compiler registers, in the order in which a build runs them;
+the tests of the pipeline compare this order, as text, with the pipeline of
+each backend.
+
+| Step | From, to | Required or settings | Lemma |
+|:--|:--|:--|:--|
+| `elaborate` | Checked grammar to Core IR | Required; reads `plain-calls`, `empty-scopes`, `direct-left-calls`, `operator-terminals` | 1, 2 |
+| `guards` | Core IR | Setting `guards` | 3 |
+| `scans` | Core IR | Setting `scans` | 4 |
+| `trivia-guards` | Core IR | Setting `trivia-guards` | 5 |
+| `dispatch` | Core IR to the guards a table keeps | Setting `dispatch` | 6 |
+| `outline` | Core IR to the nodes a table outlines | Setting `outline` (TypeScript) | 7, 12 |
+| `reader-commits` | Core IR to the commit points of a table | Setting `reader-commits` | 8 |
+| `plan` | Core IR to the plan of a table | Required | 9 |
+| `actionlower` | Core IR to the Action module | Required; reads `concat-fusion` | 10 |
+| `text-dispatch` | Action module | Setting `text-dispatch` (generated parsers) | 11 |
+| `field-compare`, `go-list-fields` | Action module | Settings of the same names (typed Go) | 11 |
+| `go-struct-call`, `go-in-place` | Action module | Required (Go) | 11 |
+| `action-finish` | Action module | Required | 11 |
+| `flowlower` | Plan to the Flow stage | Required | 12 |
+| `resumable` | Flow stage | Required (generated parsers) | 9 |
+| `terminals`, `guarded-classes`, `class-runs`, `class-tables`, `inline-literals` | Flow stage | Settings of the same names | 13 |
+| `canonicalize` | Flow stage | Required | 14 |
+| `flow-finish` | Flow stage | Required | 14 |
+| `execlower` | Flow stage to Exec stage | Required (generated parsers) | 15 |
+| `trivia-skips` | Exec stage | Required (generated parsers) | 16 |
+| `canonicalize` | Exec stage | Required (generated parsers) | 17 |
+| `ts-merged-records`, `ts-tested-inits` | Exec stage | Settings of the same names (TypeScript) | 17 |
+| `specialize`, `go-cold-path`, `ts-library`, `ts-printable` | Library of compositions | Required | 17 |
+| `print-go`, `print-libgo`, `print-ts`, `print-ts-lib` | Exec stage to source text | Required; read the printer and storage settings | Contract |
+| `vmlower` | Flow stage to bytecode | Required (bytecode machines) | Contract |
+| `closure-core` | Core IR and Action module to closures | Required (closure backend) | Contract |
+
+Three facts of this list shape the proof.
+
+- **The backends leave the pipeline at three places.** The closure backend
+  builds its parser from Core IR and the Action module. The bytecode machines
+  take the functions of the Flow stage, which the bytecode holds as
+  [Flow bodies](../bytecode/README.md#flow-bodies). Only the generated parsers
+  go on to the Exec stage. So Theorem 1 serves every backend, Lemmas 6 to 14
+  the bytecode machines and the generated parsers, and Lemmas 15 to 17 the
+  generated parsers.
+- **No step inlines a rule.** A `Nest` node is made only for the
+  [cost view](../core-ir/cost-view.md), which no parser runs; the
+  [Cost View](cost-view.md) proof covers it. Which results a parse stores is
+  not a step either: it is the store policy of
+  [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules), which
+  the runtime follows at every setting.
+- **A table is one variant of the program.** A backend builds one or more
+  tables from one grammar (the Node, recognizer and typed tables of a
+  generated parser, the families of the engine), each from its own Core
+  module. The lemmas hold of each table by itself.
+
+## Definitions From the Specification
+
+- **(O) Outcome.** The outcome of an evaluation of a rule, a line of an
+  Operators Rule or an expression at a position is: whether it matches; the
+  position after it; its value, where the evaluation builds one; the
+  expectations and the `@error` messages it records; the recovered errors and
+  the insertions it leaves; the captures and bindings it leaves; the memo
+  entries and the records of sites that it stores; and the run-time error
+  that ends it, if one does
+  ([Parsing](../runtime/parsing.md),
+  [Syntax Errors](../runtime/parsing.md#syntax-errors)). The
+  **units** of an evaluation are the logical events of
+  [Compute Units](../runtime/parsing.md#compute-units) that it makes, with
+  their sizes.
+- **(S) Settings.** No setting changes what a parser returns: the trees, the
+  typed values, the syntax errors and the recovered errors, the compute units
+  of a parse, and the events of a traced or profiled parse are the same with
+  any combination of settings
+  ([Rules](../runtime/optimization-settings.md#rules)). This is
+  the requirement; the lemmas show that each setting of this pipeline meets
+  it.
+- **(V) Variants.** Which of a rule and its value-free twin a call evaluates,
+  and which repetitions are projected, depends only on the constructs around
+  the call, on the action of its rule or line, and on which of the two the
+  body is evaluated for; no setting changes it. A rule and its twin have memo
+  entries of their own, and the twin makes the calls, units and expectations
+  of its rule ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
+- **(M) Memoized rules.** Which rules an ordinary parse memoizes, and which
+  evaluations store their result, is exact and the same on every backend
+  (the same section). A rule that calls no rule, or that is called from at
+  most one place, is not memoized in an ordinary parse.
+- **(G) Skips.** A parser may skip an alternative by the next character, or
+  through leading trivia, under the conditions of the same section. A skip
+  records the expectation that the evaluation would record, leaves the memo
+  as the evaluation would leave it, with or without limit controls, and with
+  limit controls counts the units of the evaluation. It is taken only where
+  the calls on the way stay within the nesting limit. A parser that cannot do
+  all of this evaluates the alternative.
+- **(C) Core IR.** Each node stands for an expression of the language and
+  has the meaning of that expression; the specification of Core IR states
+  what a node adds: the expectation it records, the slots it writes and its
+  effects ([Nodes](../core-ir/nodes.md)). The attributes of a node
+  (nullability, first terminals, effects) are defined in
+  [Attributes and Effects](../core-ir/attributes.md), and a verified module
+  satisfies the [invariants](../core-ir/invariants.md).
+- **(A) Analyses.** The analyses of [Termination](termination.md) are sound.
+  An expression that matches without consuming input is nullable (its
+  Lemma 2). Where the next character, or the end of the input, does not
+  satisfy the first terminal of a node, every evaluation of the node fails
+  there, after evaluating only the nodes on the way to the terminal (its
+  Lemma 11).
+- **(F) Flow stage.** The lowering of each node is the row of the node in
+  [Nodes](../flow-ir/lowering.md#nodes), with
+  [Backtracking Points](../flow-ir/lowering.md#backtracking-points),
+  [Repetitions](../flow-ir/lowering.md#repetitions) and
+  [Guards](../flow-ir/lowering.md#guards). Each operation of the Flow dialect
+  has a contract: the state it reads and writes, its results, and the events
+  it counts ([Operations](../flow-ir/operations.md)). A pass of the stage
+  keeps the input consumed, the expectations, the values, the calls, the
+  units and the way of ending of each function
+  ([Passes](../flow-ir/passes.md)).
+- **(X) Exec stage.** The conversion from the Flow stage keeps the structure
+  of each function and turns each call of a Flow operation into a call of
+  the primitive that stands for it, one for one, with the signature, the
+  contract and the cost bound of the Flow operation
+  ([Lowering From the Flow Stage](../exec-ir/lowering.md)). A pass of the
+  stage gives a function that, for every state and arguments, gives the same
+  results, calls the same operations with the same arguments in the same
+  order and ends the same way ([Passes](../exec-ir/passes.md)).
+- **(R) Action expressions.** The value, the failure and the units of an
+  action expression are defined by [Actions](../language/actions.md) and
+  Compute Units. The compositions of the operators of action expressions are
+  functions of the Exec stage with stated values
+  ([Values](../exec-ir/values.md)).
+
+A Core module **denotes** a program when, for every rule of the module, every
+position, binding level and environment, evaluating the rule's body by the
+meanings (C) of its nodes gives the outcome (O) and the units of the
+evaluation that the specification defines for that rule, or for its twin if
+the rule is a twin (V). A step from Core IR to Core IR **preserves** a module
+when the module after it denotes what the module before it denotes. For a
+step that makes or rewrites functions of Code IR, preserving is stated in the
+lemma of the step.
+
+## Lemma 1 (Elaboration)
+
+*The Core module that `elaborate` builds for a table from a grammar that the
+checker accepts denotes the program, for the variant of the table.*
+
+*Proof.* Elaboration is a translation of each rule body by the structure of
+its expression. For each form of expression it makes the node that
+[Nodes](../core-ir/nodes.md) names for that form, with the translated
+operands as children: a literal a `Lit`, a class a `ClassNode`, a sequence a
+`Seq`, a choice a `Choice` with one alternative for each alternative, and so
+on for every row of the tables of that chapter. The pragmas and attributes
+are forms of the same kind: `#missing` makes a `Missing` of its literal,
+`@error` and `@diagnostic` a `Label`, `#recover` a `Recover` of the body and
+the skip expression, `#stream` a `Stream` of its repetition, `#atomic` a
+`Text`, whose value is the matched text, a discard a `Drop`, and a capture a
+`Capture`. An Operators Rule becomes one `OperatorsRule` node with its
+lines: the skip line if there is one, the operand lines and the operator
+lines, each with its translated body, a scope of its own and its action,
+and each operator line with its kind, associativity and level. By (C) the
+node is the loop of [Parsing Rules](../language/operators-rule.md#parsing-rules)
+over those lines, so it is enough that each line's body has the meaning of
+the line's expression. By (C) each node has the
+meaning of the expression it stands for, so by induction on the expression
+the body of a rule has the meaning of the rule's expression, given that each
+node also carries the right decisions about values, variants and calls. There
+are four.
+
+1. *Whether a node builds its value.* The translation carries one flag down
+   the expression: whether the value of the expression is used. At a body
+   it is the flag that (V) gives the body: false for a twin, for a rule that
+   has an action and is neither an Operators Rule nor a rule with a
+   `#stream`, for an operand line of an Operators Rule that has an action
+   and for the skip line; true for every other body, an operator line
+   included. Inside a body it is true in the body of a capture, false in the
+   body of a negative lookahead, of `#atomic`, of a discard and of the skip
+   of a recovery, and in the body of a positive lookahead it is the flag of
+   the lookahead when the body holds captures and false otherwise. These
+   are the places that (V) lists. A node whose value is not used builds
+   none; the values of the specification are the values of the nodes whose
+   value is used, so the value of the body is the value of the expression.
+
+   A text capture is the one place where a value that is used is not built
+   by the body. Its `Capture` is marked as a text capture, and the call in
+   its body is a call of the twin, which builds nothing; the value of the
+   capture is the string node of the match of that call. (V) defines a text
+   capture only where the value of the rule called is exactly that node, so
+   the capture holds the value that the call of the rule would have built.
+2. *Which variant a call evaluates.* A call whose value is not used calls the
+   twin of its rule when the checker gave the rule one, and the rule itself
+   otherwise. A call whose value is used calls the rule, except the call of
+   a text capture, which calls the twin as (V) requires in every parse. A
+   repetition that the checker projects is a `Repeat` with Project, whose
+   element builds no value. All of this follows (V), which defines the
+   twins, the text captures and the projected repetitions from the
+   constructs around the call, and the checker computes them from the same
+   constructs; elaboration reads them and decides nothing.
+
+   *A table of a recognition.* (V) gives a recognition its own rule: a rule
+   builds values, and has a twin, only where a call inside a capture that a
+   predicate can read reaches it; every other rule builds no value, has no
+   twin and is called as itself. Elaboration follows it capture by capture.
+   In a rule that builds no value, a capture that no predicate can read is
+   translated as its body with the flag false, so it builds nothing and
+   stores nothing; it keeps its slot, unset, only when a predicate reads its
+   name, so that the predicate reads what the specification says it reads
+   there, no value. A capture that a predicate can read is translated as in
+   a parse, and the calls in it reach the rules that build. So a predicate
+   reads the same values in the recognition as in the parse, and the
+   recognition matches and fails as the parse does, with the same
+   expectations; it differs in the values that nothing reads.
+3. *The policy of each rule.* Memo, Transient, Leader, Rec and the variables
+   of a rule are the facts that the checker computes by the definitions of
+   (M) and of [Attributes and Effects](../core-ir/attributes.md): the
+   memoized rules, the leaders and the cycles. Elaboration copies them. A
+   twin has the policy of its rule but for NoValue, as (V) requires: it is
+   memoized exactly when its rule is.
+4. *Sites and expectations.* Each site of a repetition (skip run, run site,
+   scan site, resumed run) is numbered where the specification of the site
+   says the repetition is one, and each node records the expectation that the
+   language gives its expression. A site only names where the runtime keeps
+   records; the proofs of [Skip Runs](skip-runs.md), [Run Sites](run-sites.md)
+   and [Documents](documents.md) show that a walk that takes a record gives
+   the outcome of the walk that evaluates.
+
+The verifier checks the module after the step, so the invariants of (C) hold
+of it. That the checker computes the facts of items 2 and 3 as their
+definitions state is not shown here (see
+[What the Proof Does Not Show](#what-the-proof-does-not-show)). $\square$
+
+## Lemma 2 (Build Settings)
+
+*With each of `plain-calls`, `empty-scopes`, `direct-left-calls` and
+`operator-terminals` on or off, the module of Lemma 1 denotes the program.*
+
+Each of these settings marks nodes or rules of the module; a mark allows the
+runtime a shorter way to the same outcome. Off, the mark is absent and the
+module is that of Lemma 1. On, the claim is that the marked way gives the
+outcome (O) and the units of the unmarked one.
+
+**`plain-calls`.** The mark Plain is set on a rule that no ordinary parse
+memoizes (M) and that has no captures. A call of a marked rule leaves out
+the lookup and the store of the memo and the frame of captures. The lookup of
+a rule that is not memoized finds nothing and its store stores nothing, and a
+scope without slots holds no capture, so the steps left out change no state.
+The call still counts its unit: the event is the call, not the lookup
+([Compute Units](../runtime/parsing.md#compute-units)). In a Document, which
+memoizes more rules, the mark does not apply, by its definition
+([Modules and Rules](../core-ir/modules.md#policy)).
+
+**`empty-scopes`.** Off, a rule, a repetition with a scope or a line whose
+scope has no slots is marked FreshFrame and opens a frame of its own; on, the
+frames of no slots are one shared frame. A frame is read and written only
+through its slots, and a frame without slots has none, so no evaluation can
+tell the shared frame from a fresh one. The units do not count frames. The
+memory count differs, which (S) allows.
+
+**`direct-left-calls`.** The marks are Step, on a rule $B$, and Left, on the
+call of the leader $L$ that begins the body of $B$. They are set only where
+$L$ is a leader that reads no variables and is not nullable and whose body is
+a choice; $B$ is called from one alternative of that body only, at level 0,
+is not memoized in an ordinary parse, is no leader and reads no variables;
+the body of $B$ is a sequence that begins with the call of $L$ at level 0,
+and the rest of it, like every other alternative of $L$, makes no left call
+that reaches $L$; and neither rule holds a recovery, a `#missing` literal, a
+predicate, a binding or a `#stream` repetition. The marks apply outside
+Documents, observed parses and parses that insert tokens.
+
+- *The call of the step rule.* The marked call counts its unit, enters $B$
+  as every call enters its rule, evaluates the body and restores the
+  position and the recovered errors when it fails. $B$ is not memoized, so
+  the call protocol would look up nothing and store nothing; $B$ is no
+  leader, so it would start no growth; $B$ reads no variables, so its key
+  is empty. Entering the rule is not left out: the call counts one level
+  against the nesting limit, since $B$ is on the cycle of $L$; it is a cut
+  barrier; it opens the scope of $B$; and it restores the variable
+  environment when it returns, which here is the environment it entered
+  with, since neither rule holds a binding. What remains of the protocol
+  is the unit, the entry, the evaluation and the restoring.
+- *The left call of the leader.* The marked call is answered by the growing result
+  of the growth of $L$ on top of the stack of growths when that growth is
+  $L$'s, began at the current position, at level 0, is not the growth of an
+  Operators Rule and is the only growth of its cycle at the position;
+  otherwise it goes through the call protocol. Under those conditions the
+  call protocol answers the call with the same growing result: a call of a
+  leader at the position and level at which it is growing reads the current
+  result of that growth
+  ([Left Recursion](../language/parser-expressions.md#left-recursion),
+  [Left-Recursion Growth](left-recursion.md)). The marked call counts the
+  unit of the call and of its key and notes that the step read the growing
+  result, as the protocol does. The growth on top is the one the protocol
+  would find, because between the entry of the body of $L$ and the left call
+  of $B$ no other call is entered: $B$ is called directly from an alternative
+  of $L$'s body, and its body begins with the call.
+
+So each marked call makes the steps of the unmarked call that can have an
+effect, and both give the same outcome and units.
+
+**`operator-terminals`.** The mark Span is set on an operator line of an
+Operators Rule whose operator's value is the string node of its match: a
+function of the range of the match alone. A line is such a line when it has
+no capture, its expression has as its value one string node
+of exactly its match, and it can insert no token: it holds no `#missing`
+literal, and no `#atomic` in it calls a rule that reaches one. The last
+condition is needed because an inserted token is part of the value and not
+of the input of the range. The marked line runs without
+building the value, and the application of the operator builds the node from
+the range of the attempt. The node has the range and so the text of the node
+that the line would build, and a string node has no other content, so the
+values are equal. An attempt that is tried and not applied builds no node,
+and the value of such an attempt is read by nothing
+([Parsing Rules](../language/operators-rule.md#parsing-rules)). Building a
+terminal node is no event of Compute Units, so the units are the same. $\square$
+
+## Lemma 3 (Guards)
+
+*The pass `guards` preserves the module, and the guard it gives an
+alternative fails at a position only where the alternative fails there
+without consuming input, having recorded the expectation of the guard's
+terminal.*
+
+*Proof.* The pass adds or removes no node: it sets the guard of an
+alternative to the first terminal of the alternative's body, when the
+attributes give the body one. A guard is not evaluated by the meaning of the
+choice; it is a fact about the alternative that a later step may use
+(Lemma 6). So the module denotes what it denoted.
+
+The fact is true by (A): where the next character, or the end of the input,
+does not satisfy the first terminal of the body, every evaluation of the
+body fails there, after evaluating only the nodes on the way to the
+terminal. A terminal that fails consumes nothing and records its
+expectation. The verifier checks that the guard of every alternative is the
+first terminal of its body, so a guard that a later step broke is
+reported. $\square$
+
+## Lemma 4 (Scans)
+
+*The pass `scans` preserves the module.*
+
+*Proof.* The pass replaces a `Repeat` by a `Scan` with the same bounds and
+attributes only where the repetition builds no value, has no scope, no
+projection and no skip-run site, and its element is a class, `.`, or a
+literal of one character. The scan of such a literal repeats the class of
+the characters that the literal matches, a class of its own whose
+expectation is the literal's, so it matches and records what the literal
+would ([Scan Sites](../runtime/parsing.md#scan-sites)). A `Stream` whose
+effects do not include the delivery of elements is treated as its
+repetition.
+
+The repetition matches its element while it matches and its maximum allows,
+and each match advances over one character. It fails when it matched fewer
+than its minimum. The element fails only by recording its expectation at the
+position where the walk stops. The `Scan` is defined as exactly that: a
+repetition, with bounds, of one character of the class, which records the
+expectation of the character where it stops and fails only below its minimum
+([Nodes](../core-ir/nodes.md)). So both consume the same input and record
+the same expectations, and neither builds a value, writes a slot or makes a
+call.
+
+Units: each element that matches is a terminal that advances over one
+character, which counts its position units; the iterations count nothing.
+The `Scan` counts the same for each character it reads. A repetition that is
+a scan site keeps its number as the site of the `Scan`, and its records, so
+the walks that take a record are the same walks
+([Scan Sites](../runtime/parsing.md#scan-sites)).
+
+A `Stream` delivers the elements of its repetition only where its effects
+say so; one that delivers none is, by its meaning, the repetition
+([Nodes](../core-ir/nodes.md)), and a value-free repetition of one character
+has no element value to deliver. $\square$
+
+## Lemma 5 (Trivia Guards)
+
+*The pass `trivia-guards` preserves the module, and the guard through trivia
+that it gives an alternative satisfies the conditions of (G) for a skip
+through leading trivia.*
+
+*Proof.* As in Lemma 3 the pass changes no node; it records, for an
+alternative without a guard, the way from the alternative to a terminal
+through calls. The module denotes what it denoted.
+
+The pass records a way only when each step of it is one that (G) allows. It
+follows the first item of a sequence, a capture, a text capture, a discard
+and a call, and nothing else, so a lookahead, an option, a repetition, a
+choice, a predicate, a label and a recovery are not on the way. Each rule
+that it passes is called at level 0, is no leader and no Operators Rule,
+reads no variables and is not memoized outside a Document. The last call is
+of a rule whose body is one `Scan` of a class with no minimum and no maximum,
+and the item after that call is a non-empty literal, a class or a choice of
+those. These are the conditions of the paragraph on skips through leading
+trivia, one for one. The number of calls on the way that count against the
+nesting limit is recorded with the way, so that a step that uses the guard
+can keep within the limit. $\square$
+
+## Theorem 1 (Core IR)
+
+*For a grammar that the checker accepts, and any combination of the settings
+`plain-calls`, `empty-scopes`, `direct-left-calls`, `operator-terminals`,
+`guards`, `scans` and `trivia-guards`, the Core module that a backend
+consumes denotes the program: an evaluation of it by the meanings of its
+nodes gives the results, the errors and the compute units that the
+specification defines.*
+
+*Proof.* By Lemma 1 the module after `elaborate` with the four build
+settings off denotes the program, and by Lemma 2 it does with each of them
+on. The marks of Lemma 2 are independent: each is read only by the call or
+the line it is set on, and the conditions of each are stated on the module
+without the others' marks. The three passes run in a fixed order on that
+module, each only when its setting is on, and each preserves it (Lemmas 3,
+4, 5). A pass that does not run is the identity. `scans` runs after `guards`
+and replaces a repetition by a node with the same attributes, so the first
+terminals that `guards` read are those of the module after `scans`;
+`trivia-guards` reads only alternatives without a guard. So the composition
+preserves the module for each of the $2^7$ combinations. $\square$
+
+## Lemma 6 (Dispatch)
+
+*A table keeps a guard only where a skip of the alternative gives the outcome
+(O) and the units of evaluating it.*
+
+The step `dispatch` decides, for each alternative with a guard of Lemma 3 or
+Lemma 5, whether the functions of the table skip the alternative where the
+guard fails. Off, no guard is kept, the functions evaluate every alternative,
+and there is nothing to show.
+
+*Proof.* Let an alternative keep its guard, and let the guard fail at a
+position. By Lemma 3 the evaluation of the alternative fails there without
+consuming input. By the definition of first terminals, the evaluation
+reaches the terminal through the expressions that (G) lists, entering each
+call on the way, and every one of those calls fails there. It enters no
+repetition and makes no other call, so it writes no capture and no binding,
+leaves no recovered error and no insertion, and records the expectation of
+the terminal only. The skip restores nothing because nothing changed, and
+records that expectation
+([Guards](../flow-ir/lowering.md#guards)). What remains of the evaluation is
+what its calls do to the memo and the units.
+
+- *No calls on the way.* Then the evaluation makes no call, stores nothing
+  and counts nothing: a terminal that fails counts nothing. The skip is the
+  evaluation.
+- *Calls on the way, in a table of a printed parser.* The step keeps the
+  guard only when it can list the calls on the way, which it cannot through
+  a leader, a call at a level other than 0 or an Operators Rule. The skip
+  then makes, for each call outermost first, the memo events of the call:
+  the mark of the position as seen and the count among the calls of its
+  rule, and on the way back the store of the failure where the store policy
+  stores it; the first call that the memo answers ends the skip
+  (`flow.skippedCalls`). A table that counts units also counts the unit and
+  the key of each call. This is what (G) requires of a skip, and it is what
+  the evaluation does. A table that counts no units makes the same memo
+  events: the memo is part of the outcome with or without limit controls,
+  because of the nesting limit, which the next paragraph treats.
+- *Calls on the way, in a table of the bytecode machines.* These tables keep
+  only the guards with no call on the way, which is the first case, and the
+  guards through trivia.
+- *A Document.* A guard whose skip passes a call of a rule that a Document
+  memoizes is not taken in a Document parse, which evaluates the alternative.
+- *Observed parses and insertion.* An observed parse reports the skip. A
+  table that parses inserting missing tokens keeps no guard, so in it there
+  is nothing to show.
+
+*The nesting limit.* The limit is on the calls that are open at once, and a
+call that the memo answers opens nothing
+([Limits](../runtime/parsing.md#limits)). There are two ways in which a skip
+could change where the limit ends a parse. The first is at the skip: the
+evaluation opens the calls on the way, the deepest at the depth of the
+choice plus their number, and exceeds the limit there if that is past it.
+The skip is taken only when those calls are within the limit; otherwise the
+alternative is evaluated, and the outcome is the evaluation's. Where the
+memo answers one of the calls, the evaluation opens fewer calls than the
+test assumes, and the test only makes the table evaluate where it could
+have skipped. The second is after the skip: a later call of one of the
+rules at the position is answered by the memo, and opens nothing, exactly
+when the memo holds what the evaluation would have left. The skip leaves
+the same entries and the same counts among the calls of each rule, on which
+the store policy of the later calls depends, so every later call nests
+after the skip exactly as after the evaluation. A table with no call on
+the way has neither case.
+
+The second case uses that the memo is all that an evaluation leaves for
+later calls. That is not so in a parse that inserts missing tokens: there a
+call in a context of a rule or a leader that contains `#missing` keeps its
+result in the context and not in the memo
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and
+the operation of a skip makes no such context. The argument therefore
+depends on the fact above that a table that inserts keeps no guard.
+
+*Guards through trivia.* By Lemma 5 the way satisfies the conditions of (G).
+The operation of the guard reads the run of the class and the character
+after it without advancing, and skips only where no first character of the
+terminal can begin after the run. Then the evaluation would enter the calls,
+consume the run in the scan rule, fail at the terminal and restore the
+position; the operation makes those events: under units the calls on the way
+and the walk of the run with the records and the state of its scan site, the
+expectation of the class and of each term where the run stops, and the
+position moved back. The rules on the way are not memoized outside a
+Document, and the skip is not taken in a Document, in an observed parse or
+in a parse that inserts. $\square$
+
+## Lemma 7 (Plan)
+
+*For every rule, line and outlined node that the entry points of a table
+reach, the plan holds the function that is lowered for it, and for every
+call the route by which it is made.*
+
+This lemma cites no later one. Lemma 12 uses it, and the claims about
+`outline` and about the routes, which need Lemma 12, follow that lemma
+([Routes and Outlined Nodes](#routes-and-outlined-nodes)).
+
+*Proof.* The step `plan` walks the Core module from the entry points of the
+table and records, for each rule and line it reaches, the kind of function
+to lower, and for each call whether the callee is called as a local
+function, as a framed function or through the runtime
+([The Plan](../flow-ir/lowering.md#the-plan)). The step `outline` adds the
+nodes that run as functions of their own
+([Outlined Nodes](../flow-ir/lowering.md#outlined-nodes)). That the plan is
+complete is a requirement that the lowering checks while it runs: a rule
+that is reached and has no function, or a call without a route, stops the
+build with an error. So a table that is built has the property. $\square$
+
+## Lemma 8 (Reader Commits)
+
+*With `reader-commits` on or off, a parse of a string gives the same outcome
+and units, and a reader parse gives those of the string parse given the
+theorem of [Reader Input](reader-input.md).*
+
+*Proof.* The step adds the commit points of the table: operations that
+test whether the frame they run in is committed and do nothing in a frame
+that is not ([Commit Points](../flow-ir/lowering.md#commit-points)). No frame
+of a string parse is committed, so in a string parse each operation is a
+test that changes nothing and counts nothing. In a reader parse the
+operations drop input below a commit point; that no later step reads it is
+the statement of Reader Input, whose lemmas this proof cites and whose
+theorem is open. $\square$
+
+## Lemma 9 (Resumable)
+
+*`resumable` decides no outcome.*
+
+*Proof.* The step marks the functions that may suspend, for a stream whose
+input arrives in chunks or for a deep nesting that a backend runs on a
+stack on the heap. The mark changes how a backend keeps the state of a
+function between two of its statements, not the statements: the results and
+the units are those of the functions without it
+([The Table](../flow-ir/lowering.md#the-table)). That a backend resumes a
+function in the state in which it suspended it is part of
+[The Printing Contract](#the-printing-contract). $\square$
+
+## Lemma 10 (Action Lowering)
+
+*The function that `actionlower` makes for an action site returns the value
+or the failure of the site's action expression and counts its units, with
+`concat-fusion` on or off, given the values of the compositions (R).*
+
+*Proof.* By induction on the action expression. A leaf (a literal, a read
+of a capture, a variable, a field) lowers to the operation of the Action
+dialect for that leaf, whose contract is the value of the leaf. An operator
+lowers to a call of its composition on the lowered operands, in the order in
+which [Actions](../language/actions.md) evaluates them; the composition
+returns the value of the operator on those values and counts its events (R).
+A failure of an operand returns from the function as the failure of the
+site, before the operators after it run, as the language defines. So the
+function returns what the expression evaluates to.
+
+`concat-fusion` lowers a call of `concat` whose arguments are all calls of
+`list`, `map` or a `concat` of the same kind so that the elements of the
+arguments are pushed as they are made, without the lists of the arguments.
+The result holds the same elements in the same order, which is the value of
+[`concat`](../language/actions.md#concat), and its range is the range that
+covers the same elements. No other expression reads the lists that are not
+built, since each is an argument of the call. The units are kept: the event
+of a list that an action builds is one unit for each of its elements, and
+the fused lowering counts, for each list that it does not build, the units
+of its elements where the list would have been made. $\square$
+
+## Lemma 11 (Action Passes)
+
+*Each pass of the Action module gives a function with the value, the failure
+and the units of the function before it.*
+
+*Proof.* Each pass is a local rewrite.
+
+- **`text-dispatch`.** A predicate that compares the text of one capture
+  with string literals gets, before its body, a branch that is taken only
+  when the parse runs without limit controls: it reads the text once and
+  tests it against the literals at once. The test is true exactly when one
+  of the comparisons of the expression is, which is the value of a predicate
+  of that form. With limit controls the body runs as lowered, so the units
+  are unchanged; without them no units are counted.
+- **`field-compare`.** A comparison of which an operand reads a field of a
+  value is one call that compares the field where it is stored. The result
+  is the comparison of the same two values, and the call counts the units of
+  the comparison.
+- **`go-struct-call`.** A struct literal becomes one call of the constructor
+  of its type, with the field values in the order declared. The values are
+  evaluated in the order written: a value that was computed out of the
+  declared order stays computed where it was, unless it is a local or a
+  constant, which has no effect.
+- **`go-list-fields`.** A field of a final struct whose value is a list made
+  of the elements above a mark, and which nothing else reads, is given to
+  the constructor as the elements. The list value that is not made is read
+  by nothing. Its units, one for each element, are counted where the list
+  would have been made.
+- **`go-in-place`.** The pass adds, beside the function of a rule's action,
+  a function that assigns the value to a local of the rule and raises the
+  failure, instead of returning them. It evaluates the same statements.
+- **`action-finish`.** Renames locals and loops and drops facts that no
+  later step reads. $\square$
+
+## Lemma 12 (Flow Lowering)
+
+*The functions that `flowlower` makes, run under the contracts of the
+operations of the Flow dialect (F) and of the runtime that owns their frames,
+give the outcome (O) of the rules, lines and nodes they lower, and a function
+lowered with Logical counts exactly the units of the evaluation it lowers.*
+
+This lemma is the proof of the requirements
+[Outcome](../flow-ir/lowering.md#outcome) and
+[Compute Units](../flow-ir/lowering.md#compute-units) of the lowering.
+
+*Proof.* The claim is about every function of the table at once: by Lemma 7
+each rule, line and outlined node that is reached has one. The induction is
+on the evaluation, which is finite ([Termination](termination.md)): an
+evaluation of a node is made of the evaluations of its operands and of the
+bodies of the rules it calls, each of them shorter, and inside one function
+the cases follow the rows of [Nodes](../flow-ir/lowering.md#nodes). A local
+function and a framed function of one node are lowered from the same rows
+and differ in where their frame lives, so the cases hold of both. The claim
+for a node $e$ lowered at a
+failure label $\ell$ is: started in a state $s$, the statements of $e$ run to
+their end exactly when $e$ matches in $s$, in the state after the match and
+with the value of $e$ in its variable when the function builds it; and they
+exit to $\ell$ exactly when $e$ fails, in the state that the failure leaves.
+The state is the position, the captures, the environment, the recovered
+errors, the insertions, the expectations, the memo and the records, and the
+counter of units.
+
+*Terminals* (`Lit`, `ClassNode`, `Any`, `Anchor`, `Succeed`, `FailNode`).
+The row of each is one or two operations whose contracts are the meaning of
+the terminal: `flow.matchLit` matches the literal and advances, or records
+its expectation and fails; a class reads the character, fails with the
+expectation of the class when there is none or it is not in the class, and
+otherwise advances. An operation that advances counts the position units it
+advances over, and one that fails counts nothing, which are the events of a
+terminal.
+
+*`Seq`.* The items run in order, each at $\ell$. By induction the sequence
+runs to its end exactly when every item matches in turn, and exits at the
+first that fails. A sequence does not restore the state when an item fails:
+the backtracking point around it does.
+
+*Backtracking points* (`Choice`, `Opt`, the element of a `Repeat`, a
+negative `Look`, `Recover`). Before the body runs, the point saves the state
+that the body may change and that a failure must undo; when the body fails
+it restores it
+([Backtracking Points](../flow-ir/lowering.md#backtracking-points)). In a
+local function the saved state is the position, the number of recovered
+errors where the table recovers, the length of the path of insertions where
+the body may insert, the environment where the body binds, and the capture
+variables that the body may write. In a framed function it is a mark of the
+parser state, which names the same parts. Compared with the state of the
+claim, what is not saved is the expectations, the memo, the records and the
+units, and these are the parts that the language does not undo on a failure:
+expectations of failed alternatives are reported, results stay in the memo,
+and units count work done. So after a failed body the state is the one that
+the language defines. Given that, each row is the definition of its
+expression: a choice tries its alternatives in order and takes the first
+that matches; an option matches with nil when its body fails; a negative
+lookahead fails when its body matches and restores on both outcomes. A
+negative lookahead is silent: its body runs inside the silent depth, so
+neither outcome records an expectation, and it keeps no capture and no
+binding of its body. An
+alternative after one that cannot fail is not lowered, and it is never
+tried. A kept guard skips an alternative before it is tried; by Lemma 6 the
+skip leaves the state of the failed evaluation.
+
+*Cuts.* Each backtracking point inside a body that cuts has a flag, false
+before its body runs; `Cut` sets the flag of the innermost one inside the
+innermost lookahead around it, and a point whose body fails with its flag
+set fails instead of going on. This is the rule of
+[`#cut`](../language/parser-expressions.md#cut): a cut commits the innermost
+enclosing choice, option or repetition, and a lookahead bounds it.
+
+*`Repeat`.* The loop runs at most the maximum of iterations; an iteration
+matches the element as a backtracking point, adds its value, and ends the
+loop when it did not advance; an iteration whose element fails restores and
+ends the loop; after the loop the repetition fails below its minimum
+([Repetitions](../flow-ir/lowering.md#repetitions)). This is the repetition
+of the language, with the rule that an iteration that consumes nothing ends
+it. Under Logical each iteration has a `flow.step`, which checks the counter
+and counts nothing, since an iteration is no event. A repetition with a
+scope gives each element fresh captures, by cleared variables or a new
+frame. A projected repetition gathers the projected capture of each element,
+as (V) defines. At a site, the operations of the site take the rest of a
+walk from a record; that the record gives the outcome of the rest of the
+walk, and what the walk then counts, is shown by [Skip Runs](skip-runs.md),
+[Run Sites](run-sites.md) and, for a resumed run, [Documents](documents.md).
+
+*`Look`.* A positive lookahead saves the position and what its body may
+change of the recovered errors and insertions, enters the silent depth,
+matches its body, and returns to the start on both outcomes, keeping the
+captures and bindings of its body: a lookahead consumes nothing and reports
+no expectation, and its captures stay
+([Lookahead](../language/parser-expressions.md#lookahead)).
+
+*`Call`.* `flow.callRule` calls the rule from the level of the call and the
+node fails when the call fails. The contract of the operation is the call
+protocol of [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules):
+the unit and the key, the lookup, the growth of a leader, the evaluation of
+the body by the callee's function, and the store. By Lemma 7 the callee has
+a function and the call a route to it, and the function is the lowering of
+the callee's body, so by the induction, the evaluation of the body being
+shorter than that of the call, the call gives the outcome of the rule.
+A call that the protocol answers without evaluating the body runs no
+function and is a leaf of the induction: a call that an entry of the memo
+answers, and the call of a leader at the position and level at which it is
+growing, which reads the growing result of the growth in progress. That
+the growth of a leader, which evaluates the body once for each result,
+ends and gives the result of the specification is
+[Left-Recursion Growth](left-recursion.md); each of those evaluations of
+the body is shorter than the call that grows, and the induction applies to
+it. The marks of Lemma 2 choose the operation of the call and not its
+outcome.
+
+*`Text`, `Drop`, `Capture`.* The body is matched, without a value for `Text`
+and `Drop`. A `Text` has the terminal node of the input matched, and a
+capture stores the value of its body, shaped as a capture, in its slot. A
+text capture calls the twin and builds the value of the rule from the match,
+which (V) defines to be the value of the rule. Where a table holds the slot
+of a text capture as a range, an action reads the slot as the text of the
+range, which is the text of the node that the slot would hold.
+
+*`Pred`, `BindNode`.* `flow.pred` and `flow.bind` evaluate the action site
+with the captures it reads, by the function of Lemmas 10 and 11, and fail
+when the predicate is false or the binding fails.
+
+*`Label`.* The label isolates the expectations of its body. When the body
+matches it merges them; when it fails, `@diagnostic` merges them renamed and
+`@error` records its message at the furthest position they reached, as
+[`@error`](../language/attributes.md#error) defines.
+
+*`Recover`, `Missing`.* A recovery is a backtracking point that keeps the
+expectations of its failed body, restores, matches the skip expression,
+builds the syntax error and appends it; when the skip fails it restores,
+merges the expectations and fails. A `Missing` under Inserts matches its
+literal, or goes back and makes the insertion, or fails where the parse
+makes none; without Inserts it is its literal. These are the steps of
+[`#recover`](../language/pragmas.md#recover) and
+[`#missing`](../language/pragmas.md#missing), and the events of the error
+built are counted by the operations that build it.
+
+*`Stream`.* It is its repetition; in the stream body the loop hands each
+element to the callback. That a stream delivers the elements of the batch
+parse is [Streaming](streaming.md).
+
+*`Scan`.* The loop reads one character of the class at each iteration and
+advances over it, ends recording the expectation where it reads none, and
+fails below its minimum: the meaning of the node (Lemma 4).
+
+*The finish of a rule.* After the body, a local function makes the rule's
+value by the rule's finish: nil, the value of the action site, the value of
+the body, or the scope value with the captures attached, converted last to
+the node type of the rule
+([Functions](../flow-ir/lowering.md#functions),
+[Finish](../core-ir/modules.md#finish)).
+
+*Local and framed functions.* The two lower the same node by the same rows
+and differ in where the captures are kept, variables or the slots of a
+frame, and in how a backtracking point saves them. Both keep one value for
+each slot and restore it at the same points, so they give the same outcome.
+
+*Units.* Under Logical every event of Compute Units is counted by the
+operation that performs it: a call by `flow.callRule` or by the skip of
+Lemma 6, input advanced over by the terminal that advances, a value built by
+an action by its composition (Lemma 10), a syntax error by the operation
+that builds it, and the events of stored and reused results by the call
+protocol. By the cases above, the functions perform exactly the operations
+of the evaluation they lower, each once for each time the evaluation makes
+its step. An operation that the evaluation does not make is not run, and no
+statement outside an operation counts. So the count is the sum of the events
+of the evaluation. The options Suspend and Deep change nothing else: a
+demand of input reads and counts nothing, and a resumable function runs its
+statements. $\square$
+
+That `flowlower` makes, for each node, the statements of the node's row is
+checked by the Flow verifier and by the tests that
+[The Printing Contract](#the-printing-contract) names; the proof is about
+the rows.
+
+### Routes and Outlined Nodes
+
+*The routes of the plan and the nodes that `outline` chooses decide no
+outcome and no unit.*
+
+*Proof.* A route chooses whether a callee runs as a local function, as a
+framed function or through the runtime. By Lemma 12 each of these functions
+gives the outcome and the units of the callee, so the plan chooses among
+equal evaluations.
+
+An outlined node runs as a framed function of its own, which its caller
+calls under its current frame, passing whether the node builds its value,
+and whose results are the node's value and whether it matched
+([Outlined Nodes](../flow-ir/lowering.md#outlined-nodes)). The function is
+the lowering of the node as a framed function, so by Lemma 12 it gives the
+outcome of the node; it runs in the frame of its caller, so the captures it
+reads and writes are those the node reads and writes in place. A node that
+cuts, that streams, or, in a local function, that reads or writes a capture
+or holds a predicate, a binding or a recovery is never chosen, so no state
+that the function cannot reach from its frame is involved. The call of an
+outlined node is no call of a rule: it counts nothing, and the function
+counts what its node counts. $\square$
+
+### The Examined Range
+
+*In a table lowered for Documents, run in a Document parse under the
+contracts of the operations, each evaluation examines exactly the slots that
+the evaluation of the specification examines
+([Reuse Model](../runtime/documents.md#reuse-model)).*
+
+The contract that this part assumes of the operations is the one that
+(F) assumes for the outcome, read for the input: an operation that reads the
+input examines the slots that the terminal, class, anchor or decoding it
+stands for examines, and in a Document parse records them with the open
+call; a call adds the range of its callee to that of its caller; and the
+operations of resumed runs and of the growth of a leader keep the examined
+input as their compositions state, the growth with the exception that the
+definition of the examined range makes for a kept result.
+
+*Proof.* By Lemma 12 the functions perform the operations of the evaluation,
+each once for each of its steps. So it is enough that every read of the
+input in the functions is the read of a step of the evaluation and is made
+by an operation that records, and that no step of the evaluation that
+examines a slot is replaced by something that does not.
+
+- *Terminals, classes, anchors.* Each is lowered to its operation of the
+  rows of Nodes, which reads what the node examines: the character at the
+  position for a class and `.`, the bytes or the character of a literal up
+  to the first difference, the slot before or at the position for an anchor.
+  The one read in place that records nothing is the test of a literal that
+  precedes its match. In a table lowered for Documents that test is the
+  whole condition of a branch whose other arm is the recording match, which
+  a Document parse takes
+  ([Documents](../flow-ir/invariants.md#documents)), so a Document parse
+  never reads through the test.
+- *Guards.* A guard reads the character at the position before the
+  alternative. Where the guard passes, the alternative is evaluated and its
+  first terminal examines that slot. Where the guard fails and the skip is
+  taken, the evaluation would have reached the terminal and failed on the
+  same slot, having examined nothing else, since every call on the way fails
+  there without another read (Lemma 6). The guard of a class reads the
+  character as the class does, and the guard of a literal compares it as
+  the literal does, up to the first byte that differs. So the skip examines
+  what the evaluation examines, which is what
+  [Slots](../runtime/documents.md#reuse-model) requires of a skip. The
+  range belongs to the call that holds the choice in both cases: the calls
+  on the way, which a skip does not open, would each have recorded that one
+  slot, and a Document parse does not take a skip that passes a call whose
+  entry it would keep, nor a skip through trivia.
+- *Scans and runs.* A scan reads one character of its class at each
+  iteration and one more where it stops, as the repetition does. A resumed
+  element replays the examined input of its record, which is that of its
+  evaluation by Lemma 3 of [Documents](documents.md), and an evaluated
+  element records its own apart and adds it to the enclosing call.
+- *Forms.* The forms of Lemma 13 that read without recording apply only to
+  a function that records no examined input, so none is in a table lowered
+  for Documents; the others change how a character that was read is tested,
+  not what is read.
+- *Calls.* By the contract, a call that is evaluated adds the range of its
+  body, and a call that an entry answers adds the range that the entry
+  records, which is the range of the evaluation that stored it.
+
+The steps after the lowering keep the operations and their order (Lemmas 13
+to 17), so the claim holds of the functions that are printed. $\square$
+
+This part carries the lowering's share of what the Documents proof takes as
+given of a backend: that an entry's recorded range is the examined range of
+the specification, on which its Lemma 1 (Locality) and the rule of reuse
+rest. The share of the libraries, that each operation records what its
+contract says, is (P2) of [The Printing Contract](#the-printing-contract);
+`TestExaminedOracle` compares the recorded ranges of whole parses with an
+independent reference.
+
+## Lemma 13 (Form Passes)
+
+*Each of `terminals`, `guarded-classes`, `class-runs`, `class-tables` and
+`inline-literals` keeps the input consumed, the expectations, the values,
+the calls, the units and the way of ending of each function.*
+
+*Proof.* The lowering marks regions of a function as forms: a class, a run
+of consecutive classes, or a terminal region, a part of a local function
+that only matches terminals. A form pass replaces the statements of a form by
+other statements for the same form ([Forms](../flow-ir/passes.md#forms)).
+
+- **`class-runs`** matches consecutive classes of a sequence with one
+  operation. The classes match exactly when each character in turn is in its
+  class. Where one is not, the run records the expectation of that class at
+  that position and the positions before it are advanced over, as the
+  separate matches would have left them; the backtracking point around the
+  sequence then restores the position. Each character advanced over counts
+  its units in both forms.
+- **`guarded-classes`** tests a class once where a guard on the same class
+  has just read the character: the guard passed, so the class contains the
+  character, and the match advances without the second test. No expectation
+  is lost, because the class does not fail there. This needs the guard to
+  be taken wherever it fails: were the alternative evaluated after a guard
+  that failed, the class would have to fail there and record its
+  expectation. A guarded class is the first terminal of its alternative
+  with no call on the way, so its guard is never one that a Document parse
+  leaves untaken (Lemma 6), and a table that parses inserting missing tokens
+  keeps no guard, so no guard is taken only in the parses that do not
+  insert. The nesting limit does not refuse it either, since no call is on
+  the way.
+- **`terminals`** matches a terminal region as one program of the runtime.
+  The program is made from the nodes of the region and reads them in their
+  order; its contract is the input consumed, the expectations and the units
+  of matching them one by one, the units of input that it advances over
+  again after it backtracks included. The pass applies only to a local
+  function that is not observed, records no examined input and reads no
+  stream.
+- **`class-tables`** and **`inline-literals`** change how a membership or a
+  literal is tested: by a table of the class, or by comparisons written in
+  the function. The test has the same result on every character, and the
+  operations that advance and record are kept.
+
+A form pass does not run on a function of a suspended stream, whose reads
+demand input one by one. $\square$
+
+## Lemma 14 (Canonicalization and the End of the Flow Stage)
+
+*`canonicalize` and `flow-finish` keep, for every state and arguments, the
+results of each function, its calls of operations with their arguments and
+order, and its way of ending.*
+
+*Proof.* `canonicalize` applies local patterns until none applies
+([Canonicalization](../exec-ir/passes.md#canonicalization)).
+
+- `fold-constants` replaces an operator or a conversion on constants by its
+  value, computed as running it computes it; a division or a remainder by
+  zero stays. An operand that is dropped from `&&` or `||` is one that
+  running would not evaluate, or a constant, and never holds a call.
+- `fold-branches` replaces an `If` whose condition is a constant by its Init
+  and the branch that the condition selects, and removes a loop whose
+  condition is the constant false, keeping its Init. Running does the same.
+- `drop-after-exit` removes statements after an `Exit`, `Break`, `Continue`
+  or `Return` in the same block, which running never reaches.
+- `drop-unused-labels` removes a label that no `Exit` names, and
+  `splice-blocks` splices a block without a label and without a local into
+  the block that holds it. Neither changes which statements run or in which
+  order; a block that declares a local is kept, so no name changes its
+  scope.
+
+The Flow stage applies the first three, which keep its invariants. Each
+application keeps the claim, and the composition of applications does. The
+patterns terminate, since each removes a node of the function.
+
+`flow-finish` splices the blocks of the forms into the statement lists
+around them, drops the variables that only replaced forms named, and orders
+the variables. Splicing a block that the passes made, which declares no
+local of its own, does not change which statements run. A dropped variable
+is named by no statement, and the order of the declarations of variables
+has no effect on running. $\square$
+
+## Lemma 15 (Exec Lowering)
+
+*The function that `execlower` makes runs the operations that the Flow
+function runs, as primitives, in the same order with the same arguments.*
+
+*Proof.* By (X) the conversion keeps the blocks, loops, branches, exits,
+assignments, conditions, locals and registers of the function, and replaces
+each call of a Flow operation by a call of the primitive that stands for it,
+one for one, with the same arguments. The primitive has the signature, the
+contract, the cost bound and the features of the Flow operation. So a run of
+the Exec function is a run of the Flow function with each operation renamed,
+and a statement about the Flow function that rests on the contracts of its
+operations (Lemmas 12 to 14) holds of the Exec function. The verifier of the
+Exec stage rejects a Flow operation that was left, and a function that still
+holds forms is not converted. $\square$
+
+## Lemma 16 (Trivia Skips)
+
+*`trivia-skips` gives a function that makes the events of the function
+before it.*
+
+*Proof.* The step replaces each call of the primitive of
+`flow.triviaSkips` by the primitives that the guard is made of: the test for
+a Document's parse and for an inserting one, where the table runs them, the
+read of the run and of the character after it, and, where the guard skips,
+the events of Lemma 6. The contract of `flow.triviaSkips` is defined as
+those steps ([Guards](../flow-ir/lowering.md#guards)), so the replacement is
+the contract written out. A traced copy keeps no guard through trivia and
+evaluates the alternative. $\square$
+
+## Lemma 17 (Exec Passes and Libraries)
+
+*The passes of the Exec stage and the steps of the libraries keep what a
+function does.*
+
+*Proof.* `canonicalize` at the Exec stage is Lemma 14 with all five
+patterns.
+
+- **`ts-merged-records`** makes the end of an expectation record and the
+  merge of its expectations one operation of the TypeScript target, whose
+  contract is the two operations in order. Nothing runs between the two that
+  it merges.
+- **`ts-tested-inits`** makes an `If` that tests whether its first call
+  matched test the result of the call in its condition, without the boolean
+  local that the call set, where nothing else reads the local. The call
+  runs at the same point, once.
+- **`specialize`** copies a composition with each `Feature` expression
+  replaced by the constant true or false of the build, and canonicalizes the
+  copy. The copy does what the composition does in a build with those
+  features ([Specialization](../exec-ir/passes.md#specialization)), and
+  Lemma 14 covers the folding.
+- **`go-cold-path`** splits a function into a guard, which returns where the
+  function returns before its first effect, and a cold function that runs
+  the rest with the same parameters. The pair runs the statements of the
+  function in order.
+- **`ts-library`** requests the compositions that the features of the parser
+  need, and **`ts-printable`** checks that the printer can print every
+  function; neither changes a function. $\square$
+
+## Theorem 2 (Code IR)
+
+*Let a grammar pass the checker, and let a table be built with any
+combination of the settings of the steps above. Then the functions of the
+table at the Flow stage, and at the Exec stage for a generated parser, run
+under the contracts of their operations, give for every start rule and
+input the outcome that the specification defines; and a table that counts
+units counts the total of [Compute Units](../runtime/parsing.md#compute-units).*
+
+*Proof.* By Theorem 1 the Core module of the table denotes the program.
+The decisions of `dispatch`, `outline`, `reader-commits`, `plan` and
+`resumable` choose among evaluations with the same outcome and units (Lemmas
+6 to 9 and [Routes and Outlined Nodes](#routes-and-outlined-nodes)), for a
+string parse and for a reader parse given Reader Input. The
+Action module gives the value, the failure and the units of each action site
+(Lemmas 10 and 11). By Lemma 12 the lowered functions give the outcome and
+the units of the Core module under those decisions. Each later step keeps,
+for each function, its results, the effects and the units of its operations
+and its way of ending (Lemmas 13 to 17), though not the calls of operations
+themselves, which a form or a rewrite may replace by others of the same
+effect; the outcome and the units of a function are determined by these,
+given the contracts of the operations. Each setting
+turns one step, or one part of a step, on or off, and each lemma holds at
+both values; the steps are composed in a fixed order, so the theorem holds
+for every combination.
+
+The total is the same on every backend because it is the total of the
+specification on each: Theorem 2 gives it for the bytecode machines and the
+generated parsers with limit controls, given the contracts, and
+[Backend Conformance](backend-conformance.md) requires it of the closure
+backend, which leaves the pipeline at Core IR. That the backends as
+implemented meet their contracts is not part of this theorem, and the
+evidence for it has stated gaps there. $\square$
+
+## The Printing Contract
+
+The last step of each generated parser writes source text of Go or
+TypeScript from the functions of the Exec stage and the specialized
+compositions. What the text does is defined by the host language, which
+these specifications do not formalize, so the step is not proved. It is
+bound by the following contract, which restates
+[Printing](../exec-ir/printing.md) and
+[Generated Parsers](../runtime/generated-parsers.md) as what a proof would
+have to show.
+
+- **(P1) Structure.** The printed code of a function runs the statements of
+  the function, in their order, with the meaning that
+  [Functions](../code-ir/functions.md) gives them. A printer adds no call of
+  an operation and no decision of the parse.
+- **(P2) Operations.** The code that a target prints for a call of a
+  primitive, and the library function that it calls for an operation,
+  satisfy the contract of the operation: the state read and written, the
+  results, whether it ends the parse, and the events it counts.
+- **(P3) Suspension.** A function marked resumable (Lemma 9) that suspends
+  is resumed in the state in which it suspended, and runs the statements
+  that remain.
+- **(P4) Printer, storage and table settings.** The settings that a printer
+  reads (`method-sharing`, `literal-sharing`, `ts-literal-sharing`,
+  `used-features`, `typed-object-slabs`, `typed-list-slabs`,
+  `typed-output-bootstrap`, `typed-chunk-growth`, `direct-reads`,
+  `lazy-input-count`, `sparse-memo`, `ts-guarded-lengths`,
+  `ts-shared-empty-fields`, `ts-frame-reuse`, `ts-pop-shrinks`,
+  `ts-deep-calls`) change how the code is arranged and how values and
+  entries are stored, and nothing that (S) lists. `typed-direct-rules`
+  chooses which rules of a typed Go parser build their typed values while
+  they parse; [Typed Direct Route](typed-direct.md) shows that the values
+  are the same. `spanless-values` is the one setting that changes the
+  output: it removes the positions from typed values, as its definition
+  states, and changes no other result.
+- **(P5) Limits.** A parser generated with limit controls checks the compute
+  limit, the memory limit and the context as
+  [Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
+  defines; a parser generated without them counts no units and rejects the
+  options that need them; both enforce the nesting limit and the input
+  limit.
+
+Given (P1) to (P3), Theorem 2 holds of the printed parser: the contract
+carries the theorem from the functions to the text.
+
+### Evidence
+
+The tests below compare the generated parsers with the engine, whose own
+contract and evidence are in [Backend Conformance](backend-conformance.md).
+A test is named by its function.
+
+| Contract | Test |
+|:--|:--|
+| (P1), (P2): the trees, positions and errors of generated Go and of its recognition are the engine's, on the corpus | `TestGeneratedParsersMatchEngine` |
+| (P1), (P2): the same for generated TypeScript | `TestGeneratedTSParsersMatchEngine` |
+| (P1): printed functions do what the reference interpreter of Code IR does | `TestPrintedFunctionsRun` |
+| (P2): the Go library's implementation of the operations of the abstract machine agrees with the reference model, call by call, and a broken library is detected | `TestLibExecConformance`, which runs `TestExecConformance` and the suites for calls of rules, frames, expectations, values, contexts and Documents |
+| (P2): the same for the TypeScript library and the printed TypeScript operations | `TestTypeScriptConformanceRule` and the suites of the same prefix for frames, expectations, contexts, actions, Documents, observations and Operators Rules, with tests that mutants fail |
+| (P2): action expressions have the engine's values and failures in each target, and broken targets and passes are detected | `TestActionGeneratedTargets`, `TestActionPassesDetectBrokenTargets` |
+| Units: the totals of generated Go, its typed parser and generated TypeScript, with the default settings and with every setting off, are the closure backend's | `TestChargeAgreementGenerated` |
+| Lemma 6 at the nesting limit: a parser with guards, with or without limit controls and with or without Documents, ends as the parser without guards under each nesting limit | `TestSkipStoresAtTheNestingLimitGenerated`, `TestSkipStoresAtTheNestingLimitTS`, `TestSkipStoresAtTheNestingLimit` |
+| (P5): the decision of the compute limit is the closure backend's at every limit | `TestLimitErrorAgreement` |
+| (P4), and (S) for every setting: with each setting off, the generated parsers give the engine's results | `TestOptimizationDisabledParity`, `TestOptimizationDisabledUnits`; `TestOptimizationDisabledTSParity` |
+| (S) for the settings of Lemma 2 and of the engine: with each off, the engines give the result and the units of the default build | `TestBuildSettingsKeepTheEngines`; `TestEqualUnitsSettingsKeepTheEngines` |
+| Lemma 3: the guards of the corpus are sound | `TestCoreGuardsAreSound` |
+| Lemma 5 and 6: guards through trivia at the nesting limit, and mutants of them | `TestTriviaGuardsAtTheNestingLimit`; `TestTriviaGuardMutantsFail` |
+| Streams and Documents of generated parsers | `TestGeneratedStreamMatchesEngine`; `TestGeneratedDocumentsMatchBatchOnCorpus`; `TestTSDocumentMatchesFreshParse` |
+| The order of the steps of each backend, as text | `TestPipelineTextGolden` (generated parsers), `TestRunTimePipelineTextGolden` (engine) |
+
+### Stated Gaps
+
+- (P3) is tested through the results of streams and of deep nestings, not
+  as a property of each resumable function.
+- The tests compare results on a corpus and on generated cases. They do not
+  cover every grammar, and a difference that no input of the corpus shows
+  is not found.
+- The memory count of a generated parser is specified per artifact and is
+  compared with no other backend.
+
+## What the Proof Does Not Show
+
+- **The code of the steps.** Each lemma is about the step as the
+  specification of its stage defines it: the nodes of
+  [Core IR](../core-ir/README.md), the rows of
+  [Lowering From Core IR](../flow-ir/lowering.md), the patterns of
+  [Passes](../exec-ir/passes.md). That the compiler's code of a step does
+  what the definition says is checked by the verifiers of the stages, which
+  run after the steps, and by the tests above; it is not proved.
+- **The checker's facts.** Lemma 1 takes the twins, the projections, the
+  memoized rules, the leaders and the cycles from the checker. The
+  definitions are sound ([Termination](termination.md),
+  [Type Soundness](type-soundness.md)); that the checker computes them is
+  its conformance.
+- **The operations.** Part 2 is given the contracts of the operations of the
+  Flow and Exec dialects. That the runtime of a backend implements them is
+  (P2) for a generated parser and
+  [Backend Conformance](backend-conformance.md) for the engine.
+- **Printing, bytecode and closures.** The steps `print-go`, `print-ts`,
+  `print-libgo`, `print-ts-lib`, `vmlower` and `closure-core` are contracts
+  with evidence, here and in Backend Conformance.
+- **Reader parses.** Lemma 8 rests on the theorem of
+  [Reader Input](reader-input.md), which is open.
+- **Examined ranges outside Documents.** The outcome (O) does not include
+  the range of input that an evaluation examines.
+  [The Examined Range](#the-examined-range) shows it for a table lowered for
+  Documents, given the contracts of the operations. The reports of an
+  observed parse, which the traced copies of the functions make, are not
+  treated.
+- **Size and Work.** The requirements
+  [Size](../flow-ir/lowering.md#size) and
+  [Work](../flow-ir/lowering.md#work) of the lowering are bounds on the
+  functions, not on what they return. They are not proved here.
+
+## Summary
+
+| Statement | Result | Status |
+|:--|:--|:--|
+| The elaborated module denotes the program | Lemma 1 | Proved |
+| The four build settings keep the outcome and the units | Lemma 2 | Proved |
+| `guards`, `scans`, `trivia-guards` preserve the module | Lemmas 3, 4, 5 | Proved |
+| The Core module denotes the program at every setting | Theorem 1 | Proved |
+| A kept guard skips only where the skip is the evaluation | Lemma 6 | Proved |
+| Outlining, commit points, the plan and resumable functions decide no outcome | Lemmas 7, 8, 9 | Proved; reader parses given Reader Input |
+| Action sites have the value, failure and units of their expressions | Lemmas 10, 11 | Proved given the values of the compositions |
+| The lowered functions give the outcome and the units | Lemma 12 | Proved given the contracts of the operations |
+| In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations |
+| The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations |
+| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts |
+| The printed parser does what its functions do | The Printing Contract | Stated, with evidence and gaps |
