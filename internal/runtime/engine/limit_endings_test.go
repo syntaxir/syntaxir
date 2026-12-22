@@ -89,6 +89,9 @@ func limitEndingOutcome(err error) string {
 // error of an action or by the nesting limit, observes the memory count, as the end of any parse does
 // (spec/runtime/parsing.md, Checks and Interruptions): these parses spend too few units to observe it
 // before, so under a memory limit of one byte each ends with LimitMemory instead of its own error.
+// The same check observes the context first; no test pins that here, since the engine observes the
+// context while it admits and builds the parse, so a cancellation cannot be made to arrive between
+// the last check of such a parse and its end.
 func TestLimitEndingsObserveMemory(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("the memory count is unavailable in the reference build")
