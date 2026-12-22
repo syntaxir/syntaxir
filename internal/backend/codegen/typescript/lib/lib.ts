@@ -6529,8 +6529,10 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
-  // tooDeep fails the parse for exceeding the nesting limit.
+  // tooDeep fails the parse for exceeding the nesting limit, after the check at the end of the parse
+  // (endUnits), as the failure of an action does (Actx.failed).
   tooDeep(): never {
+    this.endUnits(false);
     throw new Fatal(new ParseInterruptionError("depth-limit", this.maxDepth, this.maxDepth, 1));
   }
 
@@ -9147,8 +9149,11 @@ export class Actx {
     }
   }
 
-  // failed ends the parse with the failure msg of the action in where.
+  // failed ends the parse with the failure msg of the action in where, after the check at the end of
+  // the parse (Parser.endUnits): the failure ends the parse, so the signal, the memory count and the
+  // compute limit come first, as at any other end (spec/runtime/parsing.md, Checks and Interruptions).
   failed(where: string, msg: string): never {
+    this.p.endUnits(false);
     throw new Fatal(new Error(`action in ${where}: ${msg}`));
   }
 

@@ -973,8 +973,15 @@ func (p *Parser) Enter() {
 	}
 }
 
+// tooDeep fails the parse for exceeding the nesting limit, after the check at the end of the parse:
+// the failure ends the parse, so the context and the memory count come first, as at any other end
+// (spec/runtime/parsing.md, Checks and Interruptions). The compute count is checked at each charge.
+//
 //go:noinline
 func (p *Parser) tooDeep() {
+	if BudgetControlsEnabled {
+		p.Control.Check()
+	}
 	panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitDepth, Limit: uint64(p.MaxDepth), Used: uint64(p.MaxDepth), Requested: 1}})
 }
 

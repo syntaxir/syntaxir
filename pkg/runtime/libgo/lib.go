@@ -3199,8 +3199,10 @@ func (p *Parser) evaluating() {
 	p.Observation.Evaluated()
 }
 
-// TooDeep fails the parse for exceeding the nesting limit.
+// TooDeep fails the parse for exceeding the nesting limit, after the check at the end of the parse
+// (endUnits), as actionFailed does.
 func (p *Parser) TooDeep() {
+	p.endUnits(false)
 	panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitDepth, Limit: uint64(p.MaxDepth), Used: uint64(p.MaxDepth), Requested: 1}})
 }
 
@@ -3894,8 +3896,11 @@ func (p *Parser) dropCreated(base int) {
 	p.created = p.created[:base]
 }
 
-// actionFailed ends the parse with the failure f of the action in where.
+// actionFailed ends the parse with the failure f of the action in where, after the check at the end
+// of the parse (endUnits): the failure ends the parse, so the context, the memory count and the
+// compute limit come first, as at any other end (spec/runtime/parsing.md, Checks and Interruptions).
 func (p *Parser) actionFailed(where string, f any) {
+	p.endUnits(false)
 	panic(fatal{p.wrapEvalError(where, f.(evalError).msg)})
 }
 

@@ -3130,7 +3130,9 @@ error.
      each demand, and the limit by 1024 once it is past 2<sup>20</sup>, so
      these two comparisons reject exactly when a check before each demand
      would;
-  6. at the end of the parse, before its outcome is returned.
+  6. at the end of the parse, before its outcome is returned. The run-time
+     error of an action and the nesting limit ([Limits](#limits)) end the
+     parse, so this check precedes their errors.
 
   A parse may check more often. Between two checks it follows a path with no
   cycle of the grammar's control flow, and a compiler inserts checks on long
@@ -3139,7 +3141,7 @@ error.
   which a check never splits.
 - **The decision.** A parse ends with a `LimitError` of kind `LimitCompute` if
   and only if its total exceeds `Compute`, also when it would otherwise fail
-  with a syntax error. A stream under its default limit, which rises with
+  with a syntax error, the run-time error of an action or the nesting limit. A stream under its default limit, which rises with
   each demand, ends with it if and only if the events before some demand
   exceed the limit before that demand, or its total exceeds its final limit.
   The decision depends only on the events, so it is the same on every backend

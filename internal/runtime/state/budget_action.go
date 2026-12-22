@@ -32,14 +32,17 @@ func (p *Parser) ActionIndexError(index, length int) error {
 // FailAction preserves the flat public error and native %v semantics. Only
 // engine-owned causes use bounded copying. Private opaque causes can execute
 // caller code while formatting; check cancellation on both sides of that
-// nonpreemptible boundary, without changing fmt's panic handling.
+// nonpreemptible boundary, without changing fmt's panic handling. The failure
+// ends the parse, so the check at the end of the parse comes first: the
+// context and the memory count, as at any other end (spec/runtime/parsing.md,
+// Checks and Interruptions). The compute count is checked at each charge.
 func (p *Parser) FailAction(where string, err error) {
 	if !BudgetControlsEnabled || p.Control == nil {
 		p.Fail("action in %s: %v", where, err)
 	}
+	p.Control.Check()
 	text, owned := err.(ActionTextError)
 	if !owned {
-		p.Control.Check()
 		text = ActionTextError(fmt.Sprintf("%v", err))
 		p.Control.Check()
 	}
