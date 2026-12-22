@@ -662,8 +662,8 @@ number of line feeds of $t$ before $p$, and $\kappa(p) = p - s(p) + 1$, with
 positions in the position unit. The syntax error of $\mathcal{S}$ and each of
 its recovered errors, at a position $f$, has the line $\ell(f)$ and the column
 $\kappa(f)$, which are those of the same error of $\mathcal{B}$. A stream can
-give them from what it holds and three numbers that it keeps for the input it
-has discarded.
+give them from what it holds and two numbers that it keeps for the input it
+has discarded, with the lines and columns of the errors that it still holds.
 
 *Proof.* The line and column of an error are $\ell(f)$ and $\kappa(f)$ in
 every parse ([Lines and Columns](../runtime/parsing.md#lines-and-columns)),
