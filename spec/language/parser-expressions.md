@@ -478,7 +478,8 @@ A call of `R` at `p` in these steps is any such call, whatever the values of
 the variables that `R` reads: unlike memoized results (see [Interaction With
 Memoization](predicates.md#interaction-with-memoization)), the current result
 is not kept per combination of variable values. With token insertion, a call
-inside a lookahead is the one exception, described below.
+inside a lookahead or the `skip` of an Operators Rule is the one exception,
+described below.
 
 In an indirect left recursion, one rule of the cycle is grown in this way, and
 the others are evaluated again in each iteration. The grown rules are the
