@@ -107,7 +107,8 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 }
 
 // heldBytes returns the bytes of the storage measured from its state: the decoded or buffered input
-// and the table of line starts by their lengths, a stream's read buffer, the working stacks and the
+// and the table of line starts by their lengths, a stream's read buffer, the start table of the
+// threshold policy by the input that the parse holds, the working stacks and the
 // walks in progress at the most that each has held at once (stackPeaks; the capture-frame stack and
 // the action registers among them), the context tables and skip-run records by the counts they keep,
 // and the state of missing-token insertion, and the maps of moved nodes and shifts of a Document
@@ -117,6 +118,7 @@ func (p *Parser) heldBytes() uint64 {
 	if p.Reader != nil {
 		n += uint64(p.Reader.Size())
 	}
+	n += p.starts.bytes(p.Base, p.Loaded())
 	k := &p.peaks
 	n += notePeak(&k.kids, p.KidStack)*ptrBytes + p.actionExprs.bytes() + p.frameStack.peakBytes()
 	n += notePeak(&k.trail, p.Trail)*uint64(unsafe.Sizeof(Undo{})) + notePeak(&k.recovered, p.Recovered)*recEntryBytes
