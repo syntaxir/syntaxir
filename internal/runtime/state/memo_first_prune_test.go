@@ -8,8 +8,9 @@ import (
 // A reader parse prunes the record of first calls with its memo below a commit point: the dense set
 // drops its words below the word of the unit before the commit point and the sparse record the
 // pages of the regions before its region, the count falls by what they drop, and the calls at and
-// after the commit point keep their record. A call below the dropped regions of the sparse record
-// is a first call, and the pages that it dropped are reused before new ones.
+// after the commit point keep their record. Before the prune, an anchor takes the calls at its
+// position from the record (calledAt), and the pages that the sparse record dropped are reused before
+// new ones.
 func TestFirstCallsPrune(t *testing.T) {
 	for _, sparse := range []bool{false, true} {
 		if sparse && !sparseMemo {
@@ -28,6 +29,11 @@ func TestFirstCallsPrune(t *testing.T) {
 		}
 		full := f.chargedBytes()
 		const w = 6 * 1024
+		for _, pos := range []int{10, w - 1} {
+			if got, want := f.calledAt(pos, nil), uint64(1)<<(pos%3); len(got) != 1 || got[0] != want {
+				t.Fatalf("sparse %t: an anchor at %d takes the calls %b, want %b", sparse, pos, got, want)
+			}
+		}
 		f.prune(w)
 		pruned := f.chargedBytes()
 		if pruned >= full {
@@ -48,9 +54,6 @@ func TestFirstCallsPrune(t *testing.T) {
 		}
 		if !mark(w+1, 0) {
 			t.Fatalf("sparse %t: a new call after the prune is not first", sparse)
-		}
-		if sparse && (!mark(10, 1) || !mark(10, 1)) {
-			t.Fatalf("a call below the pruned regions is not first")
 		}
 		if sparse {
 			allocated := f.bitPages.n
