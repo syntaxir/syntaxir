@@ -41,12 +41,17 @@ var RecordOps = ExpOps[:20]
 // ExpModule returns the declarations of Module with ExpOp and PlaceholderOp.
 func ExpModule() *code.Module {
 	m := Module()
-	m.AddOp(&code.Op{Name: ExpOp, Component: exec.Exp, Params: []code.Param{code.P("id", code.TInt)},
-		Results:  []code.Type{code.THandle(exec.ExpID)},
-		Contract: "Returns the expectation of a conformance identifier; equal identifiers are equal expectations."})
+	addExpOp(m)
 	m.AddOp(&code.Op{Name: PlaceholderOp, Component: exec.Exp, Results: []code.Type{code.THandle(exec.ExpID)},
 		Contract: "Returns the placeholder entry of a record."})
 	return m
+}
+
+// addExpOp declares ExpOp in m.
+func addExpOp(m *code.Module) {
+	m.AddOp(&code.Op{Name: ExpOp, Component: exec.Exp, Params: []code.Param{code.P("id", code.TInt)},
+		Results:  []code.Type{code.THandle(exec.ExpID)},
+		Contract: "Returns the expectation of a conformance identifier; equal identifiers are equal expectations."})
 }
 
 // mayResults are the operations whose result is a filter: an implementation may answer true where the

@@ -1,6 +1,8 @@
 package conform
 
 import (
+	"fmt"
+
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
@@ -28,6 +30,7 @@ func FailModule() *code.Module {
 	m.AddOp(&code.Op{Name: SummaryOp, Component: exec.Rules, Params: []code.Param{code.P("index", code.TInt)},
 		Results:  []code.Type{code.THandle(exec.Summary)},
 		Contract: "Returns the failure summary of the index in the case's configuration."})
+	addExpOp(m)
 	return m
 }
 
@@ -65,6 +68,11 @@ func FailCases() []Case {
 	i := code.Int
 	add("fail_walk", func(b *code.Builder) {
 		b.SetReg(exec.Pos, i(3))
+		// The expectations of the summaries, made first and out of order, so that each expectation that
+		// fail.exp returns is told by its identity, not by the order in which the walk meets it.
+		for _, id := range []int64{5, 3, 4, 6} {
+			b.Let(fmt.Sprintf("e%d", id), code.C(ExpOp, i(id)))
+		}
 		b.Assert(code.Eq(code.C("fail.steps", summary(0)), i(6)), "the summary has its steps")
 		b.Assert(code.Eq(code.C("fail.examined", summary(0)), i(4)), "the first terminals examine one unit")
 		b.Var("k", code.TInt)
