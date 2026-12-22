@@ -537,6 +537,11 @@ rule cell Cell = c:[a-z] #atomic => Cell{V: text($c)}`
 			Steps: []DocumentStep{parse, edit(6, 6, "x=1,"), parse, edit(0, 0, "q=2,"), parse, edit(30, 32, "7"), parse, parse}},
 		DocumentSession{Name: "runs of named nodes", Grammar: namedNodes, Text: strings.Repeat("ab;12;", 12),
 			Steps: []DocumentStep{parse, edit(6, 6, "x;"), parse, edit(0, 0, "7;"), parse, edit(40, 42, "zz"), parse, parse}},
+		// The entry of m, which examines nothing, stays at an insertion at its position and a copy of it
+		// moves past the inserted input, where the second call finds it: the node of the copy is at the
+		// position after the insertion, as that of a parse from scratch is.
+		DocumentSession{Name: "moved copy at an insertion", Grammar: "type Two = { A node[string]; B node[string] }\n@start\nrule main Two = a:m \"x\"* b:m $$ => Two{A: $a, B: $b}\nrule m = \"\"\n",
+			Text: "", Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(0, 0, "xx"), parse, edit(3, 3, "x"), parse}},
 	)
 	return out
 }
