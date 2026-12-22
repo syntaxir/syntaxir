@@ -1,6 +1,9 @@
 package compose
 
 import (
+	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 
 	. "syntaxir.dev/sxir/internal/ir/code"
@@ -41,6 +44,10 @@ type StaticOperators struct {
 	// operators, in declaration order, as opr.operand, opr.prefix and opr.led give them.
 	Operands    []StaticLine
 	Prefix, Led []StaticOperator
+	// Values, if not nil, makes the typed functions hold the values of the rule in registers of a type
+	// of the rule's own instead of the values of the runtime (StaticValues). Every operand line is
+	// then a function that returns its value (StaticLine.Value).
+	Values *StaticValues
 }
 
 // StaticLine is a line of a StaticOperators: Line numbers it as the line number of opr.runLine
@@ -48,6 +55,103 @@ type StaticOperators struct {
 type StaticLine struct {
 	Line, Slots int
 	Fresh       bool
+	// Value reports an operand line that is a function which returns the value of the line
+	// (OpRunValue): it keeps its captures itself and evaluates the line's action, so the functions of
+	// the rule open no frame for it and make no value from it (opr.lineValue).
+	Value bool
+	// Passes reports, for an operand line of a rule with Values, that the line passes on a value made
+	// elsewhere, whose start the functions read from it (OpValueStart). The value of any other line
+	// starts where the line does.
+	Passes bool
+}
+
+// StaticValues says how the typed functions of a StaticOperators hold the values of the rule in
+// registers of its own type: the left and right operands, and what the functions return.
+type StaticValues struct {
+	// Type is the type of the registers.
+	Type Type
+	// Apply is the immediate operand of OpApplyValue: what the target evaluates for each operator of the
+	// rule.
+	Apply any
+}
+
+// The operations of the functions of a StaticOperators that only a target which prints the lines of
+// the rule as functions of its own implements. StaticOperatorsModule declares them; the library's
+// compositions, which every backend runs, do not use them.
+const (
+	// OpRunValue runs an operand line that returns its value.
+	OpRunValue = "opr.runValue"
+	// OpApplyValue applies the operator of a match to operands in registers.
+	OpApplyValue = "opr.applyValue"
+	// OpValueStart reads where a value in a register starts.
+	OpValueStart = "opr.valueStart"
+	// OpPosition converts an offset of the input to the position that the range of a value holds.
+	OpPosition = "opr.position"
+)
+
+// declareStatic adds the operations of static lines and values to the module m of the functions of
+// static Operators Rules.
+func declareStatic(m *Module) {
+	run := m.Op("opr.runLine")
+	rule, value, attempt := THandle(exec.Rule), THandle(exec.Value), THandle(exec.Attempt)
+	// typed returns the typing rule of an operation whose immediate operand, or whose first argument
+	// of a checked type, gives the type of the registers.
+	results := func(n int) func(*Module, *Call, []Type) ([]Type, error) {
+		return func(_ *Module, c *Call, args []Type) ([]Type, error) {
+			t := value
+			if x, ok := c.Imm.(StaticRun); ok && x.Type != (Type{}) {
+				t = x.Type
+			}
+			if c.Callee == OpApplyValue {
+				t = args[1]
+				if args[3] != t {
+					return nil, fmt.Errorf("%s applies an operator to operands of the types %v and %v", c.Callee, args[1], args[3])
+				}
+			}
+			return [][]Type{{TInt}, {t}, {t, TBool}}[n], nil
+		}
+	}
+	m.AddOp(&Op{Name: OpRunValue, Component: run.Component, Params: []Param{P("r", rule)}, Results: []Type{TChecked, TBool},
+		Typing: results(2), Reads: run.Reads, Writes: run.Writes, NoReturn: true, Cost: run.Cost,
+		Imm: "the line and the type of its value (StaticRun)", ImmType: reflect.TypeFor[StaticRun](),
+		Contract: `Runs the operand line of the Operators Rule r that the immediate operand numbers, as opr.runLine
+numbers it, as a function that returns the value of the line: it matches the line's expression with
+captures of its own, and then returns what opr.lineValue makes of the match, in the type of the
+immediate operand or, without one, as a value of the runtime. On failure the position is unspecified. A
+cut at the top level of the expression sets the cut register.`,
+		Requires: `r has the line, and its table has the function.`})
+	m.AddOp(&Op{Name: OpApplyValue, Component: exec.Host, Params: []Param{P("a", attempt), P("lhs", TChecked), P("lstart", TInt), P("rhs", TChecked)},
+		Results: []Type{TChecked}, Typing: results(1), Reads: []string{exec.Opr}, Writes: []string{exec.Host}, NoReturn: true, Cost: run.Cost,
+		Imm: "what the target evaluates for each operator of the rule", ImmType: reflect.TypeFor[any](),
+		Contract: `Returns the application of the operator of the match a to lhs and rhs, registers of the type of
+the rule's values: the value that opr.buildTyped returns for the same operands, with the same events,
+by the action of the operator that the immediate operand names for it. The range of the application
+starts at the position lstart. A prefix operator has no lhs and a postfix operator no rhs: the register
+is not read.`,
+		Requires: `The operator of a is one of the rule of the immediate operand.`})
+	m.AddOp(&Op{Name: OpValueStart, Component: exec.Host, Params: []Param{P("v", TChecked)}, Results: []Type{TInt},
+		Typing: results(0), Reads: []string{exec.Host},
+		Contract: `Returns the position at which the range of the value v in a register starts.`})
+	m.AddOp(&Op{Name: OpPosition, Component: exec.Host, Params: []Param{P("offset", TInt)}, Results: []Type{TInt},
+		Reads:    []string{exec.Host},
+		Contract: `Returns the position of the offset of the input, as the range of a value holds it.`})
+}
+
+// StaticRegister returns the type of the registers that hold the values of the static type named static
+// of a table (StaticValues.Type): a handle type, which the target prints as the type of the table's own.
+func StaticRegister(static string) Type { return THandle(staticRegister + static) }
+
+// StaticRegisterOf returns the name of the static type whose values a register of the handle type named
+// handle holds (StaticRegister), and whether it is one.
+func StaticRegisterOf(handle string) (string, bool) { return strings.CutPrefix(handle, staticRegister) }
+
+const staticRegister = "opr.static:"
+
+// StaticRun is the immediate operand of OpRunValue: the number of the line and, in a rule with
+// StaticValues, the type of the register that takes its value.
+type StaticRun struct {
+	Line int
+	Type Type
 }
 
 // StaticOperator is an operator of a StaticOperators: Infix is opr.infix, Postfix opr.postfix, and
@@ -81,7 +185,13 @@ func StaticOperatorsModule(rules []StaticOperators) (*Module, error) {
 	m := exec.Parser()
 	action.Declare(m)
 	addReset(m)
+	declareStatic(m)
 	for i := range rules {
+		// The registers of a rule that holds values of its static type have a handle type of the type's name.
+		if v := rules[i].Values; v != nil && !slices.ContainsFunc(m.Handles, func(h *HandleType) bool { return h.Name == v.Type.Handle }) {
+			static, _ := StaticRegisterOf(v.Type.Handle)
+			m.Handles = append(m.Handles, &HandleType{Name: v.Type.Handle, Component: exec.Host, Doc: "A value of the static type " + static + " of the table of the rule, in the form of the registers of the target."})
+		}
 		addOperatorsOf(m, &rules[i])
 	}
 	if err := Verify(m); err != nil {
@@ -167,13 +277,6 @@ func addOperatorsOf(m *Module, s *StaticOperators) {
 	// parse that counts them.
 	check := func(b *Builder) {
 		b.If(F(exec.Units), func(b *Builder) { b.Do("units.check") })
-	}
-	fail := func(b *Builder, typed bool) {
-		if typed {
-			b.Return(Null(value), Int(0), BoolC(false))
-			return
-		}
-		b.Return(Null(value), BoolC(false))
 	}
 	// enterLine gives the line l a frame of its own and the cut flag of its own scope, and binds the
 	// frame to the local f and what it replaces to prevFrame and prevCut.
@@ -396,7 +499,7 @@ position, with the captures of each candidate in its frame.`
 		})
 		apply(b, a)
 		b.If(C("opr.postfix", op), func(b *Builder) {
-			build(b, lhs, Null(value))
+			build(b, lhs, nil)
 			s.setLastNone(b, Int(-1))
 			s.setBound(b, Int(unbounded))
 			b.If(Eq(R(exec.Pos), s.start), x.brk)
@@ -460,8 +563,39 @@ position, with the captures of each candidate in its frame.`
 		}
 		parseName, levelName := name("operatorsParse"+suffix), name("operatorsLevel"+suffix)
 		exprName, nudName := name("operatorsExpr"+suffix), name("operatorsNud"+suffix)
-		// build binds lhs, and lstart for typed values, to the application of the operator of a.
+		// vals says how the functions hold the values of the rule in registers of its own type, val is
+		// the type of the values, and none the value of a function that fails or of an operand that an
+		// operator does not have.
+		var vals *StaticValues
+		val, none := value, Expr(Null(value))
+		if s != nil && typed && s.Values != nil {
+			vals, val, none = s.Values, s.Values.Type, L("none")
+			results = []Type{val, TBool}
+		}
+		// declare declares what none reads in a function of the form.
+		declare := func(b *Builder) {
+			if vals != nil {
+				b.Var("none", val)
+			}
+		}
+		fail := func(b *Builder, typed bool) {
+			if typed {
+				b.Return(none, Int(0), BoolC(false))
+				return
+			}
+			b.Return(none, BoolC(false))
+		}
+		// build binds lhs, and lstart for typed values, to the application of the operator of a. A
+		// postfix operator has no right operand.
 		build := func(b *Builder, lhs, rhs Expr) {
+			if rhs == nil {
+				rhs = none
+			}
+			if vals != nil {
+				// The application starts where its left operand does, as lhs then does.
+				b.Set("lhs", CI(OpApplyValue, vals.Apply, L("a"), lhs, L("lstart"), rhs))
+				return
+			}
 			if typed {
 				b.SetN([]Place{{Name: "lhs"}, {Name: "lstart"}}, C("opr.buildTyped", r, L("a"), lhs, L("lstart"), rhs))
 				return
@@ -503,13 +637,14 @@ operator, the right operand of an infix operator) counts against the nesting lim
 recursive rule.`
 
 		expr := m.AddFunc(exprName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
+			declare(b)
 			guardAt(b, func(b *Builder, x Expr) { b.Let("guard", x) }, func(b *Builder, x Expr) { b.Set("guard", x) })
 			if typed {
 				b.LetN([]string{"lhs", "lstart", "ok"}, C(nudName, r))
 			} else {
 				b.LetN([]string{"lhs", "ok"}, C(nudName, r))
 			}
-			b.If(Not(L("ok")), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
+			b.If(Not(L("ok")), func(b *Builder) { b.Return(none, BoolC(false)) })
 			// Without an infix or postfix operator nothing can follow the start: the loop would only
 			// evaluate the skip again at every level of a chain of prefix operators.
 			if s == nil {
@@ -529,7 +664,7 @@ recursive rule.`
 				s := loopState{a: a, m0: L("m0"), start: start, min: L("min"), lastNone: L("lastNone"), bound: L("bound"), guard: L("guard"),
 					setLastNone: func(b *Builder, x Expr) { b.Set("lastNone", x) },
 					setBound:    func(b *Builder, x Expr) { b.Set("bound", x) }}
-				x := exits{fail: func(b *Builder) { b.Return(Null(value), BoolC(false)) },
+				x := exits{fail: func(b *Builder) { b.Return(none, BoolC(false)) },
 					brk: func(b *Builder) { b.Break("loop") }, next: func(b *Builder) { b.Continue("loop") }}
 				ledStep(b, s, x, build, L("lhs"))
 				// A right operand that failed after the carried outcome fails again, and is not parsed.
@@ -550,9 +685,10 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 
 		nudResults := results
 		if typed {
-			nudResults = []Type{value, TInt, TBool}
+			nudResults = []Type{val, TInt, TBool}
 		}
 		nud := m.AddFunc(nudName, []Param{P("r", rule)}, nudResults, feats, func(b *Builder) {
+			declare(b)
 			skipTrivia(b)
 			b.Let("m0", C("frame.mark"))
 			start := b.Let("start", C("frame.markPos", L("m0")))
@@ -562,6 +698,12 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 				b.LetN([]string{"rhs", "rok"}, C(levelName, r, C("opr.level", C("opr.op", a))))
 				prefixRhs(b, a, L("m0"), func(b *Builder) {
 					b.Do("opr.setNudBound", C("opr.level", C("opr.op", a)))
+					if vals != nil {
+						// The application of a prefix operator starts where the operator does.
+						b.Let("xstart", C(OpPosition, start))
+						b.Return(CI(OpApplyValue, vals.Apply, a, none, L("xstart"), L("rhs")), L("xstart"), BoolC(true))
+						return
+					}
 					if typed {
 						b.LetN([]string{"x", "xstart"}, C("opr.buildTyped", r, a, Null(value), Int(0), L("rhs")))
 						b.Return(L("x"), L("xstart"), BoolC(true))
@@ -575,6 +717,32 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 			operand := func(b *Builder, i Expr, sl *StaticLine) {
 				charge(b)
 				check(b)
+				if sl != nil && sl.Value {
+					// The line keeps its captures itself: it has the cut flag of its own scope, and no frame.
+					b.Let("prevCut", R(exec.Cut))
+					b.SetReg(exec.Cut, BoolC(false))
+					run := StaticRun{Line: sl.Line}
+					if vals != nil {
+						run.Type = val
+					}
+					b.LetN([]string{"v", "ok"}, CI(OpRunValue, run, r))
+					b.Let("cut", R(exec.Cut))
+					b.SetReg(exec.Cut, L("prevCut"))
+					operandEnd(b, L("m0"), func(b *Builder) {
+						b.Do("opr.setNudBound", Int(unbounded))
+						switch {
+						case vals != nil && sl.Passes:
+							b.Return(L("v"), C(OpValueStart, L("v")), BoolC(true))
+						case vals != nil:
+							b.Return(L("v"), C(OpPosition, start), BoolC(true))
+						case typed:
+							b.Return(L("v"), start, BoolC(true))
+						default:
+							b.Return(L("v"), BoolC(true))
+						}
+					}, func(b *Builder) { fail(b, typed) })
+					return
+				}
 				o := b.Let("o", C("opr.operand", r, i))
 				framed(b, oprLine{x: o, s: sl}, "ok")
 				operandEnd(b, L("m0"), func(b *Builder) {
@@ -721,7 +889,12 @@ result of the start, and otherwise the next line is tried.`, func(b *Builder) {
 			setLastNone: func(b *Builder, x Expr) { b.Do("oprExpr.setLastNone", st, x) },
 			setBound:    func(b *Builder, x Expr) { b.Do("oprExpr.setBound", st, x) }}
 	}
-	exprBuild := func(b *Builder, lhs, rhs Expr) { b.Do("oprExpr.setLhs", st, C("opr.build", r, ex("a"), lhs, rhs)) }
+	exprBuild := func(b *Builder, lhs, rhs Expr) {
+		if rhs == nil {
+			rhs = Null(value)
+		}
+		b.Do("oprExpr.setLhs", st, C("opr.build", r, ex("a"), lhs, rhs))
+	}
 	split("exprBegin", []Param{exprSt}, nil, `exprBegin begins the expression st, before its start.`, func(b *Builder) {
 		set := func(b *Builder, x Expr) { b.Do("oprExpr.setGuard", st, x) }
 		guardAt(b, set, set)

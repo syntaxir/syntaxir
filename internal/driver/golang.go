@@ -2,6 +2,7 @@ package driver
 
 import (
 	"fmt"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 
 	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -44,7 +45,7 @@ import (
 // values directly where gobackend.TypedDirectRules is on and its decision at the rule applies.
 var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.CoresIR, &pipe.Split[*Program, common.TableSource, *core.Module, *plandata.Cores]{
 	Name: "go-tables", Labels: gobackend.TableLabels, Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-	Params: []string{gobackend.TypedDirectRules}, Patterns: []string{gobackend.TypedDirectRules},
+	Params: []string{gobackend.TypedDirectRules, typedlower.TypedLowering, gobackend.StaticOperators}, Patterns: []string{gobackend.TypedDirectRules},
 	Parts: func(x pipe.SplitCtx, _ *Program) ([]common.TableSource, []string, error) {
 		t, err := goTarget(x)
 		if err != nil {
@@ -67,7 +68,8 @@ var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.Core
 		if err != nil {
 			return nil, err
 		}
-		return d.Cores(mods), nil
+		// Only the functions of an Operators Rule of its own call a line that returns its value.
+		return d.Cores(mods, x.Value(typedlower.TypedLowering) != 0 && x.Value(gobackend.StaticOperators) != 0), nil
 	},
 })
 

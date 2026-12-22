@@ -21,7 +21,9 @@ const (
 	// OperatorsSkip is the skip line of an Operators Rule.
 	OperatorsSkip
 	// OperatorsLine is a line of an Operators Rule: its operands in order, then its operators in the
-	// order of their levels.
+	// order of their levels. An operand line is a framed function that matches the line in the frame of
+	// its captures or, in a table whose unit asks for it (Unit.OperandValues), a flat function that
+	// returns the line's value (lowerdata.Func.Line).
 	OperatorsLine
 	// StreamBody is the body of the start rule that ParseStream runs, whose #stream repetition delivers
 	// the elements (lowerdata.Func.Stream).

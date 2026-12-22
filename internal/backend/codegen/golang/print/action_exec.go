@@ -137,7 +137,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				}
 				return fmt.Sprintf("%s.%s.Take(astSlice(&%[1]s.%[3]sChunk, %[4]s), %[5]s.Start)", g.scratch, g.stackOf(list), g.listName(list), n, a[0])
 			case tval.OpNew:
-				return g.typedGen.staticNew(c, a, g.staticStart)
+				return g.typedGen.staticNew(c, a, g.staticStart, g.staticAt)
 			case action.OpActionConst:
 				switch v := c.Imm.(action.Const).Value.(type) {
 				case nil:
