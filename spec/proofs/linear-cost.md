@@ -13147,6 +13147,107 @@ that evaluation and the one of the same call that $\kappa$ makes at the same
 position; neither identifies the shared call with a call of a given body
 evaluation, which the paragraph above needs of the call that starts a growth.
 
+**Direct growth activations of a decided continuation.** Let $\alpha$,
+$\alpha'$, $g$, $g'$, $c_1$, $c_2$, $w$ and $\kappa$ be as in the last
+sentence of *Direct growth activations*, with its hypotheses on the dropped
+steps and on the paths that enter the growth again, and let $w$ decide
+$\kappa$ (case 6). Let $L$ be the leader that $g$ and $g'$ grow, and let each
+of the steps $\alpha$ and $\alpha'$ pass, outside the lookaheads, a left call
+of $L$ that reads its seed. Then, with the joint calls of *Repeats*, $c_1$
+lies in the evaluation inside $w$ of a call that the comparison passes alike,
+or $c_2$ lies in the evaluation that $\kappa$ makes of such a call, or $c_2$
+is, or lies in the evaluation of, a call that the parse memoizes at the call,
+inside a lookahead that only $\kappa$ evaluates. When $\alpha$ and $\alpha'$
+are direct in one body evaluation $E$ of $Z$, only the last holds, and $c_2$
+is that call itself.
+
+*Proof.* Let none of the three hold. Follow the comparison along the path of
+$w$ that leads to $c_1$, and then along the path of the body of $L$ that the
+step $\alpha$ passes, down to the left call of $L$ that reads its seed: the
+symbols of the bodies around $c_1$ before the calls that lead to it, which
+the evaluation of $w$ passed before it made $c_1$, each starting where the
+one before it ended, and then the symbols that $\alpha$ passed from the
+position $p$ of $g$ before that left call. Follow it in the same way along
+the path of $\kappa$ that leads to $c_2$ and along the path of the body of
+$L$ that $\alpha'$ passes down to its left call. On the side of $w$ one of
+the following holds.
+
+- $c_1$ lies in the evaluation of a call that the comparison passes alike.
+  This is the first of the three.
+- $c_1$ lies in a lookahead that the path passes before it parts. Such a
+  lookahead holds no scanning source ([Conditions for Linear
+  Cost](../runtime/parsing.md#conditions-for-linear-cost)), and the growth of
+  a cycle is a scanning source at the call that starts it, so this does not
+  arise.
+- The path ends before it reaches $c_1$, at a choice, an option or a
+  repetition that is not looked into, at an expression that is not looked
+  into, at a predicate or a binding that the strict conditions make end
+  it, or at a call where the expansion comes back to a call of the same
+  rule. A path that ends before it parts decides nothing, and $w$ decides
+  $\kappa$, so the two parted before, at symbols that the evaluation of $w$
+  passed on its way to $c_1$.
+- $c_1$ lies in a call that the parting reads as a disjoint symbol on the
+  side of $w$, or in the expression of a positive lookahead that it reads
+  there. That call or expression starts at the position $u$ of the parting
+  and holds $g$, whose result ends after $q \ge p \ge u$, so its evaluation
+  consumes the character at $u$.
+- The comparison follows the path to $c_1$. A call that holds $c_1$ and is
+  not passed alike stands for the paths of the body of its rule, and so
+  does $c_1$, the call of a rule on a left-recursion cycle, which is alike
+  with nothing. The path then goes on in the body of $L$ along the path
+  that $\alpha$ passes, to a left call of $L$, where the expansion comes
+  back to a call of the same rule and the comparison stops. A path on which
+  it stops before it parts decides nothing, so the two parted before, and
+  the symbols that the parting reads on the side of $w$ come before that
+  left call: a negative lookahead of $\kappa$ whose alternative $A$ the
+  rest of the side of $w$ must pass decides nothing on a path where the
+  expansion comes back before $A$ is passed. The evaluation of $w$ passed
+  the symbols before $c_1$, and $\alpha$, which succeeds, passed those of
+  the body of $L$ before its left call, all at $p$, where $c_1$ starts.
+
+So, outside the first, the evaluation of $w$ gets past the parting in the
+sense of *Decisive symbols*: the first paragraph of the proof of that claim
+uses of the evaluation only that it passes the symbols in question, each
+where the one before it ended. The same holds on the side of $\kappa$ with
+$c_2$, $\alpha'$ and the position of $g'$, with one difference: a lookahead
+that only $\kappa$ evaluates, which the comparison passes over, can hold a
+scanning source in a call that the parse memoizes at the call, and $c_2$,
+the start of a growth, then is that call or lies in its evaluation, which
+is the last of the three. The parting is not at the end of the parse, which
+$\kappa$ passes only as the last thing that it evaluates, while $\alpha'$
+comes after the symbols that the parting reads. So both evaluations get past
+the parting, which contradicts *Decisive symbols*; its hypothesis on the
+variables holds of $w$ and $\kappa$ as the remark after it states, also when
+$w$ is the step tail that *Dropped steps* gives.
+
+Let $\alpha$ and $\alpha'$ be direct in one body evaluation $E$ of $Z$. $w$
+is a unit of the body of $E$ that holds $c_1$ (*Direct growth activations*).
+A call evaluation other than $c_1$ that contains $c_1$, which $E$ makes
+directly, contains $E$, so none lies inside $w$, and the first of the three
+does not hold. A call evaluation other than $c_2$ that contains $c_2$
+contains $E$ too, and $E$ started before $w$, so $\kappa$ makes none, and
+neither the second holds nor the last with a call other than $c_2$.
+$\square$
+
+The claim asks that both steps read their seeds through a left call outside
+the lookaheads. A step that is kept without such a read, whose result does
+not include its seed, is one of those that *Later steps that abandon their
+reads of the seed* and *Open parts of the kept steps* treat, and for it the
+path that the step passes in the body of the leader need not come back to
+the leader: the comparison can pass all of it alike and part after the
+growth, at a symbol that the evaluation of $w$ need not pass. That case is
+open. When the claim places $c_1$ or $c_2$ in a call passed alike, the call
+is cheap and holds the start of a growth, so it is no call of a rule that
+calls no rule: the memo answers it, or the body of its rule is cheap in all
+its parts and the call of $L$ in it is one that the memo answers. Fact (i)
+of the proof of *Reference links of a decided continuation* gives the two
+evaluations of a call that both sides pass alike one position, the same
+values and the same steps in $\mathcal{R}$, and its fact (iii) does not
+depend on the source. That claim is stated for a source of the body of a
+rule and is not written out for a growth activation, so the reference link
+of a growth activation of a decided continuation is not shown, and the
+count of these activations stays with step 1 of [Open Steps](#open-steps).
+
 So the successful growth activations of $\sigma$ at $q$, outside those that
 start after $q - c_W$, case 5, the dropped steps at the position of their
 growth, those of second outer growths, the second case of
@@ -13156,7 +13257,11 @@ which they start, form a sequence $\alpha_1, \alpha_2, \ldots$ as in
 *Repeats*: direct in distinct body evaluations of $Z$, with $\alpha_{i-1}$ in
 the evaluation $e_i$ of a call shared by a committing unit and its
 continuation, which contains the body evaluation of $\alpha_{i-1}$, and the
-links, free activations and reference links defined from them. No two of
+links, free activations and reference links defined from them; when the
+unit decides its continuation, the call is one that the comparison passes
+alike, or the later activation starts in a call inside a lookahead that only
+the continuation evaluates, for the steps that read their seeds (*Direct
+growth activations of a decided continuation*). No two of
 them form an unchecked pair (*Restarts of growth activations*), so the
 sequence has no sibling index. The owner of a
 growth activation is that of the call that starts its growth, and the
@@ -16474,8 +16579,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    link as any other. For the second no reference link is given: the claims
    on heads would have to place that evaluation of the call among the
    evaluations of its key, and no evaluation of the unit need hold an
-   activation at its place. *Direct growth activations* in Lemma 5 does not
-   treat case 6 at all. The activations of the
+   activation at its place. For the growth activations, *Direct growth
+   activations of a decided continuation* in Lemma 5 gives the same three
+   places when both steps read their seeds through a left call outside the
+   lookaheads; a kept step that does not is open there. The activations of the
    reference parse that a dropped step at the position of its growth or a
    path that enters a growth again of the reference parse leads to, which have no reference link, are more than
    those of the parse, and Lemma 5 must count those that are counterparts of
