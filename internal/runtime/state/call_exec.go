@@ -386,7 +386,6 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 		p.Recovered = p.Recovered[:rec]
 	}
 	far, inner := p.Unisolate(m)
-	kept := p.Keep(inner)
 	if p.thrLong {
 		p.ChargeKey(r)
 		if (len(p.Recovered) - rec) > 0 {
@@ -410,7 +409,7 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far = int32(far)
-			entry.SetExps(p.Memo, kept)
+			entry.SetExps(p.Memo, p.Keep(inner))
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
 		}
 	}

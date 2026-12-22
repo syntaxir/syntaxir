@@ -236,7 +236,6 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Recovered = p.Recovered[:rec]
 	}
 	far, inner := p.Unisolate(m)
-	kept := p.Keep(inner)
 	if p.thrLong {
 		p.KeyUnits(r)
 		if (len(p.Recovered) - rec) > 0 {
@@ -255,7 +254,7 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
-			entry.setExps(&p.memo.sides, kept)
+			entry.setExps(&p.memo.sides, p.Keep(inner))
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			}
@@ -308,7 +307,6 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 		p.Recovered = p.Recovered[:rec]
 	}
 	far, inner := p.Unisolate(m)
-	kept := p.Keep(inner)
 	if p.thrLong {
 		p.KeyUnits(r.Rule)
 		if (len(p.Recovered) - rec) > 0 {
@@ -327,7 +325,7 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
-			entry.setExps(&p.memoSides, kept)
+			entry.setExps(&p.memoSides, p.Keep(inner))
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			}
@@ -378,7 +376,6 @@ func (p *TParser) CallThreshold(r *TRule, inv func(*TParser) (any, bool)) (any, 
 		p.Recovered = p.Recovered[:rec]
 	}
 	far, inner := p.Unisolate(m)
-	kept := p.Keep(inner)
 	if p.thrLong {
 		p.KeyUnits(r.Rule)
 		if (len(p.Recovered) - rec) > 0 {
@@ -397,7 +394,7 @@ func (p *TParser) CallThreshold(r *TRule, inv func(*TParser) (any, bool)) (any, 
 		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
-			entry.setExps(&p.memoSides, kept)
+			entry.setExps(&p.memoSides, p.Keep(inner))
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			}
