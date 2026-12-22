@@ -35,15 +35,6 @@ func TraceParser(e TraceEvent) *Parser {
 	return nil
 }
 
-// TraceExpectations returns the expectations of the farthest failure that the exit event e, the one
-// the trace function is handling, records.
-func TraceExpectations(e TraceEvent) []ExpID {
-	if t, ok := e.Source().(*Tracer); ok && e.Kind == TraceExit {
-		return t.exp
-	}
-	return nil
-}
-
 // TraceValue returns the value that the call of the exit event e, the one the trace function is
 // handling, produced, and whether the call produces a value of its rule: it does not for a call
 // that failed, for another event, for the value-free twin of a rule and a hidden rule spliced into

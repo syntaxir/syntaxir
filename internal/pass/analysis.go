@@ -30,15 +30,6 @@ func PreserveAll() PreservedSet { return PreservedSet{all: true} }
 // PreserveNone preserves no analysis, as the zero value does.
 func PreserveNone() PreservedSet { return PreservedSet{} }
 
-// Preserve preserves the analyses of the given names.
-func Preserve(names ...string) PreservedSet {
-	p := PreservedSet{keys: map[string]bool{}}
-	for _, n := range names {
-		p.keys[n] = true
-	}
-	return p
-}
-
 // Has reports whether the analysis of the given name is preserved.
 func (p PreservedSet) Has(name string) bool { return p.all || p.keys[name] }
 

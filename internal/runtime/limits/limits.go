@@ -5,8 +5,6 @@ package limits
 
 import (
 	"math"
-
-	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // DefaultMaxDepth is the default limit on call nesting depth, the same on every backend, so that a
@@ -35,12 +33,6 @@ func DefaultBudget(n uint64) uint64 {
 		return math.MaxUint64 - 1
 	}
 	return max(DefaultBudgetFloor, n*DefaultBudgetPerUnit)
-}
-
-// Merge returns l with every nonzero field of o in place of the field of l: the limits of a later
-// WithLimits over those of an earlier one. A zero field of o keeps the field of l.
-func Merge(l, o runtime.Limits) runtime.Limits {
-	return runtime.Limits{Compute: nonzero(o.Compute, l.Compute), Memory: nonzero(o.Memory, l.Memory), Input: nonzero(o.Input, l.Input), Depth: nonzero(o.Depth, l.Depth)}
 }
 
 // nonzero returns v, or def if v is zero.

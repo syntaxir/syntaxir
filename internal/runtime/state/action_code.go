@@ -158,18 +158,6 @@ var actionOperands = map[ActionOp][4]uint8{
 	TLeave:      {oNone, oN, oN},
 }
 
-// LoadAction makes the ActionProgram of the action code x of a module with the string table strs and
-// vars variables, resolving its types with types. It checks that every operand is in range for its
-// kind (a register of its file, a pool index, a jump target in the code, a variable, an operator)
-// and that the code ends with a return or a jump, so that running it cannot leave the code.
-func LoadAction(x *bytecode.Action, strs []string, vars int, types ActionTypes) (*ActionProgram, error) {
-	t := new(ActionProgram)
-	if err := loadAction(t, x, strs, vars, types); err != nil {
-		return nil, err
-	}
-	return t, nil
-}
-
 // LoadActions makes the ActionPrograms of the action codes xs as LoadAction does, allocating them together.
 func LoadActions(xs []bytecode.Action, strs []string, vars int, types ActionTypes) ([]*ActionProgram, error) {
 	progs := make([]ActionProgram, len(xs))
@@ -183,7 +171,7 @@ func LoadActions(xs []bytecode.Action, strs []string, vars int, types ActionType
 	return actionExprs, nil
 }
 
-// loadAction fills t from x for LoadAction. Each pool gets its exact capacity up front.
+// loadAction fills t from x for LoadActions. Each pool gets its exact capacity up front.
 func loadAction(t *ActionProgram, x *bytecode.Action, strs []string, vars int, types ActionTypes) error {
 	*t = ActionProgram{
 		NA: int32(x.Regs[0]), NN: int32(x.Regs[1]), NS: int32(x.Regs[2]), NT: int32(x.Regs[3]),

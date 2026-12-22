@@ -42,14 +42,6 @@ var RuleOps = []string{
 // (BodyOp), which only a target whose generated calls pass invocations provides.
 const RuleRunOp = "rule.run"
 
-// RuleCaseOps are the operations besides those of the rules that the cases of the rules call: the
-// nesting depth and the recovered errors, which an evaluation of a body changes.
-var RuleCaseOps = []string{"depth.enter", "depth.exit", "depth.current", "rec.mark", "rec.truncate"}
-
-// RuleMissingOps are the operations of the missing-token mode that the cases of the rules in the mode
-// call, so that they run only on a target that has the mode.
-var RuleMissingOps = []string{"missing.active", "missing.mark"}
-
 // RuleRules is the number of rules that the cases of the rules name (ref.Config.RuleVars).
 const RuleRules = 4
 

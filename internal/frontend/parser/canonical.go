@@ -64,19 +64,6 @@ func (lx *lexed) fromSourceTree(root *types.File) (g *ast.Grammar, err error) {
 	return g, nil
 }
 
-// FromPartialSourceTree builds the grammar of a source with syntax errors from
-// the tree that the generated parser recovers from it, as ParsePartial
-// returns it: the declarations that are complete. A declaration that holds an
-// error (a recovered span, or a missing part) is left out, as is a package
-// clause with an error, so a definition with an error in the middle is
-// missing. The errors returned are those of the checks that the grammar does
-// not make, in the declarations kept; the syntax errors are the caller's, in
-// the form of SourceErrors. root must come from a parse of src with the
-// default position unit.
-func FromPartialSourceTree(src string, root *types.File) (*ast.Grammar, ErrorList) {
-	return lexSource(src).fromPartialSourceTree(root)
-}
-
 // fromPartialSourceTree is FromPartialSourceTree with the tokens of lx.
 func (lx *lexed) fromPartialSourceTree(root *types.File) (*ast.Grammar, ErrorList) {
 	src := lx.src

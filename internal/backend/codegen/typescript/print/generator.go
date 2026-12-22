@@ -10,8 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
-	"unicode"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/cancel"
@@ -331,26 +329,6 @@ func (tsg *Generator) insertionLinks(out *strings.Builder, p *Parser) {
 		fmt.Fprintf(out, "setInsertion(%s, J%d, insRecNseen, null);\n", ref, p.InsRec.ByName[p.Start.Name].ID)
 	}
 }
-
-// TsPrintRuns returns the code points that strconv.IsPrint accepts, for the library's quoteGo: the
-// lengths of the alternating runs of code points that it rejects and accepts, from U+0000, in base
-// 36 separated by commas (about 3 KB). Writing the table of the Go that generates the parser, rather
-// than relying on the JavaScript library's Unicode properties, makes toString quote as the engine's
-// Node.String does even where their Unicode versions differ.
-var TsPrintRuns = sync.OnceValue(func() string {
-	var b strings.Builder
-	prev, start := false, 0
-	for r := 0; r <= unicode.MaxRune; r++ {
-		if p := strconv.IsPrint(rune(r)); p != prev {
-			if b.Len() > 0 {
-				b.WriteByte(',')
-			}
-			b.WriteString(strconv.FormatInt(int64(r-start), 36))
-			prev, start = p, r
-		}
-	}
-	return b.String()
-})
 
 // fieldCheckSource returns the run-time type check the parser uses: castFailure if called, which
 // the library's fieldConforms serves.

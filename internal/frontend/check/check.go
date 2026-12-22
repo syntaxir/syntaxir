@@ -28,11 +28,6 @@ func dropRepeatedErrors(errs *diagnostic.ErrorList, from int) {
 	*errs = kept
 }
 
-// CheckTypes checks the types of the whole grammar.
-func CheckTypes(prog *Checker, errs *diagnostic.ErrorList) {
-	CheckTypesControlled(prog, errs, nil)
-}
-
 // CheckTypesControlled is CheckTypes polling control for cancellation; a nil control never
 // cancels.
 func CheckTypesControlled(prog *Checker, errs *diagnostic.ErrorList, control *cancel.Control) {

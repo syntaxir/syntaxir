@@ -1,6 +1,9 @@
 package state
 
-import "syntaxir.dev/sxir/internal/runtime/program"
+import (
+	"syntaxir.dev/sxir/internal/runtime/program"
+	"syntaxir.dev/sxir/pkg/bytecode"
+)
 
 // The exports of the internal test helpers to the tests of package state_test, which compile action expressions
 // with the compiler side (actionlower) that imports this package.
@@ -37,3 +40,50 @@ func ShiftResult(p *Parser, e *MemoEntry, shift int32) {
 
 // EntryShift returns the shift that edits left on e, which shiftResult places.
 func EntryShift(e *MemoEntry) int32 { return e.shift() }
+
+// The dependency-memo mutants of Tuning.MemoMut and the skip-record mutants of Tuning.SkipMut that
+// only the tests of package state_test set.
+const (
+	CtxIgnoreSeeds      = ctxMutIgnoreSeeds
+	CtxIgnoreObs        = ctxMutIgnoreObs
+	CtxJumpAnySeed      = ctxMutJumpAnySeed
+	CtxStaleReplay      = ctxMutStaleReplay
+	CtxNoReplayObs      = ctxMutNoReplayObs
+	CtxCapDeps          = ctxMutCapDeps
+	CtxNarrowOutcome    = ctxMutNarrowOutcome
+	CtxConstWide        = ctxMutConstWide
+	CtxNoStepMemo       = ctxMutNoStepMemo
+	CtxNoJumpReplayDeps = ctxMutNoJumpReplayDeps
+	CtxNoJumpMergeExp   = ctxMutNoJumpMergeExp
+	CtxNoStepReplayDeps = ctxMutNoStepReplayDeps
+	CtxNoStepMergeExp   = ctxMutNoStepMergeExp
+	CtxNoJumpSeedRead   = ctxMutNoJumpSeedRead
+	CtxNoStepSeedRead   = ctxMutNoStepSeedRead
+)
+
+const (
+	SkipEarlyStore = skipEarlyStore
+	SkipIgnoreEnv  = skipIgnoreEnv
+	SkipKeepEnv    = skipKeepEnv
+	SkipAnyList    = skipAnyList
+	SkipScanKeys   = skipScanKeys
+)
+
+// TraceExpectations returns the expectations of the farthest failure that the exit event e, the one
+// the trace function is handling, records.
+func TraceExpectations(e TraceEvent) []ExpID {
+	if t, ok := e.Source().(*Tracer); ok && e.Kind == TraceExit {
+		return t.exp
+	}
+	return nil
+}
+
+// LoadAction makes the ActionProgram of one action code x, as LoadActions does for several. It checks
+// that every operand is in range for its kind and that the code ends with a return or a jump.
+func LoadAction(x *bytecode.Action, strs []string, vars int, types ActionTypes) (*ActionProgram, error) {
+	t := new(ActionProgram)
+	if err := loadAction(t, x, strs, vars, types); err != nil {
+		return nil, err
+	}
+	return t, nil
+}

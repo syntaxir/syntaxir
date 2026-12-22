@@ -172,37 +172,6 @@ func recordLink(records map[int]Record, n int) (string, error) {
 	return fmt.Sprintf("[%03d](%s)", r.Number, path.Join(filepath.ToSlash(rel), r.File)), nil
 }
 
-// CheckPageProse reports a mechanism page whose hand-written part is incomplete: a summary or a
-// section of PageSections that is missing or empty, a section out of order, or a section that
-// PageSections does not name.
-func CheckPageProse(name string, data []byte) error {
-	s := string(data)
-	end := "<!-- /generated:" + FactsRegion + " -->"
-	i := strings.Index(s, end)
-	if i < 0 {
-		return fmt.Errorf("%s has no generated %s region", name, FactsRegion)
-	}
-	s = s[i+len(end):]
-	parts := strings.Split("\n"+s, "\n## ")
-	if prose(parts[0]) == "" {
-		return fmt.Errorf("%s has no summary after its facts", name)
-	}
-	var errs []error
-	if len(parts)-1 != len(PageSections) {
-		errs = append(errs, fmt.Errorf("%s has %d sections, want %d: %s", name, len(parts)-1, len(PageSections), strings.Join(PageSections, ", ")))
-	}
-	for k, part := range parts[1:] {
-		heading, body, _ := strings.Cut(part, "\n")
-		if k < len(PageSections) && heading != PageSections[k] {
-			errs = append(errs, fmt.Errorf("%s: section %d is %q, want %q", name, k+1, heading, PageSections[k]))
-		}
-		if prose(body) == "" {
-			errs = append(errs, fmt.Errorf("%s: the section %q is empty", name, heading))
-		}
-	}
-	return errors.Join(errs...)
-}
-
 // prose is the text with HTML comments, the catalog link and white space removed.
 func prose(s string) string {
 	for {

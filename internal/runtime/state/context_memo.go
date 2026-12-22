@@ -43,29 +43,14 @@ import "syntaxir.dev/sxir/internal/runtime/program"
 
 // The checks of the dependency memo that Tuning.MemoMut breaks (ctxMut).
 const (
-	CtxIgnoreSeeds      = ctxMutIgnoreSeeds
-	CtxIgnoreObs        = ctxMutIgnoreObs
-	CtxIgnorePresent    = ctxMutIgnorePresent
-	CtxNoCanonical      = ctxMutNoCanonical
-	CtxKeepSeedResults  = ctxMutKeepSeedResults
-	CtxJumpAnySeed      = ctxMutJumpAnySeed
-	CtxStaleReplay      = ctxMutStaleReplay
-	CtxNoReplayObs      = ctxMutNoReplayObs
-	CtxCapDeps          = ctxMutCapDeps
-	CtxNarrowPresent    = ctxMutNarrowPresent
-	CtxNarrowOutcome    = ctxMutNarrowOutcome
-	CtxStrictMissing    = ctxMutStrictMissing
-	CtxStoreInserts     = ctxMutStoreInserts
-	CtxConstWide        = ctxMutConstWide
-	CtxNoReplayLookup   = ctxMutNoReplayLookup
-	CtxNoStepMemo       = ctxMutNoStepMemo
-	CtxKeepInPlace      = ctxMutKeepInPlace
-	CtxNoJumpReplayDeps = ctxMutNoJumpReplayDeps
-	CtxNoJumpMergeExp   = ctxMutNoJumpMergeExp
-	CtxNoStepReplayDeps = ctxMutNoStepReplayDeps
-	CtxNoStepMergeExp   = ctxMutNoStepMergeExp
-	CtxNoJumpSeedRead   = ctxMutNoJumpSeedRead
-	CtxNoStepSeedRead   = ctxMutNoStepSeedRead
+	CtxIgnorePresent   = ctxMutIgnorePresent
+	CtxNoCanonical     = ctxMutNoCanonical
+	CtxKeepSeedResults = ctxMutKeepSeedResults
+	CtxNarrowPresent   = ctxMutNarrowPresent
+	CtxStrictMissing   = ctxMutStrictMissing
+	CtxStoreInserts    = ctxMutStoreInserts
+	CtxNoReplayLookup  = ctxMutNoReplayLookup
+	CtxKeepInPlace     = ctxMutKeepInPlace
 )
 
 // growRec is a growth in progress: the leader's key, its current seed and the seed's identity.

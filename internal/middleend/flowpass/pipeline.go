@@ -135,9 +135,6 @@ func OnFuncs(ps ...*pipe.Pass[Unit, Unit]) pipe.Pipeline[Unit, Unit] {
 // Names returns the names of the Flow passes in the order they run.
 func Names() []string { return names(Passes) }
 
-// FormNames returns the names of the passes of forms in the order they run.
-func FormNames() []string { return names(FormPasses) }
-
 func names(ps []*pipe.Pass[Unit, Unit]) []string {
 	out := make([]string, len(ps))
 	for i, p := range ps {

@@ -19,12 +19,7 @@ const (
 	SkipNoExamined   = skipNoExamined
 	SkipNoFrom       = skipNoFrom
 	SkipNeverRecord  = skipNeverRecord
-	SkipEarlyStore   = skipEarlyStore
-	SkipIgnoreEnv    = skipIgnoreEnv
-	SkipKeepEnv      = skipKeepEnv
-	SkipAnyList      = skipAnyList
 	SkipKeyEnvObject = skipKeyEnvObject
-	SkipScanKeys     = skipScanKeys
 )
 
 // PruneSkipRecords drops the records of the positions before pos, where a stream that committed at pos

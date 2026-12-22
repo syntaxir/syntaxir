@@ -39,13 +39,6 @@ type Token struct {
 	Pos, End ast.Pos
 }
 
-// Tokenize splits src into tokens, including comments, in source order. Characters that do not
-// start a token are skipped, so Tokenize never fails; Parse reports them.
-func Tokenize(src string) []Token {
-	tokens, _ := tokenizeContext(nil, src)
-	return tokens
-}
-
 // TokenizeContext is Tokenize with cancellation. It returns no tokens when
 // cancelled, including when cancellation occurs in the middle of a token.
 func TokenizeContext(ctx context.Context, src string) ([]Token, error) {
