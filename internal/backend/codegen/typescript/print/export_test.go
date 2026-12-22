@@ -34,3 +34,6 @@ var TsPrintRuns = sync.OnceValue(func() string {
 	}
 	return b.String()
 })
+
+// ProtocolBytes returns what the call protocol of the parser's library holds for a call (tsProtocolBytes).
+func (g *Generator) ProtocolBytes() (uint64, error) { return tsProtocolBytes(g.tables.Library) }

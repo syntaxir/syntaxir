@@ -1218,7 +1218,8 @@ var tsTarget = &Target{
 		case "node.zero":
 			return absent(fmt.Sprintf("%s.memberZero(%s, %s)", a[0], a[1], a[2])), true
 		case "depth.enter":
-			return "if (++this.depth > this.maxDepth) {\n  this.tooDeep();\n}", true
+			// The deepest nesting is never past the limit, so a level past the limit is past it too.
+			return "if (++this.depth > this.depthPeak) {\n  this.deeper();\n}", true
 		case "frame.mark":
 			// The parser of a library without the missing-token mode has no insertion (tsMissingTarget).
 			return tsFrameMark(decl, dst[0], "0"), true

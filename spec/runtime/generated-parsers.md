@@ -615,9 +615,13 @@ export function marshal(n: Node | null): string;
   runtime's objects in a 64-bit JavaScript engine: the nodes, child lists and fields the
   parse builds, memo entries, slots and hash indexes, first-call sets, the decoded input
   and its line table, the records of left recursion and of scan and skip sites, variable
-  environments and frames, syntax errors, the text copied out of the input and the strings
+  environments, syntax errors, the text copied out of the input and the strings
   that actions concatenate, and the slots of the working stacks at their largest length
-  at a poll. Not counted are the caller's input, the values of the typed conversion that
+  at a poll. The capture frames of each size and the call stack of nested rule calls are
+  working stacks counted by their capacity: the most frames of a size open at once, so a
+  reused frame is counted once, and the call stack by its levels as the memory limit
+  defines it, a call of a level as the generators of a call, whether the level runs on
+  the JavaScript stack or on the parser's stack of generators. Not counted are the caller's input, the values of the typed conversion that
   `parseValue` hands to the caller, and what the JavaScript engine adds beyond the model.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the

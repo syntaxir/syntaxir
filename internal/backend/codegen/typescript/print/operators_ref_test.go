@@ -206,8 +206,8 @@ function refApply(p: Parser, a: OperatorsRuleAttempt): void {
   p.recAdd(a.errs);
 }
 function refOperatorsRuleParse(p: Parser, r: Rule, min: number): R {
-  if (++p.depth > p.maxDepth) {
-    p.tooDeep();
+  if (++p.depth > p.depthPeak) {
+    p.deeper();
   }
   const v = refOperatorsRuleExpr(p, r, min);
   p.depth--;
