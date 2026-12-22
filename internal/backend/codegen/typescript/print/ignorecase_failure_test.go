@@ -26,7 +26,7 @@ const tsFoldFailureStream = `
 import { createStream } from "./parser.ts";
 for (const s of INPUTS as string[]) {
   const input = new TextEncoder().encode(s);
-  const { stream, error } = createStream({});
+  const { stream, error } = createStream({ expectations: true });
   if (stream === null) throw error;
   const spans: string[] = [];
   for (let i = 0; ; i++) {
@@ -40,8 +40,8 @@ for (const s of INPUTS as string[]) {
 }
 `
 
-// TestIgnoreCaseFailureGeneratedTS checks that the generated TypeScript parser agrees with the closure backend
-// where a case-insensitive literal fails after matching a part of its text, as TestIgnoreCaseFailureGeneratedGo
+// TestIgnoreCaseFailureGeneratedTS checks that the generated TypeScript parser agrees with the engine (the
+// closure backend, and the stream parser for a stream) where a case-insensitive literal fails after matching a part of its text, as TestIgnoreCaseFailureGeneratedGo
 // checks of the generated Go parser: the accepted spans, the farthest position and the expected sets of the
 // errors, in a parse and in a stream that the input reaches one byte at a time.
 func TestIgnoreCaseFailureGeneratedTS(t *testing.T) {
@@ -60,7 +60,7 @@ func TestIgnoreCaseFailureGeneratedTS(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = enginetest.StreamSpanLines(t, codegentest.FoldFailureStreamGrammar, codegentest.FoldFailureInputs)
-	got := codegentest.RunTSGrammarScriptBundle(t, g, inputs.Replace(tsFoldFailureStream), common.GenOptions{Start: "main"}, codegentest.GenerateTSStreamBundle)
+	got := codegentest.RunTSGrammarScriptBundle(t, g, inputs.Replace(tsFoldFailureStream), common.GenOptions{Start: "main", Expectations: true}, codegentest.GenerateTSStreamBundle)
 	if got != want {
 		t.Errorf("stream: got\n%s\nwant\n%s", got, want)
 	}
