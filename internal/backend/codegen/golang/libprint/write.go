@@ -36,6 +36,7 @@ var outputs = []output{
 	{goActionsFile, "Parser", "TParser", goActionSpecs, printGoActions},
 	{goOperatorsFile, "Parser", "TParser", goOperatorSpecs, printGoOperators},
 	{goStreamFile, "Parser", "", goStreamSpecs, printGoStream},
+	{goDeepFile, "Parser", "", nil, printGoDeep},
 	{engineFile, "Parser", "", engineSpecs, printEngine},
 	{engineActionsFile, "Parser", "", engineActionSpecs, printEngineActions},
 	{engineOperatorsFile, "Parser", "", engineOperatorSpecs, printEngineOperators},
