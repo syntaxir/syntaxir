@@ -459,6 +459,7 @@ func init() {
 	for _, k := range sxirGrammarRunKeys {
 		sxirGrammar.SetRunKey(k.site, k.vars, k.bind)
 	}
+	sxirGrammar.SetLevel(rt.LevelBytes(0))
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = s0
@@ -1403,6 +1404,6 @@ func s6(p *rt.TParser) (any, bool) {
 	return v, true
 }
 
-const _ = types.SXIRSchema_174cc691e5b9b3a8
+const _ = types.SXIRSchema_d148ad906a3623e6
 
-const _ = rt.Protocol78
+const _ = rt.Protocol90

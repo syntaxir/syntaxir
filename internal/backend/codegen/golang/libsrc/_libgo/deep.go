@@ -21,6 +21,34 @@ import (
 // Frames come from chunked stacks, one for each frame type, whose chunks never move, so that a frame
 // keeps its address while it is live; a frame given back is cleared, so that the stack keeps no value
 // of an earlier frame alive.
+//
+// The memory limit counts the call stack by the deepest nesting of the parse times the bytes of a
+// level of the grammar (grammar.levelBytes), whether the levels ran on the goroutine stack or on the
+// frame stacks: what a parse counts does not depend on the threshold. The frame stacks and the
+// drivers' stacks hold that call stack, so their chunks are not counted besides.
+
+// frameEntryBytes is the size of an entry of a driver's stack.
+const frameEntryBytes = unsafe.Sizeof(Frame[*Parser](nil))
+
+// LevelBytes is for generated parsers; not a stable API. It returns the bytes of a level of the call
+// stack of a grammar whose levels hold at most calls calls (common.LevelCalls) and whose package has
+// resumable functions with frames of the sizes frames (DeepFrameBytes): each call counts the frames
+// that it may take from the library's stacks (deepCallBytes) and the largest frame of the package,
+// with its two entries of a driver's stack.
+func LevelBytes(calls int, frames ...uintptr) uint64 {
+	var most uintptr
+	for _, f := range frames {
+		most = max(most, f)
+	}
+	if most > 0 {
+		most += 2 * frameEntryBytes
+	}
+	return uint64(calls) * uint64(deepCallBytes+most)
+}
+
+// DeepFrameBytes is for generated parsers; not a stable API. It returns the size of a frame of type
+// T, which a resumable function of the package takes (LevelBytes).
+func DeepFrameBytes[T any]() uintptr { return unsafe.Sizeof(*new(T)) }
 
 // deepState is the state of the resumable forms of a parse.
 type deepState struct {
@@ -45,12 +73,11 @@ type DeepOwner struct{ _ byte }
 
 // genStack is a frame stack of a generated parser's frame type.
 type genStack interface {
-	bytes() uint64
 	begin()
 	keep(b *keepBudget)
 }
 
-// begin starts a parse: the threshold is deepFrom, and no frame stack counts a chunk yet.
+// begin starts a parse: the threshold is deepFrom, and no frame stack holds a frame.
 func (s *deepState) begin() {
 	s.at = deepFrom
 	s.stacks.begin()
@@ -77,18 +104,6 @@ func (s *deepState) keep(b *keepBudget) deepState {
 		}
 	}
 	return k
-}
-
-// bytes is the memory of the resumable forms that the current parse counts: the chunks of the frame
-// stacks that it reached and the capacity of the drivers' stacks.
-func (s *deepState) bytes() uint64 {
-	n := s.stacks.bytes() + s.driver.bytes() + s.tdriver.bytes()
-	for _, g := range s.gen {
-		if g != nil {
-			n += g.bytes()
-		}
-	}
-	return n
 }
 
 // DeepTake is for generated parsers; not a stable API. It takes a cleared frame of type T from the
@@ -347,11 +362,6 @@ func (d *deepDriver[P]) unwind(p P, base int) {
 	}
 }
 
-// bytes is the capacity of the driver's stack in bytes.
-func (d *deepDriver[P]) bytes() uint64 {
-	return uint64(cap(d.frames)) * uint64(unsafe.Sizeof(Frame[P](nil)))
-}
-
 // deepChunk is the number of frames in a chunk of a frame stack.
 const deepChunk = 32
 
@@ -359,8 +369,6 @@ const deepChunk = 32
 type frameStack[T any] struct {
 	chunks [][]T
 	n      int // frames taken
-	// reached is the number of chunks that the current parse has taken a frame from (Memory).
-	reached int
 }
 
 // take returns a cleared frame from the top of the stack.
@@ -370,9 +378,6 @@ func (s *frameStack[T]) take() *T {
 		s.chunks = append(s.chunks, make([]T, deepChunk))
 	}
 	s.n++
-	if c >= s.reached {
-		s.reached = c + 1
-	}
 	return &s.chunks[c][i]
 }
 
@@ -383,23 +388,18 @@ func (s *frameStack[T]) give() {
 	s.chunks[s.n/deepChunk][s.n%deepChunk] = zero
 }
 
-// bytes is the capacity, in bytes, of the chunks that the current parse has reached.
-func (s *frameStack[T]) bytes() uint64 {
-	return uint64(s.reached) * deepChunk * uint64(unsafe.Sizeof(*new(T)))
-}
-
 // keep keeps the leading chunks of the stack that fit the budget b for the next parse, and drops the
 // others. Every frame was given back cleared.
 func (s *frameStack[T]) keep(b *keepBudget) {
 	k := b.chunks(len(s.chunks), deepChunk*uint64(unsafe.Sizeof(*new(T))))
 	clear(s.chunks[k:])
 	s.chunks = s.chunks[:k]
-	s.n, s.reached = 0, 0
+	s.n = 0
 }
 
-// begin starts a parse on the stack: it holds no frame, and counts no chunk yet. A parse that ended
-// by a panic gave its frames back while it unwound.
-func (s *frameStack[T]) begin() { s.n, s.reached = 0, 0 }
+// begin starts a parse on the stack: it holds no frame. A parse that ended by a panic gave its frames
+// back while it unwound.
+func (s *frameStack[T]) begin() { s.n = 0 }
 
 // growEndRef is growEnd for a resumable form, which declares the result by its type, a pointer.
 func (p *Parser) growEndRef(g *growState) *ctxResult {

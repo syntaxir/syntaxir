@@ -2,7 +2,11 @@
 
 package libgo
 
-import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+import (
+	"unsafe"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // deepCallFrame is the frame of the resumable form of Call.
 type deepCallFrame struct {
@@ -541,8 +545,8 @@ func (fr_ *deepInvokeFrame) Step(p *Parser) bool {
 		goto l1
 	}
 	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.Depth > p.depthPeak {
+		p.deeper()
 	}
 	goto l2
 l1:
@@ -646,8 +650,8 @@ func (fr_ *deepInvokePlainBodyFrame) Step(p *Parser) bool {
 		goto l2
 	}
 	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.Depth > p.depthPeak {
+		p.deeper()
 	}
 	goto l3
 l2:
@@ -760,8 +764,8 @@ func (fr_ *deepTInvokeFrame) Step(p *TParser) bool {
 		goto l1
 	}
 	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.Depth > p.depthPeak {
+		p.deeper()
 	}
 	goto l2
 l1:
@@ -866,8 +870,8 @@ func (fr_ *deepTInvokePlainBodyFrame) Step(p *TParser) bool {
 		goto l2
 	}
 	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.Depth > p.depthPeak {
+		p.deeper()
 	}
 	goto l3
 l2:
@@ -3105,8 +3109,8 @@ func (fr_ *deepOperatorsRuleLevelFrame) Step(p *Parser) bool {
 	r = fr_.r
 	min = fr_.min
 	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.Depth > p.depthPeak {
+		p.deeper()
 	}
 	fr_.pc = 1
 	p.deep.driver.push(p.deepTakeOperatorsRuleExpr(r, min))
@@ -3871,8 +3875,8 @@ func (fr_ *deepTOperatorsRuleLevelFrame) Step(p *TParser) bool {
 	r = fr_.r
 	min = fr_.min
 	p.Depth++
-	if p.Depth > p.MaxDepth {
-		p.TooDeep()
+	if p.Depth > p.depthPeak {
+		p.deeper()
 	}
 	fr_.pc = 1
 	p.deep.tdriver.push(p.deepTakeOperatorsRuleExpr(r, min))
@@ -4604,10 +4608,10 @@ type deepStacks struct {
 	tSkipTrivia          frameStack[deepTSkipTriviaFrame]
 }
 
-// bytes is the capacity, in bytes, of the chunks of the stacks that the current parse has reached.
-func (s *deepStacks) bytes() uint64 {
-	return s.Call.bytes() + s.grow.bytes() + s.invoke.bytes() + s.invokePlainBody.bytes() + s.tInvoke.bytes() + s.tInvokePlainBody.bytes() + s.tCallBody.bytes() + s.tCallMemo.bytes() + s.tGrow.bytes() + s.callObserved.bytes() + s.invokePlainObserved.bytes() + s.tCallObserved.bytes() + s.tInvokePlainObserved.bytes() + s.callDocument.bytes() + s.callUnmemoized.bytes() + s.callMemo.bytes() + s.callBody.bytes() + s.callTracked.bytes() + s.tDocumentCall.bytes() + s.OperatorsRuleParse.bytes() + s.operatorsRuleLevel.bytes() + s.operatorsRuleExpr.bytes() + s.operatorsRuleNud.bytes() + s.longest.bytes() + s.skipTrivia.bytes() + s.tOperatorsRuleParse.bytes() + s.tOperatorsRuleLevel.bytes() + s.tOperatorsRuleExpr.bytes() + s.tOperatorsRuleNud.bytes() + s.tLongest.bytes() + s.tSkipTrivia.bytes()
-}
+// deepCallBytes bounds the frames that a call takes from the stacks of the library's resumable forms
+// (a call of a library takes at most one frame of each of its types), with two entries of a driver's
+// stack for each frame, which appending at most doubles.
+const deepCallBytes = max(unsafe.Sizeof(deepCallFrame{})+unsafe.Sizeof(deepGrowFrame{})+unsafe.Sizeof(deepInvokeFrame{})+unsafe.Sizeof(deepInvokePlainBodyFrame{})+unsafe.Sizeof(deepCallObservedFrame{})+unsafe.Sizeof(deepInvokePlainObservedFrame{})+unsafe.Sizeof(deepCallDocumentFrame{})+unsafe.Sizeof(deepCallUnmemoizedFrame{})+unsafe.Sizeof(deepCallMemoFrame{})+unsafe.Sizeof(deepCallBodyFrame{})+unsafe.Sizeof(deepCallTrackedFrame{})+unsafe.Sizeof(deepOperatorsRuleParseFrame{})+unsafe.Sizeof(deepOperatorsRuleLevelFrame{})+unsafe.Sizeof(deepOperatorsRuleExprFrame{})+unsafe.Sizeof(deepOperatorsRuleNudFrame{})+unsafe.Sizeof(deepLongestFrame{})+unsafe.Sizeof(deepSkipTriviaFrame{})+34*frameEntryBytes, unsafe.Sizeof(deepTInvokeFrame{})+unsafe.Sizeof(deepTInvokePlainBodyFrame{})+unsafe.Sizeof(deepTCallBodyFrame{})+unsafe.Sizeof(deepTCallMemoFrame{})+unsafe.Sizeof(deepTGrowFrame{})+unsafe.Sizeof(deepTCallObservedFrame{})+unsafe.Sizeof(deepTInvokePlainObservedFrame{})+unsafe.Sizeof(deepTDocumentCallFrame{})+unsafe.Sizeof(deepTOperatorsRuleParseFrame{})+unsafe.Sizeof(deepTOperatorsRuleLevelFrame{})+unsafe.Sizeof(deepTOperatorsRuleExprFrame{})+unsafe.Sizeof(deepTOperatorsRuleNudFrame{})+unsafe.Sizeof(deepTLongestFrame{})+unsafe.Sizeof(deepTSkipTriviaFrame{})+28*frameEntryBytes)
 
 // begin starts a parse on the stacks.
 func (s *deepStacks) begin() {

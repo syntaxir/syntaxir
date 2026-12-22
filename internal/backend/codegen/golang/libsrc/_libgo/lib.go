@@ -385,6 +385,9 @@ type grammar struct {
 	EagerInputCount bool
 	// MaxDepth is the default maximum nesting of recursive rule calls.
 	maxDepth int
+	// levelBytes is what the memory limit counts for a level of the nesting (Parser.depthPeak): the
+	// bytes of the call stack that a level of the grammar holds at most (LevelBytes).
+	levelBytes uint64
 	// features are the features the generator found for the parser, with featureWitnessed, when the
 	// parser records them for the check of use (WitnessFeatures).
 	features feature
@@ -469,11 +472,12 @@ func (g *grammar) indexInitVals() {
 	}
 }
 
-// NewGrammar returns an empty grammar with the default limit MaxDepth on nested recursive rule calls.
+// NewGrammar returns an empty grammar with the default limit MaxDepth on nested recursive rule calls,
+// whose levels of the nesting hold one call of no frame of a generated parser until SetLevel.
 //
 // NewGrammar is for generated parsers; not a stable API.
 func NewGrammar(maxDepth int) *grammar {
-	return &grammar{maxDepth: maxDepth, StructFields: map[string]*structFields{},
+	return &grammar{maxDepth: maxDepth, levelBytes: LevelBytes(1), StructFields: map[string]*structFields{},
 		TypeKinds: map[string]*valueimpl.Kind{}, NodeTypes: map[string]*nodeTypeKinds{}}
 }
 
@@ -512,6 +516,12 @@ func (g *grammar) SetRules(rules []*Rule, nseen int) {
 		}
 	}
 }
+
+// SetLevel sets the bytes of a level of the nesting of the grammar's parses, which the memory limit
+// counts for each level of the deepest nesting of a parse (LevelBytes).
+//
+// SetLevel is for generated parsers; not a stable API.
+func (g *grammar) SetLevel(bytes uint64) { g.levelBytes = bytes }
 
 // Share gives g, the grammar of a recognizer, the tables of base other than its rules.
 func (g *grammar) Share(base *grammar) {
@@ -674,13 +684,14 @@ func resolveEntryOptions(g *grammar, opts []sxirruntime.ParseOption, streaming b
 }
 
 // resolveDepth returns the nesting limit that a Depth limit selects: the generated default def for
-// zero. A generated parser nests rule calls on the goroutine stack, so Unlimited is an error.
+// zero. Unlimited is an option error: of the backends, only the iterative bytecode VM accepts it
+// (spec/runtime/parsing.md, the nesting limit).
 func resolveDepth(depth uint64, def int) (int, error) {
 	switch {
 	case depth == 0:
 		return def, nil
 	case depth == sxirruntime.Unlimited:
-		return 0, fmt.Errorf("a generated parser does not accept an unlimited depth: it nests rule calls on the goroutine stack")
+		return 0, fmt.Errorf("a generated parser does not accept an unlimited depth")
 	case depth > math.MaxInt:
 		return math.MaxInt, nil
 	}
@@ -1091,6 +1102,9 @@ type Parser struct {
 	Depth    int           // nesting of recursive rule calls
 	created  []*valueimpl. // struct nodes made by the action being evaluated (from ActCtx.Cbase)
 			Node
+	// depthPeak is the deepest nesting of the parse, by which the memory limit counts the call stack
+	// (grammar.levelBytes).
+	depthPeak int
 	// DeepV and DeepOK are the results of the resumable form that ended last, which the frame below it
 	// reads when it resumes (design record 094).
 	DeepV  *valueimpl.Node
@@ -3176,9 +3190,31 @@ func (p *Parser) TooDeep() {
 // limit.
 func (p *Parser) Enter() {
 	p.Depth++
+	if p.Depth > p.depthPeak {
+		p.deeper()
+	}
+}
+
+// deeper records a nesting deeper than any before in the parse, Depth, which fails the parse beyond
+// the nesting limit. Only a new peak can pass the limit, so a call that nests no deeper than an
+// earlier one checks nothing more.
+func (p *Parser) deeper() {
 	if p.Depth > p.MaxDepth {
 		p.TooDeep()
 	}
+	p.depthPeak = p.Depth
+}
+
+// SkipNesting is for generated parsers; not a stable API. It records the nesting depth levels below
+// the current one, which a guard that skips the calls of a failing terminal reaches without running
+// them, as running them would: the memory limit counts the call stack by the deepest nesting (design
+// record 094), whatever the guards skip. The guard skips only within the nesting limit, so the nesting
+// checks nothing. It returns true, so that a guard can end with it.
+func (p *Parser) SkipNesting(depth int) bool {
+	if n := p.Depth + depth; n > p.depthPeak {
+		p.depthPeak = n
+	}
+	return true
 }
 
 // Restore goes back to the position pos and to the recovered errors of the first rec, as a failed

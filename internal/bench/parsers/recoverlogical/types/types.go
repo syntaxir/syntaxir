@@ -27,7 +27,7 @@ var SXIRHooks = &rt.TPubHooks{
 	Error: func(e *rt.TErrorValue) any { return (*Error)(e) },
 	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
 	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
-	Back: func(v any) any {
+	Back: func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *TNode[string]:
 			return (*rt.TNode[string])(x)
@@ -45,7 +45,7 @@ type Tuple1[E0 any] struct {
 	E0 E0
 }
 
-// SXIRSchema_7c4c06bf7fb97a35 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_183a91e8f164f2f3 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_7c4c06bf7fb97a35 = 0
+const SXIRSchema_183a91e8f164f2f3 = 0

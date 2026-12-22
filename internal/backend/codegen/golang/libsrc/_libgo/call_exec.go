@@ -288,8 +288,8 @@ func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Cut = false
 	if r.Rec {
 		p.Depth++
-		if p.Depth > p.MaxDepth {
-			p.TooDeep()
+		if p.Depth > p.depthPeak {
+			p.deeper()
 		}
 	}
 	start := p.Pos
@@ -329,8 +329,8 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Cut = false
 		if r.Rec {
 			p.Depth++
-			if p.Depth > p.MaxDepth {
-				p.TooDeep()
+			if p.Depth > p.depthPeak {
+				p.deeper()
 			}
 		}
 		v, ok := p.body(r, min)
@@ -375,8 +375,8 @@ func (p *TParser) invoke(r *TRule, min int) (any, bool) {
 	p.Cut = false
 	if r.Rec {
 		p.Depth++
-		if p.Depth > p.MaxDepth {
-			p.TooDeep()
+		if p.Depth > p.depthPeak {
+			p.deeper()
 		}
 	}
 	start := p.Pos
@@ -417,8 +417,8 @@ func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
 		p.Cut = false
 		if r.Rec {
 			p.Depth++
-			if p.Depth > p.MaxDepth {
-				p.TooDeep()
+			if p.Depth > p.depthPeak {
+				p.deeper()
 			}
 		}
 		v, ok := p.body(r, min)

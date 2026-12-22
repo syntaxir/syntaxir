@@ -27,7 +27,7 @@ var SXIRHooks = &rt.TPubHooks{
 	Error: func(e *rt.TErrorValue) any { return (*Error)(e) },
 	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
 	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
-	Back: func(v any) any {
+	Back: func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *TNode[string]:
 			return (*rt.TNode[string])(x)
@@ -416,7 +416,7 @@ func (v *Func) TSetFresh(bool)          {}
 func (v *Func) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Params":
 		if v.Params == nil {
 			return nil, false
@@ -427,7 +427,7 @@ func (v *Func) TField(name string) (any, bool) {
 			}
 			kids := make([]any, len(v.Params))
 			for i, x := range v.Params {
-				kids[i] = tb0(x)
+				kids[i] = tb0(x, nil)
 			}
 			return rt.TListOf(kids)
 		}(), true
@@ -516,7 +516,7 @@ func (v *Let) TSetFresh(bool)          {}
 func (v *Let) TField(name string) (any, bool) {
 	switch name {
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	case "Value":
 		return rt.TBack(SXIRHooks, v.Value), true
 	}
@@ -542,7 +542,7 @@ func (v *Member) TField(name string) (any, bool) {
 	case "X":
 		return rt.TBack(SXIRHooks, v.X), true
 	case "Name":
-		return tb0(v.Name), true
+		return tb0(v.Name, nil), true
 	}
 	return nil, false
 }
@@ -666,54 +666,54 @@ func (v *While) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 
 func init() {
 	back := SXIRHooks.Back
-	SXIRHooks.Back = func(v any) any {
+	SXIRHooks.Back = func(v any, d *rt.TBackLater) any {
 		switch x := v.(type) {
 		case *Bool:
-			return tb1(x)
+			return tb1(x, d)
 		case *Ident:
-			return tb0(x)
+			return tb0(x, d)
 		case *Number:
-			return tb2(x)
+			return tb2(x, d)
 		case *String:
-			return tb3(x)
+			return tb3(x, d)
 		}
-		return back(v)
+		return back(v, d)
 	}
 }
 
-func tb0(v *Ident) any {
+func tb0(v *Ident, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[2])
 }
 
-func tb1(v *Bool) any {
+func tb1(v *Bool, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[1])
 }
 
-func tb2(v *Number) any {
+func tb2(v *Number, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[3])
 }
 
-func tb3(v *String) any {
+func tb3(v *String, d *rt.TBackLater) any {
 	if v == nil {
 		return nil
 	}
-	return rt.TSetNodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
+	return d.NodeType(rt.TBack(SXIRHooks, &v.TNode), SXIRNodeTypes[4])
 }
 
 // SXIRNodeTypes holds the registered indexes of the named node types by their generated index; index 0
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [5]uint16
 
-// SXIRSchema_3d80f28183f628e3 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_c59d4554fc7d5710 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_3d80f28183f628e3 = 0
+const SXIRSchema_c59d4554fc7d5710 = 0
