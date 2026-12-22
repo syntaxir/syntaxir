@@ -61,10 +61,7 @@ Evidence records: [011](../logs/011-generated-parsers-catch-up-with-changes-410.
 [031](../logs/031-specialized-character-class-tests-in-the-closure-backend.md),
 [156](../logs/156-the-class-forms-setting.md).
 
-Source owners: [`closure.ClassAccept`](../../../internal/backend/closure/class_accept.go), [`newASCIISet
-and VM class tests`](../../../internal/runtime/vm/vm.go), [`class test
-emission`](../../../internal/backend/codegen/golang/print/generator.go), [`TypeScript class test
-emission`](../../../internal/backend/codegen/typescript/print/generator.go).
+Source owners: the closure backend package, the VM package, the Go code printer, and the TypeScript code printer.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

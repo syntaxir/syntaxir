@@ -16,7 +16,7 @@ consumer needs it.
 
 ## Mechanism and Invariants
 
-`input.buildOffs` creates the mapping on demand where it was not prepared during
+The input builds the mapping on demand where it was not prepared during
 decoding. Full core parses eagerly build it; Documents retain tables built
 during parsing so a copy of parser input does not discard the cache. Invalid
 UTF-8 retains normalized text behavior. Piece-backed Document input has its own
@@ -45,8 +45,7 @@ do not describe current piece-table input or every recognition grammar.
 Evidence records:
 [030](../logs/030-building-the-code-point-offset-table-on-demand.md).
 
-Source owners: [`input.buildOffs and text`](../../../internal/runtime/state/input.go),
-[`Document input-table retention`](../../../internal/runtime/document/document.go).
+Source owners: the engine state package and the Document package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

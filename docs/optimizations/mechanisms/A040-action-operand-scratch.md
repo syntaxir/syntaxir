@@ -47,12 +47,7 @@ Evidence records: [014](../logs/014-one-operand-stack-for-vm-expression-code.md)
 [027](../logs/027-struct-and-call-operands-on-the-expression-stack-in-the-closure-backend.md),
 [028](../logs/028-field-lists-and-list-built-ins-without-allocation-in-the-generated-parsers.md).
 
-Source owners: [`evalCtx`](../../../internal/runtime/state/eval.go), [`engine action programs`](../../../internal/runtime/state/),
-[`action registers and operator
-locals`](../../../internal/runtime/state/runtime.go), [`generated
-ActCtx`](../../../pkg/runtime/libgo/lib.go), [`typed evaluation
-scratch`](../../../pkg/runtime/libgo/typed.go), [`Parser action
-context`](../../../internal/backend/codegen/typescript/lib/lib.ts).
+Source owners: the engine state package, the generated-parser library (`pkg/runtime/libgo`), and the TypeScript library of the code generator.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

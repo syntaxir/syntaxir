@@ -49,7 +49,7 @@ TypeScript, stream or all-literal benefits.
 Evidence records:
 [032](../logs/032-matching-literals-against-loaded-input-in-one-loop.md).
 
-Source owners: [`parser.matchLiteral`](../../../internal/runtime/state/input.go).
+Source owners: the engine state package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

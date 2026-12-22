@@ -39,9 +39,7 @@ records whole-input retention as a tradeoff.
 Evidence records:
 [010](../logs/010-zero-copy-token-text-reusable-evaluation-context.md).
 
-Source owners: [`input.text and buildOffs`](../../../internal/runtime/state/input.go),
-[`generated text extraction`](../../../pkg/runtime/libgo/lib.go),
-[`TypeScript text extraction`](../../../internal/backend/codegen/typescript/lib/lib.ts).
+Source owners: the engine state package, the generated-parser library (`pkg/runtime/libgo`), and the TypeScript library of the code generator.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

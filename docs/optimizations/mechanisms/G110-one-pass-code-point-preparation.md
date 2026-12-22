@@ -53,8 +53,7 @@ Evidence records:
 [041](../logs/041-building-the-offset-table-while-decoding-for-full-parses.md),
 [205](../logs/205-settled-default-limits-of-typescript-parses.md) (the TypeScript string read once).
 
-Source owners: [`newTextInputIn`](../../../internal/runtime/state/input.go), [`input
-decode/offset preparation`](../../../internal/backend/codegen/typescript/lib/lib.ts).
+Source owners: the engine state package and the TypeScript library of the code generator.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
