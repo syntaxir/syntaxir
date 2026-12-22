@@ -111,13 +111,13 @@ binding level $\ell$, where $\ell$ is none or the level of a
 keys has at most $N = |\Lambda| \cdot (1 + \text{levels})$ elements. A call
 reads the current result of the open growth of its own key at its position.
 
-In a parse with insertion, the key of an inserting leader may also hold the
-state $\lambda$ of the call, $\kappa = (L, \ell, \lambda)$: a call at
-$\lambda = 1$ of an inserting leader whose growth was opened at $\lambda = 0$
-then does not read that growth and opens one of its own. The proof holds
-whether or not the keys of inserting leaders hold $\lambda$, and "key" below
-is the key of whichever kind the parse uses. Along nested evaluations
-$\lambda$ never returns from $1$ to $0$. In either case the set of keys has at
+In a parse with insertion, the key of an inserting leader also holds the
+state $\lambda$ of the call, $\kappa = (L, \ell, \lambda)$
+([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)):
+a call at $\lambda = 1$ of an inserting leader whose growth was opened at
+$\lambda = 0$ does not read that growth and opens one of its own, so a
+lookahead reads no current result that holds an insertion. Along nested
+evaluations $\lambda$ never returns from $1$ to $0$. The set of keys has at
 most $N' = 2N$ elements in a parse with insertion; in a parse without
 insertion let $N' = N$.
 
@@ -204,12 +204,11 @@ are at most $N' + 1$ pieces. Counting the removed calls and a last call that
 reads a seed, $m \le (N' + 1) R + N' + 1$.
 
 With insertion the walk is one of the graph of the analysis with insertion
-(A1). Where the keys of inserting leaders hold $\lambda$, a call at
-$\lambda = 1$ of a leader whose growth is open with $\lambda = 0$ is not
-answered and opens the growth of another key; the calls of a chain are
-nested, so that key does not occur before it in the chain, and the count of
-at most one call for each of the $N'$ keys stands. Where they do not, at most
-$N$ keys occur, and $N \le N'$. $\square$
+(A1). A call at $\lambda = 1$ of an inserting leader whose growth is open
+with $\lambda = 0$ is not answered and opens the growth of another key. The
+calls of a chain are nested and $\lambda$ never returns to $0$ along them, so
+that key does not occur before it in the chain, and the count of at most one
+call for each of the $N'$ keys stands. $\square$
 
 ## Lemma 2 (Steps of a Growth)
 
@@ -341,7 +340,7 @@ evaluate their parts at $\lambda = 1$, a call of case 1 records the events
 of the current result that answers it, and a growth of case 2 starts each
 step on the path of its call and records the events of its result at its end
 (G6). Which of the cases 1 and 2 a call of a leader is depends on its key,
-and so on $\lambda$ where the keys of inserting leaders hold it; $\lambda$
+and so on $\lambda$ for an inserting leader; $\lambda$
 is part of the state of the caller, so the case is a function of that state.
 A call at a later position is a function of its key and state. For a rule
 that is not inserting this is Memoization Lemma 1, which that proof states
