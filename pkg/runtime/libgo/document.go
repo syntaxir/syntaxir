@@ -146,6 +146,7 @@ func (d *Document) ResetHistory() { d.State.resetHistory() }
 func (d *documentState) resetHistory() {
 	d.memo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil
 	d.releaseText()
+	d.dropStrings()
 }
 
 // retainedBytes returns the bytes that a parse under a memory limit starts its count at: everything
@@ -168,7 +169,8 @@ func (d *documentState) kidsBytes() uint64 {
 // records and the edit log. A Node parse reads its memo table whole as it counts (attachMemory), so
 // the count of its control starts at these bytes.
 func (d *documentState) historyBytes() uint64 {
-	return saturatingAdd(runBytes(d.runs), uint64(cap(d.edits))*uint64(unsafe.Sizeof(documentEdit{})))
+	n := saturatingAdd(runBytes(d.runs), uint64(cap(d.edits))*uint64(unsafe.Sizeof(documentEdit{})))
+	return saturatingAdd(n, d.stringBytes)
 }
 
 // CacheStats returns a point-in-time estimate of the memo and the repetition runs that the Document
@@ -202,6 +204,7 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 	}
 	s.EstimatedBytes += runBytes(d.State.runs)
 	s.EstimatedBytes += d.State.kidsBytes()
+	s.EstimatedBytes = saturatingAdd(s.EstimatedBytes, d.State.stringBytes)
 	return s
 }
 
@@ -288,6 +291,7 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 func (d *documentState) dropMemo() {
 	d.memo, d.runs, d.edits = memoTable{}, nil, nil
 	d.releaseText()
+	d.dropStrings()
 }
 
 // maxDocumentEdits bounds the edit log of a Document (documentState.edits): the edit that finds it

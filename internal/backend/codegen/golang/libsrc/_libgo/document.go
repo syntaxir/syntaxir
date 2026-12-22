@@ -144,14 +144,15 @@ func (d *Document) ResetHistory() { d.State.resetHistory() }
 // resetHistory drops everything that the Document keeps of its earlier parses, for ResetHistory, for the
 // edit that finds the log full and for a parse whose memory limit it alone passes.
 func (d *documentState) resetHistory() {
-	d.memo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil
+	d.memo, d.typedMemo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil, nil
 	d.releaseText()
+	d.dropStrings()
 }
 
-// retainedBytes returns the bytes that a parse under a memory limit starts its count at: everything
-// the Document keeps from earlier parses, each once. If they alone pass the limit, the parse resets
-// the whole history first (resetHistory). The kept stack of repetition values is an
-// empty working stack, which holds nothing between parses, so it counts nowhere: the parse that
+// retainedBytes returns the bytes that a parse of either form under a memory limit starts its count
+// at: everything the Document keeps from earlier parses, each once. If they alone pass the limit,
+// the parse resets the whole history first (resetHistory). The kept stack of repetition values is an
+// empty working stack, which holds nothing between parses, so it counts nowhere: the Node parse that
 // takes it counts it at the most it holds on it at once (heldBytes), whatever room an earlier parse left
 // it (spec/runtime/parsing.md#memory-limit).
 func (d *documentState) retainedBytes() uint64 {
@@ -165,26 +166,33 @@ func (d *documentState) kidsBytes() uint64 {
 }
 
 // historyBytes returns what the Document keeps beside the memo table of Node parses: the run
-// records and the edit log. A Node parse reads its memo table whole as it counts (attachMemory), so
-// the count of its control starts at these bytes.
+// records, the estimate of the typed memo's slots and entries, and the edit log, which both memos
+// share. A Node parse reads its memo table whole as it counts (attachMemory), so the count of its
+// control starts at these bytes; a typed parse starts at all of retainedBytes.
 func (d *documentState) historyBytes() uint64 {
-	return saturatingAdd(runBytes(d.runs), uint64(cap(d.edits))*uint64(unsafe.Sizeof(documentEdit{})))
+	n := saturatingAdd(runBytes(d.runs), uint64(cap(d.edits))*uint64(unsafe.Sizeof(documentEdit{})))
+	n = saturatingAdd(n, d.stringBytes)
+	if t, ok := d.typedMemo.(interface{ retainedBytes() uint64 }); ok {
+		n = saturatingAdd(n, t.retainedBytes())
+	}
+	return n
 }
 
 // CacheStats returns a point-in-time estimate of the memo and the repetition runs that the Document
-// retains. It does not measure the process heap or bytes returned to the operating system.
+// retains, those of its Node parses and those of its typed parses alike. It does not measure the
+// process heap or bytes returned to the operating system.
 func (d *Document) CacheStats() sxirruntime.CacheStats {
 	var s sxirruntime.CacheStats
 	t := &d.State.memo
-	eachSlot(t.slots, t.doc, func(_ int, e *memoEntry) {
-		for ; e != nil; e = e.next {
+	for _, head := range t.slots {
+		for e := head; e != nil; e = e.next {
 			s.LiveMemoEntries++
 		}
-	})
+	}
 	for e := t.free; e != nil; e = e.next {
 		s.RetiredMemoEntries++
 	}
-	s.EstimatedBytes += uint64(cap(t.slots))*ptrBytes + t.doc.bytes()
+	s.EstimatedBytes += uint64(cap(t.slots)) * uint64(unsafe.Sizeof((*memoEntry)(nil)))
 	s.EstimatedBytes += uint64(cap(t.chunks)) * uint64(unsafe.Sizeof([]memoEntry(nil)))
 	for _, chunk := range t.chunks {
 		s.EstimatedBytes += uint64(cap(chunk)) * uint64(unsafe.Sizeof(memoEntry{}))
@@ -202,6 +210,19 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 	}
 	s.EstimatedBytes += runBytes(d.State.runs)
 	s.EstimatedBytes += d.State.kidsBytes()
+	s.EstimatedBytes = saturatingAdd(s.EstimatedBytes, d.State.stringBytes)
+	if typed, ok := d.State.typedMemo.(*typedDocumentState); ok {
+		// The memo and the runs of the typed parses (ParseValue) are history of the Document too.
+		for _, head := range typed.slots {
+			for e := head; e != nil; e = e.next {
+				s.LiveMemoEntries++
+			}
+		}
+		for _, run := range typed.runs {
+			s.RepetitionElements += len(run.elems)
+		}
+		s.EstimatedBytes = saturatingAdd(s.EstimatedBytes, typed.retainedBytes())
+	}
 	return s
 }
 
@@ -210,6 +231,18 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 func (d *Document) Stats() sxirruntime.ParseStats {
 	s := d.State.stats
 	return sxirruntime.ParseStats{Evaluated: s.Evaluated, Reused: s.Reused, MemoHits: s.Reused - s.Resumed, ResumedElements: s.Resumed}
+}
+
+// A slice's first element, length and capacity identify an exact slice view.
+// The element pointer keeps the backing array visible to the collector while
+// cloning. Empty slices without capacity have no elements or mutable backing
+// array to share.
+//
+// DocumentSliceKey is for generated parsers; not a stable API.
+type DocumentSliceKey struct {
+	First    any
+	Length   int
+	Capacity int
 }
 
 // newDocumentState parses only the configured start rule. In CodePoints the text is normalized
@@ -280,14 +313,33 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 	} else {
 		d.edits = append(d.edits, ed)
 		d.memo.splice(d.edits)
+		if d.typedMemo != nil {
+			d.typedMemo.splice(d.edits)
+		}
 	}
 	return ed, nil
 }
 
-// dropMemo drops the memo of Node parses, the runs that they recorded and the edit log.
+// dropMemo drops the memo of Node parses and the runs that they recorded, and the edit log with them
+// unless the typed memo still refers to it.
 func (d *documentState) dropMemo() {
-	d.memo, d.runs, d.edits = memoTable{}, nil, nil
+	d.memo, d.runs = memoTable{}, nil
+	if d.typedMemo == nil {
+		d.edits = nil
+	}
 	d.releaseText()
+	d.dropStrings()
+}
+
+// dropTypedMemo drops the memo of typed parses, and the edit log with it unless the memo of Node
+// parses still holds entries that refer to it or runs whose generations count its edits.
+func (d *documentState) dropTypedMemo() {
+	d.typedMemo = nil
+	if len(d.memo.slots) == 0 && d.runs == nil {
+		d.edits = nil
+	}
+	d.releaseText()
+	d.dropStrings()
 }
 
 // maxDocumentEdits bounds the edit log of a Document (documentState.edits): the edit that finds it
@@ -297,26 +349,26 @@ var maxDocumentEdits = 1 << 16
 // splice applies the last edit of log to the memo (memo.splice): the entries at the positions it
 // replaced, from its start to its end, both included, are applied the edits they do not account for
 // at once (advanceEntry) and stay, move by its delta or go; the slots of the positions after it follow
-// them (docSlots.edit), and every other entry is applied the edit when a lookup finds it.
-// The hash indexes of the chains are dropped, since positions move.
+// them through the gap (moveGap), and every other entry is applied the edit when a lookup finds it.
+// The hash indexes of the chains are dropped, since slots move.
 func (t *memoTable) splice(log []documentEdit) {
 	ed := log[len(log)-1]
 	t.dropIndexes()
-	if t.doc == nil {
-		return // no parse has stored an entry
-	}
 	type kept struct {
 		e   *memoEntry
 		pos int
 	}
 	var stay []kept
-	t.doc.take(int(ed.start), int(ed.end), func(pos int, e *memoEntry) {
-		for e != nil {
+	for pos := int(ed.start); pos <= int(ed.end); pos++ {
+		i := t.slot(pos)
+		if i >= len(t.slots) {
+			break
+		}
+		for e := t.slots[i]; e != nil; {
 			next := e.next
 			// The entry accounts for the edits before this one first, at its slot; this one then keeps
 			// it at its position or moves it by the delta. The record of the edits comes from the table.
-			// The lag counts this edit too, as it does for the entries elsewhere.
-			if len(log)-int(e.vgen()) <= pendingEditLimit && advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
+			if advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
 				to := pos
 				if int(e.examined) > int(ed.start) {
 					to += int(ed.delta)
@@ -330,12 +382,15 @@ func (t *memoTable) splice(log []documentEdit) {
 			t.retire(e)
 			e = next
 		}
-	})
-	t.doc.edit(int(ed.start), int(ed.end), int(ed.delta))
+		t.slots[i] = nil
+	}
+	var added int
+	t.slots, added = moveGap(&t.memoGap, t.slots, int(ed.start), int(ed.end), int(ed.delta))
+	t.memBytes += uint64(added) * ptrBytes
 	for _, k := range stay {
-		head := t.doc.need(k.pos, 0)
-		k.e.next = *head
-		*head = k.e
+		i := t.slot(k.pos)
+		k.e.next = t.slots[i]
+		t.slots[i] = k.e
 	}
 }
 
@@ -405,7 +460,15 @@ func documentByteBoundary(text string, pos int) error {
 // parse retains completed memo entries after ordinary syntax failures. A
 // panic or budget interruption discards all entries because they may depend on
 // unfinished left-recursion growth or partially evaluated actions.
-func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
+func (d *documentState) parse(o parseOptions) (*valueimpl.Node, error) {
+	return DocumentParseConverted(d, o, func(n *valueimpl.Node, _ *BudgetControl, _ error) *valueimpl.Node { return n })
+}
+
+// DocumentParseConverted keeps Node parsing and final typed conversion inside
+// the same limit-controlled invocation and memo cleanup boundary.
+//
+// DocumentParseConverted is for generated parsers; not a stable API.
+func DocumentParseConverted[T any](d *documentState, o parseOptions, convert func(*valueimpl.Node, *BudgetControl, error) T) (res T, err error) {
 	defer recoverParse(&res, &err)
 	if o.unit != d.unit {
 		return res, fmt.Errorf("document parse cannot change unit")
@@ -429,9 +492,6 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	p.Observation = newObservation(&o.observe, p, &d.stats.Resumed)
 	defer p.releaseObservation()
 	p.useDocumentInput(d)
-	if d.memo.doc == nil {
-		d.memo.doc = &docSlots[*memoEntry]{}
-	}
 	p.Document, p.memo = d, d.memo
 	p.edits, p.gen = d.edits, uint32(len(d.edits))
 	p.reach = d.assignments
@@ -443,7 +503,7 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	} else {
 		p.runs = map[runKey]*runRecord{}
 	}
-	if !d.memo.empty() || len(d.runs) != 0 {
+	if len(d.memo.slots) != 0 || len(d.runs) != 0 {
 		p.startOwnValues()
 	}
 	p.setTracking()
@@ -469,7 +529,6 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 			panic(x)
 		}
 		p.memo.dropIndexes()
-		p.memo.doc.close()
 		d.memo, d.runs, d.runGen = p.memo, p.runs, p.gen
 		// Every pop clears what it takes off, so only what the parse left on the stack holds values.
 		clear(p.KidStack)
@@ -499,15 +558,14 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	err = publishDocumentError(p, err)
 	if p.units.on {
 		// The copy is work of the Document that counts no unit: the context and the memory count are
-		// observed after it, as the engine checks after its copy.
+		// observed after it, before the conversion, as the engine checks after its copy.
 		p.unitsObserve()
 	}
-	// The context and the memory count are observed once more after the copy of the result's
-	// diagnostics.
 	c, done := conversionControl(o.unitsCtx, o.control)
 	defer done()
+	res = convert(n, c, err)
 	c.Check()
-	return n, err
+	return res, err
 }
 
 // publishDocumentError separates caller-owned diagnostics from private memo
