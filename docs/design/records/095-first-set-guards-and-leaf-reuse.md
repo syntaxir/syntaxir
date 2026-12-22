@@ -640,7 +640,7 @@ Bisection numbers the decisions per site (`Ctx.Allow`):
 ### Compatibility and Backend Support
 
 No grammar, value, error or unit changes. The generated libraries gain `SkipFail` and the leaf slots, so the
-library protocol changes: protocol 66 for the first-set and line guards (step 2), and protocol 71 for the leaf
+library protocol changes: protocol 66 for the first-set and line guards (step 2), and protocol 89 for the leaf
 slots (step 3), unless both land together under 66. The bytecode changes
 with leaf reuse only, to instruction-set version 57 (above); a runtime rejects older modules as for every version
 change, and they are compiled again. The facts of the Core IR that the golden tests print show the first set and the summary
@@ -657,7 +657,7 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
    (protocol 66), for alternatives and then for the lines of Operators Rules (`OpLine.Guard`, lowered at the head
    of the line); the VMs take every summary, raising the level peak by `Depth` and replaying the recursive VM's
    register requests.
-3. Leaf reuse in the closure, the generated libraries (protocol 71) and the VMs (instruction-set version 57), after
+3. Leaf reuse in the closure, the generated libraries (protocol 89) and the VMs (instruction-set version 57), after
    the measurement of the leaf share, which counts the leaves without unbounded repetitions (Leaf Reuse) and
    decides whether leaf reuse is built (Decisions).
 4. Differential tests and mutants; deterministic counts; logs 217 and 218.
