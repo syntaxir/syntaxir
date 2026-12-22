@@ -157,9 +157,9 @@ func TestValidateHeaderComments(t *testing.T) {
 				}
 			}
 			// Format writes a header comment between /* and */, so a text that closes a comment it
-			// does not open, opens one it does not close, or ends in /, which joins the * of */, is
-			// invalid.
-			for _, text := range []string{"a */ b", "x /* y", "*/", "/*", "*/*", "/", "a/", " /* b */ */"} {
+			// does not open, opens one it does not close, ends in /, which joins the * of */, or
+			// closes its comment and opens another, which reads back as two comments, is invalid.
+			for _, text := range []string{"a */ b", "x /* y", "*/", "/*", "*/*", "/", "a/", " /* b */ */", "a */ /* b", "*/ /*", " a */ /* b */ /* c "} {
 				err := grammar.Validate(c.g([]string{text}))
 				var verr *ast.ValidationError
 				if !errors.As(err, &verr) || verr.Path != c.path || !strings.Contains(verr.Msg, "header comment is not the content of one comment") {
