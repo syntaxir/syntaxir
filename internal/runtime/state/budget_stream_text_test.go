@@ -134,6 +134,7 @@ func TestBudgetStreamTextMalformedAndRetainedCache(t *testing.T) {
 	for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 		in := budgetStreamTextInput(u, strings.Repeat("aé😀\xff\xc0z", 500))
 		in.Base = int(^uint(0)>>1) - in.Loaded() - 10
+		in.Demanded = in.Loaded()
 		in.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
 		first := in.Text(in.Base+1, in.Base+10)
 		var want string
