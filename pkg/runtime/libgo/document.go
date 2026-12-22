@@ -146,6 +146,7 @@ func (d *Document) ResetHistory() { d.State.resetHistory() }
 func (d *documentState) resetHistory() {
 	d.memo, d.typedMemo, d.runs, d.edits, d.kids = memoTable{}, nil, nil, nil, nil
 	d.releaseText()
+	d.dropStrings()
 }
 
 // retainedBytes returns the bytes that a parse of either form under a memory limit starts its count
@@ -170,6 +171,7 @@ func (d *documentState) kidsBytes() uint64 {
 // control starts at these bytes; a typed parse starts at all of retainedBytes.
 func (d *documentState) historyBytes() uint64 {
 	n := saturatingAdd(runBytes(d.runs), uint64(cap(d.edits))*uint64(unsafe.Sizeof(documentEdit{})))
+	n = saturatingAdd(n, d.stringBytes)
 	if t, ok := d.typedMemo.(interface{ retainedBytes() uint64 }); ok {
 		n = saturatingAdd(n, t.retainedBytes())
 	}
@@ -208,6 +210,7 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 	}
 	s.EstimatedBytes += runBytes(d.State.runs)
 	s.EstimatedBytes += d.State.kidsBytes()
+	s.EstimatedBytes = saturatingAdd(s.EstimatedBytes, d.State.stringBytes)
 	if typed, ok := d.State.typedMemo.(*typedDocumentState); ok {
 		// The memo and the runs of the typed parses (ParseValue) are history of the Document too.
 		for _, head := range typed.slots {
@@ -325,6 +328,7 @@ func (d *documentState) dropMemo() {
 		d.edits = nil
 	}
 	d.releaseText()
+	d.dropStrings()
 }
 
 // dropTypedMemo drops the memo of typed parses, and the edit log with it unless the memo of Node
@@ -335,6 +339,7 @@ func (d *documentState) dropTypedMemo() {
 		d.edits = nil
 	}
 	d.releaseText()
+	d.dropStrings()
 }
 
 // maxDocumentEdits bounds the edit log of a Document (documentState.edits): the edit that finds it
