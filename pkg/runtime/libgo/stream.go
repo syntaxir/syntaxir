@@ -193,6 +193,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	// no backtracking reaches them, so the stream inserts what the batch parse does.
 	p.startMissing(o)
 	o.control.attachMemory(p)
+	p.deep.begin()
 	p.Control.Check()
 	_, ok := p.Call(r.forParse(p), 0)
 	p.Control.Check()

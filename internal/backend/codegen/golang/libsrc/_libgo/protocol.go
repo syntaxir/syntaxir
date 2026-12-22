@@ -30,7 +30,16 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol78 is declared because the library implements protocol version 78. Version 78 adds
+// Protocol90 is declared because the library implements protocol version 90. Version 90 runs the
+// nesting of the rules on a cycle of calls and of the levels of an Operators Rule past a threshold on
+// frame stacks that the parser owns (record 094): a generated parser prints a resumable form of each
+// function that calls a rule of its own cycle, as a frame type that the library's driver steps, and
+// sets it in the tables (Rule.Deep, OperatorsRuleLine.MDeep, OperatorsRule.SkipDeep); its plain
+// wrappers hand a call past the threshold to InvokePlain (DeepPast), and the printed functions of an
+// Operators Rule hand a level past it to DeepOperatorsRuleLevel. The frames of each frame type
+// come from a stack of the parser's own by the index the parser gives the type (DeepTake, DeepGive),
+// and a suspended call leaves its results in DeepV and DeepOK.
+// Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
 // lends the stacks of an earlier parse to the storage of the typed values and keeps them after it.
@@ -134,7 +143,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol78 = 78
+const Protocol90 = 90
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
