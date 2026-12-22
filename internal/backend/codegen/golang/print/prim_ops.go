@@ -122,6 +122,10 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpUnfresh:
 		return fmt.Sprintf("if n := AsTval(%s); n != nil {\nn.TSetFresh(false)\n}", args[0])
 	case prim.OpReset:
+		// The code since a mark that saves only the position changed no other part of the state.
+		if l, ok := c.Args[0].(*code.Local); ok && p.posOnly(l.Name) {
+			return fmt.Sprintf("p.Pos = %s.Pos", args[0])
+		}
 		return fmt.Sprintf("p.Reset(%s)", args[0])
 	case prim.OpSetCapture:
 		return fmt.Sprintf("p.%s(%d, %s)", g.helper("SetCapture"), c.Imm.(prim.Slot), args[0])
@@ -271,6 +275,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		names := p.scopeNames(c.Imm.(prim.Attach).Names)
 		return fmt.Sprintf("p.AttachCaptures(%s, %s, []any{%s}, %s, p.Pos)", args[0], names, strings.Join(args[2:], ", "), args[1])
 	case prim.OpMarkState:
+		// The mark of a local that saves only the position is printed where the local is set (target).
 		return "p.Mark()"
 	case prim.OpMarkPos:
 		return args[0] + ".Pos"

@@ -2593,6 +2593,10 @@ func (p *Parser) Mark() Mark {
 	return Mark{Pos: p.Pos, env: p.Env, Trail: len(p.Trail), Recovered: len(p.Recovered), Missing: p.MissingLen()}
 }
 
+// PosMark is the mark of the position alone, for code that changes no other part of the state before it
+// goes back to the mark (prim.StateMark without parts): the code resets it by its position.
+func (p *Parser) PosMark() Mark { return Mark{Pos: p.Pos} }
+
 func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
 	p.liveFrame(p.Frame)
 	p.Trail = append(p.Trail, undo{f: p.Frame, slot: slot, old: p.Frame.Vals[slot]})

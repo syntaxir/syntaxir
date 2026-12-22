@@ -167,6 +167,15 @@ func (p *primPrinter) target() *Target {
 				return strings.TrimSuffix(p.peekText(dst[0], dst[1], dst[2]), "\n"), true
 			case prim.OpAppend:
 				return p.appendText(c, args), true
+			case prim.OpMarkState:
+				// Position-only marks: a mark local whose prim.StateMark parts, joined over every markState
+				// that sets it, are all absent (posOnly) is the position alone (PosMark), since the code
+				// until its resets changes no other part of the state, and its resets restore the position
+				// alone. The verifier lets such a mark be read only by reset and markPos.
+				if len(dst) == 1 && p.posOnly(dst[0]) {
+					return dst[0] + " = p.PosMark()", true
+				}
+				return "", false
 			case prim.OpEval, tval.OpEval:
 				v := p.op(c, args)
 				pre := p.pre
