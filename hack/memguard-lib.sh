@@ -918,8 +918,8 @@ mg_children_cpu() {
 }
 
 # mg_rerun_how decides how a job that its reservation stopped (mg_reserve_stop) reruns, sets mg_rerun_class
-# and mg_rerun_bytes, and says so on stderr. The rerun reserves the peak that the stop put into the history,
-# at least the reservation it passed, with the margin of a known command (hack/memguard.sh plan with
+# and mg_rerun_bytes, and says so on stderr. The rerun reserves the peak that the stop put into the history
+# with the margin of a known command, and at least twice the reservation it passed (hack/memguard.sh plan with
 # SXIR_MEM_RERUN=<the bytes it passed>), in place of a declared reservation: mg_rerun_bytes. mg_rerun_class is
 # "shared" when that is less than the most its class may reserve shared (the whole budget, or for a heavy job the
 # budget less the memory reserve of the light jobs), so the rerun runs beside the other jobs instead of
@@ -943,10 +943,10 @@ mg_rerun_how() {
   [ "$cl" != heavy ] || most=$((mg_res_budget - lr))
   if [ "$next" -ge "$most" ]; then
     mg_rerun_class=alone
-    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): its peak with a margin needs more than a shared job of its class may reserve, so it reruns alone" >&2
+    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): twice its reservation, or its peak with a margin, needs more than a shared job of its class may reserve, so it reruns alone" >&2
   else
     mg_rerun_class=shared
-    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns shared, reserving $gb GB for that peak with a margin" >&2
+    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns shared, reserving $gb GB (at least twice the reservation it passed)" >&2
   fi
 }
 

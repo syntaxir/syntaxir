@@ -142,23 +142,30 @@ func TestMemguardPlanDeclared(t *testing.T) {
 }
 
 // TestMemguardPlanRerun checks the plan of a rerun after a reservation stop (SXIR_MEM_RERUN=<bytes passed>):
-// it reserves as a known command from the larger of the history's peak and the bytes it passed, in place of a
-// declared reservation and of the class default, at most the budget, and an alone job still reserves the
-// whole budget. A value that is not a positive number of bytes is refused.
+// it reserves as a known command from the larger of the history's peak and the bytes it passed, and at least
+// twice the bytes it passed, in place of a declared reservation and of the class default, at most the budget,
+// and an alone job still reserves the whole budget. The stop cuts a run off at its reservation, so the peak it
+// records is only a bound from below: a job stopped at 10.6 GiB reruns shared with 21.2 GiB, and stopped
+// there, with the whole budget, which mg_rerun_how runs alone. A value that is not a positive number of bytes
+// is refused.
 func TestMemguardPlanRerun(t *testing.T) {
 	const gib = 1 << 30
 	const key = "hack/gate.sh engine"
 	budget := fmt.Sprint(32 * gib)
 	known := func(peak int) string { return fmt.Sprint(planMargin(peak)) }
+	const passed1 = 10*gib + 6*gib/10 // the first reservation a job passed: 10.6 GiB
+	const passed2 = 2 * passed1       // the reservation of its rerun, which it passed too
 	cases := []struct {
 		name, class, history, declared string
 		rerun                          int
 		res                            string
 	}{
 		{"heavy, history above the bytes passed", "heavy", fmt.Sprint(6 * gib), "", 4 * gib, known(6 * gib)},
-		{"heavy, history below the bytes passed", "heavy", fmt.Sprint(1 * gib), "", 4 * gib, known(4 * gib)},
-		{"heavy without history", "heavy", "", "", 4 * gib, known(4 * gib)},
-		{"light without history", "light", "", "", 4 * gib, known(4 * gib)},
+		{"heavy, history below the bytes passed", "heavy", fmt.Sprint(1 * gib), "", 4 * gib, fmt.Sprint(8 * gib)},
+		{"heavy without history", "heavy", "", "", 4 * gib, fmt.Sprint(8 * gib)},
+		{"light without history", "light", "", "", 4 * gib, fmt.Sprint(8 * gib)},
+		{"first rerun: twice the reservation passed", "heavy", fmt.Sprint(passed1 + gib/20), "", passed1, fmt.Sprint(passed2)},
+		{"second rerun: twice reaches the budget", "heavy", fmt.Sprint(passed2 + gib/20), "", passed2, budget},
 		{"declared is replaced", "heavy", fmt.Sprint(5 * gib), "2", 2 * gib, known(5 * gib)},
 		{"capped at the budget", "heavy", fmt.Sprint(30 * gib), "", 20 * gib, budget},
 		{"alone", "alone", fmt.Sprint(1 * gib), "", 4 * gib, budget},

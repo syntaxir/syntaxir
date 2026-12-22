@@ -843,9 +843,9 @@ func TestQueueScriptsRefuseBeforeQueuing(t *testing.T) {
 }
 
 // TestRerunAfterAReservationStop checks how a job that its reservation stopped reruns (hack/memguard-lib.sh
-// mg_rerun_how): shared, reserving the peak with the margin of a known command, while that is less than the
-// whole budget, from the larger of the history's peak and the bytes it passed; and alone when the reservation
-// of that peak reaches the whole budget.
+// mg_rerun_how): shared, reserving the larger of the history's peak with the margin of a known command and twice
+// the reservation it passed, while that is less than what a shared job of its class may reserve; and alone when it
+// reaches that.
 func TestRerunAfterAReservationStop(t *testing.T) {
 	needTools(t)
 	const gib = 1 << 30
@@ -860,17 +860,21 @@ func TestRerunAfterAReservationStop(t *testing.T) {
 		wantBytes     int
 		wantSaysAlone bool
 	}{
+		// A rerun reserves the larger of the peak with a margin and twice the reservation it passed.
 		{"a peak well below the budget", 6 * gib, 4 * gib, "heavy", "shared", known(6 * gib), false},
-		{"the bytes passed above the history", 1 * gib, 4 * gib, "heavy", "shared", known(4 * gib), false},
+		{"twice the bytes passed above the peak", 6 * gib, 5 * gib, "heavy", "shared", 10 * gib, false},
+		{"twice the bytes passed above the history", 1 * gib, 4 * gib, "heavy", "shared", 8 * gib, false},
 		{"a light job", 2 * gib, 1 * gib, "light", "shared", known(2 * gib), false},
-		{"just below the budget", 24 * gib, 20 * gib, "heavy", "shared", known(24 * gib), false},
-		{"a peak whose margin reaches the budget", 25 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
+		{"just below the budget", 24 * gib, 12 * gib, "heavy", "shared", known(24 * gib), false},
+		{"twice the bytes passed reach the budget", 6 * gib, 17 * gib, "heavy", "alone", 32 * gib, true},
+		{"a peak whose margin reaches the budget", 25 * gib, 12 * gib, "heavy", "alone", 32 * gib, true},
 		{"a peak above the budget", 40 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
 		// With a memory reserve of the light jobs of 4 GiB, a heavy job reserves at most 28 GiB shared: a peak whose
 		// margin reaches that reruns alone; a light job may still reserve up to the whole budget shared.
-		{"reserve: a peak below the heavy most", 20 * gib, 16 * gib, "heavy", "shared", known(20 * gib), false},
-		{"reserve: a peak whose margin reaches the heavy most", 24 * gib, 20 * gib, "heavy", "alone", 28 * gib, true},
-		{"reserve: a light job above the heavy most", 22 * gib, 20 * gib, "light", "shared", known(22 * gib), false},
+		{"reserve: a peak below the heavy most", 20 * gib, 10 * gib, "heavy", "shared", known(20 * gib), false},
+		{"reserve: a peak whose margin reaches the heavy most", 24 * gib, 12 * gib, "heavy", "alone", 28 * gib, true},
+		{"reserve: twice the bytes passed reach the heavy most", 6 * gib, 14 * gib, "heavy", "alone", 28 * gib, true},
+		{"reserve: a light job above the heavy most", 22 * gib, 12 * gib, "light", "shared", known(22 * gib), false},
 	}
 	script := `set -u
 source "$1"
