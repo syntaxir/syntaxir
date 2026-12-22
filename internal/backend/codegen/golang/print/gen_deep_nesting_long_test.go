@@ -20,8 +20,9 @@ import (
 // of kind LimitDepth, as a tree (Parse) and as a value (ParseValue), by itself and on a Document
 // before and after edits, for the direct and the conversion forms of the typed rules: a generated
 // parser nests past its threshold on explicit frames, and the library's walks over the result (the
-// publication of values, including nodes of a recursive named node type) keep their own stacks, so
-// neither the size of the rule frames nor the depth reaches the goroutine stack.
+// publication of values, including nodes of a recursive named node type, and their conversion back
+// where an action reads a field of an open type) keep their own stacks, so neither the size of the rule
+// frames nor the depth reaches the goroutine stack.
 func TestGeneratedDeepNesting(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGeneratedDeepNesting)
@@ -52,6 +53,9 @@ func testGeneratedDeepNesting(t *testing.T) {
 		{"right infix operator", "@start\nrule main = E $$\nrule E = #operators {\n    operand \"x\"\n    level { infix right \"^\" }\n}\n", "x^", "x", ""},
 		{"large rule frame", big.String(), "k47abcdefgh", "x", ""},
 		{"recursive named node type", "type Tree = node[[]Tree]\n@start\nrule main Tree = t:tree $$ => $t\nrule tree Tree = \"(\" ts:tree* \")\" => Tree{$ts}\n", "(", "()", ")"},
+		// An action reads a field of an open type that holds such a node, which the conversion forms
+		// convert back to a value of the typed library.
+		{"open field read by an action", "type Tree = node[[]Tree]\ntype W = { V _ }\n@start\nrule main = w:wrap $$ => $w.V\nrule wrap W = t:tree => W{V: $t}\nrule tree Tree = \"(\" ts:tree* \")\" => Tree{$ts}\n", "(", "()", ")"},
 	}
 	dir := t.TempDir()
 	write := func(name, src string) {

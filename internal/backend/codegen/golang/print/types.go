@@ -1581,7 +1581,8 @@ func (t *TypedGen) backNodeTypes(b *strings.Builder) {
 	var cases strings.Builder
 	for _, name := range t.NodeTypes {
 		if n, ok := t.G.Prog.Check.NodeTypeOf(name); ok {
-			fmt.Fprintf(&cases, "\t\tcase *%s:\n\t\t\treturn %s\n", name, t.back(n, "x"))
+			// The case converts the node itself: a conversion of it leaves it to the TBackLater d.
+			fmt.Fprintf(&cases, "\t\tcase *%s:\n\t\t\treturn %s(x, d)\n", name, t.backHelper(n))
 		}
 	}
 	seen := map[string]bool{"*TNode[string]": true, "*TNode[any]": true}
@@ -1589,56 +1590,149 @@ func (t *TypedGen) backNodeTypes(b *strings.Builder) {
 		for _, m := range t.joinOf(name).Alts {
 			if n, ok := m.(types.NodeTy); ok && n.Name == "" && !seen[t.goType(n)] && t.representable(n) {
 				seen[t.goType(n)] = true
-				fmt.Fprintf(&cases, "\t\tcase %s:\n\t\t\treturn %s\n", t.goType(n), t.back(n, "x"))
+				fmt.Fprintf(&cases, "\t\tcase %s:\n\t\t\treturn %s(x, d)\n", t.goType(n), t.backHelper(n))
 			}
 		}
 	}
 	if cases.Len() == 0 {
 		return
 	}
-	fmt.Fprintf(b, "func init() {\n\tback := %[1]s.Back\n\t%[1]s.Back = func(v any) any {\n\t\tswitch x := v.(type) {\n%[2]s\t\t}\n\t\treturn back(v)\n\t}\n}\n\n", hooksName, cases.String())
+	fmt.Fprintf(b, "func init() {\n\tback := %[1]s.Back\n\t%[1]s.Back = func(v any, d *%[3]s.TBackLater) any {\n\t\tswitch x := v.(type) {\n%[2]s\t\t}\n\t\treturn back(v, d)\n\t}\n}\n\n", hooksName, cases.String(), libAlias)
 }
 
 // back returns a Go expression converting x, an expression of the Go type of type ty, into a
-// value of the typed library. It is written in the types package.
+// value of the typed library, where no conversion is in progress (the read of a field). It is written
+// in the types package. A conversion that runs a back helper runs it with a TBackLater of its own, which
+// converts what the helper leaves to it (TBackDone).
 func (t *TypedGen) back(x types.Ty, v string) string {
-	back := func(v string) string { return libAlias + ".TBack(" + hooksName + ", " + v + ")" }
+	return t.backTop(x, func(d string) string { return t.backIn(x, v, d, true) })
+}
+
+// backTop returns the expression conv(d) converting a value of type x where no conversion is in
+// progress. When the conversion may leave a value to its TBackLater (backLeaves), d names one that the
+// expression makes and drains; otherwise d is nil, which the back helpers then never use but to give a
+// node its type (TBackLater.NodeType).
+func (t *TypedGen) backTop(x types.Ty, conv func(d string) string) string {
+	const d = "bd"
+	if !t.backLeaves(x, true, map[string]bool{}) {
+		return conv("nil")
+	}
+	e := conv(d)
+	return fmt.Sprintf("func() any { var bd0 %[1]s.TBackLater; %[2]s := &bd0; return %[1]s.TBackDone(%[3]s, %[2]s, %[4]s) }()", libAlias, d, hooksName, e)
+}
+
+// backLeaves reports whether a conversion of a value of type x may leave a value to its TBackLater:
+// whether a back helper that it runs converts a value that may nest (backNests). Where no conversion is
+// in progress (top), such a value itself converts with TBack. seen holds the rules whose values are
+// being looked at.
+func (t *TypedGen) backLeaves(x types.Ty, top bool, seen map[string]bool) bool {
+	if backNests(x) {
+		return !top
+	}
+	switch x := x.(type) {
+	case common.Vrule:
+		if seen[x.Name] {
+			return false
+		}
+		seen[x.Name] = true
+		return t.backLeaves(t.Vres[x.Name], false, seen)
+	case types.TupleTy:
+		for _, e := range x.Elems {
+			if t.backLeaves(e, false, seen) {
+				return true
+			}
+		}
+	case types.OptTy:
+		switch optKind(t.goType(x.Elem)) {
+		case "":
+			return t.backLeaves(x.Elem, top, seen)
+		case "tuple":
+			return t.backLeaves(x.Elem, false, seen)
+		}
+	case types.ListTy:
+		return t.backLeaves(x.Elem, top, seen)
+	case types.NodeTy:
+		if x.Name != "" {
+			return t.backLeaves(x.Underlying(), false, seen)
+		}
+		switch value := x.Value.(type) {
+		case types.ListTy:
+			return t.backLeaves(value.Elem, false, seen)
+		case types.TupleTy:
+			return t.backLeaves(value, false, seen)
+		}
+	}
+	return false
+}
+
+// backNests reports whether a value of type x converts back through values that may nest without
+// bound: a node or value of a statically open type, a union, or a node of a named node type, which may
+// hold values of its own type. Such a value converts on the stack of a TBackLater.
+func backNests(x types.Ty) bool {
+	switch x := x.(type) {
+	case types.BasicTy:
+		return x == types.TyAny || x == types.TyTop || x == types.TyNode
+	case types.NamedTy:
+		return x.Kind != 's' && x.Kind != 'c'
+	case types.RecordTy, types.JoinTy:
+		return true
+	case types.NodeTy:
+		if x.Value == types.TyTop || x.Value == types.TyAny {
+			return true
+		}
+		// A named node holding a string, an integer or a boolean holds no value of its own type.
+		return x.Name != "" && x.Value != types.TyString && x.Value != types.TyInt && x.Value != types.TyBool
+	}
+	return false
+}
+
+// backIn returns a Go expression converting x, an expression of the Go type of type ty, into a value of
+// the typed library, in a conversion whose TBackLater is the Go expression d. Where no conversion is in
+// progress (top), a value that may nest converts with TBack, which keeps its own stack; within one, it
+// is left to d (TBackLater.Later), so that a back helper never nests a conversion on the host stack.
+func (t *TypedGen) backIn(x types.Ty, v, d string, top bool) string {
+	if backNests(x) {
+		if top {
+			return libAlias + ".TBack(" + hooksName + ", " + v + ")"
+		}
+		return d + ".Later(" + v + ")"
+	}
 	switch x := x.(type) {
 	case types.BasicTy:
 		if x == types.TyInt || x == types.TyString || x == types.TyBool {
 			return "any(" + v + ")"
 		}
-		return back(v)
 	case types.NamedTy:
 		if x.Kind == 's' {
 			return libAlias + ".TPtr(" + v + ")"
 		}
-		return back(v)
-	case types.RecordTy, types.JoinTy:
-		return back(v)
 	case types.NodeTy:
-		if x.Name != "" {
-			return t.backHelper(x) + "(" + v + ")"
+		if x.Name != "" || x.Value != types.TyString {
+			return t.backHelper(x) + "(" + v + ", " + d + ")"
 		}
-		if x.Value == types.TyString || x.Value == types.TyTop || x.Value == types.TyAny {
-			return back(v)
-		}
-		return t.backHelper(x) + "(" + v + ")"
 	case types.TupleTy, common.Vrule:
-		return t.backHelper(x) + "(" + v + ")"
+		return t.backHelper(x) + "(" + v + ", " + d + ")"
 	case types.OptTy:
 		switch optKind(t.goType(x.Elem)) {
 		case "":
 		case "tuple":
-			return t.backHelper(x) + "(" + v + ")"
+			return t.backHelper(x) + "(" + v + ", " + d + ")"
 		default:
 			return libAlias + ".TDeref(" + v + ")"
 		}
-		return t.back(x.Elem, v)
+		return t.backIn(x.Elem, v, d, top)
 	case types.ListTy:
-		return fmt.Sprintf("func() any { if %[1]s == nil { return nil }; kids := make([]any, len(%[1]s)); for i, x := range %[1]s { kids[i] = %[2]s }; return %[3]s.TListOf(kids) }()", v, t.back(x.Elem, "x"), libAlias)
+		// A list whose elements the conversion leaves to d gets its span once d has converted them.
+		elem, list := t.backIn(x.Elem, "x", d, top), libAlias+".TListOf"
+		if t.backLeaves(x.Elem, top, map[string]bool{}) {
+			list = d + ".List"
+		}
+		return fmt.Sprintf("func() any { if %[1]s == nil { return nil }; kids := make([]any, len(%[1]s)); for i, x := range %[1]s { kids[i] = %[2]s }; return %[3]s(kids) }()", v, elem, list)
+	default:
+		return "nil"
 	}
-	return "nil"
+	// A string node, an error, a missing value or nil converts without nesting.
+	return libAlias + ".TBack(" + hooksName + ", " + v + ")"
 }
 
 // dconv returns a Go expression of type goType(x) converting v, a value of the typed library,
