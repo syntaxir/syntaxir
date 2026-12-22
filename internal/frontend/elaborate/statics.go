@@ -145,10 +145,14 @@ func (s *staticTypes) of(t core.Type) string {
 		if !stringNode(t) {
 			return ""
 		}
-		if s.by[t.Name] == nil {
-			s.by[t.Name] = &core.Static{Name: t.Name, String: true, Type: t}
+		name := t.Name
+		if name == "" {
+			name = core.PlainString
 		}
-		return t.Name
+		if s.by[name] == nil {
+			s.by[name] = &core.Static{Name: name, String: true, Type: t}
+		}
+		return name
 	case types.JoinTy:
 		var members []string
 		for _, a := range t.Alts {
@@ -159,7 +163,7 @@ func (s *staticTypes) of(t core.Type) string {
 				}
 				members = append(members, n.Name)
 			case types.NodeTy:
-				if !stringNode(n) {
+				if !stringNode(n) || n.Name == "" {
 					return ""
 				}
 				members = append(members, n.Name)
@@ -179,8 +183,8 @@ func (s *staticTypes) of(t core.Type) string {
 	return ""
 }
 
-// stringNode reports whether t is a string node type: a named node type whose value is a string and which has
-// no captures.
+// stringNode reports whether t is a string node type: a node type whose value is a string and which has no
+// captures, named or the plain node[string] (core.PlainString). A join holds only named ones.
 func stringNode(t types.NodeTy) bool {
-	return t.Name != "" && t.Value == types.TyString && len(t.Caps) == 0
+	return t.Value == types.TyString && len(t.Caps) == 0
 }
