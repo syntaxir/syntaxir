@@ -46,6 +46,7 @@ func InsertionCorpus() []Case {
 		Case{Name: "an insertion seeding left recursion", Src: "rule main = e $$\nrule e = e \"x\" / \";\" #missing", Inputs: []string{"", "x", "xx", ";x"}},
 		Case{Name: "an insertion seeding left recursion under a lookahead", Src: "rule main = e $$\nrule e = e !e \"x\" / \";\" #missing", Inputs: []string{"", "x", "xx"}},
 		Case{Name: "a growth with an insertion read under a lookahead", Src: "rule main = e $$\nrule e = e \"(\" \")\" #missing / &(e \"!\") e \"!\" / \"a\"", Inputs: []string{"a(!", "a!", "a()!", "a("}},
+		Case{Name: "a growth with an insertion read in the skip of an Operators Rule", Src: "rule main = e $$\nrule e = e \"(\" \")\" #missing / w / \"a\"\nrule w = #operators {\n    skip e \"!\"\n    operand \"x\"\n}", Inputs: []string{"a(!x", "a!x", "a()!x", "x", "a("}},
 		Case{Name: "an insertion seeding indirect left recursion", Src: "rule main = e $$\nrule e = other \"x\" / \";\" #missing\nrule other = e", Inputs: []string{"", "x", "xx"}},
 		Case{Name: "an insertion in a growth", Src: "rule main = e $$\nrule e = e \";\" #missing / \"x\"", Inputs: []string{"x", "x;", ""}},
 		Case{Name: "an inserted infix operator", Src: ops(`"a"`, `infix left "+" #missing`), Inputs: []string{"aa", "a+a", "a", "aaa"}},
