@@ -7,6 +7,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // engineBackends are the backends of the engine, which run the threshold policy alike.
@@ -163,6 +164,76 @@ func TestThresholdEmptyIterations(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// TestThresholdKindsOfParse checks the parses that keep no threshold entry: a Document, which
+// memoizes a threshold rule at every call; a parse that inserts missing tokens; and a stream at the
+// top call of its start rule. The same texts store entries in a parse from scratch, and a stream
+// stores those of the threshold rules that its start rule's elements call.
+func TestThresholdKindsOfParse(t *testing.T) {
+	t.Parallel()
+	const src = `
+rule main = (w "x" / w "y" / w ";" #missing)* $$
+rule w = ("a" @error("an a"))*
+`
+	prog := mustCompile(t, src)
+	text := strings.Repeat("a", 40) + ";" + strings.Repeat("a", 20) + "y"
+	for _, b := range engineBackends {
+		stores := func(o ParseOptions, document bool) int64 {
+			stats := new(state.HotStats)
+			o.Backend, o.Tune = b, state.Tuning{Stats: stats}
+			var err error
+			if document {
+				d, derr := prog.NewDocumentWith("main", text, o)
+				if derr != nil {
+					t.Fatal(derr)
+				}
+				_, err = d.ParseWith(o)
+			} else {
+				_, err = prog.ParseWith("main", text, o)
+			}
+			// The parse that inserts a token reports it as its error.
+			if err != nil && o.MissingTokens == 0 {
+				t.Fatalf("%v: %v", b, err)
+			}
+			return stats.ThresholdStores.Load()
+		}
+		if got := stores(ParseOptions{}, false); got != 2 {
+			t.Errorf("%v: a parse from scratch stored %d threshold entries, want 2", b, got)
+		}
+		if got := stores(ParseOptions{}, true); got != 0 {
+			t.Errorf("%v: a Document parse stored %d threshold entries, want none", b, got)
+		}
+		if got := stores(ParseOptions{MissingTokens: 1}, false); got != 0 {
+			t.Errorf("%v: a parse that inserts missing tokens stored %d threshold entries, want none", b, got)
+		}
+	}
+	// A stream: the start rule calls no rule, so it is a threshold rule, and its top call stores
+	// nothing however far its repetition goes; the same rule called by another start rule stores.
+	const streamSrc = `
+rule main = ([a-c] ";" @error("an item"))* #stream
+rule outer = (main "x" / main "y" / main "z") $$
+`
+	sprog := mustCompile(t, streamSrc)
+	items := strings.Repeat("a;", 30)
+	for _, b := range engineBackends {
+		stats := new(state.HotStats)
+		o := ParseOptions{Backend: b, Tune: state.Tuning{Stats: stats}}
+		if err := sprog.ParseStreamWith("main", strings.NewReader(items), func(value.Node) error { return nil }, o); err != nil {
+			t.Fatalf("%v: stream: %v", b, err)
+		}
+		if got := stats.ThresholdStores.Load(); got != 0 {
+			t.Errorf("%v: a stream stored %d threshold entries at the top call of its start rule, want none", b, got)
+		}
+		stats = new(state.HotStats)
+		o.Tune = state.Tuning{Stats: stats}
+		if _, err := sprog.ParseWith("outer", items+"z", o); err != nil {
+			t.Fatalf("%v: %v", b, err)
+		}
+		if got := stats.ThresholdStores.Load(); got != 1 {
+			t.Errorf("%v: a parse that calls the rule three times at one start stored %d threshold entries, want 1", b, got)
 		}
 	}
 }
