@@ -154,6 +154,8 @@ var mechanisms = []Mechanism{
 		Scope: "Step rules of a left-recursion leader whose body is a choice", Partial: Engines | Generated},
 	{ID: "M190", Title: "Operator Terminals Built on Application", Page: "M190-operator-terminals-built-on-application.md",
 		Scope: "Span-valued operator lines of an Operators Rule that builds values", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
+	{ID: "M210", Title: "Threshold Entries", Page: "M210-threshold-entries.md",
+		Scope: "Rules that call no rule and hold a repetition without an upper bound that no site record answers, a #recover or operator parts", Full: Engines | Generated},
 	{ID: "R030", Title: "Sparse Seen-Position Storage", Page: "R030-sparse-seen-position-storage.md",
 		Scope: "Seen positions of deferred memoization", Full: Engines | Generated},
 	{ID: "R060", Title: "Chunked Document Input", Page: "R060-chunked-document-input.md",

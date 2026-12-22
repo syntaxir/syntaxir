@@ -126,7 +126,7 @@ func (p *Parser) bindControlled(slot int, val any) {
 		return
 	}
 	// Saved environments are immutable; only publish a completed path.
-	p.Env = p.Env.Set(slot, p.envLevels, p.binding(val))
+	p.Env = p.Env.Set(slot, p.envLevels, p.binding(slot, val))
 	p.chargeValueBytes(int(uint64(p.envLevels+1) * envNodeBytes))
 }
 

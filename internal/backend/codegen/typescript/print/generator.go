@@ -271,6 +271,20 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 			fmt.Fprintf(&out, "G.initialVars.push([%s, %v]);\n", TsString(v.Name), x)
 		}
 	}
+	if opts.Document {
+		// A Document parse interns the strings that it binds to the variables that threshold rules read.
+		interns := map[int]bool{}
+		for _, r := range tsg.Core().Rules {
+			if r != nil && r.Policy.Threshold {
+				for _, slot := range prog.Vars.Slots(r.Policy.Vars) {
+					if slot >= 0 && !interns[slot] {
+						interns[slot] = true
+						fmt.Fprintf(&out, "G.interns[%d] = true;\n", slot)
+					}
+				}
+			}
+		}
+	}
 	if prog.Run.HasMissing {
 		// A parse may enable missing-token insertion (ParseOptions.missingTokens).
 		out.WriteString("G.hasMissing = true;\n")

@@ -26,6 +26,9 @@ type SharedProgram struct {
 	// runKeys holds, by site, the slots of the variables that key the records of a run site that is
 	// not free of the environment (program.Program.RunKeys), nil for the other sites.
 	runKeys []*runKeySlots
+	// interns reports, by slot, the variables that a threshold rule reads: a Document parse interns
+	// the strings that it binds to them (Parser.binding).
+	interns []bool
 }
 
 // runKeySlots returns the slots of the key of the run site, which is not free of the environment.
@@ -53,6 +56,19 @@ func InitSharedProgram(s *SharedProgram, sp *staticProgram) {
 			s.runKeys = append(s.runKeys, nil)
 		}
 		s.runKeys[site] = &runKeySlots{vars: sp.Vars.Slots(k.Vars), bind: sp.Vars.Slots(k.Bind)}
+	}
+	s.interns = make([]bool, len(vars))
+	for _, rs := range [][]*program.Rule{sp.RuleList, sp.Twins} {
+		for _, r := range rs {
+			if r == nil || !r.Threshold {
+				continue
+			}
+			for _, slot := range sp.Vars.Slots(r.Vars) {
+				if slot >= 0 {
+					s.interns[slot] = true
+				}
+			}
+		}
 	}
 }
 
@@ -329,15 +345,20 @@ func (p *Parser) Bind(slot int, val any) {
 	if p.Env.Get(slot, p.envLevels) == val {
 		return
 	}
-	p.Env = p.Env.Set(slot, p.envLevels, p.binding(val))
+	p.Env = p.Env.Set(slot, p.envLevels, p.binding(slot, val))
 }
 
-// binding returns what a slot holds once the assignment of val binds it: in a Document parse, a string
+// binding returns what slot holds once the assignment of val binds it: in a Document parse, a string
 // with the stamp of the assignment (assigned), which the key of a rule that only a Document memoizes
-// holds in its place; otherwise val.
-func (p *Parser) binding(val any) any {
+// holds in its place, and with the number of the string among the interned strings of the Document
+// if a threshold rule reads the variable, whose key holds that; otherwise val.
+func (p *Parser) binding(slot int, val any) any {
 	if s, ok := val.(string); ok && p.MemoAll {
-		return assigned{s: s, stamp: p.Memo.assign()}
+		a := assigned{s: s, stamp: p.Memo.assign()}
+		if slot < len(p.Prog.interns) && p.Prog.interns[slot] {
+			a.id = p.Memo.intern(s)
+		}
+		return a
 	}
 	return val
 }
@@ -474,6 +495,9 @@ func (p *Parser) memoEnv(r *Rule) []any {
 	}
 	p.chargeMemoHeld(uint64(len(r.VarSlots)) * anyBytes)
 	if p.docOnlyMemo(r) {
+		if r.Threshold && !p.tune.InternMut {
+			return p.memoInterned(r.VarSlots)
+		}
 		return p.memoBindings(r.VarSlots)
 	}
 	return p.keyValues(r.VarSlots)
@@ -490,6 +514,23 @@ func (p *Parser) memoBindings(slots []int) []any {
 	for i, slot := range slots {
 		if slot >= 0 {
 			vals[i] = p.Env.binding(slot, p.envLevels)
+		}
+	}
+	return vals
+}
+
+// memoInterned is memoBindings for the key of a threshold rule, which holds each string by its number
+// among the interned strings of the Document (interned): the one that its assignment carries, or for
+// the initial value of a variable, which no assignment bound, the one that the table gives it. The
+// grammar bounds the initial values, so interning one costs a constant.
+func (p *Parser) memoInterned(slots []int) []any {
+	vals := p.memoBindings(slots)
+	for i, v := range vals {
+		switch v := v.(type) {
+		case assigned:
+			vals[i] = interned(v.id)
+		case string:
+			vals[i] = interned(p.Memo.intern(v))
 		}
 	}
 	return vals
