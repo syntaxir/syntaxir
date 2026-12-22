@@ -17,6 +17,9 @@ type deepToy struct {
 	// nested starts a driver of its own for the frame of that n, as a host call that reaches a
 	// cycle past the threshold does.
 	nested int
+	// recoverNested makes the host call of the frame of nested recover a panic of its driver and go on
+	// with a sum of 0, as a host call that catches a failure of the parse it runs would.
+	recoverNested bool
 }
 
 // toyFrame sums n, n-1, ..., 1 by recursion: each frame calls the one for n-1, and protects its body
@@ -59,7 +62,19 @@ func (f *toyFrame) Step(p *deepToy) bool {
 		// A host call that runs a driver of its own and then resumes this frame.
 		g := p.frames.take()
 		g.n = f.n - 1
-		p.d.drive(p, g)
+		if p.recoverNested {
+			func() {
+				defer func() {
+					if x := recover(); x != nil {
+						fmt.Fprintf(&p.log, "recovered %v\n", x)
+						p.ret = 0
+					}
+				}()
+				p.d.drive(p, g)
+			}()
+		} else {
+			p.d.drive(p, g)
+		}
 		return f.Step(p)
 	}
 	p.pushToy(f.n - 1)
@@ -128,6 +143,25 @@ func TestDeepDriverUnwinds(t *testing.T) {
 		if p.frames.n != 0 || len(p.d.frames) != 0 {
 			t.Errorf("nested %d: %d frames taken and %d on the driver after the panic", nested, p.frames.n, len(p.d.frames))
 		}
+	}
+}
+
+// TestDeepDriverNestedRecovers checks that a nested driver whose panic its host call recovers unwinds only
+// its own frames: the outer driver goes on with its frames as they were and ends them.
+func TestDeepDriverNestedRecovers(t *testing.T) {
+	p := &deepToy{panicAt: 2, nested: 5, recoverNested: true}
+	f := p.frames.take()
+	f.n = 8
+	p.d.drive(p, f)
+	const want = "cleanup 2\ncleanup 3\ncleanup 4\nrecovered stop at 2\nend 5\nend 11\nend 18\nend 26\n"
+	if p.log.String() != want {
+		t.Errorf("log\n%s\nwant\n%s", p.log.String(), want)
+	}
+	if p.ret != 26 {
+		t.Errorf("sum %d, want 26", p.ret)
+	}
+	if p.frames.n != 0 || len(p.d.frames) != 0 {
+		t.Errorf("%d frames taken and %d on the driver after the run", p.frames.n, len(p.d.frames))
 	}
 }
 
