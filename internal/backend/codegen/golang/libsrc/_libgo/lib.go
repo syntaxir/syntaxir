@@ -396,6 +396,9 @@ type grammar struct {
 	initEnv  *Env
 	varNames []string
 	envDepth int
+	// interns reports, by slot, the variables that a threshold rule reads: a Document parse interns
+	// the strings that it binds to them (Parser.binding).
+	interns []bool
 	// runKeys holds, by site, the key of a run site that is not free of the environment (SetRunKey),
 	// nil for the other sites.
 	runKeys []*runKeySlots
@@ -443,11 +446,24 @@ func (g *grammar) indexInitVals() {
 			slotOf[v] = slot
 		}
 	}
+	defer func() {
+		g.interns = make([]bool, len(g.varNames))
+		for _, r := range g.rules {
+			if r.Threshold {
+				for _, slot := range r.varSlots {
+					if slot >= 0 {
+						g.interns[slot] = true
+					}
+				}
+			}
+		}
+	}()
 	for _, r := range g.rules {
 		r.initVals, r.varSlots = nil, nil
 		if len(r.Vars) == 0 {
 			continue
 		}
+
 		r.initVals = make([]any, len(r.Vars))
 		r.varSlots = make([]int, len(r.Vars))
 		for i, name := range r.Vars {
@@ -1234,6 +1250,15 @@ type documentState struct {
 	// which stamp them (Parser.binding): over the life of the Document, so that no two assignments
 	// whose bindings the memo's keys hold share a stamp.
 	assignments uint64
+	// strings numbers the strings that the parses of the Document bound to the variables that
+	// threshold rules read, and the initial values of those variables that their keys held (intern),
+	// from the count interned, which no drop of the table takes back, so that no two strings whose
+	// numbers a key or a binding holds share one. stringBytes counts the table for the memory limit
+	// (historyBytes). The table grows by one entry for each distinct string, and it is dropped with
+	// the memos, whose keys hold its numbers (dropStrings).
+	strings     map[string]uint64
+	interned    uint64
+	stringBytes uint64
 	stats       documentStats
 	// typedMemo is the memo of typed parses (typedDocumentState), if the Document has one; the
 	// interface keeps the typed library out of parsers without it.
@@ -1932,6 +1957,9 @@ func (p *Parser) memoEnv(r *Rule) []any {
 	}
 	p.chargeMemoHeld(uint64(len(r.varSlots)) * anyBytes)
 	if usedFeatures&featureDocument != 0 && p.Document != nil && r.DocMemo && !r.Memo && !r.Leader {
+		if r.Threshold {
+			return p.memoInterned(r.varSlots)
+		}
 		return p.memoBindings(r.varSlots)
 	}
 	return p.keyValues(r.varSlots)
@@ -2501,9 +2529,50 @@ func (e *Env) binding(i, levels int) any {
 // lookup finds an entry only under the values of the same assignments, at a constant cost per variable
 // (identEqual). Reading the variable reads the value (Env.get); a slot that holds a plain string holds
 // the initial value of the variable.
+//
+// id is the number of the value among the interned strings of the Document (documentState.intern)
+// when a threshold rule reads the variable (grammar.interns), and 0 otherwise: the key of a threshold
+// rule holds it (interned), so that a lookup finds the entry of an equal string whatever assignment
+// bound it, at a constant cost per variable too.
 type assigned struct {
 	s     string
 	stamp uint64
+	id    uint64
+}
+
+// interned is what the key of a threshold rule holds in a Document parse for a string variable: the
+// number of the string among the interned strings of the Document. Two keys hold the same number
+// exactly when the strings are equal, so the evaluations of the rule from one start are those of the
+// combinations of the values of its variables, not of the assignments that bound them (design record
+// 097).
+type interned uint64
+
+// internEntryBytes is the count of an entry of the table of interned strings without the bytes of
+// its string: the header of the string and its number.
+const internEntryBytes = 24
+
+// intern returns the number of s among the interned strings of the Document, which it adds s to if it
+// is new, and the bytes that the addition counts.
+func (d *documentState) intern(s string) (id, added uint64) {
+	if id, ok := d.strings[s]; ok {
+		return id, 0
+	}
+	if d.strings == nil {
+		d.strings = map[string]uint64{}
+	}
+	d.interned++
+	d.strings[s] = d.interned
+	added = internEntryBytes + uint64(len(s))
+	d.stringBytes += added
+	return d.interned, added
+}
+
+// dropStrings drops the table of interned strings if no memo of the Document is left to hold its
+// numbers.
+func (d *documentState) dropStrings() {
+	if len(d.memo.slots) == 0 && d.typedMemo == nil {
+		d.strings, d.stringBytes = nil, 0
+	}
 }
 
 // set returns the environment that differs from e in the value of slot i. The copied nodes are
@@ -2569,22 +2638,54 @@ func (p *Parser) bind(slot int, val any) {
 	if p.Env.get(slot, p.envDepth) == val {
 		return
 	}
-	p.Env = p.Env.set(slot, p.envDepth, p.binding(val))
+	p.Env = p.Env.set(slot, p.envDepth, p.binding(slot, val))
 	// The rebind copies the levels+1 nodes on the path to the slot.
 	p.chargeValueBytes(int(uint64(p.envDepth+1) * envNodeBytes))
 }
 
-// binding returns what a slot holds once the assignment of val binds it: in a Document parse, a string
+// binding returns what slot holds once the assignment of val binds it: in a Document parse, a string
 // with the stamp of the assignment (assigned), which the key of a rule that only a Document memoizes
-// holds in its place; otherwise val.
-func (p *Parser) binding(val any) any {
+// holds in its place, and with the number of the string among the interned strings of the Document if
+// a threshold rule reads the variable, whose key holds that; otherwise val.
+func (p *Parser) binding(slot int, val any) any {
 	if usedFeatures&featureDocument != 0 && p.Document != nil {
 		if s, ok := val.(string); ok {
 			p.Document.assignments++
-			return assigned{s: s, stamp: p.Document.assignments}
+			a := assigned{s: s, stamp: p.Document.assignments}
+			if slot < len(p.g.interns) && p.g.interns[slot] {
+				a.id = p.internString(s)
+			}
+			return a
 		}
 	}
 	return val
+}
+
+// internString returns the number of s among the interned strings of the Document, counting the entry
+// that a new string adds.
+func (p *Parser) internString(s string) uint64 {
+	id, added := p.Document.intern(s)
+	if added != 0 && p.countsMemory() {
+		p.Control.retained = saturatingAdd(p.Control.retained, added) // the Document retains the entry
+	}
+	return id
+}
+
+// memoInterned is memoBindings for the key of a threshold rule, which holds each string by its number
+// among the interned strings of the Document (interned): the one that its assignment carries, or for
+// the initial value of a variable, which no assignment bound, the one that the table gives it. The
+// grammar bounds the initial values, so interning one costs a constant.
+func (p *Parser) memoInterned(slots []int) []any {
+	vals := p.memoBindings(slots)
+	for i, v := range vals {
+		switch v := v.(type) {
+		case assigned:
+			vals[i] = interned(v.id)
+		case string:
+			vals[i] = interned(p.internString(v))
+		}
+	}
+	return vals
 }
 
 // variable returns the value of the variable in slot i.
