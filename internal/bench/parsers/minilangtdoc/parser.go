@@ -3684,84 +3684,165 @@ fail:
 }
 
 func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, size, x2, x3, x7, x8 int
+	var x1, size, x4, x7, x8, x14, x17, x18 int
+	var x2, ok, x6, x12, x16 bool
+	var x3, x13 *rt.RunState
 	var ch rune
-	var ok bool
-	var x4 rt.Mark
-	var v9 *rt.StoredNode
+	var v19 *rt.StoredNode
+	var x9 rt.Mark
 	x1 = p.Pos
-	x2 = p.Pos
-	x3 = 0
-	for {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	x2 = p.ResumeOn()
+	if x2 {
+		x3 = p.ResumeStart(5, 1, -1, true)
+	}
+	if x2 {
+		x4 = 0
+		for {
+			if !p.ResumeMore(x3) {
+				break
+			}
+			_, x6 = p.ResumeNext(x3)
+			if x6 {
+				x4++
+				continue
+			}
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			p.ResumeBegin(x3)
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || !(ch >= 48 && ch <= 57) {
+				p.Expect(p.Pos, 25)
+				p.ResumeEnd(x3, false, nil)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			p.ResumeEnd(x3, true, nil)
+			x4++
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			ch, size, ok = rune(p.Src[p.Pos]), 1, true
-		} else {
-			ch, size, ok = p.Peek()
+		if x4 < 1 {
+			goto fail
 		}
-		if !ok || !(ch >= 48 && ch <= 57) {
-			p.Expect(p.Pos, 25)
-			break
+		p.ResumeFinish(x3)
+	} else {
+		x7 = p.Pos
+		x8 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || !(ch >= 48 && ch <= 57) {
+				p.Expect(p.Pos, 25)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x8++
+			if x8 == 16 {
+				x8 = p.ScanReach(5, x7, x8)
+			}
 		}
-		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x3++
-		if x3 == 16 {
-			x3 = p.ScanReach(5, x2, x3)
+		if 15 < x8 {
+			p.ScanEnd(5, x7, x8)
+		}
+		if x8 < 1 {
+			goto fail
 		}
 	}
-	if 15 < x3 {
-		p.ScanEnd(5, x2, x3)
-	}
-	if x3 < 1 {
-		goto fail
-	}
-	x4 = p.Mark()
+	x9 = p.Mark()
 	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 26)
-		goto L5
+		goto L10
 	} else if _, ok = p.MatchLiteralLogical(lit28, ".", 26, false); !ok {
-		goto L5
+		goto L10
 	}
-	x7 = p.Pos
-	x8 = 0
-	for {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	x12 = p.ResumeOn()
+	if x12 {
+		x13 = p.ResumeStart(6, 1, -1, true)
+	}
+	if x12 {
+		x14 = 0
+		for {
+			if !p.ResumeMore(x13) {
+				break
+			}
+			_, x16 = p.ResumeNext(x13)
+			if x16 {
+				x14++
+				continue
+			}
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			p.ResumeBegin(x13)
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || !(ch >= 48 && ch <= 57) {
+				p.Expect(p.Pos, 25)
+				p.ResumeEnd(x13, false, nil)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			p.ResumeEnd(x13, true, nil)
+			x14++
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			ch, size, ok = rune(p.Src[p.Pos]), 1, true
-		} else {
-			ch, size, ok = p.Peek()
+		if x14 < 1 {
+			goto L10
 		}
-		if !ok || !(ch >= 48 && ch <= 57) {
-			p.Expect(p.Pos, 25)
-			break
+		p.ResumeFinish(x13)
+	} else {
+		x17 = p.Pos
+		x18 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || !(ch >= 48 && ch <= 57) {
+				p.Expect(p.Pos, 25)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x18++
+			if x18 == 16 {
+				x18 = p.ScanReach(7, x17, x18)
+			}
 		}
-		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x8++
-		if x8 == 16 {
-			x8 = p.ScanReach(7, x7, x8)
+		if 15 < x18 {
+			p.ScanEnd(7, x17, x18)
+		}
+		if x18 < 1 {
+			goto L10
 		}
 	}
-	if 15 < x8 {
-		p.ScanEnd(7, x7, x8)
-	}
-	if x8 < 1 {
-		goto L5
-	}
-	goto L6
-L5:
-	p.Reset(x4)
-L6:
-	v9 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v9, true
+	goto L11
+L10:
+	p.Reset(x9)
+L11:
+	v19 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v19, true
 fail:
 	return nil, false
 }
@@ -3806,7 +3887,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.ResumeOn()
 	if x2 {
-		x3 = p.ResumeStart(5, 0, -1, true)
+		x3 = p.ResumeStart(7, 0, -1, true)
 	}
 	x5 = p.Pos
 	x4 = !x2 && p.RunHot(3)
@@ -3987,7 +4068,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1, x2 = p.Pos, len(p.KidStack)
 	x3 = p.ResumeOn()
 	if x3 {
-		x4 = p.ResumeStart(6, 0, -1, true)
+		x4 = p.ResumeStart(8, 0, -1, true)
 	}
 	x5 = !x3 && p.RunHot(4)
 	if x5 {
@@ -4066,7 +4147,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x26, x28, x27 = p.Pos, len(p.KidStack), 0
 		x29 = p.ResumeOn()
 		if x29 {
-			x30 = p.ResumeStart(7, 0, -1, true)
+			x30 = p.ResumeStart(9, 0, -1, true)
 		}
 		for {
 			if x29 {
@@ -4172,14 +4253,14 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 }
 
 func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x3, x7, x13, ok bool
-	var x2 *rt.RunState
-	var x4, size, x18, x19 int
+	var x1, x3, x7, x13, ok, x18, x22 bool
+	var x2, x19 *rt.RunState
+	var x4, size, x23, x24 int
 	var x8, x10 rt.Mark
 	var x12, ch rune
 	x1 = p.ResumeOn()
 	if x1 {
-		x2 = p.ResumeStart(8, 0, -1, true)
+		x2 = p.ResumeStart(10, 0, -1, true)
 	}
 	x4 = p.Pos
 	x3 = !x1 && p.RunHot(4)
@@ -4247,30 +4328,64 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit37, "//", 31, false); !ok {
 			goto L17
 		}
-		x18 = p.Pos
-		x19 = 0
-		for {
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				ch, size, ok = rune(p.Src[p.Pos]), 1, true
-			} else {
-				ch, size, ok = p.Peek()
-			}
-			if !ok || (ch == 10) {
-				p.Expect(p.Pos, 32)
-				break
-			}
-			p.Pos += size
-			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x19++
-			if x19 == 16 {
-				x19 = p.ScanReach(9, x18, x19)
-			}
+		x18 = p.ResumeOn()
+		if x18 {
+			x19 = p.ResumeStart(11, 0, -1, true)
 		}
-		if 15 < x19 {
-			p.ScanEnd(9, x18, x19)
+		if x18 {
+			for {
+				if !p.ResumeMore(x19) {
+					break
+				}
+				_, x22 = p.ResumeNext(x19)
+				if x22 {
+					continue
+				}
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				p.ResumeBegin(x19)
+				if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+					ch, size, ok = rune(p.Src[p.Pos]), 1, true
+				} else {
+					ch, size, ok = p.Peek()
+				}
+				if !ok || (ch == 10) {
+					p.Expect(p.Pos, 32)
+					p.ResumeEnd(x19, false, nil)
+					break
+				}
+				p.Pos += size
+				p.Units += uint64(1 + (size-1)&p.WideMask)
+				p.ResumeEnd(x19, true, nil)
+			}
+			p.ResumeFinish(x19)
+		} else {
+			x23 = p.Pos
+			x24 = 0
+			for {
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+					ch, size, ok = rune(p.Src[p.Pos]), 1, true
+				} else {
+					ch, size, ok = p.Peek()
+				}
+				if !ok || (ch == 10) {
+					p.Expect(p.Pos, 32)
+					break
+				}
+				p.Pos += size
+				p.Units += uint64(1 + (size-1)&p.WideMask)
+				x24++
+				if x24 == 16 {
+					x24 = p.ScanReach(9, x23, x24)
+				}
+			}
+			if 15 < x24 {
+				p.ScanEnd(9, x23, x24)
+			}
 		}
 		goto L11
 	L17:
@@ -8578,85 +8693,166 @@ func s20(p *rt.TParser) (any, bool) {
 }
 
 func ds20(p *rt.TParser) (any, bool) {
-	var start, rec, x1, size, x2, x3, x4, x5, x8, x9 int
-	var v, v10, bv any
+	var start, rec, x1, size, x4, x7, x8, x9, x10, x15, x18, x19 int
+	var v, v20, bv any
+	var x2, ok, x6, x13, x17 bool
+	var x3, x14 *rt.TRunState
 	var ch rune
-	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
-	x2 = p.Pos
-	x3 = 0
-	for {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	x2 = p.ResumeOn()
+	if x2 {
+		x3 = p.ResumeStart(5, 1, -1, true)
+	}
+	if x2 {
+		x4 = 0
+		for {
+			if !p.ResumeMore(x3) {
+				break
+			}
+			_, x6 = p.ResumeNext(x3)
+			if x6 {
+				x4++
+				continue
+			}
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			p.ResumeBegin(x3)
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || !(ch >= 48 && ch <= 57) {
+				p.Expect(p.Pos, 25)
+				p.ResumeEnd(x3, false, nil)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			p.ResumeEnd(x3, true, nil)
+			x4++
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			ch, size, ok = rune(p.Src[p.Pos]), 1, true
-		} else {
-			ch, size, ok = p.Peek()
+		if x4 < 1 {
+			goto fail
 		}
-		if !ok || !(ch >= 48 && ch <= 57) {
-			p.Expect(p.Pos, 25)
-			break
+		p.ResumeFinish(x3)
+	} else {
+		x7 = p.Pos
+		x8 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || !(ch >= 48 && ch <= 57) {
+				p.Expect(p.Pos, 25)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x8++
+			if x8 == 16 {
+				x8 = p.ScanReach(5, x7, x8)
+			}
 		}
-		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x3++
-		if x3 == 16 {
-			x3 = p.ScanReach(5, x2, x3)
+		if 15 < x8 {
+			p.ScanEnd(5, x7, x8)
+		}
+		if x8 < 1 {
+			goto fail
 		}
 	}
-	if 15 < x3 {
-		p.ScanEnd(5, x2, x3)
-	}
-	if x3 < 1 {
-		goto fail
-	}
-	x4, x5 = p.Pos, len(p.Recovered)
+	x9, x10 = p.Pos, len(p.Recovered)
 	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 46) {
 		p.Pos++
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 26)
-		goto L6
+		goto L11
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit28, ".", 26, false); !ok {
-		goto L6
+		goto L11
 	}
-	x8 = p.Pos
-	x9 = 0
-	for {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	x13 = p.ResumeOn()
+	if x13 {
+		x14 = p.ResumeStart(6, 1, -1, true)
+	}
+	if x13 {
+		x15 = 0
+		for {
+			if !p.ResumeMore(x14) {
+				break
+			}
+			_, x17 = p.ResumeNext(x14)
+			if x17 {
+				x15++
+				continue
+			}
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			p.ResumeBegin(x14)
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || !(ch >= 48 && ch <= 57) {
+				p.Expect(p.Pos, 25)
+				p.ResumeEnd(x14, false, nil)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			p.ResumeEnd(x14, true, nil)
+			x15++
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-			ch, size, ok = rune(p.Src[p.Pos]), 1, true
-		} else {
-			ch, size, ok = p.Peek()
+		if x15 < 1 {
+			goto L11
 		}
-		if !ok || !(ch >= 48 && ch <= 57) {
-			p.Expect(p.Pos, 25)
-			break
+		p.ResumeFinish(x14)
+	} else {
+		x18 = p.Pos
+		x19 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+				ch, size, ok = rune(p.Src[p.Pos]), 1, true
+			} else {
+				ch, size, ok = p.Peek()
+			}
+			if !ok || !(ch >= 48 && ch <= 57) {
+				p.Expect(p.Pos, 25)
+				break
+			}
+			p.Pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			x19++
+			if x19 == 16 {
+				x19 = p.ScanReach(7, x18, x19)
+			}
 		}
-		p.Pos += size
-		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x9++
-		if x9 == 16 {
-			x9 = p.ScanReach(7, x8, x9)
+		if 15 < x19 {
+			p.ScanEnd(7, x18, x19)
+		}
+		if x19 < 1 {
+			goto L11
 		}
 	}
-	if 15 < x9 {
-		p.ScanEnd(7, x8, x9)
-	}
-	if x9 < 1 {
-		goto L6
-	}
-	goto L7
-L6:
-	p.Restore(x4, x5)
-L7:
-	v10 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v10)
-	v = p.ScopeValue(sh38, v10, start)
+	goto L12
+L11:
+	p.Restore(x9, x10)
+L12:
+	v20 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v20)
+	v = p.ScopeValue(sh38, v20, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -8741,7 +8937,7 @@ func ds22(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.ResumeOn()
 	if x2 {
-		x3 = p.ResumeStart(5, 0, -1, true)
+		x3 = p.ResumeStart(7, 0, -1, true)
 	}
 	x5 = p.Pos
 	x4 = !x2 && p.RunHot(3)
@@ -8949,7 +9145,7 @@ func ds30(p *rt.TParser) (any, bool) {
 	x1, x2 = p.Pos, len(p.KidStack)
 	x3 = p.ResumeOn()
 	if x3 {
-		x4 = p.ResumeStart(6, 0, -1, true)
+		x4 = p.ResumeStart(8, 0, -1, true)
 	}
 	x5 = !x3 && p.RunHot(4)
 	if x5 {
@@ -9028,7 +9224,7 @@ func ds30(p *rt.TParser) (any, bool) {
 		x28, x30, x29 = p.Pos, len(p.KidStack), 0
 		x31 = p.ResumeOn()
 		if x31 {
-			x32 = p.ResumeStart(7, 0, -1, true)
+			x32 = p.ResumeStart(9, 0, -1, true)
 		}
 		for {
 			if x31 {
@@ -9146,13 +9342,13 @@ func s31(p *rt.TParser) (any, bool) {
 
 func ds31(p *rt.TParser) (any, bool) {
 	var v any
-	var x1, x3, x7, x15, ok bool
-	var x2 *rt.TRunState
-	var x4, x8, x9, x11, x12, size, x20, x21 int
+	var x1, x3, x7, x15, ok, x20, x24 bool
+	var x2, x21 *rt.TRunState
+	var x4, x8, x9, x11, x12, size, x25, x26 int
 	var x14, ch rune
 	x1 = p.ResumeOn()
 	if x1 {
-		x2 = p.ResumeStart(8, 0, -1, true)
+		x2 = p.ResumeStart(10, 0, -1, true)
 	}
 	x4 = p.Pos
 	x3 = !x1 && p.RunHot(4)
@@ -9220,30 +9416,64 @@ func ds31(p *rt.TParser) (any, bool) {
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit37, "//", 31, false); !ok {
 			goto L19
 		}
-		x20 = p.Pos
-		x21 = 0
-		for {
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
-			}
-			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-				ch, size, ok = rune(p.Src[p.Pos]), 1, true
-			} else {
-				ch, size, ok = p.Peek()
-			}
-			if !ok || (ch == 10) {
-				p.Expect(p.Pos, 32)
-				break
-			}
-			p.Pos += size
-			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x21++
-			if x21 == 16 {
-				x21 = p.ScanReach(9, x20, x21)
-			}
+		x20 = p.ResumeOn()
+		if x20 {
+			x21 = p.ResumeStart(11, 0, -1, true)
 		}
-		if 15 < x21 {
-			p.ScanEnd(9, x20, x21)
+		if x20 {
+			for {
+				if !p.ResumeMore(x21) {
+					break
+				}
+				_, x24 = p.ResumeNext(x21)
+				if x24 {
+					continue
+				}
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				p.ResumeBegin(x21)
+				if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+					ch, size, ok = rune(p.Src[p.Pos]), 1, true
+				} else {
+					ch, size, ok = p.Peek()
+				}
+				if !ok || (ch == 10) {
+					p.Expect(p.Pos, 32)
+					p.ResumeEnd(x21, false, nil)
+					break
+				}
+				p.Pos += size
+				p.Units += uint64(1 + (size-1)&p.WideMask)
+				p.ResumeEnd(x21, true, nil)
+			}
+			p.ResumeFinish(x21)
+		} else {
+			x25 = p.Pos
+			x26 = 0
+			for {
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+					ch, size, ok = rune(p.Src[p.Pos]), 1, true
+				} else {
+					ch, size, ok = p.Peek()
+				}
+				if !ok || (ch == 10) {
+					p.Expect(p.Pos, 32)
+					break
+				}
+				p.Pos += size
+				p.Units += uint64(1 + (size-1)&p.WideMask)
+				x26++
+				if x26 == 16 {
+					x26 = p.ScanReach(9, x25, x26)
+				}
+			}
+			if 15 < x26 {
+				p.ScanEnd(9, x25, x26)
+			}
 		}
 		goto L13
 	L19:

@@ -67,7 +67,7 @@ rule name = [a-z]+ #atomic`
 // after it move with their values, entries that examined the unit before their position, pinned
 // entries and entries with recovered errors are evaluated again after an edit before them, an entry
 // more than 128 edits behind is evaluated again without the edits being applied, a long repetition
-// resumes its run (Reuse Model), and a log of 65,536 edits drops the memo. Others reuse values that an
+// resumes its run (Reuse Model), a scan too, and a log of 65,536 edits drops the memo. Others reuse values that an
 // edit moved where their nodes are shared: a node reached at two distances, a capture held twice and
 // a growth over moved results.
 var DocumentSessions = []DocumentSession{
@@ -147,6 +147,13 @@ rule x = "x"
 rule e = e "+" n / n
 rule n = [0-9]+ #atomic`, Text: "1+2+3",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 6, "+4"), parse, edit(0, 1, ""), parse}},
+	// ws is a scan, whose run a Document resumes as that of a repetition: called through its twin
+	// and for its value, after an edit at the end of the run and inside it. The scan in the
+	// lookahead runs silently, where no backend resumes or records a run.
+	{Name: "scan runs", Grammar: `@start
+rule main = (-ws "a" / ws "b" / !([ ]* "d") ws "c")* $$
+rule ws = [ ]*`, Text: strings.Repeat(" ", 200) + "a",
+		Steps: []DocumentStep{parse, edit(200, 201, "b"), parse, edit(200, 201, "c"), parse, edit(100, 100, " "), parse, parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }

@@ -189,7 +189,9 @@ node of the gathered values.
 - A repetition that a Document parse **resumes**, lowered with Resume, decides once whether the walk resumes its run
   (`flow.resumeOn`); a resuming walk reuses the elements of the run that its record holds (`flow.resumeNext`), evaluates
   each other element between `flow.resumeBegin` and `flow.resumeEnd`, and records the run when it matched
-  (`flow.resumeFinish`). A walk that does not resume is the repetition's ordinary walk.
+  (`flow.resumeFinish`). A walk that does not resume is the repetition's ordinary walk. A scan with a resume number
+  has the two walks in two branches: the resuming walk, with the character as its element, is no walk of its scan site
+  and no commit site, as a Document parse runs in no committed frame, and the other is the loop of the scan.
 - A **projected** repetition ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)) gathers, for each
   element, the value that the capture it projects takes there; in a framed function it makes one frame for its
   elements and clears it for each (`flow.clearVals`). Its element builds no value of its own, so the calls in it outside
