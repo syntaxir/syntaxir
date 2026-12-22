@@ -400,7 +400,7 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		}
 	}
 	plain := r.PlainOK && b.allows(PlainCalls, RuleSite{r.ID, r.Name})
-	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
+	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Threshold: r.Threshold, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
 		NoValue: r.Novalue, Seen: r.Seen, Vars: r.Vars}
 	if o, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 		b.proj = nil

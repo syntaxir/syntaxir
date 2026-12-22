@@ -78,8 +78,10 @@ func (Source) Errors(am *pass.AnalysisManager[*core.Module], m *core.Module, def
 // the repetitions of the grammar that the module's repetitions were built from.
 func (Source) Sites(m *core.Module, prog *check.Model, control *cancel.Control) check.Sites {
 	rules := make([]corepass.SiteRule, len(prog.RuleList))
+	action := make([]bool, len(prog.RuleList))
 	for i, r := range prog.RuleList {
 		rules[i] = corepass.SiteRule{LeftRec: r.Leader || r.Member, Vars: r.Vars, Declared: desugar.DeclaredBeyondScan(r.Def)}
+		action[i] = r.Action != nil
 	}
 	s := corepass.ComputeSites(m, rules, corepass.SiteSwitches{NoRunSites: prog.Opts.NoRunSites, NoScanSites: prog.Opts.NoScanSites}, control)
 	key := func(in map[*core.Repeat]int) map[*ast.Repeat]int {
@@ -94,5 +96,6 @@ func (Source) Sites(m *core.Module, prog *check.Model, control *cancel.Control) 
 		runKeys = nil
 	}
 	return check.Sites{Skip: key(s.Skip), Run: key(s.Run), Scan: key(s.Scan),
-		NumSkip: s.NumSkip, NumRun: s.NumRun, NumScan: s.NumScan, EnvFree: s.EnvFreeSites(), RunKeys: runKeys}
+		NumSkip: s.NumSkip, NumRun: s.NumRun, NumScan: s.NumScan, EnvFree: s.EnvFreeSites(), RunKeys: runKeys,
+		Threshold: corepass.ThresholdRules(m, s, rules, action, control)}
 }

@@ -13,10 +13,19 @@ import (
 var _ elaborate.Program = (*Result)(nil)
 
 // NewResult returns the Result of the checked model m of the grammar input (Result.Input), whose
-// sites are numbered sites, with its run-time program. A Result is not changed after it is made, except by the front end that adds
+// sites are numbered sites, with its run-time program. It marks the threshold rules of m, which the
+// numbering found. A Result is not changed after it is made, except by the front end that adds
 // its Core IR module before handing it out.
 func NewResult(m *check.Model, input *ast.Grammar, sites check.Sites) *Result {
 	r := &Result{Model: m, Input: input, sites: sites}
+	for _, rule := range m.RuleList {
+		if rule.ID < len(sites.Threshold) && sites.Threshold[rule.ID] {
+			rule.Threshold, rule.PlainOK = true, false
+			if rule.Twin != nil {
+				rule.Twin.Threshold, rule.Twin.PlainOK = true, false
+			}
+		}
+	}
 	r.runtime = r.newRuntime()
 	return r
 }
@@ -31,7 +40,7 @@ func (r *Result) CoreInput() *elaborate.Input {
 	byRule := make(map[*check.Rule]*elaborate.Rule, len(all))
 	for i, r := range all {
 		br := &elaborate.Rule{ID: r.ID, Name: r.Name, Where: r.Where, Def: r.Def, Body: r.BodyExpr(), Action: r.Action, NodeType: r.NodeType,
-			Memo: r.Memo, Transient: r.Transient, PlainOK: r.PlainOK, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice, Novalue: r.Novalue,
+			Memo: r.Memo, Transient: r.Transient, PlainOK: r.PlainOK, Threshold: r.Threshold, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice, Novalue: r.Novalue,
 			ValueUnused: r.ValueUnused, Seen: r.Seen, Vars: r.Vars, Missing: r.Missing, TextCaptures: r.TextCaptures}
 		if r.PredCaps != nil {
 			br.PredCaps = r.PredCaps
@@ -196,7 +205,7 @@ func runtimeRule(r *check.Rule) *program.Rule {
 		NodeType: r.NodeType, OpNodeType: r.OpNodeType, Memo: r.Memo, Missing: r.Missing,
 		Leader: r.Leader, Member: r.Member, Cycle: r.Cycle,
 		Stream: r.Stream, Positional: r.Positional, Vars: r.Vars,
-		Transient: r.Transient, Seen: r.Seen, Rec: r.Rec, Novalue: r.Novalue,
+		Transient: r.Transient, Threshold: r.Threshold, Seen: r.Seen, Rec: r.Rec, Novalue: r.Novalue,
 	}
 }
 
