@@ -78,11 +78,16 @@ of them, or a form whose evaluation the proof covers as follows.
   such guard is on a later alternative of a choice on a committed path.
 - A scan is a value-free repetition of one class or of `.`, evaluated as one
   operation. It is a commit site when the repetition it replaces is one, and
-  its commit points are the ends of the chunks of 1,024 characters that it
-  scans and its end ([Commit Points](../runtime/parsing.md#commit-points)),
-  once it has reached its minimum and, if it is a scan site that is hot, its
-  first $T$ characters, after which it looks up the record of its start: each
-  is the end
+  its commit points are its end and the end of each character with which it
+  has scanned at least 1,024 characters since its last commit point, or since
+  its start when it has had none
+  ([Commit Points](../runtime/parsing.md#commit-points)), once it has reached
+  its minimum and, if it is a scan site that is hot, its first $T$ characters,
+  after which it looks up the record of its start. The count runs while these
+  conditions do not hold, so the commit points need not lie at multiples of
+  1,024 characters: a scan with a minimum of 2,000 has them after 2,000
+  characters, after 3,024, and so on. Where they lie is a function of the
+  grammar and of the input, and each is the end
   of an iteration of the repetition at which (M) holds, so the lemmas below
   hold of it as of any commit point. A scan that takes the record of its start
   jumps to the record's end, which is the end of its last iteration, and
@@ -292,8 +297,8 @@ resets the optional below the commit point at offset 2.
 
 Let $C$ be a choice on the committed path, entered at $s$ with alternative
 $i$ taken, and $c > s$ a commit point. If alternative $i$ fails after $c$,
-each later alternative reads only the offsets in $[s, s + k)$ and fails,
-consuming nothing.
+each later alternative reads only the offsets in $[s, s + k)$, and that the
+input ends where it ends inside them, and fails, consuming nothing.
 
 *Proof.* Alternative $i$ consumed the input in $[s, c)$ before $c$, so it
 consumed the character at $s$. The first characters of alternative $i$
@@ -309,7 +314,12 @@ that skips the alternative reads only the character at $s$, so the first input
 that $j$ reads is a test of a first terminal at $s$. That terminal matches
 only characters in $F$, so it fails. Its test, or a guard that tests it, reads
 at most the longer of the terminal's length and the encoding of the character
-at $s$, which is at most $k$ offsets by (C). A literal that ignores case has
+at $s$, which is at most $k$ offsets by (C). If the input ends at an offset
+$e < s + k$, the test examines the units in $[s, e)$ and that the input ends
+at $e$: a terminal fails there, and a character that the end cuts short is
+decoded as an invalid character, as the parse of a string decodes it. The end
+of the input is a fact of $t$ that (D) answers and that no window drops, so
+the test has the same result whatever the parse has dropped. A literal that ignores case has
 the length of its text in every match, since
 [`#ignorecase`](../language/pragmas.md#ignorecase) folds ASCII letters only,
 which have one unit in each encoding. Every way through $j$ reaches a
@@ -421,8 +431,12 @@ The theorem uses these rules of the specification, cited by letter.
   A step that examines the unit at an offset $i$ demands it, and is answered
   by the unit of $t$ at $i$ if $i < |t|$ and by the end of the input
   otherwise, whatever reads supplied it; a character whose units arrive in
-  several reads is decoded from the units of $t$
-  ([Reader Input](../runtime/parsing.md#reader-input)).
+  several reads is decoded from the units of $t$. The end of the input is
+  known to a step that examines an offset of at least $|t|$, also when the
+  step is below the window: a step that examines $[s, s + k)$ with
+  $s + k > |t|$ examines the units in $[s, |t|)$ and that $t$ ends there, and
+  decodes a character that the end cuts short as the parse of $t$ as a string
+  does ([Reader Input](../runtime/parsing.md#reader-input)).
 - **(U) Units.** Compute units count the logical events of the evaluation.
   Reading and decoding the input, marking a commit point, recording and
   releasing an anchor and dropping are none of them
@@ -434,7 +448,8 @@ The theorem uses these rules of the specification, cited by letter.
   call releases its own anchor and those of its callee after it has returned
   and stored its result. A held anchor keeps its position with the line and
   column there, the memo entries at its position, and,
-  for a choice with later alternatives, the input in $[s, s + k)$
+  for a choice with later alternatives, the input in $[s, s + k)$, up to the
+  end of the input if it ends inside
   ([Anchors](../runtime/parsing.md#anchors)).
 - **(F) Farthest failures.** The parse keeps the position, line and column of
   its farthest failure and of the farthest failure that each open evaluation
@@ -469,6 +484,49 @@ more around the call has not completed its minimum. This only removes commit
 points: the lemmas speak of the commit points that a parse reaches, and each
 of them satisfies the Setting.
 
+## Lemma on the Farthest Position
+
+The farthest position of a parse, and each farthest position that an open
+evaluation has set aside, changes only in these ways:
+
+1. A terminal that fails at a position $p$, a label that records its message
+   at $p$, or the end of input that is expected where the start rule stopped
+   at $p$, makes the farthest position $f$ the larger of $f$ and $p$.
+2. An evaluation that tracks the failures inside it apart from those before
+   it, the call of a rule whose result the memo stores or an `@error` or
+   `@diagnostic` label, sets the farthest position aside when it begins and
+   starts with its own start as the farthest position. When it ends, the
+   position set aside is the farthest position again, and the farthest
+   position of the evaluation is merged into it: the result is the larger of
+   the two, if the evaluation recorded a failure, and the position set aside
+   otherwise.
+3. A memo entry that the parse takes, and a record of a run site or of a scan
+   site or a slot of a skip run that a walk takes, merges the farthest
+   position stored in it in the same way. That position is the farthest
+   position of an evaluation that began at the position of the entry or of
+   the record, so it is at least that position.
+
+A position set aside does not change until the evaluation that set it aside
+ends.
+
+*Proof.* The record of an outcome is $o = (f, X)$, built by the operation
+$\cdot$ from the records of the failed terminals, of the labels that apply and
+of the evaluations made, in the order of evaluation, and nothing is recorded
+inside a lookahead or the `skip` of an Operators Rule
+([Errors](errors.md#lemma-1-reference-parse)). The farthest position of
+$a \cdot b$ is the larger of those of $a$ and $b$
+([Skip Runs](skip-runs.md#setting)), and the record of a terminal that fails
+at $p$, or of a message recorded at $p$, has the farthest position $p$. So
+the record of the parse so far changes by $\cdot$ with the record of a
+terminal or a message (1), with the record of an evaluation that has ended (2)
+or with the record that an entry stored for such an evaluation (3). A
+predicate that fails and a repetition that stops record nothing
+([Syntax Errors](../runtime/parsing.md#syntax-errors)). $\square$
+
+So the farthest position never decreases while no evaluation of (2) begins or
+ends, and after an evaluation of (2) has ended it is at least what it was
+before that evaluation began.
+
 ## Lemma 6 (Steps Below a Commit Point Are at Held Anchors)
 
 Let $c$ be a commit point of $\mathcal{K}$. Every step after $c$ that looks
@@ -477,7 +535,11 @@ records a failure there, records an anchor there, or gives a node, an error or
 a text a range that starts there, does so at the position of a **standing
 anchor**: an anchor that was recorded before any commit point passed its
 position and is held at that step. No growth of left recursion is open at a
-position below $c$.
+position below $c$. The farthest position of the parse, and each one that an
+open evaluation has set aside, is at every step after $c$ a position that was
+one of them when the parse reached $c$, a position of at least $c$, or a
+position at which an anchor was standing when the position became one of
+them.
 
 *Proof.* The evaluations that take steps after $c$ are of three kinds.
 
@@ -515,10 +577,32 @@ those of the frame before that store (A). A committed frame's rule is on no
 left-recursion cycle (Setting), so no growth was open at $c$, and none begins
 below $c$ by the two cases above. A failure that travels up the committed path
 records nothing in sequences, captures, groups, discards and choices: a
-failure is recorded by the terminal that fails. An `@error` label on the path
-that fails records its message at the farthest position reached inside it:
-a failure of the cases above, one that (F) keeps, a position of at least $c$,
-or its own start, where its anchor is standing (A). $\square$
+failure is recorded by the terminal that fails.
+
+The farthest positions move only in the three ways of the Lemma on the farthest position. A
+terminal that fails after $c$ fails at a position of at least $c$ or, in a
+later alternative of the second kind, at $s$, where the anchor of $C$ is
+standing. An evaluation that begins after $c$ and tracks its failures apart
+begins at a position of at least $c$ or at such an $s$, and starts with that
+position; one that was open at $c$ had its farthest position then, and had
+set one aside. A memo entry taken after $c$ is at a position $p \ge c$, and
+the position stored in it is at least $p$, or it is at such an $s$, the entry
+of a call in a later alternative: that call fails at its first terminal at
+$s$ whenever it is evaluated (Lemma 3; a call has one result at a position),
+so the entry stores $s$. No record or slot at a position below $c$ is taken
+(Corollary), and one at $p \ge c$ stores a position of at least $p$. Each of
+the three ways takes the larger of two positions or restores one that was set
+aside, so by induction on the steps after $c$ every farthest position is one
+that the parse had, or had set aside, when it reached $c$, a position of at
+least $c$, or the position of an anchor that was standing when the position
+was recorded. An `@error` label on the path
+that fails records its message at the farthest position reached inside it,
+which is therefore one of these: a position that (F) keeps, a position of at
+least $c$, or one where an anchor is standing, its own start among them (A).
+(F) keeps the line and column of a failure that became the farthest at a held
+anchor after the anchor is released, so each of these positions has its line
+and column for as long as it is the farthest position or set aside.
+$\square$
 
 ## Lemma 7 (Five Conditions of a Commit Site)
 
@@ -539,7 +623,8 @@ parse.
 4. *Texts.* Lemma 5 and (N).
 5. *Failures.* By Lemma 6 a failure recorded after $c$ is at a position of at
    least $c$ or at the position of a standing anchor. The syntax
-   error of the parse is at its farthest failure when it ends: one recorded
+   error of the parse is at its farthest failure when it ends, which by Lemma
+   6 and the Lemma on the farthest position is one recorded
    after $c$, or one recorded before $c$, which was then the farthest failure
    of the parse or one that an open evaluation had set aside and restored.
    $\square$
@@ -617,9 +702,11 @@ items, in $\mathcal{K}$, by the lemmas applied to $c_n$:
   the recovered errors are not dropped (W); a recovered error took its line
   and column when the parse made it. The syntax error of a failed parse is at
   the farthest failure, whose line and column are converted from the window
-  if it is at or after $c_n - 1$, and are otherwise kept by (F): the failure
+  if it is at or after $c_n - 1$, and are otherwise kept by (F): the farthest
+  position moves only by a maximum with a recorded position or by restoring
+  one that was set aside (the Lemma on the farthest position), so the failure
   was the farthest, or set aside, when a commit point passed it, or it became
-  the farthest at a held anchor. The position of a run-time error of an
+  the farthest at a held anchor (Lemma 6). The position of a run-time error of an
   action is the start of the frame that runs it, a standing anchor or a
   position of at least $c_n$ (Lemma 6).
 - **Values and ranges.** A node built at this step starts at a position of at
