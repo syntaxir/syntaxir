@@ -150,7 +150,9 @@ declarations.
 - **`typed-rules`**, a step of Go targets after `trivia-skips`, acts with the setting `typed-lowering` on the typed
   table: it gives the rules whose values are structs results and registers of their static types, gathers the lists
   of those structs on typed scratch stacks, and keeps string nodes as the offsets of their matches until they are
-  stored, deciding which joins hold offsets (see [Typed Go Printing](implementation/typed-go-printing.md)).
+  stored, deciding which joins hold offsets. It also gives the operand lines of an Operators Rule the rule's static
+  type where the functions of the rule's own can hold its values in registers of it, which `go-operators` then builds
+  (see [Typed Go Printing](implementation/typed-go-printing.md)).
 - **Dialect-independent passes** run on the Exec stage, in the `codepass` package. They are described in their own
   section below.
 - **Host language passes** legalize and optimize the Exec stage for one host language before it is printed. They are

@@ -484,6 +484,22 @@ step reads them.
   ([Operator Carries](operator-carries.md)); by the hypothesis the working
   values of the operands represent theirs, and the route makes the tuple
   node's sequence, or runs the action, on them.
+
+  A parser that holds the operands in registers of their static type carries a
+  position beside the left operand and gives an application the range that
+  starts there. The carried position is the start of the range of the value
+  that the operand represents, at every step of the loop. An operand line or
+  an operator whose action makes its struct gives the struct the range that it
+  carries: that of the line, or that of the application, from the carried
+  position or from the operator of a prefix application. Any other line or
+  operator passes on a value made elsewhere, and the position is read from the
+  form that holds the value: a struct from its own range; a string node held
+  as a match cell, which a memo entry handed out, from the range of the cell;
+  and a string node held as offsets without a cell from the first offset. A
+  memo entry gives the cell and no offsets, so the offsets are read only where
+  there is no cell. In each form the range is that of the value that the form
+  represents. The range of an application is thus that of the evaluation, which
+  starts at the left operand's range or at the prefix operator.
 - **Left recursion.** A growth evaluates the body of the leader again with the
   result so far as the value of the left call, and keeps the longest result
   ([Left-Recursion Growth](left-recursion.md)). Each step is an evaluation of
