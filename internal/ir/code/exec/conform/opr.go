@@ -1486,6 +1486,11 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			names := map[bool][2]string{true: {"opr.led", "opr.ledTable"}, false: {"opr.prefix", "opr.prefixTable"}}[led]
 			list, _ := call(names[0], []any{rule.h}, []code.Expr{rule.expr})
 			t, _ := call(names[1], []any{rule.h}, []code.Expr{rule.expr})
+			if recs := pool[exec.LongestState]; len(recs) > 0 && slices.Contains(opNames, "oprLongest.setT") && rng.IntN(2) == 0 {
+				st := pick(recs)
+				call("oprLongest.setT", []any{st.h, t.h}, []code.Expr{st.expr, t.expr})
+				t, _ = call("oprLongest.t", []any{st.h}, []code.Expr{st.expr})
+			}
 			call("opr.dispatches", []any{t.h}, []code.Expr{t.expr})
 			k := ask("opr.count", list.h).(int64)
 			for i := range k {

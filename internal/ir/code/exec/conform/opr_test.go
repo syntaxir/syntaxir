@@ -46,7 +46,7 @@ func TestOprCasesVerify(t *testing.T) {
 	}
 }
 
-const oprSeeds, oprCalls = 200, 250
+const oprSeeds, oprCalls = 200, 300
 
 // oprRandom returns the randomized case of the seed with every operation of the family, in a parse in
 // the missing-token mode for three seeds of four.
