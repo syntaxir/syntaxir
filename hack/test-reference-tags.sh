@@ -11,6 +11,7 @@
 # internal/backend/codegen/golang/print takes several times as long as alone and passes go test's default 10m:
 #
 #	hack/test-reference-tags.sh [tag...]
+#	hack/test-reference-tags.sh --list
 #
 # The tag is set through GOFLAGS, not -tags, so that the go commands that the tests run take it too: the
 # generated parsers that they build and run are built with it, and a tag that selects a form of the Go
@@ -25,7 +26,8 @@
 # which selects the measuring program of internal/bench/settingsprobe: that program measures a parser only with the
 # overlay that supplies it, as the test TestSettingsProbe of bench/metrics builds it, and sxir_release, the release gate,
 # which is no reference tag and runs on its own (go test -tags sxir_release -run TestReleaseCriterion
-# ./internal/optcatalog). It rejects a given tag that no build constraint names, or one of these, so a misspelt tag
+# ./internal/optcatalog). --list prints those tags, one a line, and runs nothing; the CI workflow runs each in a job of
+# its own. It rejects a given tag that no build constraint names, or one of these, so a misspelt tag
 # cannot pass as the default build. It exits non-zero when a tag fails to build or pass. A test whose feature a tag removes skips
 # under that tag. Tags run 4 at a time (TAG_JOBS), each with its output printed under its own heading once all have ended.
 # The run takes tens of minutes.
@@ -34,6 +36,11 @@ cd "$(dirname "$0")/.." || exit 1
 constrained() { # constrained [grep flags]: the Go files whose build constraint matches the last argument
 	grep -rl --include='*.go' "$@" . | grep -v '^\./\.'
 }
+list=
+if [ "${1:-}" = --list ]; then
+	[ $# -eq 1 ] || { echo "test-reference-tags: --list takes no tags" >&2; exit 2; }
+	list=1; shift
+fi
 if [ $# -gt 0 ]; then
 	tags="$*"
 else
@@ -47,6 +54,10 @@ for t in $tags; do
 	esac
 	[ -n "$ok" ] || { echo "test-reference-tags: $t: not a reference tag of the tree" >&2; exit 2; }
 done
+if [ -n "$list" ]; then
+	printf '%s\n' $tags
+	exit 0
+fi
 # Each tag runs in its own subshell, at most TAG_JOBS (default 4) at a time, with its output in a log that is
 # printed, with a heading, after all tags ended, so that the lines of two tags do not mix. The Go build cache is safe
 # under concurrent use; set GOFLAGS=-p=N to bound the compile and test processes of each tag. In an environment that

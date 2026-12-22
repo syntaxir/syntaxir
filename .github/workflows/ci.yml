@@ -23,6 +23,10 @@ on:
         description: "alpha, engine, all: the commit, branch or tag of alpha-parsers to test (empty: its default branch)"
         type: string
         default: ""
+      shards:
+        description: "long, engine, all: the number of jobs that the long tier is split into (hack/test-shards.sh)"
+        type: number
+        default: 12
 
 permissions:
   contents: read
@@ -59,11 +63,44 @@ jobs:
             exit 1
           fi
 
+  # The shards of the Go tests and the reference tags, one matrix job each: one runner holds neither the long tier
+  # nor every tag within its memory and the job's time limit.
+  plan:
+    name: Plan the test jobs
+    if: inputs.suite == 'root' || inputs.suite == 'long' || inputs.suite == 'reftags' || inputs.suite == 'engine' || inputs.suite == 'all'
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      tags: ${{ steps.plan.outputs.tags }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.1
+          check-latest: false
+      - name: Plan the shards and the tags
+        id: plan
+        env:
+          SXIR_SHARDS: ${{ inputs.suite == 'root' && 1 || inputs.shards }}
+          SXIR_TAGS: ${{ inputs.suite == 'root' && '' || 'sxir_long' }}
+        run: |
+          case $SXIR_SHARDS in '' | *[!0-9]* | 0*) echo "shards must be a positive integer, not '$SXIR_SHARDS'" >&2; exit 1 ;; esac
+          hack/test-shards.sh plan "$SXIR_SHARDS" "$SXIR_TAGS"
+          echo "shards=[$(seq -s, 1 "$SXIR_SHARDS")]" >> "$GITHUB_OUTPUT"
+          tags=$(hack/test-reference-tags.sh --list) || exit 1
+          echo "tags=[$(printf '"%s",' $tags | sed 's/,$//')]" >> "$GITHUB_OUTPUT"
+
   go-native:
-    name: Go root module (${{ inputs.suite == 'root' && 'default' || 'long' }} tier)
+    name: Go root module (${{ inputs.suite == 'root' && 'default' || 'long' }} tier, shard ${{ matrix.shard }})
+    needs: plan
     if: inputs.suite == 'root' || inputs.suite == 'long' || inputs.suite == 'engine' || inputs.suite == 'all'
     timeout-minutes: 180
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -100,17 +137,22 @@ jobs:
           SXIR_TYPESCRIPT_REF: ${{ github.workspace }}/typescript-reference
           SXIR_TYPESCRIPT_TESTS: ${{ github.workspace }}/typescript-reference/tests/cases
         run: .github/scripts/write-provenance.sh "$RUNNER_TEMP/sxir-ci-provenance.log"
-      - name: Test root module
+      - name: Test the shard of the root module
         env:
+          SXIR_SHARD: ${{ matrix.shard }}
+          SXIR_SHARDS: ${{ strategy.job-total }}
           SXIR_TAGS: ${{ inputs.suite == 'root' && '' || 'sxir_long' }}
           SXIR_TIMEOUT: ${{ inputs.suite == 'root' && '45m' || '150m' }}
-        run: go test -v -tags="$SXIR_TAGS" -timeout="$SXIR_TIMEOUT" ./... 2>&1 | tee "$RUNNER_TEMP/sxir-root-test.log"
+          # Two compiles of generated parsers at once keep a shard within the runner's 16 GB beside its test binary.
+          SXIR_TEST_CHILD_BUILDS: 2
+        run: hack/test-shards.sh run "$SXIR_SHARD" "$SXIR_SHARDS" "$SXIR_TAGS" -- -v -timeout="$SXIR_TIMEOUT" 2>&1 | tee "$RUNNER_TEMP/sxir-root-test.log"
       - name: Vet root module
+        if: matrix.shard == 1
         run: go vet ./... 2>&1 | tee "$RUNNER_TEMP/sxir-root-vet.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: go-native-test-logs
+          name: go-native-test-logs-${{ matrix.shard }}
           path: ${{ runner.temp }}/sxir-*.log
           if-no-files-found: ignore
           retention-days: 14
@@ -148,10 +190,15 @@ jobs:
           retention-days: 14
 
   reftags:
-    name: Reference build tags
+    name: Reference build tag ${{ matrix.tag }}
+    needs: plan
     if: inputs.suite == 'reftags' || inputs.suite == 'engine' || inputs.suite == 'all'
     timeout-minutes: 180
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.plan.outputs.tags) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -163,12 +210,14 @@ jobs:
           node-version: 22.18.0
       - name: Record test provenance
         run: .github/scripts/write-provenance.sh "$RUNNER_TEMP/sxir-ci-provenance.log"
-      - name: Vet and test under each reference tag
-        run: hack/test-reference-tags.sh 2>&1 | tee "$RUNNER_TEMP/sxir-reftags-test.log"; exit "${PIPESTATUS[0]}"
+      - name: Vet and test under the reference tag
+        env:
+          SXIR_TAG: ${{ matrix.tag }}
+        run: hack/test-reference-tags.sh "$SXIR_TAG" 2>&1 | tee "$RUNNER_TEMP/sxir-reftags-test.log"; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reftags-test-logs
+          name: reftags-test-logs-${{ matrix.tag }}
           path: |
             ${{ runner.temp }}/sxir-reftags-test.log
             ${{ runner.temp }}/sxir-ci-provenance.log

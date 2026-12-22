@@ -1,0 +1,16 @@
+# The weights of the heavy packages for hack/test-shards.sh: <package directory> <minutes> <parts>.
+# Minutes are the expected run time of the whole package in the long tier on a CI runner (4 threads), parts the number of
+# shard units its top-level tests split into. Every package not named here weighs one minute and stays whole. Correct a
+# weight from the per-package times of a CI run (go test prints them) when a shard runs much longer than the others.
+./internal/backend/codegen/golang/print 240 8
+./internal/backend/codegen/typescript/print 90 3
+./internal/analysis/complexity 70 2
+./internal/backend/codegen/common 60 2
+./internal/testing/archtest 30 1
+./pkg/runtime/libgo 25 1
+./internal/runtime/engine 20 1
+./internal/frontend/parser 15 1
+./internal/testing/complexitytest 15 1
+./bench 11 1
+./spec/language 10 1
+./cmd/playground 3 1
