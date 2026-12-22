@@ -100,6 +100,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.SkipValue(%s)", args[0])
 	case prim.OpSkipEnd:
 		return "p.SkipEnd()"
+	case prim.OpReach:
+		return fmt.Sprintf("p.ThrReach(%s)", args[0])
 	case prim.OpRunWalked:
 		// A walk shorter than RunHotSpan changes nothing, so the call is left out.
 		return fmt.Sprintf("if p.Pos-%s >= RunHotSpan {\np.RunWalked(%d, %s)\n}", args[0], c.Imm.(prim.Site), args[0])

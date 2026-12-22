@@ -142,6 +142,13 @@ type RuleInfo struct {
 	// Transient reports that the rule is not memoized in ordinary parses (even if Memo is set). In
 	// incremental parsing, Memo applies.
 	Transient bool
+	// Threshold reports a threshold rule: a rule that calls no rule, of which a parse that reads no
+	// Document and inserts no missing token stores the evaluations that are long (FlowReach) and no
+	// others.
+	Threshold bool
+	// StoreAll makes every evaluation of the threshold rule long, so that each stores: the
+	// experiment control of the threshold policy.
+	StoreAll bool
 	// Rec reports that the rule is on a cycle of calls (or calls itself): its entries count
 	// against the nesting limit, those of other rules do not.
 	Rec bool
@@ -239,4 +246,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 51
+const ISAVersion = 52

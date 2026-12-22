@@ -162,7 +162,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 		ri := &m.Rules[i]
 		r := &state.Rule{
 			ID: i, Name: m.Strings[ri.Name], Scope: vm.scope(ri.Scope, ri.FreshFrame),
-			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Vars: vm.names(ri.Vars),
+			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Threshold: ri.Threshold, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Vars: vm.names(ri.Vars),
 		}
 		if ri.Where >= 0 {
 			r.Where = m.Strings[ri.Where]
@@ -179,6 +179,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 			}
 		}
 		r.Kinds = valueimpl.NewRuleKinds(r.Name)
+		r.StoreAll = ri.StoreAll
 		switch x := ri.Value; {
 		case x == nil:
 			r.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node { return v }

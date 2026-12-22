@@ -18,8 +18,8 @@ func (p *Parser) thresholdRule(r *Rule) bool {
 	return r.Threshold && p.Document == nil && !p.Inserting() && !(p.Stream != nil && !p.Stream.whole && r.Id == p.Stream.start)
 }
 
-// thrEnter is thr.enter: the evaluation of a threshold rule begins at the offset start.
-func (p *Parser) thrEnter(start int) { p.thrStart, p.thrLong = start, p.thrAll }
+// thrEnter is thr.enter: the evaluation of the threshold rule r begins at the offset start.
+func (p *Parser) thrEnter(r *Rule, start int) { p.thrStart, p.thrLong = start, r.StoreAll }
 
 // ThrReach is thr.reach: a repetition without an upper bound stopped at the position after n
 // iterations, or with n = 1 the skip of a #recover, an operand or the application of an operator part

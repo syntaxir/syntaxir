@@ -22,5 +22,9 @@ func init() {
 			Tradeoff:  "The node of each applied operator built from the range of its attempt, against a node built by every match of the operator's line, applied or not",
 			Mechanism: "M190", Record: 170, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypedGo, pass.BackendTypeScript),
 			Witnesses: []string{"calculator, Operators Rule"}},
+		pass.Flag{Name: ThresholdStoreAll, Kind: pass.KindBuild, Default: 0, Experiment: true, Doc: "store the result of every evaluation of a threshold rule, as with a threshold of 0 position units, for the comparison of the threshold policy with memoizing at every call",
+			Tradeoff:  "An entry and a marked start for every evaluation of a rule that calls no rule, against entries only for the evaluations that went far; the compute units and the Memory count differ from the language's, so it is compared within its own mode",
+			Mechanism: "M210", Record: 229, Backends: pass.Engines | pass.Generated,
+			Witnesses: []string{"threshold rules"}},
 	)
 }

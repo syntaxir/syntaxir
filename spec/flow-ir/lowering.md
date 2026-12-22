@@ -186,6 +186,9 @@ node of the gathered values.
 - A **scan site**, a repetition of one character without a maximum or a scope of its own, takes the rest of a walk from
   a record or records itself (`flow.scanReach`, `flow.scanEnd`, `flow.scanKids`)
   ([Scan Sites](../runtime/parsing.md#scan-sites)).
+- In the body of a **threshold rule**, a repetition without a maximum, of any of these forms, is followed by
+  `flow.reach` with the input it consumed, where it matched and where it failed, and the skip of a `#recover` that
+  skipped input by `flow.reach` with 1 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 - A repetition that a Document parse **resumes**, lowered with Resume, decides once whether the walk resumes its run
   (`flow.resumeOn`); a resuming walk reuses the elements of the run that its record holds (`flow.resumeNext`), evaluates
   each other element between `flow.resumeBegin` and `flow.resumeEnd`, and records the run when it matched

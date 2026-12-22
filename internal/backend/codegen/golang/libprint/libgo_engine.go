@@ -512,7 +512,7 @@ func engineTarget() *print.Target {
 		case "rule.threshold":
 			return "p.thresholdRule(" + a[0] + ")"
 		case "thr.enter":
-			return "p.thrEnter(" + a[0] + ")"
+			return "p.thrEnter(" + a[0] + ", " + a[1] + ")"
 		case "thr.reach":
 			return "p.ThrReach(" + a[0] + ")"
 		case "thr.long":

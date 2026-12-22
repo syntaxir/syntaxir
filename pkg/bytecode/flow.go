@@ -434,6 +434,10 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowReach is the test of the threshold policy where a repetition without an upper bound that
+	// consumed the int Args[0] position units stopped, or with 1 the skip of a #recover ended
+	// (flow.reach).
+	FlowReach
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -654,6 +658,7 @@ var FlowShapes = [...]FlowShape{
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
+	FlowReach:             {Name: "REACH", Args: 1, ArgTypes: []FlowType{ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.
