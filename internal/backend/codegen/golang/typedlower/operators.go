@@ -18,7 +18,7 @@ const (
 )
 
 // operators sets the typed operand lines (lines) of every Operators Rule that allow allows and whose functions
-// can hold the values of the rule in registers of its static type S:
+// can hold the values of the rule in registers of its static type S, in a parser whose values have ranges:
 //
 //   - the rule has a value, no action of its own and no named node type, and is no left-recursion leader; S is a
 //     struct type or a join which some rule may return (unread), in the offsets form if it holds a string node
@@ -36,6 +36,11 @@ const (
 // (typedRule.f), whose calls return a register of S. Every other Operators Rule keeps its lines as they are.
 func (l *lowering) operators(allow func(rule string) bool) {
 	l.lines, l.hold = map[*code.Func]*typedRule{}, map[string]bool{}
+	if l.spanless {
+		// The functions of the rule carry where an application starts and make the node of an operator with its
+		// range: a parser whose values have no ranges keeps the application of the library.
+		return
+	}
 	sites := core.ActionSitesOf(l.t.IR.M)
 	funcs := map[plandata.Key]int{}
 	for i, s := range l.t.Plan.Funcs {
