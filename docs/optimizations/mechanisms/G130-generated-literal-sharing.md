@@ -41,8 +41,7 @@ sharing alone.
 
 Evidence records: [090](../logs/090-share-identical-generated-helpers.md).
 
-Source owners: [the literal registry of the generator state](../../../internal/backend/codegen/common/generator.go),
-[`TypeScript literal sharing selection`](../../../internal/backend/codegen/typescript/print/generator.go).
+Source owners: the common code-generation package and the TypeScript code printer.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

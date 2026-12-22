@@ -49,12 +49,7 @@ Evidence records:
 [074](../logs/074-smaller-first-chunks-for-generated-typed-values.md),
 [098](../logs/098-bootstrap-generated-typed-output-allocations.md).
 
-Source owners: [`typed allocation helper
-emission`](../../../internal/backend/codegen/golang/print/types.go), [`typed allocator
-state`](../../../pkg/runtime/libgo/typed.go),
-[`disableTypedOutputBootstrap`](../../../internal/backend/codegen/golang/print/generator.go),
-[`retained-output
-fixture`](../../../internal/backend/codegen/golang/print/gengo_typed_output_retention_test.go).
+Source owners: the Go code printer and the generated-parser library (`pkg/runtime/libgo`), with their tests.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

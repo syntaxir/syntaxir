@@ -53,11 +53,7 @@ Evidence records:
 [057](../logs/057-pooling-the-scratch-memory-of-whole-input-parses.md),
 [058](../logs/058-pooling-the-scratch-memory-of-generated-parse-and-recognize.md).
 
-Source owners: [`acquirePooledParser and
-releaseScratch`](../../../internal/runtime/state/input.go),
-[`sharedProgram.scratch`](../../../internal/runtime/state/runtime.go), [`generated parser
-pool`](../../../pkg/runtime/libgo/lib.go), [`typed pool and
-release`](../../../pkg/runtime/libgo/typed.go).
+Source owners: the engine state package and the generated-parser library (`pkg/runtime/libgo`).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

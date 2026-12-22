@@ -47,9 +47,7 @@ cached-descriptor mechanism.
 
 Evidence records: [099](../logs/099-share-document-snapshot-child-runs.md).
 
-Source owners: [`shareSnapshotChildren and
-snapshotChildChunks`](../../../internal/runtime/document/document_snapshot.go), [`flat child
-comparator`](../../../internal/runtime/document/document_snapshot_child_chunks_reference.go).
+Source owners: the Document package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

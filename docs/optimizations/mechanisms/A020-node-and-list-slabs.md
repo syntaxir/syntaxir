@@ -41,9 +41,7 @@ results, not current slab-only effects or guarantees of low retained heap.
 Evidence records:
 [006](../logs/006-slab-allocation-for-nodes-child-lists-and-frames-5d03bf2.md).
 
-Source owners: [`parser.newNode, nodes, fields and
-kids`](../../../internal/runtime/state/runtime.go), [`generated ptrSlab and node/list
-allocation`](../../../pkg/runtime/libgo/lib.go).
+Source owners: the engine state package and the generated-parser library (`pkg/runtime/libgo`).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

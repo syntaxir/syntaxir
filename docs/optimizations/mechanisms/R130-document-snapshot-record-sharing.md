@@ -45,10 +45,7 @@ parse speedup.
 
 Evidence records: [097](../logs/097-exact-document-snapshot-record-sharing.md).
 
-Source owners: [`snapshot graph freezing and exact
-sharing`](../../../internal/runtime/document/document_snapshot.go), [`default
-policy`](../../../internal/runtime/document/document_snapshot_sharing_enabled.go), [`copy
-comparator`](../../../internal/runtime/document/document_snapshot_sharing_reference.go).
+Source owners: the Document package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

@@ -44,9 +44,7 @@ universal throughput improvement.
 Evidence records:
 [089](../logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md).
 
-Source owners: [`prefix allocation
-policy`](../../../internal/runtime/state/stream_prefix.go), [`nodeChunks and stream
-root protection`](../../../internal/runtime/state/runtime.go).
+Source owners: the engine state package.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

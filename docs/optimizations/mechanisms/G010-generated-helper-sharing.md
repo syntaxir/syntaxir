@@ -42,9 +42,7 @@ universal speedup.
 
 Evidence records: [090](../logs/090-share-identical-generated-helpers.md).
 
-Source owners: [`Generator.Method`](../../../internal/backend/codegen/golang/print/generator.go),
-[literal interning in the generator state](../../../internal/backend/codegen/common/generator.go),
-[`TypeScript sharing policy`](../../../internal/backend/codegen/typescript/print/generator.go).
+Source owners: the Go code printer, the common code-generation package, and the TypeScript code printer.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
