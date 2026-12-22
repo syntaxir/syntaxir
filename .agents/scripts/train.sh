@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: train.sh stack <name> <rev>...    build the train worktree
-#        train.sh gate <name> [LEVEL...]   run the gate on its tip (default: the levels the stack needs, with code
-#                                          for engine)
+#        train.sh gate <name> [--no-actions] [--alpha-ref REF] [LEVEL...]
+#                                          run the gate on its tip (default: the levels the stack needs, with code
+#                                          for engine and the Actions run for the rest)
 #        train.sh actions <name> [--alpha-ref REF] [SUITE]
 #                                          run the long suites of the tip on GitHub Actions and wait
 #        train.sh land <name>              push the tip to main and record the landing
@@ -13,8 +14,12 @@
 #   gate: see run-gate.sh; the log is $SXIR_AGENT_STATE/gates/train-<name>.log. Without levels it
 #   runs the ones the stack needs, as hack/gate.sh auto chooses them: the classifier of the train
 #   worktree, hack/gate-levels.sh (docs, code or engine from the changed paths and the affected
-#   packages; docs and engine when it cannot tell), except that it runs code in place of engine and says that
-#   train.sh actions covers the rest; name engine to run it on the machine. It uses the base recorded at stack time, and writes
+#   packages; docs and engine when it cannot tell), except that it runs code in place of engine, and the rest of engine
+#   runs on GitHub Actions: the gate starts that run first (as train.sh actions does, with --alpha-ref passed on), runs
+#   the local gate beside it, and after the local gate passed waits for the run and records it as train.sh actions does.
+#   A gate that failed leaves the run going; a later gate or train.sh actions on the same tip, suite and alpha-parsers
+#   takes that run while it is going or after it succeeded, instead of starting another. --no-actions leaves the run to
+#   train.sh actions; name engine to run it on the machine. It uses the base recorded at stack time, and writes
 #   the completion marker (tip and levels) only after the gate exited 0. A step whose pass on an earlier
 #   tip holds for this one is carried, not run again (hack/gate-carry.py has the rule): its line of the
 #   summary names the run that executed it.
@@ -74,6 +79,90 @@ alpha_commit() {
   esac
   printf '%s\n' "$found"
 }
+# actions_args [--alpha-ref REF] [SUITE]: the suite (default engine) and alpha-parsers commit of an Actions run, in suite,
+# alpha and ws (the workflow's suite: engine, or long for full).
+actions_args() {
+  alpha=
+  if [ "${1:-}" = --alpha-ref ]; then
+    [ -n "${2:-}" ] || die "--alpha-ref needs a branch, a tag or a commit of alpha-parsers"
+    alpha=$2; shift 2
+  fi
+  [ $# -le 1 ] || usage
+  suite=${1:-engine}
+  case $suite in engine | full) ;; *) die "the suite must be engine or full, not $suite" ;; esac
+  if [ -n "$alpha" ]; then
+    [ "$suite" = engine ] || die "the suite $suite does not test alpha-parsers: --alpha-ref needs the suite engine"
+    alpha=$(alpha_commit "$alpha") || exit 1
+  fi
+  ws=$suite; [ "$suite" = engine ] || ws=long
+}
+# actions_start: push the tip to train/<name> and start the CI workflow on it, or take the run that an earlier start
+# for this tip, suite and alpha-parsers left running or succeeded ($g/train-<name>.actions-run), so that a gate that
+# was interrupted waits for its run instead of starting another. Sets tip, run and url.
+actions_start() {
+  g=$sxir_state/gates
+  gh=${SXIR_GH:-gh}
+  tip=$(git -C "$wt" rev-parse HEAD)
+  local br=train/$name remote since title rec st
+  rm -f "$g/train-$name.actions"
+  rec=$(cat "$g/train-$name.actions-run" 2>/dev/null || true)
+  if [ -n "$rec" ]; then
+    read -r rtip rsuite ralpha run url <<< "$rec"
+    if [ "$rtip $rsuite $ralpha" = "$tip $suite ${alpha:--}" ]; then
+      st=$("$gh" run view "$run" --json status,conclusion --jq '"\(.status) \(.conclusion)"' 2>/dev/null) || st=
+      case $st in
+        "completed success" | queued* | in_progress* | waiting* | pending* | requested*)
+          echo "train-$name: CI run $url (suite $ws on $tip), started before"
+          return 0 ;;
+      esac
+    fi
+  fi
+  rm -f "$g/train-$name.actions-run"
+  # The branch names one tip for good: a restack under the same name must take a new name.
+  remote=$(git -C "$wt" ls-remote origin "refs/heads/$br")
+  remote=${remote%%[[:space:]]*}
+  if [ -z "$remote" ]; then
+    git -C "$wt" push -q origin "$tip:refs/heads/$br"
+  elif [ "$remote" != "$tip" ]; then
+    die "origin's $br is $remote, not the tip $tip: stack the train under a new name"
+  fi
+  # A minute of slack for the skew between this clock and GitHub's.
+  since=$(perl -MPOSIX -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - 60))')
+  "$gh" workflow run ci.yml --ref "$br" -f suite="$ws" ${alpha:+-f alpha_ref="$alpha"} >/dev/null || die "cannot start the CI workflow on $br"
+  # The run of this dispatch: the newest dispatched run of the branch on the tip with the name of this suite (the
+  # workflow's run-name, "CI <suite> on <branch>", with " with alpha-parsers <commit>" after it for --alpha-ref),
+  # created since the dispatch.
+  title="CI $ws on $br${alpha:+ with alpha-parsers $alpha}"
+  run= url=
+  for _ in $(seq 60); do
+    read -r run url < <("$gh" run list --workflow ci.yml --branch "$br" --event workflow_dispatch -L 20 \
+      --json databaseId,headSha,createdAt,displayTitle,url \
+      --jq "[.[] | select(.headSha == \"$tip\" and .displayTitle == \"$title\" and .createdAt >= \"$since\")] | sort_by(.createdAt) | last | select(. != null) | \"\\(.databaseId) \\(.url)\"") || true
+    [ -z "${run:-}" ] || break
+    sleep 5
+  done
+  [ -n "${run:-}" ] || die "the dispatched CI run on $br did not appear"
+  echo "$tip $suite ${alpha:--} $run $url" > "$g/train-$name.actions-run"
+  echo "train-$name: CI run $url (suite $ws on $tip)"
+}
+# actions_wait: wait for the run of actions_start to complete, at most TRAIN_ACTIONS_MAX seconds (default 4 hours, past
+# the longest job's timeout; a failed read, the network, is retried at the next poll), append its ACTIONS line to
+# landing-train.md, and write the marker only when it succeeded.
+actions_wait() {
+  local concl= t0 st line
+  t0=$(date +%s)
+  while :; do
+    st=$("$gh" run view "$run" --json status,conclusion --jq '"\(.status) \(.conclusion)"' 2>/dev/null) || st=
+    case $st in completed\ *) concl=${st#completed }; break ;; esac
+    [ $(($(date +%s) - t0)) -lt "${TRAIN_ACTIONS_MAX:-14400}" ] || die "the CI run did not complete within ${TRAIN_ACTIONS_MAX:-14400} s: $url"
+    sleep "${TRAIN_ACTIONS_POLL:-60}"
+  done
+  line="ACTIONS train-$name $tip suite=$suite ${alpha:+alpha=$alpha }${concl:-unknown} $url"
+  printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
+  echo "$line"
+  [ "$concl" = success ] || die "the CI run did not succeed: $url"
+  echo "tip=$tip suite=$suite ${alpha:+alpha=$alpha }run=$url" > "$g/train-$name.actions"
+}
 [ $# -ge 2 ] || usage
 cmd=$1; name=$2; shift 2
 wt=$sxir_state/wt/train-$name
@@ -107,82 +196,55 @@ case $cmd in
     g=$sxir_state/gates
     base=$(cat "$g/train-$name.base")
     tip=$(git -C "$wt" rev-parse HEAD)
+    act=1 aargs=()
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --no-actions) act=; shift ;;
+        --alpha-ref) [ -n "${2:-}" ] || die "--alpha-ref needs a branch, a tag or a commit of alpha-parsers"; aargs=(--alpha-ref "$2"); shift 2 ;;
+        *) break ;;
+      esac
+    done
+    dispatch=
     if [ $# -eq 0 ]; then
       need=$(needed_levels "$base") || die "cannot compute the levels of the stack"
       read -r -a lv <<< "$need"
       for i in "${!lv[@]}"; do
         [ "${lv[i]}" = engine ] || continue
         lv[i]=code
-        echo "train-$name: the stack needs engine: this gate runs code, and the Actions run covers the rest (train.sh actions $name)"
+        if [ -n "$act" ]; then
+          dispatch=1
+          echo "train-$name: the stack needs engine: this gate runs code, and the Actions run that it starts first covers the rest"
+        else
+          echo "train-$name: the stack needs engine: this gate runs code, and the Actions run covers the rest (train.sh actions $name)"
+        fi
       done
       set -- "${lv[@]}"
+    elif [ ${#aargs[@]} -gt 0 ]; then
+      die "--alpha-ref is for the Actions run of the default levels; with levels named, use train.sh actions"
     fi
-    rm -f "$g/train-$name.ok"
-    SXIR_TRAIN=$name "$here/run-gate.sh" -w "$wt" -t "train-$name" -b "$base" "$@"
+    [ -n "$dispatch" ] || [ ${#aargs[@]} -eq 0 ] || die "--alpha-ref is for the Actions run of an engine stack, and this stack needs none"
+    gate_g=$sxir_state/gates
+    if [ -n "$dispatch" ]; then
+      # The Actions run starts before the local gate and runs beside it; its result is awaited after the gate passed.
+      actions_args ${aargs[@]+"${aargs[@]}"}
+      actions_start
+    fi
+    rm -f "$gate_g/train-$name.ok"
+    if ! SXIR_TRAIN=$name "$here/run-gate.sh" -w "$wt" -t "train-$name" -b "$base" "$@"; then
+      [ -z "$dispatch" ] || echo "train-$name: the gate failed; the CI run $url goes on (train.sh actions $name waits for it)" >&2
+      exit 1
+    fi
     [ "$(git -C "$wt" rev-parse HEAD)" = "$tip" ] || die "the tip moved during the gate"
     # The marker is written only after the gate exited 0, with the tip and the levels it covered.
-    echo "tip=$tip levels=$(printf '%s\n' "$@" | sort -u | tr '\n' ' ')" > "$g/train-$name.ok"
+    echo "tip=$tip levels=$(printf '%s\n' "$@" | sort -u | tr '\n' ' ')" > "$gate_g/train-$name.ok"
     echo "train-$name: gated $tip with $*"
+    [ -z "$dispatch" ] || actions_wait
     ;;
   actions)
     [ -d "$wt" ] || die "no train worktree $wt"
-    g=$sxir_state/gates
-    gh=${SXIR_GH:-gh}
-    alpha=
-    if [ "${1:-}" = --alpha-ref ]; then
-      [ -n "${2:-}" ] || die "--alpha-ref needs a branch, a tag or a commit of alpha-parsers"
-      alpha=$2; shift 2
-    fi
-    [ $# -le 1 ] || usage
-    suite=${1:-engine}
-    case $suite in engine | full) ;; *) die "the suite must be engine or full, not $suite" ;; esac
-    if [ -n "$alpha" ]; then
-      [ "$suite" = engine ] || die "the suite $suite does not test alpha-parsers: --alpha-ref needs the suite engine"
-      alpha=$(alpha_commit "$alpha") || exit 1
-    fi
-    ws=$suite; [ "$suite" = engine ] || ws=long
-    tip=$(git -C "$wt" rev-parse HEAD)
-    br=train/$name
-    rm -f "$g/train-$name.actions"
-    # The branch names one tip for good: a restack under the same name must take a new name.
-    remote=$(git -C "$wt" ls-remote origin "refs/heads/$br")
-    remote=${remote%%[[:space:]]*}
-    if [ -z "$remote" ]; then
-      git -C "$wt" push -q origin "$tip:refs/heads/$br"
-    elif [ "$remote" != "$tip" ]; then
-      die "origin's $br is $remote, not the tip $tip: stack the train under a new name"
-    fi
-    # A minute of slack for the skew between this clock and GitHub's.
-    since=$(perl -MPOSIX -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - 60))')
-    "$gh" workflow run ci.yml --ref "$br" -f suite="$ws" ${alpha:+-f alpha_ref="$alpha"} >/dev/null || die "cannot start the CI workflow on $br"
-    # The run of this dispatch: the newest dispatched run of the branch on the tip with the name of this suite (the
-    # workflow's run-name, "CI <suite> on <branch>", with " with alpha-parsers <commit>" after it for --alpha-ref),
-    # created since the dispatch.
-    title="CI $ws on $br${alpha:+ with alpha-parsers $alpha}"
-    run= url=
-    for _ in $(seq 60); do
-      read -r run url < <("$gh" run list --workflow ci.yml --branch "$br" --event workflow_dispatch -L 20 \
-        --json databaseId,headSha,createdAt,displayTitle,url \
-        --jq "[.[] | select(.headSha == \"$tip\" and .displayTitle == \"$title\" and .createdAt >= \"$since\")] | sort_by(.createdAt) | last | select(. != null) | \"\\(.databaseId) \\(.url)\"") || true
-      [ -z "${run:-}" ] || break
-      sleep 5
-    done
-    [ -n "${run:-}" ] || die "the dispatched CI run on $br did not appear"
-    echo "train-$name: CI run $url (suite $ws on $tip)"
-    # Wait for the run to complete, at most TRAIN_ACTIONS_MAX seconds (default 4 hours, past the longest job's
-    # timeout); a failed read (the network) is retried at the next poll.
-    concl= t0=$(date +%s)
-    while :; do
-      st=$("$gh" run view "$run" --json status,conclusion --jq '"\(.status) \(.conclusion)"' 2>/dev/null) || st=
-      case $st in completed\ *) concl=${st#completed }; break ;; esac
-      [ $(($(date +%s) - t0)) -lt "${TRAIN_ACTIONS_MAX:-14400}" ] || die "the CI run did not complete within ${TRAIN_ACTIONS_MAX:-14400} s: $url"
-      sleep "${TRAIN_ACTIONS_POLL:-60}"
-    done
-    line="ACTIONS train-$name $tip suite=$suite ${alpha:+alpha=$alpha }${concl:-unknown} $url"
-    printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
-    echo "$line"
-    [ "$concl" = success ] || die "the CI run did not succeed: $url"
-    echo "tip=$tip suite=$suite ${alpha:+alpha=$alpha }run=$url" > "$g/train-$name.actions"
+    actions_args "$@"
+    actions_start
+    actions_wait
     ;;
   land)
     [ -d "$wt" ] || die "no train worktree $wt"

@@ -292,10 +292,14 @@ suites run only on demand: start [the CI workflow](../.github/workflows/ci.yml) 
 (`gh workflow run ci.yml --ref <branch> -f suite=<suite>`) and choose a suite, such as `root`, `long` or `all`. They
 complement the local checks and replace none of them, with one exception: a landing train runs what the `engine` level
 adds to `code` there, as the suite `engine` (vet and generated files, the default and long tiers, the alpha-parsers and
-the reference tags), and gates at `code` on the machine (`.agents/scripts/train.sh actions`), so that its long tier does
-not hold the machine's queue for hours. That run differs from a local `engine` gate in three ways: it runs on Linux,
-not darwin; it checks the alpha-parsers at their default branch head, not a pinned checkout, so a change there fails
-the train closed until the two agree, unless the input `alpha_ref` names the commit to test (`train.sh actions <name>
+the reference tags), and gates at `code` on the machine: `.agents/scripts/train.sh gate` starts the run first and waits
+for it after the local gate, so that its long tier does not hold the machine's queue for hours. One runner holds neither
+the long tier nor every reference tag within its memory (16 GB) and its job's time, so the run splits them into matrix
+jobs: a plan job lists the shards and the tags, each reference tag runs in a job of its own, and each shard of the long
+tier runs the units that `hack/test-shards.sh` assigns it, packages and parts of the heavy packages (every K-th of their
+top-level tests), weighted by `hack/test-shards.txt` (the input `shards`, default 12, sets the number of shards); a shard runs at most two go or node children of its
+tests at once (`SXIR_TEST_CHILD_BUILDS`). That run differs from a local `engine` gate in three ways: it runs on Linux, not darwin; it checks the alpha-parsers at their default branch head, not a pinned checkout, so a change there fails
+the train closed until the two agree, unless the input `alpha_ref` names the commit to test (`train.sh gate <name>
 --alpha-ref <ref>`), as a train that changes the protocol needs; and it does not run the vet of every build tag, which the local `code` gate
 covers. Timing benchmarks never run there, because shared runners give no stable timings.
 
