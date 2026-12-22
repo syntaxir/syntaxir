@@ -269,6 +269,93 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 	return bv, bok
 }
 
+// invoke runs the body of rule r at binding level min in a frame of its own and returns the rule's
+// value: what rule.invoke does after the unit of the call, outside Document parses and the missing-token
+// mode. The rule takes a nesting level while the body runs with the cut flag cleared, and the caller's
+// frame, cut flag, trail and variable environment are restored after it, and the rule's frame and the frames
+// that the body opened are ended once the value has been made from it; on failure the position is
+// unspecified, as for rule.invoke.
+//
+// Printed from Exec IR function invoke of internal/ir/code/exec/compose.
+func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
+	frames := p.FrameTop()
+	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
+	prevFrame := p.Frame
+	prevEnv := p.Env
+	prevCut := p.Cut
+	trail := len(p.Trail)
+	p.Frame = f
+	p.Cut = false
+	if r.Rec {
+		p.Depth++
+		if p.Depth > p.MaxDepth {
+			p.TooDeep()
+		}
+	}
+	start := p.Pos
+	v, ok := p.body(r, min)
+	if r.Rec {
+		p.Depth--
+	}
+	p.Frame = prevFrame
+	p.Cut = prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(r, f, v, start)
+	}
+	p.Env = prevEnv
+	p.RewindFrames(frames)
+	return v, ok
+}
+
+// invokePlainBody runs the body of rule r, which has no captures, at binding level min, and returns the
+// rule's value: what rule.invokePlain does. Specialized for units, it counts the unit of the call,
+// checked for a rule on a cycle of calls, before the rule takes a nesting level; it runs the body in the
+// caller's frame with the cut flag cleared, and restores the flag, the trail and the variable
+// environment, and ends the frames that the body opened; a failure restores the position and drops the
+// errors the body recovered, and, specialized for missing, the tokens it inserted. A target may print it
+// for one rule, with the body of that rule in place of rule.body.
+//
+// Printed from Exec IR function invokePlain of internal/ir/code/exec/compose, specialized for missing.
+func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
+	start := p.Pos
+	rec := len(p.Recovered)
+	{
+		mm := p.MissingLen()
+		trail := len(p.Trail)
+		frames := p.FrameTop()
+		prevEnv := p.Env
+		prevCut := p.Cut
+		p.Cut = false
+		if r.Rec {
+			p.Depth++
+			if p.Depth > p.MaxDepth {
+				p.TooDeep()
+			}
+		}
+		v, ok := p.body(r, min)
+		if r.Rec {
+			p.Depth--
+		}
+		p.Cut = prevCut
+		p.Trail = p.Trail[:trail]
+		if ok {
+			if r.Novalue {
+				v = nil
+			} else {
+				v = p.Finish(r, p.NewFrame(0), v, start)
+			}
+		} else {
+			p.Pos = start
+			p.Recovered = p.Recovered[:rec]
+			p.ResetMissing(mm)
+		}
+		p.Env = prevEnv
+		p.RewindFrames(frames)
+		return v, ok
+	}
+}
+
 // Expect records that id was expected at pos: an expectation before the farthest failure or in a
 // lookahead is dropped, one past it starts the record anew, and one at it joins the entries. It records no
 // examined input: the read that failed at pos recorded what it examined. It is for parser code and not a
