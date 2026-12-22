@@ -57,7 +57,9 @@ mg_cpu_count() {
 	if [ -z "$n" ]; then
 		n=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
 	fi
-	case $n in '' | *[!0-9]* | 0) die "SXIR_CPU_COUNT must be a positive integer, not '$n'" ;; esac
+	# A decimal count of at least 1 without a leading zero, as lib.sh sxir_cpu_count checks it: shell arithmetic
+	# would read 010 as octal.
+	case $n in '' | 0* | *[!0-9]*) die "SXIR_CPU_COUNT must be a decimal integer of at least 1, not '$n'" ;; esac
 	echo "$n"
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)

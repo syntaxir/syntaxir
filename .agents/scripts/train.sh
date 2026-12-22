@@ -18,9 +18,10 @@
 #   runs on GitHub Actions: the gate starts that run first (as train.sh actions does, with --alpha-ref passed on), runs
 #   the local gate beside it, and after the local gate passed waits for the run and records it as train.sh actions does.
 #   A gate that failed leaves the run going; a later gate or train.sh actions on the same tip, suite and alpha-parsers
-#   takes that run while it is going or after it succeeded, instead of starting another. --no-actions leaves the run to
-#   train.sh actions; name engine to run it on the machine. It uses the base recorded at stack time, and writes
-#   the completion marker (tip and levels) only after the gate exited 0. A step whose pass on an earlier
+#   (the commit of --alpha-ref, else the head of alpha-parsers' default branch at that time) takes that run while it is
+#   going or after it succeeded, instead of starting another. --no-actions leaves the run to train.sh actions; name
+#   engine to run it on the machine. It uses the base recorded at stack time, writes the completion marker (tip and
+#   levels) only after the gate exited 0, and exits with the gate's status (76: memory stopped it). A step whose pass on an earlier
 #   tip holds for this one is carried, not run again (hack/gate-carry.py has the rule): its line of the
 #   summary names the run that executed it.
 #   actions: runs on GitHub Actions what the engine level adds to code, so that a train's long tier does
@@ -63,10 +64,12 @@ needed_levels() {
   [ -f "$wt/hack/gate-levels.sh" ] || die "no hack/gate-levels.sh in $wt"
   (cd "$wt" && bash hack/gate-levels.sh --base "$1")
 }
+# alpha_remote prints alpha-parsers' origin: SXIR_ALPHA_REMOTE, default the repository that ci.yml checks out.
+alpha_remote() { echo "${SXIR_ALPHA_REMOTE:-ssh://git@github.com/syntaxir/alpha-parsers}"; }
 # alpha_commit REF prints the full commit that REF, a branch, a tag or the full commit at the tip of one, names on
 # alpha-parsers' origin. It asks origin, so a commit that was never pushed is refused: the run could not check it out.
 alpha_commit() {
-  local remote=${SXIR_ALPHA_REMOTE:-ssh://git@github.com/syntaxir/alpha-parsers} refs found
+  local remote=$(alpha_remote) refs found
   git check-ref-format "refs/heads/$1" || die "--alpha-ref $1 is not a ref name or a commit"
   refs=$(git ls-remote "$remote" 'refs/heads/*' 'refs/tags/*') || die "cannot read the refs of $remote"
   # An annotated tag is listed twice: the line with ^{} has its commit.
@@ -80,7 +83,10 @@ alpha_commit() {
   printf '%s\n' "$found"
 }
 # actions_args [--alpha-ref REF] [SUITE]: the suite (default engine) and alpha-parsers commit of an Actions run, in suite,
-# alpha and ws (the workflow's suite: engine, or long for full).
+# alpha and ws (the workflow's suite: engine, or long for full). akey is the alpha-parsers that the run tests, the key
+# under which actions_start takes an earlier run: the commit of --alpha-ref, else for engine the head of alpha-parsers'
+# default branch now (so a run against an older head is not taken after that branch moved), and - for full, which
+# tests none. alpha stays the --alpha-ref commit only: the run of the default branch names no commit.
 actions_args() {
   alpha=
   if [ "${1:-}" = --alpha-ref ]; then
@@ -94,22 +100,37 @@ actions_args() {
     [ "$suite" = engine ] || die "the suite $suite does not test alpha-parsers: --alpha-ref needs the suite engine"
     alpha=$(alpha_commit "$alpha") || exit 1
   fi
+  akey=-
+  if [ -n "$alpha" ]; then
+    akey=$alpha
+  elif [ "$suite" = engine ]; then
+    akey=$(git ls-remote "$(alpha_remote)" HEAD) || die "cannot read the default branch of $(alpha_remote)"
+    akey=${akey%%[[:space:]]*}
+    case $akey in '' | *[!0-9a-f]*) die "cannot read the head of the default branch of $(alpha_remote)" ;; esac
+  fi
   ws=$suite; [ "$suite" = engine ] || ws=long
 }
 # actions_start: push the tip to train/<name> and start the CI workflow on it, or take the run that an earlier start
 # for this tip, suite and alpha-parsers left running or succeeded ($g/train-<name>.actions-run), so that a gate that
-# was interrupted waits for its run instead of starting another. Sets tip, run and url.
+# was interrupted waits for its run instead of starting another. A run whose state cannot be read (the network) is
+# read again a few times, then the start stops: starting another would cancel it, as the workflow keeps one run per
+# branch. Sets tip, run and url.
 actions_start() {
   g=$sxir_state/gates
   gh=${SXIR_GH:-gh}
   tip=$(git -C "$wt" rev-parse HEAD)
-  local br=train/$name remote since title rec st
+  local br=train/$name remote since title rec st i
   rm -f "$g/train-$name.actions"
   rec=$(cat "$g/train-$name.actions-run" 2>/dev/null || true)
   if [ -n "$rec" ]; then
     read -r rtip rsuite ralpha run url <<< "$rec"
-    if [ "$rtip $rsuite $ralpha" = "$tip $suite ${alpha:--}" ]; then
-      st=$("$gh" run view "$run" --json status,conclusion --jq '"\(.status) \(.conclusion)"' 2>/dev/null) || st=
+    if [ "$rtip $rsuite $ralpha" = "$tip $suite $akey" ]; then
+      for i in $(seq "${TRAIN_ACTIONS_READS:-5}"); do
+        st=$("$gh" run view "$run" --json status,conclusion --jq '"\(.status) \(.conclusion)"' 2>/dev/null) && break
+        st=
+        [ "$i" -eq "${TRAIN_ACTIONS_READS:-5}" ] || sleep "${TRAIN_ACTIONS_POLL:-60}"
+      done
+      [ -n "$st" ] || die "cannot read the state of the CI run $url, which this tip started before: try again, or remove $g/train-$name.actions-run to start another"
       case $st in
         "completed success" | queued* | in_progress* | waiting* | pending* | requested*)
           echo "train-$name: CI run $url (suite $ws on $tip), started before"
@@ -142,7 +163,7 @@ actions_start() {
     sleep 5
   done
   [ -n "${run:-}" ] || die "the dispatched CI run on $br did not appear"
-  echo "$tip $suite ${alpha:--} $run $url" > "$g/train-$name.actions-run"
+  echo "$tip $suite $akey $run $url" > "$g/train-$name.actions-run"
   echo "train-$name: CI run $url (suite $ws on $tip)"
 }
 # actions_wait: wait for the run of actions_start to complete, at most TRAIN_ACTIONS_MAX seconds (default 4 hours, past
@@ -230,9 +251,12 @@ case $cmd in
       actions_start
     fi
     rm -f "$gate_g/train-$name.ok"
-    if ! SXIR_TRAIN=$name "$here/run-gate.sh" -w "$wt" -t "train-$name" -b "$base" "$@"; then
+    # The gate's exit status is kept (76: memory stopped it), so a caller can tell a stop from a failure.
+    rc=0
+    SXIR_TRAIN=$name "$here/run-gate.sh" -w "$wt" -t "train-$name" -b "$base" "$@" || rc=$?
+    if [ "$rc" -ne 0 ]; then
       [ -z "$dispatch" ] || echo "train-$name: the gate failed; the CI run $url goes on (train.sh actions $name waits for it)" >&2
-      exit 1
+      exit "$rc"
     fi
     [ "$(git -C "$wt" rev-parse HEAD)" = "$tip" ] || die "the tip moved during the gate"
     # The marker is written only after the gate exited 0, with the tip and the levels it covered.
