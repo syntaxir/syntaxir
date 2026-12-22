@@ -215,6 +215,44 @@ func TestReserveAdmitsAtPlanOnlyWithThePlannedThreads(t *testing.T) {
 	}
 }
 
+// TestReserveStartsTheBarrierJobWithTheFreeThreads checks the one exception to SXIR_CPU_AT_PLAN: the job first in
+// line, once no job may pass it, starts with the threads that are free and says the share it was admitted with,
+// since no job takes the threads that free up while it waits and a long holder (another step of its gate, with 8
+// threads) would leave them idle for its whole run. While jobs may still pass it, it waits for its plan as before;
+// a job that runs alone (a rerun, or a timed run) is never admitted below its plan.
+func TestReserveStartsTheBarrierJobWithTheFreeThreads(t *testing.T) {
+	pid, start := liveJob(t)
+	base := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "6", total: "14", ownBarrier: true}
+	cases := []struct {
+		name, class, max string
+		env              []string
+		want, say        string
+	}{
+		{"passes used up: the 4 free threads", "heavy", "6", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4",
+			"memguard: probe is first in line and no job may pass it, so it starts with 4 of the 6 threads of its plan (SXIR_CPU_AT_PLAN=1)"},
+		{"passes left: waits for the plan", "heavy", "6", []string{"P_AT_PLAN=1"}, "refused: the reservations hold 8 of the 14 CPU threads, leaving 4 to heavy jobs besides the 2 kept for light jobs (SXIR_CPU_LIGHT_RESERVE), and this job needs at least 6, the threads of its plan (SXIR_CPU_AT_PLAN=1)", ""},
+		{"passes used up, a plan the free threads cover: no word", "heavy", "4", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", ""},
+		{"a job without SXIR_CPU_AT_PLAN: the free threads, no word", "heavy", "6", []string{"SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4", ""},
+		{"a rerun that runs alone waits for its plan", "alone", "14", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused:", ""},
+		{"a timed run waits for its plan", "exclusive", "14", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused:", ""},
+	}
+	for _, c := range cases {
+		mem := t.TempDir()
+		hold(t, mem, pid, start, strconv.Itoa(1*gbytes), "8", "heavy")
+		p := base
+		p.class, p.max, p.env = c.class, c.max, c.env
+		got := admit(t, mem, p)
+		lines := strings.Split(got, "\n")
+		if last := lines[len(lines)-1]; !strings.HasPrefix(last, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+		said := strings.Join(lines[:len(lines)-1], "\n")
+		if said != c.say {
+			t.Errorf("%s: said %q, want %q", c.name, said, c.say)
+		}
+	}
+}
+
 // TestReserveWaitsForMemoryAndTakesTheBarrier checks that a job that fits in threads but not in memory waits,
 // and that a job that waits first in line takes the barrier, which another job then obeys: with no passes
 // allowed (SXIR_MEM_BARRIER_BYPASS=0) even a job that fits waits, and a job that does not fit always waits.

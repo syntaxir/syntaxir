@@ -131,7 +131,9 @@ light step that fits in both passes a heavy step waiting first in line, and ligh
 (`SXIR_LIGHT_SLOTS`, default 1), so that a light step does not wait behind heavy ones. A step also
 reserves the threads that its runs kept busy (at most 12), and waits until that many are free rather than start
 with fewer: a job keeps the share it was admitted with for its whole run, so a long step started on the few threads
-that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`). `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`
+that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`). The step first in line, once no
+other job may pass it, starts with the threads that are free instead: no other job takes the threads that free up,
+so waiting would leave them idle while a long holder, such as another step of its gate, runs. `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`
 run every step through `benchlock.sh` (the shared class, for the code, engine, full and all levels) or `testslot.sh`
 (the code level) instead of holding the machine for the whole gate. The gate itself reserves no memory, so a targeted
 test or a docs gate runs beside a gate's long step while their reservations fit. The gate holds a shared slot only
