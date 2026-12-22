@@ -71,9 +71,9 @@ type Rule struct {
 	// Memo to Vars, except Plain, are the policy of the rule (core.Policy). PlainOK and ValueUnused
 	// are facts of the rule (check.Rule) from which the build decides the policy's Plain and whether
 	// the body builds its value (Decide).
-	Memo, Transient, PlainOK, Rec, Leader, Splice, Novalue, ValueUnused bool
-	Seen                                                                int
-	Vars                                                                []string
+	Memo, Transient, PlainOK, Threshold, Rec, Leader, Splice, Novalue, ValueUnused bool
+	Seen                                                                           int
+	Vars                                                                           []string
 	// Missing reports that the rule or a rule it calls contains a #missing literal (check.Rule.Missing),
 	// so that a call of it can insert a token.
 	Missing bool

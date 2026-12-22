@@ -22,4 +22,6 @@ type Sites struct {
 	EnvFree []bool
 	// RunKeys holds, by site, the key of each run site that is not free of the environment.
 	RunKeys map[int]program.RunKey
+	// Threshold reports, by rule ID, the threshold rules of the program (corepass.ThresholdRules).
+	Threshold []bool
 }
