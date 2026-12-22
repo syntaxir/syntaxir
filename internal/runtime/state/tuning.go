@@ -50,7 +50,10 @@ type Tuning struct {
 	// checks).
 	MemoMut int
 	// ThresholdOff makes the parse keep no threshold entry: it evaluates a threshold rule at every
-	// call, for tests that compare parses with and without the entries.
+	// call, for tests that compare parses with and without the entries. The threshold policy is part
+	// of the language, so no option of a parse and no setting of a build turns it off: like the rest
+	// of Tuning, the field is set only by tests inside the module, and it is not the experiment
+	// control of the policy (elaborate.ThresholdStoreAll), which stores every evaluation instead.
 	ThresholdOff bool
 	// InternMut makes the key of a threshold rule in a Document parse hold the assignments of its
 	// string variables, as the key of any other rule that only a Document memoizes does, instead of
