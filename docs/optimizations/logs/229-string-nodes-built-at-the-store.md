@@ -32,7 +32,9 @@ This is the third stage of [design record 102](../../design/records/102-typed-lo
 | Closure engine, VMs, Go Node, Go recognizer, TypeScript | Not applicable | Their actions build values without typed constructors |
 
 A capture that a predicate reads keeps the dynamic form, since the library's evaluator reads it as a value, for
-example the name that XML's `element` compares with its end tag. So do an optional field of a string node type, a join
+example the name that XML's `element` compares with its end tag. So does a capture of a literal with U+FFFD, whose text
+may be the literal's rather than the input's, and one that a value of the runtime takes, whose match cell is the fresh
+cell of the capture rather than the cell of a rule's value that offsets give. So do an optional field of a string node type, a join
 of string node types whose values reach an action of the library, and the string nodes of the rules that record 228
 leaves in the dynamic form.
 
@@ -56,7 +58,10 @@ long tier, a string node whose range starts at its end, one made of no text, a m
 and a held join that makes the node of other offsets must be caught. `TestHeldJoins` checks which joins each grammar
 holds, and that every function that names no held join is the same, byte for byte, as with no join held: JSON and CSV
 hold none and print the parser of the stage before held joins, and XML holds two joins of its document type
-declarations. The verifier rejects offsets in a join that is not held.
+declarations. The verifier rejects offsets in a join that is not held. `TestTypedLoweringCaptureCells` checks that a
+capture in an alternative that fails after it leaves no match cell: items that take the second of two alternatives that
+capture alike need the least Memory of items that take the first, and a parser that makes the cell at the match as well
+must be caught.
 
 ## Results
 
@@ -135,7 +140,8 @@ A reader parse drops its input below each commit point, so where a commit site l
 offsets, the parser makes the node at the match, as (T) of [Reader Inputs](../../../spec/proofs/reader-input.md)
 requires; a Go parser has no commit sites, and holds offsets in every function. Each event of the
 compute units keeps its own call, so the totals and the points where a limit stops a parse stay. With the setting off,
-the generated parser is the same as before, byte for byte. The library gains the constructor of a named string node in
+the generated parser is the same as before, byte for byte, except the line that names the library's protocol. The
+library gains the constructor of a named string node in
 the storage of the published nodes and the two halves of the memo door, and its protocol goes to 79.
 
 A join held in the form of its values makes the node where its register takes the value, as before; held, it makes the

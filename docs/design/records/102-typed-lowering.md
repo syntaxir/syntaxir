@@ -2,7 +2,8 @@
 
 - **Status**: Accepted (2026-12-14: accepted after review, with [Decisions](#decisions) 1 to 5; the owner decided the
   control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3 and the acceptance of
-  stage 2. Amended 2026-12-19: the acceptance of stage 3)
+  stage 2. Amended 2026-12-19: the acceptance of stage 3. Amended 2026-12-21: memo entries hold the match cell of
+  offsets, and only held joins hold offsets, in Selection rule 3)
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -542,14 +543,15 @@ reads it as today, and the conversion has a stated cost.
 | A seed and a growth step of a left-recursion leader | The end position, to decide growth; the value only to store and return it | The dynamic form (a leader is a framed body) | None |
 | A carried attempt of an Operators Rule | The attempt record; its value only to pass on | The dynamic form | None |
 | `p.Created`, for the range of a struct that an action returns directly | The list of values that the action made | Not reached on lowered paths: the action half sets the range itself (constructor literal or `made` flag). Library actions keep it | None |
-| A memo entry | Nothing: the library returns the value on a hit | A pointer or interface as it is; another form by a pointer to its side slot | One store into the side slab per non-pointer store, counted in `Memory` as a typed value |
+| A memo entry | Nothing: the library returns the value on a hit | A pointer or interface as it is; the offsets of a string node, alone or in a held join, as the match cell that stands for them, which the runtime's entry holds too | None: the entry holds what the runtime's entry holds |
 | A value from the library into a lowered register (`tval.unbox`) | — | — | Today's conversion (`TPubIn`, the `tv*` of the types package), at that site only |
 
 **The memo door split.** `CallMemo(r, inv)` runs the body through a function value and returns `any`, so every call
 pays the assertion. The library gains a split of it with the same policy and the same units: a lookup that returns a
 hit with its entry or a miss with the state to store, and a store. The generated code asserts on hits only and calls
-its body directly on misses. `CallMemo` remains for the off form and stays one implementation with the split: it calls
-the lookup and the store.
+its body directly on misses. `CallMemo` remains for the off form and stays one implementation with the split: the
+library prints `CallMemo`, `CallMemoBegin` and `CallMemoEnd` from one Exec IR function of the `compose` package, so
+they share its steps, and `CallMemo` calls neither half.
 
 ### How Values Flow Without Cells
 
@@ -557,8 +559,8 @@ the lookup and the store.
   until a value is stored into a struct, a list or the result (Selection rule 3), or until a commit site needs its text
   (rule 2). A string node is built once, in result storage. Neither a cell nor a copy exists. Record 090's publication
   copy remains only for island and boundary values.
-- **Rule results** are returned in registers of their representation. A memo entry holds the boxed value or a pointer
-  to its side slot.
+- **Rule results** are returned in registers of their representation. A memo entry holds the value that the
+  runtime's entry holds: the pointer of a struct, or the match cell that stands for the offsets of a string node.
 - **Lists.** Elements are pushed on the generated parser's scratch stack of their Go type. Nested lists of one type
   interleave on it, and a length is a mark. A list is made only where a reader needs it, by one copy into exact-size
   storage from the slab of its element type (A260). A failed alternative, a repetition's failed iteration and a failed
