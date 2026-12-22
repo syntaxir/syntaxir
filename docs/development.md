@@ -264,6 +264,17 @@ is no checkout or when the checkout is out of sync; `SXIR_ALPHA_PARSERS=skip` sk
 `generate.go` is edited by hand. Commit the regenerated files in the alpha-parsers repository whenever a change alters
 them.
 
+### Test Data
+
+A fixture that more than one package reads lives at the repository root, in `testdata/`: the ready-made grammars in
+`testdata/grammars/` (the source of the [alpha-parsers](https://github.com/syntaxir/alpha-parsers) repository) and the
+recovery corpora in `testdata/recovery/`. A fixture that one package reads lives beside it, in that package's own
+`testdata/` directory, which `go build` ignores and whose path a test reaches relative to its own directory. The
+workload grammars of the benchmarks in `bench/grammars/` belong to the `bench` package in this sense. A grammar exists
+once: when a second package needs a grammar that a package keeps privately, move it to the root `testdata/` instead of
+copying it, so that a fix lands in one place. A variant that differs from a shared grammar (such as a recovering
+variant) is a different file and says in its header what it changes.
+
 ### Writing Tests
 
 - **Both forms of generated parsers.** A parser generated with limit controls and one generated without them are printed
