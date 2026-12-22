@@ -151,8 +151,9 @@ func (c staticCtor) name() string {
 }
 
 // staticNew returns the call of the constructor that the call c of tval.new with the arguments a stands for, in a
-// rule entered at the offset start, or in an action that reads its context if start is empty.
-func (t *TypedGen) staticNew(c *code.Call, a []string, start string) string {
+// rule entered at the offset start, or in an action that reads its context if start is empty. The struct has the
+// range from start to the position, or between the positions at if they are set.
+func (t *TypedGen) staticNew(c *code.Call, a []string, start string, at [2]string) string {
 	n := c.Imm.(tval.New)
 	k := staticCtor{typ: n.Type, ctx: start == ""}
 	var args []string
@@ -161,6 +162,8 @@ func (t *TypedGen) staticNew(c *code.Call, a []string, start string) string {
 		args = append(args, "c")
 	case t.spanless():
 		args = append(args, "p")
+	case at[0] != "":
+		args = append(args, "p", at[0], at[1])
 	default:
 		args = append(args, "p", "p.At("+start+")", "p.At(p.Pos)")
 	}
@@ -383,7 +386,9 @@ func (t *TypedGen) strDecls(b *strings.Builder) {
 // match of a string node, of which no node is made yet, with the match cell that a memo entry handed out for them
 // if one did, as tstr does, and a nil pointer of the node's type as its value v, which marks them and their node
 // type: a value of a string node type is never a nil pointer otherwise. Any other value of the join is v. Each
-// helper tells the two apart by the type of v, so the register is no larger than the offsets and the value.
+// helper tells the two apart by the type of v, so the register is no larger than the offsets and the value. A memo
+// hit sets the cell and not the offsets, so every reader of a register takes the text and the range of the cell if
+// there is one.
 func (t *TypedGen) joinDecls(b *strings.Builder, reg string, j *heldJoin) {
 	cases := func(f func(name string) string) string {
 		var c strings.Builder

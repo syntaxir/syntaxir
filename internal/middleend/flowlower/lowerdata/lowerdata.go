@@ -13,7 +13,8 @@ import (
 type Form int
 
 const (
-	// Flat is a local function of a rule (flowlower.Lower): Node, Slots and Build are unused.
+	// Flat is a local function of a rule (flowlower.Lower), or of an operand line of an Operators Rule
+	// (Func.Line): Node, Slots and Build are unused.
 	Flat Form = iota
 	// Frame is a framed function (flowlower.LowerFrame).
 	Frame
@@ -26,8 +27,12 @@ const (
 // capture scope Slots, building its value if Build; a flat function lowers the body of Rule, and
 // Body, Slots and Build are unused.
 type Func struct {
-	Form  Form
-	Rule  *core.Rule
+	Form Form
+	Rule *core.Rule
+	// Line, if not nil, makes a flat function that of the operand line Line of the Operators Rule Rule
+	// in place of the rule: its body, its capture scope and its end are the line's, so that it matches
+	// the line with its captures in variables and returns the line's value.
+	Line  *core.OpLine
 	Name  string
 	Body  core.Node
 	Slots []core.Slot

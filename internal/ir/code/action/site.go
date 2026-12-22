@@ -13,7 +13,8 @@ import (
 // table's Core IR, in the order of the sites (core.ActionSites): the action of a rule, the action of
 // a line of an Operators Rule, a predicate and the value of a binding. Each function has the
 // attributes Site. A function evaluates its action expression and returns its value and its failure,
-// with the signature of the callable type Action, or, in place of a rule's action (Site.Result), it
+// with the signature of the callable type Action, or, in place of a rule's action or of the action of
+// a line of an Operators Rule (Site.Result), it
 // assigns the value to a local of its own and raises a failure (action.raise). The module also
 // declares the compositions that the functions call, which have no attributes.
 
@@ -46,8 +47,12 @@ type Site struct {
 	// Rule is the ID of the rule of the site.
 	Rule int
 	// Result, if not empty, names the local of the function that its body assigns the value to last,
-	// in place of a rule's action: the function has no results and a failure ends the parse by
-	// action.raise. Otherwise the function returns the value and the failure.
+	// in place of a rule's action or of the action of a line of an Operators Rule: the function has
+	// no results and a failure ends the parse by action.raise. Otherwise the function returns the
+	// value and the failure. A table evaluates the action of an operand line in place where it lowers
+	// the line as a flat function, and the typed function of a line (Typed), which a typed Operators
+	// Rule calls for the line or for the application of its operator, is made of the function in
+	// place.
 	Result string
 	// Membership, if not nil, says that the action expression compares the text of one capture or
 	// local with string literals, text($x) == "a" || ..., as the lowering wrote it.
@@ -158,7 +163,7 @@ func verifySites(m *code.Module) error {
 				return fmt.Errorf("function %s: the function of a site returns the results of %s", f.Name, Action)
 			}
 		} else {
-			if s.Kind != SiteRule {
+			if s.Kind != SiteRule && s.Kind != SiteLine {
 				return fmt.Errorf("function %s: a %s site evaluated in place", f.Name, s.Kind)
 			}
 			result := code.THandle(Datum)
