@@ -9,15 +9,17 @@ import (
 	"syntaxir.dev/sxir/internal/ir/core"
 )
 
-// The rules of string node types (design record 102, Representation Selection rule 3). A rule of a named node
-// type whose value is a string returns the two offsets of its value (tval.offsets) in place of a match cell: of
-// the match of its body, or of a capture of the type that its action gives on. A local of its caller keeps the
-// offsets only where its one read makes one value: the push of an element of a list and the evaluation of an
-// action that stores the value into a struct, which make the node (tval.str), the end of a rule that gives the
-// offsets on, or a copy. Any other local takes the match cell of today where it is assigned (tval.box). The memo
-// entry of such a rule holds its offsets in a side slot that the generator allocates. The functions that may
-// reach a commit point of a parse that commits input (record 088), whose text the node needs, keep the value of
-// the runtime, as does a parser whose values have no ranges.
+// The rules of string node types (design record 102, Representation Selection rule 3). A rule of a string node
+// type returns the two offsets of its value (tval.offsets) in place of a match cell: of the match of its body, or
+// of a capture of the type that its action gives on. A capture of a terminal, a class or an #atomic expression,
+// a node of the plain string node type (core.PlainString), keeps the offsets of its match in the same way
+// (capturedMatch). A local keeps the offsets only where its one read makes one value: the push of an element of
+// a list and the evaluation of an action that stores the value into a struct, which make the node (tval.str),
+// the end of a rule that gives the offsets on, or a copy. Any other local takes the match cell of today where it
+// is assigned (tval.box). The memo entry of such a rule holds the match cell of its offsets, which a hit hands
+// out, so that every store of a memoized match publishes one node. The functions that may reach a commit point
+// of a parse that commits input (record 088), whose text the node needs, keep the value of the runtime, as does a
+// parser whose values have no ranges.
 
 // holdsOffsets reports whether the function f may hold the values of string node types as offsets: the parser's
 // values have ranges, and no commit point of a parse that commits input (record 088) can drop the text of
@@ -170,6 +172,36 @@ func matchEnd(f *code.Func, a *prim.Attrs, id int) (ending, bool) {
 		return ending{}, false
 	}
 	return ending{at: at, match: x.Name}, true
+}
+
+// capturedMatch returns the local of the position at which the match of the capture s began, or nil: s assigns
+// to one local the match of a terminal, a class or an #atomic expression, whose text is the input from that
+// position, as runtime.text reads it or as a literal that matched it unit by unit:
+//
+//	v = runtime.newMatch(x, runtime.text(x))
+//	v = runtime.newMatch(x, runtime.str["a"])
+//
+// A literal with U+FFFD gives runtime.literalText, whose text may be the literal rather than the input.
+func capturedMatch(s *code.Set) *code.Local {
+	if len(s.Dst) != 1 || s.Dst[0].Reg || len(s.Values) != 1 {
+		return nil
+	}
+	c, ok := s.Values[0].(*code.Call)
+	if !ok || c.Callee != prim.OpNewMatch || len(c.Args) != 2 {
+		return nil
+	}
+	x, ok := c.Args[0].(*code.Local)
+	if !ok {
+		return nil
+	}
+	text, ok := c.Args[1].(*code.Call)
+	switch {
+	case ok && text.Callee == prim.OpText && len(text.Args) == 1 && isLocal(text.Args[0], x.Name):
+	case ok && text.Callee == prim.OpStr:
+	default:
+		return nil
+	}
+	return x
 }
 
 // assignedSet returns the assignment s of the value of one call to one local, or nil.
