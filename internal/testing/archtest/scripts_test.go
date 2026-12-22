@@ -196,6 +196,12 @@ func mustRun(t *testing.T, dir string, env []string, name string, args ...string
 	return out
 }
 
+// isExit reports whether err is the exit of a command with the status code.
+func isExit(err error, code int) bool {
+	var ee *exec.ExitError
+	return errors.As(err, &ee) && ee.ExitCode() == code
+}
+
 func needTools(t *testing.T) {
 	t.Helper()
 	for _, tool := range []string{"git", "bash", "perl"} {
@@ -285,13 +291,15 @@ func TestCheckCommitsAttribution(t *testing.T) {
 }
 
 // stubGate stands in for hack/gate.sh: it records the levels, and GATE_MODE=kill makes it die
-// after one passing step, as a gate killed by benchstop or a reboot does.
+// after one passing step, as a gate killed by benchstop or a reboot does; GATE_MODE=memory makes it exit
+// 76 there, as a gate that memory stopped does.
 const stubGate = `#!/usr/bin/env bash
 [ -z "${SEEN_TRAIN:-}" ] || echo "${SXIR_TRAIN:-}" > "$SEEN_TRAIN"
 lv=
 while [ $# -gt 0 ]; do case $1 in --summary) sum=$2; shift 2;; --base) shift 2;; *) lv="$lv $1"; shift;; esac; done
 printf 'vet\texit 0\t0s\n' > "$sum"
 [ "${GATE_MODE:-}" = kill ] && kill -9 $$
+[ "${GATE_MODE:-}" = memory ] && exit 76
 printf 'test\texit 0\t1s\n' >> "$sum"
 echo "levels:$lv"
 `
@@ -368,6 +376,10 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	step(true, nil, "stack", "c1", "feat/code")
 	// A gate that was killed after a passing step leaves a partial all-pass summary: no landing.
 	step(false, []string{"GATE_MODE=kill"}, "gate", "c1", "--no-actions")
+	// The gate's exit status reaches the caller: 76, a gate that memory stopped, is not a failure of the stack.
+	if _, err := runIn(t, w, append(env, "GATE_MODE=memory"), "bash", train, "gate", "c1", "--no-actions"); !isExit(err, 76) {
+		t.Errorf("train.sh gate after a gate that exited 76: %v, want exit status 76", err)
+	}
 	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "no completed gate") {
 		t.Errorf("land after a killed gate: %s", out)
 	}
@@ -439,7 +451,7 @@ case "$1 $2" in
   q=
   while [ $# -gt 0 ]; do [ "$1" = --jq ] && q=$2; shift; done
   jq -r "$q" '`+runs+`' ;;
-"run view") if [ -n "$GH_STATUS" ]; then echo "$GH_STATUS"; elif [ "$3" = 7 ]; then echo "completed $GH_CONCLUSION"; else echo "completed success"; fi ;;
+"run view") if [ -n "$GH_VIEW_FAIL" ]; then exit 1; elif [ -n "$GH_STATUS" ]; then echo "$GH_STATUS"; elif [ "$3" = 7 ]; then echo "completed $GH_CONCLUSION"; else echo "completed success"; fi ;;
 *) exit 2 ;;
 esac
 `, 0o755)
@@ -458,7 +470,19 @@ esac
 {"databaseId": 8, "headSha": %q, "createdAt": %q, "displayTitle": "CI long on train/c2", "url": "https://example.invalid/runs/8"},
 {"databaseId": 7, "headSha": %q, "createdAt": %q, "displayTitle": "CI engine on train/c2", "url": "https://example.invalid/runs/7"}
 ]`, tip, now.Format(time.RFC3339), tip, now.Add(-time.Second).Format(time.RFC3339)), 0o644)
-	ghEnv := []string{"SXIR_GH=" + gh, "TRAIN_ACTIONS_POLL=0"}
+	// alpha-parsers' origin: an engine run tests the head of its default branch, main.
+	alphaRemote := filepath.Join(tmp, "alpha.git")
+	mustRun(t, tmp, env, "git", "init", "-q", "--bare", "-b", "main", alphaRemote)
+	aw := filepath.Join(tmp, "alpha")
+	mustRun(t, tmp, env, "git", "clone", "-q", alphaRemote, aw)
+	commitAlpha := func(msg string) string {
+		mustRun(t, aw, env, "git", "commit", "-q", "--allow-empty", "-m", msg)
+		return strings.TrimSpace(mustRun(t, aw, env, "git", "rev-parse", "HEAD"))
+	}
+	mustRun(t, aw, env, "git", "checkout", "-q", "-b", "main")
+	alphaMain := commitAlpha("Main")
+	mustRun(t, aw, env, "git", "push", "-q", "origin", "main")
+	ghEnv := []string{"SXIR_GH=" + gh, "TRAIN_ACTIONS_POLL=0", "SXIR_ALPHA_REMOTE=" + alphaRemote}
 	// A run that does not complete within TRAIN_ACTIONS_MAX fails the step.
 	if out := step(false, append(ghEnv, "GH_STATUS=in_progress ", "TRAIN_ACTIONS_MAX=0"), "actions", "c2"); !strings.Contains(out, "did not complete within 0 s") {
 		t.Errorf("actions with a run that does not complete: %s", out)
@@ -482,6 +506,44 @@ esac
 	if b, _ := os.ReadFile(filepath.Join(state, "landing-train.md")); !strings.Contains(string(b), "ACTIONS train-c2 "+tip+" suite=engine success") {
 		t.Errorf("landing-train.md does not record the run:\n%s", b)
 	}
+	// The run is kept under the head of alpha-parsers' main that it tests, not in the marker.
+	runRec := filepath.Join(state, "gates", "train-c2.actions-run")
+	if b, _ := os.ReadFile(runRec); !strings.HasPrefix(string(b), tip+" engine "+alphaMain+" 7 ") {
+		t.Errorf("the run record of an engine run does not name the head of alpha-parsers' main %s: %s", alphaMain, b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(state, "gates", "train-c2.actions")); strings.Contains(string(b), "alpha=") {
+		t.Errorf("the marker of a run on alpha-parsers' default branch names a commit: %s", b)
+	}
+	// The same head: the run is taken again. A moved head: the run tested the older parsers, so another starts.
+	write(t, ghlog, "", 0o644)
+	if out := step(true, append(ghEnv, "GH_CONCLUSION=success"), "actions", "c2"); !strings.Contains(out, "started before") {
+		t.Errorf("actions with the same head of alpha-parsers' main did not take its run: %s", out)
+	}
+	movedMain := commitAlpha("Main moved")
+	mustRun(t, aw, env, "git", "push", "-q", "origin", "main")
+	if out := step(true, append(ghEnv, "GH_CONCLUSION=success"), "actions", "c2"); strings.Contains(out, "started before") {
+		t.Errorf("actions after alpha-parsers' main moved took the run of the older head: %s", out)
+	}
+	if rec, _ := os.ReadFile(ghlog); strings.Count(string(rec), "workflow run ci.yml --ref train/c2 -f suite=engine\n") != 1 {
+		t.Errorf("gh was not asked once, after alpha-parsers' main moved, to run the engine suite on train/c2:\n%s", rec)
+	}
+	if b, _ := os.ReadFile(runRec); !strings.HasPrefix(string(b), tip+" engine "+movedMain+" 7 ") {
+		t.Errorf("the run record after alpha-parsers' main moved does not name its new head %s: %s", movedMain, b)
+	}
+	// The full suite tests no alpha-parsers, so its record keeps -.
+	step(true, append(ghEnv, "GH_CONCLUSION=success"), "actions", "c2", "full")
+	if b, _ := os.ReadFile(runRec); !strings.HasPrefix(string(b), tip+" full - 8 ") {
+		t.Errorf("the run record of the full suite names alpha-parsers: %s", b)
+	}
+	// A run whose state cannot be read is not replaced by another, which would cancel it: the start stops.
+	write(t, ghlog, "", 0o644)
+	if out := step(false, append(ghEnv, "GH_STATUS=", "GH_VIEW_FAIL=1", "TRAIN_ACTIONS_READS=2"), "actions", "c2", "full"); !strings.Contains(out, "cannot read the state of the CI run https://example.invalid/runs/8") {
+		t.Errorf("actions with an unreadable earlier run: %s", out)
+	}
+	if rec, _ := os.ReadFile(ghlog); strings.Contains(string(rec), "workflow run") || strings.Count(string(rec), "run view 8 ") != 2 {
+		t.Errorf("actions with an unreadable earlier run did not read it twice and stop:\n%s", rec)
+	}
+	step(true, append(ghEnv, "GH_CONCLUSION=success"), "actions", "c2")
 	if out := step(true, nil, "land", "c2"); strings.Contains(out, "alpha-parsers") {
 		t.Errorf("land after a run on the default branch of alpha-parsers names a commit of it: %s", out)
 	}
@@ -531,14 +593,6 @@ esac
 	tip3 := strings.TrimSpace(mustRun(t, w, env, "git", "-C", filepath.Join(state, "wt", "train-c3"), "rev-parse", "HEAD"))
 	// --alpha-ref names the alpha-parsers of the run, by a branch or tag of its origin or the commit at its tip; the
 	// run gets the full commit. What origin does not have is refused before anything is pushed or dispatched.
-	alphaRemote := filepath.Join(tmp, "alpha.git")
-	mustRun(t, tmp, env, "git", "init", "-q", "--bare", "-b", "main", alphaRemote)
-	aw := filepath.Join(tmp, "alpha")
-	mustRun(t, tmp, env, "git", "clone", "-q", alphaRemote, aw)
-	commitAlpha := func(msg string) string {
-		mustRun(t, aw, env, "git", "commit", "-q", "--allow-empty", "-m", msg)
-		return strings.TrimSpace(mustRun(t, aw, env, "git", "rev-parse", "HEAD"))
-	}
 	mustRun(t, aw, env, "git", "checkout", "-q", "-b", "regen/protocol")
 	older := commitAlpha("Older")
 	pushed := commitAlpha("Regenerate")
@@ -547,7 +601,7 @@ esac
 	mustRun(t, aw, env, "git", "push", "-q", "origin", "regen/protocol", "v1", "twice", pushed+":refs/heads/twice")
 	unpushed := commitAlpha("Not pushed")
 	mustRun(t, aw, env, "git", "branch", "regen/local")
-	ghEnv = append(ghEnv, "SXIR_ALPHA_REMOTE="+alphaRemote, "GH_CONCLUSION=success")
+	ghEnv = append(ghEnv, "GH_CONCLUSION=success")
 	write(t, ghlog, "", 0o644)
 	for _, c := range []struct {
 		name, want string
