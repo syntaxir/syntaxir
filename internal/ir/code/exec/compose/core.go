@@ -493,28 +493,34 @@ often a rule body runs, not the time of a parse: loops inside a body, left-recur
 variable environments do work that the memo does not share. A parse that memoizes on the first call, a
 rule without a seen index and an eager rule are memoized at once.`
 
-	threshold := m.AddFunc("threshold", []Param{P("r", rule), P("min", TInt), P("inv", THandle(exec.Body))}, result,
-		[]string{exec.Document, exec.Observe, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
-			locals(b)
-			b.Let("start", R(exec.Pos))
-			thresholdReuse(b, L("min"), typedTrack, exit)
-			b.IfElse(Bin("!=", L("inv"), Null(THandle(exec.Body))), func(b *Builder) {
-				b.SetN(pair, C("rule.run", L("inv")))
-			}, invoke)
-			thresholdFinish(b, L("min"), typedTrack)
-		})
-	threshold.Doc = `threshold calls the threshold rule r at binding level min, invoked by inv when a generated call
-passes it, in a parse that keeps threshold entries (rule.threshold): it reuses the entry stored for the
-call if the start table marks the position, and otherwise evaluates the body with the expectations of
-the call isolated and stores the result only if the evaluation was long. The caller has counted the
-unit of the call.`
+	thresholdFeats := []string{exec.Document, exec.Observe, exec.Typed, exec.Budget, exec.Units}
+	threshold := m.AddFunc("threshold", []Param{P("r", rule), P("min", TInt)}, result, thresholdFeats, func(b *Builder) {
+		locals(b)
+		b.Let("start", R(exec.Pos))
+		thresholdReuse(b, L("min"), typedTrack, exit)
+		invoke(b)
+		thresholdFinish(b, L("min"), typedTrack)
+	})
+	threshold.Doc = `threshold calls the threshold rule r at binding level min in a parse that keeps threshold
+entries (rule.threshold): it reuses the entry stored for the call if the start table marks the position,
+and otherwise evaluates the body with the expectations of the call isolated and stores the result only
+if the evaluation was long. The caller has counted the unit of the call.`
+	thresholdRun := m.AddFunc("thresholdRun", []Param{P("r", rule), P("inv", THandle(exec.Body))}, result, thresholdFeats, func(b *Builder) {
+		locals(b)
+		b.Let("start", R(exec.Pos))
+		thresholdReuse(b, Int(0), typedTrack, exit)
+		b.SetN(pair, C("rule.run", L("inv")))
+		thresholdFinish(b, Int(0), typedTrack)
+	})
+	thresholdRun.Doc = `thresholdRun is threshold at binding level 0 for a generated call of the rule r, which passes
+its invocation inv, as callMemo is the memoized call.`
 
 	call := m.AddFunc("call", []Param{P("r", rule), P("min", TInt)}, result,
 		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
 			locals(b)
 			tracked(b, L("min"), Null(THandle(exec.Body)))
 			enter(b)
-			b.If(C("rule.threshold", r), leave(C("threshold", r, L("min"), Null(THandle(exec.Body)))))
+			b.If(C("rule.threshold", r), leave(C("threshold", r, L("min"))))
 			b.Let("start", R(exec.Pos))
 			b.If(direct(), func(b *Builder) { unmemoized(b) })
 			reuse(b, L("min"), typedTrack, exit)
@@ -864,7 +870,7 @@ not memoize.`
 	body := m.AddFunc("body", []Param{P("r", rule), P("min", TInt)}, result, []string{exec.Document, exec.Missing, exec.Budget, exec.Units}, func(b *Builder) {
 		enter(b)
 		b.If(And(F(exec.Document), C("doc.active")), func(b *Builder) { ret2(b, C("document", r, L("min"))) })
-		b.If(C("rule.threshold", r), func(b *Builder) { ret2(b, C("threshold", r, L("min"), Null(THandle(exec.Body)))) })
+		b.If(C("rule.threshold", r), func(b *Builder) { ret2(b, C("threshold", r, L("min"))) })
 		b.If(direct(), func(b *Builder) {
 			ret2(b, C("unmemoized", r, L("min")))
 		})

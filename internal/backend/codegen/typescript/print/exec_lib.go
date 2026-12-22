@@ -43,6 +43,8 @@ var tsSpecs = []struct {
 }{
 	{fn: "call", on: []string{exec.Missing, exec.Units}, name: "callBody"},
 	{fn: "firstCall", name: "firstCall"},
+	{fn: "threshold", on: []string{exec.Units}, name: "callThreshold"},
+	{fn: "threshold", on: []string{exec.Document, exec.Observe, exec.Units}, name: "callThresholdTracked", target: tsObsClass},
 	{fn: "document", on: []string{exec.Document}, name: "callDocument", target: tsDocClass},
 	{fn: "unmemoized", on: []string{exec.Missing}, name: "callUnmemoized", target: tsDocClass},
 	{fn: "memoized", on: []string{exec.Document, exec.Observe, exec.Missing, exec.Units}, name: "callMemo", target: tsDocClass},
@@ -594,7 +596,7 @@ func tsGenMethods(lib *library.Library, refs libRef) ([]tsMethod, error) {
 // tsObservedGens are the methods of the parsers of observed parses whose resumable forms the parser
 // of an observed stream (ObservedStreamParser) takes: the unmemoized call of TrackedParser and the
 // memoized call of ObservedParser (callTracked), which ObservedStreamParser.callBodyGen runs.
-var tsObservedGens = map[string]bool{"callUnmemoized": true, "callTracked": true, "callDocument": true, "callMemo": true}
+var tsObservedGens = map[string]bool{"callUnmemoized": true, "callTracked": true, "callThresholdTracked": true, "callDocument": true, "callMemo": true}
 
 // tsGenTarget returns the target that prints the resumable form of a method that base prints: the
 // compositions of res and the operations that run a body (tsResumeOps) are the resumable forms, which
@@ -1015,6 +1017,18 @@ var tsTarget = &Target{
 			return "this.recovered.length - " + a[0]
 		case "seen.defers":
 			return "this.deferMemo"
+		case "rule.threshold":
+			return "this.thresholdRule(" + a[0] + ")"
+		case "thr.enter":
+			return "this.thrEnter(" + a[0] + ", " + a[1] + ")"
+		case "thr.reach":
+			return "this.thrReach(" + a[0] + ")"
+		case "thr.long":
+			return "this.thrLong"
+		case "thr.marked":
+			return "this.thrMarked(" + a[0] + ")"
+		case "thr.mark":
+			return "this.thrMark(" + a[0] + ")"
 		case "seen.first":
 			return "this.seenFirst(" + a[0] + ", " + a[1] + ")"
 		case "rule.slots":
